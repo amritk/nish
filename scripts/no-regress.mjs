@@ -50,21 +50,27 @@ const METRICS = ["instructions", "text", "peak", "total"]
 
 /**
  * Rows whose figures differ between runs of one compiler on one program: for
- * each, the band of every metric that moves (the widest spread seen across
- * repeated runs of one build) and why it moves. In a named metric head may
+ * each, the band of every metric that moves (about twice the widest spread
+ * six runs of one build showed, which `why` quotes) and why it moves. In a named metric head may
  * reach the lower base run plus the band, and two base runs further apart than
  * the band fail the run as a band too narrow; every other metric is exact.
  */
-const NONDETERMINISTIC = {
-  Storage: {
-    bands: { instructions: 120 },
-    why: "bench/awfy/main.ts prints the monotonicNanos() time a round took; formatting a different number costs a different count (56 apart over six A-vs-A runs)",
-  },
-  "gfx-raytrace": {
-    bands: { instructions: 120 },
-    why: "bench/gfx-raytrace/main.ts prints the monotonicNanos() time the render took; formatting a different number costs a different count (44 apart over six A-vs-A runs)",
-  },
-}
+const NONDETERMINISTIC = new Map([
+  [
+    "Storage",
+    {
+      bands: { instructions: 120 },
+      why: "bench/awfy/main.ts prints the monotonicNanos() time a round took; formatting a different number costs a different count (56 apart over six A-vs-A runs)",
+    },
+  ],
+  [
+    "gfx-raytrace",
+    {
+      bands: { instructions: 120 },
+      why: "bench/gfx-raytrace/main.ts prints the monotonicNanos() time the render took; formatting a different number costs a different count (44 apart over six A-vs-A runs)",
+    },
+  ],
+])
 
 const usage = () => {
   console.error("usage: node scripts/no-regress.mjs --base <ref> [--only <rows>] | --self-test")
@@ -94,7 +100,7 @@ const judge = (baseA, baseB, head, noisy = NONDETERMINISTIC) => {
     }
     const cells = []
     for (const m of METRICS) {
-      const band = noisy[name]?.bands[m]
+      const band = noisy.get(name)?.bands[m]
       const spread = Math.abs(a[m] - b[m])
       if (spread > 0 && band === undefined) {
         failures.push(
@@ -175,35 +181,35 @@ const selfTest = () => {
       what: "a named row inside its band",
       head: { p: { ...row, peak: 302 } },
       baseB: { p: { ...row, peak: 301 } },
-      noisy: { p: { bands: { peak: 2 } } },
+      noisy: new Map([["p", { bands: { peak: 2 } }]]),
       fails: [],
     },
     {
       what: "a named row past its band",
       head: { p: { ...row, peak: 303 } },
       baseB: { p: { ...row, peak: 301 } },
-      noisy: { p: { bands: { peak: 2 } } },
+      noisy: new Map([["p", { bands: { peak: 2 } }]]),
       fails: ["p peak: 302 -> 303"],
     },
     {
       what: "a named row whose base runs differ by more than its band",
       head: { p: row },
       baseB: { p: { ...row, peak: 303 } },
-      noisy: { p: { bands: { peak: 2 } } },
+      noisy: new Map([["p", { bands: { peak: 2 } }]]),
       fails: ["p peak: base runs 300 and 303 differ by more than its band of 2"],
     },
     {
       what: "a named row moving in a metric it is not named for",
       head: { p: { ...row, text: 201 } },
       baseB: { p: { ...row, peak: 301 } },
-      noisy: { p: { bands: { peak: 2 } } },
+      noisy: new Map([["p", { bands: { peak: 2 } }]]),
       fails: ["p text: 200 -> 201"],
     },
   ]
   let wrong = 0
   for (const c of cases) {
     const base = { p: row }
-    const { rows, failures } = judge(base, c.baseB ?? base, c.head, c.noisy ?? {})
+    const { rows, failures } = judge(base, c.baseB ?? base, c.head, c.noisy ?? new Map())
     const expected = c.fails
     const ok =
       failures.length === expected.length &&
@@ -270,8 +276,12 @@ const baseTree = (sha) =>
 const headTree = () => {
   const changed = listed(git(["diff", "--name-only", "-z", "HEAD"]))
   const added = listed(git(["ls-files", "--others", "--exclude-standard", "-z"]))
-  const sha = git(["rev-parse", "HEAD"]).trim()
-  return worktree(sha, changed.filter((f) => !present(f)), [...changed.filter(present), ...added])
+  const baseSha = git(["rev-parse", "HEAD"]).trim()
+  return worktree(
+    sha,
+    changed.filter((f) => !present(f)),
+    [...changed.filter(present), ...added]
+  )
 }
 
 /** Copies the compiler `from` into TREE's build/nish, where it reads TREE's std/. */
@@ -299,7 +309,7 @@ const baseCompiler = (sha) => {
   if (fs.existsSync(dest) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === sha) {
     return { compiler: dest, built: true }
   }
-  console.error(`no-regress: src/ differs from ${sha.slice(0, 10)}; building its compiler`)
+  console.error(`no-regress: src/ differs from ${baseSha.slice(0, 10)}; building its compiler`)
   fs.rmSync(stamp, { force: true })
   const r = spawnSync("bash", ["scripts/bootstrap.sh", "-o", dest, "--quiet"], {
     cwd: TREE,
@@ -372,18 +382,18 @@ if (!fs.existsSync(path.join(ROOT, "build", "nish"))) {
   console.error("no-regress: build/nish is missing; run `npm run build` first")
   process.exit(2)
 }
-const sha = git(["rev-parse", "--verify", `${opts.base}^{commit}`]).trim()
-baseTree(sha)
-const { compiler, built } = baseCompiler(sha)
+const baseSha = git(["rev-parse", "--verify", `${opts.base}^{commit}`]).trim()
+baseTree(baseSha)
+const { compiler, built } = baseCompiler(baseSha)
 install(compiler)
 console.log(
-  `no-regress: base ${sha.slice(0, 10)} (${built ? "its own compiler" : "src/ unchanged: build/nish"}) against this checkout`
+  `no-regress: base ${baseSha.slice(0, 10)} (${built ? "its own compiler" : "src/ unchanged: build/nish"}) against this checkout`
 )
-const baseA = measure("base-a", opts.only)
-const baseB = measure("base-b", opts.only)
+const runA = measure("base-a", opts.only)
+const runB = measure("base-b", opts.only)
 headTree()
 install(path.join(ROOT, "build", "nish"))
-const head = measure("head", opts.only)
-const verdict = judge(baseA, baseB, head)
+const headRun = measure("head", opts.only)
+const verdict = judge(runA, runB, headRun)
 print(verdict)
 process.exit(verdict.failures.length === 0 ? 0 : 1)

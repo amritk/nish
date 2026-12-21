@@ -1229,7 +1229,9 @@ const underValgrind = async (
     encoding: "utf8",
   })
   if (r.status !== 0) {
-    console.error(`${name}: ${tool} ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`)
+    console.error(
+      `${name}: ${tool} ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
+    )
     process.exit(1)
   }
   return out
