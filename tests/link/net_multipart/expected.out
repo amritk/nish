@@ -1,0 +1,50 @@
+PASS  no parts: the close delimiter alone
+PASS  one field
+PASS  file answers 0
+PASS  file with no content type answers 0
+PASS  a field, a file and an empty file, in order
+PASS  finished twice, the same body
+PASS  finished on another boundary
+PASS  and its Content-Type
+PASS  a quote, CR and LF in names and filenames are escaped, and in a value are not
+PASS  refused: a content type holding CR
+PASS  refused: a content type holding LF
+PASS  a refused file adds no part
+PASS  70 octets of boundary
+PASS  every bchar
+PASS  refused: an empty boundary
+PASS  refused: 71 octets of boundary
+PASS  refused: a boundary ending in a space
+PASS  refused: a boundary holding CR LF
+PASS  refused: a boundary holding a quote
+PASS  contentType: a token boundary is bare
+PASS  contentType: a b is quoted
+PASS  contentType: a(b is quoted
+PASS  contentType: a)b is quoted
+PASS  contentType: a,b is quoted
+PASS  contentType: a/b is quoted
+PASS  contentType: a:b is quoted
+PASS  contentType: a=b is quoted
+PASS  contentType: a?b is quoted
+PASS  contentType: nothing for an invalid boundary
+PASS  contentType: nothing for an empty boundary
+PASS  refused: a file holding a delimiter line
+PASS  refused: a file that starts with the delimiter
+PASS  refused: a file that ends with it, after a bare LF
+PASS  refused: the delimiter after another dash
+PASS  a file holding all but the delimiter's last octet
+PASS  a file holding the boundary without its dashes
+PASS  refused: the second part, a field, holds it
+PASS  the same form on another boundary
+PASS  refused: a body of 2^31 octets
+form multipart/form-data; boundary=----nishFormBoundary7MA4|2d2d2d2d2d2d6e697368466f726d426f756e64617279374d41340d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d227469746c65220d0a0d0a486f6c696461790d0a2d2d2d2d2d2d6e697368466f726d426f756e64617279374d41340d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d226e6f746573220d0a0d0a6f6e650d0a74776f0d0a0d0a2d2d2d2d2d2d6e697368466f726d426f756e64617279374d41340d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d22656d707479220d0a0d0a0d0a2d2d2d2d2d2d6e697368466f726d426f756e64617279374d41340d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d226e6f7468696e67223b2066696c656e616d653d226e6f7468696e672e747874220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a0d0a2d2d2d2d2d2d6e697368466f726d426f756e64617279374d41340d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2270686f746f223b2066696c656e616d653d2262656163682e6a7067220d0a436f6e74656e742d547970653a20696d6167652f6a7065670d0a0d0a000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b0d0a2d2d2d2d2d2d6e697368466f726d426f756e64617279374d41342d2d0d0a
+PASS  read back: fields, an empty file and one of every octet
+form multipart/form-data; boundary="a b:c=d"|2d2d6120623a633d640d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d22736179202532326869253232253044253041220d0a0d0a310d0a2d2d6120623a633d640d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d226e61c3af7665223b2066696c656e616d653d226d792025323266696c652532322530412e747874220d0a436f6e74656e742d547970653a206170706c69636174696f6e2f6f637465742d73747265616d0d0a0d0ac3a90d0a2d2d6120623a633d642d2d0d0a
+PASS  read back: a quoted boundary, and names that need escaping, which the reader leaves escaped
+form multipart/form-data; boundary=XyZ|2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d226e656172223b2066696c656e616d653d226e656172220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a2d2d0d0a2d2d58790d0a2d2d5879592d2d0d0a0d0a2d2d0d0a2d2d58795a2d2d0d0a
+PASS  read back: data that looks like framing
+PASS  multipartFileBody writes what a MultipartWriter with one file does
+PASS  multipartFileBody refuses a content type
+PASS  multipartFileBody refuses a boundary
+PASS  multipartFileBody refuses a collision
+net_multipart: 46 passed, 0 failed, 0 skipped

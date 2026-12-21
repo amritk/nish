@@ -30105,6 +30105,18 @@ const DECLARED = [
     why: "the case is new with this change and imports nish/net/multipart, which the seed does not ship, so the reference refuses it",
   },
   {
+    program: "tests/link/net_multipart/main.ts",
+    file: "exit",
+    changelog: MULTIPART_BODIES,
+    why: "the case is new with this change and imports `MultipartWriter` from nish/net/multipart, which the seed does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/net_multipart_random/main.ts",
+    file: "exit",
+    changelog: MULTIPART_BODIES,
+    why: "the case is new with this change and imports nish/net/multipart-random, which the seed does not ship, so the reference refuses it",
+  },
+  {
     program: "tests/cases/deny_panics_caller.ts",
     file: "exit",
     changelog: CALLER_CONTRACT,
