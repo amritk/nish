@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 895 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 900 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -595,21 +595,10 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` cannot declare methods (interfaces describe layout only)
+` cannot declare methods (interfaces describe layout only)
 ```
 
-[`nl2048_interface_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2048_interface_method.ts):
-
-```ts
-// NL2048: An interface describes a layout, so a method signature in one has nothing to lay out.
-interface Shape {
-  area(): i32;
-}
-```
-
-```log
-Interface `Shape` cannot declare methods (interfaces describe layout only)
-```
+**Retired**: `cannot declare methods (interfaces describe layout only)`, the refusal WP60 narrowed; an interface method that is not a plain signature is NL2904 now
 
 ## NL2049
 
@@ -4864,8 +4853,8 @@ The message of an error contains:
 
 ```ts
 // NL2330: a method the concrete type has and the constraint does not.
-// `Shape` is an interface, and an interface has fields only, so no method
-// can be called through a `T extends Shape`.
+// `Shape` is an interface that declares no `grow` signature, so `grow` cannot
+// be called through a `T extends Shape` even though `Circle` has it.
 interface Shape {
   area: i32;
 }
@@ -16781,4 +16770,128 @@ The message of an error contains:
 
 ```log
 …: a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one
+```
+
+## NL2904
+
+The message of an error contains:
+
+```log
+…(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters
+```
+
+[`nl2904_interface_method_form.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2904_interface_method_form.ts):
+
+```ts
+// NL2904: An interface method is a plain signature, so a generic or optional one has no form to check against a class's.
+interface Shape {
+  area<T>(of: T): i32;
+}
+```
+
+```log
+Interface `Shape` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters
+```
+
+## NL2905
+
+The message of an error contains:
+
+```log
+… (each method the interface declares must be one of the class's, taking and returning the same types)
+```
+
+[`nl2905_implements_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2905_implements_method.ts):
+
+```ts
+// NL2905: A class that implements an interface defines each method it declares, taking and returning the same types.
+interface Shape {
+  area(): i32;
+}
+export class Square implements Shape {
+  side: i32;
+  constructor(side: i32) {
+    this.side = side;
+  }
+}
+```
+
+```log
+Class `Square` does not implement `Shape`: it lacks method `area(): i32` (each method the interface declares must be one of the class's, taking and returning the same types)
+```
+
+## NL2906
+
+The message of an error contains:
+
+```log
+…` declares methods, and a call through `…
+```
+
+[`nl2906_interface_own_type_argument.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2906_interface_own_type_argument.ts):
+
+```ts
+// NL2906: An interface that declares methods is no type argument for its own constraint, since a call through `T` needs a class.
+interface Shape {
+  area(): i32;
+}
+class Holder<T extends Shape> {
+  item: T;
+  constructor(item: T) {
+    this.item = item;
+  }
+}
+export const run = (h: Holder<Shape>): i32 => h.item.area();
+```
+
+```log
+`Shape` cannot be `T` in `<T extends Shape>`: `Shape` declares methods, and a call through `T` runs a class's method, so `T` is a class that declares `implements Shape`
+```
+
+## NL2907
+
+The message of an error contains:
+
+```log
+…`, which names no class: write `<T extends …
+```
+
+[`nl2907_interface_method_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2907_interface_method_call.ts):
+
+```ts
+// NL2907: A method called on a plain interface value names no class to run; call it through `<T extends I>`.
+interface Shape {
+  area(): i32;
+}
+export const run = (s: Shape): i32 => s.area();
+```
+
+```log
+`area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time
+```
+
+## NL2908
+
+The message of an error contains:
+
+```log
+…` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write …
+```
+
+[`nl2908_interface_literal.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2908_interface_literal.ts):
+
+```ts
+// NL2908: An object literal typed as an interface that declares methods would have none of them under Node.
+interface Shape {
+  sides: i32;
+  area(): i32;
+}
+export const main = (): i32 => {
+  const s: Shape = { sides: 4 };
+  return s.sides;
+};
+```
+
+```log
+`Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape`
 ```

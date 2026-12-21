@@ -769,6 +769,107 @@ attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end gen-constraint -->
 
+An interface may also declare a method signature, and a `T extends Shape`
+body calls it through `T`. The call is lowered like a field read: `doubled` is
+instantiated at `Square`, and `doubled$$Square` calls `@Square.area` directly,
+with no vtable and no indirect call. `%struct.Shape` is still declared, empty,
+and nothing uses it. The signature is a checker rule only: `implements Shape`
+checks that `Square` has `area(): i32`, and nothing about it reaches the IR.
+
+<!-- cookbook:begin iface-method-sig -->
+```ts
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+
+  constructor(side: i32) {
+    this.side = side
+  }
+
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const doubled = <T extends Shape>(s: T): i32 => s.area() * 2
+
+export const test = (): i32 => doubled(new Square(3))
+```
+
+```llvm
+%struct.Shape = type {}
+%struct.Square = type { i32 }
+
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #3
+
+define internal void @Square.constructor(%struct.Square* noundef nonnull noalias align 8 dereferenceable(4) nocapture %this, i32 noundef %side) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  store i32 %side, i32* %0, align 4
+  ret void
+}
+
+define internal noundef i32 @Square.area(%struct.Square* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this) #1 {
+entry:
+  %0 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  %1 = load i32, i32* %0, align 4
+  %2 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  %3 = load i32, i32* %2, align 4
+  %4 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %1, i32 %3)
+  %5 = extractvalue { i32, i1 } %4, 0
+  %6 = extractvalue { i32, i1 } %4, 1
+  br i1 %6, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %5
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 2)
+  unreachable
+}
+
+define noundef i32 @test() #1 {
+entry:
+  %Square.obj = alloca %struct.Square, align 8
+  call void @Square.constructor(%struct.Square* %Square.obj, i32 3)
+  %0 = call i32 @doubled$$Square(%struct.Square* %Square.obj)
+  ret i32 %0
+}
+
+define internal noundef i32 @doubled$$Square(%struct.Square* noundef nonnull readonly align 8 dereferenceable(4) nocapture %s) #1 {
+entry:
+  %0 = call i32 @Square.area(%struct.Square* %s)
+  %1 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %0, i32 2)
+  %2 = extractvalue { i32, i1 } %1, 0
+  %3 = extractvalue { i32, i1 } %1, 1
+  br i1 %3, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %2
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 2)
+  unreachable
+}
+
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end iface-method-sig -->
+
 ### A generic method
 
 A method may declare type parameters of its own, and each (receiver struct,
