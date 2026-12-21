@@ -4403,8 +4403,8 @@ declare module "nish:panic" {
  * rule out. `readCString` and `readStruct` are not: each tests its pointer and
  * panics with `ffi-null` on `NULL`, a site no proof removes, so the scope
  * refuses them. `readCBytes` is an `array-length` site, which a literal count
- * or a guard on it discharges, and `writeCBytes` is no site. The wrapping three are not sites at all: they are defined for
- * every pair.
+ * or a guard on it discharges, and `writeCBytes` is no site. The wrapping
+ * three are not sites at all: they are defined for every pair.
  *
  * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#nishunsafe-unchecked-access-and-defined-wrapping
  */

@@ -79,7 +79,8 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 
 **[`nish:unsafe`](../nish-unsafe.md)** exports `uncheckedGet`,
 `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`,
-`readCString`, `readStruct`, `cErrno`. They are **reached only through the import**
+`readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno`. They are
+**reached only through the import**
 ([`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)).
 
 **[`nish:async`](../nish-async.md)** exports `spawn`, `awaitAll`,
@@ -624,11 +625,12 @@ never `readonly` ([wp7-runtime.md](https://github.com/amritk/nish/blob/main/docs
 Two things the language otherwise never does are each a decision about one
 site: reading or writing an element without the bounds check, and letting a
 signed `+ - *` wrap. `nish:unsafe` holds the five functions that make them,
-two, `readCString` and `readStruct`, that read a C string or a C struct
-through a pointer nothing proves, and an eighth, `cErrno`, that reads the
-errno a C call left. A program reaches them only through an import, so every module that
-gives up a check or defines a wrap says so at its top and every site that does
-is a call a reader can find.
+four, `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, that copy
+a C string, a C struct or a run of bytes through a pointer nothing proves, and
+a tenth, `cErrno`, that reads the errno a C call left. A program
+reaches them only through an import, so every module that gives up a check or
+defines a wrap says so at its top and every site that does is a call a reader
+can find.
 
 Reference: [`nish:unsafe`](../nish-unsafe.md).
 
@@ -642,8 +644,10 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
 | `readCString(p: CPtr): string` | a NULL test that panics `ffi-null`, then a call to `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses ([`readCString`](declarations.md#readcstring-a-string-out-of-a-buffer-c-owns)) | read; allocates; may panic | `ffi_owned_string`, `panics_ffi_read_cstring_null`; `reject_unsafe_read_cstring`, `reject_ffi_owned_string_arena` |
 | `readStruct(p: CPtr): T` | a NULL test that panics `ffi-null`, then `nish_alloc_struct` of the layout's size and one `llvm.memcpy` into it, `T` the `declare class` the context names ([`readStruct`](declarations.md#readstruct-a-struct-out-of-memory-c-owns)) | read; allocates; may panic | `ffi_struct_read`, `panics_ffi_read_struct_null`; `reject_unsafe_read_struct_context`, `_null`, `_type_args` |
 | `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](declarations.md#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_global` |
+| `readCBytes(p: CPtr, n: i32): u8[]` | the check that `n` is not negative, unless it is proven, then a new `u8[]` of `n` bytes and one `llvm.memcpy` into it ([`readCBytes`](declarations.md#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)) | read; allocates; may panic | `ffi_bytes`, `panics_ffi_read_c_bytes_count`; `reject_unsafe_c_bytes`, `reject_ffi_bytes_arena`, `reject_ffi_read_c_bytes_deny` |
+| `writeCBytes(p: CPtr, src: readonly u8[]): void` | one `llvm.memmove` of `src.length` bytes to `p`; a statement | write | `ffi_bytes`; `reject_unsafe_c_bytes`, `reject_ffi_write_c_bytes_deny` |
 
-- **The import is required.** The seven are declared as globals in
+- **The import is required.** The ten are declared as globals in
   `runtime/nish.d.ts`, as every `nish:` export is, so `tsc` reads either
   spelling; the compiler refuses the global one with
   `` `uncheckedGet` is a `nish:unsafe` function and is called only through an import of it ``
@@ -680,10 +684,11 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
   `xs[i]`, `xs[i] = v`, `(a + b) | 0`, `(a - b) | 0` and `Math.imul` on an
   `i32`, and `BigInt.asIntN(64, …)` on the BigInt an `i64` is there; a program
   that stays in range prints the same as natively (`unsafe_get_set` and
-  `unsafe_wrapping` are run both ways by `tests/run.js`). `readCString` and
-  `readStruct` have no Node form: a `CPtr` comes only from a `declare function`, which Node cannot
-  call, so a program that reads one is native only, as every FFI program is
-  outside the differential oracle (`docs/wp27-ffi.md` §5).
+  `unsafe_wrapping` are run both ways by `tests/run.js`). `readCString`,
+  `readStruct`, `readCBytes` and `writeCBytes` have no Node form: a `CPtr`
+  comes only from a `declare function`, which Node cannot call, so a program
+  that uses one is native only, as every FFI program is outside the
+  differential oracle (`docs/wp27-ffi.md` §5).
 - **Every import and every call is a recorded fact.** `--emit-checked` prints,
   per module, an `unsafe import <line>:<col> <name> from "nish:unsafe"` line for
   each name imported and an `unsafe call <line>:<col> <name> (node <id>)` line
@@ -699,7 +704,9 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
   its pointer for `NULL`, an `ffi-null` site no proof removes
   (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
   `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
-  refuses a call to either. The
+  refuses a call to either. `readCBytes` is an `array-length` site, which a
+  literal count or a guard on it proves away
+  (`panics_ffi_read_c_bytes_count`), and `writeCBytes` is no site. The
   `wrapping*` three are not sites at all: they are defined for every pair.
 - **To the bounds proof `uncheckedGet` and `uncheckedSet` are the load and
   the store** `xs[i]` and `xs[i] = v` are, less the check: a call moves no
@@ -5933,7 +5940,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |
 | `tty` | every `nish:term` export (`caps_tty`) |
-| `unsafe` | the eight `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the eight `nish:unsafe` exports carries `unsafe` at its call") |
+| `unsafe` | the ten `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the ten `nish:unsafe` exports carries `unsafe` at its call") |
 
 Everything else is none: printing (`console.*`, `write`, `writeError`, `writeBytes`),
 `process.argv`, `process.platform` and `process.arch`, `availableParallelism` and `totalMemory` (`caps_host`), `panic`, `Arena.*` and `arena()`,

@@ -1568,10 +1568,11 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
 }
 
 /**
- * The way to an unchecked `new Array<T>(n)` or `readCBytes(p, n)`. An `i32` length is checked only
- * for being negative (`judgeArrayLength` in `src/analysis/bounds.ts`), so the guard
- * that proves it is `n >= 0`, and a local of a range from 0 is proven as it
- * stands; any other type is checked whatever is known about it.
+ * The way to an unchecked `new Array<T>(n)` or `readCBytes(p, n)`. An `i32`
+ * length is checked only for being negative (`judgeArrayLength` in
+ * `src/analysis/bounds.ts`), so the guard that proves it is `n >= 0`, and a local
+ * of a range from 0 is proven as it stands; any other type, which only
+ * `new Array` takes, is checked whatever is known about it.
  */
 const arrayLengthAdvice = (program: CheckedProgram, table: TypeTable, node: Node): string => {
   const copies = node.kind === NodeKind.Call
@@ -1592,7 +1593,7 @@ const arrayLengthAdvice = (program: CheckedProgram, table: TypeTable, node: Node
   }
   const spelled = type >= 0 ? table.typeName(type) : "this type"
   return (
-    `${spelling} checks a length of type \`${spelled}\` before it allocates, whatever is known about it: convert it to ` +
+    `\`new Array\` checks a length of type \`${spelled}\` before it allocates, whatever is known about it: convert it to ` +
     `an \`i32\` proven non-negative — \`const m = toI32(${n})\` and then \`if (m >= 0)\` — or give it a type ` +
     "that needs no check, `u8` or `u16`, or write it as a literal"
   )

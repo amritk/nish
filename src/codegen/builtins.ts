@@ -29,7 +29,14 @@ import {
   stringifyCallee,
 } from "./strings"
 import { ARRAY_HEADER_BYTES } from "../analysis/attributes"
-import { emitIndex, emitUncheckedElement, loadData, loadLength, newArrayLengthChecked, storeHeaderField } from "./arrays"
+import {
+  emitIndex,
+  emitUncheckedElement,
+  loadData,
+  loadLength,
+  newArrayLengthChecked,
+  storeHeaderField,
+} from "./arrays"
 import { emitStructCopy, structInfoOf } from "./classes"
 import { emitWrapping } from "./ops"
 import { emitCountResult, emitStatusResult, privateAbi } from "./result"
@@ -613,7 +620,12 @@ export const emitFfiNullTest = (emitter: Emitter, ptr: string, message: string):
  * that is never negative. The attribute pass asks it too, so the panic table
  * lists a site exactly where the emitter may write one.
  */
-export const readCBytesChecked = (program: CheckedProgram, table: TypeTable, opts: Options, call: Node): boolean => {
+export const readCBytesChecked = (
+  program: CheckedProgram,
+  table: TypeTable,
+  opts: Options,
+  call: Node
+): boolean => {
   const count = call.children[1].children[1]
   const constant = program.nodeConstants[unwrapParens(count).id]
   return newArrayLengthChecked(count, program.nodeTypes[count.id], constant, opts.numberMode, table)
@@ -644,7 +656,9 @@ const emitReadCBytes = (emitter: Emitter, expr: Node): string => {
     fn.placeBlock(okBlock)
   }
   emitter.declareType(ARRAY_TYPE)
-  const header = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${ARRAY_HEADER_BYTES})`)
+  const header = fn.emitValue(
+    `call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${ARRAY_HEADER_BYTES})`
+  )
   const array = fn.emitValue(`bitcast i8* ${header} to ${ARRAY_STRUCT}*`)
   const data = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${count})`)
   storeHeaderField(emitter, array, 0, count, "i64")

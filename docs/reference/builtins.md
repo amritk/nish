@@ -342,6 +342,12 @@ The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte, a b
 
 </scalar-card>
 
+<scalar-card title="read​CBytes" icon="phosphor/regular/function" href="#readcbytes">
+
+The `n` bytes at `p`, copied into a new `u8[]` of the program's own: undefined behaviour unless `n` readable bytes are there, since nothing proves the pointer or the count.
+
+</scalar-card>
+
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's own: undefined behaviour unless `p` is a live C string, since nothing proves the bytes end (a dangling or freed pointer, or a buffer with no `NUL`).
@@ -693,6 +699,12 @@ Wait for stdin to be readable, or `timeoutMs` milliseconds to pass: the frame cl
 <scalar-card title="write​Bytes" icon="phosphor/regular/function" href="#writebytes">
 
 `bytes[off .. off + len)` to stdout, every byte as it is, with no conversion — the one way to send bytes that are not text, a byte of 0x80 or above or a zero byte included.
+
+</scalar-card>
+
+<scalar-card title="write​CBytes" icon="phosphor/regular/function" href="#writecbytes">
+
+Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless `src.length` writable bytes are there, since nothing proves the pointer or its size.
 
 </scalar-card>
 
@@ -2780,6 +2792,52 @@ the file to read.
 <scalar-field name="returns" type="Result&lt;u8[], i32&gt;">
 
 `Ok` of its bytes, or `Err` of a positive errno.
+
+</scalar-field>
+
+### readCBytes
+
+The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
+undefined behaviour unless `n` readable bytes are there, since nothing
+proves the pointer or the count. It is for the bytes C hands back as a
+pointer and a length, which no `NUL` ends; a C string is `readCString`'s.
+
+`n` is an `i32`, the type of an array's length, and is checked as `new
+Array`'s is: a negative count panics with `array-length` (`array length out
+of range`, exit 1), and a literal, or a count under a guard (`if (n >= 0)`),
+is proved and has no check. That is its only panic. A `u64` count from C is
+narrowed with `toI32` first, which keeps the low 32 bits, so compare it with
+the most the program expects before that.
+
+`p` is not tested for `NULL`, as `readCString` tests its own: C pairs a
+`NULL` with a count of 0, which copies nothing and answers an empty array. A
+`NULL` with any other count is undefined behaviour. An unnarrowed `CPtr |
+null` is refused, so `if (p !== null)` comes first.
+
+The copy is the calling function's allocation, and C's buffer is not held
+past the call, so `free(p)` straight after it is safe. It has no Node form,
+as a `CPtr` comes only from a `declare function`, which Node cannot call.
+Capability: unsafe.
+
+```ts
+const readCBytes: (p: CPtr, n: i32) => u8[]
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+the address a `declare function` handed back.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+how many bytes to copy; a negative count panics.
+
+</scalar-field>
+
+<scalar-field name="returns" type="u8[]">
+
+a new array of the `n` bytes.
 
 </scalar-field>
 
@@ -5104,6 +5162,35 @@ how many bytes; `0 <= len` and `off + len <= bytes.length`.
 
 </scalar-field>
 
+### writeCBytes
+
+Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
+`src.length` writable bytes are there, since nothing proves the pointer or
+its size. The array brings the count, so the call has no panic; an empty
+array writes nothing.
+
+It only reads `src`, so a `readonly u8[]` is taken as it is, and `p` may
+point into `src` itself: the copy is made as if through a buffer in between.
+An unnarrowed `CPtr | null` is refused, so `if (p !== null)` comes first. It
+is a statement, with no value. It has no Node form, as a `CPtr` comes only
+from a `declare function`, which Node cannot call. Capability: unsafe.
+
+```ts
+const writeCBytes: (p: CPtr, src: readonly u8[]) => void
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+the address to write at, from a `declare function`.
+
+</scalar-field>
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+the bytes to write.
+
+</scalar-field>
+
 ### writeError
 
 `s` to stderr, likewise: no trailing newline, no conversion, statement
@@ -5375,7 +5462,8 @@ function` signature or on a local bound to one ``). There is no arithmetic
 (`p + 1`), no index (`` Cannot index a value of type CPtr ``), no dereference
 and no member. A `CPtr | null` reaches C only as the literal `null` or a
 pointer narrowed with `!== null` (NL2539). `readCString` from `nish:unsafe`
-copies the string at one.
+copies the string at one, `readCBytes` the bytes, and `writeCBytes` writes
+to one.
 
 An empty interface with a private brand rather than `unknown` or a type
 alias: `tsc` has to refuse the arithmetic and the dereference `nish` refuses,

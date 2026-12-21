@@ -17720,6 +17720,242 @@ attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end decl-ffi-owned-string -->
 
+### `readCBytes` and `writeCBytes`: bytes copied out of and into C memory
+
+`writeCBytes(p, src)` is the array's data pointer and length, then one
+`llvm.memmove` to `p`: `p` may point into `src`, so the copy has to be right
+when the two overlap. `readCBytes(p, n)` allocates a `u8[]` of `n` and fills it
+with one `llvm.memcpy`, which nothing can overlap, since the array is new.
+Neither adds a runtime function and neither tests `p` for `NULL` (WP99 S3).
+
+The count is checked as `new Array<u8>(n)`'s length is: a branch to
+`nish_panic` on a negative one, which the bounds walk drops where it knows
+`n >= 0`. Both calls below are proven, one by the guard and one by the literal,
+so neither has the check (`tests/cases/panics_ffi_read_c_bytes_count` shows the
+checked form, `tests/cases/ffi_bytes` the round trip through C).
+
+<!-- cookbook:begin decl-ffi-bytes -->
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe"
+
+declare function calloc(count: u64, size: u64): CPtr | null
+declare function free(p: CPtr): void
+
+const throughC = (bytes: readonly u8[], n: i32): u8[] => {
+  const p = calloc(16, 1)
+  if (p === null || bytes.length > 16 || n > 16) {
+    return []
+  }
+  writeCBytes(p, bytes)
+  const back = n >= 0 ? readCBytes(p, n) : readCBytes(p, 16)
+  free(p)
+  return back
+}
+
+export const main = (): i32 => (throughC([1, 2, 3], 3).length === 3 ? 0 : 1)
+```
+
+```llvm
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare i8* @calloc(i64, i64)
+declare void @free(i8*)
+declare void @llvm.memmove.p0i8.p0i8.i64(i8* nocapture writeonly, i8* nocapture readonly, i64, i1 immarg)
+declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @throughC(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %bytes, i32 noundef %n) #0 {
+entry:
+  %p.addr = alloca i8*, align 8
+  %back.addr = alloca %struct.nish_array*, align 8
+  %0 = call i8* @calloc(i64 16, i64 1)
+  store i8* %0, i8** %p.addr, align 8
+  %1 = load i8*, i8** %p.addr, align 8
+  %2 = icmp eq i8* %1, null
+  br i1 %2, label %lor.end.1, label %lor.rhs.1
+
+lor.rhs.1:
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
+  %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = trunc i64 %4 to i32
+  %6 = icmp sgt i32 %5, 16
+  br label %lor.end.1
+
+lor.end.1:
+  %7 = phi i1 [ true, %entry ], [ %6, %lor.rhs.1 ]
+  br i1 %7, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %8 = icmp sgt i32 %n, 16
+  br label %lor.end
+
+lor.end:
+  %9 = phi i1 [ true, %lor.end.1 ], [ %8, %lor.rhs ]
+  br i1 %9, label %if.then, label %if.end
+
+if.then:
+  %10 = call i8* @nish_alloc_struct(i64 24)
+  %11 = bitcast i8* %10 to %struct.nish_array*
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
+  store i64 0, i64* %12, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 1
+  store i64 0, i64* %13, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 2
+  store i8* null, i8** %14, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  ret %struct.nish_array* %11
+
+if.end:
+  %15 = load i8*, i8** %p.addr, align 8
+  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
+  %17 = load i64, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 2
+  %19 = load i8*, i8** %18, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  call void @llvm.memmove.p0i8.p0i8.i64(i8* %15, i8* %19, i64 %17, i1 false)
+  %20 = icmp sge i32 %n, 0
+  br i1 %20, label %cond.true, label %cond.false
+
+cond.true:
+  %21 = load i8*, i8** %p.addr, align 8
+  %22 = sext i32 %n to i64
+  %23 = call i8* @nish_alloc_struct(i64 24)
+  %24 = bitcast i8* %23 to %struct.nish_array*
+  %25 = call i8* @nish_alloc_struct(i64 %22)
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 0
+  store i64 %22, i64* %26, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 1
+  store i64 %22, i64* %27, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 2
+  store i8* %25, i8** %28, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %25, i8* %21, i64 %22, i1 false)
+  br label %cond.end
+
+cond.false:
+  %29 = load i8*, i8** %p.addr, align 8
+  %30 = call i8* @nish_alloc_struct(i64 24)
+  %31 = bitcast i8* %30 to %struct.nish_array*
+  %32 = call i8* @nish_alloc_struct(i64 16)
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 0
+  store i64 16, i64* %33, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 1
+  store i64 16, i64* %34, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 2
+  store i8* %32, i8** %35, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %32, i8* %29, i64 16, i1 false)
+  br label %cond.end
+
+cond.end:
+  %36 = phi %struct.nish_array* [ %24, %cond.true ], [ %31, %cond.false ]
+  store %struct.nish_array* %36, %struct.nish_array** %back.addr, align 8
+  %37 = load i8*, i8** %p.addr, align 8
+  call void @free(i8* %37)
+  %38 = load %struct.nish_array*, %struct.nish_array** %back.addr, align 8
+  ret %struct.nish_array* %38
+}
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %arr.data = alloca [3 x i8], align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 3, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 3, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %2 = bitcast [3 x i8]* %arr.data to i8*
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %2, i8** %3, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %4 = bitcast i8* %2 to i8*
+  %5 = getelementptr inbounds i8, i8* %4, i64 0
+  store i8 1, i8* %5, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  %6 = getelementptr inbounds i8, i8* %4, i64 1
+  store i8 2, i8* %6, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  %7 = getelementptr inbounds i8, i8* %4, i64 2
+  store i8 3, i8* %7, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  %8 = call %struct.nish_array* @throughC(%struct.nish_array* %arr.hdr, i32 3)
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 0
+  %10 = load i64, i64* %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %11 = trunc i64 %10 to i32
+  %12 = icmp eq i32 %11, 3
+  br i1 %12, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %13 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %13
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!15, !16, !17, !18, !19}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !7, i64 8}
+!12 = !{!9, !8, i64 16}
+!13 = !{!"element i8", !6, i64 0}
+!14 = !{!13, !13, i64 0}
+!15 = !{i32 8, !"cf-protection-branch", i32 1}
+!16 = !{i32 8, !"cf-protection-return", i32 1}
+!17 = !{i32 8, !"branch-target-enforcement", i32 1}
+!18 = !{i32 8, !"sign-return-address", i32 1}
+!19 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-bytes -->
+
 ### `cErrno`: errno after a foreign call
 
 In a program that names `cErrno` (WP27 S5, `nish:unsafe`), every call to a
