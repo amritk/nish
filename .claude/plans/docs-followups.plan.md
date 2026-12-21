@@ -1,6 +1,6 @@
 ---
 name: Documentation follow-ups
-overview: Open documentation gaps from closed feature runs are the Scalar sidebar and unrouted reference links, overlong pages and paragraphs, a LANGUAGE.md Builtins trim, and four stale lines in security and design notes.
+overview: Open documentation gaps from closed feature runs are overlong paragraphs and pages under the owner's 120-word rule, a LANGUAGE.md Builtins trim with its seven spec inconsistencies, and stale lines in security and design notes. The Scalar sidebar (S1) and the AI.md emit-ts step (S5) have landed.
 priority: 70
 issue: 1876
 stages:
@@ -8,42 +8,41 @@ stages:
     title: DOCS S1 — give the guide a site-wide sidebar and render reference links
     goal: The Scalar preview shows a sidebar with Introduction, Getting started, Language and Using Nish on every page, and a guide link to LANGUAGE.md or another reference document renders rather than downloads.
     verification: node docs/check-links.mjs && npm run lint
-    status: pending
+    status: done
     issue: 591
-    labels: [needs-decision]
     todos:
       - id: s1-decide-nav
-        content: Choose between one top-level group, a header link per section, or a newer Scalar build, after a preview run of each, in scalar.config.json — see DOCS S1 — give the guide a site-wide sidebar
-        status: pending
+        content: Done. The owner decided on 2026-11-23 that the navigation already met the issue on main — see DOCS S1 — give the guide a site-wide sidebar
+        status: done
       - id: s1-decide-links
-        content: Choose between GitHub URLs and new routes for links to unrouted Markdown, and change docs/check-links.mjs in the same PR if it enforces the rule — see DOCS S1 — give the guide a site-wide sidebar
-        status: pending
+        content: Done. LANGUAGE.md and INSTALL.md are routed, other unrouted targets are GitHub URLs, and docs/check-links.mjs enforces it; #591 closed 2026-12-06 — see DOCS S1 — give the guide a site-wide sidebar
+        status: done
   - id: s2-long-pages
-    title: DOCS S2 — settle the 120-word paragraph rule and split the long reference pages
-    goal: The paragraph limit is a stated rule with a check or an explicit non-rule, and the named long pages and over-long reference paragraphs are split or exempted.
-    verification: node scripts/gen-reference.mjs --check && node docs/check-links.mjs && npm run lint
+    title: DOCS S2 — apply the 120-word paragraph rule as a CI check and split the long reference pages
+    goal: A lint check fails on any paragraph or list item over 120 words in guide pages, generated reference pages and hand-written reference pages, every current breach is rewritten, and the long single pages are split as the decision below says.
+    verification: node scripts/gen-reference.mjs --check && node docs/check-links.mjs && npm run lint && npm run lint:dead
     status: pending
     issue: 1296
     labels: [needs-decision]
     todos:
-      - id: s2-decide-rule
-        content: Decide whether the 120-word limit binds hand-written reference pages and list items, and whether a check goes in CI, recording it in docs/README.md — see DOCS S2 — settle the 120-word paragraph rule
+      - id: s2-rule-check
+        content: Write the owner's 2026-11-23 rule into docs/README.md and add a check to npm run lint that counts each paragraph and each list item (the bullet line plus its continuation lines, nested items counted apart) in docs/guide/, docs/reference/ and the hand-written reference pages, with a self-test that a 121-word paragraph and a 121-word list item fail and a 120-word one passes — see DOCS S2 — apply the 120-word paragraph rule
         status: pending
       - id: s2-split-reference
-        content: Break the over-long paragraphs in std/README.md, docs/INSTALL.md, docs/RUN_UNDER_NODE.md and the generated sections of bench/run.mjs, and add the missing x:begin and x:end markers for "Scheduling a divided region" — see DOCS S2 — settle the 120-word paragraph rule
+        content: Rewrite the over-long paragraphs the check finds, starting with std/README.md, docs/INSTALL.md, docs/RUN_UNDER_NODE.md and the generated sections of bench/run.mjs, and add the missing x:begin and x:end markers for "Scheduling a divided region" (docs/BENCHMARKS.md:271) — see DOCS S2 — apply the 120-word paragraph rule
         status: pending
       - id: s2-split-pages
-        content: Split the long single pages (generated builtins reference, std/README.md, the standard-library guide page, docs/security/tls.md) in scripts/gen-reference.mjs and scalar.config.json if the decision says so — see DOCS S2 — settle the 120-word paragraph rule
+        content: Split the long single pages (generated builtins reference, std/README.md, the standard-library guide page, docs/security/tls.md) in scripts/gen-reference.mjs and scalar.config.json as the page-split decision says — see DOCS S2 — apply the 120-word paragraph rule
         status: pending
       - id: s2-list-items
-        content: Split the http-client.md list items over 120 words (124, 185 and 122) if the rule covers list items — see DOCS S2 — settle the 120-word paragraph rule
+        content: Split the http-client.md list items over 120 words (124, 185 and 122 as #1463 counted them), which the rule now binds — see DOCS S2 — apply the 120-word paragraph rule
         status: pending
       - id: s2-wrong-facts
-        content: Fix the stale line citations in docs/security/crypto-x509.md, json.md and yaml.md and the empty Unreleased section of CHANGELOG.md noted on the issue — see DOCS S2 — settle the 120-word paragraph rule
+        content: Fix the stale line citations in docs/security/crypto-x509.md (x509.ts:753, pemToDer is at 1354), json.md and yaml.md, each checked against main first — see DOCS S2 — apply the 120-word paragraph rule
         status: pending
   - id: s3-trim-builtins
     title: DOCS S3 — trim LANGUAGE.md Builtins to its rules and settle the spec inconsistencies
-    goal: The 12 named LANGUAGE.md Builtins subsections keep every rule and drop the reference text the JSDoc now carries, with links to the generated reference, and the seven spec inconsistencies are resolved.
+    goal: The 12 named LANGUAGE.md Builtins subsections keep every rule and drop the reference text the JSDoc now carries, with links to the generated reference, and each of the seven spec inconsistencies reads as src/ enforces it.
     verification: node scripts/gen-reference.mjs --check && node docs/check-links.mjs && node tests/run.js docs && npm run lint
     status: pending
     issue: 1252
@@ -55,7 +54,7 @@ stages:
         content: Trim the 12 subsections of docs/LANGUAGE.md under Builtins to rules only, keep headings, and point links at the generated reference pages — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
         status: pending
       - id: s3-inconsistencies
-        content: Resolve the seven spec inconsistencies listed on the issue (Math.random effect, never returns, spawnWithFds row, setCpuAffinity, toI32 row, the older using passage, the NET_ constants row) in docs/LANGUAGE.md — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
+        content: Make each of the seven inconsistencies (Math.random effect, never returns, spawnWithFds row, setCpuAffinity, toI32 row, the older using passage, the NET_ constants row) say what src/ enforces, citing the src/ line in the PR body; where src/ itself disagrees with itself, stop and open a decision block for that item — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
         status: pending
       - id: s3-regen
         content: Regenerate docs/reference with node scripts/gen-reference.mjs and check anchors still resolve — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
@@ -63,68 +62,75 @@ stages:
   - id: s4-stale-lines
     title: DOCS S4 — fix the stale lines the issue sweep missed
     goal: Each stale line named on the acceptance issue is corrected against what main now holds.
-    verification: node docs/check-links.mjs && node scripts/gen-reference.mjs --check && npm run lint
+    verification: node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && npm run lint
     status: pending
     issue: 1837
     todos:
       - id: s4-wp39
-        content: Replace the claim that no figures are in BENCHMARKS.md in the G8 row of docs/wp39-http-server.md, which BENCHMARKS.md now answers — see DOCS S4 — fix the stale lines the issue sweep missed
+        content: Replace the claim that no figures are in BENCHMARKS.md in the G8 row of docs/wp39-http-server.md (line 242), linking the BENCHMARKS.md section that now answers it — see DOCS S4 — fix the stale lines the issue sweep missed
         status: pending
       - id: s4-p384-list
-        content: Check the nish/crypto module list in docs/LANGUAGE.md names p384 (it appears to now, near line 2998) and close that item if so — see DOCS S4 — fix the stale lines the issue sweep missed
-        status: pending
+        content: Done on main. The nish/crypto module list in docs/LANGUAGE.md (near line 3299) names p384 — see DOCS S4 — fix the stale lines the issue sweep missed
+        status: done
       - id: s4-x509
-        content: Update the "planned as nish/crypto/pki" lines in docs/security/crypto-x509.md (X509-5 row and near line 243) to say the module exists — see DOCS S4 — fix the stale lines the issue sweep missed
+        content: Update the "planned as nish/crypto/pki" text in docs/security/crypto-x509.md (the X509-5 row, line 173, and line 265) to say std/crypto/pki.ts exists — see DOCS S4 — fix the stale lines the issue sweep missed
         status: pending
       - id: s4-regex-fuzz
-        content: Fix docs/security/regex.md line 105 to say the regex fuzz target exists and add a Fuzzed line, reading the regex job of each fuzz.yml run first because it failed in all four runs since 2026-10-30 — see DOCS S4 — fix the stale lines the issue sweep missed
+        content: Fix docs/security/regex.md line 115 to say tests/fuzz/targets/regex.ts exists, and add a Fuzzed line only for a fuzz.yml run whose regex job succeeded (48924976867 did; 50436829392, 47472758347, 46102417150 and 44860632868 failed), naming the run — see DOCS S4 — fix the stale lines the issue sweep missed
         status: pending
   - id: s5-emit-ts-node
     title: DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
     goal: Following docs/AI.md's --emit-ts check with a compiler from install.sh runs the emitted program under Node instead of failing with ERR_MODULE_NOT_FOUND.
     verification: node docs/check-links.mjs && npm run lint
-    status: pending
+    status: done
     issue: 2000
     todos:
       - id: s5-ai-md-step
-        content: Add the step that makes the nish package resolvable from out/ to the emit-ts block in docs/AI.md, matching docs/guide/using-nish/to-typescript.md — see DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
-        status: pending
+        content: Done in #2636 (merged 2026-12-02). docs/AI.md (lines 112 to 126) runs npm install --no-save nish@ the compiler's version and explains ERR_MODULE_NOT_FOUND — see DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
+        status: done
       - id: s5-try-it
-        content: Run the AI.md commands as written against an install.sh compiler and record in the PR body that node out/entry.ts runs — see DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
-        status: pending
+        content: Done in #2636 — see DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
+        status: done
 ---
 
 # Documentation follow-ups
 
 ## Context
-No roadmap page. These are the open documentation issues left by closed feature runs. The `<<` negative test that #1837 lists is done by CI plan stage "CI S6 — pin the refusal of shift and bitwise operators in a constant table" (issue 1640), not here.
+No roadmap page. These are the open documentation issues left by closed feature runs. The `<<` negative test that #1837 listed is no longer needed: #2911 removed the refusal of shifts in a constant table, shifts now fold (pinned by `tests/cases/const_bitwise` and `tests/cases/const_table_narrow_shift`), and #1640 closed on that basis.
 
 ## DOCS S1 — give the guide a site-wide sidebar and render reference links
-#591 items 1 and 2 (item 3 is met on main per the issue's comment). Under `@scalar/cli` 2.10.0 each top-level group shows only its own children, `/` has no sidebar, and a link to unrouted Markdown (`LANGUAGE.md`, `INSTALL.md`, `CHANGELOG.md`, `nish.d.ts`, about 8 targets) becomes an `application/octet-stream` download. Each option needs a preview run.
-Likely files: `scalar.config.json`, `docs/README.md` "Writing a guide page", `docs/check-links.mjs`.
+Done. #591 closed on 2026-12-06. The owner decided on 2026-11-23 that the navigation already met the issue on main; `LANGUAGE.md` and `INSTALL.md` are routed, other unrouted Markdown targets are linked as GitHub URLs, and `docs/check-links.mjs` enforces that.
 
-### Decision needed
-Navigation: one top-level group, a header link per section, or a newer Scalar build. Links: GitHub URLs or routes for the targets. The issue recommends neither.
+## DOCS S2 — apply the 120-word paragraph rule as a CI check and split the long reference pages
+#1296 after #1434 (which split the p256 and p384 docs and compiled the modules examples). Also #1463's criterion 2 (three http-client list items at 124, 185 and 122 words, a count the lead disputed); that issue is owned by the SWEEP plan, whose stage leaves the list-item split to this one.
 
-## DOCS S2 — settle the 120-word paragraph rule and split the long reference pages
-#1296 after #1434 (which split the p256 and p384 docs and compiled the modules examples). Also #1463's criterion 2 (three http-client list items at 124, 185 and 122 words, a count the lead disputed); that issue is owned by the SWEEP plan, whose stage leaves the list-item split to this one. Still open per the comment: whether the 120-word limit becomes a CI rule, the long reference and guide pages (`/reference/library/builtins` about 95,000px, `std/README.md` 68k, `standard-library.md` 64k, `docs/security/tls.md` 60k) and the wrong-fact items. `docs/guide/getting-started/installation.md` no longer shows 0.20.0 on main. Check each wrong-fact line against main before editing it.
-Likely files: `docs/README.md`, `bench/run.mjs`, `scripts/gen-reference.mjs`, `scalar.config.json`.
+**Decided** (owner, 2026-11-23, on #1296): the 120-word limit binds guide pages, generated pages, hand-written reference pages and list items, and becomes a CI check; the over-long paragraphs in `std/README.md`, `INSTALL.md` and the bench docs are rewritten to meet it. The check counts a list item as its bullet line plus its continuation lines, with nested items counted apart, so the #1463 dispute has one answer. The check's self-test must fail on a 121-word paragraph and on a 121-word list item; a check that passes both is not done.
 
-### Decision needed
-Does the 120-word rule bind hand-written Reference pages and list items, and is it a CI check? The issue asks and recommends nothing.
+The wrong-fact items, checked on main: `crypto-x509.md` cites `x509.ts:753` for `pemToDer`, now at line 1354; the `json.md` and `yaml.md` citations are still off. The issue's "empty `## [Unreleased]`" in `CHANGELOG.md` is not a fault: `scripts/changelog-gen.mjs` splices new entries under that heading and exits 1 without it, so it stays. `docs/guide/getting-started/installation.md` no longer shows 0.20.0. "Scheduling a divided region" is `docs/BENCHMARKS.md:271` and still has no begin and end markers.
+
+Pins this stage moves: `docs/reference/` and its routes in `scalar.config.json` (regenerate with `node scripts/gen-reference.mjs`), and every anchor into a heading that a split renames (`node docs/check-links.mjs`).
+Likely files: `docs/README.md`, a new `scripts/` check wired into `npm run lint`, `bench/run.mjs`, `scripts/gen-reference.mjs`, `scalar.config.json`.
+
+### Decision needed — splitting the long single pages
+The owner's decision covers paragraphs, not page length. The long pages are the generated `/reference/library/builtins` (about 95,000px), `std/README.md` (68k), `standard-library.md` (64k) and `docs/security/tls.md` (60k).
+
+1. **(Recommended)** Split each into one page per top-level section, with a route per page in `scalar.config.json`, and have `scripts/gen-reference.mjs --check` fail on a generated page over a stated size, so a page cannot grow back.
+2. Keep each as one page and add an in-page table of contents, with no size check.
+3. Leave the pages as they are.
+
+If this is skipped, the stage takes option 1.
 
 ## DOCS S3 — trim LANGUAGE.md Builtins to its rules and settle the spec inconsistencies
 #1252: the reference material moved into JSDoc in #1245 and `scripts/gen-reference.mjs` now exists (the generator the issue waited for). Trim 12 subsections: console, Math, Numeric conversions, process, Arrays and strings as receivers, Bulk writes, Readonly arrays, Typed-array names have no `push` or `pop`, Arena, `Map` and `Set`, Typed JSON, Capabilities. Keep every rule, diagnostic, panic and the Capabilities table. Grep before cutting. The seven inconsistencies are listed in #1245's "Disagreements resolved".
+
+Checked on main: all 12 subsections are still there, and the inconsistencies are still present, for example `Math.random`'s effect is `write` in the Math table and `entropy` in the Capabilities table, `panic` and `process.exit` are typed `void`, and the `process.spawn` capability row does not name `spawnWithFds`. The code that decides capabilities is now `src/capabilities/capabilities.ts` (`Math.random` at about line 401, `spawnWithFds` at 370 and 433, `setCpuAffinity` at 377). Each inconsistency is settled by what `src/` enforces, not by choosing the nicer wording; only an item where `src/` disagrees with itself needs the owner.
 Likely files: `docs/LANGUAGE.md`, `docs/reference/`, `tests/run.js`.
 
 ## DOCS S4 — fix the stale lines the issue sweep missed
-#1837 criterion 6 and 9. On main now: `docs/wp39-http-server.md` still says "no figures are in BENCHMARKS.md yet"; `docs/security/crypto-x509.md` still says "planned as `nish/crypto/pki`" at two places; `docs/security/regex.md:105` still says "No fuzz target is in tree" although `tests/fuzz/targets/regex.ts` exists; `docs/LANGUAGE.md` now names `p384` in its module list, so that item may already be done. The criterion 3 item (the `<<` test) is the CI plan's S6.
-Likely files: `docs/wp39-http-server.md`, `docs/security/crypto-x509.md`, `docs/security/regex.md`.
+#1837 criteria 6 and 9. On main now: `docs/wp39-http-server.md:242` still says "no figures are in BENCHMARKS.md yet"; `docs/security/crypto-x509.md` still says "planned as `nish/crypto/pki`" in the X509-5 row (line 173) and at line 265, though `std/crypto/pki.ts` exists; `docs/security/regex.md:115` still says "No fuzz target is in tree" although `tests/fuzz/targets/regex.ts` exists. `docs/LANGUAGE.md` names `p384` in its `nish/crypto` module list (near line 3299), so that item is done.
+
+The regex fuzz job in `fuzz.yml`: of the last five scheduled runs, 48924976867 (2026-12-12) succeeded and 50436829392 (2026-12-19), 47472758347, 46102417150 and 44860632868 failed, the newest at its apt download step. A Fuzzed line names only a run that succeeded, and says what that run covered, per `CLAUDE.md`'s rule that a record states only what its recorded run does.
+Likely files: `docs/wp39-http-server.md`, `docs/security/crypto-x509.md`, `docs/security/regex.md`, `docs/security/README.md` (its regex row, if a count moves).
 
 ## DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
-
-Issue #2000. `docs/AI.md` gives `nish program.ts --emit-ts out/` then `node out/entry.ts`. With a compiler from `install.sh`, the second command fails for any program (`ERR_MODULE_NOT_FOUND: Cannot find package 'nish'`), because the emitted files import `nish/runtime` and `nish/runtime/node`, and the install tree has `runtime/core.mjs` and `runtime/node.mjs` but no `package.json`. The user guide's [to-typescript page](../../docs/guide/using-nish/to-typescript.md) says Node has to find the `nish` package from `out/`; AI.md, the page agents read first, does not.
-
-This stage takes the issue's first fix: AI.md gets the missing step (for example `npm install nish@<the compiler's version>` in or above `out/`, or a link to the guide's paragraph), and the PR shows the commands working as written. The issue's second fix, shipping a `package.json` with the runtime `exports` in the release tree so a `node_modules/nish` link to the install works offline, changes the release packaging. It is a separate stage if the owner wants it, not part of this one.
-
-Likely files: `docs/AI.md`, possibly `docs/guide/using-nish/to-typescript.md`.
+Done in #2636 (merged 2026-12-02), which closed #2000. `docs/AI.md` lines 112 to 126 now run `npm install --no-save nish@"$(nish --version | cut -d' ' -f2)"` before `node out/entry.ts` and explain the `ERR_MODULE_NOT_FOUND` it prevents. The issue's second fix, a `package.json` in the release tree, was not part of this stage.

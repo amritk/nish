@@ -220,12 +220,12 @@ const structsHoldingRanges = (compilation: Compilation): StringSet => {
     grew = false
     for (const unit of compilation.modules) {
       for (const info of unit.checker.program.structList) {
-        if (ranged.has(info.name)) {
+        if (ranged.has(info.symbol)) {
           continue
         }
         for (const field of info.fields) {
           if (holdsRange(table, field.type, ranged)) {
-            ranged.add(info.name)
+            ranged.add(info.symbol)
             grew = true
             break
           }
@@ -249,7 +249,7 @@ const holdsRange = (table: TypeTable, t: i32, ranged: StringSet): boolean => {
     case K_RESULT:
       return holdsRange(table, table.okOf(t), ranged) || holdsRange(table, table.errOf(t), ranged)
     case K_STRUCT:
-      return ranged.has(table.nameOf(t))
+      return ranged.has(table.symbolOf(t))
     default:
       return false
   }
@@ -392,12 +392,12 @@ export const structsHoldingVectors = (compilation: Compilation): StringSet => {
     grew = false
     for (const unit of compilation.modules) {
       for (const info of unit.checker.program.structList) {
-        if (held.has(info.name)) {
+        if (held.has(info.symbol)) {
           continue
         }
         for (const field of info.fields) {
           if (holdsVector(table, field.type, held)) {
-            held.add(info.name)
+            held.add(info.symbol)
             grew = true
             break
           }
@@ -421,7 +421,7 @@ export const structsHoldingLayouts = (compilation: Compilation): StringSet => {
   for (const unit of compilation.modules) {
     for (const info of unit.checker.program.structList) {
       if (info.layout) {
-        held.add(info.name)
+        held.add(info.symbol)
       }
     }
   }
@@ -430,12 +430,12 @@ export const structsHoldingLayouts = (compilation: Compilation): StringSet => {
     grew = false
     for (const unit of compilation.modules) {
       for (const info of unit.checker.program.structList) {
-        if (held.has(info.name)) {
+        if (held.has(info.symbol)) {
           continue
         }
         for (const field of info.fields) {
           if (holdsRecordIn(table, field.type, held)) {
-            held.add(info.name)
+            held.add(info.symbol)
             grew = true
             break
           }
@@ -456,7 +456,7 @@ const holdsRecordIn = (table: TypeTable, t: i32, held: StringSet): boolean => {
     case K_RESULT:
       return holdsRecordIn(table, table.okOf(t), held) || holdsRecordIn(table, table.errOf(t), held)
     case K_STRUCT:
-      return held.has(table.nameOf(t))
+      return held.has(table.symbolOf(t))
     default:
       return false
   }
@@ -480,7 +480,7 @@ export const holdsVector = (table: TypeTable, t: i32, held: StringSet): boolean 
     case K_RESULT:
       return holdsVector(table, table.okOf(t), held) || holdsVector(table, table.errOf(t), held)
     case K_STRUCT:
-      return held.has(table.nameOf(t))
+      return held.has(table.symbolOf(t))
     default:
       return false
   }
@@ -543,7 +543,7 @@ export const cType = (table: TypeTable, t: i32, position: i32, written: boolean)
       // A class or interface value is a pointer to its `struct` (declared in the
       // header with the flattened fields, WP2); a `T | null` is the same
       // pointer, possibly NULL.
-      return `struct ${cStructName(table.nameOf(t))} *`
+      return `struct ${cStructName(table.symbolOf(t))} *`
     case K_NULLABLE:
       return cType(table, table.refOf(t), position, false)
     // WP17: a `Result` small enough to pack travels *by value* — in either

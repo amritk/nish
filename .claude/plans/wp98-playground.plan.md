@@ -9,63 +9,63 @@ stages:
     title: WP98 S0 — the browser compiler reads the standard library
     goal: nish.wasm in a page compiles a program that imports std/ modules, with its IR byte-identical to the native compiler's.
     verification: node tests/run.js web && npm run lint
-    status: pending
+    status: completed
     issue: 2817
     todos:
       - id: s0-land
-        content: Land commit 4c4814a1 (web/modules.mjs and its web checks) in its own PR — see WP98 S0
-        status: pending
+        content: Land web/modules.mjs and its web checks (landed with #3398) — see WP98 S0
+        status: completed
   - id: s1-toolchain-spike
     title: WP98 S1 — LLVM in the browser, measured (YoWASP clang and wasm-ld on Nish's wasm32 IR)
     goal: The playground's two build commands run under YoWASP in Node on Nish's wasm32 IR, with download size, time per build and the IR's acceptance recorded, confirming YoWASP for v1 (decided) or naming what blocks it.
     verification: The measurements and the choice are recorded in the WP98 section of docs/wp98-playground.md, and npm run lint and node docs/check-links.mjs pass
-    status: pending
+    status: completed
     issue: 2783
     todos:
       - id: s1-yowasp-run
         content: Run clang -c and wasm-ld from the YoWASP clang package in Node on three corpus programs' wasm32 IR, and compare each linked module's output with build/nish --profile wasi — see WP98 S1
-        status: pending
+        status: completed
       - id: s1-record
         content: Record the download size, cold and warm time per build and any IR the newer LLVM refuses in docs/wp98-playground.md, and settle the toolchain — see WP98 S1
-        status: pending
+        status: completed
   - id: s2-pipeline
     title: WP98 S2 — the playground's build in Node, from source to a running wasm32 program, held to nish --profile wasi
     goal: playground/ builds its assets and runs source to IR to object to linked module to output in Node, and a tests/run.js section holds that output to build/nish --profile wasi on a corpus sample.
     verification: node tests/run.js playground && node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead
-    status: pending
+    status: completed
     issue: 2784
     todos:
       - id: s2-assets
         content: Add playground/build.mjs that writes playground/dist with nish.wasm, std/, the wasm32 runtime objects and the wasi-libc pieces the link needs — see WP98 S2
-        status: pending
+        status: completed
       - id: s2-pipeline-mjs
         content: Add playground/pipeline.mjs that runs check, IR, clang -c, wasm-ld and the program under web/wasi.mjs with the driver's own flags — see WP98 S2
-        status: pending
+        status: completed
       - id: s2-parity-check
         content: Add the playground section to tests/run.js that compares pipeline.mjs with build/nish --profile wasi on a corpus sample and on every playground example — see WP98 S2
-        status: pending
+        status: completed
   - id: s3-page
     title: WP98 S3 — the playground page (editor, terminal, Run and Stop, diagnostics, examples, share)
     goal: playground/index.html edits, builds and runs a program in a worker, with diagnostics in the editor, stdin, a Stop that ends an endless loop, examples and share links, held by a Chromium check.
     verification: node tests/run.js playground (its Chromium checks included) && npm run lint && npm run lint:dead
-    status: pending
+    status: completed
     issue: 2785
     todos:
       - id: s3-shell
         content: Build the page shell with CodeMirror 6 and xterm.js and a lazy toolchain load with progress — see WP98 S3
-        status: pending
+        status: completed
       - id: s3-run-worker
         content: Run each build in a worker with Run, Stop, stdin over SharedArrayBuffer and the exit status in the terminal — see WP98 S3
-        status: pending
+        status: completed
       - id: s3-diagnostics
         content: Show the compiler's diagnostics as editor marks and clickable terminal lines — see WP98 S3
-        status: pending
+        status: completed
       - id: s3-examples-share
         content: Add the examples menu from playground/examples and share links in the URL hash that never run on load — see WP98 S3
-        status: pending
+        status: completed
       - id: s3-chromium-check
         content: Add the Chromium checks to the playground section of tests/run.js for hello, a diagnostic, stdin and Stop — see WP98 S3
-        status: pending
+        status: completed
   - id: s4-deploy
     title: WP98 S4 — playground.nishlang.com on Cloudflare Pages, deployed from each release
     goal: Each release deploys playground/dist to Cloudflare Pages at playground.nishlang.com with COOP and COEP headers, and every PR that touches its inputs builds it.
@@ -106,11 +106,11 @@ stages:
     issue: 2788
     todos:
       - id: s6-build-script
-        content: Add a reproducible script that builds clang's code generator and wasm-ld for wasm32-wasi with only the WebAssembly target, pinned to one LLVM release, and record its sizes — see WP98 S6
+        content: Add a reproducible script that builds clang's code generator and wasm-ld for wasm32-wasip1 with only the WebAssembly target, pinned to one LLVM release, and record its sizes — the script landed in #3447 (playground/llvm/build.sh, llvmorg-22.1.0); the sizes wait for the owner's first run of the playground-llvm workflow, and playground/llvm/README.md says "Unmeasured" until then — see WP98 S6
         status: pending
       - id: s6-ci-artifact
-        content: Build it in a manually run workflow that uploads the result as an artifact, so no session builds LLVM — see WP98 S6
-        status: pending
+        content: Build it in a manually run workflow that uploads the result as an artifact, so no session builds LLVM (.github/workflows/playground-llvm.yml, #3447) — see WP98 S6
+        status: completed
       - id: s6-swap
         content: Swap it into playground/build.mjs once S2 and S3 have landed and it passes their checks — see WP98 S6
         status: pending
@@ -127,7 +127,7 @@ What exists:
 | Piece | State |
 | --- | --- |
 | The compiler as wasm (`web/nish.wasm`, 2.9 MB, 870 KB gzipped) | Built by `build/nish src/compile.ts --link web/nish.wasm --profile wasi --allow-panics`; IR byte-identical to native, pinned in `tests/run.js` |
-| Library loading before the compile ([`web/modules.mjs`](../../web/modules.mjs)) | WP98 S0, commit `4c4814a1`: walks imports (and the implicit `nish/array`, `nish/collections`, `nish/failure`, `nish/math`, `nish/sort`) through a `fetch`; four `web:` checks in `tests/run.js` |
+| Library loading before the compile ([`web/modules.mjs`](../../web/modules.mjs)) | WP98 S0, landed with #3398: walks imports (and the modules in its `IMPLICIT` list, read for every program, plus `nish/temporal` for a file that names its global) through a `fetch`; the `web:` checks in `tests/run.js` pin the walk and the byte-identical IR |
 | An in-memory WASI host ([`web/wasi.mjs`](../../web/wasi.mjs)) | Runs the compiler in a worker; reusable for the user's program |
 | The wasm32 target | Supported (`--profile wasi`, WP50 page host) |
 

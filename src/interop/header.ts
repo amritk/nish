@@ -92,7 +92,7 @@ const elementNote = (program: CheckedProgram, table: TypeTable, t: i32): string 
   if (inline !== null) {
     // WP48: a record holding a link is opaque, so its elements are too.
     const opaque = holdsLink(inline) ? ", opaque: each holds a compact link" : ""
-    return `struct ${cStructName(inline.name)} elements, inline${opaque}`
+    return `struct ${cStructName(inline.symbol)} elements, inline${opaque}`
   }
   const c = cType(table, elem, POS_RETURN, false)
   return c.length > 0 ? `${c} elements` : "nish_array * elements"
@@ -137,7 +137,7 @@ const structDefinitions = (compilation: Compilation): string[] => {
   lines.push(" * alignment; a class that `implements` an interface lists its fields first).")
   lines.push(" * Objects live in the arena; a `T | null` parameter or field may be NULL. */")
   for (const info of structs) {
-    lines.push(`struct ${cStructName(info.name)};`)
+    lines.push(`struct ${cStructName(info.symbol)};`)
   }
   let i = 0
   while (i < structs.length) {
@@ -145,7 +145,7 @@ const structDefinitions = (compilation: Compilation): string[] => {
     const file = files[i]
     const ifaces = info.implementsNames.length > 0 ? ` implements ${info.implementsNames.join(", ")}` : ""
     const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
-    const cName = cStructName(info.name)
+    const cName = cStructName(info.symbol)
     lines.push("")
     // WP32 (docs/wp32-map.md §8): a `Map` or `Set` is opaque. A C host may hold
     // one it was given and hand it back, and nothing more: its fields are the
@@ -181,7 +181,7 @@ const structDefinitions = (compilation: Compilation): string[] => {
     // A `nish:simd` vector has no portable C spelling, so a class holding one
     // anywhere -- a field, an element, a `Result` arm, another class it
     // points at -- is opaque as well rather than describing what it cannot name.
-    if (vectored.has(info.name)) {
+    if (vectored.has(info.symbol)) {
       lines.push(
         `/* ${file}: ${kind} ${info.name}, opaque: it holds a nish:simd vector, which C has no portable type for */`
       )
@@ -191,7 +191,7 @@ const structDefinitions = (compilation: Compilation): string[] => {
     }
     // A record holding a `declare class` names a struct its module keeps to
     // itself and the header does not define, so it is opaque the same way.
-    if (layouts.has(info.name)) {
+    if (layouts.has(info.symbol)) {
       lines.push(
         `/* ${file}: ${kind} ${info.name}, opaque: it holds a \`declare class\`, a C struct its module keeps to itself */`
       )
@@ -261,11 +261,11 @@ const structFieldTypes = (compilation: Compilation): i32[] => {
       // An opaque `Map`, `Set` (WP32), `Secret`, holder, vector holder or link holder (WP48) contributes no field to describe;
       // nor does a `declare class`, which the header leaves out, or a record holding one.
       if (
-        layouts.has(info.name) ||
+        layouts.has(info.symbol) ||
         isCollectionStruct(info) ||
         isSecretStruct(info) ||
         secretFieldOf(compilation.table, info) !== null ||
-        vectored.has(info.name) ||
+        vectored.has(info.symbol) ||
         holdsLink(info)
       ) {
         continue

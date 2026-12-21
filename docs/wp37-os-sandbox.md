@@ -954,6 +954,11 @@ unstated.
    refused and the guide page says so. A scoped `fs.write` needs ABI 3,
    since below it `truncate` on a file outside the directory cannot be
    withheld, so only `fs.write` granted whole runs on 5.13 (§6).
+   Since WP40, the same manifest's `dependencies` grants carry
+   `fs.read=<dir>` and `fs.write=<dir>`, resolved from the root package's
+   directory to its real path (NL3047 when it is not a directory), absolute
+   paths and paths above the root accepted (§2a); a scope in the root's own
+   `allow` list is still refused, as NL3033.
 2. **The exit status of a refused start.** (a) 126, the shell's "found but
    cannot run"; (b) 1, a panic's; (c) 159, as if killed. *Recommendation:
    (a): it tells a script the program never started, apart from both its own
@@ -1019,8 +1024,9 @@ unstated.
     program links are the author's own or a dependency's, which the launcher
     already chose to trust, and libc's own IFUNCs are libc start-up. (b)
     needs a pass over each object's symbol table on the link path, and it
-    would refuse libraries that use IFUNC for CPU dispatch, as libgcc does,
-    and could not reach a shared library's resolvers at all.*
+    would refuse C that uses IFUNC for CPU dispatch, as `target_clones`
+    does (GCC 13's x86-64 `libgcc.a` defines no IFUNC symbol), and could not
+    reach a shared library's resolvers at all.*
 12. **`IOCTL_DEV` below ABI 5.** On 5.13 to 6.9 a program granted `fs.read`
     can reopen `/dev/tty` and `ioctl` it, `TIOCSTI` included. (a) State it,
     as §4 and §9 do; (b) refuse strict below ABI 5 unless `process.spawn` is

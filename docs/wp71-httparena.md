@@ -1,7 +1,11 @@
 # WP71: An HttpArena entry, and what it asks of `std/net`
 
-**Status: proposed, design only; nothing in `bench/`, `std/` or `runtime/` is
-built for it.** The facts about HttpArena below were first read from its site and
+**Status: S1 to S3 landed; S4 (entering) waits on the owner.** The entry is
+`bench/httparena/`, checked by `tests/link/httparena_entry`: S1 (#2020), S2a
+to S2d and S2f to S2h (#2021, #2022, #2024, #2025, #2312, #2313, #2314), and
+S3 (#2028, `tests/link/net_http_server_ring`) are closed; S2e (br) was
+cancelled with WP73's no-go; S4 (#2030) is the owner's D3 and S5 (#2031) is
+deferred. The facts about HttpArena below were first read from its site and
 repository on 2026-11-20, and re-read on 2026-11-25 at HttpArena
 `3388e458` (its `scripts/lib/profiles.sh`, `scripts/validate.sh`,
 `scripts/gen_leaderboard_data.py` and the site's profile and scoring pages);
@@ -126,7 +130,7 @@ and its §4 stage.
 | HTTP/1.1 | `baseline` | `GET` and `POST /baseline11?a=&b=`, a sum; a `Content-Length` or chunked body; 4,096 connections | `nish/net/http-server`'s HTTP/1.1 listener, query parameters, a body held whole | — |
 | | `limited-conn` | the same, a new connection every 10 requests | the same | — |
 | | `async` | `GET /delay/{ms}` answered after a real timer, 32,000 connections held | answers that outlive a turn ([http-one-handler.md](http-one-handler.md) §3.3); the program keeps the deadlines | — |
-| | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener; io_uring is measured under `HttpHandler` only, and S3 measures it under the façade | — |
+| | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener, on epoll: S3 measured io_uring under the façade and the rings lost (24.8% more CPU a request at 100,000 req/s) | — |
 | | `connections-1m` | `/baseline11` across a million held connections at 250,000 req/s, scored on CPU, memory, p50 and p99 | the same listener, on `0.0.0.0`, its slots sized for the fleet | — |
 | | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | entered in S2h: the façade's `listenHttp1Tls`, as S2a's rows use it, on `0.0.0.0`, its slots sized for the fleet within the 1,048,576 a server holds across cleartext and TLS; a held TLS 1.3 session measured at about 168 KB of RSS ([README](../bench/httparena/README.md#memory-per-held-tls-session)), so under HttpArena's 96 GiB cap the step ramp would stop by its 601,024 step, near 578,000 held, from those figures and not a run ([README](../bench/httparena/README.md#under-httparenas-cap)); the open `std/net/tls-tcp.ts` finding is what would raise it | — |
 | | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` at `DEFLATE_FAST`, the level [WP73](wp73-brotli.md#1-measured-first-s1) S1 measured best | br (#2006): WP73 S1 measured no gain over gzip (no-go) |
@@ -201,14 +205,16 @@ measures the entry (S4).
 - **S3, io_uring under the façade.** WP63 S4 measured 29.5% less CPU a
   request under `HttpHandler` at 96,000 connections, with the rings taken
   through the listener (`tcpListenFlags`'s flag 8, `HandlerLimits.listen`).
-  The façade also serves a listener the program makes, but no
-  `tests/link/net_http_server*` case opens its listener with flag 8, so
-  whether its carriers run on ring slots is untested; this stage checks that
-  first, then measures the CPU-scored profiles' route (`latency-1m`,
-  `latency-10k`, and `8gbit` once S2a lands) with and without the rings, on
-  the machine the [BENCHMARKS.md](BENCHMARKS.md) table names.
-- **S4, the entry** *(open question)*: the pull request to HttpArena, a
-  public number. The owner's call each time.
+  **Landed (#2330):** `tests/link/net_http_server_ring` holds the façade's
+  carriers on ring slots, and `bench/http-server-ring/run.sh` measured the
+  latency route with and without the rings
+  ([BENCHMARKS.md](BENCHMARKS.md#io_uring-under-the-http-server-façade-wp71-s3)).
+  The rings did not win: at 100,000 req/s ring spent 24.8% more server CPU a
+  request than epoll (7.86 against 6.30 µs, medians of 5, bands up to 3.3%),
+  so the entry stays off flag 8 until a run where the rings win.
+- **S4, the entry** *(open question, #2030)*: the pull request to
+  HttpArena, a public number. The owner's call each time: held off on
+  2026-11-22 until S1 landed, and asked again now that it has (D3).
 - **S5, the gateway board** *(deferred)*: `gateway-64`, `gateway-h3` and
   `production-stack` run the server behind a stock proxy that terminates
   TLS, and `production-stack` reads Redis, which `std/` has no client for.
@@ -223,6 +229,6 @@ HttpArena's own machine measures the entry when it is entered.
 | --- | --- | --- |
 | **D1** | The entry's type and mode | **A framework of type `emerging`, in standard mode first**: it uses the standard library's documented server as any program would. Tuned mode, with its own buffer sizes and worker counts, is a second entry once standard is measured |
 | **D2** | Where the entry lives | **`bench/httparena/` in this repository**, beside `bench/techempower/`, copied into `frameworks/nish/` when it is entered, as WP39 D2 did for TechEmpower |
-| **D3** | Whether and when to enter | **After S1**, with every §3 profile that waits on nothing joined; HttpArena's benchmark comment on the pull request is the first figure at its size. A public number is the owner's call each time |
+| **D3** | Whether and when to enter | **Open, on #2030.** The owner held off on 2026-11-22 until S1 landed; S1 has. Recommendation: enter now, with every profile `bench/httparena/meta.json` lists; HttpArena's benchmark comment on the pull request is the first figure at its size. Default if skipped: keep holding, no public number. A public number is the owner's call each time |
 | **D4** | The database and reference-only profiles | **`async-db` and `pipelined`**, which need nothing new (`async-db` is one query per request on `nish/net/postgres`; it is scored on the database board, and `pipelined` is reference-only). Not `fortunes`, which standard mode wants from "a real template engine", which `std/` does not have; a tuned entry may hand-write the HTML |
 | **D5** | The completeness axes | **Declare only what is built.** Routing, request and response are, and so is middleware since WP43 stage 5's route steps landed (#2007): ordered steps, bound to a route, that run before and after it and may refuse the request. The entry declares all four |

@@ -15,8 +15,10 @@ The full note, with the spikes' source, is this file at commit `2b2eb95c`.
 server ([wp49-async-server.md](wp49-async-server.md), D1, accepted on the
 condition that an `await` never blocks and costs nothing the explicit loop
 does not): no promise value, no recursion through `async`, a region per
-task. Until WP49 is built and passes its gate, `async`, `await` and `yield`
-stay refused as this note describes.
+task. WP49 has since built it: `async` and `await` compile on native targets
+(and are refused on wasm32 and WASI, NL2652), though its acceptance gate is
+not yet met. `yield` stays refused ("Generators are forbidden in Nish"). The
+sentence above about Phase 0 errors is as it stood before WP49.
 
 ## 1. The decision
 

@@ -25879,7 +25879,7 @@ if (dealtHere("runtimeChecks")) {
       )
       check("uring: tests/runtime/uring-test.c compiles with runtime-uring.c and runtime-net.c under -Werror", cc.status === 0, cc.stderr)
       const modes = [
-        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, committed whole before it is advised MADV_HUGEPAGE so no commit finds a page missing in an advised range, and never advised when its commit is refused; a now table and NISH_HUGE_PAGES=eager advise first and commit after, on huge pages at once where THP is on, and NISH_HUGE_PAGES=0 makes every table calloc's; with every advice refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page, committed before they are advised"],
+        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, committed whole before it is advised MADV_HUGEPAGE so no commit finds a page missing in an advised range, and never advised when its commit is refused; a now table and NISH_HUGE_PAGES=eager advise first and commit after, on huge pages at once where THP is on, and NISH_HUGE_PAGES=0 makes every table calloc's; with every advice refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers are one aligned 2 MiB page and its slot records four, committed before they are advised"],
         ["fallback", "a refused setup or register (EPERM, ENOSYS, EINVAL on both tries) or a missing feature or opcode answers what sends a caller to epoll, with no descriptor left, and a provided-buffer ring refused for zero reserved words (Ubuntu 6.8.0-136+) is retried with resv[0] set"],
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
@@ -25889,7 +25889,7 @@ if (dealtHere("runtimeChecks")) {
         ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, ends at a bound of 300 microseconds, sleeps a caller's longer bound past UR_SLEEP_MAX_MS in one enter, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, keeps UR_SLEEP_MAX_MS while it watches one, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-62)"],
-        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-62)"],
+        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the two rings it made kept when a ring's slot records cannot be had, then makes three rings of 4,096 slots with buffers, slot records (128-aligned from a calloc answer that is not, nish_uring_users answering slot 0's user area at a stride of 128), parked and send lists resident, and allocates nothing again for rings it has (NURING-62)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
         ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
@@ -25993,10 +25993,13 @@ if (dealtHere("runtimeChecks")) {
       }
       // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
       // a harness written here includes runtime-net.c and decodes handles of
-      // a set it lays out by hand, with no kernel. Each ring's conns array is
+      // a set it lays out by hand, with no kernel. Each ring's records are
       // 1,024 wide whatever the set's `slots`, so a slot field past `slots`
       // reads a live entry of the harness's own and only nr_decode's
-      // `sl >= slots` refusal answers it NULL.
+      // `sl >= slots` refusal answers it NULL. The records are laid out as
+      // runtime-uring.c's are, 128 bytes apart with the connection 24 bytes
+      // in, so a decode that strides the records otherwise answers another
+      // address.
       {
         const src = path.join(buildDir, "ring-decode-test.c")
         fs.writeFileSync(
@@ -26005,43 +26008,48 @@ if (dealtHere("runtimeChecks")) {
 #define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
 int32_t nish_signal_fd_made(void) { return -1; }
 void nish_signal_fd_closing(int32_t fd) { (void)fd; }
-static struct nr_conn wide[1024];
+/* A ring's slot records as runtime-uring.c lays them out: 128 bytes apart,
+   each connection after the slot entry's 24 bytes. W(i) is slot i's,
+   written out rather than read through nr_at, so a stride or head nr_at
+   gets wrong fails here. */
+static _Alignas(128) uint8_t recs[1024 * 128];
+#define W(i) (*(struct nr_conn *)(void *)(recs + 24 + (size_t)(i) * 128))
 int main(void) {
   static struct nr_set S;
   nr_layout(&S, 1000);
   if (S.sbits != 10 || S.rbits != 20 || S.gmask != 1023) FAIL("1000 slots: S %d, B %d, G-1 %u", S.sbits, S.rbits, S.gmask);
-  S.conns[3] = wide;
+  S.conns[3] = recs + 24;
   nr_sets[0] = &S;
   nr_nsets = 1;
-  for (int i = 0; i < 1024; i++) { wide[i].open = 1; wide[i].gen = 7; }
+  for (int i = 0; i < 1024; i++) { W(i).open = 1; W(i).gen = 7; }
   struct nr_set *s; int32_t ring, slot;
   int32_t last = nr_encode(&S, 0, 3, 999);
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("the last slot, 999 of 1000, does not round-trip");
+  if (nr_decode(last, &s, &ring, &slot) != &W(999) || ring != 3 || slot != 999) FAIL("the last slot, 999 of 1000, does not round-trip");
   for (uint32_t sl = 1000; sl < 1024; sl++) {
     int32_t forged = NR_BASE + (3 << 20) + (int32_t)(sl | 7u << 10);
     if (nr_decode(forged, &s, &ring, &slot)) FAIL("slot field %u of a 1000-slot ring decodes", sl);
   }
   if (nr_decode(NR_BASE + (4 << 20) + (int32_t)(999 | 7u << 10), &s, &ring, &slot)) FAIL("a handle naming ring 4, which has no table, decodes");
-  wide[999].gen = 8;
+  W(999).gen = 8;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle of the slot's last generation decodes");
-  wide[999].gen = 7 + 1024;
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("the generation does not cycle at G = 1024");
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("a handle does not decode twice");
-  wide[999].gen++;
+  W(999).gen = 7 + 1024;
+  if (nr_decode(last, &s, &ring, &slot) != &W(999)) FAIL("the generation does not cycle at G = 1024");
+  if (nr_decode(last, &s, &ring, &slot) != &W(999) || ring != 3 || slot != 999) FAIL("a handle does not decode twice");
+  W(999).gen++;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot was reused");
-  wide[999].gen--;
-  wide[999].open = 0;
+  W(999).gen--;
+  W(999).open = 0;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot closed");
-  wide[999].open = 1;
-  wide[999].lingering = 1;
+  W(999).open = 1;
+  W(999).lingering = 1;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes while its slot lingers");
-  wide[999].lingering = 0;
+  W(999).lingering = 0;
   S.dead = 1;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its set died");
   S.dead = 0;
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("a handle is lost to a refused decode");
+  if (nr_decode(last, &s, &ring, &slot) != &W(999)) FAIL("a handle is lost to a refused decode");
   for (uint32_t g = 0; g < 4096; g += 333) {
-    wide[5].gen = g;
+    W(5).gen = g;
     if (nr_encode(&S, 0, 3, 5) != NR_BASE + (3 << 20) + (int32_t)(5 | (g % 1024) << 10)) FAIL("1000 slots: gen %u encodes off the layout", g);
   }
   static struct nr_set W;
@@ -26070,8 +26078,12 @@ int main(void) {
       }
       // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB,
       // made on demand and `now`, written whole and freed, and a wide ring (65,536 slots, so its
-      // buffers and per-slot block are huge-page mappings) made, written
-      // through every slot record and freed. A report is a finding.
+      // buffers and slot records are huge-page mappings) and a ring of 1,000
+      // (calloc'd records) made, written through every slot record and its
+      // user area, and freed; and slot records of 1 to 3 slots, which ASan's
+      // calloc answers off a 128-byte boundary, aligned by ur_records and
+      // written whole, so a record too few is an overflow. A report is a
+      // finding.
       {
         const probe = sanitizerProbe(["-fsanitize=address,undefined"])
         if (probe !== null) {
@@ -26095,16 +26107,39 @@ int main(void) {
     memset(p, 0x5a, ns[i / 2] * 88);
     nish_huge_free(p, map);
   }
+  /* Slot records of 1 to 3 slots, which ASan's calloc answers 64 bytes off a
+     128-byte boundary, and 1,000: each 128-aligned, so ur_records aligned
+     some by hand and needed its record more, and written whole. */
+  int aligned = 0;
+  for (uint32_t n = 1; n <= 1000; n = n < 3 ? n + 1 : 1000) {
+    size_t map;
+    void *base;
+    struct ur_slot *sl = ur_records(n, &map, &base, 0);
+    if (!sl || (uintptr_t)sl % UR_REC_BYTES) { printf("records of %u not aligned\n", n); return 1; }
+    if ((void *)sl != base) aligned++;
+    memset(sl, 0x5a, (size_t)n * sizeof *sl);
+    nish_huge_free(base, map);
+    if (n == 1000) break;
+  }
+  if (!aligned) { printf("no calloc answer needed aligning\n"); return 1; }
   struct rlimit rl;
   if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 65536 && (rl.rlim_max == RLIM_INFINITY || rl.rlim_max >= 65536)) {
     rl.rlim_cur = 65536;
     (void)setrlimit(RLIMIT_NOFILE, &rl);
   }
   if (nish_uring_probe() > 0) {
-    struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
-    struct ur_ring *r;
-    if (ur_make_ring(&z, 0, 0, &r) == 0) {
-      for (uint32_t sl = 0; sl < z.slots; sl++) { r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl; }
+    /* 65,536 slots, whose records are a huge-page mapping, and 1,000, whose
+       are calloc's. */
+    static const uint32_t widths[] = {65536, 1000};
+    for (int w = 0; w < 2; w++) {
+      struct ur_sizes z = {widths[w], UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
+      struct ur_ring *r;
+      if (ur_make_ring(&z, 0, 0, &r) != 0) continue;
+      if ((uintptr_t)r->sl % UR_REC_BYTES) { printf("records of %u slots not aligned\n", z.slots); return 1; }
+      for (uint32_t sl = 0; sl < z.slots; sl++) {
+        r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl;
+        memset(r->sl[sl].user, 0x5a, sizeof r->sl[sl].user);
+      }
       memset(r->bufs, 0x5a, (size_t)z.buf_count * z.buf_size);
       ur_free_ring(r);
     }
@@ -26122,7 +26157,7 @@ int main(void) {
           )
           const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000 }) : null
           check(
-            "uring: nish_huge_alloc's tables under and over 2 MiB, and a wide ring's buffers and per-slot block, are written whole and freed clean under ASan and UBSan",
+            "uring: nish_huge_alloc's tables under and over 2 MiB, and a wide ring's buffers and slot records and a 1,000-slot ring's calloc'd records, and records of 1 to 3 slots aligned by hand, all 128-aligned, are written whole and freed clean under ASan and UBSan",
             run !== null && run.status === 0 && run.stdout === "ok\n",
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
@@ -34639,7 +34674,7 @@ export const main = (): i32 => {
     // build's IR is `--compact off`'s byte for byte.
     const holderWant = {
       "json-doc":
-        "std/json-tokenizer.ts:606:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
+        "std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
       "zlib-each":
         "std/compress/deflate.ts:922:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
@@ -64518,6 +64553,258 @@ if (!only || "net_read_split".includes(only)) {
   }
 }
 
+// Fastest S7 (#3442): the tokenizer's string probe classifies sixteen bytes at
+// once, so a stop byte (an escape, a control byte, a high byte, a quote) at
+// lane 15, lane 16 or past the window's end must land where the scalar kernel
+// put it. The program walks every such placement in four shapes (an array
+// element, a bare string, a window cut before the closing quote with a quote
+// past it, an unaligned key) and Node holds each line against JSON.parse, or,
+// for a document JSON.parse refuses, against the first bad byte of the string.
+if (!only || "json_tok_lanes".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("skipped: json_tok_lanes: no clang, so there is no native tokenizer to hold against JSON.parse")
+  } else {
+    const dir = path.join(buildDir, "json_tok_lanes")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    const exe = path.join(dir, "app")
+    const rel = (p) => path.relative(dir, p).split(path.sep).join("/")
+    const tok = rel(path.join(root, "std", "json-tokenizer"))
+    const common = rel(path.join(linkDir, "std_json_tokenizer", "common"))
+    const program = [
+    "// Strings whose stop byte sits at every lane around the tokenizer's 16-byte",
+    "// probe: one line per document, the hex of its bytes, the window's length,",
+    "// then the token words `jtWord` gives with `hex`, and the verdict.",
+    "import { JSON_TOK_END, JsonLimits, JsonTokenizer } from \"${tok}\";",
+    "import { jtCodeName, jtHex, jtWord } from \"${common}\";",
+    "",
+    "/**",
+    " * Appends one special to `out`: 0 `\\\"`, 1 `\\\\`, 2 `\\n`, 3 `\\u00e9`, 4 to 6 a",
+    " * well-formed sequence of two, three and four bytes, 7 a control byte, 8 the",
+    " * byte 0xff, 9 the control byte 0x1f, 10 a blank, 11 the byte 0x7f (the",
+    " * edges of the probe's compares), 12 a quote.",
+    " */",
+    "const putSpecial = (out: u8[], sp: i32): void => {",
+    "  if (sp === 0) {",
+    "    out.push(0x5c);",
+    "    out.push(0x22);",
+    "  } else if (sp === 1) {",
+    "    out.push(0x5c);",
+    "    out.push(0x5c);",
+    "  } else if (sp === 2) {",
+    "    out.push(0x5c);",
+    "    out.push(0x6e);",
+    "  } else if (sp === 3) {",
+    "    out.push(0x5c);",
+    "    out.push(0x75);",
+    "    out.push(0x30);",
+    "    out.push(0x30);",
+    "    out.push(0x65);",
+    "    out.push(0x39);",
+    "  } else if (sp === 4) {",
+    "    out.push(0xc3);",
+    "    out.push(0xa9);",
+    "  } else if (sp === 5) {",
+    "    out.push(0xe2);",
+    "    out.push(0x82);",
+    "    out.push(0xac);",
+    "  } else if (sp === 6) {",
+    "    out.push(0xf0);",
+    "    out.push(0x9f);",
+    "    out.push(0x98);",
+    "    out.push(0x80);",
+    "  } else if (sp === 7) {",
+    "    out.push(0x01);",
+    "  } else if (sp === 8) {",
+    "    out.push(0xff);",
+    "  } else if (sp === 9) {",
+    "    out.push(0x1f);",
+    "  } else if (sp === 10) {",
+    "    out.push(0x20);",
+    "  } else if (sp === 11) {",
+    "    out.push(0x7f);",
+    "  } else {",
+    "    out.push(0x22);",
+    "  }",
+    "};",
+    "",
+    "/** Prints one line for `doc` read through a window of its first `end` bytes. */",
+    "const emit = (doc: u8[], end: i32, scratch: u8[]): void => {",
+    "  const t = new JsonTokenizer(doc, 0, end, new JsonLimits());",
+    "  const words: string[] = [];",
+    "  let steps: i32 = 0;",
+    "  let k: i32 = t.next();",
+    "  while (k > 0 && steps <= end + 2) {",
+    "    words.push(jtWord(t, k, scratch, true));",
+    "    steps += 1;",
+    "    k = t.next();",
+    "  }",
+    "  words.push(k === JSON_TOK_END ? \"END\" : `${jtCodeName(k)}@${t.errorAt}`);",
+    "  console.log(`${jtHex(doc, toI32(doc.length))} ${end} ${words.join(\" \")}`);",
+    "};",
+    "",
+    "export const main = (): i32 => {",
+    "  const scratch = new Array<u8>(256);",
+    "  let lines: i32 = 0;",
+    "  for (let shape: i32 = 0; shape < 4; shape += 1) {",
+    "    for (let len: i32 = 0; len <= 36; len += 1) {",
+    "      for (let at: i32 = 0; at <= len; at += 1) {",
+    "        for (let s: i32 = 0; s < 13; s += 1) {",
+    "          const doc: u8[] = [];",
+    "          // 0: an array element after a blank; 1: the whole document; 2: the",
+    "          // document cut short before its closing quote, with a quote past the",
+    "          // window; 3: a key, unaligned by three blanks.",
+    "          if (shape === 0) {",
+    "            doc.push(0x5b);",
+    "            doc.push(0x20);",
+    "          } else if (shape === 3) {",
+    "            doc.push(0x7b);",
+    "            doc.push(0x20);",
+    "            doc.push(0x20);",
+    "            doc.push(0x20);",
+    "          }",
+    "          doc.push(0x22);",
+    "          for (let j: i32 = 0; j < at; j += 1) {",
+    "            doc.push(0x61);",
+    "          }",
+    "          putSpecial(doc, s);",
+    "          for (let j: i32 = at; j < len; j += 1) {",
+    "            doc.push(0x62);",
+    "          }",
+    "          let end: i32 = toI32(doc.length);",
+    "          if (shape === 2) {",
+    "            end = toI32(doc.length);",
+    "            for (let j: i32 = 0; j < (len % 3 === 0 ? 20 : len % 8); j += 1) {",
+    "              doc.push(0x63);",
+    "            }",
+    "            doc.push(0x22);",
+    "          } else {",
+    "            doc.push(0x22);",
+    "            if (shape === 0) {",
+    "              doc.push(0x2c);",
+    "              doc.push(0x22);",
+    "              doc.push(0x7a);",
+    "              doc.push(0x22);",
+    "              doc.push(0x5d);",
+    "            } else if (shape === 3) {",
+    "              doc.push(0x3a);",
+    "              doc.push(0x30);",
+    "              doc.push(0x7d);",
+    "            }",
+    "            end = toI32(doc.length);",
+    "          }",
+    "          emit(doc, end, scratch);",
+    "          lines += 1;",
+    "        }",
+    "      }",
+    "    }",
+    "  }",
+    "  console.log(`lines ${lines}`);",
+    "  return 0;",
+    "};"
+    ]
+    fs.writeFileSync(src, `${program.map((l) => l.replace("${tok}", tok).replace("${common}", common)).join("\n")}\n`)
+    const built = spawnNish([src, "--allow-panics", "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const ran =
+      built.status === 0
+        ? spawnSync(exe, [], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...NATIVE_RUN_LIMIT })
+        : built
+    check("json_tok_lanes: the lane program builds and runs", ran.status === 0, shown(ran))
+    const out = ran.status === 0 ? ran.stdout.trimEnd().split("\n") : []
+    check("json_tok_lanes: the program wrote all 36556 lines", out.at(-1) === "lines 36556" && out.length === 36557, out.at(-1))
+    const bits = (x) => {
+      const view = new DataView(new ArrayBuffer(8))
+      view.setFloat64(0, x)
+      return String(view.getBigInt64(0))
+    }
+    const hex = (s) => Buffer.from(s, "utf8").toString("hex")
+    const walk = (v, words) => {
+      if (Array.isArray(v)) {
+        words.push("[")
+        for (const e of v) {
+          walk(e, words)
+        }
+        words.push("]")
+      } else if (v === null) {
+        words.push("z")
+      } else if (typeof v === "object") {
+        words.push("{")
+        for (const k of Object.keys(v)) {
+          words.push(`k:${hex(k)}`)
+          walk(v[k], words)
+        }
+        words.push("}")
+      } else if (typeof v === "string") {
+        words.push(`s:${hex(v)}`)
+      } else if (typeof v === "number") {
+        words.push(`n:${bits(v)}`)
+      } else {
+        words.push(v ? "t" : "f")
+      }
+      return words
+    }
+    const fatal = new TextDecoder("utf-8", { fatal: true })
+    // The whole line for a document JSON.parse takes; otherwise the verdict the
+    // string's first bad byte gives, or null where the string closes early and
+    // only some refusal is owed (the bare quote).
+    const expected = (window) => {
+      try {
+        return `${walk(JSON.parse(fatal.decode(window)), []).join(" ")} END`
+      } catch {}
+      let p = window.indexOf(0x22) + 1
+      while (p < window.length) {
+        const b = window[p]
+        if (b === 0x22) {
+          return null
+        }
+        if (b === 0x5c) {
+          p += window[p + 1] === 0x75 ? 6 : 2
+        } else if (b < 0x20) {
+          return `CONTROL@${p}`
+        } else if (b >= 0x80) {
+          const n = b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : 2
+          try {
+            fatal.decode(window.subarray(p, p + n))
+          } catch {
+            return `UTF8@${p}`
+          }
+          p += n
+        } else {
+          p += 1
+        }
+      }
+      return `TRUNCATED@${window.length}`
+    }
+    let wrong = 0
+    let first = ""
+    let refused = 0
+    for (const line of out.slice(0, -1)) {
+      const [docHex, endText, ...words] = line.split(" ")
+      const want = expected(Buffer.from(docHex, "hex").subarray(0, Number(endText)))
+      const got = words.join(" ")
+      const verdict = words.at(-1)
+      const ok = want === null ? verdict !== "END" : want.endsWith(" END") ? got === want : verdict === want
+      if (want === null || !want.endsWith(" END")) {
+        refused += 1
+      }
+      if (!ok) {
+        wrong += 1
+        first ||= `${line} (want ${want ?? "a refusal"})`
+      }
+    }
+    check(
+      "json_tok_lanes: every stop byte at every lane around the 16-byte probe tokenizes as JSON.parse reads it, and each refusal names the first bad byte",
+      out.length === 36557 && wrong === 0 && refused > 10000,
+      `${wrong} wrong, ${refused} refused; first: ${first}`
+    )
+  }
+}
+
 // Fastest S4: the early index test decides once whether a counted loop's
 // checks can fire; it never drops one. In `fb_s4_counted_panics` the limit
 // reaches `xs.length`; each other case sets the preheader's flag through one
@@ -64712,8 +64999,10 @@ if (!only || "speed-flags".includes(only)) {
     shim,
     [
       "#!/usr/bin/env bash",
+      'call=$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.args)',
       'for a in "$@"; do',
       '  printf "%s\\n" "$a" >> "$SPEED_FLAGS_LOG"',
+      '  printf "%s\\n" "$a" >> "$call"',
       '  case "$a" in *.ll) cp -- "$a" "$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.ll)" ;; esac',
       "done",
       'exec clang "$@"',
@@ -64721,10 +65010,11 @@ if (!only || "speed-flags".includes(only)) {
     ].join("\n"),
     { mode: 0o755 }
   )
-  // Links res_basic under `args`, and answers the link, every argument clang
-  // was given, and the .ll copies clang read. build.sh runs its clang calls in
-  // parallel, so each copy takes a unique mktemp name.
-  const linkWith = (label, args) => {
+  // Links `inputs` (res_basic and the runtime) under `args`, and answers the
+  // link, every argument clang was given, each call's arguments, and the .ll
+  // copies clang read. build.sh runs its clang calls in parallel, so each copy
+  // and each call's log takes a unique mktemp name.
+  const linkWith = (label, args, inputs = [ll, path.join(root, "runtime", "runtime.c")]) => {
     const keep = path.join(dir, label)
     fs.mkdirSync(keep, { recursive: true })
     const log = path.join(dir, `${label}.log`)
@@ -64732,7 +65022,7 @@ if (!only || "speed-flags".includes(only)) {
     const exe = path.join(dir, `res_basic_${label}`)
     const linked = spawnSync(
       "bash",
-      [path.join(root, "scripts", "build.sh"), ll, path.join(root, "runtime", "runtime.c"), "-o", exe, ...args],
+      [path.join(root, "scripts", "build.sh"), ...inputs, "-o", exe, ...args],
       {
         cwd: root,
         encoding: "utf8",
@@ -64741,8 +65031,12 @@ if (!only || "speed-flags".includes(only)) {
       }
     )
     const argv = fs.readFileSync(log, "utf8").split("\n").filter((a) => a !== "")
-    const copies = fs.readdirSync(keep).map((f) => fs.readFileSync(path.join(keep, f), "utf8"))
-    return { linked, exe, argv, copies }
+    const kept = fs.readdirSync(keep)
+    const copies = kept.filter((f) => f.endsWith(".ll")).map((f) => fs.readFileSync(path.join(keep, f), "utf8"))
+    const calls = kept
+      .filter((f) => f.endsWith(".args"))
+      .map((f) => fs.readFileSync(path.join(keep, f), "utf8").split("\n").filter((a) => a !== ""))
+    return { linked, exe, argv, copies, calls }
   }
   const groupsOf = (ir) => ir.split("\n").filter((l) => /^attributes #\d+ = \{/.test(l))
   const tuned = (ir) => groupsOf(ir).filter((g) => g.includes('"tune-cpu"='))
@@ -64768,6 +65062,39 @@ if (!only || "speed-flags".includes(only)) {
       speed.argv.length > 0 && portable(speed.argv).length === 0,
       portable(speed.argv).join(" ") || shownSpeed
     )
+    // The horizontal-reduction seed is off in both halves of an LTO build: the
+    // compile alone or the link alone still packs vec3's loop
+    // (docs/perf-gaps.md, "vec3"). The link half needs lld (or ld64).
+    // The one-command link above passes the seed flag on its own line, so a
+    // compile half is read from `--runtime-objects`, whose `-c` compiles take
+    // `compile` and nothing else, as the run cache's runtime build does.
+    const seedOff = (argv) =>
+      argv.some((a, i) => a === "-mllvm" && argv[i + 1] === "-slp-vectorize-hor=false")
+    check(
+      `${name}: the speed profile's one-command link turns off SLP's horizontal-reduction seed`,
+      seedOff(speed.argv),
+      shownSpeed
+    )
+    const objects = linkWith("speed_objects", ["--profile", "speed", "--runtime-objects", path.join(dir, "objects")], [
+      path.join(root, "runtime", "runtime.c"),
+    ])
+    const compiles = objects.calls.filter((call) => call.includes("-c"))
+    check(
+      `${name}: the speed profile's -c compile turns off SLP's horizontal-reduction seed`,
+      objects.linked.status === 0 && compiles.length > 0 && compiles.every(seedOff),
+      `${shown(objects.linked)}\n${compiles.map((call) => call.join(" ")).join("\n")}`
+    )
+    // GNU ld and gold take no -mllvm, so a link without lld (or ld64) gets
+    // the compile half alone; that host is told so rather than passed.
+    if (speed.argv.includes("-fuse-ld=lld") || process.platform === "darwin") {
+      check(
+        `${name}: the speed profile turns off SLP's horizontal-reduction seed in the LTO link`,
+        speed.argv.includes("-Wl,-mllvm,-slp-vectorize-hor=false"),
+        shownSpeed
+      )
+    } else {
+      skip(`${name}: no lld on this host, so the LTO link's horizontal-reduction flag is not checked`)
+    }
     check(
       `${name}: the module's own .ll is left untuned`,
       tuned(fs.readFileSync(ll, "utf8")).length === 0,
@@ -65729,6 +66056,44 @@ if (!only || "closure_no_alloc".includes(only)) {
     "closure_no_alloc: the same program keeping a closure in a Map calls an allocator",
     source.includes(kept) && !mapped.startsWith("failed") && allocations(mapped).length > 0,
     mapped.slice(0, 600)
+  )
+}
+
+// --- WP93 S9: a stored closure's captures escape ---
+// `closure_escape`'s `hold` stores a closure over `p` in `h.g`, so
+// src/analysis/escape.ts (the `nodeFnRefs` captures of an arrow stored as a
+// value) must promote `p` to the heap: on its stack, `smash` would overwrite
+// it before `h.g()` reads it. The copy that reads `p` without storing a
+// closure over it keeps `p` on the stack, so the pattern is shown to find a
+// stack `P` where there is one.
+if (!only || "closure_escape".includes(only)) {
+  const dir = path.join(buildDir, "closure_escape.promotion")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_escape.ts"), "utf8")
+  const holdOf = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    if (built.status !== 0) {
+      return `failed: ${shown(built)}`
+    }
+    const ir = fs.readFileSync(ll, "utf8")
+    return /^define [^\n]*@hold\([^]*?^\}/m.exec(ir)?.[0] ?? `no \`define\` of @hold in ${ll}`
+  }
+  const stackP = /alloca %struct\.P\b(?!\*)/
+  const stored = "  h.g = (): i32 => p.v;\n"
+  const promoted = holdOf("stored", source)
+  const kept = holdOf("read", source.replace(stored, "  h.g = zero;\n  console.log(`${p.v}`);\n"))
+  check(
+    "closure_escape: `hold` heap-allocates the `P` a closure stored in `h.g` captures",
+    promoted.includes("@nish_alloc_struct(") && !stackP.test(promoted),
+    promoted.slice(0, 1200)
+  )
+  check(
+    "closure_escape: the same `hold` reading `p` without storing a closure over it keeps `P` on its stack",
+    source.includes(stored) && stackP.test(kept) && !kept.includes("@nish_alloc_struct("),
+    kept.slice(0, 1200)
   )
 }
 

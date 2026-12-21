@@ -1,6 +1,6 @@
 ---
 name: WP71 — an HttpArena entry, and what it asks of std/net
-overview: TechEmpower is archived and HttpArena took its place. This package builds the entry in bench/httparena/ on 8 of the 9 overall-board profiles that wait on nothing (connections-1m, which asks for capacity rather than a route, is S2g) and async-db on the database board, joins the other 12 as the packages they wait on land (RSA certificates on the TLS server above all, which every TLS profile needs), and checks io_uring under the façade, before the owner decides whether to enter it. It runs nothing HttpArena-specific of its own; HttpArena's validate.sh is the entry's check.
+overview: TechEmpower is archived and HttpArena took its place. This package builds the entry in bench/httparena/ on 8 of the 9 overall-board profiles that wait on nothing (connections-1m, which asks for capacity rather than a route, is S2g) and async-db on the database board, joins the other 12 as the packages they wait on land (RSA certificates on the TLS server above all, which every TLS profile needs), and checked io_uring under the façade (in S3 the rings lost, so the entry stays on epoll), before the owner decides whether to enter it. It runs nothing HttpArena-specific of its own; HttpArena's validate.sh is the entry's check.
 spec: docs/wp71-httparena.md
 priority: 90
 labels: [ready]
@@ -11,172 +11,177 @@ stages:
     goal: bench/httparena/ is a framework entry in HttpArena's layout, standard mode, serving 8 of the 9 overall-board profiles of the spec's §3 that wait on no other package (all plaintext, on 8080 and 8082; connections-1m is S2g), async-db on the database board and the reference-only pipelined, with one pinned worker a core, and HttpArena's validate.sh passes on it.
     verification: node tests/run.js httparena_entry passes with a nonzero case count; validate.sh nish passes in an HttpArena checkout at the commit bench/httparena/README.md names; npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2020
+    status: completed
     todos:
       - id: entry-layout
         content: Add bench/httparena/ with a Dockerfile from a released compiler, a meta.json (type emerging, standard mode, routing, middleware, request and response all declared, D5) and a README — see WP71 S1
-        status: pending
+        status: completed
       - id: entry-h1
         content: Serve baseline, limited-conn, async, latency-1m and latency-10k on port 8080 through nish/net/http-server under nish/net/prefork — see WP71 S1
-        status: pending
+        status: completed
       - id: entry-json-comp
         content: Serve json-comp from /data/dataset.json with JsonWriter and gzip through nish/net/http-compress — see WP71 S1
-        status: pending
+        status: completed
       - id: entry-h2c
         content: Serve baseline-h2c and json-h2c on 8082 through listenH2c (baseline-h2 and baseline-h3 wait on RSA certificates, S2f) — see WP71 S1
-        status: pending
+        status: completed
       - id: entry-reference
         content: Join async-db (scored on the database board) through nish/net/postgres with a pool sized from DATABASE_MAX_CONN, and the reference-only pipelined; not fortunes (D4) — see WP71 S1
-        status: pending
+        status: completed
       - id: entry-workers
         content: Run one prefork worker a core, each pinned with setCpuAffinity and steered by CPU (tcpListenFlags flag 4, QUIC by connection ID) — see WP71 S1
-        status: pending
+        status: completed
       - id: entry-link-test
         content: Add tests/link/httparena_entry checking every route's answer over loopback, as tests/link/tfb_entry does, including validate.sh's fragmented, chunked and lower-cased content-length requests and its overlapping /delay probe — see WP71 S1
-        status: pending
+        status: completed
       - id: entry-validate
         content: Run validate.sh on the entry and record the HttpArena commit it passed at in bench/httparena/README.md — see WP71 S1
-        status: pending
+        status: completed
   - id: s2-tls
     title: WP71 S2a — json-tls and 8gbit, HTTP/1.1 over TLS on port 8081, after WP39 G7's TLS on the façade and RSA certificates
     goal: The entry serves json-tls and 8gbit on port 8081 through the façade's HTTP/1.1-over-TLS listener and passes validate.sh for both.
     verification: node tests/run.js httparena_entry passes with the TLS routes; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2021
+    status: completed
     todos:
       - id: tls-routes
         content: Serve json-tls and 8gbit's POST /echo on 8081 through the façade's HTTP/1.1-over-TLS listener and add them to meta.json — see WP71 S2a
-        status: pending
+        status: completed
       - id: tls-link-test
         content: Extend tests/link/httparena_entry to the TLS routes — see WP71 S2a
-        status: pending
+        status: completed
   - id: s2-ws
     title: WP71 S2b — echo-ws, echo-ws-pipeline and echo-ws-limited, after WP39 G7's WebSocket on the façade
     goal: The entry upgrades /ws on port 8080 through the façade's WebSocket, echoes text, and passes validate.sh for the three echo profiles.
     verification: node tests/run.js httparena_entry passes with the WebSocket route; validate.sh nish passes with the three profiles in meta.json
-    labels: [deferred]
     issue: 2022
+    status: completed
     todos:
       - id: ws-route
         content: Upgrade /ws on 8080 through the façade's WebSocket, echo text frames, and add the three profiles to meta.json — see WP71 S2b
-        status: pending
+        status: completed
       - id: ws-link-test
         content: Extend tests/link/httparena_entry to the echo — see WP71 S2b
-        status: pending
+        status: completed
   - id: s2-grpc
     title: WP71 S2c — unary-grpc and unary-grpc-tls, after WP39 G7's h2c by preface and RSA certificates
     goal: The entry answers BenchmarkService/GetSum over TLS on 8443 and over cleartext h2c on 8080 beside HTTP/1.1, and passes validate.sh for both.
     verification: node tests/run.js httparena_entry passes with the gRPC calls; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2024
+    status: completed
     todos:
       - id: grpc-tls
         content: Answer GetSum through nish/net/grpc on the façade's 8443 listener and join unary-grpc-tls — see WP71 S2c
-        status: pending
+        status: completed
       - id: grpc-cleartext
         content: Answer GetSum over h2c on 8080 beside HTTP/1.1 through WP39 G7's h2c-by-preface and join unary-grpc — see WP71 S2c
-        status: pending
+        status: completed
       - id: grpc-link-test
         content: Extend tests/link/httparena_entry to both calls — see WP71 S2c
-        status: pending
+        status: completed
   - id: s2-static
     title: WP71 S2d — static-h2 and static-h3 on 8443, after RSA certificates on the TLS server
     goal: The entry serves the 20 files of /data/static/ over HTTP/2 and HTTP/3 through nish/net/static, with br or gzip when offered, and passes validate.sh for both.
     verification: node tests/run.js httparena_entry passes with the static routes; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2025
+    status: completed
     todos:
       - id: static-routes
         content: Serve /data/static/ through nish/net/static on 8443 over HTTP/2 and HTTP/3 and join static-h2 and static-h3 — see WP71 S2d
-        status: pending
+        status: completed
       - id: static-link-test
         content: Extend tests/link/httparena_entry to a static file over both versions — see WP71 S2d
-        status: pending
+        status: completed
   - id: s2-br
     title: WP71 S2e — br for json-comp, after WP43 S4's br coding on WP73's encoder
     goal: json-comp answers br when the request offers it, and its bytes per response are recorded against the gzip-only entry's.
     verification: node tests/run.js httparena_entry passes with a br response; validate.sh nish passes; bench/httparena/README.md records both codings' bytes per response
-    labels: [deferred]
     issue: 2027
+    status: cancelled
     todos:
       - id: br-coding
         content: Offer br on json-comp through nish/net/http-compress's br coding (WP43 S4, issue 2006) when Accept-Encoding asks for it — see WP71 S2e
-        status: pending
+        status: cancelled
       - id: br-size
         content: Record json-comp's bytes per response with br and with gzip in bench/httparena/README.md — see WP71 S2e
-        status: pending
+        status: cancelled
   - id: s2-tls-baseline
     title: WP71 S2f — baseline-h2 and baseline-h3 on 8443, after RSA certificates on the TLS server
     goal: The entry serves /baseline2 over HTTP/2 on TLS and over HTTP/3 on 8443 under HttpArena's mounted RSA-2048 certificate, and passes validate.sh, its TLS posture probe included, for both.
     verification: node tests/run.js httparena_entry passes with the 8443 routes; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2312
+    status: completed
     todos:
       - id: tls-baseline-routes
         content: Serve baseline-h2 through listenHttp2Tls and baseline-h3 through listenHttp3 on 8443 with the certificate and key from /certs/, and join both in meta.json — see WP71 S2f
-        status: pending
+        status: completed
       - id: tls-baseline-link-test
         content: Extend tests/link/httparena_entry to /baseline2 over HTTP/2 on TLS and over HTTP/3 under an RSA-2048 leaf — see WP71 S2f
-        status: pending
+        status: completed
   - id: s2-conn
     title: WP71 S2g — connections-1m, a million held keep-alive connections at 250K req/s on port 8080
     goal: The entry holds HttpArena's connections-1m fleet on 8080, listening on every loopback address with no connection cap below the fleet, and passes validate.sh for it, with the memory one held connection costs measured and recorded.
     verification: node tests/run.js httparena_entry passes with the held-connection checks; validate.sh nish passes with connections-1m in meta.json; bench/httparena/README.md records bytes per held connection with the machine and commit
     issue: 2313
+    status: completed
     todos:
       - id: conn-listener
         content: Listen on 0.0.0.0 (not 127.0.0.1) on 8080 and size each worker's slots and descriptors for its share of 1,000,000 connections, with no idle close under 5 seconds — see WP71 S2g
-        status: pending
+        status: completed
       - id: conn-link-test
         content: Extend tests/link/httparena_entry to /baseline11 on 127.0.0.2 and on the last loopback address of the range — see WP71 S2g
-        status: pending
+        status: completed
       - id: conn-measure
         content: Measure the entry's memory per held keep-alive connection at the largest fleet the machine can hold, and record it in bench/httparena/README.md — see WP71 S2g
-        status: pending
+        status: completed
   - id: s2-conn-tls
     title: WP71 S2h — connections-1m-tls, a million held TLS 1.3 sessions on port 8081, after S2a
     goal: The entry holds HttpArena's connections-1m-tls fleet of TLS 1.3 sessions on 8081, listening on every loopback address, passes validate.sh for it, and records the TLS state one held session costs.
     verification: node tests/run.js httparena_entry && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs; validate.sh nish passes with connections-1m-tls in meta.json, in an HttpArena checkout at the commit bench/httparena/README.md names
     issue: 2314
+    status: completed
     todos:
       - id: conn-tls-harness
         content: Re-read HttpArena's connections-1m-tls profile and scripts/validate.sh at its current commit (port, address range, rate, TLS version, what validate.sh checks for it) before relying on any of it, and name that commit in bench/httparena/README.md — see WP71 S2h
-        status: pending
+        status: completed
       - id: conn-tls-listener
         content: Size each worker's 8081 HTTP/1.1-over-TLS slots for its share of 1,000,000 sessions with the steering headroom 8080 gets from arenaSlots (today they get MIN_SLOTS, 16,384, the even share at 64 workers with none), within the 1,048,576 one server holds across cleartext and TLS, without growing 8443's HTTP/2-over-TLS slots, whose stream tables are allocated up front; keep 0.0.0.0 and no idle close under 5 s; add connections-1m-tls to meta.json — see WP71 S2h
-        status: pending
+        status: completed
       - id: conn-tls-link-test
         content: Extend tests/link/httparena_entry to /baseline11 over TLS 1.3 on 127.0.0.2 and on the last address of the range validate.sh checks, recording the skip on a host that does not answer loopback aliases — see WP71 S2h
-        status: pending
+        status: completed
       - id: conn-tls-measure
         content: Measure the memory one held TLS 1.3 session costs the entry, and what an unused TLS slot costs, by the method of README.md "Memory per held connection" with TLS 1.3 clients, and record both in bench/httparena/README.md with the machine, the commit and the fleet held; a std change that would cut it is recorded as an open finding, not made — see WP71 S2h
-        status: pending
+        status: completed
       - id: conn-tls-validate
         content: Pass scripts/validate.sh nish with connections-1m-tls subscribed, record its counts and HttpArena commit in README.md's Validation section, and show connections-1m-tls as built in docs/wp71-httparena.md §3 — see WP71 S2h
-        status: pending
+        status: completed
   - id: s3-iouring
     title: WP71 S3 — io_uring under the nish/net/http-server façade, checked and measured on the CPU-scored profiles
     goal: A tests/link case proves the façade's carriers run on ring slots when its listener is opened with tcpListenFlags flag 8, and the CPU-scored profiles' routes are measured with and without the rings.
     verification: node tests/run.js net_http_server_ring passes with a nonzero case count; docs/BENCHMARKS.md has the with-and-without rows with the machine, the commit and the noise band; npm run check && npm run lint
     issue: 2028
+    status: completed
     todos:
       - id: ring-facade-test
         content: Add tests/link/net_http_server_ring opening the façade's listener with tcpListenFlags flag 8 and proving its carriers take ring slots — see WP71 S3
-        status: pending
+        status: completed
       - id: ring-facade-fix
         content: Fix whatever the test finds in std/net/http-server.ts so the façade runs on the rings it is given — see WP71 S3
-        status: pending
+        status: completed
       - id: ring-measure
         content: Measure latency-1m's and latency-10k's route at a fixed rate with and without the rings, CPU per request, p99 and mean, and record both in docs/BENCHMARKS.md — see WP71 S3
-        status: pending
+        status: completed
   - id: s4-enter
     title: WP71 S4 — enter the entry in HttpArena
-    goal: Once S1 lands and the owner confirms (D3 decided for after S1), a pull request to MDA2AV/HttpArena adds frameworks/nish/ from bench/httparena/.
+    goal: On the owner's yes to D3 (open — the 2026-11-22 answer held off until S1 landed, and S1 has), a pull request to MDA2AV/HttpArena adds frameworks/nish/ from bench/httparena/.
     verification: the owner's answer is recorded on the issue; if entering, the HttpArena pull request passes its validate.sh and its benchmark comment's figures are recorded in docs/BENCHMARKS.md
     labels: [needs-decision]
     issue: 2030
+    status: pending
     todos:
       - id: enter-decide
-        content: Once S1 has landed, ask the owner to confirm entering, with every joined profile listed (D3, decided for after S1) — see WP71 S4
+        content: Ask the owner D3 on issue 2030 (enter now, or keep holding), with every joined profile listed — see WP71 S4
         status: pending
       - id: enter-pr
         content: Copy bench/httparena/ into frameworks/nish/ in a fork of MDA2AV/HttpArena and open the pull request, only on the owner's yes — see WP71 S4
@@ -187,6 +192,7 @@ stages:
     verification: validate.sh nish passes for the gateway profiles joined
     labels: [deferred]
     issue: 2031
+    status: pending
     todos:
       - id: gateway-h2-h3
         content: Join gateway-64 (HttpArena's gateway over HTTP/2) and gateway-h3 behind HttpArena's proxy — see WP71 S5
@@ -212,7 +218,7 @@ The spec's decisions are taken as written:
 | --- | --- |
 | D1 | A framework entry of type `emerging`, **standard mode**. Tuned mode is a second entry once standard is measured. |
 | D2 | The entry lives in `bench/httparena/`, beside [`bench/techempower/`](../../bench/techempower/), copied into `frameworks/nish/` when entered. |
-| D3 | Entering is the owner's call each time — S4 carries it as an open decision. |
+| D3 | Entering is the owner's call each time — S4 carries it as an open decision (held off on 2026-11-22 until S1 landed; asked again on #2030). |
 | D4 | Join `async-db` (scored on the database board) and the reference-only `pipelined`; **not `fortunes`**, which standard mode wants rendered by a template engine `std/` lacks. |
 | D5 | `meta.json` declares routing, middleware, request and response: middleware is [WP43](../../docs/wp43-http-app-layer.md) S5's route steps (#2007), which have landed. |
 
@@ -266,7 +272,9 @@ Both join `meta.json`, `tests/link/httparena_entry` covers their routes, and `va
 
 ## WP71 S2e — br for json-comp, after WP43 S4's br coding on WP73's encoder
 
-**Waits on** [WP43](../../docs/wp43-http-app-layer.md) stage 4 (#2006), `br` as a response coding in `nish/net/http-compress`, on [WP73](../../docs/wp73-brotli.md)'s Brotli encoder.
+**Cancelled (#2027, not planned).** [WP73](../../docs/wp73-brotli.md) S1 measured br as no gain over gzip at the level the entry needs (no-go, #2531), and WP43 stage 4 (#2006), `br` as a response coding in `nish/net/http-compress`, was closed as not planned with it; `json-comp` stays on gzip. The text below is the stage as it was planned.
+
+**Waited on** [WP43](../../docs/wp43-http-app-layer.md) stage 4 (#2006), `br` as a response coding in `nish/net/http-compress`, on [WP73](../../docs/wp73-brotli.md)'s Brotli encoder.
 
 `json-comp`'s rate is multiplied by (smallest bytes per response ÷ ours)², so a smaller body is worth more than a faster one. Offer br when `Accept-Encoding` asks for it, and record the bytes per response with br beside gzip's in `bench/httparena/README.md`.
 
@@ -305,7 +313,7 @@ Refined at pickup on 2026-12-10 against `main` @ 092c566c:
 
 ## WP71 S3 — io_uring under the nish/net/http-server façade, checked and measured on the CPU-scored profiles
 
-[WP63](../../docs/wp63-iouring-net.md) S4 measured 29.5% less CPU a request under `HttpHandler` at 96,000 connections, the rings taken through the listener (`tcpListenFlags`'s flag 8, `HandlerLimits.listen`). The façade serves a listener the program makes, but no `tests/link/net_http_server*` case opens its listener with flag 8, so whether its carriers run on ring slots is untested.
+[WP63](../../docs/wp63-iouring-net.md) S4 measured 29.5% less CPU a request under `HttpHandler` at 96,000 connections, the rings taken through the listener (`tcpListenFlags`'s flag 8, `HandlerLimits.listen`). **Landed (#2330):** `tests/link/net_http_server_ring` holds the façade's carriers on ring slots, and `bench/http-server-ring/run.sh` measured it at HttpArena's latency shape ([BENCHMARKS.md → "io_uring under the http-server façade (WP71 S3)"](../../docs/BENCHMARKS.md#io_uring-under-the-http-server-façade-wp71-s3)). **The rings did not win:** at 100,000 req/s ring spent 24.8% more server CPU a request than epoll (7.86 against 6.30 µs, medians of 5, bands up to 3.3%), so the entry's listeners stay off flag 8 (`bench/httparena/server.ts` sets 1, 2 and, under prefork, 4). Switching is a follow-up for a run where the rings win. The text below is the stage as it was planned.
 
 1. `tests/link/net_http_server_ring`: the façade over a flag-8 listener, proving its carriers take ring slots. Fix in [`std/net/http-server.ts`](../../std/net/http-server.ts) what it finds.
 2. Measure the CPU-scored profiles' route (`/baseline11` at a fixed rate, as `latency-1m` and `latency-10k` drive it) with and without the rings: CPU per request, p99 and mean latency, the three HttpArena scores them on, with their noise band, on the machine the `docs/BENCHMARKS.md` table names. `8gbit` joins the measurement once S2a has landed; until then the stage records it as not measured. If the rings win, the entry opens its listeners with flag 8.
@@ -314,9 +322,16 @@ Refined at pickup on 2026-12-10 against `main` @ 092c566c:
 
 A pull request to [MDA2AV/HttpArena](https://github.com/MDA2AV/HttpArena) adding `frameworks/nish/` from `bench/httparena/`; HttpArena benchmarks it on its own machine and posts a public number. Its `CODEOWNERS` asks two maintainers to review every file.
 
-### Decision (D3)
+### Decision (D3) — open, on #2030
 
-**Decided: enter after S1**, with every profile that waits on nothing joined; HttpArena's `/benchmark` comment on the pull request is the first figure at its size, and the entry is updated as each S2 stage lands. Because a public number is the owner's call each time, this stage stays `needs-decision`: the owner confirms before the pull request opens, and again before each update to it.
+The owner's answer of 2026-11-22 on #2030 was to hold off: no pull request to HttpArena and no public figure, and to be asked again once S1 had landed. S1 (#2020), every S2 stage but S2e (no-go, WP73) and S3 have landed since, so the question is due again.
+
+- **A. Enter now**, with every profile `bench/httparena/meta.json` lists (the 8 plaintext overall-board profiles, `connections-1m`, `connections-1m-tls`, the TLS, WebSocket, gRPC, static and h2/h3 rows of S2a–S2h, `async-db` and `pipelined`); HttpArena's `/benchmark` comment is the first figure at its size, recorded in `docs/BENCHMARKS.md` with its commit.
+- **B. Keep holding**: no pull request and no public number; ask again when the owner names a trigger.
+
+**Recommendation: A.** The condition the owner set (S1 landed) is met, the entry passes `validate.sh` on every joined profile, and no stage left in this plan changes what the entry serves; holding leaves every profile at 0 on the board. A public number stays the owner's call each time: the owner confirms each later update to the pull request too.
+
+**Default if skipped: B — keep holding, no public number.**
 
 ## WP71 S5 — the gateway board, gateway-64, gateway-h3 and production-stack
 

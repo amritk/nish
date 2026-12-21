@@ -757,6 +757,14 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * §5.7, row H): under `-ffunction-sections`, `nr_pump` 1,728 → 1,870; `nr_prefetch` 45,
  * new; `nish_net_read` 474 → 486. Raised to 17,920, the next 256-byte boundary, leaving
  * 216.
+ *
+ * **17,393 bytes** on 2026-12-21 with clang 18.1.3 on linux-x64, 17,704 on `main` before,
+ * once a connection's state lives in its ring slot's 128-byte record in place of a table
+ * of its own (docs/wp63-iouring-net.md §5.9): under `-ffunction-sections`, `nr_pump`
+ * 1,870 → 1,724 and `nish_net_set_option` 352 → 188, with `nr_reserve` no longer
+ * allocating a table; `nish_tcp_accept` −16, `nr_decode` −7, `nish_net_read` −5;
+ * `nish_net_shutdown` +17, `nr_read_views` +4, `nish_poll_ctl` +4. Inside the ceiling,
+ * leaving 527.
  */
 const NET_TEXT_BUDGET = 17920
 /**
@@ -1209,8 +1217,17 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * completions ahead through `ur_prefetch` 49, new; `nish_uring_prefetch` 46, new, which
  * runtime-net.c calls when a read drains a slot's request; `ur_record` 89 → 92, the pool's
  * next head. Inside the ceiling, leaving 6.
+ *
+ * **14,694 bytes** on 2026-12-21 with clang 18.1.3 on linux-x64, 14,586 on `main` before,
+ * once each ring slot is one 128-byte record whose user area holds runtime-net.c's
+ * connection state (docs/wp63-iouring-net.md §5.9): under `-ffunction-sections`,
+ * `ur_make_ring` 1,019 → 1,101, with `ur_records` inlined, which aligns a calloc'd table
+ * to 128 bytes by hand; `nish_uring_users` 40, new, and `nish_uring_prefetch` 46, gone;
+ * `ur_free_ring` 289 → 296; `ur_service` +24, `nish_uring_poll` +4, `ur_arm` +3,
+ * `ur_send_marked` +3, `nish_uring_shutdown` −9. Raised to 14,848, the next 256-byte
+ * boundary, leaving 154.
  */
-const RUNTIME_URING_TEXT_BUDGET = 14592
+const RUNTIME_URING_TEXT_BUDGET = 14848
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

@@ -354,8 +354,11 @@ fall-through, `break` and every `return` out of an enclosing walk (`panic` and
 next one compacts. Iterators are not values, so every walk is a lexical loop and
 the count is exact, nested walks and walks in a callee included, at two stores
 a loop. `keys()` and `values()` are allowed only as a `for...of` iterable; there
-is no `entries()` (no destructuring) and no `forEach` (a method cannot take a
-function parameter, NL2338).
+is no `entries()`. `m.forEach((value, key) => ...)` is the key/value walk: the
+checker rewrites it to a template of `std/collections.ts` (`forEachEntry`)
+whose body is this same loop, with the callback inlined (`docs/LANGUAGE.md`,
+"`forEach` is the `for...of` walk with the callback inlined"). The NL2338
+reason this note first gave for leaving `forEach` out no longer holds.
 
 ### 6.3 `Set`
 
@@ -373,7 +376,7 @@ walk, as in JavaScript. §5's key rules apply to `T`.
 - **Type arguments are required on `new`**, except from an annotated
   declaration (`const m: Map<string, i32> = new Map()`); unannotated, `tsc`
   makes `Map<any, any>` with no error, and Nish asks for them.
-- **Visible members** are the ES2022 declarations less `entries`, `forEach` and
+- **Visible members** are the ES2022 declarations less `entries` and
   `[Symbol.iterator]`.
 
 ## 8. Interop

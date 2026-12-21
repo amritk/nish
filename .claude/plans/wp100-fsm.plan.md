@@ -9,6 +9,7 @@ stages:
     goal: A builtin maps any enum value to its 0-based declaration index as a ranged integer, and another gives the enum's member count as a constant, both usable on a type parameter inside a generic body.
     verification: node tests/run.js enum && node tests/run.js wasi && node tests/run.js performance && node tests/capabilities.js && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && NISH=build/nish bash docs/cookbook/regen.sh --check
     status: pending
+    labels: [needs-decision]
     issue: 2948
     todos:
       - id: s1-rule
@@ -69,6 +70,7 @@ stages:
     goal: The postgres connection's six states move through a std/fsm Machine with the same wire behaviour and no rise in bench/instructions.json, and a microbench measures step.
     verification: node tests/run.js postgres && node tests/run.js std-panics && node bench/run.mjs --instructions --check && npm run check && npm run lint && npm run lint:dead && node tests/nish-cmp.js
     status: pending
+    labels: [needs-decision]
     issue: 2951
     todos:
       - id: s4-home
@@ -197,6 +199,8 @@ Negatives: `reject_enum_ordinal_not_enum`, `reject_enum_ordinal_generic_not_enum
 
 The spelling: two global builtins (`enumOrdinal`, `enumCount`, as above), or a `nish:enum` module exporting `ordinal` and `count`. A global builtin needs no import; a module keeps the global namespace as it is and groups any later enum helper (a flags form, wp23 §10.1). The draft takes the global builtins, matching `toI32` and the other conversions. Every stage is written with that spelling; the other choice changes only the names and the files S1 touches (a `nish:` module's registration in place of `isBuiltinFunction`).
 
+**Recommendation: the global builtins**, as drafted: one spelling, no import, and the same shape as `toI32`. Whichever is chosen is the only one: the stage does not ship both, and the other spelling gets no alias. **Default if skipped:** the global builtins.
+
 ## WP100 S2 — std/fsm core, fsmBuild and the zero-allocation step
 
 **Module surface ([`std/fsm.ts`](../../std/fsm.ts), new).**
@@ -300,6 +304,8 @@ Each becomes either an event whose absence from a state's rules is the refusal (
 **Where the Machine lives.** `PgConnection` and `PgConfig` are built by constructors, which cannot fail, and `new PgConnection(...)` is public API (`std/net/postgres.ts:4298`, `std/net/postgres-async.ts:863`). `pgLifecycle()` answers a `Result`, but its rule list is fixed, so its `Err` arm is unreachable from any test. The first todo measures and settles it:
 - **Per connection.** The constructor calls `pgLifecycle()`; the `Err` arm sets `failure` to an existing code. This costs one rule-list allocation, one matrix fill and one BFS per connection, so it is measured against the `pg-carrier` and `pg-codec` rows.
 - **Per pool.** `PgPool` and the async client build it once and pass it in. This is cheaper per connection, but it changes the public constructor or adds a second one.
+
+**Decision needed.** Per connection adds a heap allocation, a matrix fill and a BFS to every connect, which today allocates none of them: work that grows with the connection count for a table that never changes. **Recommendation: per pool, through the existing constructor**: `new PgConnection(...)` takes the built `Machine` as a parameter (a breaking change with a migration note in the PR body), never a second constructor beside the first, which would be a second spelling. The first todo still measures both and records the figures. **Default if skipped:** per pool through the one constructor. Per connection is taken only if the owner chooses it and the measurement shows no row of `pg-carrier` or `pg-codec` past its band.
 
 Either way, the `Err` arm is the one branch no test reaches. CLAUDE.md allows that only when it is named as untested in the PR body and in [`docs/security/postgres.md`](../../docs/security/postgres.md)'s open findings, and S4 does both. A `tests/run.js` check that `pgLifecycle()` answers `Ok` pins the rule list itself.
 

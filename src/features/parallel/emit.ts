@@ -1183,7 +1183,7 @@ const channelStateIn = (emitter: Emitter, fn: IRFunction, type: i32, receiver: s
   if (field === null) {
     process.exit(internalErrorFor(`emitter: \`${info.name}\` has no \`state\``, emitter.opts.json))
   }
-  const ty = `%struct.${info.name}`
+  const ty = `%struct.${info.symbol}`
   return fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}`)
 }
 
@@ -1200,7 +1200,7 @@ const senderStateIn = (emitter: Emitter, fn: IRFunction, type: i32, arg: string,
   if (field === null) {
     process.exit(internalErrorFor(`emitter: \`${info.name}\` has no \`${path}\``, emitter.opts.json))
   }
-  const ty = `%struct.${info.name}`
+  const ty = `%struct.${info.symbol}`
   const fieldType = emitter.llvm(field.type)
   const at = fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${arg}, i32 0, i32 ${field.index}`)
   const channel = fn.emitValue(`load ${fieldType}, ${fieldType}* ${at}`)

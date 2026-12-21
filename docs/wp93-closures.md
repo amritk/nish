@@ -1,6 +1,7 @@
 # WP93: Stored callbacks for signals — design note
 
-**Status: S1 in progress.** Plan: `.claude/plans/wp93-closures.plan.md`
+**Status: done.** Every stage is merged: S1 #3287, S2 #3288, S3 #3451, S4 #3459,
+S5 #3493, S6 #3492. Plan: `.claude/plans/wp93-closures.plan.md`
 (issue [#2409](https://github.com/amritk/nish/issues/2409)). S1 writes this
 note; S2 and S3 each add only their own `## S2 …` / `## S3 …` section, and
 later stages record their figures here.
@@ -494,8 +495,8 @@ the same rounds.
 The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, pinned with
 `taskset -c 2`. 7 interleaved rounds. `ns/derivation` is the best round over
 10^8 derivations. `spread` is `(max − min) / min` over the rounds. The bench
-code is this stage's squash commit; the run was at branch commit `355de661`,
-whose bench code the squash carries unchanged. The time A-vs-A band is 1.1%;
+code is `79ffae0a`, S5's squash commit on `main`; the run was at a pre-squash
+branch commit whose bench code the squash carries unchanged. The time A-vs-A band is 1.1%;
 the peak-resident band is 0.0%.
 
 | form | ns/derivation | median ms | spread | vs switch | vs §7.4 known call | vs §7.4 opaque call | peak resident KiB (median) | arena bytes a propagation | arena bytes building |

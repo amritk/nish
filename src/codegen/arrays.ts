@@ -453,7 +453,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
   return field !== null && (field.inline() || field.boxed) ? field : null
 }
 
-/** The `%struct.<Name>` a struct-typed expression points at. */
+/** The `%struct.<symbol>` a struct-typed expression points at. */
 const inlineOwnerOf = (emitter: Emitter, expr: Node): StructInfo => {
   const info = emitter.program.struct(emitter.table.nameOf(emitter.table.stripNull(emitter.typeOf(expr))))
   if (info === null) {
@@ -476,7 +476,7 @@ export const inlineHeaderPointer = (
   field: FieldInfo
 ): string => {
   emitter.declareType(ARRAY_TYPE)
-  const ty = `%struct.${info.name}`
+  const ty = `%struct.${info.symbol}`
   return emitter.fn.emitValue(
     `getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}, i32 0`
   )
@@ -489,7 +489,7 @@ const inlineDataPointer = (
   receiver: string,
   field: FieldInfo
 ): string => {
-  const ty = `%struct.${info.name}`
+  const ty = `%struct.${info.symbol}`
   const slot = emitter.llvm(emitter.table.refOf(field.type))
   const first = emitter.fn.emitValue(
     `getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}, i32 1, i64 0`
@@ -619,7 +619,7 @@ export const emitInlineArrayAssignment = (emitter: Emitter, expr: Node, field: F
  * header, whose `cap` nobody can ask for since nothing ever grows the field.
  */
 const slicePointer = (emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string => {
-  const ty = `%struct.${info.name}`
+  const ty = `%struct.${info.symbol}`
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}`)
 }
 
@@ -1234,7 +1234,7 @@ const storeElement = (emitter: Emitter, ptr: string, elem: i32, value: string): 
     storeSlot(emitter, ptr, elem, value, valueSlotAccess(emitter, elem))
     return
   }
-  const ty = `%struct.${info.name}`
+  const ty = `%struct.${info.symbol}`
   emitter.declare(
     `declare void @${MEMCPY}(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)`
   )
@@ -1638,7 +1638,9 @@ export const emitNewArray = (emitter: Emitter, expr: Node): string => {
  * `T h[N]`, so it is one `getelementptr` from the object with no header.
  * The index is checked against the constant `N` unless the bounds walk
  * proved it (`provesCArrayIndex` in `src/analysis/bounds.ts`). `null` for any other
- * receiver.
+ * receiver. The element is loaded and stored as its own LLVM type, not through
+ * `loadSlot`, because the checker admits only numeric elements here: a
+ * `boolean` one is refused (`tests/cases/reject_ffi_array_field_bool`).
  */
 const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   const receiver = site.children[0]
@@ -1657,7 +1659,7 @@ const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   if (!emitter.program.nodeProvenIndex[site.id]) {
     emitRangeCheck(emitter, idx, `${field.cLength}`)
   }
-  const ty = `%struct.${info.name}`
+  const ty = `%struct.${info.symbol}`
   return emitter.fn.emitValue(
     `getelementptr inbounds ${ty}, ${ty}* ${object}, i32 0, i32 ${field.index}, i64 ${idx}`
   )
@@ -2963,6 +2965,9 @@ const relativeIndex = (emitter: Emitter, end: Node, k: string, len: string): str
  * with nothing else in it, which is the shape LLVM vectorises — and which
  * `opt -O2`'s loop-idiom pass turns into a `memset` by itself when the value
  * is a repeated byte, zero above all, so no second lowering is written here.
+ * `slotType` answers `i8` for a `boolean` too, whose value is an `i1` no
+ * `memset` takes, but the checker refuses `fill` and `set` on `boolean[]`
+ * (`tests/cases/reject_bytes_fill_bool`), so only `u8[]` and `i8[]` reach it.
  */
 const emitFill = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
   const fn = emitter.fn
