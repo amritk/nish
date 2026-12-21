@@ -4,7 +4,7 @@
 // own error.
 import { readable, spawn, writable } from "nish:async"
 import { netClose, netLocalPort, netRead, netWrite, tcpAccept, tcpListen } from "nish:net"
-import { HTTP_E_BODY_TOO_LARGE, HTTP_E_CONTENT_CODING, HTTP_E_PROTOCOL, RequestInit, fetch } from "nish/net/fetch"
+import { HTTP_E_BODY_TOO_LARGE, HTTP_E_CONTENT_CODING, HTTP_E_PROTOCOL, FetchPool, RequestInit, fetch } from "nish/net/fetch"
 import { OutboundPolicy } from "nish/net/outbound"
 import { SHORT, codedAnswer, gzipBomb, longBody } from "../net_http_fetch/coded"
 
@@ -203,8 +203,15 @@ export async function main(): Promise<i32> {
 
   const follow: RequestInit = decoding()
   follow.options.followRedirects = true
-  await gives(tally, base, "/hop", follow, SHORT, "a followed redirect's own body is discarded undecoded")
+  await gives(tally, base, "/hop", follow, SHORT, "a redirect in a coding that was not offered is followed")
   await gives(tally, base, "/hop", on, refused, "and a redirect that is answered is decoded like any response")
+  const kept: RequestInit = decoding()
+  kept.options.followRedirects = true
+  const pool: FetchPool = new FetchPool()
+  kept.pool = pool
+  const gone: i32 = await refusal(`${base}/hop-kept`, kept)
+  tally.check(gone !== 0 && pool.idle() === 1, "and its body is discarded undecoded, so its connection goes back to the pool")
+  pool.close()
 
   const exact: RequestInit = decoding()
   exact.options.maxBodyBytes = toI64(long.length)

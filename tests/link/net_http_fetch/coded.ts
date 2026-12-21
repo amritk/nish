@@ -154,10 +154,15 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   if (path === "/raw") {
     return answer("deflate", packed("raw", plain), head);
   }
+  // A stored block with non-zero padding bits: the first byte reads as the zlib
+  // format's CM and CINFO, and only the header's own check says it is not one.
+  if (path === "/raw-stored") {
+    return answer("deflate", joined(joined([8, 40, 0, 215, 255], plain), [1, 0, 0, 255, 255]), head);
+  }
   if (path === "/identity") {
     return answer("identity", plain, head);
   }
-  if (path === "/plain") {
+  if (path === "/plain" || path === "/again") {
     return answer("", plain, head);
   }
   if (path === "/br") {
@@ -240,6 +245,14 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   }
   if (path === "/304") {
     return bytesOf("HTTP/1.1 304 Not Modified\r\nContent-Encoding: gzip\r\nConnection: close\r\n\r\n");
+  }
+  // A redirect whose connection the server keeps for one request more.
+  if (path === "/hop-again") {
+    return bytesOf("HTTP/1.1 302 Found\r\nLocation: /again\r\nContent-Encoding: br\r\nContent-Length: 5\r\n\r\nmoved");
+  }
+  // A redirect to a port nothing listens on, whose own connection may be kept.
+  if (path === "/hop-kept") {
+    return bytesOf("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\nContent-Encoding: br\r\nContent-Length: 5\r\n\r\nmoved");
   }
   if (path === "/hop") {
     return bytesOf("HTTP/1.1 302 Found\r\nLocation: /gzip\r\nContent-Encoding: br\r\nContent-Length: 5\r\nConnection: close\r\n\r\nmoved");

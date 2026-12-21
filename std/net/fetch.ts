@@ -878,14 +878,12 @@ export class FetchSyncClient {
     this.bodyError = HTTP_E_NONE
     this.pendLen = 0
     this.coded = false
-    if (this.options.decodeContent) {
-      const coding: i32 = httpClientCoding(res.names, res.values)
-      if (coding !== HTTP_CODING_IDENTITY) {
-        const decoder: HttpClientDecoder = this.decoder ?? new HttpClientDecoder()
-        this.decoder = decoder
-        decoder.begin(coding, httpClientBodyCap(this.options))
-        this.coded = true
-      }
+    const coding: i32 = httpClientCoding(this.options, res.names, res.values)
+    if (coding !== HTTP_CODING_IDENTITY) {
+      const decoder: HttpClientDecoder = this.decoder ?? new HttpClientDecoder()
+      this.decoder = decoder
+      decoder.begin(coding, httpClientBodyCap(this.options))
+      this.coded = true
     }
     return res
   }
@@ -1802,11 +1800,14 @@ const HTTP_CLIENT_ERR_CODING: i32 = -200
 
 /**
  * The one coding a response's `Content-Encoding` names, every such line read
- * as one list: `HTTP_CODING_IDENTITY` when it has none, and
- * `HTTP_CODING_NONE` for a coding `HttpClientDecoder` does not undo, or for
- * more than one.
+ * as one list: `HTTP_CODING_IDENTITY` when it has none or `options` does not
+ * ask for decoding, and `HTTP_CODING_NONE` for a coding `HttpClientDecoder`
+ * does not undo, or for more than one.
  */
-const httpClientCoding = (names: string[], values: string[]): i32 => {
+const httpClientCoding = (options: HttpOptions, names: string[], values: string[]): i32 => {
+  if (!options.decodeContent) {
+    return HTTP_CODING_IDENTITY
+  }
   let list: string = ""
   for (let i: i32 = 0; i < toI32(names.length) && i < toI32(values.length); i += 1) {
     // Read before the call, which is where the bounds proof forgets a length.
@@ -3994,10 +3995,7 @@ const httpClientDecodeSpan = (
 
 /** The decoder for `res`'s body, or null when it is to be left as it came. */
 const httpClientDecoderFor = (options: HttpOptions, res: FetchResponse): HttpClientDecoder | null => {
-  if (!options.decodeContent) {
-    return null
-  }
-  const coding: i32 = httpClientCoding(res.names, res.values)
+  const coding: i32 = httpClientCoding(options, res.names, res.values)
   if (coding === HTTP_CODING_IDENTITY) {
     return null
   }

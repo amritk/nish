@@ -286,12 +286,17 @@ async case checks only that it is flat after).
   one can decode to other content unseen.
 - **The decoded size is capped** (HF-14), to the byte: `a gzip body of exactly
   maxBodyBytes is decoded` and `a gzip body one byte past maxBodyBytes is
-  HTTP_E_BODY_TOO_LARGE`, with the same pair for zlib. A cap below zero
-  refuses rather than panics (`a negative maxBodyBytes refuses a gzip body`,
-  `and a deflate one`).
-- **A redirect's own body is drained as it was sent**: `a followed redirect's
-  own body is discarded undecoded`, so a coding on a hop neither costs a
-  decode nor fails the fetch.
+  HTTP_E_BODY_TOO_LARGE`, with the same pair for zlib. A body `readAll` gave
+  up on hands out nothing more (`a coded body past readAll's limit stays
+  refused`). With a cap below zero the parser's own body limit refuses the
+  first encoded byte, before the decoder is fed (`a negative maxBodyBytes
+  refuses a gzip body`, `and a deflate one`).
+- **A redirect's own body is drained as it was sent**, so a coding on a hop
+  neither costs a decode nor fails the fetch: `a redirect in a coding that was
+  not offered is followed` in both clients, then `and its body is discarded
+  undecoded, so its connection carries the next request` in `fetchSync` and
+  `and its body is discarded undecoded, so its connection goes back to the
+  pool` in the async `fetch`.
 
 ## Properties verified
 
@@ -570,7 +575,9 @@ can read sees the keys), the freshness of the handshake's random values, and
 a TLS record buffer that fills with no room for a read, which the record
 layer's sizes keep from happening. Under `decodeContent`, no check reaches
 `httpClientDecodeSpan`'s `HTTP_E_IO` for a decoder that takes no bytes, which
-its room for input keeps from happening.
+its room for input keeps from happening, and none reaches the clamp of a
+negative cap in `HttpClientDecoder.begin`, because the parser's limit answers
+first; the clamp stays because `GzipReader` panics on a negative limit.
 
 **Mutation sweep.** Hand-placed mutants of `std/net/fetch.ts`, each run
 against `link/net_http_fetch`, `link/net_http_fetch_f64` and
@@ -580,9 +587,10 @@ made idempotent), of HF-7's `leftover` and `quiet` taken out together, of
 HF-8's redaction at each of its seven call sites and in each of its cuts, of
 `fill`'s `overdue`, of `maxHeaderBytes`, of the empty read, and of the TLS
 read of bytes that arrive with a proxy's `200` (T9) is killed. The sweep
-predates the async `fetch`, and no mutant has been run against the
-`link/net_fetch_async*` checks yet; the helpers the two clients share are
-swept through `fetchSync`.
+predates the async `fetch`: of the `link/net_fetch_async*` checks, only
+`link/net_fetch_async_coding` has had mutants run against it, those of
+`decodeContent`. The other helpers the two clients share are swept through
+`fetchSync`.
 
 A response the server closes part way through counts as a lost connection, as
 one closed before any byte does, so the dropped `gotByte` term is killed on
