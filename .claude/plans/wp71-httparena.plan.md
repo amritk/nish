@@ -172,16 +172,77 @@ stages:
       - id: ring-measure
         content: Measure latency-1m's and latency-10k's route at a fixed rate with and without the rings, CPU per request, p99 and mean, and record both in docs/BENCHMARKS.md — see WP71 S3
         status: completed
+  - id: s4-harness
+    title: WP71 S4a — bring the entry to current HttpArena and add the placement harness
+    goal: The entry passes validate.sh at a current HttpArena commit on the latest nish release, and bench/httparena/placement/ can run every profile meta.json lists against named board frameworks, interleaved and resumable, and render the table.
+    verification: node bench/httparena/placement/report.mjs --check && node tests/run.js httparena && npm run check && npm run lint
+    status: pending
+    issue: 3602
+    todos:
+      - id: harness-entry
+        content: Drop the two profiles HttpArena removed from meta.json, move the image to the latest nish release, and pass validate.sh at a recorded HttpArena commit — see WP71 S4a
+        status: pending
+      - id: harness-host
+        content: Add an HttpArena host file that sizes all 21 listed profiles for a 4-CPU container, with every scaled value stated — see WP71 S4a
+        status: pending
+      - id: harness-runner
+        content: Add run.mjs, which runs the sides interleaved over HttpArena's own benchmark.sh, saves each sample as it lands and resumes — see WP71 S4a
+        status: pending
+      - id: harness-report
+        content: Add report.mjs, which computes medians, spreads, the A-vs-A band and the placement from the saved samples, with a --check over fixtures — see WP71 S4a
+        status: pending
+  - id: s4-measure-plain
+    title: WP71 S4b — measure the HTTP/1.1, database and WebSocket profiles against the board
+    goal: Every one of the 11 cleartext HTTP/1.1, database and WebSocket profiles has 5 or more interleaved rounds for every side, or a recorded reason it has none.
+    verification: node bench/httparena/placement/report.mjs --check --group plain --complete
+    status: pending
+    issue: 3603
+    todos:
+      - id: plain-run
+        content: Run the plain group's 11 profiles, 5 rounds or more, all sides of a profile on one machine, pushing the samples after each profile — see WP71 S4b
+        status: pending
+      - id: plain-gaps
+        content: Record each side or profile that could not run with the command and its output — see WP71 S4b
+        status: pending
+  - id: s4-measure-tls
+    title: WP71 S4c — measure the HTTP/2, HTTP/3, TLS and gRPC profiles against the board
+    goal: Every one of the 10 HTTP/2, HTTP/3, TLS and gRPC profiles has 5 or more interleaved rounds for every side, or a recorded reason it has none.
+    verification: node bench/httparena/placement/report.mjs --check --group tls --complete
+    status: pending
+    issue: 3604
+    todos:
+      - id: tls-run
+        content: Run the tls group's 10 profiles, 5 rounds or more, all sides of a profile on one machine, pushing the samples after each profile — see WP71 S4c
+        status: pending
+      - id: tls-gaps
+        content: Record each side or profile that could not run with the command and its output — see WP71 S4c
+        status: pending
+  - id: s4-report
+    title: WP71 S4d — the placement table, and what it says about entering
+    goal: docs/BENCHMARKS.md shows where Nish lands on each of the 21 profiles against the measured frameworks, with its noise band and its limits, and the spec states the owner's decision and that table.
+    verification: node bench/httparena/placement/report.mjs --check --complete --verify docs/BENCHMARKS.md && node docs/check-links.mjs && npm run lint
+    status: pending
+    issue: 3605
+    todos:
+      - id: report-table
+        content: Put the generated placement table in docs/BENCHMARKS.md with its machine, commits, rounds and band — see WP71 S4d
+        status: pending
+      - id: report-trust
+        content: Compare the peers' local order with their published order, and say per profile whether the small box can be trusted — see WP71 S4d
+        status: pending
+      - id: report-spec
+        content: Update the spec's status, S4 and D3 lines to the measured result — see WP71 S4d
+        status: pending
   - id: s4-enter
-    title: WP71 S4 — enter the entry in HttpArena
-    goal: On the owner's yes to D3 (open — the 2026-11-22 answer held off until S1 landed, and S1 has), a pull request to MDA2AV/HttpArena adds frameworks/nish/ from bench/httparena/.
+    title: WP71 S4 — ask D3 again, then enter the entry in HttpArena
+    goal: The owner answers D3 with S4d's placement table in hand; on a yes, a pull request to MDA2AV/HttpArena adds frameworks/nish/ from bench/httparena/.
     verification: the owner's answer is recorded on the issue; if entering, the HttpArena pull request passes its validate.sh and its benchmark comment's figures are recorded in docs/BENCHMARKS.md
     labels: [needs-decision]
     issue: 2030
     status: pending
     todos:
       - id: enter-decide
-        content: Ask the owner D3 on issue 2030 (enter now, or keep holding), with every joined profile listed — see WP71 S4
+        content: Ask the owner D3 again on issue 2030 (enter now, or keep holding), with S4d's placement table — see WP71 S4
         status: pending
       - id: enter-pr
         content: Copy bench/httparena/ into frameworks/nish/ in a fork of MDA2AV/HttpArena and open the pull request, only on the owner's yes — see WP71 S4
@@ -208,7 +269,7 @@ stages:
 
 TechEmpower archived its Framework Benchmarks on 2026-03-24. [HttpArena](https://www.http-arena.com/) took its place: one machine, entries added by pull request and benchmarked on that pull request, a leaderboard over HTTP/1.1, HTTP/2, HTTP/3, gRPC and WebSocket. The spec is [`docs/wp71-httparena.md`](../../docs/wp71-httparena.md): how it scores (§1), the rules that bind a framework entry (§2), the 21 profiles on its overall board and the ones on its own boards, against what is built (§3), the stages (§4) and the decisions (§5). Breadth is worth more on that board than the last 10% on one profile, so the order is every family first.
 
-This package builds the entry and the features it needs. It does not stand up HttpArena's machine or measure the leaders: HttpArena's own `validate.sh` checks the entry, and HttpArena's machine measures it when it is entered (S4). HttpArena's facts move; each stage re-reads the site and the harness before it relies on one. The spec was last re-read at HttpArena `3388e458` (2026-11-24).
+This package builds the entry and the features it needs. It does not stand up HttpArena's machine: HttpArena's own `validate.sh` checks the entry, and HttpArena's machine measures it when it is entered (S4). S4a–S4d measure its *relative* placement first, against a few frameworks already on the board, on one small machine. HttpArena's facts move; each stage re-reads the site and the harness before it relies on one. The spec was last re-read at HttpArena `3388e458` (2026-11-24).
 
 ## Approach
 
@@ -218,7 +279,7 @@ The spec's decisions are taken as written:
 | --- | --- |
 | D1 | A framework entry of type `emerging`, **standard mode**. Tuned mode is a second entry once standard is measured. |
 | D2 | The entry lives in `bench/httparena/`, beside [`bench/techempower/`](../../bench/techempower/), copied into `frameworks/nish/` when entered. |
-| D3 | Entering is the owner's call each time — S4 carries it as an open decision (held off on 2026-11-22 until S1 landed; asked again on #2030). |
+| D3 | Entering is the owner's call each time — S4 carries it as an open decision (held off on 2026-11-22 until S1 landed; on 2026-12-21 the owner asked for a local placement measurement before being asked again, #2030). |
 | D4 | Join `async-db` (scored on the database board) and the reference-only `pipelined`; **not `fortunes`**, which standard mode wants rendered by a template engine `std/` lacks. |
 | D5 | `meta.json` declares routing, middleware, request and response: middleware is [WP43](../../docs/wp43-http-app-layer.md) S5's route steps (#2007), which have landed. |
 
@@ -318,18 +379,70 @@ Refined at pickup on 2026-12-10 against `main` @ 092c566c:
 1. `tests/link/net_http_server_ring`: the façade over a flag-8 listener, proving its carriers take ring slots. Fix in [`std/net/http-server.ts`](../../std/net/http-server.ts) what it finds.
 2. Measure the CPU-scored profiles' route (`/baseline11` at a fixed rate, as `latency-1m` and `latency-10k` drive it) with and without the rings: CPU per request, p99 and mean latency, the three HttpArena scores them on, with their noise band, on the machine the `docs/BENCHMARKS.md` table names. `8gbit` joins the measurement once S2a has landed; until then the stage records it as not measured. If the rings win, the entry opens its listeners with flag 8.
 
-## WP71 S4 — enter the entry in HttpArena
+**Shared (append-only):** none. The four S4 stages below touch no shared list.
 
-A pull request to [MDA2AV/HttpArena](https://github.com/MDA2AV/HttpArena) adding `frameworks/nish/` from `bench/httparena/`; HttpArena benchmarks it on its own machine and posts a public number. Its `CODEOWNERS` asks two maintainers to review every file.
+## WP71 S4a — bring the entry to current HttpArena and add the placement harness
 
-### Decision (D3) — open, on #2030
+**Owns:** `bench/httparena/**`, `tests/link/httparena_entry/**`, `docs/wp71-httparena.md`, `scripts/old-idioms.txt`, `tests/nish-cmp.js` (the last two only for the entry's own lines, if a validation fix moves them)
+**Generated:** `tests/self/goldens/checked/bench/httparena/**` (only if a `.ts` file of the entry changes)
 
-The owner's answer of 2026-11-22 on #2030 was to hold off: no pull request to HttpArena and no public figure, and to be asked again once S1 had landed. S1 (#2020), every S2 stage but S2e (no-go, WP73) and S3 have landed since, so the question is due again.
+**Why first.** At HttpArena `3433ebf3` (2026-12-19) `validate.sh` fails an entry whose `meta.json` names an unknown profile, and `pipelined` and `connections-1m-tls` are gone, so the entry as committed cannot validate. `nish.dockerfile` also builds with nish 0.54.0, many releases behind: a placement measured on it would not be ours.
 
-- **A. Enter now**, with every profile `bench/httparena/meta.json` lists (the 8 plaintext overall-board profiles, `connections-1m`, `connections-1m-tls`, the TLS, WebSocket, gRPC, static and h2/h3 rows of S2a–S2h, `async-db` and `pipelined`); HttpArena's `/benchmark` comment is the first figure at its size, recorded in `docs/BENCHMARKS.md` with its commit.
-- **B. Keep holding**: no pull request and no public number; ask again when the owner names a trigger.
+1. **The entry.** Clone HttpArena with `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1` and record its commit; every S4 stage uses that one commit. Take `pipelined` and `connections-1m-tls` out of `meta.json` (23 → 21), move `NISH_VERSION` to the latest release, copy the entry to `frameworks/nish/` and pass `validate.sh nish`. The five sandbox workarounds are in `bench/httparena/README.md`; they are applied to the HttpArena checkout, never to the entry. Fix in the entry what validation finds. The routes behind the removed profiles stay, so `httparena_entry` keeps its coverage. The spec's rows for the two profiles say they were removed upstream.
+2. **The host file.** `placement/host-nish4.sh`, copied to HttpArena's `scripts/lib/hosts/`, which is that repo's own way to size profiles for a machine. It lists all 21 profiles (`lite.sh` has 12) with **one connection count each**, as `lite.sh` does, so a profile is one row. Values below HttpArena's real shape are scaled the same for every side, and a comment and the README say each one: the held connections of `connections-1m` (a 20,000-descriptor limit a process here) and the offered rates of `latency-1m`, `latency-10k` and `8gbit`, set to a rate the slowest side still carries.
+3. **`setup.sh`** is the one place the sandbox is accommodated, so S4b and S4c apply the same thing. It checks out the recorded HttpArena commit into a directory given as an argument, copies in the entry and the host file, lowers the `memlock` and `nofile` limits in HttpArena's `docker run` lines to what the container allows, sets `SKIP_TUNE=true` and the `CONN1M_*` limits, and builds every side's and load generator's image with the README's workarounds. It patches limits and image builds only, never a load shape or a metric, and prints its patch, which the README records.
+4. **`run.mjs`** calls the patched checkout's `benchmark.sh` with `HOST_PROFILE=nish4`, one profile and one repeat a call, and reads the result file it saves. The sides are `nish`; `nish` again as the A-vs-A side; and four board entries, `rama`, `libuvcpp`, `genhttp-ioxide` and `proa`. `rama`, `libuvcpp` and `proa` list all 21 profiles and `genhttp-ioxide` all but the two gRPC ones, so every profile has at least three. `proa` is a tuned entry, near the top of the board; the other three are standard, as Nish is. The order rotates each round. Options: `--group plain|tls`, `--profile`, `--rounds` (default 5), `--smoke` (one round, saved outside `results/`). A sample is keyed by profile, side and round and written to `placement/results/<group>/` when it lands, with a machine id made once per container, the CPU model, the HttpArena commit, the nish commit and release, and the image id. A rerun continues where the files stop on the same machine id, and starts an unfinished profile again from round 1 on another. Every child process has a timeout, and a failed sample is recorded as failed, never dropped.
+5. **`report.mjs`** prints, per profile, each side's mode, median and spread on the metrics HttpArena scores there, the A-vs-A band, Nish's rank and its ratio to the best side; a gap inside the band is printed as a tie. It refuses a profile that mixes machine ids.
+   - `--check` runs it over small committed fixtures (a tie, a missing side, a mixed machine, a short round count), and fails unless `meta.json`, the host file and the two groups name the same 21 profiles.
+   - `--complete` also fails unless every profile and side that lists it has 5 good samples or an entry in that group's `GAPS.md`.
+   - `--verify <file>` fails unless the generated section of that file equals what the samples give.
+6. Prove it with a `--smoke` round of **all 21 profiles over all six sides**: S4b and S4c cannot edit the harness, so what breaks has to break here. The PR body holds the smoke output and `validate.sh nish`'s summary. A smoke round is not a result.
 
-**Recommendation: A.** The condition the owner set (S1 landed) is met, the entry passes `validate.sh` on every joined profile, and no stage left in this plan changes what the entry serves; holding leaves every profile at 0 on the board. A public number stays the owner's call each time: the owner confirms each later update to the pull request too.
+## WP71 S4b — measure the HTTP/1.1, database and WebSocket profiles against the board
+
+**Owns:** `bench/httparena/placement/results/plain/**`
+**Depends on:** S4a merged, because the results name a commit `main` can reach.
+
+`baseline`, `limited-conn`, `json-comp`, `async`, `async-db`, `latency-1m`, `latency-10k`, `connections-1m`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`. Run `setup.sh`, then `run.mjs --group plain`. The container can be reclaimed, so commit and push after each finished profile; if it is, a replacement reruns an unfinished profile from its first round. Nothing else runs on the machine meanwhile. A profile that cannot run is recorded in `results/plain/GAPS.md` with the command and its output. A bug in the harness blocks the stage; it is not worked around here.
+
+## WP71 S4c — measure the HTTP/2, HTTP/3, TLS and gRPC profiles against the board
+
+**Owns:** `bench/httparena/placement/results/tls/**`
+**Depends on:** S4a merged.
+
+`baseline-h2`, `static-h2`, `baseline-h2c`, `json-h2c`, `baseline-h3`, `static-h3`, `json-tls`, `8gbit`, `unary-grpc`, `unary-grpc-tls`. As S4b, with `--group tls` and `results/tls/GAPS.md`. It runs beside S4b in its own container.
+
+## WP71 S4d — the placement table, and what it says about entering
+
+**Owns:** `docs/BENCHMARKS.md`, `docs/wp71-httparena.md`, `bench/httparena/README.md`
+**Depends on:** S4b and S4c merged.
+
+1. The table `report.mjs` prints goes into `docs/BENCHMARKS.md` between `<!-- httparena-placement:begin -->` and `<!-- httparena-placement:end -->` (`bench/run.mjs` keeps only marked sections when it rewrites the file), under the rules for that file: machine, commits, rounds, medians, spreads, band. Absolute rates are not claimed as HttpArena rates.
+2. For each profile, compare the four peers' local order with their order in HttpArena's published results at the recorded commit. Where the two disagree, or where S4a scaled the profile, the row says the local placement is weak evidence.
+3. State plainly the profiles where Nish is slower than the best side by more than the band; each becomes a follow-up, not a fix here.
+4. The spec's status, S4 and D3 lines say what was decided on 2026-12-21 and link the table.
+
+This stage opens no pull request to HttpArena and makes no recommendation the table does not support. The question itself is S4's.
+
+## Acceptance criteria (S4a–S4d)
+
+1. `validate.sh nish` exits 0 at the recorded HttpArena commit with the entry copied from `main`, and `bench/httparena/README.md` names that commit and the nish release.
+2. `docs/BENCHMARKS.md` has one row for each of the 21 profiles in `meta.json`, with Nish's rank and its ratio to the best side, or a stated reason the profile was not measured.
+3. Every measured row covers at least 5 interleaved rounds against at least 3 board frameworks (a row that lost one to a recorded gap says so), marks a tuned entry as tuned, and gives the A-vs-A band, the medians and spreads, the CPU model and commits `main` can reach.
+4. `node bench/httparena/placement/report.mjs --check --complete --verify docs/BENCHMARKS.md` exits 0 on a fresh clone of `main`.
+5. Every scaled profile is marked as scaled, and the text says how far the peers' local order matches the published board.
+6. #2030 holds D3 asked again with that table, and no pull request from this project exists on MDA2AV/HttpArena.
+
+## WP71 S4 — ask D3 again, then enter the entry in HttpArena
+
+Waits on S4d. A pull request to [MDA2AV/HttpArena](https://github.com/MDA2AV/HttpArena) adding `frameworks/nish/` from `bench/httparena/`; HttpArena benchmarks it on its own machine and posts a public number. Its `CODEOWNERS` asks two maintainers to review every file.
+
+### Decision (D3) — measure placement first, then ask again (owner, 2026-12-21)
+
+On 2026-11-22 the owner held off until S1 had landed. Asked again on 2026-12-21, the owner chose to measure first: HttpArena's own benchmark scripts, run locally on the Nish entry and on 3 to 5 frameworks already on the board, on the same machine, interleaved over 5 or more rounds, for every profile `meta.json` lists, reported as relative placement with its A-vs-A band. S4a–S4d do that. No pull request to HttpArena until the owner has answered with that table:
+
+- **A. Enter now**, with every profile `bench/httparena/meta.json` lists. HttpArena's `/benchmark` comment is the first figure at its size, recorded in `docs/BENCHMARKS.md` with its commit. The owner confirms each later update to the pull request too.
+- **B. Keep holding**: no pull request and no public number, until the owner names a trigger.
 
 **Default if skipped: B — keep holding, no public number.**
 
@@ -340,9 +453,10 @@ The owner's answer of 2026-11-22 on #2030 was to hold off: no pull request to Ht
 ## Out of scope
 
 - **`fortunes`** (D4): standard mode wants it rendered by a template engine with its own syntax and auto-escaping, which `std/` does not have. A tuned entry may hand-write the HTML, so it is a candidate for the tuned entry (D1).
-- **The reference-only `static-tls` and `connections-5m`.** `static-tls` is HTTP/1.1 over TLS on 8081 and could join after S2a and S2d for nothing. `connections-5m` runs only for the entries on HttpArena's allowlist.
+- **The reference-only `static-tls`.** It is HTTP/1.1 over TLS on 8081 and could join after S2a and S2d for nothing. (`connections-5m`, once listed here, is gone from HttpArena.)
 - **The compliance and resilience columns.** HttpArena scores an entry's `spec` suites (Http11Probe, h2spec, h3spec, Autobahn) and runs an opt-in resilience suite. Neither counts toward any composite, and both need a `/spec` route or an opt-in this package does not add. [WP39](../../docs/wp39-http-server.md) G7's WebSocket stage (#2011) adds an Autobahn run against the façade's echo, which is the suite the `ws` column uses.
-- **A rig of HttpArena's size, and the leaders measured on it.** HttpArena's own machine measures the entry when it is entered.
+- **A rig of HttpArena's size.** HttpArena's own machine measures the entry when it is entered; S4b and S4c compare frameworks on a small machine and claim no absolute rate.
+- **`json`, `uneven-con` and `static-tls`.** HttpArena added a scored `json` profile (`POST /json`) in December 2026, which the entry does not serve; the decision covers the profiles `meta.json` lists. Joining `json` is a follow-up.
 - **Tuned mode** (D1): a second entry once standard is measured.
 - The work of the packages S2 waits on (RSA certificates, WP39 G7, WP43 stage 4, WP73): each is planned in its own package.
 
