@@ -51,6 +51,7 @@ import {
   identifierBuiltinCalleesNamed,
   isSpawnCall,
   panicTailCallees,
+  readCBytesChecked,
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
@@ -1817,6 +1818,11 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
     // A `nish:simd` load reads elements of its array the same way.
     const read = builtinNameOf(program, owner)
     if (index === 0 && (read === "uncheckedGet" || isSimdLoad(read))) {
+      return use(USE_READ)
+    }
+    // `writeCBytes(at, p)` (WP99 S3) is a `memmove` out of `p`'s buffer, whose
+    // elements are numbers, so it reads `p` and keeps nothing.
+    if (index === 1 && read === "writeCBytes") {
       return use(USE_READ)
     }
     // WP34 N2: `dst.set(p)` reads `p`'s elements into `dst`'s buffer and keeps
@@ -4969,13 +4975,18 @@ class FactCollector {
    * drop the check, and a range check (`String.fromBytes`, `writeBytes`, a
    * `nish:net` window) exactly when it proved the range, the fact
    * `emitFromBytes` and `emitNetCall` read, so the table and the IR agree.
+   * `readCBytes` checks its count as `new Array` does (`emitReadCBytes`), so it
+   * is no site where `newArrayLengthChecked` says there is no check.
    * Their callee lists keep `nish_panic_slice` either way, which costs a
    * proven call's caller nothing but `willreturn`.
    */
   noteBuiltinSite(call: Node, name: string): void {
     const kind = builtinPanicKind(name)
+    if (kind === PANIC_ARRAY_LENGTH && !readCBytesChecked(this.unit.program, this.table, this.opts, call)) {
+      return
+    }
     if (kind >= 0) {
-      const checked = isSimdAccess(name) || kind === PANIC_SLICE
+      const checked = isSimdAccess(name) || kind === PANIC_SLICE || kind === PANIC_ARRAY_LENGTH
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
     }
   }
@@ -5063,7 +5074,9 @@ class FactCollector {
     // `uncheckedSet` the store `xs[i] = v` is (`collectArrayFacts`), less the
     // bounds check, so neither lists `nish_panic_index`. The store's receiver
     // is a shared write above, through its `w`. `readCString` reads C's bytes
-    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2).
+    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2),
+    // `readCBytes` the count it is given, and `writeCBytes` stores through a
+    // pointer no parameter describes (WP99 S3).
     const name = builtinNameOf(this.unit.program, node)
     // `nish:simd`'s load reads elements and its store writes them, as an
     // element access does, through a bounds check (`isSimdAccess`).
@@ -5072,11 +5085,12 @@ class FactCollector {
       name === "uncheckedGet" ||
       name === "readCString" ||
       name === "readStruct" ||
+      name === "readCBytes" ||
       name === "cErrno" ||
       isSimdLoad(name)
     ) {
       this.facts.readsMemory = true
-    } else if (name === "uncheckedSet" || name === "store") {
+    } else if (name === "uncheckedSet" || name === "store" || name === "writeCBytes") {
       this.facts.effect = EFFECT_WRITE
     } else if (name === "spawnPiped" || name === "spawnPipedWithin") {
       // The runtime appends to `stdout` and `stderr` as `push` does, moving

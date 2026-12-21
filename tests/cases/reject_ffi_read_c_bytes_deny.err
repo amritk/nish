@@ -1,0 +1,1 @@
+`main` reaches `ffi`, which the capability policy does not grant (`--deny ffi`); the chain that reaches it: reject_ffi_read_c_bytes_deny.ts:7:43 calls here
