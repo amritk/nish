@@ -66,11 +66,18 @@ each a direct call, so the call site still names every target.)
 
 - **Class methods stay methods.** A callable is a top-level arrow `const` or a
   method, and that exception is permanent.
-- **Function values stay forbidden.** `Function` is a Phase 0 error, and
-  §5's second rule exists to keep it so. A compile-time function *parameter*
+- **Function values are no longer all forbidden.** `Function` is still a
+  Phase 0 error, and §5's second rule still keeps an arbitrary function value
+  out. A compile-time function *parameter*
   ([wp23-language-surface.md](wp23-language-surface.md) §6) is not a function
-  value. (WP51 relaxed this for capture-free top-level functions:
-  [wp51-function-references.md](wp51-function-references.md).)
+  value. Two relaxations since: WP51 made a capture-free top-level function a
+  function reference
+  ([wp51-function-references.md](wp51-function-references.md)), and WP93 S4
+  made an arrow in a value position that reads only `const` locals and
+  parameters of its function a stored closure, whose captures sit beside its
+  tag ([wp93-closures.md](wp93-closures.md) → "S4: inline-environment
+  closures"). A call through either is a `switch` over the functions the place
+  can hold, each a direct call.
 - **Constructors** are unaffected.
 
 ## 4. What is genuinely new: the concise body
