@@ -52,6 +52,7 @@ import {
   TypedView,
   typedView,
 } from "./interop-abi"
+import { crossesMemories } from "./emit"
 import { takesRange } from "./emit-builtins"
 import { StringSet } from "./map"
 import { HOST_IMPORT_MODULE } from "./page-modules"
@@ -631,7 +632,7 @@ const wasmUnsignedResult = (table: TypeTable, t: i32): boolean => {
  * `guarded`; in a plain one an export with no array runs bare, or is the raw
  * export itself when nothing converts, and one with an array in `scoped`.
  */
-const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean): string[] => {
+const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cross: boolean): string[] => {
   const sig = fn.sig
   const name = jsExportName(sig)
   const raw = wasmRaw(sig)
@@ -701,8 +702,10 @@ const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean): st
   const copyBacks: string[] = []
   i = 0
   while (i < sig.paramNames.length) {
-    if (views[i] !== null && fn.writtenParams.has(sig.paramNames[i])) {
-      copyBacks.push(`copyBack(${sig.paramNames[i]}$, ${params[i]});`)
+    const view = views[i]
+    if (view !== null && fn.writtenParams.has(sig.paramNames[i])) {
+      const ctor = guard && cross ? `, ${view.ctor}` : ""
+      copyBacks.push(`copyBack(${sig.paramNames[i]}$, ${params[i]}${ctor});`)
     }
     i = i + 1
   }
@@ -981,11 +984,17 @@ const panicLoader = (hosts: boolean, shared: string): string[] => {
  * keep that fails after the export returned also kills the module, keeps the
  * panic kind it recorded, and throws in place of the export's result.
  */
-const guardLoader = (needsRuntime: boolean, keepsRoots: boolean): string[] => {
+const guardLoader = (needsRuntime: boolean, keepsRoots: boolean, cross: boolean): string[] => {
   const lines: string[] = []
   lines.push(
     "  /** One call: refused on a dead or busy module; anything but a bad argument escaping it kills it. */"
   )
+  if (cross) {
+    lines.push("  const crossOut = () => {")
+    lines.push("    raw.nish_mirror_out();")
+    lines.push("    raw.nish_exchange_reset();")
+    lines.push("  };")
+  }
   lines.push("  const guarded = (call) => {")
   lines.push("    const dead = state.dead;")
   lines.push(
@@ -1002,6 +1011,10 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean): string[] => {
   }
   lines.push("    state.busy = true;")
   lines.push("    try {")
+  // Inside the `try`: a trap here kills the module like any other.
+  if (cross) {
+    lines.push("      if (crossing) raw.nish_mirror_in();")
+  }
   lines.push("      return call();")
   lines.push("    } catch (e) {")
   lines.push("      if (state.dead === null && !refused.has(e)) {")
@@ -1013,6 +1026,23 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean): string[] => {
   lines.push("      throw e;")
   lines.push("    } finally {")
   lines.push("      state.busy = false;")
+  // The mirror goes out at a return and at a trap alike, before the arena
+  // bracket closes, so the page's `views()` read what the call left; a
+  // failed copy is a dead module, thrown in place of the result.
+  if (cross) {
+    lines.push("      if (crossing) {")
+    lines.push("        try {")
+    lines.push("          crossOut();")
+    lines.push("        } catch (e) {")
+    lines.push("          if (state.dead === null) {")
+    lines.push(
+      '            state.dead = new NishPanic(e instanceof Error ? e.message : String(e), "trap", -1);'
+    )
+    lines.push("            throw e;")
+    lines.push("          }")
+    lines.push("        }")
+    lines.push("      }")
+  }
   if (needsRuntime) {
     lines.push("      if (state.dead === null) {")
     lines.push("        try {")
@@ -1125,9 +1155,17 @@ export const generateWasmLoader = (
   lines.push("/** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */")
   lines.push(`function exportsOf(instance${bound}) {`)
   lines.push("  const raw = instance.exports;")
+  const cross = crossesMemories()
+  if (cross && (guard || bridge.needsRuntime)) {
+    // WP59 S2: a two-memory build (`crossesMemories`) exports the exchange
+    // area and the storage mirror, and the page reaches memory 1 alone. The
+    // loader still asks the instance, so a module linked with one memory
+    // runs the paths below as before.
+    lines.push('  const crossing = typeof raw.nish_exchange === "function";')
+  }
   if (guard) {
     lines.push("  state.memory = raw.memory;")
-    pushAll(lines, guardLoader(bridge.needsRuntime, keepsRoots))
+    pushAll(lines, guardLoader(bridge.needsRuntime, keepsRoots, cross))
   }
   if (bridge.needsRuntime) {
     lines.push("  const memory = raw.memory;")
@@ -1160,6 +1198,15 @@ export const generateWasmLoader = (
         `    if (typedTag.call(value) !== Ctor.name) throw ${refused(guard, 'new TypeError(what + " must be " + (/^[AEIO]/.test(Ctor.name) ? "an " : "a ") + Ctor.name)')};`
       )
       lines.push("    const n = typedLength.call(value);")
+      // Two memories: the bytes land in the exchange area, and the runtime
+      // copies them into a fresh array of memory 0 the page cannot reach.
+      if (cross) {
+        lines.push("    if (crossing) {")
+        lines.push("      const at = raw.nish_exchange(BigInt(n * elemSize)) >>> 0;")
+        lines.push("      if (n > 0) new Ctor(memory.buffer, at, n).set(value);")
+        lines.push("      return raw.nish_alloc_array_from(at, BigInt(elemSize), BigInt(n));")
+        lines.push("    }")
+      }
       lines.push("    const hdr = raw.nish_alloc_array(BigInt(elemSize), BigInt(n));")
       lines.push("    if (n > 0) new Ctor(memory.buffer, header(hdr).data, n).set(value);")
     } else {
@@ -1168,14 +1215,35 @@ export const generateWasmLoader = (
       lines.push(
         '    if (!(value instanceof Ctor)) throw new TypeError(what + " must be " + (/^[AEIO]/.test(Ctor.name) ? "an " : "a ") + Ctor.name);'
       )
+      if (cross) {
+        lines.push("    if (crossing) {")
+        lines.push("      const at = raw.nish_exchange(BigInt(value.length * elemSize)) >>> 0;")
+        lines.push("      new Ctor(memory.buffer, at, value.length).set(value);")
+        lines.push("      return raw.nish_alloc_array_from(at, BigInt(elemSize), BigInt(value.length));")
+        lines.push("    }")
+      }
       lines.push("    const hdr = raw.nish_alloc_array(BigInt(elemSize), BigInt(value.length));")
       lines.push("    new Ctor(memory.buffer, header(hdr).data, value.length).set(value);")
     }
     lines.push("    return hdr;")
     lines.push("  };")
+    // Two memories: the runtime writes `[u64 len][bytes]` into the exchange
+    // area and answers its offset in memory 1.
+    if (cross) {
+      lines.push("  /** An arena array as `{ len, data }` in the memory the page reads. */")
+      lines.push("  const outward = (hdr, Ctor) => {")
+      lines.push("    if (!crossing) return header(hdr);")
+      lines.push("    const at = raw.nish_export_out(hdr, BigInt(Ctor.BYTES_PER_ELEMENT)) >>> 0;")
+      lines.push(
+        "    return { len: Number(new DataView(memory.buffer).getBigUint64(at, true)), data: at + 8 };"
+      )
+      lines.push("  };")
+    }
     lines.push("  /** Copy an arena array out as a fresh typed array. */")
     lines.push("  const arrayOut = (hdr, Ctor) => {")
-    lines.push("    const { len, data } = header(hdr);")
+    lines.push(
+      cross ? "    const { len, data } = outward(hdr, Ctor);" : "    const { len, data } = header(hdr);"
+    )
     lines.push("    return new Ctor(memory.buffer, data, len).slice();")
     lines.push("  };")
     if (returnsText(bridge.bridged)) {
@@ -1185,6 +1253,9 @@ export const generateWasmLoader = (
       lines.push('  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });')
       lines.push("  /** Decode a string result out of the arena as a JS string. */")
       lines.push("  const stringOut = (p) => {")
+      if (cross) {
+        lines.push("    if (crossing) p = raw.nish_string_out(p);")
+      }
       lines.push("    const n = Number(new DataView(memory.buffer).getBigUint64(p >>> 0, true));")
       lines.push(
         `    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n)${sharedCopy(compilation)});`
@@ -1192,9 +1263,21 @@ export const generateWasmLoader = (
       lines.push("  };")
     }
     lines.push("  /** After a call that writes through an array parameter: bring the arena bytes back. */")
-    lines.push("  const copyBack = (hdr, value) => {")
-    lines.push("    const { len, data } = header(hdr);")
-    lines.push("    value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));")
+    if (!cross) {
+      lines.push("  const copyBack = (hdr, value) => {")
+      lines.push("    const { len, data } = header(hdr);")
+      lines.push("    value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));")
+    } else if (guard) {
+      // `Ctor` is the parameter's type, never `value.constructor`, which the
+      // caller can replace and which would set the element size.
+      lines.push("  const copyBack = (hdr, value, Ctor) => {")
+      lines.push("    const { len, data } = outward(hdr, Ctor);")
+      lines.push("    value.set(new Ctor(memory.buffer, data, Math.min(len, typedLength.call(value))));")
+    } else {
+      lines.push("  const copyBack = (hdr, value) => {")
+      lines.push("    const { len, data } = outward(hdr, value.constructor);")
+      lines.push("    value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));")
+    }
     lines.push("  };")
     if (!guard) {
       lines.push("  /** Run `fn`, then release everything it allocated in the arena, even when it traps. */")
@@ -1203,6 +1286,11 @@ export const generateWasmLoader = (
       lines.push("    try {")
       lines.push("      return fn();")
       lines.push("    } finally {")
+      // No storage and no host import: nothing is mirrored, and only the
+      // exchange area the call's crossings used is given back.
+      if (cross) {
+        lines.push("      if (crossing) raw.nish_exchange_reset();")
+      }
       lines.push("      raw.nish_arena_release(mark);")
       lines.push("    }")
       lines.push("  };")
@@ -1238,7 +1326,7 @@ export const generateWasmLoader = (
   }
   for (const fn of bridge.bridged) {
     lines.push(tsSignatureLine(table, fn.sig, `    /** ${fn.unit.name}: `, " */"))
-    for (const line of wasmWrapper(table, fn, guard)) {
+    for (const line of wasmWrapper(table, fn, guard, cross)) {
       lines.push(`    ${line}`)
     }
   }

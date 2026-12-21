@@ -272,8 +272,16 @@ import {
   accessAlign,
   isForeignBuffer,
   isHostWindow,
+  K_ARRAY,
+  T_F32,
+  T_F64,
   T_I32,
+  T_I64,
   T_STRING,
+  T_U16,
+  T_U32,
+  T_U64,
+  T_U8,
   T_VOID,
   TypeTable,
 } from "./types"
@@ -323,6 +331,47 @@ export class LoopTarget {
 
 /** The name of an instance's parameter for its capture `k` (WP29): no source name has a dot. */
 const captureParamName = (k: i32): string => `cap.${k}`
+
+/**
+ * Whether this compile is for a two-memory wasm link (`NISH_WASM_MEMORIES=2`,
+ * WP59 S2, `docs/wp59-wasm-arena-memory.md` §5): only then does the IR carry
+ * the host-import crossings and the storage mirror lines, and the loader the
+ * exchange-area code. `nish build` compiles and links in one environment, so
+ * the same variable reaches `scripts/build.sh`; any other value leaves the
+ * output as it was before WP59.
+ */
+export const crossesMemories = (): boolean => {
+  const flag: string | null = getenv("NISH_WASM_MEMORIES")
+  return flag !== null && flag === "2"
+}
+
+/**
+ * The element size in bytes of an exported array the page reads as a typed
+ * array, 0 for any other type: the same element types `typedView` maps in
+ * `src/interop-abi.ts`, spelled here so the emitter does not import the
+ * interop modules into every program that compiles it.
+ */
+const lentElemSize = (table: TypeTable, t: i32): i32 => {
+  if (table.kindOf(t) !== K_ARRAY) {
+    return 0
+  }
+  switch (table.kindOf(table.refOf(t))) {
+    case T_U8:
+      return 1
+    case T_U16:
+      return 2
+    case T_I32:
+    case T_U32:
+    case T_F32:
+      return 4
+    case T_I64:
+    case T_U64:
+    case T_F64:
+      return 8
+    default:
+      return 0
+  }
+}
 
 export class Emitter {
   program: CheckedProgram
@@ -560,6 +609,13 @@ export class Emitter {
   }
 
   emitModule(): string {
+    // WP59 S2: a module compiled to cross two memories says so, and
+    // scripts/build.sh refuses to link it into a page that does not (or one
+    // compiled without it into a page that does): its loader and its exports
+    // would disagree on which memory a value crosses through.
+    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+      this.declareGlobal("; nish.memories 2")
+    }
     // `%struct.X = type { ... }` for every class or interface the module can see.
     for (const decl of structTypeDeclarations(this)) {
       this.module.addTypeDecl(decl)
@@ -1273,7 +1329,94 @@ export class Emitter {
     ) {
       return this.pageDefaultFor(sig)
     }
+    if (origin !== null && origin.host && this.panicSites !== null && crossesMemories()) {
+      return `${this.hostDeclarationFor(sig, origin.importModule)}\n${this.crossWrapperFor(sig)}`
+    }
     return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
+  }
+
+  /**
+   * A host import's crossing (WP59 S2, `docs/wp59-wasm-arena-memory.md` §5):
+   * `__wrap_<name>` copies each string into the exchange area and lends each
+   * window there, calls the import through `__real_<name>`, then syncs the
+   * storage mirror and the windows back. It is emitted only for a two-memory
+   * build (`crossesMemories`), whose link names it by `-Wl,--wrap=<name>`
+   * from the `; nish.cross` line (`scripts/build.sh`). It is weak because
+   * every module that calls the import defines it.
+   */
+  crossWrapperFor(sig: FunctionSig): string {
+    const types: string[] = []
+    const named: string[] = []
+    const passed: string[] = []
+    const body: string[] = ["  %mark = call i32 @nish_import_begin()"]
+    const blocks: string[] = []
+    this.declare("declare i32 @nish_import_begin()")
+    this.declare("declare i32 @nish_import_text(i8*, i32)")
+    this.declare("declare void @nish_import_lend(i8*, i32, i32, i32)")
+    this.declare("declare void @nish_import_place()")
+    this.declare("declare i32 @nish_import_block(i32)")
+    this.declare("declare void @nish_import_end(i32)")
+    // One pass in `hostParams`' order: `p` counts LLVM parameters, `at` the
+    // signature's. A window's offset, the parameter after it, passes as 0:
+    // the block the page reads starts at the window's first element.
+    let at = 0
+    let p = 0
+    let k = 0
+    let offsetAt = -1
+    for (const type of sig.paramTypes) {
+      if (type === T_STRING) {
+        types.push("i8*")
+        types.push("i32")
+        named.push(`i8* %p${p}`)
+        named.push(`i32 %p${p + 1}`)
+        body.push(`  %t${p} = call i32 @nish_import_text(i8* %p${p}, i32 %p${p + 1})`)
+        body.push(`  %s${p} = inttoptr i32 %t${p} to i8*`)
+        passed.push(`i8* %s${p}`)
+        passed.push(`i32 %p${p + 1}`)
+        p = p + 2
+      } else {
+        const window = isHostWindow(this.table, type)
+        const abi = window ? "i8*" : this.hostAbi(type)
+        types.push(abi)
+        named.push(`${abi} %p${p}`)
+        if (window && at + 2 < sig.paramTypes.length) {
+          const elem = this.table.byteSize(this.table.refOf(type))
+          body.push(`  call void @nish_import_lend(i8* %p${p}, i32 %p${p + 1}, i32 %p${p + 2}, i32 ${elem})`)
+          blocks.push(`  %b${p} = call i32 @nish_import_block(i32 ${k})`)
+          blocks.push(`  %w${p} = inttoptr i32 %b${p} to i8*`)
+          passed.push(`i8* %w${p}`)
+          offsetAt = p + 1
+          k = k + 1
+        } else {
+          passed.push(p === offsetAt ? `${abi} 0` : `${abi} %p${p}`)
+        }
+        p = p + 1
+      }
+      at = at + 1
+    }
+    if (blocks.length > 0) {
+      body.push("  call void @nish_import_place()")
+      for (const line of blocks) {
+        body.push(line)
+      }
+    }
+    const result = this.llvmAbi(sig.returnType, ABI_HOST)
+    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const call = `call ${extended} @__real_${sig.name}(${passed.join(", ")})`
+    if (result === "void") {
+      body.push(`  ${call}`)
+      body.push("  call void @nish_import_end(i32 %mark)")
+      body.push("  ret void")
+    } else {
+      body.push(`  %r = ${call}`)
+      body.push("  call void @nish_import_end(i32 %mark)")
+      body.push(`  ret ${result} %r`)
+    }
+    return (
+      `; nish.cross ${sig.name}\n` +
+      `declare ${extended} @__real_${sig.name}(${types.join(", ")})\n` +
+      `define weak hidden ${extended} @__wrap_${sig.name}(${named.join(", ")}) {\nentry:\n${body.join("\n")}\n}`
+    )
   }
 
   /**
@@ -1591,9 +1734,18 @@ export class Emitter {
    * gone again and rewinding `off` is the whole release. Otherwise the runtime
    * frees the newer chunks: `nish_arena_release` of `buf + off`, which is the
    * mark `nish_arena_mark` answers, `0` for an arena that had no chunk yet.
+   * A wasm build that crosses memories always calls the runtime, which keeps
+   * the arena's peak and drops the lend records above the mark before it
+   * lowers the top (finding C of WP59 S2's second review).
    */
   releasePass(loop: LoopTarget): void {
     const fn = this.fn
+    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+      const base = fn.emitValue(`ptrtoint i8* ${loop.markBuf} to i64`)
+      const mark = fn.emitValue(`add i64 ${base}, ${loop.markOff}`)
+      fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${mark})`)
+      return
+    }
     const rewind = fn.newBlock("pass.rewind")
     const free = fn.newBlock("pass.free")
     const done = fn.newBlock("pass.done")
@@ -1756,8 +1908,35 @@ export class Emitter {
     if (type === T_VOID) {
       this.fn.emit("ret void")
     } else {
+      this.lendResult(sig, type, result)
       this.fn.emit(`ret ${this.llvm(type)} ${result}`)
     }
+  }
+
+  /**
+   * WP59 S2: an export that hands the page a string or a typed array names
+   * the value to the runtime as it returns, so `nish_string_out` and
+   * `nish_export_out` copy out that value and refuse any other pointer the
+   * page passes them. Only under two memories (`crossesMemories`), and only in
+   * a page module (`buildsPageModule`, a no-target `--emit-dts` compile too),
+   * whose runtime is `runtime-wasm.c`. It comes after a `tail`
+   * call, which only hints the call may be the last.
+   */
+  lendResult(sig: FunctionSig, type: i32, result: string): void {
+    if (!sig.exported || !buildsPageModule(this.opts) || !crossesMemories()) {
+      return
+    }
+    let elem = 0
+    if (type !== T_STRING) {
+      elem = lentElemSize(this.table, type)
+      if (elem === 0) {
+        return
+      }
+    }
+    const ty = this.llvm(type)
+    const bytes = ty === "i8*" ? result : this.fn.emitValue(`bitcast ${ty} ${result} to i8*`)
+    this.declare("declare void @nish_lend_result(i8*, i64)")
+    this.fn.emit(`call void @nish_lend_result(i8* ${bytes}, i64 ${elem})`)
   }
 
   /**

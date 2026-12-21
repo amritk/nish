@@ -3633,6 +3633,7 @@ import recordReaches from "./bounds" -> function @recordReaches
 import recordStoreType from "./bounds" -> function @recordStoreType
 import numericLiteralValue from "./constants" -> function @numericLiteralValue
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
+import crossesMemories from "./emit" -> function @crossesMemories
 import Emitter from "./emit" -> struct Emitter
 import LoopTarget from "./emit" -> struct LoopTarget
 import emitPanicTail from "./emit-builtins" -> function @emitPanicTail
@@ -6233,8 +6234,8 @@ function bytePointer(emitter: Emitter, arr: string, at: string): string -> @byte
 function storageGlobals(emitter: Emitter, info: ConstInfo, traces: RootTraces): void -> @storageGlobals [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via elementLLVMType
-  calls: Emitter.declareGlobal Emitter.declareType elementLLVMType nish_str_concat nish_str_from_i64 rootTable
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0 rootTable#0 Emitter.declareGlobal#0
+  calls: Emitter.declareGlobal Emitter.declareType crossesMemories elementLLVMType elementSize nish_panic_overflow nish_str_concat nish_str_from_i64 rootTable
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0 rootTable#0 elementSize#0 Emitter.declareGlobal#0 Emitter.declareGlobal#0
   pointer info: size=112 writesThrough=false captured=false passedTo=rootTable#2
   pointer traces: size=24 writesThrough=false captured=false passedTo=rootTable#1
   stackSites=0 stackLocals=0
@@ -6245,7 +6246,11 @@ function storageGlobals(emitter: Emitter, info: ConstInfo, traces: RootTraces): 
   local +5:9 kept: boolean (const)
   callee +6:3 Emitter.declareGlobal -> @Emitter.declareGlobal
   callee +10:5 rootTable -> @rootTable
-  callee +12:3 Emitter.declareGlobal -> @Emitter.declareGlobal
+  callee +16:52 crossesMemories -> @crossesMemories
+  local +17:11 bytes: i64 (const)
+  callee +17:41 elementSize -> @elementSize
+  callee +18:5 Emitter.declareGlobal -> @Emitter.declareGlobal
+  callee +20:3 Emitter.declareGlobal -> @Emitter.declareGlobal
 function tableGlobals(emitter: Emitter, info: ConstInfo): void -> @tableGlobals [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via elementLLVMType

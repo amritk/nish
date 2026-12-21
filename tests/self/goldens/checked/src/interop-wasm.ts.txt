@@ -3635,6 +3635,7 @@ import tsKeyword from "./interop-abi" -> function @tsKeyword
 import tsSignatureLine from "./interop-abi" -> function @tsSignatureLine
 import TypedView from "./interop-abi" -> struct TypedView
 import typedView from "./interop-abi" -> function @typedView
+import crossesMemories from "./emit" -> function @crossesMemories
 import takesRange from "./emit-builtins" -> function @takesRange
 import StringSet from "./map" -> struct StringSet
 import HOST_IMPORT_MODULE from "./page-modules" -> const HOST_IMPORT_MODULE
@@ -3975,7 +3976,7 @@ function wasmUnsignedResult(table: TypeTable, t: i32): boolean -> @wasmUnsignedR
   stackSites=0 stackLocals=0
   local +0:9 kind: i32 (const)
   callee +0:16 TypeTable.kindOf -> @TypeTable.kindOf
-function wasmWrapper(table: TypeTable, fn: ExternalFunction, guard: boolean): string[] -> @wasmWrapper
+function wasmWrapper(table: TypeTable, fn: ExternalFunction, guard: boolean, cross: boolean): string[] -> @wasmWrapper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: guard
   calls: StringSet.has TypeTable.kindOf jsExportName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 pushAll typedView wasmConverts wasmJsParam wasmOperand wasmRaw wasmReturned
@@ -4014,9 +4015,11 @@ function wasmWrapper(table: TypeTable, fn: ExternalFunction, guard: boolean): st
   local +65:9 value: string (const)
   callee +65:17 wasmReturned -> @wasmReturned
   local +66:9 copyBacks: string[] (const)
-  callee +69:30 StringSet.has -> @StringSet.has
-  callee +78:5 pushAll -> @pushAll
-  local +84:14 line: string (const)
+  local +69:11 view: TypedView | null (const)
+  callee +70:26 StringSet.has -> @StringSet.has
+  local +71:13 ctor: string (const)
+  callee +80:5 pushAll -> @pushAll
+  local +86:14 line: string (const)
 function wasmRangeHelper(table: TypeTable, bridged: ExternalFunction[], guard: boolean): string[] -> @wasmRangeHelper
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: guard
@@ -4048,7 +4051,7 @@ function panicLoader(hosts: boolean, shared: string): string[] -> @panicLoader
   calls: nish_array_grow nish_str_concat
   stackSites=0 stackLocals=0
   local +0:9 lines: string[] (const)
-function guardLoader(needsRuntime: boolean, keepsRoots: boolean): string[] -> @guardLoader
+function guardLoader(needsRuntime: boolean, keepsRoots: boolean, cross: boolean): string[] -> @guardLoader
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
   stackSites=0 stackLocals=0
@@ -4063,7 +4066,7 @@ function generateWasmLoader(compilation: Compilation, fns: ExternalFunction[], d
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via wasmBridged
   escaping: dtsFile
-  calls: Compilation.rootSymbols banner basename guardLoader hostFunctions hostImportsOf layoutLoader loaderGuarded nish_alloc_struct nish_array_grow nish_str_concat panicLoader pushAll refused returnsText sharedCopy storageLayouts structsHoldingVectors tsSignatureLine wasmBridged wasmRangeHelper wasmResultHelpers wasmWrapper
+  calls: Compilation.rootSymbols banner basename crossesMemories guardLoader hostFunctions hostImportsOf layoutLoader loaderGuarded nish_alloc_struct nish_array_grow nish_str_concat panicLoader pushAll refused returnsText sharedCopy storageLayouts structsHoldingVectors tsSignatureLine wasmBridged wasmRangeHelper wasmResultHelpers wasmWrapper
   pointer compilation: size=320 writesThrough=false captured=false passedTo=Compilation.rootSymbols#0 structsHoldingVectors#0 storageLayouts#0 banner#0 hostFunctions#0 loaderGuarded#0 sharedCopy#0 sharedCopy#0 sharedCopy#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=wasmBridged#1
   stackSites=1 stackLocals=1
@@ -4091,27 +4094,29 @@ function generateWasmLoader(compilation: Compilation, fns: ExternalFunction[], d
   callee +62:5 pushAll -> @pushAll
   callee +62:20 hostImportsOf -> @hostImportsOf
   callee +62:48 sharedCopy -> @sharedCopy
-  callee +69:5 pushAll -> @pushAll
-  callee +69:20 guardLoader -> @guardLoader
-  callee +99:62 refused -> @refused
-  callee +120:9 returnsText -> @returnsText
-  callee +129:85 sharedCopy -> @sharedCopy
-  callee +149:5 pushAll -> @pushAll
-  callee +149:20 wasmResultHelpers -> @wasmResultHelpers
-  callee +150:5 pushAll -> @pushAll
-  callee +150:20 wasmRangeHelper -> @wasmRangeHelper
-  callee +152:7 pushAll -> @pushAll
-  callee +152:22 layoutLoader -> @layoutLoader
-  callee +159:5 pushAll -> @pushAll
-  callee +159:20 wasmResultHelpers -> @wasmResultHelpers
-  callee +160:5 pushAll -> @pushAll
-  callee +160:20 wasmRangeHelper -> @wasmRangeHelper
-  callee +162:7 pushAll -> @pushAll
-  callee +162:22 layoutLoader -> @layoutLoader
-  local +178:14 fn: ExternalFunction (const)
-  callee +179:16 tsSignatureLine -> @tsSignatureLine
-  local +180:16 line: string (const)
-  callee +180:24 wasmWrapper -> @wasmWrapper
+  local +67:9 cross: boolean (const)
+  callee +67:17 crossesMemories -> @crossesMemories
+  callee +77:5 pushAll -> @pushAll
+  callee +77:20 guardLoader -> @guardLoader
+  callee +107:62 refused -> @refused
+  callee +158:9 returnsText -> @returnsText
+  callee +170:85 sharedCopy -> @sharedCopy
+  callee +207:5 pushAll -> @pushAll
+  callee +207:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +208:5 pushAll -> @pushAll
+  callee +208:20 wasmRangeHelper -> @wasmRangeHelper
+  callee +210:7 pushAll -> @pushAll
+  callee +210:22 layoutLoader -> @layoutLoader
+  callee +217:5 pushAll -> @pushAll
+  callee +217:20 wasmResultHelpers -> @wasmResultHelpers
+  callee +218:5 pushAll -> @pushAll
+  callee +218:20 wasmRangeHelper -> @wasmRangeHelper
+  callee +220:7 pushAll -> @pushAll
+  callee +220:22 layoutLoader -> @layoutLoader
+  local +236:14 fn: ExternalFunction (const)
+  callee +237:16 tsSignatureLine -> @tsSignatureLine
+  local +238:16 line: string (const)
+  callee +238:24 wasmWrapper -> @wasmWrapper
 function hostFunctions(compilation: Compilation): FunctionSig[] -> @hostFunctions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn nish_array_grow nish_str_eq
