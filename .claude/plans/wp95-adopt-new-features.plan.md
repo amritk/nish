@@ -19,7 +19,7 @@ stages:
         status: completed
       - id: s0-nish0
         content: Record in docs/wp14-selfhost.md and .claude/selfhost.md that Nish-0 now admits every construct the seed compiles, gated by the self-compile row, and list what src/ already uses (for-of, template literals, using, the nullish operators) — see WP95 S0
-        status: pending
+        status: completed
       - id: s0-old-idioms
         content: Add scripts/old-idioms.mjs with one rule per idiom and a per-rule, per-file baseline scripts/old-idioms.txt that only shrinks, wired into npm run lint with a self-test — see WP95 S0
         status: pending

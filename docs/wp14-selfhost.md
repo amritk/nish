@@ -46,42 +46,96 @@ of §6 enforced by the suite.
 ## 2. Nish-0: the subset `src/` is written in
 
 The trap in every bootstrap is writing the compiler in more language than it
-implements. **Nish-0** is the fixed subset `src/` may use. It is written
-**without** generics, closures, nested functions or function values (a
-top-level `const` bound to an arrow is a declaration, not a value, and is how
-`src/` declares a function since WP22 stage C); `type` aliases,
-`namespace`, `static` members, getters and setters; `try`/`catch`; and
-inheritance or downcasts. It admits numeric `enum` (since the release that
-compiled one, WP23 §3): members compared with `===` / `!==` and switched on,
-as `NodeKind`, the node kinds, are; bit flags stay `i32` module constants, by
-the language's own rule. The current list, kept in step with this one, is in
-`.claude/selfhost.md`; adding to it is rule 5 of §6.
+implements. Nish-0 was first set against that trap: it was the fixed subset
+`src/` might use, and it left out generics, closures, `Map`, `type` aliases
+and most of what the language has since shipped (§2.4 keeps that history).
+The freeze in §6 rule 1 now carries that guard alone. `src/` may use only
+what the seed compiles, and the seed is a release.
 
-### 2.1 One `Node` class, not a class hierarchy
+**Since WP95, Nish-0 is every construct the seed compiles**, under one gate:
+**a rewrite of `src/` may not raise the self-compile row**. That row is
+`self-compile` in `bench/instructions.json`, which counts the instructions
+build/nish spends compiling the compiler's own source.
 
-Nish had single inheritance then (WP2b; WP25 has since removed it) and no
-downcast, and adding one would mean a
-runtime tag check, a `T | null` result and a checker rule for a cast that can
-fail. So `src/` uses **one `Node` class** with a `kind` discriminant and
-the union of the fields any node needs (`src/syntax/nodes.ts`; the discriminant is
-`NodeKind` since Nish-0 admitted enums). Field access is
-guarded by `kind`, exactly as `switch (node.kind)` reads. It costs memory and
-removes downcasting from the critical path. Types and symbols follow the same
-pattern: a type is an `i32` interned in a `TypeTable`.
+- Where a rewrite moves the compiler's output, the instruction rows it moves
+  fall or hold.
+- Its goldens are regenerated with `node tests/self/goldens.js --update` and
+  read.
+- It adds `DECLARED` entries to `tests/nish-cmp.js` for each corpus program
+  whose IR it moves.
 
-### 2.2 No hash-map builtin
+A construct that would make the compiler slower to compile itself stays out of
+`src/` until its lowering is fixed. The language holding it is not enough.
 
-Name lookup is `StringMap` / `StringSet` in `src/support/map.ts`, library code over
-parallel arrays with FNV-1a hashing. Adding `Map<K, V>` to the language for
-it would have dragged in generics, which were not on the path. (WP18 later
-added generics and WP32 a global `Map`, whose layout `src/support/map.ts` now shares;
-Nish-0 still uses neither.)
+Rule 5 of §6 still holds: an addition is not quiet. It is named in this list
+and in its commit. What `src/` already uses, counted over non-comment lines at
+0.73.0 (std/ is given for comparison):
 
-### 2.3 String building
+| Construct | `src/` | `std/` |
+| --- | --- | --- |
+| `for…of` | 2113 | 187 |
+| `using` | 108 | 124 |
+| `switch` | 85 | 59 |
+| spread `...` | 596 | 143 |
+| `??` | 10 | 4 |
+| `?.` | 3 | 0 |
+| destructuring `const {` / `const [` | 7 / 12 | — |
+| `new Map` / `new Set` | 15 / 1 | 12 / 2 |
+| generic classes | 7 | 9 |
+| `.map` / `.filter` / `.some` / `.findIndex` | 13 / 7 / 3 / 5 | 5 / 7 / 3 / 4 |
+| numeric `enum` | `NodeKind`, `ProtoTok`, `ProtoScalar`, `ProtoLabel` | — |
+
+The constructs the language has and `src/` does not yet use are listed, by
+release and by WP95 stage, in [`docs/wp95-adoption.md`](wp95-adoption.md).
+Two shapes stay by design rather than by subset:
+- a function is a top-level `const` bound to an arrow (WP22 stage C);
+- bit flags are `i32` module constants (`docs/LANGUAGE.md` → "Enums").
+
+### 2.1 One `Node` class
+
+The syntax tree is still **one `Node` class** (`src/syntax/nodes.ts`). It has
+a `kind: NodeKind` discriminant and the union of the fields any node needs.
+Field access is guarded by `kind`, exactly as `switch (node.kind)` reads.
+Types and symbols follow the same pattern: a type is an `i32` interned in a
+`TypeTable`, so type equality is an integer compare. This is now a design
+choice for memory layout and dense side tables, not a gap in the subset. A
+rewrite to another shape answers to the self-compile row like any other.
+
+### 2.2 String building
 
 `s = s + t` in a loop is quadratic, so `src/` builds its output through a
 `StringBuilder` and one `join`. That made `join` a language requirement (§3),
 not a convenience.
+
+### 2.3 Hash tables
+
+Name lookup is `StringMap` / `StringSet` in `src/support/map.ts`. It is
+library code over parallel arrays with FNV-1a hashing, in the layout WP32
+chose for the global `Map`. `src/` already uses `new Map` in 15 places. A
+move from `StringMap` to `Map` is a WP95 rewrite, gated like the rest.
+
+### 2.4 History: the fixed subset (WP14 to WP94)
+
+Until WP95, Nish-0 was a fixed list that left out the following:
+- generics, closures, nested functions and function values;
+- `type` aliases, `namespace`, `static` members, getters and setters;
+- `try`/`catch`;
+- inheritance and downcasts.
+
+It grew one construct at a time:
+- arrows as declarations in WP22;
+- numeric `enum` in WP23 §3;
+- capturing arrow arguments at 0.29.0.
+
+**One `Node` class.** Nish had single inheritance then (WP2b; WP25 has since
+removed it) and no downcast. Adding a downcast would have meant a runtime tag
+check, a `T | null` result and a checker rule for a cast that can fail. One
+class with a discriminant removed downcasting from the critical path.
+
+**No hash-map builtin.** Adding `Map<K, V>` to the language for name lookup
+would have dragged in generics, which were not on the path. WP18 later added
+generics, and WP32 added a global `Map`, whose layout `src/support/map.ts` now
+shares.
 
 ---
 
@@ -255,10 +309,11 @@ In addition to `docs/MASTER_PLAN.md` §7.
    is how an oracle stops checking while still passing.
 4. **The runtime budget still holds.** Lower inline rather than growing
    `runtime.c` past `docs/MASTER_PLAN.md` §2.
-5. **Nish-0 does not grow quietly.** Adding a construct to the subset in §2 is
-   an edit to this file (and `.claude/selfhost.md`), and its commit says so
-   (the commit message is the changelog entry), because every addition is something the compiler must then
-   implement to compile itself.
+5. **Nish-0 does not grow quietly.** The first use of a construct in `src/` is
+   an edit to §2's table in this file (and to `.claude/selfhost.md`), and its
+   commit says so, because the commit message is the changelog entry. The
+   change also holds the self-compile row: once `src/` uses a construct, the
+   compiler must implement it well enough to compile itself as fast as before.
 6. **A new construct is lowered for speed, and the lowering is checked** by
    reading the assembly when the choice is not obvious.
 
