@@ -7,10 +7,9 @@ issue: 1884
 stages:
   - id: s1-byte-search
     title: WP65 S1 — byte search on u8[], indexOf with fromIndex, indexOfByte, equalBytes and compareBytes
-    goal: std/bytes has equalBytes and compareBytes through memcmp beside the indexOfByte that landed, with no panic site a --deny-panics caller must opt out of, and the constant-table docs shown to a lexer author.
+    goal: std/bytes has equalBytes (false for a range outside either array) and compareBytes (a Result naming the range) through memcmp beside the indexOfByte that landed, with no panic site a --deny-panics caller must opt out of, no indexOf(x, fromIndex), and the constant-table docs shown to a lexer author.
     verification: node tests/run.js bytes && node tests/run.js c-symbols && node tests/run.js performance && npm run check && npm run lint
     status: pending
-    labels: [needs-decision]
     issue: 1629
     related: [1633]
     todos:
@@ -18,7 +17,7 @@ stages:
         content: indexOfByte(b, byte, from, to) in std/bytes, sixteen bytes at a time through nish:simd with no unproven panic site — done in #3398 (f3a3a0ed)
         status: completed
       - id: s1-std-bytes
-        content: Add equalBytes and compareBytes to std/bytes through memcmp in the form the S1 decision picks, reserving any new libc call in src/capabilities/c-symbols.ts — see WP65 S1
+        content: Add equalBytes and compareBytes to std/bytes through memcmp in the Strict form the owner decided (2026-12-21), memcmp already being reserved in src/capabilities/c-symbols.ts — see WP65 S1
         status: pending
       - id: s1-docs-measure
         content: Add the golden .ll, negative, LANGUAGE.md rule, cookbook entry, guide page, constant-table docs and a Measured trailer — see WP65 S1
@@ -81,6 +80,8 @@ The note (§2) also adds `indexOf(x, fromIndex)` on every array, with a negative
 
 Default if skipped: option 1.
 
+**Decided (owner, /decide, 2026-12-21): option 1, Strict.** No `indexOf(x, fromIndex)`; `equalBytes` answers `false` for a range outside either array and `compareBytes` returns a `Result` naming the range, so neither has a panic site.
+
 ## WP65 S2 — allocation without the zero fill, withCapacity and grow
 Spec: [§3](../../docs/wp65-lexer-surface.md#3-allocation-without-the-zero-fill-and-grow-s2). Reported as #1630: parallel `i32[]` token tables are grown by allocating, zero-filling and copying. Soundness first: an element readable before written must never expose stale memory.
 Likely files: `std/array.ts`, `src/` array allocation, `runtime/*.c`.
@@ -94,3 +95,38 @@ Spec: [§5](../../docs/wp65-lexer-surface.md#5-tostring-on-a-number-s4-open-ques
 
 ### Decided — D1b
 The owner chose D1b (#1632; #1890 closed 2026-11-22): `n.toString()` is refused and the message names the template literal. Probe with the seed: `n.toString()` on an `i32` → "Unknown method `toString` on i32; use a template literal: `${n}`", exit 1. `tests/cases/reject_num_tostring.err` and `reject_num_tostring_f64.err` pin it. D1a, building `n.toString()`, would have been a second spelling of the template literal.
+
+## Run 1: the refined slicing
+
+S1 to S3 do not depend on one another and run at the same time, one worker each. `memcmp`, `memchr` and `realloc` are already reserved in `src/capabilities/c-symbols.ts`, so no stage edits it; a stage that needs another libc call stops with `Blocked:`.
+
+**Shared (append-only):** `tests/run.js` · `tests/nish-cmp.js` · `docs/BENCHMARKS.md` · `scalar.config.json`; by section: `docs/LANGUAGE.md` · `docs/guide/using-nish/standard-library.md` (S1 its `std/bytes` text, S2 its `std/array` text; the WP61 run edits the JSON sections) · `docs/wp65-lexer-surface.md` (each stage its own §) · `docs/cookbook/` (new snippet files only); by row: `bench/instructions.json` · `docs/wp7-runtime.md` · `tests/runtime-budgets.js`.
+
+**Shared numbered registries:** diagnostic codes in `src/codes.ts` (WP61 also adds codes). A renumber on an update from `main` is mechanical.
+
+**Generated, regenerated never merged by hand:** `tests/self/goldens/checked/**` · `tests/differential/goldens/**` · `docs/reference/**` · `docs/IR_COOKBOOK.md` · `examples/break-web/help.ts` · `docs/site/break/**` · `demos/manifest.json` · `tests/link/*/expected.panics` · `tests/link/*/expected.caps.json`.
+
+### s1-byte-search (#1629)
+**Owns:** `std/bytes.ts` · `tests/link/std_bytes*/**` · `tests/cases/bytes_*` · `tests/cases/reject_bytes_*` · `bench/std-bytes*` · `docs/cookbook/bytes_*.ts`, plus the shared rows above. **Depends on:** nothing. **Model:** default.
+**Verification:** `node tests/run.js bytes && node tests/run.js std_bytes && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check`.
+
+### s2-no-zero-fill (#1630)
+**Owns:** `std/array.ts` · `src/codegen/arrays.ts` · `src/analysis/fill-*.ts` (new) · `runtime/runtime.c` (only if grow needs a helper) · `tests/link/std_array*/**` · `tests/link/arr_grow*/**` · `tests/link/arr_with_capacity*/**` · `tests/cases/arr_grow*` · `tests/cases/arr_with_capacity*` · `tests/cases/arr_nofill*` · `tests/cases/reject_arr_grow*` · `docs/guide/language/arrays-and-strings.md` · `docs/cookbook/arr_*.ts`, plus the shared rows above. **Depends on:** nothing. **Model:** default. A `src/` stage: also `node tests/run.js performance` and `WASI_SYSROOT=/usr node tests/run.js wasi`; a runtime edit also `node tests/run.js c-symbols` and `node tests/run.js budget`.
+**Verification:** `node tests/run.js array && node tests/run.js arr_ && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`.
+
+### s3-field-initializers (#1889)
+**Owns:** `src/checker/structs.ts` · `src/checker/declarations.ts` · `src/codegen/classes.ts` · `tests/cases/cls_field_init*` · `tests/cases/reject_cls_field*` · `tests/link/cls_field_init*/**` · `tests/wordings/*field*` · `docs/guide/language/classes-and-interfaces.md` · `docs/cookbook/cls_*.ts`, plus the shared rows above. **Depends on:** nothing. **Model:** default. A `src/` stage: also `node tests/run.js performance` and `WASI_SYSROOT=/usr node tests/run.js wasi`. A program that compiled stays byte-identical in IR unless its fields used a refused form (nish-cmp `--no-sidecars`, `DECLARED` `file: "exit"` entries for any corpus program it flips).
+**Verification:** `node tests/run.js cls_field_init && node tests/run.js cls_initializers && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`.
+
+No stage owns a sensitive path (`.github/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `package*.json`, `bin/`, `scripts/fetch-seed.sh`, `std/crypto`, `std/net`).
+
+### Acceptance criteria
+1. `equalBytes(a, aFrom, b, bFrom, count)` from `nish/bytes` answers `true` for equal ranges, `false` for unequal ones, and `false` (no panic) when either range lies outside its array.
+2. `compareBytes` orders two in-range byte ranges as `memcmp` does and returns an error `Result` naming the range when either lies outside its array; neither function adds a panic site, so a `--deny-panics` program calling both compiles.
+3. `arr.indexOf(x, fromIndex)` is not added: a call with two arguments is still refused.
+4. `std/array` offers `withCapacity` and `grow`; growing an array keeps its old elements, and no element a program can read before writing it holds anything but its zero value.
+5. A counted loop that writes every slot of a fresh `new Array<T>(n)` before any read compiles without the zero fill, shown in a golden `.ll`, and the change carries a `Measured:` figure.
+6. A class field initialized with `new Map<K, V>()`, `new Array<T>(n)` or a call to a top-level function compiles and runs, initializers running in declaration order before the constructor body.
+7. A field initializer that reads `this`, a constructor parameter or a constructor local is still refused with a diagnostic naming the field.
+8. Each new surface has its `docs/LANGUAGE.md` or guide text, and `npm run lint`, `node scripts/gen-reference.mjs --check` and the cookbook `--check` pass on `main` after the merges.
+
