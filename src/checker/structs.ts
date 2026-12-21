@@ -1494,7 +1494,8 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
     return
   }
   const body = ctorDecl.children[1]
-  body.children = [...lowered, ...body.children]
+  body.children.forEach((stmt) => lowered.push(stmt))
+  body.children = lowered
   ctx.program.grewNodes()
 }
 
