@@ -33943,6 +33943,7 @@ export const main = (): i32 => {
       "std/crypto/x25519.ts",
       "std/crypto/x509.ts",
       "std/crypto/mlkem.ts",
+      "std/credential.ts",
     ]
     const callerFailures = []
     for (const caller of callers) {
