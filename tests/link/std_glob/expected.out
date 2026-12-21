@@ -1,0 +1,26 @@
+PASS  fast *.ts
+PASS  fast **/*.ts
+PASS  fast src/**
+PASS  fast ?.ts
+PASS  fast [a-b].[jt]s
+PASS  fast [!a].ts
+PASS  fast {a,src/{a,lib/b}}.ts
+PASS  fast v{1..9}
+PASS  fast !(a).ts
+PASS  fast @(a|b).ts
+PASS  fast a\*b
+PASS  fast 
+PASS  minimatch *.ts
+PASS  minimatch matchBase *.ts
+PASS  minimatch **/*.ts
+PASS  minimatch !*.ts
+PASS  minimatch v{1..10}
+PASS  minimatch [{1..3}]
+PASS  minimatch #a.ts
+PASS  viable src/*/b.ts under src
+PASS  viable src/*/b.ts under src/lib
+PASS  viable src/*/b.ts under docs
+PASS  viable src/*/b.ts under src/lib/deep
+PASS  no pattern reaches no file
+PASS  an empty pattern is refused by a walk
+std_glob: 25 passed, 0 failed, 0 skipped

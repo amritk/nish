@@ -266,6 +266,7 @@ shown).
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
+| [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
@@ -613,6 +614,88 @@ would need more states than the table holds (about 1 MiB). A `Regex` keeps
 that table and its other scratch memory between calls, so repeated searches
 allocate little beyond their answers — which also means one `Regex` is used
 by one thread at a time.
+
+## `nish/glob`
+
+Glob patterns, and the files they stand for. `globCompile(pattern)` reads the
+dialect of fast-glob 3.2 with `dot: true`. `minimatchCompile(pattern,
+matchBase)` reads minimatch 3's, where `matchBase` lets a pattern with no slash
+match a file's name in any directory. Each answers a `Result`: the `Glob`, or
+the reason the pattern is refused.
+
+<!-- nish:ok -->
+```ts
+import { globCompile, minimatchCompile } from "nish/glob";
+
+export const main = (): i32 => {
+  const sources = globCompile("src/**/*.{ts,tsx}");
+  const specs = minimatchCompile("*.yaml", true);
+  if (sources.isErr() || specs.isErr()) {
+    return 1;
+  }
+  console.log(`${sources.value.matches("src/a/b.tsx")}`);
+  console.log(`${sources.value.matches("lib/a.ts")}`);
+  console.log(`${specs.value.matches("api/v1/openapi.yaml")}`);
+  const bad = globCompile("");
+  if (bad.isErr()) {
+    console.log(bad.error);
+  }
+  return 0;
+};
+```
+
+```console
+$ nish run glob.ts
+true
+false
+true
+glob: the pattern is empty
+```
+
+A pattern may hold `*`, `?`, `[a-z]`, `[!a]`, `**` as a whole path segment,
+`{a,b}`, `{1..3}`, the groups `?(…)`, `*(…)`, `+(…)`, `@(…)` and `!(…)`, a
+backslash before a character that stands for itself, and a leading `!` that
+inverts the answer. The dialects differ in two ways you are likely to meet:
+
+- A name that starts with a dot is matched by `*` in fast-glob's, and in
+  minimatch's only where the pattern spells the dot.
+- `{1..12}` is the numbers 1 to 12 in minimatch's. In fast-glob's it is the
+  characters `[1-12]`, which are `1` and `2`; write the numbers out there.
+
+A match takes time linear in the path and allocates nothing. A pattern of more
+than 10,000 characters or states, or with groups more than 32 deep, is refused.
+
+`globExpand(patterns, root)` answers the absolute paths of the files the
+patterns stand for:
+
+<!-- nish:ok -->
+```ts
+import { globExpand } from "nish/glob";
+
+export const main = (): i32 => {
+  const files = globExpand(["src/**/*.ts", "!**/*.d.ts"], ".");
+  if (files.isErr()) {
+    console.error(files.error);
+    return 1;
+  }
+  for (const file of files.value) {
+    console.log(file);
+  }
+  return 0;
+};
+```
+
+A pattern that is the path of a file is that file. A `!` pattern takes its files
+out, wherever it stands in the list. Each file comes once, in the order of the
+patterns and then of the walk, which reads each directory in the byte order of
+its names; sort the answer for another order. The walk follows links to
+directories and does not loop on one that leads back to a directory above it. It
+stops with an error after 1,000,000 directories; `globExpandWithin` takes
+another limit.
+
+Expanding needs the `fs.read` [capability](../../reference/language/builtins.md#capabilities), and matching needs
+none. `root` is where relative patterns start and not a fence: a pattern may lead
+out of it with `..`, with a leading `/` or through a link.
 
 ## `nish/json`
 

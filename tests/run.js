@@ -91,6 +91,7 @@ import { runFfiAbiChecks } from "./ffi-abi.js"
 import { runFfiBufferChecks } from "./ffi-buffer.js"
 import { runGfxChecks } from "./gfx.js"
 import { runGfxWindowsChecks } from "./gfx/windows.js"
+import { checkGlob } from "./glob/check.js"
 import { runFfiHandleChecks } from "./ffi-handle.js"
 import { runFfiStringChecks } from "./ffi-string.js"
 import { runFfiStructChecks } from "./ffi-struct.js"
@@ -66629,6 +66630,67 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         shown(full)
       )
     }
+  }
+}
+
+// WP70 S6: `nish/glob` against fast-glob 3.2.12 and minimatch 3.1, whose
+// answers `scripts/gen-glob-fixtures.mjs` committed, and the limits of a
+// compile and of a walk (tests/glob/check.js). Then two properties of the
+// compiled code: `std_glob/main.ts` answers under Node what it answers
+// natively, and no function a match can reach calls out of the module, so no
+// allocator either.
+if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
+  const source = path.join(linkDir, "std_glob")
+  const run = runUnderPrelude(path.join(source, "main.ts"), [], "main", { timeout: 60000 })
+  const out = fs.readFileSync(path.join(source, "expected.out"), "utf8")
+  check(
+    "glob: std_glob/main.ts under Node prints the native golden",
+    run.status === 0 && run.stdout === out,
+    shown(run)
+  )
+  if (!HAS_CLANG || process.platform === "win32") {
+    skip("glob: the fixtures and the limits of a walk: no clang, or a host without POSIX links and modes")
+  } else {
+    const dir = fs.mkdtempSync(path.join(buildDir, "glob-"))
+    const driver = path.join(dir, "driver")
+    const options = { cwd: root, encoding: "utf8", timeout: 300000 }
+    const built = spawnNish([path.join(source, "driver.ts"), "--link", driver], options)
+    if (check("glob: the driver compiles and links", built.status === 0, shown(built))) {
+      checkGlob({ check, driver, dir })
+    }
+    const irDir = path.join(dir, "ir") + path.sep
+    const emitted = spawnNish([path.join(source, "driver.ts"), "-o", irDir], options)
+    const ir = emitted.status === 0 ? fs.readFileSync(path.join(irDir, "glob.ll"), "utf8") : ""
+    const bodies = new Map([...ir.matchAll(/^define [^@]*@([\w.$]+)\([\s\S]*?^}/gm)].map((m) => [m[1], m[0]]))
+    // The functions `names` reach that the module does not define.
+    const reachedOutside = (names) => {
+      const outside = new Set()
+      const seen = new Set(names)
+      for (const name of seen) {
+        const body = bodies.get(name)
+        if (body === undefined) {
+          outside.add(name)
+          continue
+        }
+        for (const call of body.matchAll(/call [^@\n]*@([\w.$]+)/g)) {
+          seen.add(call[1])
+        }
+      }
+      return [...outside]
+    }
+    const match = reachedOutside(["Glob.matches", "Glob.viable"])
+    check(
+      "glob: a match calls no function outside the module, so it allocates nothing",
+      match.length === 0,
+      emitted.status === 0 ? match.join(" ") : shown(emitted)
+    )
+    const compile = reachedOutside(["globCompile"])
+    check(
+      "glob: the same walk over globCompile finds the allocator",
+      compile.includes("nish_arena_grow"),
+      compile.join(" ")
+    )
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 }
 

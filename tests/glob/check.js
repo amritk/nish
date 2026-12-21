@@ -1,0 +1,295 @@
+/**
+ * The `glob` section of `tests/run.js`: `nish/glob` against the fixtures
+ * `scripts/gen-glob-fixtures.mjs` wrote with fast-glob and minimatch, and the
+ * limits of a compile and of a walk. `tests/link/std_glob/main.ts` pins the
+ * rest, what a program sees of the module.
+ */
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+
+import { allPatterns, buildTree, DIALECTS, LISTS, PATHS, ROOT } from "./corpus.js"
+import { KNOWN_LISTS, KNOWN_MATCHES } from "./known.js"
+
+/** Long enough for a loaded runner, short enough that a hang is a failed check. */
+const DEADLINE = 60000
+
+const read = (name) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, name), "utf8"))
+
+/**
+ * Compares two answers per key and names every surprise: a difference that is
+ * not known, and a known one that is gone.
+ */
+const surprises = (rows, known) => {
+  const found = []
+  for (const { key, wanted, got } of rows) {
+    const same = wanted === got
+    if (!same && !known.has(key)) {
+      found.push(`${key}\n    upstream: ${wanted}\n    nish/glob: ${got}`)
+    } else if (same && known.has(key)) {
+      found.push(`${key}: is listed as a difference in known.js, and no longer differs`)
+    }
+  }
+  const keys = new Set(rows.map((row) => row.key))
+  for (const key of known) {
+    if (!keys.has(key)) {
+      found.push(`${key}: is listed in known.js, and is not in the corpus`)
+    }
+  }
+  return found
+}
+
+/** The paths whose answers differ, which says more than two rows of bits. */
+const describe = (bits) =>
+  /^[01]+$/.test(bits)
+    ? PATHS.filter((_, at) => bits[at] === "1")
+        .map((file) => JSON.stringify(file))
+        .join(" ")
+    : bits
+
+const checkMatches = ({ check, run, dir }) => {
+  const fixture = read("matches.json")
+  const patterns = allPatterns()
+  const lines = (values) => values.map((value) => `${value}\n`).join("")
+  const patternFile = path.join(dir, "patterns")
+  const pathFile = path.join(dir, "paths")
+  fs.writeFileSync(patternFile, lines(patterns))
+  fs.writeFileSync(pathFile, lines(PATHS))
+  for (const dialect of DIALECTS) {
+    const rows = fixture[dialect]
+    check(
+      `glob: the ${dialect} fixture answers every pattern of the corpus`,
+      rows.length > 0 &&
+        rows.length === patterns.length &&
+        rows.every(([pattern, bits], at) => pattern === patterns[at] && bits.length === PATHS.length),
+      `${rows.length} rows for ${patterns.length} patterns: run node scripts/gen-glob-fixtures.mjs`
+    )
+    const ran = run(["match", dialect, patternFile, pathFile])
+    const got = String(ran.stdout).split("\n")
+    const known = new Set(
+      KNOWN_MATCHES.filter((entry) => entry.dialects.includes(dialect)).flatMap((entry) => entry.patterns)
+    )
+    const found = surprises(
+      rows.map(([key, bits], at) => ({ key, wanted: describe(bits), got: describe(got[at] ?? "no answer") })),
+      known
+    )
+    check(
+      `glob: ${rows.length} patterns match what upstream matches, in the ${dialect} dialect, but for the ${known.size} in known.js`,
+      ran.status === 0 && found.length === 0,
+      `exit ${ran.status} ${ran.signal ?? ""}\n${ran.stderr}${found.join("\n")}`
+    )
+  }
+}
+
+/** The driver's answer to `list`, relative to the tree as the fixture has it. */
+const expand = (run, root, list, cap = 1000) => {
+  const ran = run(["expand", String(cap), root, ...list.map((pattern) => pattern.replace(ROOT, root))])
+  const above = path.dirname(root)
+  const files = String(ran.stdout)
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((file) => (file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file.replace(above, "..")))
+  return { ran, files, failed: `exit ${ran.status} ${ran.signal ?? ""}\n${files.join("\n")}\n${ran.stderr}` }
+}
+
+const checkTrees = ({ check, run, dir }) => {
+  const root = buildTree(path.join(dir, "files"))
+  const fixture = read("trees.json").lists
+  check(
+    "glob: the expansion fixture answers every list of the corpus",
+    fixture.length > 0 && JSON.stringify(fixture.map((row) => row[0])) === JSON.stringify(LISTS),
+    "run node scripts/gen-glob-fixtures.mjs"
+  )
+  const known = new Set(KNOWN_LISTS.flatMap((entry) => entry.lists).map((list) => JSON.stringify(list)))
+  const found = surprises(
+    fixture.map(([list, wanted]) => {
+      const { ran, files } = expand(run, root, list)
+      return {
+        key: JSON.stringify(list),
+        wanted: String(wanted),
+        got: ran.status === 0 ? String([...files].sort()) : `exit ${ran.status}: ${ran.stderr}`,
+      }
+    }),
+    known
+  )
+  check(
+    `glob: ${fixture.length} lists expand to the files fast-glob finds, but for the ${known.size} in known.js`,
+    found.length === 0,
+    found.join("\n")
+  )
+
+  const order = expand(run, root, ["src/**", "a.ts", "api/**"])
+  check(
+    "glob: an expansion answers in the order of the patterns and then of the walk, unsorted",
+    order.files.join(" ") ===
+      "src/.hid/h.ts src/.x.ts src/a.d.ts src/a.ts src/b.js src/lib/c.ts src/lib/d.d.ts src/lib/deep/e.ts a.ts api/v1/o.yaml api/v10/o.yaml api/v2/o.yaml",
+    order.failed
+  )
+  const twice = expand(run, root, ["src/a.ts", "src/a.*", "src/../src/a.ts", "**/a.ts"])
+  check(
+    "glob: a file that several patterns reach is answered once, where the first of them reached it",
+    twice.files.join(" ") === "src/a.ts src/a.d.ts a.ts linksrc/a.ts",
+    twice.failed
+  )
+  return root
+}
+
+const checkLimits = ({ check, run, dir }, root) => {
+  // An argument that names a file is not a pattern: nothing is read for it, so
+  // a cap of no directories at all leaves it answered.
+  const literal = expand(run, root, ["{a,b}.ts", "[a].ts"], 0)
+  check(
+    "glob: an argument that names an existing file is that file, with no directory read",
+    literal.ran.status === 0 && literal.files.join(" ") === "{a,b}.ts [a].ts",
+    literal.failed
+  )
+  const enough = expand(run, root, ["src/**"], 4)
+  const capped = expand(run, root, ["src/**"], 3)
+  check(
+    "glob: an expansion reads as many directories as its cap and refuses one more",
+    enough.ran.status === 0 &&
+      capped.ran.status === 1 &&
+      capped.files.length === 0 &&
+      capped.ran.stderr === "glob: the pattern reaches too many directories\n",
+    `cap 4: ${enough.failed}\ncap 3: ${capped.failed}`
+  )
+
+  // The root, src, api, src/lib: the four others of the tree under them, and
+  // the rest of the root, hold no such file.
+  const pruned = expand(run, root, ["{src,api}/lib/*.ts"], 4)
+  check(
+    "glob: an expansion reads no directory that the pattern cannot match under",
+    pruned.ran.status === 0 && pruned.files.join(" ") === "src/lib/c.ts src/lib/d.d.ts",
+    pruned.failed
+  )
+  const under = expand(run, root, ["a.ts/*", "nowhere/*"])
+  check(
+    "glob: a pattern under a file, or under nothing, finds no files",
+    under.ran.status === 0 && under.files.length === 0,
+    under.failed
+  )
+  const missing = expand(run, path.join(dir, "nowhere"), ["*"])
+  check(
+    "glob: a root that is not there is an error",
+    missing.ran.status === 1 &&
+      missing.ran.stderr === `glob: cannot read the directory ${path.join(dir, "nowhere")}: errno 2\n`,
+    missing.failed
+  )
+
+  // Root reads any directory, so as root the driver runs as nobody.
+  const asNobody = process.getuid?.() === 0 ? { uid: 65534, gid: 65534 } : {}
+  const locked = path.join(dir, "locked")
+  fs.mkdirSync(path.join(locked, "in"), { recursive: true, mode: 0o755 })
+  fs.chmodSync(path.join(locked, "in"), 0)
+  fs.chmodSync(dir, 0o755)
+  const denied = expand((args) => run(args, asNobody), locked, ["**"])
+  fs.chmodSync(path.join(locked, "in"), 0o755)
+  check(
+    "glob: a directory that may not be read is an error, not an empty one",
+    denied.ran.status === 1 &&
+      denied.ran.stderr === `glob: cannot read the directory ${path.join(locked, "in")}: errno 13\n`,
+    denied.failed
+  )
+
+  // Without the guard the walk follows the links until the kernel answers
+  // ELOOP, about forty deep, and with two links in a directory that is 2^40
+  // paths: the deadline ends it.
+  const cyclic = path.join(dir, "cycle")
+  fs.mkdirSync(path.join(cyclic, "a", "b"), { recursive: true })
+  fs.writeFileSync(path.join(cyclic, "a", "b", "f.ts"), "")
+  fs.symlinkSync("..", path.join(cyclic, "a", "up"))
+  fs.symlinkSync("../..", path.join(cyclic, "a", "b", "top"))
+  fs.symlinkSync("b", path.join(cyclic, "a", "beside"))
+  const cycle = expand(run, cyclic, ["**/*.ts"], 1000)
+  check(
+    "glob: a walk over a symlink cycle ends, and still follows a link that is not one",
+    cycle.ran.status === 0 && cycle.files.join(" ") === "a/b/f.ts a/beside/f.ts",
+    cycle.failed
+  )
+}
+
+/** `inner` inside `depth` groups that `open` and `close` it. */
+const nested = (open, depth, inner, close) => open.repeat(depth) + inner + close.repeat(depth)
+
+const TOO_LARGE = "glob: the pattern is too large"
+const TOO_DEEP = "glob: the pattern nests too deeply"
+
+/**
+ * What each limit of a compile refuses, one row or more to a limit, with the
+ * largest neighbour it lets through where the limit is a round number.
+ */
+const REFUSED = [
+  ["fast", "more characters than the cap", "*".repeat(10001), TOO_LARGE],
+  ["minimatch", "more characters than the cap", `a${" ".repeat(10000)}`, TOO_LARGE],
+  ["fast", "more states than the cap", "*?".repeat(4999), TOO_LARGE],
+  ["minimatch", "nested braces and negations past the cap", "{a,!(b|{c,d})}".repeat(700), TOO_LARGE],
+  // 65541 nodes, which 16 bits would count as 5.
+  ["minimatch", "letter ranges with more nodes than the cap", "{A..z}".repeat(1130), TOO_LARGE],
+  ["minimatch", "a group whose braces spell too many words", `@(${"{a,b}".repeat(22)})`, TOO_LARGE],
+  [
+    "minimatch",
+    "a group never closed whose braces spell too many words",
+    `@(${"{a,b}".repeat(18)}`,
+    TOO_LARGE,
+  ],
+  ["minimatch", "a range whose number is too long to compare", `{1..${"9".repeat(18)}}`, TOO_LARGE],
+  ["minimatch", "a range padded past the width", `{${"0".repeat(40)}1..2}`, TOO_LARGE],
+  ["minimatch", "closing braces that must be read again", `{a${"}".repeat(1001)},b}`, TOO_LARGE],
+  ["minimatch", "a range inside a class", "[{1..3}]", "glob: a number range inside [...] is not supported"],
+  ["fast", "braces nested past the depth", nested("{a,", 33, "b", "}"), TOO_DEEP],
+  ["fast", "braces nested to the depth", nested("{a,", 32, "b", "}"), ""],
+  ["fast", "negations nested past the depth", nested("!(a|", 33, "b", ")"), TOO_DEEP],
+  ["minimatch", "braces nested past the depth", nested("{a,", 33, "b", "}"), TOO_DEEP],
+  ["minimatch", "braces nested to the depth", nested("{a,", 32, "b", "}"), ""],
+  ["minimatch", "negations nested past the depth", `x${nested("!(a|", 34, "b", ")")}`, TOO_DEEP],
+]
+
+const checkCompile = ({ check, run, dir }) => {
+  const patternFile = path.join(dir, "refused")
+  const pathFile = path.join(dir, "refused-paths")
+  fs.writeFileSync(pathFile, "a\n")
+  for (const [dialect, what, pattern, wanted] of REFUSED) {
+    fs.writeFileSync(patternFile, `${pattern}\n`)
+    const ran = run(["match", dialect, patternFile, pathFile])
+    const got = String(ran.stdout).trimEnd()
+    check(
+      `glob: the ${dialect} dialect ${wanted === "" ? "compiles" : "refuses"} ${what}`,
+      ran.status === 0 && (wanted === "" ? /^[01]$/.test(got) : got === wanted),
+      `exit ${ran.status} ${ran.signal ?? ""}\n${got}\n${ran.stderr}`
+    )
+  }
+
+  // Written out, the braces are 4 194 304 patterns. The stars and the negations
+  // are what a backtracking matcher takes exponential time on.
+  const hard = [
+    "{a,b}".repeat(22),
+    `${"*a".repeat(22)}c`,
+    `${"!(b)*".repeat(12)}c`,
+    `${"+(a|b)".repeat(22)}c`,
+  ]
+  const paths = ["ab".repeat(11), "a".repeat(20000)]
+  fs.writeFileSync(patternFile, `${hard.join("\n")}\n`)
+  fs.writeFileSync(pathFile, `${paths.join("\n")}\n`)
+  for (const dialect of DIALECTS) {
+    const began = performance.now()
+    const ran = run(["match", dialect, patternFile, pathFile])
+    const took = performance.now() - began
+    check(
+      `glob: twenty-two braces in a row, and three patterns that backtrack, are compiled and matched inside ten seconds, in the ${dialect} dialect`,
+      ran.status === 0 &&
+        ran.stdout === (dialect === "fast" ? "10\n00\n00\n00\n" : "10\n00\n11\n00\n") &&
+        took < 10000,
+      `exit ${ran.status} ${ran.signal ?? ""} after ${Math.round(took)} ms\n${ran.stdout}${ran.stderr}`
+    )
+  }
+}
+
+/** Every check of the section. `run` runs the built driver under a deadline. */
+export const checkGlob = ({ check, driver, dir }) => {
+  const run = (args, options = {}) =>
+    spawnSync(driver, args, { encoding: "utf8", timeout: DEADLINE, maxBuffer: 1 << 26, ...options })
+  const suite = { check, run, dir }
+  checkMatches(suite)
+  checkCompile(suite)
+  checkLimits(suite, checkTrees(suite))
+}

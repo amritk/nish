@@ -73,6 +73,7 @@ export const GLOB_MAX_DIRECTORIES: i32 = 1000000
 const GLOB_INVALID: i32 = 0x110000
 
 const GLOB_TOO_LARGE: string = "glob: the pattern is too large"
+const GLOB_TOO_DEEP: string = "glob: the pattern nests too deeply"
 const GLOB_NUMBERS_IN_CLASS: string = "glob: a number range inside [...] is not supported"
 /** The most characters a number in a path is read to, its sign included. */
 const GLOB_NUMBER_WIDTH: i32 = 30
@@ -311,17 +312,57 @@ const codesOf = (text: string): i32[] => {
   return codes
 }
 
-const compareCodes = (a: i32[], b: i32[]): i32 => {
+/** Whether `a` comes before `b`, a prefix first. */
+const isBefore = (a: i32[], b: i32[]): boolean => {
   let k: i32 = 0
   while (k < toI32(a.length) && slotOf(a, k, 0) === slotOf(b, k, -1)) {
     k += 1
   }
-  const x: i32 = slotOf(a, k, -1)
-  const y: i32 = slotOf(b, k, -1)
-  if (x === y) {
-    return 0
+  return slotOf(a, k, -1) < slotOf(b, k, -1)
+}
+
+/** The parts of two sorted runs, in order. */
+const mergeParts = (a: i32[][], b: i32[][]): i32[][] => {
+  const merged: i32[][] = []
+  let k: i32 = 0
+  for (const part of a) {
+    while (k < toI32(b.length) && isBefore(b[k], part)) {
+      merged.push(b[k])
+      k += 1
+    }
+    merged.push(part)
   }
-  return x < y ? -1 : 1
+  while (k < toI32(b.length)) {
+    merged.push(b[k])
+    k += 1
+  }
+  return merged
+}
+
+/**
+ * `parts` in order. `Array.sort` would do, but it counts its runs in wrapping
+ * arithmetic, and a program that expands a pattern would then be reported as
+ * reaching `unsafe` as well as `fs.read`.
+ */
+const sortParts = (parts: i32[][]): i32[][] => {
+  let runs: i32[][][] = parts.map((part: i32[]): i32[][] => [part])
+  while (runs.length > 1) {
+    const longer: i32[][][] = []
+    let held: i32[][] | null = null
+    for (const run of runs) {
+      if (held === null) {
+        held = run
+      } else {
+        longer.push(mergeParts(held, run))
+        held = null
+      }
+    }
+    if (held !== null) {
+      longer.push(held)
+    }
+    runs = longer
+  }
+  return runs.length > 0 ? runs[0] : []
 }
 
 const appendAll = <T>(to: T[], from: T[]): void => {
@@ -841,14 +882,14 @@ class GlobFast {
       }
       k = advance(k, 1)
     }
-    parts.sort(compareCodes)
-    const body: i32[] = joinCodes(parts, [CHAR_DASH])
+    const sorted: i32[][] = sortParts(parts)
+    const body: i32[] = joinCodes(sorted, [CHAR_DASH])
     const id: i32 = this.table.addClass(body, 0, toI32(body.length), false, false)
     if (id >= 0) {
       items.push(new GlobItem(ITEM_CLASS, id))
       return
     }
-    for (const c of joinCodes(parts, [CHAR_DOT, CHAR_DOT])) {
+    for (const c of joinCodes(sorted, [CHAR_DOT, CHAR_DOT])) {
       pushChar(items, c)
     }
   }
@@ -1022,7 +1063,7 @@ class GlobFast {
   parse(from: i32, to: i32, before: i32, braces: i32, parens: i32, depth: i32): GlobItem[][] {
     const alts: GlobItem[][] = []
     if (depth > GLOB_MAX_DEPTH) {
-      this.table.fail("glob: the pattern nests too deeply")
+      this.table.fail(GLOB_TOO_DEEP)
       return alts
     }
     let items: GlobItem[] = []
@@ -1565,7 +1606,7 @@ class GlobMini {
    */
   expand(from: i32, to: i32, next: i32, depth: i32): i32 {
     if (depth > GLOB_MAX_DEPTH) {
-      this.table.tooLarge()
+      this.table.fail(GLOB_TOO_DEEP)
       return 0
     }
     let close: i32[] = this.pairs(from, to)
@@ -2146,7 +2187,7 @@ class GlobMini {
     const alts: GlobItem[][] = []
     let items: GlobItem[] = []
     if (depth > GLOB_MAX_DEPTH) {
-      this.table.tooLarge()
+      this.table.fail(GLOB_TOO_DEEP)
       return alts
     }
     const inner: i32 = advance(depth, 1)
@@ -2848,7 +2889,7 @@ class GlobWalk {
   /** Adds what `pattern`, which has no `!` in front, stands for. */
   expand(pattern: string, glob: Glob): void {
     const full: string = resolved(this.root, pattern)
-    if (!pattern.endsWith("/") && realpathSync(full).isOk() && !isDirectorySync(full)) {
+    if (realpathSync(full).isOk() && !isDirectorySync(full)) {
       this.keep(pattern, full)
       return
     }

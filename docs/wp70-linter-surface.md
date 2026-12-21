@@ -240,7 +240,8 @@ Spectral reads two glob dialects:
   matches a file's base name in any directory. A `files` entry may end in
   `#` and a JSON Pointer, which the linter splits off before matching.
 
-Nish has `readdirSync` (`docs/LANGUAGE.md:11049`) and no glob.
+Nish had `readdirSync` (`docs/LANGUAGE.md:12816`) and no glob; `std/glob.ts`
+is this stage.
 
 **Build** `std/glob.ts`: a pattern compiled once and matched against paths,
 in either dialect — `*`, `**`, `?`, `[...]` and `[!...]`, nested `{a,b}`,
