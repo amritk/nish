@@ -36,7 +36,7 @@ stages:
         status: pending
   - id: queue-measure
     title: Overload S3 — measure the policy at and past saturation
-    goal: docs/BENCHMARKS.md has an interleaved A/B of FIFO against newest-first (and shedding) on the handler-ring server at the saturated thinks, reporting req/s, p50, p99, p99.9 and lost per round with its noise band, and the guide says when to turn it on.
+    goal: docs/BENCHMARKS.md has an interleaved A/B of FIFO against newest-first (and shedding) on the handler-ring server at the saturated thinks, reporting req/s, p50, p99, p99.9 and lost per round over 5 or more interleaved rounds, with each side's median and spread, the A-vs-A band, the CPU model and a commit main can reach, and the guide says when to turn it on.
     verification: bash bench/handler-ring/run.sh with the policy flag at the saturated thinks, then node docs/check-links.mjs
     status: pending
     issue: 2052
@@ -45,7 +45,7 @@ stages:
         content: Add a --lifo-after and --shed-after option to bench/handler-ring/server.ts and run.sh so the same build runs every policy — see Overload S3
         status: pending
       - id: bench-run
-        content: Run FIFO, newest-first and newest-first with shedding interleaved at the 1.6 s and 2 s thinks and one light load, and record the table in docs/BENCHMARKS.md naming the commit — see Overload S3
+        content: Run FIFO, newest-first and newest-first with shedding interleaved at the 1.6 s and 2 s thinks and one light load, 5 or more rounds, plus a fifo-against-fifo A-vs-A run, and record the table in docs/BENCHMARKS.md with each side's median and spread, the band, the CPU model and a commit main can reach — see Overload S3
         status: pending
       - id: guide-page
         content: Document lifoAfterMs and shedAfterMs in docs/guide/using-nish/api-server.md with the measured trade-off, or record a decline if the A/B shows no tail gain — see Overload S3
@@ -67,7 +67,7 @@ stages:
 
 ## Context
 
-[`std/net/handler.ts`](../../std/net/handler.ts) queues each whole request in a ring (`enqueue`, line ~1026). [`take()`](../../std/net/handler.ts) always gives the program the request at `queueStart`, the oldest. When a program falls behind (a burst, a slow route, a saturated core), every new request waits behind the whole backlog. The tail then grows for as long as the overload lasts. [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) → "The ring's tail latency" shows exactly that: at the 2 s and 1.6 s thinks the servers were saturated and "their p99 there is a backlog that grows for the whole window".
+[`std/net/handler.ts`](../../std/net/handler.ts) queues each whole request in a ring (`enqueue`, `std/net/handler.ts:1519`; `turnAt` is set at :1037). [`take()`](../../std/net/handler.ts) always gives the program the request at `queueStart`, the oldest. When a program falls behind (a burst, a slow route, a saturated core), every new request waits behind the whole backlog. The tail then grows for as long as the overload lasts. [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) → "The ring's tail latency" shows exactly that: at the 2 s and 1.6 s thinks the servers were saturated and "their p99 there is a backlog that grows for the whole window".
 
 Under overload, newest-first serving keeps the tail short for most requests by giving up on the oldest ones. Those are the requests whose clients are most likely to have timed out already. This is the "adaptive LIFO" pattern: FIFO while the queue is healthy, newest-first once it is not.
 
@@ -97,13 +97,13 @@ Nothing in [`.claude/plans/`](.) or the open issues covers it. The only LIFO in 
 ## Overload S3 — measure the policy at and past saturation
 
 - [`bench/handler-ring/server.ts`](../../bench/handler-ring/server.ts) reads `--lifo-after MS` and `--shed-after MS`; [`run.sh`](../../bench/handler-ring/run.sh) passes them as part of a design name, so one build runs as `fifo`, `lifo` and `lifo-shed`, interleaved.
-- Run at the thinks that saturate the box (2 s and 1.6 s at 90,000 connections, or the equivalent on the host used) and one light load as a control. Report req/s, p50, p99, p99.9, `lost` and the shed count, as medians (min to max) of at least 3 rounds. Name the commit the bench code ran at. The p99 noise there is up to 11.8× across rounds (BENCHMARKS.md, same section), so the verdict reads which side is lower in each round, not the digits.
-- What counts as a win: a lower p50 and p99 in every round at saturation, no req/s loss outside the band, and no change at the light load. Shed and `lost` are reported beside it, never folded into the percentiles.
+- Run at the thinks that saturate the box (2 s and 1.6 s at 90,000 connections, or the equivalent on the host used) and one light load as a control. Report req/s, p50, p99, p99.9, `lost` and the shed count, for at least 5 interleaved rounds (`run.sh`'s default `--rounds 5`; never `--quick`, which runs one), with each side's median and spread (min to max), the A-vs-A band from a `fifo` against `fifo` run on the same build, and the CPU model string and `taskset` CPUs. Name the commit the bench code ran at: one `main` can reach (the PR's squash commit), never a branch commit a squash drops. A table missing any of these is not S3's evidence (CLAUDE.md → "A measurement table states its own evidence"). The p99 noise there is up to 11.8× across rounds (BENCHMARKS.md, same section), so the verdict reads which side is lower in each round, not the digits.
+- What counts as a win: a lower p50 and p99 in every round at saturation, no req/s loss outside the A-vs-A band, and no change at the light load. Shed and `lost` are reported beside it, never folded into the percentiles.
 - Then [`docs/guide/using-nish/api-server.md`](../../docs/guide/using-nish/api-server.md) gains a short "When the server falls behind" section with the measured trade-off. If the A/B shows no gain, record the decline in BENCHMARKS.md, mark S2/S3's guide todo cancelled with the reason, and leave the flags documented only in the reference.
 
 ## Overload S4 — the same policy for serve and the async Postgres pool
 
-[`std/net/serve.ts`](../../std/net/serve.ts) does not queue in the handler. Each turn it spawns a task for every ready request until its task slots run out, then answers 503 (`serveFreeSlot`, line ~1572). Its backlog therefore lives in the executor and in [`pgAsyncClaim`](../../std/net/postgres-async.ts)'s waiters, not in a ring that `take` reorders. Applying the policy there means ordering the claim waiters newest-first past a wait threshold, and that is a different change.
+[`std/net/serve.ts`](../../std/net/serve.ts) does not queue in the handler. Each turn it spawns a task for every ready request until its task slots run out, then answers 503 (`serveFreeSlot`, `std/net/serve.ts:712`). Its backlog therefore lives in the executor and in [`pgAsyncClaim`](../../std/net/postgres-async.ts)'s waiters, not in a ring that `take` reorders. Applying the policy there means ordering the claim waiters newest-first past a wait threshold, and that is a different change.
 
 **Decided (owner, 2026-11-20): build it only if S3 shows a gain.** S4 starts once S3's verdict is recorded.
 - If S3 shows a lower p50 and p99 at saturation with no throughput loss, build both items:

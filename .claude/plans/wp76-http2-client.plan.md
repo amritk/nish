@@ -21,7 +21,7 @@ stages:
         content: Decode response heads and trailers with HpackDecoder and HttpFields.readResponse and readTrailers, and encode requests with HpackEncoder after httpFieldsCheckOutgoing — see WP76 S1
         status: pending
       - id: s1-tests
-        content: Add tests/link/net_http2_client driving the client against Http2Connection in memory, plus a scripted server provoking each connection and stream error — see WP76 S1
+        content: Add tests/link/net_http2_client driving the client against Http2Connection in memory, plus a scripted server provoking each connection and stream error and each Http2ClientConfig bound (CONTINUATION flood, PING flood with no read, reset budget, SETTINGS timeout) — see WP76 S1
         status: pending
       - id: s1-record
         content: Write docs/security/http2-client.md with its README row and add the module to std/README.md and standard-library.md — see WP76 S1
@@ -54,13 +54,13 @@ stages:
     issue: 2088
     todos:
       - id: s3-pool
-        content: Let FetchPool in std/net/fetch.ts hold one h2 connection per origin and hand a stream to each fetch, parking a fetch past the concurrent-stream cap until one closes — see WP76 S3
+        content: Let FetchPool in std/net/fetch.ts hold one h2 connection per origin and hand a stream to each fetch, parking a fetch past the concurrent-stream cap until one closes, in a bounded ring that answers HTTP_E_POOL_FULL past maxParked — see WP76 S3
         status: pending
       - id: s3-retry
         content: Retry a fetch on a fresh connection only when GOAWAY or REFUSED_STREAM says its stream was not processed, never a POST that may have been — see WP76 S3
         status: pending
       - id: s3-tests
-        content: Add cases for one connection under awaitAll, the stream cap, GOAWAY mid-flight and a refused stream, with the arena flat over many fetches — see WP76 S3
+        content: Add cases for one connection under awaitAll, the stream cap, the parked-queue cap answering HTTP_E_POOL_FULL, GOAWAY mid-flight and a refused stream, with the arena flat over many fetches — see WP76 S3
         status: pending
       - id: s3-docs
         content: Update docs/security/fetch.md and the http-client guide page for pooled h2 connections — see WP76 S3
@@ -71,7 +71,7 @@ stages:
 
 ## Context
 
-HTTP/2 in `std/net` is a server: [`Http2Connection`](../../std/net/http2.ts) (sans-IO), [`Http2TlsServer`](../../std/net/http2-tls.ts) and h2c ([`http2-cleartext.ts`](../../std/net/http2-cleartext.ts)). Nothing implements the client role. [`nish/net/fetch`](../../std/net/fetch.ts) offers only `http/1.1` by ALPN (`httpClientTlsStart`, fetch.ts:1740–1756).
+HTTP/2 in `std/net` is a server: [`Http2Connection`](../../std/net/http2.ts) (sans-IO), [`Http2TlsServer`](../../std/net/http2-tls.ts) and h2c ([`http2-cleartext.ts`](../../std/net/http2-cleartext.ts)). Nothing implements the client role. [`nish/net/fetch`](../../std/net/fetch.ts) offers only `http/1.1` by ALPN (`httpClientTlsStart`, fetch.ts:1949).
 
 The pieces a client needs are already direction-neutral:
 
@@ -80,7 +80,7 @@ The pieces a client needs are already direction-neutral:
 | Frame parse and write (`http2ParseFrame`, `http2WriteHeaders`, `http2WriteData`, `http2WriteSettings`, …) and the `H2_*` constants | [`std/net/http2-frame.ts`](../../std/net/http2-frame.ts) |
 | `HpackEncoder`, `HpackDecoder` | [`std/net/hpack.ts`](../../std/net/hpack.ts) |
 | `HttpFields.readResponse`, `readTrailers`, `httpFieldsCheckOutgoing` | [`std/net/http-fields.ts`](../../std/net/http-fields.ts) |
-| The client connection preface | `http2-cleartext.ts`:92–103 |
+| The client connection preface | `H2C_PREFACE`, `http2-cleartext.ts`:105–106 |
 | A scripted client that drives the server in memory | `tests/link/net_http2/peer.ts` |
 
 WP72 ([#2008](https://github.com/amritk/nish/issues/2008)) left a gRPC client out (D3) because "a client needs an HTTP/2 client first". This plan is that client. A gRPC client itself stays out of scope.
@@ -96,15 +96,20 @@ S2 needs S1. S3 needs S2.
 ## WP76 S1 — nish/net/http2-client, a sans-IO HTTP/2 client connection, with its security record
 
 ```ts
-export class Http2ClientConfig { maxConcurrentStreams; initialWindow; maxFrameSize; maxHeaderListSize; headerTableSize }
+export class Http2ClientConfig {
+  maxConcurrentStreams; initialWindow; connectionWindowSize; maxFrameSize; maxHeaderListSize; headerTableSize
+  maxHeaderBlock; outputSize; resetBudget; settingsTimeout; idleTimeout   // the server's Http2Config bounds, same defaults
+}
 export class Http2ClientConnection {
   constructor(config: Http2ClientConfig)
   start(): void                          // preface + SETTINGS into output
   feed(buf: readonly u8[], off: i32, len: i32): void
   next(): i32                            // H2C_RESPONSE, H2C_DATA, H2C_TRAILERS, H2C_RESET, H2C_WINDOW, H2C_GOAWAY, H2C_NEED_MORE or the final H2C_ERROR
-  request(names: string[], values: string[], endStream: boolean): i32   // the new stream id, or a negative code
+  stream: i32; status: i32; dataStart: i32; dataLength: i32; lastStreamId: i32; errorCode: i32   // the last event's fields, as on Http2Connection
+  fields: HttpFields                     // the last head's or trailers' fields, reused across events
+  request(names: u8[][], values: u8[][], endStream: boolean): i32   // the new stream id, or a negative code
   writeData(stream: i32, buf: readonly u8[], off: i32, len: i32, endStream: boolean): i32  // bytes taken under both windows
-  writeTrailers(stream: i32, names: string[], values: string[]): void
+  writeTrailers(stream: i32, names: u8[][], values: u8[][]): i32   // 0, or a negative code
   reset(stream: i32, code: i32): void
   goaway(code: i32): void
   output: u8[]; outputStart: i32; outputEnd: i32; consume(n: i32): void
@@ -112,6 +117,8 @@ export class Http2ClientConnection {
 ```
 
 - **Protocol (RFC 9113).** Odd stream ids, increasing. `SETTINGS_ENABLE_PUSH = 0` is sent, and a PUSH_PROMISE is a connection `PROTOCOL_ERROR`. Connection and stream windows are honoured both ways, with WINDOW_UPDATE sent as DATA is consumed. Header blocks across CONTINUATION are decoded by `HpackDecoder`. PING and SETTINGS are acknowledged. A GOAWAY reports its last stream id, and every stream above it is answered `H2C_RESET` with a "not processed" flag S3 uses for retries.
+- **Bounds (review, 2026-12-21).** The client reads an untrusted server, so it has every bound the server's `Http2Config` (`std/net/http2.ts`:269–308) has, with the same defaults: `maxHeaderBlock` 16384 compressed bytes across HEADERS and CONTINUATION (a CONTINUATION flood is `ENHANCE_YOUR_CALM`, never an unbounded buffer), `maxHeaderListSize` 16384 decoded, `outputSize` 65536 (the client stops reading while its output is full, so a PING or SETTINGS flood it never drains cannot grow it), `resetBudget` 100 server resets per connection, `settingsTimeout` 10000 ms for the SETTINGS ack and `idleTimeout` 60000 ms. The record's bounds table names the `tests/link/net_http2_client` case that fails without each one.
+- **Events carry no allocation.** As on `Http2Connection`, `next()` sets fields on the connection: `stream`, `status`, `dataStart`/`dataLength` (a window onto the input buffer, valid until the next `feed` or `next`), `lastStreamId`, `errorCode`, and `fields` (one `HttpFields` reused for every head and trailer block). No event allocates an object, and request names and values are `u8[][]` as `Http2Connection.respond` takes them, never `string[]`: one spelling for both roles, and no string-to-bytes copy per request.
 - **Refusals** are codes, never panics: every connection and stream error a client can observe (§5.4), a header list past `maxHeaderListSize`, a response on a stream the client never opened, DATA past the window, and a malformed pseudo-header (through `HttpFields.readResponse`).
 - **Tests.** `tests/link/net_http2_client`: the client against `Http2Connection` in memory (GET, POST with a body larger than the initial window, trailers, 100 concurrent streams, a reset stream, GOAWAY), and a scripted server (built from `peer.ts`'s pieces) for each error class.
 - **Record.** `docs/security/http2-client.md` (scope `std/net/http2-client.ts`, findings with before/after tests) and its row in [`docs/security/README.md`](../../docs/security/README.md). `std/net/**` files need a record from the first commit (`node scripts/security-scope.mjs`).
@@ -135,8 +142,8 @@ Tests: h2 cases in `tests/link/net_http_fetch_tls` against `Http2TlsServer`, and
 
 ## WP76 S3 — concurrent async fetches multiplexed over one pooled h2 connection
 
-- `FetchPool` keeps one h2 connection per origin. Each fetch takes a stream. A fetch past the server's `SETTINGS_MAX_CONCURRENT_STREAMS` parks on `nish:async` until a stream closes.
-- **Retries.** A stream reported "not processed" (above GOAWAY's last id, or `REFUSED_STREAM`) is retried once on a fresh connection, whatever its method, because RFC 9113 §8.7 guarantees the server did nothing with it. Any other failure is answered as an error, and a POST is never resent.
+- `FetchPool` keeps one h2 connection per origin. Each fetch takes a stream. A fetch past the server's `SETTINGS_MAX_CONCURRENT_STREAMS` (or the client's own `maxConcurrentStreams`, whichever is lower) parks on `nish:async` until a stream closes. The parked queue is bounded: at most `FetchPool.maxParked` fetches (default 1024) wait per origin, in a fixed ring sized at the first park, and a fetch past it is answered at once with a new `HTTP_E_POOL_FULL` code, with a `tests/link` case that provokes it.
+- **Retries.** A stream reported "not processed" (above GOAWAY's last id, or `REFUSED_STREAM`) is retried once on a fresh connection, whatever its method, because RFC 9113 §8.7 guarantees the server did nothing with it. Outside that not-processed case no request is resent, a POST included: any other failure is answered as an error.
 - Tests: `awaitAll` of 50 fetches opens one connection (counted by the test server), the cap parks and resumes, GOAWAY mid-flight retries only the unprocessed streams, and `Arena.used()` stays flat over thousands of fetches.
 
 ## Out of scope
