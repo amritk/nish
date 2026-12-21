@@ -84,7 +84,7 @@ import {
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
-import { ctAtLevel, ctTargetName, runtimeChecks } from "./ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleChecks, runtimeChecks } from "./ct-asm-runtime.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -66628,6 +66628,30 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         full.status === 0 && full.stdout === "small 1000\nedge true\nfull exchange area full\n",
         shown(full)
       )
+    }
+  }
+}
+
+// The std/crypto modules themselves, not copies of them (CT-23 in
+// docs/security/ct-verification.md): each is compiled by the compiler under test
+// and every function it defines is read, or named with why it is not
+// (`MODULE_UNITS` in tests/ct-asm-runtime.js).
+if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("ct_asm: no clang to compile the std/crypto modules to assembly")
+  } else {
+    const work = path.join(buildDir, "ct-asm-modules")
+    fs.rmSync(work, { recursive: true, force: true })
+    fs.mkdirSync(work, { recursive: true })
+    const compile = (file, out) => spawnNish([file, "-o", out], { cwd: root, encoding: "utf8", timeout: 300000 })
+    for (const r of moduleChecks(root, work, compile)) {
+      const allowed = r.verdicts > 0 ? `, but for ${r.verdicts} on the tag's verdict` : ""
+      const promises = {
+        covers: "each is read, reached by one that is, or named with why not",
+        read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+        mutant: `refused with ${r.what} written into the module`,
+      }
+      check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)
     }
   }
 }
