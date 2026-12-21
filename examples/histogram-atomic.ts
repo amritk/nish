@@ -180,8 +180,8 @@ const round = (mode: string, high: i32, first: i32): Result<u32[], string> => {
       }
     }
     using g = hist.lock()
-    for (const bin of g.value.bins) {
-      out.push(bin)
+    for (let b: i32 = 0; b < toI32(g.value.bins.length); b++) {
+      out.push(g.value.bins[b])
     }
   } else {
     // The checked twin of `new AtomicI32Array(BINS)`: a negative length is

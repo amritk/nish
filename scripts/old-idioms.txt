@@ -171,6 +171,8 @@ hand-builtin std/math.ts 1
 hand-builtin std/net/http1-client-codec.ts 1
 hand-builtin std/net/http1-codec.ts 1
 hand-builtin std/temporal.ts 1
+index-loop examples/histogram-atomic.ts 1
+index-loop examples/histogram.ts 1
 index-loop std/cli-args.ts 3
 index-loop std/gfx/actions.ts 1
 index-loop std/term.ts 1

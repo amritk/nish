@@ -106,9 +106,9 @@ export const main = (): i32 => {
       }
     }
     using g = hist.lock()
-    for (const bin of g.value.bins) {
-      total = total + bin
-      checksum = (checksum * 31 + bin) % 1000003
+    for (let b: i32 = 0; b < toI32(g.value.bins.length); b++) {
+      total = total + g.value.bins[b]
+      checksum = (checksum * 31 + g.value.bins[b]) % 1000003
     }
   }
   console.log(`${ROUNDS} rounds of ${TASKS} shards of ${PER_TASK} values`)
