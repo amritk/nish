@@ -441,12 +441,12 @@ const liveWithin = async (db: TfbAsyncDb, live: i32): Promise<boolean> => {
  */
 const heldWithin = async (table: Table): Promise<boolean> => {
   for (let waited: i32 = 0; waited < WAIT_MS; waited++) {
-    if (table.cacheHeld) {
+    if (table.held) {
       return true
     }
     await sleep(1)
   }
-  return table.cacheHeld
+  return table.held
 }
 
 /**
@@ -491,7 +491,7 @@ const coalesced = async (c: Conn, c2: Conn, db: TfbAsyncDb, table: Table): Promi
  */
 const worldHeldWithin = async (table: Table, db: TfbAsyncDb, seats: i32): Promise<boolean> => {
   for (let waited: i32 = 0; waited < WAIT_MS; waited++) {
-    if (table.worldHeld && db.pool.seated[0] === seats) {
+    if (table.held && db.pool.seated[0] === seats) {
       return true
     }
     await sleep(1)
@@ -594,9 +594,9 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
   const cancelsBefore: i32 = db.failures.serverCanceled
   const waitsBefore: i32 = db.failures.cacheLoad
   table.refuseCache = true
-  table.holdCache = true
+  table.hold = true
   const sharedRefused: boolean = await coalesced(c, c2, db, table)
-  table.holdCache = false
+  table.hold = false
   t.ok("a cached query at a cold start waits on the one reading the table", sharedRefused)
   const refusedFirst: Answer = await answer(c)
   const refusedSecond: Answer = await answer(c2)
@@ -610,9 +610,9 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
   t.eqI32("the one that read it counts the SQLSTATE", db.failures.serverCanceled - cancelsBefore, toI32(1))
   t.eqI32("the one that waited counts the wait", db.failures.cacheLoad - waitsBefore, toI32(1))
   t.ok("and the cache is left cold", !db.cacheReady && !db.cacheLoading)
-  table.holdCache = true
+  table.hold = true
   const sharedRead: boolean = await coalesced(c, c2, db, table)
-  table.holdCache = false
+  table.hold = false
   t.ok("the next cached query reads the table, the other waiting on it", sharedRead)
   const readFirst: Answer = await answer(c)
   const readSecond: Answer = await answer(c2)
@@ -773,7 +773,7 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
   table.refuseFortunes = true
   const unserialized: Answer = await get(c, "/fortunes")
   t.ok("fortunes refused with 40001 answer 503, a serialization failure", unserialized.status === 503 && causes.serialization === 1)
-  table.crowdWorld = true
+  table.refuseWorldOther = true
   const turnedAway: Answer = await get(c, "/queries?queries=5")
   t.ok("queries refused with 53300 answer 503, another SQLSTATE", turnedAway.status === 503 && causes.otherState === 1)
   table.shortWorld = true
@@ -810,12 +810,12 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
   const c3: Conn = new Conn(65536)
   const dialed3: boolean = await dialWithin(c3, port)
   const counted: i32 = causes.total()
-  table.holdWorld = true
+  table.hold = true
   const holds: boolean = await ask(c, "/queries?queries=1")
   const queues: boolean = await ask(c2, "/queries?queries=1")
   const filled: boolean = await worldHeldWithin(table, db, 2)
   const turned: Answer = await get(c3, "/queries?queries=1")
-  table.holdWorld = false
+  table.hold = false
   const first: Answer = await answer(c)
   const second: Answer = await answer(c2)
   t.ok("a request past `inFlight` answers 503", dialed3 && holds && queues && filled && turned.status === 503)
@@ -870,13 +870,13 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
   const dialed6: boolean = await dialWithin(c6, port)
   const known6: Answer = await get(c6, "/db")
   const batchesSent: i32 = db.batches
-  table.holdWorld = true
+  table.hold = true
   const sends: boolean = await ask(c, "/db")
   const joins: boolean = await ask(c6, "/db")
   const batchHeld: boolean = await worldHeldWithin(table, db, 1)
   hangUp(c6)
   const batchLeft: boolean = await countedWithin(causes, counted + 4)
-  table.holdWorld = false
+  table.hold = false
   const sender: Answer = await answer(c)
   t.ok("two more /db requests share a batch", dialed6 && known6.status === 200 && sends && joins && batchHeld && db.batches - batchesSent === 1)
   t.ok("one waiting for its batch counts a cancelled sleep", batchLeft && causes.sleepCancelled === 3)
@@ -884,25 +884,25 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
 
   // The batch's place is given another generation while its read is held.
   const place: i32 = db.batchGen % toI32(db.batchGens.length)
-  table.holdWorld = true
+  table.hold = true
   const sendsNext: boolean = await ask(c, "/db")
   const joinsNext: boolean = await ask(c2, "/db")
   const nextHeld: boolean = await worldHeldWithin(table, db, 1)
   db.batchGens[place] = db.batchGen + 1
   const overwritten: Answer = await answer(c2)
-  table.holdWorld = false
+  table.hold = false
   const sentNext: Answer = await answer(c)
   t.ok("a request whose batch was written over answers 503", sendsNext && joinsNext && nextHeld && overwritten.status === 503 && causes.batchOverwritten === 1)
   t.ok("and the one that sent it is served", sentNext.status === 200)
 
   // The hold is let go once the query is counted, so its answer comes to a
   // connection whose task is gone, and the next request reads past it.
-  table.holdWorld = true
+  table.hold = true
   const queryAsked: boolean = await ask(c2, "/queries?queries=1")
   const queryHeld: boolean = await worldHeldWithin(table, db, 1)
   hangUp(c2)
   const queryLeft: boolean = await countedWithin(causes, counted + 6)
-  table.holdWorld = false
+  table.hold = false
   t.ok("one waiting for its query's answer counts a cancelled query", queryAsked && queryHeld && queryLeft && causes.queryCancelled === 1)
   const readPast: Answer = await get(c, "/queries?queries=1")
   t.ok("and the connection serves the next request, with no dial", readPast.status === 200 && table.accepted === 3)

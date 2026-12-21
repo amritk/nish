@@ -60,19 +60,16 @@ export class Table {
   refuseWorld: boolean = false
   refuseCache: boolean = false
   /** Whether the next World read is refused with 53300, a code the entry has no name for. */
-  crowdWorld: boolean = false
+  refuseWorldOther: boolean = false
   /** Whether the next fortunes read is refused with 40001, a serialization failure. */
   refuseFortunes: boolean = false
   /** Whether the next update is refused with 40P01, a deadlock. */
   refuseUpdate: boolean = false
   /** Whether the next World read answers one row fewer than it was asked for. */
   shortWorld: boolean = false
-  /** Whether a World read waits until it is cleared; `worldHeld` is set while one does. */
-  holdWorld: boolean = false
-  worldHeld: boolean = false
-  /** Whether a whole-table read waits until it is cleared; `cacheHeld` is set while one does. */
-  holdCache: boolean = false
-  cacheHeld: boolean = false
+  /** Whether a World or whole-table read waits until it is cleared; `held` is set while one does. */
+  hold: boolean = false
+  held: boolean = false
   /** Whether the next World read is cut off after its first row, the connection closed. */
   dropWorld: boolean = false
   /**
@@ -326,29 +323,20 @@ export const standIn = async (listen: i32, table: Table, connections: i32): Prom
       o.begin(50)
       o.finish()
       let status: i32 = 73
-      if (sql === CACHE_SQL && table.holdCache) {
-        table.cacheHeld = true
-        let held: i32 = 0
-        while (table.holdCache && held < WAIT_MS) {
+      if ((sql === CACHE_SQL || sql === WORLD_SQL) && table.hold) {
+        table.held = true
+        let waited: i32 = 0
+        while (table.hold && waited < WAIT_MS) {
           await sleep(1)
-          held += 1
+          waited += 1
         }
-        table.cacheHeld = false
-      }
-      if (sql === WORLD_SQL && table.holdWorld) {
-        table.worldHeld = true
-        let held: i32 = 0
-        while (table.holdWorld && held < WAIT_MS) {
-          await sleep(1)
-          held += 1
-        }
-        table.worldHeld = false
+        table.held = false
       }
       if (sql === WORLD_SQL && table.refuseWorld) {
         table.refuseWorld = false
         standInRefuse(o, "57014")
-      } else if (sql === WORLD_SQL && table.crowdWorld) {
-        table.crowdWorld = false
+      } else if (sql === WORLD_SQL && table.refuseWorldOther) {
+        table.refuseWorldOther = false
         standInRefuse(o, "53300")
       } else if (sql === WORLD_SQL && table.dropWorld && toI32(values.length) === 1) {
         // One row of the answer, then the connection is gone.
