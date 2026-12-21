@@ -1516,11 +1516,11 @@ const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args
     return
   }
   // A check takes the `JsonDecoder` a coerced decode reads through.
-  let operand = `${jsonObjectType(part.receiver)} %r`
   const inner = jsonInnerDecoder(emitter, part.receiver)
-  if (inner !== null) {
-    operand = `${jsonObjectType(inner.info)} ${loadField(emitter, part.receiver, "%r", inner.field)}`
-  }
+  const operand =
+    inner === null
+      ? `${jsonObjectType(part.receiver)} %r`
+      : `${jsonObjectType(inner.info)} ${loadField(emitter, part.receiver, "%r", inner.field)}`
   const operands: string[] = [operand]
   for (const arg of args) {
     operands.push(arg)
