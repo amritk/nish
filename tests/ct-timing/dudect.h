@@ -44,8 +44,7 @@ void ct_fill(void *p, size_t bytes, int secret_class, uint64_t fixed);
 /*
  * The `count` limbs at `limbs` narrowed to signed values of magnitude below
  * 2^bits: the low `bits` bits as the magnitude and the top bit as the sign.
- * Called on both classes after `ct_fill`, so both run it; zero
- * stays zero.
+ * Called on both classes after `ct_fill`, so both run it; zero stays zero.
  */
 void ct_signed_limbs(int64_t *limbs, size_t count, int bits);
 

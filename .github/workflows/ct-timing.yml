@@ -19,7 +19,7 @@
 # machine's noise, measured in this job. The A/A pass never changes the exit
 # code; a crossing in it is filed like a single crossing, and a function that
 # crosses in both passes is named as such. A dispatch with `aa_runs` set (a
-# whole number, at most 50) runs only the A/A test that many times on each
+# whole number, at most 10) runs only the A/A test that many times on each
 # runner instead (tests/ct-timing.js --null), to measure the rate more closely:
 # run 39733213208 (10 runs) found 0 of 540 function-runs above 4.5 on either
 # runner.
@@ -47,7 +47,7 @@ on:
   workflow_dispatch:
     inputs:
       aa_runs:
-        description: "A/A runs (0 to 50) instead of the timing run (tests/ct-timing.js --null): the runners' false-positive rate"
+        description: "A/A runs (0 to 10) instead of the timing run (tests/ct-timing.js --null): the runners' false-positive rate"
         type: number
         default: 0
       p256_runs:
@@ -72,9 +72,11 @@ jobs:
   timing:
     name: timing (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # The timing step, A/A pass included, took 8 to 12 minutes in the runs of
-    # 2026-11-09 to 2026-12-21. The P-256 fixture is about a third of what it
-    # times, so the 20 harness runs of `p256_runs` 10 fit.
+    # The timing step, A/A pass included, took 8 to 16 minutes in the weekly runs
+    # of 2026-11-16 to 2026-12-21. Timed once on one machine against that step's
+    # 672 s, an A/A run (--null) took 391 s and a P-256 run 81 s: at that share of
+    # 16 minutes, `aa_runs` 10 is about 93 minutes and `p256_runs` 10, which is 20
+    # harness runs, about 39.
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -156,7 +158,7 @@ jobs:
             esac
             refuse "$1 must be a whole number from 0 to $3, not '$2'"
           }
-          whole aa_runs "$AA_RUNS" 50
+          whole aa_runs "$AA_RUNS" 10
           whole p256_runs "$P256_RUNS" 10
           if [ "$AA_RUNS" -gt 0 ] && [ "$P256_RUNS" -gt 0 ]; then
             refuse "aa_runs and p256_runs each replace the timing run: set one"
