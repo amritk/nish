@@ -1,7 +1,8 @@
 /**
  * `nish/net/url` — the request target's path and query, split and
- * percent-decoded in place, and its query string read as key/value pairs; and
- * whole URLs, parsed into their parts and references resolved against them.
+ * percent-decoded in place, and its query string read as key/value pairs; the
+ * percent-encoders and the form body writer that produce them; and whole URLs,
+ * parsed into their parts and references resolved against them.
  *
  * A handler that routes on a path or reads `?name=…` from a query otherwise
  * writes its own byte scan, and each such scan decides differently what `%zz`,
@@ -27,7 +28,8 @@
  * iterator, so a server that holds one per connection allocates nothing per
  * request. No byte outside the window is read. A window outside its array, or
  * an `at` outside `out`, is a bug in the caller and panics; nothing a peer
- * sends does.
+ * sends does. `tryPercentDecode` and the two encoders answer
+ * `URL_DECODE_ERR_WINDOW` for both instead.
  *
  * **Decoding is strict unless asked otherwise.** With no flags,
  * `percentDecode` refuses a `%` not followed by two hex digits
@@ -58,6 +60,21 @@
  * **A fragment is not part of a request target** (RFC 9112 §3.2), so the byte
  * API never looks for a `#`: in a target that holds one, it is a byte of the
  * path or of the last value.
+ *
+ * **Text is encoded before it is joined into a URL.** `percentEncode` writes
+ * a window as the WHATWG URL Standard does, a byte outside the chosen set as
+ * `%XX` in upper-case hex: `URL_ENCODE_COMPONENT` for a query key or value,
+ * `URL_ENCODE_PATH_SEGMENT` for one segment of a path, `URL_ENCODE_FORM` for
+ * `application/x-www-form-urlencoded`. `percentEncodedLength` says how much
+ * room it needs. Both count bytes and neither allocates. `FormWriter` builds a
+ * whole form body, or a query string, from name/value strings:
+ *
+ *     import { FormWriter } from "nish/net/url";
+ *
+ *     const form: FormWriter = new FormWriter()
+ *     form.add("q", "salt & pepper")
+ *     form.add("page", "2")
+ *     const body: u8[] = form.finish()  // q=salt+%26+pepper&page=2
  *
  * **A whole URL is parsed strictly, and nothing in it is decoded.** A client
  * that is handed `http://…` by a user, a redirect or a link needs its host and
@@ -94,10 +111,35 @@ export const URL_DECODE_ALLOW_NUL: i32 = 4
 export const URL_DECODE_ERR_ESCAPE: i32 = -1
 /** `%00` without `URL_DECODE_ALLOW_NUL`. */
 export const URL_DECODE_ERR_NUL: i32 = -2
-/** `out` has no room for the next byte; nothing is written at or past `out.length`. */
+/** `out` has no room for the next byte; nothing is written at or past `out.length`, and by an encoder nothing at all. */
 export const URL_DECODE_ERR_SPACE: i32 = -3
-/** `tryPercentDecode` only: the window lies outside `src`, or `at` outside `out`; nothing is written. */
+/** `tryPercentDecode` and the encoders: the window lies outside `src`, or `at` outside `out`; nothing is written. */
 export const URL_DECODE_ERR_WINDOW: i32 = -4
+
+/**
+ * Encode for a query key or value, as `encodeURIComponent` does: every byte
+ * but `A`–`Z`, `a`–`z`, `0`–`9` and `- _ . ! ~ * ' ( )`. The three set numbers
+ * lie outside every sum of `URL_DECODE_*` flags, so a flag passed as a set is
+ * refused rather than read as another set.
+ */
+export const URL_ENCODE_COMPONENT: i32 = 8
+/**
+ * Encode for one path segment: the WHATWG path percent-encode set, and `/` and
+ * `%`, so the segment can neither end early nor be read as already encoded. A
+ * `\` and the segments `.` and `..` are left as they are, as that set leaves
+ * them; the WHATWG parser reads all three as path structure, so text from a
+ * stranger is checked for them first.
+ */
+export const URL_ENCODE_PATH_SEGMENT: i32 = 16
+/**
+ * Encode for `application/x-www-form-urlencoded`, as `URLSearchParams` does: a
+ * space is `+`, and every other byte but `A`–`Z`, `a`–`z`, `0`–`9` and
+ * `* - . _` is escaped.
+ */
+export const URL_ENCODE_FORM: i32 = 32
+
+/** `percentEncode` and `percentEncodedLength`: `set` is not one of the `URL_ENCODE_*` sets; nothing is written. */
+export const URL_ENCODE_ERR_SET: i32 = -6
 
 /** `next()` found a pair; the iterator's windows bound it. */
 export const URL_QUERY_PAIR: i32 = 1
@@ -122,7 +164,7 @@ const URL_QUESTION: i32 = 63
  * step subtracts a non-negative value from one that is no larger than
  * `bytes.length`, so the bounds prover sees no sum that can overflow.
  */
-const urlWindowEnd = (bytes: u8[], off: i32, len: i32): i32 => {
+const urlWindowEnd = (bytes: readonly u8[], off: i32, len: i32): i32 => {
   if (off < 0 || len < 0) {
     return -1
   }
@@ -1532,4 +1574,339 @@ export const urlOrigin = (u: Url): string | null => {
   }
   const port: i32 = u.port >= 0 ? u.port : fallback
   return `${u.scheme}://${urlHostText(u)}:${port}`
+}
+
+/** The longest array there is, which bounds every encoded length. */
+const ENCODED_MAX: u64 = toU64(2147483647)
+
+/** U+FFFD, what `URLSearchParams` writes for a surrogate with no partner. */
+const ENCODED_REPLACEMENT: i32 = 0xfffd
+
+/** Whether `set` is one of the three sets. */
+const isEncodeSet = (set: i32): boolean =>
+  set === URL_ENCODE_COMPONENT || set === URL_ENCODE_PATH_SEGMENT || set === URL_ENCODE_FORM
+
+/** Whether `set` writes the byte `b` as itself. `URL_ENCODE_FORM`'s space, one byte written as another, is not here. */
+const encodeKeeps = (b: i32, set: i32): boolean => {
+  if ((b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57)) {
+    return true
+  }
+  if (set === URL_ENCODE_PATH_SEGMENT) {
+    // Printable ASCII but `"`, `#`, `%`, `/`, `<`, `>`, `?`, `^`, a backquote, `{` and `}`.
+    return (
+      b > URL_SPACE &&
+      b < 127 &&
+      b !== 34 &&
+      b !== 35 &&
+      b !== URL_PERCENT &&
+      b !== URL_SLASH &&
+      b !== 60 &&
+      b !== 62 &&
+      b !== URL_QUESTION &&
+      b !== 94 &&
+      b !== 96 &&
+      b !== 123 &&
+      b !== 125
+    )
+  }
+  // `*`, `-`, `.` and `_` are kept by both of the others.
+  if (b === 42 || b === 45 || b === 46 || b === 95) {
+    return true
+  }
+  // `!`, `'`, `(`, `)` and `~`.
+  return set === URL_ENCODE_COMPONENT && (b === 33 || (b >= 39 && b <= 41) || b === 126)
+}
+
+/** Whether `set` writes the byte `b` as one byte rather than as `%XX`. */
+const encodesToOne = (b: i32, set: i32): boolean =>
+  encodeKeeps(b, set) || (b === URL_SPACE && set === URL_ENCODE_FORM)
+
+/** The upper-case hex digit of the low four bits of `v`. */
+const upperHexDigit = (v: i32): u8 => {
+  const d: i32 = v & 15
+  return toU8(d < 10 ? 48 + d : 55 + d)
+}
+
+/**
+ * Writes the byte `b` as `set` encodes it at `out[w]`, and answers the index
+ * after it. The callers size `out` first, so there is always room; the tests
+ * are what prove each index, and without room nothing is written.
+ */
+const encodeByteAt = (out: u8[], w: i32, b: i32, set: i32): i32 => {
+  const size: i32 = toI32(out.length)
+  if (w < 0 || w >= size) {
+    return w
+  }
+  if (encodesToOne(b, set)) {
+    out[w] = toU8(b === URL_SPACE ? URL_PLUS : b)
+    return w + 1
+  }
+  if (w >= size - 2) {
+    return w
+  }
+  out[w] = toU8(URL_PERCENT)
+  out[w + 1] = upperHexDigit(b >> 4)
+  out[w + 2] = upperHexDigit(b)
+  return w + 3
+}
+
+/**
+ * How many bytes `percentEncode` writes for `src[off, off + len)`. It
+ * allocates nothing, and reads no byte outside the window.
+ *
+ * @param src The array holding the bytes to encode, UTF-8 where they are text.
+ * @param off Where they start in `src`.
+ * @param len How many bytes to encode.
+ * @param set `URL_ENCODE_COMPONENT`, `URL_ENCODE_PATH_SEGMENT` or `URL_ENCODE_FORM`.
+ * @returns The encoded length in bytes, or `URL_ENCODE_ERR_SET` for any other `set`, `URL_DECODE_ERR_WINDOW` for a window outside `src`, or `URL_DECODE_ERR_SPACE` for a length no array can hold.
+ */
+export const percentEncodedLength = (src: readonly u8[], off: i32, len: i32, set: i32): i32 => {
+  if (!isEncodeSet(set)) {
+    return URL_ENCODE_ERR_SET
+  }
+  const n: i32 = toI32(src.length)
+  const end: i32 = urlWindowEnd(src, off, len)
+  if (end < 0) {
+    return URL_DECODE_ERR_WINDOW
+  }
+  // At most one per byte of `src`, so it never wraps; a `u32` because an `i32`
+  // would need a check on every step.
+  let escapes: u32 = 0
+  let i: i32 = off
+  while (i >= 0 && i < end && i < n) {
+    if (!encodesToOne(toI32(src[i]), set)) {
+      escapes += 1
+    }
+    i += 1
+  }
+  const total: u64 = toU64(len) + toU64(escapes) * toU64(2)
+  return total > ENCODED_MAX ? URL_DECODE_ERR_SPACE : toI32(total)
+}
+
+/**
+ * Percent-encodes `src[off, off + len)` into `out` from `at` on, a byte `set`
+ * does not keep as `%XX` in upper-case hex, and answers how many bytes it
+ * wrote. `percentDecode` with `URL_DECODE_ALLOW_NUL`, and `URL_DECODE_FORM`
+ * for `URL_ENCODE_FORM`, gives the bytes back. It allocates nothing.
+ *
+ * `percentEncodedLength` bytes of room are needed, and never more than three
+ * times `len`. Every refusal is answered before the first write, so `out` is
+ * then untouched. `out` may be `src` only where the two windows do not
+ * overlap: the encoded text is longer than what it is read from.
+ *
+ * @param src The array holding the bytes to encode, UTF-8 where they are text.
+ * @param off Where they start in `src`.
+ * @param len How many bytes to encode.
+ * @param out The array the encoded bytes are written into.
+ * @param at The index in `out` the first encoded byte goes to.
+ * @param set `URL_ENCODE_COMPONENT`, `URL_ENCODE_PATH_SEGMENT` or `URL_ENCODE_FORM`.
+ * @returns How many bytes were written from `out[at]` on, or `URL_ENCODE_ERR_SET` for any other `set`, `URL_DECODE_ERR_WINDOW` for a window outside `src` or an `at` outside `out`, or `URL_DECODE_ERR_SPACE` when `out` has too little room after `at`.
+ */
+export const percentEncode = (src: readonly u8[], off: i32, len: i32, out: u8[], at: i32, set: i32): i32 => {
+  const length: i32 = percentEncodedLength(src, off, len, set)
+  if (length < 0) {
+    return length
+  }
+  const size: i32 = toI32(out.length)
+  if (at < 0 || at > size) {
+    return URL_DECODE_ERR_WINDOW
+  }
+  if (length > size - at) {
+    return URL_DECODE_ERR_SPACE
+  }
+  const n: i32 = toI32(src.length)
+  const end: i32 = urlWindowEnd(src, off, len)
+  let i: i32 = off
+  let w: i32 = at
+  while (i >= 0 && i < end && i < n) {
+    w = encodeByteAt(out, w, toI32(src[i]), set)
+    i += 1
+  }
+  return length
+}
+
+/**
+ * Whether a string's units are UTF-8 bytes, as natively, rather than UTF-16
+ * units, as under Node. Written as an escape so that how this file is saved
+ * cannot change the answer.
+ */
+const formUnitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
+
+/**
+ * The code point at unit `i` of `s` under Node, shifted left once, with bit 0
+ * set when it takes two units. A surrogate with no partner is U+FFFD.
+ */
+const formCodePoint = (s: string, i: i32): i32 => {
+  const n: i32 = toI32(s.length)
+  if (i < 0 || i >= n) {
+    return 0
+  }
+  const c: i32 = toI32(s.charCodeAt(i))
+  if (c < 0xd800 || c > 0xdfff) {
+    return c << 1
+  }
+  const j: i32 = i + 1
+  if (c < 0xdc00 && j < n) {
+    const low: i32 = toI32(s.charCodeAt(j))
+    if (low >= 0xdc00 && low <= 0xdfff) {
+      return (((c & 0x3ff) * 1024 + (low & 0x3ff) + 0x10000) << 1) | 1
+    }
+  }
+  return ENCODED_REPLACEMENT << 1
+}
+
+/** How many bytes `formTextAt` writes for `s`. */
+const formTextLength = (s: string): u64 => {
+  const n: i32 = toI32(s.length)
+  const bytes: boolean = formUnitsAreBytes()
+  // Two sums that cannot wrap: a unit adds at most one escape natively, and at
+  // most three UTF-8 bytes under Node. Only `n` units are read.
+  let ones: u32 = 0
+  let escapes: u32 = 0
+  let i: i32 = 0
+  while (i < n) {
+    let pair: boolean = false
+    if (bytes) {
+      if (encodesToOne(toI32(s.charCodeAt(i)), URL_ENCODE_FORM)) {
+        ones += 1
+      } else {
+        escapes += 1
+      }
+    } else {
+      const step: i32 = formCodePoint(s, i)
+      const cp: i32 = step >> 1
+      if (cp >= 0x80) {
+        escapes += cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4
+      } else if (encodesToOne(cp, URL_ENCODE_FORM)) {
+        ones += 1
+      } else {
+        escapes += 1
+      }
+      pair = (step & 1) === 1
+    }
+    i += 1
+    if (pair && i < n) {
+      i += 1
+    }
+  }
+  return toU64(ones) + toU64(escapes) * toU64(3)
+}
+
+/** Writes `s`'s UTF-8 bytes, form-encoded, at `out[at]`, and answers the index after them. */
+const formTextAt = (s: string, out: u8[], at: i32): i32 => {
+  const n: i32 = toI32(s.length)
+  const bytes: boolean = formUnitsAreBytes()
+  let w: i32 = at
+  let i: i32 = 0
+  while (i < n) {
+    let pair: boolean = false
+    if (bytes) {
+      w = encodeByteAt(out, w, toI32(s.charCodeAt(i)), URL_ENCODE_FORM)
+    } else {
+      const step: i32 = formCodePoint(s, i)
+      const cp: i32 = step >> 1
+      if (cp < 0x80) {
+        w = encodeByteAt(out, w, cp, URL_ENCODE_FORM)
+      } else {
+        // The lead byte, then six bits to each continuation byte.
+        if (cp < 0x800) {
+          w = encodeByteAt(out, w, (cp >> 6) | 0xc0, URL_ENCODE_FORM)
+        } else {
+          if (cp < 0x10000) {
+            w = encodeByteAt(out, w, (cp >> 12) | 0xe0, URL_ENCODE_FORM)
+          } else {
+            w = encodeByteAt(out, w, (cp >> 18) | 0xf0, URL_ENCODE_FORM)
+            w = encodeByteAt(out, w, ((cp >> 12) & 0x3f) | 0x80, URL_ENCODE_FORM)
+          }
+          w = encodeByteAt(out, w, ((cp >> 6) & 0x3f) | 0x80, URL_ENCODE_FORM)
+        }
+        w = encodeByteAt(out, w, (cp & 0x3f) | 0x80, URL_ENCODE_FORM)
+      }
+      pair = (step & 1) === 1
+    }
+    i += 1
+    if (pair && i < n) {
+      i += 1
+    }
+  }
+  return w
+}
+
+/** Writes the delimiter `b` as it stands at `out[w]`, and answers the index after it. */
+const formDelimiterAt = (out: u8[], w: i32, b: i32): i32 => {
+  if (w < 0 || w >= toI32(out.length)) {
+    return w
+  }
+  out[w] = toU8(b)
+  return w + 1
+}
+
+/**
+ * Builds an `application/x-www-form-urlencoded` body, or the query of a URL,
+ * from name/value pairs: `name=value` joined by `&`, in the order added, each
+ * side encoded with `URL_ENCODE_FORM`. For valid UTF-8 the bytes are the ones
+ * `URLSearchParams` writes. A name may repeat. Natively a string's bytes are
+ * encoded as they are, valid UTF-8 or not; under Node a string is UTF-16, and
+ * is encoded as UTF-8.
+ */
+export class FormWriter {
+  private names: string[]
+  private values: string[]
+
+  constructor() {
+    this.names = []
+    this.values = []
+  }
+
+  /**
+   * Adds one pair after the ones already added.
+   *
+   * @param name The name, not yet encoded; it may be empty.
+   * @param value The value, not yet encoded; `""` for a name with no value, which is written `name=`.
+   */
+  add(name: string, value: string): void {
+    this.names.push(name)
+    this.values.push(value)
+  }
+
+  /**
+   * The body, in one array allocated at its exact length. The pairs are kept,
+   * so a later call answers a new array holding them and any added since.
+   *
+   * @returns The encoded bytes: empty with no pairs, and also past 2147483647 bytes, which no array can hold.
+   */
+  finish(): u8[] {
+    const pairs: i32 = toI32(this.names.length)
+    // Unsigned, so no sum carries a check; it stops within one pair of the
+    // limit, so none can wrap.
+    let total: u64 = toU64(0)
+    let i: i32 = 0
+    while (i < pairs && i < toI32(this.names.length) && i < toI32(this.values.length)) {
+      // The pair's `=`, and the `&` before every pair but the first.
+      total += formTextLength(this.names[i]) + formTextLength(this.values[i]) + toU64(i > 0 ? 2 : 1)
+      if (total > ENCODED_MAX) {
+        return []
+      }
+      i += 1
+    }
+    // Never negative, since the total is under the limit; said so that the
+    // allocation is proved.
+    const size: i32 = toI32(total)
+    if (size < 0) {
+      return []
+    }
+    const out: u8[] = new Array<u8>(size)
+    let w: i32 = 0
+    i = 0
+    while (i < pairs && i < toI32(this.names.length) && i < toI32(this.values.length)) {
+      if (i > 0) {
+        w = formDelimiterAt(out, w, URL_AMPERSAND)
+      }
+      w = formTextAt(this.names[i], out, w)
+      w = formDelimiterAt(out, w, URL_EQUALS)
+      w = formTextAt(this.values[i], out, w)
+      i += 1
+    }
+    return out
+  }
 }
