@@ -7,9 +7,13 @@
  *   node scripts/no-regress.mjs --self-test
  *
  * Every row `node bench/run.mjs --instructions` counts, self-compile included,
- * is measured in this container on two worktrees: the base side `<ref>` at
- * build/no-regress/base, the head side this checkout as it stands (HEAD with
- * its uncommitted changes) at build/no-regress/head.
+ * is measured in this container in one worktree, build/no-regress/tree: first
+ * the base side `<ref>`, then the head side, this checkout as it stands (HEAD
+ * with its uncommitted changes). One path serves both because a count depends
+ * on it: the compiler finds std/ beside itself by absolute path, and the module
+ * paths it hashes moved self-compile by 20263 instructions between two trees
+ * whose files and compiler were identical and whose paths differed only in
+ * `base` against `head`.
  * Each row gives four figures, written by bench/run.mjs `--metrics`:
  *
  *   instructions  cachegrind's count for the whole process
@@ -20,8 +24,8 @@
  * Both sides build the same programs: head's bench/ is copied over the base
  * worktree's, so a row moves only with what compiles and runs it, std/ through
  * each side's compiler and src/ through the compiler itself. The base compiler
- * is build/nish when src/ is unchanged from `<ref>`, and otherwise built in the
- * worktree by scripts/bootstrap.sh from this checkout's seed; self-compile then
+ * is build/nish when src/ is unchanged from `<ref>`, and otherwise built from
+ * `<ref>`'s src/ by scripts/bootstrap.sh with this checkout's seed; self-compile then
  * compiles each side's own src/. A row whose base build fails (a program
  * calling a function `<ref>` has not got) is reported as new and judged by
  * nothing.
@@ -215,16 +219,16 @@ const git = (args, cwd = ROOT) => {
   return r.stdout
 }
 
+/** The one worktree both sides are measured in (the header says why one). */
+const TREE = path.join(ROOT, "build", "no-regress", "tree")
+
 /**
- * A worktree of `sha` at build/no-regress/<name>, with `drop` (its own paths,
- * whole directories included) removed and then `files` (paths in this
- * checkout) copied in. Both sides run from such a tree, `base` and `head`
- * being names of one length: a program's instruction count moves by tens with
- * the length of its path and working directory, which reach it through argv
- * and the environment.
+ * Sets TREE to `sha`, with `drop` (its own paths, whole directories included)
+ * removed and then `files` (paths in this checkout) copied in. Its build/ is
+ * kept, so a rerun reuses the programs' build directories.
  */
-const worktree = (name, sha, drop, files) => {
-  const dir = path.join(ROOT, "build", "no-regress", name)
+const worktree = (sha, drop, files) => {
+  const dir = TREE
   if (fs.existsSync(path.join(dir, ".git"))) {
     git(["checkout", "--quiet", "--force", "--detach", sha], dir)
     git(["clean", "-fdxq", "-e", "build/"], dir)
@@ -248,7 +252,6 @@ const present = (f) => fs.existsSync(path.join(ROOT, f))
 /** The base side: `sha`, with this checkout's bench/ in place of its own, so both sides build one set of programs. */
 const baseTree = (sha) =>
   worktree(
-    "base",
     sha,
     ["bench"],
     listed(git(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "bench"])).filter(present)
@@ -259,51 +262,52 @@ const headTree = () => {
   const changed = listed(git(["diff", "--name-only", "-z", "HEAD"]))
   const added = listed(git(["ls-files", "--others", "--exclude-standard", "-z"]))
   const sha = git(["rev-parse", "HEAD"]).trim()
-  return worktree("head", sha, changed.filter((f) => !present(f)), [...changed.filter(present), ...added])
+  return worktree(sha, changed.filter((f) => !present(f)), [...changed.filter(present), ...added])
 }
 
-/** Copies this checkout's build/nish into `<dir>/build/nish`, where it reads `<dir>`'s std/. */
-const copyCompiler = (dir) => {
-  const dest = path.join(dir, "build", "nish")
+/** Copies the compiler `from` into TREE's build/nish, where it reads TREE's std/. */
+const install = (from) => {
+  const dest = path.join(TREE, "build", "nish")
   fs.mkdirSync(path.dirname(dest), { recursive: true })
-  fs.copyFileSync(path.join(ROOT, "build", "nish"), dest)
+  fs.copyFileSync(from, dest)
   fs.chmodSync(dest, 0o755)
   return dest
 }
 
 /**
- * The base side's compiler at `<dir>/build/nish`: build/nish when src/ is as
- * `sha` has it, else `<ref>`'s src/ bootstrapped from this checkout's seed. A
- * stamp beside it names the commit it was built for, so a rerun reuses it.
+ * The base side's compiler, to install in TREE once TREE holds `sha`:
+ * build/nish when src/ is as `sha` has it, else `sha`'s src/ bootstrapped in
+ * TREE from this checkout's seed into build/no-regress/base-nish. A stamp
+ * beside that names the commit it was built for, so a rerun reuses it.
  */
-const baseCompiler = (dir, sha) => {
-  const dest = path.join(dir, "build", "nish")
-  const stamp = path.join(dir, "build", "no-regress.sha")
+const baseCompiler = (sha) => {
+  const dest = path.join(ROOT, "build", "no-regress", "base-nish")
+  const stamp = `${dest}.sha`
   const same = spawnSync("git", ["diff", "--quiet", sha, "--", "src"], { cwd: ROOT, timeout: 120_000 })
   if (same.status === 0) {
-    fs.rmSync(stamp, { force: true })
-    return { compiler: copyCompiler(dir), built: false }
+    return { compiler: path.join(ROOT, "build", "nish"), built: false }
   }
   if (fs.existsSync(dest) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === sha) {
     return { compiler: dest, built: true }
   }
   console.error(`no-regress: src/ differs from ${sha.slice(0, 10)}; building its compiler`)
+  fs.rmSync(stamp, { force: true })
   const r = spawnSync("bash", ["scripts/bootstrap.sh", "-o", dest, "--quiet"], {
-    cwd: dir,
+    cwd: TREE,
     env: { ...process.env, NISH_BOOTSTRAP: path.join(ROOT, "build", "seed", "bin", "nish") },
     stdio: ["ignore", "inherit", "inherit"],
     timeout: 3_600_000,
   })
   if (r.status !== 0) {
-    console.error(`no-regress: scripts/bootstrap.sh in ${dir} failed (exit ${r.status})`)
+    console.error(`no-regress: scripts/bootstrap.sh in ${TREE} failed (exit ${r.status})`)
     process.exit(2)
   }
   fs.writeFileSync(stamp, sha)
   return { compiler: dest, built: true }
 }
 
-/** One side's figures: bench/run.mjs counting `tree` with `compiler`, read from its `--metrics` file. */
-const measure = (label, tree, compiler, only) => {
+/** One side's figures: bench/run.mjs counting TREE with its build/nish, read from its `--metrics` file. */
+const measure = (label, only) => {
   const out = path.join(ROOT, "build", "no-regress", `${label}.json`)
   fs.rmSync(out, { force: true })
   console.error(`no-regress: measuring ${label}`)
@@ -311,9 +315,9 @@ const measure = (label, tree, compiler, only) => {
     path.join(ROOT, "bench", "run.mjs"),
     "--instructions",
     "--tree",
-    tree,
+    TREE,
     "--compiler",
-    compiler,
+    path.join(TREE, "build", "nish"),
     "--metrics",
     out,
     ...(only === undefined ? [] : ["--only", only]),
@@ -321,7 +325,7 @@ const measure = (label, tree, compiler, only) => {
   // bench/run.mjs's own table compares the counts with bench/instructions.json;
   // here only the metrics file is read, so its stdout is dropped.
   const r = spawnSync(process.execPath, args, {
-    cwd: tree,
+    cwd: TREE,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
     timeout: 7_200_000,
@@ -360,15 +364,17 @@ if (!fs.existsSync(path.join(ROOT, "build", "nish"))) {
   process.exit(2)
 }
 const sha = git(["rev-parse", "--verify", `${opts.base}^{commit}`]).trim()
-const tree = baseTree(sha)
-const { compiler, built } = baseCompiler(tree, sha)
+baseTree(sha)
+const { compiler, built } = baseCompiler(sha)
+install(compiler)
 console.log(
   `no-regress: base ${sha.slice(0, 10)} (${built ? "its own compiler" : "src/ unchanged: build/nish"}) against this checkout`
 )
-const baseA = measure("base-a", tree, compiler, opts.only)
-const baseB = measure("base-b", tree, compiler, opts.only)
-const ours = headTree()
-const head = measure("head", ours, copyCompiler(ours), opts.only)
+const baseA = measure("base-a", opts.only)
+const baseB = measure("base-b", opts.only)
+headTree()
+install(path.join(ROOT, "build", "nish"))
+const head = measure("head", opts.only)
 const verdict = judge(baseA, baseB, head)
 print(verdict)
 process.exit(verdict.failures.length === 0 ? 0 : 1)
