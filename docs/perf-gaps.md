@@ -1087,7 +1087,8 @@ it. The row stays open and escalated.
 the side this bench takes. Reaching Rust native needs a tune that leaves
 nbody where it is, which needs the `cmov` conversion to reach the one loop
 rather than the whole module, or profile data (`scripts/build.sh --pgo-use`).
-#3567 tried the codegen shapes below at 825f2acb and none closes it; the
+#3567 tried the codegen shapes below at 825f2acb, and none that could ship
+closes it (the one that times level, expecting `Err`, stays rejected); the
 row is still 1.156 × Rust native there (129.7 ms against 112.2 ms).
 
 ### #3567: reproduction at 825f2acb
@@ -1131,21 +1132,29 @@ spreads 33%: the host was noisy).
 | `llvm.expect.i1(isErr, true)` | 7.00 | 5 | 111.6 ms | 24.1% | no |
 | Rust -O3 native | 7.40 | | 115.6 ms | 42.8% | |
 
-- **The barrier** is an empty side-effecting asm. SimplifyCFG cannot
-  speculate it, so the diamond stays a branch with no weight, and block
-  placement lays `Err` in line: one taken branch per iteration, as in
-  Rust's loop. But the loop is no longer unrolled, and it runs slower than
-  the shipped hint.
-- **p = 0.99** sits on SimplifyCFG's predictable-branch threshold and folds
-  to the `cmov` loop: its sixth `cmov` is the loop's, as #3490 found at 0.9.
-- **Expecting `Err`** is the only shape that beats Rust native here. It
-  loses every program whose errors are rare, as above, so it stays rejected.
+- **The barrier** is an empty side-effecting asm, meant to stop SimplifyCFG
+  speculating the `Err` arm so the diamond stays a branch with no weight and
+  block placement keeps `Err` in line. It keeps the branch (five `cmov`, as
+  shipped), but it costs one more instruction per iteration (two with the
+  hint). Both medians are above the shipped one by more than the run's A-vs-A
+  (146.0 and 162.3 ms against 128.2 ms), but inside its 33% spread, so the
+  timing does not show them faster and only the counts show them costlier.
+  Their block layout and unroll were not read from the binary here.
+- **p = 0.99** folds to the `cmov` loop: 8.50 per iteration and a sixth
+  `cmov`, the same `cmov` count #3490 found at 0.9 and with no hint. That fits SimplifyCFG's 99%
+  predictable-branch threshold, but no build here isolated it.
+- **Expecting `Err`** runs fewest instructions of any shape, 7.00 per
+  iteration against Rust native's 7.40. Its 111.6 ms against Rust's 115.6 ms
+  is inside both sides' spreads, so the timing shows it level, not faster. It
+  biases every `Result` test toward `Err`, which the section above argues
+  loses where errors are rare (not measured in this run), so it stays
+  rejected.
 - **A per-function `"tune-cpu"`** on functions that test a tag is pinned
   out: the `speed-flags` checks in `tests/run.js` fail on any tuned group in
   `res_basic.ts`'s `.ll` ("the module's own .ll is left untuned").
 
-No codegen shape keeps the branch, keeps `Err` in line and keeps the
-unroll without biasing the hint toward `Err`. The row stays open with the
+None of the four shapes tried closes the gap without biasing the hint
+toward `Err`. The row stays open with the
 cause named under "Left open".
 
 ### #3567: the headline gate run
