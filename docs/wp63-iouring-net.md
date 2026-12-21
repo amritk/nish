@@ -646,17 +646,18 @@ enter still names its ring by descriptor.
 
 ### 5.9 Huge pages for the per-connection tables
 
-*Landed on 2026-12-16.* A wide ring's tables are each 2 MiB or more: its
+*Landed on 2026-12-16.* A wide ring's tables were each 2 MiB or more: its
 receive buffers (1,024 of 2,048 bytes), its per-slot block (its `ur_slot`
-records, `parked` and `mlist`, 32 bytes a slot, one allocation since this
-change) and `runtime-net.c`'s connection table (88 bytes a slot, 5.5 MiB).
+records, `parked` and `mlist`, 32 bytes a slot, one allocation from this
+change until the slot records below) and `runtime-net.c`'s connection table
+(88 bytes a slot, 5.5 MiB).
 At 250,000 connections a completion reads one slot's entries out of some
 40 MiB of them, about 10,000 pages of 4 KiB, more than the data TLB holds. `nish_huge_alloc` maps a table
 of 2 MiB or more at a 2 MiB-aligned address, rounded up to whole 2 MiB pages,
 and advises it `MADV_HUGEPAGE`; a smaller table is `calloc`'s, as before, so
 a narrow ring's per-slot block and connection table (16,384 slots: 512 KiB
-and 1.4 MiB) are unchanged and only its 2 MiB of receive buffers is a huge
-page. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
+and 1.4 MiB) were unchanged and only its 2 MiB of receive buffers was a huge
+page, until the slot records below made its records 2 MiB too. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
 THP is `always` or `madvise` a table's first written byte faults in its whole
 2 MiB page; where it is `never`, or the advice fails, the mapping is the
 same on 4 KiB pages, committed as written. The memory this commits is

@@ -671,7 +671,9 @@ the record that found it. The notes below the table name each such finding.
     is decided, untested, and moves no count. NURING-70 (Low), exact-size
     send records in recycled per-ring arena pages, is decided and moves no
     count; the untested paths its row lists lie within its nine-page bound
-    and are not counted as open findings.
+    and are not counted as open findings. NURING-71 (Low), a ring slot's
+    128-byte record holding the net layer's connection, is decided and moves
+    no count; its untested fail-closed branch is not counted as open.
 39. SHA3-6 (Low), a one-shot's output allocated at the caller's length, and
     SHA3-4 (Low), the f64 absorb path for an array over 2^31 − 1 bytes, which
     no test reaches, are open, and so is SHA3-7 (Low), the sponge functions

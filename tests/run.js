@@ -25869,7 +25869,7 @@ if (dealtHere("runtimeChecks")) {
       )
       check("uring: tests/runtime/uring-test.c compiles with runtime-uring.c and runtime-net.c under -Werror", cc.status === 0, cc.stderr)
       const modes = [
-        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, committed whole before it is advised MADV_HUGEPAGE so no commit finds a page missing in an advised range, and never advised when its commit is refused; a now table and NISH_HUGE_PAGES=eager advise first and commit after, on huge pages at once where THP is on, and NISH_HUGE_PAGES=0 makes every table calloc's; with every advice refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page, committed before they are advised"],
+        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, committed whole before it is advised MADV_HUGEPAGE so no commit finds a page missing in an advised range, and never advised when its commit is refused; a now table and NISH_HUGE_PAGES=eager advise first and commit after, on huge pages at once where THP is on, and NISH_HUGE_PAGES=0 makes every table calloc's; with every advice refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers are one aligned 2 MiB page and its slot records four, committed before they are advised"],
         ["fallback", "a refused setup or register (EPERM, ENOSYS, EINVAL on both tries) or a missing feature or opcode answers what sends a caller to epoll, with no descriptor left, and a provided-buffer ring refused for zero reserved words (Ubuntu 6.8.0-136+) is retried with resv[0] set"],
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
@@ -25879,7 +25879,7 @@ if (dealtHere("runtimeChecks")) {
         ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, ends at a bound of 300 microseconds, sleeps a caller's longer bound past UR_SLEEP_MAX_MS in one enter, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, keeps UR_SLEEP_MAX_MS while it watches one, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-62)"],
-        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-62)"],
+        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the two rings it made kept when a ring's slot records cannot be had, then makes three rings of 4,096 slots with buffers, slot records (128-aligned from a calloc answer that is not, nish_uring_users answering slot 0's user area at a stride of 128), parked and send lists resident, and allocates nothing again for rings it has (NURING-62)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
         ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
@@ -25983,10 +25983,13 @@ if (dealtHere("runtimeChecks")) {
       }
       // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
       // a harness written here includes runtime-net.c and decodes handles of
-      // a set it lays out by hand, with no kernel. Each ring's conns array is
+      // a set it lays out by hand, with no kernel. Each ring's records are
       // 1,024 wide whatever the set's `slots`, so a slot field past `slots`
       // reads a live entry of the harness's own and only nr_decode's
-      // `sl >= slots` refusal answers it NULL.
+      // `sl >= slots` refusal answers it NULL. The records are laid out as
+      // runtime-uring.c's are, 128 bytes apart with the connection 24 bytes
+      // in, so a decode that strides the records otherwise answers another
+      // address.
       {
         const src = path.join(buildDir, "ring-decode-test.c")
         fs.writeFileSync(
@@ -25995,43 +25998,48 @@ if (dealtHere("runtimeChecks")) {
 #define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
 int32_t nish_signal_fd_made(void) { return -1; }
 void nish_signal_fd_closing(int32_t fd) { (void)fd; }
-static struct nr_conn wide[1024];
+/* A ring's slot records as runtime-uring.c lays them out: 128 bytes apart,
+   each connection after the slot entry's 24 bytes. W(i) is slot i's,
+   written out rather than read through nr_at, so a stride or head nr_at
+   gets wrong fails here. */
+static _Alignas(128) uint8_t recs[1024 * 128];
+#define W(i) (*(struct nr_conn *)(void *)(recs + 24 + (size_t)(i) * 128))
 int main(void) {
   static struct nr_set S;
   nr_layout(&S, 1000);
   if (S.sbits != 10 || S.rbits != 20 || S.gmask != 1023) FAIL("1000 slots: S %d, B %d, G-1 %u", S.sbits, S.rbits, S.gmask);
-  S.conns[3] = wide;
+  S.conns[3] = recs + 24;
   nr_sets[0] = &S;
   nr_nsets = 1;
-  for (int i = 0; i < 1024; i++) { wide[i].open = 1; wide[i].gen = 7; }
+  for (int i = 0; i < 1024; i++) { W(i).open = 1; W(i).gen = 7; }
   struct nr_set *s; int32_t ring, slot;
   int32_t last = nr_encode(&S, 0, 3, 999);
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("the last slot, 999 of 1000, does not round-trip");
+  if (nr_decode(last, &s, &ring, &slot) != &W(999) || ring != 3 || slot != 999) FAIL("the last slot, 999 of 1000, does not round-trip");
   for (uint32_t sl = 1000; sl < 1024; sl++) {
     int32_t forged = NR_BASE + (3 << 20) + (int32_t)(sl | 7u << 10);
     if (nr_decode(forged, &s, &ring, &slot)) FAIL("slot field %u of a 1000-slot ring decodes", sl);
   }
   if (nr_decode(NR_BASE + (4 << 20) + (int32_t)(999 | 7u << 10), &s, &ring, &slot)) FAIL("a handle naming ring 4, which has no table, decodes");
-  wide[999].gen = 8;
+  W(999).gen = 8;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle of the slot's last generation decodes");
-  wide[999].gen = 7 + 1024;
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("the generation does not cycle at G = 1024");
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("a handle does not decode twice");
-  wide[999].gen++;
+  W(999).gen = 7 + 1024;
+  if (nr_decode(last, &s, &ring, &slot) != &W(999)) FAIL("the generation does not cycle at G = 1024");
+  if (nr_decode(last, &s, &ring, &slot) != &W(999) || ring != 3 || slot != 999) FAIL("a handle does not decode twice");
+  W(999).gen++;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot was reused");
-  wide[999].gen--;
-  wide[999].open = 0;
+  W(999).gen--;
+  W(999).open = 0;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot closed");
-  wide[999].open = 1;
-  wide[999].lingering = 1;
+  W(999).open = 1;
+  W(999).lingering = 1;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes while its slot lingers");
-  wide[999].lingering = 0;
+  W(999).lingering = 0;
   S.dead = 1;
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its set died");
   S.dead = 0;
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("a handle is lost to a refused decode");
+  if (nr_decode(last, &s, &ring, &slot) != &W(999)) FAIL("a handle is lost to a refused decode");
   for (uint32_t g = 0; g < 4096; g += 333) {
-    wide[5].gen = g;
+    W(5).gen = g;
     if (nr_encode(&S, 0, 3, 5) != NR_BASE + (3 << 20) + (int32_t)(5 | (g % 1024) << 10)) FAIL("1000 slots: gen %u encodes off the layout", g);
   }
   static struct nr_set W;
@@ -26060,8 +26068,12 @@ int main(void) {
       }
       // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB,
       // made on demand and `now`, written whole and freed, and a wide ring (65,536 slots, so its
-      // buffers and per-slot block are huge-page mappings) made, written
-      // through every slot record and freed. A report is a finding.
+      // buffers and slot records are huge-page mappings) and a ring of 1,000
+      // (calloc'd records) made, written through every slot record and its
+      // user area, and freed; and slot records of 1 to 3 slots, which ASan's
+      // calloc answers off a 128-byte boundary, aligned by ur_records and
+      // written whole, so a record too few is an overflow. A report is a
+      // finding.
       {
         const probe = sanitizerProbe(["-fsanitize=address,undefined"])
         if (probe !== null) {
@@ -26085,16 +26097,39 @@ int main(void) {
     memset(p, 0x5a, ns[i / 2] * 88);
     nish_huge_free(p, map);
   }
+  /* Slot records of 1 to 3 slots, which ASan's calloc answers 64 bytes off a
+     128-byte boundary, and 1,000: each 128-aligned, so ur_records aligned
+     some by hand and needed its record more, and written whole. */
+  int aligned = 0;
+  for (uint32_t n = 1; n <= 1000; n = n < 3 ? n + 1 : 1000) {
+    size_t map;
+    void *base;
+    struct ur_slot *sl = ur_records(n, &map, &base, 0);
+    if (!sl || (uintptr_t)sl % UR_REC_BYTES) { printf("records of %u not aligned\n", n); return 1; }
+    if ((void *)sl != base) aligned++;
+    memset(sl, 0x5a, (size_t)n * sizeof *sl);
+    nish_huge_free(base, map);
+    if (n == 1000) break;
+  }
+  if (!aligned) { printf("no calloc answer needed aligning\n"); return 1; }
   struct rlimit rl;
   if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 65536 && (rl.rlim_max == RLIM_INFINITY || rl.rlim_max >= 65536)) {
     rl.rlim_cur = 65536;
     (void)setrlimit(RLIMIT_NOFILE, &rl);
   }
   if (nish_uring_probe() > 0) {
-    struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
-    struct ur_ring *r;
-    if (ur_make_ring(&z, 0, 0, &r) == 0) {
-      for (uint32_t sl = 0; sl < z.slots; sl++) { r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl; }
+    /* 65,536 slots, whose records are a huge-page mapping, and 1,000, whose
+       are calloc's. */
+    static const uint32_t widths[] = {65536, 1000};
+    for (int w = 0; w < 2; w++) {
+      struct ur_sizes z = {widths[w], UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
+      struct ur_ring *r;
+      if (ur_make_ring(&z, 0, 0, &r) != 0) continue;
+      if ((uintptr_t)r->sl % UR_REC_BYTES) { printf("records of %u slots not aligned\n", z.slots); return 1; }
+      for (uint32_t sl = 0; sl < z.slots; sl++) {
+        r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl;
+        memset(r->sl[sl].user, 0x5a, sizeof r->sl[sl].user);
+      }
       memset(r->bufs, 0x5a, (size_t)z.buf_count * z.buf_size);
       ur_free_ring(r);
     }
@@ -26112,7 +26147,7 @@ int main(void) {
           )
           const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000 }) : null
           check(
-            "uring: nish_huge_alloc's tables under and over 2 MiB, and a wide ring's buffers and per-slot block, are written whole and freed clean under ASan and UBSan",
+            "uring: nish_huge_alloc's tables under and over 2 MiB, and a wide ring's buffers and slot records and a 1,000-slot ring's calloc'd records, and records of 1 to 3 slots aligned by hand, all 128-aligned, are written whole and freed clean under ASan and UBSan",
             run !== null && run.status === 0 && run.stdout === "ok\n",
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
