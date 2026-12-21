@@ -33309,6 +33309,15 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
+  ...byFinding("zero-based lines and UTF-16 columns")(
+    "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
+    {
+      "tests/link/std_yaml/main.ts": ["exit"],
+      "tests/link/std_yaml_lines/main.ts": ["exit"],
+      "tests/link/std_yaml_lines_native/main.ts": ["exit"],
+    }
+  ),
 ]
 
 /**
