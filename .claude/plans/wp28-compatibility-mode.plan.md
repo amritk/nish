@@ -94,9 +94,12 @@ stages:
 ## Context
 Landed: spikes S1 to S6, C0 (the `--compat` flag, allow-list and `nish.compat`), C1 (optional parameters, `?.`, string `switch`, `for...of` over a string, overloads), and C2a with labelled `break`/`continue` built in strict. See [the design note](../../docs/wp28-compatibility-mode.md). Spec: [design note §7.3](../../docs/wp28-compatibility-mode.md#73-the-stages). Not planned: the dynamic Tier 3 constructs, a storable `Promise<T>`, running npm packages, compat inside `src/`, a flag per feature.
 
+**Every stage holds the erasure invariant and pays only where it is used.** A program that uses no compat construct compiles to the same bytes with or without `--compat` (design note §1 rule 5; `tests/run.js` "compat-erasure: every positive case is byte-identical under `--compat`…" holds it today). Each stage adds a case to that test for its own construct's runtime or `std/` code: a strict build links none of it, and a compat build links it only for a program that uses the construct. A stage that grows a runtime unit or an instruction row moves its ceiling in `tests/runtime-budgets.js` or its row in `bench/instructions.json` in the same PR, with the measurement, and names which in its body.
+
 ## WP28 C-lib — Date, JSON, RegExp and Buffer under compat
 The library tier, under WP26's rules (`Map` and `Set` are strict already). Size L, and §4.1 says it outranks most of what follows. WP33's R6 is this package.
 Likely files: `src/compat*.ts`, `std/`.
+Size: each library is a `std/` import the compat lowering reaches only when the program names `Date`, `JSON`, `RegExp` or `Buffer`; the PR quotes a hello-world's native `.text` and wasm32 module size under `--compat` at both SHAs, and they do not grow.
 
 ## WP28 C2b — function values with an environment and an indirect call
 The expensive stage: spike S1 priced the call at 1.26x to 1.40x and what it does to WP6 at up to 8.76x ([§7.4](../../docs/wp28-compatibility-mode.md#74-s1-measured--and-the-headline-it-moves)). Strict mode must not change.
@@ -107,17 +110,23 @@ The expensive stage: spike S1 priced the call at 1.26x to 1.40x and what it does
 ### Decision needed
 Whether `async` belongs in compat or only `--async-model threads` (S2: 53.6% to 64.7% of four applications' async functions are async by contagion). Options: keep C3 (cheap, erasing), or retire it in favour of C4 alone. Spec: [§7.5](../../docs/wp28-compatibility-mode.md#75-s2-measured-async-by-contagion), [§10](../../docs/wp28-compatibility-mode.md#10-open).
 
+**Recommendation: retire C3.** Strict already accepts `async` under §6.3's two rules (§6.2), so what C3 adds is a second way to write the shapes strict refuses (an `async` method, an inferred return type), each of which has a strict spelling a port can take. **Default if skipped:** C3 does not start; the stage is cancelled when the owner confirms.
+
 ## WP28 C4 — --async-model threads, on scope()
 §6.5, on `scope()`, which is built. S4 priced the fork: break-even at a task of about 16 µs.
 
 ### Decision needed
 How C4 picks the `Promise.all` to fork ([§7.7](../../docs/wp28-compatibility-mode.md#77-s4-measured-promiseall-as-a-forkjoin)). Options are recorded in §10; none is recommended there.
 
+**Recommendation: no implicit fork.** A fork pays above a task of about 16 µs and costs up to 9.4x below it (§7.7), and the compiler cannot see a task's size, so a rule that forks on its own makes some programs slower. C4 lowers `Promise.all` to the calls in order, and a fork happens only where the program writes `scope()` itself. **Default if skipped:** no implicit fork.
+
 ## WP28 C5 — exceptions, try/catch
 Size L. 
 
 ### Decision needed
 Which lowering: landing pads or a `Result` desugaring. S6 recommends the `Result` desugaring ([§7.9](../../docs/wp28-compatibility-mode.md#79-s6-measured-landing-pads-against-a-result-desugaring)).
+
+**Recommendation: the `Result` desugaring.** WASI and the freestanding profiles have no unwinder, and a throw costs about 770 ns against 2 ns. One lowering for every target, never a second one chosen per target. The one row that goes the other way (the inlined parser that never throws, 0.67x) is re-measured in C5's PR and its figure stated there. **Default if skipped:** the `Result` desugaring.
 
 ## WP28 C6 — generators as iterators
 wp24 §3b's shape. Size M.
