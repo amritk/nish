@@ -168,12 +168,13 @@ scan of the line's prefix, or none under Node. A caller that wants both reads
 object. `utf16Column` and `utf16Column0` refuse an offset outside the text
 with `Err`, as `column` and `byteColumn` do, and `line0` clamps as `line`
 does. `tests/link/std_yaml_lines` pins them on both hosts, and
-`tests/link/std_yaml_lines_native` inside a UTF-8 sequence. Natively the count is the bytes that are not continuation bytes plus
-one for each 4-byte lead; under Node, where offsets are already UTF-16 units,
-it is the offset less the line start. The host test is `std/text.ts`'s
-`textUnitsAreBytes`, shared, not copied. The index
-is not YAML-specific — `parseRanged`'s ranges need it too — but it keeps its module
-and name: moving it would move every pointer to it, for no reader's benefit.
+`tests/link/std_yaml_lines_native` inside a UTF-8 sequence. Natively the count
+is the bytes that are not continuation bytes plus one for each 4-byte lead;
+under Node, where offsets are already UTF-16 units, it is the offset less the
+line start. The host test is `std/text.ts`'s `textUnitsAreBytes`, shared, not
+copied. The index is not YAML-specific — `parseRanged`'s ranges need it too —
+but it keeps its module and name: moving it would move every pointer to it, for
+no reader's benefit.
 
 ## 5. String order: collation (S5)
 
