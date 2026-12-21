@@ -362,4 +362,4 @@ function main(): i32 -> @nish_main [exported entry]
   local +7:13 y: f64 (const)
   callee +7:17 settle -> @settle$
   local +13:7 sum: f64 (let)
-  local +14:12 i: i32 (let)
+  local +14:14 el: f64 (const)

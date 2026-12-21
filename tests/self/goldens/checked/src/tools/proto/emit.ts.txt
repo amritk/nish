@@ -138,41 +138,38 @@ function ProtoEmitter.emitMessage(this: ProtoEmitter, msg: ProtoMessage): void -
   callee +1:5 ProtoEmitter.line -> @ProtoEmitter.line
   local +2:11 seen: boolean[] (const)
   local +3:14 o: i32 (let)
-  local +6:14 i: i32 (let)
-  local +7:13 f: ProtoField (const)
+  local +6:16 f: ProtoField (const)
+  callee +9:9 ProtoEmitter.line -> @ProtoEmitter.line
   callee +10:9 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +11:9 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +13:7 ProtoEmitter.emitDeclaration -> @ProtoEmitter.emitDeclaration
-  local +15:11 maps: ProtoField[] (const)
-  callee +15:18 filter<ProtoField, (f) => ...> -> @nish.filter$$ProtoField$fn.31.ProtoEmitter.emitMessage$arrow0
+  callee +12:7 ProtoEmitter.emitDeclaration -> @ProtoEmitter.emitDeclaration
+  local +14:11 maps: ProtoField[] (const)
+  callee +14:18 filter<ProtoField, (f) => ...> -> @nish.filter$$ProtoField$fn.31.ProtoEmitter.emitMessage$arrow0
+  callee +16:7 ProtoEmitter.line -> @ProtoEmitter.line
   callee +17:7 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +18:7 ProtoEmitter.line -> @ProtoEmitter.line
-  local +19:16 i: i32 (let)
-  local +20:15 f: ProtoField (const)
-  callee +21:9 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +21:50 nishType -> @nishType
-  callee +21:78 nishType -> @nishType
-  callee +23:7 ProtoEmitter.line -> @ProtoEmitter.line
+  local +18:18 f: ProtoField (const)
+  callee +19:9 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +19:50 nishType -> @nishType
+  callee +19:78 nishType -> @nishType
+  callee +21:7 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +23:5 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +24:5 ProtoEmitter.line -> @ProtoEmitter.line
   callee +25:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +26:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +27:5 ProtoEmitter.line -> @ProtoEmitter.line
-  local +28:11 order: i32[] (const)
-  callee +28:19 byNumber -> @byNumber
-  local +29:14 i: i32 (let)
-  local +30:13 k: i32 (const)
-  callee +32:9 ProtoEmitter.emitEncode -> @ProtoEmitter.emitEncode
-  callee +35:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +36:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +37:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +41:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +42:5 ProtoEmitter.line -> @ProtoEmitter.line
-  local +43:14 i: i32 (let)
-  callee +44:7 ProtoEmitter.emitDecode -> @ProtoEmitter.emitDecode
-  callee +47:7 ProtoEmitter.line -> @ProtoEmitter.line
+  local +26:11 order: i32[] (const)
+  callee +26:19 byNumber -> @byNumber
+  local +27:16 k: i32 (const)
+  callee +29:9 ProtoEmitter.emitEncode -> @ProtoEmitter.emitEncode
+  callee +32:5 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +33:5 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +34:5 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +38:5 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +39:5 ProtoEmitter.line -> @ProtoEmitter.line
+  local +40:14 i: i32 (let)
+  callee +41:7 ProtoEmitter.emitDecode -> @ProtoEmitter.emitDecode
+  callee +44:7 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +46:5 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +47:5 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +48:5 ProtoEmitter.line -> @ProtoEmitter.line
   callee +49:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +50:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +51:5 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +52:5 ProtoEmitter.line -> @ProtoEmitter.line
 function ProtoEmitter.emitDeclaration(this: ProtoEmitter, f: ProtoField): void -> @ProtoEmitter.emitDeclaration [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ProtoEmitter.line
@@ -341,12 +338,11 @@ function ProtoEmitter.clearOneof(this: ProtoEmitter, msg: ProtoMessage, f: Proto
   pointer msg: size=64 writesThrough=false captured=false
   pointer f: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
-  local +1:13 other: ProtoField (const)
-  local +3:15 reset: string (const)
-  callee +3:69 defaultOf -> @defaultOf
-  callee +4:9 ProtoEmitter.line -> @ProtoEmitter.line
-  callee +7:5 ProtoEmitter.line -> @ProtoEmitter.line
+  local +0:16 other: ProtoField (const)
+  local +2:15 reset: string (const)
+  callee +2:69 defaultOf -> @defaultOf
+  callee +3:9 ProtoEmitter.line -> @ProtoEmitter.line
+  callee +6:5 ProtoEmitter.line -> @ProtoEmitter.line
 function byNumber(msg: ProtoMessage): i32[] -> @byNumber
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow nish_panic_index
@@ -366,45 +362,43 @@ function emitProto(file: ProtoFile, source: string, digest: string, command: str
   stackSites=3 stackLocals=3
   local +0:9 e: ProtoEmitter (const)
   callee +0:13 new ProtoEmitter -> @ProtoEmitter.constructor
-  local +1:12 d: i32 (let)
-  local +2:11 decl: ProtoDecl (const)
-  callee +4:7 ProtoEmitter.emitEnum -> @ProtoEmitter.emitEnum
-  callee +6:7 ProtoEmitter.emitMessage -> @ProtoEmitter.emitMessage
-  local +9:9 body: string (const)
-  callee +9:16 StringBuilder.toText -> @StringBuilder.toText
-  local +10:9 head: StringBuilder (const)
-  callee +10:16 new StringBuilder -> @StringBuilder.constructor
+  local +1:14 decl: ProtoDecl (const)
+  callee +3:7 ProtoEmitter.emitEnum -> @ProtoEmitter.emitEnum
+  callee +5:7 ProtoEmitter.emitMessage -> @ProtoEmitter.emitMessage
+  local +8:9 body: string (const)
+  callee +8:16 StringBuilder.toText -> @StringBuilder.toText
+  local +9:9 head: StringBuilder (const)
+  callee +9:16 new StringBuilder -> @StringBuilder.constructor
+  callee +10:3 StringBuilder.add -> @StringBuilder.add
   callee +11:3 StringBuilder.add -> @StringBuilder.add
-  callee +12:3 StringBuilder.add -> @StringBuilder.add
-  callee +14:5 StringBuilder.add -> @StringBuilder.add
-  local +17:11 names: string[] (const)
+  callee +13:5 StringBuilder.add -> @StringBuilder.add
+  local +16:11 names: string[] (const)
+  callee +31:5 StringBuilder.add -> @StringBuilder.add
   callee +32:5 StringBuilder.add -> @StringBuilder.add
-  callee +33:5 StringBuilder.add -> @StringBuilder.add
-  callee +36:5 StringBuilder.add -> @StringBuilder.add
-  local +37:14 i: i32 (let)
-  local +38:13 s: ProtoService (const)
-  local +39:13 prefix: string (const)
-  local +40:16 k: i32 (let)
+  callee +35:5 StringBuilder.add -> @StringBuilder.add
+  local +36:16 s: ProtoService (const)
+  local +37:13 prefix: string (const)
+  local +38:16 k: i32 (let)
+  callee +39:9 StringBuilder.add -> @StringBuilder.add
+  callee +40:9 addMethodConstant -> @addMethodConstant
   callee +41:9 StringBuilder.add -> @StringBuilder.add
-  callee +42:9 addMethodConstant -> @addMethodConstant
-  callee +43:9 StringBuilder.add -> @StringBuilder.add
+  callee +46:5 StringBuilder.add -> @StringBuilder.add
+  callee +47:5 StringBuilder.add -> @StringBuilder.add
   callee +48:5 StringBuilder.add -> @StringBuilder.add
   callee +49:5 StringBuilder.add -> @StringBuilder.add
   callee +50:5 StringBuilder.add -> @StringBuilder.add
+  callee +50:14 spanWalk -> @spanWalk
   callee +51:5 StringBuilder.add -> @StringBuilder.add
   callee +52:5 StringBuilder.add -> @StringBuilder.add
-  callee +52:14 spanWalk -> @spanWalk
-  callee +53:5 StringBuilder.add -> @StringBuilder.add
-  callee +54:5 StringBuilder.add -> @StringBuilder.add
+  callee +55:5 StringBuilder.add -> @StringBuilder.add
+  callee +56:5 StringBuilder.add -> @StringBuilder.add
   callee +57:5 StringBuilder.add -> @StringBuilder.add
   callee +58:5 StringBuilder.add -> @StringBuilder.add
   callee +59:5 StringBuilder.add -> @StringBuilder.add
+  callee +59:14 spanWalk -> @spanWalk
   callee +60:5 StringBuilder.add -> @StringBuilder.add
   callee +61:5 StringBuilder.add -> @StringBuilder.add
-  callee +61:14 spanWalk -> @spanWalk
-  callee +62:5 StringBuilder.add -> @StringBuilder.add
-  callee +63:5 StringBuilder.add -> @StringBuilder.add
-  callee +65:13 StringBuilder.toText -> @StringBuilder.toText
+  callee +63:13 StringBuilder.toText -> @StringBuilder.toText
 function (f) => ...(f: ProtoField): boolean -> @ProtoEmitter.emitMessage$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer f: size=48 writesThrough=false captured=false

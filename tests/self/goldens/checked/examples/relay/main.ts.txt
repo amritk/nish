@@ -2550,13 +2550,12 @@ function QuicConnection.acksSkipped(this: QuicConnection, frame: QuicFrame): boo
   pointer frame: size=144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ranges: i64[] (const)
-  local +1:14 k: i32 (let)
-  local +2:13 pn: i64 (const)
-  local +3:16 r: i32 (let)
-  local +4:15 lo: i32 (const)
+  local +1:16 pn: i64 (const)
+  local +2:16 r: i32 (let)
+  local +3:15 lo: i32 (const)
+  callee +3:25 quicConnCell -> @nish.quicConnCell
+  local +4:15 hi: i32 (const)
   callee +4:25 quicConnCell -> @nish.quicConnCell
-  local +5:15 hi: i32 (const)
-  callee +5:25 quicConnCell -> @nish.quicConnCell
 function QuicConnection.ackDelayOf(this: QuicConnection, field: i64): i64 -> @nish.QuicConnection.ackDelayOf [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: field
@@ -23902,7 +23901,7 @@ function base64urlEncode(data: u8[]): string -> @nish.base64urlEncode [exported]
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +4:7 bits: u32 (let)
-  local +5:12 k: i32 (let)
+  local +5:14 x: u8 (const)
   callee +12:38 base64urlCharOf -> @nish.base64urlCharOf
   callee +18:36 base64urlCharOf -> @nish.base64urlCharOf
 function base64urlDecode(text: string): u8[] | null -> @nish.base64urlDecode [exported]
@@ -23979,7 +23978,7 @@ function base64StdPadEncode(data: u8[]): string -> @nish.base64StdPadEncode [exp
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +2:7 bits: u32 (let)
-  local +3:12 k: i32 (let)
+  local +3:14 x: u8 (const)
   callee +8:38 base64StdPadCharOf -> @nish.base64StdPadCharOf
   callee +12:36 base64StdPadCharOf -> @nish.base64StdPadCharOf
   local +14:9 tail: i32 (const)
@@ -24611,13 +24610,13 @@ function websocketOfferedProtocols(p: Http1Parser): string[] | null -> @nish.web
   local +8:11 offers: boolean (const)
   callee +8:29 websocketSpanIs -> @nish.websocketSpanIs
   callee +11:7 websocketListInto -> @nish.websocketListInto
-  local +14:12 k: i32 (let)
+  local +14:14 x: string (const)
   callee +15:10 http1IsToken -> @nish.http1IsToken
 function websocketOriginAllowed(p: Http1Parser, allowed: string[]): boolean -> @nish.websocketOriginAllowed [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.websocketSpanFolds nish.websocketSpanIs
   pointer p: size=232 writesThrough=false captured=false
-  pointer allowed: size=0 writesThrough=true captured=false
+  pointer allowed: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 head: u8[] (const)
   local +1:9 spans: i32[] (const)
@@ -24625,7 +24624,7 @@ function websocketOriginAllowed(p: Http1Parser, allowed: string[]): boolean -> @
   local +5:7 s: i32 (let)
   local +6:12 i: i32 (let)
   callee +7:9 websocketSpanIs -> @nish.websocketSpanIs
-  local +18:12 k: i32 (let)
+  local +18:14 x: string (const)
   callee +19:9 websocketSpanFolds -> @nish.websocketSpanFolds
 function websocketSpanFolds(bytes: u8[], a: i32, b: i32, text: string): boolean -> @nish.websocketSpanFolds
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -24757,7 +24756,7 @@ function websocketCheckResponse(response: Http1ResponseParser, key: string, offe
   callee +55:12 new WsHandshake -> @nish.WsHandshake.constructor
   callee +57:25 http1IsToken -> @nish.http1IsToken
   callee +58:12 new WsHandshake -> @nish.WsHandshake.constructor
-  local +60:12 i: i32 (let)
+  local +60:14 x: string (const)
   callee +62:14 new WsHandshake -> @nish.WsHandshake.constructor
   callee +65:10 new WsHandshake -> @nish.WsHandshake.constructor
 module std/crypto/sha1.ts [package nish]
@@ -27855,9 +27854,8 @@ function x509DerOidContents(subids: i32[]): u8[] -> @nish.x509DerOidContents
   pointer subids: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: u8[] (const)
-  local +1:12 i: i32 (let)
-  local +2:11 arc: i32 (const)
-  local +3:9 shift: i32 (let)
+  local +1:14 arc: i32 (const)
+  local +2:9 shift: i32 (let)
 function x509OidEcdsaSha256(): u8[] -> @nish.x509OidEcdsaSha256
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.x509DerOidContents
@@ -28103,7 +28101,7 @@ function x509DerTlv(tag: i32, contents: u8[]): u8[] -> @nish.x509DerTlv
   local +0:9 n: i32 (const)
   local +1:9 out: u8[] (const)
   local +5:9 count: i32 (let)
-  local +25:12 k: i32 (let)
+  local +25:14 content: u8 (const)
 function x509DerConcat(parts: u8[][]): u8[] -> @nish.x509DerConcat
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -28111,7 +28109,7 @@ function x509DerConcat(parts: u8[][]): u8[] -> @nish.x509DerConcat
   stackSites=0 stackLocals=0
   local +0:9 out: u8[] (const)
   local +1:14 part: u8[] (const)
-  local +2:14 k: i32 (let)
+  local +2:16 x: u8 (const)
 function x509DerWrap(tag: i32, parts: u8[][]): u8[] -> @nish.x509DerWrap
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: tag
@@ -28126,7 +28124,7 @@ function x509DerUnsignedInteger(magnitude: u8[]): u8[] -> @nish.x509DerUnsignedI
   pointer magnitude: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 contents: u8[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 x: u8 (const)
   local +2:11 octet: i32 (const)
   callee +14:10 x509DerTlv -> @nish.x509DerTlv
 function x509DerBitString(octets: u8[]): u8[] -> @nish.x509DerBitString
@@ -28135,7 +28133,7 @@ function x509DerBitString(octets: u8[]): u8[] -> @nish.x509DerBitString
   pointer octets: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 contents: u8[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 octet: u8 (const)
   callee +4:10 x509DerTlv -> @nish.x509DerTlv
 function x509PushDigits(out: u8[], value: i32, wide: boolean): void -> @nish.x509PushDigits
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -28165,13 +28163,13 @@ function x509DerTimeAt(seconds: i64): u8[] -> @nish.x509DerTimeAt
   callee +35:3 x509PushDigits -> @nish.x509PushDigits
   callee +37:10 x509DerTlv -> @nish.x509DerTlv
 function x509IsUtf8Name(bytes: u8[]): boolean -> @nish.x509IsUtf8Name
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 need: i32 (let)
   local +1:7 lo: i32 (let)
   local +2:7 hi: i32 (let)
-  local +3:12 k: i32 (let)
+  local +3:14 x: u8 (const)
   local +4:11 b: i32 (const)
 function x509Bytes(text: string): u8[] -> @nish.x509Bytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -28554,11 +28552,11 @@ function x509ReadExtKeyUsage(der: u8[], start: i32, end: i32, out: X509Certifica
   callee -1:9 x509DerContentsAre -> @nish.x509DerContentsAre
   callee +1:16 x509DerContentsAre -> @nish.x509DerContentsAre
 function x509MaskContiguous(mask: u8[]): boolean -> @nish.x509MaskContiguous
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer mask: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 zeroSeen: boolean (let)
-  local +1:12 k: i32 (let)
+  local +1:14 x: u8 (const)
   local +2:11 octet: i32 (const)
   local +3:14 b: i32 (let)
   local +4:13 one: boolean (const)
@@ -28867,7 +28865,7 @@ function x509MintExtensions(): u8[] -> @nish.x509MintExtensions
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function x509MintSelfSigned(priv: Secret<u8[]>, commonName: string, notBeforeMs: i64, days: i32, serial: u8[]): u8[] | null -> @nish.x509MintSelfSigned [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256PublicKey
   escaping: commonName
   calls: nish.p256PublicKey nish.p256SignSha256 nish.x509Bytes nish.x509DerBitString nish.x509DerSlice nish.x509DerTimeAt nish.x509DerTlv nish.x509DerUnsignedInteger nish.x509DerWrap nish.x509IsUtf8Name nish.x509MintExtensions nish.x509OidCommonName nish.x509OidEcPublicKey nish.x509OidEcdsaSha256 nish.x509OidPrime256v1
@@ -28885,7 +28883,7 @@ function x509MintSelfSigned(priv: Secret<u8[]>, commonName: string, notBeforeMs:
   local +20:9 serialDer: u8[] (const)
   callee +20:27 x509DerUnsignedInteger -> @nish.x509DerUnsignedInteger
   local +22:7 nonzero: i32 (let)
-  local +23:12 k: i32 (let)
+  local +23:14 x: u8 (const)
   local +29:9 pub: u8[] | null (const)
   callee +29:28 p256PublicKey -> @nish.p256PublicKey
   local +34:9 algorithm: u8[] (const)
@@ -30844,7 +30842,7 @@ function QpackEncoder.refuse(this: QpackEncoder, reason: i32): i64 -> @nish.Qpac
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 86:10 wrappingAdd from "nish:unsafe"
-unsafe call 1567:26 wrappingAdd (node 5929)
+unsafe call 1566:26 wrappingAdd (node 5908)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -31014,19 +31012,18 @@ function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffma
   stackSites=0 stackLocals=0
   local +0:11 table: string (const)
   local +1:14 sym: i32 (let)
-  local +6:14 sym: i32 (let)
-  local +7:13 len: i32 (const)
-  local +16:9 code: u32 (let)
-  local +17:9 rank: u32 (let)
-  local +19:11 len: i32 (let)
-  local +26:13 count: u32 (const)
-  local +37:14 sym: i32 (let)
-  local +38:13 len: i32 (const)
-  local +40:15 at: i32 (const)
-  local +41:15 next: i32 (const)
-  local +55:11 len: i32 (let)
-  local +59:13 end: u32 (const)
-  local +60:13 count: u32 (const)
+  local +6:16 len: i32 (const)
+  local +15:9 code: u32 (let)
+  local +16:9 rank: u32 (let)
+  local +18:11 len: i32 (let)
+  local +25:13 count: u32 (const)
+  local +36:14 sym: i32 (let)
+  local +37:13 len: i32 (const)
+  local +39:15 at: i32 (const)
+  local +40:15 next: i32 (const)
+  local +54:11 len: i32 (let)
+  local +58:13 end: u32 (const)
+  local +59:13 count: u32 (const)
 function hpackHuffmanLength(h: HpackHuffman, src: u8[], off: i32, len: i32): i32 -> @nish.hpackHuffmanLength [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
@@ -32582,11 +32579,11 @@ function Http3Server.send(this: Http3Server, buf: u8[], len: i32, to: u8[], segm
   callee +29:9 Http3Server.unmark -> @nish.Http3Server.unmark
   callee +38:27 h3Count -> @nish.h3Count
 function Http3Server.unmark(this: Http3Server): void -> @nish.Http3Server.unmark [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   pointer this: size=288 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +1:14 slot: i32 (let)
+  local +1:16 x: QuicConnection (const)
 function Http3Server.flush(this: Http3Server, now: i64): void -> @nish.Http3Server.flush [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -39491,12 +39488,12 @@ function TlsTcpServer.signP256(this: TlsTcpServer, slot: i32, key: Secret<u8[]>)
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.signKey -> @nish.TlsTcpServer.signKey
 function TlsTcpServer.enableTickets(this: TlsTcpServer): void -> @nish.TlsTcpServer.enableTickets [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsServer.enableTickets
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +1:14 k: i32 (let)
+  local +1:16 x: TlsRecordServer (const)
   callee +2:7 TlsServer.enableTickets -> @nish.TlsServer.enableTickets
 function TlsTcpServer.resume(this: TlsTcpServer, slot: i32, current: Secret<u8[]>, currentInfo: TlsTicketKeyInfo, previous: Secret<u8[]>, previousInfo: TlsTicketKeyInfo, strikes: TlsTicketStrikes, now: i64): i32 -> @nish.TlsTcpServer.resume [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -51992,14 +51989,14 @@ function WebTransportWaiting.constructor(this: WebTransportWaiting, size: i32): 
   callee +8:20 wtBytes -> @nish.wtBytes
   callee +9:5 WebTransportWaiting.reset -> @nish.WebTransportWaiting.reset
 function WebTransportWaiting.drawSalt(this: WebTransportWaiting): boolean -> @nish.WebTransportWaiting.drawSalt [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish_random_fill
   pointer this: size=80 writesThrough=true captured=false
   stackSites=1 stackLocals=0
   local -1:11 entropy: u8[] (const)
   local +3:9 salt: i64 (let)
-  local +4:14 j: i32 (let)
+  local +4:16 el: u8 (const)
 function WebTransportWaiting.reset(this: WebTransportWaiting): void -> @nish.WebTransportWaiting.reset [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -52110,24 +52107,22 @@ function WebTransport.constructor(this: WebTransport, config: WebTransportConfig
   callee +38:22 wtI32s -> @nish.wtI32s
   callee +39:5 WebTransport.restart -> @nish.WebTransport.restart
 function WebTransport.restart(this: WebTransport): void -> @nish.WebTransport.restart [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.WebTransport.publish nish.WebTransportWaiting.reset
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.WebTransport.publish#0
   stackSites=0 stackLocals=0
   local +1:11 table: WebTransportSession[] (const)
-  local +2:14 s: i32 (let)
-  local +3:13 w: WebTransportSession (const)
-  callee +6:7 WebTransport.publish -> @nish.WebTransport.publish
-  local +9:11 slots: WebTransportStream[] (const)
-  local +10:14 k: i32 (let)
-  local +11:13 t: WebTransportStream (const)
-  local +15:11 free: i32[] (const)
-  local +16:9 count: i32 (let)
-  local +17:14 s: i32 (let)
-  callee +24:5 WebTransportWaiting.reset -> @nish.WebTransportWaiting.reset
+  local +2:16 w: WebTransportSession (const)
+  callee +5:7 WebTransport.publish -> @nish.WebTransport.publish
+  local +8:11 slots: WebTransportStream[] (const)
+  local +9:16 t: WebTransportStream (const)
+  local +13:11 free: i32[] (const)
+  local +14:9 count: i32 (let)
+  local +15:14 s: i32 (let)
+  callee +22:5 WebTransportWaiting.reset -> @nish.WebTransportWaiting.reset
 function WebTransport.current(this: WebTransport): void -> @nish.WebTransport.current [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.WebTransport.restart
   calls: nish.WebTransport.restart
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.WebTransport.restart#0
@@ -52177,7 +52172,7 @@ function WebTransport.streamOf(this: WebTransport, id: i64): WebTransportStream 
   callee +0:42 WebTransport.slotAt -> @nish.WebTransport.slotAt
   callee +0:54 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
 function WebTransport.openSession(this: WebTransport, id: i64): WebTransportSession | null -> @nish.WebTransport.openSession [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.WebTransport.current
   escaping: id
   calls: nish.WebTransport.current nish.WebTransport.sessionOf
@@ -52481,15 +52476,14 @@ function WebTransport.expire(this: WebTransport, now: i64): i32 -> @nish.WebTran
   local +2:9 wait: i64 (let)
   local +3:9 n: i32 (let)
   local +4:11 table: WebTransportSession[] (const)
-  local +5:14 s: i32 (let)
-  local +6:13 w: WebTransportSession (const)
-  local +7:13 state: i32 (const)
-  local +9:15 last: i64 (const)
-  local +11:15 quiet: i64 (const)
-  callee +13:11 WebTransport.timeOut -> @nish.WebTransport.timeOut
-  callee +14:15 wtAdd -> @nish.wtAdd
+  local +5:16 w: WebTransportSession (const)
+  local +6:13 state: i32 (const)
+  local +8:15 last: i64 (const)
+  local +10:15 quiet: i64 (const)
+  callee +12:11 WebTransport.timeOut -> @nish.WebTransport.timeOut
+  callee +13:15 wtAdd -> @nish.wtAdd
 function WebTransport.expiresNoSooner(this: WebTransport, now: i64): i64 -> @nish.WebTransport.expiresNoSooner [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.WebTransport.idleNanos nish_panic_overflow
   pointer this: size=296 writesThrough=false captured=false passedTo=nish.WebTransport.idleNanos#0
@@ -52498,10 +52492,9 @@ function WebTransport.expiresNoSooner(this: WebTransport, now: i64): i64 -> @nis
   callee +0:23 WebTransport.idleNanos -> @nish.WebTransport.idleNanos
   local +4:9 wait: i64 (let)
   local +5:11 table: WebTransportSession[] (const)
-  local +6:14 s: i32 (let)
-  local +7:13 w: WebTransportSession (const)
-  local +9:15 last: i64 (const)
-  local +10:15 quiet: i64 (const)
+  local +6:16 w: WebTransportSession (const)
+  local +8:15 last: i64 (const)
+  local +9:15 quiet: i64 (const)
 function WebTransport.timeOut(this: WebTransport, w: WebTransportSession, state: i32): void -> @nish.WebTransport.timeOut [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -52706,7 +52699,7 @@ function WebTransport.write(this: WebTransport, id: i64, buf: u8[], off: i32, le
   callee +11:7 WebTransport.touch -> @nish.WebTransport.touch
   callee +14:7 WebTransport.settle -> @nish.WebTransport.settle
 function WebTransport.resetStream(this: WebTransport, id: i64, code: i64): i32 -> @nish.WebTransport.resetStream [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.WebTransport.current
   escaping: code id
   calls: nish.Http3Connection.resetStream nish.WebTransport.current nish.WebTransport.settle nish.WebTransport.streamOf nish.wtCodeToHttp3
@@ -52720,7 +52713,7 @@ function WebTransport.resetStream(this: WebTransport, id: i64, code: i64): i32 -
   callee +5:49 wtCodeToHttp3 -> @nish.wtCodeToHttp3
   callee +9:5 WebTransport.settle -> @nish.WebTransport.settle
 function WebTransport.stopSending(this: WebTransport, id: i64, code: i64): i32 -> @nish.WebTransport.stopSending [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.WebTransport.current
   escaping: code id
   calls: nish.Http3Connection.stopStream nish.WebTransport.current nish.WebTransport.settle nish.WebTransport.streamOf nish.wtCodeToHttp3
@@ -52734,7 +52727,7 @@ function WebTransport.stopSending(this: WebTransport, id: i64, code: i64): i32 -
   callee +5:48 wtCodeToHttp3 -> @nish.wtCodeToHttp3
   callee +9:5 WebTransport.settle -> @nish.WebTransport.settle
 function WebTransport.maxDatagramPayload(this: WebTransport, id: i64): i32 -> @nish.WebTransport.maxDatagramPayload [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.WebTransport.openSession
   escaping: id
   calls: nish.QuicConnection.maxDatagramPayload nish.WebTransport.openSession nish.quicVarintSize nish.wtSub

@@ -45,7 +45,7 @@ function base64urlEncode(data: u8[]): string -> @nish.base64urlEncode [exported]
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +4:7 bits: u32 (let)
-  local +5:12 k: i32 (let)
+  local +5:14 x: u8 (const)
   callee +12:38 base64urlCharOf -> @nish.base64urlCharOf
   callee +18:36 base64urlCharOf -> @nish.base64urlCharOf
 function base64urlDecode(text: string): u8[] | null -> @nish.base64urlDecode [exported]
@@ -122,7 +122,7 @@ function base64StdPadEncode(data: u8[]): string -> @nish.base64StdPadEncode [exp
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +2:7 bits: u32 (let)
-  local +3:12 k: i32 (let)
+  local +3:14 x: u8 (const)
   callee +8:38 base64StdPadCharOf -> @nish.base64StdPadCharOf
   callee +12:36 base64StdPadCharOf -> @nish.base64StdPadCharOf
   local +14:9 tail: i32 (const)

@@ -1316,7 +1316,7 @@ function main(): i32 -> @nish_main [exported entry]
   local +13:9 names: string[] (const)
   callee +13:17 TARGETS -> @TARGETS
   local +14:9 targets: u8[][] (const)
-  local +15:12 k: i32 (let)
+  local +15:14 name: string (const)
   callee +16:18 httpFieldBytes -> @nish.httpFieldBytes
   local +18:9 method: u8[] (const)
   callee +18:18 httpFieldBytes -> @nish.httpFieldBytes

@@ -5466,7 +5466,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +6:18 new QuicHeader -> @nish.QuicHeader.constructor
   local +7:9 varints: u8[] (const)
   local +8:9 values: i64[] (const)
-  local +11:12 i: i32 (let)
+  local +11:14 value: i64 (const)
   callee +12:5 quicVarintPush -> @nish.quicVarintPush
   local +14:9 varintEnd: i32 (const)
   local +15:7 sum: i64 (let)

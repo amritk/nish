@@ -8978,9 +8978,9 @@ function flagsLine(opts: SchemaOptions): string -> @flagsLine
   callee +2:5 pushFlag -> @pushFlag
   local +4:12 i: i32 (let)
   callee +5:5 pushFlag -> @pushFlag
-  local +13:12 i: i32 (let)
+  local +13:14 el: string (const)
   callee +14:5 pushFlag -> @pushFlag
-  local +16:12 i: i32 (let)
+  local +16:14 x: string (const)
   callee +17:5 pushFlag -> @pushFlag
 function schemaCommand(argv: string[]): i32 -> @schemaCommand [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

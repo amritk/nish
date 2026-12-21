@@ -731,7 +731,7 @@ function preforkFreePort(host: string): i32 -> @nish.preforkFreePort
   local +5:11 port: i32 (const)
   local +7:11 listener: i32 (const)
 function preforkBindUdp(config: PreforkConfig, count: i32): i32[] -> @nish.preforkBindUdp
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.preforkFreePort
   calls: nish.preforkFreePort nish_array_grow nish_net_close nish_str_concat nish_str_from_i32 nish_udp_bind nish_write
   pointer config: size=56 writesThrough=false captured=false
@@ -746,7 +746,7 @@ function preforkBindUdp(config: PreforkConfig, count: i32): i32[] -> @nish.prefo
   local +23:9 port: i32 (const)
   local +24:12 i: i32 (let)
   local +25:11 fd: i32 (const)
-  local +28:16 j: i32 (let)
+  local +28:18 x: i32 (const)
 function preforkNowMs(): i64 -> @nish.preforkNowMs
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
@@ -909,7 +909,7 @@ function PreforkSupervisor.restartGroup(this: PreforkSupervisor, first: boolean)
   callee -12:22 preforkNowMs -> @nish.preforkNowMs
   local -11:9 due: i64 (let)
   local -10:9 waiting: boolean (let)
-  local -9:14 i: i32 (let)
+  local -9:16 v: PreforkSlot (const)
   local +1:9 failed: i32 (let)
   callee +1:23 PreforkSupervisor.pairs -> @nish.PreforkSupervisor.pairs
   local +2:14 i: i32 (let)
@@ -945,20 +945,20 @@ function PreforkSupervisor.listen(this: PreforkSupervisor, steer: boolean): bool
   local -6:13 fd: i32 (const)
   callee -3:9 PreforkSupervisor.closeListeners -> @nish.PreforkSupervisor.closeListeners
 function PreforkSupervisor.closeListeners(this: PreforkSupervisor): void -> @nish.PreforkSupervisor.closeListeners [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_net_close
   pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -3:14 i: i32 (let)
-  local +1:14 i: i32 (let)
+  local -3:16 listener: i32 (const)
+  local +1:16 item: i32 (const)
 function PreforkSupervisor.signal(this: PreforkSupervisor, sig: i32): void -> @nish.PreforkSupervisor.signal [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_kill
   calls: nish_kill
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
+  local +0:16 el: PreforkSlot (const)
 function PreforkSupervisor.stop(this: PreforkSupervisor, loop: i32, signals: i32, ready: i32[]): void -> @nish.PreforkSupervisor.stop [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:22
@@ -966,7 +966,7 @@ function PreforkSupervisor.stop(this: PreforkSupervisor, loop: i32, signals: i32
   pointer this: size=88 writesThrough=true captured=false passedTo=nish.PreforkSupervisor.closeChannel#0 nish.PreforkSupervisor.signal#0 nish.PreforkSupervisor.reap#0 nish.PreforkSupervisor.reap#0 nish.PreforkSupervisor.signal#0 nish.PreforkSupervisor.reap#0
   pointer ready: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:14 i: i32 (let)
+  local -8:16 x: PreforkSlot (const)
   callee -7:7 PreforkSupervisor.closeChannel -> @nish.PreforkSupervisor.closeChannel
   callee -5:5 PreforkSupervisor.signal -> @nish.PreforkSupervisor.signal
   local -4:11 deadline: i64 (const)
@@ -1062,7 +1062,7 @@ function preforkRun<u8[], preforkDiscard>(args: string[], config: PreforkConfig,
   local +40:9 loop: i32 (const)
   local +52:9 udp: i32[] (const)
   callee +52:41 preforkBindUdp -> @nish.preforkBindUdp
-  local +63:14 i: i32 (let)
+  local +63:16 x: i32 (const)
   local +69:9 supervisor: PreforkSupervisor (const)
   callee +69:22 new PreforkSupervisor -> @nish.PreforkSupervisor.constructor
   callee +70:34 PreforkSupervisor.listen -> @nish.PreforkSupervisor.listen

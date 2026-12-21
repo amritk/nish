@@ -5370,11 +5370,12 @@ function GfxInput.touch(this: GfxInput, index: i32): GfxTouch | null -> @nish.Gf
   pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function GfxInput.touchCount(this: GfxInput): i32 -> @nish.GfxInput.touchCount [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
   pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (let)
-  local +1:14 i: i32 (let)
+  local +1:16 x: GfxTouch (const)
 function gfxPushInput(type: i32, what: i32, code: i32, modifiers: i32, action: i32, x: i32, y: i32): boolean -> @nish.gfxPushInput [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ringPush
@@ -6749,7 +6750,7 @@ function KeyDecoder.merged(this: KeyDecoder, bytes: u8[], count: i32): u8[] -> @
   stackSites=0 stackLocals=0
   local +0:11 work: u8[] (const)
   local +1:11 pending: u8[] (const)
-  local +2:14 k: i32 (let)
+  local +2:16 x: u8 (const)
   local +5:14 k: i32 (let)
 function KeyDecoder.keep(this: KeyDecoder, work: u8[], used: i32, restart: boolean, nowMs: f64): void -> @nish.KeyDecoder.keep [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -6782,10 +6783,9 @@ function KeyState.apply(this: KeyState, events: TermEvent[], nowMs: f64): TermEv
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyState.releaseDue#0 nish.KeyState.release#0 nish.KeyState.press#0
   pointer events: size=0 writesThrough=false captured=false passedTo=nish.KeyState.releaseDue#2
   stackSites=0 stackLocals=0
-  local -9:11 out: TermEvent[] (const)
-  callee -9:30 KeyState.releaseDue -> @nish.KeyState.releaseDue
-  local -8:14 k: i32 (let)
-  local -7:13 e: TermEvent (const)
+  local -8:11 out: TermEvent[] (const)
+  callee -8:30 KeyState.releaseDue -> @nish.KeyState.releaseDue
+  local -7:16 e: TermEvent (const)
   local -5:20 h: TermHeldKey (const)
   callee -4:11 KeyState.release -> @nish.KeyState.release
   callee -2:62 termIsCtrlC -> @nish.termIsCtrlC
