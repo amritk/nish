@@ -147,6 +147,11 @@ const escapeChecks = (t: Suite): void => {
   )
 
   const typed: MultipartWriter = new MultipartWriter("XyZ")
+  t.eqStr(
+    "the writer's error codes",
+    `${MULTIPART_ERR_CONTENT_TYPE} ${MULTIPART_ERR_COLLISION} ${MULTIPART_ERR_SIZE}`,
+    "-8 -9 -10"
+  )
   t.eqI32("refused: a content type holding CR", typed.file("a", "b", "text/plain\rX: 1", []), MULTIPART_ERR_CONTENT_TYPE)
   t.eqI32("refused: a content type holding LF", typed.file("a", "b", "text/plain\nX: 1", []), MULTIPART_ERR_CONTENT_TYPE)
   t.eqStr("a refused file adds no part", finished(typed), "--XyZ--\r\n")

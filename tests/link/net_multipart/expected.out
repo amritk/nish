@@ -7,6 +7,7 @@ PASS  finished twice, the same body
 PASS  finished on another boundary
 PASS  and its Content-Type
 PASS  a quote, CR and LF in names and filenames are escaped, and in a value are not
+PASS  the writer's error codes
 PASS  refused: a content type holding CR
 PASS  refused: a content type holding LF
 PASS  a refused file adds no part
@@ -47,4 +48,4 @@ PASS  multipartFileBody writes what a MultipartWriter with one file does
 PASS  multipartFileBody refuses a content type
 PASS  multipartFileBody refuses a boundary
 PASS  multipartFileBody refuses a collision
-net_multipart: 46 passed, 0 failed, 0 skipped
+net_multipart: 47 passed, 0 failed, 0 skipped

@@ -1,0 +1,44 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/net/multipart.ts",
+      "line": 620,
+      "reason": "Out of the contract's reach: no function of this contract answers a writer's error code: multipartFileBody answers null for all of them. tests/link/net_multipart pins the value."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 623,
+      "reason": "Out of the contract's reach: no function of this contract answers a writer's error code: multipartFileBody answers null for all of them. tests/link/net_multipart pins the value."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 626,
+      "reason": "Out of the contract's reach: no function of this contract answers a writer's error code: multipartFileBody answers null for all of them. tests/link/net_multipart pins the value."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 683,
+      "reason": "Equivalent: at n there is no octet left to compare, so k stays 0, and the delimiter is never empty."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 748,
+      "reason": "Equivalent: without this break control falls into default, which only breaks."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 750,
+      "reason": "Equivalent: it is the last statement of the switch."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 844,
+      "reason": "Equivalent for every body under 2^31 - 1 octets, which take the other arm of the ternary; the limit is an array's and not RFC 7578's. The -2 mutant is equivalent for every body, because only the sign is read. tests/link/net_multipart kills the 0 mutant with a body of 2^31 octets. The >= mutant differs only for a body of exactly 2^31 - 1 octets, which no row can hold; docs/security/multipart.md records it as untested."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 845,
+      "reason": "Equivalent at <= 0 and < 1: total is -1 or at least the seven octets of the shortest close delimiter, never 0. The < -1 mutant differs only for a body past 2^31 - 1 octets, which tests/link/net_multipart checks."
+    }
+  ]
+}

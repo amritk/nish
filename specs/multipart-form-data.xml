@@ -10,7 +10,7 @@
 <rfc xmlns:xi="http://www.w3.org/2001/XInclude" ipr="trust200902" docName="draft-multipart-form-data-00" category="info" submissionType="independent" tocInclude="true" sortRefs="true" symRefs="true" version="3">
   <!-- xml2rfc v2v3 conversion 3.35.0 -->
   <front>
-    <title abbrev="nish/net/multipart">Spec 0002: nish/net/multipart — reading multipart/form-data bodies</title>
+    <title abbrev="nish/net/multipart">Spec 0002: nish/net/multipart — reading and writing multipart/form-data bodies</title>
     <seriesInfo name="Internet-Draft" value="draft-multipart-form-data-00"/>
     <author initials="N." surname="Authors" fullname="Nish Authors">
       <organization>nish</organization>
@@ -22,15 +22,17 @@
       <?line 16?>
 
 <t>Status: proposed. Module: std/net/multipart.ts (nish/net/multipart). A reader
-of the multipart/form-data bodies an HTML form sends (RFC 7578), framed as
-RFC 2046 Section 5.1.1 frames every multipart body. This spec holds the
-reader to the binding sentences of those sections that a receiver can be held
-to, and to the refusals nish adds, through three functions that read a whole
-body: multipartPartCount, multipartFieldData and multipartFieldFilename.</t>
+and a writer of the multipart/form-data bodies an HTML form sends (RFC 7578),
+framed as RFC 2046 Section 5.1.1 frames every multipart body. This spec holds
+the reader to the binding sentences of those sections that a receiver can be
+held to, and to the refusals nish adds, through three functions that read a
+whole body: multipartPartCount, multipartFieldData and multipartFieldFilename.
+It holds the writer to the sentences that bind a sender, through two:
+multipartFileBody and multipartContentType.</t>
     </abstract>
   </front>
   <middle>
-    <?line 25?>
+    <?line 27?>
 
 <section anchor="introduction">
       <name>Introduction</name>
@@ -45,11 +47,13 @@ appear in all capitals, as shown here.</t>
 defines its parts and RFC 2046 its framing. Most of their binding sentences
 bind the sender: what a boundary may not appear in, which parameters a part
 carries, how several files are sent. This spec quotes the ones a receiver can
-be held to, and states the rest of what the reader does in its own words.</t>
+be held to in the reader's sections and the ones that bind a sender in
+<xref target="writing"/>, and states the rest of what the module does in its own words.</t>
       <t>The module reads each part with MultipartReader, a class, and the functions
 below read a whole body with it and its default MultipartLimits, so every
 requirement here holds of the class as each function reaches it.</t>
       <t>Out of scope: MultipartReader, a class that vector does not call; the three functions of this spec read every part through it.</t>
+      <t>Out of scope: MultipartWriter, a class that vector does not call; multipartFileBody writes a form of one file through it, and tests/link/net_multipart checks forms of several parts, text fields and the code of each refusal.</t>
       <t>Out of scope: MultipartLimits, a class of three limits; this spec reads with its defaults, 64 parts, 16 header lines and 8192 octets of them.</t>
       <t>This spec does not cover RFC 7578's percent-encoded or non-ASCII field
 names (Section 5.1), the <tt>_charset_</tt> field (Section 4.6), a part's
@@ -64,10 +68,14 @@ which it reads as one part with a multipart/mixed Content-Type.</t>
 export const multipartPartCount = (body: u8[], boundary: string): i32
 export const multipartFieldData = (body: u8[], boundary: string, name: string): u8[] | null
 export const multipartFieldFilename = (body: u8[], boundary: string, name: string): string | null
+export const multipartFileBody = (boundary: string, name: string, filename: string, contentType: string, data: u8[]): u8[] | null
+export const multipartContentType = (boundary: string): string
 ]]></sourcecode>
-      <t>Each function reads all of <tt>body</tt> as the message body, and <tt>boundary</tt> is the
+      <t>Each of the first three functions reads all of <tt>body</tt> as the message body, and <tt>boundary</tt> is the
 <tt>boundary</tt> parameter of its Content-Type, quotes removed. A body in this spec
-is written as the ASCII text of its octets.</t>
+is written as the ASCII text of its octets. multipartFileBody writes the body
+of a form that holds one file, and multipartContentType the Content-Type that
+body is sent with.</t>
     </section>
     <section anchor="framing">
       <name>Framing</name>
@@ -170,6 +178,61 @@ or more than 8192 octets of them.</t>
 two of them, one whose type is not form-data, or one with no name
 parameter.</t>
       <t anchor="R-PARTS">multipartPartCount <bcp14>MUST</bcp14> return -6 for a body of more than 64 parts.</t>
+    </section>
+    <section anchor="writing">
+      <name>Writing</name>
+      <section anchor="body">
+        <name>Body</name>
+        <blockquote anchor="R-WRITE-DISPOSITION">
+          <t>Each part <bcp14>MUST</bcp14> contain a Content-Disposition header field [RFC2183]
+where the disposition type is "form-data".
+<xref section="4.2" sectionFormat="of" target="RFC7578"/></t>
+        </blockquote>
+        <t anchor="R-WRITE">multipartFileBody <bcp14>MUST</bcp14> return these octets and no others, every line ending a
+CRLF: two hyphens and the boundary; a Content-Disposition header line whose
+type is form-data and whose parameters are <tt>name</tt> and <tt>filename</tt>, both quoted;
+a Content-Type header line; an empty line; <tt>data</tt>, octet for octet, and a
+CRLF; and two hyphens, the boundary, two hyphens and a CRLF.</t>
+        <t anchor="R-WRITE-OTHER">RFC 7578 Section 4.8 bars other header fields, so a part <bcp14>MUST NOT</bcp14> be written
+with any but those two.</t>
+        <t anchor="R-WRITE-TYPE">A <tt>contentType</tt> of no characters <bcp14>MUST</bcp14> be written as
+<tt>application/octet-stream</tt>, and any other that is not refused as it is given.</t>
+      </section>
+      <section anchor="escapes">
+        <name>Escapes</name>
+        <t anchor="R-WRITE-ESCAPE">In <tt>name</tt> and <tt>filename</tt>, multipartFileBody <bcp14>MUST</bcp14> write a double quote as
+<tt>%22</tt>, a CR as <tt>%0D</tt> and an LF as <tt>%0A</tt>, as browsers do, and every other octet
+as it is, a percent sign included.</t>
+        <blockquote anchor="R-WRITE-STAR">
+          <t>NOTE: The encoding method described in [RFC5987], which would add a
+"filename*" parameter to the Content-Disposition header field, <bcp14>MUST NOT</bcp14> be
+used.
+<xref section="4.2" sectionFormat="of" target="RFC7578"/></t>
+        </blockquote>
+      </section>
+      <section anchor="what-is-refused">
+        <name>What is refused</name>
+        <t anchor="R-WRITE-TYPE-REFUSED">multipartFileBody <bcp14>MUST</bcp14> return null for a <tt>contentType</tt> that holds a CR or an
+LF, which would start a header line of its own.</t>
+        <blockquote anchor="R-COLLISION">
+          <t>As noted in Section 5.1 of <xref target="RFC2046"/>, the boundary delimiter <bcp14>MUST NOT</bcp14>
+appear inside any of the encapsulated parts, and it is often necessary to
+enclose the "boundary" parameter values in quotes in the Content-Type
+header field.
+<xref section="4.1" sectionFormat="of" target="RFC7578"/></t>
+        </blockquote>
+        <t anchor="R-COLLISION-ANYWHERE">multipartFileBody <bcp14>MUST</bcp14> return null when <tt>data</tt> holds two hyphens and the
+boundary anywhere, after a CRLF or not.</t>
+        <t anchor="R-WRITE-BOUNDARY">multipartFileBody <bcp14>MUST</bcp14> return null, and multipartContentType the empty string,
+for a boundary that multipartPartCount refuses as <xref target="refusals"/> states.</t>
+      </section>
+      <section anchor="content-type">
+        <name>Content-Type</name>
+        <t anchor="R-CONTENT-TYPE">For any other boundary, multipartContentType <bcp14>MUST</bcp14> return
+<tt>multipart/form-data; boundary=</tt> and the boundary, in double quotes when it
+holds a space or one of <tt>(),/:=?</tt>, the bchars a bare parameter value cannot
+hold, and without them when it holds none.</t>
+      </section>
     </section>
     <section anchor="laws">
       <name>Laws</name>
@@ -297,10 +360,67 @@ forall (v: u8[] /* 0..8 */) => {
   return multipartPartCount(concat(p64, "\r\n--Xq7Bound9z--"), "Xq7Bound9z") === 64 && multipartPartCount(concat(p64, concat(p1, "\r\n--Xq7Bound9z--")), "Xq7Bound9z") === -6;
 }
 ]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WRITE covers R-WRITE, R-WRITE-DISPOSITION, R-WRITE-OTHER, R-WRITE-STAR — a body is its delimiter, two header lines, the data and the close delimiter, and nothing else
+// samples: 96
+forall (n: string /* 0..16 alpha digit */, f: string /* 0..16 alpha digit */, v: u8[] /* 0..64 */) => {
+  const b = multipartFileBody("Xq7Bound9z", n, f, "text/plain", v);
+  return b !== null && unwrap(b) === concat(utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"" + n + "\"; filename=\"" + f + "\"\r\nContent-Type: text/plain\r\n\r\n"), concat(v, "\r\n--Xq7Bound9z--\r\n"));
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WRITE-READ covers R-WRITE, R-DATA, R-COUNT — what is written is read back, under any boundary of 1 to 70 letters and digits
+// samples: 96
+forall (b: string /* 1..70 alpha digit */, v: u8[] /* 0..1 */) => {
+  const w = multipartFileBody(b, "f", "x.txt", "", v);
+  return w !== null && multipartPartCount(unwrap(w), b) === 1 && multipartFieldData(unwrap(w), b, "f") !== null && unwrap(multipartFieldData(unwrap(w), b, "f")) === v;
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WRITE-TYPE covers R-WRITE-TYPE — no content type is application/octet-stream, and any other is written as given
+// samples: 64
+forall (t: string /* 1..32 "az09/+-.;= " */) => {
+  const none = multipartFileBody("Xq7Bound9z", "f", "x", "", utf8("hi"));
+  const some = multipartFileBody("Xq7Bound9z", "f", "x", t, utf8("hi"));
+  return none !== null && some !== null && unwrap(none) === utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"f\"; filename=\"x\"\r\nContent-Type: application/octet-stream\r\n\r\nhi\r\n--Xq7Bound9z--\r\n") && unwrap(some) === utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"f\"; filename=\"x\"\r\nContent-Type: " + t + "\r\n\r\nhi\r\n--Xq7Bound9z--\r\n");
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WRITE-ESCAPE covers R-WRITE-ESCAPE — a quote, a CR and an LF are escaped in a name and a filename, and nothing around them is
+// samples: 96
+forall (a: string /* 0..8 "aZ09%;=\\ " */, z: string /* 0..8 "aZ09%;=\\ " */) => {
+  const b = multipartFileBody("Xq7Bound9z", a + "\"" + z + "\r\n" + a, z + "\r\n" + a + "\"" + z, "text/plain", utf8("hi"));
+  return b !== null && unwrap(b) === utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"" + a + "%22" + z + "%0D%0A" + a + "\"; filename=\"" + z + "%0D%0A" + a + "%22" + z + "\"\r\nContent-Type: text/plain\r\n\r\nhi\r\n--Xq7Bound9z--\r\n");
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WRITE-TYPE-REFUSED covers R-WRITE-TYPE-REFUSED — a content type with a CR or an LF anywhere is null
+// samples: 64
+forall (a: string /* 0..16 alpha */, z: string /* 0..16 alpha */) => multipartFileBody("Xq7Bound9z", "f", "x", a + "\r" + z, utf8("hi")) === null && multipartFileBody("Xq7Bound9z", "f", "x", a + "\n" + z, utf8("hi")) === null
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-COLLISION covers R-COLLISION, R-COLLISION-ANYWHERE — data that holds the delimiter is null wherever it stands, and data without its last octet or its first dash is sent
+// samples: 96
+forall (v: u8[] /* 0..32 */, w: u8[] /* 0..32 */) => multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, concat("--Xq7Bound9z", w))) === null && multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, concat("\r\n--Xq7Bound9z", w))) === null && multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, "--Xq7Bound9")) !== null && multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, "x-Xq7Bound9z")) !== null
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WRITE-BOUNDARY covers R-WRITE-BOUNDARY — an empty boundary, one past 70 octets, one with a semicolon at either end and one ending in a space are refused
+// samples: 64
+forall (b: string /* 1..90 alpha digit */) => {
+  const sent = multipartFileBody(b, "f", "x", "", utf8("")) !== null;
+  return implies(b.length <= 70, sent) && implies(b.length > 70, !sent && multipartContentType(b) === "") && multipartFileBody("", "f", "x", "", utf8("")) === null && multipartContentType("") === "" && multipartFileBody(b + ";", "f", "x", "", utf8("")) === null && multipartContentType(b + ";") === "" && multipartFileBody(b + " ", "f", "x", "", utf8("")) === null && multipartContentType(b + " ") === "" && multipartFileBody(";" + b, "f", "x", "", utf8("")) === null && multipartContentType(";" + b) === "";
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-CONTENT-TYPE covers R-CONTENT-TYPE — a boundary of token characters stands bare, and one with any other bchar is quoted
+// samples: 96
+forall (a: string /* 1..30 "aZ09'+_-." */, z: string /* 1..30 "aZ09'+_-." */) => multipartContentType(a) === "multipart/form-data; boundary=" + a && multipartContentType(a + " " + z) === "multipart/form-data; boundary=\"" + a + " " + z + "\"" && multipartContentType(a + "(" + z) === "multipart/form-data; boundary=\"" + a + "(" + z + "\"" && multipartContentType(a + ")") === "multipart/form-data; boundary=\"" + a + ")\"" && multipartContentType("," + z) === "multipart/form-data; boundary=\"," + z + "\"" && multipartContentType(a + "/" + z) === "multipart/form-data; boundary=\"" + a + "/" + z + "\"" && multipartContentType(a + ":" + z) === "multipart/form-data; boundary=\"" + a + ":" + z + "\"" && multipartContentType(a + "=" + z) === "multipart/form-data; boundary=\"" + a + "=" + z + "\"" && multipartContentType(a + "?" + z) === "multipart/form-data; boundary=\"" + a + "?" + z + "\""
+]]></sourcecode>
     </section>
     <section anchor="test-vectors">
       <name>Test Vectors</name>
-      <t>Each row's body is checked against the multipart reader of Python's email package.</t>
+      <t>Each row that reads a body is checked against the multipart reader of Python's
+email package, and each row that writes one against what that package writes.</t>
       <table>
         <thead>
           <tr>
@@ -368,6 +488,39 @@ forall (v: u8[] /* 0..8 */) => {
               <tt>python3 -c 'import email;m=email.message_from_bytes(b"Content-Type: multipart/form-data; boundary=b\r\n\r\n"+bytes.fromhex("2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a780d0a2d2d62630d0a2d2d622d2d"));print(m.get_payload()[0].get_payload(decode=True).hex())'</tt></td>
             <td align="left">a longer boundary after a CRLF and two hyphens is data</td>
           </tr>
+          <tr>
+            <td align="left">W1</td>
+            <td align="left">
+              <tt>multipartFileBody("b", "f", "x.txt", "text/plain", [68 69])</tt></td>
+            <td align="left">
+              <tt>[2d 2d 62 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 66 22 3b 20 66 69 6c 65 6e 61 6d 65 3d 22 78 2e 74 78 74 22 0d 0a 43 6f 6e 74 65 6e 74 2d 54 79 70 65 3a 20 74 65 78 74 2f 70 6c 61 69 6e 0d 0a 0d 0a 68 69 0d 0a 2d 2d 62 2d 2d 0d 0a]</tt></td>
+            <td align="left">R-WRITE, R-WRITE-DISPOSITION</td>
+            <td align="left">
+              <tt>python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep="\r\n");m=E.Message(p);m["Content-Type"]="multipart/form-data";m.set_param("boundary","b");q=E.Message(p);q.add_header("Content-Disposition","form-data",name="f",filename="x.txt");q.add_header("Content-Type","text/plain");q.set_payload("hi");m.attach(q);print(m.as_bytes().split(b"\r\n\r\n",1)[1].hex())'</tt></td>
+            <td align="left">a form of one text file</td>
+          </tr>
+          <tr>
+            <td align="left">W2</td>
+            <td align="left">
+              <tt>multipartFileBody("a b:c=d", "up", "a b.txt", "application/octet-stream", [])</tt></td>
+            <td align="left">
+              <tt>[2d 2d 61 20 62 3a 63 3d 64 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 75 70 22 3b 20 66 69 6c 65 6e 61 6d 65 3d 22 61 20 62 2e 74 78 74 22 0d 0a 43 6f 6e 74 65 6e 74 2d 54 79 70 65 3a 20 61 70 70 6c 69 63 61 74 69 6f 6e 2f 6f 63 74 65 74 2d 73 74 72 65 61 6d 0d 0a 0d 0a 0d 0a 2d 2d 61 20 62 3a 63 3d 64 2d 2d 0d 0a]</tt></td>
+            <td align="left">R-WRITE, R-WRITE-OTHER</td>
+            <td align="left">
+              <tt>python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep="\r\n");m=E.Message(p);m["Content-Type"]="multipart/form-data";m.set_param("boundary","a b:c=d");q=E.Message(p);q.add_header("Content-Disposition","form-data",name="up",filename="a b.txt");q.add_header("Content-Type","application/octet-stream");q.set_payload("");m.attach(q);print(m.as_bytes().split(b"\r\n\r\n",1)[1].hex())'</tt></td>
+            <td align="left">an empty file with a space in its name, under a boundary with a space</td>
+          </tr>
+          <tr>
+            <td align="left">T1</td>
+            <td align="left">
+              <tt>multipartContentType("a b:c=d")</tt></td>
+            <td align="left">
+              <tt>"multipart/form-data; boundary=\"a b:c=d\""</tt></td>
+            <td align="left">R-CONTENT-TYPE</td>
+            <td align="left">
+              <tt>python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep="\r\n");m=E.Message(p);m["Content-Type"]="multipart/form-data";m.set_param("boundary","a b:c=d");print(m["Content-Type"])'</tt></td>
+            <td align="left">a quoted boundary</td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -378,7 +531,13 @@ reader copies no part's data, finds a delimiter by comparing at most the
 boundary's length plus six octets at each CR of the body, and holds each
 part's header lines to MultipartLimits, so a body of n octets and a boundary
 of b octets costs about n * (b + 6) comparisons at most, however it is
-shaped. docs/security/net-multipart.md records the reader's review.</t>
+shaped.</t>
+      <t>A program that writes a form may take a name, a filename, a content type or a
+file's data from someone else. Each could add a header line or end a part
+early, so the writer escapes the first two and refuses the others; the body it
+returns holds the boundary only where the writer put it. Comparing the data
+with a delimiter of d octets costs at most d comparisons for each octet.
+docs/security/multipart.md records the module's review.</t>
     </section>
   </middle>
   <back>
@@ -438,126 +597,178 @@ shaped. docs/security/net-multipart.md records the reader's review.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
+H4sIAAAAAAAAA+0963LbNpf/+RSoMvlit6Ssiy3Zcp2Oaisbz9hO1nY27SaZ
+GJIgmxOJVEnKspuksw+xD7DPso+yT7LnHAAESFEXO06bfvPNtI4EgQcH534B
+Sc/znMRPhqLFSmdj0WOVSqXWYoEfX20EItkYTYaJP+ZRwv7vv/6bRYL3/eCS
+8aDPppGf4Od0xsYgjEZenyecdcO+L+KSw7vdSFwXgXP6YS/gI1i2H/FB4qU/
+eCkUr1JxejwRl2F022J+MAgdfxy1WBJN4qRWqexUak486Y78OPbDILkdC5zV
+F2MBf4LEgXXrDgCC4Vql1vCqVa/WdPgkuQqjlsOYxyQCJ4Aca9NwDMOMhdGl
+RNkJABee+NcC558+269VNhvqY3Orud1yPM9jvBsnEe8ljnOW8GQSt9g4Csdh
+LPpldhz2J0jbOOln919OYrY2S5b1MmsTlUXkIJE5kVlELByw5EosIDbwhD0/
+Pz5i+AOLgQawAODJENF11xlEsFkAGCPyDDfCzkQvAcqxrXK1XGU0IWbiWkS3
+Zh2Efltm51d+zGKUj6tw2I8dxEWiyZKQMOsC6VEcYOVEBD2ARCgDGWCI1onh
+K09gS5HoCaBpxHqAc1c4V2LYBzAuiZUCF4nBJObDmPjAeL8fuzAehZPLK/xX
+CDaYBDZYxIZxZwr4CUK6ZTbxEv7fDydB4pqxZz6seoD0w1Wzw8/8oUDZKDuH
+idww4aRYoTA0G6X1cf+wNyS8iCxcp2HLsaAPxc+AW3bN/RAhJecgwWWHRGrk
+9/tD4TiP2GGQRCBDtFPHOYd1P4hbNg0jwKl0/OrsvOTKf9nJC/p82vn3V4en
+nQP8fPa8fXSUfnDUjLPnL14dHZhP5sr9F8fHnZMDeTGMssyQUzpu/1qSXCq9
+eHl++OKkfVQClYPNgnSAQk9GsA3GI4E06gr4Ceg1jkRCguf0RdyL/C58gWt+
+3n/5v/9T3WQfP36HilWt7nz+rL5sV5ub8GV6JQK5WhgMb9VXoPytw8djwSOE
+wodDkKKxn4CouCjc8VU4DdiViJCU379ByrxrsR+7vXF186kawA1nBjXNMoNE
+s9mRmYslEQuGCpZJqZkZz1E6i2/718x3TXdr8Mefhn4gmFfd/ump4zhtkMEI
+tYvEMuEf0DawAUgem4yHIWgJqgqOzTEmoO7abgDLBgA7Zj6YK5wZEz9SC4LD
+aDdA8dHWxYmyU340aw8c0hClOaAjLeAomYMuaGafo9HhtywIYUiz14Upfu8K
+VwZtBFlCrMl79HgUgdFzQTunAA+2y4e0x5jEDxe1jdZvkzARUonDgOhh2yAH
+RFXZICnN2rY9iY3t4gp5un5W4+FC5+NH5RM/f5ZyG4M/UMtGQhKH9kyWnDwD
+aA1SNyBKouSSZpelpqspkl2CS0IkbOonV+xY8+6UMIX1WG/I49hNEU3tI2xv
+CFSSBpIZAykB+QldgesDszmANbCP/BGMuywOpVtwIvHbxI8EqTnqmDKOyjkR
+AqiEhKteHxfuXZEMwb5eTIgMcS9Edz1vF5LA10D7MJIkQrnogbbv0kp5D0AI
+aGbTRqUbI3ppU7xo/ddk2ldaf9aYk18gJUPXC9BBRqTCmaUVX0AK4g1Q1w/o
+9t8bLwsE6n2ICQDtRos06RxYPXGTAESBxNb87YV9gVOJ2Mpdzt+gZqXeIFEM
+iTikH3Zz9Iu1cKRSAdc2NjU+1Qawn7z/kMwD4rRd3amxsJeIRAvEiORYgzVk
+DFHvtIkBHRuLqAcS5YGZgD2BuY9gXuC1z/YPD+WunYBikzUrYlknX8Au3veu
+eBQDMS/kVDNps9xYd5XBeBI7yst65xEP4oGIvA4uhybKuqK5rm2OFeGkmINh
+Gt66gB/FPyD68KMxoiP/BpDXMpA1SjCqpCKHYh1CM7mgn2jDHNNUo+t8ZpF0
+LzJkoDBBRAPeg5jhjz/+YEns+enIxoayJIVxuLgZhyiAoEZJQcTE9tiajKYm
+22/euamxxpA2AuKtQ8xdr82BYmKsJVBcFYqnMHEa+8SCyXC4CLYO1O4MX35Y
+toLSbwK+CKBLXM6O9ExQZwbRxUocV9qjFRgWIZHuA3nuOB00BMoUD/woTmbM
+pJIviJlg2gUS7AKljdyRiGN+KR2DtFUXerkL5tMcxxpJPTJCQithS6Sr/S14
+CtD1PuY05HB0qIj2wIF/0XDCVRoHqfBk6xRUaU7K820uZR7w3YELlP0l0638
+krLD7tx4mwDYuNPljsQ2pjiCdJCU7JmMdODjI3YgyHBCSOI4T9k5oaHCmL7+
+iVGwGfZ6k4gpr98Vl34QoOgRwmg9XeaXRdkFKINwCI6a8mu2f3r0zPhyP4C4
+AowJjiJeKCc+WB/RV5E2TxJ0sjp9AmAF6FCYGHH4nYLDQJoYJTFjjIjIHFJ6
+ChA+fswmiDBRpcCfPzsfW+zRqXd0eNLxzs7bp+fs0t8rdYdh7wPxvvRZhjBS
+Dg0KGOKBYwpSxkkLF4Rya10BLBToqdkzsJgyHHWIo5TQqkCpN8S0MoXqFtkt
+oj2kHpMooCBxxINbR4aw6dokJWW1l/0Xr07OFdrKjSl0koKNUHI+oHSQIp8M
+QnJxyGzjDz7Esn29xMvTTvv456MOrHI25j3lOBPexaWSqUBVyK1BukWyoINu
+cJgJujA0GLChfp8si1qR5VdsHxwcnvzbZ0wLJBhISNnV7RiSKRNKpLIiJRDE
+qIsp6i0oK8hDFyKKmRUlARRMYBWCHSGxFGyDkYw7Y7J9Gq2TTvv0M+nRc+li
+ZWyDWEpvrcML6S+l99cARzwhUUfJCSfoNS95RJLf47HQSzw77BwdePvtM6S2
+DjaYcbzbrMspn1Dx+yAKwW+Tbthrx2i87AEnNPqjDceBD7SJfYKMdMkYFI22
+fxkAfVLOvDh/3lFYniEpGIpuLG2LAYfGpZNG/gQKHQvH1Ldw+Qzd3lBmvV1/
+B1CmFK8jt/vWdKyaoUEppRlgKav6m+WaUnykX6r4B4dnL1+cHWIuWqD50iAu
+RY+2A4l7aPYUYKmHpvIhgMm4mRKKQUkmANd8OBHadMkfrMm+SvUiH6wtATJy
+JBlNKo3eYg1Qi/3u8Jap6HMXBELYpbH1lQhy0j7uzLGBM/S+myCf//qyo+UY
+hQN45DgFIZZt8IjNOJgJB2RESSU5ooQfOxf44cKVBk9GqfippfInNawpJkbj
+5Fa6EcsmJ1pbHZWhqAIZWXSFgGXUyGhiLqYkqX3e/ly4ofl1ucxeMX6i4hB6
+EQppLbOdN8xXXOV2CEb6V7o0dQl+LHMptIEExsEgAjMAjXD757MOOQpgBiKk
+rNPHRxhpePRlZj+FiFP6ogPHXEiVZZqTYRqTTNNRk7Jf0whEjhLNbPDVQi/K
+IbmEtO/K8SluoOvUNJ8qx5LRQ/+DQLsv7SDl/Zy99oN+OMXyDzjqeAK2iIPc
+7Lfe3pSTm+SCfRBiLKUgXcZV3qEbwYVURhFxj4Nbkouyi8e1Gof/CYATJ/yW
+sp5L/1oExn4fdVCpVqMlCcGAQgaTN4E8GPo6KX3zK3gnr46OyEOms7+32aFL
+hqkzA0M1HoL7pig6XWAGLMZFZNlPdS374yNd1rZ3ZWIWuRkZt0ohiGWeH6u9
+SRFNlIjGLcfxmFdtZZ24EeFd/LnWykj3BPNCCGN5on6vo4RY2Xz++s2WJiop
+TxhSKJXN/7XdSDN/unKrlWbfGSOYW6BhIZhZgqK1ciGlbN571ZQ6igKk4bAK
+2SuXDcPgUrlsp1lRmLoqR0iFHyww6YYVZ3WptoC709EnhAsYuGle/wwx40H7
+9NdidmaQrNks1OKJoTAGU1YoG0ZK27OBUEpnMuvRJKBiJRAcMNPYQPzaOT0+
+PGmfdw5WwKiuMLJ5nwm1MbzDJY+eORxoCPYSVBUDaFWVIFJQ8Me7FAQi9wL0
+5jBb2oC8SkKY6GSiIxVkqR0877QPOqcr4L45A3kkTT6wM1ecch2YaX4tLFPZ
+q5+tsPxWka0piHdcB+NitYxLei2Zq+MurCqloRfRkOYoiGhXZu2WFXt5p51n
+r85W4nbDlj/AyFBEl/VMznB6LkPS16rF+/GRLmyT18ME/FsNTF+fHp53loSn
+s9WEnFuO0wwQZRj1FP0hmAwZFZGmCNne4A6GOa2FadXuYpIQOBILR+/a9GNk
+hKLsQdoEAYLpIAArNakPwsoXiA7tFIwrz2Yi1nq7aPdMOLfLLnC12UBQeXLa
+5K7cmNmom9nlbGop08OyzZmFuVhB9qViECNkyg+rypEjLRH4CkpSpWpNw8yS
+MtOS/t0qyl2g9KCxAhPPe0RWHZebspRzgSVfv8cR0Q2iiBcnEASMLhRldLCU
++hzUaB1BcoyLcDAT2UisMKyX6tSh2AhSv8NgHlfnSCwVwbBkEE66QxXREdYQ
+WyGCaL8Bh4vHlYMLhS4YczXUvqCGqYrRsH8rt6Qif9oU7djR26BiuqzVsxjS
+WfARveGkb3JaubPO2X6b9vYUudVpUTIodLEdRPgq7LNMLxjNwdbOdvOdLr5P
+wwlYCUgFQfSegg3QYZmd5OksY4mtcW25AWDImDtYEgziCkwIsO21Yrhi9jKz
+YkWoWTG06pXa4UKcgmUVmxbkeXPOWhdJpwWiZXmGp6xNYilpbWW2COCNKum9
+yypzvpYF5AM4aWOWAiWSfZmqAHf5OJ4MMajUPSJZvUIKhQPUpkD0sMaM4VkI
+sOASys0ogdfL2vylFJ/iEJ2pBDPVWoBj8zrP12oRX/dfHB0dnt3HM5hMU1pL
+fTRk1vQ7KR2BSOTgXJX4cpUWY4srKedR8tonv74Ga9VZCZclZW1p3lXrwSkK
+kQtTEMos0DJ8/JhmK59VKzsrZ1b0C/qQ4YtD5dvUOBofUYittTHnouBUwm4K
+YO9ixru6KBi2BYwlj/zE0VqVBqoqsbpYW3c3Wns/XSihl2E+5smRyEsgHhAA
+VhEsVTBQ5RqM6fRSShQCWMAwFcLxk/PU0LMjPo3T9hweERNRcovduZdUBJF9
+0ZjJkojLMtV1PHxnF3U4bsVLD2ihltHJgimXTQuXvqIpt/oouFbMR+MhZI5s
+p4Eigb2gtWvVi9r4nlXKZQgHv99YZ3ugSg5THak+2yvo6q3Bj+Aa10qe98tv
+zZ+RHzu/v43eBgU2ucUsbqIt33tbGrwt4Wz8v0QNMwR27TIatWF6Xml9HcbN
+CB5QGpTWdwFDpRB99t3enlTRf/wDstxpxMdrfdgHjF7vOp9lj6yQ+uevXxji
+UxvAVVyQdJ+G+uxLhOk4ZtB905uJBWDel1Eb4IalcyQ5xe4rEbxeA4IDw2YH
+c1zoymbkV6K6Bpsn/h1AXxaBns5j6Dqxb6GAyW5kju+XGb7P2rCCq6QY1FAy
+FsnJdLGc6PaNERY94mrBIYHh2EzjIzRIKugSY38YXsqKNVlFlV1EacNmnqiM
+i0RFzBGVAlooJowfhL+W6Fz5BTwFzPJ6KglbXURV2aKyiKoGiJRALCx24IGK
+XMdM+1MTqfhWZ4ypPlWGro3NlK5JegZAErHaYCX2NiktJ2VG74yYT5LB9lqy
+nqXzg9FVQV+/O3mx1WZoi98yxo3r6piJWOw4JZfxIYkR8zsZthub1NUyZHt8
+OL4CxvmX4DhnrNwHMU6MlVtgmDRZblaxJF/DaCKmX8FbIdjFhoiaTTPhAo0q
++4OBge2R0FHJ9oGJEWBZeeZOTtFljnkaE+TYCBqzkI8P461yChYgYZdoyz39
+SrAqfwiR0pUPyge/rQqd/cBK75W+ItzFHMZ+n+Gw6WUjn9OGoGK21duUVZfZ
+Ohp2VmUkjp1F8jvYyZjH6gI1votRRJ6oFNfr2+x99uL0mMRVsXdw7/BP2b0M
+A5YjpUNyqzzYwoMmI+/AyNwXI7WArVSKMny1zwAoZmbKpDpaIM7p7p86R3Bn
+NZ0xxZK1C3X4qxrTX7wC5dagWyz34826YsICvf8is2vUerFqyv6vYaL6LtlH
+TFJ9aGyHpJ1QNIbZxnJ6pt6l8qA8B3hfhfxWcrJLy8LNWkfduv2mkXx4Kl4X
+imWKwgJZ071k2xWoEW37h+ZcgBRyWXdWNWzXNOVV7GwXcGOKNeYFc4OcJQGx
+K/H/rOyU33utjbdvH5dm7cXljL14QJbvpqdsZ+OCQTYuuLm5T1B2WWQdLiWj
+BouNQuYswSy3aNhlucMBdrCmW356i1YZSnZVsf0qrkUgZ6YV8XkWI888yw0U
+WI6vwqXv916dP/O2nzwp5NXdOfVXGZYs0ndDdYHI6OqpkRY9kq8mpKkZxANV
+7Hs0K7pmKW/a1HfJUX2hWWW64Q02wavOU+9uTkJ2KotjgcDW7aJYK0ex7n1y
+YZ738AVAS6mv79ra68MWfRGvdcsgC5egIz/uAaEw8qaojIL1mTlPrSledYnn
+1/zx9p+3T89m+aYqFqrwburTaUsfD5uOfDoekXJM9ZHN2RKKznNssxQ7z7bi
+NKyAUTK+8bz78wLpDuRX4u0tj77zzMMcaLf0VeQiBW1Jhxr7EmzZ18OWFWDL
+UmwXiKF9zMcIYWYUBbH4eBE1EFTrVFBxsp89YmT/hoJYu0PXYNUEo4AN10Wp
+lFe7a4L3EOHZn7L2L95JiE8msIpYxVgsEAR5XsmIgPquynq+dZBIn8jCA/54
+h52870Q1vFSZj+tORubMCMlA/R7JZs57oIwxnWR9GelKVn0n4f4wBbs4O1zc
+M1BcRTRnk1JcZQ5/6oulJAOvxJakvNWSXushVlu2mBHCh13Xlp8W3c61sQAR
+m//WFeMh94OlaC321+o8X15BZKml2syeEqRzF1Jrxhwkq+CcoCu1YTOjDfXa
+Q5bNfkG+/IX//gkJuOLd5h3N6y92RQhSjOHaTtNFLlW+uOeywhbmbWKB9Nln
+EE2t3gzqkr3LCo90ah9uFVDdtIqb0F2W6oSovv3Kmilbi97WVyzwprbjSwVh
+6yH8rLz/EZ9L8EBV3IdByxK7tHZx861hllWIlWZffvEeFjaET88to01fsymx
+PrGcNjJ0mbWxhQ8tgKy3kZH86ryodXs2UBlXrabVvXvl3CLQtRWvjDcNdN2a
+r7qwqDFi6rt9EYRVM1dtwqxN6yr53b6qUbRWA4E37NXUyGrxEQCdw+ciNjeW
+GHmCZm37DgLUWOz66YCakSH66rKC4+FmkJox5qtVoNMnrOTTMNJUivrimRAi
+PaGVPqMjf6OyPE8u76sVw3juCaFg9nhCNo9y2WD5lOUHu7rZgq08aLiWa13C
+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
+tHlJ7RNUjWtfTMvO/wOIwh3sL34AAA==
 
 -->
 
