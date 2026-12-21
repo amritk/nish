@@ -283,13 +283,13 @@ const bodyAt = (src, from) => {
   }
   if (src[i] === "{") {
     const end = closing(src, i)
-    return end < 0 ? undefined : { text: src.slice(i + 1, end), end: end + 1 }
+    return end < 0 ? undefined : { text: src.slice(i + 1, end), from: i + 1, end: end + 1 }
   }
   const stmt = branch(src, i, false)
-  return { text: src.slice(i, stmt.end), end: stmt.end }
+  return { text: src.slice(i, stmt.end), from: i, end: stmt.end }
 }
 
-/** Each loop in a blanked source: `{ at, head, body }`, `head` the text in its parentheses. */
+/** Each loop in a blanked source: `{ at, head, body, from }`, `head` the text in its parentheses and `from` where `body` starts. */
 const loops = (src) => {
   const found = []
   for (const m of src.matchAll(/(?<![\w$.])for\s*\(/g)) {
@@ -300,7 +300,7 @@ const loops = (src) => {
     }
     const body = bodyAt(src, close + 1)
     if (body !== undefined) {
-      found.push({ at: m.index, head: src.slice(open + 1, close), body: body.text })
+      found.push({ at: m.index, head: src.slice(open + 1, close), body: body.text, from: body.from })
     }
   }
   return found
@@ -310,8 +310,26 @@ const loops = (src) => {
 const INDEX_HEAD =
   /^\s*let\s+(\w+)(?:\s*:\s*\w+)?\s*=\s*0\s*;\s*\1\s*<\s*(?:toI32\(\s*([\w$.]+)\.length\s*\)|([\w$.]+)\.length)\s*;\s*(?:\1\s*\+\+|\+\+\s*\1|\1\s*\+=\s*1)\s*$/
 
-/** The index-loop sites in a blanked source. */
-const indexLoopSites = (src) => {
+/**
+ * The code inside each `${...}` of `text`, a stretch of unblanked source: the
+ * blanking spaces a template literal whole, interpolations and all.
+ */
+const interpolations = (text) => {
+  const out = []
+  for (const m of text.matchAll(/\$\{/g)) {
+    let depth = 1
+    let k = m.index + 2
+    while (k < text.length && depth > 0) {
+      depth += text[k] === "{" ? 1 : text[k] === "}" ? -1 : 0
+      k++
+    }
+    out.push(text.slice(m.index + 2, k - 1))
+  }
+  return out.join("\n")
+}
+
+/** The index-loop sites in a blanked source; `source` is the same text unblanked. */
+const indexLoopSites = (src, source) => {
   const found = []
   for (const loop of loops(src)) {
     const h = loop.head.match(INDEX_HEAD)
@@ -326,7 +344,9 @@ const indexLoopSites = (src) => {
     // U+E000, a private-use character no source text holds, marks each `xs[i]`.
     const written =
       /\uE000\s*(?:[-+*/%&|^]|<<|>>>?|\*\*)?=(?!=)|(?:\+\+|--)\s*\uE000|\uE000\s*(?:\+\+|--)/.test(rest)
-    const used = new RegExp(String.raw`(?<![\w$.])${i}(?![\w$])`).test(rest)
+    const index = new RegExp(String.raw`(?<![\w$.])${i}(?![\w$])`)
+    // An index read in a template literal (`${i}`) is a use the blanking hides.
+    const used = index.test(rest) || index.test(interpolations(source.slice(loop.from, loop.from + loop.body.length)))
     if (rest !== loop.body && !written && !used) {
       found.push({ line: lineOf(src, loop.at) })
     }
@@ -503,7 +523,7 @@ const scan = (source, file, families) => {
   const src = blank(source)
   return {
     nullish: nullishSites(src),
-    "index-loop": indexLoopSites(src),
+    "index-loop": indexLoopSites(src, source),
     "kind-consts": kindConstSites(src, file, families),
     "consecutive-loads": consecutiveLoadSites(src),
     "stem-prefix": file.startsWith("std/") ? stemPrefixSites(src, file) : [],
@@ -555,6 +575,7 @@ const planted = [
   /* 36 */ "const n6 = m !== undefined ? m : null // undefined to null: no `??` spelling",
   /* 37 */ "const n7 = p === null ? null : p.xs[0].name // a mid-chain element: `p?.xs[0].name ?? null`",
   /* 38 */ "const n8 = p || x !== null ? x : d // a disjunct: not nullish",
+  /* 39 */ "for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) } // the index in a template: kept",
 ].join("\n")
 const plantedWant = {
   nullish: [1, 2, 3, 35, 37],

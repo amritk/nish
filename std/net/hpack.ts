@@ -499,8 +499,7 @@ export class HpackHuffman {
     }
     // How many symbols each length has, counted in the unsigned `baseRank` rows, which 257 symbols cannot
     // wrap. Appendix B's lengths are 5 to 30, so every one lands in a row.
-    for (let sym: i32 = 0; sym < toI32(this.lengths.length); sym += 1) {
-      const len: i32 = this.lengths[sym]
+    for (const len of this.lengths) {
       if (len >= 0 && len < toI32(this.baseRank.length)) {
         this.baseRank[len] += 1
       }

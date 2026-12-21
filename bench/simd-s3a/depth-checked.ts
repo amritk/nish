@@ -20,8 +20,7 @@ const scan = (bytes: u8[]): i32 => {
   let depth: i32 = 0
   let inString = false
   let escaped = false
-  for (let i: i32 = 0; i < toI32(bytes.length); i++) {
-    const c = bytes[i]
+  for (const c of bytes) {
     if (inString) {
       if (escaped) {
         escaped = false

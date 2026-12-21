@@ -566,8 +566,8 @@ class ProtoParser {
     if (!this.expect(";", "after the option's value")) {
       return
     }
-    for (let i = 0; i < this.file.ignored.length; i++) {
-      if (this.file.ignored[i] === name) {
+    for (const item of this.file.ignored) {
+      if (item === name) {
         return
       }
     }
@@ -766,8 +766,8 @@ class ProtoParser {
 
   /** Whether a field of `msg` belongs to oneof `index`. */
   hasMember(msg: ProtoMessage, index: i32): boolean {
-    for (let i = 0; i < msg.fields.length; i++) {
-      if (msg.fields[i].oneof === index) {
+    for (const el of msg.fields) {
+      if (el.oneof === index) {
         return true
       }
     }
@@ -1045,8 +1045,8 @@ class ProtoParser {
     } else if (!this.expect(";", `after method ${name}`)) {
       return
     }
-    for (let i = 0; i < s.methods.length; i++) {
-      if (s.methods[i] === name) {
+    for (const x of s.methods) {
+      if (x === name) {
         this.refuse(`two methods named ${name} in service ${s.name}`, line)
         return
       }
@@ -1120,8 +1120,7 @@ const checkFile = (p: ProtoParser): void => {
   }
   // Every emitted top-level name, once.
   const names = new StringSet()
-  for (let d = 0; d < file.decls.length; d++) {
-    const decl = file.decls[d]
+  for (const decl of file.decls) {
     const isEnum = decl.isEnum
     const name = isEnum ? file.enums[decl.index].name : file.messages[decl.index].name
     const line = isEnum ? file.enums[decl.index].line : file.messages[decl.index].line
@@ -1134,8 +1133,7 @@ const checkFile = (p: ProtoParser): void => {
       return
     }
   }
-  for (let i = 0; i < file.services.length; i++) {
-    const svc = file.services[i]
+  for (const svc of file.services) {
     for (let k = 0; k < svc.methods.length; k++) {
       const constant = methodConstant(svc.name, svc.methods[k])
       if (isProtoReserved(constant)) {
@@ -1154,8 +1152,7 @@ const checkFile = (p: ProtoParser): void => {
       }
     }
   }
-  for (let i = 0; i < file.enums.length; i++) {
-    const e = file.enums[i]
+  for (const e of file.enums) {
     for (let k = 0; k < e.values.length; k++) {
       if (isProtoReserved(`${e.name}_${e.values[k]}`)) {
         p.refuse(
@@ -1173,8 +1170,7 @@ const checkFile = (p: ProtoParser): void => {
       }
     }
   }
-  for (let m = 0; m < file.messages.length; m++) {
-    const msg = file.messages[m]
+  for (const msg of file.messages) {
     const members = new StringSet()
     members.add("encode")
     members.add("decode")
@@ -1185,8 +1181,7 @@ const checkFile = (p: ProtoParser): void => {
       }
     }
     const numbers = new StringSet()
-    for (let f = 0; f < msg.fields.length; f++) {
-      const field = msg.fields[f]
+    for (const field of msg.fields) {
       if (isProtoKeyword(field.name) || !members.add(field.name)) {
         p.refuse(
           `field ${field.name} in message ${msg.name}, a name the class already has or may not use`,
@@ -1214,8 +1209,8 @@ const checkFile = (p: ProtoParser): void => {
           return
         }
       }
-      for (let r = 0; r < msg.reservedNames.length; r++) {
-        if (msg.reservedNames[r] === field.name) {
+      for (const reservedName of msg.reservedNames) {
+        if (reservedName === field.name) {
           p.refuse(`field ${field.name}, a name message ${msg.name} reserves`, field.line)
           return
         }

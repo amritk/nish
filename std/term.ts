@@ -1751,8 +1751,8 @@ export class KeyDecoder {
   private merged(bytes: u8[], count: i32): u8[] {
     const work: u8[] = []
     const pending: u8[] = this.pending
-    for (let k: i32 = 0; k < toI32(pending.length); k++) {
-      work.push(pending[k])
+    for (const x of pending) {
+      work.push(x)
     }
     for (let k: i32 = 0; k < count && k < toI32(bytes.length); k++) {
       work.push(bytes[k])
@@ -1867,8 +1867,7 @@ export class KeyState {
    */
   apply(events: TermEvent[], nowMs: f64): TermEvent[] {
     const out: TermEvent[] = this.releaseDue(nowMs, events)
-    for (let k: i32 = 0; k < toI32(events.length); k++) {
-      const e: TermEvent = events[k]
+    for (const e of events) {
       if (e.type === EVENT_FOCUS && !e.gained) {
         for (const h of this.held) {
           this.release(h, out)

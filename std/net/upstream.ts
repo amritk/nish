@@ -522,8 +522,8 @@ export class Upstream {
   openConnections(): i32 {
     // Counted unsigned: it is at most `connections.length`, so it cannot wrap.
     let n: u32 = 0
-    for (let k: i32 = 0; k < toI32(this.connections.length); k += 1) {
-      if (this.connections[k].fd >= 0) {
+    for (const connection of this.connections) {
+      if (connection.fd >= 0) {
         n += 1
       }
     }
@@ -538,15 +538,13 @@ export class Upstream {
       return
     }
     this.turn = this.h.turnAt
-    for (let k: i32 = 0; k < toI32(this.connections.length); k += 1) {
-      const c: UpstreamConnection = this.connections[k]
+    for (const c of this.connections) {
       if (c.fd >= 0 && this.h.fired(c.id)) {
         this.service(c)
       }
     }
     const now: i64 = monotonicNanos()
-    for (let k: i32 = 0; k < toI32(this.connections.length); k += 1) {
-      const c: UpstreamConnection = this.connections[k]
+    for (const c of this.connections) {
       const r: UpstreamResponse | null = this.slot(c.call)
       if (r !== null && r.deadline <= now) {
         this.finish(c, UPSTREAM_E_TIMEOUT)
@@ -594,8 +592,7 @@ export class Upstream {
    */
   private idle(): UpstreamConnection | null {
     let closed: UpstreamConnection | null = null
-    for (let k: i32 = 0; k < toI32(this.connections.length); k += 1) {
-      const c: UpstreamConnection = this.connections[k]
+    for (const c of this.connections) {
       if (c.state === UPSTREAM_C_IDLE && this.usable(c)) {
         return c
       }

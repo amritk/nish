@@ -280,8 +280,7 @@ class ProtoEmitter {
     for (let o = 0; o < msg.oneofs.length; o++) {
       seen.push(false)
     }
-    for (let i = 0; i < msg.fields.length; i++) {
-      const f = msg.fields[i]
+    for (const f of msg.fields) {
       if (f.oneof >= 0 && f.oneof < seen.length && !seen[f.oneof]) {
         seen[f.oneof] = true
         this.line(1, `/** The number of the ${msg.oneofs[f.oneof]} member set, or 0. */`)
@@ -293,8 +292,7 @@ class ProtoEmitter {
     if (maps.length > 0) {
       this.line(0, "")
       this.line(1, "constructor() {")
-      for (let i = 0; i < maps.length; i++) {
-        const f = maps[i]
+      for (const f of maps) {
         this.line(2, `this.${f.name} = new Map<${nishType(f.keyType, "")}, ${nishType(f.type, f.target)}>()`)
       }
       this.line(1, "}")
@@ -303,8 +301,7 @@ class ProtoEmitter {
     this.line(1, "/** Writes this message's fields onto `w`, in field-number order. */")
     this.line(1, "encode(w: ProtoWriter): void {")
     const order = byNumber(msg)
-    for (let i = 0; i < order.length; i++) {
-      const k = order[i]
+    for (const k of order) {
       if (k >= 0 && k < msg.fields.length) {
         this.emitEncode(msg, msg.fields[k])
       }
@@ -502,8 +499,7 @@ class ProtoEmitter {
     if (f.oneof < 0 || f.oneof >= msg.oneofs.length) {
       return
     }
-    for (let i = 0; i < msg.fields.length; i++) {
-      const other = msg.fields[i]
+    for (const other of msg.fields) {
       if (other.oneof === f.oneof && other !== f) {
         const reset = other.type === ProtoScalar.Message ? "null" : defaultOf(other.type)
         this.line(4, `this.${other.name} = ${reset}`)
@@ -545,8 +541,7 @@ const spanWalk = (keep: string): string =>
  */
 export const emitProto = (file: ProtoFile, source: string, digest: string, command: string): string => {
   const e = new ProtoEmitter(file)
-  for (let d = 0; d < file.decls.length; d++) {
-    const decl = file.decls[d]
+  for (const decl of file.decls) {
     if (decl.isEnum) {
       e.emitEnum(decl.index)
     } else if (decl.index < file.messages.length) {
@@ -581,8 +576,7 @@ export const emitProto = (file: ProtoFile, source: string, digest: string, comma
   }
   if (file.services.length > 0) {
     head.add("\n")
-    for (let i = 0; i < file.services.length; i++) {
-      const s = file.services[i]
+    for (const s of file.services) {
       const prefix = file.pkg.length > 0 ? `/${file.pkg}.${s.name}/` : `/${s.name}/`
       for (let k = 0; k < s.methods.length; k++) {
         head.add("export const ")

@@ -3400,8 +3400,8 @@ export const jsonResolveRef = <T>(
       pieces.push(ref.substring(start, n))
     }
     const name: string = pieces.join("")
-    for (let i: i32 = 0; i < toI32(seen.length); i++) {
-      if (seen[i] === name) {
+    for (const x of seen) {
+      if (x === name) {
         return Err(JSON_DECODE_REF_CYCLE)
       }
     }

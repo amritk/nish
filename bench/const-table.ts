@@ -27,15 +27,15 @@ const PASSES: i32 = 40
 const SIZE: i32 = 4194304
 
 const tableA = (buf: u8[], counts: i32[]): void => {
-  for (let i = 0; i < buf.length; i++) {
-    const k = toI32(CLASS[buf[i]]) & 3
+  for (const x of buf) {
+    const k = toI32(CLASS[x]) & 3
     counts[k] += 1
   }
 }
 
 const tableB = (buf: u8[], counts: i32[]): void => {
-  for (let i = 0; i < buf.length; i++) {
-    const k = toI32(CLASS[buf[i]]) & 3
+  for (const x of buf) {
+    const k = toI32(CLASS[x]) & 3
     counts[k] += 1
   }
 }
@@ -54,8 +54,8 @@ const classOf = (b: u8): i32 => {
 }
 
 const chain = (buf: u8[], counts: i32[]): void => {
-  for (let i = 0; i < buf.length; i++) {
-    const k = toI32(classOf(buf[i])) & 3
+  for (const x of buf) {
+    const k = toI32(classOf(x)) & 3
     counts[k] += 1
   }
 }

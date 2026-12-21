@@ -750,8 +750,7 @@ const x509DerTime = (der: u8[], e: X509DerElement): i64 => {
  */
 const x509DerOidContents = (subids: i32[]): u8[] => {
   const out: u8[] = []
-  for (let i: i32 = 0; i < toI32(subids.length); i++) {
-    const arc: i32 = subids[i]
+  for (const arc of subids) {
     let shift: i32 = 28
     while (shift > 0 && arc >> shift === 0) {
       shift = shift - 7
@@ -1127,8 +1126,8 @@ const x509DerTlv = (tag: i32, contents: u8[]): u8[] => {
     }
     out.push(toU8(n & 0xff))
   }
-  for (let k: i32 = 0; k < toI32(contents.length); k++) {
-    out.push(contents[k])
+  for (const content of contents) {
+    out.push(content)
   }
   return out
 }
@@ -1137,8 +1136,8 @@ const x509DerTlv = (tag: i32, contents: u8[]): u8[] => {
 const x509DerConcat = (parts: u8[][]): u8[] => {
   const out: u8[] = []
   for (const part of parts) {
-    for (let k: i32 = 0; k < toI32(part.length); k++) {
-      out.push(part[k])
+    for (const x of part) {
+      out.push(x)
     }
   }
   return out
@@ -1154,8 +1153,8 @@ const x509DerWrap = (tag: i32, parts: u8[][]): u8[] => x509DerTlv(tag, x509DerCo
  */
 const x509DerUnsignedInteger = (magnitude: u8[]): u8[] => {
   const contents: u8[] = []
-  for (let k: i32 = 0; k < toI32(magnitude.length); k++) {
-    const octet: i32 = toI32(magnitude[k])
+  for (const x of magnitude) {
+    const octet: i32 = toI32(x)
     // The first significant octet: a sign octet in front of it if its top bit is set.
     if (toI32(contents.length) === 0 && octet >= 0x80) {
       contents.push(0)
@@ -1173,8 +1172,8 @@ const x509DerUnsignedInteger = (magnitude: u8[]): u8[] => {
 /** A BIT STRING of whole `octets`: the unused-bits count 0, then the octets. */
 const x509DerBitString = (octets: u8[]): u8[] => {
   const contents: u8[] = [0]
-  for (let k: i32 = 0; k < toI32(octets.length); k++) {
-    contents.push(octets[k])
+  for (const octet of octets) {
+    contents.push(octet)
   }
   return x509DerTlv(X509_TAG_BIT_STRING, contents)
 }
@@ -1249,8 +1248,8 @@ const x509IsUtf8Name = (bytes: u8[]): boolean => {
   let need: i32 = 0
   let lo: i32 = 0x80
   let hi: i32 = 0xbf
-  for (let k: i32 = 0; k < toI32(bytes.length); k++) {
-    const b: i32 = toI32(bytes[k])
+  for (const x of bytes) {
+    const b: i32 = toI32(x)
     if (need > 0) {
       if (b < lo || b > hi) {
         return false
@@ -2029,8 +2028,8 @@ const x509ReadExtKeyUsage = (der: u8[], start: i32, end: i32, out: X509Certifica
 /** Whether `mask` is ones and then zeros, as an iPAddress constraint's mask must be (RFC 5280 §4.2.1.10). */
 const x509MaskContiguous = (mask: u8[]): boolean => {
   let zeroSeen: boolean = false
-  for (let k: i32 = 0; k < toI32(mask.length); k++) {
-    const octet: i32 = toI32(mask[k])
+  for (const x of mask) {
+    const octet: i32 = toI32(x)
     for (let b: i32 = 7; b >= 0; b--) {
       const one: boolean = ((octet >> b) & 1) === 1
       if (one && zeroSeen) {
@@ -2704,8 +2703,8 @@ export const x509MintSelfSigned = (
   const serialDer: u8[] = x509DerUnsignedInteger(serial)
   // Tag, length, and at most twenty content octets, of which at least one is not zero.
   let nonzero: i32 = 0
-  for (let k: i32 = 0; k < toI32(serial.length); k++) {
-    nonzero = nonzero | toI32(serial[k])
+  for (const x of serial) {
+    nonzero = nonzero | toI32(x)
   }
   if (nonzero === 0 || toI32(serialDer.length) - 2 > X509_MAX_SERIAL) {
     return null

@@ -180,16 +180,15 @@ const editDistance = (a: string, b: string, cols: Cell[]): i32 => {
       }
       cell.cur = toI32(d)
     }
-    for (let j: i32 = 0; j < toI32(cols.length); j++) {
-      const cell = cols[j]
+    for (const cell of cols) {
       cell.two = cell.up
       cell.up = cell.cur
     }
   }
   // The last column's newest row; with `b` empty, deleting all of `a`.
   let distance: i32 = toI32(a.length)
-  for (let j: i32 = 0; j < toI32(cols.length); j++) {
-    distance = cols[j].up
+  for (const col of cols) {
+    distance = col.up
   }
   return distance
 }
@@ -208,8 +207,7 @@ const closest = (typed: string, names: string[]): string => {
   let best: i32 = third > 2 ? third : 2
   let near = ""
   const cols: Cell[] = []
-  for (let i: i32 = 0; i < toI32(names.length); i++) {
-    const name = names[i]
+  for (const name of names) {
     const d = editDistance(typed, name, cols)
     if (d <= best && (near.length === 0 || d < best)) {
       best = d
@@ -791,8 +789,7 @@ export class Cli {
       return Err(`cli-args: ${call}: ${where} already has a flag of that name`)
     }
     if (owner === GLOBAL) {
-      for (let i: i32 = 0; i < toI32(this.flagList.length); i++) {
-        const f = this.flagList[i]
+      for (const f of this.flagList) {
         if (
           f.answersTo(s.long) ||
           (s.negated && f.answersTo(`no-${s.long}`)) ||
@@ -1188,8 +1185,7 @@ export class Cli {
   /** Every long flag `cmd` answers to, for a did-you-mean. */
   private longNames(cmd: i32): string[] {
     const names: string[] = []
-    for (let i: i32 = 0; i < toI32(this.flagList.length); i++) {
-      const f = this.flagList[i]
+    for (const f of this.flagList) {
       if (f.owner === cmd || f.owner === GLOBAL) {
         names.push(`--${f.long}`)
         if (f.negatable) {
@@ -1423,16 +1419,14 @@ export class Cli {
     }
     if (c.group) {
       shape.push("<command>")
-      for (let i: i32 = 0; i < toI32(this.cmds.length); i++) {
-        const child = this.cmds[i]
+      for (const child of this.cmds) {
         if (child.parent === c.handle) {
           const label = child.aliases.length > 0 ? `${child.name}, ${child.aliases}` : child.name
           rows.push(new HelpRow("Commands", label, "", child.description))
         }
       }
     }
-    for (let i: i32 = 0; i < toI32(c.args.length); i++) {
-      const a = c.args[i]
+    for (const a of c.args) {
       const dots = a.variadic ? "..." : ""
       const label = a.required ? `<${a.name}${dots}>` : `[${a.name}${dots}]`
       shape.push(label)
@@ -1470,8 +1464,7 @@ export class Cli {
     const said = c.handle !== ROOT && c.description.length > 0 ? `   ${style.dim(c.description)}` : ""
     menu.line(`${style.heading("usage:")} ${style.name(this.name)} ${style.flag(usage)}${said}`)
     let open = ""
-    for (let i: i32 = 0; i < toI32(rows.length); i++) {
-      const row = rows[i]
+    for (const row of rows) {
       if (row.section !== open) {
         open = row.section
         menu.section(open)
@@ -1681,8 +1674,7 @@ export class ParseResult {
   /** The first required flag of `owner` (a command, or `GLOBAL`) the arguments did not set, else null. */
   private firstMissing(owner: i32): CliFlag | null {
     const required = this.cli.requiredFlags
-    for (let i: i32 = 0; i < toI32(required.length); i++) {
-      const f = required[i]
+    for (const f of required) {
       if (f.owner === owner && this.lastValue(f.handle) === null) {
         return f
       }
@@ -1696,8 +1688,7 @@ export class ParseResult {
    */
   private lastValue(f: i32): string | null {
     let found: string | null = null
-    for (let i: i32 = 0; i < toI32(this.sets.length); i++) {
-      const s = this.sets[i]
+    for (const s of this.sets) {
       if (s.flag === f) {
         found = s.value
       }

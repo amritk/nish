@@ -345,8 +345,8 @@ export class GfxInput {
    */
   touchCount(): i32 {
     let n: i32 = 0
-    for (let i: i32 = 0; i < toI32(this.touches.length); i++) {
-      if (this.touches[i].down) {
+    for (const x of this.touches) {
+      if (x.down) {
         n++
       }
     }

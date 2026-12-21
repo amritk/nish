@@ -415,8 +415,8 @@ export const main = (): i32 => {
   }
   const names = TARGETS()
   const targets: u8[][] = []
-  for (let k: i32 = 0; k < toI32(names.length); k++) {
-    targets.push(httpFieldBytes(names[k]))
+  for (const name of names) {
+    targets.push(httpFieldBytes(name))
   }
   const method = httpFieldBytes("GET")
   const params: i32[] = [0, 0, 0, 0, 0, 0, 0, 0]

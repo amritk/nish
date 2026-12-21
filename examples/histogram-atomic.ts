@@ -180,8 +180,8 @@ const round = (mode: string, high: i32, first: i32): Result<u32[], string> => {
       }
     }
     using g = hist.lock()
-    for (let b: i32 = 0; b < toI32(g.value.bins.length); b++) {
-      out.push(g.value.bins[b])
+    for (const bin of g.value.bins) {
+      out.push(bin)
     }
   } else {
     // The checked twin of `new AtomicI32Array(BINS)`: a negative length is
@@ -242,9 +242,9 @@ export const main = (): i32 => {
       return 1
     }
     const bins: u32[] = made.value
-    for (let b: i32 = 0; b < toI32(bins.length); b++) {
-      total = total + bins[b]
-      checksum = (checksum * 31 + bins[b]) % 1000003
+    for (const bin of bins) {
+      total = total + bin
+      checksum = (checksum * 31 + bin) % 1000003
     }
   }
   console.log(`${ROUNDS} rounds of ${TASKS} shards of ${PER_TASK} values into ${BINS} bins`)

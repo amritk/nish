@@ -324,8 +324,8 @@ export const simHash = (): u64 => {
 /** `h` with every float of `xs` folded in, in order. */
 const foldAll = (h: u64, xs: Float64Array): u64 => {
   let out: u64 = h
-  for (let f = 0; f < toI32(xs.length); f++) {
-    out = fold(out, xs[f])
+  for (const x of xs) {
+    out = fold(out, x)
   }
   return out
 }

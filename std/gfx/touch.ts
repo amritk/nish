@@ -13,8 +13,7 @@ import { GfxInput, GfxTouch } from "nish/gfx/input"
 
 // The down touch with this id, or null.
 const gfxTouchById = (input: GfxInput, id: i32): GfxTouch | null => {
-  for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
-    const t = input.touches[i]
+  for (const t of input.touches) {
     if (t.down && t.id === id) {
       return t
     }
@@ -320,8 +319,7 @@ export class GfxDrag {
     this.longPressed = false
     let count: i32 = 0
     let first: GfxTouch | null = null
-    for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
-      const c = input.touches[i]
+    for (const c of input.touches) {
       if (c.down) {
         count++
         if (first === null) {

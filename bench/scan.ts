@@ -31,8 +31,7 @@ export const scanJson = (bytes: u8[]): i32 => {
   let depth = 0
   let inString = false
   let escaped = false
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i]
+  for (const b of bytes) {
     if (inString) {
       // An escape consumes exactly the next byte, whatever it is, so a `\"`
       // does not close the string and a `\\` does not escape the quote after it.
