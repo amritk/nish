@@ -153,7 +153,7 @@ export class UiNode {
 
   bindChecked(r: Ref<boolean>): UiNode {
     if (this.usable(r.rt, r.live())) {
-      this.ui.bools.effect(new BindBool(this, r), putChecked)
+      this.ui.bools.effect(new Bind<boolean>(this, r), putChecked)
     }
     return this
   }
@@ -168,7 +168,7 @@ export class UiNode {
 
   bindI32(r: Ref<i32>, f: PutI32): UiNode {
     if (this.usable(r.rt, r.live())) {
-      this.ui.ints.effect(new BindI32(this, r), f)
+      this.ui.ints.effect(new Bind<i32>(this, r), f)
     }
     return this
   }
@@ -193,38 +193,29 @@ export class UiNode {
   }
 }
 
-class BindI32 {
+class Bind<T> {
   node: UiNode
-  ref: Ref<i32>
-  constructor(node: UiNode, ref: Ref<i32>) {
+  ref: Ref<T>
+  constructor(node: UiNode, ref: Ref<T>) {
     this.node = node
     this.ref = ref
   }
 }
 
-class BindBool {
-  node: UiNode
-  ref: Ref<boolean>
-  constructor(node: UiNode, ref: Ref<boolean>) {
-    this.node = node
-    this.ref = ref
-  }
-}
-
-type PutI32 = (b: BindI32) => void
+type PutI32 = (b: Bind<i32>) => void
 
 // A binding calls the constant's setter, so the setter alone decides whether
 // the value changed and what a change marks.
-const putGap = (b: BindI32): void => {
+const putGap = (b: Bind<i32>): void => {
   b.node.gap(b.ref.get())
 }
-const putFontSize = (b: BindI32): void => {
+const putFontSize = (b: Bind<i32>): void => {
   b.node.fontSize(b.ref.get())
 }
-const putColor = (b: BindI32): void => {
+const putColor = (b: Bind<i32>): void => {
   b.node.color(b.ref.get())
 }
-const putChecked = (b: BindBool): void => {
+const putChecked = (b: Bind<boolean>): void => {
   b.node.checked(b.ref.get())
 }
 // A text computed has compared its bytes already: running at all means they changed.
@@ -239,8 +230,8 @@ const textChanged = (n: UiNode): void => {
 /** One tree's state: the library's own stores, and what the next frame redoes. */
 export class Ui {
   readonly rt: Rt
-  readonly ints: Store<BindI32>
-  readonly bools: Store<BindBool>
+  readonly ints: Store<Bind<i32>>
+  readonly bools: Store<Bind<boolean>>
   readonly texts: Store<UiNode>
   onRedraw: Redraw
   awake: boolean = false
@@ -254,8 +245,8 @@ export class Ui {
 
   constructor(rt: Rt) {
     this.rt = rt
-    this.ints = new Store<BindI32>(rt, rt.addStore(updateInts))
-    this.bools = new Store<BindBool>(rt, rt.addStore(updateBools))
+    this.ints = new Store<Bind<i32>>(rt, rt.addStore(updateInts))
+    this.bools = new Store<Bind<boolean>>(rt, rt.addStore(updateBools))
     this.texts = new Store<UiNode>(rt, rt.addStore(updateTexts))
     this.onRedraw = asleep
   }
@@ -363,7 +354,8 @@ export class Ui {
   }
 }
 
-// The library's own root slot: an app's bridges are for the app's stores.
+// The library's own root slot: an app's bridges are for the app's stores. A
+// bridge is a function of no context, so a process has one `Ui`.
 const UI = new Array<Ui | null>(1)
 
 const updateInts = (_rt: Rt, n: i32): boolean => {

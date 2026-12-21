@@ -11,6 +11,7 @@ import {
   Rt,
   SCOPE,
   SIGNAL,
+  setAt,
 } from './graph'
 import { TextBuf } from './text'
 
@@ -106,11 +107,7 @@ export class Signal<T> {
 }
 
 export const signal = <T>(rt: Rt, value: T): Signal<T> => {
-  let n = rt.reuse(SIGNAL, 0)
-  if (n === 0) {
-    n = rt.add(SIGNAL, 0, 0)
-  }
-  return new Signal<T>(new Ref<T>(rt, n, value))
+  return new Signal<T>(new Ref<T>(rt, rt.node(SIGNAL, 0, 0), value))
 }
 
 /** An editable text: one buffer, changed in place, with one node for its readers. */
@@ -201,10 +198,7 @@ export class Scope {
   entered: boolean = false
 
   constructor(rt: Rt) {
-    let n = rt.reuse(SCOPE, 0)
-    if (n === 0) {
-      n = rt.add(SCOPE, 0, 0)
-    }
+    const n = rt.node(SCOPE, 0, 0)
     this.rt = rt
     this.node = n
     this.gen = rt.genOf(n)
@@ -222,12 +216,17 @@ export class Scope {
     return true
   }
 
+  /**
+   * `false` when the scope is not entered, or was disposed: `dispose` has left it already.
+   * When the owner outside was disposed meanwhile, what is made next has no owner.
+   */
   leave(): boolean {
     const rt = this.rt
-    if (!this.entered) {
+    const was = this.entered
+    this.entered = false
+    if (!was || !rt.live(this.node, this.gen)) {
       return false
     }
-    this.entered = false
     rt.current = rt.genOf(this.outer) === this.outerGen ? this.outer : 0
     return true
   }
@@ -244,15 +243,9 @@ class Cells<C, T> {
   refs: Ref<T>[] = []
 
   put(i: i32, c: C, f: Derive<C, T>, r: Ref<T>): void {
-    if (i >= 0 && i < this.ctx.length && i < this.fns.length && i < this.refs.length) {
-      this.ctx[i] = c
-      this.fns[i] = f
-      this.refs[i] = r
-    } else {
-      this.ctx.push(c)
-      this.fns.push(f)
-      this.refs.push(r)
-    }
+    setAt(this.ctx, i, c)
+    setAt(this.fns, i, f)
+    setAt(this.refs, i, r)
   }
 
   update(i: i32): boolean {
@@ -291,8 +284,7 @@ export class Store<C> {
   }
 
   node(kind: i32, slot: i32): i32 {
-    const n = this.rt.reuse(kind, this.id)
-    return n !== 0 ? n : this.rt.add(kind, this.id, slot)
+    return this.rt.node(kind, this.id, slot)
   }
 
   computedI32(c: C, f: Derive<C, i32>): Ref<i32> {
@@ -327,15 +319,9 @@ export class Store<C> {
     const i = this.rt.slotOf(n)
     const r = new Ref<TextBuf>(this.rt, n, this.spareText(n, i))
     if (n !== 0) {
-      if (i >= 0 && i < this.textCtx.length && i < this.textFns.length && i < this.textRefs.length) {
-        this.textCtx[i] = c
-        this.textFns[i] = f
-        this.textRefs[i] = r
-      } else {
-        this.textCtx.push(c)
-        this.textFns.push(f)
-        this.textRefs.push(r)
-      }
+      setAt(this.textCtx, i, c)
+      setAt(this.textFns, i, f)
+      setAt(this.textRefs, i, r)
     }
     return r
   }
@@ -353,13 +339,8 @@ export class Store<C> {
     const n = this.node(kind, this.actCtx.length)
     const i = this.rt.slotOf(n)
     if (n !== 0) {
-      if (i >= 0 && i < this.actCtx.length && i < this.actFns.length) {
-        this.actCtx[i] = c
-        this.actFns[i] = f
-      } else {
-        this.actCtx.push(c)
-        this.actFns.push(f)
-      }
+      setAt(this.actCtx, i, c)
+      setAt(this.actFns, i, f)
     }
     return n
   }

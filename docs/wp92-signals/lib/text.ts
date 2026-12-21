@@ -147,13 +147,13 @@ export class TextBuf {
     return !this.same
   }
 
-  /** The bytes as a new string: the one method here that allocates one. */
+  /** The bytes as a new string: the one method here that makes strings. */
   toStr(): string {
-    let s = ''
+    const parts: string[] = []
     for (let i = 0; i < this.length && i < this.bytes.length; i = i + 1) {
-      s = s + String.fromCharCode(toI32(this.bytes[i]))
+      parts.push(String.fromCharCode(toI32(this.bytes[i])))
     }
-    return s
+    return parts.join('')
   }
 
   /** Gives the bytes to a new buffer and leaves this one empty. */

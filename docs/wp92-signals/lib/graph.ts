@@ -38,6 +38,7 @@ const at = (a: i32[], i: i32): i32 => {
   return a[i]
 }
 
+// Slot 0 is the null node, which takes no write.
 const put = (a: i32[], i: i32, v: i32): void => {
   if (i > 0 && i < a.length) {
     a[i] = v
@@ -49,7 +50,7 @@ const up = (n: i32): i32 => (n < MAX ? n + 1 : n)
 const down = (n: i32): i32 => (n > 0 ? n - 1 : 0)
 
 // Writes past the end append, so a list that empties keeps its capacity.
-const setAt = (a: i32[], i: i32, v: i32): void => {
+export const setAt = <T>(a: T[], i: i32, v: T): void => {
   if (i >= 0 && i < a.length) {
     a[i] = v
   } else {
@@ -116,24 +117,22 @@ export class Rt {
   walkTop: i32 = 0
   dropped: i32[] = []
   droppedLength: i32 = 0
-  dropping: boolean = false
 
   active: i32 = 0
   current: i32 = 0
   batchDepth: i32 = 0
   runDepth: i32 = 0
   run: u32 = 0
+  // Together, so the two share one padded word.
+  dropping: boolean = false
   closed: boolean = false
+  // The owner each running effect goes back to, one entry per `runDepth`.
+  resume: i32[] = []
 
   constructor() {
     this.addColumns(0, 0, 0)
-    this.linkDep.push(0)
-    this.linkSub.push(0)
-    this.prevDep.push(0)
-    this.nextDep.push(0)
-    this.prevSub.push(0)
-    this.nextSub.push(0)
-    this.linkRun.push(toU32(0))
+    // Link 0 is the null link, as node 0 is the null node.
+    this.takeLink()
     this.addStore(never)
   }
 
@@ -162,9 +161,10 @@ export class Rt {
     return this.updaters.length - 1
   }
 
+  /** Where a store keeps its free nodes of this kind, or -1 for a store nobody registered. */
   freeListOf(kind: i32, store: i32): i32 {
-    if (store < 0 || store > 100000000 || kind < 0 || kind > 7) {
-      return 0
+    if (store < 0 || store >= this.updaters.length || store > 100000000 || kind < 0 || kind > 7) {
+      return -1
     }
     return store * 8 + kind
   }
@@ -185,15 +185,21 @@ export class Rt {
     return n
   }
 
-  /** A new node bound to `slot` of `store`, or 0 when the graph may not change now. */
+  /** A new node bound to `slot` of `store`. 0 when the graph may not change now, or has no such store. */
   add(kind: i32, store: i32, slot: i32): i32 {
-    if (!this.canChange() || this.flags.length >= MAX) {
+    if (!this.canChange() || this.flags.length >= MAX || this.freeListOf(kind, store) < 0) {
       return 0
     }
     const n = this.flags.length
     this.addColumns(kind, store, slot)
     this.adopt(n)
     return n
+  }
+
+  /** A node of this store and kind: a freed one, whose slot it keeps, else a new one bound to `slot`. */
+  node(kind: i32, store: i32, slot: i32): i32 {
+    const n = this.reuse(kind, store)
+    return n !== 0 ? n : this.add(kind, store, slot)
   }
 
   /** Where in its store node `n` keeps its context, function and value. */
@@ -523,6 +529,7 @@ export class Rt {
     this.active = n
     this.run = this.run + 1
     const changed = this.callStore(n)
+    // No check that `outer` is alive: a computed may not dispose anything.
     this.active = outer
     put(this.flags, n, at(this.flags, n) & ~CHECK)
     this.purge(n)
@@ -537,19 +544,19 @@ export class Rt {
     const gen = at(this.gen, n)
     const outer = this.active
     const outerGen = at(this.gen, outer)
-    const owner = this.current
-    const ownerGen = at(this.gen, owner)
+    const depth = this.runDepth
+    setAt(this.resume, depth, this.current)
     this.disposeOwned(n)
     put(this.depsTail, n, 0)
     put(this.flags, n, WATCHING | CHECK)
     this.active = n
     this.current = n
     this.run = this.run + 1
-    this.runDepth = up(this.runDepth)
+    this.runDepth = up(depth)
     this.callStore(n)
-    this.runDepth = down(this.runDepth)
-    this.active = at(this.gen, outer) === outerGen ? outer : 0
-    this.current = at(this.gen, owner) === ownerGen ? owner : 0
+    this.runDepth = depth
+    this.resumeReader(outer, outerGen)
+    this.current = at(this.resume, depth)
     // An effect may dispose itself, and its slot may already hold another node.
     if (at(this.gen, n) === gen) {
       put(this.flags, n, at(this.flags, n) & ~CHECK)
@@ -564,8 +571,13 @@ export class Rt {
     this.active = 0
     this.begin()
     this.callStore(n)
-    this.active = at(this.gen, outer) === outerGen ? outer : 0
+    this.resumeReader(outer, outerGen)
     this.end()
+  }
+
+  /** Goes back to recording for `outer`, or for nothing when what just ran disposed it. */
+  resumeReader(outer: i32, gen: i32): void {
+    this.active = at(this.gen, outer) === gen ? outer : 0
   }
 
   flush(): void {
@@ -613,7 +625,7 @@ export class Rt {
 
   settle(n: i32): void {
     const flags = at(this.flags, n)
-    if (at(this.kind, n) < COMPUTED_I32 || (flags & (DIRTY | PENDING)) === 0 || (flags & CHECK) !== 0) {
+    if ((flags & (DIRTY | PENDING)) === 0 || (flags & CHECK) !== 0) {
       return
     }
     if ((flags & DIRTY) !== 0 || this.checkDirty(at(this.deps, n), n)) {
@@ -697,8 +709,16 @@ export class Rt {
     if (this.active === n) {
       this.active = 0
     }
+    // What is made next, here or once an outer effect goes on, goes to the
+    // owner, which disposing it would free too.
+    const owner = at(this.owner, n)
     if (this.current === n) {
-      this.current = 0
+      this.current = owner
+    }
+    for (let d = 0; d < this.runDepth && d < this.resume.length; d = d + 1) {
+      if (this.resume[d] === n) {
+        this.resume[d] = owner
+      }
     }
     const gen = at(this.gen, n)
     if (gen < 2147483647) {

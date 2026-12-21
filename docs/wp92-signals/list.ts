@@ -65,7 +65,12 @@ const place = (l: VirtualList): void => {
   if (h <= 0 || n <= 0) {
     return
   }
-  const first = toI32(top / toF64(h))
+  // Clamped, so a scroll past either end still places every row.
+  const above = top / toF64(h)
+  let first = above > 0 ? 1000000000 : 0
+  if (above > 0 && above < 1000000000) {
+    first = toI32(above)
+  }
   if (first < 0 || first > 1000000000) {
     return
   }
@@ -126,12 +131,12 @@ const buildRow = (r: Row): UiNode => {
   return a === null ? label : label.bindText(a.rows.computedStr(r, title))
 }
 
-// What the reader sees, top to bottom.
+// What the reader sees, top to bottom, with a row that is partly cut.
 const visible = (l: VirtualList): string => {
   let s = ''
-  for (let y = 0; y < l.view.heightPx; y++) {
+  for (let y = 1 - toF64(l.rowHeight); y < toF64(l.view.heightPx); y = y + 1) {
     for (const n of l.nodes) {
-      if (n.y === toF64(y)) {
+      if (n.y === y) {
         s = `${s}${n.shown()} `
       }
     }
@@ -156,16 +161,25 @@ export const main = (): void => {
   l.scroll.set(5)
   ui.frame()
   expect('a scroll inside a row measures nothing', ui.measured === 0 && ui.painted === 1)
+  expect('and shows a cut row at each end', visible(l) === 'zero one two three ')
 
   l.scroll.set(40)
   ui.frame()
   expect('two rows further, two rows are re-pointed', ui.measured === 2)
   expect('and the right items show', visible(l) === 'two three four ')
 
+  l.scroll.set(-25)
+  ui.frame()
+  expect('a scroll above the top leaves a gap there', visible(l) === 'zero one ')
+
   l.scroll.set(120)
   a.count.set(7)
   ui.frame()
   expect('a row past the end is empty', visible(l) === 'six   ')
+
+  l.scroll.set(1000000000000)
+  ui.frame()
+  expect('nor does a scroll far past it show one', visible(l) === '')
   expect('no scroll made a graph node', rt.flags.length === nodes)
 
   expect('disposing the scope takes the list with it', scope.dispose() && !l.scroll.ref.live())

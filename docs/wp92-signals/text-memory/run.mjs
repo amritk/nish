@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { medianOf } from '../../../bench/par-reading.mjs'
 
 export const OPTIONS = [
   { name: 'kept', flags: [] },
@@ -26,12 +27,6 @@ export const run = (cmd, args) => {
     throw new Error(`${cmd} ${args.join(' ')} exited ${r.status}: ${r.stdout}${r.stderr}`)
   }
   return r
-}
-
-export const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b)
-  const m = s.length >> 1
-  return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
 export const arg = (name, fallback) => {
@@ -72,10 +67,10 @@ const main = () => {
     console.log('| --- | --- | --- | --- | --- |')
     for (const s of sides) {
       console.log(
-        `| ${s.name} | ${median(s.small)} KiB | ${median(s.large)} KiB | ${median(s.ms).toFixed(0)} | ${Math.min(...s.ms).toFixed(0)}-${Math.max(...s.ms).toFixed(0)} |`
+        `| ${s.name} | ${medianOf(s.small)} KiB | ${medianOf(s.large)} KiB | ${medianOf(s.ms).toFixed(0)} | ${Math.min(...s.ms).toFixed(0)}-${Math.max(...s.ms).toFixed(0)} |`
       )
     }
-    const [a, b] = [median(sides[0].ms), median(sides[sides.length - 1].ms)]
+    const [a, b] = [medianOf(sides[0].ms), medianOf(sides[sides.length - 1].ms)]
     console.log(`A-vs-A band: ${((Math.abs(a - b) / Math.min(a, b)) * 100).toFixed(1)}%`)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })

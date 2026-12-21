@@ -66644,15 +66644,16 @@ if (!only || "wp92-signals".includes(only)) {
   const { refusals } = await import("../docs/wp92-signals/refused.mjs")
   const { OPTIONS } = await import("../docs/wp92-signals/text-memory/run.mjs")
   const { MODES } = await import("../docs/wp92-signals/read-cost/run.mjs")
+  // Each with how many lines it prints, so a sketch that returns early fails.
   const sketches = [
-    import.meta.resolve("../docs/wp92-signals/bindings.ts"),
-    import.meta.resolve("../docs/wp92-signals/graph.ts"),
-    import.meta.resolve("../docs/wp92-signals/hud.ts"),
-    import.meta.resolve("../docs/wp92-signals/input.ts"),
-    import.meta.resolve("../docs/wp92-signals/list.ts"),
-    import.meta.resolve("../docs/wp92-signals/theme.ts"),
-    import.meta.resolve("../docs/wp92-signals/todo.ts"),
-  ].map((url) => ({ file: fileURLToPath(url), flags: [], prints: "ok  " }))
+    [import.meta.resolve("../docs/wp92-signals/bindings.ts"), 12],
+    [import.meta.resolve("../docs/wp92-signals/graph.ts"), 56],
+    [import.meta.resolve("../docs/wp92-signals/hud.ts"), 4],
+    [import.meta.resolve("../docs/wp92-signals/input.ts"), 8],
+    [import.meta.resolve("../docs/wp92-signals/list.ts"), 11],
+    [import.meta.resolve("../docs/wp92-signals/theme.ts"), 5],
+    [import.meta.resolve("../docs/wp92-signals/todo.ts"), 5],
+  ].map(([url, lines]) => ({ file: fileURLToPath(url), flags: [], prints: "ok  ", lines }))
   const memory = [
     import.meta.resolve("../docs/wp92-signals/text-memory/kept.ts"),
     import.meta.resolve("../docs/wp92-signals/text-memory/arena.ts"),
@@ -66683,7 +66684,7 @@ if (!only || "wp92-signals".includes(only)) {
   )
   const dir = path.join(buildDir, "wp92-signals")
   fs.mkdirSync(dir, { recursive: true })
-  for (const { file, flags, prints } of programs) {
+  for (const { file, flags, prints, lines } of programs) {
     const name = path.relative(at, file)
     const exe = path.join(dir, path.basename(file, ".ts"))
     const built = spawnNish([file, "-o", `${exe}-ll/`, "--link", exe, ...flags], {
@@ -66694,7 +66695,10 @@ if (!only || "wp92-signals".includes(only)) {
     const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : built
     check(
       `wp92-signals: ${name} links${flags.length > 0 ? ` with ${flags.join(" ")}` : ""}, exits 0 and finds nothing wrong`,
-      ran.status === 0 && ran.stdout.includes(prints) && !ran.stdout.includes("FAIL"),
+      ran.status === 0 &&
+        ran.stdout.includes(prints) &&
+        !ran.stdout.includes("FAIL") &&
+        (lines === undefined || ran.stdout.split(prints).length - 1 === lines),
       shown(ran)
     )
   }

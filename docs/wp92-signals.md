@@ -112,6 +112,14 @@ function that reads the next. S2 states the depth it tests.
   (`graph.ts`: "the outer one runs first and replaces the inner").
 - A `Scope` between the two breaks that rule, as it does upstream: a scope is
   not an effect, so the walk from the inner one stops at it.
+- An effect does not run again for a write made while it runs, even when a
+  nested effect makes the write after the outer one read the signal. The outer
+  one keeps the old value until the next change (`graph.ts`: "a write an
+  effect’s own child makes does not run it again"). Upstream does the same.
+- An effect may dispose the one it interrupts, as its child or because a write
+  reached it. The interrupted run finishes, and what it makes from then on goes
+  to its owner, so it is freed with that owner (`graph.ts`: "and what that makes
+  next still goes with its owner").
 - `rt.begin()` and `rt.end()` bracket a batch and nest. The flush runs at the
   last `end`. A handler is a batch of its own, so its two writes run an effect
   once.
@@ -225,13 +233,18 @@ writes one bridge per context type, not one per node. The bridge gets the
 passes no store-private number through user code. std/ui's own stores have their
 bridges inside the library.
 
+A bridge takes no context, so it finds its store through a root slot, and one
+slot means one app and one `Ui` in a process. A second `Ui` would take the slot
+from the first. A process with two needs a slot per instance and a way for the
+bridge to choose, which this design does not have.
+
 The root slot is an array of one because a module constant cannot be an object
 (NL2026) and an array with a computed length can.
 
 ### Refused spellings
 
 `node docs/wp92-signals/refused.mjs` compiles each of these and compares the
-code. All 13 match on nish 0.74.0 and on `build/nish`.
+code. All 14 match on nish 0.74.0 and on `build/nish`.
 
 | spelling | code | what the compiler says |
 | --- | --- | --- |
@@ -355,7 +368,10 @@ mistake is a compile error or an answer:
 | `setCtx` with another runtime's handle | `false` | `graph.ts`: "a store refuses another runtime’s handle" |
 | reading another runtime's `Ref` in a computation | the right value, but not recorded | `graph.ts`: "a foreign read is right, and is not tracked" |
 | binding a dead or foreign `Ref` to a widget | the chain goes on, no node is made, and `UiNode.usable` answers `UiError.DeadRef` | `bindings.ts`: "nor is a disposed one, and the chain goes on" |
-| a store id that is not the app's | the bridge answers `false` and the node keeps its value | not checked |
+| a store id `addStore` never gave out | the creator answers a dead handle | `graph.ts`: "a store the runtime does not know makes a dead handle" |
+| leaving a scope that was disposed while entered | `false`, and the current owner stays | `graph.ts`: "and leaving it then answers false" |
+| leaving a scope whose outer owner was disposed | `true`, and what is made next has no owner | `graph.ts`: "leaving into a disposed owner leaves no owner" |
+| another store's id | the bridge answers `false` and the node keeps its value | not checked |
 
 A creator called inside a computed, or after `close`, answers a handle that is
 already dead, so what uses it gets the answers above.
@@ -368,20 +384,20 @@ match. A slot whose generation is spent (2147483646) is not reused: it is
 leaked rather than allowed to match an old handle. No check reaches that many
 frees.
 
-The check costs about 1 ns on a read. `node
+The check costs about 1.0 ns on a read. `node
 docs/wp92-signals/read-cost/run.mjs`, nish 0.74.0, Intel(R) Xeon(R) Processor @
 2.30GHz, 7 interleaved rounds of 1,000,000,000 reads over 1,000 `Ref<i32>`,
-A-vs-A band 5.4%:
+A-vs-A band 0.9%:
 
 | read | median ns | spread ns |
 | --- | --- | --- |
-| the field | 0.269 | 0.265-0.304 |
-| the generation check, then the field | 1.259 | 1.240-1.365 |
-| `get()`, nothing recording | 2.409 | 2.354-4.143 |
-| the field again (A-vs-A) | 0.284 | 0.267-0.354 |
+| the field | 0.269 | 0.267-0.282 |
+| the generation check, then the field | 1.261 | 1.237-1.318 |
+| `get()`, nothing recording | 2.487 | 2.382-3.232 |
+| the field again (A-vs-A) | 0.271 | 0.267-0.286 |
 
 `get()` is the check, a look at whether the node is due a refresh, a look at
-whether something is recording, and the load. It is 2.1 ns more than a bare
+whether something is recording, and the load. It is 2.2 ns more than a bare
 field, once per read per frame at most, so S2 keeps one checked `get` and adds
 no unchecked variant.
 
@@ -446,12 +462,12 @@ is faster in this table, but it cannot be used for a real derivation:
   is an allocation stored into outer memory, refused as NL2424, and inside a
   region it is NL2615. Both programs are in `refused.mjs`.
 - Text cannot leave a region (NL2611 lets `enter` answer only a number, a
-  boolean, an enum or a region), and a program that uses `nish:region` needs
+  boolean, an enum or a region; `refused.mjs` has it), and a program that uses `nish:region` needs
   `--allow-panics`.
 
 So a `Derive<C, string>` computed cannot be both tracked and flat, and
 `computedStr` takes `Write<C>`. The cost is 1.29 times the time of keeping each
-string, about 50 ns an update. The app still writes a top-level function over
+string, about 11 ns more an update. The app still writes a top-level function over
 its context; only `return` becomes `out.str(...)`.
 
 `TextBuf` ([`lib/text.ts`](wp92-signals/lib/text.ts)) is a growable byte buffer

@@ -7,7 +7,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { arg, median, root, run } from '../text-memory/run.mjs'
+import { medianOf } from '../../../bench/par-reading.mjs'
+import { arg, root, run } from '../text-memory/run.mjs'
 
 /** `read.ts`'s modes. Each reads the same values, so each prints the same sum. */
 export const MODES = [
@@ -37,9 +38,9 @@ const main = () => {
     console.log('| read | median ns | spread ns |')
     console.log('| --- | --- | --- |')
     for (const s of sides) {
-      console.log(`| ${s.name} | ${median(s.ns).toFixed(3)} | ${Math.min(...s.ns).toFixed(3)}-${Math.max(...s.ns).toFixed(3)} |`)
+      console.log(`| ${s.name} | ${medianOf(s.ns).toFixed(3)} | ${Math.min(...s.ns).toFixed(3)}-${Math.max(...s.ns).toFixed(3)} |`)
     }
-    const [a, b] = [median(sides[0].ns), median(sides[3].ns)]
+    const [a, b] = [medianOf(sides[0].ns), medianOf(sides[3].ns)]
     console.log(`A-vs-A band: ${((Math.abs(a - b) / Math.min(a, b)) * 100).toFixed(1)}%`)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })

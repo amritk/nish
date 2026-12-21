@@ -18,6 +18,7 @@ class Cx {
   store: Store<Cx> | null = null
   inner: Effect | null = null
   hook: Handler | null = null
+  made: Signal<i32> | null = null
   runs: i32 = 0
   innerRuns: i32 = 0
   seen: i32 = 0
@@ -101,6 +102,54 @@ const sum = (c: Cx): void => {
   c.seen = plus(c.a.get(), c.b.get())
 }
 
+// Disposes its own effect, then makes a node.
+const quits = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  const e = c.inner
+  if (c.a.get() === 2 && e !== null) {
+    c.wrote = e.dispose()
+    c.made = signal(c.rt, 5)
+  }
+}
+
+// Disposes the effect that is running around this one.
+const quitsOuter = (c: Cx): void => {
+  const e = c.inner
+  if (c.b.get() === 20 && e !== null) {
+    c.wrote = e.dispose()
+  }
+}
+
+// Ends inside the effect it makes, then makes a signal.
+const endedByNested = (c: Cx): void => {
+  const s = c.store
+  if (c.a.get() === 2 && s !== null) {
+    s.effect(c, quitsOuter)
+    c.made = signal(c.rt, 5)
+  }
+}
+
+// Ends inside an effect its write runs, which it does not own, then makes a signal.
+const endedByWrite = (c: Cx): void => {
+  if (c.a.get() === 2) {
+    c.b.set(20)
+    c.made = signal(c.rt, 5)
+  }
+}
+
+// Reads `a`, then makes the inner effect that writes it.
+const readsThenNests = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  c.seen = c.a.get()
+  const s = c.store
+  if (s !== null) {
+    s.effect(c, writesA)
+  }
+}
+const writesA = (c: Cx): void => {
+  c.a.set(c.b.get())
+}
+
 const cutOff = (rt: Rt, s: Store<Cx>): void => {
   const c = new Cx(rt)
   c.chain = s.computedI32(c, parity)
@@ -180,6 +229,17 @@ const batches = (rt: Rt, s: Store<Cx>): void => {
   expect('a disposed handler answers false', !h.fire() && c.runs === 2)
 }
 
+const directReads = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  s.effect(c, sum)
+  expect('an unchanged write runs no direct reader', c.a.set(1) && c.runs === 1)
+  rt.begin()
+  c.a.set(2)
+  c.a.set(1)
+  rt.end()
+  expect('one taken back inside a batch still does', c.runs === 2 && c.seen === 11)
+}
+
 const handlerReads = (rt: Rt, s: Store<Cx>): void => {
   const c = new Cx(rt)
   c.hook = s.handler(c, readB)
@@ -201,6 +261,16 @@ const nested = (rt: Rt, s: Store<Cx>): void => {
   rt.end()
   expect('the outer one runs first and replaces the inner', c.runs === 2 && c.innerRuns === 3)
   expect('which disposed the old inner effect', old !== null && !old.dispose())
+}
+
+const writtenWhileRunning = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.store = s
+  const e = s.effect(c, readsThenNests)
+  expect('a write an effect’s own child makes does not run it again', c.runs === 1 && c.seen === 1 && c.a.get() === 10)
+  c.a.set(5)
+  expect('and the next change does', c.runs === 2 && c.seen === 5 && c.a.get() === 10)
+  e.dispose()
 }
 
 const inComputed = (rt: Rt, s: Store<Cx>): void => {
@@ -257,6 +327,64 @@ const foreign = (rt: Rt, s: Store<Cx>): void => {
   expect('while the other runtime goes on', c.a.set(3))
 }
 
+const scopes = (rt: Rt, s: Store<Cx>): void => {
+  const first = new Scope(rt)
+  first.enter()
+  expect('an entered scope can be disposed', first.dispose())
+  const second = new Scope(rt)
+  second.enter()
+  expect('its node is reused by the next', second.node === first.node)
+  expect('and leaving it then answers false', !first.leave())
+  const c = new Cx(rt)
+  expect('without leaving the next one', second.leave() && second.dispose() && !c.a.ref.live())
+
+  const outside = new Scope(rt)
+  const within = new Scope(rt)
+  outside.enter()
+  within.enter()
+  outside.dispose()
+  expect('leaving into a disposed owner leaves no owner', within.leave() && rt.current === 0)
+  within.dispose()
+
+  const around = new Scope(rt)
+  around.enter()
+  const d = new Cx(rt)
+  d.inner = s.effect(d, quits)
+  around.leave()
+  d.a.set(2)
+  const made = d.made
+  expect('an effect may dispose itself', d.wrote && d.runs === 2)
+  expect('what it makes after that is its owner’s', made !== null && made.ref.live())
+  expect('and goes with it', around.dispose() && made !== null && !made.ref.live())
+}
+
+// Ends an effect inside another one's run, and asks where its next node goes.
+const endedInside = (rt: Rt, s: Store<Cx>, how: string, nested: boolean): void => {
+  const c = new Cx(rt)
+  c.store = s
+  if (nested) {
+    c.b.set(20)
+  } else {
+    s.effect(c, quitsOuter)
+  }
+  const around = new Scope(rt)
+  around.enter()
+  c.inner = s.effect(c, nested ? endedByNested : endedByWrite)
+  around.leave()
+  c.a.set(2)
+  const made = c.made
+  expect(`${how} may dispose the one it interrupts`, c.wrote && made !== null && made.ref.live())
+  expect('and what that makes next still goes with its owner', around.dispose() && made !== null && !made.ref.live())
+}
+
+const unregistered = (rt: Rt): void => {
+  const c = new Cx(rt)
+  c.b.dispose()
+  const none = new Store<Cx>(rt, -1)
+  expect('a store the runtime does not know makes a dead handle', !none.computedI32(c, branch).live())
+  expect('and one past the last does too', !new Store<Cx>(rt, 1000).computedI32(c, branch).live())
+}
+
 const recycled = (rt: Rt, s: Store<Cx>): void => {
   const nodes = rt.flags.length
   let links = 0
@@ -288,11 +416,17 @@ export const main = (): void => {
   nestedWalk(rt, s)
   walkInWalk(rt, s)
   batches(rt, s)
+  directReads(rt, s)
   handlerReads(rt, s)
   nested(rt, s)
+  writtenWhileRunning(rt, s)
   inComputed(rt, s)
   stale(rt, s)
   repointed(rt, s)
   foreign(rt, s)
+  scopes(rt, s)
+  endedInside(rt, s, 'a nested effect', true)
+  endedInside(rt, s, 'an effect run by a write', false)
+  unregistered(rt)
   recycled(rt, s)
 }

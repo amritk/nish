@@ -209,6 +209,23 @@ export const main = (): i32 => {
 `,
   },
   {
+    name: 'a string out of a region',
+    code: 'NL2611',
+    source: `import { enter, free, region, Region } from 'nish:region'
+class Row {
+  id: i32 = 7
+}
+const make = (): Row => new Row()
+const label = (r: Row): string => \`row \${r.id}\`
+export const main = (): i32 => {
+  const r = region(make)
+  const text = enter(r, label)
+  free(r)
+  return text.length
+}
+`,
+  },
+  {
     name: 'a derivation that links, inside a region',
     code: 'NL2615',
     source: `import { enter, free, regionWith, Region } from 'nish:region'
