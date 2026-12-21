@@ -9311,7 +9311,7 @@ struct Order (class) size=176 align=8 exported
   field total: u64 index=3 offset=16 initialized
   field rate: f64 index=4 offset=24 initialized
   field step: f64 index=5 offset=32 initialized
-  field price: JsonNumber index=6 offset=40 initialized
+  field price: JsonNumber index=6 offset=40
   field id: string index=7 offset=48 initialized
   field mail: string index=8 offset=56 initialized
   field when: string index=9 offset=64 initialized
@@ -9328,6 +9328,14 @@ struct Order (class) size=176 align=8 exported
   field totals: u64[] index=20 offset=152 initialized
   field flags: boolean[] index=21 offset=160 initialized
   field meta: Map<string, i32> | null index=22 offset=168 initialized
+  constructor -> @Order.constructor
+function Order.constructor(this: Order): void -> @Order.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: this
+  calls: nish.JsonNumber.constructor nish_alloc_struct
+  pointer this: size=176 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +0:23 new JsonNumber -> @nish.JsonNumber.constructor
 function bytes(s: string): u8[] -> @bytes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -9339,7 +9347,7 @@ function failing(): string[] -> @failing
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: bytes failing nish.JsonDecoder.constructor nish.JsonLimits.constructor nish.JsonNumber.constructor nish.jsonDecode$$Order nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_i64
+  calls: Order.constructor bytes failing nish.JsonDecoder.constructor nish.JsonLimits.constructor nish.jsonDecode$$Order nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_i64
   stackSites=3 stackLocals=1
   local +0:9 n: i32 (const)
   local +1:9 pass: u8[] (const)
@@ -9352,6 +9360,7 @@ function main(): i32 -> @nish_main [exported entry]
   local +11:7 failures: i64 (let)
   local +12:12 round: i32 (let)
   local +13:11 order: Order (const)
+  callee +13:19 new Order -> @Order.constructor
   local +14:11 d: JsonDecoder (const)
   callee +14:15 new JsonDecoder -> @nish.JsonDecoder.constructor
   callee +14:60 new JsonLimits -> @nish.JsonLimits.constructor
@@ -9364,3 +9373,4 @@ function main(): i32 -> @nish_main [exported entry]
   callee +30:17 new JsonDecoder -> @nish.JsonDecoder.constructor
   callee +30:60 new JsonLimits -> @nish.JsonLimits.constructor
   callee +31:7 jsonDecode<Order> -> @nish.jsonDecode$$Order
+  callee +31:21 new Order -> @Order.constructor

@@ -369,16 +369,19 @@ The message of an error contains:
 [`nl2030_field_initializer_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2030_field_initializer_call.ts):
 
 ```ts
-// NL2030: A field initializer is a literal; anything computed belongs in the constructor.
-const one = (): i32 => 1;
+// NL2030: A field initializer does not build a C struct layout; build it in the constructor.
+declare class Point {
+  x: i32;
+  y: i32;
+}
 
-class Point {
-  x: i32 = one();
+class Holder {
+  point: Point = new Point();
 }
 ```
 
 ```log
-Field `x` of class `Point`: initializers must be literals (assign other values in the constructor)
+Field `point` of class `Holder`: initializers must be literals (assign other values in the constructor)
 ```
 
 ## NL2031

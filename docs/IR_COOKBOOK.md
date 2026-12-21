@@ -28624,6 +28624,189 @@ class with no constructor gets one. The initializers read neither `this` nor
 the constructor's parameters.
 
 <!-- cookbook:begin cls-field-init-evaluated -->
+```ts
+const nextId = (): i32 => 41 + 1
+
+class Index {
+  id: i32 = nextId()
+  seen: Map<string, i32> = new Map<string, i32>()
+  slots: i32[] = new Array<i32>(4)
+}
+
+const make = (): Index => new Index()
+```
+
+```llvm
+%struct.Index = type { i32, %struct.Map$str$i32*, %struct.nish_array* }
+%struct.Map$str$i32 = type { i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal noundef i32 @nextId() #0 {
+entry:
+  %0 = add nsw i32 41, 1
+  ret i32 %0
+}
+
+define internal void @Index.constructor(%struct.Index* noundef nonnull noalias align 8 dereferenceable(24) %this) #1 {
+entry:
+  %0 = call i32 @nextId()
+  %1 = getelementptr inbounds %struct.Index, %struct.Index* %this, i32 0, i32 0
+  store i32 %0, i32* %1, align 4, !tbaa !5
+  %2 = call i8* @nish_alloc_struct(i64 56)
+  %3 = bitcast i8* %2 to %struct.Map$str$i32*
+  call void @nish.Map$str$i32.constructor(%struct.Map$str$i32* %3)
+  %4 = getelementptr inbounds %struct.Index, %struct.Index* %this, i32 0, i32 1
+  store %struct.Map$str$i32* %3, %struct.Map$str$i32** %4, align 8, !tbaa !6
+  %5 = call i8* @nish_alloc_struct(i64 24)
+  %6 = bitcast i8* %5 to %struct.nish_array*
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %6, i64 0, i32 0
+  store i64 4, i64* %7, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %6, i64 0, i32 1
+  store i64 4, i64* %8, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %9 = mul i64 4, 4
+  %10 = call i8* @nish_alloc_struct(i64 %9)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %10, i8 0, i64 %9, i1 false), !alias.scope !11, !noalias !10
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %6, i64 0, i32 2
+  store i8* %10, i8** %11, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %12 = getelementptr inbounds %struct.Index, %struct.Index* %this, i32 0, i32 2
+  store %struct.nish_array* %6, %struct.nish_array** %12, align 8, !tbaa !18
+  ret void
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.Index* @make() #1 {
+entry:
+  %0 = call i8* @nish_alloc_struct(i64 24)
+  %1 = bitcast i8* %0 to %struct.Index*
+  call void @Index.constructor(%struct.Index* %1)
+  ret %struct.Index* %1
+}
+
+define internal void @nish.Map$str$i32.constructor(%struct.Map$str$i32* noundef nonnull noalias align 8 dereferenceable(56) nocapture %this) #1 {
+entry:
+  %0 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 0
+  store i32 0, i32* %0, align 4, !tbaa !20
+  %1 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 2
+  store i32 7, i32* %1, align 4, !tbaa !21
+  %2 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 3
+  store i32 0, i32* %2, align 4, !tbaa !22
+  %3 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 7
+  store i32 0, i32* %3, align 4, !tbaa !23
+  %4 = call i8* @nish_alloc_struct(i64 24)
+  %5 = bitcast i8* %4 to %struct.nish_array*
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  store i64 8, i64* %6, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 1
+  store i64 8, i64* %7, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %8 = mul i64 8, 4
+  %9 = call i8* @nish_alloc_struct(i64 %8)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %9, i8 0, i64 %8, i1 false), !alias.scope !11, !noalias !10
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 2
+  store i8* %9, i8** %10, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %11 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 1
+  store %struct.nish_array* %5, %struct.nish_array** %11, align 8, !tbaa !24
+  %12 = call i8* @nish_alloc_struct(i64 24)
+  %13 = bitcast i8* %12 to %struct.nish_array*
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 0
+  store i64 0, i64* %14, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 1
+  store i64 0, i64* %15, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 2
+  store i8* null, i8** %16, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %17 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 4
+  store %struct.nish_array* %13, %struct.nish_array** %17, align 8, !tbaa !25
+  %18 = call i8* @nish_alloc_struct(i64 24)
+  %19 = bitcast i8* %18 to %struct.nish_array*
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %19, i64 0, i32 0
+  store i64 0, i64* %20, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %19, i64 0, i32 1
+  store i64 0, i64* %21, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %19, i64 0, i32 2
+  store i8* null, i8** %22, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %23 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 5
+  store %struct.nish_array* %19, %struct.nish_array** %23, align 8, !tbaa !26
+  %24 = call i8* @nish_alloc_struct(i64 24)
+  %25 = bitcast i8* %24 to %struct.nish_array*
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 0
+  store i64 0, i64* %26, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 1
+  store i64 0, i64* %27, align 8, !alias.scope !10, !noalias !11, !tbaa !16
+  %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 2
+  store i8* null, i8** %28, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %29 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %this, i32 0, i32 6
+  store %struct.nish_array* %25, %struct.nish_array** %29, align 8, !tbaa !27
+  ret void
+}
+
+attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!28, !29, !30, !31, !32}
+!0 = !{!"nish TBAA"}
+!1 = !{!"omnipotent char", !0, i64 0}
+!2 = !{!"i32", !1, i64 0}
+!3 = !{!"ptr", !1, i64 0}
+!4 = !{!"Index", !2, i64 0, !3, i64 8, !3, i64 16}
+!5 = !{!4, !2, i64 0}
+!6 = !{!4, !3, i64 8}
+!7 = !{!"nish array"}
+!8 = !{!"header", !7}
+!9 = !{!"elements", !7}
+!10 = !{!8}
+!11 = !{!9}
+!12 = !{!"header i64", !1, i64 0}
+!13 = !{!"header ptr", !1, i64 0}
+!14 = !{!"array header", !12, i64 0, !12, i64 8, !13, i64 16}
+!15 = !{!14, !12, i64 0}
+!16 = !{!14, !12, i64 8}
+!17 = !{!14, !13, i64 16}
+!18 = !{!4, !3, i64 16}
+!19 = !{!"Map$str$i32", !2, i64 0, !3, i64 8, !2, i64 16, !2, i64 20, !3, i64 24, !3, i64 32, !3, i64 40, !2, i64 48}
+!20 = !{!19, !2, i64 0}
+!21 = !{!19, !2, i64 16}
+!22 = !{!19, !2, i64 20}
+!23 = !{!19, !2, i64 48}
+!24 = !{!19, !3, i64 8}
+!25 = !{!19, !3, i64 24}
+!26 = !{!19, !3, i64 32}
+!27 = !{!19, !3, i64 40}
+!28 = !{i32 8, !"cf-protection-branch", i32 1}
+!29 = !{i32 8, !"cf-protection-return", i32 1}
+!30 = !{i32 8, !"branch-target-enforcement", i32 1}
+!31 = !{i32 8, !"sign-return-address", i32 1}
+!32 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
 <!-- cookbook:end cls-field-init-evaluated -->
 
 ### Interfaces, object literals, `implements`

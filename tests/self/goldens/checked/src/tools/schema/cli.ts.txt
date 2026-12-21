@@ -5252,6 +5252,31 @@ function map<string, string, (line) => ...>(xs: readonly string[], f: void): str
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (line) => ... -> @docLines$arrow0
+function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: evaluatedInitializer$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (arg) => ... -> @evaluatedInitializer$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.constructsClass$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: constructsClass$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @constructsClass$arrow0
+function forEach<Node, (stmt) => ...>(xs: readonly Node[], f: void): void -> @nish.forEach$$Node$fn.29.lowerFieldInitializers$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via lowerFieldInitializers$arrow0
+  calls: lowerFieldInitializers$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:5 (stmt) => ... -> @lowerFieldInitializers$arrow0
 function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lowerWideDispatcher$arrow0 nish_array_grow
@@ -8889,9 +8914,16 @@ struct SchemaArgs (class) size=32 align=8
   field out: string index=1 offset=8 initialized
   field status: i32 index=2 offset=16 initialized
   field check: boolean index=3 offset=20 initialized
-  field options: SchemaOptions index=4 offset=24 initialized
+  field options: SchemaOptions index=4 offset=24
+  constructor -> @SchemaArgs.constructor
 function LATER_FLAGS(): string[] -> @LATER_FLAGS
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function SchemaArgs.constructor(this: SchemaArgs): void -> @SchemaArgs.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: this
+  calls: nish_alloc_struct
+  pointer this: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function schemaUsage(args: SchemaArgs, message: string): SchemaArgs -> @schemaUsage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=32
@@ -8920,10 +8952,11 @@ function flagValue(argv: string[], i: i32): string -> @flagValue
 function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via schemaHelp
-  calls: LATER_FLAGS flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new schemaHelp schemaUsage
+  calls: LATER_FLAGS SchemaArgs.constructor flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new schemaHelp schemaUsage
   pointer argv: size=0 writesThrough=true captured=false passedTo=flagValue#0
   stackSites=0 stackLocals=0
   local +0:9 args: SchemaArgs (const)
+  callee +0:16 new SchemaArgs -> @SchemaArgs.constructor
   local +1:9 opts: SchemaOptions (const)
   local +2:7 i: i32 (let)
   local +4:11 arg: string (const)

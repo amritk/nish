@@ -33299,6 +33299,17 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP65 S3 (#1889): a class field initializer that is not a literal runs before the constructor body, so programs the reference refuses now compile.
+  ...[
+    "tests/cases/cls_field_init_evaluated.ts",
+    "tests/cases/cls_field_init_new.ts",
+    "docs/cookbook/cls-field-init-evaluated.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its classes initialize fields with calls, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
+  })),
 ]
 
 /**

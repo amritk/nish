@@ -834,7 +834,10 @@ const evaluatedInitializer = (ctx: CheckContext, init: Node): boolean => {
       if (callee.kind !== NodeKind.Ident || init.children[1].children.length > 0) {
         return true
       }
-      if (ctx.program.struct(callee.text) === null || ctx.program.structTemplate(callee.text) !== null) {
+      // A class not yet collected (imported, or declared further down) keeps
+      // the literal path when its arguments are constants, as it did before
+      // initializers were evaluated, so its IR does not move.
+      if (ctx.program.structTemplate(callee.text) !== null) {
         return true
       }
       return !init.children[2].children.every((arg) => constantArgument(ctx, arg))
