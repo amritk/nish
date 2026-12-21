@@ -5549,13 +5549,13 @@ function implementsDeclaration(cls: StructInfo, iface: StructInfo): boolean -> @
 function checkConstraints(asker: CheckContext, home: CheckContext, templateName: string, typeParams: string[], constraints: ConstraintList, args: i32[], at: Node): boolean -> @checkConstraints
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error CheckedProgram.struct ConstraintList.at TypeTable.nameOf TypeTable.typeName isMethodBearingSelf nish_panic_index nish_str_concat satisfiesConstraint
-  pointer asker: size=464 writesThrough=true captured=false passedTo=satisfiesConstraint#0 CheckContext.error#0 isMethodBearingSelf#0 CheckContext.error#0
-  pointer home: size=464 writesThrough=false captured=false passedTo=satisfiesConstraint#1 isMethodBearingSelf#1
-  pointer typeParams: size=0 writesThrough=false captured=false
+  calls: CheckContext.error CheckedProgram.struct ConstraintList.at TypeTable.nameOf TypeTable.typeName isMethodBearingSelf nish_panic_index nish_str_concat reportMethodBearingSelf satisfiesConstraint
+  pointer asker: size=464 writesThrough=true captured=false passedTo=satisfiesConstraint#0 CheckContext.error#0 isMethodBearingSelf#0 reportMethodBearingSelf#0
+  pointer home: size=464 writesThrough=false captured=false passedTo=satisfiesConstraint#1 isMethodBearingSelf#1 reportMethodBearingSelf#1
+  pointer typeParams: size=0 writesThrough=true captured=false
   pointer constraints: size=16 writesThrough=false captured=false passedTo=ConstraintList.at#0
   pointer args: size=0 writesThrough=false captured=false
-  pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1
+  pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 reportMethodBearingSelf#4
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 want: i32 (const)
@@ -5571,9 +5571,19 @@ function checkConstraints(asker: CheckContext, home: CheckContext, templateName:
   callee +14:7 CheckContext.error -> @CheckContext.error
   callee +17:16 TypeTable.typeName -> @TypeTable.typeName
   callee +21:22 isMethodBearingSelf -> @isMethodBearingSelf
-  local +22:13 bound: string (const)
-  callee +22:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +23:7 CheckContext.error -> @CheckContext.error
+  callee +22:7 reportMethodBearingSelf -> @reportMethodBearingSelf
+function reportMethodBearingSelf(asker: CheckContext, home: CheckContext, param: string, want: i32, at: Node): void -> @reportMethodBearingSelf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  escaping: want
+  calls: CheckContext.error TypeTable.typeName nish_str_concat
+  pointer asker: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer home: size=464 writesThrough=false captured=false
+  pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
+  stackSites=0 stackLocals=0
+  local +0:9 bound: string (const)
+  callee +0:17 TypeTable.typeName -> @TypeTable.typeName
+  callee +1:3 CheckContext.error -> @CheckContext.error
 function isMethodBearingSelf(asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean -> @isMethodBearingSelf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: arg constraint
