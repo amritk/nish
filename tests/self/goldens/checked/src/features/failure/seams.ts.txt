@@ -3784,8 +3784,8 @@ function castFailure(emitter: Emitter, view: StructInfo, link: string, info: Str
   callee +8:16 IRFunction.emitValue -> @IRFunction.emitValue
   local +9:9 typed: string (const)
   callee +9:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +10:9 after: string (const)
-  callee +10:17 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +11:3 IRFunction.emit -> @IRFunction.emit
-  callee +12:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +13:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +12:9 after: string (const)
+  callee +12:17 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +13:3 IRFunction.emit -> @IRFunction.emit
+  callee +14:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +15:10 IRFunction.emitValue -> @IRFunction.emitValue

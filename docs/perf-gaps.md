@@ -31,7 +31,8 @@ comes from `git diff 89e555e4` on those files. The cachegrind and IR
 attribution below was run on the same compiler, with the binaries built as
 each section says.
 
-**S9's record.** The "Now" paragraphs of fib, sieve, vec3 and result, and
+**S9's record.** The "Now" paragraphs of fib, sieve and result, vec3's
+"At `main` `28151d57`" paragraph (its "Now" is #3490's run), and
 the headline table in `docs/BENCHMARKS.md`, come from one run at `main`
 `28151d57`: both the compiler and the bench code are that commit's (S9's
 branch changes only docs). That run was pinned to CPU 3 (`taskset -c 3`),
@@ -86,9 +87,8 @@ The attribution stage escalated four rows whose fix was in no later
 stage's files, or whose cause the evidence did not establish. S9, the
 record, adds result, whose stage merged and left a residual gap. Each line
 says why; the row's section has the evidence and its cachegrind figure on
-both sides.
-
-escalated: `vec3` the cost is SLP packing (timed: 10% faster with it off), but turning it off costs nbody 12%, and the per-program switch is in `scripts/build.sh`, outside S4's files
+both sides. vec3's escalation is gone: #3490 closed it (its section has the
+run).
 
 escalated: `par-histogram` the loss did not reproduce here, and the mutex hypothesis needs a quiet host
 
@@ -113,7 +113,7 @@ The other rows that were slower when this page was written:
 | spectral | level with C, Rust and Rust native; faster than Go |
 | strbuild | faster than every column |
 | par-regions | faster than every column |
-| json tokenize (twitter, citm, canada) | gate passes. The gate columns are simdjson full, serde_json (generic and native) and Go; simdjson On-Demand, yyjson and RapidJSON are shown but are not in `GATE_COLUMNS` (`bench/json-compare/rounds.mjs`), so their ratios fail nothing. The losses to them still fall under S7's goal, which is to run at or below simdjson, yyjson, rapidjson, serde_json and Go, or within the band. They are quoted from the same run. Against those three non-gate columns: slower than simdjson On-Demand on twitter (1.39x) and citm (1.07x), than yyjson on all three (1.81x, 1.30x, 1.26x) and than RapidJSON on citm (1.02x, band ±1.4%); faster than simdjson On-Demand on canada (0.60x) and RapidJSON on twitter (0.68x) and canada (0.43x) |
+| json tokenize (twitter, citm, canada) | gate passes. The gate columns are simdjson full, serde_json (generic and native) and Go; simdjson On-Demand, yyjson and RapidJSON are shown but are not in `GATE_COLUMNS` (`bench/json-compare/rounds.mjs`), so their ratios fail nothing. The losses to them still fall under S7's goal, which is to run at or below simdjson, yyjson, rapidjson, serde_json and Go, or within the band. They are quoted from S7's run (pinned, 18 rounds), in which S7's classifier runs twitter at 0.94x and citm at 0.93x of the `774ac937` tokenizer, and canada level. Against those three non-gate columns: slower than simdjson On-Demand on twitter (1.31x) and than yyjson on all three (1.70x, 1.07x, 1.21x); faster than simdjson On-Demand on citm (0.97x) and canada (0.60x), and than RapidJSON on all three (0.66x, 0.93x, 0.43x) |
 | json typed-reuse (citm) | gate passes (Nish against its copy only) |
 
 In every other headline row, Nish is level with or faster than the columns
@@ -176,47 +176,208 @@ the last digit.
 | Rust Rayon native | 75.7 ms | 58.8% | 0.866 | faster |
 | Go | 343.7 ms | 66.1% | 0.191 | faster |
 
-**json tokenize, twitter.json.** 16 rounds, 213 documents per run. A-vs-A
-band ±1.0%.
+**json tokenize (twitter, citm, canada), after S7.** The three tables below
+come from S7's run, not from the unpinned JSON run above. The command was
+`taskset -c 2 node bench/json-compare/run.mjs --rounds 5 --gate --base
+<base>/build/nish`: 18 interleaved rounds per case, 128 MB of input per run,
+on CPU "Intel(R) Xeon(R) Processor @ 2.30GHz". The after side is this PR's squash
+commit; the run itself was taken at the branch commit `57a87ce6`, whose
+`std/json-tokenizer.ts` that squash commit carries unchanged.
+
+`<base>` is a worktree of `main` at `774ac937`, with that commit's compiler
+copied to `build/nish`. The compiler reads `std/` from its own package root,
+the parent of its directory, so the base row runs the old
+`std/json-tokenizer.ts`. A `--base` compiler kept elsewhere in this checkout
+reads the new `std/`, and its row then compares only compilers.
+
+S7 adds a 16-byte `nish:simd` probe at the start of each string body
+(`jsonTokSkipPlain`). Strings dominate twitter and citm, so those two move.
+canada is almost all numbers, and its number scan is unchanged, so it stays
+level.
+
+**json tokenize, twitter.json.** 18 rounds, 213 documents per run. A-vs-A
+band ±0.3%.
 
 | Implementation | ns/doc median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 654,683 | 41.7% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 471,070 | 29.2% | 1.39x | slower |
-| yyjson 0.12.0 (not a gate column) | 360,852 | 43.6% | 1.81x | slower |
-| Nish (byte-identical copy) | 661,055 | 29.5% | 0.99x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 968,110 | 20.4% | 0.68x | faster |
-| serde_json 1.0.154 | 941,061 | 23.8% | 0.70x | faster |
-| serde_json 1.0.154 native | 951,601 | 24.4% | 0.69x | faster |
-| Go encoding/json | 11,123,229 | 24.8% | 0.06x | faster |
+| Nish | 521,870 | 7.8% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 399,093 | 21.6% | 1.31x | slower |
+| yyjson 0.12.0 (not a gate column) | 306,266 | 19.3% | 1.70x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 794,707 | 10.7% | 0.66x | faster |
+| Nish (byte-identical copy) | 520,323 | 5.7% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 785,596 | 6.6% | 0.66x | faster |
+| serde_json 1.0.154 native | 797,660 | 5.6% | 0.65x | faster |
+| Go encoding/json | 9,435,696 | 10.9% | 0.06x | faster |
+| Nish, `std/` at `774ac937` | 553,801 | 6.4% | 0.94x | faster |
 
-**json tokenize, citm_catalog.json.** 16 rounds, 78 documents per run.
-A-vs-A band ±1.4%.
-
-| Implementation | ns/doc median | spread | Nish ratio | verdict |
-| --- | ---: | ---: | ---: | --- |
-| Nish | 1,269,989 | 22.1% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 1,186,325 | 44.3% | 1.07x | slower |
-| yyjson 0.12.0 (not a gate column) | 974,854 | 20.8% | 1.30x | slower |
-| Nish (byte-identical copy) | 1,288,296 | 36.1% | 0.99x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 1,242,352 | 37.9% | 1.02x | slower |
-| serde_json 1.0.154 | 1,616,370 | 41.1% | 0.79x | faster |
-| serde_json 1.0.154 native | 1,652,332 | 36.4% | 0.77x | faster |
-| Go encoding/json | 17,232,516 | 24.5% | 0.07x | faster |
-
-**json tokenize, canada.json.** 16 rounds, 60 documents per run. A-vs-A
-band ±1.3%.
+**json tokenize, citm_catalog.json.** 18 rounds, 78 documents per run.
+A-vs-A band ±0.5%.
 
 | Implementation | ns/doc median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 3,763,618 | 51.2% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 6,221,691 | 26.9% | 0.60x | faster |
-| yyjson 0.12.0 (not a gate column) | 2,996,164 | 52.0% | 1.26x | slower |
-| Nish (byte-identical copy) | 3,713,596 | 26.9% | 1.01x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 8,725,707 | 25.3% | 0.43x | faster |
-| serde_json 1.0.154 | 5,986,064 | 28.2% | 0.63x | faster |
-| serde_json 1.0.154 native | 5,569,922 | 25.0% | 0.68x | faster |
-| Go encoding/json | 56,829,209 | 18.3% | 0.07x | faster |
+| Nish | 1,015,579 | 6.1% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 1,051,151 | 9.3% | 0.97x | faster |
+| yyjson 0.12.0 (not a gate column) | 950,737 | 21.2% | 1.07x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 1,097,772 | 16.7% | 0.93x | faster |
+| Nish (byte-identical copy) | 1,020,414 | 7.2% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 1,471,672 | 36.1% | 0.69x | faster |
+| serde_json 1.0.154 native | 1,426,265 | 5.0% | 0.71x | faster |
+| Go encoding/json | 15,085,582 | 6.8% | 0.07x | faster |
+| Nish, `std/` at `774ac937` | 1,089,837 | 7.1% | 0.93x | faster |
+
+**json tokenize, canada.json.** 18 rounds, 60 documents per run. A-vs-A
+band ±0.2%.
+
+| Implementation | ns/doc median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 3,134,562 | 6.3% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 5,249,434 | 8.0% | 0.60x | faster |
+| yyjson 0.12.0 (not a gate column) | 2,596,453 | 15.1% | 1.21x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 7,247,563 | 5.4% | 0.43x | faster |
+| Nish (byte-identical copy) | 3,129,223 | 5.6% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 5,068,425 | 5.7% | 0.62x | faster |
+| serde_json 1.0.154 native | 4,695,405 | 6.5% | 0.67x | faster |
+| Go encoding/json | 48,625,502 | 7.4% | 0.06x | faster |
+| Nish, `std/` at `774ac937` | 3,137,517 | 8.6% | 1.00x | level |
+
+**What S7 tried and did not keep.**
+
+The candidates below were each timed against this branch's head `ab1b302d`
+with `taskset -c 2 node bench/json-compare/run.mjs --only nish --compiler
+<candidate>/build/nish --base <head>/build/nish`, both sides worktrees with
+their own compiler in `build/nish`, interleaved, on CPU "Intel(R) Xeon(R)
+Processor @ 2.30GHz". Instruction counts are cachegrind's per document:
+`(I(15 iterations) - I(5 iterations)) / 10` on `bench/json-compare/main.ts
+tokenize`, built `--profile speed`.
+
+- *A 16-lane digit mask before the number scan (candidate B).* The number
+  scan already reads eight digits a word at a time: `number()` in
+  `std/json-tokenizer.ts` folds them with `jsonTokLoad8`,
+  `jsonTokEightDigits` and `jsonTokParseEight`, and `numberF64` converts up
+  to 19 digits with the Eisel-Lemire fast path, `jsonTokEiselLemire`. Both
+  were there at `774ac937`, so S7 has no SWAR or Eisel-Lemire change to make.
+  `std/json-number.ts` is imported only by `std/json-equal.ts`, so it is not
+  on the tokenize path. Candidate B classified 16 bytes with `nish:simd`
+  (`lt` `0x30` or `ge` `0x3a`), took the run length from the mask, and folded
+  one or two eight-digit words without their per-word check. It was slower
+  on all three corpora, canada by 1.12x, so it is not kept:
+
+  *tokenize, twitter.json.* 6 rounds, 213 documents per run. A-vs-A band ±0.2%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 524,617 | 7.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 523,829 | 4.8% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 520,476 | 5.1% | 1.01x | slower |
+
+  *tokenize, citm_catalog.json.* 6 rounds, 78 documents per run. A-vs-A band ±0.3%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 1,066,490 | 7.4% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,070,004 | 7.2% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,020,776 | 5.5% | 1.04x | slower |
+
+  *tokenize, canada.json.* 6 rounds, 60 documents per run. A-vs-A band ±0.2%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 3,491,379 | 2.7% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,498,281 | 3.5% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,119,542 | 5.1% | 1.12x | slower |
+
+- *A whitespace mask in `jsonTokSkipBlank` (candidates A, A2 and A3).*
+  `jsonTokSkipBlank` checks two bytes, then hands a longer run to
+  `skipBlank` from `nish/bytes`, whose native kernel
+  `nish_bytes_skip_blank` (`runtime/runtime-bytes.c`) already steps 16 or
+  32 bytes at a time. Candidate A classified the next 16 bytes (space, tab,
+  newline, carriage return) with `nish:simd` and answered the first
+  non-blank lane, calling the kernel only past a fully blank block. It was
+  faster on twitter (0.89x) and slower on citm and canada:
+
+  *tokenize, twitter.json.* 6 rounds, 213 documents per run. A-vs-A band ±0.8%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 459,648 | 4.3% | 1.00x | - |
+  | Nish (byte-identical copy) | 463,338 | 4.8% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 517,063 | 5.4% | 0.89x | faster |
+
+  *tokenize, citm_catalog.json.* 6 rounds, 78 documents per run. A-vs-A band ±0.4%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 1,005,819 | 5.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,001,898 | 5.3% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 993,994 | 5.2% | 1.01x | slower |
+
+  *tokenize, canada.json.* 6 rounds, 60 documents per run. A-vs-A band ±0.6%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 3,081,224 | 5.9% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,098,690 | 6.5% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,051,924 | 5.9% | 1.01x | slower |
+
+  Candidate A2 first answered a third non-blank byte with no vector load.
+  twitter kept its gain (0.91x), but citm, and typed decoding of citm, stayed
+  slower past their bands:
+
+  *tokenize, twitter.json.* 12 rounds, 213 documents per run. A-vs-A band ±0.0%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 462,405 | 4.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 462,510 | 5.3% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 508,084 | 4.1% | 0.91x | faster |
+
+  *tokenize, citm_catalog.json.* 12 rounds, 78 documents per run. A-vs-A band ±0.7%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 1,032,452 | 5.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,039,454 | 7.2% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,018,539 | 6.9% | 1.01x | slower |
+
+  *tokenize, canada.json.* 12 rounds, 60 documents per run. A-vs-A band ±0.0%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 3,094,428 | 4.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,093,323 | 5.1% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,093,579 | 2.6% | 1.00x | level |
+
+  *typed, citm_catalog.json.* 12 rounds, 78 documents per run. A-vs-A band ±0.5%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 1,434,547 | 3.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,441,332 | 4.8% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,404,191 | 4.6% | 1.02x | slower |
+
+  The cause on citm is instructions, not memory: A2 ran 21,956,903 per
+  document against the head's 20,967,965 (+4.7%), with the same D1 and LL
+  data misses. citm's indentation runs are longer than 16 bytes, so they pay
+  the vector block and then the kernel call. On twitter A2 ran 9,957,730
+  against 10,134,395 (-1.7%). Candidate A3 kept stepping 16 lanes in Nish
+  instead of calling the kernel; cachegrind still put citm at 21,520,018
+  (+2.6%), twitter at 10,056,605 (-0.8%) and canada level (117,194,771
+  against 117,194,785). A3 was not timed, since its citm count was already a
+  rise. None of A, A2 or A3 is kept: citm is a gate corpus. A and A2
+  timed slower on it, and A3 ran more instructions on it.
+- *A whole-document 64-byte stage 1, as simdjson builds it.* This was not
+  attempted. [wp38](wp38-simd.md) S6c designed one for
+  `JsonTokenizer`: a bitmap per 64-byte block, built ahead of the token
+  loop. Its callgrind gate priced the ceiling at 1.37x on twitter and 1.22x
+  on citm, short of that stage's 1.5x bar. S6d found that no set of
+  per-value cuts lifted both corpora to 1.5x, so S6c was not built. S7 did
+  not re-measure those figures. It took the scalar-side win instead: a
+  16-byte probe in the string scan, which needs no index. `src/bounds.ts`
+  proves every lane access in it, under the guard `i <= n - 16`.
+
+These losses remain under S7's goal and are not closed: twitter against
+simdjson On-Demand (1.31x), and yyjson on all three corpora (1.70x, 1.07x,
+1.21x).
 
 **json typed-reuse, citm_catalog.json.** 12 rounds, 78 documents per run.
 A-vs-A band ±2.1%.
@@ -525,9 +686,72 @@ the verdicts above are medians only. The gain over main's compiler rests on
 the instruction counts above (2,364M against main's 2,939M), not on its timed
 0.962.
 
-## vec3: slower than C (1.055 at `main` `28151d57`), escalated
+## vec3: 5% faster than C, SLP's horizontal-reduction seed off
 
-**Now.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
+**Now.** #3490 turns off one seed of LLVM's SLP vectoriser, the
+horizontal-reduction one (`-slp-vectorize-hor=false`), in the speed
+profile's compile and in its LTO link (`scripts/build.sh`; clang's driver
+hands `-mllvm` to neither half for the other, and either half left on still
+packs vec3's loop). The seed packed vec3's loop into the shuffled
+`mulpd`/`addpd` chains described below; SLP's other seeds stay on. Packed
+double instructions in the stripped binaries (`objdump -d`, mnemonics ending
+in `pd`): vec3 19 against `main`'s 39, none of them left in the loop; nbody
+315 against 395, at the same time and the same instruction count (below). `node bench/run.mjs --interleaved
+--rounds 7 --base <main's compiler>`, 7 rounds after one warm-up,
+`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.30GHz` (4 logical
+cores), clang 18.1.3. Both sides run the bench code of `main` `2409abc8`.
+The before side is `main` `2409abc8`'s compiler and `scripts/build.sh`; the
+after side is this PR's squash commit.
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish, seed off | 252.8 ms | 2.6% | | |
+| C -O3 | 266.5 ms | 5.9% | 0.949 | faster |
+| Rust -O3 | 297.1 ms | 5.8% | 0.851 | faster |
+| Rust -O3 native | 299.3 ms | 15.0% | 0.845 | faster |
+| Go | 336.4 ms | 5.6% | 0.752 | faster |
+| Nish at `main` (`--base`) | 281.8 ms | 6.2% | 0.897 | faster |
+
+A-vs-A band ±1.7%. The other rows of the same run, against `--base`:
+
+| row | A-vs-A band | seed off | `--base` | ratio | binaries |
+| --- | ---: | ---: | ---: | ---: | --- |
+| fib | ±0.4% | 245.0 ms (4.2%) | 244.8 ms (2.1%) | 1.001 | byte-identical |
+| nbody | ±0.9% | 784.7 ms (2.1%) | 788.2 ms (2.4%) | 0.996 | differ |
+| spectral | ±0.7% | 379.9 ms (2.6%) | 378.6 ms (2.6%) | 1.003 | byte-identical |
+| sieve | ±31.6% | 878.3 ms (62.6%) | 980.4 ms (53.4%) | 0.896 | differ |
+| strbuild | ±5.4% | 10.6 ms (4.7%) | 9.7 ms (3.3%) | 1.086 | byte-identical |
+| result | ±1.1% | 102.4 ms (9.2%) | 102.5 ms (7.5%) | 0.998 | byte-identical |
+
+(spreads in brackets; "binaries" is `md5sum` of the two `build/bench/`
+builds). strbuild's 1.086 is past its band, but its two binaries are the same
+bytes, so the gap is between copies of one program, not this change. Every
+changed binary prints the same output on both sides (vec3 `99a68ad5…`, nbody
+`74c95ef4…`, sieve `7869b692…`, md5 of stdout). Cachegrind
+(`--cache-sim=no`) on the same binaries:
+
+| row | seed off | `--base` |
+| --- | ---: | ---: |
+| vec3 | 2,650,264,140 | 2,450,264,143 |
+| nbody | 9,360,263,916 | 9,360,263,854 |
+| sieve | 2,364,216,724 | 2,364,216,591 |
+
+vec3 runs 4 more instructions per iteration and 10% less time: the scalar
+chains are shorter than the packed ones with their shuffles, which is S4's
+finding below. nbody's and sieve's counts move by under 200 instructions.
+
+**Why a profile flag and not a compiler decision.** LLVM has no function
+attribute that turns SLP or one of its seeds off, so the module cannot ask
+for it; the choice is the speed profile's. It is not tuned to the bench: it
+applies to every program the speed profile links, sets no CPU and relaxes no
+floating point (the `speed-flags` check in `tests/run.js` pins both halves,
+and that no `-march`, `-mtune` or fast-math flag is added). Turning all of
+SLP off, the alternative S4 timed below, costs nbody 12%; the seed alone
+leaves nbody level.
+
+### Before #3490
+
+**At `main` `28151d57`.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
 one warm-up, `taskset -c 3`, A-vs-A band ±0.2%: Nish 282.8 ms (spread 0.3%)
 against C 268.1 ms (spread 0.4%), 1.055, slower; faster than Rust (0.940),
 Rust native (0.930) and Go (0.837). The full table is in
@@ -828,6 +1052,35 @@ readers of the Ok flag do not pass through it and stay unhinted: `packObject`,
 `emitUnwrapOr` and `emitExpect`. An `unwrapOr` (or any of those) on a
 loop-carried `Result` can still fold to the `cmov` chain this section
 measures; none of them is timed.
+
+**#3490: no hint strength reaches both.** The Ok hint is
+`llvm.expect.i1`. #3490 swapped it in `bench/result.ts`'s `.ll`, by
+`--profile speed` of this branch's compiler, for
+`llvm.expect.with.probability.i1(isErr, false, p)`, then built each variant
+through `scripts/build.sh --profile speed` (clang 18.1.3):
+
+| p | binary | `cmov` in the binary |
+| --- | --- | ---: |
+| the shipped `llvm.expect.i1` | `97796e5f…` | 5 |
+| 0.9995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.9 | `d9c8611e…` | 6 |
+| no hint (the call replaced by its argument) | `d9c8611e…`, p = 0.9's bytes | 6 |
+
+(md5 of the stripped binaries.) A strong hint builds the shipped bytes, with
+the `Err` side out of line. A weak one gives back the sixth `cmov`, which is
+the loop's. That fits SimplifyCFG's 99% predictable-branch threshold, which
+decides whether the diamond folds to a select, but no build here isolated
+that threshold. No probability tried both keeps the branch and keeps the
+`Err` side in line. These variants were not timed: the first three
+are the shipped bytes, and p = 0.9 builds the no-hint bytes, the `cmov` loop
+that the S3 table above times at 233.2 ms.
+
+**#3490's headline run** (the vec3 section's run: 7 rounds, `taskset -c 3`,
+A-vs-A band ±1.1%) has result at 102.4 ms (spread 9.2%) against Rust
+native's 88.8 ms (6.0%), 1.153, slower; `--base` 102.5 ms (7.5%), and the
+two result binaries are byte-identical, so the SLP change does not reach
+it. The row stays open and escalated.
 
 **Left open.** result runs at 101.2 ms with the hint against Rust native's
 89.0 ms in the same run (1.137): the `Err` side the hint lays out of line is

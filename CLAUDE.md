@@ -14,6 +14,7 @@ only the guide your task touches; the rules there are authoritative:
 | copy or port code in | [`.claude/licensing.md`](.claude/licensing.md) |
 | work in `std/crypto`, `std/net` or `docs/security/` | [`docs/security/README.md`](docs/security/README.md) |
 | write a *program* in Nish | [`docs/AI.md`](docs/AI.md), then [`docs/guide/`](docs/guide/index.md) |
+| add or change a plan file (`.claude/plans/*.plan.md`) | [`.claude/plan-review.md`](.claude/plan-review.md): run its review before the PR merges and put the findings in the PR body |
 | pick up a work package ("pick up WP50", `/feature --next`) | its parent issue under the [Roadmap issue](https://github.com/amritk/nish/issues/1849), its plan `.claude/plans/<slug>.plan.md`, [`AGENTS.md`](AGENTS.md#picking-up-a-work-package) → "Picking up a work package", and the `pickup` skill; the PR `Fixes` the stage's issue |
 | change a workflow skill or agent (`feature`, `plan-issues`, `pickup`, `decide`, the reviewers) | they are the `ai` plugin (`ai@amritk`, enabled in `.claude/settings.json`), from [`amritk/ai`](https://github.com/amritk/ai): change them there, not here |
 
@@ -183,6 +184,8 @@ one-round run is never the evidence, and a pointer to `docs/BENCHMARKS.md`
 does not replace the table. The body also says "No API change" or links the
 migration note.
 
+**A gate is judged by the command it names.** When a plan or WP note gates a stage on a named script (`bench/techempower/run.sh`), the stage is met or missed by that script's unchanged output on `main`. A new harness, more rounds or a recounted metric may explain a miss, or propose a new gate for sign-off. It never turns the named gate into a pass.
+
 **A measurement table states its own evidence.** A table a PR adds to
 `docs/BENCHMARKS.md`, a `bench/*/README.md` or a WP note gives, in or under
 the table, its rounds (5 or more, interleaved), each side's median and
@@ -218,6 +221,11 @@ In a cloud session, `node bench/run.mjs --instructions --check` is read
 against the same check run at the base commit in the same container, never
 against `bench/instructions.json` alone: the container's counts drift from the
 committed baseline with no source change.
+
+A `std/` change that makes a counted bench program reach a module listed in
+`bench/instructions-exempt.txt` takes that line out and lowers `EXEMPT_LINES`
+in `tests/run.js` in the same PR: the `instruction-coverage` check fails on an
+exemption a counted program reaches.
 
 A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
 comment, a `@param` per parameter and a `@returns` for a non-`void` return:

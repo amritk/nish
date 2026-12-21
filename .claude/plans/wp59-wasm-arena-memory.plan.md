@@ -9,37 +9,37 @@ stages:
     title: WP59 S1 — a second memory added after wasm-ld and exported as memory, behind a build flag
     goal: With NISH_WASM_MEMORIES=2 a wasm-host build has memory 1 exported as memory and the runtime's copy, fill and grow over it, and nothing moves without the flag.
     verification: node tests/run.js wasm-host && node tests/run.js c-symbols && node tests/run.js wasi && npm run lint
-    status: pending
+    status: done
     issue: 1917
     todos:
       - id: s1-check-forge
         content: Check whether a forged trace descriptor reaches outside the arena before building, and record the answer — see WP59 S1 and §10 question 1
-        status: pending
+        status: done
       - id: s1-rewrite
-        content: Write scripts/wasm-memories.mjs, the post-link rewrite of §3.2, with a fixture test — see WP59 S1
-        status: pending
+        content: Write runtime/wasm-memories.mjs, the post-link rewrite of §3.2, with a fixture test — see WP59 S1
+        status: done
       - id: s1-link
         content: Run the rewrite in the wasm-host link step behind NISH_WASM_MEMORIES=2, with wasm-opt --enable-multimemory after it — see WP59 S1
-        status: pending
+        status: done
       - id: s1-runtime
         content: Add nish_page_copy_in, nish_page_copy_out, nish_page_fill, nish_page_grow and nish_memory_bytes in runtime/runtime-wasm.c, compiled with -mmultimemory — see WP59 S1
-        status: pending
+        status: done
   - id: s2-crossings
     title: WP59 S2 — every crossing goes through the exchange area
     goal: Array and string arguments and results, host-import strings and windows, panic text and the storage mirror cross through memory 1 and the page cannot read or write memory 0.
-    verification: node tests/run.js wasm-host && node tests/run.js wasm-loader && npm run lint
-    status: pending
+    verification: node tests/run.js wasm-memories && npm run lint
+    status: done
     issue: 1934
     todos:
       - id: s2-loader
         content: Move the loader's array and string crossings onto the exchange area — see WP59 S2
-        status: pending
+        status: done
       - id: s2-imports
         content: Route host-import strings, buffer windows and panic text through the exchange area — see WP59 S2
-        status: pending
+        status: done
       - id: s2-storage
         content: Add the module-storage mirror synced at the edges of a call, as the note decides — see WP59 S2
-        status: pending
+        status: done
   - id: s3-default
     title: WP59 S3 — two memories the default for the wasm-host profile, the Safari fallback and the budget
     goal: Two memories are the default for --profile wasm-host, a single-memory fallback exists for Safari, the forge test is rewritten and the perf and size budget holds.
@@ -72,15 +72,17 @@ stages:
 # WP59 — the wasm arena in a second, unexported memory
 
 ## Context
-Only the design landed, as a docs-only proposal ([design note](../../docs/wp59-wasm-arena-memory.md), [design note](../../docs/wp59-wasm-arena-memory.md)); no compiler code has changed. The four stages are the note's [§9](../../docs/wp59-wasm-arena-memory.md#9-stages). LLVM 18 loads and stores only memory 0, so the program's memory stays index 0 and hidden and the page's memory is added after `wasm-ld`.
+S1 (#3526) and S2 (#3542) landed behind `NISH_WASM_MEMORIES=2` ([design note](../../docs/wp59-wasm-arena-memory.md)); without the flag a `--profile wasm-host` module still has one exported memory. The four stages are the note's [§9](../../docs/wp59-wasm-arena-memory.md#9-stages). LLVM 18 loads and stores only memory 0, so the program's memory stays index 0 and hidden and the page's memory is added after `wasm-ld`.
 
 ## WP59 S1 — a second memory added after wasm-ld and exported as memory, behind a build flag
-Spec: [§3](../../docs/wp59-wasm-arena-memory.md#3-the-decision-this-note-proposes). Adds `scripts/wasm-memories.mjs`, the link step behind `NISH_WASM_MEMORIES=2` (off by default, objects built with `-O` and linked with none), `nish_memory_bytes()` for tests that read `memory.buffer.byteLength`, and the copy, fill and grow functions over memory 1. Before building, check whether a forged trace descriptor reaches outside the arena ([§10](../../docs/wp59-wasm-arena-memory.md#10-open-questions), question 1).
-Likely files: `scripts/wasm-memories.mjs`, `runtime/runtime-wasm.c`, `src/capabilities/c-symbols.ts`, `tests/run.js`.
+Done: #3526.
+Spec: [§3](../../docs/wp59-wasm-arena-memory.md#3-the-decision-this-note-proposes). Adds `runtime/wasm-memories.mjs`, the link step behind `NISH_WASM_MEMORIES=2` (off by default, objects built with `-O` and linked with none), `nish_memory_bytes()` for tests that read `memory.buffer.byteLength`, and the copy, fill and grow functions over memory 1. Before building, check whether a forged trace descriptor reaches outside the arena ([§10](../../docs/wp59-wasm-arena-memory.md#10-open-questions), question 1).
+Likely files: `runtime/wasm-memories.mjs`, `runtime/runtime-wasm.c`, `src/capabilities/c-symbols.ts`, `tests/run.js`.
 
 ## WP59 S2 — every crossing goes through the exchange area
+Done: #3542.
 Spec: [§5](../../docs/wp59-wasm-arena-memory.md#5-how-values-cross-and-what-each-copy-costs). Array and string arguments and results, host-import strings and windows, panic text and the storage mirror. The storage design is an owner decision in [§8](../../docs/wp59-wasm-arena-memory.md#8-decisions-for-the-owner); implement the option it picks.
-Likely files: `runtime/nish-wasm-loader*`, `runtime/runtime-wasm.c`, `src/`.
+Likely files: `runtime/runtime-wasm.c`, `src/codegen/emit.ts`, `src/interop/wasm.ts`, `tests/wasm-memories/`.
 
 ## WP59 S3 — two memories the default for the wasm-host profile, the Safari fallback and the budget
 Spec: [§6](../../docs/wp59-wasm-arena-memory.md#6-engines-and-the-fallback) and [§8](../../docs/wp59-wasm-arena-memory.md#8-decisions-for-the-owner). The roadmap marks this stage as the owner's decisions.

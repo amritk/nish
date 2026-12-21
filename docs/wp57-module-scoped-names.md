@@ -1,8 +1,8 @@
 # WP57: Module-scoped names
 
 **Status: S1 built (#1812); S2 decided, keep refusing (§6); S3 split into
-five stages, S3a built (#1840) (§7, §8).** Two modules may each keep a private
-function or generic template of one name: a clashing one's symbol is
+five stages, S3a built (#1840), S3b built (#3543) (§7, §8).** Two modules may
+each keep a private function or generic template of one name: a clashing one's symbol is
 qualified by its module path (§4), as
 [LANGUAGE.md](LANGUAGE.md#export-and-import) states. Exported names stay
 unique across their package, by decision (§6). Class and interface names are
@@ -408,12 +408,12 @@ Re-checked against `936ba0b1`, `main` after S1. `src/` has 137 files.
 | Cross-module layouts (`registerForeignLayouts`, `src/checker/generics.ts`) | Four callers (lines 1074, 1117, 1370, 1990) register a foreign struct's layout under its name | Register under the symbol |
 | `%struct.` | 21 files spell it: `attributes`, `checker`, `compilation`, `debug`, `emit`, `emit-arrays`, `emit-classes`, `emit-json`, `emit-parallel`, `emit-result`, `emit-root`, `emit-secret`, `emit-shm-window`, `emit-strings`, `generics`, `interop-header`, `program`, `result`, `runtime`, `structs` and `types` | Each spells the symbol, or matches a runtime struct whose name never changes |
 | `info.name` | 169 sites in 29 files, some a spelling and some a message | A spelling reads the symbol, a message the source name |
-| Member symbols | A method is `${owner.name}.${name}` (`src/checker/structs.ts:926`), a constructor `${owner.name}.constructor` (`:1022`), a template's member through `collectMethodSignature` (`src/checker/generics.ts:1535`). Each already has a separate display | Spelled from the owner's symbol, so S1's rule follows for members |
+| Member symbols | A method is `${owner.name}.${name}` (`src/checker/structs.ts:1239`), a constructor `${owner.name}.constructor` (`:1335`), a template's member through `collectMethodSignature` (`src/checker/generics.ts:1640`). Each already has a separate display | Spelled from the owner's symbol, so S1's rule follows for members |
 | The clash checks (`src/driver/compilation.ts`) | `declaredStructs` and `rejectInstantiatedStructClashes` (NL3028), `reportTemplateClash` (NL3013), `rejectCollectionsClash` (NL3030, a module's own `Map` or `Set` beside the global one), and the member clashes NL3022 and NL3023, which those preempt (`tests/wordings/unreachable.txt`) | Run over symbols. A private pair stops clashing; an exported pair, or one on the C surface, stays refused |
-| `--emit-header` (`src/interop/header.ts`, `src/interop/abi.ts`) | `cType` spells a class parameter `struct ${cStructName(nameOf(t))} *` (`interop-abi.ts:530`), and `structDefinitions` (`interop-header.ts:113`) declares **every** class of every module but a `declare class`, with `cStructName(info.name)` (`:139`, `:147`). It does not look at signatures: built with the seed, a private `class Hidden` used only by a private function still gave `struct Hidden;` and `struct Hidden {`. `cStructName` already spells any name with a `$`, an instantiation's, as `nish_gen_<name>` with the separators collapsed (`interop-abi.ts:612`) | C has one struct namespace, and two private `Node`s would both print `struct Node`. So the header spells a struct by `cStructName` of its symbol: a bare symbol stays bare, a qualified one becomes a `nish_gen_` name the way an instantiation's does, and no build flag changes whether a program compiles |
-| `--emit-dts` and N-API (`src/interop/dts.ts`, `src/interop/napi.ts`) | Neither reads `info.name`. A class reaches them only as text: `tsKeyword` gives a struct `nameOf(t)` (`interop-abi.ts:786`), which `tsSignatureLine` (`:743`) writes into a `.d.ts` comment and into N-API's "not bridged" list. N-API has no reader for a class, so a function that takes one is not bridged | These print the source name; no symbol reaches them |
+| `--emit-header` (`src/interop/header.ts`, `src/interop/abi.ts`) | `cType` spells a class parameter `struct ${cStructName(nameOf(t))} *` (`src/interop/abi.ts:546`), and `structDefinitions` (`src/interop/header.ts:113`) declares **every** class of every module but a `declare class`, with `cStructName(info.name)` (`:140`, `:148`). It does not look at signatures: built with the seed, a private `class Hidden` used only by a private function still gave `struct Hidden;` and `struct Hidden {`. `cStructName` already spells any name with a `$`, an instantiation's, as `nish_gen_<name>` with the separators collapsed (`src/interop/abi.ts:628`) | C has one struct namespace, and two private `Node`s would both print `struct Node`. So the header spells a struct by `cStructName` of its symbol: a bare symbol stays bare, a qualified one becomes a `nish_gen_` name the way an instantiation's does, and no build flag changes whether a program compiles |
+| `--emit-dts` and N-API (`src/interop/dts.ts`, `src/interop/napi.ts`) | Neither reads `info.name`. A class reaches them only as text: `tsKeyword` gives a struct `nameOf(t)` (`src/interop/abi.ts:785`), which `tsSignatureLine` (`:766`) writes into a `.d.ts` comment and into N-API's "not bridged" list. N-API has no reader for a class, so a function that takes one is not bridged | These print the source name; no symbol reaches them |
 | Typed JSON (`src/features/json/typed.ts`, `jsonRouteCallees`, `src/features/json/emit.ts`) | Messages name the type; the decoder's reach set is keyed by name | The reach set keys on the struct, messages keep the source name |
-| Renaming a class on import (`src/checker/checker.ts:1668`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own |
+| Renaming a class on import (`src/checker/checker.ts:1974`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own |
 
 **Size.** 40 files call `typeName(` (441 sites) and 29 look a struct up by
 name; 50 files do one or the other, 56 counting those that spell `%struct.`.
@@ -463,6 +463,26 @@ the header must name the IR's struct; every message and `tsKeyword` read the
 source name. Files: the 44 spellers. Depends on S3a.
 Release note: `refactor(codegen): spell a struct's IR type from its symbol`.
 
+*As built:* every `%struct.` spelling reads the symbol: `llvmType`,
+`structTypeName`, `structBodyLine` and the opaque declarations `noteStruct`
+collects, the element and field types in `emit-arrays.ts`, `emit-json.ts`,
+`emit-parallel.ts`, `emit-root.ts` and `elementLLVMType`, and the
+failure-seam casts. So do `cStructName` in the header, the C ABI's
+struct-keyed sets (ranges, vectors, layouts) and typed JSON's part names
+(`.json.decode.<symbol>`). Messages and the `<name>.obj` alloca label keep the
+source name. `tsKeyword` stays on `nameOf`, which gives an instantiation's
+`Box$i32` where `typeName` would print `Box<i32>` into the sidecars; S3d moves
+it to the struct's `name`. A `Result`'s struct name comes from `mangle`, which
+S3c's sites share. To find a missed site, a build that interned every symbol
+as `pq$.<name>` ran the suite until its two-hour limit, 66,853 checks passing:
+every failure was a check that looks for a source name or pins the IR (golden
+`.ll`, `expected.ir`, `struct Tally` in a C host, the checked goldens) or one
+the container causes; none was an `llvm-as`, link or run failure. With the
+base compiler as its reference, `nish-cmp` found no undeclared difference in
+any program's IR or sidecars; its one declared one, `std_relative_import`'s
+exit, comes from the base build's second copy of `std/`, and the two
+compilers write that program byte for byte alike.
+
 **S3c: member symbols from the owner's symbol.** The three member sites above
 build `<owner symbol>.<name>`; displays keep the source name. Files:
 `structs.ts`, `generics.ts`. Depends on S3a; after S3b, to keep each diff to one
@@ -474,12 +494,12 @@ interface whose source name clashes across same-prefix peers, under
 `--strict-exports`, gets `<package prefix><module qualifier>$.<name>`, and its
 instantiations `a$.Box$i32`. One predicate decides it, the way
 `qualifiesClashing` does for functions, but earlier: a struct's symbol and
-its members' symbols are minted in pass 1 (`src/checker/structs.ts:926`, `:1022`), so
-S1's placement (`qualifyClashingSymbols`, `src/driver/compilation.ts:1429`, before
+its members' symbols are minted in pass 1 (`src/checker/structs.ts:1239`, `:1335`), so
+S1's placement (`qualifyClashingSymbols`, `src/driver/compilation.ts:1899`, before
 `bindImports`) is too late for them. The decision runs once every module has
 declared its class and interface names (`declareNames`, pass 1a) and before
 any member is collected (`collectSignatures`, pass 1,
-`src/driver/compilation.ts:745`). An exported root class and an exported
+`src/driver/compilation.ts:836`). An exported root class and an exported
 dependency class of one name stay NL3028 (`class_clash_package`,
 `class_clash_package_after_root`), since class symbols carry no package
 prefix. In that predicate an exported class counts as a party
@@ -495,13 +515,13 @@ refused. The private pairs `tests/nish/cli.ts` pins as refusals turn positive:
 `generic_class_clash_signature` (NL3013) whose parties are private; the
 stage moves each to a positive test or keeps it refused for a stated reason. Typed JSON's
 reach set keys on the struct. Files: `compilation.ts`, `checker.ts`,
-`generics.ts`, `structs.ts`, `json-typed.ts`. Depends on S3a to S3c. This is
+`generics.ts`, `structs.ts`, `src/features/json/typed.ts`. Depends on S3a to S3c. This is
 the stage users see, so it lands with LANGUAGE.md, AI.md, ARCHITECTURE.md, the
 guide and a `docs/reference/` regeneration. Release note: `feat(checker): two
 modules may each keep a private class or interface of one name`.
 
 **S3e: rename a class or interface on import.** The refusal at
-`checker.ts:1668` goes and `class_import_rename` turns positive: the local
+`checker.ts:1974` goes and `class_import_rename` turns positive: the local
 name is a binding, the symbol is unchanged. Files: `checker.ts`. Depends on
 S3a; independent of S3b to S3d. A language change of its own, with
 LANGUAGE.md, AI.md and the guide's "cannot be renamed on import". Release
@@ -514,7 +534,7 @@ note: `feat(checker): a class or interface may be renamed on import`.
 | S1 | Private functions and generic templates qualified by their module when they would clash (§4) | Built (#1812) |
 | S2 | Exported names that clash inside one package (§6) | Decided: keep refusing; nothing to build |
 | S3a | A struct's symbol in the type table, equal to its source name (§7b) | Built (#1840) |
-| S3b | Structs spelled by their symbol in the IR (§7b) | Proposed |
+| S3b | Structs spelled by their symbol in the IR (§7b) | Built (#3543) |
 | S3c | Member symbols spelled from their owner's symbol (§7b) | Proposed |
 | S3d | A clashing private class or interface qualified by its module (§7b) | Proposed |
 | S3e | A class or interface renamed on import (§7b) | Proposed |

@@ -2280,6 +2280,14 @@ have fetched early: a count, not a stall measured on a CPU.
 
 `--cpu LEVEL` builds the server for that x86-64 level (`nish --cpu`).
 
+`--shuffle` has `reqs.c` send and read each round's connections in a new
+random order. The orders come from a fixed seed, so the N1 and N2 runs share
+their first rounds. The server then reaches its connections' state out of slot
+order, as it does when traffic does not arrive in accept order. Left out, every
+round goes in connect order, which walks the ring's slots in order twice a
+round. A cache layout can rank differently between the two
+([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md#one-record-a-ring-slot)).
+
 Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also
 gives a cycle estimate: Ir + 10 × (L1 misses + mispredicted branches) + 100 ×
 LL misses. That is callgrind's model of a cache and a predictor, not a

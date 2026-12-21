@@ -11,19 +11,28 @@ stages:
     todos:
       - id: s1-mapping
         content: Move each file with git mv per the layout below, recomputing every relative import in src/ (and the ../std/ climbs) for its new depth
-        status: pending
+        status: completed
       - id: s1-pointers
         content: Rewrite every `src/<old>.ts` reference outside src/ (code, workflows, scripts, docs, plans, comments) and the path.join("src", "<old>.ts") forms; leave CHANGELOG.md, changelog/ and tests/ci-scope/backtest-prs.json as history, and regenerate rather than edit the goldens, docs/reference/, the manifests and docs/IR_COOKBOOK.md
-        status: pending
+        status: completed
       - id: s1-tooling
         content: Make every tool that read src/ one level deep walk it recursively — tests/self/corpus.js, the readdirSync(src) checks in tests/run.js, knip's entry globs, tests/perf-baseline.json's keys
-        status: pending
+        status: completed
       - id: s1-regen
         content: Regenerate the goldens, docs/reference/, the break-web and gfx-demos manifests, and confirm nish-cmp moves no corpus program
-        status: pending
+        status: completed
 ---
 
 # src/ in domain folders
+
+## Status (reviewed 2026-12-21)
+
+Shipped in #3529 ("group src/ into domain folders"). `src/compile.ts` is the
+only file left at the root. The other modules sit in `analysis`, `break`,
+`capabilities`, `checker`, `codegen`, `contracts`, `diagnostics`, `driver`,
+`dump`, `emit-ts`, `features/*`, `interop`, `portability`, `support`,
+`syntax` and `tools`. `tests/self/corpus.js` walks the tree recursively. The
+text below is the plan as it was written.
 
 ## The layout
 

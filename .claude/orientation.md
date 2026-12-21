@@ -174,5 +174,6 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | What does the linter enforce, and why? | [`linting.md`](./linting.md) |
 | How do I test it? | [`testing.md`](./testing.md) |
 | I am copying or porting code from somewhere else | [`licensing.md`](./licensing.md) — the notice it keeps and the licences allowed |
+| I am writing or changing a plan file | [`plan-review.md`](./plan-review.md) — the review it gets before it merges |
 | What is the plan? | `docs/MASTER_PLAN.md`, `docs/wp14-selfhost.md` |
 | What is built, what is next, or "pick up WP*N*"? | Built: the package's design note, `docs/wpN-*.md`. Next: the [Roadmap issue](https://github.com/amritk/nish/issues/1849), whose sub-issues are each package's parent issue, backed by `.claude/plans/<slug>.plan.md`. The steps are `AGENTS.md`'s "Picking up a work package" |

@@ -112,8 +112,9 @@ into its own storage.
 
 **D4. Files are written from the builder without a whole-file string.**
 `writeFileSync` and `appendFileSync` gain a `Builder` overload, and
-`nish:fs` gains a write handle: `fileCreate`, `fileWrite` and `fileClose`,
-mirroring WP44's read side. A generator can then flush its builder to a file
+`nish:fs` gains a write handle (`fileCreate`, `fileWrite` and a close; whether
+it is a handle class closed with `using` or a descriptor like WP44's read side
+is the open decision in the plan's S3). A generator can then flush its builder to a file
 every few kilobytes and `clear()` it. That keeps one file's peak at the flush
 size, not the file size.
 
@@ -123,7 +124,7 @@ gate is that peak resident memory does not grow with the number of files
 (§8).
 
 **D6. The diagnostics point at the builder.** The hints for NL9002, NL9016
-and (once it lands) NL9018 name `builder()` where the dropped or rebuilt
+and NL9018 name `builder()` where the dropped or rebuilt
 value is a string. `docs/AI.md` gets the rule: "build output with a
 `builder()` from `nish:string`, never `s = s + t` in a loop".
 
@@ -177,14 +178,16 @@ The `nish:fs` additions (S3), each with `@param`/`@returns` in
 `runtime/nish.d.ts`:
 
 ```ts
-writeFileSync(path: string, text: Builder): void;
-appendFileSync(path: string, text: Builder): void;
-fileCreate(path: string, mode: i32): i32;            // fd, or negative errno; truncates
-fileWrite(fd: i32, text: Builder): i32;        // bytes written or negative errno; all of it
-fileWriteBytes(fd: i32, bytes: readonly u8[], start: i32, end: i32): i32;
-// fileClose (WP44) closes either kind; it is fs.read today, and S3 lets a
-// program granted only fs.write close the handles fileCreate gave it
+writeFileSync(path: string, text: Builder): Result<void, i32>;   // errno, as the string form
+appendFileSync(path: string, text: Builder): Result<void, i32>;
+// the write handle: its shape is the open decision in the plan's S3
+// (a handle class closed with `using`, or a descriptor as fileOpen gives)
 ```
+
+Every answer is a `Result` with a positive errno, as `fileOpen`,
+`fileClose` and the string `writeFileSync` answer today
+(`runtime/nish.d.ts`), never a negative errno in an `i32` or a `void` that
+drops the error.
 
 The limits are the same as for a string. Storage past 2^31 − 1 bytes fails
 the way an allocation does (`nish: out of memory`, exit 1), checked before
@@ -192,7 +195,12 @@ anything is copied, as RT-2 does for `nish_str_concat`. A program that writes
 more than that to one file flushes through the write handle.
 
 Under Node, both for `--emit-ts` and when the program runs as TypeScript, the
-module lowers to a small class over `string[]` and one `join`. `appendInt` is
+module lowers to a small class over `string[]` and one `join`. Its `length`
+counts UTF-8 bytes through the runtime's `strLen`, and `appendChar` writes
+one byte through its `fromCharCode`, as `--emit-ts` already lowers `s.length`
+and `String.fromCharCode` (`src/emit-ts/strings.ts`); a JS `.length` or
+`String.fromCharCode` would answer UTF-16 units and a different byte for a
+code of 128 or more. `appendInt` is
 `String(n)` and `appendF64` is the same formatting a template uses. The
 differential tests hold the two sides byte-identical. Unlike `nish:region`,
 `--emit-ts` does not refuse this module (NL4015).
@@ -206,7 +214,7 @@ differential tests hold the two sides byte-identical. Unlike `nish:region`,
   - `nish_builders_release(depth)` frees every block above `depth` and pops its entry.
 
   Nothing lives in arena memory, so the arena is free to rewind, reuse or move whatever it likes. That covers the inline `store` of a pass rewind (`src/codegen/emit.ts`, `releasePass`), `nish_arena_keep`'s `memmove`, and `nish_rewind`'s reuse of a chunk.
-- **What the compiler emits.** A function *makes builders* when it calls `builder()`, or calls a function that makes builders, through the whole-program fixpoint, joined over a [WP51](wp51-function-references.md) reference's set as every other fact is. Every scope the compiler already brackets with a mark and a release also brackets the builder stack when its body makes builders: a function scope, a loop pass, a `using a = arena()` block, and the call-site reclaim of item 3. It reads `nish_builders_depth()` beside the mark, and calls `nish_builders_release(depth)` on every exit edge, *before* the arena rewind or the `nish_arena_keep`. Scopes nest the way their marks do, so the entries above `depth` are exactly the builders made inside the scope. The escape analysis has already proved those builders unreachable, or the scope would not have been given a mark. A scope whose body makes no builders emits nothing new, so **no existing program's IR moves**, and nish-cmp needs no `DECLARED` entry for S2.
+- **What the compiler emits.** A function *makes builders* when it calls `builder()`, or calls a function that makes builders, through the whole-program fixpoint, joined over a [WP51](wp51-function-references.md) reference's set as every other fact is. Every scope the compiler already brackets with a mark and a release also brackets the builder stack when its body makes builders: a function scope, a loop pass, a `using a = arena()` block, and the call-site reclaim of item 3. It reads `nish_builders_depth()` beside the mark, and calls `nish_builders_release(depth)` on every exit edge, *before* the arena rewind or the `nish_arena_keep`. Scopes nest the way their marks do, so the entries above `depth` are exactly the builders made inside the scope. The escape analysis has already proved those builders unreachable, or the scope would not have been given a mark. The depth is read with an inline load of the thread's stack height, as the arena mark is, and the release is an inline compare that calls `nish_builders_release` only when the height is above `depth`, so a loop pass whose iteration made no builder pays a load and a compare, not two calls; S2 adds a `bench/instructions.json` row for a loop whose callee makes builders that pins it. A scope whose body makes no builders emits nothing new, so **no existing program's IR moves**, and nish-cmp needs no `DECLARED` entry for S2.
 - **Whole-arena releases.** `nish_region_free` frees the region's whole stack. `nish_free_arena`, at the exit of a thread or an async task, frees that thread's stack. So does `nish_reset_arena`, whether a C host calls it or a worker job does. When `main` returns, the process exit reclaims the rest.
 - **What S2 refuses rather than supports.** A body run by `parallelMap` and its siblings, a `spawn`ed or `scope()` task, or an `awaitAll` lane may not make builders (§6). These bodies rewind with `nish_rewind` and `nish_reset_arena`, or hand their memory to another arena with `nish_region_adopt`. Splicing the stacks there is possible later, but no stage of this package needs it.
 - **Where it lives.** The builder is new C code. It goes either in `runtime/runtime-text.c`, which has to raise `RUNTIME_TEXT_UNIT_BUDGET` in `tests/runtime-budgets.js`, or in a new `runtime/runtime-builder.c`. A new file needs a row in the scope table of [security/runtime.md](security/runtime.md), because `node scripts/security-scope.mjs` refuses an unscoped file. Its findings take the RT-n numbering, and the growth limit gets a test on both sides of it in `tests/runtime-test.c`, as RT-2 has. The stack swap in `runtime-region.c` and the frees in `runtime.c`, `runtime-parallel.c` and `runtime-async.c` move their records and their text budgets (`RUNTIME_TEXT_BUDGET`, `RUNTIME_THREADS_TEXT_BUDGET`, `RUNTIME_REGION_TEXT_BUDGET`) with them.

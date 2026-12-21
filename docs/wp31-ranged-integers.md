@@ -255,17 +255,18 @@ can see it, not away.
 
 ## 11. Open
 
-- **A lower-bound family**: a fact `i >= n` for `n > 0`. No program has needed
-  it.
+- **A lower-bound family**: a fact `i >= n` for `n > 0`. Done since this note
+  was written: `minValue(i, n)` in `src/analysis/bounds.ts` (line 67).
 - **Merging instantiations that differ only by range**: a code-size question
   for a real program.
 - **A constant as a bound** (`integer<0, MAX>`): TypeScript cannot write it
   without `typeof`, which Phase 0 forbids.
 - **A length floor in a type** (`FixedBuffer<256>`): a const generic, which §4
   declines; a length guard is the spelling until it is designed.
-- **`x & 255` and `Math.min(x, 255)` as fact sources**: sound, and the kind of
-  peephole wp15 §2 refused inside the proof, each to come only when a
-  measurement asks.
+- **`Math.min(x, 255)` as a fact source**: sound, and the kind of peephole
+  wp15 §2 refused inside the proof. It comes only when a measurement asks for
+  it. `x & C` already bounds a value to `[0, C]` (`maskedRange` in
+  `src/analysis/bounds.ts`).
 
 ## 12. Appendix: the programs this note ran
 

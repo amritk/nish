@@ -10,9 +10,9 @@
     "spectral": { "n": 800, "instructions": 320661641 },
     "sieve": { "n": 1000000, "instructions": 280329096 },
     "strbuild": { "n": 131072, "instructions": 50921598, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
-    "vec3": { "n": 6000000, "instructions": 294152280 },
+    "vec3": { "n": 6000000, "instructions": 318154148, "commit": "cbe0d2f59", "valgrind": "valgrind-3.22.0" },
     "result": { "n": 40000000, "instructions": 340148536 },
-    "math": { "n": 200000, "instructions": 260779457 },
+    "math": { "n": 200000, "instructions": 264354078, "commit": "cbe0d2f59", "valgrind": "valgrind-3.22.0" },
     "map-proto-ordered": { "n": 16384, "instructions": 252753014, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "map-proto-ordered-fp": { "n": 16384, "instructions": 225189033, "commit": "29df7c141", "valgrind": "valgrind-3.26.0" },
     "map-proto-ordered-fp32": { "n": 16384, "instructions": 238218022, "commit": "29df7c141", "valgrind": "valgrind-3.26.0" },
@@ -58,7 +58,7 @@
     "std-compress-inflate": { "n": 40, "instructions": 204729134, "commit": "7a8009233", "valgrind": "valgrind-3.26.0" },
     "std-compress-checksum": { "n": 60, "instructions": 106368115 },
     "std-compress-gzip": { "n": 3, "instructions": 162303005, "commit": "333f85436", "valgrind": "valgrind-3.26.0" },
-    "std-term-frame": { "n": 600, "instructions": 164667254, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
+    "std-term-frame": { "n": 600, "instructions": 165541407, "commit": "e65459b90", "valgrind": "valgrind-3.22.0" },
     "std-raster": { "n": 400, "instructions": 136938571 },
     "std-synth": { "n": 60, "instructions": 110069992 },
     "std-temporal-arith": { "n": 160, "instructions": 116407391, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
@@ -81,7 +81,7 @@
     "record-json": { "n": 2000, "instructions": 103492108, "commit": "ae8f4320", "valgrind": "valgrind-3.22.0" },
     "std-bytes-index-of-byte": { "n": 400, "instructions": 163736644, "commit": "e0f0d185", "valgrind": "valgrind-3.22.0" },
     "std-json-lines": { "n": 40, "instructions": 154752859, "commit": "ff8193d6", "valgrind": "valgrind-3.22.0" },
-    "std-date": { "n": 200, "instructions": 143792154, "commit": "cb7d78228", "valgrind": "valgrind-3.26.0" },
+    "std-date": { "n": 200, "instructions": 144201751, "commit": "968619ea9", "valgrind": "valgrind-3.26.0" },
     "std-cli-flags": { "n": 40000, "instructions": 149715510, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-json-pointer": { "n": 1000, "instructions": 212553702, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-release": { "n": 20000, "instructions": 176191773, "commit": "469b8725", "valgrind": "valgrind-3.22.0" },
@@ -104,6 +104,10 @@
     { "row": "std-json-typed", "from": 157840537, "to": 158506537, "why": "The closed-world proof removes skipJsonText's panic sites, so it and its callees become readonly, and LLVM allocates registers differently in JsonTokenizer.string: the inlined jsonTokSkipPlain spills limit to the stack and reloads it, and a cmov gains a mov. That is 3 more instructions on each of 222,000 calls (+666,000, cachegrind on -g builds of main and this branch); no proof takes a slower form, the cost is register allocation only", "pr": 2539 },
     { "row": "std-failure", "from": 281779647, "to": 286132213, "why": "each Failure now stores its code's text and its error class tag (one enum-table load and two stores, 64 to 80 bytes a Failure), which hasCode and the class tag read; 286,132,213 against 281,779,605 for main's compiler in the same container", "pr": null },
     { "row": "temporal-tzif", "from": 151347539, "to": 152386217, "why": "A TZif rule year whose start and end meet now counts as an end in tzifRuleIsDst (TZ-5), so every year's end test runs, and tzifRuleChange walks up to 100 events (TZ-6); both are correctness fixes found by fuzz-smoke, measured +0.69% (151,347,539 to 152,386,217)", "pr": 3085 },
-    { "row": "std-json-typed", "from": 158506537, "to": 160444954, "why": "WP61 S2 coerce: the generated decoder no longer inlines JsonDecoder.integer at its second call site (callgrind on -g speed builds, n=2000: 66,000 to 132,000 outlined calls at about 41 Ir each, +2.35M Ir), though integer() is back to its base size with the coerce path in integerMiss; same-container base 158,526,296, head 160,444,954 (+1.21%)", "pr": 3510 }
+    { "row": "std-json-typed", "from": 158506537, "to": 160444954, "why": "WP61 S2 coerce: the generated decoder no longer inlines JsonDecoder.integer at its second call site (callgrind on -g speed builds, n=2000: 66,000 to 132,000 outlined calls at about 41 Ir each, +2.35M Ir), though integer() is back to its base size with the coerce path in integerMiss; same-container base 158,526,296, head 160,444,954 (+1.21%)", "pr": 3510 },
+    { "row": "vec3", "from": 294152280, "to": 318154148, "why": "the speed profile turns off SLP's horizontal-reduction seed (-slp-vectorize-hor=false, compile and LTO link), so f64 sum reductions stay scalar: vec3's dot products retire more instructions but run faster (interleaved, 7 rounds, Xeon @ 2.30GHz: 252.8 ms against 281.8 ms for main's compiler, A-vs-A band 1.7%); same-container base 294,154,163, head 318,154,148", "pr": null },
+    { "row": "math", "from": 260779457, "to": 264354078, "why": "the speed profile turns off SLP's horizontal-reduction seed (-slp-vectorize-hor=false, compile and LTO link), so math's f64 reductions stay scalar: more instructions retired, wall time level (interleaved, 7 rounds, Xeon @ 2.30GHz: 1846.1 ms, spread 2.9%, against 1855.0 ms, spread 4.9%, for main's compiler, 0.995, A-vs-A band 0.2%); same-container base 260,786,133, head 264,354,078 (+1.368%)", "pr": null },
+    { "row": "std-term-frame", "from": 164667254, "to": 165541407, "why": "the speed profile turns off SLP's horizontal-reduction seed (-slp-vectorize-hor=false), which changes std/term's code (2,536 differing disassembly lines, same output); same-container base 165,289,018, head 165,541,407 (+0.153%, past the 0.1% tolerance), and the stored 164,667,254 was already 0.378% under this container's base count (valgrind drift); wall time level (interleaved, 15 rounds, 11.8 ms each side, A-vs-A band 1.6%)", "pr": null },
+    { "row": "std-date", "from": 143792154, "to": 144201751, "why": "the speed profile turns off SLP's horizontal-reduction seed (-slp-vectorize-hor=false), and dateMakeTime's check that hours, minutes, seconds and ms are all finite (std/date.ts:90, four x - x === 0 tests joined by ||) is an or-reduction that seed packed: the base build tests them with two subpd, two cmpneqpd and one movmskps, the head with four subsd and ucomisd. cachegrind on -g speed builds (valgrind-3.22.0, n=200, 51,200 dateUTC calls): std/date.ts +2,355,200 and the bench loop -1,996,799, net +409,597 (+8 a call), 141,299,602 to 141,709,162 (+0.290%); CI's valgrind-3.26.0 counts 144,201,751 at 968619ea9 (+0.285% over the stored 143,792,154). Same output. Wall time is slower, past its band: interleaved on a Xeon @ 2.30GHz, taskset -c 3, at n=20000 (7 rounds) 1464.0 ms (spread 2.9%) against 1446.7 ms (3.8%), 1.012, A-vs-A band 0.5%; at n=200 (31 rounds) 16.2 ms (9.4%) against 16.0 ms (7.8%), 1.008", "pr": null }
   ]
 }

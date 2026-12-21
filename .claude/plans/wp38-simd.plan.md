@@ -129,6 +129,7 @@ stages:
     goal: The guide and the cookbook show how to write a float reduction and a checked loop that vectorise, each with the figures that prove it, or the stage records that the recipe missed its bar.
     verification: node bench/reduce-recipe.mjs on x86-64 and in the simd-arm64 CI job; node tests/run.js simd && NISH=build/nish bash docs/cookbook/regen.sh --check && node docs/check-links.mjs && npm run lint
     issue: 2233
+    status: completed
     todos:
       - id: s17-bench
         content: Add bench/reduce-recipe.ts and its driver, timing a one-accumulator f64 sum against a four-accumulator and an f32x4 form, and an element loop against its chunked form, under --strict-float — see WP38 S17 — the reduction recipe
@@ -158,6 +159,8 @@ Likely files: `std/compress/checksum.ts`, `tests/nish-cmp.js`.
 ### Decision needed
 Is the shared std module moving acceptable, given wp33 section 1 rule 6 and the CRC-32 precedent? Options: (a) accept, as for CRC-32 (the cost is one declared nish-cmp entry); (b) keep `checksum.ll` byte for byte by putting the seam outside the shared module (needs a new split). Second question: should a CI shard log with a sysroot confirm the wasi row on main, or is the worker's local pass enough? No recommendation is in the issue; (a) follows the precedent.
 
+**Recommendation: (a), on a measured condition.** Accept the move only with the evidence that it costs nothing a user pays for: the PR quotes, for one importer of `nish/compress`, the linked binary's `.text` at both SHAs (unchanged, since section GC drops the unused `nish_adler32_hw`) and the wasm32 module size at both SHAs (no larger), beside the one declared `nish-cmp` entry. If either size grows, (b) is the answer. On the second question, recommend a CI run: a pass in one worker's container is a claim, not a check (`CLAUDE.md` → "A record states only what its code or its recorded run does"). **Default if skipped:** (a) with the size evidence in the PR, and the wasi row confirmed by the CI shard that has the sysroot.
+
 ## WP38 S12 — Math.sign on floats at or below the C twin on bench/math sign-float
 #1043: at the default x86-64 target Nish's sign-float min is 347 to 352 ms against C's 334, about 4 to 5 percent behind and outside the roughly 1 ms band on the min; main's two byte-identical builds measure 348, so #960 did not introduce it. The suspect is the `Math.sign` float lowering in `src/codegen/builtins.ts`. The bar from #943 is at or below the fastest same-baseline twin on every `bench/math` kernel.
 Likely files: `src/codegen/builtins.ts`, `bench/math.ts`.
@@ -169,7 +172,7 @@ Likely files: `tests/cases/math_rounding.ts`, `tests/cases/math_rounding.rerun.e
 ## Approach — measure, then build (S14 to S17)
 Each of S14 to S17 follows WP38's own pattern ([docs/wp38-simd.md](../../docs/wp38-simd.md) section 7, S2 and S3a): the stage first builds the bench, measures it, and records the table and verdict in section 7. It writes code a user sees only when the bar clears. A bar that misses is a finished stage too: its result is a "measured, not built" entry in section 7, as the AArch64 levels and v4 got. Each figure is a minimum and median against a byte-identical copy, so the copy's spread is the noise band, in two samples, on a named machine, with the commit that produced it (`CLAUDE.md` → "A bench side is the code it names"). Where a stage changes a decision recorded in section 8 or a decline in section 9, it adds the figures and files a new question (Q12 onward) for the owner before it builds.
 
-Independent of each other: S14, S15 and S16. S17 waits for S16, because whether LLVM reassociates a one-accumulator sum by itself decides who the recipe is for.
+Independent of each other: S14, S15 and S16. S17 waits for S16, because whether LLVM reassociates a one-accumulator sum by itself decides who the recipe is for. S17 landed first anyway (#2233, closed 2026-12-17), measured under the default build, which is the strict IEEE build while S16 is pending; if S16 ships, the recipe's float half is re-measured under `--strict-float` and the page says it applies there only.
 
 ## WP38 S14 — re-measure x86-64-v4 with 256-bit vectors and no gathers
 Q11 (2026-11-12) kept `x86-64-v4` out: it is 3.6–7.4% slower than `x86-64-v3` on spectral and gains on neither nbody nor vec3 ([docs/wp38-simd.md](../../docs/wp38-simd.md), "S2's later levels"). That run never isolated why. The survey names two known causes. One is 512-bit code on its own. The other is LLVM's AVX-512 autovectoriser emitting gathers and scatters, which it reports as 1.75x slower on Intel (llvm#70259) and 4x slower on AMD (llvm#91370). clang 18, the version CI uses, accepts both remedies: `-mprefer-vector-width=256` and `-mno-gather -mno-scatter`.

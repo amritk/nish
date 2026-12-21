@@ -179,7 +179,7 @@ The language has grown faster than its own code. A survey of `src/`, `std/`, `ex
 
 No plan covers adoption: WP22 (arrows) and [WP91](wp91-wrap-casts.plan.md) (wrap casts) are the only corpus-wide rewrites, and each covers one construct.
 
-The performance machinery already exists for std/ and bench/: [`bench/instructions.json`](../../bench/instructions.json) pins 67 rows at 0.1 % tolerance, and CI's `lint` job fails a raise its `raises` list does not record ([`bench/README.md`](../../bench/README.md) → "Raising a baseline"). There is **no gate on the compiler's own speed**, and no tool that shows whether a *source* rewrite changed the emitted code (nish-cmp compares two compilers on one corpus, not one compiler on two sources).
+The performance machinery already exists for std/ and bench/: [`bench/instructions.json`](../../bench/instructions.json) pins 80 programs at 0.1 % tolerance, and CI's `lint` job fails a raise its `raises` list does not record ([`bench/README.md`](../../bench/README.md) → "Raising a baseline"). There is **no gate on the compiler's own speed**, and no tool that shows whether a *source* rewrite changed the emitted code (nish-cmp compares two compilers on one corpus, not one compiler on two sources).
 
 ## Approach
 
@@ -218,7 +218,7 @@ For each rewrite, add a pair `tests/cases/wp95_<idiom>_old.ts` / `_new.ts` print
 | --- | --- |
 | ternary → `??` | local, field, call result, nested in a call argument |
 | guard → `?.` | field read, method call, chained |
-| loads → destructuring | object fields, array indices 0..n, with defaults |
+| loads → destructuring | object fields, array indices 0..n (no defaults: the language refuses a default in a destructuring pattern, "A default in a destructuring pattern is not supported", so a load with a fallback stays a load and `??`) |
 | index loop → for-of | `number[]`, `u8[]`, class array, string array; with `break` and `continue` |
 | `i32` consts → `enum` | switch, `===` chains, stored in a field, in an array |
 | prefixed → module-scoped name | private function, called from an exported one |
@@ -227,7 +227,7 @@ For each rewrite, add a pair `tests/cases/wp95_<idiom>_old.ts` / `_new.ts` print
 | hand bit count → `Math.clz64` / `Math.ctz64` | zero, one bit in each half, all ones |
 | hand digit loop → `putDecimalI32` / `putDecimalI64` | zero, negative, the type's minimum, a buffer one byte short |
 
-Compare the two `.ll` files native and wasm32 at `--profile speed`, and record each verdict in `docs/wp95-adoption.md` as identical, faster (with the instruction count of a loop over it) or slower (with the filed issue). Later stages may apply only the identical and faster shapes.
+Compare the two `.ll` files native and wasm32 at `--profile speed`, and record each verdict in `docs/wp95-adoption.md` as identical, faster (with the instruction count of a loop over it) or slower (with the filed issue). A shape is faster only if it is also no larger and no hungrier: the verdict also compares the function's `.text` bytes (native and the wasm32 function body) and its allocation sites (the `nish_alloc_struct`, `nish_arena_grow` and `nish_array_grow` calls and the inline arena bumps in the `.ll`), and a shape that grows either, or that turns one pass into two (a loop that maps and filters at once rewritten as `map` then `filter`, which allocates an intermediate array), is recorded as slower whatever its instruction count. Later stages may apply only the identical and faster shapes.
 
 ### Decision needed
 
@@ -254,7 +254,7 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 - Classify every family first. Enum operators are `===`, `!==` and `switch` only (`reject_enum_bitwise`, `reject_enum_arith`), so flags, wire codes, byte values and constants used in arithmetic stay `i32`. The classification goes in `docs/wp95-adoption.md` and drives the `kind-consts` rule.
 - In std/, an exported constant a caller reads stays exported: an exported family becomes an exported enum only where every caller in the repo moves in the same PR and the guide page that shows it is updated.
-- src/ families of the `NodeKind` kind (for example `kind: i32` fields such as `src/features/parallel/parallel.ts:5574` and `src/checker/program.ts:808`) convert. `TOK_` and `CH_` are checked individually: `CH_` are character codes and stay.
+- src/ families of the `NodeKind` kind (for example `kind: i32` fields such as `src/features/parallel/parallel.ts:5994` and `src/checker/program.ts:844` and `:1388`) convert. `TOK_` and `CH_` are checked individually: `CH_` are character codes and stay.
 
 ## WP95 S5 — destructuring
 
@@ -290,7 +290,7 @@ The owner decided on 2026-11-28 that `src/` may use any modern construct, provid
 | Today in `src/` | Becomes | Size |
 | --- | --- | --- |
 | `StringMap` / `StringSet` ([`src/support/map.ts`](../../src/support/map.ts)) | global `Map` / `Set` | about 500 lines in 51 files (program.ts and compilation.ts 25 `new` each, parallel.ts 17, c-import.ts 17, interop-abi.ts 12) |
-| hand-rolled list classes (`ConstraintList` at `src/checker/program.ts:719`, `ManifestList`, `NodeList`, ...) | generic classes or plain arrays | about 6 classes |
+| hand-rolled list classes (`ConstraintList` at `src/checker/program.ts:755`, `ManifestList`, `NodeList`, ...) | generic classes or plain arrays | about 6 classes |
 | int-code `switch` dispatch standing in for a function value | function references (WP51) | about 11 sites |
 
 - **Measure the map first.** `src/support/map.ts` already uses WP32's layout, so the global `Map` may be no faster. A swap may also cost, through generic instantiation or a different hash. `s8-map-audit` adds a bench row that interns the compiler's real key mix (names, paths, symbols from compiling `src/compile.ts`) through both. A swap goes ahead only where `Map` is at least as fast, and the `self-compile` row then confirms each module's PR.

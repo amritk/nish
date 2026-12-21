@@ -1,6 +1,6 @@
 ---
 name: WP78 — linking a Nish program for another target, and a recipe for releasing one
-overview: nish --link builds only for the machine it runs on. --target stamps the IR's triple and data layout, but scripts/build.sh has no --target passthrough and lets clang fill in the host, so a program's author needs one runner per platform even for Linux on two architectures. Pass the target through to the runtime and the link with a sysroot (S1 for Linux to Linux, S2 for the other macOS architecture on a macOS host), refuse what cannot work with a clear error, and document a four-platform release workflow for a Nish program (S3); a macOS binary is built on a macOS host, by the owner's decision.
+overview: Before S1, nish --link built only for the machine it ran on; S1 (merged in #3056) passes --target and a sysroot through scripts/build.sh for the other Linux architecture. A macOS host still links only its own architecture. Pass the target through to the runtime and the link with a sysroot (S1 for Linux to Linux, S2 for the other macOS architecture on a macOS host), refuse what cannot work with a clear error, and document a four-platform release workflow for a Nish program (S3); a macOS binary is built on a macOS host, by the owner's decision.
 priority: 150
 labels: [ready]
 issue: 2089
@@ -13,22 +13,22 @@ stages:
     todos:
       - id: s1-build-sh
         content: Add --target and --sysroot to scripts/build.sh, passing --target= and --sysroot= to every clang compile and link, and requiring lld for a foreign Linux triple — see WP78 S1
-        status: pending
+        status: done
       - id: s1-compile
         content: Pass a non-host --target from src/compile.ts to build.sh with the sysroot from NISH_SYSROOT, and refuse a foreign triple with no sysroot under a new usage diagnostic — see WP78 S1
-        status: pending
+        status: done
       - id: s1-cache
         content: Add the triple and sysroot to the runtime and SQLite object cache key in src/compile.ts so a cross build never links host objects — see WP78 S1
-        status: pending
+        status: done
       - id: s1-refusals
         content: Refuse --link with a darwin triple on a Linux host and a Linux triple on a macOS host until S2 and S3 say otherwise, and keep the existing --cpu and --sandbox refusals — see WP78 S1
-        status: pending
+        status: done
       - id: s1-tests
         content: Add a tests/run.js cross_link section that builds an aarch64 program against the Debian arm64 cross sysroot, runs it under qemu-aarch64, and compares stdout with a native build, plus a tests/link negative per refusal — see WP78 S1
-        status: pending
+        status: done
       - id: s1-docs
         content: Document cross linking in docs/guide/using-nish/cli.md and a new docs/guide/using-nish/cross-compiling.md routed in scalar.config.json, and regenerate docs/reference/diagnostics — see WP78 S1
-        status: pending
+        status: done
   - id: s2-macos-arch
     title: WP78 S2 — the other macOS architecture on a macOS host
     goal: On a macOS host, nish --link --target x86_64-apple-darwin or aarch64-apple-darwin builds a Mach-O binary for that architecture against the SDK xcrun reports, with the runtime's CPU-feature kernels compiled for it.
@@ -64,6 +64,8 @@ stages:
 # WP78 — linking a Nish program for another target, and a recipe for releasing one
 
 ## Context
+
+**S1 has landed** (#3056, closing #2090): `scripts/build.sh` takes `--target` and `--sysroot`, `src/compile.ts` reads `NISH_SYSROOT`, the refusals are NL3065 (a Linux triple off Linux), NL3066 (no sysroot), NL3067 (no `ld.lld`) and NL3068 (a macOS triple off macOS), and `tests/run.js`'s `cross_link` section checks them. The bullets below describe the state before S1, and their line numbers are from then. A darwin triple on a Darwin host still takes the native link (`crossLinkFor` in src/compile.ts), which is what S2 changes.
 
 `nish --link` hands the IR to `bash scripts/build.sh` (src/compile.ts:3023), which runs `$CC` (default `clang`) with "our IR is target-neutral; clang fills the triple in" (build.sh:444):
 

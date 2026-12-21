@@ -203,7 +203,7 @@ const writeTrace = (emitter: Emitter, traces: RootTraces, type: i32, name: strin
   } else if (table.isStruct(type)) {
     kind = KIND_STRUCT
     const info = rootStructOf(emitter, type)
-    const ty = `%struct.${info.name}`
+    const ty = `%struct.${info.symbol}`
     size = sizeOf(ty)
     for (const field of info.fields) {
       if (field.boxed || field.nested !== null || field.inline()) {

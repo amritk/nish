@@ -1,4 +1,4 @@
-// WP93 S4: closures built and called inside one module on wasm32; on that
+// WP93 S4: closures made and called inside one module, compiled for wasm32; on that
 // target an export may not hand a reference out (NL2733), so only numbers
 // cross to the importer.
 type Op = (x: i32) => i32
@@ -18,3 +18,15 @@ export const sumOps = (x: i32): i32 => {
 }
 
 export const shifted = (by: f64, x: f64): f64 => shift(by)(x)
+
+// WP93 S8: a capturing closure stored as a Map value, read back and called,
+// built for wasm32; a key with no entry answers -1.
+export const fromMap = (key: string, k: i32, x: i32): i32 => {
+  const byName = new Map<string, Op>()
+  byName.set("scale", make(k))
+  const got = byName.get(key)
+  if (got !== undefined) {
+    return got(x)
+  }
+  return -1
+}

@@ -142,9 +142,9 @@ const castWhen = (
   info: StructInfo,
   matched: string
 ): string => {
-  const cast = emitter.fn.emitValue(`bitcast %struct.${view.name}* ${link} to %struct.${info.name}*`)
+  const cast = emitter.fn.emitValue(`bitcast %struct.${view.symbol}* ${link} to %struct.${info.symbol}*`)
   return emitter.fn.emitValue(
-    `select i1 ${matched}, %struct.${info.name}* ${cast}, %struct.${info.name}* null`
+    `select i1 ${matched}, %struct.${info.symbol}* ${cast}, %struct.${info.symbol}* null`
   )
 }
 
@@ -195,12 +195,14 @@ const castFailure = (
   const done = fn.newBlock("failure.cast")
   fn.emit(`br i1 ${tagged}, label %${check.label}, label %${done.label}`)
   fn.placeBlock(check)
-  const cast = fn.emitValue(`bitcast %struct.${view.name}* ${link} to %struct.${info.name}*`)
+  const cast = fn.emitValue(`bitcast %struct.${view.symbol}* ${link} to %struct.${info.symbol}*`)
   const code = loadField(emitter, info, cast, fieldOf(emitter, info, "codeType"))
   const same = fn.emitValue(`icmp eq i8* ${code}, ${want}`)
-  const typed = fn.emitValue(`select i1 ${same}, %struct.${info.name}* ${cast}, %struct.${info.name}* null`)
+  const typed = fn.emitValue(
+    `select i1 ${same}, %struct.${info.symbol}* ${cast}, %struct.${info.symbol}* null`
+  )
   const after = fn.currentBlock().label
   fn.emit(`br label %${done.label}`)
   fn.placeBlock(done)
-  return fn.emitValue(`phi %struct.${info.name}* [ null, %${from} ], [ ${typed}, %${after} ]`)
+  return fn.emitValue(`phi %struct.${info.symbol}* [ null, %${from} ], [ ${typed}, %${after} ]`)
 }

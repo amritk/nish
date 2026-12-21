@@ -123,7 +123,7 @@
  *    unreadable, rather than waking at once on the counts and spinning
  *    (NURING-54).
  *  - `huge`: `nish_huge_alloc`, which backs a ring's receive buffers and
- *    per-slot block and runtime-net.c's connection tables. A table under
+ *    slot records (each with its runtime-net.c connection). A table under
  *    2 MiB is calloc's, as before. A larger one is its own mapping, aligned
  *    to 2 MiB and rounded up to whole 2 MiB pages, zeroed, every page of it
  *    resident when the call returns and only then advised MADV_HUGEPAGE: no
@@ -187,12 +187,12 @@ extern void *__libc_realloc(void *p, size_t n);
 static volatile int ut_counting;
 static volatile long ut_allocs;
 /* `netreserve` refuses, while `ut_calloc_refuse` is set, every calloc of
- * that many elements whose size is not a ring's per-slot block's (a
- * connection table), counting them in `ut_refused`, so a ring is still made
- * and only its table fails; and it keeps the callocs made while
- * `ut_calloc_keeps` is set, up to eight. */
+ * at least that many elements of a slot record's size (a ring's records,
+ * which ur_records may ask for with one record more), counting them in
+ * `ut_refused`, so the ring's make fails; and it keeps the callocs made
+ * while `ut_calloc_keeps` is set, up to eight. */
 static volatile int ut_calloc_keeps, ut_ncallocs, ut_refused;
-static volatile size_t ut_calloc_refuse, ut_ring_size;
+static volatile size_t ut_calloc_refuse;
 static void *ut_calloc_at[8];
 static size_t ut_calloc_len[8];
 /* The arena modes refuse every malloc of this size while it is set. */
@@ -202,6 +202,8 @@ static volatile size_t ut_malloc_refuse;
  * sixteen, and `free` counts in `ut_page_frees` each kept one given back. */
 extern void __libc_free(void *p);
 #define UT_PAGE_BYTES 65536u
+/* A ring slot's record, UR_REC_BYTES, checked once runtime-uring.c is in. */
+#define UT_REC_BYTES 128u
 static volatile int ut_page_track, ut_npages, ut_page_frees;
 static void *ut_page_at[16];
 void *malloc(size_t n) {
@@ -222,7 +224,7 @@ void free(void *p) {
 }
 void *calloc(size_t k, size_t n) {
   if (ut_counting) ut_allocs++;
-  if (ut_calloc_refuse && k == ut_calloc_refuse && n != ut_ring_size) {
+  if (ut_calloc_refuse && k >= ut_calloc_refuse && n == UT_REC_BYTES) {
     ut_refused++;
     return NULL;
   }
@@ -1921,15 +1923,16 @@ static int reserve(void) {
   return 0;
 }
 
-/* runtime-net.c's NET_RING_RESERVE (`nr_reserve`): beside the set's rings
- * it makes each ring's connection table and writes its pages, a table it
- * already has it leaves, and a ring or table it cannot have answers -24 or
- * -12 with the rings made before it kept. The descriptor limit is set to
- * 4,096, so a ring has 4,096 slots, and every allocation of a page or more
- * is a mapping of its own: fresh zero pages that are resident only once
- * written, so the residency of the slot records and of each table is the
- * reserve's work and not the heap's. No connection is accepted, so no ring
- * has a table before the reserve: its first accept would make one. */
+/* runtime-net.c's NET_RING_RESERVE (`nr_reserve`): it makes the set's
+ * rings and writes their pages, each slot's record among them, which holds
+ * the slot's connection, so there is no table to make; a ring it cannot have
+ * answers -24 or -12 with the rings made before it kept. The descriptor
+ * limit is set to 4,096, so a ring has 4,096 slots, and every allocation of
+ * a page or more is a mapping of its own: fresh zero pages that are resident
+ * only once written, so the records' residency is the reserve's work and not
+ * the heap's. Such a calloc answers 16 bytes into a page, so a ring's records
+ * are 128-aligned only by ur_records' own alignment, which is checked, and
+ * `nish_uring_users` answers slot 0's user area with the records' stride. */
 static int netreserve(void) {
   int p = nish_uring_probe();
   if (probe_skips(p)) return SKIP;
@@ -1981,41 +1984,45 @@ static int netreserve(void) {
     return fail("a reserve out of descriptors was not -24 with the ring it made kept");
   }
 
-  /* Ring callocs pass and a connection table is refused: the reserve makes
-   * the third ring, then answers -12 for the first table. */
-  ut_ring_size = UR_SLOT_BYTES;
+  /* The third ring's records are refused: its make fails, and the reserve
+   * answers -12 with the two rings made before it kept. */
+  _Static_assert(sizeof(struct ur_slot) == UT_REC_BYTES, "UT_REC_BYTES is a slot record's size");
   ut_calloc_refuse = (size_t)s->slots;
   rc = nish_net_set_option(l, 6, conns);
   ut_calloc_refuse = 0;
-  if (rc != -12 || s->nrings != 3 || ut_refused != 1) {
-    fprintf(stderr, "uring-test: with a table refused the reserve answered %d with %d rings, %d refused\n", rc, s->nrings,
-            ut_refused);
-    return fail("a connection table that could not be had was not -12 with the ring made before it kept");
+  if (rc != -12 || s->nrings != 2 || ut_refused < 1) {
+    fprintf(stderr, "uring-test: with a ring's records refused the reserve answered %d with %d rings, %d refused\n", rc,
+            s->nrings, ut_refused);
+    return fail("a ring whose records could not be had was not -12 with the rings made before it kept");
   }
 
-  ut_calloc_keeps = 1;
   rc = nish_net_set_option(l, 6, conns);
-  ut_calloc_keeps = 0;
-  if (rc != 0 || s->nrings != 3 || ut_ncallocs != 3) {
-    fprintf(stderr, "uring-test: the reserve answered %d with %d rings and %d callocs\n", rc, s->nrings, ut_ncallocs);
-    return fail("a reserve of three rings did not make one connection table a ring");
+  if (rc != 0 || s->nrings != 3) {
+    fprintf(stderr, "uring-test: the reserve answered %d with %d rings\n", rc, s->nrings);
+    return fail("a reserve of three rings did not make three");
   }
   for (int i = 0; i < 3; i++) {
     struct ur_ring *r = s->rings[i];
     if (!resident(r->bufs, r->bufs_len) || !resident(r->sl, s->slots * sizeof *r->sl) ||
         !resident(r->parked, s->slots * sizeof *r->parked) || !resident(r->mlist, s->slots * sizeof *r->mlist))
       return fail("a reserved ring's buffers, slot records, parked FIFO or send list were not resident");
-    if (!resident(ut_calloc_at[i], ut_calloc_len[i])) return fail("a reserved ring's connection table was not resident");
+    if (((uintptr_t)r->sl & (UT_REC_BYTES - 1)) != 0) return fail("a ring's slot records were not 128-aligned");
+    int32_t stride = 0;
+    if (nish_uring_users(s, i, &stride) != r->sl[0].user || stride != (int32_t)UT_REC_BYTES ||
+        (uint8_t *)r->sl[1].user - r->sl[0].user != stride)
+      return fail("nish_uring_users did not answer slot 0's user area and the records' stride");
   }
+  int32_t stride = 0;
+  if (nish_uring_users(s, 3, &stride) || nish_uring_users(s, -1, &stride))
+    return fail("nish_uring_users answered a ring the set does not have");
 
-  /* Again: every ring has its table, so the reserve allocates none. */
-  ut_ncallocs = 0;
+  /* Again: every ring is made, so the reserve allocates nothing. */
   ut_calloc_keeps = 1;
   rc = nish_net_set_option(l, 6, conns);
   ut_calloc_keeps = 0;
   if (rc != 0 || s->nrings != 3 || ut_ncallocs != 0) {
     fprintf(stderr, "uring-test: a second reserve answered %d with %d rings and %d callocs\n", rc, s->nrings, ut_ncallocs);
-    return fail("a reserve of rings that have their tables made a table again");
+    return fail("a reserve of rings it has made allocated again");
   }
   nish_net_close(l);
   free(host);
@@ -4343,8 +4350,8 @@ static int huge(void) {
   /* A count times a size past SIZE_MAX is refused, as calloc refuses it. */
   if (nish_huge_alloc(SIZE_MAX / 8, 16, &map, 0) != NULL || map != 0) return fail("an overflowing size was not refused");
 
-  /* A wide ring: its receive buffers (1,024 of 2 KiB) and its per-slot block
-     (65,536 slots of 32 bytes) are each one aligned 2 MiB page. */
+  /* A wide ring: its receive buffers (1,024 of 2 KiB) are one aligned 2 MiB
+     page, and its slot records (65,536 of 128 bytes) four. */
   struct rlimit rl;
   if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 65536 && (rl.rlim_max == RLIM_INFINITY || rl.rlim_max >= 65536)) {
     rl.rlim_cur = 65536;
@@ -4359,12 +4366,11 @@ static int huge(void) {
     } else if (rc < 0) {
       return fail("a wide ring could not be made");
     } else {
-      if (r->bufs_map != NISH_HUGE || ((uintptr_t)r->bufs & (NISH_HUGE - 1)) || r->sl_map != NISH_HUGE ||
-          ((uintptr_t)r->sl & (NISH_HUGE - 1)) || (uint8_t *)r->parked != (uint8_t *)r->sl + 65536 * sizeof *r->sl ||
-          r->mlist != r->parked + 65536)
-        return fail("a wide ring's buffers and per-slot block were not one aligned 2 MiB page each");
-      if (!resident(r->bufs, NISH_HUGE) || !resident(r->sl, NISH_HUGE) || ut_advised_faults != 0)
-        return fail("a wide ring's buffers and per-slot block were not committed before they were advised");
+      if (r->bufs_map != NISH_HUGE || ((uintptr_t)r->bufs & (NISH_HUGE - 1)) || r->sl_map != 4 * NISH_HUGE ||
+          (void *)r->sl != r->sl_base || ((uintptr_t)r->sl & (NISH_HUGE - 1)) || r->mlist != r->parked + 65536)
+        return fail("a wide ring's buffers and slot records were not aligned 2 MiB pages, one and four");
+      if (!resident(r->bufs, NISH_HUGE) || !resident(r->sl, 4 * NISH_HUGE) || ut_advised_faults != 0)
+        return fail("a wide ring's buffers and slot records were not committed before they were advised");
       ur_free_ring(r);
     }
   }

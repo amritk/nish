@@ -1374,7 +1374,7 @@ export class OwnedField {
   }
 }
 
-/** A class or interface: one `%struct.<name>` LLVM type with fixed fields. */
+/** A class or interface: one `%struct.<symbol>` LLVM type with fixed fields. */
 export class StructInfo {
   /** The source name: what a module looks it up by and what a message prints. */
   name: string
@@ -3243,5 +3243,5 @@ export const elementStride = (program: CheckedProgram, table: TypeTable, elem: i
 /** The LLVM type of one element slot: `%struct.P` inline, the value type otherwise. */
 export const elementLLVMType = (program: CheckedProgram, table: TypeTable, elem: i32): string => {
   const info = inlineElementStruct(program, table, elem)
-  return info === null ? table.llvmType(elem) : `%struct.${info.name}`
+  return info === null ? table.llvmType(elem) : `%struct.${info.symbol}`
 }

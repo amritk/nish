@@ -70,21 +70,22 @@ stages:
         status: completed
       - id: excl-decide
         content: Write the decision as docs/sqlite-vfs.md (linked from docs/sqlite-cursor.md's neighbours and the guide) — adopt, adopt as opt-in, or decline, with the figures; if adopted, the openDatabase route (a flag or the URI), its tests/link cases, its guide section, its docs/LANGUAGE.md rule and its docs/security/sqlite.md rows — see S4
-        status: pending
+        status: completed
   - id: s5-readrow-bytes
     title: "perf(sqlite): readRow writes integers straight into a byte buffer"
     goal: Cursor.readRow no longer decodes a 9-byte slot per column in Nish, since the adapter writes each integer column into a u8[] the caller reads as i64, keeping the selectRow and readRow API, and it is re-timed against feed-cursor-walk in the same rounds; the review leftovers of the cursor-speed run land with it.
     issue: 2262
+    status: pending
     verification: node tests/run.js sqlite && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node bench/sqlite/run.mjs --validate
     todos:
       - id: s5-adapter
-        content: Have nishsqlite_cursor_read_row in runtime/sqlite/nish-sqlite.c write integer columns straight into the caller's byte buffer and drop the Nish-side slot decode in std/sqlite.ts — see S5
+        content: Have nishsqlite_cursor_read_row in runtime/sqlite/nish-sqlite.c write each column's type, offset and length straight into the caller's spans i32[] and each integer as two u32 halves into a kept u32[] (a declared C function takes no i64[]), so readRow does no per-column byte assembly and no tag decode in Nish, and allocates nothing per call — see S5
         status: pending
       - id: s5-bench
-        content: Re-time feed-cursor-row against feed-cursor-walk in the same rounds and record the figures, the noise band and a commit main can reach in docs/BENCHMARKS.md — see S5
+        content: Re-time feed-cursor-row against feed-cursor-walk with node bench/sqlite/run.mjs --base <main commit> --only feed-cursor-row,feed-cursor-walk (12 rounds by default) and record each side's median and spread, the A-vs-A band, the CPU model and commits main can reach in docs/BENCHMARKS.md, gain or not — see S5
         status: pending
       - id: s5-leftovers
-        content: List feed-cursor-count and feed-cursor-row in bench/README.md, fix the two docs/security/sqlite.md rows that name column_mem, and add a test for columnInto's ABORT on a moved row's alias column — see S5
+        content: List feed-cursor-count and feed-cursor-row in bench/README.md, add a test for columnInto's ABORT on a moved row's alias column, and rewrite read_row's `text + need` so the pointer is formed only when need <= ntext — see S5
         status: pending
 ---
 
@@ -251,10 +252,10 @@ Issue #2262. `readRow` shows no gain over the four per-column calls it replaces:
 
 It is one adapter call per row already. What remains is the column list encoding and a 9-byte slot decoded per column in Nish.
 
-- **The adapter.** `nishsqlite_cursor_read_row` writes each integer column's 8 bytes into the caller's `u8[]`, read as `i64` with no tag byte to decode. NULL and the TEXT/BLOB `0` keep their current answers, which `tests/link/std_sqlite_cursor_row` pins (the `'26'` and `'7abc'` rows). Keep `selectRow` and `readRow`'s signatures. A change to `runtime/sqlite/nish-sqlite.c` runs the sqlite `.text` budget check and `c-symbols`, and updates [`docs/security/sqlite.md`](../../docs/security/sqlite.md) and `docs/wp7-runtime.md`.
+- **The adapter.** Today `readRow` ([`std/sqlite.ts`](../../std/sqlite.ts)) reads a tag byte and assembles 8 little-endian bytes with shifts for each column, then writes `spans` itself. Moving the integer's bytes into a `u8[]` still leaves that assembly in Nish (and `getI64LE` would add a panic site per column). The strict form leaves Nish no per-column work: the adapter writes the type, offset and length straight into the caller's `spans: i32[]`, and each integer into a kept `u32[]` as its low and high halves, which `readRow` joins with one shift and one or. A declared C function cannot take the caller's `i64[]` itself: probed with the seed (0.73.0), `declare function f(out: i64[], …)` is refused, "the only arrays a declared C function takes are of `u8`, `u16`, `u32`, `i32` or `f32`". `readRow` keeps allocating nothing; the S3 steady-state check in `tests/link/std_sqlite_cursor_row` stays its pin. NULL and the TEXT/BLOB `0` keep their current answers, which `tests/link/std_sqlite_cursor_row` pins (the `'26'` and `'7abc'` rows). Keep `selectRow` and `readRow`'s signatures. A change to `runtime/sqlite/nish-sqlite.c` runs the sqlite `.text` budget check and `c-symbols`, and updates [`docs/security/sqlite.md`](../../docs/security/sqlite.md) and `docs/wp7-runtime.md`.
 - **The bench.** Time `feed-cursor-row` against `feed-cursor-walk` in the same rounds, with the base build S1 added, and record the result in BENCHMARKS.md, gain or not.
 - **Leftovers.**
   - [`bench/README.md`](../../bench/README.md) lists `feed-cursor-count` and `feed-cursor-row`.
-  - The two `docs/security/sqlite.md` rows that name `column_mem` in `nishsqlite_cursor_read_row` name `column_value`, where the refusal now is.
   - A `tests/link` check pins `columnInto` answering ABORT on a moved row's alias column (it answered MISMATCH before #2259).
-  - `text + need` formed past the end when `need > ntext` is rewritten so the pointer is formed only in range.
+  - `text + need` formed past the end when `need > ntext` ([`runtime/sqlite/nish-sqlite.c`](../../runtime/sqlite/nish-sqlite.c), `field_value(cur, c, &v, 1, text + need, …)`) is rewritten so the pointer is formed only in range.
+  - Done before this stage, checked at review (2026-12-21): no row of `docs/security/sqlite.md` names `column_mem` any more, so the rename the issue lists needs no edit.

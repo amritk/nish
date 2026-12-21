@@ -8,8 +8,9 @@ maps, nullables, recursion, object defaults and `--omit`
 (`tests/link/schema_refs`), and writes tagged unions (a `const` tag or the
 OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`).
 S4 and S5 are design only. The stages are in
-§12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). S5 waits
-on the owner (§10). The plan that tracks the stages is
+§12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
+answered §10's `format` question (checked by default, #1962) and the reverse
+generator question (build `--emit-schema` in S5, #1971) on 2026-11-22. The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
 
 Every claim about today's code is anchored at commit `798636cb`, on `main`.
@@ -1139,9 +1140,13 @@ switch, `--coerce` and `x-nish` `coerce`, with the transitivity check.
 - a coerce class with a non-nullable union, refused;
 - a non-empty array default in a coerce class, kept only as `@default`.
 
-**Exit:** every validation keyword of §4.4 is checked in the decode, the
-suite's verdicts are matched for each, and a coerce schema decodes every
-corpus instance to an instance the schema accepts.
+**Exit:** every validation keyword of §4.4 is checked in the decode; for
+each keyword, the suite's cases whose schema wraps as one typed field are
+matched, and the rest are counted here with the reason each is left out (an
+upstream schema with no `type`, an instance of another JSON type such as
+"ignores non-numbers", or the core `format.json`'s annotation reading, which
+§10 item 10's checked-by-default answer contradicts); and a coerce schema
+decodes every corpus instance to an instance the schema accepts.
 
 ### S5: the corpus, the guide page and the round trip *(owner's decisions)*
 

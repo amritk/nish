@@ -105,6 +105,19 @@ is the checker's business, and its message names the rewrite:
 
 ## 7. The surfaces, measured
 
+> **Recount, 2026-12-21** (plan review, same pattern): `src std tests bench
+> examples docs` hold **689** definitions, **190** not `async`. The new ones
+> are `std/gpu/web.ts` (54, a host module), `tests/cases` (253, 32 not
+> `async`) and `tests/link` (206, 24 not `async`, most of them WP28 compat
+> overloads). `tests/function-spelling-allowlist.txt` has 59 entries. The
+> table below is the 2026-11-18 count. Its premise that `async` has no arrow
+> spelling is also stale: seed 0.73.0 compiles `const g = async (x: i32):
+> Promise<i32> => x + 1`, and only `scripts/arrowify.mjs` still refuses
+> `async function`. A host module, though, is read only as `export function`
+> (`src/features/module-storage/host.ts`). An arrow there fails with `Module
+> \`./host.ts\` has no exported function`, so stage D teaches that reader the
+> arrow form first ([the plan](../.claude/plans/wp22-arrow-functions.plan.md)).
+
 A *definition* is a top-level `function` with a body. `declare function` lines
 are not counted, and are not stage D's to take (§9). Counted on 2026-11-18 with
 `grep -rhE --include=*.ts '^(export )?(default )?(async )?function\b' <dir> | wc -l`.
@@ -338,7 +351,8 @@ makes the spelling they name wrong.
   JavaScript harnesses carry as strings). What is left is 101 non-`async`
   definitions, each a refused form under test or kept for a reason the
   allowlist records, and the `async` ones, which have no arrow spelling to
-  move to (§7).
+  move to (§7). **Decided by the owner on 2026-11-23 ([#1923](https://github.com/amritk/nish/issues/1923)): do stage D now.** The
+  `async` ones turned out to need only the codemod (§7's recount).
   The alternative is to leave D undone. D withdraws an accepted
   construct. On 0.x that is a breaking minor, and after 1.0 it would need a
   major ([LANGUAGE.md](LANGUAGE.md)'s head), so it is cheaper while the project

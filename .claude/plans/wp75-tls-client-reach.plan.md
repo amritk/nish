@@ -104,17 +104,17 @@ stages:
 
 ## Context
 
-[`nish/net/fetch`](../../std/net/fetch.ts) runs TLS through the sans-IO client in [`std/net/tls/client.ts`](../../std/net/tls/client.ts) and [`record-client.ts`](../../std/net/tls/record-client.ts), with trust from [`pkiLoadSystemRoots`](../../std/crypto/pki-roots.ts) or `HttpOptions.rootsPemPath` (fetch.ts:1715–1727). What it refuses today:
+[`nish/net/fetch`](../../std/net/fetch.ts) runs TLS through the sans-IO client in [`std/net/tls/client.ts`](../../std/net/tls/client.ts) and [`record-client.ts`](../../std/net/tls/record-client.ts), with trust from [`pkiLoadSystemRoots`](../../std/crypto/pki-roots.ts) or `HttpOptions.rootsPemPath` (fetch.ts:1923 (`httpClientLoadTrust`)). What it refuses today:
 
 | Gap | Where | Record |
 | --- | --- | --- |
-| TLS 1.2 and below | `checkHello`, client.ts:745–775 (`protocol_version`, or `illegal_parameter` for the downgrade sentinel) | TLS-7, [`docs/security/tls.md`](../../docs/security/tls.md):198, **open by design** ("refusing the older protocol is the point", #480) |
-| Client certificates | a CertificateRequest in `WAIT_CERTIFICATE` is `unexpected_message`, client.ts:722–740 | TLS-7 |
-| Roots an administrator added to the macOS Keychain | `pkiLoadSystemRoots` reads `SSL_CERT_FILE`/`SSL_CERT_DIR`, then Go's bundle paths and `/etc/ssl/certs` | PKI-R7, [`docs/security/crypto-pki.md`](../../docs/security/crypto-pki.md):290, accepted |
+| TLS 1.2 and below | `checkHello`, client.ts:915 (`protocol_version`, or `illegal_parameter` for the downgrade sentinel) | TLS-7, [`docs/security/tls.md`](../../docs/security/tls.md):198, **open by design** ("refusing the older protocol is the point", #480) |
+| Client certificates | a CertificateRequest in `WAIT_CERTIFICATE` is `unexpected_message` (the state switch at client.ts:880–900; the module doc at :162 says so) | TLS-7 |
+| Roots an administrator added to the macOS Keychain | `pkiLoadSystemRoots` reads `SSL_CERT_FILE`/`SSL_CERT_DIR`, then Go's bundle paths and `/etc/ssl/certs` | PKI-R7, [`docs/security/crypto-pki.md`](../../docs/security/crypto-pki.md):396, accepted |
 
 A generated API client or CLI meets all three: enterprise and banking APIs require mutual TLS, some still terminate on TLS 1.2-only load balancers, and corporate machines trust a proxy root that lives only in the Keychain.
 
-What exists to build on: `p256SignSha256` and `ed25519Sign`; `x509ParseP256PrivateKey` (SEC1 or PKCS#8, P-256 only, x509.ts:1429); `tlsWriteCertificate` and `tlsWriteCertificateVerify` in [`codec.ts`](../../std/net/tls/codec.ts):1522–1546 (written for the server, direction-neutral); `rsaVerifyPkcs1v15` and `rsaVerifyPss`; `hmacSha256`/`hmacSha384`; `aesGcmSeal`/`Open` and `chacha20Poly1305Seal`/`Open`; and `tests/run.js`'s existing `openssl s_server` interop harness (around line 4756). Missing: P-384 and RSA signing, any private-key parser beyond P-256, and a TLS 1.2 PRF.
+What exists to build on: `p256SignSha256` and `ed25519Sign`; `x509ParseP256PrivateKey` (SEC1 or PKCS#8, P-256 only, x509.ts:1597); `tlsWriteCertificate` and `tlsWriteCertificateVerify` in [`codec.ts`](../../std/net/tls/codec.ts):1746 and :1771 (written for the server, direction-neutral); `rsaVerifyPkcs1v15` and `rsaVerifyPss`; `hmacSha256`/`hmacSha384`; `aesGcmSeal`/`Open` and `chacha20Poly1305Seal`/`Open`; and `tests/run.js`'s existing `openssl s_server` interop harness (the tls-tcp section at line 6176). Missing: P-384 and RSA signing, any private-key parser beyond P-256, and a TLS 1.2 PRF.
 
 S1 and S2 are independent. S4 and S5 wait on S3's written profile.
 

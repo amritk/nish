@@ -251,10 +251,12 @@ ships it with the full construct checklist. c-import then maps these:
 so a module generated for one signedness is refused on a target with the
 other.
 
-### 6.2 Memory: `readBytes`, `writeBytes`, wider buffers
+### 6.2 Memory: `readCBytes`, `writeCBytes`, wider buffers
 
-- `readBytes(p: CPtr, n: u64): u8[]` copies `n` bytes out of C memory, and
-  `writeBytes(p: CPtr, src: readonly u8[]): void` copies them in. Both are in
+- `readCBytes(p: CPtr, n: i32): u8[]` copies `n` bytes out of C memory, and
+  `writeCBytes(p: CPtr, src: readonly u8[]): void` copies them in (the `C`
+  keeps them apart from `nish:io`'s `writeBytes`; the count's type is S3's
+  open decision). Both are in
   `nish:unsafe` and charge `ffi`. Today the only ways to read C memory are a
   C string or a whole struct (`readCString`, `readStruct`). Together they
   replace the common hand-written C shim that copies a buffer result.
@@ -264,7 +266,7 @@ other.
   array in the arena.
 - A buffer *result* stays refused. The caller-owned destination of WP30 S2
   ([#1948](https://github.com/amritk/nish/issues/1948)) covers that case in
-  the export direction, and `readBytes` covers the import direction.
+  the export direction, and `readCBytes` covers the import direction.
 
 ### 6.3 Structs by value, unions, bitfields, packed and aligned
 
@@ -569,7 +571,7 @@ unlocks in §3's table.
 | S0 coverage survey | the measure every stage reports against | — |
 | S1 c-import flags and includes | `pcre2.h`, `lzma.h`, `openssl/evp.h` | S0 |
 | S2 `i8` `i16` `_Bool` `char` | 74 `ncurses.h` entries, plain `char` | S0 |
-| S3 `readBytes`, `writeBytes` | buffer results without a C shim | — |
+| S3 `readCBytes`, `writeCBytes` | buffer results without a C shim | — |
 | S4 wider buffers | `f64[]` `i64[]` nullable, argv | S2 |
 | S5 structs by value + conformance harness | by-value C APIs; ABI proof | S2 |
 | S6 unions, bitfields, packed, aligned, anonymous | `yaml.h`, most system structs | S5 |
@@ -597,7 +599,7 @@ unlocks in §3's table.
 - **D2, how a by-value struct is spelled. Decided:** `ByValue<T>`, a
   global type beside `CPtr` and `CountedBy`. It is safe: a copy has no
   pointer to misuse. `nish:unsafe` keeps only what reads or writes through a
-  raw `CPtr` (`readStruct`, `readBytes`, `writeBytes`). The rejected
+  raw `CPtr` (`readStruct`, `readCBytes`, `writeCBytes`). The rejected
   alternative was making a `declare class` parameter by value by default,
   with pointers spelled `Ref<T>`, which would have changed every compiling
   program's meaning.
