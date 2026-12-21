@@ -63442,7 +63442,7 @@ if (!only || "json_tok_lanes".includes(only)) {
     "  console.log(`${jtHex(doc, toI32(doc.length))} ${end} ${words.join(\" \")}`);",
     "};",
     "",
-    "export function main(): i32 {",
+    "export const main = (): i32 => {",
     "  const scratch = new Array<u8>(256);",
     "  let lines: i32 = 0;",
     "  for (let shape: i32 = 0; shape < 4; shape += 1) {",
@@ -63500,7 +63500,7 @@ if (!only || "json_tok_lanes".includes(only)) {
     "  }",
     "  console.log(`lines ${lines}`);",
     "  return 0;",
-    "}"
+    "};"
     ]
     fs.writeFileSync(src, `${program.map((l) => l.replace("${tok}", tok).replace("${common}", common)).join("\n")}\n`)
     const built = spawnNish([src, "--allow-panics", "-o", dir + path.sep, "--link", exe], {
