@@ -150,7 +150,11 @@ refused, redacted or followed holds for both by construction. What differs:
   keeps, made at the first redirect that has a body, so a chain of redirects
   costs that buffer once rather than once per hop.
 - **A coded body is decoded between reads**, by the decoder `fetchSync` uses,
-  into the same capped buffer ([Content codings](#content-codings)).
+  into the same capped buffer ([Content codings](#content-codings)). What one
+  read brought, 16 KiB at most (`HTTP_CLIENT_READ_BYTES`), is decoded with no
+  `await` in it: at DEFLATE's 1032 to 1 that is about 17 MB at most, so a
+  cancel or `totalTimeoutMs` can wait for that much decoding. No check
+  measures it.
 - **The pool keeps a connection only when it is clean.** `release` hands one
   back only when the response was read to its end, the parser holds no byte
   past it and it was kept alive; `FetchPool.take` reads one byte without
@@ -189,7 +193,8 @@ These are pinned only on the `fetchSync` side, in
 `link/net_http_fetch`, where the code is shared and the
 async path reaches it by the same call: the httpoxy rule (`HTTP_PROXY` ignored
 under CGI), `https_proxy`, a proxy's userinfo as `Proxy-Authorization`, the
-303 and 307/308 method rules, the outbound policy's body cap, and
+303 and 307/308 method rules, the outbound policy's cap on a body that is not
+decoded (`link/net_fetch_async_coding` pins it for a decoded one), and
 `HTTP_E_TOTAL_TIMEOUT`. The async pool's retry of a kept connection lost
 before its answer is the same rule as `fetchSync`'s, pinned there; the async
 side has no check of its own for it yet. `link/net_fetch_async` checks
@@ -236,8 +241,13 @@ variables and `NO_PROXY`, pinned by the checks below.
 `HttpOptions.decodeContent`, off by default, makes both clients ask for and
 decode gzip and deflate. The checks named here are lines of
 `link/net_http_fetch`'s `expected.out`, from `tests/link/net_http_fetch/coding.ts`;
-`link/net_fetch_async_coding` runs the same answers (`coded.ts`) through the
-async `fetch`.
+`link/net_fetch_async_coding` runs most of the same answers (`coded.ts`)
+through the async `fetch`. Checked only on the `fetchSync` side, whose decoder
+the async one shares: the coding's name in another case, two codings in two
+fields, a gzip body with a wrong length, one that is not gzip at all, a zlib
+body that needs a dictionary, bytes after a zlib or raw deflate stream, a gzip
+trailer and a zlib stream cut short, a deflate body of one byte, and a
+negative `maxBodyBytes`.
 
 - **Off changes nothing.** `without decodeContent no Accept-Encoding is sent`,
   `without decodeContent a gzip body is given as it was sent` and `without
