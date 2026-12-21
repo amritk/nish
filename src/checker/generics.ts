@@ -140,6 +140,7 @@ import {
   PAR_SPAWN,
   ROLE_FUNCTION,
   STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
   StructInstantiation,
   StructTemplateInfo,
@@ -3617,9 +3618,43 @@ const checkConstraints = (
       )
       return false
     }
+    if (want >= 0 && isMethodBearingSelf(asker, home, arg, want)) {
+      reportMethodBearingSelf(asker, home, i < typeParams.length ? typeParams[i] : "T", want, at)
+      return false
+    }
     i = i + 1
   }
   return true
+}
+
+/** NL2906, out of `checkConstraints`'s loop: it is reported once, and returns. */
+const reportMethodBearingSelf = (
+  asker: CheckContext,
+  home: CheckContext,
+  param: string,
+  want: i32,
+  at: Node
+): void => {
+  const bound = home.table.typeName(want)
+  asker.error(
+    at,
+    `\`${bound}\` cannot be \`${param}\` in \`<${param} extends ${bound}>\`: \`${bound}\` declares methods, ` +
+      `and a call through \`${param}\` runs a class's method, so \`${param}\` is a class that declares \`implements ${bound}\``
+  )
+}
+
+/**
+ * WP60: an interface that declares methods is no type argument for its own
+ * constraint. A call through `T` is a direct call to the bound class's method,
+ * and a plain `Shape` names no class whose method that would be.
+ */
+const isMethodBearingSelf = (asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean => {
+  const want = home.program.struct(home.table.nameOf(constraint))
+  if (want === null || want.kind !== STRUCT_INTERFACE || want.signatures.length === 0) {
+    return false
+  }
+  const got = asker.program.struct(asker.table.nameOf(arg))
+  return got !== null && got === want
 }
 
 /**
@@ -4305,7 +4340,13 @@ export const refuseParameterMember = (
   if (info === null) {
     return false
   }
-  if (method ? info.method(member.text) !== null : info.field(member.text) !== null) {
+  // WP60: an interface's method signature is a member too, and a call
+  // through it runs the bound class's method, whose signature `implements`
+  // already held to it (NL2778).
+  const found = method
+    ? info.method(member.text) !== null || info.signature(member.text) !== null
+    : info.field(member.text) !== null
+  if (found) {
     return false
   }
   const kind = info.kind === STRUCT_CLASS ? "class" : "interface"

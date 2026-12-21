@@ -1,4 +1,5 @@
-// An interface describes layout: fields, and nothing that runs.
+// An interface declares fields and plain method signatures; a construct
+// signature is neither.
 export interface Point {
   new (x: number): Point;
 }
