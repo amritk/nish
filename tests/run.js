@@ -15347,7 +15347,7 @@ if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
     timeout: 60_000,
   })
   check(
-    "wp95-gates: scripts/same-ir.mjs --self-test reads renumbered strings, attribute groups and metadata as renamed-only, and an edited attribute group, string, global, declare, callee prefix or metadata node as changed",
+    "wp95-gates: scripts/same-ir.mjs --self-test reads renumbered strings, attribute groups and metadata as renamed-only, and an edited attribute group, string, global, declare, callee prefix, metadata node or metadata attachment as changed",
     sameIrSelf.status === 0 &&
       [
         "string renumbered -> renamed",

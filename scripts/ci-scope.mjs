@@ -440,6 +440,7 @@ export const SUITE_READ = [
   "docs/wp7-runtime.md",
   "docs/wp79-windows-target.md",
   "docs/wp9-optimisation.md",
+  "docs/wp95-adoption.md",
 ]
 
 /** {@link SUITE_UNREAD} in words, for the job summary and the decision's reason. */

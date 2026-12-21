@@ -265,19 +265,46 @@ const attributesOf = (text) => {
   return groups
 }
 
+/** `!N` -> the node its `!N = …` line defines. */
+const metadataOf = (text) => {
+  const nodes = new Map()
+  for (const m of text.matchAll(/^(!\d+) = (.*)$/gm)) {
+    nodes.set(m[1], m[2].trim())
+  }
+  return nodes
+}
+
+/**
+ * How deep a metadata reference is read as its node's contents before the
+ * ids below are dropped: deep enough to tell `!range !3` from `!range !4`
+ * and the operands they name, shallow enough that a cyclic debug-info graph
+ * stays a short string.
+ */
+const METADATA_DEPTH = 2
+
+/** A metadata id read as its node, {@link METADATA_DEPTH} levels down, then as `!_`. */
+const resolveMetadata = (text, nodes, depth) =>
+  text.replace(/!\d+\b/g, (id) =>
+    depth === 0 || !nodes.has(id) ? "!_" : `!<${resolveMetadata(nodes.get(id), nodes, depth - 1)}>`
+  )
+
 /**
  * A line's text with only the numbering a rewrite moves without meaning set
- * aside: a string constant reads as its initializer and an attribute group as
- * the attributes it holds, so a changed string or attribute is still a
- * change. Symbol names, module prefixes included, are kept as written: a call
- * that moves to another module's function is a change. Metadata ids are the
- * one thing dropped, since debug and alias metadata renumber on any edit.
+ * aside: a string constant reads as its initializer, an attribute group as the
+ * attributes it holds and a metadata id as its node, so a changed string,
+ * attribute or attached node is still a change. Symbol names, module prefixes
+ * included, are kept as written: a call that moves to another module's
+ * function is a change. Metadata ids below {@link METADATA_DEPTH} are dropped,
+ * since debug and alias metadata renumber on any edit.
  */
-const normalise = (body, strings, groups) =>
-  body
-    .replace(/@\.str(?:\.\d+)?\b/g, (s) => `@str<${strings.get(s) ?? s}>`)
-    .replace(/ (#\d+)\b/g, (_, g) => ` #{${groups.get(g) ?? g}}`)
-    .replace(/!\d+/g, "!_")
+const normalise = (body, strings, groups, nodes) =>
+  resolveMetadata(
+    body
+      .replace(/@\.str(?:\.\d+)?\b/g, (s) => `@str<${strings.get(s) ?? s}>`)
+      .replace(/ (#\d+)\b/g, (_, g) => ` #{${groups.get(g) ?? g}}`),
+    nodes,
+    METADATA_DEPTH
+  )
 
 /** A module's top-level lines of one kind outside its functions, sorted, as one comparable text. */
 const topLevel = (text, kind) => {
@@ -354,8 +381,9 @@ const compare = (base, head, tally, baseTree, headTree) => {
     const hText = untree(headMods.get(mod) ?? "", headTree)
     const [bStr, hStr] = [stringsOf(bText), stringsOf(hText)]
     const [bAttr, hAttr] = [attributesOf(bText), attributesOf(hText)]
-    const bNorm = (t) => normalise(t, bStr, bAttr)
-    const hNorm = (t) => normalise(t, hStr, hAttr)
+    const [bMeta, hMeta] = [metadataOf(bText), metadataOf(hText)]
+    const bNorm = (t) => normalise(t, bStr, bAttr, bMeta)
+    const hNorm = (t) => normalise(t, hStr, hAttr, hMeta)
     const keyed = (fns) => new Map([...fns].map(([n, body]) => [n, { n, body }]))
     const bFns = keyed(functionsOf(bText))
     const hFns = keyed(functionsOf(hText))
@@ -469,6 +497,7 @@ const selfTest = async () => {
     "attributes #0 = { nounwind }",
     "attributes #1 = { nofree }",
     "!3 = !{i32 1}",
+    "!4 = !{i32 2}",
   ].join("\n")
   const cases = [
     ["no change", (t) => t, "identical"],
@@ -484,7 +513,12 @@ const selfTest = async () => {
           .replace("attributes #1 = { nofree }", "attributes #1 = { nounwind }"),
       "renamed",
     ],
-    ["metadata renumbered", (t) => t.replaceAll("!3", "!4"), "renamed"],
+    [
+      "metadata renumbered",
+      (t) => t.replaceAll("!3", "!_tmp").replaceAll("!4", "!3").replaceAll("!_tmp", "!4"),
+      "renamed",
+    ],
+    ["an attachment moved to another node", (t) => t.replace("!dbg !3", "!dbg !4"), "changed"],
     ["an attribute group's attributes", (t) => t.replace("{ nounwind }", "{ nounwind noinline }"), "changed"],
     ["a string's contents", (t) => t.replace('c"a\\00"', 'c"b\\00"'), "changed"],
     ["a global's initializer", (t) => t.replace("i32 2]", "i32 3]"), "changed"],

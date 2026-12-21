@@ -25,7 +25,7 @@ them differs:
 The compiler was once in the second group: until WP19 R6 a TypeScript
 implementation, stage0, ran under Node beside it. It is deleted, and the
 compiler is an Nish program like any other — held, on top of the rules below,
-to the smaller subset `.claude/selfhost.md` calls Nish-0.
+to what `.claude/selfhost.md` calls Nish-0.
 
 ## Principles
 

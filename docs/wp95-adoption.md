@@ -208,7 +208,6 @@ in a cachegrind row:
 | `std/host/socket.ts`, `std/host/socket.wasm32.ts` | open sockets |
 | `std/net/{grpc,http-server,http2-cleartext,http2-tls,http2,http3-server,http3,oidc,postgres-async,prefork,quic-listener,serve,static,upstream,webtransport}.ts` | serve or dial the network |
 | `std/sqlite.ts` | links the native SQLite library |
-| `std/term-io.ts` | needs a terminal |
 | `std/testing.ts` | the test harness |
 
 `std/failure.ts` and `std/json-constraints.ts` are linked into every
