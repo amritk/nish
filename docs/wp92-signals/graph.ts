@@ -1,0 +1,256 @@
+// The graph's rules: cut-off, batches, nested effects, ownership, and what a
+// disposed, reused or foreign handle answers.
+
+import { expect } from './lib/expect'
+import { Rt } from './lib/graph'
+import { Effect, Handler, Ref, Scope, Signal, signal, Store } from './lib/signals'
+import { TextBuf } from './lib/text'
+
+// One context for every case: signals to read, refs to chain, a count of runs.
+class Cx {
+  rt: Rt
+  a: Signal<i32>
+  b: Signal<i32>
+  on: Signal<boolean>
+  chain: Ref<i32> | null = null
+  other: Ref<i32> | null = null
+  store: Store<Cx> | null = null
+  inner: Effect | null = null
+  hook: Handler | null = null
+  runs: i32 = 0
+  innerRuns: i32 = 0
+  seen: i32 = 0
+  wrote: boolean = false
+
+  constructor(rt: Rt) {
+    this.rt = rt
+    this.a = signal(rt, 1)
+    this.b = signal(rt, 10)
+    this.on = signal(rt, true)
+  }
+}
+
+const STORES = new Array<Store<Cx> | null>(2)
+
+const updateFirst = (_rt: Rt, n: i32): boolean => {
+  const s = STORES[0]
+  return s === null ? false : s.update(n)
+}
+const updateSecond = (_rt: Rt, n: i32): boolean => {
+  const s = STORES[1]
+  return s === null ? false : s.update(n)
+}
+
+const refOf = (r: Ref<i32> | null): i32 => (r === null ? 0 : r.get())
+const bump = (n: i32): i32 => (n < 1000000000 ? n + 1 : n)
+// The proof a package's `+` needs: both sides bounded here, on locals.
+const plus = (a: i32, b: i32): i32 => (a >= 0 && a < 1000 && b >= 0 && b < 1000 ? a + b : 0)
+
+const parity = (c: Cx): i32 => c.a.get() & 1
+const chained = (c: Cx): i32 => plus(refOf(c.chain), 1)
+const both = (c: Cx): i32 => plus(refOf(c.chain), refOf(c.other))
+const branch = (c: Cx): i32 => (c.on.get() ? c.a.get() : c.b.get())
+const writer = (c: Cx): i32 => {
+  c.wrote = c.a.set(99) || c.a.dispose() || c.rt.close()
+  return 7
+}
+const see = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  c.seen = refOf(c.chain)
+}
+const seeText = (c: Cx, out: TextBuf): void => out.i32(c.a.get())
+const count = (c: Cx): void => {
+  c.a.get()
+  c.innerRuns = bump(c.innerRuns)
+}
+const outer = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  c.on.get()
+  const s = c.store
+  if (s !== null) {
+    c.inner = s.effect(c, count)
+  }
+}
+const readB = (c: Cx): void => {
+  c.seen = c.b.get()
+}
+const fires = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  const h = c.hook
+  if (h !== null) {
+    h.fire()
+  }
+}
+const twoWrites = (c: Cx): void => {
+  c.a.set(plus(c.a.peek(), 1))
+  c.b.set(plus(c.b.peek(), 1))
+}
+const sum = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  c.seen = plus(c.a.get(), c.b.get())
+}
+
+const cutOff = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.chain = s.computedI32(c, parity)
+  const e = s.effect(c, see)
+  expect('an effect runs when it is made', c.runs === 1 && c.seen === 1)
+  c.a.set(1)
+  expect('an unchanged write runs nothing', c.runs === 1)
+  c.a.set(3)
+  expect('a computed whose value did not change stops the wave', c.runs === 1)
+  c.a.set(4)
+  expect('a changed one runs the effect once', c.runs === 2 && c.seen === 0)
+  expect('an effect is disposed once', e.dispose() && !e.dispose())
+  c.a.set(5)
+  expect('and never runs again', c.runs === 2)
+}
+
+const dynamicDeps = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.chain = s.computedI32(c, branch)
+  s.effect(c, see)
+  c.on.set(false)
+  expect('a run reads the other branch', c.seen === 10 && c.runs === 2)
+  c.a.set(2)
+  expect('a dep the last run did not read is dropped', c.runs === 2)
+}
+
+// `both` first reads a short chain, which is settled from inside the walk
+// that is settling the long one.
+const nestedWalk = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  let r = s.computedI32(c, branch)
+  for (let i = 0; i < 6; i = i + 1) {
+    const next = new Cx(rt)
+    next.chain = r
+    r = s.computedI32(next, chained)
+  }
+  const top = new Cx(rt)
+  top.chain = r
+  let q = s.computedI32(c, branch)
+  for (let i = 0; i < 6; i = i + 1) {
+    const next = new Cx(rt)
+    next.chain = q
+    q = s.computedI32(next, chained)
+  }
+  top.other = q
+  const last = new Cx(rt)
+  last.chain = s.computedI32(top, both)
+  s.effect(last, see)
+  expect('two chains of 6 add up', last.seen === 14)
+  c.a.set(5)
+  expect('and settle once after a write', last.seen === 22 && last.runs === 2)
+}
+
+const batches = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  s.effect(c, sum)
+  const h = s.handler(c, twoWrites)
+  expect('a handler fires', h.fire())
+  expect('and its two writes run the effect once', c.runs === 2 && c.seen === 13)
+  h.dispose()
+  expect('a disposed handler answers false', !h.fire() && c.runs === 2)
+}
+
+const handlerReads = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.hook = s.handler(c, readB)
+  s.effect(c, fires)
+  c.b.set(11)
+  expect('a handler fired by an effect adds no dep to it', c.runs === 1)
+}
+
+const nested = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.store = s
+  s.effect(c, outer)
+  const old = c.inner
+  c.a.set(2)
+  expect('an inner effect runs alone', c.runs === 1 && c.innerRuns === 2)
+  rt.begin()
+  c.a.set(3)
+  c.on.set(false)
+  rt.end()
+  expect('the outer one runs first and replaces the inner', c.runs === 2 && c.innerRuns === 3)
+  expect('which disposed the old inner effect', old !== null && !old.dispose())
+}
+
+const inComputed = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.wrote = true
+  const r = s.computedI32(c, writer)
+  expect('a write, a dispose or a close inside a computed answers false', r.get() === 7 && !c.wrote)
+  expect('and the signal keeps its value', c.a.get() === 1)
+}
+
+const stale = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.a.set(42)
+  const old = s.computedStr(c, seeText)
+  old.get()
+  expect('a computed is disposed once', old.dispose() && !old.dispose())
+  const reused = s.computedStr(c, seeText)
+  expect('its node is reused', reused.node === old.node && reused.get().toStr() === '42')
+  expect('the old handle never reads the new text', old.get().length === 0)
+  expect('its checked read is an error', !old.read().ok && reused.read().ok)
+  expect('and it cannot re-point or free the new node', !s.setCtxStr(old, c) && !old.dispose())
+  const sig = c.a
+  expect('a disposed signal keeps its last value', sig.dispose() && sig.get() === 42)
+  expect('and takes no write', !sig.set(1) && sig.get() === 42)
+}
+
+const foreign = (rt: Rt, s: Store<Cx>): void => {
+  const rt2 = new Rt()
+  const s2 = new Store<Cx>(rt2, rt2.addStore(updateSecond))
+  STORES[1] = s2
+  const c2 = new Cx(rt2)
+  const theirs = s2.computedStr(c2, seeText)
+  expect('a store refuses another runtime s handle', !s.setCtxStr(theirs, c2))
+  const c = new Cx(rt)
+  c.chain = s2.computedI32(c2, parity)
+  s.effect(c, see)
+  c2.a.set(2)
+  expect('a foreign read is right, and is not tracked', c.seen === 1 && c.runs === 1)
+  expect('closing answers true, then false', rt2.close() && !rt2.close())
+  expect('and every handle of it is stale', !theirs.live() && !c2.a.set(3))
+  expect('while the other runtime goes on', c.a.set(3))
+}
+
+const recycled = (rt: Rt, s: Store<Cx>): void => {
+  const nodes = rt.flags.length
+  let links = 0
+  for (let i = 0; i < 1000; i = i + 1) {
+    const scope = new Scope(rt)
+    scope.enter()
+    const c = new Cx(rt)
+    c.chain = s.computedI32(c, branch)
+    s.effect(c, see)
+    s.computedStr(c, seeText).get()
+    scope.leave()
+    if (!scope.dispose() || scope.dispose()) {
+      expect('a scope is disposed once', false)
+    }
+    if (i === 0) {
+      links = rt.linkDep.length
+    }
+  }
+  expect('1000 scopes use the nodes of one', rt.flags.length <= plus(nodes, 7))
+  expect('and the links of one', rt.linkDep.length === links)
+}
+
+export const main = (): void => {
+  const rt = new Rt()
+  const s = new Store<Cx>(rt, rt.addStore(updateFirst))
+  STORES[0] = s
+  cutOff(rt, s)
+  dynamicDeps(rt, s)
+  nestedWalk(rt, s)
+  batches(rt, s)
+  handlerReads(rt, s)
+  nested(rt, s)
+  inComputed(rt, s)
+  stale(rt, s)
+  foreign(rt, s)
+  recycled(rt, s)
+}
