@@ -8,6 +8,7 @@ stages:
     title: WP105 S1 — reduce, reduceRight, find, findLast and findLastIndex
     goal: The fold and search callback methods compile with direct calls, as map and filter do, with the one Node form that would throw refused
     verification: The new tests/cases goldens (.ll, llvm-as, native round trip) and their rejects pass and run against Node through tests/differential; every command under Verification passes; nish-cmp shows no IR change for a compiling corpus program, and each corpus program that now compiles has a file exit DECLARED entry
+    labels: [needs-decision]
     issue: 3153
     todos:
       - id: s1-templates
@@ -32,6 +33,7 @@ stages:
     title: WP105 S2 — includes, concat, flat and flatMap
     goal: Membership and the array-building methods give Node's answer for every element type, each in one pass and at most one allocation, with the forms whose Node reading depends on run-time shape, or that are a second spelling or quadratic, refused
     verification: The new cases pass, including the NaN, signed-zero and nested-array cases checked against Node; every command under Verification passes
+    labels: [needs-decision]
     issue: 3154
     todos:
       - id: s2-includes

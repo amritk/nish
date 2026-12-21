@@ -9,6 +9,7 @@ stages:
     goal: A builtin maps any enum value to its 0-based declaration index as a ranged integer, and another gives the enum's member count as a constant, both usable on a type parameter inside a generic body.
     verification: node tests/run.js enum && node tests/run.js wasi && node tests/run.js performance && node tests/capabilities.js && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && NISH=build/nish bash docs/cookbook/regen.sh --check
     status: pending
+    labels: [needs-decision]
     issue: 2948
     todos:
       - id: s1-rule
@@ -69,6 +70,7 @@ stages:
     goal: The postgres connection's six states move through a std/fsm Machine with the same wire behaviour and no rise in bench/instructions.json, and a microbench measures step.
     verification: node tests/run.js postgres && node tests/run.js std-panics && node bench/run.mjs --instructions --check && npm run check && npm run lint && npm run lint:dead && node tests/nish-cmp.js
     status: pending
+    labels: [needs-decision]
     issue: 2951
     todos:
       - id: s4-home
