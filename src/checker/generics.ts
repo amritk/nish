@@ -619,7 +619,7 @@ const chainArguments = (template: TemplateInfo, args: i32[]): i32[] => {
  */
 const receiverOf = (template: TemplateInfo): StructInstantiation | null => {
   const owner = template.owner
-  return owner?.instance ?? null
+  return owner === null ? null : owner.instance
 }
 
 /** The type parameter names `chainArguments` lines up with, in the same order. */
@@ -4131,7 +4131,7 @@ const originOf = (ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
       // A module constant or a builtin import is a scalar, a string or an
       // array of them, declared outside every template.
       const local = scope.lookup(expr.text)
-      return local?.origin ?? null
+      return local === null ? null : local.origin
     }
     case NodeKind.This: {
       // In an instantiated class's method, `this` is the class at its own
@@ -4165,8 +4165,8 @@ const originOf = (ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
         // A generic method's call was resolved to its instantiation when it was
         // checked, which is before anybody asks where its value came from.
         const sig = ctx.program.nodeCallees[expr.id]
-        const instance: Instantiation | null = sig?.instance ?? null
-        const template: TemplateInfo | null = instance?.template ?? null
+        const instance: Instantiation | null = sig === null ? null : sig.instance
+        const template: TemplateInfo | null = instance === null ? null : instance.template
         if (template !== null && template.owner !== null) {
           return originOfGenericCall(ctx, expr, template, scope)
         }

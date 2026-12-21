@@ -1656,7 +1656,7 @@ const callSiteTemplate = (ctx: CheckContext, left: Node, scope: Scope): Template
     return null
   }
   const info = pathStruct(ctx, left.children[0], scope)
-  return info?.methodTemplate(left.text) ?? null
+  return info === null ? null : info.methodTemplate(left.text)
 }
 
 /**

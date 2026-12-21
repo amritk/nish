@@ -2204,7 +2204,7 @@ export const constructorOf = (program: CheckedProgram, table: TypeTable, type: i
     return null
   }
   const info = program.struct(table.nameOf(type))
-  return info?.ctor ?? null
+  return info === null ? null : info.ctor
 }
 
 /** `` `${s}` ``: a template that lowers to its single string hole unchanged. */
