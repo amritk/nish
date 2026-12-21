@@ -5,8 +5,10 @@ sees what `nish run` prints, with nothing to install. It runs the native
 wasm32 route: the compiler (itself wasm) writes LLVM IR, LLVM and `wasm-ld`
 (also wasm) build a wasm32 program from it, and a worker runs that program
 under [`web/wasi.mjs`](../web/wasi.mjs). The plan is
-`.claude/plans/wp98-playground.plan.md` on the plan branch; the tracking
-issue is [#3444](https://github.com/amritk/nish/issues/3444).
+[`.claude/plans/wp98-playground.plan.md`](../.claude/plans/wp98-playground.plan.md);
+its issue is [#2782](https://github.com/amritk/nish/issues/2782), and the
+feature run that builds it is tracked in
+[#3444](https://github.com/amritk/nish/issues/3444).
 
 ## S1: LLVM in the browser, measured
 

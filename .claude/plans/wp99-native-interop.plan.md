@@ -14,13 +14,13 @@ stages:
     todos:
       - id: s0-script
         content: Add scripts/interop-survey.mjs that runs nish c-import over the corpus and groups the Not bound list by reason — see WP99 S0
-        status: pending
+        status: completed
       - id: s0-fixture
         content: Pin a vendored corpus check in tests/run.js over runtime/sqlite/sqlite3.h and a tests/c-import fixture header, failing when the bound count falls — see WP99 S0
-        status: pending
+        status: completed
       - id: s0-record
         content: Record the first run in section 3 of docs/wp99-native-interop.md with the commit it ran at — see WP99 S0
-        status: pending
+        status: completed
   - id: s1-c-import-flags
     title: WP99 S1 — c-import takes -I, -D and --std, follows an umbrella header, and fits large ASTs
     goal: pcre2.h and openssl/evp.h import, and lzma.h binds the functions of the lzma/*.h headers it includes.
@@ -34,7 +34,7 @@ stages:
         content: Add --include <prefix> so declarations from included headers under the prefix are bound — see WP99 S1
         status: pending
       - id: s1-cap
-        content: Filter clang's AST dump to the bound files and make the 16 MiB cap at src/tools/c-import/c-import.ts:1068 a flag — see WP99 S1
+        content: Filter clang's AST dump to the bound files and make the 16 MiB cap at src/tools/c-import/c-import.ts:1073 a flag — see WP99 S1
         status: pending
       - id: s1-tests-docs
         content: Add tests/c-import cases for each flag, update docs/guide/using-nish/c-import.md and docs/security/c-import.md — see WP99 S1
@@ -58,13 +58,13 @@ stages:
         content: Ship the construct checklist for i8 and i16 — golden .ll, llvm-as, round trip, negatives, LANGUAGE.md, cookbook, guide — see WP99 S2
         status: pending
   - id: s3-read-bytes
-    title: WP99 S3 — readBytes and writeBytes in nish:unsafe
+    title: WP99 S3 — readCBytes and writeCBytes in nish:unsafe
     goal: A program copies n bytes out of or into C memory at a CPtr without a hand-written C shim.
     verification: node tests/run.js ffi && node tests/run.js unsafe && node tests/run.js wasi && npm run check && npm run lint
     issue: 2794
     todos:
       - id: s3-builtins
-        content: Add readBytes and writeBytes to the nish:unsafe checker and emitter beside readCString in src/checker/builtins.ts and src/codegen/builtins.ts — see WP99 S3
+        content: Add readCBytes and writeCBytes to the nish:unsafe checker and emitter beside readCString in src/checker/builtins.ts and src/codegen/builtins.ts — see WP99 S3
         status: pending
       - id: s3-decl-docs
         content: Declare both in runtime/nish.d.ts with doc comments and update docs/guide/using-nish/interop.md — see WP99 S3
@@ -79,7 +79,7 @@ stages:
     issue: 2795
     todos:
       - id: s4-numeric
-        content: Accept the new element types in checkForeignSignature at src/checker/declarations.ts:713 and their CountedBy pairs — see WP99 S4
+        content: Accept the new element types in checkForeignSignature at src/checker/declarations.ts:740 and their CountedBy pairs — see WP99 S4
         status: pending
       - id: s4-nullable
         content: Accept T[] | null as a buffer that passes NULL with count 0 — see WP99 S4
@@ -100,7 +100,7 @@ stages:
         content: Add the global ByValue type to runtime/nish.d.ts and accept it as a parameter and result in src/checker/declarations.ts, lifting NL2742 for by-value returns — see WP99 S5
         status: pending
       - id: s5-classify
-        content: Add src/c-abi.ts classifying an aggregate for SysV x86-64, AAPCS64, Apple arm64 and wasm32, and lower calls and declarations through it — see WP99 S5
+        content: Add src/codegen/c-abi.ts classifying an aggregate for SysV x86-64, AAPCS64, Apple arm64 and wasm32, and lower calls and declarations through it — see WP99 S5
         status: pending
       - id: s5-harness
         content: Add the tests/run.js abi-conformance section that generates C and Nish sides per shape and compares results on the host — see WP99 S5
@@ -172,7 +172,7 @@ stages:
     issue: 2800
     todos:
       - id: s9-owned
-        content: Generate a handle class for a result the header marks ownership_returns, whose dispose calls the function marked ownership_takes, replacing the comment at src/tools/c-import/c-import.ts:3156 — see WP99 S9
+        content: Generate a handle class for a result the header marks ownership_returns, whose dispose calls the function marked ownership_takes, replacing the comment at src/tools/c-import/c-import.ts:3163 — see WP99 S9
         status: pending
       - id: s9-wrappers
         content: Write a companion C file with one function per macro the overrides type and per static inline function — see WP99 S9
@@ -453,7 +453,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 
 ## WP99 S1 — c-import takes -I, -D and --std, follows an umbrella header, and fits large ASTs
 
-`dumpAst` (`src/tools/c-import/c-import.ts:1207`) and the `-E -dD` run (`:2302`) pass clang only the target and `-x c`. Add these:
+`dumpAst` (`src/tools/c-import/c-import.ts:1212`) and the `-E -dD` run (`:2307`) pass clang only the target and `-x c`. Add these:
 
 - `-I <dir>`, `-D <name[=value]>` and `--std <c11|c17|…>`, passed to every clang run and recorded in the module's header comment, so a regeneration is reproducible;
 - `--include <prefix>`, which binds declarations whose file lies under the prefix, not only the named file's (the `lzma.h` case);
@@ -466,17 +466,29 @@ When the package's `nish.link` names `includeDirs` and `defines` (S11), c-import
 WP66 D4 left `signed char` and `short` refused, because adding the types is a language change. This stage is that change: `i8` and `i16` in `src/checker/types.ts`, with these:
 
 - checked arithmetic, and `toI8` and `toI16`;
-- `signext` on a foreign parameter or result, as `zeroext` is for `u8` and `u16` (`src/codegen/emit.ts:2498`).
+- `signext` on a foreign parameter or result, as `zeroext` is for `u8` and `u16` (`foreignExtended`, `src/codegen/emit.ts:2854`).
 
 c-import maps `signed char` and `short` to them, `_Bool` and `bool` to `boolean`, and plain `char` by target: signed on x86-64 Linux and Apple arm64, unsigned on aarch64 Linux. A module records the signedness it assumed, and a build for a target with the other refuses it. It is a construct, so it ships the full checklist in `docs/ARCHITECTURE.md` → "How to add a construct". The nish-cmp corpus is checked for IR moves.
 
-## WP99 S3 — readBytes and writeBytes in nish:unsafe
+## WP99 S3 — readCBytes and writeCBytes in nish:unsafe
 
-`readBytes(p: CPtr, n: u64): u8[]` copies `n` bytes from `p` into a new array. `writeBytes(p: CPtr, src: readonly u8[]): void` copies the array's bytes to `p`. Both charge `ffi` like `readCString` (`src/checker/builtins.ts:932`, emitted at `src/codegen/builtins.ts:930`). `n` above the array length limit panics with an existing site. Declare both in `runtime/nish.d.ts` with `@param` and `@returns`, and regenerate `docs/reference/`. Tests: round trips against a C helper, and a `--deny ffi` negative.
+`readCBytes(p: CPtr, n: i32): u8[]` copies `n` bytes from `p` into a new array. `writeCBytes(p: CPtr, src: readonly u8[]): void` copies the array's bytes to `p`. Both charge `ffi` like `readCString` (`src/checker/builtins.ts:1101`, emitted at `src/codegen/builtins.ts:974`). Declare both in `runtime/nish.d.ts` with `@param` and `@returns`, and regenerate `docs/reference/`. Tests: round trips against a C helper, and a `--deny ffi` negative.
+
+The names take `readCString`'s `C`: `writeBytes` is already `nish:io`'s write of a byte range to stdout (`runtime/nish.d.ts:1214`), and one name with two meanings in two modules is a second spelling a reader has to disambiguate by import.
+
+### Decision needed — the count's type and what a bad one does
+
+Panics are refused by default: the seed refuses `new Array<u8>(n)` with an `array-length` error when `n` is a C count it cannot prove non-negative, and accepts it under `if (n >= 0)`. The design note had `n: u64` and "above the array length limit panics", a site most callers could not prove.
+
+1. **`n: i32`, through `new Array`'s existing `array-length` site, so a negative `n` is the only panic and `bounds.ts` already discharges it under a guard (#2303) (Recommended)** — one panic kind the language already has, no new site, no `Result` to unwrap on the common path; a caller holding a `u64` from C narrows it with `toI32`, whose own check it already proves or handles.
+2. `n: u64` returning `Result<u8[], i32>`, with `Err` above the array limit — no panic site, but every call unwraps, and the error carries nothing the caller can act on that a guard on `n` does not.
+3. `n: u64` with a new panic above the limit (the design note's wording) — a site no default build can keep without a guard the prover does not know.
+
+If this is skipped, the stage takes option 1.
 
 ## WP99 S4 — i8, i16, i64, u64 and f64 buffers, nullable buffers and string arrays at the C boundary
 
-Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`src/checker/declarations.ts:130`). This stage adds `i8[]` `i16[]` `i64[]` `u64[]` `f64[]`, each with its `CountedBy` pair. It also adds these:
+Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`isForeignBuffer`, `src/checker/types.ts:104`). This stage adds `i8[]` `i16[]` `i64[]` `u64[]` `f64[]`, each with its `CountedBy` pair. It also adds these:
 
 - `T[] | null`, which passes `NULL` with a count of 0;
 - `readonly string[]`, which becomes an arena-allocated `char **`. Each element is NUL-checked (`ffi-nul`) and the array ends with `NULL`, the `argv` and `execv` shape.
@@ -485,7 +497,7 @@ A buffer result stays refused (design note §6.2). c-import binds the new elemen
 
 ## WP99 S5 — structs passed and returned by value, classified per target C ABI, with a conformance harness
 
-A `declare class` parameter is a pointer today. By value is spelled `ByValue<T>` (D2, decided): a global type in `runtime/nish.d.ts` beside `CPtr` and `CountedBy`, not in `nish:unsafe`, because a by-value crossing copies the fields and leaves no pointer, alias or lifetime to misuse. A `ByValue<T>` result is a Nish-owned copy, so NL2742 (`reject_ffi_struct_return`) stays only for the bare `T` return, and its message names `ByValue<T>`. Update that negative and its `expected.err`. A new `src/c-abi.ts` classifies `T` for these ABIs:
+A `declare class` parameter is a pointer today. By value is spelled `ByValue<T>` (D2, decided): a global type in `runtime/nish.d.ts` beside `CPtr` and `CountedBy`, not in `nish:unsafe`, because a by-value crossing copies the fields and leaves no pointer, alias or lifetime to misuse. A `ByValue<T>` result is a Nish-owned copy, so NL2742 (`reject_ffi_struct_return`) stays only for the bare `T` return, and its message names `ByValue<T>`. NL2742 has no `tests/link` negative today (only the reference page's message), so this stage adds one with its `expected.err` for the bare `T` return. A new `src/codegen/c-abi.ts` classifies `T` for these ABIs:
 
 - SysV x86-64: eightbytes INTEGER or SSE, MEMORY above 16 bytes, `sret` for a MEMORY result;
 - AAPCS64: HFA/HVA of up to four members in vector registers, indirect above 16 bytes;
@@ -535,7 +547,7 @@ c-import binds the variables it lists today as "a variable, which the generator 
 
 ## WP99 S9 — c-import writes handle classes for owned results, and C wrappers for macros and static inline functions
 
-A result the header marks `__attribute__((ownership_returns(T)))` generates a [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) for it, instead of the `owned` override's comment at `src/tools/c-import/c-import.ts:3156`. Who frees a pointer is a fact about memory, so it comes from the header (D11, S12); clang 18 keeps both attributes in the AST.
+A result the header marks `__attribute__((ownership_returns(T)))` generates a [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) for it, instead of the `owned` override's comment at `src/tools/c-import/c-import.ts:3163`. Who frees a pointer is a fact about memory, so it comes from the header (D11, S12); clang 18 keeps both attributes in the AST.
 
 - its `[Symbol.dispose]` calls the function marked `ownership_takes(T, n)`, and is not otherwise callable;
 - a parameter of that type borrows the handle;
@@ -691,7 +703,7 @@ Every wrapper applies D8's exception rule: it catches everything and returns a `
 
 ## WP99 S20 — the ABI conformance harness on aarch64 Linux, Apple arm64 and wasm32
 
-The `abi-conformance` section runs on `ubuntu-24.04-arm` and `macos-latest` in `.github/workflows/ci.yml`, with a `scripts/ci-scope.mjs` lane whose read set covers `src/c-abi.ts`, the harness and its section in `tests/run.js`, tested in `node tests/run.js ci-scope`. The wasm32 basic C ABI shapes are proved against `clang --target=wasm32-wasi` under wasmtime. A shape that differs on a target is a bug in `src/c-abi.ts`, not an expected difference.
+The `abi-conformance` section runs on `ubuntu-24.04-arm` and `macos-latest` in `.github/workflows/ci.yml`, with a `scripts/ci-scope.mjs` lane whose read set covers `src/codegen/c-abi.ts`, the harness and its section in `tests/run.js`, tested in `node tests/run.js ci-scope`. The wasm32 basic C ABI shapes are proved against `clang --target=wasm32-wasi` under wasmtime. A shape that differs on a target is a bug in `src/codegen/c-abi.ts`, not an expected difference.
 
 ## WP99 S22 — the checker refuses a handle that outlives the handle it was opened from
 
