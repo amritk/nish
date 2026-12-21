@@ -94,6 +94,7 @@ import {
   ROLE_CONSTRUCTOR,
   SpreadCopy,
   STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
 } from "./program"
 import { simdCompareMessage } from "../features/simd/simd"
@@ -529,6 +530,17 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
       ctx.errorAtProperty(access, dateRefusal(`Date.prototype.${access.text}`))
       return T_ERROR
     }
+    if (info.signature(access.text) !== null) {
+      // WP60: a plain `Shape` may hold any implementer, and S1 emits no table
+      // to find the one it holds; a call through `<T extends Shape>` is one
+      // class's direct call per instantiation.
+      const iface = ctx.table.typeName(info.type)
+      ctx.errorAtProperty(
+        access,
+        `\`${access.text}\` is called on a \`${iface}\`, which names no class: write \`<T extends ${iface}>\` to call it on one class at a time`
+      )
+      return T_ERROR
+    }
     const hint = field !== null ? " (it is a field, not a method)" : ""
     const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
     ctx.errorAtProperty(
@@ -936,6 +948,26 @@ const classLiteralMessage = (name: string): string =>
   `\`${name}\` has methods, so it is made only by \`new\`: an object literal would be a plain object under Node, ` +
   `with none of the methods the class is used through. Write \`new ${name}(...)\``
 
+/**
+ * NL2556's words for an interface that declares methods (WP60), naming the
+ * first class in the program that implements it, or "a class" when none does.
+ */
+const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string => {
+  const name = ctx.table.typeName(info.type)
+  let found = -1
+  for (const cls of ctx.program.structList) {
+    if (cls.kind === STRUCT_CLASS && cls.implementsNames.indexOf(info.name) >= 0) {
+      found = cls.type
+      break
+    }
+  }
+  const maker = found < 0 ? "a class" : `\`new ${ctx.table.typeName(found)}(...)\` for a class`
+  return (
+    `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
+    `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${name}\``
+  )
+}
+
 /** Whether an object literal has a `...s` among its properties. */
 export const hasSpread = (expr: Node): boolean => {
   for (const prop of expr.children) {
@@ -1203,6 +1235,11 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
   if (info.kind === STRUCT_CLASS && hasMethods(info) && !isThreadsStruct(info)) {
     return ctx.errorType(expr, classLiteralMessage(ctx.table.typeName(info.type)))
+  }
+  // WP60: an interface that declares methods is made only by `new` of a class
+  // that implements it, for the reason above: a literal has no methods to run.
+  if (info.kind === STRUCT_INTERFACE && info.signatures.length > 0) {
+    return ctx.errorType(expr, interfaceLiteralMessage(ctx, info))
   }
   // `seen` is the fields set by name, `named` their nodes, and `spread` the
   // fields a spread sets; `sources` is each spread's struct, in order.
