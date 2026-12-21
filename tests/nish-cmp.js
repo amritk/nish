@@ -33299,6 +33299,29 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // Fastest S7 (#3442) and WP61 S1 (#1880), in the typed-JSON programs their lists missed: the 0.73.0 seed compiles them and neither change declared them; json_zero_cost is new in WP61's zero-cost restore (#3511).
+  ...[
+    "bench/std-json-pointer.ts",
+    "tests/link/schema_discriminator/main.ts",
+    "tests/link/schema_unions/main.ts",
+    "tests/link/json_zero_cost/main.ts",
+  ].map((program) => ({
+    program,
+    file: "json-tokenizer.ll",
+    changelog: "wider plain-string skip in the tokenizer",
+    why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
+  })),
+  ...[
+    ["tests/link/schema_discriminator/main.ts", "main.ll"],
+    ["tests/link/schema_unions/main.ts", "main.ll"],
+    ["tests/link/json_zero_cost/main.ts", "main.ll"],
+    ["tests/link/json_zero_cost/main.ts", "json-typed.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "constraints in decode",
+    why: "std/json-typed.ts's JsonDecoder gains a trailing i32 failedKeyword and the constraintFailed, valueAt, tokenAt and tokenText methods, so the module and the program lay the decoder out one field wider and declare the new methods, every later function id and value renumbering; json-typed.ll also defines JsonCoerceDecoder and its methods, which the reference does not have",
+  })),
 ]
 
 /**

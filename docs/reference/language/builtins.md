@@ -5670,7 +5670,12 @@ export const main = (): i32 => {
   `"true"`/`"false"` or a `0`/`1` to a `boolean`, a number or `true`/`false`
   to its text in a `string`) and otherwise takes the field's initializer, as
   does a missing field and a value that fails a `constraints` keyword; a
-  repeated key keeps its first value and an unknown key is skipped. Each repair is logged on the decoder, always:
+  repeated key keeps its first value and an unknown key is skipped. A
+  coerce class is decoded with `jsonDecodeCoerce(c, out)` through a
+  `JsonCoerceDecoder`, which wraps a strict `JsonDecoder` and holds the
+  repair state, so a class without the option pays for none of it
+  (`tests/link/json_zero_cost` pins its decode body and the decoder's
+  layout). Each repair is logged on the coerce decoder, always:
   `d.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
   `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
   `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
@@ -5687,6 +5692,7 @@ export const main = (): i32 => {
   a nested class that cannot be reset in place, or a union other than
   `T | null` is NL2902; `coerce` that is not `true` or `false`, or given
   with `unknown`, is NL2901; a decode that mixes coerce and strict classes,
+  `jsonDecode` over a coerce class, `jsonDecodeCoerce` over a strict one,
   and `jsonDecodeUnion` over a coerce class, is NL2903
   (`tests/link/json_coerce`, `json_reject_coerce_option`,
   `json_reject_coerce_default`, `json_reject_coerce_mixed`).
