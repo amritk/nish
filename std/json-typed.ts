@@ -2031,6 +2031,8 @@ export class JsonDecoder {
   // Arrays of scalars and strings: each element is read into the slot the
   // array already has, or pushed past its end, and what is left over is
   // popped, so an array of the same length grows nothing.
+  // JsonCoerceDecoder repeats these readers with its coerce element reads
+  // (its i32Array onward): change both together.
 
   /**
    * The next value as an array whose every element is an `i32`, read as `i32()` reads one, into `xs`.
@@ -2685,9 +2687,7 @@ export class JsonCoerceDecoder {
    */
   private integerMiss(k: i32, lo: i64, hi: i64, bounded: boolean): i64 {
     if (k !== JSON_TOK_NUMBER && k !== JSON_TOK_STRING) {
-      if (k === JSON_TOK_NUMBER) {
-        this.d.fail(JSON_DECODE_RANGE, this.d.tok.tokStart)
-      } else if (k >= 0) {
+      if (k >= 0) {
         this.d.wrongType()
       }
       return toI64(0)
@@ -3169,6 +3169,8 @@ export class JsonCoerceDecoder {
   // Arrays of scalars and strings: each element is read into the slot the
   // array already has, or pushed past its end, and what is left over is
   // popped, so an array of the same length grows nothing.
+  // These readers repeat JsonDecoder's own (i32Array onward) with the
+  // element read through this decoder's coerce methods: change both together.
 
   /**
    * The next value as an array whose every element is an `i32`, read as `i32()` reads one, into `xs`.

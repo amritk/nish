@@ -234,6 +234,7 @@ export const main = (): i32 => {
   t.eqStr("stop: the interrupted field defaults", so.name, "none");
   t.ok("stop: stopped names the tokenizer's error", s.stopped < 0);
   t.eqI32("stop: and is the reason", s.reason, s.stopped);
+  t.eqI32("stop: errorAt is where reading stopped", s.errorAt, 999);
 
   // The log keeps maxRepairs entries; the count goes on.
   const many = decoder(`{"id":"1","big":"2","ratio":"3","on":"true","name":1}`);
