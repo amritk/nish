@@ -1393,8 +1393,8 @@ NL2905 (NL2778), NL2906 (NL2780), NL2907 (NL2774) and NL2908 (for NL2556's
 widening); NL2048 is retired.
 
 - Rule: an interface may declare method signatures; `implements` checks them
-  (NL2778); `<T extends I>` calls them on `T`; a method call on a plain `I` is
-  NL2774, naming `<T extends I>`.
+  (NL2905); `<T extends I>` calls them on `T`; a method call on a plain `I` is
+  NL2907, naming `<T extends I>`.
 - Code: `refuseMembers` (`src/checker/statements.ts:1337`) admits a signature;
   the interface collector (`src/checker/structs.ts:1178`–`1182`, which keeps only
   fields) records the signatures in a list of its own on the interface's
@@ -1493,11 +1493,10 @@ widening); NL2048 is retired.
   (`src/codegen/tbaa.ts:137`) tags no field access of either, since `Circle`
   implements an interface in both; a twin without `implements` would carry
   `!tbaa` and differ for that reason alone), negatives
-  `reject_iface_method_optional` (`area?(): i32;`, NL2048), `reject_iface_method_on_plain`
-  (NL2774), `reject_implements_method_missing` and
-  `reject_implements_method_signature` (NL2778), `reject_iface_as_own_type_arg`
-  (NL2780, written and inferred), `reject_iface_method_literal` (NL2556,
-  the interface words), `reject_iface_method_modifier`,
+  `reject_iface_method_optional` (`area?(): i32;`, NL2904), `reject_iface_method_on_plain`
+  (NL2907), `reject_implements_method_missing` and
+  `reject_implements_method_signature` (NL2905), `reject_iface_as_own_type_arg`
+  (NL2906, written and inferred), `reject_iface_method_literal` (NL2908), `reject_iface_method_modifier`,
   `reject_iface_method_no_return`, `reject_iface_method_param_untyped` (all
   below) and `reject_iface_method_duplicate` (`m(): i32; m(): f64;` and
   `m: i32; m(): i32;`, the duplicate words above). The positive
