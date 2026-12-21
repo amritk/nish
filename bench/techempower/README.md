@@ -106,8 +106,8 @@ concurrency, whether the async twin is inside the band: WP49 stage 6's gate.
 database entry counts its own 503s by cause and prints one `async-db-503` line
 per worker when SIGINT or SIGTERM stops it: `busy` is `serve`'s own answer when
 too many handlers are in flight, `seat_*` a pool that gave no connection,
-`sql_*` a Postgres error by SQLSTATE (`sql_none` a connection lost before its
-answer), and the rest are the entry's own reasons. `seat_cancelled`,
+`sql_*` a Postgres error by SQLSTATE (`sql_none` a connection lost, or an answer
+that could not be read), and the rest are the entry's own reasons. `seat_cancelled`,
 `sleep_cancelled` and `query_cancelled` are requests whose client hung up while
 they waited, as `wrk` does to those in flight when it stops: nobody received
 those answers, and `wrk` does not count them. Each is documented on
