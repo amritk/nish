@@ -7,8 +7,9 @@
  *   node scripts/no-regress.mjs --self-test
  *
  * Every row `node bench/run.mjs --instructions` counts, self-compile included,
- * is measured twice over in this container: the base side in a worktree of
- * `<ref>` at build/no-regress/base, the head side in this checkout as it stands.
+ * is measured in this container on two worktrees: the base side `<ref>` at
+ * build/no-regress/base, the head side this checkout as it stands (HEAD with
+ * its uncommitted changes) at build/no-regress/head.
  * Each row gives four figures, written by bench/run.mjs `--metrics`:
  *
  *   instructions  cachegrind's count for the whole process
@@ -27,9 +28,9 @@
  *
  * The base is measured twice, A against A. A figure that differs between those
  * two runs is noise this script must name: a row in NONDETERMINISTIC is judged
- * against the higher of its two base figures, every other row exactly against
- * the base, and an unnamed row that moves A against A fails the run. Any rise
- * exits 1; a fall is printed and passes.
+ * against the lower base figure plus its recorded band, every other row
+ * exactly against the base, and an unnamed row that moves A against A fails
+ * the run. Any rise exits 1; a fall is printed and passes.
  *
  * `--self-test` runs the judgement on planted figures, a rise in each of the
  * four metrics among them, and exits 1 if any verdict is wrong; tests/run.js
@@ -44,9 +45,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const METRICS = ["instructions", "text", "peak", "total"]
 
 /**
- * Rows whose figures differ between two runs of one compiler on one program,
- * each with the metrics that move and why. A row here is judged against the
- * higher of its two base runs in those metrics, and exactly in the rest.
+ * Rows whose figures differ between runs of one compiler on one program: for
+ * each, the band of every metric that moves (the widest spread seen across
+ * repeated runs of one build) and why it moves. In a named metric head may
+ * reach the lower base run plus the band, and two base runs further apart than
+ * the band fail the run as a band too narrow; every other metric is exact.
  */
 const NONDETERMINISTIC = {}
 
@@ -78,17 +81,20 @@ const judge = (baseA, baseB, head, noisy = NONDETERMINISTIC) => {
     }
     const cells = []
     for (const m of METRICS) {
-      const named = noisy[name]?.metrics.includes(m) === true
-      if (a[m] !== b[m] && !named) {
+      const band = noisy[name]?.bands[m]
+      const spread = Math.abs(a[m] - b[m])
+      if (spread > 0 && band === undefined) {
         failures.push(
           `${name} ${m}: base runs ${a[m]} and ${b[m]} differ, and NONDETERMINISTIC does not name it`
         )
+      } else if (band !== undefined && spread > band) {
+        failures.push(`${name} ${m}: base runs ${a[m]} and ${b[m]} differ by more than its band of ${band}`)
       }
-      const bound = named ? Math.max(a[m], b[m]) : a[m]
+      const bound = band === undefined ? a[m] : Math.min(a[m], b[m]) + band
       if (h[m] > bound) {
         failures.push(`${name} ${m}: ${bound} -> ${h[m]} (+${h[m] - bound})`)
       }
-      cells.push({ m, base: bound, head: h[m], band: Math.abs(a[m] - b[m]) })
+      cells.push({ m, base: bound, head: h[m], band: spread })
     }
     rows.push({ name, cells })
   }
@@ -154,23 +160,30 @@ const selfTest = () => {
     },
     {
       what: "a named row inside its band",
-      head: { p: { ...row, peak: 301 } },
+      head: { p: { ...row, peak: 302 } },
       baseB: { p: { ...row, peak: 301 } },
-      noisy: { p: { metrics: ["peak"] } },
+      noisy: { p: { bands: { peak: 2 } } },
       fails: [],
     },
     {
       what: "a named row past its band",
-      head: { p: { ...row, peak: 302 } },
+      head: { p: { ...row, peak: 303 } },
       baseB: { p: { ...row, peak: 301 } },
-      noisy: { p: { metrics: ["peak"] } },
-      fails: ["p peak: 301 -> 302"],
+      noisy: { p: { bands: { peak: 2 } } },
+      fails: ["p peak: 302 -> 303"],
+    },
+    {
+      what: "a named row whose base runs differ by more than its band",
+      head: { p: row },
+      baseB: { p: { ...row, peak: 303 } },
+      noisy: { p: { bands: { peak: 2 } } },
+      fails: ["p peak: base runs 300 and 303 differ by more than its band of 2"],
     },
     {
       what: "a named row moving in a metric it is not named for",
       head: { p: { ...row, text: 201 } },
       baseB: { p: { ...row, peak: 301 } },
-      noisy: { p: { metrics: ["peak"] } },
+      noisy: { p: { bands: { peak: 2 } } },
       fails: ["p text: 200 -> 201"],
     },
   ]
@@ -202,9 +215,16 @@ const git = (args, cwd = ROOT) => {
   return r.stdout
 }
 
-/** A worktree of `sha` at build/no-regress/base, with this checkout's bench/ over its own. */
-const baseTree = (sha) => {
-  const dir = path.join(ROOT, "build", "no-regress", "base")
+/**
+ * A worktree of `sha` at build/no-regress/<name>, with `drop` (its own paths,
+ * whole directories included) removed and then `files` (paths in this
+ * checkout) copied in. Both sides run from such a tree, `base` and `head`
+ * being names of one length: a program's instruction count moves by tens with
+ * the length of its path and working directory, which reach it through argv
+ * and the environment.
+ */
+const worktree = (name, sha, drop, files) => {
+  const dir = path.join(ROOT, "build", "no-regress", name)
   if (fs.existsSync(path.join(dir, ".git"))) {
     git(["checkout", "--quiet", "--force", "--detach", sha], dir)
     git(["clean", "-fdxq", "-e", "build/"], dir)
@@ -212,15 +232,43 @@ const baseTree = (sha) => {
     fs.rmSync(dir, { recursive: true, force: true })
     git(["worktree", "add", "--quiet", "--force", "--detach", dir, sha])
   }
-  fs.rmSync(path.join(dir, "bench"), { recursive: true, force: true })
-  const files = git(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "bench"])
-    .split("\0")
-    .filter((f) => f !== "" && fs.existsSync(path.join(ROOT, f)))
+  for (const f of drop) {
+    fs.rmSync(path.join(dir, f), { recursive: true, force: true })
+  }
   for (const f of files) {
     fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true })
     fs.copyFileSync(path.join(ROOT, f), path.join(dir, f))
   }
   return dir
+}
+
+const listed = (out) => out.split("\0").filter((f) => f !== "")
+const present = (f) => fs.existsSync(path.join(ROOT, f))
+
+/** The base side: `sha`, with this checkout's bench/ in place of its own, so both sides build one set of programs. */
+const baseTree = (sha) =>
+  worktree(
+    "base",
+    sha,
+    ["bench"],
+    listed(git(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "bench"])).filter(present)
+  )
+
+/** The head side: HEAD, with every file this checkout changes, adds or deletes since. */
+const headTree = () => {
+  const changed = listed(git(["diff", "--name-only", "-z", "HEAD"]))
+  const added = listed(git(["ls-files", "--others", "--exclude-standard", "-z"]))
+  const sha = git(["rev-parse", "HEAD"]).trim()
+  return worktree("head", sha, changed.filter((f) => !present(f)), [...changed.filter(present), ...added])
+}
+
+/** Copies this checkout's build/nish into `<dir>/build/nish`, where it reads `<dir>`'s std/. */
+const copyCompiler = (dir) => {
+  const dest = path.join(dir, "build", "nish")
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+  fs.copyFileSync(path.join(ROOT, "build", "nish"), dest)
+  fs.chmodSync(dest, 0o755)
+  return dest
 }
 
 /**
@@ -233,11 +281,8 @@ const baseCompiler = (dir, sha) => {
   const stamp = path.join(dir, "build", "no-regress.sha")
   const same = spawnSync("git", ["diff", "--quiet", sha, "--", "src"], { cwd: ROOT, timeout: 120_000 })
   if (same.status === 0) {
-    fs.mkdirSync(path.dirname(dest), { recursive: true })
-    fs.copyFileSync(path.join(ROOT, "build", "nish"), dest)
-    fs.chmodSync(dest, 0o755)
     fs.rmSync(stamp, { force: true })
-    return { compiler: dest, built: false }
+    return { compiler: copyCompiler(dir), built: false }
   }
   if (fs.existsSync(dest) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === sha) {
     return { compiler: dest, built: true }
@@ -322,7 +367,8 @@ console.log(
 )
 const baseA = measure("base-a", tree, compiler, opts.only)
 const baseB = measure("base-b", tree, compiler, opts.only)
-const head = measure("head", ROOT, path.join(ROOT, "build", "nish"), opts.only)
+const ours = headTree()
+const head = measure("head", ours, copyCompiler(ours), opts.only)
 const verdict = judge(baseA, baseB, head)
 print(verdict)
 process.exit(verdict.failures.length === 0 ? 0 : 1)
