@@ -1874,13 +1874,16 @@ levels `ct_asm` reads are unchanged (CT-16). A later level (an SVE level is
 out while the checkers cannot pass it, and `native` stays out for good) comes
 on its own measurement, with this command.
 
-**S14: `x86-64-v4` with 256-bit vectors and no gathers, measured, not built (#2230).**
-The run above left the cause of v4's loss on spectral open. Two causes were
-suspected: 512-bit code, and the gathers and scatters LLVM's vectoriser emits
-for AVX-512. `bench/simd-s0.mjs --level` now takes a level with preferences, so
-each can be switched off: `+prefer256` is `-mprefer-vector-width=256`,
-`+nogather` is `-mno-gather -mno-scatter`, and both also reach the link-time
-code generator.
+**S14: `x86-64-v4` with 256-bit vectors and no gathers, measured, not built
+(#2230).** The run above left the cause of v4's loss on spectral open. Two
+causes were suspected: 512-bit code, and the gathers and scatters LLVM's
+vectoriser emits for AVX-512. `bench/simd-s0.mjs --level` now takes a level
+with preferences, so each can be switched off: `+prefer256` is LLVM's target
+feature `prefer-256-bit`, and `+nogather` is `prefer-no-gather` with
+`prefer-no-scatter`, each given at the compile and at the link. The link needs
+them as well: with the gather features only at the compile, the runtime's
+functions carry a preference the program's lack, LLVM will not inline one into
+the other, and the binaries differ for that reason alone.
 
 The compiler and the programs are `main`'s at `67fab246`; the bench is the
 commit that adds this section. The machine is an Intel(R) Xeon(R) Processor @
@@ -1902,26 +1905,45 @@ the semicolon:
 | `x86-64-v4+nogather` | 379.2 / 389.5 / 436.0; 379.9 / 387.6 / 433.1 | 256.6 / 265.1 / 296.4; 259.8 / 269.1 / 460.6 | 787.1 / 816.9 / 1044.3; 795.9 / 841.3 / 1021.8 |
 | `x86-64-v4+prefer256+nogather` | 381.6 / 401.5 / 545.6; 375.7 / 390.8 / 514.2 | 261.3 / 271.2 / 300.6; 258.1 / 265.0 / 312.8 | 783.9 / 819.7 / 917.3; 787.9 / 818.4 / 927.9 |
 
-**No variant clears the bar, because no variant is a different program.** On all
-three programs the bench reports each variant's binary byte for byte equal to
-the plain `x86-64-v4` one, and `objdump` finds no `zmm` register, gather or
-scatter in that one. The four v4 rows are therefore one binary timed four times.
-At the minimum, the baseline against its copy moved 0.1% and 0.1% on spectral,
-0.6% and 0.1% on vec3, and 0.3% and 1.7% on nbody. No v4 row beats `x86-64-v3` by
-more than that in both samples on any program, and none comes near S2's 10%
-against the baseline. The constant-time checkers were not read at the variants'
-flags, since that read is for a variant that clears the timing bar. Q11 stands
-and no new question is filed.
+**No variant clears the bar, because no variant is a different program.** On
+all three programs the bench reports each variant's binary byte for byte equal
+to the plain `x86-64-v4` one, and `objdump` finds no `zmm` register, gather or
+scatter in that one. The four v4 rows are therefore one binary timed four
+times, and neither suspect is in these programs.
 
-**`x86-64-v3` no longer gains on spectral either.** The table above has it 20.3%
-and 23.1% ahead at `6074c2fe`; here it is 0.3% and 0.1% ahead, inside the
-machine's noise. `nish --cpu x86-64-v3` itself agrees: 381.7 ms against 380.8 ms
-without the flag, at the minimum of 15 rotating rounds. The cause is #3566, which passes `-slp-vectorize-hor=false` in
-the speed profile to stop LLVM packing vec3's sums. The same seed packed
-spectral's divides two at a time at v3 and v4, and never at the baseline.
-Linking the same `spectral.ll` with that one option set back to `true`, at the
-compile and at the link, brings the gain back (15 rotating rounds, two samples,
-ms, minimum / median / maximum, same machine):
+**The preferences do work; there was nothing here for them to change.** A
+positive control, not committed, a C loop over `a[i] * c[i] + b[ix[i]] * c[i]`
+lowered to a `.ll` with `-ffast-math` and no target attributes, then linked
+with `-O3 -flto -march=x86-64-v4`, has 36 gather lines in its `objdump`
+listing, and none with `+nogather`. It has no `zmm` line, because LLVM 18
+already tunes `x86-64-v4` as `prefer-256-bit`: switching that off (`-Xclang
+-target-feature -Xclang -prefer-256-bit`) gives 193 `zmm` lines, and
+`+prefer256`'s flags after it give none again. So `+prefer256` asks for what
+the level already does.
+
+At the minimum, the baseline against its copy moved 0.1% and 0.1% on spectral,
+0.6% and 0.1% on vec3, and 0.3% and 1.7% on nbody. No v4 row beats `x86-64-v3`
+by more than that in both samples on any program, and none is as much as 2%
+ahead of the baseline at the minimum, where S2 asks for 10%. The constant-time
+checkers were not read at the variants' flags, since that read is for a variant
+that clears the timing bar. Q11 stands and no new question is filed.
+
+**`x86-64-v3` no longer gains on spectral either.** The table above has it
+20.3% and 23.1% ahead at `6074c2fe`; here it is 0.3% and 0.1% ahead, inside the
+machine's noise. `nish --cpu x86-64-v3` itself agrees: 381.7 ms against 380.8
+ms without the flag, at the minimum of 15 rotating rounds by the same script as
+the next table, each built with `nish bench/spectral.ts --number-mode f64
+--allow-panics --link <exe>` and timed with its output discarded. The cause is
+#3566, which passes `-slp-vectorize-hor=false` in the speed profile to stop
+LLVM packing vec3's sums. The same seed packed spectral's divides two at a time
+at v3 and v4, and never at the baseline. Linking the same `spectral.ll` with
+that one option set back to `true` brings the gain back. To repeat it, change
+both `-slp-vectorize-hor=false` in `scripts/build.sh` (the compile's and the
+link's) to `true` and run `node bench/simd-s0.mjs --only spectral --self --runs
+15 --level x86-64-v3 --level x86-64-v4`. The figures below are from binaries
+built that way and timed by a throwaway script, each run whole with its output
+discarded: 15 rotating rounds, two samples, ms, minimum / median / maximum,
+same machine:
 
 | spectral, seed on | sample 1 | sample 2 |
 | --- | --- | --- |
@@ -1933,18 +1955,21 @@ ms, minimum / median / maximum, same machine):
 
 **What made v4 slower than v3 was one instruction, not width or gathers.** With
 the seed on, v3 is 20.4% and 20.9% ahead of the baseline at the minimum, and v4
-is 5.7% and 7.1% behind v3. The three variants
-are again the plain v4 binary, with no `zmm` register and no gather. The packed
-loop multiplies two integer lanes, for which v3 uses `vpmuludq` and v4 uses
-AVX-512DQ's `vpmullq`. The last row is the v4 binary with its two `vpmullq`
-instructions overwritten by the same-length `vpmuludq`, which prints the same
+is 5.7% and 7.1% behind v3. The three variants are again, by `cmp`, the plain
+v4 binary, with no `zmm` register and no gather. The packed loop multiplies two
+integer lanes, for which v3 uses `vpmuludq` and v4 uses AVX-512DQ's `vpmullq`.
+The last row is the v4 binary with its two `vpmullq` instructions overwritten
+by the same-length `vpmuludq` (in each one's EVEX encoding, the opcode map
+field from 2 to 1 and the opcode byte from `40` to `F4`), which prints the same
 output: it is 1.1% and 0.2% ahead of v3, which is no reason for a second level
 even without #3566.
 
-vec3 is slower at v3 than at the baseline by 1.3% and 1.8% at the minimum,
-past the copy's 0.6% and 0.1%. It is not extra work: cachegrind counts 1,900.3M
-instructions a run at v3 against 2,650.3M at the baseline, with the same data
-references and mispredicts to within 10. What does cost the time was not found.
+vec3 is slower at v3 than at the baseline by 1.3% and 1.8% at the minimum, past
+the copy's 0.6% and 0.1%. It is not extra work: `valgrind --tool=cachegrind
+--cache-sim=yes --branch-sim=yes` on `build/bench/simd-s0/vec3-baseline` and
+`vec3-x86-64-v3` counts 1,900.3M instructions a run at v3 against 2,650.3M at
+the baseline, with `D refs` and `Mispredicts` each within 10 of the other's.
+What does cost the time was not found.
 
 Whether `x86-64-v3` still earns its place in `--cpu` on these three programs is
 not decided here. Its other measured uses are in

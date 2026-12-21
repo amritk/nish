@@ -113,18 +113,16 @@ const LEVELS = {
 const hostLevels = LEVELS[process.arch] ?? []
 
 /**
- * Code-generation preferences a level may carry after a `+`, on x86-64 only.
- * They change which of the level's instructions LLVM picks, not which it may
- * use, so a variant runs wherever its level does. Each needs both halves:
- * `clang` reaches the compile step, which vectorizes, and `features` the
- * link-time code generator, to which clang forwards the CPU but no preference.
+ * Code-generation preferences a level may carry after a `+`, on x86-64 only,
+ * as LLVM target features. They change which of the level's instructions LLVM
+ * picks, not which it may use, so a variant runs wherever its level does.
+ *
+ * LLVM 18 tunes x86-64-v4 `prefer-256-bit` already, so `prefer256` changes
+ * nothing there.
  */
 const VARIANTS = {
-  prefer256: { clang: ["-mprefer-vector-width=256"], features: ["+prefer-256-bit"] },
-  nogather: {
-    clang: ["-mno-gather", "-mno-scatter"],
-    features: ["+prefer-no-gather", "+prefer-no-scatter"],
-  },
+  prefer256: ["+prefer-256-bit"],
+  nogather: ["+prefer-no-gather", "+prefer-no-scatter"],
 }
 
 /**
@@ -137,14 +135,24 @@ const levelFlags = (level) => {
     return [`-march=${level}`]
   }
   const [base, ...names] = level.split("+")
-  const known = names.every((n, i) => Object.hasOwn(VARIANTS, n) && names.indexOf(n) === i)
-  if (process.arch !== "x64" || !hostLevels.includes(base) || !known) {
+  if (
+    process.arch !== "x64" ||
+    !hostLevels.includes(base) ||
+    !names.every((n) => Object.hasOwn(VARIANTS, n))
+  ) {
     return null
   }
-  const variants = names.map((n) => VARIANTS[n])
-  // -Xlinker rather than -Wl, which would split the feature list at its commas.
-  const mattr = `-mattr=${variants.flatMap((v) => v.features).join(",")}`
-  return [`-march=${base}`, ...variants.flatMap((v) => v.clang), "-Xlinker", "-mllvm", "-Xlinker", mattr]
+  const features = names.flatMap((n) => VARIANTS[n])
+  // At the compile, the feature reaches the program's `.ll`, which
+  // `-mprefer-vector-width` does not: that is an attribute on C functions. The
+  // link needs it too, or runtime.c's functions carry a preference the
+  // program's lack and LLVM stops inlining them. `-mllvm` is lld's, and
+  // `-Wl` would split the list at its commas.
+  return [
+    `-march=${base}`,
+    ...features.flatMap((f) => ["-Xclang", "-target-feature", "-Xclang", f]),
+    ...["-Xlinker", "-mllvm", "-Xlinker", `-mattr=${features.join(",")}`],
+  ]
 }
 
 if (levels.length === 0 && hostLevels.length > 0) {
