@@ -32,6 +32,12 @@
 //   loop-push          a loop whose whole body is one `push`, one `if` holding one
 //                      `push`, or one `if` that returns `true` or the index
 //                      (S7: map, filter, some, findIndex)
+//   hand-builtin       a top-level function a builtin since 0.55 replaces: one over a `u64`
+//                      that calls `Math.clz32` on both halves (`Math.clz64`, `Math.ctz64`),
+//                      or a module's own `(out: u8[], at: i32, n: i32 | i64): i32` that
+//                      writes `% 10` digits in a loop (`putDecimalI32`, `putDecimalI64` in
+//                      std/bytes.ts); not in bench/, whose sides may be the hand copy on purpose
+//                      (S10: builtins replace hand-rolled helpers)
 //
 // A rule finds its shape only: a site split another way is not counted, so a
 // zero is not a proof that a file spells the idiom nowhere.
@@ -82,7 +88,15 @@ if (!fs.existsSync(path.join(root, "std")) || !fs.statSync(path.join(root, "std"
 const baselineFile = path.resolve(opts.baseline ?? path.join(root, "scripts", "old-idioms.txt"))
 const familiesFile = path.join(root, "docs", "wp95-adoption.md")
 const scanned = ["src", "std", "examples", "bench"]
-const RULES = ["nullish", "index-loop", "kind-consts", "consecutive-loads", "stem-prefix", "loop-push"]
+const RULES = [
+  "nullish",
+  "index-loop",
+  "kind-consts",
+  "consecutive-loads",
+  "stem-prefix",
+  "loop-push",
+  "hand-builtin",
+]
 
 /**
  * `source` with comments and the contents of string and template literals
@@ -435,6 +449,36 @@ const kindConstSites = (src, file, families) => {
   return found
 }
 
+/** The hand-builtin sites in a blanked source: each top-level function a 0.55 or 0.61 builtin replaces. */
+const handBuiltinSites = (src) => {
+  const found = []
+  const decl = /^(?:export\s+)?(?:function\s+[\w$]+\s*|const\s+[\w$]+\s*(?::[^=]+)?=\s*)\(/gm
+  for (const m of src.matchAll(decl)) {
+    const open = m.index + m[0].length - 1
+    const close = closing(src, open)
+    const brace = close < 0 ? -1 : src.indexOf("{", close)
+    const end = brace < 0 ? -1 : closing(src, brace)
+    if (end < 0) {
+      continue
+    }
+    const params = src.slice(open + 1, close)
+    const ret = src.slice(close + 1, brace)
+    const body = src.slice(brace, end)
+    const bitCount = /:\s*u64\s*$/.test(params) && (body.match(/Math\.clz32\(/g) ?? []).length >= 2
+    const decimal =
+      !m[0].startsWith("export") &&
+      /^\s*[\w$]+\s*:\s*u8\[\]\s*,\s*[\w$]+\s*:\s*i32\s*,\s*[\w$]+\s*:\s*i(?:32|64)\s*$/.test(params) &&
+      /^\s*:\s*i32\s*=>\s*$/.test(ret) &&
+      /%\s*(?:10|toI64\(10\))(?!\d)/.test(body) &&
+      /\b48\b/.test(body) &&
+      /(?<![\w$.])(?:for|while)\s*\(/.test(body)
+    if (bitCount || decimal) {
+      found.push({ line: lineOf(src, m.index) })
+    }
+  }
+  return found
+}
+
 /** Each rule's sites in one file: `{ rule: [{ line }] }`. */
 const scan = (source, file, families) => {
   const src = blank(source)
@@ -445,6 +489,8 @@ const scan = (source, file, families) => {
     "consecutive-loads": consecutiveLoadSites(src),
     "stem-prefix": file.startsWith("std/") ? stemPrefixSites(src, file) : [],
     "loop-push": loopPushSites(src),
+    // A bench side may be the hand-rolled copy on purpose (bench/wp68-decimal.ts times them).
+    "hand-builtin": file.startsWith("bench/") ? [] : handBuiltinSites(src),
   }
 }
 
@@ -478,6 +524,12 @@ const planted = [
   /* 24 */ "for (const x of xs) { out.push(x); count++ }",
   /* 25 */ "for (const x of xs) { if (x > 0) { return x } }",
   /* 26 */ "for (let i = 0; i < n; i++) { out.push(i) }",
+  /* 27 */ "const lz = (v: u64): i32 => { const h: u32 = toU32(v >> toU64(32)); return h !== 0 ? Math.clz32(h) : Math.clz32(toU32(v)) + 32 }",
+  /* 28 */ "const lz32 = (v: u32): i32 => { return Math.clz32(v) + Math.clz32(v) }",
+  /* 29 */ "const put = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
+  /* 30 */ "export const putPublic = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
+  /* 31 */ "const putHex = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 16)) } }",
+  /* 32 */ "const putOne = (out: u8[], at: i32, n: i32): i32 => { out[at] = toU8(48 + (n % 10)); return at + 1 }",
 ].join("\n")
 const plantedWant = {
   nullish: [1, 2, 3],
@@ -486,6 +538,7 @@ const plantedWant = {
   "consecutive-loads": [12, 16],
   "stem-prefix": [19],
   "loop-push": [22, 23],
+  "hand-builtin": [27, 29],
 }
 const plantedGot = scan(planted, plantedFile, [{ file: plantedFile, prefix: "KIND_" }])
 const selfTestProblems = RULES.flatMap((rule) => {

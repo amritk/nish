@@ -165,6 +165,12 @@ consecutive-loads std/term-rate.ts 8
 consecutive-loads std/term.ts 4
 consecutive-loads std/yaml-json.ts 12
 consecutive-loads std/yaml.ts 10
+hand-builtin std/compress/deflate.ts 1
+hand-builtin std/json-tokenizer.ts 1
+hand-builtin std/math.ts 1
+hand-builtin std/net/http1-client-codec.ts 1
+hand-builtin std/net/http1-codec.ts 1
+hand-builtin std/temporal.ts 1
 index-loop bench/adler32.ts 1
 index-loop bench/const-table.ts 3
 index-loop bench/crypto/handshake/main.ts 1

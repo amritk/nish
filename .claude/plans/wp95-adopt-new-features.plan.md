@@ -13,10 +13,10 @@ stages:
     todos:
       - id: s0-seed
         content: When S0 starts, fetch the latest release's seed (bash scripts/fetch-seed.sh --force; it was 0.50.0 when this plan was written) and take the feature set as it is then, from CHANGELOG.md's feat entries, docs/LANGUAGE.md and the plans closed since, into docs/wp95-adoption.md's feature table, giving each construct, builtin and nish module its release and whether the seed compiles it — see WP95 S0
-        status: pending
+        status: completed
       - id: s0-new-features
         content: For every construct in the table that the plan's stages do not cover, add an old-idiom rule, an S1 pair and a stage to this plan, filed with plan-issues, or record in the table why it replaces no old spelling — see WP95 S0
-        status: pending
+        status: completed
       - id: s0-nish0
         content: Record in docs/wp14-selfhost.md and .claude/selfhost.md that Nish-0 now admits every construct the seed compiles, gated by the self-compile row, and list what src/ already uses (for-of, template literals, using, the nullish operators) — see WP95 S0
         status: pending
@@ -28,7 +28,7 @@ stages:
         status: pending
       - id: s0-self-compile-row
         content: Add a self-compile row to bench/instructions.json (build/nish compiling src/compile.ts to IR under cachegrind) so a src/ rewrite has a speed gate — see WP95 S0
-        status: pending
+        status: completed
       - id: s0-no-regress
         content: Add scripts/no-regress.mjs --base <ref>, the owner's before/after gate - for every bench/instructions.json row and the self-compile row it builds base and head in one container and compares instructions (cachegrind), .text bytes (llvm-size; .wasm bytes for wasm32 rows) and memory (valgrind dhat peak heap and total bytes allocated), and for a src/ change also build/nish's own .text and the self-compile peak heap; any rise in any metric exits 1 - see WP95 S0
         status: pending
@@ -140,6 +140,14 @@ stages:
       - id: s8-fnrefs
         content: Replace src/'s int-code dispatch switches that emulate a function value with function references, where the self-compile row falls or holds — see WP95 S8
         status: pending
+  - id: s10-builtins
+    title: WP95 S10 — builtins replace hand-rolled helpers
+    goal: The std helpers that hand-roll a 64-bit bit count or a decimal digit loop call the builtin that replaced them (Math.clz64, Math.ctz64, putDecimalI32, putDecimalI64), with each caller's failure answer kept.
+    verification: node scripts/old-idioms.mjs reports hand-builtin 0; node scripts/no-regress.mjs --base origin/main exits 0; node tests/run.js for each touched std module passes.
+    todos:
+      - id: s10-rewrite
+        content: Replace the six hand-builtin sites docs/wp95-adoption.md lists with their builtins, keeping each caller's failure answer, and lower the baseline - see WP95 S10
+        status: pending
   - id: s9-close
     title: WP95 S9 — close-out
     goal: Every rule in scripts/old-idioms.mjs allows no site, the guide and docs/AI.md teach only the new spellings, and the measured gains are recorded.
@@ -185,7 +193,7 @@ The performance machinery already exists for std/ and bench/: [`bench/instructio
 
 **Shared (append-only):** `tests/nish-cmp.js` (`DECLARED` entries), `docs/wp95-adoption.md` (one section per stage).
 
-Stages run one at a time, in order S0 → S9: each one touches the whole corpus, so no two can share a tree.
+Stages run one at a time, in order S0 → S8, then S10, then S9: each one touches the whole corpus, so no two can share a tree.
 
 ## WP95 S0 — the gates
 
@@ -216,6 +224,8 @@ For each rewrite, add a pair `tests/cases/wp95_<idiom>_old.ts` / `_new.ts` print
 | prefixed → module-scoped name | private function, called from an exported one |
 | loop-push → `map` / `filter` | primitive and class elements, presized result |
 | linear search → `some` / `findIndex` | early exit |
+| hand bit count → `Math.clz64` / `Math.ctz64` | zero, one bit in each half, all ones |
+| hand digit loop → `putDecimalI32` / `putDecimalI64` | zero, negative, the type's minimum, a buffer one byte short |
 
 Compare the two `.ll` files native and wasm32 at `--profile speed`, and record each verdict in `docs/wp95-adoption.md` as identical, faster (with the instruction count of a loop over it) or slower (with the filed issue). Later stages may apply only the identical and faster shapes.
 
@@ -287,6 +297,16 @@ The owner decided on 2026-11-28 that `src/` may use any modern construct, provid
 - **One commit per module family** (the checker tables, emission, interop), each measured with `scripts/no-regress.mjs` before the next, so a rise is traced to its cause and that family is left as it was.
 - The compiler's *output* may move (pre-1.0), but only toward faster: a PR that moves it regenerates the goldens, adds nish-cmp `DECLARED` entries for each moved program, and shows those programs' rows fell or held.
 - `scripts/bootstrap.sh --verify` and CI's `bootstrap` job must pass on every PR. They prove the seed compiles the new `src/` and that the fixed point holds.
+
+## WP95 S10 — builtins replace hand-rolled helpers
+
+**Owns:** `std/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/link/**`, `tests/wordings/**`, `docs/reference/**`, `scalar.config.json`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `bench/instructions.json`, `tests/self/goldens/**`
+
+Added by S0's feature table (`docs/wp95-adoption.md` → "S10"). The `hand-builtin` rule counts six `std/` helpers that a builtin shipped since 0.55 replaces: three 64-bit bit counts built from two `Math.clz32` halves (`Math.clz64`, `Math.ctz64`, 0.61, #2907) and three `% 10` digit writers (`putDecimalI32`, `putDecimalI64` in `nish/bytes`, 0.55, #2686).
+
+- Apply only the shapes S1 ruled identical or faster. A helper whose callers a bench row reaches needs that row's count to fall or hold.
+- Keep each caller's failure answer: where the hand copy answers something other than the builtin's `-1` when the bytes do not fit, the call site maps it.
+- An exported helper (`clz64` in `std/math.ts`) keeps its name and becomes a one-line call, so its callers and its reference page do not move.
 
 ## WP95 S9 — close-out
 
