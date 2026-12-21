@@ -1,0 +1,100 @@
+PASS  an event of one data line
+PASS  an empty stream
+PASS  LF, CR and CR LF each end a line
+PASS  CR LF CR LF is one empty line
+PASS  CR CR ends an event
+PASS  LF CR is two endings
+PASS  many empty lines are one event's end
+PASS  an event the stream ends inside is dropped
+PASS  a line the stream ends inside is dropped
+PASS  an id and type in a dropped event do not count
+PASS  a byte order mark at the start is skipped
+PASS  only one is
+PASS  part of one is the start of a line
+PASS  part of one with a line's end after it is a line
+PASS  a mark later in the stream is not skipped
+PASS  a mark does not count toward its line
+PASS  refused: part of a mark past the line cap
+PASS  a line that starts with a colon is a comment
+PASS  comments alone are no event
+PASS  one space after the colon is dropped
+PASS  a colon in a value stays
+PASS  data lines join with LF, with none at the end
+PASS  a field with no colon has an empty value
+PASS  an event with no data line is not dispatched
+PASS  event names the type of its own event
+PASS  the last event line counts
+PASS  an unknown field, or a known one in another case, is ignored
+PASS  a NUL in a name makes another field
+PASS  bytes that are not UTF-8 are an event
+PASS  and are answered as sent
+PASS  an id lasts until another
+PASS  an empty id clears it
+PASS  the last id line of an event counts
+PASS  an id counts in an event with no data
+PASS  an id that holds a NUL is ignored
+PASS  and the next id is not
+PASS  an id waits for its event's end
+PASS  and is dropped with the event
+PASS  retry sets the reconnection time
+PASS  a retry lasts until another
+PASS  a retry counts at its line's end
+PASS  leading zeros are digits
+PASS  a retry that is not digits alone is ignored
+PASS  an empty retry is ignored
+PASS  2147483647 is the largest retry
+PASS  2147483648 is ignored
+PASS  a value of 40 digits is ignored
+PASS  4294967297 is not 1
+PASS  a line of maxLineBytes
+PASS  refused: a data line one byte longer
+PASS  refused: a comment one byte longer
+PASS  refused: a name one byte longer
+PASS  refused: an id line one byte longer
+PASS  an event of maxEventBytes
+PASS  refused: an event one byte larger
+PASS  refused: the LF that joins one line more
+PASS  a type and data of maxEventBytes together
+PASS  refused: a type and data one byte larger
+PASS  refused: data and a type one byte larger
+PASS  a type that replaces another gives its bytes back
+PASS  each event has the whole cap
+PASS  an event not dispatched gives its bytes back
+PASS  caps of 0 take empty lines
+PASS  refused: a byte with caps of 0
+PASS  a cap below 0 is 0
+PASS  refused: data with an event cap of 0
+PASS  an endless line stops at the cap
+PASS  an endless event stops at the cap
+PASS  an endless run of comments is not refused
+PASS  65,536 bytes of one line with the default limits
+PASS  refused: 65,537
+PASS  1,048,576 bytes of data with the default limits
+PASS  is one event
+PASS  refused: 1,048,577
+PASS  next before any byte
+PASS  a window that starts below 0
+PASS  a window of negative length
+PASS  a window that starts past the array
+PASS  a window that ends past the array
+PASS  a window whose end passes 2^31
+PASS  no bytes
+PASS  feed stops at an event's end
+PASS  feed takes nothing while an event waits
+PASS  next answers the event
+PASS  whose ranges are its type and data
+PASS  once
+PASS  and the ranges are then empty
+PASS  feed takes the rest
+PASS  end keeps an event that waits
+PASS  for next to answer
+PASS  as it was
+PASS  feed takes nothing after end
+PASS  an event before the refused line
+PASS  feed takes the bytes before the one refused
+PASS  next answers the code
+PASS  and again
+PASS  feed takes nothing once refused
+PASS  and end answers the code
+PASS  a limit changed later changes nothing
+net_sse: 99 passed, 0 failed, 0 skipped
