@@ -55,13 +55,13 @@ stages:
         content: Measure all 10 bench/math kernels, atan2, tan, hypot, min, max and the sign-float median among them, against main's A/A pair and the C, Rust and Go twins — see WP38 S13 — the SSE4.1 rounding acceptance gaps
         status: pending
       - id: s13-whole-suite
-        content: Run the whole-suite node bench/run.mjs with #960's compiler against its parent's and name any regression — see WP38 S13 — the SSE4.1 rounding acceptance gaps
+        content: 'Run the whole-suite node bench/run.mjs with #960''s compiler against its parent''s and name any regression — see WP38 S13 — the SSE4.1 rounding acceptance gaps'
         status: pending
       - id: s13-post
-        content: Post both tables as one comment on #1044, which its Done when asks for, naming each regression or saying there is none — see WP38 S13 — the SSE4.1 rounding acceptance gaps
+        content: 'Post both tables as one comment on #1044, which its Done when asks for, naming each regression or saying there is none — see WP38 S13 — the SSE4.1 rounding acceptance gaps'
         status: pending
       - id: s13-edges
-        content: Add the missing edges to tests/cases/math_rounding.ts (±1.5, ±2.5, ±0.49999999999999994, 2^52, the negative largest subnormal); landed with #1317 — see WP38 S13 — the SSE4.1 rounding acceptance gaps
+        content: 'Add the missing edges to tests/cases/math_rounding.ts (±1.5, ±2.5, ±0.49999999999999994, 2^52, the negative largest subnormal); landed with #1317 — see WP38 S13 — the SSE4.1 rounding acceptance gaps'
         status: done
       - id: s13-path
         content: Check which path ran, libm under NISH_SIMD=scalar and roundsd by default, in a check that fails when the dispatch is reverted — see WP38 S13 — the SSE4.1 rounding acceptance gaps
@@ -105,7 +105,7 @@ stages:
         content: Run it twice, with the module sizes, and record the table and verdict in docs/wp38-simd.md section 7 — see WP38 S15 — the simd128 level
         status: pending
       - id: s15-flag
-        content: Only on the bar — accept --cpu simd128 with --profile wasi in src/compile.ts, refuse it natively and under nish run, which builds natively, and pass it to scripts/build.sh, which has it since #3271 — see WP38 S15 — the simd128 level
+        content: 'Only on the bar — accept --cpu simd128 with --profile wasi in src/compile.ts, refuse it natively and under nish run, which builds natively, and pass it to scripts/build.sh, which has it since #3271 — see WP38 S15 — the simd128 level'
         status: pending
       - id: s15-tests-docs
         content: Only on the bar — a wasi round trip, a native refusal and a cache-key and capability-report check for the flag, the LANGUAGE.md --cpu rule, docs/guide/language/simd.md and the CLI page, and the regenerated break-web help — see WP38 S15 — the simd128 level
