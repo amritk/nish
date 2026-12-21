@@ -33299,29 +33299,37 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
-  // Fastest S7 (#3442) and WP61 S1 (#1880), in the typed-JSON programs their lists missed: the 0.73.0 seed compiles them and neither change declared them; json_zero_cost is new in WP61's zero-cost restore (#3511).
-  ...[
-    "bench/std-json-pointer.ts",
-    "tests/link/schema_discriminator/main.ts",
-    "tests/link/schema_unions/main.ts",
-    "tests/link/json_zero_cost/main.ts",
-  ].map((program) => ({
-    program,
-    file: "json-tokenizer.ll",
-    changelog: "wider plain-string skip in the tokenizer",
-    why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
-  })),
+  // WP61's zero-cost restore (#3511): JsonDecoder goes back to its pre-S1 layout, so every program the 0.74.0 seed compiled through the wider decoder moves.
   ...[
     ["tests/link/schema_discriminator/main.ts", "main.ll"],
     ["tests/link/schema_unions/main.ts", "main.ll"],
     ["tests/link/json_zero_cost/main.ts", "main.ll"],
     ["tests/link/json_zero_cost/main.ts", "json-typed.ll"],
+    ["docs/cookbook/json-constraints.ts", "json-constraints.ll"],
+    ["docs/cookbook/json-constraints.ts", "json-typed.ll"],
+    ["docs/cookbook/json-constraints.ts", "std_json-constraints.ll"],
+    ["bench/std-json-constraints.ts", "json-constraints.ll"],
+    ["bench/std-json-constraints.ts", "json-typed.ll"],
+    ["bench/std-json-constraints.ts", "std-json-constraints.ll"],
+    ["tests/link/json_constraints/main.ts", "arrays.ll"],
+    ["tests/link/json_constraints/main.ts", "json-constraints.ll"],
+    ["tests/link/json_constraints/main.ts", "json-typed.ll"],
+    ["tests/link/json_constraints/main.ts", "main.ll"],
+    ["tests/link/json_constraints/main.ts", "numbers.ll"],
+    ["tests/link/json_constraints/main.ts", "strings.ll"],
   ].map(([program, file]) => ({
     program,
     file,
-    changelog: "constraints in decode",
-    why: "std/json-typed.ts's JsonDecoder gains a trailing i32 failedKeyword and the constraintFailed, valueAt, tokenAt and tokenText methods, so the module and the program lay the decoder out one field wider and declare the new methods, every later function id and value renumbering; json-typed.ll also defines JsonCoerceDecoder and its methods, which the reference does not have",
+    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
+    why: "std/json-typed.ts's JsonDecoder drops the reference's trailing failedKeyword, its reason/stopped/errorAt fields and its repair counters, which move to the new JsonCoerceDecoder, so the decoder is { JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32 } again where the reference lays it out with the coerce state; every module that loads its fields or declares its methods moves, json-typed.ll also defines JsonCoerceDecoder and its methods, and every later function id and value renumbers",
   })),
+  // WP61's zero-cost restore (#3511): a negative new in this change.
+  {
+    program: "tests/link/json_reject_coerce_strict_decoder/main.ts",
+    file: "exit",
+    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
+    why: "a negative new in this change: it decodes a coerce class through the strict JsonDecoder, which the reference compiles and the candidate refuses with NL2903, because a coerced decode now goes through jsonDecodeCoerce and a JsonCoerceDecoder",
+  },
   // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
   ...[
     ["bench/std-release.ts", "fetch.ll"],
