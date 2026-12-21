@@ -189,7 +189,7 @@ Stages run one at a time, in order S0 → S9: each one touches the whole corpus,
 
 ## WP95 S0 — the gates
 
-**Owns:** `scripts/old-idioms.mjs`, `scripts/old-idioms.txt`, `scripts/same-ir.mjs`, `scripts/no-regress.mjs`, `docs/wp95-adoption.md`, `docs/wp14-selfhost.md`, `.claude/selfhost.md`, `package.json`, `knip.json`, `bench/instructions.json`, `bench/run.mjs`, `bench/README.md`, `bench/std-*.ts`, `bench/*.ts`, `tests/run.js`, `tests/self/goldens/**`
+**Owns:** `.claude/plans/wp95-adopt-new-features.plan.md` (new stages from the feature table, and the stage list), `scripts/old-idioms.mjs`, `scripts/old-idioms.txt`, `scripts/same-ir.mjs`, `scripts/no-regress.mjs`, `docs/wp95-adoption.md`, `docs/wp14-selfhost.md`, `.claude/selfhost.md`, `package.json`, `knip.json`, `bench/instructions.json`, `bench/run.mjs`, `bench/README.md`, `bench/std-*.ts`, `bench/*.ts`, `tests/run.js`, `tests/self/goldens/**`
 
 - **Seed and feature set, at the start.** Run `bash scripts/fetch-seed.sh --force` to get the latest release, whatever it is when S0 starts (0.50.0 when this plan was written). Write the feature table into `docs/wp95-adoption.md`: each construct, builtin and `nish:` module, its release, its plan, and whether the seed compiles it (the rolling freeze). Build the table from `CHANGELOG.md`'s `feat` entries, `docs/LANGUAGE.md` and the plans closed since this one was written, not from the list below.
 - **New features.** Compare the table against the idioms S2–S8 cover. Each construct they miss gets one of two things. If an old spelling exists for it, it gets an `old-idioms.mjs` rule, an S1 pair, and a new stage in this plan, filed by rerunning `plan-issues`. If it has no old spelling to replace, it gets a line in the table saying so.
