@@ -66645,7 +66645,7 @@ if (dealtHere("wasmHost") && (!only || "collate".includes(only) || only.startsWi
   const conformance = path.join(dir, "conformance.txt")
   fs.writeFileSync(
     conformance,
-    zlib.gunzipSync(fs.readFileSync(path.join(fixtureDir, "CollationTest_CLDR_NON_IGNORABLE_SHORT.txt.gz")))
+    zlib.gunzipSync(fs.readFileSync(path.join(fixtureDir, "cldr-non-ignorable-short.txt.gz")))
   )
   // What each fixture is, and how many cases it holds natively and under Node,
   // where a string has no malformed bytes and lone surrogates stand for them.

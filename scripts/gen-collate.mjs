@@ -850,7 +850,7 @@ const outputs = [
   [path.join(fixtures, "malformed.txt"), malformedFixture()],
 ]
 // Compressed bytes depend on the zlib that wrote them, so the check unpacks them.
-const packed = path.join(fixtures, `${CONFORMANCE}.gz`)
+const packed = path.join(fixtures, "cldr-non-ignorable-short.txt.gz")
 const packedIsCurrent =
   fs.existsSync(packed) && gunzipSync(fs.readFileSync(packed)).toString("utf8") === unicode.conformance
 
