@@ -1291,14 +1291,14 @@ export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => {
  * `compareBytes` make before they read a byte. Each comparison subtracts from
  * a length, so none of them can overflow.
  */
-const bytesRangesInside = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean =>
+const rangesInside = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean =>
   count >= 0 && aFrom >= 0 && bFrom >= 0 && aFrom <= toI32(a.length) - count && bFrom <= toI32(b.length) - count
 
 /**
  * The order of `a[aFrom, aFrom + count)` against `b[bFrom, bFrom + count)`,
  * as `memcmp` gives it: -1 where the first byte that differs is smaller in
  * `a`, 1 where it is larger, and 0 where none differs. Its callers have
- * already tested the ranges with `bytesRangesInside`.
+ * already tested the ranges with `rangesInside`.
  *
  * Sixteen bytes at a time go through `nish:simd`, as `indexOfByte`'s do, and a
  * block with a difference in it, and the last fewer than sixteen, one at a
@@ -1306,7 +1306,7 @@ const bytesRangesInside = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom
  * what proves the loads and keeps the function free of panic sites; after the
  * range test those tests never fail.
  */
-const bytesOrderWalk = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 => {
+const orderWalk = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 => {
   let ai: i32 = aFrom
   let bi: i32 = bFrom
   let left: i32 = count
@@ -1361,7 +1361,7 @@ const bytesOrderWalk = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i
  *   bytes, and `false` otherwise.
  */
 export const equalBytes = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean =>
-  bytesRangesInside(a, aFrom, b, bFrom, count) && bytesOrderWalk(a, aFrom, b, bFrom, count) === 0
+  rangesInside(a, aFrom, b, bFrom, count) && orderWalk(a, aFrom, b, bFrom, count) === 0
 
 /**
  * The order of the `count` bytes of `a` from `aFrom` against the `count` bytes
@@ -1389,8 +1389,8 @@ export const compareBytes = (
   bFrom: i32,
   count: i32,
 ): Result<i32, string> => {
-  if (bytesRangesInside(a, aFrom, b, bFrom, count)) {
-    return Ok(bytesOrderWalk(a, aFrom, b, bFrom, count))
+  if (rangesInside(a, aFrom, b, bFrom, count)) {
+    return Ok(orderWalk(a, aFrom, b, bFrom, count))
   }
   if (count < 0) {
     return Err(`compareBytes: a count of ${count} is negative`)
