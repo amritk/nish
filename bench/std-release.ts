@@ -48,7 +48,11 @@ export const main = (): i32 => {
       sum += releaseIsNewer(cache.latest, current) ? 2 : 3
     }
     const order = releaseCompare(v, current)
-    sum += order < 0 ? 1 : order > 0 ? 3 : 2
+    if (order < 0) {
+      sum += 1
+    } else {
+      sum += order > 0 ? 3 : 2
+    }
   }
   console.log(`${sum}`)
   return 0

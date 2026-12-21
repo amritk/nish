@@ -5,7 +5,14 @@
 // dnsHostsFind for A and AAAA into a DNS_MAX_ANSWERS buffer and test
 // literals with dnsParseAddress, as std/net/dns-resolver.ts does per lookup.
 // It prints a sum over what it read.
-import { DnsConfig, DnsHosts, dnsHostsFind, dnsParseAddress, dnsParseHosts, dnsParseResolvConf } from "nish/net/dns-config"
+import {
+  DnsConfig,
+  DnsHosts,
+  dnsHostsFind,
+  dnsParseAddress,
+  dnsParseHosts,
+  dnsParseResolvConf,
+} from "nish/net/dns-config"
 import { DNS_ADDRESS_BYTES, DNS_MAX_ANSWERS, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
 import { httpFieldBytes } from "nish/net/http-fields"
 
@@ -30,7 +37,9 @@ export const main = (): i32 => {
     if (!dnsParseResolvConf(resolv, 0, toI32(resolv.length), config)) {
       return 1
     }
-    sum += toU64(toI64(config.serverCount + config.searchCount + config.ndots + config.timeout + config.attempts))
+    sum += toU64(
+      toI64(config.serverCount + config.searchCount + config.ndots + config.timeout + config.attempts)
+    )
     const hosts = new DnsHosts()
     if (!dnsParseHosts(hostsFile, 0, toI32(hostsFile.length), hosts)) {
       return 1

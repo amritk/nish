@@ -55,7 +55,10 @@ export const main = (): i32 => {
       probe.finish(toF64(i) + 300.0)
     }
     const caps: TermCaps = probe.result()
-    check = wrappingAdd(wrappingAdd(wrappingAdd(check, caps.colors & 1023), caps.cellWidthPx), caps.cellHeightPx)
+    check = wrappingAdd(
+      wrappingAdd(wrappingAdd(check, caps.colors & 1023), caps.cellWidthPx),
+      caps.cellHeightPx
+    )
     check = wrappingAdd(wrappingAdd(check, caps.graphics.length), probe.heldEvents().length)
     if (caps.sync) {
       check = wrappingAdd(check, 7)
