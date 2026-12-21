@@ -1969,23 +1969,36 @@ export const checkImplements = (ctx: CheckContext, cls: StructInfo): void => {
  */
 const implementsSignatures = (ctx: CheckContext, cls: StructInfo, iface: StructInfo): boolean => {
   for (const want of iface.signatures) {
-    const method = want.decl.children[0].text
-    const got = cls.method(method)
-    let why = ""
-    if (got === null) {
-      why = `it lacks method \`${method}${describeSignature(ctx, want)}\``
-    } else if (!signatureMatches(want, got)) {
-      why = `method \`${method}\` is \`${describeSignature(ctx, got)}\` in \`${spelled(ctx, cls)}\` but \`${describeSignature(ctx, want)}\` in \`${spelled(ctx, iface)}\``
-    }
-    if (why !== "") {
-      ctx.error(
-        cls.decl.children[0],
-        `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: ${why} (each method the interface declares must be one of the class's, taking and returning the same types)`
-      )
+    const got = cls.method(want.decl.children[0].text)
+    if (got === null || !signatureMatches(want, got)) {
+      reportSignature(ctx, cls, iface, want, got)
       return false
     }
   }
   return true
+}
+
+/**
+ * The error for `cls` missing or mistyping `iface`'s signature `want`, out of
+ * `implementsSignatures`' loop so its strings are not left in the arena on
+ * every pass (NL9011).
+ */
+const reportSignature = (
+  ctx: CheckContext,
+  cls: StructInfo,
+  iface: StructInfo,
+  want: FunctionSig,
+  got: FunctionSig | null
+): void => {
+  const method = want.decl.children[0].text
+  const why =
+    got === null
+      ? `it lacks method \`${method}${describeSignature(ctx, want)}\``
+      : `method \`${method}\` is \`${describeSignature(ctx, got)}\` in \`${spelled(ctx, cls)}\` but \`${describeSignature(ctx, want)}\` in \`${spelled(ctx, iface)}\``
+  ctx.error(
+    cls.decl.children[0],
+    `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: ${why} (each method the interface declares must be one of the class's, taking and returning the same types)`
+  )
 }
 
 /** Whether two methods take the same parameter types after `this` and return the same type. */
@@ -2008,11 +2021,15 @@ const describeSignature = (ctx: CheckContext, sig: FunctionSig): string => {
   const params: string[] = []
   let i = 1
   while (i < sig.paramTypes.length) {
-    params.push(`${sig.paramNames[i]}: ${ctx.table.typeName(sig.paramTypes[i])}`)
+    params.push(describeParam(ctx, sig, i))
     i = i + 1
   }
   return `(${params.join(", ")}): ${ctx.table.typeName(sig.returnType)}`
 }
+
+/** Parameter `i` of `sig` as `r: f64`, out of `describeSignature`'s loop (NL9011). */
+const describeParam = (ctx: CheckContext, sig: FunctionSig, i: i32): string =>
+  `${sig.paramNames[i]}: ${ctx.table.typeName(sig.paramTypes[i])}`
 
 const describeField = (ctx: CheckContext, field: FieldInfo): string =>
   `\`${field.name}: ${ctx.table.typeName(field.type)}\``

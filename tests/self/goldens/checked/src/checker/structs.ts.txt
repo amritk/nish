@@ -4677,26 +4677,37 @@ function checkImplements(ctx: CheckContext, cls: StructInfo): void -> @checkImpl
   callee +28:10 implementsSignatures -> @implementsSignatures
 function implementsSignatures(ctx: CheckContext, cls: StructInfo, iface: StructInfo): boolean -> @implementsSignatures
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via CheckContext.error
-  calls: CheckContext.error StructInfo.method describeSignature nish_panic_index nish_str_concat nish_str_eq signatureMatches spelled
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=describeSignature#0 describeSignature#0 spelled#0 describeSignature#0 spelled#0 CheckContext.error#0 spelled#0 spelled#0
-  pointer cls: size=224 writesThrough=false captured=false passedTo=StructInfo.method#0 spelled#1 spelled#1
-  pointer iface: size=224 writesThrough=false captured=false passedTo=spelled#1 spelled#1
+  sharedWrite: via reportSignature
+  calls: StructInfo.method nish_panic_index reportSignature signatureMatches
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=reportSignature#0
+  pointer cls: size=224 writesThrough=false captured=false passedTo=StructInfo.method#0 reportSignature#1
+  pointer iface: size=224 writesThrough=false captured=false passedTo=reportSignature#2
   stackSites=0 stackLocals=0
   local +0:14 want: FunctionSig (const)
-  local +1:11 method: string (const)
-  local +2:11 got: FunctionSig | null (const)
-  callee +2:17 StructInfo.method -> @StructInfo.method
-  local +3:9 why: string (let)
-  callee +5:43 describeSignature -> @describeSignature
-  callee +6:17 signatureMatches -> @signatureMatches
-  callee +7:42 describeSignature -> @describeSignature
-  callee +7:80 spelled -> @spelled
-  callee +7:109 describeSignature -> @describeSignature
-  callee +7:148 spelled -> @spelled
-  callee +10:7 CheckContext.error -> @CheckContext.error
-  callee +12:20 spelled -> @spelled
-  callee +12:64 spelled -> @spelled
+  local +1:11 got: FunctionSig | null (const)
+  callee +1:17 StructInfo.method -> @StructInfo.method
+  callee +2:26 signatureMatches -> @signatureMatches
+  callee +3:7 reportSignature -> @reportSignature
+function reportSignature(ctx: CheckContext, cls: StructInfo, iface: StructInfo, want: FunctionSig, got: FunctionSig | null): void -> @reportSignature
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  calls: CheckContext.error describeSignature nish_panic_index nish_str_concat spelled
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=describeSignature#0 describeSignature#0 spelled#0 describeSignature#0 spelled#0 CheckContext.error#0 spelled#0 spelled#0
+  pointer cls: size=224 writesThrough=false captured=false passedTo=spelled#1 spelled#1
+  pointer iface: size=224 writesThrough=false captured=false passedTo=spelled#1 spelled#1
+  pointer want: size=336 writesThrough=false captured=false passedTo=describeSignature#1 describeSignature#1
+  pointer got: size=336 writesThrough=false captured=false passedTo=describeSignature#1
+  stackSites=0 stackLocals=0
+  local +0:9 method: string (const)
+  local +1:9 why: string (const)
+  callee +3:39 describeSignature -> @describeSignature
+  callee +4:38 describeSignature -> @describeSignature
+  callee +4:76 spelled -> @spelled
+  callee +4:105 describeSignature -> @describeSignature
+  callee +4:144 spelled -> @spelled
+  callee +5:3 CheckContext.error -> @CheckContext.error
+  callee +7:16 spelled -> @spelled
+  callee +7:60 spelled -> @spelled
 function signatureMatches(a: FunctionSig, b: FunctionSig): boolean -> @signatureMatches
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
@@ -4706,14 +4717,22 @@ function signatureMatches(a: FunctionSig, b: FunctionSig): boolean -> @signature
   local +0:7 i: i32 (let)
 function describeSignature(ctx: CheckContext, sig: FunctionSig): string -> @describeSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.typeName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false
-  pointer sig: size=336 writesThrough=false captured=false
+  calls: TypeTable.typeName describeParam nish_alloc_struct nish_array_grow nish_str_concat
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=describeParam#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=describeParam#1
   stackSites=1 stackLocals=1
   local +0:9 params: string[] (const)
   local +1:7 i: i32 (let)
-  callee +3:42 TypeTable.typeName -> @TypeTable.typeName
+  callee +3:17 describeParam -> @describeParam
   callee +6:37 TypeTable.typeName -> @TypeTable.typeName
+function describeParam(ctx: CheckContext, sig: FunctionSig, i: i32): string -> @describeParam
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: TypeTable.typeName nish_panic_index nish_str_concat
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:28 TypeTable.typeName -> @TypeTable.typeName
 function describeField(ctx: CheckContext, field: FieldInfo): string -> @describeField
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_str_concat

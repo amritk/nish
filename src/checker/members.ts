@@ -954,13 +954,14 @@ const classLiteralMessage = (name: string): string =>
  */
 const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string => {
   const name = ctx.table.typeName(info.type)
-  let maker = "a class"
+  let found = -1
   for (const cls of ctx.program.structList) {
     if (cls.kind === STRUCT_CLASS && cls.implementsNames.indexOf(info.name) >= 0) {
-      maker = `\`new ${ctx.table.typeName(cls.type)}(...)\` for a class`
+      found = cls.type
       break
     }
   }
+  const maker = found < 0 ? "a class" : `\`new ${ctx.table.typeName(found)}(...)\` for a class`
   return (
     `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
     `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${name}\``
