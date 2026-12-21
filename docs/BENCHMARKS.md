@@ -7942,46 +7942,54 @@ The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads, `taskset -c 1`, 5
 interleaved rounds. Each figure is a median with its spread, MB is 1,000,000
 bytes, and a `band` is the largest gap in any one round between a program and
 a byte-identical copy of itself. The bench code is the squash commit on `main`
-that adds this section; the run was at a pre-squash branch commit whose bench
-code the squash carries unchanged.
+that adds this section; both runs below were at a pre-squash branch commit
+whose bench code the squash carries unchanged.
 
 | generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
 | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
-| `naive.ts` | 0 files | 0.00 | 85.20 | 85.19 to 85.20 | 0.13 | 0.00 | 108 | 100 to 135 | 14 |
-| `naive.ts` | 1,000 files | 2.56 | 164.11 | 164.10 to 164.11 | 0.00 | 78.91 | 158 | 149 to 206 | 21 |
-| `naive.ts` | 2,000 files | 5.12 | 276.83 | 276.83 to 276.83 | 0.00 | 191.63 | 241 | 231 to 394 | 129 |
-| `naive.ts` | 4,000 files | 10.25 | 594.02 | 594.02 to 594.02 | 0.00 | 508.82 | 494 | 406 to 537 | 54 |
-| `naive.ts` | 8,000 files | 20.50 | 1608.39 | 1608.39 to 1608.39 | 0.00 | 1523.19 | 1210 | 1016 to 2171 | 856 |
-| `today.ts` | 0 files | 0.00 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 116 | 104 to 139 | 26 |
-| `today.ts` | 1,000 files | 2.56 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 147 | 115 to 167 | 52 |
-| `today.ts` | 2,000 files | 5.12 | 85.34 | 85.34 to 85.34 | 0.00 | 0.13 | 144 | 129 to 180 | 42 |
-| `today.ts` | 4,000 files | 10.25 | 85.47 | 85.47 to 85.47 | 0.00 | 0.26 | 190 | 152 to 221 | 50 |
-| `today.ts` | 8,000 files | 20.50 | 85.99 | 85.99 to 85.99 | 0.00 | 0.79 | 200 | 189 to 267 | 39 |
-| `today.ts` | one file, 3,951 schemas | 10.00 | 155.46 | 155.46 to 155.46 | 0.00 | 70.25 | 181 | 163 to 207 | 33 |
+| `naive.ts` | 0 files | 0.00 | 85.20 | 85.07 to 85.20 | 0.13 | 0.00 | 111 | 99 to 131 | 24 |
+| `naive.ts` | 1,000 files | 2.56 | 164.11 | 164.11 to 164.11 | 0.00 | 78.91 | 143 | 141 to 205 | 64 |
+| `naive.ts` | 2,000 files | 5.12 | 276.83 | 276.83 to 276.83 | 0.00 | 191.63 | 229 | 196 to 253 | 51 |
+| `naive.ts` | 4,000 files | 10.25 | 594.02 | 594.02 to 594.02 | 0.00 | 508.82 | 450 | 358 to 544 | 146 |
+| `naive.ts` | 8,000 files | 20.50 | 1608.39 | 1608.39 to 1608.39 | 0.00 | 1523.19 | 1000 | 874 to 1162 | 256 |
+| `today.ts` | 0 files | 0.00 | 85.14 | 85.01 to 85.14 | 0.13 | 0.00 | 101 | 95 to 135 | 20 |
+| `today.ts` | 1,000 files | 2.56 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 137 | 100 to 156 | 9 |
+| `today.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 131 | 110 to 154 | 28 |
+| `today.ts` | 4,000 files | 10.25 | 85.41 | 85.41 to 85.47 | 0.07 | 0.26 | 198 | 139 to 221 | 53 |
+| `today.ts` | 8,000 files | 20.50 | 85.93 | 85.93 to 85.93 | 0.00 | 0.79 | 211 | 179 to 271 | 77 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.40 | 155.40 to 155.40 | 0.00 | 70.25 | 151 | 142 to 188 | 31 |
 
 | gate | `naive.ts` | `today.ts` |
 | --- | --- | --- |
 | G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 |
-| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.46 MB, limit 110.20 MB |
+| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.40 MB, limit 110.14 MB |
 
-`today.ts` misses G1 by its index, not by its files. The same two programs were
-measured with one line deleted from each: `index = index + ...` in `naive.ts`,
-and `emitIndex(job)` in `today.ts` (so `naive.ts` still writes an empty
-`index.ts`). This was a separate run on the same machine and CPU, 5 interleaved
-rounds with a byte-identical copy of each program for the band. Figures are the
-KiB `bench/rss.c` prints:
+`today.ts` misses G1 by its index, not by its files.
+`bash bench/wp56-generator/run.sh --no-index` builds copies of the two programs
+that write no `index.ts`, by deleting the lines that build and write it, and
+measures them the same way. It was run straight after the run above, on the same
+CPU, with 5 interleaved rounds:
 
-| without the index | 1,000 files, KiB | spread | band | 8,000 files, KiB | spread | band |
-| --- | ---: | --- | ---: | ---: | --- | ---: |
-| `naive.ts` | 83,204 | 83,204 to 83,204 | 0 | 83,332 | 83,328 to 83,332 | 4 |
-| `today.ts` | 83,208 | 83,208 to 83,208 | 4 | 83,208 | 83,208 to 83,208 | 0 |
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive-no-index.ts` | 0 files | 0.00 | 85.20 | 85.07 to 85.20 | 0.13 | 0.00 | 93 | 88 to 136 | 26 |
+| `naive-no-index.ts` | 1,000 files | 2.53 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 117 | 105 to 133 | 32 |
+| `naive-no-index.ts` | 2,000 files | 5.06 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 162 | 115 to 178 | 53 |
+| `naive-no-index.ts` | 4,000 files | 10.12 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 195 | 188 to 196 | 48 |
+| `naive-no-index.ts` | 8,000 files | 20.25 | 85.33 | 85.33 to 85.33 | 0.00 | 0.13 | 223 | 203 to 283 | 64 |
+| `today-no-index.ts` | 0 files | 0.00 | 85.20 | 85.20 to 85.20 | 0.13 | 0.00 | 93 | 87 to 109 | 30 |
+| `today-no-index.ts` | 1,000 files | 2.53 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 116 | 100 to 137 | 30 |
+| `today-no-index.ts` | 2,000 files | 5.06 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 130 | 117 to 190 | 73 |
+| `today-no-index.ts` | 4,000 files | 10.12 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 158 | 144 to 176 | 49 |
+| `today-no-index.ts` | 8,000 files | 20.25 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 188 | 178 to 215 | 49 |
 
-These edited programs are not in the bench. `today.ts` is then flat, and
-`naive.ts` grows by 128 KiB. So `naive.ts`'s 1.6 GB at 8,000 files also comes
-from its index: the index string outlives each pass of the loop, so no pass
-gives its memory back, and every file's strings stay along with every earlier
-copy of the index.
+`today-no-index.ts` meets G1: its peak is the same at 1,000 and 8,000 files.
+`naive-no-index.ts` still misses it, by 0.13 MB with a band of 0.00, against
+1444.28 MB with the index. So nearly all of `naive.ts`'s 1.6 GB at 8,000 files
+comes from its index: the index string outlives each pass of the loop, so no
+pass gives its memory back, and every file's strings stay along with every
+earlier copy of the index.
 
 One 10.00 MB file costs `today.ts` 70.25 MB over the 0-file run, 7.0× the
 file. Wall time is listed for scale and no gate reads it: its bands reach
-856 ms.
+256 ms.
