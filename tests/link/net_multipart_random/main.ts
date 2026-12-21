@@ -82,7 +82,7 @@ export const main = (): i32 => {
   t.eqI32("and is read back", kept.isErr() ? -100 : count(kept.value, first), 1)
 
   // A part built from the boundary already drawn, so `finish` must refuse it.
-  w.file("evil", "evil", "", httpFieldBytes(`x\r\n--${type.substring(toI32(TYPE.length), toI32(type.length))}--\r\n`))
+  w.file("evil", "evil", "", httpFieldBytes(`x\r\n--${first}--\r\n`))
   const refused: Result<u8[], i32> = w.finish()
   t.eqI32("finish refuses a part holding the boundary", refused.isErr() ? refused.error : 0, MULTIPART_ERR_COLLISION)
   const redrawn: Result<u8[], i32> = multipartFinish(w)
