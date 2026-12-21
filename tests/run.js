@@ -64817,6 +64817,22 @@ if (!only || "speed-flags".includes(only)) {
       speed.argv.length > 0 && portable(speed.argv).length === 0,
       portable(speed.argv).join(" ") || shownSpeed
     )
+    // The horizontal-reduction seed is off in both halves of an LTO build: the
+    // compile alone or the link alone still packs vec3's loop
+    // (docs/perf-gaps.md, "vec3"). The link half needs lld (or ld64).
+    const seedOff = (i) => speed.argv[i] === "-mllvm" && speed.argv[i + 1] === "-slp-vectorize-hor=false"
+    check(
+      `${name}: the speed profile turns off SLP's horizontal-reduction seed in the compile`,
+      speed.argv.some((_, i) => seedOff(i)),
+      shownSpeed
+    )
+    if (speed.argv.includes("-fuse-ld=lld")) {
+      check(
+        `${name}: the speed profile turns off SLP's horizontal-reduction seed in the LTO link`,
+        speed.argv.includes("-Wl,-mllvm,-slp-vectorize-hor=false"),
+        shownSpeed
+      )
+    }
     check(
       `${name}: the module's own .ll is left untuned`,
       tuned(fs.readFileSync(ll, "utf8")).length === 0,

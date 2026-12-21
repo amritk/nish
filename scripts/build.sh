@@ -786,6 +786,24 @@ if [ "$arena_range" = 1 ]; then common+=(-DNISH_ARENA_RANGE=1); fi
 # What the speed and size profiles compile every input with, beside `common`.
 # One list per profile, because the runtime cache below compiles with exactly
 # what the one-command link does, and two copies of a flag set drift.
+#
+# Speed turns off one seed of LLVM's SLP vectorizer: the horizontal reduction
+# (`a.x*b.x + a.y*b.y + a.z*b.z`, a sum of lanes into one scalar). Its cost
+# model scores a two-lane pack of a three-field value as cheaper than scalar
+# code, and on a loop-carried chain the shuffles that pull the third lane back
+# in cost more than the pack saves: vec3 runs 8% slower with it, and C built
+# with -ffp-contract=off (which leaves SLP the same unfused multiplies) packs
+# the same trees and slows the same way (docs/perf-gaps.md, "vec3"). Stores,
+# PHIs and every other seed still vectorize, which is where nbody's packs come
+# from. The option is LLVM's, not a float or CPU flag: the arithmetic and its
+# order are the same, so the output is too. The pre-link compile and the LTO
+# link each run SLP, so both get it: `slp` on the program's and the runtime's
+# compiles (sqlite and gfx, native objects outside LTO, keep LLVM's default), and
+# `lto_opts` below on the link; either alone still packs. `slp` is its own list
+# because a link of objects alone compiles nothing, and clang warns that an
+# -mllvm it had no compile for went unused.
+slp=()
+if [ "$profile" = speed ]; then slp=(-mllvm -slp-vectorize-hor=false); fi
 optimise=()
 case "$profile" in
   speed)
@@ -830,6 +848,14 @@ fi
 # before, and so does every other profile. The count comes from nproc (Linux),
 # else getconf (both), else sysctl (macOS).
 lto_parts=()
+# The speed profile's SLP choice (`slp` above), handed to the LTO code
+# generator, which clang's driver does not forward -mllvm to. lld and ld64
+# both take -mllvm; GNU ld without lld links with the compile's half alone.
+lto_opts=()
+if [ "$profile" = speed ] && { [ "$lld" = 1 ] || [ "$(uname -s)" = Darwin ]; }; then
+  # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+  lto_opts=(-Wl,-mllvm,-slp-vectorize-hor=false)
+fi
 if [ "$profile" = speed ] && [ "$lld" = 1 ] && [ "$landing" = 0 ]; then
   cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
     sysctl -n hw.ncpu 2>/dev/null || echo 1)
@@ -849,7 +875,7 @@ compile=()
 for flag in "${common[@]}"; do
   case "$flag" in -fuse-ld=*|-Wl,*) ;; *) compile+=("$flag") ;; esac
 done
-compile+=(${optimise[@]+"${optimise[@]}"})
+compile+=(${optimise[@]+"${optimise[@]}"} ${slp[@]+"${slp[@]}"})
 # A program's modules are .ll alone, and clang warns that a -U it cannot
 # apply to one went unused, so their compile leaves the FORTIFY pair out.
 module_compile=()
@@ -1198,7 +1224,9 @@ case "$profile" in
   debug)
     "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
   speed|size)
-    "$CC" "${common[@]}" "${optimise[@]}" ${lto_parts[@]+"${lto_parts[@]}"} \
+    # A link of --runtime-from objects compiles nothing, so it takes no `slp`.
+    if [ -n "$objects_from" ]; then slp=(); fi
+    "$CC" "${common[@]}" "${optimise[@]}" ${slp[@]+"${slp[@]}"} ${lto_parts[@]+"${lto_parts[@]}"} ${lto_opts[@]+"${lto_opts[@]}"} \
       "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
   wasm|wasm-host)
     # A region's chunks come from malloc, and the freestanding wasm runtime

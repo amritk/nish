@@ -990,6 +990,29 @@ readers of the Ok flag do not pass through it and stay unhinted: `packObject`,
 loop-carried `Result` can still fold to the `cmov` chain this section
 measures; none of them is timed.
 
+**#3490: no hint strength reaches both.** The Ok hint is
+`llvm.expect.i1`. #3490 swapped it in `bench/result.ts`'s `.ll`, by
+`--profile speed` of this branch's compiler, for
+`llvm.expect.with.probability.i1(isErr, false, p)`, then built each variant
+through `scripts/build.sh --profile speed` (clang 18.1.3):
+
+| p | binary | `cmov` in the binary |
+| --- | --- | ---: |
+| the shipped `llvm.expect.i1` | `97796e5f…` | 5 |
+| 0.9995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.9 | `d9c8611e…` | 6 |
+| no hint (the call replaced by its argument) | `d9c8611e…`, p = 0.9's bytes | 6 |
+
+(md5 of the stripped binaries.) A strong hint builds the shipped bytes, with
+the `Err` side out of line. A weak one gives back the sixth `cmov`, which is
+the loop's. That fits SimplifyCFG's 99% predictable-branch threshold, which
+decides whether the diamond folds to a select, but no build here isolated
+that threshold. No probability tried both keeps the branch and keeps the
+`Err` side in line. These variants were not timed: the first three
+are the shipped bytes, and p = 0.9 builds the no-hint bytes, the `cmov` loop
+that the S3 table above times at 233.2 ms.
+
 **Left open.** result runs at 101.2 ms with the hint against Rust native's
 89.0 ms in the same run (1.137): the `Err` side the hint lays out of line is
 the side this bench takes. Reaching Rust native needs a tune that leaves
