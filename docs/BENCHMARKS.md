@@ -7947,28 +7947,29 @@ code the squash carries unchanged.
 
 | generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
 | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
-| `naive.ts` | 0 files | 0.00 | 85.13 | 85.13 to 85.13 | 0.00 | 0.00 | 98 | 88 to 143 | 36 |
-| `naive.ts` | 1,000 files | 2.56 | 164.04 | 164.04 to 164.04 | 0.00 | 78.91 | 136 | 132 to 162 | 61 |
-| `naive.ts` | 2,000 files | 5.12 | 276.76 | 276.76 to 276.76 | 0.00 | 191.63 | 240 | 191 to 290 | 42 |
-| `naive.ts` | 4,000 files | 10.25 | 593.95 | 593.95 to 593.95 | 0.00 | 508.82 | 438 | 375 to 565 | 139 |
-| `naive.ts` | 8,000 files | 20.50 | 1608.32 | 1608.32 to 1608.32 | 0.00 | 1523.19 | 1073 | 795 to 1308 | 180 |
-| `today.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.14 | 0.01 | 0.00 | 92 | 86 to 125 | 29 |
-| `today.ts` | 1,000 files | 2.56 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 105 | 98 to 147 | 21 |
-| `today.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 158 | 142 to 178 | 48 |
-| `today.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 166 | 157 to 189 | 37 |
-| `today.ts` | 8,000 files | 20.50 | 85.92 | 85.92 to 85.92 | 0.00 | 0.79 | 207 | 175 to 319 | 37 |
-| `today.ts` | one file, 3,951 schemas | 10.00 | 155.39 | 155.39 to 155.39 | 0.13 | 70.25 | 165 | 137 to 171 | 30 |
+| `naive.ts` | 0 files | 0.00 | 85.20 | 85.19 to 85.20 | 0.13 | 0.00 | 108 | 100 to 135 | 14 |
+| `naive.ts` | 1,000 files | 2.56 | 164.11 | 164.10 to 164.11 | 0.00 | 78.91 | 158 | 149 to 206 | 21 |
+| `naive.ts` | 2,000 files | 5.12 | 276.83 | 276.83 to 276.83 | 0.00 | 191.63 | 241 | 231 to 394 | 129 |
+| `naive.ts` | 4,000 files | 10.25 | 594.02 | 594.02 to 594.02 | 0.00 | 508.82 | 494 | 406 to 537 | 54 |
+| `naive.ts` | 8,000 files | 20.50 | 1608.39 | 1608.39 to 1608.39 | 0.00 | 1523.19 | 1210 | 1016 to 2171 | 856 |
+| `today.ts` | 0 files | 0.00 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 116 | 104 to 139 | 26 |
+| `today.ts` | 1,000 files | 2.56 | 85.20 | 85.20 to 85.20 | 0.00 | 0.00 | 147 | 115 to 167 | 52 |
+| `today.ts` | 2,000 files | 5.12 | 85.34 | 85.34 to 85.34 | 0.00 | 0.13 | 144 | 129 to 180 | 42 |
+| `today.ts` | 4,000 files | 10.25 | 85.47 | 85.47 to 85.47 | 0.00 | 0.26 | 190 | 152 to 221 | 50 |
+| `today.ts` | 8,000 files | 20.50 | 85.99 | 85.99 to 85.99 | 0.00 | 0.79 | 200 | 189 to 267 | 39 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.46 | 155.46 to 155.46 | 0.00 | 70.25 | 181 | 163 to 207 | 33 |
 
 | gate | `naive.ts` | `today.ts` |
 | --- | --- | --- |
 | G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 |
-| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.39 MB, limit 110.14 MB |
+| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.46 MB, limit 110.20 MB |
 
 `today.ts` misses G1 by its index, not by its files. The same two programs were
 measured with one line deleted from each: `index = index + ...` in `naive.ts`,
 and `emitIndex(job)` in `today.ts` (so `naive.ts` still writes an empty
-`index.ts`). This was a separate run on the same machine and CPU, 5 interleaved rounds with a byte-identical copy of each program for
-the band. Figures are the KiB `bench/rss.c` prints:
+`index.ts`). This was a separate run on the same machine and CPU, 5 interleaved
+rounds with a byte-identical copy of each program for the band. Figures are the
+KiB `bench/rss.c` prints:
 
 | without the index | 1,000 files, KiB | spread | band | 8,000 files, KiB | spread | band |
 | --- | ---: | --- | ---: | ---: | --- | ---: |
@@ -7983,4 +7984,4 @@ copy of the index.
 
 One 10.00 MB file costs `today.ts` 70.25 MB over the 0-file run, 7.0× the
 file. Wall time is listed for scale and no gate reads it: its bands reach
-180 ms.
+856 ms.
