@@ -4037,10 +4037,11 @@ function captureParamName(k: i32): string -> @captureParamName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
-function crossesMemories(): boolean -> @crossesMemories [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+function crossesMemories(opts: Options): boolean -> @crossesMemories [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
   calls: nish_arena_mark nish_arena_release nish_getenv nish_str_eq
+  pointer opts: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 flag: string | null (const)
 function lentElemSize(table: TypeTable, t: i32): i32 -> @lentElemSize
@@ -4060,7 +4061,7 @@ function Emitter.constructor(this: Emitter, unit: AnalysisUnit, table: TypeTable
   pointer this: size=456 writesThrough=true captured=false
   pointer unit: size=16 writesThrough=false captured=false
   pointer table: size=184 writesThrough=true captured=true passedTo=DebugInfo.constructor#3
-  pointer opts: size=256 writesThrough=true captured=true passedTo=isWasmBuild#0 isWasmBuild#0 isWasmBuild#0
+  pointer opts: size=264 writesThrough=true captured=true passedTo=isWasmBuild#0 isWasmBuild#0 isWasmBuild#0
   pointer runtime: size=16 writesThrough=true captured=true
   pointer facts: size=24 writesThrough=true captured=true
   pointer libraries: size=0 writesThrough=false captured=false
@@ -4095,8 +4096,8 @@ function Emitter.emitModule(this: Emitter): string -> @Emitter.emitModule [expor
   pointer this: size=456 writesThrough=true captured=true passedTo=Emitter.declareGlobal#0 structTypeDeclarations#0 storageGlobals#0 tableGlobals#0 Emitter.foreignDeclarationFor#0 Emitter.emitFunction#0 Emitter.emitEntryWrapper#0 emitLibraryCopies#0 libraryReach#0 emitJsonParts#0 Emitter.emitImportDeclarations#0 Emitter.emitRuntimePrelude#0
   stackSites=1 stackLocals=1
   callee +0:9 crossesMemories -> @crossesMemories
-  callee +0:31 isWasmBuild -> @isWasmBuild
-  callee +0:57 buildsPageModule -> @buildsPageModule
+  callee +0:40 isWasmBuild -> @isWasmBuild
+  callee +0:66 buildsPageModule -> @buildsPageModule
   callee +1:7 Emitter.declareGlobal -> @Emitter.declareGlobal
   local +4:16 decl: string (const)
   callee +4:24 structTypeDeclarations -> @structTypeDeclarations
@@ -4792,8 +4793,8 @@ function Emitter.releasePass(this: Emitter, loop: LoopTarget): void -> @Emitter.
   stackSites=0 stackLocals=0
   local +0:11 fn: IRFunction (const)
   callee +1:9 crossesMemories -> @crossesMemories
-  callee +1:31 isWasmBuild -> @isWasmBuild
-  callee +1:57 buildsPageModule -> @buildsPageModule
+  callee +1:40 isWasmBuild -> @isWasmBuild
+  callee +1:66 buildsPageModule -> @buildsPageModule
   local +2:13 base: string (const)
   callee +2:20 IRFunction.emitValue -> @IRFunction.emitValue
   local +3:13 mark: string (const)
@@ -5579,7 +5580,7 @@ function emitProgram(unit: AnalysisUnit, table: TypeTable, opts: Options, runtim
   calls: Emitter.constructor Emitter.emitModule nish_alloc_struct
   pointer unit: size=16 writesThrough=false captured=false passedTo=Emitter.constructor#1
   pointer table: size=184 writesThrough=true captured=true passedTo=Emitter.constructor#2
-  pointer opts: size=256 writesThrough=true captured=true passedTo=Emitter.constructor#3
+  pointer opts: size=264 writesThrough=true captured=true passedTo=Emitter.constructor#3
   pointer runtime: size=16 writesThrough=true captured=true passedTo=Emitter.constructor#4
   pointer facts: size=24 writesThrough=true captured=true passedTo=Emitter.constructor#5
   pointer libraries: size=0 writesThrough=false captured=false passedTo=Emitter.constructor#6

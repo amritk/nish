@@ -86,6 +86,12 @@ a page module whose functions wasm imports
 
 </scalar-field>
 
+<scalar-field name="--memories" type="1|2">
+
+wasm memories; 1 is the Safari fallback
+
+</scalar-field>
+
 <scalar-field name="--plain">
 
 the IR without LLVM's attributes

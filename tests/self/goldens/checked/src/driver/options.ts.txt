@@ -3623,7 +3623,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import NUMBER_MODE_I32 from "../checker/context" -> const NUMBER_MODE_I32
 const ALLOW_PANICS_FLAG: string = "--allow-panics" [exported]
 const DENY_MISUSE_FLAG: string = "--deny-misuse" [exported]
-struct Options (class) size=256 align=8 exported
+struct Options (class) size=264 align=8 exported
   field numberMode: i32 index=0 offset=0
   field optimizeAttributes: boolean index=1 offset=4
   field runtimeDecls: boolean index=2 offset=5
@@ -3667,23 +3667,24 @@ struct Options (class) size=256 align=8 exported
   field sandboxCapabilities: i32 index=40 offset=180
   field sandboxNetRings: i32 index=41 offset=184
   field panicSites: boolean index=42 offset=188
-  field rootSymbols: string[] index=43 offset=192
-  field holdsRoots: boolean index=44 offset=200
-  field sandboxRead: string[] index=45 offset=208
-  field sandboxWrite: string[] index=46 offset=216
-  field sandboxExec: string[] index=47 offset=224
-  field updateCapabilityLock: boolean index=48 offset=232
-  field compat: boolean index=49 offset=233
-  field compatFlag: boolean index=50 offset=234
-  field compatFeatures: string[] index=51 offset=240
-  field numberModeFlag: boolean index=52 offset=248
+  field memories: i32 index=43 offset=192
+  field rootSymbols: string[] index=44 offset=200
+  field holdsRoots: boolean index=45 offset=208
+  field sandboxRead: string[] index=46 offset=216
+  field sandboxWrite: string[] index=47 offset=224
+  field sandboxExec: string[] index=48 offset=232
+  field updateCapabilityLock: boolean index=49 offset=240
+  field compat: boolean index=50 offset=241
+  field compatFlag: boolean index=51 offset=242
+  field compatFeatures: string[] index=52 offset=248
+  field numberModeFlag: boolean index=53 offset=256
   constructor -> @Options.constructor
   method recordsPanics -> @Options.recordsPanics
 function Options.constructor(this: Options): void -> @Options.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=256 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Options.recordsPanics(this: Options): boolean -> @Options.recordsPanics [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
