@@ -8,13 +8,13 @@
  * `.cjs`) runs under `node` and anything else directly, the rule
  * `NISH_BOOTSTRAP` follows in `scripts/bootstrap.sh`. `--shard <i>/<n>` runs the
  * `i`th of `n` slices of the selected cases and link programs, so `n` CI jobs
- * share the corpus between them: the cases are dealt round-robin, and the link
- * programs by their cost, dearest first, each to the slice with the least so
- * far. A program's cost is this runner's own seconds for it in
- * `tests/runner-costs.json`, else its `link` cost in `tests/shard-costs.json`.
- * The runner prints `TIME  link/<name> <ms> ms` after each program, which
- * `node scripts/shard-costs.mjs --runner --write <log> ...` turns back into the
- * first table.
+ * share the corpus between them: cases and link programs are dealt together by
+ * their cost, dearest first, each to the slice with the least so far. An item's
+ * cost is this runner's own seconds for it in `tests/runner-costs.json`, else,
+ * for a link program, its `link` cost in `tests/shard-costs.json`. The runner
+ * prints `TIME  case/<name> <ms> ms` or `TIME  link/<name> <ms> ms` after each,
+ * which `node scripts/shard-costs.mjs --runner --write <log> ...` turns back
+ * into the first table.
  *
  * `--jobs <p>` runs that slice as `p` processes, one per core by default (at
  * most 8; at most 64 when given). Every check is a `spawnSyncTo` the runner
@@ -369,7 +369,7 @@ const linkNames = (): string[] => {
 const SHARD_COSTS: string = "tests/shard-costs.json";
 
 /**
- * This runner's own seconds per link program, which `scripts/shard-costs.mjs
+ * This runner's own seconds per case and link program, which `scripts/shard-costs.mjs
  * --runner` writes from the `TIME` lines of its runs. `SHARD_COSTS` alone
  * dealt it badly: a figure there is a gap in a pooled `tests/run.js` log, so
  * `net_handler` read 6.7 s and `httparena_entry` 0 where each took 55 s and
@@ -378,23 +378,26 @@ const SHARD_COSTS: string = "tests/shard-costs.json";
  */
 const RUNNER_COSTS: string = "tests/runner-costs.json";
 
+/** The length of `case/` and of `link/`, which an item's name follows. */
+const ITEM_PREFIX: i32 = 5;
+
 /**
- * Adds the `link` entries of the table at `path`, one `"name": seconds` per
- * line as `scripts/shard-costs.mjs` writes them, to `costs` in hundredths of a
- * second, keeping any entry `costs` holds already. A missing table adds
- * nothing.
+ * Adds the `block` entries (`case` or `link`) of the table at `path`, one
+ * `"name": seconds` per line as `scripts/shard-costs.mjs` writes them, to
+ * `costs` as `<block>/<name>` in hundredths of a second, keeping any entry
+ * `costs` holds already. A missing table or block adds nothing.
  */
-const readLinkCosts = (path: string, costs: Map<string, i32>): void => {
+const readCosts = (path: string, block: string, costs: Map<string, i32>): void => {
   const textRead = readFileSync(path);
   const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return;
   }
-  let inLink = false;
+  let inBlock = false;
   for (const raw of splitLines(text)) {
     const line = trim(raw);
-    if (!inLink) {
-      inLink = line.startsWith('"link"');
+    if (!inBlock) {
+      inBlock = line.startsWith(`"${block}"`);
       continue;
     }
     if (line.startsWith("}")) {
@@ -404,8 +407,8 @@ const readLinkCosts = (path: string, costs: Map<string, i32>): void => {
     if (!line.startsWith('"') || colon < 0) {
       continue;
     }
-    const name = line.substring(1, colon);
-    if (costs.has(name)) {
+    const item = `${block}/${line.substring(1, colon)}`;
+    if (costs.has(item)) {
       continue;
     }
     const rest = trim(line.substring(colon + 2));
@@ -417,41 +420,68 @@ const readLinkCosts = (path: string, costs: Map<string, i32>): void => {
       const decimals = `${value.substring(dot + 1)}00`;
       hundredths += parseInt(decimals.substring(0, 2));
     }
-    costs.set(name, hundredths);
+    costs.set(item, hundredths);
   }
 };
 
 /**
- * Each program's cost in hundredths of a second, by name: its `RUNNER_COSTS`
- * entry, or for a program added since that table was measured, its
- * `SHARD_COSTS` one. A program neither names costs its floor, so with no
- * tables at all the deal still splits the programs by count.
+ * The measured cost of each item in hundredths of a second, by `case/<name>`
+ * or `link/<name>`: its `RUNNER_COSTS` entry, or for a link program added
+ * since that table was measured, its `SHARD_COSTS` one.
  */
-const linkCosts = (): Map<string, i32> => {
+const itemCosts = (): Map<string, i32> => {
   const costs = new Map<string, i32>();
-  readLinkCosts(RUNNER_COSTS, costs);
-  readLinkCosts(SHARD_COSTS, costs);
+  readCosts(RUNNER_COSTS, "case", costs);
+  readCosts(RUNNER_COSTS, "link", costs);
+  readCosts(SHARD_COSTS, "link", costs);
   return costs;
 };
 
 /**
- * Which of `bins` each of `names` goes to, dealt by cost: the dearest first,
- * each to the bin with the least so far (the lowest on a tie). A program costs
- * at least the floor `tests/run.js` gives it, 0.05 s for a rejection
- * (`expected.err`) and 0.5 s otherwise, so a program the table does not name
- * still counts. The order depends on nothing but the names and the table, so
- * every process dealing the same list deals it the same way.
+ * What the deal charges for `item`, in hundredths of a second. A link program
+ * costs at least the floor `tests/run.js` gives it, 0.05 s for a rejection
+ * (`expected.err`) and 0.5 s otherwise, because a `SHARD_COSTS` gap can read 0.
+ * A case costs what this runner measured, and the same two figures when it was
+ * added since, so with no tables at all the deal still splits by count.
  */
-const dealByCost = (names: string[], costs: Map<string, i32>, bins: i32): Map<string, i32> => {
+const priceOf = (item: string, costs: Map<string, i32>): i32 => {
+  const name = item.substring(ITEM_PREFIX, item.length);
+  const isCase = item.startsWith("case/");
+  const cost = costs.get(item) ?? 0;
+  if (isCase && cost > 0) {
+    return cost;
+  }
+  const refusal = isCase ? `${CASES}/${name}.err` : `${LINKS}/${name}/expected.err`;
+  const floor = readFileSync(refusal).isErr() ? 50 : 5;
+  return cost > floor ? cost : floor;
+};
+
+/**
+ * The item whose bin `item` goes to: itself, but for one of the two cases that
+ * share a file under `CASE_WORK` by literal path. Both write
+ * `build/test/io_nish_import.txt` and processes share `CASE_WORK`, so the pair
+ * is dealt as one item and always lands in one process.
+ */
+const dealtWith = (item: string): string =>
+  item === "case/io_nish_import_global" ? "case/io_nish_import" : item;
+
+/**
+ * Which of `bins` each of `items` goes to, by its `dealtWith` item: the
+ * dearest first, each to the bin with the least so far (the lowest on a tie).
+ * The order depends on nothing but the names and the tables, so every process
+ * dealing the same list deals it the same way.
+ */
+const dealByCost = (items: string[], costs: Map<string, i32>, bins: i32): Map<string, i32> => {
   const priced: string[] = [];
   const price = new Map<string, i32>();
-  for (const name of names) {
-    const floor = readFileSync(`${LINKS}/${name}/expected.err`).isErr() ? 50 : 5;
-    const cost = costs.get(name) ?? 0;
-    price.set(name, cost > floor ? cost : floor);
-    priced.push(name);
+  for (const item of items) {
+    const unit = dealtWith(item);
+    if (!price.has(unit)) {
+      priced.push(unit);
+    }
+    price.set(unit, (price.get(unit) ?? 0) + priceOf(item, costs));
   }
-  // Stable, and `names` comes sorted, so programs of one cost keep their name order.
+  // Stable, and `items` comes sorted, so items of one cost keep their order.
   priced.sort((a: string, b: string): number => {
     const x = price.get(a) ?? 0;
     const y = price.get(b) ?? 0;
@@ -1058,14 +1088,6 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
 };
 
 /**
- * Whether `name` is one of the cases that share a file under `CASE_WORK` by
- * literal path: both write `build/test/io_nish_import.txt`. Processes share
- * `CASE_WORK`, so these are dealt one position between them and always land
- * in the same process. (A module constant cannot be an array.)
- */
-const sharesAFile = (name: string): boolean => name === "io_nish_import" || name === "io_nish_import_global";
-
-/**
  * The counts of the last `golden cases: N passed, N failed, N skipped` line a
  * child printed, as `[passed, failed, skipped]`, or `[]` when it printed none
  * — a child that panicked or was killed before its report.
@@ -1236,83 +1258,44 @@ const prepareFileCases = (work: string): string => {
 };
 
 /**
- * The golden cases `--shard <shard>/<shards> --part <part>/<parts>` runs,
- * in order: dealt round-robin by position in the selected list.
+ * What `--shard <shard>/<shards> --part <part>/<parts>` runs, as `case/<name>`
+ * then `link/<name>`, each in name order: the selected list dealt by cost.
  */
-const casesHere = (filter: string, shard: i32, shards: i32, part: i32, parts: i32): string[] => {
-  // The position in the selected list, which decides the shard: counted after
-  // the filter, so a filtered run still splits evenly. It depends on nothing
-  // but the list, so a `--jobs` child given `--shard i/n --part k/q` and this
-  // process given `--shard i/n` agree on every position.
-  let dealt: i32 = 0;
-  // The position the first case `sharesAFile` names was dealt, which the second reuses.
-  let sharedAt: i32 = -1;
-  // How many positions of this slice have gone by, which decides the part,
-  // and the part the first `sharesAFile` case went to, which the second joins.
-  let ofSlice: i32 = 0;
-  let sharedPart: i32 = 0;
-  const here: string[] = [];
-  for (const name of caseNames()) {
-    if (filter.length > 0 && name.indexOf(filter) < 0) {
-      continue;
-    }
-    let position = dealt;
-    const reused = sharesAFile(name) && sharedAt >= 0;
-    if (reused) {
-      position = sharedAt;
-    } else {
-      dealt += 1;
-      if (sharesAFile(name)) {
-        sharedAt = position;
-      }
-    }
-    if (position % shards !== shard - 1) {
-      continue;
-    }
-    // The slice's cases go round its parts in turn.
-    let inPart = sharedPart;
-    if (!reused) {
-      inPart = ofSlice % parts;
-      ofSlice += 1;
-      if (sharesAFile(name)) {
-        sharedPart = inPart;
-      }
-    }
-    if (inPart !== part - 1) {
-      continue;
-    }
-    here.push(name);
-  }
-  return here;
-};
-
-/** The `tests/link` programs the same flags run, in name order: dealt by cost. */
-const linksHere = (filter: string, shard: i32, shards: i32, part: i32, parts: i32): string[] => {
+const itemsHere = (filter: string, shard: i32, shards: i32, part: i32, parts: i32): string[] => {
   const selected: string[] = [];
+  for (const name of caseNames()) {
+    if (filter.length === 0 || name.indexOf(filter) >= 0) {
+      selected.push(`case/${name}`);
+    }
+  }
   for (const name of linkNames()) {
     if (filter.length === 0 || name.indexOf(filter) >= 0) {
-      selected.push(name);
+      selected.push(`link/${name}`);
     }
   }
   // Dealt by cost, not position: by position the dear programs bunched into
   // the last slice. The slice is dealt first and then split into its parts,
   // so a `--jobs` child's part is a share of exactly what `--shard` names.
-  const costs = linkCosts();
-  const toShard = dealByCost(selected, costs, shards);
-  const mine: string[] = [];
-  for (const name of selected) {
-    if ((toShard.get(name) ?? -1) === shard - 1) {
-      mine.push(name);
+  const costs = itemCosts();
+  const mine = keptFrom(selected, costs, shard, shards);
+  return keptFrom(mine, costs, part, parts);
+};
+
+/** The items of `items` that dealing them into `bins` puts in the `bin`th, counting from 1, in their order. */
+const keptFrom = (items: string[], costs: Map<string, i32>, bin: i32, bins: i32): string[] => {
+  const dealt = dealByCost(items, costs, bins);
+  const kept: string[] = [];
+  for (const item of items) {
+    if ((dealt.get(dealtWith(item)) ?? -1) === bin - 1) {
+      kept.push(item);
     }
   }
-  const toPart = dealByCost(mine, costs, parts);
-  const here: string[] = [];
-  for (const name of mine) {
-    if ((toPart.get(name) ?? -1) === part - 1) {
-      here.push(name);
-    }
-  }
-  return here;
+  return kept;
+};
+
+/** The line `scripts/shard-costs.mjs --runner` reads back into `RUNNER_COSTS`. */
+const printTime = (item: string, took: i64): void => {
+  console.log(`TIME  ${item} ${took / toI64(1000000)} ms`);
 };
 
 export const main = (): number => {
@@ -1320,10 +1303,8 @@ export const main = (): number => {
   // and `--compiler <nish>` anywhere around it.
   let filter = "";
   let compiler = DEFAULT_CLI;
-  // `--shard <i>/<n>`: this run takes every `n`th selected program, starting
-  // from the `i`th, counting cases and link programs as one list. Dealt rather
-  // than cut into runs, so the slow `crypto_*` link programs land in different
-  // slices instead of all in the last one.
+  // `--shard <i>/<n>`: this run takes the `i`th of the `n` slices
+  // `itemsHere` deals cases and link programs into together, by cost.
   let shard: i32 = 1;
   let shards: i32 = 1;
   // `--part <k>/<q>`, a `--jobs` child's own flag: the `k`th of the `q` parts
@@ -1394,11 +1375,8 @@ export const main = (): number => {
     }
   }
   if (list) {
-    for (const name of casesHere(filter, shard, shards, part, parts)) {
-      console.log(`case ${name}`);
-    }
-    for (const name of linksHere(filter, shard, shards, part, parts)) {
-      console.log(`link ${name}`);
+    for (const item of itemsHere(filter, shard, shards, part, parts)) {
+      console.log(`${item.substring(0, ITEM_PREFIX - 1)} ${item.substring(ITEM_PREFIX, item.length)}`);
     }
     return 0;
   }
@@ -1476,23 +1454,33 @@ export const main = (): number => {
   }
 
   const slow = new Slowest();
-  for (const name of casesHere(filter, shard, shards, part, parts)) {
+  const here = itemsHere(filter, shard, shards, part, parts);
+  for (const item of here) {
+    if (!item.startsWith("case/")) {
+      continue;
+    }
+    const name = item.substring(ITEM_PREFIX, item.length);
     const at = monotonicNanos();
     runGoldenCase(t, tools, name);
-    slow.record(name, monotonicNanos() - at);
+    const took = monotonicNanos() - at;
+    slow.record(name, took);
+    printTime(item, took);
   }
 
   if (!linkReady) {
     t.skip("tests/link programs", `cannot empty ${linkWork}, and a stale module would read as this run's`);
   } else {
     const speedLink = speedLinkNames();
-    for (const name of linksHere(filter, shard, shards, part, parts)) {
+    for (const item of here) {
+      if (!item.startsWith("link/")) {
+        continue;
+      }
+      const name = item.substring(ITEM_PREFIX, item.length);
       const at = monotonicNanos();
       runLinkCase(t, tools, speedLink, name);
       const took = monotonicNanos() - at;
-      slow.record(`link/${name}`, took);
-      // What `scripts/shard-costs.mjs --runner` reads back into `RUNNER_COSTS`.
-      console.log(`TIME  link/${name} ${took / toI64(1000000)} ms`);
+      slow.record(item, took);
+      printTime(item, took);
     }
   }
 

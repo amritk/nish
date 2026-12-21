@@ -67,16 +67,19 @@
  * `tests/runner-costs.json`, and this table's `link` costs for a program that
  * one does not name, through its `--list`: that the `<slices>` slices
  * cover the whole list once, that each slice's `<parts>` parts (what `--jobs`
- * runs as separate processes) cover that slice once, and that no slice or
- * part carries more link cost than the mean of its siblings plus the dearest
- * program among them, which a cost deal guarantees and the position deal it
- * replaced broke (504 s against a mean of 418 s on the last of three slices).
+ * runs as separate processes) cover that slice once, that no slice or part
+ * carries more cost, cases and link programs together, than the mean of its
+ * siblings plus the dearest item among them, which a cost deal guarantees and
+ * the position deal it replaced broke (504 s against a mean of 418 s on the
+ * last of three slices), and that the two cases that share a file are in one
+ * piece.
  *
  *   node scripts/shard-costs.mjs --runner [--write] <log> <log> ...
  *
  * prints (with `--write`, writes) `tests/runner-costs.json`, the runner's own
- * seconds per link program: the median of the `TIME  link/<name> <ms> ms`
- * lines the runner prints after each, over every log given. A log is a
+ * seconds per golden case (`case`) and link program (`link`): the median of
+ * the `TIME  case/<name> <ms> ms` and `TIME  link/<name> <ms> ms` lines the
+ * runner prints after each, over every log given. A log is a
  * `runner` job's (its timestamps are skipped) or a local run's output. This
  * table's figures are gaps in a pooled `tests/run.js` log and price the
  * runner's programs badly (`RUNNER_COSTS` in `tests/nish/run.ts`), so the
@@ -89,6 +92,9 @@ import { fileURLToPath } from "node:url"
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const argv = process.argv.slice(2)
+
+/** `--list` lines of the cases that write one file under a shared work directory: the runner's `dealtWith`. */
+const SHARED_FILE_CASES = ["case io_nish_import", "case io_nish_import_global"]
 
 /**
  * The `--check-runner` mode; see the header. It answers before the
@@ -107,19 +113,27 @@ const checkRunner = (runner, slices, parts) => {
     }
     return r.stdout.split("\n").filter((l) => l.length > 0)
   }
-  // The runner's `linkCosts`: its own table's figure, else this table's.
+  // The runner's `itemCosts`: its own table's figures, else, for a link program, this table's.
+  const own = runnerCosts()
   const costs = {
-    ...JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8")).link,
-    ...runnerCosts(),
+    case: own.case ?? {},
+    link: {
+      ...JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8")).link,
+      ...own.link,
+    },
   }
-  // tests/run.js's `linkFloor`, which the runner's `dealByCost` copies.
+  // The runner's `priceOf`: tests/run.js's `linkFloor`, which a measured case ignores.
   const cost = (line) => {
+    const kind = line.slice(0, 4)
     const name = line.slice("link ".length)
-    const floor = fs.existsSync(path.join(root, "tests", "link", name, "expected.err")) ? 0.05 : 0.5
-    return Math.max(costs[name] ?? 0, floor)
+    const refusal =
+      kind === "case" ? path.join("cases", `${name}.err`) : path.join("link", name, "expected.err")
+    const floor = fs.existsSync(path.join(root, "tests", refusal)) ? 0.05 : 0.5
+    const measured = costs[kind][name] ?? 0
+    return kind === "case" && measured > 0 ? measured : Math.max(measured, floor)
   }
   const problems = []
-  // `pieces` must hold exactly `all`'s lines, and none more link cost than the mean plus its dearest program.
+  // `pieces` must hold exactly `all`'s lines, and none more cost than the mean plus its dearest item.
   const covers = (what, all, pieces) => {
     const joined = pieces.flat().sort()
     const sorted = [...all].sort()
@@ -128,14 +142,21 @@ const checkRunner = (runner, slices, parts) => {
         `${what}: its ${pieces.length} pieces list ${joined.length} items, not the ${sorted.length} it has once each`
       )
     }
-    const links = pieces.map((p) => p.filter((l) => l.startsWith("link ")))
-    const loads = links.map((p) => p.reduce((sum, l) => sum + cost(l), 0))
+    // The runner's `dealtWith`: the two cases that share a file are one item.
+    const holding = pieces.filter((p) => p.some((l) => SHARED_FILE_CASES.includes(l)))
+    if (holding.length > 1) {
+      problems.push(
+        `${what}: ${SHARED_FILE_CASES.join(" and ")} share a file and are in ${holding.length} pieces`
+      )
+    }
+    const loads = pieces.map((p) => p.reduce((sum, l) => sum + cost(l), 0))
     const mean = loads.reduce((a, b) => a + b, 0) / loads.length
-    const dearest = Math.max(0, ...links.flat().map(cost))
+    const pair = all.filter((l) => SHARED_FILE_CASES.includes(l)).reduce((sum, l) => sum + cost(l), 0)
+    const dearest = Math.max(pair, ...all.map(cost))
     loads.forEach((load, i) => {
       if (load > mean + dearest + 1e-6) {
         problems.push(
-          `${what}: piece ${i + 1} carries ${load.toFixed(1)} s of link programs, over the mean ${mean.toFixed(1)} s plus the dearest ${dearest} s`
+          `${what}: piece ${i + 1} carries ${load.toFixed(1)} s, over the mean ${mean.toFixed(1)} s plus the dearest item's ${dearest} s`
         )
       }
     })
@@ -161,14 +182,14 @@ const checkRunner = (runner, slices, parts) => {
     process.exit(1)
   }
   console.log(
-    `the runner's ${slices} slices of ${whole.length} items carry ${loads.map((l) => l.toFixed(1)).join(", ")} s of link programs, each in ${parts} parts that cover it once`
+    `the runner's ${slices} slices of ${whole.length} items carry ${loads.map((l) => l.toFixed(1)).join(", ")} s, each in ${parts} parts that cover it once`
   )
 }
 
-/** `tests/runner-costs.json`'s `link` entries, or none when there is no such table. */
+/** `tests/runner-costs.json`, whose `case` and `link` blocks hold seconds by name, or `{}` when there is no such table. */
 const runnerCosts = () => {
   const file = path.join(root, "tests", "runner-costs.json")
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).link : {}
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}
 }
 
 const median = (xs) => {
@@ -179,34 +200,41 @@ const median = (xs) => {
 /**
  * The `--runner` mode; see the header. Each `<log>` is a file the runner's
  * output went to, a `runner` job's log as GitHub serves it or a local run's,
- * and a program's seconds are the median of its `TIME` lines over them.
+ * and an item's seconds are the median of its `TIME` lines over them.
  */
 const measureRunner = (logs, toFile) => {
   if (logs.length === 0) {
     console.error("usage: node scripts/shard-costs.mjs --runner [--write] <log> ...")
     process.exit(2)
   }
-  const seen = new Map()
+  const seen = { case: new Map(), link: new Map() }
   for (const log of logs) {
     for (const line of fs.readFileSync(log, "utf8").split("\n")) {
-      const m = /(?:^|Z )TIME {2}link\/(\S+) (\d+) ms$/.exec(line.trimEnd())
+      const m = /(?:^|Z )TIME {2}(case|link)\/(\S+) (\d+) ms$/.exec(line.trimEnd())
       if (m) {
-        seen.set(m[1], [...(seen.get(m[1]) ?? []), Number(m[2]) / 1000])
+        const times = seen[m[1]]
+        times.set(m[2], [...(times.get(m[2]) ?? []), Number(m[3]) / 1000])
       }
     }
   }
-  if (seen.size === 0) {
-    console.error(`no TIME lines in ${logs.join(", ")}: give it the runner's output`)
+  if (seen.case.size === 0 || seen.link.size === 0) {
+    console.error(
+      `${seen.case.size} cases and ${seen.link.size} link programs with a TIME line in ${logs.join(", ")}: give it the output of whole runs`
+    )
     process.exit(1)
   }
-  const ordered = [...seen.keys()].sort()
-  const table = {
-    link: Object.fromEntries(ordered.map((name) => [name, Math.round(median(seen.get(name)) * 10) / 10])),
-  }
+  // Most cases take well under a second, so theirs keep the hundredths the runner deals in.
+  const medians = (times, unit) =>
+    Object.fromEntries(
+      [...times.keys()].sort().map((name) => [name, Math.round(median(times.get(name)) * unit) / unit])
+    )
+  const table = { case: medians(seen.case, 100), link: medians(seen.link, 10) }
   const text = `${JSON.stringify(table, null, 2)}\n`
   if (toFile) {
     fs.writeFileSync(path.join(root, "tests", "runner-costs.json"), text)
-    console.error(`wrote tests/runner-costs.json: ${seen.size} programs from ${logs.length} log(s)`)
+    console.error(
+      `wrote tests/runner-costs.json: ${seen.case.size} cases and ${seen.link.size} link programs from ${logs.length} log(s)`
+    )
   } else {
     process.stdout.write(text)
   }

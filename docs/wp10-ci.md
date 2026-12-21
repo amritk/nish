@@ -702,18 +702,23 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   line; a process now compiles them once per variant and links every case
   against the objects, which took a third of the corpus from 13m13s to 6m08s
   with four jobs on four cores, every check passing both times. And the
-  link programs are dealt by the runner's own seconds,
+  cases and link programs are dealt by the runner's own seconds,
   `tests/runner-costs.json`, which `node scripts/shard-costs.mjs --runner
-  --write <log> ...` takes as the median of the `TIME  link/<name> <ms> ms`
-  lines it prints, over `tests/shard-costs.json`'s for a program that table
-  does not name: that table's gaps in a pooled log priced `net_handler` at
+  --write <log> ...` takes as the median of the `TIME  case/<name> <ms> ms`
+  and `TIME  link/<name> <ms> ms` lines it prints, over `tests/shard-costs.json`'s for a link program that
+  table does not name: that table's gaps in a pooled log priced `net_handler` at
   6.7 s and `httparena_entry` at 0 where they take 55 and 97 s here.
   `build/nish-runner --shard <i>/<n>` starts itself `--jobs` times (the core
   count up to 8 by default) as `--shard <i>/<n> --part <k>/<p>`, so job `i`
-  runs exactly the programs `--shard <i>/<n>` names. Cases are dealt
-  round-robin by position; link programs, most of the time, are dealt by
-  their cost, dearest first to the
-  lightest piece, first among the shards and then among a shard's parts. By
+  runs exactly the programs `--shard <i>/<n>` names. Cases and
+  link programs are dealt together by their cost, dearest first to the
+  lightest piece, first among the shards and then among a shard's parts.
+  Only the link programs used to be: the cases, dealt
+  round-robin by position, left the six shards 463.1 to 481.0 s on this
+  table, and dealing them by cost leaves 470.2 to 473.4 s. The cases are
+  196 s of the table's 2,830 s, so the links decide a shard's time. The table
+  is the median of three local runs of the whole corpus, 792, 788 and 731 s
+  with four jobs on an Intel Xeon at 2.30 GHz, every check passing each time. By
   position, shard 3 drew `net_handler`, `crypto_p384` and
   `std_postgres_carrier` (about 50 s each) and was the longest of every run:
   351, 398 and 504 s of link programs on the table's costs, the median of
@@ -721,12 +726,12 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   `node scripts/shard-costs.mjs --check-runner build/nish-runner 6 $(nproc)`
   before the corpus: it reads the deal through the runner's `--list`, which
   prints what the flags would run, and fails when a piece misses or repeats
-  a program or carries more than its siblings' mean plus the dearest
-  program. Each process keeps its
+  a case or program or carries more than its siblings' mean plus the dearest
+  one. Each process keeps its
   work under `build/nish-runner-jobs/<slice>-of-<total>/`; `build/test`,
   which cases write into by literal path, is shared, and `io_nish_import` and
   `io_nish_import_global`, which write the same file there by design, are
-  dealt one position so one process runs both. One runner at a time left
+  dealt as one item so one process runs both, which `--check-runner` also holds. One runner at a time left
   three of a runner's four cores idle: in run 40820090678 the four jobs took
   13.1, 13.0, 8.8 and 8.3 minutes, and the split was even -- 212 cases each,
   290 s of them on shards 1 and 2 and 160 s on 3 and 4, which were faster
