@@ -277,8 +277,13 @@ imports it from beside the `.wasm`. The link also writes
 not need it to run; passed to the loader as `imports: { sites }`, it makes a
 panic's message end `at path:line:col`. `--memory 16` fixes the module's memory at
 16 MiB, which the framebuffer, the sound samples and a game's own state fit in
-with room to spare: a fixed memory never moves, so the page reads the
-framebuffer in place every frame without copying it. A game that keeps its
+with room to spare: a fixed memory never moves, so the page's views of the
+framebuffer never go stale. The module has two memories, its own and the one
+the page reads, which holds a copy of the framebuffer and the rest of the
+game's storage, brought up to date as each call returns, plus 1 MiB through
+which a call's values cross (`--exchange <MiB>` sizes it); that one is
+about 3.5 MB on top of `--memory`. For Safari, which runs only one memory,
+pass `--memories 1` to both commands. A game that keeps its
 world in root storage needs room on top for the runtime to move it, several
 times the world's size when it is many small objects. The worst-case
 formula in [sizing](interop.md#keeping-objects-between-calls-root-storage) is

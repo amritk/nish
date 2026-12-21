@@ -489,8 +489,87 @@ one literal, not a thousand (§5.6). The storage sync
 does not. An export over 64 KiB of storage pays about a thousand times a bare
 call, every call, whether or not anything changed. An import called in a loop
 multiplies that. So the storage sync is the one cost that can decide §8.1,
-and §10.3 is how it would be cut. S3 replaces every figure here with a
-measurement of real modules (§9).
+and §10.3 is how it would be cut. §5.8 has S3's measurement of real
+modules.
+
+### 5.8 What the copies cost, measured (S3)
+
+`node bench/wasm-memories/run.mjs` (5 rounds, interleaved, every side built
+by one compiler from one source) on an `Intel(R) Xeon(R) Processor @
+2.10GHz` under Node v22.23.5, with no `taskset`. The bench code is this
+stage's squash commit (#3544); the run was at branch commit `670f724f`,
+whose bench code, build script, runtime and compiler the squash carries
+unchanged. Each figure is the median over the rounds with its min–max.
+
+The graph drive, `tests/module-storage/persist/graph.ts` at 20,000 steps
+(9,999 compactions), in ms as `drive.mjs graph` prints it:
+
+| Side | Median | Spread | vs `one` |
+| --- | ---: | ---: | ---: |
+| `one` (`--memories 1`) | 1209.8 | 1189.90–1244.60 | 1.000× |
+| `two` (the default) | 1237.8 | 1234.60–1258.30 | 1.023× |
+| `two'` (a byte-identical copy of `two`) | 1233.6 | 1218.80–1279.80 | 1.020× |
+
+A-vs-A band (`two'` / `two`, per round): 0.987–1.017×. `two` is 1.023×,
+past the band's top by 0.006. Its cause, measured with cachegrind
+(`valgrind --tool=cachegrind --cache-sim=no`, the same node and drive, the
+same two modules), is a fixed cost and not a per-step one:
+
+| Side | 2,000 steps | 20,000 steps | Per step (the difference / 18,000) |
+| --- | ---: | ---: | ---: |
+| `one` | 1,706,790,725 | 15,546,707,936 | 768.9 k |
+| `two` | 2,034,232,365 | 15,649,326,827 | 756.4 k |
+
+A step costs no more over two memories. The run as a whole costs 327 M
+instructions more at 2,000 steps and 103 M more at 20,000; cachegrind's
+counts include V8's compilation, which varies from run to run, so read the
+per-step column as "no rise", not as a 1.6% gain. The budget of 1.00× within the band is missed by the fixed part, and is
+recorded open.
+
+Module size, bytes of `.wasm`:
+
+| Module | One memory | Two memories | Difference |
+| --- | ---: | ---: | ---: |
+| graph.ts | 11,704 | 13,715 | +2,011 |
+| the sweep, 4 KiB | 1,076 | 3,488 | +2,412 |
+| the sweep, 64 KiB | 1,076 | 3,489 | +2,413 |
+| the sweep, 1 MiB | 1,077 | 3,491 | +2,414 |
+| the sweep, 4 MiB | 1,077 | 3,491 | +2,414 |
+
+The budget was +1 KiB; the cost is about +2 KiB, the same at every storage
+size. It is the runtime's crossing entry points (about 1.1 KB of code), their
+export names and types, and memory 1's declaration: a fixed cost per module,
+not per storage byte. The `wasm-size` section of `tests/run.js` pins it,
+"under the two-memory default is two memories and … bytes over its
+one-memory …, at most 2600" (`WASM_TWO_MEMORY_OVERHEAD`,
+`tests/runtime-budgets.js`). The overrun is recorded open.
+
+The sweep, µs per export call. `touch` adds one to the storage's first word;
+`chatter` calls a host import 1,000 times and touches no storage itself:
+
+| Exported storage | Export | One memory | Two memories | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| 4 KiB | `touch` | 0.01 (0.01–0.01) | 0.09 (0.09–0.10) | 7.8× |
+| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.42 (3.38–3.51) | 288.9× |
+| 1 MiB | `touch` | 0.01 (0.01–0.01) | 85.62 (82.50–88.96) | 7181.4× |
+| 4 MiB | `touch` | 0.01 (0.01–0.01) | 645.63 (635.50–668.25) | 54046.0× |
+| 4 KiB | `chatter` | 4.95 (4.91–5.01) | 81.91 (79.91–82.16) | 16.6× |
+| 64 KiB | `chatter` | 5.08 (4.83–5.65) | 3,387.26 (3,359.12–3,445.39) | 666.9× |
+| 1 MiB | `chatter` | 5.00 (4.85–5.35) | 86,030.39 (80,688.98–88,608.05) | 17203.7× |
+| 4 MiB | `chatter` | 5.07 (4.95–5.17) | 634,115.31 (628,348.40–665,746.24) | 124978.1× |
+
+The sweep runs no A-vs-A pair: its smallest ratio, 7.8×, is far past the
+graph drive's 3% band. The one-memory `touch` column is at the timer's floor.
+
+**What this says for §8.1.** S-copy's cost is the storage's size on every
+crossing, as §5.7 estimated: 64 KiB costs 3.42 µs a call against the
+estimated 2.3–2.4 µs, and 1,000 imports over 64 KiB cost 3.39 ms against the
+estimated 2.3–2.4 ms, both inside §5.7's "good to within 2×". Up to a few
+KiB of storage it is a fraction of a microsecond a call. From 64 KiB it is
+microseconds a call, and an export that calls an import in a loop over 1 MiB
+or more spends tens to hundreds of milliseconds a call in the sync. S-copy
+stays the default this stage ships; a program with large storage and a
+chatty import pays this, and §10.3 is how it would be cut.
 
 ## 6. Engines, and the fallback
 
@@ -551,7 +630,8 @@ the release after it ships.
 ## 8. Decisions for the owner
 
 1. **Storage: S-copy, S-tag or S-type** (§4.1). The proposal is S-copy,
-   confirmed or refused by S3's sweep.
+   confirmed or refused by S3's sweep. The sweep's figures are in §5.8;
+   the choice stays the owner's.
 2. **The Safari fallback** (§6). The options:
    - a `--memories 1` flag that builds today's module, with two memories the
      default;
@@ -827,6 +907,12 @@ Tests:
 
   The commit records each with its `Measured:` trailer.
 
+What S3 measured (§5.8): the graph drive runs at 1.023×, past its
+0.987–1.017× band by a fixed cost (no rise per step under cachegrind), and a
+module grows by about 2 KiB, not 1 KiB. Both budgets are recorded open. The
+fallback chosen is `--memories 1`, with `--exchange <MiB>` sizing the
+exchange area.
+
 ### S4. The security record
 
 What lands:
@@ -897,8 +983,9 @@ Tests:
    floor.
 3. **Narrowing the sync.** A storage annotation for direction (page writes,
    module writes, both), or an import marked as not touching storage, would
-   cut S-copy's cost. Each is a construct (§7). Only worth it if S3's sweep
-   shows the cost.
+   cut S-copy's cost. Each is a construct (§7). S3's sweep (§5.8) shows the
+   cost: 3.42 µs a call over 64 KiB of storage, and 86 ms for an export
+   that calls an import 1,000 times over 1 MiB.
 4. **The plain `wasm` profile.** It exports everything and has no loader.
    Whether it should get two memories too is left out. Nothing traces its
    memory between calls.

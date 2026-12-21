@@ -286,7 +286,7 @@ import {
   TypeTable,
 } from "../checker/types"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { buildsPageModule, isWasmBuild } from "../checker/visibility"
+import { buildsPageModule, isFreestandingWasmBuild, isWasmBuild } from "../checker/visibility"
 
 /**
  * Branch targets of an enclosing loop, for `break` and `continue`. A `switch`
@@ -338,15 +338,20 @@ const captureParamName = (k: i32): string => `cap.${k}`
  * host-import crossings and the storage mirror lines, and the loader the
  * exchange-area code. `--memories 1|2` decides, then `NISH_WASM_MEMORIES`
  * (empty is unset); `nish build` compiles and links in one environment, so the
- * same variable reaches `scripts/build.sh`. With neither, the output is the
- * one-memory module it was before WP59, the one Safari runs.
+ * same variable reaches `scripts/build.sh`. With neither, a freestanding wasm
+ * compile without `--threads` crosses two (WP59 S3), as a `wasm-host` link
+ * does by default; any other compile, a host compile with `--emit-dts`
+ * included, keeps the one-memory module the plain `wasm` profile links.
  */
 export const crossesMemories = (opts: Options): boolean => {
   if (opts.memories !== 0) {
     return opts.memories === 2
   }
   const flag: string | null = getenv("NISH_WASM_MEMORIES")
-  return flag !== null && flag === "2"
+  if (flag !== null && flag.length > 0) {
+    return flag === "2"
+  }
+  return isFreestandingWasmBuild(opts) && !opts.threads
 }
 
 /**

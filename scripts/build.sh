@@ -64,8 +64,11 @@
 #                                 arena in memory 0, which the page never
 #                                 sees, and exports memory 1 as `memory`; 1
 #                                 is the one exported memory, for Safari.
-#                                 Without it, NISH_WASM_MEMORIES; unset is
-#                                 1. Compile with the same count.
+#                                 Without it, NISH_WASM_MEMORIES; with
+#                                 neither, 2 under wasm-host without
+#                                 --threads and 1 otherwise, as nish
+#                                 compiles a wasm32 module by default.
+#                                 Compile with the same count.
 #            --exchange <MiB>     the exchange area of memory 1 (1 to 4096,
 #                                 default 1 MiB): the page's window that
 #                                 strings, arrays and results cross through.
@@ -396,16 +399,25 @@ if [ -n "$memory_mib" ]; then
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
 fi
-# The memories (WP59): --memories, else NISH_WASM_MEMORIES (empty or unset is
-# one memory, as it always was). A 2 under a profile other than wasm-host,
+# The memories (WP59): --memories, else NISH_WASM_MEMORIES, else the default
+# (S3): two under wasm-host without --threads, the module `nish --target
+# wasm32` compiles by default, and one everywhere else (a threaded page's
+# memory is shared and imported, which the rewrite does not take). A 2 under
+# a profile other than wasm-host,
 # which would link one memory under a flag that asked for two, is refused; the
 # check at the link below holds the compile and the link to one answer.
 if [ -n "$memories_flag" ]; then
   wasm_memories="$memories_flag"
   memories_named="--memories $memories_flag"
-else
-  wasm_memories="${NISH_WASM_MEMORIES:-1}"
+elif [ -n "${NISH_WASM_MEMORIES-}" ]; then
+  wasm_memories="$NISH_WASM_MEMORIES"
   memories_named="NISH_WASM_MEMORIES=$wasm_memories"
+elif [ "$profile" = wasm-host ] && [ "$threads" = 0 ]; then
+  wasm_memories=2
+  memories_named="the wasm-host default (two memories)"
+else
+  wasm_memories=1
+  memories_named="--memories 1"
 fi
 case "$wasm_memories" in
   1) ;;
@@ -416,7 +428,7 @@ esac
 # wasm-host link has; a one-memory link would ignore it, so it is refused.
 if [ -n "$exchange_mib" ]; then
   [ "$profile" = wasm-host ] || { echo "error: --exchange takes the wasm-host profile, not '$profile'" >&2; exit 2; }
-  [ "$wasm_memories" = 2 ] || { echo "error: --exchange sizes memory 1, which only NISH_WASM_MEMORIES=2 links (or --memories 2)" >&2; exit 2; }
+  [ "$wasm_memories" = 2 ] || { echo "error: --exchange sizes memory 1, which only a two-memory link has: drop --memories 1 or NISH_WASM_MEMORIES=1" >&2; exit 2; }
   case "$exchange_mib" in
     *[!0-9]*|0*) exchange_ok=0 ;;
     *) if [ "${#exchange_mib}" -le 4 ] && [ "$exchange_mib" -le 4096 ]; then exchange_ok=1; else exchange_ok=0; fi ;;
@@ -1416,7 +1428,8 @@ case "$profile" in
       round_wanted=1
     fi
     # The compile and the link must agree (WP59 S2): a module compiled for two
-    # memories (--memories 2 or NISH_WASM_MEMORIES=2) marks its IR
+    # memories (by default under --target wasm32, or --memories 2 or
+    # NISH_WASM_MEMORIES=2) marks its IR
     # `; nish.memories 2` (src/codegen/emit.ts), and its loader and exports copy
     # every value through memory 1. Linked with one, its exports would lend
     # into a memory the page does not read, so
@@ -1430,11 +1443,11 @@ case "$profile" in
         *.ll)
           if grep -q '^; nish\.memories 2$' "$i"; then
             if [ "$wasm_memories" != 2 ]; then
-              echo "error: $i was compiled with NISH_WASM_MEMORIES=2 (two memories) but is linked without it: compile and link it with the same setting" >&2
+              echo "error: $i was compiled for two memories (the default for --target wasm32, --memories 2 or NISH_WASM_MEMORIES=2) but is linked with one: compile it with --memories 1, or link it with --profile wasm-host and the same setting" >&2
               exit 2
             fi
           elif [ "$wasm_memories" = 2 ] && grep -q '^define ' "$i"; then
-            echo "warning: $i was compiled without NISH_WASM_MEMORIES=2 but is linked with it: the values its exports return will not cross to the page" >&2
+            echo "warning: $i was compiled for one memory but is linked with two: the values its exports return will not cross to the page; compile it with --target wasm32 (or --memories 2), or link it with --memories 1" >&2
           fi ;;
       esac
     done

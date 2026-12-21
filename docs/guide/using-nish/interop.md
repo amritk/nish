@@ -143,17 +143,20 @@ under any WASI host.
 A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
-For a page, link with the `wasm-host` profile instead. It takes the same
-inputs but exports only what the loader calls: your exported functions,
-`memory`, and the arena entry points when `runtime-wasm.c` is linked. That
-makes the module smaller than the `wasm` profile's (`examples/arrays.ts`:
-3,116 bytes down to 2,249). `--inline` also writes the bytes as an ES module, so
-the page needs no `fetch` and no `await`:
+For a page, compile with `--target wasm32` and link with the `wasm-host`
+profile instead. It exports only what the loader calls: your exported
+functions, `memory`, and the arena entry points when `runtime-wasm.c` is
+linked. The one-memory module (`--memories 1`, below) is smaller than the
+`wasm` profile's (`examples/arrays.ts`: 3,178 bytes down to 2,249); the
+default two-memory module carries the code that copies each value across
+memories, about 1.8 KB more (4,090 bytes). `--inline` also writes the bytes as
+an ES module, so the page needs no `fetch` and no `await`:
 
 ```console
+$ nish stats.ts --target wasm32 -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm \
     --profile wasm-host --inline stats.bytes.mjs
-stats.wasm: 769 bytes (wasm-host, no wasm-opt)
+stats.wasm: 2575 bytes (wasm-host, no wasm-opt)
 ```
 
 ```js
@@ -177,20 +180,26 @@ neither. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
 module. Any other profile refuses either flag with exit 2.
 
-A module links with one memory, the one it exports as `memory`, unless
-the compile and the link both ask for two: `--memories 2` on `nish` and on
-`build.sh` (or `NISH_WASM_MEMORIES=2` for both). With two, the arena,
-storage and stack live in memory 0, which the module does not export, so
-the page cannot read or overwrite them; the module exports a second memory
-as `memory`, and every string, array and result crosses through an exchange
-area there. Safari does not run a module with two memories yet, so a page
-that must run there keeps one (`--memories 1`, the default). A link refuses
-IR compiled for two memories with exit 2 when it is asked for one.
+A `wasm-host` module has two memories. The arena, storage and stack live
+in memory 0, which the module does not export, so the page cannot read or
+overwrite them; the module exports a second memory as `memory`, and every
+string, array and result crosses through an exchange area there. That is
+the default for a `--target wasm32` compile and for a `wasm-host` link
+without `--threads`: compile for wasm32, as
+[Writing a browser game](browser-games.md) does, and link with no flag.
+Chrome and Edge 120, Firefox 125, Node 22 and Deno 1.38 run it; stable
+Safari does not yet. A page that must run in Safari builds the one-memory
+module instead, its memory exported whole: pass `--memories 1` to `nish`
+and to `build.sh`. A `--threads` link has one memory too, since a threaded
+page's memory is shared. The compile and the link must agree: a link
+refuses IR compiled for two memories with exit 2 when it is asked for one
+(the `wasm` profile is always one), and warns when IR compiled for one,
+such as the `stats.ll` the `wasm` profile links above, is linked with two.
 `--exchange <MiB>` (1 to 4096, 1 MiB by default) sizes the exchange
 area of a two-memory module; a one-memory link refuses it with exit 2. The
 stack is a
 fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
-`wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`:
+`wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`, one memory:
 2,249 bytes down to 1,851), and the build line says whether it ran.
 `NISH_WASM_OPT=0` skips it even when binaryen is installed, and so does
 clang's own `wasm-opt` call after the link:
@@ -198,7 +207,7 @@ clang's own `wasm-opt` call after the link:
 ```console
 $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
-stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
+stats.wasm: 2575 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
 
 A wasm build is linked for size by default. Two `build.sh` flags trade some

@@ -65,6 +65,7 @@ import {
   WASM_PLAIN_DIGESTS,
   WASM_THREADS_CODE_BUDGETS,
   WASM_THREADS_CODE_FLAGS,
+  WASM_TWO_MEMORY_OVERHEAD,
 } from "./runtime-budgets.js"
 import { linkCompiler } from "./self/compiler-cache.js"
 import { baseKey as linkResultsBase, openLinkResults } from "./link-results.js"
@@ -28032,7 +28033,7 @@ if (dealtHere("simd")) {
         return { ok: r.status === 0, definitions, got, why: r.stderr }
       }
       const hostRuns = irOf(source, path.join(freeDir, "host"), [])
-      const wasmRuns = irOf(source, path.join(freeDir, "wasm32"), ["--target", "wasm32"])
+      const wasmRuns = irOf(source, path.join(freeDir, "wasm32"), ["--target", "wasm32", "--memories", "1"])
       const kinds = [
         ["for the host", linkFree(hostRuns, [], "host")],
         ["with --target wasm32", linkFree(wasmRuns, [], "wasm32")],
@@ -46317,12 +46318,16 @@ if (!only || "std_sqlite_vfs_wasi".includes(only) || "wasi".includes(only)) {
 // module, the loader's `loadSync` instantiates them without awaiting, and `nish/vite`
 // puts the three together for a page. `wasm-host` covers the link and the loader,
 // `vite` the plugin, `wasm-size` the bytes a page ships.
-/** Compile examples/<stem>.ts for wasm32 with its loader into <dir>; the IR's path, or null. */
-const wasmHostCompile = (dir, stem) => {
+/**
+ * Compile examples/<stem>.ts for wasm32 with its loader into <dir>, with <flags> after
+ * the target (`["--memories", "1"]` for a check that pins the one-memory module); the
+ * IR's path, or null.
+ */
+const wasmHostCompile = (dir, stem, flags = []) => {
   fs.mkdirSync(dir, { recursive: true })
   const ll = path.join(dir, `${stem}.ll`)
   const r = spawnNish(
-    [`examples/${stem}.ts`, ...optOutArgs(`examples/${stem}.ts`), "--target", "wasm32", "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", ll],
+    [`examples/${stem}.ts`, ...optOutArgs(`examples/${stem}.ts`), "--target", "wasm32", ...flags, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", ll],
     { cwd: root, encoding: "utf8" }
   )
   return r.status === 0 ? ll : null
@@ -46354,8 +46359,12 @@ if (!only || "wasm-host".includes(only)) {
     skip(why)
   } else {
     const dir = path.join(buildDir, "wasm-host")
-    const addLl = wasmHostCompile(dir, "add")
-    const arraysLl = wasmHostCompile(dir, "arrays")
+    // These checks pin the one-memory module (`--memories 1`, the Safari fallback):
+    // its bytes beside clang's `--export-all` link, its exports, its fixed memory.
+    // The two-memory default is pinned under wasm-memories.
+    const one = ["--memories", "1"]
+    const addLl = wasmHostCompile(dir, "add", one)
+    const arraysLl = wasmHostCompile(dir, "arrays", one)
     check("wasm-host: examples/add.ts and examples/arrays.ts compile with --emit-dts", addLl !== null && arraysLl !== null)
     if (addLl !== null && arraysLl !== null) {
       const runtimeWasm = "runtime/runtime-wasm.c"
@@ -46395,12 +46404,13 @@ if (!only || "wasm-host".includes(only)) {
         )
       }
 
-      const addLink = wasmHostLink([addLl], ["-o", at("add.wasm"), "--profile", "wasm-host", "--inline", at("add.bytes.mjs")])
+      const addLink = wasmHostLink([addLl], ["-o", at("add.wasm"), "--profile", "wasm-host", ...one, "--inline", at("add.bytes.mjs")])
       const arraysLink = wasmHostLink([arraysLl, runtimeWasm], [
         "-o",
         at("arrays.wasm"),
         "--profile",
         "wasm-host",
+        ...one,
         "--inline",
         at("arrays.bytes.mjs"),
       ])
@@ -46486,7 +46496,7 @@ if (!only || "wasm-host".includes(only)) {
           WebAssembly.Module.customSections(new WebAssembly.Module(fs.readFileSync(file)), ".debug_info").length > 0
         for (const profile of ["wasm-host", "wasm"]) {
           const debugOut = at(`arrays.${profile}.g.wasm`)
-          const debugLink = wasmHostLink([arraysLl, runtimeWasm], ["-g", "-o", debugOut, "--profile", profile])
+          const debugLink = wasmHostLink([arraysLl, runtimeWasm], ["-g", "-o", debugOut, "--profile", profile, ...one])
           const names = debugLink.status === 0 ? functionNames(debugOut) : null
           check(
             `wasm-host: a -g --profile ${profile} link keeps a name section naming sumF64 and the runtime's DWARF`,
@@ -46539,7 +46549,7 @@ if (!only || "wasm-host".includes(only)) {
       }
 
       // `--memory`: initial and maximum the same, so the buffer never moves.
-      const fixed = wasmHostLink([arraysLl, runtimeWasm], ["-o", at("arrays.16.wasm"), "--profile", "wasm-host", "--memory", "16"])
+      const fixed = wasmHostLink([arraysLl, runtimeWasm], ["-o", at("arrays.16.wasm"), "--profile", "wasm-host", ...one, "--memory", "16"])
       let fixedReading = shown(fixed)
       let fixedOk = false
       if (fixed.status === 0) {
@@ -46885,14 +46895,16 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
       [["--opt", "speed"], "--opt speed"],
       [["--memory", "16"], "--memory 16"],
     ]) {
+      // Two memories are the wasm-host default: a link with the variable
+      // unset is the NISH_WASM_MEMORIES=2 link, byte for byte.
       const unset = link("arrays.unset.wasm", flags, undefined)
-      const one = link("arrays.one.wasm", flags, "1")
+      const two = link("arrays.two-env.wasm", flags, "2")
       check(
-        `wasm-memories: NISH_WASM_MEMORIES=1 links ${what} byte for byte as the flag unset`,
+        `wasm-memories: with NISH_WASM_MEMORIES unset, ${what} links byte for byte as NISH_WASM_MEMORIES=2`,
         unset.status === 0 &&
-          one.status === 0 &&
-          fs.readFileSync(path.join(dir, "arrays.unset.wasm")).equals(fs.readFileSync(path.join(dir, "arrays.one.wasm"))),
-        `${shown(unset)}\n${shown(one)}`
+          two.status === 0 &&
+          fs.readFileSync(path.join(dir, "arrays.unset.wasm")).equals(fs.readFileSync(path.join(dir, "arrays.two-env.wasm"))),
+        `${shown(unset)}\n${shown(two)}`
       )
     }
 
@@ -47037,7 +47049,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
       [["--exchange", "0"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 0"],
       [["--exchange", "4097"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 4097"],
       [["--exchange", "1.5"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 1.5"],
-      [["--exchange", "4"], "1", /only NISH_WASM_MEMORIES=2 links/, "--exchange under one memory"],
+      [["--exchange", "4"], "1", /which only a two-memory link has/, "--exchange under one memory"],
       [["--exchange"], "2", /--exchange needs a size in MiB/, "--exchange with no size"],
     ]) {
       const out = `arrays.exchange-bad.wasm`
@@ -47389,7 +47401,7 @@ if (!only || "wasm-math".includes(only)) {
     )
     const compile = (flags, out) =>
       spawnNish([at("main.ts"), ...flags, "-o", at(out)], { cwd: root, encoding: "utf8" })
-    const wasm = compile(["--target", "wasm32", "--emit-dts", at("main.d.ts")], "main.ll")
+    const wasm = compile(["--target", "wasm32", "--memories", "1", "--emit-dts", at("main.d.ts")], "main.ll")
     check("wasm-math: a program using every Math transcendental and `%` compiles for wasm32", wasm.status === 0, shown(wasm))
     if (wasm.status === 0) {
       const ir = fs.readFileSync(at("main.ll"), "utf8")
@@ -47401,7 +47413,7 @@ if (!only || "wasm-math".includes(only)) {
           /fpext float [^\n]+\n[^\n]*fpext float [^\n]+\n[^\n]*call double @nish\.fmodF64\([^\n]+\n[^\n]*fptrunc double/.test(ir),
         ir.split("\n").filter((line) => /call double|frem|^declare/.test(line)).join("\n")
       )
-      const host = wasmHostLink([at("main.ll")], ["-o", at("host.wasm"), "--profile", "wasm-host"])
+      const host = wasmHostLink([at("main.ll")], ["-o", at("host.wasm"), "--profile", "wasm-host", "--memories", "1"])
       const plain = wasmHostLink([at("main.ll")], ["-o", at("plain.wasm"), "--profile", "wasm"])
       check("wasm-math: the module links with --profile wasm-host and with --profile wasm", host.status === 0 && plain.status === 0, `${shown(host)}\n${shown(plain)}`)
       if (host.status === 0 && plain.status === 0) {
@@ -47514,7 +47526,7 @@ if (!only || "wasm-multi3".includes(only)) {
     fs.mkdirSync(dir, { recursive: true })
     const at = (name) => path.join(dir, name)
     fs.writeFileSync(at("main.ts"), "export const mulI64 = (a: i64, b: i64): i64 => a * b\n")
-    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "-o", at("main.ll")], { cwd: root, encoding: "utf8" })
+    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "--memories", "1", "-o", at("main.ll")], { cwd: root, encoding: "utf8" })
     const ir = compiled.status === 0 ? fs.readFileSync(at("main.ll"), "utf8") : ""
     check(
       "wasm-multi3: an i64 multiply of two parameters compiles for wasm32 to llvm.smul.with.overflow.i64",
@@ -47522,7 +47534,7 @@ if (!only || "wasm-multi3".includes(only)) {
       shown(compiled) || ir
     )
     if (compiled.status === 0) {
-      const host = wasmHostLink([at("main.ll")], ["-o", at("host.wasm"), "--profile", "wasm-host"])
+      const host = wasmHostLink([at("main.ll")], ["-o", at("host.wasm"), "--profile", "wasm-host", "--memories", "1"])
       const plain = wasmHostLink([at("main.ll")], ["-o", at("plain.wasm"), "--profile", "wasm"])
       check("wasm-multi3: the module links with --profile wasm-host and with --profile wasm, no __multi3 given", host.status === 0 && plain.status === 0, `${shown(host)}\n${shown(plain)}`)
       fs.writeFileSync(at("own.c"), "__int128 __multi3(__int128 a, __int128 b) { (void)b; return a; }\n")
@@ -47538,7 +47550,7 @@ if (!only || "wasm-multi3".includes(only)) {
       })()
       check("wasm-multi3: a program that brings its own __multi3 links and calls its own, not runtime-wasm.c's", own.status === 0 && ownAnswer !== 15n, `${shown(own)}\nanswer: ${ownAnswer}`)
       fs.writeFileSync(at("plain.ts"), "export const addI64 = (a: i64, b: i64): i64 => a + b\n")
-      const plainIr = spawnNish([at("plain.ts"), "--target", "wasm32", "-o", at("plain.ll")], { cwd: root, encoding: "utf8" })
+      const plainIr = spawnNish([at("plain.ts"), "--target", "wasm32", "--memories", "1", "-o", at("plain.ll")], { cwd: root, encoding: "utf8" })
       const plainLinked = plainIr.status === 0 ? wasmHostLink([at("plain.ll")], ["-o", at("add.wasm"), "--profile", "wasm"]) : plainIr
       const plainExports =
         plainLinked.status === 0 ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(at("add.wasm")))).map((e) => e.name) : []
@@ -48006,9 +48018,20 @@ if (!only || "host-import-text".includes(only)) {
         // The adapter is called with pairs past the end and wrapping it, and a
         // string export is made to return a header whose count, or whose
         // address, reaches past the end; three bytes that are not UTF-8 decode
-        // as U+FFFD.
+        // as U+FFFD. The forge reads the one-memory loader's own decoding of a
+        // pointer into the exported memory, so it is built with --memories 1
+        // (the Safari fallback), beside the two-memory module above.
+        const oneDir = at("one")
+        const oneCompiled = spawnNish(
+          [at("main.ts"), "--target", "wasm32", "--memories", "1", "--host", at("host.ts"), "--emit-dts", path.join(oneDir, "main.d.ts"), "-o", path.join(oneDir, "out") + "/"],
+          { cwd: root, encoding: "utf8" }
+        )
+        const oneLinked =
+          oneCompiled.status === 0
+            ? wasmHostLink([path.join(oneDir, "out", "main.ll"), path.join(oneDir, "out", "text.ll"), runtimeWasm], ["-o", path.join(oneDir, "main.wasm"), "--profile", "wasm-host", "--memories", "1"])
+            : oneCompiled
         fs.writeFileSync(
-          at("forged.mjs"),
+          path.join(oneDir, "forged.mjs"),
           [
             'import { readFileSync } from "node:fs"',
             'import { loadSync } from "./main.mjs"',
@@ -48044,7 +48067,10 @@ if (!only || "host-import-text".includes(only)) {
             "",
           ].join("\n")
         )
-        const forged = spawnSync(process.execPath, [at("forged.mjs"), at("main.wasm")], { cwd: dir, encoding: "utf8" })
+        const forged =
+          oneLinked.status === 0
+            ? spawnSync(process.execPath, [path.join(oneDir, "forged.mjs"), path.join(oneDir, "main.wasm")], { cwd: oneDir, encoding: "utf8", timeout: 60_000 })
+            : oneLinked
         check(
           "host-import-text: WH-9: a forged string pair or header past the end of memory is a RangeError, and bytes that are not UTF-8 read as U+FFFD",
           forged.status === 0 &&
@@ -48402,7 +48428,7 @@ if (!only || "host-import".includes(only)) {
       ],
     ]) {
       const stem = path.basename(src, ".ts")
-      const got = [[], ["--target", "wasm32"]].map((flags, i) => {
+      const got = [[], ["--target", "wasm32", "--memories", "1"]].map((flags, i) => {
         const out = path.join(scratch, `${stem}.${i === 0 ? "native" : "wasm32"}.ll`)
         const r = spawnNish([src, ...optOutArgs(src), ...flags, "-o", out], { cwd: root, encoding: "utf8" })
         return r.status === 0 ? crypto.createHash("sha256").update(fs.readFileSync(out)).digest("hex") : shown(r)
@@ -48759,11 +48785,12 @@ if (!only || "host-import".includes(only)) {
       const stem = path.basename(src, ".ts")
       const digests = WASM_PLAIN_DIGESTS.find((row) => row.src === src)
       const { runtime } = WASM_HOST_SIZE_BUDGETS.find((row) => row.src === src)
-      const ll = wasmHostCompile(plainDir, stem)
+      // main's digests are of the one-memory module, which --memories 1 keeps.
+      const ll = wasmHostCompile(plainDir, stem, ["--memories", "1"])
       const linkAs = (out, profile) =>
         ll === null
           ? { status: 1, stdout: "", stderr: "compile failed" }
-          : wasmHostLink(runtime ? [ll, "runtime/runtime-wasm.c"] : [ll], ["-o", path.join(plainDir, out), "--profile", profile])
+          : wasmHostLink(runtime ? [ll, "runtime/runtime-wasm.c"] : [ll], ["-o", path.join(plainDir, out), "--profile", profile, "--memories", "1"])
       const digest = (file) =>
         fs.existsSync(path.join(plainDir, file))
           ? crypto.createHash("sha256").update(fs.readFileSync(path.join(plainDir, file))).digest("hex")
@@ -48793,7 +48820,7 @@ if (!only || "host-import".includes(only)) {
     // NISH_WASM_ROOTS on the IR defining nish_reset_arena).
     if (wasmBytes) {
       const digests = WASM_PLAIN_DIGESTS.find((row) => row.src === "examples/arrays.ts")
-      const ll = wasmHostCompile(path.join(dir, "declares-keep"), "arrays")
+      const ll = wasmHostCompile(path.join(dir, "declares-keep"), "arrays", ["--memories", "1"])
       const got = {}
       if (ll !== null) {
         fs.appendFileSync(ll, "\ndeclare void @nish_runtime_root_keep(i64, i8*, i32)\n")
@@ -48803,7 +48830,7 @@ if (!only || "host-import".includes(only)) {
         ["host", "wasm-host"],
       ]) {
         const out = path.join(dir, "declares-keep", `arrays.${profile}.wasm`)
-        const linked = ll === null ? { status: 1, stdout: "", stderr: "compile failed" } : wasmHostLink([ll, "runtime/runtime-wasm.c"], ["-o", out, "--profile", profile])
+        const linked = ll === null ? { status: 1, stdout: "", stderr: "compile failed" } : wasmHostLink([ll, "runtime/runtime-wasm.c"], ["-o", out, "--profile", profile, "--memories", "1"])
         got[part] = linked.status === 0 ? crypto.createHash("sha256").update(fs.readFileSync(out)).digest("hex") : shown(linked)
       }
       const moved = Object.keys(got).filter((part) => got[part] !== digests[part])
@@ -49491,17 +49518,21 @@ if (!only || "wasm-host-page".includes(only) || "module-storage".includes(only))
 // `u8[]`, `f64[]` and `i64[]`. The chain counts its compactions and needs each
 // to pack the list to 8 bytes a node, so a run whose keep never compacts fails.
 // A sixth, tests/module-storage/persist/forge.ts, plays a hostile page (WH-10,
-// docs/security/wasm-host.md): it points a root slot or a pointer field at a
-// fake cell past the arena, or sets an array's len (and cap) to 2^40, then
-// forces a compaction, which must throw a NishPanic and leave the fake's bytes
-// as written. Before the fix the compactor rewrote the fake's field for the
-// first two and walked the len into a bare out-of-bounds trap. A seventh,
+// docs/security/wasm-host.md). Over two memories, the default, the module
+// must export one memory of the two it declares, no word of it may hold the
+// cell's magic, and filling all of it with random bits between every pair of
+// calls must change no answer. Built with `--memories 1` it points a root slot
+// or a pointer field at a fake cell past the arena, or sets an array's len
+// (and cap) to 2^40, then forces a compaction, which must throw a NishPanic
+// and leave the fake's bytes as written. Before the fix the compactor
+// rewrote the fake's field for the first two and walked the len into a bare
+// out-of-bounds trap. A seventh,
 // tests/module-storage/persist/compact-chain.ts, is the chain with a class
 // that implements `Compact` (WP48): wasm32 keeps its links as pointers, and the chain
 // driver's 8 bytes a node fails if the trace or the layout read one as an
 // offset.
-// Each also links under plain `--profile wasm`, where runtime-wasm.c is built
-// without NISH_WASM_HOST. Ahead of the wasm tools: a class field typed as a
+// Each also links under plain `--profile wasm`, compiled with `--memories 1`,
+// where runtime-wasm.c is built without NISH_WASM_HOST. Ahead of the wasm tools: a class field typed as a
 // union is fine in a page build's `.d.ts` but refused once a C header is asked
 // for, which has no spelling for it; and root storage whose class is declared
 // after the `const` still gets that class's descriptor.
@@ -49537,23 +49568,36 @@ if (!only || "persist".includes(only)) {
   if (bumpWhy !== null) {
     skip(`persist: ${bumpWhy}`)
   } else {
-    const bump = spawnNish(
-      ["tests/module-storage/persist/bump.ts", "--target", "wasm32", "--emit-dts", path.join(unionDir, "bump.d.ts"), "-o", `${unionDir}/`],
-      { cwd: root, encoding: "utf8" }
-    )
-    const bareLl = path.join(unionDir, "bump-bare.ll")
-    if (bump.status === 0) {
-      const ir = fs.readFileSync(path.join(unionDir, "bump.ll"), "utf8")
-      fs.writeFileSync(
-        bareLl,
-        ir
-          .replace(/, !nish\.site !\{i32 \d+\}/g, "")
-          .split("\n")
-          .filter((line) => !/^; nish\.sites? /.test(line))
-          .join("\n")
-      )
-    }
+    // Plain `--profile wasm` links one memory, so its IR is compiled with
+    // `--memories 1`; the wasm-host link takes the two-memory default.
     for (const profile of ["wasm", "wasm-host"]) {
+      const bumpDir = path.join(unionDir, `bump-${profile}`)
+      fs.mkdirSync(bumpDir, { recursive: true })
+      const bump = spawnNish(
+        [
+          "tests/module-storage/persist/bump.ts",
+          "--target",
+          "wasm32",
+          ...(profile === "wasm" ? ["--memories", "1"] : []),
+          "--emit-dts",
+          path.join(bumpDir, "bump.d.ts"),
+          "-o",
+          `${bumpDir}/`,
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+      const bareLl = path.join(bumpDir, "bump-bare.ll")
+      if (bump.status === 0) {
+        const ir = fs.readFileSync(path.join(bumpDir, "bump.ll"), "utf8")
+        fs.writeFileSync(
+          bareLl,
+          ir
+            .replace(/, !nish\.site !\{i32 \d+\}/g, "")
+            .split("\n")
+            .filter((line) => !/^; nish\.sites? /.test(line))
+            .join("\n")
+        )
+      }
       const out = path.join(unionDir, `bump.${profile}.wasm`)
       const linked = bump.status === 0 ? wasmHostLink([bareLl], ["-o", out, "--profile", profile]) : bump
       let got = shown(linked)
@@ -49590,7 +49634,7 @@ if (!only || "persist".includes(only)) {
       ["chain", "tests/module-storage/persist/chain.ts", "200000", "keeps a 200,000-node list through every compaction, packed to 8 bytes a node, memory under 10x live"],
       ["graph", "tests/module-storage/persist/graph.ts", "20000", "keeps cycles, shared objects and nested and empty arrays exact through a compaction at least every third step"],
       ["shapes", "tests/module-storage/persist/shapes.ts", "20000", "keeps in-place record arrays, union and nullable-union fields, (C | null)[] and u8/f64/i64 arrays exact through compactions"],
-      ["forge", "tests/module-storage/persist/forge.ts", "1", "refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)"],
+      ["forge", "tests/module-storage/persist/forge.ts", "1", "exports one memory of the two it declares, and a page that writes random bits over all of it between every pair of calls changes no answer and finds no cell to forge (WH-10)"],
       ["compact", "tests/module-storage/persist/compact-chain.ts", "200000", "traces a compact class's links as pointers through every compaction, packed to 8 bytes a node (WP48)", "chain"],
     ]) {
       const mode = drive ?? stem
@@ -49620,7 +49664,20 @@ if (!only || "persist".includes(only)) {
         .filter((f) => f.endsWith(".ll"))
         .map((f) => path.join(out, f))
       const wasm = path.join(out, `${stem}.wasm`)
-      const plain = wasmHostLink([...lls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", path.join(out, `${stem}-plain.wasm`), "--profile", "wasm"])
+      // Plain `--profile wasm` and the Safari fallback link one memory: the
+      // same program compiled with `--memories 1`.
+      const oneDir = path.join(out, "one")
+      fs.mkdirSync(oneDir, { recursive: true })
+      const one = spawnNish([source, "--target", "wasm32", "--memories", "1", "--emit-dts", path.join(oneDir, `${stem}.d.ts`), "-o", `${oneDir}/`], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      check(`persist: ${source} compiles for wasm32 with --memories 1`, one.status === 0, shown(one))
+      const oneLls = fs
+        .readdirSync(oneDir)
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => path.join(oneDir, f))
+      const plain = wasmHostLink([...oneLls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", path.join(out, `${stem}-plain.wasm`), "--profile", "wasm"])
       check(`persist: ${stem} links under --profile wasm, which defines nish_runtime_root_keep too`, plain.status === 0, shown(plain))
       const linked = wasmHostLink([...lls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", wasm, "--profile", "wasm-host"])
       check(`persist: ${stem} links under --profile wasm-host`, linked.status === 0, shown(linked))
@@ -49636,6 +49693,24 @@ if (!only || "persist".includes(only)) {
         ran.status === 0 && ran.stdout.startsWith(`persist ${mode}: ${steps} steps`),
         shown(ran)
       )
+      if (stem === "forge") {
+        // The Safari fallback keeps the arena in the memory the page holds:
+        // there the trace's bounds are what refuse a forged graph.
+        const oneWasm = path.join(oneDir, `${stem}.wasm`)
+        const oneLinked = wasmHostLink([...oneLls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", oneWasm, "--profile", "wasm-host", "--memories", "1"])
+        const bounds =
+          oneLinked.status === 0
+            ? spawnSync(process.execPath, ["tests/persist/drive.mjs", mode, path.join(oneDir, `${stem}.mjs`), oneWasm, steps], {
+                cwd: root,
+                encoding: "utf8",
+              })
+            : oneLinked
+        check(
+          "persist: forge under --memories 1 refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)",
+          bounds.status === 0 && bounds.stdout.startsWith("persist forge: 1 steps, 4 forgeries"),
+          shown(bounds)
+        )
+      }
     }
   }
 }
@@ -50253,7 +50328,7 @@ if (!only || "wasm-arena".includes(only)) {
       }
       check(
         `wasm-arena: the page runs ${frames} frames under Node with memory and the arena's mark held still and no input dropped`,
-        page !== null && page.steady === true && page.byteLength === 4 * 1024 * 1024 && page.overflow === 0 && page.ticks > frames,
+        page !== null && page.steady === true && page.arenaBytes === 4 * 1024 * 1024 && page.overflow === 0 && page.ticks > frames,
         page === null ? shown(ran) : JSON.stringify({ ...page, runs: page.runs.length })
       )
       if (page !== null) {
@@ -50413,10 +50488,13 @@ if (!only || "wasm-size".includes(only)) {
         lls === null
           ? null
           : spawnNish(
-              [src, ...optOutArgs(src), "--target", "wasm32", "--host", hostModule, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", `${lls}/`],
+              [src, ...optOutArgs(src), "--target", "wasm32", "--memories", "1", "--host", hostModule, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", `${lls}/`],
               { cwd: root, encoding: "utf8" }
             )
-      const ll = lls === null ? wasmHostCompile(dir, stem) : compiled.status === 0 ? lls : null
+      // The ceilings and main's digests are of the one-memory module (the Safari
+      // fallback), which --memories 1 keeps; the two-memory default's own cost is
+      // held against WASM_TWO_MEMORY_OVERHEAD below.
+      const ll = lls === null ? wasmHostCompile(dir, stem, ["--memories", "1"]) : compiled.status === 0 ? lls : null
       const modules = (from) =>
         fs
           .readdirSync(from)
@@ -50427,7 +50505,7 @@ if (!only || "wasm-size".includes(only)) {
       const inputs = runtime ? [...sources, "runtime/runtime-wasm.c"] : sources
       // A row with `memory` links with `--memory`, as the page it measures ships.
       const memoryFlags = memory === undefined ? [] : ["--memory", String(memory)]
-      const hostFlags = (name) => ["-o", path.join(dir, name), "--profile", "wasm-host", ...memoryFlags]
+      const hostFlags = (name) => ["-o", path.join(dir, name), "--profile", "wasm-host", "--memories", "1", ...memoryFlags]
       const built =
         ll === null
           ? null
@@ -50452,6 +50530,33 @@ if (!only || "wasm-size".includes(only)) {
           `wasm-size: ${file} is ${measured.join(" / ")}, at most ${ceiling.join(" / ")} bytes raw / gzip -9 / brotli`,
           measured.every((n, i) => n <= ceiling[i]),
           "shrink it, or raise WASM_HOST_SIZE_BUDGETS in tests/runtime-budgets.js with the measurement and why"
+        )
+      }
+      // The same program under the two-memory default (WP59 S3): compiled and linked
+      // with no --memories, it is the one-memory module and at most
+      // WASM_TWO_MEMORY_OVERHEAD raw bytes more.
+      {
+        const twoDir = path.join(dir, `${stem}-two`)
+        fs.rmSync(twoDir, { recursive: true, force: true })
+        fs.mkdirSync(twoDir, { recursive: true })
+        const twoCompiled = spawnNish(
+          [src, ...optOutArgs(src), "--target", "wasm32", ...(hostModule === undefined ? [] : ["--host", hostModule]), "--emit-dts", path.join(twoDir, `${stem}.d.ts`), "-o", `${twoDir}/out/`],
+          { cwd: root, encoding: "utf8" }
+        )
+        const twoInputs = twoCompiled.status === 0 ? [...modules(path.join(twoDir, "out")), ...(runtime ? ["runtime/runtime-wasm.c"] : [])] : []
+        const twoWasm = path.join(twoDir, `${stem}.wasm`)
+        const twoLinked = twoCompiled.status === 0 ? link(twoInputs, ["-o", twoWasm, "--profile", "wasm-host", ...memoryFlags], stubbed(true)) : twoCompiled
+        // nish_memory_bytes is exported by a two-memory link only (scripts/build.sh).
+        const crosses =
+          twoLinked.status === 0 && WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(twoWasm))).some((e) => e.name === "nish_memory_bytes")
+        const one = fs.statSync(path.join(dir, `${stem}.wasm`)).size
+        const two = twoLinked.status === 0 ? fs.statSync(twoWasm).size : -1
+        check(
+          `wasm-size: ${src} under the two-memory default is two memories and ${two - one} bytes over its one-memory ${one}, at most ${WASM_TWO_MEMORY_OVERHEAD}`,
+          crosses && two - one <= WASM_TWO_MEMORY_OVERHEAD,
+          twoLinked.status === 0
+            ? `exports nish_memory_bytes: ${crosses}; shrink the crossing, or raise WASM_TWO_MEMORY_OVERHEAD in tests/runtime-budgets.js with the measurement and why`
+            : shown(twoLinked)
         )
       }
       if (lls !== null) {
@@ -63791,12 +63896,17 @@ export const waiting = (): i32 => {
 }
 `
     )
-    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "--emit-dts", at("main.d.ts"), "-o", `${at("ll")}/`], {
+    // One memory (`--memories 1`): its exports are the program's functions and `memory`
+    // alone, where a two-memory link adds the mirror's entry points.
+    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "--memories", "1", "--emit-dts", at("main.d.ts"), "-o", `${at("ll")}/`], {
       cwd: root,
       encoding: "utf8",
     })
     check("wasm-host-exports: a module that calls two of nish/host/ring's functions compiles for wasm32", compiled.status === 0, shown(compiled))
-    const linked = compiled.status === 0 ? wasmHostLink([at("ll/main.ll"), at("ll/ring.ll")], ["-o", at("main.wasm"), "--profile", "wasm-host"]) : null
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink([at("ll/main.ll"), at("ll/ring.ll")], ["-o", at("main.wasm"), "--profile", "wasm-host", "--memories", "1"])
+        : null
     check("wasm-host-exports: it links under --profile wasm-host", linked?.status === 0, linked === null ? "" : shown(linked))
     if (linked?.status === 0) {
       const ringDefines = [...fs.readFileSync(at("ll/ring.ll"), "utf8").matchAll(/^define (?!internal|private)[^@\n]*@"?([^"(\s]+)"?\(/gm)].map((m) => m[1])
@@ -65676,12 +65786,12 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   } else {
     const dir = path.join(buildDir, "wasm-crossings")
     fs.rmSync(dir, { recursive: true, force: true })
-    // The flag is read when the program compiles: each memory count compiles
+    // The count is read when the program compiles: each memory count compiles
     // into its own directory, with NISH_WASM_MEMORIES set for the link too.
+    // Two is the default, so the one-memory side names its count as well.
     const sideEnv = (m) => {
       const env = { ...process.env }
-      delete env.NISH_WASM_MEMORIES
-      return m === "2" ? { ...env, NISH_WASM_MEMORIES: "2" } : env
+      return { ...env, NISH_WASM_MEMORIES: m }
     }
     const at = (m, name) => path.join(dir, m, name)
     for (const m of ["1", "2"]) {
@@ -65770,19 +65880,19 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
     // calls, and forged values handed to the helpers.
     const crossed = sides((m) => compile(m, "crossings"))
     check(
-      "wasm-memories crossings: crossings.ts compiles for wasm32 with --emit-dts with the flag and without it",
+      "wasm-memories crossings: crossings.ts compiles for wasm32 with --emit-dts for one memory and for two",
       crossed.every((r) => r.status === 0),
       `${shown(crossed[0])}\n${shown(crossed[1])}`
     )
     if (crossed.every((r) => r.status === 0)) {
-      // Without the flag the compile is the one main makes: no mirror or
-      // crossing lines, no lend before a return, and a loader that never asks
-      // for the exchange area.
+      // Under NISH_WASM_MEMORIES=1 the compile is the one-memory one: no
+      // mirror or crossing lines, no lend before a return, and a loader that
+      // never asks for the exchange area.
       const plainLl = fs.readFileSync(at("1", "crossings.ll"), "utf8")
       const plainMjs = fs.readFileSync(at("1", "crossings.mjs"), "utf8")
       const crossLl = fs.readFileSync(at("2", "crossings.ll"), "utf8")
       check(
-        "wasm-memories crossings: without NISH_WASM_MEMORIES the IR and the loader carry none of the crossing, and with it each export lends what it returns",
+        "wasm-memories crossings: under NISH_WASM_MEMORIES=1 the IR and the loader carry none of the crossing, and under =2 each export lends what it returns",
         !/^; nish\.(cross|mirror) /m.test(plainLl) &&
           !plainLl.includes("nish_lend_result") &&
           !plainMjs.includes("nish_exchange") &&
@@ -65886,7 +65996,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
           '["refused","refused","refused"]',
         JSON.stringify(two?.forged)
       )
-      // A module compiled under the flag is refused by a link without it: its
+      // A module compiled for two memories is refused by a one-memory link: its
       // exports would lend into a memory the page does not read. The other way
       // round is a warning, so a module with no crossing exports still links.
       const crossLink = (m, other) =>
@@ -65897,9 +66007,9 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         )
       const [markedPlain, plainMarked] = [crossLink("2", "1"), crossLink("1", "2")]
       check(
-        "wasm-memories crossings: a module compiled with NISH_WASM_MEMORIES=2 and linked without it is refused, and one compiled without it and linked with it is warned about",
+        "wasm-memories crossings: a module compiled with NISH_WASM_MEMORIES=2 and linked with =1 is refused, and one compiled with =1 and linked with =2 is warned about",
         markedPlain.status === 2 &&
-          markedPlain.stderr.includes("compile and link it with the same setting") &&
+          markedPlain.stderr.includes("compile it with --memories 1, or link it with --profile wasm-host and the same setting") &&
           plainMarked.status === 0 &&
           plainMarked.stderr.includes("the values its exports return will not cross to the page"),
         `${shown(markedPlain)}\n${shown(plainMarked)}`
@@ -65907,8 +66017,8 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
     }
 
     // A page module compiled with --emit-dts and no target is a page module
-    // too: under the flag its exports lend what they return, or the loader's
-    // copy out would be refused.
+    // too: over two memories its exports lend what they return, or the
+    // loader's copy out would be refused.
     const untargeted = spawnNish(
       [
         path.join(root, "tests", "host-import", "wasm-memories", "crossings.ts"),
@@ -65921,7 +66031,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
     )
     const untargetedLl = untargeted.status === 0 ? fs.readFileSync(at("2", "untargeted.ll"), "utf8") : ""
     check(
-      "wasm-memories crossings: under the flag an --emit-dts compile with no target lends each export's result",
+      "wasm-memories crossings: under NISH_WASM_MEMORIES=2 an --emit-dts compile with no target lends each export's result",
       untargeted.status === 0 &&
         untargetedLl.includes("call void @nish_lend_result(i8* ") &&
         untargetedLl.includes("; nish.memories 2"),
@@ -65933,7 +66043,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
     // call, and out after it, where the page's views read and write them.
     const stored = sides((m) => compile(m, "main"))
     check(
-      "wasm-memories crossings: the module-storage program compiles for wasm32 with --emit-dts with the flag and without it",
+      "wasm-memories crossings: the module-storage program compiles for wasm32 with --emit-dts for one memory and for two",
       stored.every((r) => r.status === 0),
       `${shown(stored[0])}\n${shown(stored[1])}`
     )
@@ -65941,7 +66051,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
       const ll = fs.readFileSync(at("2", "main.ll"), "utf8")
       const plain = fs.readFileSync(at("1", "main.ll"), "utf8")
       check(
-        "wasm-memories crossings: the module-storage program names each exported storage's bytes for the mirror, and only under the flag",
+        "wasm-memories crossings: the module-storage program names each exported storage's bytes for the mirror, and only over two memories",
         ll.includes("; nish.mirror nish_storage_0_bodies.data 128") &&
           ll.includes("; nish.mirror nish_storage_0_input.data 16") &&
           ll.includes("; nish.mirror nish_storage_0_scale.data 16") &&
@@ -65993,12 +66103,12 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   } else {
     const dir = path.join(buildDir, "wasm-hosted")
     fs.rmSync(dir, { recursive: true, force: true })
-    // The flag is read when the program compiles: each memory count compiles
+    // The count is read when the program compiles: each memory count compiles
     // into its own directory, with NISH_WASM_MEMORIES set for the link too.
+    // Two is the default, so the one-memory side names its count as well.
     const sideEnv = (m) => {
       const env = { ...process.env }
-      delete env.NISH_WASM_MEMORIES
-      return m === "2" ? { ...env, NISH_WASM_MEMORIES: "2" } : env
+      return { ...env, NISH_WASM_MEMORIES: m }
     }
     const at = (m, name) => path.join(dir, m, name)
     const source = path.join(root, "tests", "host-import", "wasm-memories", "hosted")
@@ -66027,7 +66137,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
       )
     })
     check(
-      "wasm-memories hosted: a program with host imports compiles for wasm32 with --host with the flag and without it",
+      "wasm-memories hosted: a program with host imports compiles for wasm32 with --host for one memory and for two",
       compiled.every((r) => r.status === 0),
       `${shown(compiled[0])}\n${shown(compiled[1])}`
     )
@@ -66044,7 +66154,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
       const crossIr = ir("2")
       const plainIr = ir("1")
       check(
-        "wasm-memories hosted: each host import has a crossing wrapper the link sends its calls through, and only under the flag",
+        "wasm-memories hosted: each host import has a crossing wrapper the link sends its calls through, and only over two memories",
         ["say", "quiet", "measure", "doubleI32", "sumF64", "addInto"].every(
           (name) =>
             crossIr.includes(`; nish.cross ${name}\n`) &&
@@ -66136,8 +66246,9 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
 }
 
 // WP59 S3: `--memories 1|2` spells NISH_WASM_MEMORIES as a flag, on `nish` and
-// on scripts/build.sh, and wins over the variable. 1 is the one-memory module
-// Safari runs, byte for byte what a compile with neither writes.
+// on scripts/build.sh, and wins over the variable. 2 is the default for a
+// wasm32 page module; 1 is the one-memory module Safari runs, byte for byte
+// what NISH_WASM_MEMORIES=1 writes.
 if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))) {
   const why = wasmHostTools()
   if (why !== null) {
@@ -66213,21 +66324,24 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
       compileAs("plain", [], null),
       compileAs("one", ["--memories", "1"], "2"),
       compileAs("two", ["--memories", "2"], null),
+      compileAs("envone", [], "1"),
     ]
     check(
-      "wasm-memories flag: tests/module-storage/main.ts compiles with no --memories, with --memories 1 and with --memories 2",
+      "wasm-memories flag: tests/module-storage/main.ts compiles with no --memories, with --memories 1, with --memories 2 and under NISH_WASM_MEMORIES=1",
       runs.every((r) => r.status === 0),
       runs.map(shown).join("\n")
     )
     if (runs.every((r) => r.status === 0)) {
       const read = (name) => fs.readFileSync(path.join(dir, name), "utf8")
       check(
-        "wasm-memories flag: --memories 2 marks the IR and names the mirror without NISH_WASM_MEMORIES, and --memories 1 under NISH_WASM_MEMORIES=2 writes the IR and loader a compile with neither writes",
+        "wasm-memories flag: --memories 2 marks the IR and names the mirror, a compile with neither writes the IR and loader --memories 2 writes, and --memories 1 under NISH_WASM_MEMORIES=2 writes those NISH_WASM_MEMORIES=1 writes",
         read("two.ll").includes("; nish.memories 2") &&
           read("two.ll").includes("; nish.mirror nish_storage_0_bodies.data 128") &&
-          read("one.ll") === read("plain.ll").split("plain").join("one") &&
+          read("plain.ll") === read("two.ll").split("two").join("plain") &&
+          read("plain.mjs") === read("two.mjs").split("two").join("plain") &&
+          read("one.ll") === read("envone.ll").split("envone").join("one") &&
           !read("one.ll").includes("; nish.memories 2") &&
-          read("one.mjs") === read("plain.mjs").split("plain").join("one"),
+          read("one.mjs") === read("envone.mjs").split("envone").join("one"),
         read("two.ll")
           .split("\n")
           .filter((l) => l.startsWith("; nish."))
@@ -66243,7 +66357,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         two.status === 0 &&
           memoriesOf(path.join(dir, "two.wasm")) === 2 &&
           refused.status === 2 &&
-          refused.stderr.includes("compile and link it with the same setting") &&
+          refused.stderr.includes("compile it with --memories 1, or link it with --profile wasm-host and the same setting") &&
           wrongProfile.status === 2 &&
           wrongProfile.stderr.includes("--memories 2 links only --profile wasm-host"),
         [two, refused, wrongProfile].map(shown).join("\n")

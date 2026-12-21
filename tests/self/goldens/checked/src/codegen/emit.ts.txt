@@ -3867,6 +3867,7 @@ import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
 import PAGE_GFX_IMPORT_MODULE from "../features/module-storage/page" -> const PAGE_GFX_IMPORT_MODULE
 import buildsPageModule from "../checker/visibility" -> function @buildsPageModule
+import isFreestandingWasmBuild from "../checker/visibility" -> function @isFreestandingWasmBuild
 import isWasmBuild from "../checker/visibility" -> function @isWasmBuild
 struct LoopTarget (class) size=48 align=8 exported
   field breakBlock: IRBlock index=0 offset=0
@@ -4040,10 +4041,11 @@ function captureParamName(k: i32): string -> @captureParamName
 function crossesMemories(opts: Options): boolean -> @crossesMemories [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
-  calls: nish_arena_mark nish_arena_release nish_getenv nish_str_eq
-  pointer opts: size=264 writesThrough=false captured=false
+  calls: isFreestandingWasmBuild nish_arena_mark nish_arena_release nish_getenv nish_str_eq
+  pointer opts: size=264 writesThrough=false captured=false passedTo=isFreestandingWasmBuild#0
   stackSites=0 stackLocals=0
   local +0:9 flag: string | null (const)
+  callee +4:10 isFreestandingWasmBuild -> @isFreestandingWasmBuild
 function lentElemSize(table: TypeTable, t: i32): i32 -> @lentElemSize
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t

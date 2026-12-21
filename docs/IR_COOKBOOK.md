@@ -16882,7 +16882,25 @@ target triple = "wasm32-unknown-unknown"
 @nish_storage_0_DATA = internal global %struct.nish_array { i64 64, i64 64, i8* bitcast ([64 x float]* @nish_storage_0_DATA.data to i8*) }, align 8
 @.str.0 = private unnamed_addr constant { i64, [85 x i8] } { i64 84, [85 x i8] c"`scale`: argument 2 (at) plus argument 3 (n) reaches past the end of argument 1 (xs)\00" }, align 8
 
+declare i32 @nish_import_begin()
+declare i32 @nish_import_text(i8*, i32)
+declare void @nish_import_lend(i8*, i32, i32, i32)
+declare void @nish_import_place()
+declare i32 @nish_import_block(i32)
+declare void @nish_import_end(i32)
 declare void @scale(i8*, i32, i32) #1
+declare void @__real_scale(i8*, i32, i32)
+define weak hidden void @__wrap_scale(i8* %p0, i32 %p1, i32 %p2) {
+entry:
+  %mark = call i32 @nish_import_begin()
+  call void @nish_import_lend(i8* %p0, i32 %p1, i32 %p2, i32 4)
+  call void @nish_import_place()
+  %b0 = call i32 @nish_import_block(i32 0)
+  %w0 = inttoptr i32 %b0 to i8*
+  call void @__real_scale(i8* %w0, i32 0, i32 %p2)
+  call void @nish_import_end(i32 %mark)
+  ret void
+}
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 declare void @nish_panic_index(i64 noundef, i64 noundef) #2
 
@@ -32912,6 +32930,7 @@ const native = (): boolean => mulHighIsNative()
 ```llvm
 target datalayout = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20"
 target triple = "wasm32-unknown-unknown"
+
 
 define internal noundef i64 @high(i64 noundef %a, i64 noundef %b) #0 {
 entry:

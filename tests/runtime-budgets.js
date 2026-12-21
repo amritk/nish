@@ -1880,6 +1880,21 @@ export const WASM_HOST_SIZE_BUDGETS = [
 ]
 
 /**
+ * The raw bytes a WASM_HOST_SIZE_BUDGETS row's `.wasm` may grow under the two-memory
+ * default (WP59 S3, docs/wp59-wasm-arena-memory.md §5.7) over its one-memory
+ * (`--memories 1`) build, which the rows' own ceilings hold. The cost is fixed, not
+ * per program: the runtime's crossing entry points (nish_page_copy_in/out,
+ * nish_page_fill, nish_page_grow, nish_memory_bytes, the exchange allocator,
+ * nish_alloc_array_from, nish_export_out, nish_string_out, nish_mirror_in/out), about
+ * 1.1 KB of code, their export names and types, and memory 1's own declaration.
+ * Measured at this commit's two-memory link, raw `.wasm` bytes over the
+ * `--memories 1` build: add +2395, arrays +1841, results +2386, label +1825,
+ * wasm-arena client +2551. WP59's +1 KiB budget for this is an open overrun
+ * (docs/wp59-wasm-arena-memory.md §5.7): the crossing code is the cost.
+ */
+export const WASM_TWO_MEMORY_OVERHEAD = 2600
+
+/**
  * What a program that uses no stage-2 or stage-3 feature gets is what it got before
  * them (WP50 stage 3, docs/wp50-wasm-host.md §6): the sha-256 of the `--emit-dts`
  * `.d.ts` and loader, and of the `.wasm` linked by `--profile wasm` and by

@@ -332,8 +332,9 @@ export class Options {
   panicSites: boolean
   /**
    * WP59 S3: `--memories 1|2`, the wasm memories a page module links with;
-   * 0 when unset, which leaves it to `crossesMemories` (two for a program
-   * written for `--profile wasm-host`). 1 is the Safari fallback.
+   * 0 when unset, which leaves it to `crossesMemories` (two for a
+   * freestanding wasm compile without `--threads`, as `--profile wasm-host`
+   * links by default). 1 is the Safari fallback.
    */
   memories: i32
   /**

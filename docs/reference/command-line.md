@@ -88,7 +88,7 @@ a page module whose functions wasm imports
 
 <scalar-field name="--memories" type="1|2">
 
-wasm memories; 1 is the Safari fallback
+wasm32 memories (default 2); 1 is the Safari fallback
 
 </scalar-field>
 
