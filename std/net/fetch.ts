@@ -2001,8 +2001,7 @@ class HttpClientInflater {
     // A body's first bytes are the buffer's: nothing has been taken from it.
     const cmf: i32 = toI32(input[0])
     const flg: i32 = toI32(input[1])
-    this.zlib =
-      this.inEnd >= 2 && (cmf & 15) === 8 && cmf >> 4 <= 7 && (cmf * 256 + flg) % 31 === 0
+    this.zlib = this.inEnd >= 2 && (cmf & 15) === 8 && cmf >> 4 <= 7 && (cmf * 256 + flg) % 31 === 0
     if (!this.zlib) {
       return 0
     }
@@ -2016,17 +2015,18 @@ class HttpClientInflater {
 
   /** Decodes more of the stream: `INFLATE_DONE` at its end, 0 when it can go no further, or a negative code. */
   private stream(): i32 {
-    if (this.writePos > 32768) {
+    let from: i32 = this.writePos
+    if (from > 32768) {
       // Everything decoded has been read, so only the window is kept.
-      const shift: i32 = toI32(toI64(this.writePos) - 32768)
+      const shift: i32 = toI32(toI64(from) - 32768)
       if (!tryCopyBytes(this.output, HTTP_CLIENT_ZERO, this.output, shift, toI32(32768))) {
         return DEFLATE_ERR_WINDOW
       }
       this.readPos = 32768
       this.writePos = 32768
+      from = 32768
     }
     const inf: Inflater = this.inflater
-    const from: i32 = this.writePos
     const code: i32 = inf.inflate(
       this.input,
       this.inStart,
@@ -2089,13 +2089,13 @@ class HttpClientDecoder {
 
   /** How many bytes `feed` takes now; positive whenever `read` asked for input. */
   room(): i32 {
-    const gzip: GzipReader | null = this.gzip
-    const deflate: HttpClientInflater | null = this.deflate
-    if (this.fed && this.coding === HTTP_CODING_GZIP && gzip !== null) {
-      return gzip.inputRoom()
+    if (this.fed && this.coding === HTTP_CODING_GZIP) {
+      const gzip: GzipReader | null = this.gzip
+      return gzip === null ? HTTP_CLIENT_DRAIN_CHUNK : gzip.inputRoom()
     }
-    if (this.fed && this.coding === HTTP_CODING_DEFLATE && deflate !== null) {
-      return deflate.room()
+    if (this.fed && this.coding === HTTP_CODING_DEFLATE) {
+      const deflate: HttpClientInflater | null = this.deflate
+      return deflate === null ? HTTP_CLIENT_DRAIN_CHUNK : deflate.room()
     }
     return HTTP_CLIENT_DRAIN_CHUNK
   }
@@ -2127,10 +2127,10 @@ class HttpClientDecoder {
   endInput(): void {
     this.ended = true
     const gzip: GzipReader | null = this.gzip
-    const deflate: HttpClientInflater | null = this.deflate
     if (gzip !== null) {
       gzip.endInput()
     }
+    const deflate: HttpClientInflater | null = this.deflate
     if (deflate !== null) {
       deflate.endInput()
     }
@@ -2141,13 +2141,13 @@ class HttpClientDecoder {
     if (!this.fed) {
       return this.ended ? GZIP_END : GZIP_NEED_INPUT
     }
-    const gzip: GzipReader | null = this.gzip
-    const deflate: HttpClientInflater | null = this.deflate
-    if (this.coding === HTTP_CODING_GZIP && gzip !== null) {
-      return gzip.read(out, at, max)
+    if (this.coding === HTTP_CODING_GZIP) {
+      const gzip: GzipReader | null = this.gzip
+      return gzip === null ? HTTP_CLIENT_ERR_CODING : gzip.read(out, at, max)
     }
-    if (this.coding === HTTP_CODING_DEFLATE && deflate !== null) {
-      return deflate.read(out, at, max)
+    if (this.coding === HTTP_CODING_DEFLATE) {
+      const deflate: HttpClientInflater | null = this.deflate
+      return deflate === null ? HTTP_CLIENT_ERR_CODING : deflate.read(out, at, max)
     }
     return HTTP_CLIENT_ERR_CODING
   }
@@ -4029,7 +4029,9 @@ const httpClientBodyAsync = async (
     }
     if (event === HTTP1_BODY && decoder !== null) {
       const parser: Http1ResponseParser = conn.parser
-      if (!httpClientDecodeSpan(decoder, parser.body, parser.bodyOff, parser.bodyLen, buf, chunk, conn.fault)) {
+      if (
+        !httpClientDecodeSpan(decoder, parser.body, parser.bodyOff, parser.bodyLen, buf, chunk, conn.fault)
+      ) {
         return -1
       }
     } else if (event === HTTP1_BODY) {
