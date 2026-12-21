@@ -1,0 +1,1 @@
+schema: refused/ref-not-string.json: #/properties/s/$ref: `$ref` is not a string

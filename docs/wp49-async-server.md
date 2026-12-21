@@ -241,7 +241,7 @@ server makes no `malloc` per request.
 
 A value a task stores where it outlives the task, such as module state or a
 cache, must not point into the task's region. The region rules of
-`nish:region` (NL2609 through NL2618, `src/region-rules.ts`) refuse that for
+`nish:region` (NL2609 through NL2618, `src/features/region/rules.ts`) refuse that for
 `region(...)` blocks, and a task is a region block whose extent ends at the
 task's end: the same walk judges a spawned function's body against the
 objects it was handed ([Stage 5, part 3](#stage-5-part-3-a-task-reaches-what-its-spawner-owns)).
@@ -763,7 +763,7 @@ page for anything a user sees.
 | 3 | TFB `db`, `query`, `update`, `cached-query` and `fortune` on stage 2 (WP39 E7, E8); prefork pinning and connection steering (§6 item 2) | 2 | yes |
 | 4 | The language: `async`, `await`, `Promise<T>` as a return type, `spawn`, `awaitAll`, the no-recursion rule, the frame lowering of §3, the emitted TypeScript, and the declared differences | WP46 stages 1–2 | yes |
 | 5 | The executor (`runtime-async.c`, `nish:async`), `serve`, async `fetch`, the async Postgres pool, cancellation | 4 | yes: the executor (part 1, #1283), async `fetch` (part 2, #1293), a task reaching its spawner's objects (part 3, #1307), `serve` (part 4, #1322), the async Postgres pool (part 5, #1321), `fetch` over TLS (part 6, #1314), cancellation (part 7) and a serve handler reaching its spawner's state (part 8, #1343) |
-| 6 | The TFB entry rewritten in the `async` style, held to §6's gate against stage 3's | 3, 5 | measured, gate not met: the entries are written (#1354 and before), `run.sh` measures the gate (#1367), and after the `serve` and pool fixes (#1378, #1379), the profile-led ones (#1421, #1419, #1459), task recycling (#1493) and the cached response head (#1457) the async entry is still outside the band on `plaintext` 256/1024/4096 and `json` 512, with `json` 128 and `db` 64 now inside (§6, re-measured 2026-11-13 on `5c0cd6b2`); after the hand-off build (#1601) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/128/256 outside and `json` 512 not judgeable, and the recorded `/queries` at 64 connections worse than before by more than its band (§6, re-measured 2026-11-14 on `e9730272`, about 2,040 and 2,430 more instructions a request than the explicit entry); after the resume build (#1621) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/256 outside, `json` 32 and 512 not judgeable, and the async entry's peak RSS at `plaintext` 16,384 connections down from 32.4 to 26.9 MiB (§6, re-measured 2026-11-14 on `798636cb`, about 2,054 and 2,425 more instructions a request than the explicit entry, in the second task, the router and the request copy); after the in-place request read (design B, #2104) 7 of the 11 judged cells are inside, `plaintext` 1024/4096 and `json` 16 outside and `json` 512 not judgeable (§6, re-measured 2026-11-21 on `cf52d581`, about 1,807 and 2,148 more instructions a request than the explicit entry, down from 2,121 and 2,437 before it in the same container); after the in-place start and the router's block scan (#1637), `json` 16 is inside and `plaintext` 1024/4096 outside, at −11.6% and −20.3% against the explicit entry from −16.0% and −23.1% before, with `/db` 64 and `/fortunes` 64 moved worse by more than their bands (BENCHMARKS.md, "TechEmpower: the gate after the in-place start and the router's block scan", re-measured 2026-12-17 against `e0a77ddde`); measured, gate not met |
+| 6 | The TFB entry rewritten in the `async` style, held to §6's gate against stage 3's | 3, 5 | measured, gate not met: the entries are written (#1354 and before), `run.sh` measures the gate (#1367), and after the `serve` and pool fixes (#1378, #1379), the profile-led ones (#1421, #1419, #1459), task recycling (#1493) and the cached response head (#1457) the async entry is still outside the band on `plaintext` 256/1024/4096 and `json` 512, with `json` 128 and `db` 64 now inside (§6, re-measured 2026-11-13 on `5c0cd6b2`); after the hand-off build (#1601) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/128/256 outside and `json` 512 not judgeable, and the recorded `/queries` at 64 connections worse than before by more than its band (§6, re-measured 2026-11-14 on `e9730272`, about 2,040 and 2,430 more instructions a request than the explicit entry); after the resume build (#1621) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/256 outside, `json` 32 and 512 not judgeable, and the async entry's peak RSS at `plaintext` 16,384 connections down from 32.4 to 26.9 MiB (§6, re-measured 2026-11-14 on `798636cb`, about 2,054 and 2,425 more instructions a request than the explicit entry, in the second task, the router and the request copy); after the in-place request read (design B, #2104) 7 of the 11 judged cells are inside, `plaintext` 1024/4096 and `json` 16 outside and `json` 512 not judgeable (§6, re-measured 2026-11-21 on `cf52d581`, about 1,807 and 2,148 more instructions a request than the explicit entry, down from 2,121 and 2,437 before it in the same container); after the in-place start and the router's block scan (#1637), `json` 16 is inside and `plaintext` 1024/4096 outside, at −11.6% and −20.3% against the explicit entry from −16.0% and −23.1% before, with `/db` 64 and `/fortunes` 64 moved worse by more than their bands (BENCHMARKS.md, "TechEmpower: the gate after the in-place start and the router's block scan", re-measured 2026-12-17 against `e0a77ddde`); after serve's depth-first bursts, in-place answers and batched sends, `plaintext` 1024/4096 are inside, `json` 16 outside in the full run (−6.1% against a 2.5% band) and inside in a `--only json` rerun (+2.0% against 2.7%), the async entry's peak RSS down from 40.1 to 10.2 MiB on `plaintext` and from 36.9 to 7.1 MiB on `json`, and `/json` 64 and 512, `/db` 256, `/queries` 16 and 64 and `/fortunes` 16 moved worse by more than their bands (BENCHMARKS.md, "TechEmpower: the gate after serve's depth-first bursts and batched sends", re-measured 2026-12-19 against `3ed94224e`); in that section's interleaved `tfb-ab.sh` run (5 rounds, an A-vs-A band a cell) all three judged cells are inside, `plaintext` 1024 at +15.8% against 9.6%, 4096 at +3.2% against 2.9% and `json` 16 at −0.8% against 2.6%, and the six cells that moved worse are inside their bands when the async entry is run against its own build from `main`; #3292's sixth criterion is met at every cell counted per request the server handled (5,676 to 5,704 Ir on `plaintext` 256 to 4096 against 6,282, 8,317 on `json` 16 against 9,348); the 6,511 first quoted for `plaintext` 4096 divided by the responses `wrk` counted, which leaves out up to 65,536 pipelined requests the server had handled when `wrk` stopped; of the frames left between the two entries, `Router.match`'s cut was tried (a `nish:simd` compare in `routerSameBytes`, not exercised by this app's routes, whose 15-byte path table leaves no 16 bytes after a range, so its 1 Ir a request is noise; not kept) and the task each request runs as is the `async` handler's API, which #1637 keeps; judged cells inside, criterion 6 met |
 
 `src/` may use none of this until a release ships it (CLAUDE.md, the rolling
 freeze), and the compiler has no reason to.
@@ -821,7 +821,7 @@ Decisions taken in part 1:
 
 ## Stage 4, part 2: the lowering
 
-Part 2 compiles what part 1 checks, as §3 lays it out (`src/emit-async.ts`).
+Part 2 compiles what part 1 checks, as §3 lays it out (`src/features/async/emit.ts`).
 NL2653 is retired; NL2652 (wasm) stays. A program with no `async` function
 writes the same IR as before, byte for byte, over every positive case.
 
@@ -912,16 +912,21 @@ The three debts stage 4 left are paid:
   the arena.
   An `awaitAll` call gets one too (the `awaitall-regions` stage, HF-13): it
   ran in its caller's arena before, so the first call to finish and release
-  freed what a sibling still held. Its region is made before its first
-  resume, entered around every resume, and handed to the caller's arena when
+  freed what a sibling still held. Its region is made when it first waits
+  (`nish_region_lane`, which moves into it what the call bumped in the
+  caller's arena until then), entered around every later resume, and handed
+  to the caller's arena when
   the call finishes (`nish_region_adopt`, which frees the empty chunk a
   release at return leaves), so its answer stays readable and its
   temporaries are freed (`tests/link/async_await_all_lanes`,
   `async_await_all_lanes_large`, `tests/link/async_await_all_retain`). A
-  call that finishes at once still pays for the region, about 179
-  instructions or 25 to 29 ns (ASYNC-16, open), and a loop that takes no
-  release keeps about 1.3 KB per joined call beyond its answer, the unused
-  end of the region's first chunk (ASYNC-17, open).
+  call that finishes at once takes no region, a 16-byte block in the
+  caller's arena instead (ASYNC-16, fixed in S7: 20.66 ms to 4.56 ms over a
+  million rounds of two such calls), and a loop that takes no release keeps
+  beyond its answer only that block, since a region's first chunk is
+  exactly its first allocation (ASYNC-17, fixed), and the tail of a chunk a
+  call doubled into (ASYNC-25, decided: a free list for those tails was
+  measured in S7 and took none).
 - **(b) Spawn arguments outlive the spawner.** A `string` argument is copied
   into the task's region before the task first runs (`nish_async_copy_str`);
   numbers, booleans and enums are copied by value; any other type is refused,
@@ -936,7 +941,7 @@ The three debts stage 4 left are paid:
 spawn, wait and async `main` declares its runtime call, so a program with
 `async` gets `runtime-async.c` compiled and linked beside `runtime.c`, and any
 other program links none of it. `--runtime-objects` builds it into the runtime
-cache with the rest (`src/run-cache.ts`), and `--runtime-from` links its
+cache with the rest (`src/driver/run-cache.ts`), and `--runtime-from` links its
 object only when wanted. Measured on this change: a non-async program's IR is
 byte-identical to its IR before the executor landed (D1 over every positive
 case: 918 the same, the 10 that differ all `async` by design), and `llvm-nm`
@@ -1102,7 +1107,7 @@ capture rule was built**, because it leaves `std/` untouched (no new
 `serve` signature to document, audit and keep beside the old one) and covers
 any spawned task, not only `serve`.
 
-The rule, in `taskFindings` (`src/region-rules.ts`):
+The rule, in `taskFindings` (`src/features/region/rules.ts`):
 
 - At the spawn, each capture of the arrows the task is handed (through every
   level of function argument, `capturesOf`) is a number, `boolean` or enum,
@@ -1117,7 +1122,7 @@ The rule, in `taskFindings` (`src/region-rules.ts`):
   capture is NL2609.
 - A call that may run a handed arrow answers unknown memory, since the arrow
   may answer a capture.
-- `spawnsShared` (`src/attributes.ts`) counts a captured shareable object,
+- `spawnsShared` (`src/analysis/attributes.ts`) counts a captured shareable object,
   so the spawner releases no arena scope over it; an arrow that itself
   spawns makes the task `feedsTasks`, refused as a nested spawn (NL2689).
 - Each arrow is its own instance (WP29), so the facts are per call site: one
@@ -1169,7 +1174,7 @@ parameter is judged by facts that assume the worst for every pointer
 argument, so `serve`'s task may not hand its handler anything it shares: the
 region rules refuse `await handle(new Request(r), ctx)` with "may store
 memory outside the region into it" and "may grow it", whatever the handler's
-body. Lifting that needs facts per function value, in `src/region-rules.ts`.
+body. Lifting that needs facts per function value, in `src/features/region/rules.ts`.
 
 ## Stage 6: a task reads its spawner's request in place (design B)
 
@@ -1191,10 +1196,10 @@ read with no library-only route around them; the construct is the route
   (`tests/link/async_lend_store`); `lend` of a number, `boolean`, enum or
   `string` is NL2693. Outside a task, and under `--emit-ts`, `lend` is the
   identity (LANGUAGE.md, "`lend(x)` reads a spawner's object in place").
-- **The lowering.** `lend` lowers to its argument (`src/emit.ts`), so the
-  task reads the spawner's pointer; `src/region-rules.ts` gives the view its
+- **The lowering.** `lend` lowers to its argument (`src/codegen/emit.ts`), so the
+  task reads the spawner's pointer; `src/features/region/rules.ts` gives the view its
   spawner's origin and judges what may hold it, from the per-callee store
-  and keep facts in `src/attributes.ts`.
+  and keep facts in `src/analysis/attributes.ts`.
 - **The library.** `serveTask` hands its handler
   `new Request(lend(st.reqs[k]))`. The connection lends its parsed request
   head out for the task's life (`ServeConns.lendOut`), keeps a lent head out
@@ -1212,7 +1217,27 @@ read with no library-only route around them; the construct is the route
   289), 7 of the 11 cells the gate then judged are inside, and the gate is
   not met. The 2026-12-17 run judges three cells (`plaintext` 1024 and
   4096, `json` 16) and finds only `json` 16 inside (BENCHMARKS.md, "TechEmpower:
-  the gate after the in-place start and the router's block scan").
+  the gate after the in-place start and the router's block scan"). The
+  2026-12-19 run, after serve's depth-first bursts and batched sends, finds
+  `plaintext` 1024 and 4096 inside and `json` 16 inside in one of its two
+  after runs only. Its interleaved `bench/serve-plain/tfb-ab.sh` run, with an
+  A-vs-A band a cell, puts all three judged cells inside (`json` 16 at −0.8%
+  against a 2.6% band). Counted per request the server handled, the async
+  entry runs 5,676 to 5,704 instructions a request on `plaintext` at 256 to
+  4,096 connections and 8,317 on `json` at 16, so #3292's sixth criterion
+  (6,282 and 9,348) is met at every cell. Divided by the responses `wrk`
+  counted instead, `plaintext` 4,096 reads 6,511, because `wrk` stops with
+  up to 65,536 pipelined requests sent that the server has largely handled.
+  The gap to the explicit entry is the task each request runs as and
+  `Router.match`: the one cut tried in `Router.match` (a `nish:simd` compare
+  in `routerSameBytes`) is not exercised by this app's routes (their static
+  path table is 15 bytes, so no range has 16 bytes after it), so its 1
+  instruction a request is noise, and it is not kept; the
+  task is the `async` handler's API, which #1637 keeps. The 1,024 cell's
+  margin comes from the explicit entry's spread between rounds, not from the
+  async entry doing less work. The
+  peak RSS fell by about 30 MiB (BENCHMARKS.md, "TechEmpower: the gate after
+  serve's depth-first bursts and batched sends").
 
 ## Not in this work package
 

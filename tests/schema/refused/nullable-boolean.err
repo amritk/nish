@@ -1,0 +1,1 @@
+schema: refused/nullable-boolean.json: #/properties/a: a nullable `boolean` has no typed-JSON form; a string enum names its three states

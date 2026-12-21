@@ -1,0 +1,1 @@
+schema: ref-default-bad.json: warning: #/$defs/Count/default: a `i64` field cannot hold "x"; it starts at 0

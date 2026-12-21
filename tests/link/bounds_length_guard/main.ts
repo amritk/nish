@@ -1,8 +1,8 @@
 // A bound that is another holder's length, guarded against the sliced one:
 // `p.length <= s.length` records `FACT_AT_MOST(p, s)` between two strings and
-// `provesWithin` (`src/bounds.ts`) reads it, so `s.slice(p.length)` is proven.
+// `provesWithin` (`src/analysis/bounds.ts`) reads it, so `s.slice(p.length)` is proven.
 // That guard is the one the diagnostic for an unproven `slice` suggests
-// (`sliceAdvice` in `src/panics.ts`), in its plain and its negated
+// (`sliceAdvice` in `src/analysis/panics.ts`), in its plain and its negated
 // early-return form, for one bound and for two, between two arrays, and an
 // array's length into a string with no call between the guard and the slice.
 // `--deny-panics` (`args`) refuses the build when the rule is gone.

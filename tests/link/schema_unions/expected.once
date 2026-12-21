@@ -1,0 +1,11 @@
+define internal %union.tagged* @.json.decode.union.union.Cat.Dog(%struct.JsonDecoder* %r, %union.tagged* %v)
+define internal void @.json.encode.union.union.Cat.Dog(%struct.JsonWriter* %r, %union.tagged* %v)
+define internal %union.tagged* @.json.decode.union.union.ZooShapeCircle.ZooShapeSquare(%struct.JsonDecoder* %r, %union.tagged* %v)
+define internal void @.json.encode.union.union.ZooShapeCircle.ZooShapeSquare(%struct.JsonWriter* %r, %union.tagged* %v)
+define internal %union.tagged* @.json.decode.union.union.NodeLeaf.NodeBranch(%struct.JsonDecoder* %r, %union.tagged* %v)
+define internal void @.json.encode.union.union.NodeLeaf.NodeBranch(%struct.JsonWriter* %r, %union.tagged* %v)
+@.json.decode.Zoo :: call %union.tagged* @.json.decode.union.union.ZooShapeCircle.ZooShapeSquare(%struct.JsonDecoder* %r, %union.tagged* %
+@.json.decode.Zoo :: call %union.tagged* @.json.decode.union.union.NodeLeaf.NodeBranch(%struct.JsonDecoder* %r, %union.tagged* %
+@.json.encode.Zoo :: call void @.json.encode.union.union.ZooShapeCircle.ZooShapeSquare(%struct.JsonWriter* %r, %union.tagged* %
+@.json.encode.Zoo :: call void @.json.encode.union.union.NodeLeaf.NodeBranch(%struct.JsonWriter* %r, %union.tagged* %
+@.json.encode.array.union.NodeLeaf.NodeBranch :: call void @.json.encode.union.union.NodeLeaf.NodeBranch(%struct.JsonWriter* %r, %union.tagged* %

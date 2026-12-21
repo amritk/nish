@@ -4,6 +4,7 @@
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"bad \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #3
 declare noundef i64 @nish_arena_mark() #3
@@ -72,19 +73,20 @@ define internal noundef i32 @take(%struct.nish_result.i32.str* noundef nonnull a
 entry:
   %0 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 0
   %1 = load i1, i1* %0, align 1
-  br i1 %1, label %cond.true, label %cond.false
+  %2 = call i1 @llvm.expect.i1(i1 %1, i1 true)
+  br i1 %2, label %cond.true, label %cond.false
 
 cond.true:
-  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 1
-  %3 = load i32, i32* %2, align 4
+  %3 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 1
+  %4 = load i32, i32* %3, align 4
   br label %cond.end
 
 cond.false:
   br label %cond.end
 
 cond.end:
-  %4 = phi i32 [ %3, %cond.true ], [ -1, %cond.false ]
-  ret i32 %4
+  %5 = phi i32 [ %4, %cond.true ], [ -1, %cond.false ]
+  ret i32 %5
 }
 
 define noundef i32 @nish_main() #0 {

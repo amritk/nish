@@ -205,7 +205,7 @@
 #                            input X.ll is <dir>/X.o, linked as it stands when
 #                            the file is there and compiled into it when it is
 #                            not, so the caller keeps every object it compiled
-#                            (`nish run`'s module cache, src/build-cache.ts).
+#                            (`nish run`'s module cache, src/driver/build-cache.ts).
 #                            The inputs' file names must differ.
 #   --link-lib <name>        debug, speed and size only: link the C library
 #                            <name> (-l<name>, after the inputs and before -lm);
@@ -376,6 +376,14 @@ if [ -n "$memory_mib" ]; then
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
 fi
+# NISH_WASM_MEMORIES (WP59 S1) is read under --profile wasm-host alone, below;
+# every profile checks it here, so a 2 under another profile, which would link
+# one memory under a flag that asked for two, is refused instead.
+case "${NISH_WASM_MEMORIES:-1}" in
+  1) ;;
+  2) [ "$profile" = wasm-host ] || { echo "error: NISH_WASM_MEMORIES=2 links only --profile wasm-host, not '$profile'" >&2; exit 2; } ;;
+  *) echo "error: NISH_WASM_MEMORIES must be 1 or 2, not '$NISH_WASM_MEMORIES'" >&2; exit 2 ;;
+esac
 # wasm-ld exports a wasm module's linear memory as `memory`, so under the wasm
 # profile's `--export-all` a function of that name makes a module Node refuses
 # to compile ("Duplicate export name 'memory'", #643). The wasi module exports
@@ -458,7 +466,7 @@ halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-h
 # Windows (WP79 S2) links the halves its runtime has. The io_uring,
 # terminal, sandbox and shared-memory halves are POSIX through and through,
 # and the compiler refuses every builtin that reaches them on that triple
-# (src/capabilities.ts), so no Windows module calls into one. The terminal
+# (src/capabilities/capabilities.ts), so no Windows module calls into one. The terminal
 # builtins' console form (S3) is in runtime-os.c; the network half has a
 # Winsock branch (S4).
 if [ "$windows" = 1 ]; then
@@ -485,7 +493,7 @@ done
 # stay as they were. The test reads `declare` lines, and only before the first
 # `"` on one, rather than any `@sqlite3_` in the file, because a string
 # constant or a quoted name may hold one. It is one rule with `callsSqlite` in
-# src/run-cache.ts, which decides whether a link asks the runtime cache for
+# src/driver/run-cache.ts, which decides whether a link asks the runtime cache for
 # SQLite's objects; change both or neither. A caller
 # that names a runtime/sqlite/*.c input itself is left alone, as `halves`
 # leaves a runtime half: naming one object twice is a duplicate-symbol error.
@@ -544,7 +552,7 @@ fi
 # that declares one of its `nishgfx_*` functions gets runtime/gfx/'s units
 # compiled and linked against SDL3 and wgpu-native (`gfx_objects`). Any other
 # program compiles and links none of it, so its link line and binary stay as
-# they were. It is one rule with `callsGfx` in src/run-cache.ts, which keys a
+# they were. It is one rule with `callsGfx` in src/driver/run-cache.ts, which keys a
 # run's binary on runtime/gfx/ and the libraries; change both or neither. The
 # libraries are not in the tree: they are read from $NISH_GFX_PREFIX/{include,lib},
 # or from build/gfx/<platform>/, where scripts/fetch-gfx.sh puts them.
@@ -1216,7 +1224,7 @@ case "$profile" in
     # AES kernels behind `nish_aes_hw`, std/crypto/sha256.ts's block function behind
     # `nish_sha256_hw`, std/crypto/chacha20poly1305.ts's keystream loop behind
     # `nish_chacha20_hw` and std/compress/checksum.ts's CRC-32 and Adler-32
-    # kernels behind `nish_crc32_hw` and `nish_adler32_hw` (src/kernels.ts). runtime-aes.c's, runtime-sha256.c's,
+    # kernels behind `nish_crc32_hw` and `nish_adler32_hw` (src/features/simd/kernels.ts). runtime-aes.c's, runtime-sha256.c's,
     # runtime-chacha20.c's and runtime-checksum.c's wasm32 builds answer 0 there,
     # so the Nish code runs, and
     # each is added only for such IR: every other module links the bytes it always did.
@@ -1240,7 +1248,7 @@ case "$profile" in
       fi
     done
     # IR of either kind that imports std/json or calls nish/bytes's byte-class runs
-    # calls runtime-bytes.c's kernels (src/kernels.ts), which compile freestanding:
+    # calls runtime-bytes.c's kernels (src/features/simd/kernels.ts), which compile freestanding:
     # the scalar path, or the 128-bit one under -msimd128. It is added the same way,
     # only for such IR and only when the caller has not named it.
     bytes_named=0
@@ -1352,6 +1360,45 @@ case "$profile" in
         *.ll) if grep -qE '@nish_(parallel_range|scope_|cross_)' "$i"; then par_wanted=1; fi ;;
       esac
     done
+    # Two memories (WP59 S1, docs/wp59-wasm-arena-memory.md §3): under
+    # NISH_WASM_MEMORIES=2 a wasm-host module keeps its own memory 0 to itself
+    # and exports a second, memory 1, as `memory`, which only runtime-wasm.c's
+    # nish_page_* helpers reach (LLVM loads and stores memory 0 alone). The
+    # helpers are compiled with -mmultimemory and the runtime is linked for
+    # them; the memory itself is added after wasm-ld, which declares one, by
+    # runtime/wasm-memories.mjs. A threaded page's memory is shared and
+    # imported, which the rewrite does not take. Unset, or 1, links what it
+    # always did.
+    wasm_memories="${NISH_WASM_MEMORIES:-1}"
+    if [ "$wasm_memories" = 2 ]; then
+      if [ "$threads" = 1 ]; then
+        echo "error: NISH_WASM_MEMORIES=2 cannot link --threads: a threaded page's memory is shared and imported" >&2
+        exit 2
+      fi
+      round_wanted=1
+    fi
+    # The compile and the link must agree (WP59 S2): a module compiled under
+    # NISH_WASM_MEMORIES=2 marks its IR `; nish.memories 2` (src/codegen/emit.ts), and
+    # its loader and exports copy every value through memory 1. Linked without
+    # the flag, its exports would lend into a memory the page does not read, so
+    # the link refuses. A module compiled without the flag and linked with it
+    # is warned about, not refused: its loader was written for one memory and
+    # reads a returned value's address in memory 1, so the page gets wrong
+    # bytes but still cannot reach memory 0, and a module whose exports return
+    # no array or string links and runs as before.
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll)
+          if grep -q '^; nish\.memories 2$' "$i"; then
+            if [ "$wasm_memories" != 2 ]; then
+              echo "error: $i was compiled with NISH_WASM_MEMORIES=2 but is linked without it: compile and link it with the same setting" >&2
+              exit 2
+            fi
+          elif [ "$wasm_memories" = 2 ] && grep -q '^define ' "$i"; then
+            echo "warning: $i was compiled without NISH_WASM_MEMORIES=2 but is linked with it: the values its exports return will not cross to the page" >&2
+          fi ;;
+      esac
+    done
     if [ "$threads" = 1 ] && [ "$profile" = wasm-host ]; then
       if [ "$host_panics" = 0 ]; then
         echo "error: --threads under --profile wasm-host needs a program whose loader guards panics (module storage or a host module): a worker's panic is raised through it" >&2
@@ -1391,6 +1438,7 @@ case "$profile" in
     if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -msimd128 -DNISH_WASM_THREADS); fi
     if [ "$wasm_threads" = 0 ]; then wasm_compile+=(${wasm_simd[@]+"${wasm_simd[@]}"}); fi
     if [ "$debug" = 1 ]; then wasm_compile+=(-g); fi
+    if [ "$wasm_memories" = 2 ]; then wasm_compile+=(-mmultimemory -DNISH_WASM_MEMORIES=2); fi
     # compiler-rt's `__multi3`, the 128-bit multiply: LLVM calls it on wasm32
     # for an overflow-checked i64 multiply, an i128 one, and a 32x32 high
     # product it folds back into one, and these links carry no compiler-rt
@@ -1496,8 +1544,8 @@ case "$profile" in
       # listed for IR it did not write. wasm-ld exports `memory` itself.
       #
       # A standard library function is not exported: its symbol carries the
-      # package prefix `nish.` (src/packages.ts, `packageSymbolPrefix`), the
-      # loader names only the root package's functions (src/interop-abi.ts,
+      # package prefix `nish.` (src/driver/packages.ts, `packageSymbolPrefix`), the
+      # loader names only the root package's functions (src/interop/abi.ts,
       # `externalFunctions`), and an export is a root `--gc-sections` keeps,
       # so exporting them would ship every function of each std module the
       # program imports. The one root-package symbol spelled that way is a
@@ -1525,6 +1573,56 @@ case "$profile" in
       if [ "$runtime_linked" = 1 ]; then
         for name in nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena; do
           exports+=("-Wl,--export=$name")
+        done
+      fi
+      if [ "$wasm_memories" = 2 ]; then
+        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow \
+                    nish_exchange nish_exchange_reset nish_exchange_high nish_alloc_array_from \
+                    nish_export_out nish_string_out nish_mirror_in nish_mirror_out; do
+          exports+=("-Wl,--export=$name")
+        done
+        # The storage mirror (WP59 S2, docs/wp59-wasm-arena-memory.md §5.3):
+        # each block the compiler marks `; nish.mirror <symbol> <bytes>` is
+        # copied to the same offset of memory 1 at a crossing's edge, and the
+        # runtime walks this table of them. It always has a last, empty row,
+        # so a program with no storage compiles an array of one.
+        make_work
+        mirror_c="$work/mirror.c"
+        mirror_rows=""
+        mirror_count=0
+        {
+          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes; };\n'
+          for i in "${host_inputs[@]}"; do
+            case "$i" in
+              *.ll)
+                while read -r symbol bytes; do
+                  case "$symbol" in *[!A-Za-z0-9_.]*|'') echo "error: storage symbol '$symbol' cannot be mirrored" >&2; exit 2 ;; esac
+                  case "$bytes" in *[!0-9]*|'') echo "error: storage '$symbol' has no size to mirror" >&2; exit 2 ;; esac
+                  if [ "${#bytes}" -gt 10 ] || [ "$bytes" -gt 4294967295 ]; then
+                    echo "error: storage '$symbol' is larger than memory 1 can mirror" >&2
+                    exit 2
+                  fi
+                  printf 'extern unsigned char nish_m%d[] __asm__("%s");\n' "$mirror_count" "$symbol"
+                  mirror_rows="$mirror_rows{nish_m$mirror_count, ${bytes}u}, "
+                  mirror_count=$((mirror_count + 1))
+                done < <(sed -nE 's/^; nish\.mirror ([^ ]+) ([0-9]+)$/\1 \2/p' "$i") ;;
+            esac
+          done
+          printf 'const struct nish_mirror_region nish_mirror_regions[] = { %s{0, 0u} };\n' "$mirror_rows"
+          printf 'const unsigned int nish_mirror_count = %du;\n' "$mirror_count"
+        } > "$mirror_c"
+        host_inputs+=("$mirror_c")
+        # Each host import the compiler marks `; nish.cross <name>` is called
+        # through its `__wrap_<name>`, which copies its strings and windows
+        # through the exchange area (src/codegen/emit.ts, `crossWrapperFor`).
+        for i in "${host_inputs[@]}"; do
+          case "$i" in
+            *.ll)
+              while read -r name; do
+                case "$name" in *[!A-Za-z0-9_]*|'') echo "error: host import '$name' cannot be wrapped" >&2; exit 2 ;; esac
+                exports+=("-Wl,--wrap=$name")
+              done < <(sed -nE 's/^; nish\.cross ([^ ]+)$/\1/p' "$i" | sort -u) ;;
+          esac
         done
       fi
       # A worker of the page's pool (runtime/page-gfx.mjs) sets its own
@@ -1565,11 +1663,27 @@ case "$profile" in
         0|1) ;;
         *) echo "error: NISH_WASM_OPT must be 0 or 1, not '$NISH_WASM_OPT'" >&2; exit 2 ;;
       esac
-      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ]; then
+      # Two memories link as NISH_WASM_OPT=0 does, with no -O flag: a wasm-opt
+      # clang started would see one memory and the helpers' memory 1. The
+      # link exports `__data_end`, the end of the static data, which sizes
+      # memory 1 (under LTO neither the objects nor the map list data
+      # symbols); the rewrite drops that export, and wasm-opt, below, runs on
+      # the rewritten module.
+      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ] || [ "$wasm_memories" = 2 ]; then
         wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
+        data_end=()
+        if [ "$wasm_memories" = 2 ]; then data_end=("-Wl,--export=__data_end"); fi
         "$CC" --target=wasm32-unknown-unknown -nostdlib \
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-          "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+        if [ "$wasm_memories" = 2 ]; then
+          # A --memory build's memory 1 is fixed as memory 0 is: it never
+          # grows, so the page's views of it are never detached.
+          fixed=()
+          if [ -n "$memory_mib" ]; then fixed=(--fixed); fi
+          "${NODE:-node}" "$(cd "$(dirname "$0")/../runtime" && pwd)/wasm-memories.mjs" "$out" "$out" \
+            ${fixed[@]+"${fixed[@]}"}
+        fi
       else
         "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
           ${tls[@]+"${tls[@]}"} \
@@ -1587,6 +1701,7 @@ case "$profile" in
         wasm_opt_flags=("$wasm_opt_level" --enable-bulk-memory)
         if [ "$wasm_threads" = 1 ]; then wasm_opt_flags+=(--enable-threads --enable-simd)
         elif [ "$cpu" = simd128 ]; then wasm_opt_flags+=(--enable-simd); fi
+        if [ "$wasm_memories" = 2 ]; then wasm_opt_flags+=(--enable-multimemory); fi
         if [ "$debug" = 1 ]; then wasm_opt_flags+=(-g); fi
         wasm-opt "${wasm_opt_flags[@]}" --strip-target-features "$out" -o "$out"
         wasm_opt="wasm-opt $wasm_opt_level"

@@ -3,7 +3,7 @@
 // `Reader` holds a `Scanner`, whose constructor allocates its `stack`, keeps
 // `src`, and then calls its own `reset`, which stores `src` again. The marks
 // are read through each constructor and through the method the constructor
-// calls on `this` (`markCovers`, `methodKeeps` in src/attributes.ts), so only
+// calls on `this` (`markCovers`, `methodKeeps` in src/analysis/attributes.ts), so only
 // `reader.scan.src` is the caller's, and `take` writes the scanner's `stack`,
 // its counters and the reader's `failed`, nothing the caller can see. Before,
 // the `reset` call made the scanner hold anything, and this was refused. The

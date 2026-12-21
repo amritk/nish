@@ -1,0 +1,1 @@
+schema: refused/tag-duplicate.json: #/properties/a/oneOf/1: two branches carry the tag `b`

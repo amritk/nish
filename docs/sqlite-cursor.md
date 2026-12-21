@@ -30,6 +30,7 @@ db.beginRead(): Result<void, i32>     // BEGIN, then start the main database's r
 db.endRead(): Result<void, i32>       // close every cursor on the connection, then COMMIT
 db.openCursor(name: string, columns: string): Result<Cursor, SqliteError>
 db.reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError>
+db.reopenCursorCode(cur: Cursor, name: string, columns: string): Result<void, i32>  // the bare code; allocates nothing
 //   db.openCursor("posts", "id,user_id,body,created_at")
 //   db.openCursor("posts_created_at_id_idx", "created_at DESC,id DESC,rowid")
 
@@ -200,7 +201,12 @@ class RowRecord {                     // a record `record` copied, decoded
   (one already ended with its read is fine). Nish has no garbage collector, so
   a server that opens its cursors in every read transaction keeps one object
   for each this way, where a new `Cursor` a transaction would stay allocated.
-  A refused open leaves `cur` closed, and its calls answer `MISUSE`.
+  A success leaves its 16-byte `Ok()` in the caller's arena, since a `Result`
+  whose error is a class is an arena object; `reopenCursorCode` answers the
+  bare code instead and allocates nothing, so the arena does not grow however
+  many reads reopen (`tests/link/std_sqlite_cursor_record`, "and the arena
+  does not grow"). A refused open allocates `reopenCursor`'s `SqliteError` and
+  leaves `cur` closed, and its calls answer `MISUSE`.
 - A cursor call on a closed, stale or invalidated cursor answers `MISUSE`
   (`Err(SQLITE_MISUSE)`, or 0 from `rowid` and `columnI64`). So does `next` or
   `previous` when the cursor has no current row, and a column read then.
@@ -407,8 +413,10 @@ memory high-water mark does not move. Another
 of integer seeks and range counts leaves SQLite's memory in use and its
 high-water mark where the first pass left them. `selectRow` allocates the `Cursor`'s
 byte buffer, 11 bytes a column: the list's indices, 2 bytes each, then a
-9-byte slot each for `readRow`'s answers. It allocates once per
-`selectRow`; `readRow` then copies text and blob bytes into the caller's
+9-byte slot each for `readRow`'s answers. It empties and refills that
+buffer, which keeps its storage, so it allocates only for a list longer than
+any chosen before, and a loop that reopens the cursor (which forgets the
+choice) and chooses the same columns again allocates nothing; `readRow` then copies text and blob bytes into the caller's
 `text` and allocates nothing. A test walks 2,000 rows, one in four
 on overflow pages, with `readRow` twice after a first pass and checks the
 same high-water mark, which counts SQLite's allocator only, not the Nish
@@ -1252,7 +1260,7 @@ over the loop's change alone, against a run-to-run spread of about 80.
 
 `runtime/sqlite/nish-sqlite.c` starts with `#include "sqlite3.c"`, and
 `sqlite3.c` is no longer a unit of its own (otherwise every SQLite symbol would
-be defined twice). `scripts/build.sh` and `src/run-cache.ts` (`sqliteUnits`)
+be defined twice). `scripts/build.sh` and `src/driver/run-cache.ts` (`sqliteUnits`)
 compile every `.c` in `runtime/sqlite/` except `sqlite3.c`, so the one unit is
 `nish-sqlite.c`. It is compiled as `sqlite3.c` was: a native object with
 `-flto` stripped, the same `-DSQLITE_*` options and `NISH_SQLITE_CFLAGS`. The

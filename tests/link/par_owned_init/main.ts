@@ -1,7 +1,7 @@
 // A class with no constructor owns what its field initializers allocate: `[]`
 // and `new Counter()` run when it is made, with nothing a caller holds, so a
 // parallel body may write through them (`noteImplicitInit`,
-// src/attributes.ts). The checksum is the serial loop's.
+// src/analysis/attributes.ts). The checksum is the serial loop's.
 import { parallelMapInto } from "nish/threads";
 
 class Counter {

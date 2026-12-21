@@ -18,6 +18,7 @@
 @.str.10 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #1
@@ -149,37 +150,38 @@ land.rhs:
   %4 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %r.addr, align 8
   %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %4, i32 0, i32 0
   %6 = load i1, i1* %5, align 1
+  %7 = call i1 @llvm.expect.i1(i1 %6, i1 true)
   br label %land.end
 
 land.end:
-  %7 = phi i1 [ false, %entry ], [ %6, %land.rhs ]
-  br i1 %7, label %if.then, label %if.end
+  %8 = phi i1 [ false, %entry ], [ %7, %land.rhs ]
+  br i1 %8, label %if.then, label %if.end
 
 if.then:
-  %8 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 0
-  store i1 false, i1* %8, align 1
-  %9 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*), i8** %9, align 8
+  %9 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 0
+  store i1 false, i1* %9, align 1
+  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*), i8** %10, align 8
   store %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, %struct.nish_result.i32.str** %r.addr, align 8
   br label %if.end
 
 if.end:
-  %10 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %r.addr, align 8
-  %11 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 0
-  %12 = load i1, i1* %11, align 1
-  br i1 %12, label %res.ok, label %res.alt
+  %11 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %r.addr, align 8
+  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %11, i32 0, i32 0
+  %13 = load i1, i1* %12, align 1
+  br i1 %13, label %res.ok, label %res.alt
 
 res.ok:
-  %13 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 1
-  %14 = load i32, i32* %13, align 4
+  %14 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %11, i32 0, i32 1
+  %15 = load i32, i32* %14, align 4
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %15 = phi i32 [ %14, %res.ok ], [ -1, %res.alt ]
-  ret i32 %15
+  %16 = phi i32 [ %15, %res.ok ], [ -1, %res.alt ]
+  ret i32 %16
 }
 
 define internal noundef i32 @outer(i32 noundef %n) #0 {

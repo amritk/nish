@@ -13,6 +13,7 @@
 @llvm.global_ctors = appending global [1 x { i32, void ()*, i8* }] [{ i32, void ()*, i8* } { i32 101, void ()* @nish.int.hash.seed, i8* null }]
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare i32 @getentropy(i8* noundef, i64 noundef)
@@ -143,25 +144,26 @@ entry:
   store i32 %4, i32* %5, align 4
   %6 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
-  br i1 %7, label %cond.true, label %cond.false
+  %8 = call i1 @llvm.expect.i1(i1 %7, i1 true)
+  br i1 %8, label %cond.true, label %cond.false
 
 cond.true:
-  %8 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
-  %9 = load i32, i32* %8, align 4
-  %10 = call i8* @nish_str_from_i32(i32 %9)
-  %11 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.0 to i8*), i8* %10)
+  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
+  %10 = load i32, i32* %9, align 4
+  %11 = call i8* @nish_str_from_i32(i32 %10)
+  %12 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.0 to i8*), i8* %11)
   br label %cond.end
 
 cond.false:
-  %12 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
-  %13 = load i32, i32* %12, align 4
-  %14 = call i8* @nish_str_from_i32(i32 %13)
-  %15 = call i8* @nish_str_concat(i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* %14)
+  %13 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
+  %14 = load i32, i32* %13, align 4
+  %15 = call i8* @nish_str_from_i32(i32 %14)
+  %16 = call i8* @nish_str_concat(i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* %15)
   br label %cond.end
 
 cond.end:
-  %16 = phi i8* [ %11, %cond.true ], [ %15, %cond.false ]
-  ret i8* %16
+  %17 = phi i8* [ %12, %cond.true ], [ %16, %cond.false ]
+  ret i8* %17
 }
 
 define noundef i32 @nish_main() #1 {

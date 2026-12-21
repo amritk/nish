@@ -1,0 +1,1 @@
+schema: refused/discriminator-no-property.json: #/components/schemas/P/discriminator: `discriminator` has no string `propertyName`

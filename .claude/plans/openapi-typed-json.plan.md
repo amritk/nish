@@ -25,7 +25,7 @@ stages:
     issue: 3432
     todos:
       - id: s2-map-array
-        content: Add a JSON_FIELD_MAP_ARRAY kind to every site that lists the array kinds in src/json-typed.ts and src/emit-json.ts, as the site table in Arrays of maps and nested arrays names them — see OpenAPI JSON S2 — Arrays of maps and nested arrays
+        content: Add a JSON_FIELD_MAP_ARRAY kind to every site that lists the array kinds in src/features/json/typed.ts and src/features/json/emit.ts, as the site table in Arrays of maps and nested arrays names them — see OpenAPI JSON S2 — Arrays of maps and nested arrays
         status: pending
       - id: s2-nested-array
         content: Make the array kinds in jsonValueOf take an element JsonField and recurse on it, the way the Map kind recurses on its value, through the same emitter switches — see OpenAPI JSON S2 — Arrays of maps and nested arrays
@@ -34,7 +34,7 @@ stages:
         content: Turn tests/cases/json_reject_map_array, json_reject_nested_array and json_reject_enum_nested_array into positive cases with golden .ll and round trips, register them with tests/differential/goldens.js, add their nish-cmp exit entries, and add a tests/link case whose nested-array input past maxDepth answers the decode depth code and whose encode past 64 levels answers JSON_WRITE_TOO_DEEP — see OpenAPI JSON S2 — Arrays of maps and nested arrays
         status: pending
       - id: s2-docs
-        content: Update the NL2485 message in src/json-typed.ts and src/codes.ts with every pin the Arrays of maps and nested arrays section lists, the field-kind rule in docs/LANGUAGE.md, docs/security/json.md and the typed-JSON guide text — see OpenAPI JSON S2 — Arrays of maps and nested arrays
+        content: Update the NL2485 message in src/features/json/typed.ts and src/diagnostics/codes.ts with every pin the Arrays of maps and nested arrays section lists, the field-kind rule in docs/LANGUAGE.md, docs/security/json.md and the typed-JSON guide text — see OpenAPI JSON S2 — Arrays of maps and nested arrays
         status: pending
   - id: s3-nullable-scalars
     title: OpenAPI JSON S3 — Nullable booleans and enums
@@ -73,7 +73,7 @@ stages:
     issue: 3434
     todos:
       - id: s5-option
-        content: Implement the chosen form in src/json-typed.ts and src/emit-json.ts, widen the NL2494 option list and every pin of it, and loosen the NL2873 check — done when s5-tests passes — see OpenAPI JSON S5 — A typed map that keeps x- extensions
+        content: Implement the chosen form in src/features/json/typed.ts and src/features/json/emit.ts, widen the NL2494 option list and every pin of it, and loosen the NL2873 check — done when s5-tests passes — see OpenAPI JSON S5 — A typed map that keeps x- extensions
         status: pending
       - id: s5-tests
         content: Add tests/link/json_rest_typed decoding and re-encoding a Paths object with x- keys, with its expected.ir, and a tests/link negative with expected.err per new diagnostic — see OpenAPI JSON S5 — A typed map that keeps x- extensions
@@ -89,7 +89,7 @@ stages:
     issue: 3435
     todos:
       - id: s6-omit
-        content: Implement the chosen omit rule in the encoder in src/emit-json.ts and std/json-typed.ts — done when s6-tests passes — see OpenAPI JSON S6 — Omit absent optional fields on encode
+        content: Implement the chosen omit rule in the encoder in src/features/json/emit.ts and std/json-typed.ts — done when s6-tests passes — see OpenAPI JSON S6 — Omit absent optional fields on encode
         status: pending
       - id: s6-tests
         content: Add tests/link/json_encode_omit whose output equals its input key for key, and a golden showing a class without the rule encodes as before — see OpenAPI JSON S6 — Omit absent optional fields on encode
@@ -127,7 +127,7 @@ stages:
     issue: 3437
     todos:
       - id: s8-rules
-        content: Implement in src/json-typed.ts and src/emit-json.ts whichever of the rules in Coerce through unwrap, JsonRaw, ref and rest WP61 S2 did not already build, and record them in docs/wp61-json-typed-checks.md §5.1 — see OpenAPI JSON S8 — Coerce through unwrap, JsonRaw, ref and rest
+        content: Implement in src/features/json/typed.ts and src/features/json/emit.ts whichever of the rules in Coerce through unwrap, JsonRaw, ref and rest WP61 S2 did not already build, and record them in docs/wp61-json-typed-checks.md §5.1 — see OpenAPI JSON S8 — Coerce through unwrap, JsonRaw, ref and rest
         status: pending
       - id: s8-tests
         content: Add a tests/link coerce case per option, each with a wrong-kind body and its expected repair, and a negative for a non-null unwrapped union in a coerce class — see OpenAPI JSON S8 — Coerce through unwrap, JsonRaw, ref and rest
@@ -154,9 +154,9 @@ A whole OpenAPI document still does not decode into typed classes, and nothing c
 
 | Gap | Where it is refused or lost | Today's workaround |
 | --- | --- | --- |
-| `security: Map<string, string[]>[]` | NL2485, [`src/json-typed.ts`](../../src/json-typed.ts) `jsonValueOf`, array branch (`jsonClassOf` returns null for a Map) | `JsonRaw[]` |
+| `security: Map<string, string[]>[]` | NL2485, [`src/features/json/typed.ts`](../../src/features/json/typed.ts) `jsonValueOf`, array branch (`jsonClassOf` returns null for a Map) | `JsonRaw[]` |
 | `T[][]` | NL2485, same branch; array kinds are flat | `JsonRaw` |
-| `boolean \| null`, `Enum \| null` | NL2010, `nullableOfChecked` in [`src/annotations.ts`](../../src/annotations.ts) | `optional` + `presence`, or `JsonRaw` |
+| `boolean \| null`, `Enum \| null` | NL2010, `nullableOfChecked` in [`src/checker/annotations.ts`](../../src/checker/annotations.ts) | `optional` + `presence`, or `JsonRaw` |
 | `$ref` into a member of an entry, or outside the one table | `jsonResolveRef` answers `JSON_DECODE_REF_POINTER` (#3265) | none |
 | `Paths`, `Responses`, `Callback`: typed entries plus `x-` keys | `rest` takes only `Map<string, JsonRaw>` (NL2873) | hold raw, re-decode each entry through `JsonRaw.text()` |
 | Re-encode | the encoder writes every field: a `T \| null` field as `null`, any other field as its value or initializer | none: the output's keys are not the input's |
@@ -165,7 +165,7 @@ A whole OpenAPI document still does not decode into typed classes, and nothing c
 How the three JSON work packages stand:
 
 - **WP61 (#1869)** is in a build run that started on 2026-12-18. The run's table on #1869 covers #1406 (the union-state move), S1 constraints, S2 coercion, and S3 guide and bench. S3 creates `docs/guide/using-nish/typed-json.md`, the page this plan's guide edits go to. This plan does not edit WP61's note or plan file while that run owns them. What coerce does with the four options that landed later is s8, which starts after S2 merges.
-- **WP62 (#1860)**, generating classes from a schema, is also in a build run, started on 2026-12-18 (ledger #3429). The run builds S1 #1915, S2 #1933 and S3 #1951, and holds S4 #1962 and S5 #1971 for WP61. Its refined plan is on `feature/wp62-json-schema-classes/plan`, and it owns `docs/wp62-json-schema-classes.md`, its plan file, `src/json-typed.ts`, `src/emit-json.ts`, `src/codes.ts`, `std/json-typed.ts` and `docs/security/json.md` while it runs. S1 builds the constructor-assigned default, the per-class `unknown` option and `new JsonNumber()` in a coerce class. Its note predates the four options. It reads only a schema or `components.schemas`: §4.6 says the rest of an OpenAPI document is not read. s1 updates the note after the run ends.
+- **WP62 (#1860)**, generating classes from a schema, is also in a build run, started on 2026-12-18 (ledger #3429). The run builds S1 #1915, S2 #1933 and S3 #1951, and holds S4 #1962 and S5 #1971 for WP61. Its refined plan is on `feature/wp62-json-schema-classes/plan`, and it owns `docs/wp62-json-schema-classes.md`, its plan file, `src/features/json/typed.ts`, `src/features/json/emit.ts`, `src/diagnostics/codes.ts`, `std/json-typed.ts` and `docs/security/json.md` while it runs. S1 builds the constructor-assigned default, the per-class `unknown` option and `new JsonNumber()` in a coerce class. Its note predates the four options. It reads only a schema or `components.schemas`: §4.6 says the rest of an OpenAPI document is not read. s1 updates the note after the run ends.
 - **WP69 (#2018)** validates a whole document against the meta-schemas as a `JsonDocument` tree. It neither coerces nor produces typed classes, and its design does not touch typed JSON, so it needs no change. Its case against WP62's refused untagged `oneOf` still holds for object-versus-object unions, `not`, `if`/`then`/`else`, `patternProperties` and external refs.
 
 No plan covers decoding a whole document into typed classes. This plan covers it.
@@ -179,7 +179,7 @@ Coercion is per class, as WP61 §5.1 settles. A class opts in with `coerce: true
 - Each shape is added to typed JSON as a general feature and tested on its own before the model uses it. The model stage only puts them together.
 - Order:
   - s1 waits for WP62's run to end (S3 #1951 merged), because the run owns the note and its plan file.
-  - s2 to s6 are independent of each other. Each edits files that WP61's run and WP62's run edit (`src/json-typed.ts`, `src/emit-json.ts`, `src/codes.ts`, `std/json-typed.ts`, `docs/security/json.md`). Each starts from `main` after both runs' current stages merge, and reruns `node scripts/gen-diagnostic-codes.mjs --check` after every sync, since all three add codes.
+  - s2 to s6 are independent of each other. Each edits files that WP61's run and WP62's run edit (`src/features/json/typed.ts`, `src/features/json/emit.ts`, `src/diagnostics/codes.ts`, `std/json-typed.ts`, `docs/security/json.md`). Each starts from `main` after both runs' current stages merge, and reruns `node scripts/gen-diagnostic-codes.mjs --check` after every sync, since all three add codes.
   - The guide edits in s2, s3, s5, s6 and s7 need WP61 S3's page. Until it lands, they add to the typed-JSON section of `docs/guide/using-nish/standard-library.md`, and S3 moves that text onto its page.
   - s7 needs s2 to s6. s8 needs WP61 S2 (#1896) and s5. s9 needs s7 (so s2 to s6) and s8.
 - Still refused after this plan, by design:
@@ -211,10 +211,10 @@ Not s1's: WP62 S1's prerequisites (the run builds them) and the plan file's labe
 
 ## OpenAPI JSON S2 — Arrays of maps and nested arrays
 
-In `jsonValueOf` ([`src/json-typed.ts`](../../src/json-typed.ts), the array branch beside `JSON_FIELD_CLASS_ARRAY`):
+In `jsonValueOf` ([`src/features/json/typed.ts`](../../src/features/json/typed.ts), the array branch beside `JSON_FIELD_CLASS_ARRAY`):
 
 - **`Map<string, V>[]`** becomes a new `JSON_FIELD_MAP_ARRAY` kind, modelled on `JSON_FIELD_UNION_ARRAY`.
-  - Its element is read by the existing Map reader in [`src/emit-json.ts`](../../src/emit-json.ts) and written by the Map writer.
+  - Its element is read by the existing Map reader in [`src/features/json/emit.ts`](../../src/features/json/emit.ts) and written by the Map writer.
   - Each element map's keys count against the decode's one `maxMapKeys` budget, which is already shared by every Map field a decoding fills (`std/json-typed.ts`, the `maxMapKeys` comment).
 - **`T[][]` and deeper:** the array kinds take an element `JsonField` and recurse, as `JSON_FIELD_MAP` already recurses on its value. A written type nests finitely, so the compile-time walk ends; the value's depth is bounded at run time by `JsonLimits.maxDepth` (128) on decode and by `JSON_WRITER_MAX_DEPTH` (64, [`std/json.ts`](../../std/json.ts)) on encode, which answers `JSON_WRITE_TOO_DEEP`.
 
@@ -222,13 +222,13 @@ Every site that lists the array kinds learns the new kind and the recursion (lin
 
 | File | Site |
 | --- | --- |
-| `src/json-typed.ts` | the kind constants (:48-66) and `jsonValueOf`'s array branch (~:1014-1023) |
-| `src/json-typed.ts` | the class collection that tests `JSON_FIELD_CLASS_ARRAY` (:1172) and `jsonMakes` |
-| `src/json-typed.ts` | `jsonUnwrapKindAt`, which maps array kinds to `JSON_KIND_ARRAY` (:1291-1294) |
-| `src/json-typed.ts` | the leaf-method collector's `isArray` and `holdsObject` (:1697-1704) |
-| `src/emit-json.ts` | `emitJsonDecodeArrayBody` and `jsonRequestPart`'s `PART_DECODE_ARRAY` (:1386-1402) |
-| `src/emit-json.ts` | `emitJsonFresh`'s array-kind list (:1743-1750) |
-| `src/emit-json.ts` | the encoder's array body (:1975, :2013) |
+| `src/features/json/typed.ts` | the kind constants (:48-66) and `jsonValueOf`'s array branch (~:1014-1023) |
+| `src/features/json/typed.ts` | the class collection that tests `JSON_FIELD_CLASS_ARRAY` (:1172) and `jsonMakes` |
+| `src/features/json/typed.ts` | `jsonUnwrapKindAt`, which maps array kinds to `JSON_KIND_ARRAY` (:1291-1294) |
+| `src/features/json/typed.ts` | the leaf-method collector's `isArray` and `holdsObject` (:1697-1704) |
+| `src/features/json/emit.ts` | `emitJsonDecodeArrayBody` and `jsonRequestPart`'s `PART_DECODE_ARRAY` (:1386-1402) |
+| `src/features/json/emit.ts` | `emitJsonFresh`'s array-kind list (:1743-1750) |
+| `src/features/json/emit.ts` | the encoder's array body (:1975, :2013) |
 
 Tests:
 
@@ -239,7 +239,7 @@ Tests:
 - `(string | null)[]` stays refused and keeps its negative, [`json_reject_nullable_elements.ts`](../../tests/cases/json_reject_nullable_elements.ts).
 - A `tests/link` case decodes a nested array deeper than `maxDepth` and answers the decode depth code, and encodes one deeper than 64 and answers `JSON_WRITE_TOO_DEEP`.
 
-The NL2485 message is built in `src/json-typed.ts` (~:1484-1493); `src/codes.ts` holds its words up to `| null`. Its copies and the old rule move together:
+The NL2485 message is built in `src/features/json/typed.ts` (~:1484-1493); `src/diagnostics/codes.ts` holds its words up to `| null`. Its copies and the old rule move together:
 
 - `tests/wordings/nl2485_json_field_type.*` and `docs/reference/diagnostics/` (regenerated);
 - the field-type rule in `docs/LANGUAGE.md` (~:15769-15778) and its generated copy `docs/reference/language/builtins.md` (`node scripts/gen-reference.mjs`);
@@ -285,7 +285,7 @@ Each new error code gets a row in `docs/security/json.md`, citing the `tests/lin
 
 ## OpenAPI JSON S5 — A typed map that keeps x- extensions
 
-An OpenAPI `Paths` object maps each path to a `PathItem`, and may also hold `x-` keys of any JSON value. `Responses` and `Callback` have the same shape. Today `rest` keeps unknown keys only as `Map<string, JsonRaw>` (NL2873, `src/json-typed.ts` ~:587). The NL2494 message lists the options it knows (`src/json-typed.ts` ~:703, `src/codes.ts` ~:1398) and is pinned in `tests/wordings/nl2494_json_options_unknown.err`, `tests/cases/json_reject_options_unknown.err` and `docs/reference/diagnostics/nl2xxx.md`. A new option moves all three.
+An OpenAPI `Paths` object maps each path to a `PathItem`, and may also hold `x-` keys of any JSON value. `Responses` and `Callback` have the same shape. Today `rest` keeps unknown keys only as `Map<string, JsonRaw>` (NL2873, `src/features/json/typed.ts` ~:587). The NL2494 message lists the options it knows (`src/features/json/typed.ts` ~:703, `src/diagnostics/codes.ts` ~:1398) and is pinned in `tests/wordings/nl2494_json_options_unknown.err`, `tests/cases/json_reject_options_unknown.err` and `docs/reference/diagnostics/nl2xxx.md`. A new option moves all three.
 
 ### Decision needed
 

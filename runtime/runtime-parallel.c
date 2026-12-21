@@ -759,9 +759,17 @@ void nish_parallel_range(nish_par_body body, void *ctx, int64_t len, int64_t gra
    * rather than holding up the join: with one piece a thread, the join on the
    * four-core Xeon of docs/BENCHMARKS.md waited a quarter of each region for
    * the slowest. Never finer than the grain, which is what a piece must be
-   * worth; a claim is one atomic add. */
+   * worth; a claim is one atomic add.
+   *
+   * Where the grain caps the count, it is rounded down to a multiple of the
+   * threads, so every thread runs the same number of pieces: bench/par-nbody's
+   * 3072 probes at grain 250 are 13 chunks, and 13 pieces on four threads left
+   * one thread a fourth piece while three sat idle at the join -- about a fifth
+   * of each region's wall time. Twelve pieces of 256 end together. Fewer than `n`
+   * chunks are dropped and `n` is at most `chunks`, so `pieces` stays at least
+   * `n` and a piece stays under two grains. */
   int64_t pieces = n * NISH_PAR_PIECES;
-  if (chunks < pieces) pieces = chunks;
+  if (chunks < pieces) pieces = chunks - chunks % n;
   /* Contiguous pieces, the remainder spread one element at a time over the
    * first `len % pieces` of them, so the longest is never more than one
    * element longer than the shortest. Contiguous rather than strided because
@@ -964,7 +972,7 @@ void nish_mutex_wait(int32_t *word) {
  * The buffer is outside every arena, because the senders' arenas are freed
  * when their scope joins and a value sent has to outlive its sender. Each slot
  * is 8 bytes: the compiler widens a scalar into one and narrows it back
- * (src/emit-parallel.ts). The channel is unbounded, so `send` never waits.
+ * (src/features/parallel/emit.ts). The channel is unbounded, so `send` never waits.
  *
  * `pending` is what keeps the channel open: 1 for the scope that has not yet
  * started to join, plus 1 for each task filed that may send on it. The

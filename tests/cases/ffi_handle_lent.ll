@@ -18,8 +18,6 @@ declare i32 @dev_close(i8*)
 declare i8* @buf_open(i8*, i32)
 declare i32 @buf_close(i8*)
 declare i32 @buf_size(i8*, i8*)
-declare noundef i64 @nish_arena_mark() #1
-declare void @nish_arena_release(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #2
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
@@ -240,7 +238,6 @@ entry:
   %Gpu.obj = alloca %struct.Gpu, align 8
   %b.addr = alloca %struct.Buffer*, align 8
   %Buffer.obj = alloca %struct.Buffer, align 8
-  %arena.mark = call i64 @nish_arena_mark()
   call void @Gpu.constructor(%struct.Gpu* %Gpu.obj, i32 %fail)
   store %struct.Gpu* %Gpu.obj, %struct.Gpu** %g.addr, align 8
   %0 = load %struct.Gpu*, %struct.Gpu** %g.addr, align 8
@@ -281,7 +278,6 @@ handle.close.2:
   br label %handle.closed.2
 
 handle.closed.2:
-  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %5
 }
 

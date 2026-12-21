@@ -1,7 +1,7 @@
 // A `copyBytes` call its caller proves, in a program that also makes one
 // nothing proves (std/bytes.ts). `copy3` tests its range as
 // `std_bytes_copy_proved` does, and `copyAny` does not. `holdCallerContracts`
-// in `src/panics.ts` decides the held set per call: `copyAny`'s unproven call
+// in `src/analysis/panics.ts` decides the held set per call: `copyAny`'s unproven call
 // reaches the callee's `panic`, and `copy3`'s proven call still holds it, so
 // `copyAny`'s line is the only error (`expected.json`). A std module with an
 // untested call does the same to a program that imports it

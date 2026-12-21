@@ -1,0 +1,1 @@
+main.ts:17:39: error: `jsonDecode` decodes `User`, a `coerce` class, and `Address`, which is not one: a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one

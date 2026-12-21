@@ -1,0 +1,1 @@
+schema: refused/boolean-schema.json: #/properties/a: a boolean schema (`true` or `false`) has no typed-JSON form

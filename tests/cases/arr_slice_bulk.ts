@@ -1,5 +1,5 @@
 // `xs.slice(start, end)` of numbers or booleans is one `memcpy` into a block
-// of exactly `end - start` elements (`append.exact`, src/emit-arrays.ts),
+// of exactly `end - start` elements (`append.exact`, src/codegen/arrays.ts),
 // which a later push grows like any other array. A string or a record
 // element keeps the element loop. Every copy leaves the source alone.
 interface P {

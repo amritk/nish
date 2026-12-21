@@ -112,7 +112,7 @@ refused, NL2728, `reject_fnref_ffi`, [LANGUAGE.md](LANGUAGE.md#function-referenc
 and nothing variadic. Every exported name starts `nishgfx_`, which is how
 `scripts/build.sh` decides to link the shim, the rule it already has for
 SQLite's adapter (a declared `nishsqlite_*` or `sqlite3_*` name in the IR;
-`callsSqlite` in `src/run-cache.ts`).
+`callsSqlite` in `src/driver/run-cache.ts`).
 
 `nish-gfx.h` does not include webgpu.h. c-import skips a function from an
 included header unless `allow` names it, and binds a struct from one as a
@@ -125,7 +125,7 @@ ships with `nish-gfx.overrides.json`: `"allow": ["nishgfx_*"]`, and
 straight after it so the binding keeps the plain `(data: u8[], len: u64)`
 form ([c-import, the overrides file](guide/using-nish/c-import.md#overrides-what-the-header-cannot-say)).
 c-import takes a `"buffer"` override only on a `void *` or `char *`
-(`src/c-import.ts:2705`), so every byte buffer in the header is declared
+(`src/tools/c-import/c-import.ts:2705`), so every byte buffer in the header is declared
 `void *`, or `const void *` for one C only reads (which binds as a
 `readonly u8[]`), never `uint8_t *`.
 
@@ -292,13 +292,17 @@ module's loader does not export `main`, so the page calls `start` itself.
 fields of the `App` class and called from a loop written in Nish in
 `std/gfx/app.ts`. Their limits are the language's: each hook names a
 top-level function that is not generic (NL2725), not `async` (NL2727), not
-declared in C (NL2728), takes no rest parameter (NL2729), and whose arrow
-captures nothing (NL2731); an
+declared in C (NL2728), takes no rest parameter (NL2729), and an arrow
+reads the code around it only where it can carry a copy of what it reads, as
+a closure (NL2731 at module level, in a generic function or a method of a
+generic class, and for an `async` arrow); an
 optional hook is a field typed `Hook | null`, which a class field may be but
 module storage may not (NL2686, `reject_fnref_storage_nullable`); a module
 constant may not hold a reference at all. An arrow bound to a local that captures
 nothing is a reference since WP51 stage 3, lifted to a generated top-level
-function (`fnref_arrow_local`); one that captures stays refused (NL2731).
+function (`fnref_arrow_local`); one that captures is a closure since WP93 S4,
+carrying its captures inline (`closure_basic`), and is refused (NL2731) only at
+module level, in a generic function or as an `async` arrow.
 The module-constant rule, and the browser's need to
 call them by export name, is why the hooks above are top-level `const`s.
 The settings are an `App` built by its constructor and set field by field,
@@ -1783,9 +1787,9 @@ of `scripts/build.sh`:
   empties one thread's arena while another allocates).
 
 The rolling freeze holds: `src/` uses nothing new. The compiler change is
-the loader's (`src/interop-wasm.ts`: a `TextDecoder` read copies out of a
+the loader's (`src/interop/wasm.ts`: a `TextDecoder` read copies out of a
 `SharedArrayBuffer` first, which it refuses a view of) and its `.d.ts`
-(`src/interop-dts.ts`), and nothing in codegen: `nish:parallel` already
+(`src/interop/dts.ts`), and nothing in codegen: `nish:parallel` already
 lowers to `nish_parallel_range` with a function pointer and a context, and
 a function pointer is a table index every instance of the module agrees on.
 
@@ -1831,7 +1835,7 @@ A new configuration, `NISH_PAR_WASM` (`NISH_WASM_THREADS`), beside
 
 The new names are the runtime's own (`nish_` ones, which NL2202 reserves,
 and the linker's `__`-prefixed TLS and stack exports, which
-`src/c-symbols.ts` reserves by prefix); the `c-symbols` section now compiles
+`src/capabilities/c-symbols.ts` reserves by prefix); the `c-symbols` section now compiles
 the threaded wasm32 runtime and holds what it defines and leaves undefined to
 that list. The `CODE` section of `runtime-wasm.c`, `runtime-parallel.c` and
 `runtime-cross.c` compiled as build.sh compiles them for a threads page, at

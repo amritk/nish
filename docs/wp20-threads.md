@@ -40,7 +40,7 @@ answer.
   is an OS thread. M:N scheduling would be a different design with a different
   memory model, not a later optimisation of this one.
 - **A race is a miscompile here, not a bug for a detector to find.**
-  `src/attributes.ts` emits `readnone`, `readonly` and the pointer-parameter
+  `src/analysis/attributes.ts` emits `readnone`, `readonly` and the pointer-parameter
   facts from a whole-program fixpoint. Every one of those proofs assumes a
   single mutator. Unsynchronised shared mutation makes them false, and a false
   LLVM attribute is undefined behaviour. **Either the checker rejects data
@@ -54,7 +54,7 @@ Each of these assets comes from a decision taken for another reason.
 | Asset | What it buys |
 | --- | --- |
 | **No mutable global state.** Top-level `let`, static fields and top-level statements are refused, and a module `const` folds into the IR. The one exception, since WP50, is [module storage](LANGUAGE.md#module-storage): a fixed-length, zero-filled array a `const` names | Everything two threads can both reach arrived through a pointer somebody passed, which is what an analysis can follow. [wp23-language-surface.md](wp23-language-surface.md) §4 declined module-level `let` partly to keep this row |
-| **No closures and no function values** | A parallel body or a task entry is a known function. The "what did the closure capture" problem, which costs Rust `move` plus `Send` and costs Go a GC, does not arise |
+| **No closures and no function values across threads** | Strict now has closures (WP93 S4, [LANGUAGE.md](LANGUAGE.md#closures)), but `spawn` and a parallel task refuse one, directly or through a helper that calls it (NL2893, NL2471, NL2345), and a function reference is refused there too (NL2734). A parallel body or a task entry is a known function. The "what did the closure capture" problem, which costs Rust `move` plus `Send` and costs Go a GC, does not arise |
 | **A whole-program compiler** | A `Send`-shaped judgment is the existing fixpoint with one more fact, not a trait system |
 | **Checked immutability**: immutable strings, `readonly T[]` | A starting set of values that are safe to share |
 | **Nothing unwinds** | A thread trampoline has one exit and no cleanup path |
@@ -309,7 +309,7 @@ cores, not for having many tasks.** A region needs about a millisecond of work
 before the old per-region spawns were under a tenth of its cost, and that is
 why the grain matters. P1 first used 2^20 elements per chunk. It now sizes the
 grain per call as `2^21` over a static estimate of one element's cost
-(`mapGrain` in `src/parallel.ts`; calibrated in wp29 §8a, first against the
+(`mapGrain` in `src/features/parallel/parallel.ts`; calibrated in wp29 §8a, first against the
 spawns at `2^22` and then against the pool). A map within its grain calls its loop
 directly. A reduce's block width is a separate constant (`BLOCK` in
 `std/threads.ts`, 2^20), because it decides the reduce's answer, while the

@@ -48,7 +48,7 @@ Contents: [Lexical rules](language/lexical-rules.md) · [Types](language/types.m
 
 <scalar-card title="Lexical rules" icon="phosphor/regular/book-open" href="language/lexical-rules.md">
 
-Nish source is TypeScript syntax, read by the compiler's own lexer and parser (`src/lexer.ts`, `src/parser.ts`), which follow TypeScript's rules for tokens, comments, and ASI; `tests/lexer-oracle.js` and `tests/parser-oracle.js` hold them to the `typescript` package's scanner and parser over the test corpus.
+Nish source is TypeScript syntax, read by the compiler's own lexer and parser (`src/syntax/lexer.ts`, `src/syntax/parser.ts`), which follow TypeScript's rules for tokens, comments, and ASI; `tests/lexer-oracle.js` and `tests/parser-oracle.js` hold them to the `typescript` package's scanner and parser over the test corpus.
 
 </scalar-card>
 
@@ -96,7 +96,7 @@ Signed integer overflow is a checked panic; `wrappingAdd`, `wrappingSub` and `wr
 
 <scalar-card title="Forbidden constructs (Phase 0 validator)" icon="phosphor/regular/book-open" href="language/forbidden-constructs-phase-0-validator.md">
 
-`src/validator.ts` walks the whole syntax tree before the checker and rejects everything below on the first hit, regardless of where it appears (even in dead code or nested type arguments).
+`src/checker/validator.ts` walks the whole syntax tree before the checker and rejects everything below on the first hit, regardless of where it appears (even in dead code or nested type arguments).
 
 </scalar-card>
 

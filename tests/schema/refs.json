@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "order",
+  "type": "object",
+  "required": ["id", "billing", "tree"],
+  "properties": {
+    "id": { "type": "string" },
+    "billing": { "$ref": "#/$defs/address" },
+    "shipping": { "$ref": "#/$defs/address", "description": "Where the parcel goes; the billing address when absent." },
+    "tree": { "$ref": "#/$defs/node" },
+    "prices": { "type": "object", "additionalProperties": { "type": "number" } },
+    "notes": { "type": ["string", "null"] },
+    "discount": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+    "gift": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/address" }] },
+    "tags": { "type": ["array", "null"], "items": { "type": "string" } },
+    "settings": {
+      "type": "object",
+      "properties": { "mode": { "type": "string", "default": "fast" } },
+      "default": { "mode": "fast" }
+    }
+  },
+  "$defs": {
+    "address": {
+      "type": "object",
+      "required": ["street"],
+      "properties": { "street": { "type": "string" }, "city": { "type": "string" } }
+    },
+    "node": {
+      "type": "object",
+      "required": ["label"],
+      "properties": {
+        "label": { "type": "string" },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "order": { "anyOf": [{ "$ref": "#" }, { "type": "null" }] },
+        "next": { "anyOf": [{ "$ref": "#/$defs/node" }, { "type": "null" }] }
+      }
+    },
+    "unused": { "type": "object", "properties": { "n": { "type": "integer" } } }
+  }
+}

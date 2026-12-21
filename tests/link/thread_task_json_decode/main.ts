@@ -2,7 +2,7 @@
 // task builds a `JsonDecoder` over its own record and `jsonDecode`s it into a
 // `Point`. Only the tokenizer's `src` field is the spawner's; a decode into a
 // class of number fields calls only the decoder's own methods
-// (`decodesNumbers` in src/attributes.ts), which write nowhere under it
+// (`decodesNumbers` in src/analysis/attributes.ts), which write nowhere under it
 // (`ownWrites`). Before, a decode was taken to write anything it was handed,
 // and this was refused. The answers are the serial calls', and the third
 // record is malformed, so the failing path runs too.

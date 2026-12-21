@@ -43,11 +43,11 @@ stages:
 
 ## WP30 S2 — a caller-owned destination for an array result
 The loader ends an array-returning call with `new Ctor(memory.buffer, data, len).slice()`. At 25 MB that is 44.8 ms against 1.8 ms for `.set()` into a caller-owned buffer, 25x, the allocation rather than the copy. `.slice()` stays the default, since the next `memory.grow` detaches a view and the arena release lets the module overwrite it. A caller-owned destination changes a generated signature, so it is its own package.
-Likely files: `runtime/` loader, `src/interop-*.ts`, `docs/guide/`.
+Likely files: `runtime/` loader, `src/interop/*.ts`, `docs/guide/`.
 
 ## WP30 S3 — a cheaper nish_alloc_array from JavaScript
 `nish_alloc_array` costs a `BigInt` per call because both parameters are `u64`: 31 ns against 23 ns for the allocation. A host can allocate once per batch and rewrite the header's `len` as two `i32` stores, as `web/bytes-worker.mjs` does.
-Likely files: `runtime/`, `src/interop-*.ts`.
+Likely files: `runtime/`, `src/interop/*.ts`.
 
 ### Decision needed
 Should the generator batch, or should the runtime export a `u32` companion? Batching needs no runtime change but every host rewrites the header; a companion is simpler for hosts but adds an export to every module. The note leaves it open.

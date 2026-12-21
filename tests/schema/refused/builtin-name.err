@@ -1,0 +1,1 @@
+schema: refused/builtin-name.json: #/properties/a: class `Array` is a name a decoding program already has; --name #/properties/a=<Name> settles it

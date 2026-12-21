@@ -159,8 +159,12 @@ class OpenFile {
  * cheap enough that a playground does not notice.
  */
 export class WasiHost {
-  constructor({ args = [], env = {}, fs = new MemoryFileSystem(), stdout, stderr } = {}) {
+  constructor({ args = [], env = {}, fs = new MemoryFileSystem(), stdout, stderr, stdin } = {}) {
     this.args = args
+    // A program's stdin: told how many bytes the read has room for, it answers
+    // at most that many, and an empty array for end of input. Without one,
+    // stdin is empty, as the compiler's own runs need.
+    this.readStdin = stdin ?? null
     this.env = env
     this.fs = fs
     this.instance = null
@@ -343,6 +347,9 @@ export class WasiHost {
       },
       fd_read: (fd, iovsPointer, iovsLength, readPointer) => {
         const open = this.fds.get(fd)
+        if (fd === 0 && !open && this.readStdin !== null) {
+          return this.#stdinRead(this.#iovs(iovsPointer, iovsLength), readPointer)
+        }
         if (!open || open.directory) {
           return fd === 0 ? this.#emptyRead(readPointer) : EBADF
         }
@@ -576,6 +583,28 @@ export class WasiHost {
     const fd = this.nextFd++
     this.fds.set(fd, open)
     this.#view.setUint32(resultPointer, fd, true)
+    return ESUCCESS
+  }
+
+  /** One read of stdin fills the iovecs in order from one answer of the reader. */
+  #stdinRead(chunks, readPointer) {
+    const room = chunks.reduce((total, chunk) => total + chunk.length, 0)
+    const data = room === 0 ? new Uint8Array(0) : this.readStdin(room)
+    if (!(data instanceof Uint8Array) || data.length > room) {
+      // A reader that breaks its contract would lose the bytes past `room`
+      // without a word: fail the read instead.
+      return EINVAL
+    }
+    let read = 0
+    for (const chunk of chunks) {
+      if (read >= data.length) {
+        break
+      }
+      const slice = data.subarray(read, read + chunk.length)
+      chunk.set(slice)
+      read += slice.length
+    }
+    this.#view.setUint32(readPointer, read, true)
     return ESUCCESS
   }
 

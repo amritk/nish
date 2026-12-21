@@ -1,0 +1,1 @@
+main.ts:6:43: error: `Doc.json` gives `ids` a `minItems` above its `maxItems`: no value passes both, so every decoding that reads the field would fail

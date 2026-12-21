@@ -1,0 +1,47 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "a",
+    "u"
+  ],
+  "properties": {
+    "u": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/A"
+        },
+        {
+          "$ref": "#/$defs/B"
+        }
+      ]
+    },
+    "a": {
+      "$ref": "#/$defs/A"
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "a"
+        }
+      }
+    },
+    "B": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "b"
+        }
+      }
+    }
+  }
+}

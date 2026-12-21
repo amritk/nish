@@ -1,6 +1,6 @@
 // A length checked before an `await` says nothing after it: while this task is
 // suspended, another holding the same array may pop it (`isAwait` in
-// `src/bounds.ts`). `sum` reads in a loop that suspends, and must reload the
+// `src/analysis/bounds.ts`). `sum` reads in a loop that suspends, and must reload the
 // length and the elements after the `await`, so it stops at the three the
 // popper leaves. `store` and `add` each check `i` against the length and then
 // suspend before the store; each keeps its bounds check (`expected.panics`),

@@ -14,10 +14,10 @@ declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
-declare noundef i64 @nish_region_new() #2
 declare i8* @nish_region_enter(i64 noundef) #2
 declare void @nish_region_leave(i64 noundef, i8*) #2
 declare void @nish_region_adopt(i64 noundef) #2
+declare noundef i64 @nish_region_lane(i8* noundef) #2
 declare noundef i64 @nish_async_sleep(i32 noundef) #0
 declare noundef i32 @nish_async_poll(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
@@ -385,18 +385,16 @@ entry:
   store i32 1, i32* %3
   %4 = getelementptr inbounds { i32, i32, i32, i32, i32 }, { i32, i32, i32, i32, i32 }* %0, i32 0, i32 3
   store i32 2, i32* %4
-  %5 = call i64 @nish_region_new()
-  %6 = call i8* @nish_region_enter(i64 %5)
-  %7 = call i1 @lane.resume(i8* %async.kids)
-  call void @nish_region_leave(i64 %5, i8* null)
-  br i1 %7, label %lane.ran, label %lane.new
+  %5 = call i8* @nish_alloc_struct(i64 16)
+  %6 = call i1 @lane.resume(i8* %async.kids)
+  br i1 %6, label %lane.ran, label %lane.new
 
 lane.new:
-  store i64 %5, i64* %async.lane
+  %7 = call i64 @nish_region_lane(i8* %5)
+  store i64 %7, i64* %async.lane
   br label %lane.started
 
 lane.ran:
-  call void @nish_region_adopt(i64 %5)
   store i64 0, i64* %async.lane
   br label %lane.started
 
@@ -411,18 +409,16 @@ lane.started:
   store i32 1000, i32* %12
   %13 = getelementptr inbounds { i32, i32, i32, i32, i32 }, { i32, i32, i32, i32, i32 }* %9, i32 0, i32 3
   store i32 1, i32* %13
-  %14 = call i64 @nish_region_new()
-  %15 = call i8* @nish_region_enter(i64 %14)
-  %16 = call i1 @lane.resume(i8* %8)
-  call void @nish_region_leave(i64 %14, i8* null)
-  br i1 %16, label %lane.ran.1, label %lane.new.1
+  %14 = call i8* @nish_alloc_struct(i64 16)
+  %15 = call i1 @lane.resume(i8* %8)
+  br i1 %15, label %lane.ran.1, label %lane.new.1
 
 lane.new.1:
-  store i64 %14, i64* %async.lane.1
+  %16 = call i64 @nish_region_lane(i8* %14)
+  store i64 %16, i64* %async.lane.1
   br label %lane.started.1
 
 lane.ran.1:
-  call void @nish_region_adopt(i64 %14)
   store i64 0, i64* %async.lane.1
   br label %lane.started.1
 
@@ -499,18 +495,16 @@ await.ready:
   store i32 7, i32* %45
   %46 = getelementptr inbounds { i32, i32, i32, i32, i32 }, { i32, i32, i32, i32, i32 }* %42, i32 0, i32 3
   store i32 1, i32* %46
-  %47 = call i64 @nish_region_new()
-  %48 = call i8* @nish_region_enter(i64 %47)
-  %49 = call i1 @lane.resume(i8* %async.kids)
-  call void @nish_region_leave(i64 %47, i8* null)
-  br i1 %49, label %lane.ran.2, label %lane.new.2
+  %47 = call i8* @nish_alloc_struct(i64 16)
+  %48 = call i1 @lane.resume(i8* %async.kids)
+  br i1 %48, label %lane.ran.2, label %lane.new.2
 
 lane.new.2:
-  store i64 %47, i64* %async.lane.2
+  %49 = call i64 @nish_region_lane(i8* %47)
+  store i64 %49, i64* %async.lane.2
   br label %lane.started.2
 
 lane.ran.2:
-  call void @nish_region_adopt(i64 %47)
   store i64 0, i64* %async.lane.2
   br label %lane.started.2
 
@@ -525,18 +519,16 @@ lane.started.2:
   store i32 70, i32* %54
   %55 = getelementptr inbounds { i32, i32, i32, i32, i32 }, { i32, i32, i32, i32, i32 }* %51, i32 0, i32 3
   store i32 2, i32* %55
-  %56 = call i64 @nish_region_new()
-  %57 = call i8* @nish_region_enter(i64 %56)
-  %58 = call i1 @lane.resume(i8* %50)
-  call void @nish_region_leave(i64 %56, i8* null)
-  br i1 %58, label %lane.ran.3, label %lane.new.3
+  %56 = call i8* @nish_alloc_struct(i64 16)
+  %57 = call i1 @lane.resume(i8* %50)
+  br i1 %57, label %lane.ran.3, label %lane.new.3
 
 lane.new.3:
-  store i64 %56, i64* %async.lane.3
+  %58 = call i64 @nish_region_lane(i8* %56)
+  store i64 %58, i64* %async.lane.3
   br label %lane.started.3
 
 lane.ran.3:
-  call void @nish_region_adopt(i64 %56)
   store i64 0, i64* %async.lane.3
   br label %lane.started.3
 

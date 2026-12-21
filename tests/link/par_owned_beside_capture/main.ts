@@ -3,7 +3,7 @@
 // the `seen` array its constructor allocates, and `step` writes `seen` and
 // its own counters while it only reads `src`. The mark the `new` leaves on the
 // object covers only the field the constructor fills from its argument
-// (`markCovers` in src/attributes.ts), so a write into `seen` writes nothing
+// (`markCovers` in src/analysis/attributes.ts), so a write into `seen` writes nothing
 // the caller can see. Before, the whole object was taken as the caller's, and
 // this was refused. The checksum is the serial loop's, and the
 // caller's bytes read the same after `churn()` reuses the freed memory.

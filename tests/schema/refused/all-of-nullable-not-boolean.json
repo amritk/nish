@@ -1,0 +1,14 @@
+{
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "s": {
+      "allOf": [
+        {
+          "type": "object"
+        }
+      ],
+      "nullable": "yes"
+    }
+  }
+}

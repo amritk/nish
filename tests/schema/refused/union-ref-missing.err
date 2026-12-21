@@ -1,0 +1,1 @@
+schema: refused/union-ref-missing.json: #/properties/a/oneOf/0/$ref: `#/$defs/nope` names nothing in this document

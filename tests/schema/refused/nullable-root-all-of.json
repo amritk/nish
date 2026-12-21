@@ -1,0 +1,9 @@
+{
+  "title": "T",
+  "nullable": true,
+  "allOf": [
+    {
+      "type": "object"
+    }
+  ]
+}

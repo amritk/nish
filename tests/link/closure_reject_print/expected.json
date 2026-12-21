@@ -1,0 +1,1 @@
+{"file":"tests/link/closure_reject_print/main.ts","line":9,"column":18,"endLine":9,"endColumn":19,"severity":"error","code":"NL2737","doc":"docs/reference/diagnostics/nl2xxx.md#nl2737","message":"`f` is a function reference: it can be called, compared, stored and passed, nothing else"}

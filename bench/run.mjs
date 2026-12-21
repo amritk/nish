@@ -1008,6 +1008,7 @@ const PINNED_THREADS = "1"
 const STD_COUNTED = [
   { name: "std-threads", what: "scope spawns into proven slots, and parallelMapInto" },
   { name: "std-json-typed", what: "jsonDecode of a nested document into fresh objects" },
+  { name: "std-json-constraints", what: "jsonDecode checking each constraints keyword, pass and fail" },
   { name: "std-cli-args", what: "Cli.parse of three command lines over one tree" },
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },
@@ -1095,6 +1096,14 @@ const STD_COUNTED = [
   {
     name: "std-json-lines",
     what: "jsonLineSpans and jsonLinesCheck over 64 KiB of NDJSON with CRLF, blank and cut-short records",
+  },
+  {
+    name: "std-date",
+    what: "dateUTC, the UTC field readers and toISOString of 256 dates across four centuries",
+  },
+  {
+    name: "await-all-nowait",
+    what: "awaitAll of two calls that can wait and never do, so neither takes a region",
   },
 ]
 

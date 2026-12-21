@@ -3,7 +3,7 @@
 # Lexical rules
 
 Nish source is TypeScript syntax, read by the compiler's own lexer and
-parser (`src/lexer.ts`, `src/parser.ts`), which follow TypeScript's rules for
+parser (`src/syntax/lexer.ts`, `src/syntax/parser.ts`), which follow TypeScript's rules for
 tokens, comments, and ASI; `tests/lexer-oracle.js` and
 `tests/parser-oracle.js` hold them to the `typescript` package's scanner and
 parser over the test corpus. Syntax errors are reported as `syntax error:` in
@@ -98,7 +98,7 @@ the same `file:line:col` shape (`tests/run.js`, WP10 block).
   library instead, `regexCompile` from `nish/regex` (`std/regex.ts`).
 - **Reserved prefix.** Function, class, and interface names starting with
   `nish_` are reserved for the runtime: `` Function names starting with `nish_` are reserved for the runtime ``
-  *(CLI only; `src/declarations.ts`)*.
+  *(CLI only; `src/checker/declarations.ts`)*.
 - **Identifiers** that may never appear as values: `eval`, `Function`,
   `Proxy`, `Reflect`, `Symbol`, `globalThis`, `arguments`, `undefined`
   (see [Forbidden constructs](forbidden-constructs-phase-0-validator.md)).

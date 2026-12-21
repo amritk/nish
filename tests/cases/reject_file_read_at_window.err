@@ -1,0 +1,1 @@
+`fileReadAt` panics when `[0, 100)` is outside `buf`

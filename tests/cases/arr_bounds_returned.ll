@@ -418,29 +418,30 @@ for.cond:
 for.body:
   %12 = load i32, i32* %r.addr, align 4
   %13 = sext i32 %12 to i64
-  %14 = bitcast i8* %9 to i1*
-  %15 = getelementptr inbounds i1, i1* %14, i64 %13
-  %16 = load i1, i1* %15, align 1, !alias.scope !4, !noalias !3, !tbaa !16
-  br i1 %16, label %if.then, label %if.end
+  %14 = bitcast i8* %9 to i8*
+  %15 = getelementptr inbounds i8, i8* %14, i64 %13
+  %16 = load i8, i8* %15, align 1, !alias.scope !4, !noalias !3, !tbaa !16, !range !17
+  %17 = trunc i8 %16 to i1
+  br i1 %17, label %if.then, label %if.end
 
 if.then:
-  %17 = load i32, i32* %free.addr, align 4
-  %18 = add nsw i32 %17, 1
-  store i32 %18, i32* %free.addr, align 4
+  %18 = load i32, i32* %free.addr, align 4
+  %19 = add nsw i32 %18, 1
+  store i32 %19, i32* %free.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %19 = load i32, i32* %r.addr, align 4
-  %20 = add nsw i32 %19, 1
-  store i32 %20, i32* %r.addr, align 4
+  %20 = load i32, i32* %r.addr, align 4
+  %21 = add nsw i32 %20, 1
+  store i32 %21, i32* %r.addr, align 4
   br label %for.cond
 
 for.end:
-  %21 = load i32, i32* %free.addr, align 4
-  ret i32 %21
+  %22 = load i32, i32* %free.addr, align 4
+  ret i32 %22
 }
 
 define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @filledFlags(i32 noundef %n) #0 {
@@ -484,20 +485,21 @@ for.cond:
 for.body:
   %16 = load i32, i32* %i.addr, align 4
   %17 = sext i32 %16 to i64
-  %18 = bitcast i8* %12 to i1*
-  %19 = getelementptr inbounds i1, i1* %18, i64 %17
-  store i1 true, i1* %19, align 1, !alias.scope !4, !noalias !3, !tbaa !16
+  %18 = bitcast i8* %12 to i8*
+  %19 = getelementptr inbounds i8, i8* %18, i64 %17
+  %20 = zext i1 true to i8
+  store i8 %20, i8* %19, align 1, !alias.scope !4, !noalias !3, !tbaa !16
   br label %for.inc
 
 for.inc:
-  %20 = load i32, i32* %i.addr, align 4
-  %21 = add nsw i32 %20, 1
-  store i32 %21, i32* %i.addr, align 4
+  %21 = load i32, i32* %i.addr, align 4
+  %22 = add nsw i32 %21, 1
+  store i32 %22, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %22 = load %struct.nish_array*, %struct.nish_array** %flags.addr, align 8
-  ret %struct.nish_array* %22
+  %23 = load %struct.nish_array*, %struct.nish_array** %flags.addr, align 8
+  ret %struct.nish_array* %23
 }
 
 define noundef i32 @nish_main() #0 {
@@ -552,7 +554,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!17, !18, !19, !20, !21}
+!llvm.module.flags = !{!18, !19, !20, !21, !22}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -570,8 +572,9 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !14 = !{!13, !13, i64 0}
 !15 = !{!"element i1", !6, i64 0}
 !16 = !{!15, !15, i64 0}
-!17 = !{i32 8, !"cf-protection-branch", i32 1}
-!18 = !{i32 8, !"cf-protection-return", i32 1}
-!19 = !{i32 8, !"branch-target-enforcement", i32 1}
-!20 = !{i32 8, !"sign-return-address", i32 1}
-!21 = !{i32 4, !"probe-stack", !"inline-asm"}
+!17 = !{i8 0, i8 2}
+!18 = !{i32 8, !"cf-protection-branch", i32 1}
+!19 = !{i32 8, !"cf-protection-return", i32 1}
+!20 = !{i32 8, !"branch-target-enforcement", i32 1}
+!21 = !{i32 8, !"sign-return-address", i32 1}
+!22 = !{i32 4, !"probe-stack", !"inline-asm"}

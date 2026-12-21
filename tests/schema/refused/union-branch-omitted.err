@@ -1,0 +1,1 @@
+schema: refused/union-branch-omitted.json: #/$defs/A/properties/kind: class `A` is a union's branch that nish schema did not reach

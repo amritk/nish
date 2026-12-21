@@ -1,0 +1,1 @@
+main.ts:16:3: error: `User.json` gives `coerce: true`, and `User.inner`'s object cannot be reset in place: `Inner`'s constructor takes arguments: a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, a class field's object resets in place, and a union field is `| null`

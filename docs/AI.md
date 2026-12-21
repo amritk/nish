@@ -208,7 +208,7 @@ rejects. This table is the highest-value part of the page.
 | `undefined` | forbidden, except `x === undefined` on a `Map.get` result | `null`, with a `T \| null` type |
 | `let total = 0` at the top level | `` Top-level `let` is not supported `` | a module `const`, or a local |
 | `for (const k in o)` | `` `for...in` is forbidden `` | `for (const x of xs)` over an array, or `for (const k of m.keys())` over a `Map` |
-| a closure stored or returned: `const cb = (n: i32) => n + k` inside a function | `` this arrow captures `k`: a function reference names a top-level function and carries no environment `` | a [function reference](#function-references) carries no environment: pass `k` as an argument, or pass the arrow straight to a [function parameter](#function-parameters), where it may read `k`; an arrow that reads nothing of its function is a reference already |
+| a capturing arrow in a generic function, in a method of a generic class, written `async`, or at module level: `const cb = (n: T) => k` | `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; … `` | pass `k` as an argument, or pass the arrow straight to a [function parameter](#function-parameters), where it may read `k`. In any other function's body an arrow that reads `const` locals or parameters is a closure: it may be stored and returned, carries up to four captures, and is never compared with `===` |
 | `type Pair<T> = [T, T]` (a generic alias of anything but a function type) | `Generic type parameters are forbidden on a type alias` | a generic **function**, **class**, **interface** and **method** all work — see below; an alias renames a type that already exists, so it has nothing to specialise. `type Derive<C, T> = (ctx: C) => T` is allowed: a generic function can take and store a `Derive<C, T>` reference |
 | `constructor<T>(x: T)` | a syntax error: `a constructor cannot have type parameters` | put the parameter on the class (`class Box<T>`), or on a method |
 | `h.get<i32>(7)` (type argument at a method call) | `Type arguments are not written at a call site in Nish` | `h.get(7)` — a generic method infers like a generic function |
@@ -245,7 +245,7 @@ rejects. This table is the highest-value part of the page.
 | `m.get(a + ":" + b)` (or `` m.get(`${a}:${b}`) ``) inside a loop | it compiles, with `NL9028`: `` this `get` key is a string built on every pass of the loop `` | key the table by one number packed from the parts, or nest a `Map` per part |
 | `for (let i = 0; i < xs.length; i++) acc += xs[i]` with `xs` an `f64[]` or `f32[]` | it compiles, with an `NL9029` performance warning: the loop stays scalar because LLVM keeps a floating-point sum in source order | add 2 (`f64`) or 4 (`f32`) lanes at once with `nish:simd` (`add`, `loadF64x2`, `sum`) and add the elements left over one by one; the total can differ in its last bits ([SIMD](guide/language/simd.md#when-the-compiler-suggests-simd)) |
 | `for (let i = 0; i < xs.length; i++) if (xs[i] === c) return i` over `u8[]`, `u16[]`, `i32[]` or `u32[]` | it compiles, with an `NL9030` performance warning: LLVM does not vectorise a loop with an early exit | test a block at a time with `any(eq(loadU8x16(xs, i), splatU8x16(c)))` from `nish:simd`, then scan only the matching block and the elements left over ([SIMD](guide/language/simd.md#when-the-compiler-suggests-simd)) |
-| `new Date()` | `` `new Date()` is refused: Nish has no `Date` object; the one `Date` member is `Date.now()`, the wall clock in milliseconds `` | `Date.now()` for the wall clock, `monotonicNanos()` for elapsed time; there is no calendar |
+| `new Date()` | `` `new Date()` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, ... `` | `Date.now()` for the wall clock, `monotonicNanos()` for elapsed time; there is no calendar |
 | `JSON.parse`, `RegExp`, `/re/` literals, `Promise` | unknown / forbidden | none of these are built in: `regexCompile(pattern, flags)` from `nish/regex` for a pattern, `jsonDecode` from `nish/json-typed` for JSON; restructure around `Promise` |
 | `for (const [k, v] of m)`, `m.entries()`, `new Map(entries)` | each refused by name | `Map` and `Set` exist, with `size`, `get`, `set` / `add`, `has`, `delete`, `clear`, `forEach`, and `keys()` / `values()` in a `for...of` — see [Map and Set](#map-and-set) |
 | `let v = m.get(k)`, `f(m.get(k))`, `m.get(k) + 1` | `` `m.get(k)` is `i32 \| undefined` and cannot be held in a `let` `` (and one message per place) | `m.get(k) ?? 0`, or `const v = m.get(k); if (v !== undefined) { … }` |
@@ -940,7 +940,8 @@ export const main = (): i32 => (areaOf(new Circle(2)) === 12 ? 0 : 1);   // 0
   interface, and in a template nothing calls too.
 - **Not supported yet**: a default type argument (`<T = string>`) and type
   parameters on a **constructor**, each with its own message, and a generic
-  **type alias**, which is only the syntax error `` expected `=`, found `<` ``.
+  **type alias** of anything but a function type (NL1054; see
+  [Function references](#function-references)).
   A generic `main` is refused. There are no multiple bounds (`T extends A & B`)
   and no bound that mentions another parameter.
 - **`$` may not appear in a function, class or interface name** — it is what
@@ -1138,8 +1139,8 @@ export const main = (): i32 => {
 - **Only a top-level function's parameter, written inline**, is one. On a
   method or constructor parameter an inline function type is refused; type it
   through an alias and it is an ordinary [function reference](#function-references)
-  parameter. A local holding a reference is a function argument too (a field
-  or element is refused, NL2759: read it into a `const`); the runners that check their body (`parallelMap`,
+  parameter. A local, field or element holding a reference is a function
+  argument too, read once at the call as JavaScript reads it; the runners that check their body (`parallelMap`,
   `parallelReduce`, `spawn`, `expose`, `region`, ...) refuse one (NL2734).
 
 <!-- nish:err NL2585 -->
@@ -1184,10 +1185,11 @@ export const main = (): i32 => {
 };
 ```
 
-- **Only a top-level function, or an arrow with no captures.** An arrow
-  inside a function that reads nothing of it is lifted to a top-level
-  function and is a reference; one that captures is refused (NL2731), and so
-  is `===` or `indexOf` where both sides may hold one arrow (NL2875), since
+- **A top-level function, an arrow, or a closure.** An arrow inside a
+  function that reads nothing of it is lifted to a top-level function and is
+  a reference; one that reads `const` locals or parameters is a closure that
+  carries them, except where the table above refuses it (NL2731). `===` or
+  `indexOf` where both sides may hold one arrow is refused (NL2875), since
   JavaScript makes a new function each time an arrow runs. So are a
   generic (NL2725), `async` (NL2727), `declare` (NL2728) or rest-parameter
   (NL2729) function, one with a function parameter (NL2726), and a method
@@ -1207,10 +1209,10 @@ export const main = (): i32 => {
   class that holds the reference.
 - **Called, compared, stored, passed — nothing else.** Not printed or
   interpolated (NL2737), ordered, joined or encoded as JSON.
-- **A function argument**: a local holding one fills an inline
-  function-typed parameter (`const op = ops[0]; apply(op, 3)`); a field or
-  element passed directly is refused (NL2759), a nullable local until it is
-  narrowed (NL2760); `parallelMap`,
+- **A function argument**: a local, field or element holding one fills an
+  inline function-typed parameter (`apply(ops[0], 3)`), read once at the
+  call; a nullable one is refused until a `const` holding it is narrowed
+  (NL2760); `parallelMap`,
   `spawn`, `expose`, `region` and the other runners that check their body take
   only a named function or arrow (NL2734).
 - **A set that mixes keeping a pointer argument with leaving it alone.**
@@ -1237,8 +1239,10 @@ export const main = (): i32 => {
 
 `async` compiles natively: a function that awaits becomes a frame and a resume
 switch, one that awaits nothing a plain function, and `export async function
-main` runs to its end, then finishes every task it spawned. Nothing waits on
-sockets or timers in this release, so every task runs to completion.
+main` runs to its end, then finishes every task it spawned. A task waits on
+the outside world only through `nish:async`: `await sleep(ms)`,
+`await readable(fd)` or `await writable(fd)` (and their `...Within` forms)
+suspend it while the executor runs the others.
 `--emit-ts` writes it as Node async/await, where `spawn`ed tasks resume in
 Node's order, not the native one. A call
 that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
@@ -2657,7 +2661,7 @@ export const main = (): i32 => {
   `internal` linkage so LLVM may inline or drop it.
 - **So an exported function is not named after a C library function**
   (`write`, `read`, `free`, `exit`, `strlen`, `sin`, …, the list in
-  `src/c-symbols.ts`) and does not begin with `_`, `napi_` or `node_api_`: its symbol would
+  `src/capabilities/c-symbols.ts`) and does not begin with `_`, `napi_` or `node_api_`: its symbol would
   replace the C one in the linked program, in a native, a wasm or an N-API
   build alike. `` `write` is the C library's `write`: an exported function of the program's own package keeps its name as its symbol, so the references the C library and the runtime make to that name would reach this function instead; rename it ``
   (NL3037). Name it `writeLine`, or leave it private: a private function with
@@ -2691,7 +2695,8 @@ export const main = (): i32 => {
   followed by a line break returns nothing. Here, the value left on the next
   line is an unreachable-code error rather than a silent bug.
 - `for (init; cond; update)` with every clause optional, and
-  `for (const x of xs)` over an **array** only — `x` gets the element type and
+  `for (const x of xs)` over an **array**, a `Set`, a `Map`'s `keys()` or
+  `values()` and a `Channel` — over an array `x` gets the element type and
   must not be annotated. The array's `length` is re-read each iteration, so a
   `push` inside the body extends the loop. `for...in`, `for await` and
   `for (x of xs)` over an existing `x` are each refused by name.
@@ -3028,13 +3033,13 @@ and `createFileExclusiveSync` are gone, and a call to one is refused: write
 window calls, `lstatOwnerModeSync`, `statMtimeSync`) answer a `Result` whose
 `Err` is a positive errno, and a dropped one is refused: write
 `renameSync(tmp, dest).orReturn();` inside a function that answers a
-`Result`, or read `.value` after `isOk()`. Their `…Result` names
-(`renameSyncResult`, `fileOpenResult`, …) are deprecated aliases kept for the
-rolling freeze; call the plain name.
+`Result`, or read `.value` after `isOk()`. Their old `…Result` names
+(`renameSyncResult`, `fileOpenResult`, …) are gone, and a call to one is
+refused: call the plain name.
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are
-refused), `crypto.getRandomValues(bytes)` (a `u8[]` only, at most 65,536
+refused; the compatibility dialect's `date` feature admits a UTC `Date`), `crypto.getRandomValues(bytes)` (a `u8[]` only, at most 65,536
 bytes a call, from the kernel's CSPRNG; it answers a `Result<u8[], i32>` that
 must be handled: `Ok` holds the same array, filled, `Err` an errno, 22 past
 65,536 bytes or the failing source's own; it never exits, so a program built
@@ -3083,8 +3088,9 @@ backlog)`, `tcpAccept(fd, peer)`, `netRead(fd, buf, off, len)`,
 `i32`: **a negative number is a failure, not an exception** — `-11` means "would
 block, call again", `-32` a peer that has gone (never SIGPIPE), `-98` the port
 is in use, `-111` refused, `-22` a bad argument. Every socket is non-blocking,
-and there is no callback, and an `async` function cannot wait on a socket yet
-(its tasks run on an in-process queue): your `main` is the loop. A client calls
+and there is no callback: either your `main` is the loop, or an `async`
+function waits on a socket with `await readable(fd)` / `await writable(fd)`
+from `nish:async`. A client calls
 `tcpConnect(addr)`, which answers the descriptor while it is still connecting;
 wait for it to be writable, then `connectResult(fd)` is 0 or the failure. Buffers
 are `u8[]` only; an address is 18 bytes of one (IPv4 as `::ffff:a.b.c.d`, then
@@ -3312,7 +3318,12 @@ those, or a `string`, class, array or map `| null`; anything else is refused at
 the call (NL2485), a `Map` with non-`string` keys and a `Set` included, and so
 is a value that is not a class (NL2486). Decoding is strict: every field
 required, each key once, an unknown key an error unless `d.ignoreUnknown`, and
-every outcome a sticky negative code in `d.failed`, never a panic. An enum is
+every outcome a sticky negative code in `d.failed`, never a panic. A class
+that says `static readonly json = { coerce: true }` is decoded leniently
+instead: the decode answers OK, a lossless conversion is made and logged, and
+a value that cannot convert, a missing key or a broken body leaves its fields
+their defaults, with `d.reason`, `d.errorAt`, `d.stopped` and the repair log
+saying what was repaired. An enum is
 read and written as a numeric one's number or a string one's string, and a
 value that is no member's is `JSON_DECODE_TYPE` (the field keeps its member) —
 so a string enum field is how a program checks a closed set of strings from
@@ -3602,8 +3613,8 @@ exactly as above. It is for returning two values, not storing them — a struct
 kept in an array or a field wants named fields.
 
 **A map or a set** — the global `Map` and `Set` ([Map and Set](#map-and-set)).
-Read a value with `m.get(k) ?? d`, and keep the keys in an array beside it when
-you need to walk them, since there is no iteration yet.
+Read a value with `m.get(k) ?? d`, and walk it with
+`for (const k of m.keys())`, `m.values()` or `forEach`.
 
 **Find the next byte of a few** — `indexOfAny(text, bytes, from)` from
 `nish/text` answers the first index at or after `from` whose byte is one of

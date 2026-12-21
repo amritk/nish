@@ -1,0 +1,1 @@
+schema: refused/omit-unused.json: #: --omit #/properties/b names no property

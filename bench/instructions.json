@@ -42,7 +42,8 @@
     "crypto-mlkem768-decaps": { "size": 1088, "iterations": 200, "instructions": 214272792, "commit": "18a56cf1", "valgrind": "valgrind-3.22.0" },
     "crypto-jwt-verify": { "size": 0, "iterations": 12000, "instructions": 268365622, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "std-threads": { "n": 20000, "instructions": 112248348, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
-    "std-json-typed": { "n": 2000, "instructions": 158506537, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
+    "std-json-typed": { "n": 2000, "instructions": 160444954, "commit": "8888b0597", "valgrind": "valgrind-3.22.0" },
+    "std-json-constraints": { "n": 180, "instructions": 153602014, "commit": "46170ee4", "valgrind": "valgrind-3.22.0" },
     "std-cli-args": { "n": 20000, "instructions": 78877248, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
     "std-http1": { "n": 8000, "instructions": 112572234, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-router": { "n": 150000, "instructions": 148631405, "commit": "b25fb1ef", "valgrind": "valgrind-3.26.0" },
@@ -80,6 +81,8 @@
     "record-json": { "n": 2000, "instructions": 103492108, "commit": "ae8f4320", "valgrind": "valgrind-3.22.0" },
     "std-bytes-index-of-byte": { "n": 400, "instructions": 163736644, "commit": "e0f0d185", "valgrind": "valgrind-3.22.0" },
     "std-json-lines": { "n": 40, "instructions": 154752859, "commit": "ff8193d6", "valgrind": "valgrind-3.22.0" },
+    "std-date": { "n": 200, "instructions": 143792154, "commit": "cb7d78228", "valgrind": "valgrind-3.26.0" },
+    "await-all-nowait": { "n": 1000000, "instructions": 46414433, "commit": "9debe8d3", "valgrind": "valgrind-3.22.0" },
     "gfx-raytrace": { "n": 4, "instructions": 28573162, "commit": "c229527b", "valgrind": "valgrind-3.22.0" },
     "json-fields": { "n": 4000, "instructions": 122219517, "commit": "12755bc8", "valgrind": "valgrind-3.22.0" }
   },
@@ -88,6 +91,7 @@
     { "row": "pg-carrier", "from": 83791546, "to": 83901487, "why": "the while-loop pass bound proves Backend.execute's two row counters (pg-carrier.ts 349:11, 363:13) and Router.descend, staticRoute and routerDecode's accumulators (router.ts 980, 986, 1069, 1076, 1265) and drops their overflow checks; the IR diff against the base is check removal alone, yet with the program LTO-inlined into nish_main the stripped build runs +29,398 (+0.035%) against the base under valgrind-3.22.0 (a local run, not CI's version) while the same build with -g runs 35,513 fewer than the base under that valgrind, so the rise is code placement, not added work; CI's +109,941 (+0.131%) is valgrind-3.26.0 in CI run 46400683527 (test shard 8/9, commit 6434a43c), the rest of which is drift since the 8451307aa stamp", "pr": 2542 },
     { "row": "std-json-typed", "from": 157840537, "to": 158506537, "why": "The closed-world proof removes skipJsonText's panic sites, so it and its callees become readonly, and LLVM allocates registers differently in JsonTokenizer.string: the inlined jsonTokSkipPlain spills limit to the stack and reloads it, and a cmov gains a mov. That is 3 more instructions on each of 222,000 calls (+666,000, cachegrind on -g builds of main and this branch); no proof takes a slower form, the cost is register allocation only", "pr": 2539 },
     { "row": "std-failure", "from": 281779647, "to": 286132213, "why": "each Failure now stores its code's text and its error class tag (one enum-table load and two stores, 64 to 80 bytes a Failure), which hasCode and the class tag read; 286,132,213 against 281,779,605 for main's compiler in the same container", "pr": null },
-    { "row": "temporal-tzif", "from": 151347539, "to": 152386217, "why": "A TZif rule year whose start and end meet now counts as an end in tzifRuleIsDst (TZ-5), so every year's end test runs, and tzifRuleChange walks up to 100 events (TZ-6); both are correctness fixes found by fuzz-smoke, measured +0.69% (151,347,539 to 152,386,217)", "pr": 3085 }
+    { "row": "temporal-tzif", "from": 151347539, "to": 152386217, "why": "A TZif rule year whose start and end meet now counts as an end in tzifRuleIsDst (TZ-5), so every year's end test runs, and tzifRuleChange walks up to 100 events (TZ-6); both are correctness fixes found by fuzz-smoke, measured +0.69% (151,347,539 to 152,386,217)", "pr": 3085 },
+    { "row": "std-json-typed", "from": 158506537, "to": 160444954, "why": "WP61 S2 coerce: the generated decoder no longer inlines JsonDecoder.integer at its second call site (callgrind on -g speed builds, n=2000: 66,000 to 132,000 outlined calls at about 41 Ir each, +2.35M Ir), though integer() is back to its base size with the coerce path in integerMiss; same-container base 158,526,296, head 160,444,954 (+1.21%)", "pr": 3510 }
   ]
 }

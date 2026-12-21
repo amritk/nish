@@ -4,7 +4,7 @@
  * (docs/wp46-long-running-memory.md, section 2.1, "Runtime and ABI").
  *
  * A translation unit of its own, paired with runtime.c in scripts/build.sh's
- * `halves` and src/run-cache.ts's `runtimeUnits()` like the others, so it has
+ * `halves` and src/driver/run-cache.ts's `runtimeUnits()` like the others, so it has
  * its own measured `.text*` ceiling in tests/runtime-budgets.js and a program
  * that never makes a region links none of it. The wasm profile has no malloc
  * to give a region its chunks, so `scripts/build.sh --profile wasm` refuses IR
@@ -111,6 +111,7 @@ _Static_assert(sizeof(nish_chunk_link) == 16, "runtime.c's nish_chunk: { next, c
 _Static_assert(offsetof(nish_chunk_link, next) == 0, "runtime.c's nish_chunk: next first");
 _Static_assert(offsetof(nish_chunk_link, cap) == 8, "runtime.c's nish_chunk: cap second");
 #define NISH_CHUNK_CARVED 1
+#define NISH_CHUNK_CAP(c) ((c)->cap & ~(uint64_t)NISH_CHUNK_CARVED)
 
 /* The least a caller's chunk must have left for `nish_region_adopt` to carve
    it into a chunk of its own: below it the bytes are given up, so an adopt
@@ -267,6 +268,56 @@ uint64_t nish_region_new(void) {
   return r;
 }
 
+/* An `awaitAll` member that has just waited for the first time, having run
+   until then in the caller's arena: it gets a region now, and with it
+   everything it bumped since `at`, the 16 bytes the caller bumped for it just
+   before it started. A member that never waits never comes here and pays for
+   no region (docs/security/async.md, ASYNC-16). The marks it took in that
+   first run name the caller's arena, so what it bumped there must be the
+   region's, or the release at its return would find no chunk of the region
+   and free nothing (ASYNC-15): `at` becomes a carved chunk over the bytes from
+   just past itself to where the member stopped, the bottom of the region's
+   list. When the member stopped in the chunk it started in, that is all, and
+   the caller bumps on past it. When it grew chunks beyond that one, they go
+   to the region too, above the carved chunk, and the caller is left in the
+   chunk it started in, full, as the member left it: its next block takes a
+   chunk of its own. Each chunk above the start that the member did not grow
+   (one a nested `awaitAll` adopted or carved) lies at or past `at`'s end, so
+   the first chunk from the head whose bytes take in that end is the one it
+   started in. The carved chunk is made even over no bytes, for a member that
+   waited before it bumped anything: the mark it took on starting is `at`'s
+   end, and a release to it must still find a chunk of the region. Only a
+   member that released below its own start leaves none, and its region
+   starts empty. */
+uint64_t nish_region_lane(void *at) {
+  uint64_t r = nish_region_new();
+  nish_region_slot *s = nish_region_slot_of(r);
+  nish_chunk_link *h = at, *c = nish_arena.chunks, *above = 0;
+  char *from = (char *)(h + 1);
+  while (c && !(from >= (char *)(c + 1) && from <= (char *)(c + 1) + NISH_CHUNK_CAP(c))) {
+    above = c;
+    c = c->next;
+  }
+  if (!c) return r;
+  if (!above) {
+    char *top = nish_arena.buf + nish_arena.off;
+    if (top >= from) {
+      uint64_t used = (uint64_t)(top - from);
+      h->next = 0;
+      h->cap = used | NISH_CHUNK_CARVED;
+      s->arena = (struct nish_arena){ from, used, used, (void *)h };
+    }
+    return r;
+  }
+  uint64_t cap = NISH_CHUNK_CAP(c);
+  h->next = 0;
+  h->cap = (uint64_t)((char *)(c + 1) + cap - from) | NISH_CHUNK_CARVED;
+  above->next = h;
+  s->arena = nish_arena;
+  nish_arena = (struct nish_arena){ (char *)(c + 1), cap, cap, (void *)c };
+  return r;
+}
+
 uint64_t nish_region_child_new(void) {
   uint64_t p = nish_region_current;
   if (!p) nish_region_die(NISH_REGION_NO_PARENT);
@@ -396,7 +447,7 @@ void nish_region_adopt(uint64_t r) {
     if (!(head->cap & NISH_CHUNK_CARVED)) free(head);
 #endif
     head = next;
-    uint64_t cap = head ? head->cap & ~(uint64_t)NISH_CHUNK_CARVED : 0;
+    uint64_t cap = head ? NISH_CHUNK_CAP(head) : 0;
     s->arena = head ? (struct nish_arena){ (char *)(head + 1), cap, cap, (void *)head } : (struct nish_arena){ 0 };
   }
   if (head) {

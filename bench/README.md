@@ -258,7 +258,7 @@ they compile on any compiler that builds this tree.
 
 | Name | Layout |
 | --- | --- |
-| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/map.ts`) had before WP32 S6 |
+| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/support/map.ts`) had before WP32 S6 |
 | `map-proto-ordered-fp` | insertion-ordered, an `i64` bucket holding the full hash above the entry index |
 | `map-proto-ordered-fp32` | insertion-ordered, a `u32` bucket holding eight fingerprint bits above a 24-bit entry index, the layout WP32 chose |
 | `map-proto-unordered` | unordered: hash, key and value in the bucket |
@@ -286,9 +286,9 @@ checksum:
 | `map-vs-stringmap` | `map`: all ten workloads on `Map`; `stringmap`: `insert`, `hit`, `miss` and `count` on `StringMap`, which is `string -> i32` and has no `delete` | (d) | `map-node.mjs` |
 
 `StringMap` is compiler-internal, so `map-vs-stringmap.ts` carries a copy of
-it, lines 28 to 204 of `src/map.ts` between two marked rules, and the `bench`
+it, lines 28 to 204 of `src/support/map.ts` between two marked rules, and the `bench`
 check in `tests/run.js` fails when the copy is no longer a verbatim part of
-`src/map.ts`. Given `time [variant]`, each program prints its workloads'
+`src/support/map.ts`. Given `time [variant]`, each program prints its workloads'
 elapsed nanoseconds to stderr; naming a variant runs it alone. The runner times
 every variant, and every twin, in a process of its own, because in one process
 the second variant would run on the memory the first left, and under Node on a
@@ -442,14 +442,15 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-five programs: the
+`bench/instructions.json` holds one count for each of the seventy-six programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`) and thirty-six programs that drive the
+(`gfx-raytrace`) and forty-one programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
+`std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
 for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
@@ -467,8 +468,10 @@ empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
-from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, and `record-json` for a
-class record's array fields written as JSON through a byte buffer held in a field; `--only std` names them, and the pool is pinned to one thread
+from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
+class record's array fields written as JSON through a byte buffer held in a field, `std-bytes-index-of-byte` for
+`indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
+`dateUTC`, UTC field readers and `toISOString`, with `await-all-nowait` for an `awaitAll` whose members never wait; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 
@@ -573,7 +576,7 @@ glibc patch release or a kernel's vDSO. It does not cover a different glibc
 minor and valgrind: `map-proto-ordered` reads 0.553% apart between this
 container and CI's runner ("Which environment a count is from", below). A
 looser bound would have cost real
-regressions: switching off the bounds prover in `src/bounds.ts` costs Queens
+regressions: switching off the bounds prover in `src/analysis/bounds.ts` costs Queens
 0.858% and changes no other benchmark by more than two instructions. A count below
 its baseline by more than the tolerance does not fail. `--check` prints a note,
 and the next `--update` makes the gain the new bar.
@@ -1372,6 +1375,51 @@ measured change. `/hello` costs 221 fewer per request (−3.1%), and `/wait`
 first suspend, so a handler that suspends pays for the detach once per
 request. It also changes how the router scans the path. This run measures
 those changes together and does not separate them.
+
+### One TechEmpower cell, A against B
+
+`bench/techempower/run.sh` measures each cell once. To rerun one cell
+interleaved with its own A-vs-A band, use `bench/serve-plain/tfb-ab.sh`. It
+builds a `bench/techempower/` program with a base compiler and with the head
+compiler (`$NISH`, else `build/nish`) at run.sh's settings. Then it runs both
+for `--rounds` (default 5), with the side order rotated each round:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <checkout of the base>/build/nish \
+  --program async-main.ts --path /json --conns "64 512"
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns "1024 4096" --callgrind-rounds 5
+```
+
+The base is built twice, and the two builds must be byte-identical (`cmp`).
+The band is the gap between their medians. `--base-program` puts one
+compiler's explicit entry beside its async entry. `--callgrind-rounds N`
+adds N rounds per side under callgrind, counted only while wrk runs. For
+each round it prints four figures, and the summary gives each side's median
+and spread of each, every column's median taken on its own (so a row's
+columns do not compose):
+
+- **responses counted**: the responses wrk counted in the window;
+- **requests handled**: the window's calls of `urlIsHostPort`, read from the
+  callgrind file's call counts. The codec calls it once for each request
+  head with one Host it parses (every wrk request), so this counts the requests the server ran, including
+  those wrk had sent and not yet read back when it stopped (up to
+  connections × 16 when pipelined). A build without `-g` has no such
+  calls, and the script stops;
+- **Ir a response**: the window's instructions over responses counted;
+- **Ir a request handled**: the same total over requests handled.
+
+The top functions (`<side>-c<n>.top`) are by self instructions a request
+handled. `--recount DIR` reprints the callgrind table from an earlier run's
+`*.callgrind` and `*.callgrind.wrk` files in `DIR` with this script's
+counting, and builds and runs nothing. The timed
+rounds run builds without `-g`, as run.sh's are; the callgrind rounds run a
+second build of each side with `-g`, because the link strips the symbols the
+per-function counts need, and `-g` moves the code (16 bytes of `.text` on
+`async-main.ts`). The summary's first line names the commit each compiler's
+checkout was at (`-dirty` when it had edits), or "no git checkout". A program
+whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
+pins it. The script's header lists every option.
 
 ## The HTTP/1.1 request parser
 
@@ -3870,7 +3918,7 @@ suite.
   `--link` alone would run it; `-o` keeps the module, which is where `opt -O2`
   shows the `umin` the file header tells you to look for.
 
-  The field shape is `knownAtMost` in [src/bounds.ts](../src/bounds.ts) — the
+  The field shape is `knownAtMost` in [src/analysis/bounds.ts](../src/analysis/bounds.ts) — the
   file header says why — so the distance between it and the other two is what
   candidate 2 of [docs/wp15-performance.md](../docs/wp15-performance.md) §2c had
   to recover, and did: the emitter hoist (#104) and property-path length facts

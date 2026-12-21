@@ -1,0 +1,1 @@
+schema: refused/array-of-nullables.json: #/properties/s/items: an array of nullables has no typed-JSON form; an array of classes that hold one does

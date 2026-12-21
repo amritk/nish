@@ -8,8 +8,8 @@
 // `x86_64-w64-windows-gnu` build: that build alone takes it, and every build
 // that meets the pair compares it.
 import { Suite } from "../../../std/testing"
-import { Compilation } from "../../../src/compilation"
-import { Options } from "../../../src/options"
+import { Compilation } from "../../../src/driver/compilation"
+import { Options } from "../../../src/driver/options"
 
 const ROOT: string = "tests/link/module_target_std_twin/root"
 

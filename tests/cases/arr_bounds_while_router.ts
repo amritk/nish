@@ -3,7 +3,7 @@
 // `/` and steps `end` once a pass, in a method that also writes a field and
 // calls another method from the body. `descend` counts only; `staticRoute`
 // also folds every byte into a wrapping hash. `segments + 1` in the body and
-// after the loop are both plain `add nsw` (src/bounds.ts, "Bounded
+// after the loop are both plain `add nsw` (src/analysis/bounds.ts, "Bounded
 // accumulation"), and so is `end + 1`.
 class Scan {
   segments: i32

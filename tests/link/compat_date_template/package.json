@@ -1,0 +1,7 @@
+{
+  "name": "compat-date-template",
+  "private": true,
+  "nish": {
+    "compat": ["date"]
+  }
+}
