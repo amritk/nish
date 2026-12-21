@@ -7964,19 +7964,22 @@ code the squash carries unchanged.
 | G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 |
 | G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.39 MB, limit 110.14 MB |
 
-`today.ts` misses G1 by its index, not by its files. In copies of both programs
-with the one line that builds the index removed (5 rounds on the same CPU,
-peak RSS as `bench/rss.c` prints it), the medians at 1,000 and 8,000 files are:
+`today.ts` misses G1 by its index, not by its files. The same two programs were
+measured with one line deleted from each: `index = index + ...` in `naive.ts`,
+and `emitIndex(job)` in `today.ts` (so `naive.ts` still writes an empty
+`index.ts`). This was a separate run on the same machine and CPU, 5 interleaved rounds with a byte-identical copy of each program for
+the band. Figures are the KiB `bench/rss.c` prints:
 
-| copy without the index | 1,000 files, KiB | spread | 8,000 files, KiB | spread |
-| --- | ---: | --- | ---: | --- |
-| `naive.ts` | 83,136 | 83,136 to 83,136 | 83,264 | 83,264 to 83,264 |
-| `today.ts` | 83,140 | 83,136 to 83,140 | 83,140 | 83,136 to 83,140 |
+| without the index | 1,000 files, KiB | spread | band | 8,000 files, KiB | spread | band |
+| --- | ---: | --- | ---: | ---: | --- | ---: |
+| `naive.ts` | 83,204 | 83,204 to 83,204 | 0 | 83,332 | 83,328 to 83,332 | 4 |
+| `today.ts` | 83,208 | 83,208 to 83,208 | 4 | 83,208 | 83,208 to 83,208 | 0 |
 
-These copies are not in the bench, and had no A-vs-A side. So `naive.ts`'s
-1.6 GB at 8,000 files also comes from its index: the index string outlives each
-pass of the loop, so no pass gives its memory back, and every file's strings
-stay along with every earlier copy of the index.
+These edited programs are not in the bench. `today.ts` is then flat, and
+`naive.ts` grows by 128 KiB. So `naive.ts`'s 1.6 GB at 8,000 files also comes
+from its index: the index string outlives each pass of the loop, so no pass
+gives its memory back, and every file's strings stay along with every earlier
+copy of the index.
 
 One 10.00 MB file costs `today.ts` 70.25 MB over the 0-file run, 7.0× the
 file. Wall time is listed for scale and no gate reads it: its bands reach
