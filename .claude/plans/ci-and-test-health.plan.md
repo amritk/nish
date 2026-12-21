@@ -23,12 +23,12 @@ stages:
   - id: s2-critical-path
     title: CI S2 — bring the critical path back under 11 minutes
     goal: Three green main runs show the longest job, test shards and nish-cmp included, at 11 minutes or less, test spread at 3.5 or less, and five green PR runs each under 10 minutes.
-    verification: node tests/run.js ci-scope && node tests/run.js shard-costs && npm run lint
+    verification: node tests/run.js ci-scope && node tests/run.js link-results && npm run lint
     status: pending
     issue: 1466
     todos:
       - id: s2-measure-now
-        content: Read the job times of the last five green main runs, name the job that sets the critical path in each, and record them on the issue before changing any cost — see CI S2 — bring the critical path back under 11 minutes
+        content: Read the job times of the last five green main runs, name the job that sets the critical path in each, and record them in docs/wp10-ci.md and the PR body before changing any cost — see CI S2 — bring the critical path back under 11 minutes
         status: pending
       - id: s2-shardone-cost
         content: Measure shardOne in tests/shard-costs.json including the shard-1-only tail steps of .github/workflows/ci.yml, refit with node scripts/shard-costs.mjs, or move some of those steps to other shards — see CI S2 — bring the critical path back under 11 minutes
@@ -60,29 +60,27 @@ stages:
         status: pending
   - id: s4-spawn-grandchild
     title: CI S4 — decide whether spawnPipedWithin kills a timed-out child's descendants
-    goal: The behaviour is documented as intended, with a guide line and an RT-49 sentence a Nish caller can follow, or an opt-in way to reach the whole tree exists with its security record.
+    goal: The guide says a grandchild survives a deadline kill, and RT-49 names what a Nish caller can do about it (exec in the shell command, or run the program directly), with no runtime change.
     verification: node tests/run.js io_spawn_piped_within && node scripts/security-scope.mjs && npm run lint && node docs/check-links.mjs
     status: pending
     issue: 1401
-    labels: [needs-decision]
     todos:
       - id: s4-decide
         content: Record the owner's decision on the issue and act on it — see CI S4 — decide whether spawnPipedWithin kills descendants
-        status: pending
+        status: completed
       - id: s4-docs
         content: "Option 1: add a line on the surviving grandchild to the guide page that names spawnPipedWithin, keep the runtime/nish.d.ts doc comment, and replace RT-49's advice to run the child in its own group (Nish has no call for that) with the rewrites a caller can make: exec in the shell command, or run the program directly — see CI S4 — decide whether spawnPipedWithin kills descendants"
         status: pending
   - id: s5-prefork-reaped
     title: CI S5 — make net_prefork step 7's reaped check able to fail
-    goal: The reaped assertion in tests/link/net_prefork/main.ts fails on every path when std/net/prefork.ts leaves a child unreaped, or the gap is accepted and recorded.
+    goal: The reaped assertion in tests/link/net_prefork/main.ts fails on every run in which std/net/prefork.ts leaves a child unreaped, shown by a mutant of reap that waits only for the supervisor's own workers.
     verification: node tests/run.js net_prefork
     status: pending
     issue: 1333
-    labels: [needs-decision]
     todos:
       - id: s5-decide
         content: Record the owner's choice among the options in CI S5's decision block — see CI S5 — make net_prefork step 7's reaped check able to fail
-        status: pending
+        status: completed
       - id: s5-implement
         content: "Option 1: keep the supervisor alive until the driver has run the reaped check, and make the driver print false when it reaped the supervisor before reading \"d\"; then run the mutant that makes reap in std/net/prefork.ts wait only for its own workers instead of waitPid(-1, 1), and see the check fail — see CI S5 — make net_prefork step 7's reaped check able to fail"
         status: pending
@@ -125,14 +123,13 @@ stages:
         status: pending
   - id: s9-link-lto-record
     title: CI S9 — decide what the speed-link-lto record still owes
-    goal: Criterion 1 is settled, either by performance and size-report figures for the native-runtime-objects option or by a recorded decision to accept the record.
+    goal: The native-runtime-objects option has performance, size-report and instruction figures (alone, +thin, +partitions) in docs/BENCHMARKS.md, both READMEs name lld's --lto-partitions, and the record lists what is untested.
     verification: node docs/check-links.mjs && npm run lint
     status: pending
     issue: 915
-    labels: [needs-decision]
     todos:
       - id: s9-native-objects
-        content: "Option 1: measure the native-runtime-objects option, alone and with lld partitions, on the performance section, the instruction counts and the size report, and add the figures beside the options table in #907's body, on the issue — see CI S9 — decide what the speed-link-lto record still owes"
+        content: "Option 1: measure the native-runtime-objects option, alone and with lld partitions, on the performance section, the instruction counts and the size report, and add the figures to docs/BENCHMARKS.md with the untested list (macOS ld64, the GNU ld fallback, core counts other than 4, the getconf and sysctl fallbacks), and name --lto-partitions in README.md and std/README.md — see CI S9 — decide what the speed-link-lto record still owes"
         status: pending
   - id: s10-bench-reporting
     title: CI S10 — close the stdlib-microbench reporting gaps
@@ -149,15 +146,14 @@ stages:
         status: pending
   - id: s11-console-log-write
     title: CI S11 — stop console.log interleaving between prefork workers
-    goal: Two workers printing one line each on a shared pipe never interleave, by one write per console.log or by a waitFor that accepts the token without a whole line.
-    verification: node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js performance && node tests/nish-cmp.js --no-sidecars
+    goal: Two workers printing one line each on a shared pipe never interleave, because console.log emits its text and newline in one write(2) or writev(2).
+    verification: node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js performance && node tests/run.js instructions && node tests/nish-cmp.js --no-sidecars
     status: pending
-    labels: [needs-decision]
     issue: 1904
     todos:
       - id: s11-decide
         content: Record the owner's choice among the options in CI S11's decision block — see CI S11 — stop console.log interleaving between prefork workers
-        status: pending
+        status: completed
       - id: s11-implement
         content: "Option 1: make console.log one write in runtime/runtime.c, with a tests/run.js check whose two writers on one pipe fail when the write is split again, and move tests/runtime-budgets.js and docs/wp7-runtime.md if .text grows — see CI S11 — stop console.log interleaving between prefork workers"
         status: pending
@@ -178,6 +174,10 @@ stages:
 ## Context
 No roadmap page. These are the open issues from closed feature runs about CI, flaky tests and measurement gaps. Where an issue's own text is already partly done on main, the stage says what is left.
 
+**Shared (append-only):** `tests/run.js`
+
+**Generated, regenerated by whichever stage moves them:** `tests/self/goldens/checked/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/manifest.json`
+
 ## CI S1 — keep shard 8's test summary when the job log is truncated
 **Done.** #1836 is closed. The cause was a non-blocking stdout: `process.exit` dropped the queued tail of the suite's output. #2835 (`037ded0c5`, "write every line of the suite's output before it exits") fixed it in `tests/stdio.js`, which `tests/run.js` imports, and the `stdio:` checks pin it. #2005 (`a69e2391a`) keeps each shard's results in the step summary: the Test step of `.github/workflows/ci.yml` tees into `$RUNNER_TEMP/test.log` and fails when the summary line is missing, and `scripts/ci-test-summary.mjs` writes `GITHUB_STEP_SUMMARY`.
 
@@ -186,33 +186,38 @@ No roadmap page. These are the open issues from closed feature runs about CI, fl
 The issue's finding about cancelled main runs is settled: `ci.yml`'s concurrency group cancels a superseded plain main push on purpose, since the merge queue tests it. Criteria 1 to 3 (file-server and crypto-bench ten runs under load) were never exercised on merged main.
 The ci-under-10 run (tracker #1791) left its first criterion unmet: five or more green PR runs, each under 10 minutes. This stage owns that goal too. CLAUDE.md's "about 10 minutes wall" for the shards does not match the runs above.
 
-Likely files: `tests/shard-costs.json`, `tests/nish/run.ts`, `.github/workflows/ci.yml`.
+**Owns:** `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/shard-costs.mjs`, `tests/nish/run.ts`, `.github/workflows/ci.yml`, `docs/wp10-ci.md`
+
+The PR's own CI run is this stage's done signal: longest job and shard spread read from it go in the PR body. The three-main-run and five-PR-run figures can only be read after the merge, so the run's acceptance checks them. `scripts/shard-costs.mjs` is checked by printing its table from the unzipped logs of three or more green runs. PR #3597 also edits `tests/run.js`.
 
 ## CI S3 — find why net_relay and net_relay_f64 identity checks fail intermittently on CI
 #1689: `link/net_relay_f64` failed on two spec-only PRs. The sweep's comment lists five failing runs, all in `identityChecks` (`tests/link/net_relay/setup.ts`) through `relayLoadPem` or `RelayWatch`. Ruled out: shared build paths, threads, short I/O, P-256 randomness, CPU dispatch. 200 serial runs under load gave 0 failures here. Next step in the comment: capture the real `id.error` text and file bytes in CI. `identityChecks` still prints only booleans. Fix the race, no retry. Shards are now dealt by cost, so the failure is no longer tied to shard 3.
-Likely files: `tests/link/net_relay/setup.ts`, `examples/relay/identity.ts`.
+**Owns:** `tests/link/net_relay/**`, `tests/link/net_relay_f64/**`, `examples/relay/identity.ts`, `docs/wp48-layout-survey.txt`, `scripts/old-idioms.txt`
+
+If the captured evidence puts the race in `std/net/**` or `runtime/**`, that is outside this stage: land the capture, name the cause, and open the PR body with `Blocked:` and the file it needs. The `examples-strict` plan's S9 (#2495, not started; branch `feature/examples-strict/s9-relay`, no PR) owns the same relay files. This stage goes first and that one rebases onto it.
 
 ## CI S4 — decide whether spawnPipedWithin kills a timed-out child's descendants
 #1401: `spawnPipedWithin(["sh","-c","sleep 1000"], ...)` answers -3 and kills `sh`, but dash's forked `sleep` survives. By design only the child's pid is killed (RT-19, RT-49). `runtime/nish.d.ts` already says a grandchild is not killed; no guide page says so. RT-49 tells a caller that needs the tree gone to "run the child in its own group and kill it there", but Nish has no `setsid`, `setpgid` or subreaper call, and `kill` refuses a pid of 0 or below (RT-19). A Nish caller cannot follow that advice.
-Likely files: `docs/guide/using-nish/standard-library.md`, `docs/security/runtime.md`, `runtime/nish.d.ts`.
+**Owns:** `docs/guide/using-nish/standard-library.md`, `docs/security/runtime.md`, `docs/security/README.md`
 
-### Decision needed — what a deadline kill reaches
+**Model:** sonnet
 
-1. **(Recommended)** Keep the pid-only kill. Add a guide line, and replace RT-49's group advice with what a caller can do: `exec` in the shell command (`sh -c 'exec sleep 1000'`) or run the program directly. No runtime change.
-2. An opt-in process group for the child and a group kill on the deadline path. This needs new runtime code, a new record against RT-19 (a group kill reaches processes the program never started when the child shares the caller's group), and a Ctrl-C trade-off, since a child in its own group no longer gets the terminal's SIGINT.
+### Decided — the deadline kill stays pid-only
 
-If this is skipped, the stage takes option 1.
+The owner's answer on #1401. The deadline kill stays pid-only. Add the guide line saying a grandchild survives the kill, and replace RT-49's advice with what a caller can do: `exec` in the shell command (`sh -c 'exec sleep 1000'`), or run the program directly. No runtime change; #1401 closes once that lands.
+
+The guide claims no more than this gives: the killed pid is then the program itself, and any children that program starts still survive. PRs #3609, #3608 and #3544 also edit the guide page.
 
 ## CI S5 — make net_prefork step 7's reaped check able to fail
 #1333: `let reaped = !signal(foreign, 0)` in `tests/link/net_prefork/main.ts` cannot fail when the driver reaps the supervisor before it reads `"d"`, because the orphans then go to init. The comment above that line says so ("Once the wait has reaped the supervisor instead, its orphans went to init, and this check cannot fail"). The supervisor sends `"d"` after `preforkWith` returns and then holds only for a fixed 1000 ms. The reap the check covers is `waitPid(-1, 1)` in `reap` in `std/net/prefork.ts`.
 
-### Decision needed — how the reaped check is made to fail
+**Owns:** `tests/link/net_prefork/**`
 
-1. **(Recommended)** Close it in the test, with no new builtin. Keep the supervisor alive until the driver has run the check, instead of a fixed pause, and have the driver print false when it reaped the supervisor before it read `"d"`. Then a child left unreaped is always a zombie that answers `kill(pid, 0)`. Untried. It holds only if the mutant that makes `reap` wait only for its own workers fails the check on every run.
-2. Make the driver a child subreaper (`prctl(PR_SET_CHILD_SUBREAPER)`). This needs a new builtin, its capability, and its security record.
-3. Accept the gap as recorded in the comment.
+### Decided — the test closes the gap
 
-If this is skipped, the stage takes option 1. If it cannot be built, the stage records option 3 on the issue.
+The owner's answer on #1333. In step 7 the stubborn supervisor waits, bounded, for the driver's ack that it has run the `signal(pid, 0)` probes, instead of sleeping a fixed second after `"d"`. A driver whose wait ended by reaping the supervisor before it read `"d"` prints false (check not performed), never a vacuous true. It lands with a mutant that stops the supervisor reaping orphans and turns the check red. Test-only: no subreaper builtin.
+
+The mutant: `reap` waits only for the supervisor's own workers instead of `waitPid(-1, 1)`, so orphans stay unreaped. Removing the `reap` calls outright is not usable, because `reap` also lowers `this.running`, which ends the supervisor's loops. `std/net/prefork.ts` is not owned: apply the mutant to a scratch copy of the tree, record the red output in the PR body, and commit no change to that file.
 
 ## CI S6 — pin the refusal of shift and bitwise operators in a constant table
 **Retired.** The refusal this stage would pin is gone. #2911 (`5869a18c`) made shifts and bitwise operators fold in constants and in table elements; `tests/cases/const_bitwise` and `tests/cases/const_table_narrow_shift` pin the accepted form. #1640 was closed on 2026-12-14 on the owner's decision in #2917. #1837 still lists the gap and should drop it.
@@ -223,34 +228,53 @@ Likely files: `examples/wasi-host.mjs`.
 
 ## CI S8 — re-measure the nish/sqlite link cost after the adapter change
 #1822: `docs/sqlite-cursor.md` "The build decision" has rows at `4d0faa4b` and `3765b270`; #1801 (`9996c9b1`) changed `runtime/sqlite/nish-sqlite.c` afterwards. Repeat the measurement with the same program, both profiles, cold and cached, and add a row. The existing rows are one cold sample per profile. The new row follows CLAUDE.md's rules for a measurement table: 5 or more interleaved rounds, each side's median and spread, the A-vs-A band, the CPU model string, and a commit main can reach.
-Likely files: `docs/sqlite-cursor.md`, `bench/sqlite/run.mjs`.
+Method: link `tests/link/sqlite_link/main.ts` with `--link`, debug and speed, once with an empty SQLite cache entry and once cached, alternating two compilers and runtimes: before is the parent of `9996c9b1`, after is the commit measured on main. A second copy of the before side gives the A-vs-A band. Put it behind a mode in `bench/sqlite/run.mjs` taking `--base`, so the figure can be rerun from main. Check that `3765b270`, which the existing "after" rows name, is an ancestor of main; if it is not, say so beside the table and name the squash commit that is.
+**Owns:** `docs/sqlite-cursor.md`, `bench/sqlite/run.mjs`
 
 ## CI S9 — decide what the speed-link-lto record still owes
 #915. Criterion 1: ThinLTO and native runtime objects lack performance and size-report figures. In #907's body (there is no design note in the repo), native runtime objects linked in 9.61 s cold and gave a 738400 B executable, against 8.16 s and 931576 B for the partitions option that was taken.
 Criterion 4 is settled on main. `README.md` no longer has the old line about link flags. `std/README.md` (now line 422) says "link with `-flto -Wl,--gc-sections`", which is still true. `docs/ARCHITECTURE.md` names `-Wl,--lto-partitions=<cores>` in the speed profile row.
 Criterion 6 asks for a merged `Measured:` trailer. That cannot be edited in history, as #1195 item 2, so it is dropped. Also unexercised: macOS ld64, the GNU ld fallback, core counts other than 4.
 
-### Decision needed — the native-runtime-objects option
+**Owns:** `docs/BENCHMARKS.md`, `README.md`, `std/README.md`
 
-1. **(Recommended)** Measure the native-runtime-objects option, alone and with lld partitions, on the performance section, the instruction counts and the size report. Its executable is a fifth smaller. Measuring it is the only way to know whether it holds the gate.
-2. Accept the record as it is, and close criterion 1 with a note on the issue.
+### Decided — measure it once and record it
 
-If this is skipped, the stage takes option 1.
+The owner's answer on #915. Run the performance, size-report and instruction gates once on the native-runtime-objects option (alone, +thin, +partitions) and record the table. Name lld's `--lto-partitions` in `README.md` and `std/README.md`. The merged `Measured:` trailer meets criterion 6. List macOS ld64, the GNU ld fallback, core counts other than 4 and the `getconf`/`sysctl` fallbacks as untested in the record. The table lands in `docs/BENCHMARKS.md`, because #907's body is not a file in the repo.
+
+"Once" means one pass of each gate per option. Each table still has 5 or more interleaved rounds, each side's median and spread, the A-vs-A band and the CPU model. `scripts/build.sh` has no switch for native runtime objects (only SQLite and gfx use `native_compile`), so the worker measures with an uncommitted edit of it and records that patch in the section. PRs #3544 and #3527 also edit `docs/BENCHMARKS.md`.
 
 ## CI S10 — close the stdlib-microbench reporting gaps
 #1195 items 1 and 3. `bench/jwt-verify/run.mjs` now prints max and spread, so that part is done. Still open: `bench/sha256-block/run.mjs` has no instruction-count mode (it answers "unknown option" to anything but `--rounds`, `--binary`, `--cpu`, `--avx2`, `--validate` and `--variant`). The jwt-verify README has "Not pursued" and "Built and dropped" sections but no ranked list, and the sha256-block README has none. Item 2 (band figures in past `Measured:` trailers) cannot be edited in history and is dropped. Items 4 and 6 were done per the triage comment (std_cli_args timing, closed PR).
-Likely files: `bench/sha256-block/run.mjs`, `bench/jwt-verify/README.md`, `bench/sha256-block/README.md`.
+**Owns:** `bench/sha256-block/**`, `bench/jwt-verify/README.md`, `bench/README.md`
 
 ## CI S11 — stop console.log interleaving between prefork workers
 #1195 item 5: `console.log` writes text and newline as two `write(2)` calls, so two prefork workers on one pipe printed `listening 40413listening 40413` and failed `postgres-live` `tfb` on #1192. Reproduces from the 0.33.0 seed. The triage comment marks it as needing a decision. `postgres-live` is not a `tests/run.js` section; it is `node tests/postgres/live/run.mjs tfb`, which needs a live Postgres (CI's postgres-live job).
 
-### Decision needed — where the interleaving is fixed
+**Owns:** `runtime/runtime.c`, `tests/runtime-test.c`, `src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `tests/nish-cmp.js`, `docs/security/runtime.md`, `docs/security/codegen.md`, `docs/security/crypto-k1.md`
 
-1. **(Recommended)** One write per `console.log` in `runtime/runtime.c`. This fixes the root cause for every program, not only the test. It is a runtime change, so it runs `c-symbols`, `budget`, `performance` and nish-cmp, and it moves `tests/runtime-budgets.js` and `docs/wp7-runtime.md` if `.text` grows.
-2. A `waitFor` in `tests/postgres/live/run.mjs` that accepts the token without a whole line. Test only; user programs still interleave.
+**Depends on:** S4 (merged first)
 
-If this is skipped, the stage takes option 1.
+### Decided — one write in the runtime
+
+The owner's answer on #1904. `nish_write` in `runtime/runtime.c` emits a console.log's text and newline in one `write(2)` (a buffer or `writev`), which fixes every program. The tolerant `waitFor` in `tests/postgres/live/run.mjs` stays. The PR runs `c-symbols`, `budget`, `performance` and nish-cmp, and moves `tests/runtime-budgets.js` and its `docs/wp7-runtime.md` row if `.text` grows. A new libc call is reserved in `src/capabilities/c-symbols.ts`.
+
+Merges after S4: both touch `docs/security/runtime.md`, where a line shift in `runtime/runtime.c` moves RT citations.
+
+`tests/runtime-test.c` replaces `write` to test `EINTR` and short writes, and says "The newline is its own write"; it moves with the change, as does the comment above `nish_write_all`. `_WIN32` has no `writev` and needs its own path. A short write is still continued. The atomic guarantee holds for lines up to `PIPE_BUF` (4096 bytes, newline included), and the docs say so. No row of `bench/instructions.json` may rise: compare `node tests/run.js instructions` with the same run at the base commit. The two-writer check in `tests/run.js` fails when the write is split again. PRs #3609, #3608 (`tests/nish-cmp.js`) and #3544 (`tests/runtime-budgets.js`) touch the same files.
 
 ## CI S12 — find why bench/chacha20.ts stops at the link in the ECC-9 sweep
 
 **Done.** The WP48 S3 rule run (tracker #1776) swept 1098 programs and 1097 built. ECC-9 in `docs/security/crypto-ecc.md` already records why `bench/chacha20.ts` did not: it needs the C kernel that `bench/chacha20.mjs` links in (`bench/chacha20/kernel.c`, through `scripts/build.sh`), and the sweep's plain `--link` does not pass it. Nothing in the compact rule or the toolchain is at fault. #2002 can close with that pointer.
+
+## Acceptance criteria
+
+1. After the merge, three consecutive green main CI runs each show their longest job, test shards and nish-cmp included, at 11 minutes or less, and a spread between test shards of 3.5 or less.
+2. Five green pull request CI runs each finish in under 10 minutes.
+3. A failing `net_relay` identity check prints the error text and the file bytes it read, and `net_relay` and `net_relay_f64` pass on main.
+4. A reader of the standard library guide learns that a grandchild survives a `spawnPipedWithin` deadline kill and what to write instead; following it, the pid the deadline kills is the program itself, and the guide says that program's own children still survive.
+5. With `reap` in `std/net/prefork.ts` changed to wait only for the supervisor's own workers, `node tests/run.js net_prefork` fails; unchanged, it passes.
+6. `docs/sqlite-cursor.md` shows the link cost after `9996c9b1` for debug and speed, cold and cached, with rounds, median, spread, band and CPU model.
+7. `docs/BENCHMARKS.md` shows performance, size and instruction figures for the native-runtime-objects option alone, with thin LTO and with partitions, and lists what was not tested; `README.md` and `std/README.md` name `--lto-partitions`.
+8. `node bench/sha256-block/run.mjs --instructions --rounds 1` prints instruction counts, and the jwt-verify and sha256-block READMEs each show a ranked list of next candidates.
+9. Two processes printing lines of at most 4096 bytes, newline included, with `console.log` to one pipe never produce a line that mixes the two, and one such `console.log` is one `write` or `writev` call under `strace`.
