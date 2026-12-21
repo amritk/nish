@@ -153,6 +153,7 @@ export class AstStream {
     this.put(123)
     let depth = 1
     let quoted = false
+    let escaped = false
     while (depth > 0) {
       const c = this.byte()
       if (c < 0) {
@@ -162,13 +163,11 @@ export class AstStream {
         return AST_BIG
       }
       this.put(c)
-      if (quoted) {
+      if (escaped) {
+        escaped = false
+      } else if (quoted) {
         if (c === 92) {
-          const escaped = this.byte()
-          if (escaped < 0) {
-            return AST_BAD
-          }
-          this.put(escaped)
+          escaped = true
         } else if (c === 34) {
           quoted = false
         }

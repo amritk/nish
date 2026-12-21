@@ -66,7 +66,7 @@ for (const header of headers) {
     ? fs.readFileSync(path.join(here, golden), "utf8")
     : null
   fs.rmSync(written, { force: true })
-  const run = spawnSync(nish, args, { cwd: here, encoding: "utf8" })
+  const run = spawnSync(nish, args, { cwd: here, encoding: "utf8", timeout: 120_000 })
   const after = fs.existsSync(written) ? fs.readFileSync(written, "utf8") : null
   fs.rmSync(written, { force: true })
   if (update && after !== null) {
@@ -105,7 +105,7 @@ for (const header of headers) {
     fs.rmSync(out, { force: true })
     const target = name.endsWith("-wasm32") ? "wasm32-unknown-unknown" : "x86_64-unknown-linux-gnu"
     const args = ["c-import", header, "--overrides", file, ...flagsOf(name), "--target", target, "-o", out]
-    const run = spawnSync(nish, args, { cwd: here, encoding: "utf8" })
+    const run = spawnSync(nish, args, { cwd: here, encoding: "utf8", timeout: 120_000 })
     if (run.status === 1 && run.stderr.includes(message) && !fs.existsSync(out)) {
       console.log(`ok ${name} refusal ${at + 1}`)
     } else {

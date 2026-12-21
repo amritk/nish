@@ -226,6 +226,7 @@ struct Importer (class) size=320 align=8
   constructor -> @Importer.constructor
   method fail -> @Importer.fail
   method clang -> @Importer.clang
+  method textCap -> @Importer.textCap
   method tooMuch -> @Importer.tooMuch
   method clangArgs -> @Importer.clangArgs
   method addSource -> @Importer.addSource
@@ -669,6 +670,10 @@ function takesValue(arg: string): boolean -> @takesValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function missingPath(arg: string, value: string): boolean -> @missingPath
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at nish_str_eq
+  stackSites=0 stackLocals=0
 function usageError(args: CImportArgs, message: string): CImportArgs -> @usageError
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: +0:3
@@ -679,7 +684,7 @@ function usageError(args: CImportArgs, message: string): CImportArgs -> @usageEr
 function parseArgs(argv: string[]): CImportArgs -> @parseArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: via nish_print
-  calls: CImportArgs.constructor nish_alloc_struct nish_panic_overflow nish_print nish_str_at nish_str_concat nish_str_eq takeFlag takesValue usageError
+  calls: CImportArgs.constructor missingPath nish_alloc_struct nish_panic_overflow nish_print nish_str_at nish_str_concat nish_str_eq takeFlag takesValue usageError
   pointer argv: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: CImportArgs (const)
@@ -688,6 +693,7 @@ function parseArgs(argv: string[]): CImportArgs -> @parseArgs
   local +3:11 arg: string (const)
   local +4:11 value: string (const)
   callee +26:9 takesValue -> @takesValue
+  callee +27:35 missingPath -> @missingPath
   callee +28:16 usageError -> @usageError
   local +30:13 why: string (const)
   callee +30:19 takeFlag -> @takeFlag
@@ -728,18 +734,24 @@ function Importer.clang(this: Importer, argv: string[], input: string, streamed:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish_write_file_mode
   escaping: streamed
-  calls: ClangRun.constructor Importer.fail Importer.probePath Importer.tooMuch nish_alloc_struct nish_str_concat nish_write_file_mode runClang
-  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.probePath#0 Importer.fail#0 Importer.fail#0 Importer.tooMuch#0
+  calls: ClangRun.constructor Importer.fail Importer.probePath Importer.textCap Importer.tooMuch nish_alloc_struct nish_str_concat nish_write_file_mode runClang
+  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.probePath#0 Importer.fail#0 Importer.textCap#0 Importer.fail#0 Importer.tooMuch#0
   pointer argv: size=0 writesThrough=true captured=true passedTo=runClang#0
   stackSites=1 stackLocals=0
   callee +0:43 Importer.probePath -> @Importer.probePath
   callee +1:7 Importer.fail -> @Importer.fail
   callee +2:14 new ClangRun -> @ClangRun.constructor
-  local +4:11 run: ClangRun (const)
-  callee +4:17 runClang -> @runClang
-  callee +6:7 Importer.fail -> @Importer.fail
-  callee +8:7 Importer.tooMuch -> @Importer.tooMuch
-function Importer.tooMuch(this: Importer, limit: i64): void -> @Importer.tooMuch [method]
+  local +4:11 cap: i64 (const)
+  callee +4:17 Importer.textCap -> @Importer.textCap
+  local +5:11 run: ClangRun (const)
+  callee +5:17 runClang -> @runClang
+  callee +7:7 Importer.fail -> @Importer.fail
+  callee +9:7 Importer.tooMuch -> @Importer.tooMuch
+function Importer.textCap(this: Importer): i64 -> @Importer.textCap [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=320 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Importer.tooMuch(this: Importer, limit: i64, note: string): void -> @Importer.tooMuch [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.fail
   escaping: limit
@@ -788,11 +800,15 @@ function Importer.bindFile(this: Importer, path: string): i32 -> @Importer.bindF
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: path
-  calls: BoundFile.constructor clangText nish_alloc_struct nish_array_grow readCapped
-  pointer this: size=320 writesThrough=false captured=false
+  calls: BoundFile.constructor Importer.fail Importer.textCap byteCount clangText nish_alloc_struct nish_array_grow nish_str_concat readCapped
+  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.textCap#0 Importer.fail#0
   stackSites=0 stackLocals=0
-  local -1:11 bytes: u8[] | null (const)
-  callee -1:19 readCapped -> @readCapped
+  local -8:11 cap: i64 (const)
+  callee -8:17 Importer.textCap -> @Importer.textCap
+  local -7:11 bytes: u8[] | null (const)
+  callee -7:19 readCapped -> @readCapped
+  callee -5:7 Importer.fail -> @Importer.fail
+  callee -4:55 byteCount -> @byteCount
   callee +0:21 new BoundFile -> @BoundFile.constructor
   callee +0:63 clangText -> @clangText
 function Importer.boundFile(this: Importer, name: string): i32 -> @Importer.boundFile [method]
@@ -800,7 +816,7 @@ function Importer.boundFile(this: Importer, name: string): i32 -> @Importer.boun
   sharedWrite: via Importer.bindIncluded
   escaping: name
   calls: Importer.bindIncluded StringMap.get StringMap.set nish_str_eq
-  pointer this: size=320 writesThrough=false captured=false passedTo=Importer.bindIncluded#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.bindIncluded#0
   stackSites=0 stackLocals=0
   local +0:11 seen: i32 (const)
   callee +0:18 StringMap.get -> @StringMap.get
@@ -812,7 +828,7 @@ function Importer.bindIncluded(this: Importer, name: string): i32 -> @Importer.b
   sharedWrite: via realPath
   escaping: name
   calls: Importer.bindFile nish_str_at nish_str_concat nish_str_eq realPath
-  pointer this: size=320 writesThrough=false captured=false passedTo=Importer.bindFile#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.bindFile#0
   stackSites=0 stackLocals=0
   local +0:11 real: string | null (const)
   callee +0:18 realPath -> @realPath
@@ -981,11 +997,11 @@ function Importer.unreadable(this: Importer, what: string): void -> @Importer.un
   pointer this: size=320 writesThrough=true captured=false passedTo=Importer.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 Importer.fail -> @Importer.fail
-function Importer.openDump(this: Importer, ast: AstStream, what: string): boolean -> @Importer.openDump [method]
+function Importer.openDump(this: Importer, ast: AstStream, what: string, cap: i64): boolean -> @Importer.openDump [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via fileBytes
-  escaping: what
-  calls: AstStream.open Importer.tooMuch Importer.unreadable fileBytes nish_panic_overflow nish_str_concat
+  escaping: cap what
+  calls: AstStream.open Importer.tooMuch Importer.unreadable fileBytes nish_panic_overflow nish_str_concat nish_str_from_i64
   pointer this: size=320 writesThrough=true captured=false passedTo=Importer.tooMuch#0 Importer.unreadable#0
   pointer ast: size=56 writesThrough=true captured=false passedTo=AstStream.open#0
   stackSites=0 stackLocals=0
@@ -1007,10 +1023,10 @@ function Importer.parseItem(this: Importer, ast: AstStream, what: string): i32 -
   local +1:11 node: i32 (const)
   callee +1:18 CJson.parsePart -> @CJson.parsePart
   callee +3:7 Importer.unreadable -> @Importer.unreadable
-function Importer.endDump(this: Importer, ast: AstStream, answer: i32, what: string): void -> @Importer.endDump [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+function Importer.endDump(this: Importer, ast: AstStream, answer: i32, what: string, cap: i64): void -> @Importer.endDump [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via AstStream.close
-  escaping: what
+  escaping: cap what
   calls: AstStream.close Importer.tooMuch Importer.unreadable
   pointer this: size=320 writesThrough=true captured=false passedTo=Importer.tooMuch#0 Importer.unreadable#0
   pointer ast: size=56 writesThrough=true captured=false passedTo=AstStream.close#0
@@ -1739,8 +1755,8 @@ function Importer.readProbe(this: Importer, text: string, start: i32, end: i32):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.clang
   escaping: start text
-  calls: AstStream.constructor AstStream.next AstStream.startsNear CJson.at Importer.clang Importer.constantValue Importer.count Importer.endDump Importer.inner Importer.openDump Importer.parseItem Importer.probeArgs Importer.text Importer.typeMacro StringMap.constructor StringMap.set nish_array_grow nish_panic_index nish_str_at nish_str_eq
-  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.clang#0 Importer.probeArgs#0 Importer.openDump#0 Importer.parseItem#0 Importer.inner#0 Importer.count#0 Importer.text#0 Importer.constantValue#0 Importer.endDump#0 Importer.typeMacro#0
+  calls: AstStream.constructor AstStream.next AstStream.startsNear CJson.at Importer.clang Importer.constantValue Importer.count Importer.endDump Importer.inner Importer.openDump Importer.parseItem Importer.probeArgs Importer.text Importer.textCap Importer.typeMacro StringMap.constructor StringMap.set nish_array_grow nish_panic_index nish_str_at nish_str_eq
+  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.clang#0 Importer.probeArgs#0 Importer.openDump#0 Importer.textCap#0 Importer.parseItem#0 Importer.inner#0 Importer.count#0 Importer.text#0 Importer.constantValue#0 Importer.endDump#0 Importer.textCap#0 Importer.typeMacro#0
   stackSites=3 stackLocals=3
   callee +0:5 Importer.clang -> @Importer.clang
   callee +0:16 Importer.probeArgs -> @Importer.probeArgs
@@ -1748,6 +1764,7 @@ function Importer.readProbe(this: Importer, text: string, start: i32, end: i32):
   local +2:11 ast: AstStream (const)
   callee +2:17 new AstStream -> @AstStream.constructor
   callee +3:37 Importer.openDump -> @Importer.openDump
+  callee +3:62 Importer.textCap -> @Importer.textCap
   local +6:11 values: StringMap (const)
   callee +6:20 new StringMap -> @StringMap.constructor
   local +7:11 texts: string[] (const)
@@ -1769,6 +1786,7 @@ function Importer.readProbe(this: Importer, text: string, start: i32, end: i32):
   callee +23:24 Importer.constantValue -> @Importer.constantValue
   callee +27:16 AstStream.next -> @AstStream.next
   callee +29:5 Importer.endDump -> @Importer.endDump
+  callee +29:37 Importer.textCap -> @Importer.textCap
   local +33:14 i: i32 (let)
   local +34:13 m: CMacro (const)
   callee +36:9 Importer.typeMacro -> @Importer.typeMacro

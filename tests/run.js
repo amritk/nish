@@ -62308,9 +62308,11 @@ if (!only || "c-import".includes(only)) {
         cwd: fixtures,
         encoding: "utf8",
         env: env === undefined ? process.env : { ...process.env, ...env },
+        timeout: 120_000,
       })
     const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
       encoding: "utf8",
+      timeout: 600_000,
     })
     check("c-import: every tests/c-import header writes its golden module", goldens.status === 0, shown(goldens))
 
@@ -63015,6 +63017,11 @@ export const main = (): i32 => {
       [["--max-ast-bytes", "0"], 2, "c-import: --max-ast-bytes 0 is not a byte count from 1 to 1073741824"],
       [["--max-ast-bytes", "1073741825"], 2, "c-import: --max-ast-bytes 1073741825 is not a byte count"],
       [["--max-ast-bytes", "16M"], 2, "c-import: --max-ast-bytes 16M is not a byte count"],
+      [["-I", ""], 2, "c-import: -I needs a value"],
+      [["--include", ""], 2, "c-import: --include needs a value"],
+      // The value left out: the `-o` that follows is not a path to read.
+      [["-I"], 2, "c-import: -I needs a value"],
+      [["--include"], 2, "c-import: --include needs a value"],
       [["-I", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
       [["--include", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
       [["-I", "fl*/ags"], 1, "c-import: a path holds a quote, a backslash, a comment delimiter"],
@@ -63170,7 +63177,7 @@ export const main = (): i32 => {
     const allTooMuch = capped(few, "--max-ast-bytes", "10000")
     check(
       "c-import: clang's whole answer is held to 16 times --max-ast-bytes",
-      allTooMuch.run.status === 1 && allTooMuch.run.stderr.includes("wrote more than 160000 bytes for "),
+      allTooMuch.run.status === 1 && allTooMuch.run.stderr.includes("wrote more than 160000 bytes (16 times the limit) for "),
       shown(allTooMuch.run)
     )
     const aroundBig = path.join(flagDir, "around-big.h")
@@ -63180,6 +63187,42 @@ export const main = (): i32 => {
       "c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound",
       single.run.status === 1 && single.run.stderr.includes("wrote more than 60000 bytes for "),
       shown(single.run)
+    )
+
+    // The flag moves only what the declarations may take. What else clang
+    // writes (its warnings, the preprocessed text, the macro probe's AST) and
+    // a bound header's own text keep 16 MiB under a smaller one.
+    const warns = path.join(flagDir, "warns.h")
+    fs.writeFileSync(
+      warns,
+      `#warning ${"w".repeat(30000)}\n#define WARNED 7\n/** Kept under a small cap. */\nint warned_fn(void);\n`
+    )
+    const small = capped(warns, "--max-ast-bytes", "10000")
+    check(
+      "c-import: a small --max-ast-bytes loses no warning, macro or comment",
+      small.run.status === 0 &&
+        small.text.includes("export const WARNED: i32 = 7\n") &&
+        small.text.includes("Kept under a small cap.") &&
+        small.text.includes("declare function warned_fn(): i32\n"),
+      shown(small.run) + small.text
+    )
+    // A bound header too large to read back is refused: its declarations
+    // would otherwise be bound without their comments.
+    fs.writeFileSync(path.join(inc, "long.h"), `/*${" ".repeat(16_777_216)}*/\nint long_fn(void);\n`)
+    const aroundLong = path.join(flagDir, "around-long.h")
+    fs.writeFileSync(aroundLong, '#include "inc/long.h"\nint short_fn(void);\n')
+    const longRefused = capped(aroundLong, "--include", inc)
+    check(
+      "c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments",
+      longRefused.run.status === 1 &&
+        longRefused.run.stderr.includes("long.h cannot be read, or holds more than 16 MiB; --max-ast-bytes raises the limit"),
+      shown(longRefused.run)
+    )
+    const longBound = capped(aroundLong, "--include", inc, "--max-ast-bytes", "33554432")
+    check(
+      "c-import: a larger --max-ast-bytes reads that header",
+      longBound.run.status === 0 && longBound.text.includes("declare function long_fn(): i32\n"),
+      shown(longBound.run)
     )
 
     // The dump is read a declaration at a time, so one that is not the shape

@@ -96,17 +96,15 @@ function AstStream.fill(this: AstStream): i32 -> @AstStream.fill [exported metho
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: AstStream.byte AstStream.put nish_panic_overflow
-  pointer this: size=56 writesThrough=true captured=false passedTo=AstStream.put#0 AstStream.byte#0 AstStream.put#0 AstStream.byte#0 AstStream.put#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=AstStream.put#0 AstStream.byte#0 AstStream.put#0
   stackSites=0 stackLocals=0
   callee +1:5 AstStream.put -> @AstStream.put
   local +2:9 depth: i32 (let)
   local +3:9 quoted: boolean (let)
-  local +5:13 c: i32 (const)
-  callee +5:17 AstStream.byte -> @AstStream.byte
-  callee +12:7 AstStream.put -> @AstStream.put
-  local +15:17 escaped: i32 (const)
-  callee +15:27 AstStream.byte -> @AstStream.byte
-  callee +19:11 AstStream.put -> @AstStream.put
+  local +4:9 escaped: boolean (let)
+  local +6:13 c: i32 (const)
+  callee +6:17 AstStream.byte -> @AstStream.byte
+  callee +13:7 AstStream.put -> @AstStream.put
 function AstStream.put(this: AstStream, c: i32): void -> @AstStream.put [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

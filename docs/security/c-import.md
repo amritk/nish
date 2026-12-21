@@ -48,7 +48,7 @@ it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `byteLimit`, `isStdName`, `unsafePath`, `anyUnsafe`, `sizeOf`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `takeSource`, `binds`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `tooMuch`, `dumpAst`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `byteLimit`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `takeSource`, `binds`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `tooMuch`, `dumpAst`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal` |
@@ -80,14 +80,17 @@ wrong; the C library itself, which the module only names; and a user who sets
 ### Nothing in the header runs
 
 `runClang` starts clang through `spawnSyncTo` with an argument vector:
-`$CC` (else `clang`), then the caller's `-D` and `--std`, `--target=<triple>`,
-the caller's `-I`, fixed flags, `-x c`, and the
+`$CC` (else `clang`), `--target=<triple>`, the caller's `-I`, `-D` and `--std`
+(`clangArgs`), fixed flags, `-x c`, and the
 header's absolute path or the probe's. No shell reads it, so no path or flag
 can add a command. A caller's value cannot become a clang flag of its own
-either: each is one argument behind its prefix (`-D<value>`, `-std=<value>`,
-`-I<real path>`), `-D` is refused unless it starts with a C identifier that
-ends the value or is followed by `=`, `--std` unless it is the name of a
-standard (`isStdName`), and `-I` unless the directory exists (`takeSource`). The probe and clang's two output streams are files in a
+either. `-I` and `-D` are each followed by their value as the next argument,
+which clang takes as that flag's value whatever it holds: `-I`'s is the real,
+absolute path of a file or directory that exists (`takeSource`), and `-D`'s
+starts with a C identifier that ends the value or is followed by `=`
+(`takeFlag`). `--std`'s is joined to its flag (`-std=<value>`) and holds only
+digits, lower-case letters and `:` (`isStdName`); a name of that shape that
+clang does not know is refused by clang, with exit 1. The probe and clang's two output streams are files in a
 directory `scratchBeside` makes beside the module with mode 0700; `mkdir`
 refuses a name already taken, so a symbolic link planted there is never
 followed, and the directory is removed before the command exits. clang runs
@@ -115,16 +118,19 @@ Tests: `c-import: a CC that cannot run exits 3, the toolchain status`,
 ### A header too large or too deep to read
 
 The cap is 16 MiB, or what `--max-ast-bytes` says, from 1 byte to 1 GiB
-(`byteLimit`). The preprocessed text, clang's errors and each probe's AST are
-refused past it, which `readCapped` checks from the file's size before it
-reads the file. The header's AST is not read whole: `AstStream` reads it 64 KiB
+(`byteLimit`). The preprocessed text, clang's errors, each probe's AST and the
+text of each bound header are refused past it, or past 16 MiB when it is less
+(`textCap`), which `readCapped` checks from the file's size before it reads
+the file. The header's AST is not read whole: `AstStream` reads it 64 KiB
 at a time and holds one top-level declaration, which is refused past the cap;
 the declarations of the bound files are refused once they add up to more than
 the cap (`readHeader`); and a dump of more than 16 times the cap is refused
 from its size, before any of it is read (`openDump`, `AST_DUMP_FACTOR`), so an
 included header cannot make the command read without end. `parseItem` refuses
 a declaration whose JSON is more than 64 levels deep or of more than
-4,194,304 values (`CJson.parsePart`, `CJ_MAX_DEPTH` and `CJ_MAX_VALUES`). For scale, under clang 18.1.3 the AST of the
+4,194,304 values (`CJson.parsePart`, `CJ_MAX_DEPTH` and `CJ_MAX_VALUES`), and
+`AstStream` a dump that is not one object whose last member is the list of
+declarations, so a dump cut short is never read as a shorter header. For scale, under clang 18.1.3 the AST of the
 vendored `sqlite3.h` is 1,014,247 bytes, 22 levels and 32,176 values, and
 zlib's `zlib.h` is 1.9 MB and 45 levels; the probe's AST is about 37 KB per
 macro, so macros are asked 64 at a time (`PROBE_BATCH`). Following a typedef
@@ -138,6 +144,10 @@ thousand enumerators), `c-import: a header whose AST is deeper than 64 levels is
 `c-import: the declarations --include binds are held to --max-ast-bytes together`,
 `c-import: clang's whole answer is held to 16 times --max-ast-bytes`,
 `c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound`,
+`c-import: a small --max-ast-bytes loses no warning, macro or comment`,
+`c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments`,
+``c-import: an AST dump of ${JSON.stringify(text)} is refused`` (ten malformed
+dumps), `c-import: a bracket or a quote inside a string of the AST dump does not end a declaration`,
 and `c-import: every tests/c-import header writes its golden module`
 (`basic.h`'s `typedef i64t i64t;` binds `f6` as `i64`).
 

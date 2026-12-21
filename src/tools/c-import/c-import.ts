@@ -1044,6 +1044,13 @@ const takesValue = (arg: string): boolean =>
   arg === "--include" ||
   arg === "--max-ast-bytes"
 
+/**
+ * Whether `value` cannot be a path `arg` takes: nothing, or the next flag
+ * because the value was left out. A directory named `-x` is `./-x`.
+ */
+const missingPath = (arg: string, value: string): boolean =>
+  (arg === "-I" || arg === "--include") && (value.length === 0 || value.startsWith("-"))
+
 /** A usage error: the message and the usage line, status 2. */
 const usageError = (args: CImportArgs, message: string): CImportArgs => {
   console.error(`c-import: ${message}`)
@@ -1081,7 +1088,7 @@ const parseArgs = (argv: string[]): CImportArgs => {
       return args
     }
     if (takesValue(arg)) {
-      if (i + 1 >= argv.length) {
+      if (i + 1 >= argv.length || missingPath(arg, value)) {
         return usageError(args, `${arg} needs a value`)
       }
       const why = takeFlag(args, arg, value)
@@ -1233,19 +1240,29 @@ class Importer {
       this.fail(`cannot write the macro probe in ${this.scratch}`, 1)
       return new ClangRun()
     }
-    const run = runClang(argv, this.scratch, this.maxAstBytes, streamed)
+    const cap = this.textCap()
+    const run = runClang(argv, this.scratch, cap, streamed)
     if (run.status === -1) {
       this.fail(`cannot run ${this.cc}; install clang or set CC`, 3)
     } else if (run.status === -2) {
-      this.tooMuch(this.maxAstBytes)
+      this.tooMuch(cap, "")
     }
     return run
   }
 
-  /** Records that clang wrote more than `limit` bytes. */
-  tooMuch(limit: i64): void {
+  /**
+   * The limit on a header's text and on what clang writes besides the dump: a
+   * `--max-ast-bytes` below its default must not cost a warning, a macro or a
+   * comment, so it only raises this.
+   */
+  textCap(): i64 {
+    return this.maxAstBytes > AST_BYTES_DEFAULT ? this.maxAstBytes : AST_BYTES_DEFAULT
+  }
+
+  /** Records that clang wrote more than `limit` bytes; `note` says where a limit nobody gave comes from. */
+  tooMuch(limit: i64, note: string): void {
     this.fail(
-      `${this.cc} wrote more than ${byteCount(limit)} for ${this.headerAbs}; --max-ast-bytes raises the limit`,
+      `${this.cc} wrote more than ${byteCount(limit)}${note} for ${this.headerAbs}; --max-ast-bytes raises the limit`,
       1
     )
   }
@@ -1312,9 +1329,16 @@ class Importer {
     return this.files.some((file) => file.path === path)
   }
 
-  /** Adds `path` to the bound files; its index. */
+  /** Adds `path` to the bound files; its index. A file whose text cannot be read is a failure. */
   bindFile(path: string): i32 {
-    const bytes = readCapped(path, this.maxAstBytes)
+    const cap = this.textCap()
+    const bytes = readCapped(path, cap)
+    if (bytes === null) {
+      this.fail(
+        `${path} cannot be read, or holds more than ${byteCount(cap)}; --max-ast-bytes raises the limit`,
+        1
+      )
+    }
     this.files.push(new BoundFile(path, bytes === null ? "" : clangText(bytes)))
     return toI32(this.files.length) - 1
   }
@@ -1488,15 +1512,18 @@ class Importer {
     )
   }
 
-  /** Opens the dump clang just wrote as `ast`; false, with the failure recorded, when it is too large. */
-  openDump(ast: AstStream, what: string): boolean {
+  /**
+   * Opens the dump clang just wrote as `ast`, whose declarations may each take
+   * `cap` bytes; false, with the failure recorded, when it is too large.
+   */
+  openDump(ast: AstStream, what: string, cap: i64): boolean {
     const path = `${this.scratch}/out`
-    const most = this.maxAstBytes * AST_DUMP_FACTOR
+    const most = cap * AST_DUMP_FACTOR
     if (fileBytes(path) > most) {
-      this.tooMuch(most)
+      this.tooMuch(most, ` (${AST_DUMP_FACTOR} times the limit)`)
       return false
     }
-    if (!ast.open(path, this.maxAstBytes)) {
+    if (!ast.open(path, cap)) {
       this.unreadable(what)
       return false
     }
@@ -1513,11 +1540,11 @@ class Importer {
     return node
   }
 
-  /** Records why `ast` stopped with `answer`, unless it reached its end. */
-  endDump(ast: AstStream, answer: i32, what: string): void {
+  /** Records why `ast`, opened with `cap`, stopped with `answer`, unless it reached its end. */
+  endDump(ast: AstStream, answer: i32, what: string, cap: i64): void {
     ast.close()
     if (answer === AST_BIG) {
-      this.tooMuch(this.maxAstBytes)
+      this.tooMuch(cap, "")
     } else if (answer === AST_BAD) {
       this.unreadable(what)
     }
@@ -1544,7 +1571,7 @@ class Importer {
       return
     }
     const ast = new AstStream()
-    if (!this.openDump(ast, this.headerAbs)) {
+    if (!this.openDump(ast, this.headerAbs, this.maxAstBytes)) {
       return
     }
     this.bindFile(this.headerAbs)
@@ -1562,14 +1589,14 @@ class Importer {
       if (this.file >= 0) {
         bound += toI64(ast.size)
         if (bound > this.maxAstBytes) {
-          this.tooMuch(this.maxAstBytes)
+          this.tooMuch(this.maxAstBytes, "")
           break
         }
       }
       this.readDecl(node)
       answer = ast.next()
     }
-    this.endDump(ast, answer, this.headerAbs)
+    this.endDump(ast, answer, this.headerAbs, this.maxAstBytes)
   }
 
   /** Reads the top-level declaration `node`, carrying the file and line state through it. */
@@ -2828,7 +2855,7 @@ class Importer {
     this.clang(this.probeArgs(true), text, true)
     const what = "the macro probe"
     const ast = new AstStream()
-    if (this.failure.length > 0 || !this.openDump(ast, what)) {
+    if (this.failure.length > 0 || !this.openDump(ast, what, this.textCap())) {
       return
     }
     const values = new StringMap()
@@ -2854,7 +2881,7 @@ class Importer {
       }
       answer = ast.next()
     }
-    this.endDump(ast, answer, what)
+    this.endDump(ast, answer, what, this.textCap())
     if (this.failure.length > 0) {
       return
     }

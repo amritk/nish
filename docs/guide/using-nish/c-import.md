@@ -369,13 +369,14 @@ your C compiler's command line would. Each may be given more than once, except
 | Flag | What it does |
 | --- | --- |
 | `-I <dir>` | adds a directory clang looks in for `#include` |
-| `-D <name>` or `-D <name>=<value>` | defines a macro before the header is read |
+| `-D <name>` or `-D <name>=<value>` | defines a macro before the header is read; not one with parameters, and the value holds no quote, backslash or comment |
 | `--std <name>` | the C standard to read it as, such as `c11` or `gnu17`; without it, clang's default |
 | `--include <path>` | also binds what the included headers under this path declare |
-| `--max-ast-bytes <n>` | the most clang output to read, in bytes (16777216, 16 MiB, unless you say) |
+| `--max-ast-bytes <n>` | the most the bound declarations may take in clang's output, in bytes (16777216, 16 MiB, unless you say) |
 
 The value is its own argument: `-I include`, not `-Iinclude`. A relative path
-is read from the directory you run the command in. `pcre2.h`, for one, stops
+is read from the directory you run the command in; write one that begins with
+`-` as `./-name`. `pcre2.h`, for one, stops
 with an `#error` until you pick a character width:
 
 ```console
@@ -413,7 +414,8 @@ c-import: clang wrote more than 16 MiB for /usr/include/big.h; --max-ast-bytes r
 
 The limit counts the declarations the module binds, so a small header that
 includes a large system header is not refused for it, until everything clang
-wrote passes 16 times the limit. Raise it with `--max-ast-bytes`, up to
+wrote passes 16 times the limit; the message then says so. A bound header whose
+own text is larger than the limit, and than 16 MiB, is refused too. Raise it with `--max-ast-bytes`, up to
 1073741824 (1 GiB).
 
 ## Targets and the data model
@@ -444,7 +446,7 @@ data model if you build for both.
 | --- | --- |
 | 0 | the module was written |
 | 1 | refused: the header or overrides file cannot be read, `-o` is the header itself, a header `--include` covers or the overrides file, an `-I` or `--include` path does not exist, clang wrote more than `--max-ast-bytes` allows, a scratch directory cannot be made beside the output, a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, clang rejected the header, or an override is wrong |
-| 2 | usage: no header, no `-o`, an unknown flag or target, or a value `-D`, `--std` or `--max-ast-bytes` does not take |
+| 2 | usage: no header, no `-o`, an unknown flag or target, a flag with no value after it, or a value `-D`, `--std` or `--max-ast-bytes` does not take (a `--std` name only clang can refuse is exit 1) |
 | 3 | `clang` (or `CC`) cannot run |
 
 On a refusal nothing is written, so a failed regeneration leaves the checked-in
