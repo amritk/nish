@@ -349,12 +349,8 @@ const parseIndex = (text: string): string[] | null => {
 
 /** The index that lists `names`. */
 const indexText = (names: readonly string[]): string => {
-  const out: string[] = [INDEX_HEADER]
-  for (const name of names) {
-    out.push(`${FILE_PREFIX}${name}`)
-  }
-  out.push(`end ${names.length}\n`)
-  return out.join("\n")
+  const listed: string = names.length > 0 ? `${FILE_PREFIX}${names.join(`\n${FILE_PREFIX}`)}\n` : ""
+  return `${INDEX_HEADER}\n${listed}end ${names.length}\n`
 }
 
 /** The decimal number `text` is, or -1. */
@@ -548,10 +544,11 @@ export class CredentialStore {
     if (names === null) {
       return out
     }
+    // An index is written before a new secret and after a removed one, so a
+    // killed writer can leave a name with no file, and never the reverse.
     for (const name of names) {
-      // An index is written before a new secret and after a removed one, so a
-      // killed writer can leave a name with no file, and never the reverse.
-      if (inspect(`${this.dir}/${name}`, KIND_FILE) !== PATH_MISSING) {
+      const path: string = `${this.dir}/${name}`
+      if (inspect(path, KIND_FILE) !== PATH_MISSING) {
         out.push(accountOf(name))
       }
     }
@@ -721,11 +718,14 @@ export class CredentialStore {
       return this.finish(CRED_E_STORE, `${path} could not be removed`)
     }
     if (toI32(names.indexOf(name)) >= 0) {
+      // A loop, because `filter` has an index site that a caller compiled
+      // under `--number-mode f64` cannot prove, and this module may not panic.
       const kept: string[] = []
       for (const other of names) {
-        if (other !== name) {
-          kept.push(other)
+        if (other === name) {
+          continue
         }
+        kept.push(other)
       }
       if (!this.writeNames(kept, token)) {
         return this.lastCode
