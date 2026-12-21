@@ -59372,6 +59372,31 @@ if (!only || "std_text_index_of_any".includes(only)) {
   )
 }
 
+// `YamlLineIndex`'s `line0` and UTF-16 columns under the Node prelude. The link
+// loop runs both programs natively against their expected.out; the first names
+// each offset by the text before it, so Node prints the same bytes. The second
+// asks at every offset, a byte natively and a unit under Node, so Node's
+// answers are its own: each unit of a pair has its column.
+if (!only || "std_yaml_lines".includes(only) || only.startsWith("std_yaml_lines")) {
+  const out = fs.readFileSync(path.join(linkDir, "std_yaml_lines", "expected.out"), "utf8")
+  const run = runUnderPrelude(path.join(linkDir, "std_yaml_lines", "main.ts"), [], "main", { timeout: 60000 })
+  check(
+    "link/std_yaml_lines: under the Node prelude it exits 0 and prints expected.out",
+    run.status === 0 && run.stdout === out,
+    `--- native (expected.out)\n${out}--- node\n${shown(run)}`
+  )
+  const units = runUnderPrelude(path.join(linkDir, "std_yaml_lines_native", "main.ts"), [], "main", { timeout: 60000 })
+  const columns = ["0: line0 0, utf16Column0 0, utf16Column 1"]
+  for (let unit = 0; unit < 5; unit++) {
+    columns.push(`${unit + 1}: line0 1, utf16Column0 ${unit}, utf16Column ${unit + 1}`)
+  }
+  check(
+    "link/std_yaml_lines_native: under the Node prelude every unit, each half of a pair included, is its own column",
+    units.status === 0 && units.stdout === `${columns.join("\n")}\n`,
+    shown(units)
+  )
+}
+
 // `std/text` under the Node prelude. The link loop runs both programs natively
 // against their expected.out; here the same files run under `runtime/nish.mjs`
 // and are held to the same bytes. That is the whole claim `codePointLength`
