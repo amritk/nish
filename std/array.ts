@@ -347,9 +347,11 @@ export const grow = <T>(xs: T[], n: i32): T[] => {
   const len = toI32(xs.length)
   if (n > len) {
     const k = n - len
-    const fresh = new Array<T>(k)
-    for (let j: i32 = 0; j >= 0 && j < k && j < toI32(fresh.length); j++) {
-      xs.push(fresh[j])
+    if (k > 0) {
+      const fresh = new Array<T>(k)
+      for (let j: i32 = 0; j >= 0 && j < k && j < toI32(fresh.length); j++) {
+        xs.push(fresh[j])
+      }
     }
   }
   return xs
