@@ -1497,7 +1497,12 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
     return
   }
   const body = ctorDecl.children[1]
-  body.children.forEach((stmt) => lowered.push(stmt))
+  // The seed compiler has no `concat`, array spread or `unshift`, so the body
+  // is appended to the initializers by count.
+  const count = body.children.length
+  for (let k = 0; k < count; k++) {
+    lowered.push(body.children[k])
+  }
   body.children = lowered
   ctx.program.grewNodes()
 }
