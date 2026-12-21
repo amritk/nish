@@ -1,20 +1,27 @@
 # Security record: `nish/net/multipart` and media types
 
-This record covers `nish/net/multipart` (#2344) and the media-type readers it
-stands on in `nish/net/http-fields`.
+This record covers `nish/net/multipart`, its reader (#2344) and its writer
+(#2072), `nish/net/multipart-random`, which draws the writer's boundary, and
+the media-type readers the reader stands on in `nish/net/http-fields`.
 
-- `nish/net/multipart` reads a `multipart/form-data` body part by part, as an
+- `MultipartReader` reads a `multipart/form-data` body part by part, as an
   HTML form with a file input sends it (RFC 7578, framed by RFC 2046 §5.1.1).
+- `MultipartWriter` writes such a body from text fields and files, for a
+  client to send.
+- `nish/net/multipart-random` draws the boundary from the operating system's
+  random source.
 - The media-type readers parse a `Content-Type` value (RFC 9110 §8.3.1) and a
   part's `Content-Disposition`.
 
-The record says what the reader refuses and with which code, and what each
-cap bounds. It names the check that fails when each guard is removed. It was
-written with the code, on top of `main` at `31ea52d`, and it cites functions
-rather than lines.
+The record says what the reader and the writer refuse and with which code,
+and what each cap bounds. It names the check that fails when each guard is
+removed. The reader's part was written with its code, on top of `main` at
+`31ea52d`, and the writer's with its own, on top of `67fab24`. It cites
+functions rather than lines.
 
 **Result.** Each guard was tested by deleting it and building the tests
-with `--allow-panics`. Every deletion turned at least one named check red.
+with `--allow-panics`. Every deletion turned at least one named check red,
+except for the bounds MP-13 and MP-20 record as untested.
 
 - Nothing a sender writes panics: the module and its tests build under the
   default `--deny-panics`.
@@ -28,20 +35,28 @@ with `--allow-panics`. Every deletion turned at least one named check red.
 - A part whose name or type two readers could take differently is refused:
   a second `Content-Disposition`, a second `Content-Type`, or a parameter
   named twice.
+- A name, a filename or a content type given to the writer cannot end its
+  quoted string or start a header line of its own.
+- The writer never answers a body in which a part's data holds the delimiter,
+  and a drawn boundary has 192 random bits.
 
 Two findings were fixed by the stage that added the code:
 
 - MP-11 (Medium): the repeated-parameter check was quadratic.
 - MP-12 (Low): a body cut just after a CR was refused as malformed.
 
-One finding is open, MP-13 (Low): the cost bound is read from the code, and
-no check fails when it is broken.
+Two findings are open, because no check fails when a bound is broken:
+
+- MP-13 (Low): the reader's cost bound is read from the code.
+- MP-20 (Low): so are three of the writer's bounds, one of which needs a
+  2 GB body to reach.
 
 ## Scope
 
 | File | Functions |
 | --- | --- |
-| `std/net/multipart.ts` | `MultipartLimits`; `MultipartReader` (`constructor`, `next`, `fail`, `delimiterAt`, `find`, `readHeaders`, `readHeader`); the helpers `multipartBchar`, `multipartString`, `multipartCopy`; the one-call readers `multipartPartCount`, `multipartFieldData`, `multipartFieldFilename`, each a `MultipartReader` with the default `MultipartLimits` over the whole array, which `contracts/multipart-form-data.json` tests (`node tests/run.js multipart-form-data`) |
+| `std/net/multipart.ts` | `MultipartLimits`; `MultipartReader` (`constructor`, `next`, `fail`, `delimiterAt`, `find`, `readHeaders`, `readHeader`); the helpers `multipartBchar`, `multipartString`, `multipartCopy`; the one-call readers `multipartPartCount`, `multipartFieldData`, `multipartFieldFilename`, each a `MultipartReader` with the default `MultipartLimits` over the whole array; `MultipartWriter` (`constructor`, `field`, `file`, `finish`, `contentType`) and its `MultipartPart`; the writer's helpers `boundaryValid`, `formEscape`, `dataHolds`, `putBytes`; `multipartContentType`; and the one-call writer `multipartFileBody`. `contracts/multipart-form-data.json` tests the one-call readers, `multipartFileBody` and `multipartContentType` (`node tests/run.js multipart-form-data`) |
+| `std/net/multipart-random.ts` | `multipartBoundary`, `multipartWriter`, `multipartFinish` |
 | `std/net/http-fields.ts` | The media types alone: `MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam`, and the helpers `httpFieldsTchar`, `httpFieldsOws`, `httpFieldsQdtext`, `httpFieldsString`, `httpFieldsTokenEnd`, `httpFieldsOwsEnd`, `httpFieldsParams`. The header model is [`http2.md`](http2.md)'s and the date is [`http1-codec.md`](http1-codec.md)'s. |
 
 Out of scope:
@@ -55,12 +70,16 @@ Out of scope:
 - `filename*` (RFC 7578 §4.2 forbids it in form-data).
 - A part's `Content-Transfer-Encoding`, which is not applied (§4.7).
 - Nested `multipart/mixed` parts, which are not read.
+- How a written body is sent. `nish/net/fetch` sends it
+  (`docs/security/fetch.md`).
 
 ## Threat model
 
 The attacker writes the request: the `Content-Type` value whose `boundary`
 the program hands the reader, and every octet of the body, up to the body
-limit the server enforces.
+limit the server enforces. For the writer the attacker supplies what a program
+passes on from someone else: a field's name or value, and a file's name,
+content type and data.
 
 The attacker wins with any of these:
 
@@ -73,10 +92,14 @@ The attacker wins with any of these:
 - a part whose `name`, `filename` or type the program reads differently from
   another reader of the same body: two dispositions, two types, a parameter
   named twice, or a quoted string's escape read two ways;
-- a truncated body that the reader answers as complete.
+- a truncated body that the reader answers as complete;
+- a name, filename or content type that adds a parameter or a header line to a
+  part the writer writes;
+- a value or a file whose octets end their own part and start another, so that
+  the receiver reads a field the program never wrote.
 
-The program calling the module is trusted. It sets the caps and decides what
-a `filename` means.
+The program calling the module is trusted. It sets the caps, decides what a
+`filename` means, and either picks a boundary or has one drawn.
 
 ## Findings
 
@@ -84,10 +107,13 @@ MP-1 to MP-8 are shapes an attacker's body can take. Each was checked and
 found to hold. They are recorded so an audit can see what was tried, and they
 are not counted in the index. MP-9 and MP-10 are decisions, accepted with
 their reasons, and are not counted. MP-11 and MP-12 are fixed. MP-13 is open.
+MP-14 to MP-19 are the same for the writer: shapes checked and found to hold,
+not counted. MP-20 is open.
 
 Every check named below is a line of the case's `expected.out`. A case passes
 as `link/<case>: exits with 0 and stdout matches expected.out`, so a check
-that turns red fails that line.
+that turns red fails that line. The checks of MP-14 to MP-18 are in
+`net_multipart` unless the row names another case.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -104,6 +130,13 @@ that turns red fails that line.
 | MP-11 | Medium | `httpFieldsParams` | The repeated-parameter check compared each new name with every earlier one, and nothing capped the count. A header line of `;ab=1` parameters within the 8,192-octet cap holds about 1,600 of them, so one part cost about 1.3 million string comparisons and a 64-part body about 86 million. These figures are counted from the code, not timed. A request's own `Content-Type`, which the program parses before any cap applies, cost the same per line. | **Fixed.** A 17th parameter is refused, so the check costs at most 120 comparisons. Before: the cap was absent, and the checks below fail with it removed. After: `net_media_type` "16 parameters parse", "refused: a 17th parameter", "16 parameters on a disposition parse" and "refused: a 17th parameter on a disposition". |
 | MP-12 | Low | `readHeaders` | A body cut just after a header line's CR answered `MULTIPART_ERR_HEADER`, a malformed line, not `MULTIPART_ERR_UNTERMINATED`. A program that reads a body as it arrives and retries on unterminated would have refused a well-formed upload cut at that octet. | **Fixed.** A CR at the body's end is unterminated. Before: the prefix check failed at that cut. After: "every prefix of a 126-octet body answers only whole parts and closes only when whole". |
 | MP-13 | Low | `delimiterAt`, `find`, `readHeaders`, `readHeader` | The cost bound in the module's doc is read from the code, not tested. A body of `n` octets with a boundary of `b` costs about `n * (b + 6)` comparisons at most. Each CR starts one delimiter comparison of at most `b + 6` octets, each run of transport padding is read once, and each header octet is read a fixed number of times within `maxHeaderBytes`. No check fails if a scan became quadratic. | **Open, untested.** A check would count comparisons, or time two body sizes, against an adversarial shape: a body of CR LF `--` and the boundary less its last octet, repeated. |
+| MP-14 | High if it failed | `formEscape`, `field`, `file` | A `"`, CR or LF in a name or a filename must not end the quoted string or the header line, which would let the name's author add a parameter, a header line or a whole part. | **Holds.** Each is written `%22`, `%0D` or `%0A`, as the HTML form submission algorithm writes them. With any one of the three left alone, or with a filename or a field's name not escaped, "a quote, CR and LF in names and filenames are escaped, and in a value are not" and "read back: a quoted boundary, and names that need escaping, which the reader leaves escaped" fail; with only a file's own `name` not escaped, the first of them fails. Node's `Response.formData` reads the names back as they were given (`net_multipart: Node's Response.formData reads every field and file back`). A `%` is not escaped, so a receiver cannot tell an escaped quote from a literal `%22`. Other control characters are written as they are and may make a reader refuse the part. |
+| MP-15 | High if it failed | `file` | A content type must not start a header line of its own. | **Holds.** One holding a CR or an LF answers `MULTIPART_ERR_CONTENT_TYPE` and adds no part. Without the CR guard "refused: a content type holding CR" and "a refused file adds no part" fail; without the LF guard "refused: a content type holding LF", "a refused file adds no part" and "multipartFileBody refuses a content type" fail. Nothing else about the type is checked. |
+| MP-16 | Medium if it failed | `boundaryValid`, `finish`, `multipartContentType` | A boundary RFC 2046 does not allow must not frame a body or reach a `Content-Type`, where a quote or a CR LF in it would end the parameter or the header. | **Holds.** `finish` answers `MULTIPART_ERR_BOUNDARY`, and `contentType` answers `""`. Without the check in `finish`, "refused: an empty boundary", "refused: 71 octets of boundary", "refused: a boundary ending in a space", "refused: a boundary holding CR LF" and "refused: a boundary holding a quote" fail, and each of the four tests inside `boundaryValid` fails its own of these when it alone is removed. Without the check in `multipartContentType`, "contentType: nothing for an invalid boundary" and "contentType: nothing for an empty boundary" fail. A boundary with a space or one of `( ) , / : = ?` is quoted; without the quotes the eight checks of the form "contentType: a:b is quoted" fail. |
+| MP-17 | High if it failed | `dataHolds`, `finish`, `multipartFinish` | A part's data must not hold the delimiter: whoever chose the data could end the part there and add fields of their own. | **Holds.** `finish` answers `MULTIPART_ERR_COLLISION` when any part, a field's value included, holds `--` and the boundary anywhere, whatever comes before it. Without the guard, "refused: a file holding a delimiter line", "refused: a file that starts with the delimiter", "refused: a file that ends with it, after a bare LF", "refused: the delimiter after another dash" and "refused: the second part, a field, holds it" fail. Data that holds the boundary without its dashes, or all but the delimiter's last octet, is written. `multipartFinish` draws another boundary and finishes again: without the redraw, `net_multipart_random` "multipartFinish draws another" and "and the body holds both parts on it" fail. |
+| MP-18 | Medium if it failed | `multipartBoundary`, `multipartWriter`, `multipartFinish` | A drawn boundary must not be guessable, and a random source that fails must not leave a predictable one in use. | **Holds.** A boundary is 32 characters, each picked from 64 by six bits of an octet from `crypto.getRandomValues`, so it holds 192 random bits. Without the draw, `net_multipart_random` "64 draws are 64 boundaries" and "they use all 64 characters" fail; with five bits in place of six the second fails. With `getrandom` refused, all three functions answer the errno and the writer keeps its boundary (`net_multipart_random: with getrandom refused, multipartBoundary, multipartWriter and multipartFinish answer EPERM and the writer keeps its boundary, exit 0`). |
+| MP-19 | Low if it failed | `std/net/multipart-random.ts` | `crypto.getRandomValues` does not exist on wasm32, so the reader and the writer must not import the module that draws. | **Holds.** `net_multipart: a wasm32 program that writes a form and reads it compiles` fails if `nish/net/multipart` comes to import it. A program that does import it is refused at compile time, not given a weaker source (`net_multipart_random: a wasm32 program that draws a boundary is refused with NL2404`). |
+| MP-20 | Low | `finish`, `putBytes`, `multipartFinish` | Three of the writer's bounds have no check that fails without them. The first is the exact limit: a body of 2^31 octets and one past 2^32 are refused with `MULTIPART_ERR_SIZE`, and without the guard "refused: a body past 2^32 octets" fails, but a body of exactly 2^31 - 1 octets, the longest allowed, is not built. The second is `putBytes` writing nothing when there is no room, which `finish` never reaches because it sizes the body from the same arrays. The third is `multipartFinish` drawing at most one new boundary, which matters only when the random source repeats itself. | **Open, untested.** The first needs a 2 GB body, and the others need a fault inside the module or the operating system. |
 
 ## Properties verified
 
@@ -123,9 +156,16 @@ serialize six forms:
 Each part's name, filename, type and data are compared with what the spec's
 escaping gives. They are computed from the form, not read back from the body.
 
-**Every refusal code** (`net_multipart_read`): each `MULTIPART_ERR_*` code
-is provoked by at least one named check above, and `MULTIPART_END` is
-answered again after the end ("and the end again").
+**Agreement with a real receiver** (`tests/link/net_multipart`). Node's
+`Response.formData` and this module's own reader read back what the writer
+wrote: text fields, an empty file, a file of all 256 octet values, a quoted
+boundary, and names that need escaping. Node undoes the escapes; this reader
+leaves them.
+
+**Every refusal code**: `net_multipart_read` provokes each `MULTIPART_ERR_*`
+code the reader answers, and `net_multipart` each one the writer answers, by at
+least one named check above. `MULTIPART_END` is answered again after the end
+("and the end again").
 
 **Media types** (`tests/link/net_media_type`, 51 checks):
 
@@ -140,5 +180,11 @@ answered again after the end ("and the end again").
 ## Tests
 
 - `link/net_multipart_read: exits with 0 and stdout matches expected.out`
+- `link/net_multipart: exits with 0 and stdout matches expected.out`
+- `link/net_multipart_random: exits with 0 and stdout matches expected.out`
+- `net_multipart: Node's Response.formData reads every field and file back`
+- `net_multipart: a wasm32 program that writes a form and reads it compiles`
+- `net_multipart_random: a wasm32 program that draws a boundary is refused with NL2404`
+- `net_multipart_random: with getrandom refused, multipartBoundary, multipartWriter and multipartFinish answer EPERM and the writer keeps its boundary, exit 0`
 - `link/net_media_type: exits with 0 and stdout matches expected.out`
 - `std-panics: no std/ module gains its first panic site`
