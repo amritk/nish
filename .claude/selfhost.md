@@ -88,7 +88,8 @@ drives that path with.
    `reject_*` case and its cookbook entry. Wanting it for the compiler's own
    source is not a reason to skip either, and the compiler's own source may not
    use it until the seed compiles it, one release later.
-2. **`src/` is an Nish-0 program**: a function is a `const` bound to an
+2. **`src/` is an Nish-0 program** (every construct the seed compiles, held
+   to the self-compile row; below): a function is a `const` bound to an
    arrow, with a concise body where there is one `return`, and a struct is a
    `class` or an `interface`. The `biome.json` plugin reads `src/`, so a new
    `function` declaration there is a lint warning rather than a convention
@@ -99,9 +100,9 @@ drives that path with.
    says, and a diff nobody read is a bug recorded as the specification.
 4. **The runtime budget still holds.** Lower inline rather than growing
    `runtime.c`.
-5. **Nish-0 does not grow quietly.** Adding a construct to the subset is an
-   edit to `docs/wp14-selfhost.md`, and its commit says so, because the commit
-   message is the changelog entry.
+5. **Nish-0 does not grow quietly.** The first use of a construct in `src/`
+   is an edit to `docs/wp14-selfhost.md` §2's table, and its commit says so,
+   because the commit message is the changelog entry.
 
 ## Soundness rules that review keeps missing
 
@@ -134,38 +135,50 @@ its siblings in the same round.
 
 ## Nish-0, the subset `src/` is written in
 
-No generics, closures (capturing arrow arguments are allowed: they
-shipped in 0.29.0, which the seed is past), nested functions or function values (in `src/`, until the release after WP51); no `type` aliases,
-`namespace`, `static` members, getters or setters; no `try`/`catch`; no
-inheritance and no downcasts. **Arrow functions came off that list in WP22**:
-a top-level `const` bound to an arrow is a *declaration*, not a value, and the
-prohibition that matters — a function is never a value — is untouched by it.
-**Numeric `enum` came on**: a closed family of kinds is an enum whose members
-are compared with `===` / `!==` and switched on (`NodeKind` in `src/syntax/nodes.ts`);
-bit flags stay `i32` module constants, as `docs/LANGUAGE.md` → "Enums" rules
-for every program. What the rest forces:
+**Nish-0 is every construct the seed compiles** (the rolling freeze, rule 1).
+Since WP95 it is no longer a fixed list. The gate is the instructions check:
+**a rewrite of `src/` may not raise the `self-compile` row** in
+`bench/instructions.json`. That row counts the instructions build/nish spends
+compiling `src/`. Check it with `node bench/run.mjs --instructions --check`,
+and read the result against the same run at base in a cloud session.
+
+A rewrite that moves the compiler's output must also do three things:
+- the rows it moves fall or hold;
+- `node tests/self/goldens.js --update` regenerates the goldens, and someone
+  reads them;
+- `tests/nish-cmp.js` gets `DECLARED` entries for each corpus program whose IR
+  moves.
+
+`node scripts/same-ir.mjs --base <ref>` names the functions it changed.
+`docs/wp14-selfhost.md` §2 lists what `src/` already uses. The history of the
+fixed subset is in its §2.4. What stays by design:
 
 - **One `Node` class** with a `kind: NodeKind` discriminant and the union of the
-  fields any node needs (`src/syntax/nodes.ts`). No hierarchy, no downcast; the child
-  layout per kind is the contract and is written beside each kind there.
+  fields any node needs (`src/syntax/nodes.ts`). The child layout per kind is
+  the contract and is written beside each kind there. `Node.id` is dense, so
+  side tables are arrays.
 - **One `TypeInfo`**: a type is an `i32` interned in a `TypeTable`
   (`src/checker/types.ts`), so type equality is an integer compare.
-- **No `Map`**: `StringMap` / `StringSet` over parallel arrays with FNV-1a and
-  linear probing (`src/support/map.ts`), in the layout WP32 chose for the global `Map`
-  (`docs/wp32-map.md` §2): a `u32` bucket of eight fingerprint bits above an
-  entry index plus one, and each entry's full hash stored beside its key, so a
-  probe reads a key only on a fingerprint and hash match and growth never
-  hashes a key again. Iteration is insertion order, which is what a
-  golden-compared dump needs.
-- **No `try`/`catch`**: error-value threading. `ctx.error(node, msg)` reports and
-  returns; callers test a status or a `T_ERROR` sentinel. `panic(msg)` is for
-  the internal invariants.
+- **`StringMap` / `StringSet`** (`src/support/map.ts`): parallel arrays with
+  FNV-1a and linear probing, in the layout WP32 chose for the global `Map`
+  (`docs/wp32-map.md` §2).
+  - A `u32` bucket holds eight fingerprint bits above an entry index plus one.
+  - Each entry's full hash is stored beside its key, so a probe reads a key
+    only on a fingerprint and hash match, and growth never hashes a key again.
+  - Iteration is insertion order, which is what a golden-compared dump needs.
+
+  `src/` constructs no `Map` yet. A move from these to `Map` is a WP95
+  rewrite, held to the self-compile row.
+- **Error-value threading, not exceptions**: `ctx.error(node, msg)` reports
+  and returns; callers test a status or a `T_ERROR` sentinel. `panic(msg)` is
+  for the internal invariants.
 - **Side tables are arrays indexed by `Node.id`**, not `WeakMap`s
-  (`src/checker/program.ts`). The parser hands out dense ids, so the size is known
-  before the checker starts.
+  (`src/checker/program.ts`).
 - **String building goes through `StringBuilder` + `join`**, never `s = s + t`
   in a loop: that is quadratic in time *and* arena, and measured 180 MB of peak
   RSS for 88 KB of IR.
+- **Bit flags stay `i32` module constants**; a closed family of kinds is a
+  numeric `enum` (`docs/LANGUAGE.md` → "Enums").
 
 ## The modules
 
@@ -179,7 +192,7 @@ pipeline, one line per folder and where new code goes. This table is the detail.
 | --- | --- |
 | `compile.ts` | the CLI: flags, output planning, exit codes, `nish run` |
 | `driver/` | the whole-program driver (`compilation.ts`), the options, the `--help` text (`cli-style.ts`; its colour policy and the agent check are `std/cli.ts`'s, imported by a relative path, so that module is under the rolling freeze too), the one file that spells the language's name (`branding.ts`), `nish upgrade`, `nish run`'s cache (`run-cache.ts`: where an entry lives, the key a hit is compared on, the hash that names it), the module cache, `--watch`, and module resolution (`packages.ts`, `manifest.ts`: which package a module is in, the prefix its symbols carry, the `nish` condition of a `package.json`, WP21) |
-| `support/` | the standard library the compiler needs and Nish-0 does not have (`strings.ts` `map.ts` `paths.ts`), and the exit-70 report a broken invariant prints (`ice.ts`), which the language's `panic` (exit 1) is not |
+| `support/` | the library code the compiler keeps for itself (`strings.ts` `map.ts` `paths.ts`), and the exit-70 report a broken invariant prints (`ice.ts`), which the language's `panic` (exit 1) is not |
 | `syntax/` | the scanner (`tokens.ts` `lexer.ts`), the tree (`nodes.ts` `parser.ts`), the parent links it does not carry itself (`parents.ts`), and the `--emit-ast` text (`ast-text.ts`) |
 | `diagnostics/` | the diagnostic sink, the hand-kept code registry (`codes.ts`), and `nish --fix` (`fix.ts`) |
 | `checker/` | Phase 0 (`validator.ts`); interned types and the scope chain (`types.ts` `symbols.ts`); the side tables and the context (`program.ts` `context.ts`); pass 1, pass 1b and the declaration-level rules (`checker.ts` `declarations.ts` `structs.ts` `annotations.ts` `constants.ts` `assignment.ts`); pass 2, one module per construct family (`expressions.ts` `statements.ts` `members.ts` `arrays.ts` `builtins.ts`); monomorphisation (`generics.ts`, WP18) and `Result<T, E>` (`result.ts`, WP16); the `nish:` builtin modules and the `nish/` standard library (`nish-modules.ts` `std-modules.ts`) |

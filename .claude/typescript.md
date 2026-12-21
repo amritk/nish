@@ -25,7 +25,7 @@ them differs:
 The compiler was once in the second group: until WP19 R6 a TypeScript
 implementation, stage0, ran under Node beside it. It is deleted, and the
 compiler is an Nish program like any other — held, on top of the rules below,
-to the smaller subset `.claude/selfhost.md` calls Nish-0.
+to what `.claude/selfhost.md` calls Nish-0.
 
 ## Principles
 
@@ -117,10 +117,11 @@ test than it looks.
 ## Writing the compiler (`src/`)
 
 `src/` is an Nish program, so everything in the section above holds, and it is
-written in Nish-0 on top of that (`.claude/selfhost.md`): no closures (capturing
-arrow arguments are allowed: they shipped in 0.29.0, which the seed is past), no `Map`,
-no `try`, one `Node` class, side tables as arrays indexed by `Node.id`. What the
-compiler adds as house rules:
+written in Nish-0 on top of that (`.claude/selfhost.md`): every construct the
+seed compiles, closures and `Map` included, so long as a rewrite does not raise
+the `self-compile` row in `bench/instructions.json`. What stays by design is one
+`Node` class and side tables as arrays indexed by `Node.id`. What the compiler
+adds as house rules:
 
 - **The checker records, the emitter reads.** The checker writes the side
   tables in `src/checker/program.ts`; the emitter reads them, never re-derives a type,

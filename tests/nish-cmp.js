@@ -33274,6 +33274,15 @@ const DECLARED = [
     changelog: "boolean[] elements as i8 slots",
     why: "a boolean[] element is an i8 slot, not i1: its alloca and bitcast name i8, a store zero-extends the i1, and a load reads the byte with !range [0, 2) and truncates it, so the typed-JSON decoder's boolean[] stores and the values after them renumber",
   })),
+  ...[
+    ["bench/std-cli-flags.ts", "cli-flags.ll"],
+    ["bench/std-release.ts", "dns-resolver.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "boolean[] elements as i8 slots",
+    why: "a boolean[] element is an i8 slot, not i1: its alloca and bitcast name i8, a store zero-extends the i1, and a load reads the byte with !range [0, 2) and truncates it, so the flag parser's and the resolver's boolean[] stores and the values after them renumber",
+  })),
   // #3490's boolean[] append-range case is new: the 0.73.0 seed writes its slots as i1.
   {
     program: "tests/cases/arr_append_range_bool.ts",
