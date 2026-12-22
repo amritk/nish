@@ -29,10 +29,11 @@
 //      refused, and so is a directory above one; a `.br` that becomes one is
 //      not sent, also when the only way out is a linked directory; a `.br`
 //      linked within the root is; and a `.br` rewritten is served new. A
-//      `.br` beside a directory of its name is not sent either.
+//      `.br` beside a directory of its name is not sent either, and no request
+//      leaves a descriptor open.
 import { Secret, secret, wipe } from "nish:secret"
-import { mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
-import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
+import { fileClose, fileOpen, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
+import { netAddress, netClose, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
 import { HANDLER_REFUSED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
@@ -135,6 +136,7 @@ const h1Send = (rig: StaticRig, key: Secret<u8[]>, port: i32, head: string): str
       break
     }
   }
+  netClose(fd)
   return textOf(got)
 }
 
@@ -573,6 +575,29 @@ const linkChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, limits: StaticL
 /** Puts a symbolic link to `target` at `path`, over whatever file or link is there: false when `ln` fails. */
 const link = (target: string, path: string): boolean => spawnSync(["ln", "-sfn", target, path]) === 0
 
+/** Requests of one kind asked in a row to see whether each leaves a descriptor open. */
+const LEAK_REQUESTS: i32 = 16
+
+/** Descriptors opened at once to see past the few low numbers that closed connections leave free. */
+const PROBES: i32 = 8
+
+/** The highest number that `PROBES` descriptors opened now get, all closed again: -1 when an open fails. */
+const highestDescriptor = (): i32 => {
+  const fds: i32[] = []
+  let highest: i32 = -1
+  for (let k: i32 = 0; k < PROBES; k++) {
+    const fd: i32 = fileOpen(`${WWW}/page.html`).unwrapOr(toI32(-1))
+    if (fd >= 0) {
+      fds.push(fd)
+      highest = fd > highest ? fd : highest
+    }
+  }
+  for (const fd of fds) {
+    fileClose(fd).isOk()
+  }
+  return toI32(fds.length) === PROBES ? highest : -1
+}
+
 /** A link that appears under a running server is judged on the next request, whatever the cache holds. */
 const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   const port: i32 = rig.h2.h1Port
@@ -584,6 +609,7 @@ const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   // A run before this one leaves its links behind, and a write would go through them.
   unlinkSync(`${WWW}/swap.txt`).isOk()
   unlinkSync(`${WWW}/swap.txt.br`).isOk()
+  unlinkSync(`${WWW}/swap.txt.gz`).isOk()
   unlinkSync(`${WWW}/moved`).isOk()
   mkdirSync("build/link/net_static/away").isOk()
   mkdirSync(`${WWW}/kept`).isOk()
@@ -608,6 +634,8 @@ const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
 
   t.ok("swapped links: swap.txt.br becomes a link out of the root", link("../outside.txt", `${WWW}/swap.txt.br`))
   expect(t, "swapped links: a .br that leads out of the root is not sent, the file is", h1(rig, key, port, "GET", "/static/swap.txt", br), "200", "swap\n", ["content-encoding", ""])
+  t.ok("swapped links: a .gz is put beside it", put(`${WWW}/swap.txt.gz`, "GZ-swap"))
+  expect(t, "swapped links: a .br that leads out is passed over for the .gz", h1(rig, key, port, "GET", "/static/swap.txt", "Accept-Encoding: br, gzip\r\n"), "200", "GZ-swap", ["content-encoding", "gzip"])
   t.ok("swapped links: swap.txt.br becomes a link within the root", link("kept/page.txt.br", `${WWW}/swap.txt.br`))
   expect(t, "swapped links: a .br linked within the root is sent", h1(rig, key, port, "GET", "/static/swap.txt", br), "200", "BR-page", ["content-encoding", "br"])
 
@@ -627,6 +655,20 @@ const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
 
   const folder: string = h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
   t.ok("a .br beside a directory of its name is not sent for it", statusOf(folder) === "404" && folder.indexOf("BR-folder") < 0)
+
+  // Each descriptor a request leaves open moves the highest one up, by far
+  // more over a run than a connection still being closed can.
+  const before: i32 = highestDescriptor()
+  for (let k: i32 = 0; k < LEAK_REQUESTS; k++) {
+    h1(rig, key, port, "GET", "/static/kept/page.txt", br)
+  }
+  const afterCoded: i32 = highestDescriptor()
+  t.ok("descriptors: none is left open by a .br that is sent", before > 0 && afterCoded > 0 && afterCoded < before + LEAK_REQUESTS / 2)
+  for (let k: i32 = 0; k < LEAK_REQUESTS; k++) {
+    h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
+  }
+  const afterFolder: i32 = highestDescriptor()
+  t.ok("descriptors: none is left open by a .br that is not", afterFolder > 0 && afterFolder < afterCoded + LEAK_REQUESTS / 2)
 }
 
 /** Limits out of range leave the root empty, so nothing is served, rather than panicking. */

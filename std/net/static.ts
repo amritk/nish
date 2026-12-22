@@ -976,14 +976,6 @@ export class StaticFiles {
     }
     this.pathLength = m
     const base: string = this.under + String.fromBytes(path, 0, m)
-    const real: string = realpathSync(base).unwrapOr("")
-    if (real.length === 0) {
-      return STATIC_NOT_FOUND
-    }
-    if (!real.startsWith(this.under)) {
-      this.refused = true
-      return STATIC_NOT_FOUND
-    }
     // Each time is read before its file is opened: a file renamed over it in
     // between is then served once under the older time, and the next request
     // sees the newer one and reads it again, never the reverse.
@@ -1010,22 +1002,32 @@ export class StaticFiles {
         }
       }
     }
+    // The file is resolved after its siblings, so that nothing comes between
+    // the check of its path and the open.
+    const real: string = realpathSync(base).unwrapOr("")
+    const inside: boolean = real.startsWith(this.under)
+    if (fd >= 0) {
+      // A sibling only stands in for a file that could be sent itself: not for
+      // one that leads out of the root, is a directory, or cannot be opened.
+      const own: i32 = inside ? fileOpen(real).unwrapOr(toI32(-1)) : -1
+      if (own < 0) {
+        fileClose(fd).isOk()
+        fd = -1
+        this.coding = STATIC_IDENTITY
+      } else {
+        fileClose(own).isOk()
+      }
+    }
+    if (!inside) {
+      this.refused = real.length > 0
+      return STATIC_NOT_FOUND
+    }
     if (fd < 0) {
       mtime = statMtimeSync(real).unwrapOr(toF64(0))
       fd = fileOpen(real).unwrapOr(toI32(-1))
       if (fd < 0) {
         return STATIC_NOT_FOUND
       }
-    } else {
-      // A sibling only stands in for a file that could be sent itself: one that
-      // is a directory, or that this process may not read, is still not found.
-      const own: i32 = fileOpen(real).unwrapOr(toI32(-1))
-      if (own < 0) {
-        fileClose(fd).isOk()
-        this.coding = STATIC_IDENTITY
-        return STATIC_NOT_FOUND
-      }
-      fileClose(own).isOk()
     }
     this.fd = fd
     this.size = fileSize(fd).unwrapOr(toI64(-1))

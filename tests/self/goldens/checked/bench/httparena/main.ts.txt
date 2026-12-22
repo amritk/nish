@@ -66240,19 +66240,20 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   local +42:14 k: i32 (let)
   local +43:13 b: i32 (const)
   local +67:11 base: string (const)
-  local +68:11 real: string (const)
-  local +79:9 mtime: f64 (let)
-  local +80:9 fd: i32 (let)
-  callee +83:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
-  local +84:13 brFirst: boolean (const)
-  local +85:16 pass: i32 (let)
-  local +86:15 coding: i32 (const)
-  local +87:15 q: i32 (const)
-  local +89:17 sibling: string (const)
-  local +91:19 otherTime: f64 (const)
-  local +92:19 other: i32 (const)
-  local +111:13 own: i32 (const)
-  callee +124:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  local +71:9 mtime: f64 (let)
+  local +72:9 fd: i32 (let)
+  callee +75:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
+  local +76:13 brFirst: boolean (const)
+  local +77:16 pass: i32 (let)
+  local +78:15 coding: i32 (const)
+  local +79:15 q: i32 (const)
+  local +81:17 sibling: string (const)
+  local +83:19 otherTime: f64 (const)
+  local +84:19 other: i32 (const)
+  local +96:11 real: string (const)
+  local +97:11 inside: boolean (const)
+  local +101:13 own: i32 (const)
+  callee +126:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
 function StaticFiles.staticAccept(this: StaticFiles, head: u8[]): void -> @nish.StaticFiles.staticAccept [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
