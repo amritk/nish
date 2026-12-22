@@ -591,8 +591,9 @@ region, which is what reads Poly1305's padded tail. An argument's elements stay
 secret whatever is stored over them. What the model cannot follow it refuses,
 as `unmodelled` or `escape`: a second object of one allocation site while the
 first can still be reached, an address stored where it could come back as
-anything, a secret stored to a global, and a parameter that is neither a
-pointer nor an integer.
+anything, a secret stored to a global, a parameter that is neither a pointer
+nor an integer, and on x86-64 `leave`, a `pop` into memory, `maskmovdqu` and
+every x87 instruction.
 
 Two arguments are read as two objects. A caller that passes one array twice is
 outside the reading: a secret stored through the one parameter is not seen
