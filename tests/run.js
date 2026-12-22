@@ -84,7 +84,7 @@ import {
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
-import { ctAtLevel, ctTargetName, moduleChecks, runtimeChecks } from "./ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, runtimeChecks } from "./ct-asm-runtime.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -66640,11 +66640,7 @@ if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) 
   if (!HAS_CLANG) {
     skip("ct_asm: no clang to compile the std/crypto modules to assembly")
   } else {
-    const work = path.join(buildDir, "ct-asm-modules")
-    fs.rmSync(work, { recursive: true, force: true })
-    fs.mkdirSync(work, { recursive: true })
-    const compile = (file, out) => spawnNish([file, "-o", out], { cwd: root, encoding: "utf8", timeout: 300000 })
-    for (const r of moduleChecks(root, work, compile)) {
+    for (const r of await moduleReadings(root, NISH)) {
       const allowed = r.verdict === undefined ? "" : `, but for one on the answer of ${r.verdict}`
       const promises = {
         covers: "each is read, reached by one that is, or named with why not",

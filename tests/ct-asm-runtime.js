@@ -79,6 +79,7 @@ import {
   settle,
   Taint,
 } from "./ct-asm.js"
+import { pool, run as spawnAsync } from "./pool.js"
 
 /**
  * The runtime's kernel units, each with its resolver and its kernels, and what
@@ -350,7 +351,7 @@ const MODULE_UNITS = [
       { name: "chacha20Poly1305Open", loops: true, verdict: "the tag check" },
       { name: "chacha20QuarterRound" },
     ],
-    apart: {},
+    apart: new Map(),
     mutants: [
       {
         what: "an early return on a keystream word",
@@ -375,7 +376,7 @@ const MODULE_UNITS = [
       { name: "aesGcmSeal", loops: true },
       { name: "aesGcmOpen", loops: true, verdict: "the tag check" },
     ],
-    apart: {},
+    apart: new Map(),
     mutants: [
       {
         what: "a store at an index taken from a key word",
@@ -389,7 +390,7 @@ const MODULE_UNITS = [
   {
     file: "x25519.ts",
     reads: [{ name: "x25519", loops: true }],
-    apart: { x25519Base: "calls `nish.exposeWith` as `x25519` does, over the public base point" },
+    apart: new Map([["x25519Base", "calls `nish.exposeWith` as `x25519` does, over the public base point"]]),
     mutants: [
       {
         what: "a swap skipped when the scalar's bit is clear",
@@ -425,28 +426,31 @@ const MODULE_UNITS = [
       { name: "p256ScalarR2" },
       { name: "p256Generator" },
     ],
-    apart: {
+    apart: new Map([
       // Drivers that handle a secret: discipline, as the record says.
-      p256SignScalar: "its retry loop allocates again at a site still live; each step it calls is read",
-      p256SignExposed$: "the range check, p256DigestScalar and p256SignScalar in turn",
-      p256SignSha256Into: "a retry loop over the caller's scratch; each step it calls is read",
-      p256SignMac: "one call of p256HmacInto, which is read; its two pointers are copied as one vector",
-      p256SignNonceKey: "takes one of two arrays by a pointer the model cannot place; its steps are read",
-      p256EcdhExposed$: "the peer's point comes back as a pointer or null; the arithmetic it calls is read",
-      p256PublicKey: "calls `expose` over p256PublicKeyExposed$",
-      p256Ecdh: "calls `expose` over p256EcdhExposed$",
-      p256Sign: "calls `expose` over p256SignExposed$",
-      p256SignSha256: "hashes the public message and calls p256Sign",
+      ["p256SignScalar", "its retry loop allocates again at a site still live; each step it calls is read"],
+      ["p256SignExposed$", "the range check, p256DigestScalar and p256SignScalar in turn"],
+      ["p256SignSha256Into", "a retry loop over the caller's scratch; each step it calls is read"],
+      ["p256SignMac", "one call of p256HmacInto, which is read; its two pointers are copied as one vector"],
+      ["p256SignNonceKey", "takes one of two arrays by a pointer the model cannot place; its steps are read"],
+      [
+        "p256EcdhExposed$",
+        "the peer's point comes back as a pointer or null; the arithmetic it calls is read",
+      ],
+      ["p256PublicKey", "calls `expose` over p256PublicKeyExposed$"],
+      ["p256Ecdh", "calls `expose` over p256EcdhExposed$"],
+      ["p256Sign", "calls `expose` over p256SignExposed$"],
+      ["p256SignSha256", "hashes the public message and calls p256Sign"],
       // Verification: a point, a digest and a signature are public.
-      p256DecodePoint: "public input",
-      p256Wnaf: "public input",
-      p256WnafAdd: "public input",
-      p256ByteBit: "public input",
-      p256OddMultiples: "public input",
-      p256DoubleMultPublic: "public input",
-      p256Verify: "public input",
-      p256VerifySha256: "public input",
-    },
+      ["p256DecodePoint", "public input"],
+      ["p256Wnaf", "public input"],
+      ["p256WnafAdd", "public input"],
+      ["p256ByteBit", "public input"],
+      ["p256OddMultiples", "public input"],
+      ["p256DoubleMultPublic", "public input"],
+      ["p256Verify", "public input"],
+      ["p256VerifySha256", "public input"],
+    ]),
     mutants: [
       {
         what: "a table entry skipped unless it is the digit's",
@@ -472,6 +476,9 @@ const MODULE_UNITS = [
     ],
   },
 ]
+
+/** What every module is read for. */
+const MODULE_TARGETS = [...CT_TARGETS, ctAtLevel("x86-64-v3")]
 
 /** The functions of `ir` that `names` reach by direct calls, `names` with them. */
 const reachedIn = (ir, names) => {
@@ -532,12 +539,11 @@ const irAsm = (irs, ll, target) => {
  * one that is, or named `apart`; `read`, a function's findings are the ones its
  * entry allows; and `mutant`, a leak written into the module is refused for its
  * kind (`what`). `compile(source, out)` runs the compiler under test on a file
- * and answers its `spawnSync` result; `work` is an empty directory. `only`, a
- * list of files, narrows the units.
+ * and answers its `spawnSync` result; `work` is an empty directory. `files` and
+ * `targets` narrow the reading; `covers` comes with the first target.
  */
-export const moduleChecks = function* (root, work, compile, only = null) {
-  const targets = [...CT_TARGETS, ctAtLevel("x86-64-v3")]
-  for (const unit of MODULE_UNITS.filter((u) => only === null || only.includes(u.file))) {
+const moduleChecks = function* (root, work, compile, files, targets) {
+  for (const unit of MODULE_UNITS.filter((u) => files.includes(u.file))) {
     const source = path.join(root, "std", "crypto", unit.file)
     const text = fs.readFileSync(source, "utf8")
     const stem = unit.file.slice(0, -".ts".length)
@@ -564,17 +570,19 @@ export const moduleChecks = function* (root, work, compile, only = null) {
     // An instance of a `nish:secret` generic only calls the function it is given,
     // which is defined here too, and its name carries an unstable number.
     const defined = all.filter((name) => !name.startsWith("nish."))
-    const unread = defined.filter((name) => !reached.has(name) && !(name in unit.apart))
-    const stale = Object.keys(unit.apart).filter((name) => reached.has(name) || !defined.includes(name))
-    yield {
-      file: unit.file,
-      fn: `${defined.length} functions`,
-      target: "every target",
-      kind: "covers",
-      ok: real.ok && defined.length > 0 && unread.length === 0 && stale.length === 0,
-      detail:
-        real.why ??
-        `unread: ${unread.join(" ") || "none"}; apart, and read or gone: ${stale.join(" ") || "none"}`,
+    const unread = defined.filter((name) => !reached.has(name) && !unit.apart.has(name))
+    const stale = [...unit.apart.keys()].filter((name) => reached.has(name) || !defined.includes(name))
+    if (targets.includes(MODULE_TARGETS[0])) {
+      yield {
+        file: unit.file,
+        fn: `${defined.length} functions`,
+        target: "every target",
+        kind: "covers",
+        ok: real.ok && defined.length > 0 && unread.length === 0 && stale.length === 0,
+        detail:
+          real.why ??
+          `unread: ${unread.join(" ") || "none"}; apart, and read or gone: ${stale.join(" ") || "none"}`,
+      }
     }
     for (const target of real.ok ? targets : []) {
       const asm = irAsm(real.irs, path.join(work, `${stem}.read.ll`), target)
@@ -601,11 +609,11 @@ export const moduleChecks = function* (root, work, compile, only = null) {
         file,
         text.replace(mutant.from, () => mutant.to)
       )
-      const leaky = applies
-        ? irOf(file)
-        : { ok: false, why: "its text is not in the module once" }
+      const leaky = applies ? irOf(file) : { ok: false, why: "its text is not in the module once" }
       for (const target of targets) {
-        const asm = leaky.ok ? irAsm(leaky.irs, path.join(work, `${stem}-mutant-${i}.read.ll`), target) : leaky
+        const asm = leaky.ok
+          ? irAsm(leaky.irs, path.join(work, `${stem}-mutant-${i}.read.ll`), target)
+          : leaky
         const found = asm.ok ? moduleViolations(asm.lines, leaky.ir, mutant.entry, target) : []
         yield {
           file: unit.file,
@@ -619,6 +627,34 @@ export const moduleChecks = function* (root, work, compile, only = null) {
       }
     }
   }
+}
+
+/**
+ * `moduleChecks` of every unit, or of `files`, with the compiler at `nish`: one
+ * child process for each module and target, a core each, because reading
+ * p256.ts is minutes of one core. A child that dies or is stopped is a failed
+ * check that names what it was reading.
+ */
+export const moduleReadings = async (root, nish, files = MODULE_UNITS.map((u) => u.file)) => {
+  // The longest module is last in the table, and starts first.
+  const jobs = files.toReversed().flatMap((file) => MODULE_TARGETS.map((target) => ({ file, target })))
+  const read = async ({ file, target }) => {
+    const child = await spawnAsync(
+      process.execPath,
+      [import.meta.filename, "--module", file, ctTargetName(target)],
+      { cwd: root, encoding: "utf8", timeout: 900000, env: { ...process.env, NISH: nish } }
+    )
+    const died = {
+      file,
+      fn: "the module",
+      target: ctTargetName(target),
+      kind: "read",
+      ok: false,
+      detail: `the reader exited ${child.status ?? child.signal}\n${child.stderr}`,
+    }
+    return child.status === 0 ? JSON.parse(child.stdout) : [died]
+  }
+  return (await pool(jobs, os.availableParallelism(), read)).flat()
 }
 
 /**
@@ -811,20 +847,31 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     process.exit(failed > 0 ? 1 : 0)
   }
-  if (process.argv[2] === "--modules") {
-    const nish = [process.env.NISH, "build/nish", "build/seed/bin/nish"].find((p) => p && fs.existsSync(p))
+  const nish = [process.env.NISH, "build/nish", "build/seed/bin/nish"].find((p) => p && fs.existsSync(p))
+  // One child of `moduleReadings`: its checks as JSON.
+  if (process.argv[2] === "--module") {
+    const [file, name] = process.argv.slice(3)
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "ct-modules-"))
-    const compile = (file, out) =>
-      spawnSync(nish, [file, "-o", out], { cwd: root, encoding: "utf8", timeout: 300000 })
+    const compile = (source, out) =>
+      spawnSync(nish, [source, "-o", out], { cwd: root, encoding: "utf8", timeout: 300000 })
+    const targets = MODULE_TARGETS.filter((target) => ctTargetName(target) === name)
+    const checks = [...moduleChecks(root, work, compile, [file], targets)]
+    fs.rmSync(work, { recursive: true, force: true })
+    if (checks.length === 0) {
+      throw new Error(`tests/ct-asm-runtime.js reads no module ${file} for ${name}`)
+    }
+    await new Promise((resolve) => process.stdout.write(JSON.stringify(checks), resolve))
+    process.exit(0)
+  }
+  if (process.argv[2] === "--modules") {
     const files = process.argv.slice(3)
-    for (const r of moduleChecks(root, work, compile, files.length === 0 ? null : files)) {
+    for (const r of await moduleReadings(root, nish, files.length === 0 ? undefined : files)) {
       console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.file} ${r.fn} on ${r.target}: ${r.what ?? r.kind}`)
       if (!r.ok) {
         failed++
         console.log(r.detail)
       }
     }
-    fs.rmSync(work, { recursive: true, force: true })
     process.exit(failed > 0 ? 1 : 0)
   }
   for (const r of [...runtimeChecks(root), ...runtimeChecks(root, "x86-64-v3")]) {
