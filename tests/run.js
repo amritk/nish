@@ -47649,6 +47649,151 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
   }
 }
 
+// `nish/collate` (std/collate.ts) against its fixtures, which
+// scripts/gen-collate.mjs writes under the Node that ci.yml pins: CLDR's own
+// conformance file, pairs ICU ordered, every code point against its neighbour,
+// and malformed UTF-8 against `TextDecoder`. No check reads this machine's ICU.
+if (!only || "collate".includes(only) || only.startsWith("collate")) {
+  const dir = path.join(buildDir, "collate")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const fixtureDir = path.join(root, "tests", "collate")
+  const fixtures = path.join(root, "tests", "link", "std_collate", "fixtures.ts")
+  const conformance = path.join(dir, "conformance.txt")
+  fs.writeFileSync(
+    conformance,
+    zlib.gunzipSync(fs.readFileSync(path.join(fixtureDir, "cldr-non-ignorable-short.txt.gz")))
+  )
+  // What each fixture is, and how many cases it holds natively and under Node,
+  // where a string has no malformed bytes and lone surrogates stand for them.
+  const kinds = [
+    ["pairs", path.join(fixtureDir, "pairs.txt"), 13260, 13260, "pairs of strings compare as Node's localeCompare(b, \"en\") ordered them"],
+    ["neighbours", path.join(fixtureDir, "neighbours.txt"), 272, 272, "every code point compares with the next one as ICU ordered them"],
+    ["conformance", conformance, 206268, 206268, "CollationTest_CLDR_NON_IGNORABLE is in order"],
+    ["malformed", path.join(fixtureDir, "malformed.txt"), 2850, 6, "malformed text reads as U+FFFD, one for each maximal subpart"],
+    ["long", "8000", 9, 9, "long strings compare without a panic and in linear time"],
+  ]
+  const args = kinds.map(([kind, value]) => `${kind}=${value}`)
+  const checkKinds = (host, run, count) => {
+    for (const kind of kinds) {
+      check(
+        `collate: ${host}, ${kind[4]}`,
+        run.status === 0 && String(run.stdout).split("\n").includes(`${kind[0]}: ${kind[count]} asked, 0 wrong`),
+        shown(run)
+      )
+    }
+  }
+  checkKinds("under Node", runUnderPrelude(fixtures, args, "main", { timeout: 120000 }), 3)
+
+  // The generator refuses any Node but one that carries the pinned CLDR
+  // release, before it reads the network or writes a file.
+  const otherCldr = spawnSync(
+    "node",
+    [
+      "--import",
+      'data:text/javascript,Object.defineProperty(process,"versions",{value:{...process.versions,cldr:"47.0"}});globalThis.fetch=()=>{throw Error("reached the network")}',
+      path.join(root, "scripts", "gen-collate.mjs"),
+      "--check",
+    ],
+    { cwd: root, encoding: "utf8", timeout: 60000 }
+  )
+  check(
+    "collate: scripts/gen-collate.mjs refuses a Node whose ICU carries another CLDR release",
+    otherCldr.status === 1 && otherCldr.stderr.includes("CLDR 47.0"),
+    shown(otherCldr)
+  )
+
+  // `scripts/old-idioms.mjs` blanks a string's contents and takes time quadratic in
+  // a run of blanks, so the generator writes its tables in pieces.
+  const longestLine = Math.max(
+    ...fs.readFileSync(path.join(root, "std", "collate.ts"), "utf8").split("\n").map((line) => line.length)
+  )
+  check(
+    "collate: std/collate.ts writes no table as one long literal",
+    longestLine <= 2 * 1024,
+    `the longest line is ${longestLine} characters`
+  )
+
+  if (!HAS_CLANG) {
+    skip("clang not installed: the collate fixtures, the carried size and the .ll were not checked natively")
+  } else {
+    const build = (name, file) => {
+      const exe = path.join(dir, name)
+      const run = spawnNish([file, ALLOW_PANICS, "--link", exe], { cwd: root, encoding: "utf8", timeout: 300000 })
+      return check(`collate: the ${name} program links`, run.status === 0, shown(run)) ? exe : null
+    }
+    const fixturesExe = build("fixtures", fixtures)
+    if (fixturesExe !== null) {
+      checkKinds("natively", spawnSync(fixturesExe, args, { cwd: root, encoding: "utf8", timeout: 60000 }), 2)
+    }
+
+    const program = (name, answer) => {
+      const file = path.join(dir, `${name}.ts`)
+      fs.writeFileSync(
+        file,
+        `import { collateCompare } from "nish/collate"\nexport const main = (): i32 => ${answer}\n`
+      )
+      return build(name, file)
+    }
+    const calls = program("calls", "collateCompare(process.argv[0], process.argv[1]) + 1")
+    const imports = program("imports", "0")
+    if (calls !== null && imports !== null) {
+      // Bytes of a table that nothing else in either program could spell.
+      const source = fs.readFileSync(path.join(root, "std", "collate.ts"), "utf8")
+      const table = Buffer.from(/RUNS: string =\s*"([^"\\]{64})/.exec(source)?.[1] ?? "no table found")
+      const [withTables, without] = [calls, imports].map((exe) => fs.readFileSync(exe))
+      check(
+        "collate: a program that never calls collateCompare carries none of its tables",
+        withTables.includes(table) && !without.includes(table) && without.length < 16 * 1024,
+        `calls holds it: ${withTables.includes(table)}, imports holds it: ${without.includes(table)}, imports is ${without.length} bytes`
+      )
+      const COLLATE_CARRIED_BUDGET = 280000
+      check(
+        `collate: a program that calls collateCompare carries at most ${COLLATE_CARRIED_BUDGET} bytes for it`,
+        withTables.length - without.length <= COLLATE_CARRIED_BUDGET,
+        `${withTables.length - without.length} bytes`
+      )
+
+      // Everything the ASCII loop and the common walk can call, but for
+      // `reorder`, which may allocate. The compiler names a function of
+      // the language `nish.<name>` and one of its runtime `nish_<name>`, so
+      // a path that stays among the first calls no allocator.
+      const ll = fs.readFileSync(path.join(`${calls}.modules`, "collate.ll"), "utf8")
+      const bodies = new Map(
+        [...ll.matchAll(/^define [^@\n]*@"?([\w.$]+)"?\([^\n]*\{\n([\s\S]*?)^\}/gm)].map((m) => [m[1], m[2]])
+      )
+      const reached = (from, stop) => {
+        const seen = new Set()
+        const next = [from]
+        while (next.length > 0) {
+          const name = next.pop()
+          if (seen.has(name) || name === stop) {
+            continue
+          }
+          seen.add(name)
+          for (const [, callee] of (bodies.get(name) ?? "").matchAll(/\b(?:call|invoke) [^@\n]*@"?([\w.$]+)/g)) {
+            next.push(callee)
+          }
+        }
+        return [...seen]
+      }
+      const foreign = (names) => names.filter((name) => !name.startsWith("nish.") && !name.startsWith("llvm."))
+      const common = reached("nish.collateCompare", "nish.reorder")
+      check(
+        "collate: the ASCII loop, the common walk and all they call allocate nothing",
+        common.includes("nish.walk") && common.every((name) => bodies.has(name)) && foreign(common).length === 0,
+        `reached ${common.length} functions; outside the module: ${foreign(common).join(", ")}`
+      )
+      const reordering = foreign(reached("nish.reorder", ""))
+      check(
+        "collate: the reordering path is the one that allocates, so the check above can see an allocation",
+        reordering.includes("nish_alloc_struct"),
+        reordering.join(", ")
+      )
+    }
+  }
+}
+
 // ---- WP59 stage 1: a second memory, exported as `memory` -------------------------
 // docs/wp59-wasm-arena-memory.md §3.2. Under NISH_WASM_MEMORIES=2 a wasm-host link
 // keeps memory 0 to the program and exports memory 1, which runtime/wasm-memories.mjs
@@ -67477,6 +67622,64 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
     "gen_constraint_iface_method: a call through `T extends <interface>` lowers to the same IR as through `T extends <class>`",
     golden("gen_constraint_iface_method") === golden("gen_constraint_iface_method_class"),
     "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
+  )
+}
+
+// --- nish/net/sse: only the constructor and lastEventId allocate ---
+// std/net/sse.ts says a parser reads a stream of any length in the memory its
+// constructor took. This reads the module's IR as tests/link/net_sse compiles
+// it: outside the constructor (with the helper that fills its buffers) and
+// `lastEventId`, every `call` must be an LLVM intrinsic, or a function read
+// here that is not one of those, so an allocation fails it, by name.
+if (!only || "net_sse_alloc".includes(only)) {
+  const dir = path.join(buildDir, "net_sse_alloc") + path.sep
+  fs.rmSync(dir, { recursive: true, force: true })
+  const built = spawnNish([path.join(root, "tests", "link", "net_sse", "main.ts"), ALLOW_PANICS, "-o", dir], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120_000,
+  })
+  const irOf = (file) => {
+    const ll = path.join(dir, file)
+    return built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+  }
+  const ir = irOf("sse.ll")
+  // `tryCopyBytes` is the one function it takes from another module.
+  const copy = irOf("bytes.ll").match(/^define [^@]*@nish\.tryCopyBytes\([\s\S]*?^\}/m)?.[0] ?? ""
+  const calls = new Map(
+    [...`${ir}\n${copy}`.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [
+      m[1],
+      [...m[0].matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((c) => c[1]),
+    ])
+  )
+  const method = (name) => `nish.SseParser.${name}`
+  const allocates = new Set(["nish_alloc_struct", "nish.zeros", method("constructor"), method("lastEventId")])
+  const outside = [...calls]
+    .filter(([name]) => !allocates.has(name))
+    .flatMap(([name, callees]) =>
+      callees
+        .filter((c) => !c.startsWith("llvm.") && (!calls.has(c) || allocates.has(c)))
+        .map((c) => `${name} calls ${c}`)
+    )
+  const missing = ["feed", "next", "buffer", "end"].map(method).filter((name) => !calls.has(name))
+  // The two that do allocate are seen to, so the scan can see an allocation.
+  const seen =
+    (calls.get("nish.zeros") ?? []).includes("nish_alloc_struct") &&
+    (calls.get(method("lastEventId")) ?? []).includes("nish_str_new")
+  check(
+    "nish/net/sse: only the constructor and lastEventId allocate",
+    ir !== "" && missing.length === 0 && seen && outside.length === 0,
+    ir === ""
+      ? shown(built)
+      : `not defined in sse.ll: ${missing.join(", ") || "none"}; allocations seen where expected: ${seen}; calls that may allocate: ${outside.join(", ") || "none"}`
+  )
+  // The null path: nothing above its `ret i8* null` calls, and a string is built below it.
+  const lastId = ir.match(/^define [^@]*@nish\.SseParser\.lastEventId\([\s\S]*?^\}/m)?.[0] ?? ""
+  const [beforeNull, afterNull = ""] = lastId.split("  ret i8* null\n")
+  check(
+    "nish/net/sse: lastEventId builds no string when it answers null",
+    !/\bcall\b/.test(beforeNull) && afterNull.includes("@nish_str_new("),
+    lastId || "lastEventId is not defined in sse.ll"
   )
 }
 
