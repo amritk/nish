@@ -98,6 +98,7 @@
     "std-gfx-scale": { "n": 2000000, "instructions": 152489603, "commit": "bd9c05181", "valgrind": "valgrind-3.22.0" },
     "std-signals": { "n": 2000, "instructions": 139622950, "commit": "38bd6eb5c", "valgrind": "valgrind-3.22.0" },
     "await-all-nowait": { "n": 1000000, "instructions": 46414433, "commit": "9debe8d3", "valgrind": "valgrind-3.22.0" },
+    "std-credential": { "n": 2000, "instructions": 168638681, "commit": "56467a29", "valgrind": "valgrind-3.22.0" },
     "gfx-raytrace": { "n": 4, "instructions": 28573162, "commit": "c229527b", "valgrind": "valgrind-3.22.0" },
     "json-fields": { "n": 4000, "instructions": 122219517, "commit": "12755bc8", "valgrind": "valgrind-3.22.0" },
     "self-compile": { "instructions": 12520201415, "commit": "561be890", "valgrind": "valgrind-3.22.0" }

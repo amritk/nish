@@ -32,6 +32,11 @@ against the same check run at the base commit in the same container, never
 against `bench/instructions.json` alone: the container's counts drift from the
 committed baseline with no source change.
 
+**A before/after is measured against the change's merge-base.** Instruction
+counts, `.text` bytes, dhat heap and `raises` entries are compared with the
+`main` the change branched from, never a fixed older commit, so a rise another
+merge made is not charged to it.
+
 A `std/` change that makes a counted bench program reach a module listed in
 `bench/instructions-exempt.txt` takes that line out and lowers `EXEMPT_LINES`
 in `tests/run.js` in the same PR: the `instruction-coverage` check fails on an

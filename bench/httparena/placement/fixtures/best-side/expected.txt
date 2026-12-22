@@ -5,7 +5,7 @@
 
 | Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
 | --- | --- | --- | --- | --- | --- | --- |
-| `baseline` | requests/s | 1,003 | 1,203 (proa, tuned) | 0.83 | 30.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `baseline` | requests/s | 1,003 | 1,203 (proa, tuned) | 0.83 | 30.0% | 1 of 5, tied with rama, libuvcpp, proa |
 | `limited-conn` | requests/s | none | none | none | none | not measured |
 | `json-comp` | requests/s x (smallest body / own body)^2 | none | none | none | none | not measured |
 | `latency-1m` | latency score of 100 | none | none | none | none | not measured |
