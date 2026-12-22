@@ -88,6 +88,28 @@ const twoStatements = (n: i32): i32[] => {
   return a
 }
 
+/** A statement between the array and the loop: the loop is not the next statement, so the fill stays though every slot is then stored. */
+const statementBetween = (n: i32): i32[] => {
+  const a = new Array<i32>(n)
+  const v = n + 1
+  for (let i: i32 = 0; i < n; i++) a[i] = v
+  return a
+}
+
+/** A bound named other than the length: `m` below `n` leaves the tail unstored. */
+const otherBound = (n: i32, m: i32): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; i < m; i++) a[i] = 4
+  return a
+}
+
+/** A `<=` bound is not the shape read; here it stops one short of the last slot. */
+const atMostBound = (n: i32): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; i <= n - 2; i++) a[i] = 2
+  return a
+}
+
 export const main = (): void => {
   console.log(`${readFirst(3)}`)
   const r = readsItself(3)
@@ -109,4 +131,10 @@ export const main = (): void => {
   console.log(`${o[0]} ${o[1]} ${o[2]}`)
   const d = twoStatements(3)
   console.log(`${d[0]} ${d[1]} ${d[2]}`)
+  const sb = statementBetween(2)
+  console.log(`${sb[0]} ${sb[1]}`)
+  const ob = otherBound(3, 2)
+  console.log(`${ob[0]} ${ob[1]} ${ob[2]}`)
+  const ab = atMostBound(3)
+  console.log(`${ab[0]} ${ab[1]} ${ab[2]}`)
 }

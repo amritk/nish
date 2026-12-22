@@ -27,6 +27,14 @@ const parity = (m: i32): boolean[] => {
   return a
 }
 
+// A `let` binding drops it too: the loop is the next statement and its one
+// store assigns nothing else, so nothing can rebind `a` before every slot is set.
+const fives = (n: i32): i32[] => {
+  let a = new Array<i32>(n)
+  for (let i: i32 = 0; i < n; i++) a[i] = 5
+  return a
+}
+
 export const main = (): void => {
   const s = squares(5)
   console.log(`${s.length} ${s[0]} ${s[4]}`)
@@ -34,4 +42,6 @@ export const main = (): void => {
   console.log(`${h.length} ${h[0]} ${h[3]}`)
   const p = parity(3)
   console.log(`${p.length} ${p[0]} ${p[3]}`)
+  const f = fives(2)
+  console.log(`${f.length} ${f[0]} ${f[1]}`)
 }

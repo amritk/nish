@@ -120,19 +120,22 @@ wipe: every slot is stored before any read, so an array later wrapped in a
 because a generic call with only an `i32` argument cannot name its `T`;
 `withCapacity(none, n)` with an empty `none` is the empty case. Its room is
 reserved by the emitter (`isWithCapacityInstance`, `emitReservedData` in
-`src/codegen/arrays.ts`). `grow` lowers to `emitGrowInPlace`: one `realloc`
-when the block is too short, then a `memset` of the new slots only, so a slot
+`src/codegen/arrays.ts`). `grow` lowers to `emitGrowInPlace`: when the block
+is too short, one new block of exactly `n` slots and one `memcpy` of the old
+elements into it, then a `memset` of the new slots only, so a slot
 a `pop` left behind is zeroed again before the length covers it
 (`tests/cases/arr_grow`, `arr_with_capacity`). The dropped fill is
 `src/analysis/fill-dead.ts`, for a number or boolean `T`: the statement after
-`const a = new Array<T>(n)` must be `for (let i = 0; i < n; i++) a[i] = e`
+`const a = new Array<T>(n)` (or `let a`) must be `for (let i = 0; i < n; i++) a[i] = e`
 (`i < a.length`, `++i` and `i += 1` too), where `e` names `a` nowhere and
 assigns nothing. The loop runs before `a` can escape or a closure can name it,
 so "before the array escapes" needs no test of its own.
 `tests/cases/arr_nofill` shows the `memset` gone, and `arr_nofill_kept` keeps
 it for each shape refused (a read before the loop, the array read in `e`, a
 short bound, a step of two, a bound that is not the length, a pointer `T`, a
-closure before the loop, an assigned bound, a start at one, a second statement).
+closure before the loop, an assigned bound, a start at one, a second statement
+in the body, a statement between the array and the loop, another bound name, a
+`<=` bound).
 
 **Tests:** the IR of each case showing the `memset` present or gone, a
 negative test showing that a read before the loop keeps the fill, and the

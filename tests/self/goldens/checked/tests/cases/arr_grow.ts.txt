@@ -9,8 +9,8 @@ function grow<i32>(xs: i32[], n: i32): i32[] -> @nish.grow$i32 [exported instanc
   calls: nish_array_grow
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local -6:9 len: i32 (const)
-  local -4:11 k: i32 (const)
+  local -9:9 len: i32 (const)
+  local -7:11 k: i32 (const)
   local -2:13 fresh: i32[] (const)
   local -1:16 j: i32 (let)
 function grow<f64>(xs: f64[], n: i32): f64[] -> @nish.grow$f64 [exported instance]
@@ -20,8 +20,8 @@ function grow<f64>(xs: f64[], n: i32): f64[] -> @nish.grow$f64 [exported instanc
   calls: nish_array_grow
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local -6:9 len: i32 (const)
-  local -4:11 k: i32 (const)
+  local -9:9 len: i32 (const)
+  local -7:11 k: i32 (const)
   local -2:13 fresh: f64[] (const)
   local -1:16 j: i32 (let)
 function grow<boolean>(xs: boolean[], n: i32): boolean[] -> @nish.grow$bool [exported instance]
@@ -31,8 +31,8 @@ function grow<boolean>(xs: boolean[], n: i32): boolean[] -> @nish.grow$bool [exp
   calls: nish_array_grow
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local -6:9 len: i32 (const)
-  local -4:11 k: i32 (const)
+  local -9:9 len: i32 (const)
+  local -7:11 k: i32 (const)
   local -2:13 fresh: boolean[] (const)
   local -1:16 j: i32 (let)
 function grow<u8>(xs: u8[], n: i32): u8[] -> @nish.grow$u8 [exported instance]
@@ -42,8 +42,8 @@ function grow<u8>(xs: u8[], n: i32): u8[] -> @nish.grow$u8 [exported instance]
   calls: nish_array_grow
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local -6:9 len: i32 (const)
-  local -4:11 k: i32 (const)
+  local -9:9 len: i32 (const)
+  local -7:11 k: i32 (const)
   local -2:13 fresh: u8[] (const)
   local -1:16 j: i32 (let)
 import grow from "nish/array" -> generic function grow

@@ -26,10 +26,18 @@ function parity(m: i32): boolean[] -> @parity
   local +1:9 a: boolean[] (const)
   local +2:12 i: i32 (let)
   callee +2:46 odd -> @odd
+function fives(n: i32): i32[] -> @fives
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:36
+  escaping: n
+  calls: nish_panic nish_panic_index
+  stackSites=0 stackLocals=0
+  local -1:7 a: i32[] (let)
+  local +0:12 i: i32 (let)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: halves nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 parity squares
+  calls: fives halves nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 parity squares
   stackSites=0 stackLocals=0
   local +0:9 s: i32[] (const)
   callee +0:13 squares -> @squares
@@ -37,3 +45,5 @@ function main(): void -> @nish_main [exported entry]
   callee +2:13 halves -> @halves
   local +4:9 p: boolean[] (const)
   callee +4:13 parity -> @parity
+  local +6:9 f: i32[] (const)
+  callee +6:13 fives -> @fives

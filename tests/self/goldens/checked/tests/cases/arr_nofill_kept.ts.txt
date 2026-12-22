@@ -84,10 +84,32 @@ function twoStatements(n: i32): i32[] -> @twoStatements
   stackSites=0 stackLocals=0
   local +0:9 a: i32[] (const)
   local +1:12 i: i32 (let)
+function statementBetween(n: i32): i32[] -> @statementBetween
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:9 v: i32 (const)
+  local +2:12 i: i32 (let)
+function otherBound(n: i32, m: i32): i32[] -> @otherBound
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:12 i: i32 (let)
+function atMostBound(n: i32): i32[] -> @atMostBound
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:12 i: i32 (let)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: assignsBound closes globalBound nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 readFirst readsItself startsAtOne stepsTwo stopsShort twoStatements words
+  calls: assignsBound atMostBound closes globalBound nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 otherBound readFirst readsItself startsAtOne statementBetween stepsTwo stopsShort twoStatements words
   stackSites=0 stackLocals=0
   callee +0:18 readFirst -> @readFirst
   local +1:9 r: i32[] (const)
@@ -109,6 +131,12 @@ function main(): void -> @nish_main [exported entry]
   callee +16:13 startsAtOne -> @startsAtOne
   local +18:9 d: i32[] (const)
   callee +18:13 twoStatements -> @twoStatements
+  local +20:9 sb: i32[] (const)
+  callee +20:14 statementBetween -> @statementBetween
+  local +22:9 ob: i32[] (const)
+  callee +22:14 otherBound -> @otherBound
+  local +24:9 ab: i32[] (const)
+  callee +24:14 atMostBound -> @atMostBound
 function () => ...(a: i32[], n: i32): i32 -> @closes$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_panic_overflow

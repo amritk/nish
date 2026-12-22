@@ -1453,14 +1453,19 @@ const storeData = (emitter: Emitter, arr: string, data: string): void => {
 
 /**
  * Whether `instance` is `std/array.ts`'s `withCapacity`, whose one `[]` is
- * given the room its `_n` asks for. Capacity is not a thing a program can
- * read, so the source says `[]` and the copy loop after it, and only the
- * number of times a later `push` moves the storage changes.
+ * given room for its second argument's count of elements or its first
+ * argument's length, the larger. Capacity is not a thing a program can read,
+ * so the source says `[]` and the copy loop after it, and only the number of
+ * times a later `push` moves the storage changes.
  */
 const isWithCapacityInstance = (instance: Instantiation | null): boolean =>
   isArrayInstance(instance, "withCapacity")
 
-/** Whether `instance` is an instance of `std/array.ts`'s top-level function `name`. */
+/**
+ * Whether `instance` is an instance of `std/array.ts`'s top-level function
+ * `name`: the function itself, matched by its module and its own name, so a
+ * program's function of the same name is never taken for it.
+ */
 const isArrayInstance = (instance: Instantiation | null, name: string): boolean => {
   if (instance === null) {
     return false
@@ -1486,7 +1491,7 @@ const isArrayInstance = (instance: Instantiation | null, name: string): boolean 
  */
 const emitGrowInPlace = (emitter: Emitter, expr: Node, elem: i32, size: i32, k: string): string => {
   const fn = emitter.fn
-  const xs = paramValue("xs")
+  const xs = paramAt(emitter, 0)
   const len = loadLength(emitter, xs)
   const need = fn.emitValue(`add nsw i64 ${len}, ${k}`)
   const cap = loadHeaderField(emitter, xs, 1, "i64")
@@ -1520,15 +1525,31 @@ const emitGrowInPlace = (emitter: Emitter, expr: Node, elem: i32, size: i32, k: 
 }
 
 /**
- * `withCapacity`'s storage: room for `max(_n, xs.length)` elements, its
+ * The IR value of the current function's parameter at `index`, by position,
+ * so `grow` and `withCapacity` may rename theirs: both take the array first
+ * and the count second.
+ */
+const paramAt = (emitter: Emitter, index: i32): string => {
+  const sig = emitter.currentSig
+  if (sig === null || index < 0 || index >= toI32(sig.paramNames.length)) {
+    process.exit(
+      internalErrorFor(`emitter: no parameter ${index} in a std/array.ts function`, emitter.opts.json)
+    )
+  }
+  return paramValue(sig.paramNames[index])
+}
+
+/**
+ * `withCapacity`'s storage: room for its count or its array's length,
+ * whichever is larger, elements, its
  * `cap`, and nothing filled, since no slot at or past the length can be
  * read before a `push` writes it. A room of 0 stays `null`, as `[]` is.
  * The header's `len` is already 0.
  */
 const emitReservedData = (emitter: Emitter, arr: string, elem: i32): string => {
   const fn = emitter.fn
-  const asked = fn.emitValue(`sext i32 ${paramValue("_n")} to i64`)
-  const held = loadLength(emitter, paramValue("xs"))
+  const asked = fn.emitValue(`sext i32 ${paramAt(emitter, 1)} to i64`)
+  const held = loadLength(emitter, paramAt(emitter, 0))
   const more = fn.emitValue(`icmp sgt i64 ${asked}, ${held}`)
   const room = fn.emitValue(`select i1 ${more}, i64 ${asked}, i64 ${held}`)
   const none = fn.emitValue(`icmp eq i64 ${room}, 0`)

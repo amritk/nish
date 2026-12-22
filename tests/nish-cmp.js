@@ -33419,6 +33419,19 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP65 S2 (#1630): the array-fill bench and the withCapacity string case, added in review.
+  {
+    program: "bench/array-fill/main.ts",
+    file: "main.ll",
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  },
+  {
+    program: "tests/link/arr_with_capacity_string/main.ts",
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  },
 ]
 
 /**

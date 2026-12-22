@@ -4732,15 +4732,15 @@ function isArrayInstance(instance: Instantiation | null, name: string): boolean 
   callee +5:5 isArrayModule -> @isArrayModule
 function emitGrowInPlace(emitter: Emitter, expr: Node, elem: i32, size: i32, k: string): string -> @emitGrowInPlace
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via loadLength
+  sharedWrite: via src_codegen_arrays$.paramAt
   escaping: elem k
-  calls: Emitter.declare Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock elementAccess elementBytes emitHeader loadHeaderField loadLength nish_str_concat nish_str_from_i32 paramValue storeData storeHeaderField
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=loadLength#0 loadHeaderField#0 Emitter.useRuntime#0 loadHeaderField#0 Emitter.declare#0 elementAccess#0 storeHeaderField#0 storeHeaderField#0 elementBytes#0 Emitter.declare#0 elementAccess#0 storeHeaderField#0 emitHeader#0 storeData#0
+  calls: Emitter.declare Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock elementAccess elementBytes emitHeader loadHeaderField loadLength nish_str_concat nish_str_from_i32 src_codegen_arrays$.paramAt storeData storeHeaderField
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=src_codegen_arrays$.paramAt#0 loadLength#0 loadHeaderField#0 Emitter.useRuntime#0 loadHeaderField#0 Emitter.declare#0 elementAccess#0 storeHeaderField#0 storeHeaderField#0 elementBytes#0 Emitter.declare#0 elementAccess#0 storeHeaderField#0 emitHeader#0 storeData#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitHeader#2
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 xs: string (const)
-  callee +1:14 paramValue -> @paramValue
+  callee +1:14 paramAt -> @src_codegen_arrays$.paramAt
   local +2:9 len: string (const)
   callee +2:15 loadLength -> @loadLength
   local +3:9 need: string (const)
@@ -4782,20 +4782,30 @@ function emitGrowInPlace(emitter: Emitter, expr: Node, elem: i32, size: i32, k: 
   local +29:9 arr: string (const)
   callee +29:15 emitHeader -> @emitHeader
   callee +30:3 storeData -> @storeData
+function paramAt(emitter: Emitter, index: i32): string -> @src_codegen_arrays$.paramAt
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_exit
+  escaping: index
+  calls: internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32 paramValue
+  pointer emitter: size=456 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 sig: FunctionSig | null (const)
+  callee +3:7 internalErrorFor -> @internalErrorFor
+  callee +6:10 paramValue -> @paramValue
 function emitReservedData(emitter: Emitter, arr: string, elem: i32): string -> @emitReservedData
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   escaping: arr elem
-  calls: Emitter.useRuntime IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock elementSize loadLength nish_str_concat nish_str_from_i32 paramValue storeHeaderField
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=loadLength#0 elementSize#0 Emitter.useRuntime#0 storeHeaderField#0
+  calls: Emitter.useRuntime IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock elementSize loadLength nish_str_concat nish_str_from_i32 src_codegen_arrays$.paramAt storeHeaderField
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=src_codegen_arrays$.paramAt#0 loadLength#0 src_codegen_arrays$.paramAt#0 elementSize#0 Emitter.useRuntime#0 storeHeaderField#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 asked: string (const)
   callee +1:17 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +1:42 paramValue -> @paramValue
+  callee +1:42 paramAt -> @src_codegen_arrays$.paramAt
   local +2:9 held: string (const)
   callee +2:16 loadLength -> @loadLength
-  callee +2:36 paramValue -> @paramValue
+  callee +2:36 paramAt -> @src_codegen_arrays$.paramAt
   local +3:9 more: string (const)
   callee +3:16 IRFunction.emitValue -> @IRFunction.emitValue
   local +4:9 room: string (const)

@@ -239,7 +239,7 @@ counted loop that stores every slot before anything reads one, as below, the
 compiler leaves the zeroing out: the loop's stores are the only writes. It
 does so only for a number or boolean `T`, a loop from `0` by one up to `n`
 (or `a.length`) whose body is one store `a[i] = e`, and an `e` that does not
-read `a`. Any other shape keeps the fill, so a read never sees memory the
+read `a` and assigns nothing (no `=`, `++` or `--` inside it). Any other shape keeps the fill, so a read never sees memory the
 program did not write.
 
 `withCapacity(xs, n)` and `grow(xs, n)` from `nish/array` cover the other two

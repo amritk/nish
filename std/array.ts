@@ -348,6 +348,9 @@ export const grow = <T>(xs: T[], n: i32): T[] => {
   if (n > len) {
     const k = n - len
     if (k > 0) {
+      // Compiled, this `new Array` never allocates `fresh`: it is a heap
+      // site (its length is not a literal), and `emitGrowInPlace` puts the
+      // `k` zeroed slots on `xs` and leaves `fresh` empty. Under Node it runs.
       const fresh = new Array<T>(k)
       for (let j: i32 = 0; j >= 0 && j < k && j < toI32(fresh.length); j++) {
         xs.push(fresh[j])
