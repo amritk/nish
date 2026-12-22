@@ -33328,6 +33328,13 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // CRYPTO S10: sha256.ts's Maj and its two big sigmas are spelled another way,
+  // in every program that reaches nish/crypto/sha256.
+  {
+    file: "sha256.ll",
+    changelog: "narrow the SHA-256 scalar gap to OpenSSL",
+    why: "std/crypto/sha256.ts's sha256Majority is `y ^ ((x ^ y) & (y ^ z))` and its big sigmas are three nested rotates, so those helpers' bodies change in the nish/crypto/sha256 module and in nothing that calls them",
+  },
 ]
 
 /**
