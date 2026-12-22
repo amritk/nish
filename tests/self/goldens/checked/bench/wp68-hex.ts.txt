@@ -11,9 +11,103 @@ function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code
   stackSites=0 stackLocals=0
+module std/sort.ts [package nish]
+import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
+import wrappingSub from "nish:unsafe" -> builtin wrappingSub
+unsafe import 47:10 wrappingAdd from "nish:unsafe"
+unsafe import 47:23 wrappingSub from "nish:unsafe"
+unsafe call 56:54 wrappingSub (node 34)
+unsafe call 56:82 wrappingAdd (node 43)
+unsafe call 66:11 wrappingAdd (node 95)
+unsafe call 72:9 wrappingAdd (node 148)
+unsafe call 76:13 wrappingSub (node 164)
+unsafe call 79:11 wrappingSub (node 221)
+unsafe call 130:11 wrappingAdd (node 677)
+unsafe call 136:11 wrappingAdd (node 719)
+const RUN: i32 = 32
+function stepTo(lo: i32, step: i32, n: i32): i32 -> @nish.stepTo
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  stackSites=0 stackLocals=0
+function sortWith<i64, (a, b) => ...>(xs: i64[], cmp: void): i64[] -> @nish.sortWith$i64$fn.19.reportRounds$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyRun$i64
+  escaping: xs
+  calls: nish.copyRun$i64 nish.insertionRun$i64$fn.19.reportRounds$arrow0 nish.mergePass$i64$fn.19.reportRounds$arrow0 nish.stepTo nish_arena_mark nish_arena_release
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.copyRun$i64#0 nish.insertionRun$i64$fn.19.reportRounds$arrow0#1 nish.mergePass$i64$fn.19.reportRounds$arrow0#1 nish.mergePass$i64$fn.19.reportRounds$arrow0#0 nish.copyRun$i64#1
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +7:9 tmp: i64[] (const)
+  callee +8:3 copyRun<i64> -> @nish.copyRun$i64
+  local +9:7 lo: i32 (let)
+  local +11:11 hi: i32 (const)
+  callee +11:16 stepTo -> @nish.stepTo
+  callee +12:5 insertionRun<i64, (a, b) => ...> -> @nish.insertionRun$i64$fn.19.reportRounds$arrow0
+  local +15:7 inTmp: boolean (let)
+  local +16:7 width: i32 (let)
+  callee +19:7 mergePass<i64, (a, b) => ...> -> @nish.mergePass$i64$fn.19.reportRounds$arrow0
+  callee +21:7 mergePass<i64, (a, b) => ...> -> @nish.mergePass$i64$fn.19.reportRounds$arrow0
+  callee +24:13 stepTo -> @nish.stepTo
+  callee +27:5 copyRun<i64> -> @nish.copyRun$i64
+function copyRun<i64>(src: i64[], dst: i64[], lo: i32, hi: i32): void -> @nish.copyRun$i64 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: lo
+  pointer src: size=0 writesThrough=false captured=false
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 k: i32 (let)
+function insertionRun<i64, (a, b) => ...>(src: i64[], dst: i64[], cmp: void, lo: i32, hi: i32): void -> @nish.insertionRun$i64$fn.19.reportRounds$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: lo
+  calls: reportRounds$arrow0
+  pointer src: size=0 writesThrough=true captured=false
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -12:7 d: i32 (let)
+  local -10:11 p: i32 (const)
+  callee -9:11 (a, b) => ... -> @reportRounds$arrow0
+  local -2:9 r: i32 (let)
+  local -1:14 k: i32 (let)
+  local +5:12 i: i32 (let)
+  local +6:9 j: i32 (let)
+  local +8:13 k: i32 (const)
+  callee +9:13 (a, b) => ... -> @reportRounds$arrow0
+function mergePass<i64, (a, b) => ...>(src: i64[], dst: i64[], cmp: void, n: i32, width: i32): void -> @nish.mergePass$i64$fn.19.reportRounds$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mergeRuns$i64$fn.19.reportRounds$arrow0
+  escaping: n width
+  calls: nish.mergeRuns$i64$fn.19.reportRounds$arrow0 nish.stepTo
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i64$fn.19.reportRounds$arrow0#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i64$fn.19.reportRounds$arrow0#1
+  stackSites=0 stackLocals=0
+  local +0:7 lo: i32 (let)
+  local +2:11 mid: i32 (const)
+  callee +2:17 stepTo -> @nish.stepTo
+  local +3:11 hi: i32 (const)
+  callee +3:16 stepTo -> @nish.stepTo
+  callee +4:5 mergeRuns<i64, (a, b) => ...> -> @nish.mergeRuns$i64$fn.19.reportRounds$arrow0
+function mergeRuns<i64, (a, b) => ...>(src: i64[], dst: i64[], cmp: void, lo: i32, mid: i32, hi: i32): void -> @nish.mergeRuns$i64$fn.19.reportRounds$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: hi lo mid
+  calls: nish.copyRun$i64 reportRounds$arrow0
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i64#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i64#1
+  stackSites=0 stackLocals=0
+  local -15:11 last: i32 (const)
+  callee -14:39 (a, b) => ... -> @reportRounds$arrow0
+  callee -13:7 copyRun<i64> -> @nish.copyRun$i64
+  local -9:7 i: i32 (let)
+  local -8:7 j: i32 (let)
+  local -7:12 k: i32 (let)
+  local -6:9 right: boolean (let)
+  callee -4:15 (a, b) => ... -> @reportRounds$arrow0
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import hexValue from "nish/atoms/hex" -> function @nish.hexValue
+import Array.prototype.sort from "nish/sort" -> generic function sortWith
 const ROUNDS: i32 = 9
 const PASSES: i32 = 20
 const SIZE: i32 = 4194304
@@ -111,23 +205,14 @@ function unitsGuarded(buf: i32[]): i64 -> @unitsGuarded
   local +0:7 s: i64 (let)
   local +1:12 i: i32 (let)
   callee +2:16 hexCodeValue -> @nish.hexCodeValue
-function sortTimes(times: i64[]): void -> @sortTimes
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish_panic_index
-  pointer times: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -4:12 i: i32 (let)
-  local -3:11 t: i64 (const)
-  local -2:9 k: i32 (let)
 function each(ns: i64): f64 -> @each
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.copysign.f64 nish_floor
   stackSites=0 stackLocals=0
 function reportRounds(names: string[], times: i64[][], sums: i64[]): i32 -> @reportRounds
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via sortTimes
-  calls: each llvm.copysign.f64 nish_arena_mark nish_arena_release nish_floor nish_panic_index nish_print nish_str_concat nish_str_from_f64 nish_str_from_i64 sortTimes
+  sharedWrite: via nish.sortWith$i64$fn.19.reportRounds$arrow0
+  calls: each llvm.copysign.f64 nish.sortWith$i64$fn.19.reportRounds$arrow0 nish_arena_mark nish_arena_release nish_floor nish_panic_index nish_print nish_str_concat nish_str_from_f64 nish_str_from_i64
   pointer names: size=0 writesThrough=false captured=false
   pointer times: size=0 writesThrough=false captured=false
   pointer sums: size=0 writesThrough=false captured=false
@@ -136,7 +221,7 @@ function reportRounds(names: string[], times: i64[][], sums: i64[]): i32 -> @rep
   local +1:7 first: f64 (let)
   local +2:12 side: i32 (let)
   local +3:11 t: i64[] (const)
-  callee +4:5 sortTimes -> @sortTimes
+  callee +4:5 sortWith<i64, (a, b) => ...> -> @nish.sortWith$i64$fn.19.reportRounds$arrow0
   local +5:11 mid: f64 (const)
   local +9:11 ratio: f64 (const)
   local +10:11 spread: string (const)
@@ -214,3 +299,6 @@ function main(): i32 -> @nish_main [exported entry]
   callee +15:13 measure -> @measure
   local +16:9 d: i32 (const)
   callee +16:13 measureUnits -> @measureUnits
+function (a, b) => ...(a: i64, b: i64): i32 -> @reportRounds$arrow0
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0

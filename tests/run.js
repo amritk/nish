@@ -67905,7 +67905,11 @@ if (selects("tiers")) {
   } catch {
     // Not a report: every check below fails with what biome printed.
   }
-  for (const file of ["std/atoms/probe.ts", "std/bytes.ts", "std/molecules/probe.ts", "std/probe.ts"]) {
+  const fixtures = fs
+    .readdirSync(path.join(root, "tests", "fixtures", "tiers"), { recursive: true })
+    .filter((file) => file.endsWith(".ts"))
+    .sort()
+  for (const file of fixtures) {
     const want = fs
       .readFileSync(path.join(dir, file), "utf8")
       .split("\n")

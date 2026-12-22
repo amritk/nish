@@ -164,19 +164,6 @@ const unitsGuarded = (buf: i32[]): i64 => {
   return s
 }
 
-/** Sorts `times` ascending, in place, by insertion: a side has `ROUNDS` of them. */
-const sortTimes = (times: i64[]): void => {
-  for (let i: i32 = 1; i < toI32(times.length); i += 1) {
-    const t: i64 = times[i]
-    let k: i32 = i
-    while (k > 0 && times[k - 1] > t) {
-      times[k] = times[k - 1]
-      k -= 1
-    }
-    times[k] = t
-  }
-}
-
 /** `ns` for one digit of the `SIZE * PASSES` a round decodes, to a thousandth. */
 const each = (ns: i64): f64 => Math.round((toF64(ns) / (toF64(SIZE) * toF64(PASSES))) * 1000.0) / 1000.0
 
@@ -191,7 +178,7 @@ const reportRounds = (names: string[], times: i64[][], sums: i64[]): i32 => {
   let first: f64 = 0.0
   for (let side = 0; side < names.length; side++) {
     const t: i64[] = times[side]
-    sortTimes(t)
+    t.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     const mid: f64 = toF64(t[ROUNDS / 2])
     if (side === 0) {
       first = mid

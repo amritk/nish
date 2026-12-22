@@ -212,7 +212,7 @@ const n = roundsFor(COLUMNS.length, rounds)
 console.log(line(["head", "parser", "median ns", "min–max ns", "ns/byte", `vs ${COLUMNS[0].label}`]))
 for (const h of HEADS) {
   const iterations = calibrate(h)
-  const times = new Map(COLUMNS.map((col) => [col, []]))
+  const times = new Map(COLUMNS.map((col) => [col.label, []]))
   let checksum = null
   for (let round = 0; round < n; round++) {
     for (const col of roundOrder(COLUMNS, round)) {
@@ -221,16 +221,16 @@ for (const h of HEADS) {
         fail(`${col.label} ${h.label} printed checksum ${r.checksum}, not ${checksum}`)
       }
       checksum = r.checksum
-      times.get(col).push(r.ns / iterations)
+      times.get(col.label).push(r.ns / iterations)
     }
   }
-  const medianOf = (label) => median(times.get(COLUMNS.find((c) => c.label === label)))
+  const medianOf = (label) => median(times.get(label))
   const bandOf = (label) =>
     `±${(Math.abs(medianOf(`${label}-copy`) / medianOf(label) - 1) * 100).toFixed(1)}%`
   const base = medianOf(COLUMNS[0].label)
   const bytes = sizes.get(h.label)
   for (const col of COLUMNS) {
-    const ts = times.get(col)
+    const ts = times.get(col.label)
     const m = median(ts)
     console.log(
       line([
