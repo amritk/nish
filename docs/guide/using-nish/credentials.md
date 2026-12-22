@@ -134,6 +134,10 @@ secret.
 | `CRED_E_LOCATION` | neither variable gives an absolute path, or the service's name cannot name a directory |
 | `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes |
 
+A `set` that fails leaves the account's old secret as it was. A `delete` that
+answers `CRED_E_STORE` may already have removed the secret: it does that before it
+updates its list of accounts. Call `delete` again once the disk can be written.
+
 ## When the store is locked
 
 `set` and `delete` take a lock, so two programs changing one store do not lose

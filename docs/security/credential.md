@@ -111,10 +111,26 @@ run with its guard taken out of the module, and failed.
   "a secret one byte too long", "a file over the largest is not read". An index
   over 1 MiB is refused both ways: "an index over 1 MiB", "no room for another
   name".
-- **A write is whole or not at all.** When the lock, the secret or the index
-  cannot be written, the call is `CRED_E_STORE`, the old secret is whole and no
-  file is left behind: the suite "a write that fails", which limits the size of
-  the files its writer may make.
+- **A `set` that fails keeps the old secret.** When the lock or the secret
+  cannot be written, the call is `CRED_E_STORE`: "the lock", "a secret", "a
+  secret: the old one is whole". A first secret that cannot be written leaves
+  the account with none: "a first secret", "a first secret: the account has
+  none". When the index cannot be written for a new account, every name that was
+  in it is there: "the index", "the index: every name is there".
+- **A `delete` that fails can still have removed the secret.** It removes the
+  file before it writes the index, so when the index cannot be written the call
+  is `CRED_E_STORE` and the secret is gone: "delete, the index", "delete, the
+  index: the secret is gone". The other files are as they were ("delete, the
+  index: nothing else is"), and a second `delete` takes the name out of the
+  index: "delete, the index: again".
+- **A write that fails leaves no temporary file or lock**: "the lock: nothing is
+  left", "a secret: nothing is left", "a first secret: nothing is left", "the
+  index: nothing is left", "delete, the index: nothing else is". These checks and
+  those of the two properties above are the suite "a write that fails", which
+  limits the size of the files its writer may make.
+- **Only a name the module gives a temporary file is swept**: the index's name or
+  the hex of 1 to 100 bytes, then a dot, 32 hex digits and `.tmp`. "removes the
+  lock and its holder's files only" keeps ten files with names close to that.
 - **One writer at a time.** A `set` or `delete` that finds a lock answers
   `CRED_E_LOCKED` and changes nothing: "held: set", "held: delete", "a locked call
   removes nothing"; and of the names that writers add at once none is lost: "every
@@ -159,6 +175,10 @@ no check stages. They were checked by reading only.
 ## Notes
 
 The index is written before a new secret and after a removed one, so a writer
-killed between the two leaves a name with no file, never a file with no name.
-`get` answers `CRED_E_NOT_FOUND` for such a name and `accounts` leaves it out:
-"a listed account with no file", "is not in accounts", "and can be stored again".
+that is killed between the two, or whose second write fails, leaves a name with
+no file, never a file with no name. `get` answers `CRED_E_NOT_FOUND` for such a
+name and `accounts` leaves it out: "a listed account with no file", "is not in
+accounts", "and can be stored again"; and after a write that failed, "a first
+secret: the account has none", "delete, the index: the name stays, unlisted". The
+name stays in the index until a `delete` of that account: "a first secret: delete
+takes its name back", "delete, the index: again".

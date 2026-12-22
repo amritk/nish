@@ -160,10 +160,19 @@ PASS  the lock: nothing is left
 PASS  a secret
 PASS  a secret: the old one is whole
 PASS  a secret: nothing is left
+PASS  a first secret
+PASS  a first secret: nothing is left
+PASS  a first secret: the account has none
+PASS  a first secret: delete takes its name back
 PASS  the index
 PASS  the index: nothing is left
 PASS  the index: every name is there
-credential: a write that fails: 8 passed, 0 failed, 0 skipped
+PASS  delete, the index
+PASS  delete, the index: the secret is gone
+PASS  delete, the index: nothing else is
+PASS  delete, the index: the name stays, unlisted
+PASS  delete, the index: again
+credential: a write that fails: 17 passed, 0 failed, 0 skipped
 PASS  every writer finished
 PASS  every account is there
 PASS  with its own secret

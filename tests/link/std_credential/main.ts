@@ -575,9 +575,12 @@ const locks = (): i32 => {
   const token: string = "0123456789abcdef0123456789abcdef"
   const left: string[] = [`${hex("alice")}.${token}.tmp`, `credentials.index.${token}.tmp`]
   const alice: string = hex("alice")
+  const long: string = repeated("ab", CRED_MAX_ACCOUNT + 1)
   const kept: string[] = [
     "mine.tmp", `mine.${token}.tmp`, `.${token}.tmp`, `${alice}.tmp`, `${alice}.${token}`, `${alice}.${token}.bak`,
     `${alice}-${token}.tmp`, `${alice}.${token.slice(1)}z.tmp`,
+    // No account's name has an odd number of digits, or over 200.
+    `${alice}0.${token}.tmp`, `${long}.${token}.tmp`,
   ]
   for (const name of left) {
     writeFileSync(`${dir}/${name}`, "left").isOk()
@@ -589,7 +592,8 @@ const locks = (): i32 => {
   t.eqStr("breakLock", codeName(store.breakLock()), "OK")
   const clean: string = [
     `.${token}.tmp`, alice, `${alice}-${token}.tmp`, `${alice}.${token}`, `${alice}.${token}.bak`,
-    `${alice}.${token.slice(1)}z.tmp`, `${alice}.tmp`, "credentials.index", `mine.${token}.tmp`, "mine.tmp",
+    `${alice}.${token.slice(1)}z.tmp`, `${alice}.tmp`, `${alice}0.${token}.tmp`,
+    `${long}.${token}.tmp`, "credentials.index", `mine.${token}.tmp`, "mine.tmp",
   ].join(" ")
   t.eqStr("removes the lock and its holder's files only", names(dir), clean)
   for (const name of left) {
@@ -645,6 +649,11 @@ const capped = (tag: string, blocks: i32, role: string[]): string => {
   return child(tag, [`XDG_CONFIG_HOME=${scratch()}/config`, "sh", "-c", script, "sh"], role)
 }
 
+/** Whether the index in `dir` has `account`'s name. */
+const hasName = (dir: string, account: string): boolean => {
+  return textOf(`${dir}/credentials.index`).indexOf(hex(account)) >= 0
+}
+
 const failures = (): i32 => {
   const t = new Suite("credential: a write that fails")
   const store: CredentialStore = seeded("full")
@@ -657,6 +666,11 @@ const failures = (): i32 => {
   t.eqStr("a secret", capped("full-secret", 8, ["large", "full"]), `STORE ${secret} could not be written`)
   t.eqStr("a secret: the old one is whole", takeText(store, "alice"), "old")
   t.eqStr("a secret: nothing is left", names(dir), both)
+  // The index has the new name by the time the secret does not fit.
+  t.eqStr("a first secret", capped("full-first", 8, ["large", "full", "bob"]), `STORE ${dir}/${hex("bob")} could not be written`)
+  t.eqStr("a first secret: nothing is left", names(dir), both)
+  t.eqStr("a first secret: the account has none", `${takeText(store, "bob")} ${store.accounts().join(" ")}`, "NOT_FOUND alice")
+  t.eqStr("a first secret: delete takes its name back", `${codeName(store.delete("bob"))} ${hasName(dir, "bob")}`, "NOT_FOUND false")
   // Ten names of 100 bytes make an index of over 2,000 bytes.
   for (let i: i32 = 0; i < 10; i = i + 1) {
     putText(store, repeated(`${i}`, CRED_MAX_ACCOUNT), "x")
@@ -665,6 +679,13 @@ const failures = (): i32 => {
   t.eqStr("the index", capped("full-index", 1, ["set", "full"]), `STORE ${dir}/credentials.index could not be written`)
   t.eqStr("the index: nothing is left", names(dir), all)
   t.eqI32("the index: every name is there", toI32(store.accounts().length), 11)
+  const at: i32 = toI32(all.indexOf(`${hex("alice")} `))
+  // `delete` removes the secret before it writes the index.
+  t.eqStr("delete, the index", capped("full-delete", 1, ["delete", "full"]), `STORE ${dir}/credentials.index could not be written`)
+  t.eqStr("delete, the index: the secret is gone", takeText(store, "alice"), "NOT_FOUND")
+  t.eqStr("delete, the index: nothing else is", names(dir), `${all.slice(0, at)}${all.slice(at + toI32(hex("alice").length) + 1)}`)
+  t.eqStr("delete, the index: the name stays, unlisted", `${hasName(dir, "alice")} ${store.accounts().length}`, "true 10")
+  t.eqStr("delete, the index: again", `${codeName(store.delete("alice"))} ${hasName(dir, "alice")}`, "NOT_FOUND false")
   return t.done()
 }
 
@@ -752,7 +773,15 @@ export const main = (): i32 => {
     } else if (role === "every") {
       console.log(everyCall(store, "alice"))
     } else {
-      const answer: string = role === "large" ? put(store, "alice", filled(CRED_MAX_SECRET)) : putText(store, "a", "x")
+      const account: string = argc > 3 ? process.argv[3] : "alice"
+      let answer: string = ""
+      if (role === "large") {
+        answer = put(store, account, filled(CRED_MAX_SECRET))
+      } else if (role === "delete") {
+        answer = codeName(store.delete(account))
+      } else {
+        answer = putText(store, "a", "x")
+      }
       console.log(answer === "OK" ? answer : `${answer} ${store.detail()}`)
     }
     return 0

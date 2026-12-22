@@ -285,8 +285,9 @@ const replaceFile = (path: string, bytes: readonly u8[], token: string): boolean
 
 /**
  * Whether `name` is one `replaceFile` gives a temporary file: the index's name
- * or an account's hex, a dot, a token, `.tmp`. A program may keep files of its
- * own in the directory, and its `.tmp` files are not ours to remove.
+ * or an account's hex, two digits a byte, then a dot, a token and `.tmp`. A
+ * program may keep files of its own in the directory, and its `.tmp` files are
+ * not ours to remove.
  */
 const isTemporary = (name: string): boolean => {
   const length: i32 = toI32(name.length)
@@ -301,7 +302,7 @@ const isTemporary = (name: string): boolean => {
       return false
     }
   }
-  return dot > 0
+  return forIndex || (dot > 0 && dot % 2 === 0 && dot <= CRED_MAX_ACCOUNT * 2)
 }
 
 /** Removes the temporary files a killed writer left, each of which may hold a secret. */
@@ -508,6 +509,10 @@ export class CredentialStore {
   /**
    * Removes an account's secret.
    *
+   * The secret goes first and the list of names after it, so `CRED_E_STORE` can
+   * mean that the secret is gone and only the list could not be written. `get`
+   * tells which, and a second `delete` finishes the work.
+   *
    * @param account Whose secret.
    * @returns `CRED_OK`, `CRED_E_NOT_FOUND` when there was none, or an error code.
    */
@@ -542,7 +547,8 @@ export class CredentialStore {
       return out
     }
     // An index is written before a new secret and after a removed one, so a
-    // killed writer can leave a name with no file, and never the reverse.
+    // writer that is killed, or whose second write fails, can leave a name
+    // with no file, and never the reverse.
     for (const name of names) {
       const path: string = `${this.dir}/${name}`
       if (inspect(path, KIND_FILE) !== PATH_MISSING) {
