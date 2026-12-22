@@ -2993,9 +2993,9 @@ vector" pins the x86-64 IR verdicts.
 
 **S15: `--cpu simd128` for the `wasi` profile, measured, not built (#2231).**
 `scripts/build.sh --cpu simd128` adds `-msimd128` to the program and to the
-runtime's C, but `nish build` refuses the level. wasm has no run-time feature
-detection, so a module built with it is refused whole by a host without it, and
-S15 asked S3's bar of it before offering it: at least 1.5x at the minimum on at
+runtime's C, but the compiler's own `--cpu` takes only the x86-64 level and
+refuses this one. wasm has no run-time feature detection, so a module built
+with it is refused whole by a host without it, and S15 asked S3's bar of it before offering it: at least 1.5x at the minimum on at
 least one kernel in both samples, no kernel slower beyond the band, and the
 size growth within the `wasm-size` budgets.
 
@@ -3057,26 +3057,27 @@ tier, not the kernel. The wasm of the hot loop is the same on both sides but
 for the numbering of its locals; what the level adds is a `v128` local and one
 `v128.store` where the array's header took two `i64.store`s. The loop runs in a function
 called once, which V8 never moves out of baseline (Liftoff) code. Held to that
-tier (`node --no-wasm-tier-up`, three rounds, minimum) the module takes 1680.1
-ms, its copy 1678.1 and the simd128 one 1806.6, as in the table. The same
-command with `--no-liftoff`, which times optimized code alone, brings the time
-back, in one sample of 6 rounds:
+tier with the bench's `--no-wasm-tier-up` the module is as slow; with its
+`--no-liftoff`, which times optimized code alone, the time comes back. One
+sample of 6 rounds each:
 
-| `--no-liftoff` | base | copy | simd128 | at the minimum | copy's band |
+| mat-vec-checked | base | copy | simd128 | at the minimum | copy's band |
 | --- | --- | --- | --- | --- | --- |
-| mat-vec-checked | 639.1 / 643.8 / 654.9 | 637.0 / 644.9 / 658.1 | 638.4 / 647.3 / 656.1 | 1.00x | 0.3% |
+| `--no-wasm-tier-up` | 1666.7 / 1672.3 / 1688.2 | 1664.1 / 1676.1 / 1688.2 | 1793.6 / 1799.5 / 1810.1 | 0.93x | 0.2% |
+| `--no-liftoff` | 639.1 / 643.8 / 654.9 | 637.0 / 644.9 / 658.1 | 638.4 / 647.3 / 656.1 | 1.00x | 0.3% |
 
 That explains the miss and does not turn it into a pass: a program run under
-Node gets the baseline code. In that run fourteen rows still pass 1.5x, and two
+Node gets the baseline code. In the full `--no-liftoff` run fourteen rows still pass 1.5x, and two
 others are slower beyond their band, `regex-property` by 0.6% against 0.3% and
-`skip-json-utf8-12` by 0.1% against 0.1%; its times are not comparable with the
-first table's, since each also counts the optimizing compile.
+`skip-json-utf8-12` by 0.1 ms in 102.6, the last digit the run prints; its
+times are not comparable with the first table's, since each also counts the
+optimizing compile.
 
 **The size clause is not met either, by 50 bytes.** The timed modules move
 between -541 and +776 bytes, at most 2.7%. Of the five programs
 `WASM_HOST_SIZE_BUDGETS` holds, linked under `--profile wasm-host` as the
 `wasm-size` test links them, four are the same size with the level and one
-passes its ceiling, which is today's size exactly. Bytes, raw / gzip -9 /
+grows past its ceiling, which is today's size exactly, raw and under gzip. Bytes, raw / gzip -9 /
 brotli:
 
 | Budgeted module | without | with simd128 | ceiling |
@@ -3087,7 +3088,7 @@ brotli:
 | `examples/label.ts` | 13046 / 11786 / 11297 | 13046 / 11786 / 11297 | 13046 / 11786 / 11297 |
 | `examples/wasm-arena/client.ts` | 10995 / 5355 / 4956 | 11045 / 5399 / 4951 | 10995 / 5355 / 4956 |
 
-So `nish build` refuses `--cpu simd128` as before, and `scripts/build.sh --cpu
+So `nish` refuses `--cpu simd128` as before, and `scripts/build.sh --cpu
 simd128` stays the way to build such a module. Two of the bar's three clauses
 fail, one on a tiering effect and one on 50 bytes, beside gains of 1.6x to 8.5x
 on most of the byte kernels. Whether those gains are worth a different bar is the owner's

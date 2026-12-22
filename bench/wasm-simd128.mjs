@@ -12,6 +12,7 @@
 //                      `-Oz`, the one `nish --profile wasi` links with
 //     --no-liftoff     run V8 without its baseline tier, so every row times optimized
 //                      code, and its compile: a diagnosis of a row, never the verdict
+//     --no-wasm-tier-up  the other half of that diagnosis: hold V8 to its baseline tier
 //     --sizes          print the module sizes and time nothing
 //     --compiler <nish> the compiler (default build/nish)
 //
@@ -56,6 +57,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib"
 
 import { WASM_HOST_SIZE_BUDGETS } from "../tests/runtime-budgets.js"
 import { compileArgv, compilerFrom } from "./compiler.mjs"
+import { medianOf } from "./par-reading.mjs"
 
 const BAR = 1.5
 const TIMEOUT_MS = 600000
@@ -198,7 +200,7 @@ for (let i = 2; i < argv.length; i++) {
     only = (argv[++i] ?? "").split(",").filter(Boolean)
   } else if (argv[i] === "--opt" && argv[i + 1] === "speed") {
     optFlags.push("--opt", argv[++i])
-  } else if (argv[i] === "--no-liftoff") {
+  } else if (argv[i] === "--no-liftoff" || argv[i] === "--no-wasm-tier-up") {
     nodeFlags.push(argv[i])
   } else if (argv[i] === "--sizes") {
     sizesOnly = true
@@ -261,7 +263,14 @@ const sizes = (file) => {
   return [bytes.length, gzipSync(bytes, { level: 9 }).length, brotliCompressSync(bytes).length]
 }
 
-const SIMD = ["--cpu", "simd128"]
+/** Links `inputs` without and with the level, into `dir`. */
+const linkBoth = (inputs, dir, flags) => ({
+  base: link(inputs, path.join(dir, "base.wasm"), flags),
+  simd: link(inputs, path.join(dir, "simd128.wasm"), [...flags, "--cpu", "simd128"]),
+})
+
+const tableRow = (cells) => console.log(`| ${cells.join(" | ")} |`)
+
 const programs = new Map()
 for (const { src } of rows) {
   if (programs.has(src)) {
@@ -269,9 +278,7 @@ for (const { src } of rows) {
   }
   const { dir, lls } = compile(src, ["--target", "wasm32-wasi"])
   const inputs = [...lls, path.join("runtime", "runtime.c")]
-  const flags = ["--profile", "wasi", ...optFlags]
-  const base = link(inputs, path.join(dir, "base.wasm"), flags)
-  const simd = link(inputs, path.join(dir, "simd128.wasm"), [...flags, ...SIMD])
+  const { base, simd } = linkBoth(inputs, dir, ["--profile", "wasi", ...optFlags])
   const copy = path.join(dir, "copy.wasm")
   fs.copyFileSync(base, copy)
   programs.set(src, { base, simd, copy })
@@ -284,6 +291,7 @@ console.log(
 )
 
 const SIDES = ["base", "copy", "simd"]
+const rounds = Math.ceil(runs / SIDES.length) * SIDES.length
 /** One run of `file`: the milliseconds the row counts, and everything it printed that is not a time. */
 const once = (row, file) => {
   const printed = run(
@@ -302,16 +310,10 @@ const once = (row, file) => {
   return { ms: own ? Number(own[1]) * row.own.scale : whole, answer }
 }
 
-const median = (sorted) => {
-  const mid = sorted.length >> 1
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
-
 /** Times a row's sides in rotating rounds, the first uncounted. */
 const timeRow = (row) => {
   const files = programs.get(row.src)
   const n = SIDES.length
-  const rounds = Math.ceil(runs / n) * n
   const times = Object.fromEntries(SIDES.map((side) => [side, []]))
   let answer = null
   for (let i = 0; i <= rounds; i++) {
@@ -330,19 +332,18 @@ const timeRow = (row) => {
   const stats = {}
   for (const side of SIDES) {
     const sorted = times[side].sort((a, b) => a - b)
-    stats[side] = { min: sorted[0], median: median(sorted), max: sorted.at(-1) }
+    stats[side] = { min: sorted[0], median: medianOf(sorted), max: sorted.at(-1) }
   }
   return stats
 }
 
 if (!sizesOnly) {
-  const rounds = Math.ceil(runs / SIDES.length) * SIDES.length
   console.log(
     `\nms, min / median / max of ${rounds} interleaved rounds after a warm-up; ` +
       "speed-up is base over simd128, above 1 when simd128 is faster\n"
   )
-  console.log("| Row | base | copy | simd128 | speed-up min | median | band |")
-  console.log("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+  tableRow(["Row", "base", "copy", "simd128", "speed-up min", "median", "band"])
+  tableRow(["---", "---:", "---:", "---:", "---:", "---:", "---:"])
   const cell = (s) => [s.min, s.median, s.max].map((ms) => ms.toFixed(ms < 10 ? 3 : 1)).join(" / ")
   const faster = []
   const slower = []
@@ -353,19 +354,22 @@ if (!sizesOnly) {
     if (atMin >= BAR) {
       faster.push(row.name)
     }
-    if (simd.min / base.min - 1 > band) {
-      slower.push(row.name)
+    const loss = simd.min / base.min - 1
+    if (loss > band) {
+      slower.push(`${row.name} (${(loss * 100).toFixed(2)}% against ${(band * 100).toFixed(2)}%)`)
     }
-    console.log(
-      `| ${row.name} | ${cell(base)} | ${cell(copy)} | ${cell(simd)} | ${atMin.toFixed(2)}x | ` +
-        `${(base.median / simd.median).toFixed(2)}x | ${(band * 100).toFixed(1)}% |`
-    )
+    tableRow([
+      row.name,
+      ...[base, copy, simd].map(cell),
+      `${atMin.toFixed(2)}x`,
+      `${(base.median / simd.median).toFixed(2)}x`,
+      `${(band * 100).toFixed(1)}%`,
+    ])
   }
-  console.log(`\nat least ${BAR}x at the minimum: ${faster.join(", ") || "none"}`)
-  console.log(`slower at the minimum beyond the row's band: ${slower.join(", ") || "none"}`)
+  console.log(`\nat least ${BAR}x at the minimum, in this sample: ${faster.join(", ") || "none"}`)
+  console.log(`slower at the minimum beyond the row's band, in this sample: ${slower.join(", ") || "none"}`)
 }
 
-const tableRow = (cells) => console.log(`| ${cells.join(" | ")} |`)
 const shown = (bytes) => bytes.join(" / ")
 console.log("\nbytes, raw / gzip -9 / brotli\n")
 tableRow(["Module (--profile wasi)", "base", "simd128", "raw growth"])
@@ -387,7 +391,7 @@ for (const { src, host, memory, runtime, wasm } of WASM_HOST_SIZE_BUDGETS) {
   const { dir, lls } = compile(src, flags)
   const inputs = runtime ? [...lls, path.join("runtime", "runtime-wasm.c")] : lls
   const linked = ["--profile", "wasm-host", ...(memory === undefined ? [] : ["--memory", String(memory)])]
-  const base = sizes(link(inputs, path.join(dir, "base.wasm"), linked))
-  const simd = sizes(link(inputs, path.join(dir, "simd128.wasm"), [...linked, ...SIMD]))
+  const files = linkBoth(inputs, dir, linked)
+  const [base, simd] = [sizes(files.base), sizes(files.simd)]
   tableRow([src, shown(base), shown(simd), shown(wasm), simd.every((n, i) => n <= wasm[i]) ? "yes" : "no"])
 }
