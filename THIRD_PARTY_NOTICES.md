@@ -548,6 +548,16 @@ are generated from it.
 Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256.md at v0.2.1, with an Out of Scope section and a Secret Forms section added. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License, whose text follows.
 ```
 
+### `docs/wp92-signals/lib/LICENSE-alien-signals`
+
+[alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
+(c) 2024-present Johnson Chu, under the MIT License: the reactive graph a WP92
+design sketch ports. `std/` ships none of it.
+
+```notice
+Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
+```
+
 ## Files
 
 | File | Derived from | Licence | Licence text |
@@ -625,6 +635,7 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 | `scripts/build-spec.sh` | vector v0.2.1 `scripts/build-spec.sh`, verbatim under the notice | MIT | `scripts/build-spec.sh` |
 | `specs/rfc8439-chacha20-poly1305.md` | vector v0.2.1 `specs/rfc8439-chacha20-poly1305.md`: its requirements, properties, test vectors and exclusions, with a dated front matter, a Nish author, an out-of-scope section, the chacha20QuarterRound export with the Section 2.1.1 and 2.2.1 requirements and rows, and rows for the Appendix A.1 to A.4 test vectors | MIT | `specs/rfc8439-chacha20-poly1305.md` |
 | `specs/rfc5869-hkdf-sha256.md` | vector v0.2.1 `specs/rfc5869-hkdf-sha256.md`, with an Out of Scope section and a Secret Forms section added | MIT | `specs/rfc5869-hkdf-sha256.md` |
+| `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 
 ## IETF RFCs
 

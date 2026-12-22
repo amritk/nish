@@ -111,7 +111,7 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
     (`std/json-typed.ts:363`, `docs/LANGUAGE.md:13675`).
 - **Decoding is strict**: every field required unless `optional`, an unknown
   key an error unless `d.ignoreUnknown` (`docs/LANGUAGE.md:13497`). That flag
-  belongs to the *decoder* (`std/json-typed.ts:1111`), not to a class, so it
+  belongs to the *decoder* (`std/json-typed.ts:1112`), not to a class, so it
   holds for every class one decode reaches. §5.0 proposes a per-class option.
   Also: a
   `readonly` field refused because decoding assigns it (NL2487,
@@ -429,7 +429,7 @@ map, a reset object and a `JsonNumber` holding `0`. The case then re-encodes
 the object. There is one negative case per diagnostic.
 
 **2. Unknown keys per class.** Today `d.ignoreUnknown` is a flag of the
-decoder (`std/json-typed.ts:1111`). It holds for every class one decode
+decoder (`std/json-typed.ts:1112`). It holds for every class one decode
 reaches. Take a schema whose outer object allows other keys and whose nested
 object says `additionalProperties: false`. That schema has no faithful
 decoder today:
@@ -440,7 +440,7 @@ decoder today:
 The new rule: a class's literal may say `unknown: "ignore"` or
 `unknown: "error"`. The generated key dispatch reads the option. Its no-match
 branch calls `unknownField` today (`src/features/json/emit.ts:1134`,
-`std/json-typed.ts:1959`):
+`std/json-typed.ts:1476`):
 
 - `"ignore"` steps over the value, as `ignoreUnknown` does;
 - `"error"` fails with `JSON_DECODE_UNKNOWN` at the key.

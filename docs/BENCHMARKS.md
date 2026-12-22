@@ -1359,6 +1359,64 @@ taskset -c 1-3 wrk -t 3 -c 64 -d 3s -H "Host: tfb-server" http://127.0.0.1:<port
 - **`db`, `queries`, `updates`, `fortunes`:** `PgAsyncPool` sends one query per connection at a time, where the explicit pool pipelines every request's queries down its 4 connections. A task that finds every connection claimed sleeps 1 ms doubling to 16 ms rather than being woken by a release. The non-2xx answers at 64 and 256 connections are claims that waited out `claimWaitMs`. That is read from the code, not from a trace.
 - **`cached-queries`** reads Postgres only to fill the cache, so it is the one database test near the band. The async database entry's peak RSS is lower (12–21 MiB against 65–66 MiB): the explicit entry reserves its carrier's query room up front.
 
+### The async entry's non-2xx answers by cause
+
+The first run above had ten rounds in which `wrk` counted non-2xx answers from the async entry, and `wrk` does not say why an answer failed. The entry now counts each 503 by cause and prints one `async-db-503` line when it is stopped, which `run.sh` puts in its notes. This section runs `bash bench/techempower/run.sh --only db --rounds 5` with those counters.
+
+**Outcome: this run had no non-2xx answer to attribute.** `wrk` counted 0 non-2xx answers and 0 socket errors in all 225 measurements, 75 of them the async entry's. Every counter of an answer a client could have received reads 0: `serve`'s own 503 for too many handlers in flight (`busy`), a pool with no seat to give (`seat_full`, `seat_none`), a Postgres error by SQLSTATE (`sql_40P01`, `sql_40001`, `sql_57014`, `sql_other`), a connection lost or an answer that could not be read (`sql_none`), and the entry's own reasons. What the entry did count is 3,218 requests whose client hung up before the answer: 1,690 while waiting for a query's answer (`query_cancelled`) and 1,528 while waiting for a connection (`seat_cancelled`). Nobody received those, so `wrk` does not count them.
+
+| | |
+| --- | --- |
+| Date | 2026-12-21 |
+| nish | `build/nish` built from `main` at `67fab2466` (nish 0.74.0). The bench code, counters included, is this section's commit: the squash commit of the pull request that adds it |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB |
+| Postgres | 16, the throwaway cluster `run.sh` starts in `build/tfb/pg` |
+| Pinning | `run.sh`'s own: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3; one worker and 4 Postgres connections each |
+| Command | `PG_BIN=/usr/lib/postgresql/16/bin bash bench/techempower/run.sh --only db --rounds 5` |
+
+The counts are the sum of 5 rounds. They cover each round's 1 s warm-up as well as its 10 s, so an entry with `c` connections can have at most `2c` requests open when `wrk` closes them, and no round counted more. "Every other cause" is the line's `total` less the two columns before it.
+
+| test | connections | `wrk`'s non-2xx | `seat_cancelled` | `query_cancelled` | every other cause | `total` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/db` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/db` | 256 | 0 | 0 | 0 | 0 | 0 |
+| `/queries?queries=20` | 16 | 0 | 0 | 2 | 0 | 2 |
+| `/queries?queries=20` | 64 | 0 | 0 | 115 | 0 | 115 |
+| `/queries?queries=20` | 256 | 0 | 384 | 487 | 0 | 871 |
+| `/updates?queries=20` | 16 | 0 | 0 | 58 | 0 | 58 |
+| `/updates?queries=20` | 64 | 0 | 3 | 343 | 0 | 346 |
+| `/updates?queries=20` | 256 | 0 | 1,030 | 557 | 0 | 1,587 |
+| `/fortunes` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/fortunes` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/fortunes` | 256 | 0 | 111 | 128 | 0 | 239 |
+| `/cached-queries?count=100` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/cached-queries?count=100` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/cached-queries?count=100` | 256 | 0 | 0 | 0 | 0 | 0 |
+| all | | 0 | 1,528 | 1,690 | 0 | 3,218 |
+
+What this does not settle is the first run's failures. That run had no counters, and the reason given for it above (claims that waited out `claimWaitMs`) is read from the code. `serve` and the Postgres pool have changed since, and [the next measurement](#techempower-the-async-entry-re-measured-after-the-serve-and-pool-fixes-wp49-stage-6) already marked no database cell of the async entry `*`. The failures did not appear here either, so neither that reason nor another is measured, and this run does not say which change ended them. If they do come back, the notes name the cause: a `wrk` count above the line's `total` would mean a cause that is not counted.
+
+The rates of the same run, in req/s, are the median (minimum–maximum) of 5 interleaved rounds of 10 s. The band is the gap between `db-entry` and its byte-identical copy, over `db-entry`, on medians. They are here to show what load the counts were taken under. They judge no gate: the rounds spread widely on this machine.
+
+| test | connections | `db-entry` | `db-entry-copy` | band | `async-db` | async against `db-entry` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` | 16 | 29,665 (25,354–69,499) | 28,660 (22,439–68,542) | 3.4% | 60,295 (48,873–68,572) | +103.3% |
+| `/db` | 64 | 97,993 (84,703–116,838) | 83,414 (31,663–108,722) | 14.9% | 105,647 (92,985–132,575) | +7.8% |
+| `/db` | 256 | 100,895 (85,288–119,117) | 104,160 (95,469–118,095) | 3.2% | 110,841 (84,123–127,391) | +9.9% |
+| `/queries?queries=20` | 16 | 25,002 (19,992–27,904) | 28,553 (23,653–32,607) | 14.2% | 24,543 (22,499–29,511) | −1.8% |
+| `/queries?queries=20` | 64 | 30,988 (24,264–35,409) | 32,821 (25,793–39,414) | 5.9% | 32,677 (25,682–35,163) | +5.5% |
+| `/queries?queries=20` | 256 | 34,447 (27,041–43,029) | 43,046 (35,980–45,159) | 25.0% | 31,127 (24,429–34,388) | −9.6% |
+| `/updates?queries=20` | 16 | 7,487 (5,730–7,980) | 6,646 (6,206–7,538) | 11.2% | 7,359 (6,008–7,728) | −1.7% |
+| `/updates?queries=20` | 64 | 6,031 (5,455–8,539) | 7,140 (5,294–7,544) | 18.4% | 7,580 (6,722–9,456) | +25.7% |
+| `/updates?queries=20` | 256 | 8,057 (5,861–10,134) | 7,753 (6,442–8,431) | 3.8% | 10,007 (8,816–11,268) | +24.2% |
+| `/fortunes` | 16 | 56,963 (55,083–59,488) | 57,068 (53,818–66,117) | 0.2% | 43,321 (37,340–44,703) | −23.9% |
+| `/fortunes` | 64 | 61,031 (57,686–78,257) | 68,185 (64,198–76,498) | 11.7% | 66,672 (57,160–73,903) | +9.2% |
+| `/fortunes` | 256 | 63,164 (62,323–68,207) | 56,834 (52,966–64,795) | 10.0% | 39,072 (34,560–44,510) | −38.1% |
+| `/cached-queries?count=100` | 16 | 58,641 (46,080–70,966) | 60,580 (44,704–68,767) | 3.3% | 68,796 (58,228–72,728) | +17.3% |
+| `/cached-queries?count=100` | 64 | 72,982 (63,878–80,365) | 76,416 (65,434–81,206) | 4.7% | 73,771 (69,413–86,760) | +1.1% |
+| `/cached-queries?count=100` | 256 | 49,397 (43,541–63,893) | 58,915 (47,744–65,695) | 19.3% | 77,700 (60,754–91,081) | +57.3% |
+
 ## TechEmpower: the async entry re-measured after the serve and pool fixes (WP49 stage 6)
 
 The same gate as [the first measurement](#techempower-the-async-entry-against-the-explicit-one-wp49-stage-6), which stays above as the before, run again on `main` once `serve` answered a pipelined burst in one write (#1378) and the async Postgres pool pipelined queries across tasks (#1379). The method, the pinning, the `*` rule and the caveats are the first measurement's: one 4-core VM shared by wrk, Postgres and the server, so a relative A/B and not a TechEmpower rank ([D6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#9-decisions)). The cells are req/s, median (minimum) of 3 interleaved rounds of 10 s, and the band is the gap between each pair of identical builds' medians in this run. `run.sh`'s inside rule is one-sided: a delta `d` is inside when `d >= −band`, so an async median above the entry's counts as inside whatever the band. That is how `/updates` is inside at 256 connections (+4.8% against a 2.5% band) and `/queries` at 16 (+3.0% against 3.0%): not slower by more than the noise, rather than level within it. One caveat of the first measurement no longer holds: the explicit entry no longer makes more `/updates` than the async one (the async entry is level or above it), so it no longer adds more of `world`'s dead tuples. Peak RSS is the server's `VmHWM`, the largest over every round and concurrency of the test.
@@ -7993,3 +8051,138 @@ earlier copy of the index.
 One 10.00 MB file costs `today.ts` 70.25 MB over the 0-file run, 7.0× the
 file. Wall time is listed for scale and no gate reads it: its bands reach
 256 ms.
+
+## TechEmpower: the lock order of `/updates`
+
+`/updates` writes its rows with one statement (`TFB_UPDATE_SQL` in
+`bench/techempower/db-server.ts`), and each statement ends with its own `Sync`,
+so it is a transaction of its own. The entries sort its ids. That keeps two
+updates from deadlocking only if Postgres also locks the rows in that order,
+which SQL does not promise. An `UPDATE` locks each row as its plan yields it,
+so the plan decides the order.
+
+### The plans
+
+`EXPLAIN (ANALYZE, BUFFERS)` of the statement, prepared as the entries prepare
+it, in Postgres 16.16 on TFB's `world` table with 10,000 rows, after
+`vacuum analyze`. The ids are distinct, random and ascending. Each count was run
+with `plan_cache_mode` forced to a custom and to a generic plan, the two kinds
+a prepared statement can get. Which kind the entries got was not recorded.
+
+| ids | custom plan | generic plan |
+| ---: | --- | --- |
+| 1 | nested loop, `v` outside | nested loop, `v` outside |
+| 20 | nested loop, `v` outside | nested loop, `v` outside |
+| 500 | hash join, `v` probes a one-batch hash of `world` | nested loop, `v` outside |
+
+`v` is the unnested arrays, so it yields the ids in array order, ascending. A
+nested loop with `v` outside keeps that order, and so does a hash join that
+probes with `v` in one batch: all six runs lock in ascending id order. The same
+six plans were chosen before the table was first analyzed. The three custom
+plans, for 1, 20 and 500 ids:
+
+```
+Update on world  (cost=0.29..8.34 rows=0 width=0) (actual time=0.129..0.130 rows=0 loops=1)
+  Buffers: shared hit=17
+  ->  Nested Loop  (cost=0.29..8.34 rows=1 width=50) (actual time=0.061..0.064 rows=1 loops=1)
+        Buffers: shared hit=6
+        ->  Subquery Scan on v  (cost=0.00..0.04 rows=1 width=56) (actual time=0.026..0.028 rows=1 loops=1)
+              ->  ProjectSet  (cost=0.00..0.03 rows=1 width=16) (actual time=0.006..0.007 rows=1 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Index Scan using world_pkey on world  (cost=0.29..8.30 rows=1 width=10) (actual time=0.032..0.032 rows=1 loops=1)
+              Index Cond: (id = v.id)
+              Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.700 ms
+Execution Time: 0.218 ms
+```
+
+```
+Update on world  (cost=0.29..134.42 rows=0 width=0) (actual time=0.325..0.326 rows=0 loops=1)
+  Buffers: shared hit=201
+  ->  Nested Loop  (cost=0.29..134.42 rows=20 width=50) (actual time=0.057..0.210 rows=20 loops=1)
+        Buffers: shared hit=63
+        ->  Subquery Scan on v  (cost=0.00..0.32 rows=20 width=56) (actual time=0.025..0.035 rows=20 loops=1)
+              ->  ProjectSet  (cost=0.00..0.12 rows=20 width=16) (actual time=0.006..0.010 rows=20 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Index Scan using world_pkey on world  (cost=0.29..6.70 rows=1 width=10) (actual time=0.008..0.008 rows=1 loops=20)
+              Index Cond: (id = v.id)
+              Buffers: shared hit=63
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.634 ms
+Execution Time: 0.409 ms
+```
+
+```
+Update on world  (cost=270.00..280.08 rows=0 width=0) (actual time=4.431..4.433 rows=0 loops=1)
+  Buffers: shared hit=3116 dirtied=2 written=2
+  ->  Hash Join  (cost=270.00..280.08 rows=500 width=50) (actual time=2.558..2.873 rows=500 loops=1)
+        Hash Cond: (v.id = world.id)
+        Buffers: shared hit=53
+        ->  Subquery Scan on v  (cost=0.00..7.52 rows=500 width=56) (actual time=0.024..0.202 rows=500 loops=1)
+              ->  ProjectSet  (cost=0.00..2.52 rows=500 width=16) (actual time=0.004..0.066 rows=500 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Hash  (cost=145.00..145.00 rows=10000 width=10) (actual time=2.445..2.446 rows=10000 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 558kB
+              Buffers: shared hit=45
+              ->  Seq Scan on world  (cost=0.00..145.00 rows=10000 width=10) (actual time=0.005..1.066 rows=10000 loops=1)
+                    Buffers: shared hit=45
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.774 ms
+Execution Time: 4.540 ms
+```
+
+### The stress
+
+`bash bench/techempower/lock-stress.sh` runs `/updates?queries=20` at 256
+connections for 60 s against each entry in turn, on a Postgres with
+`log_lock_waits` on and `deadlock_timeout` at its default of one second. It
+counts SQLSTATE 40P01 in the server's log, and in the async entry's own
+counters. Before it runs an entry it provokes one deadlock with two `psql`
+sessions and stops unless the log shows exactly one. One run on an Intel(R)
+Xeon(R) Processor @ 2.30GHz with four CPUs, nothing pinned but the entries' own
+workers, with `lock-stress.sh` as the commit that added this section has it.
+That commit changed no code of either entry, only a comment, so the code they
+ran is that of `b4820e77`:
+
+```
+/updates?queries=20, 256 connections, 60 s an entry, 4 workers; Postgres 16.16
+db-entry: 2xx=920518 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=4
+async-db: 2xx=1058776 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=0 lock_waits=0 connections=16
+```
+
+Neither entry deadlocked, and no lock wait reached a second. The counts of
+answers show how much ran, not which entry is faster: this is one run with no
+noise band.
+
+To check that the stress can fail, the statement was given a random order, for
+10 s an entry. Both entries deadlocked, and the script exited 1:
+
+```sql
+from (select * from (select unnest($1::int8[]) as id, unnest($2::int8[]) as r) as q order by random()) as v
+```
+
+```
+db-entry: 2xx=47687 non2xx=7 socket_errors=0 log_40P01=7 entry_40P01=- lock_waits=9 connections=4
+async-db: 2xx=14370 non2xx=12 socket_errors=0 log_40P01=12 entry_40P01=12 lock_waits=16 connections=16
+```
+
+The number of workers matters to that check. With one worker, `db-main.ts`
+opens a second Postgres connection only past 1,024 statements in flight, so 256
+clients reach one connection, whose transactions run in turn. The same random
+order for 10 s, with the script edited to run one worker, gave no deadlock:
+
+```
+db-entry: 2xx=50286 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=1
+```
+
+The script therefore runs one worker a CPU, up to 16, and fails when an entry
+opened fewer than two connections. `node tests/run.js tfb_lock_stress` checks
+that and its other causes of failure with stand-ins for the servers.
+
+So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
+20 ids. For 500 the evidence is the plan alone, and a hash join that built its
+hash from `v`, or needed more than one batch, would not keep the order.

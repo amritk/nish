@@ -403,6 +403,18 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
                 }
               },
+              "/generating-files": {
+                "type": "page",
+                "title": "Generating many files",
+                "filepath": "docs/guide/using-nish/generating-files.md",
+                "head": {
+                  "title": "Generating many files · Nish",
+                  "meta": [{ "property": "og:title", "content": "Generating many files" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/generating-files" }
+                  ]
+                }
+              },
               "/gpu": {
                 "type": "page",
                 "title": "Drawing with the GPU",

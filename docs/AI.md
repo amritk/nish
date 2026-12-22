@@ -3329,9 +3329,10 @@ is a value that is not a class (NL2486). Decoding is strict: every field
 required, each key once, an unknown key an error unless `d.ignoreUnknown`, and
 every outcome a sticky negative code in `d.failed`, never a panic. A class
 that says `static readonly json = { coerce: true }` is decoded leniently
-instead: the decode answers OK, a lossless conversion is made and logged, and
+instead, with `jsonDecodeCoerce(c, out)` and a `JsonCoerceDecoder` `c`
+(`jsonDecode` refuses it, NL2903): the decode answers OK, a lossless conversion is made and logged, and
 a value that cannot convert, a missing key or a broken body leaves its fields
-their defaults, with `d.reason`, `d.errorAt`, `d.stopped` and the repair log
+their defaults, with `c.reason`, `c.errorAt`, `c.stopped` and the repair log
 saying what was repaired. An enum is
 read and written as a numeric one's number or a string one's string, and a
 value that is no member's is `JSON_DECODE_TYPE` (the field keeps its member) —
