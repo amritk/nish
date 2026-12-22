@@ -466,14 +466,24 @@ What the guarantee does not reach:
   calls it, and as the caller left it otherwise.
 - **Exported pieces.** The field and round functions the check lists as
   `DIT_PIECES` (`f25519Mul64`, `aesBitslicedRound` and the like) rely on their
-  caller's pair. No other exported function of the eleven files that handles a
-  secret reaches one outside a pair; a program that calls one sets its own.
-- **Arithmetic the compiler moves.** The declarations carry no `memory(...)`
-  attribute, so LLVM may not move a load or a store of memory a call could
-  reach across either call. It may move arithmetic on a value already in a
-  register, such as a comparison's last `diff === 0`, whose result is the
-  public answer, and a load or a store of a local whose address never leaves
-  the function.
+  caller's pair. No other exported function of the eleven files calls one
+  outside a pair; a program that calls one sets its own.
+- **Lengths and comparisons before the enter.** The check reads names, not
+  types. Before a pair it reports a call, a loop, a bitwise operator and an
+  element read, and does not report `+`, `-` or a comparison, which the length
+  tests there use. One of those on a secret would pass it.
+- **Arithmetic the compiler moves.** Neither form of the pair holds arithmetic
+  on a value already in a register, which the compiler may schedule on either
+  side of it: a comparison's last `diff === 0`, or any other step on a secret
+  loaded inside. What each form does order is memory. As calls, the
+  declarations carry no `memory(...)` attribute, so LLVM may not move a load or
+  a store of memory the call could reach across either one. Under `-flto`,
+  which the speed, size and napi profiles of `scripts/build.sh` use, the calls
+  are inlined to assembly that clobbers memory, which orders the same accesses.
+  Neither orders a load or a store of a local whose address never leaves the
+  function. So the pairs are written to read a secret after the enter, as
+  `aesGcmOpen` does its hash key, and the machine code of a linked program is
+  not checked for arithmetic outside one. Open.
 - **macOS arm64.** Apple's cores have FEAT_DIT, and the runtime does not ask
   for it there. Open.
 - **The cost on aarch64 hardware**, which has not been measured.
@@ -947,8 +957,8 @@ register, and clear the ones they use before they return, which tests/run.js's
 | A reading above 4.5 is a finding only when it repeats on a fresh seed, and one that does not is still shown (CT-19) | the verdicts "crossed once, did not repeat" and "**differs**, and again on a fresh seed", the summary's "crossed once and not again: …", and the header's "re-measured on seed" in `tests/ct-timing.js`; `--null`'s "the A/A run: X of N functions above \|t\| = 4.5, Y of them again on a fresh seed". Not in `npm test`: shown by the threshold-1.5 run in [the re-measure rule](#the-re-measure-rule), and run weekly by `ct-timing.yml` |
 | Each timing run names the CPU it ran on and its own runner's null, and the null never changes the verdict | `cpuFingerprint`'s "ct-timing: CPU (cpu0, from /proc/cpuinfo and sysfs)" and "ct-timing: CPU from os.cpus() only", "unreadable" for a field the kernel does not give; the A/A pass's "same-runner A/A pass on seed", "the same-runner A/A pass: " and "the same-runner A/A pass crossed on", and `--no-aa`, in `tests/ct-timing.js`; `grep '^ct-timing: CPU'` and `grep 'same-runner A/A pass: '` in `ct-timing.yml`'s report job. Not in `npm test`: shown by the threshold-1.5 run in [the CPU fingerprint and the same-runner null](#the-cpu-fingerprint-and-the-same-runner-null), and run weekly by `ct-timing.yml` |
 | Each timing run says whether PSTATE.DIT was on, from the bit read back, and a run whose bit is not the one asked for is refused | `crypto_dit: a timing run says whether this machine's DIT was on`, `crypto_dit: a core with FEAT_DIT is timed with it off, then on`, `crypto_dit: a run asked for DIT on that reads it back off is refused` and `crypto_dit: a run asked for DIT off that reads it back on is refused`; `crypto_dit: --no-dit leaves the pass with it on out` and `crypto_dit: --null leaves the pass with it on out` for the two ways to leave it out. All but the first run AArch64 drivers under `qemu-aarch64 -cpu max`, and skip without an AArch64 libc and qemu-user |
-| A function of the eleven `std/crypto` files that handles a secret runs in a pair, and no path leaves between its two halves | `crypto_dit: every exported function and public method of std/crypto's eleven files that handles a secret runs in a ditEnter/ditLeave pair` and `crypto_dit: no path of a function of std/crypto leaves between its ditEnter and its ditLeave`; `crypto_dit: the reading of a pair refuses a return inside it, a lost leave and work after it` shows the second can fail. A name exempted from the first is in `DIT_PUBLIC`, `DIT_MOVES` or `DIT_PIECES` in `tests/run.js`, and `crypto_dit: no exported function of std/crypto's eleven files reaches a piece of a cipher or field outside a pair` covers the last; `crypto_dit: the search for a bare piece follows a call, a method, a constructor and the work before a pair` shows it can fail |
-| The optimiser neither drops a pair, nor merges two, nor moves the reads of the secret outside one | `crypto_dit: opt -O2 keeps a call of nish_dit_enter before the bytes are read and one of nish_dit_leave after, for each of two calls`, which skips without `opt` and `llvm-link` |
+| A function of the eleven `std/crypto` files that handles a secret runs in a pair, and no path leaves between its two halves | `crypto_dit: no exported function or public method of std/crypto's eleven files works on a secret outside a ditEnter/ditLeave pair` and `crypto_dit: no path of a function of std/crypto leaves between its ditEnter and its ditLeave`; `crypto_dit: the reading of a pair refuses a return inside it, a lost leave and work after it` shows the second can fail. The first follows each function's calls and reports what runs before the enter, or anywhere in a function without one. `crypto_dit: the search for work outside a pair finds a piece, a loop, a bitwise operator, an element, an import and a hash's method` shows it can fail. `crypto_dit: a pair whose enter is moved down to its leave is refused, in every function whose callees do not all have their own` and `crypto_dit: a pair taken out is refused, in every function whose callees do not all have their own` make each edit to every pair in turn; the five HKDF functions in `DIT_OUTER` only call functions that have a pair, and pass both. What the first does not search is named in `tests/run.js`: `DIT_PUBLIC`, `DIT_MOVES` and `DIT_PIECES` for exported names, `DIT_PLAIN` for private ones, `DIT_IMPORTED` for calls out of the eleven files, and `DIT_KNOWN` for two pieces of public work. `+`, `-` and comparisons outside a pair are not reported ([above](#the-bit-around-stdcrypto)) |
+| In a program that calls `timingSafeEqual` twice, `opt -O2` neither drops its pair, nor merges the two, nor moves its reads of the bytes outside one | `crypto_dit: opt -O2 keeps a call of nish_dit_enter before the bytes are read and one of nish_dit_leave after, for each of two calls`, which skips without `opt` and `llvm-link`. It compiles that function's pair and no other: the rest call the same two declarations, and their optimised code is not checked |
 | A pair puts back what it found, off or on, and an inner pair leaves an outer one's bit on; a core without FEAT_DIT is asked for nothing; off AArch64 the answer is 0 | `crypto_dit: a pair turns the bit on and puts back what it found, off or on, and an inner pair leaves an outer one's on`, `crypto_dit: a core without FEAT_DIT is asked for nothing, and the pair answers 0` and `crypto_dit: off AArch64 nish_dit_enter answers 0, nested too`; the first two need an AArch64 libc and qemu-user, and skip without them |
 | A wasm32 build holds no call of the pair | `crypto_dit: a wasm32 build holds no call of the pair, which has nothing to set there` |
 | A core without FEAT_DIT is not asked for it by the harness, where touching the bit is an illegal instruction | `crypto_dit: a core without FEAT_DIT is never asked for it`, on `qemu-aarch64 -cpu cortex-a57`, which skips without an AArch64 libc and qemu-user |

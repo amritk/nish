@@ -1344,13 +1344,6 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   if (toI32(h.length) !== 2 || !aesKeyUsable(key) || toI32(iv.length) === 0 || total < AES_GCM_TAG_SIZE) {
     return null
   }
-  // Under H = 0 GHASH is zero for every input, so the tag E(K, J0) would
-  // authenticate any ciphertext and AAD. Only a key built or edited by hand
-  // has it (for one from `aesKey` the chance is 2^-128), and such a key opens
-  // nothing. H is secret, so this is folded into the mask below, not branched
-  // on; it is read here, where the length test above still proves both words.
-  const hLo: u64 = h[1]
-  const hHi: u64 = h[0]
   // `total` is an array length and at least a tag, so neither this nor the
   // tag's second word at `length + 8` can leave the range of an `i32`.
   const length: i32 = total - AES_GCM_TAG_SIZE
@@ -1358,6 +1351,13 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
     return null
   }
   const entered: boolean = ditEnter()
+  // Under H = 0 GHASH is zero for every input, so the tag E(K, J0) would
+  // authenticate any ciphertext and AAD. Only a key built or edited by hand
+  // has it (for one from `aesKey` the chance is 2^-128), and such a key opens
+  // nothing. H is secret, so this is folded into the mask below, not branched
+  // on; it is read here, where the length test above still proves both words.
+  const hLo: u64 = h[1]
+  const hHi: u64 = h[0]
   const hashKeySet: u64 = ~ctEq(hHi | hLo, toU64(0))
   const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
   const tag: u64[] = new Array<u64>(2)

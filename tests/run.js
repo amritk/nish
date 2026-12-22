@@ -67182,20 +67182,6 @@ if (!only || "crypto_dit toggle".includes(only)) {
   for (const file of DIT_FILES) {
     readInto(functions, file, fs.readFileSync(path.join(root, "std", "crypto", `${file}.ts`), "utf8"))
   }
-  /** Every name a body calls or hands on, a method of the same class under its class's name. */
-  const namesIn = (name, body) => {
-    const found = []
-    const visit = (node) => {
-      if (ts.isIdentifier(node)) {
-        found.push(node.text)
-      } else if (ts.isPropertyAccessExpression(node) && node.expression.kind === ts.SyntaxKind.ThisKeyword) {
-        found.push(`${name.split(".")[0]}.${node.name.text}`)
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(body)
-    return found
-  }
   /**
    * What is wrong with a body's pair, or null. The pair is one `const entered:
    * boolean = ditEnter()` and one `ditLeave(entered)` later in the same block, the
@@ -67223,70 +67209,139 @@ if (!only || "crypto_dit toggle".includes(only)) {
     return /^(?:(?:if \(\w+ === null\) \{\s*return null;?\s*\}\n)?return (?:\w+|secret\(\w+\)))?$/.test(rest) ? null : "work after leave"
   }
   const listed = (name) => DIT_PUBLIC.has(name) || DIT_MOVES.has(name) || DIT_PIECES.has(name)
-  const toggles = (name) => /\bditEnter\(/.test(functions.get(name)?.body.getText() ?? "")
-  /** Whether `name` is inside a pair itself, or hands its work to a function that is. */
-  const covered = (name, seen = new Set()) => {
-    if (toggles(name)) {
-      return true
-    }
-    if (seen.has(name) || !functions.has(name) || listed(name)) {
-      return false
-    }
-    seen.add(name)
-    return namesIn(name, functions.get(name).body).some((callee) => covered(callee, seen))
-  }
+  // Not exported, and given only lengths, labels, counters and arrays to fill: read for that, and not searched.
+  const DIT_PLAIN = new Set(
+    `aesGcmLengthFits aesKeyUsable chacha20CounterFits hkdfAppend hkdfLabelAscii hkdfLabelOrNull hkdfPut
+     hkdfSalt hmacWindowFits`.split(/\s+/)
+  )
+  // From outside the eleven files, and no arithmetic on a secret: a conversion, a scope, an allocation, a wipe.
+  const DIT_IMPORTED = new Set(
+    `toI32 toI64 toU8 toU16 toU32 toU64 charCodeAt arena exposeWith secret wipe Array Sha256 Sha384 Sha512`.split(/\s+/)
+  )
+  // The objects whose methods are the eleven files' own; a method of any other is a hash's, which holds no pair.
+  const DIT_OBJECTS = /^(?:this|key)$/
+  // Public work with no pair round it: P-256 hashes the message it is given, and X25519 writes its base point.
+  const DIT_KNOWN = ["p256SignSha256 > sha256()", "x25519Base > base[0]"]
   const TOGGLE = new Set(["ditEnter", "ditLeave"])
-  const open = [...functions].filter(([name, { open }]) => open && !TOGGLE.has(name)).map(([name]) => name)
-  const uncovered = open.filter((name) => !listed(name) && !covered(name))
-  const stale = [...DIT_PUBLIC, ...DIT_MOVES, ...DIT_PIECES].filter((name) => !open.includes(name) || toggles(name))
-  check(
-    "crypto_dit: every exported function and public method of std/crypto's eleven files that handles a secret runs in a ditEnter/ditLeave pair",
-    uncovered.length === 0 && stale.length === 0 && open.length > 100,
-    `outside a pair and in neither list: ${uncovered.join(" ") || "none"}; listed and not open, or in a pair: ${stale.join(" ") || "none"}; ${open.length} read`
+  const enterOf = (body) =>
+    ts.isBlock(body) ? body.statements.findIndex((statement) => /\bditEnter\(/.test(statement.getText())) : -1
+  const toggles = (name) => enterOf(functions.get(name).body) >= 0
+  const BITS = new Set(
+    `AmpersandToken BarToken CaretToken LessThanLessThanToken GreaterThanGreaterThanToken GreaterThanGreaterThanGreaterThanToken
+     AmpersandEqualsToken BarEqualsToken CaretEqualsToken LessThanLessThanEqualsToken GreaterThanGreaterThanEqualsToken
+     GreaterThanGreaterThanGreaterThanEqualsToken`.split(/\s+/).map((kind) => ts.SyntaxKind[kind])
   )
   /**
-   * The pieces `name` reaches with no pair on the way, each as the path to it. In a
-   * function with a pair that is what it does before the enter. No type is read, so
-   * a name stands for every method so called and for the constructor of a class.
+   * The work `name` may do on a secret with the bit off, each as the path to it: in a
+   * function with a pair that is what it does before the enter, in one without all it
+   * does. A call has to be of a function that has a pair or that a list above names;
+   * one with neither is searched in turn. A loop, a bitwise operator and an element
+   * read are work wherever they stand. No type is read, so a name stands for every
+   * method so called and for the constructor of a class, and `+`, `-` and a
+   * comparison, which every length test uses, are not reported.
    */
-  const bare = (functions, name, seen = new Set()) => {
-    if (seen.has(name) || !functions.has(name)) {
+  const outside = (functions, name, seen = new Set()) => {
+    if (seen.has(name)) {
       return []
     }
     seen.add(name)
-    if (DIT_PIECES.has(name)) {
-      return [name]
-    }
     const { body } = functions.get(name)
-    const enter = ts.isBlock(body) ? body.statements.findIndex((statement) => /\bditEnter\(/.test(statement.getText())) : -1
+    const enter = enterOf(body)
+    const found = []
     const meant = (callee) => [...functions.keys()].filter(
       (key) => key === callee || key === `${callee}.constructor` || key.endsWith(`.${callee}`)
     )
-    return (enter < 0 ? [body] : body.statements.slice(0, enter))
-      .flatMap((node) => namesIn(name, node))
-      .flatMap(meant)
-      .flatMap((callee) => bare(functions, callee, seen).map((rest) => `${name} > ${rest}`))
+    const follow = (callee) => {
+      if (DIT_PIECES.has(callee)) {
+        found.push(callee)
+      } else if (!listed(callee) && !DIT_PLAIN.has(callee) && enterOf(functions.get(callee).body) < 0) {
+        found.push(...outside(functions, callee, seen))
+      }
+    }
+    const visit = (node) => {
+      if (ts.isIdentifier(node)) {
+        meant(node.text).forEach(follow)
+      } else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+        const callee = node.expression.name?.text ?? node.expression.getText()
+        const of = node.expression.expression
+        const ours = meant(callee).length > 0 && (of === undefined || DIT_OBJECTS.test(of.getText()))
+        if (!ours && !DIT_IMPORTED.has(callee)) {
+          found.push(`${node.expression.getText()}()`)
+        }
+      } else if (ts.isIterationStatement(node, false)) {
+        found.push("a loop")
+      } else if (
+        ts.isElementAccessExpression(node) ||
+        (ts.isBinaryExpression(node) && BITS.has(node.operatorToken.kind)) ||
+        (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.TildeToken)
+      ) {
+        found.push(node.getText())
+      }
+      ts.forEachChild(node, visit)
+    }
+    ;(enter < 0 ? [body] : body.statements.slice(0, enter)).forEach(visit)
+    return found.map((rest) => `${name} > ${rest}`)
   }
-  const reached = open.filter((name) => !listed(name)).flatMap((name) => bare(functions, name))
+  const open = [...functions].filter(([name, { open }]) => open && !TOGGLE.has(name)).map(([name]) => name)
+  const uncovered = open.filter((name) => !listed(name)).flatMap((name) => outside(functions, name))
+  const stale = [
+    ...[...DIT_PUBLIC, ...DIT_MOVES, ...DIT_PIECES].filter((name) => !open.includes(name) || toggles(name)),
+    ...[...DIT_PLAIN].filter((name) => !functions.has(name) || toggles(name)),
+  ]
   check(
-    "crypto_dit: no exported function of std/crypto's eleven files reaches a piece of a cipher or field outside a pair",
-    reached.length === 0,
-    reached.join("; ")
+    "crypto_dit: no exported function or public method of std/crypto's eleven files works on a secret outside a ditEnter/ditLeave pair",
+    uncovered.join("\n") === DIT_KNOWN.join("\n") && stale.length === 0 && open.length > 100,
+    `outside a pair: ${uncovered.join("; ") || "none"}; listed and not there, or in a pair: ${stale.join(" ") || "none"}; ${open.length} read`
   )
-  const reaches = (text) => {
+  const works = (text) => {
     const read = new Map()
-    readInto(read, "bare.ts", `const f25519Mul = () => {}\nclass K { constructor() { f25519Mul() }\nmix() { f25519Mul() } }\n${text}`)
-    return bare(read, "f").length > 0
+    readInto(read, "outside.ts", `const f25519Mul = () => {}\nclass K { constructor() { f25519Mul() }\nmix() { f25519Mul() } }\n${text}`)
+    return outside(read, "f").length > 0
   }
+  const ENTER = "const entered: boolean = ditEnter()\n"
   check(
-    "crypto_dit: the search for a bare piece follows a call, a method, a constructor and the work before a pair",
-    reaches("const g = () => { f25519Mul() }\nconst f = () => g()") &&
-      reaches("const f = (k: K) => { k.mix() }") &&
-      reaches("const f = () => { const k = new K() }") &&
-      reaches("const f = () => { f25519Mul()\nconst entered: boolean = ditEnter()\nditLeave(entered) }") &&
-      !reaches("const f = () => { const entered: boolean = ditEnter()\nf25519Mul()\nditLeave(entered) }")
+    "crypto_dit: the search for work outside a pair finds a piece, a loop, a bitwise operator, an element, an import and a hash's method",
+    works("const g = () => { f25519Mul() }\nconst f = () => g()") &&
+      works("const f = () => each(f25519Mul)") &&
+      works("const f = () => { this.mix() }\nconst mix = () => { f25519Mul() }") &&
+      works("const f = () => { const k = new K() }") &&
+      works("const f = () => { while (x) {} }") &&
+      works("const f = () => a ^ b") &&
+      works("const f = () => { a |= b }") &&
+      works("const f = () => a[0]") &&
+      works("const f = () => mixed(a)") &&
+      works("const update = () => {}\nconst f = () => { this.inner.update(a) }") &&
+      works(`const f = () => { f25519Mul()\n${ENTER}ditLeave(entered) }`) &&
+      !works(`const f = () => { ${ENTER}f25519Mul()\nditLeave(entered) }`) &&
+      !works("const f = () => { if (toI32(a.length) !== 32) { return null } }")
   )
-  const pairs = [...functions].filter(([name]) => toggles(name))
+  const pairs = [...functions].filter(([name]) => toggles(name) && !TOGGLE.has(name))
+  // Each only calls functions that have a pair, so its own keeps the bit on between them and guards nothing alone.
+  const DIT_OUTER = `hkdfExtractSha256Secret hkdfExtractSha384Secret hkdfExpandSha256Secret hkdfExpandSha384Secret
+    hkdfExpandLabelHeldInto`.split(/\s+/)
+  /** The functions for which `outside` still finds nothing once `edit` has rewritten their statements. */
+  const unnoticed = (edit) => pairs.filter(([name, declared]) => {
+    const texts = declared.body.statements.map((statement) => statement.getText())
+    const leave = texts.findIndex((line) => line.startsWith("ditLeave("))
+    const edited = `const f = () => {\n${edit(texts, enterOf(declared.body), leave).join("\n")}\n}`
+    const read = new Map()
+    readInto(read, "edited.ts", edited)
+    return outside(new Map(functions).set(name, { ...declared, body: read.get("f").body }), name).length === 0
+  }).map(([name]) => name)
+  const late = unnoticed((texts, enter, leave) => [
+    ...texts.slice(0, enter), ...texts.slice(enter + 1, leave), texts[enter], ...texts.slice(leave),
+  ])
+  const lost = unnoticed((texts, enter, leave) => texts.filter((_, at) => at !== enter && at !== leave))
+  check(
+    "crypto_dit: a pair whose enter is moved down to its leave is refused, in every function whose callees do not all have their own",
+    late.join() === DIT_OUTER.join(),
+    `not noticed: ${late.join(" ")}`
+  )
+  check(
+    "crypto_dit: a pair taken out is refused, in every function whose callees do not all have their own",
+    lost.join() === DIT_OUTER.join() && pairs.length > 50,
+    `not noticed: ${lost.join(" ")}`
+  )
   const broken = pairs.flatMap(([name, { body }]) => {
     const problem = pairProblem(body)
     return problem === null ? [] : [`${name}: ${problem}`]
@@ -67300,7 +67355,6 @@ if (!only || "crypto_dit toggle".includes(only)) {
     const source = ts.createSourceFile("pair.ts", `const f = () => {${text}}`, ts.ScriptTarget.Latest, true)
     return pairProblem(source.statements[0].declarationList.declarations[0].initializer.body)
   }
-  const ENTER = "const entered: boolean = ditEnter()\n"
   check(
     "crypto_dit: the reading of a pair refuses a return inside it, a lost leave and work after it",
     pairOf(`${ENTER}const a = f()\nditLeave(entered)\nreturn a`) === null &&

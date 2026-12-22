@@ -108,8 +108,8 @@ but the check everywhere else. x86-64's counterpart, Intel's DOIT, is a
 setting only the kernel can change. It says nothing about power or clock
 frequency.
 
-`std/crypto`'s AEADs, MACs, KDFs, key agreement and signing do this themselves.
-Its hashes and the single pieces of a cipher or field leave it to their caller.
+`std/crypto`'s AEADs, HMAC, HKDF, key agreement and signing do this themselves. Its
+hashes, `bcrypt`, `scram` and the pieces of a cipher or field leave it to their caller.
 
 ```ts
 const ditEnter: () => boolean

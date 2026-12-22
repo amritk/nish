@@ -42,8 +42,8 @@
  * setting only the kernel can change. It says nothing about power or clock
  * frequency.
  *
- * `std/crypto`'s AEADs, MACs, KDFs, key agreement and signing do this themselves.
- * Its hashes and the single pieces of a cipher or field leave it to their caller.
+ * `std/crypto`'s AEADs, HMAC, HKDF, key agreement and signing do this themselves. Its
+ * hashes, `bcrypt`, `scram` and the pieces of a cipher or field leave it to their caller.
  *
  * @returns `true` when this call turned it on; `false` when it was on already,
  *   or this machine has none.

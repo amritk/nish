@@ -1878,12 +1878,12 @@ function aesGcmOpen(key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[] | null
   local +0:9 total: i32 (const)
   local +1:9 h: u64[] (const)
   callee +2:33 aesKeyUsable -> @nish.aesKeyUsable
-  local +10:9 hLo: u64 (const)
-  local +11:9 hHi: u64 (const)
-  local +14:9 length: i32 (const)
-  callee +15:8 aesGcmLengthFits -> @nish.aesGcmLengthFits
-  local +18:9 entered: boolean (const)
-  callee +18:28 ditEnter -> @nish.ditEnter
+  local +7:9 length: i32 (const)
+  callee +8:8 aesGcmLengthFits -> @nish.aesGcmLengthFits
+  local +11:9 entered: boolean (const)
+  callee +11:28 ditEnter -> @nish.ditEnter
+  local +17:9 hLo: u64 (const)
+  local +18:9 hHi: u64 (const)
   local +19:9 hashKeySet: u64 (const)
   local +20:9 j0: u8[] (const)
   callee +20:20 aesGcmJ0 -> @nish.aesGcmJ0
