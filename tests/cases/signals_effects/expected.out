@@ -1,0 +1,17 @@
+PASS  an inner effect runs alone
+PASS  the outer one runs first and replaces the inner
+PASS  which disposed the old inner effect
+PASS  a write an effect’s own child makes does not run it again
+PASS  and the next change does
+PASS  an effect that made a reader of what it writes does not run again
+PASS  and runs once for the next change
+PASS  nor does one made inside a batch
+PASS  a write of its own is forgotten when an inner effect runs
+PASS  and a write from outside is not
+PASS  an effect reads two computeds and writes below them
+PASS  and the next change below still reaches it
+PASS  a nested effect may dispose the one it interrupts
+PASS  and what that makes next still goes with its owner
+PASS  an effect run by a write may dispose the one it interrupts
+PASS  and what that makes next still goes with its owner
+signals_effects: 16 passed, 0 failed, 0 skipped

@@ -66731,4 +66731,71 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- WP92 S2: std/signals ---
+// Each `tests/cases/signals_*/` is one program, a directory because it imports
+// `nish/signals` and `nish/testing`, and the cases runner writes one module.
+// `args` in the directory is extra flags, as under tests/link. The entry's IR is
+// pinned as `expected.ll`; every module it brings in is given to llvm-as.
+if (!only || "signals".includes(only) || only.startsWith("signals_")) {
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => name.startsWith("signals_") && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  check("signals: there is a program to run", programs.length > 0, `none under ${casesDir} matches ${only}`)
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const argsFile = path.join(at, "args")
+    const flags = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/) : []
+    const out = path.join(buildDir, "signals", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const exe = path.join(out, "run")
+    const built = spawnNish([path.join(at, "main.ts"), "-o", `${out}/ll/`, "--link", exe, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    check(`${name}: compiles and links`, built.status === 0, shown(built))
+    if (built.status !== 0) {
+      continue
+    }
+    if (HAS_LLVM_AS) {
+      const refused = fs
+        .readdirSync(path.join(out, "ll"))
+        .filter((file) => file.endsWith(".ll"))
+        .map((file) => ({
+          file,
+          run: spawnSync("llvm-as", [path.join(out, "ll", file), "-o", "/dev/null"], {
+            encoding: "utf8",
+            timeout: 60000,
+          }),
+        }))
+        .filter(({ run }) => run.status !== 0)
+      check(
+        `${name}: llvm-as accepts every module`,
+        refused.length === 0,
+        refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
+      )
+    } else {
+      skip(`${name}: llvm-as is not installed`)
+    }
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "ll", "main.ll"), "utf8")))
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "ll", "main.ll")}`
+    )
+    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && ran.stdout === fs.readFileSync(path.join(at, "expected.out"), "utf8"),
+      shown(ran)
+    )
+  }
+}
+
 summarise()
