@@ -3,9 +3,12 @@
 A rule a tool can check is checked by a tool, not by a reviewer. This file says
 which rules those are and where each is enforced.
 
-`npm run lint` runs the file-name check, the install-script check, the RFC-spec check, the
-cast-wrap check and `biome check .`, with the formatter on. `npm run lint:dead` runs knip. CI's `lint` job runs both, plus
-shellcheck, and every rule is an `error`: a finding fails the pull request.
+`npm run lint` runs the file-name check, the install-script check, the RFC-spec
+check, the cast-wrap check, the old-idioms check and `biome check .`, with the
+formatter on. `npm run lint:dead` runs knip. CI's `lint` job runs both, plus
+`npm run check`, shellcheck, the documentation link check and more: the `lint` job in
+`.github/workflows/ci.yml` is the full list. Every rule is an `error`: a
+finding fails the pull request.
 `npm run lint:fix` applies every safe fix and formats, and
 `npm run format` only formats.
 
@@ -13,13 +16,14 @@ shellcheck, and every rule is an `error`: a finding fails the pull request.
 
 | Tool | Reads | Config |
 | --- | --- | --- |
-| Biome (lint and format) | `src/`, `std/`, `bin/`, `tests/**/*.js`, `tests/self/**/*.ts`, `examples/`, `docs/cookbook/`, `docs/*.mjs`, `bench/`, `web/`, `scripts/`, `.claude/hooks/` | `biome.json` |
+| Biome (lint and format) | `src/`, `std/`, `bin/`, `tests/**/*.js`, `tests/self/**/*.ts`, `examples/`, `docs/cookbook/`, `docs/*.mjs`, `docs/site/*.js`, `bench/`, `web/`, `playground/`, `scripts/`, `.claude/hooks/` | `biome.json` (`files.includes` is the exact list) |
 | `scripts/check-filenames.mjs` | every path `git ls-files` prints | the constants at its top |
 | `scripts/check-install-scripts.mjs` | `package-lock.json`: no dependency has an install script (SC-30, `docs/security/supply-chain.md`) | none |
 | `scripts/rfc-specs.mjs` | `std/**/*.ts`, `contracts/*.json`, `specs/*.md`, `test/spec/*.ts`: every RFC a module cites is covered by a vector spec of that module, or listed | `scripts/rfc-unspecified.txt`; its pre-rule lines are pinned by `PRE_RULE_SHA256` and only shrink |
 | `scripts/wrap-casts.mjs` | the git-tracked `.ts` files of `std/`, `src/` and `examples/`: no `toI32(toU32(a) + toU32(b))` (or `toI64`/`toU64`) wrap (CLAUDE.md, "A wrap is spelled, never cast") | none: any cast wrap fails |
-| tsc (`npm run check`) | `src/`, `std/`, `tests/nish/` | `tsconfig.json` |
-| knip (`npm run lint:dead`) | the same files as Biome, from the entry points in its config | `knip.json` |
+| `scripts/old-idioms.mjs` | the `.ts` files of `src/`, `std/`, `examples/` and `bench/`: the old spellings a newer construct replaces (`??`, `for...of`, a numeric `enum`, destructuring), counted per rule and file | `scripts/old-idioms.txt`, a baseline `--update` only lowers |
+| tsc (`npm run check`) | `src/`, `std/` (less `*.wasm32.ts`), `tests/nish/`, `runtime/nish.d.ts` | `tsconfig.json` |
+| knip (`npm run lint:dead`) | every `.ts`, `.js` and `.mjs` file its `ignore` list does not name, from the entry points in its config | `knip.json` |
 | shellcheck (`-S warning`) | `scripts/*.sh`, `docs/cookbook/regen.sh`, `install.sh`, `.github/*.sh`, `.claude/hooks/*.sh` | the CI step |
 
 An agent's edits are formatted as they are made: the `PostToolUse` hook in
@@ -34,17 +38,21 @@ goldens cite.
 
 ## Naming
 
-- **Files and directories are kebab-case**: `emit-arrays.ts`, `runtime-os.c`,
+- **Files and directories are kebab-case**: `ast-text.ts`, `runtime-os.c`,
   `lexer-oracle.js`. Every part between dots counts, so `no-attribution.test.mjs`
   and `nish.d.ts` pass. Biome's `useFilenamingConvention` checks the files Biome
   reads, and `scripts/check-filenames.mjs` checks everything else: C, shell,
-  Markdown, and directories. Only four kinds of name are exempt. An ALL-CAPS
-  document (`README.md`, `LICENSE`, `CHANGELOG.md`, `docs/LANGUAGE.md`) keeps
-  its capitals, the fixture trees above keep their names, kramdown-rfc's
-  reference cache keeps the names it looks up (`.refcache/reference.RFC.4648.xml`),
-  and a directory keeps the name a tool looks for: `node_modules` for package resolution, `.github/ISSUE_TEMPLATE`
-  for GitHub's issue forms, and a file keeps the name a host looks for:
-  `_headers` for Cloudflare's static-asset response headers.
+  Markdown, and directories. Only these names are exempt, and the script's
+  header gives the reason for each:
+  - an ALL-CAPS document (`README.md`, `LICENSE`, `CHANGELOG.md`,
+    `docs/LANGUAGE.md`);
+  - the fixture trees above, and the checked goldens under
+    `tests/self/goldens/checked/`, whose paths mirror the modules they dump;
+  - kramdown-rfc's reference cache (`.refcache/reference.RFC.4648.xml`);
+  - a directory whose name a tool looks for: `node_modules` for package
+    resolution, `.github/ISSUE_TEMPLATE` for GitHub's issue forms;
+  - a file whose name a host looks for: `_headers` for Cloudflare's
+    static-asset response headers.
 - **Values are camelCase and types are PascalCase.** Biome's `useNamingConvention`
   enforces it with these allowances. Each one is there because a strict rule
   flagged real code that nobody would want renamed:
@@ -56,6 +64,8 @@ goldens cite.
   - `web/wasi.mjs` and `.claude/hooks/` also allow snake_case keys, because
     the keys are someone else's ABI: WASI's import names (`fd_write`,
     `args_get`) and Claude Code's hook payload (`tool_name`, `tool_input`).
+  - `std/gpu/sys.ts` has the rule and the formatter off: `nish c-import` generates it,
+    with the C header's names.
   A `nish_*` runtime symbol is only a string in the JavaScript, so it never
   reaches the rule.
 
@@ -69,14 +79,17 @@ Biome's `recommended` preset is on in full. On top of it:
 enums, so it is off for the Nish programs listed under "Off for Nish programs"
 below.
 `useOptionalChain` and `useExponentiationOperator` are off because they push
-code towards `?.` and `**`, which Nish refuses.
+code towards `?.`, which Nish takes only in a chain that ends in `??`, and
+`**`, which it refuses.
 
 **House style**:
 
 - `useArrowFunction`, `useShorthandFunctionType`, `useConsistentArrowReturn`.
 - The `no-function-declaration` plugin: an arrow bound to a `const`, never a
-  `function` declaration. It covers every file Biome reads except
-  `docs/cookbook/fn-add-function.ts`, which exists to show that spelling.
+  `function` declaration. Its override in `biome.json` lists the files
+  it covers and leaves out the ones that need that spelling:
+  `docs/cookbook/fn-add-function.ts`, which exists to show it, and host modules
+  such as `docs/cookbook/host/scale.ts`.
 - `useBlockStatements`: always put braces on `if`/`else`/loop bodies. A
   one-line body that grows a second statement then cannot silently fall out
   of the branch.
@@ -108,7 +121,6 @@ code towards `?.` and `**`, which Nish refuses.
 - `useGuardForIn`.
 - `noRestrictedImports`, for `src/` and `std/`: both ship, so neither may
   import from `tests/`, `scripts/`, `bench/` or `examples/`.
-
 - `noForEach`, `noUselessUndefinedInitialization`, `useCollapsedElseIf`,
   `useSingleVarDeclarator`, `useThrowNewError`, `useThrowOnlyError`,
   `noDefaultExport` (named exports only), `noCommonJs` (ESM only),
@@ -125,8 +137,7 @@ builtin natively and a stub under Node, is spelled with a leading `_`.
 **Dead code** (knip, `knip.json`): no unused file, dependency or export. An
 export no other module imports matters in `src/`: the compiler keeps an
 exported function external, and an internal one can be inlined or dropped.
-Unexporting the 139 of those this found shrank the compiler by 880 bytes, and
-the self-compile time did not move measurably. A name kept for a reader rather
+A name kept for a reader rather
 than an importer, such as `RULE_COUNT`, which `scripts/gen-diagnostic-codes.mjs`
 checks, carries `@public` in its doc comment.
 
@@ -136,9 +147,8 @@ that the compiler refuses or compiles worse:
 
 - `useShorthandAssign`: `+=` never concatenates in Nish
   (`reject_cf_compound_string`), and it needs both sides to have exactly the
-  same numeric type. The Nish sources hold about 600 `x = x + ...`
-  assignments, and the autofix would break the string ones.
-- `useForOf`: an index loop can be the shape the bounds prover needs.
+  same numeric type. The Nish sources are full of
+  `x = x + ...` assignments, and the autofix would break the string ones.
 - `useNumberNamespace`: `parseInt` is the language's builtin.
 - `useParseIntRadix`: the builtin `parseInt` is base 10 only and takes one
   argument, so the radix the rule asks for is a compile error.
@@ -147,7 +157,8 @@ that the compiler refuses or compiles worse:
 
 ### Considered and left off
 
-These were measured over the tree. Each one flags a shape this repository
+These were measured over the tree when each was considered, so the counts are
+that day's and not today's. Each one flags a shape this repository
 depends on, so it would stay noise however long the cleanup ran:
 
 | Rule | Hits | Why not |
@@ -160,8 +171,8 @@ depends on, so it would stay noise however long the cleanup ran:
 | `noImportCycles` | 108 | The checker and emitter families recurse into each other by design. |
 | `noNegationElse`, `useSimplifiedLogicExpression` | 111 | Taste. They reorder branches and De Morgan guard conditions, which makes a guard harder to read, not easier. |
 | `noSubstr`, `useAtIndex` | 78 | They suggest methods that are not in the language's string and array surface. |
-| `useForOf` | 7 | Six of the seven hits were argument parsers that consume a flag's value with `argv[++i]`, which a `for...of` cannot do. The seventh was rewritten. |
-| `organizeImports` (assist) | 61 files | The reorder changes the order declarations reach the IR in: 36 of `src/`'s 69 modules came out different. The compiler's own IR stays byte-identical under a style change, so imports keep the order they are written in. |
+| `useForOf` | 7 | Six of the seven hits were argument parsers that consume a flag's value with `argv[++i]`, which a `for...of` cannot do. The seventh was rewritten. In a Nish program an index loop can also be the shape the bounds prover needs. |
+| `organizeImports` (assist) | 61 files | The reorder changes the order declarations reach the IR in: 36 of the 69 modules `src/` then had came out different. The compiler's own IR stays byte-identical under a style change, so imports keep the order they are written in. |
 | `noInferrableTypes` | 8 | In Nish, `const n: i32 = 0` is not redundant. The annotation picks the width. |
 | tsc `noUncheckedIndexedAccess` | 2,574 | An out-of-range index in Nish panics instead of answering `undefined`, so `T` is the honest element type. |
 
