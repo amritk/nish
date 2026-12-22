@@ -1,9 +1,9 @@
 // std/signals: how deep a chain of computeds goes. Its `Store` states 10,000,
-// and this is the check of that figure. A write to a signal that all of them
-// read may take as much stack again, which `Store` says too. In the common
-// shape it does not: each computed reads the one before it first, and one effect
-// reads the far end. That chain is five times as deep, and once ran out of an
-// 8 MiB stack.
+// and this is the check of that figure. A later write may take as much stack
+// again, which `Store` says too. In the one graph written here it does not: each
+// computed reads the one before it first, then a signal they all read, and one
+// effect reads the far end. That chain is five times as deep, and once ran out
+// of an 8 MiB stack.
 import { Ref, Rt, Signal, signal, Store } from 'nish/signals'
 import { Suite } from 'nish/testing'
 

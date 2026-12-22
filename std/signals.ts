@@ -1881,11 +1881,8 @@ class Cells<C, T> {
  * each through the code of the one that reads it, so its depth is bounded by the
  * native stack: a chain of 10,000 is tested, and needs a stack of 2 MiB, or 4
  * under `nish run`. So does the first read after the chain lost its last reader.
- * A write to a signal only the first of them reads takes the same stack at any
- * depth. Where many of them read one signal, a write to it may run them one
- * inside the other again: it depends on what each reads first, on what else
- * reads the signal or the chain, and on whether a batch reads the signal after
- * writing it. Plan the stack for that write as for the first read.
+ * A later write, or the read after it, may run them one inside the other again,
+ * whichever signal is written: allow for the stack of a first read every time.
  */
 export class Store<C> {
   private readonly rt: Rt

@@ -349,12 +349,9 @@ never reaches the new one.
   one inside the other the first time, and again the first time after the last
   thing that read the chain is disposed. A chain of 10,000 is tested, and needs a
   native stack of 2 MiB, or 4 under `nish run`; Linux gives a program 8 MiB
-  unless you change it. Once a chain is worked out, a write to a signal that only
-  its first computed reads needs no more stack than in a short one. If many of
-  them read the same signal, a write to it may work the chain out one inside the
-  other again. That depends on what each reads first, on what else reads the
-  signal or the chain, and on whether a batch reads the signal after writing it,
-  so allow such a write the stack of a first read.
+  unless you change it. A later write, or the read after it, may work the chain
+  out one inside the other again, whichever signal is written, so allow for the
+  stack of a first read every time.
 - **One thread.** A graph and its handles belong to the thread that made them.
 - **The licence travels with your program.** The graph is ported from
   [alien-signals](https://github.com/stackblitz/alien-signals), under the MIT
