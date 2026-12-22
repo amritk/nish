@@ -1,5 +1,5 @@
 ---
-title: "Spec 0002: nish/net/multipart — reading multipart/form-data bodies"
+title: "Spec 0002: nish/net/multipart — reading and writing multipart/form-data bodies"
 abbrev: nish/net/multipart
 docname: draft-multipart-form-data-00
 category: info
@@ -16,11 +16,13 @@ normative:
 --- abstract
 
 Status: proposed. Module: std/net/multipart.ts (nish/net/multipart). A reader
-of the multipart/form-data bodies an HTML form sends (RFC 7578), framed as
-RFC 2046 Section 5.1.1 frames every multipart body. This spec holds the
-reader to the binding sentences of those sections that a receiver can be held
-to, and to the refusals nish adds, through three functions that read a whole
-body: multipartPartCount, multipartFieldData and multipartFieldFilename.
+and a writer of the multipart/form-data bodies an HTML form sends (RFC 7578),
+framed as RFC 2046 Section 5.1.1 frames every multipart body. This spec holds
+the reader to the binding sentences of those sections that a receiver can be
+held to, and to the refusals nish adds, through three functions that read a
+whole body: multipartPartCount, multipartFieldData and multipartFieldFilename.
+It holds the writer to the sentences that bind a sender, through two:
+multipartFileBody and multipartContentType.
 
 --- middle
 
@@ -32,13 +34,16 @@ A server that takes a file upload reads a multipart/form-data body. RFC 7578
 defines its parts and RFC 2046 its framing. Most of their binding sentences
 bind the sender: what a boundary may not appear in, which parameters a part
 carries, how several files are sent. This spec quotes the ones a receiver can
-be held to, and states the rest of what the reader does in its own words.
+be held to in the reader's sections and the ones that bind a sender in
+{{writing}}, and states the rest of what the module does in its own words.
 
 The module reads each part with MultipartReader, a class, and the functions
 below read a whole body with it and its default MultipartLimits, so every
 requirement here holds of the class as each function reaches it.
 
 Out of scope: MultipartReader, a class that vector does not call; the three functions of this spec read every part through it.
+
+Out of scope: MultipartWriter, a class that vector does not call; multipartFileBody writes a form of one file through it, and tests/link/net_multipart checks forms of several parts, text fields and the code of each refusal.
 
 Out of scope: MultipartLimits, a class of three limits; this spec reads with its defaults, 64 parts, 16 header lines and 8192 octets of them.
 
@@ -55,11 +60,15 @@ which it reads as one part with a multipart/mixed Content-Type.
 export const multipartPartCount = (body: u8[], boundary: string): i32
 export const multipartFieldData = (body: u8[], boundary: string, name: string): u8[] | null
 export const multipartFieldFilename = (body: u8[], boundary: string, name: string): string | null
+export const multipartFileBody = (boundary: string, name: string, filename: string, contentType: string, data: u8[]): u8[] | null
+export const multipartContentType = (boundary: string): string
 ~~~
 
-Each function reads all of `body` as the message body, and `boundary` is the
+Each of the first three functions reads all of `body` as the message body, and `boundary` is the
 `boundary` parameter of its Content-Type, quotes removed. A body in this spec
-is written as the ASCII text of its octets.
+is written as the ASCII text of its octets. multipartFileBody writes the body
+of a form that holds one file, and multipartContentType the Content-Type that
+body is sent with.
 
 # Framing
 
@@ -178,6 +187,72 @@ parameter.
 
 multipartPartCount MUST return -6 for a body of more than 64 parts.
 {: #R-PARTS}
+
+# Writing {#writing}
+
+## Body
+
+> Each part MUST contain a Content-Disposition header field [RFC2183]
+> where the disposition type is "form-data".
+> {{Section 4.2 of RFC7578}}
+{: #R-WRITE-DISPOSITION gi="blockquote"}
+
+multipartFileBody MUST return these octets and no others, every line ending a
+CRLF: two hyphens and the boundary; a Content-Disposition header line whose
+type is form-data and whose parameters are `name` and `filename`, both quoted;
+a Content-Type header line; an empty line; `data`, octet for octet, and a
+CRLF; and two hyphens, the boundary, two hyphens and a CRLF.
+{: #R-WRITE}
+
+RFC 7578 Section 4.8 bars other header fields, so a part MUST NOT be written
+with any but those two.
+{: #R-WRITE-OTHER}
+
+A `contentType` of no characters MUST be written as
+`application/octet-stream`, and any other that is not refused as it is given.
+{: #R-WRITE-TYPE}
+
+## Escapes
+
+In `name` and `filename`, multipartFileBody MUST write a double quote as
+`%22`, a CR as `%0D` and an LF as `%0A`, as browsers do, and every other octet
+as it is, a percent sign included.
+{: #R-WRITE-ESCAPE}
+
+> NOTE: The encoding method described in [RFC5987], which would add a
+> "filename*" parameter to the Content-Disposition header field, MUST NOT be
+> used.
+> {{Section 4.2 of RFC7578}}
+{: #R-WRITE-STAR gi="blockquote"}
+
+## What is refused
+
+multipartFileBody MUST return null for a `contentType` that holds a CR or an
+LF, which would start a header line of its own.
+{: #R-WRITE-TYPE-REFUSED}
+
+> As noted in Section 5.1 of [RFC2046], the boundary delimiter MUST NOT
+> appear inside any of the encapsulated parts, and it is often necessary to
+> enclose the "boundary" parameter values in quotes in the Content-Type
+> header field.
+> {{Section 4.1 of RFC7578}}
+{: #R-COLLISION gi="blockquote"}
+
+multipartFileBody MUST return null when `data` holds two hyphens and the
+boundary anywhere, after a CRLF or not.
+{: #R-COLLISION-ANYWHERE}
+
+multipartFileBody MUST return null, and multipartContentType the empty string,
+for a boundary that multipartPartCount refuses as {{refusals}} states.
+{: #R-WRITE-BOUNDARY}
+
+## Content-Type
+
+For any other boundary, multipartContentType MUST return
+`multipart/form-data; boundary=` and the boundary, in double quotes when it
+holds a space or one of `(),/:=?`, the bchars a bare parameter value cannot
+hold, and without them when it holds none.
+{: #R-CONTENT-TYPE}
 
 # Laws
 
@@ -323,9 +398,74 @@ forall (v: u8[] /* 0..8 */) => {
 }
 ~~~
 
+~~~ ts-property
+// P-WRITE covers R-WRITE, R-WRITE-DISPOSITION, R-WRITE-OTHER, R-WRITE-STAR — a body is its delimiter, two header lines, the data and the close delimiter, and nothing else
+// samples: 96
+forall (n: string /* 0..16 alpha digit */, f: string /* 0..16 alpha digit */, v: u8[] /* 0..64 */) => {
+  const b = multipartFileBody("Xq7Bound9z", n, f, "text/plain", v);
+  return b !== null && unwrap(b) === concat(utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"" + n + "\"; filename=\"" + f + "\"\r\nContent-Type: text/plain\r\n\r\n"), concat(v, "\r\n--Xq7Bound9z--\r\n"));
+}
+~~~
+
+~~~ ts-property
+// P-WRITE-READ covers R-WRITE, R-DATA, R-COUNT — what is written is read back, under any boundary of 1 to 70 letters and digits
+// samples: 96
+forall (b: string /* 1..70 alpha digit */, v: u8[] /* 0..1 */) => {
+  const w = multipartFileBody(b, "f", "x.txt", "", v);
+  return w !== null && multipartPartCount(unwrap(w), b) === 1 && multipartFieldData(unwrap(w), b, "f") !== null && unwrap(multipartFieldData(unwrap(w), b, "f")) === v;
+}
+~~~
+
+~~~ ts-property
+// P-WRITE-TYPE covers R-WRITE-TYPE — no content type is application/octet-stream, and any other is written as given
+// samples: 64
+forall (t: string /* 1..32 "az09/+-.;= " */) => {
+  const none = multipartFileBody("Xq7Bound9z", "f", "x", "", utf8("hi"));
+  const some = multipartFileBody("Xq7Bound9z", "f", "x", t, utf8("hi"));
+  return none !== null && some !== null && unwrap(none) === utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"f\"; filename=\"x\"\r\nContent-Type: application/octet-stream\r\n\r\nhi\r\n--Xq7Bound9z--\r\n") && unwrap(some) === utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"f\"; filename=\"x\"\r\nContent-Type: " + t + "\r\n\r\nhi\r\n--Xq7Bound9z--\r\n");
+}
+~~~
+
+~~~ ts-property
+// P-WRITE-ESCAPE covers R-WRITE-ESCAPE — a quote, a CR and an LF are escaped in a name and a filename, and nothing around them is
+// samples: 96
+forall (a: string /* 0..8 "aZ09%;=\\ " */, z: string /* 0..8 "aZ09%;=\\ " */) => {
+  const b = multipartFileBody("Xq7Bound9z", a + "\"" + z + "\r\n" + a, z + "\r\n" + a + "\"" + z, "text/plain", utf8("hi"));
+  return b !== null && unwrap(b) === utf8("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"" + a + "%22" + z + "%0D%0A" + a + "\"; filename=\"" + z + "%0D%0A" + a + "%22" + z + "\"\r\nContent-Type: text/plain\r\n\r\nhi\r\n--Xq7Bound9z--\r\n");
+}
+~~~
+
+~~~ ts-property
+// P-WRITE-TYPE-REFUSED covers R-WRITE-TYPE-REFUSED — a content type with a CR or an LF anywhere is null
+// samples: 64
+forall (a: string /* 0..16 alpha */, z: string /* 0..16 alpha */) => multipartFileBody("Xq7Bound9z", "f", "x", a + "\r" + z, utf8("hi")) === null && multipartFileBody("Xq7Bound9z", "f", "x", a + "\n" + z, utf8("hi")) === null
+~~~
+
+~~~ ts-property
+// P-COLLISION covers R-COLLISION, R-COLLISION-ANYWHERE — data that holds the delimiter is null wherever it stands, and data without its last octet or its first dash is sent
+// samples: 96
+forall (v: u8[] /* 0..32 */, w: u8[] /* 0..32 */) => multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, concat("--Xq7Bound9z", w))) === null && multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, concat("\r\n--Xq7Bound9z", w))) === null && multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, "--Xq7Bound9")) !== null && multipartFileBody("Xq7Bound9z", "f", "x", "", concat(v, "x-Xq7Bound9z")) !== null
+~~~
+
+~~~ ts-property
+// P-WRITE-BOUNDARY covers R-WRITE-BOUNDARY — an empty boundary, one past 70 octets, one with a semicolon at either end and one ending in a space are refused
+// samples: 64
+forall (b: string /* 1..90 alpha digit */) => {
+  const sent = multipartFileBody(b, "f", "x", "", utf8("")) !== null;
+  return implies(b.length <= 70, sent) && implies(b.length > 70, !sent && multipartContentType(b) === "") && multipartFileBody("", "f", "x", "", utf8("")) === null && multipartContentType("") === "" && multipartFileBody(b + ";", "f", "x", "", utf8("")) === null && multipartContentType(b + ";") === "" && multipartFileBody(b + " ", "f", "x", "", utf8("")) === null && multipartContentType(b + " ") === "" && multipartFileBody(";" + b, "f", "x", "", utf8("")) === null && multipartContentType(";" + b) === "";
+}
+~~~
+
+~~~ ts-property
+// P-CONTENT-TYPE covers R-CONTENT-TYPE — a boundary of token characters stands bare, and one with any other bchar is quoted
+// samples: 96
+forall (a: string /* 1..30 "aZ09'+_-." */, z: string /* 1..30 "aZ09'+_-." */) => multipartContentType(a) === "multipart/form-data; boundary=" + a && multipartContentType(a + " " + z) === "multipart/form-data; boundary=\"" + a + " " + z + "\"" && multipartContentType(a + "(" + z) === "multipart/form-data; boundary=\"" + a + "(" + z + "\"" && multipartContentType(a + ")") === "multipart/form-data; boundary=\"" + a + ")\"" && multipartContentType("," + z) === "multipart/form-data; boundary=\"," + z + "\"" && multipartContentType(a + "/" + z) === "multipart/form-data; boundary=\"" + a + "/" + z + "\"" && multipartContentType(a + ":" + z) === "multipart/form-data; boundary=\"" + a + ":" + z + "\"" && multipartContentType(a + "=" + z) === "multipart/form-data; boundary=\"" + a + "=" + z + "\"" && multipartContentType(a + "?" + z) === "multipart/form-data; boundary=\"" + a + "?" + z + "\""
+~~~
+
 # Test Vectors
 
-Each row's body is checked against the multipart reader of Python's email package.
+Each row that reads a body is checked against the multipart reader of Python's
+email package, and each row that writes one against what that package writes.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
@@ -334,6 +474,9 @@ Each row's body is checked against the multipart reader of Python's email packag
 | D1 | `multipartFieldData([2d 2d 62 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 61 22 0d 0a 0d 0a 68 69 0d 0a 2d 2d 62 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 66 22 3b 20 66 69 6c 65 6e 61 6d 65 3d 22 78 2e 74 78 74 22 0d 0a 43 6f 6e 74 65 6e 74 2d 54 79 70 65 3a 20 74 65 78 74 2f 70 6c 61 69 6e 0d 0a 0d 0a 78 78 0d 0a 2d 2d 62 2d 2d], "b", "f")` | `[78 78]` | R-DATA | `python3 -c 'import email;m=email.message_from_bytes(b"Content-Type: multipart/form-data; boundary=b\r\n\r\n"+bytes.fromhex("2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a68690d0a2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266223b2066696c656e616d653d22782e747874220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a78780d0a2d2d622d2d"));print(m.get_payload()[1].get_payload(decode=True).hex())'` | the second part's data |
 | D2 | `multipartFieldData([2d 2d 62 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 61 22 0d 0a 0d 0a 68 69 0d 0a 0d 0a 2d 2d 62 2d 2d], "b", "a")` | `[68 69 0d 0a]` | R-DATA, R-LINE-START | `python3 -c 'import email;m=email.message_from_bytes(b"Content-Type: multipart/form-data; boundary=b\r\n\r\n"+bytes.fromhex("2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a68690d0a0d0a2d2d622d2d"));print(m.get_payload()[0].get_payload(decode=True).hex())'` | the CRLF before a delimiter is the delimiter's, the one before it the data's |
 | D3 | `multipartFieldData([2d 2d 62 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 61 22 0d 0a 0d 0a 78 0d 0a 2d 2d 62 63 0d 0a 2d 2d 62 2d 2d], "b", "a")` | `[78 0d 0a 2d 2d 62 63]` | R-NEAR | `python3 -c 'import email;m=email.message_from_bytes(b"Content-Type: multipart/form-data; boundary=b\r\n\r\n"+bytes.fromhex("2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a780d0a2d2d62630d0a2d2d622d2d"));print(m.get_payload()[0].get_payload(decode=True).hex())'` | a longer boundary after a CRLF and two hyphens is data |
+| W1 | `multipartFileBody("b", "f", "x.txt", "text/plain", [68 69])` | `[2d 2d 62 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 66 22 3b 20 66 69 6c 65 6e 61 6d 65 3d 22 78 2e 74 78 74 22 0d 0a 43 6f 6e 74 65 6e 74 2d 54 79 70 65 3a 20 74 65 78 74 2f 70 6c 61 69 6e 0d 0a 0d 0a 68 69 0d 0a 2d 2d 62 2d 2d 0d 0a]` | R-WRITE, R-WRITE-DISPOSITION | `python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep="\r\n");m=E.Message(p);m["Content-Type"]="multipart/form-data";m.set_param("boundary","b");q=E.Message(p);q.add_header("Content-Disposition","form-data",name="f",filename="x.txt");q.add_header("Content-Type","text/plain");q.set_payload("hi");m.attach(q);print(m.as_bytes().split(b"\r\n\r\n",1)[1].hex())'` | a form of one text file |
+| W2 | `multipartFileBody("a b:c=d", "up", "a b.txt", "application/octet-stream", [])` | `[2d 2d 61 20 62 3a 63 3d 64 0d 0a 43 6f 6e 74 65 6e 74 2d 44 69 73 70 6f 73 69 74 69 6f 6e 3a 20 66 6f 72 6d 2d 64 61 74 61 3b 20 6e 61 6d 65 3d 22 75 70 22 3b 20 66 69 6c 65 6e 61 6d 65 3d 22 61 20 62 2e 74 78 74 22 0d 0a 43 6f 6e 74 65 6e 74 2d 54 79 70 65 3a 20 61 70 70 6c 69 63 61 74 69 6f 6e 2f 6f 63 74 65 74 2d 73 74 72 65 61 6d 0d 0a 0d 0a 0d 0a 2d 2d 61 20 62 3a 63 3d 64 2d 2d 0d 0a]` | R-WRITE, R-WRITE-OTHER | `python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep="\r\n");m=E.Message(p);m["Content-Type"]="multipart/form-data";m.set_param("boundary","a b:c=d");q=E.Message(p);q.add_header("Content-Disposition","form-data",name="up",filename="a b.txt");q.add_header("Content-Type","application/octet-stream");q.set_payload("");m.attach(q);print(m.as_bytes().split(b"\r\n\r\n",1)[1].hex())'` | an empty file with a space in its name, under a boundary with a space |
+| T1 | `multipartContentType("a b:c=d")` | `"multipart/form-data; boundary=\"a b:c=d\""` | R-CONTENT-TYPE | `python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep="\r\n");m=E.Message(p);m["Content-Type"]="multipart/form-data";m.set_param("boundary","a b:c=d");print(m["Content-Type"])'` | a quoted boundary |
 
 # Security Considerations
 
@@ -342,4 +485,11 @@ reader copies no part's data, finds a delimiter by comparing at most the
 boundary's length plus six octets at each CR of the body, and holds each
 part's header lines to MultipartLimits, so a body of n octets and a boundary
 of b octets costs about n * (b + 6) comparisons at most, however it is
-shaped. docs/security/net-multipart.md records the reader's review.
+shaped.
+
+A program that writes a form may take a name, a filename, a content type or a
+file's data from someone else. Each could add a header line or end a part
+early, so the writer escapes the first two and refuses the others; in the body
+it returns, no part's data holds the delimiter. Comparing the data with a
+delimiter of d octets costs at most d comparisons for each octet.
+docs/security/multipart.md records the module's review.
