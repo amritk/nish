@@ -428,27 +428,40 @@ size keeps.
 - **Loops that build a new array:** `std/cli-args.ts:1208`, `:1406`,
   `:1743`, `std/gfx/actions.ts:517` and `std/term.ts:2584`. Their for-of form
   is a body the `loop-push` rule counts, so the rewrite belongs to S7.
+- **Named comparators:** `bench/const-table.ts:30`, `:37`, `:57`
+  (`tableA`, `tableB`, `chain`), `bench/scan.ts:34` (`scanJson`) and
+  `bench/simd-s3a/depth-checked.ts:23`. Each is a scalar baseline another
+  form is measured against: `depth-checked.ts` is "scalar Nish with checked
+  indexing, the comparator S3's bar names" (WP38), `scanJson` is the state
+  machine it copies, and the three `const-table.ts` kernels are timed
+  against each other as written in #1628. Their indexed form stays the
+  thing measured.
 
-The rule was narrowed for one shape that is not the exact form: an index used
-in a template literal's `${}` is a use of the index, not only a read of
-`xs[i]`. That covered 22 sites (`src/tools/schema/emit.ts` holds 9 of them).
-`node scripts/old-idioms.mjs --self-test` plants
-``for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) }`` and fails when
-the narrowing is reverted.
+S0's rule blanked template literals whole, so it could not see what a
+`${}` did with the index. It counted 8 loops that are not the exact form:
+5 use the index itself in a template (`${i}`) and 3 read another array at
+it there (`${names[k]}`). It also missed loops whose only element read sat
+in a template (`${xs[i]}`). The rule now reads each `${}`: an element read
+there is a read, and any other use of the index keeps the loop out. That
+drops the 8 and counts 4 loops S0 missed, so the rule finds 215 sites on the
+base, not 219. `node scripts/old-idioms.mjs --self-test` plants
+``for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) }``, which must not
+be counted, and ``for (let i = 0; i < xs.length; i++) { f(`${xs[i]}`) }``,
+which must be; reverting either half of the change fails it.
 
 ### Rewritten
 
 | Tree | Sites |
 | --- | ---: |
-| `src/` | 61 |
+| `src/` | 77 |
 | `std/` | 60 |
 | `examples/` | 18 |
-| `bench/` | 43 |
+| `bench/` | 40 |
 
-The total is 182 of the 219 sites in S0's baseline. The other 37 are the 8
-kept for size, the 22 the narrowed rule no longer counts, the 2 NL2467 sites
-and the 5 left to S7. `scripts/old-idioms.txt` keeps 15 `index-loop` sites,
-those named above.
+The total is 195 of the 215 sites the rule finds on the base: 191 of S0's
+219 and the 4 it missed. The other 20 are the 8 kept for size, the 2 NL2467
+sites, the 5 left to S7 and the 5 named comparators.
+`scripts/old-idioms.txt` keeps those 20 `index-loop` sites.
 
 ### No-regress
 
