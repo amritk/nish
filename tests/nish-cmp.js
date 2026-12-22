@@ -15776,6 +15776,7 @@ const FETCH_CONTENT_CODING = "decode gzip and deflate response bodies in the fet
 const FETCH_CONTENT_CODING_DECLARED = [
   ...[
     "bench/std-release.ts",
+    "examples/http-get-json.ts",
     "tests/link/net_fetch_async/main.ts",
     "tests/link/net_fetch_async_deadline/main.ts",
     "tests/link/net_fetch_async_dns_slow/main.ts",
@@ -15801,6 +15802,7 @@ const FETCH_CONTENT_CODING_DECLARED = [
   ),
   ...[
     ["bench/std-release.ts", "std-release.d.ts std-release.mjs"],
+    ["examples/http-get-json.ts", "http-get-json.d.ts http-get-json.mjs"],
     ["tests/link/net_fetch_async_deadline/main.ts", "main.d.ts main.mjs"],
     ["tests/link/net_http_fetch_f64/main.ts", "main.d.ts main.mjs"],
     ["tests/link/net_outbound/main.ts", "main.d.ts main.mjs"],
