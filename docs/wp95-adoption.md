@@ -491,33 +491,37 @@ which must be; reverting either half of the change fails it.
 
 The total is 190 of the 215 sites the rule finds on the base: 186 of S0's
 219 and the 4 it missed. The other 25 are the 8 kept for size, the 4 kept
-for a panic site or a built size, the 2 NL2467 sites, the 6 left to S7 and
-the 5 named comparators. `scripts/old-idioms.txt` keeps those 25
+for a panic site or a built size, the 2 NL2467 sites, the 4 left to S7, the 2
+`std/term.ts` sites and the 5 named comparators. `scripts/old-idioms.txt` keeps those 25
 `index-loop` sites.
 
 ### No-regress
 
-`node scripts/no-regress.mjs --base origin/main`, base `67fab24666` against
-this branch. It covers 92 rows; none rises, and it exits 0. The base was
-measured twice: every figure held between the two base runs except
-Storage's instruction count, which moved by 56 (its band). CPU:
-Intel(R) Xeon(R) Processor @ 2.10GHz. This table lists only the rows that
-moved; every other row held on all four figures.
+`node scripts/no-regress.mjs --base origin/main`, base `ef52af5279` against
+this branch after its merge of that base. It covers 93 rows and none rises.
+It exits 1, on two rows whose base was not repeatable: no-regress measures
+the base twice, and std-net-multipart-random's base read 108,158,864 and
+108,157,946 (918 apart) and json-fields' read 122,219,358 and 122,219,344
+(14 apart); neither row names itself `NONDETERMINISTIC`. On both, the
+branch's figure is at or below the lower base run. CPU: Intel(R) Xeon(R)
+Processor @ 2.10GHz. This table lists only the rows that moved; every other
+row held on all four figures.
 
 | Row | Instructions | `.text` bytes | Peak heap | Total heap |
 | --- | ---: | ---: | ---: | ---: |
-| self-compile | 12,521,523,330 → 12,510,822,460 (−10,700,870) | 7,093,877 → 7,093,013 (−864) | 3,639,626,801 → 3,637,004,169 | 3,788,051,125 → 3,784,770,477 |
+| self-compile | 12,566,097,989 → 12,556,095,571 (−10,002,418) | 7,116,469 → 7,115,605 (−864) | 3,651,549,985 → 3,649,060,657 | 3,798,768,597 → 3,795,294,533 |
 | std-cli-args | 77,817,127 → 77,510,461 (−306,666) | 57,602 → 57,586 (−16) | 0 | 0 |
 | std-term-rate | 178,958,039 → 178,718,638 (−239,401) | 12,660 → 12,596 (−64) | 0 | 0 |
 | pg-carrier | 82,226,383 → 82,196,381 (−30,002) | 635,346 → 635,314 (−32) | 0 | 0 |
 | crypto-jwt-verify | 269,418,400 → 269,416,536 (−1,864) | 0 | 0 | 0 |
+| std-net-multipart-random | 108,158,864 → 108,157,346 (−1,518, base band 918) | 0 | 0 | 0 |
 | crypto-x509-parse | 68,510,178 → 68,509,968 (−210) | 0 | 0 | 0 |
 | crypto-tls13 | 75,245,933 → 75,245,777 (−156) | 0 | 0 | 0 |
-| Storage (band 56), gfx-raytrace and 11 crypto rows | −120 each | 0 | 0 | 0 |
+| Storage and 11 crypto rows | −120 each | 0 | 0 | 0 |
+| gfx-raytrace | 26,844,415 → 26,844,304 (−111, band 7) | 0 | 0 | 0 |
+| json-fields | 122,219,358 → 122,219,344 (−14, base band 14) | 0 | 0 | 0 |
 
-An earlier full run of the same tree failed on json-fields, +14
-instructions (122,219,344 → 122,219,358). The branch changes no file the
-bench reaches (`bench/json-fields/`, `std/json.ts`, `std/bytes.ts`). The
-base and head compilers emit identical IR for it, and the base side read 358
-in every other run, including `--only json-fields`. That +14 was the base
-measurement, not the change; this run holds it at 0.
+The branch changes no file the json-fields bench reaches
+(`bench/json-fields/`, `std/json.ts`, `std/bytes.ts`), and its −14 equals
+the base's own spread, so that row records the base measurement, not the
+change.
