@@ -22,10 +22,15 @@
  *
  * The secret inputs are the ones the `ct-check` line names: a `secret=`
  * parameter, and under `contents` every element of every array argument. Class
- * 0 sets them all to zero, class 1 to fresh random bits for every measurement;
- * everything else is zero in both. Every array is `ELEMENTS` long, which is
- * more than any fixture indexes, and every one is reset before each
- * measurement, since some of the functions write their arguments. A fixture
+ * 0 sets them all to one nonzero word with half its bits set (`FIXED_HALF`),
+ * class 1 to fresh random bits for every measurement; everything else is the
+ * same in both, and zero unless `INPUTS` gives it a value. A secret that is a
+ * digit, a flag or a mask is narrowed in both classes to the values its callers
+ * pass, and a control that stops at a zero keeps zeros for its class 0
+ * (`INPUTS` again).
+ * Every array is `ELEMENTS` long unless `INPUTS` gives a function longer ones,
+ * and every one is reset before each measurement, since some of the functions
+ * write their arguments. A fixture
  * whose module only ever passes narrower values than its types hold has them
  * narrowed to that domain, in both classes (`DOMAINS`), and is timed with a
  * control of its own: a leak written in C on inputs narrowed the same way,
@@ -36,6 +41,7 @@
  *   node tests/ct-timing.js --samples <n> [--seed <n>] [--nish <compiler>] [<fixture substring>]
  *   ... --function <name>              time that one function alone, with the controls
  *   ... --out-of-domain                time a `DOMAINS` fixture on its types' whole range
+ *   ... --fixed-class <half|zero>      what class 0 holds: `FIXED_HALF` (the default) or zeros
  *   ... --null                         the A/A run: both classes prepared alike, so every
  *                                      |t| is noise, and the table is the false-positive rate
  *   ... --no-aa                        leave out the same-runner A/A pass (below)
@@ -99,8 +105,83 @@ const SAMPLES = 1000000
 const QUICK_SAMPLES = 4000
 /** The fixture whose `expect=branch` functions are the control (see the header). */
 const CONTROL_FIXTURE = "ct_asm_refused.ts"
-/** Elements in every array argument: more than any fixture indexes. */
+/** Elements in every array argument of a function `INPUTS` gives no `elements`. */
 const ELEMENTS = 256
+
+/**
+ * The word class 0 repeats through every secret: four bits set in each byte,
+ * and no two bytes alike. An all-zero class differs from a random one in how
+ * many bits its operands set as well as in their values, so a reading against
+ * it cannot tell a time that follows the secret from one that follows the
+ * power a wide multiply draws. This one has the average weight of a random
+ * operand at every width. A `boolean` has no such value: its class 0 is `true`.
+ */
+const FIXED_HALF = "0x9c5a3369c5a6964bu"
+/**
+ * The class-0 word of `--fixed-class`. `zero` is kept because the two see
+ * different leaks: a path taken only for an all-zero secret differs from
+ * random against zeros and not against `half`.
+ */
+const FIXED_CLASSES = { half: FIXED_HALF, zero: "0" }
+
+/**
+ * The functions timed on other inputs than the rest, by fixture and function.
+ *
+ * `publics` gives public scalars by argument index, where every other one is
+ * zero: a `rate` of zero makes the SHA-3 absorb a loop of no turns, and its
+ * branching control one that can never differ.
+ *
+ * `fixed` is a control's own class-0 word, whatever `--fixed-class` says, for
+ * a control whose leak is to stop at the first zero: against `FIXED_HALF`,
+ * which has no zero byte, a loop that stops at a zero `u32` runs to its end in
+ * both classes. Every other control is timed on the run's own fixed class, so
+ * a run still shows that class can expose a branch.
+ *
+ * `secrets` narrows a secret scalar by argument index, in both classes and
+ * under either fixed class, for a secret that picks a path and is not an
+ * operand: a number is a mask of the bits its callers can set, and `"mask"`
+ * makes it all ones or zero. Without it a digit of `0xc5a6964b` matches no
+ * table entry and a flag of it is as set as almost any random word, so both
+ * classes take one path and a leak in which path it is cannot show.
+ *
+ * `elements` is the length of the function's arrays where `ELEMENTS` is less
+ * than it indexes, or than its length guard lets through.
+ */
+const INPUTS = {
+  "ct_asm_aes.ts": { aesPackToZeroByte: { fixed: "0" } },
+  "ct_asm_chacha20poly1305.ts": { ctChacha20XorIntoToZero: { fixed: "0" } },
+  // SHA3-256's rate in bytes, FIPS 202 table 3.
+  "ct_asm_mlkem_sha3.ts": {
+    sha3XorBlock: { publics: { 3: 136 } },
+    sha3XorBlockBranching: { publics: { 3: 136 } },
+  },
+  // A character code: its callers pass a byte, 0..255. 7 bits, so class 1 falls
+  // in and out of the alphabet about equally; 128..255 is not timed.
+  "ct_asm_k1_base64url.ts": { base64urlSextetOf: { secrets: { 0: 127 } } },
+  // An index into the table's 8 entries.
+  "ct_asm_mac.ts": { tableLookup: { secrets: { 1: 7 } } },
+  "ct_asm_p256.ts": {
+    // A carry, a borrow or a hit, each 0 or 1.
+    p256FiatCmovznzU32: { secrets: { 0: 1 } },
+    p256FiatCmovznzU64: { secrets: { 0: 1 } },
+    p256TableMove: { secrets: { 3: 1 } },
+    // A 4-bit window digit, and a table of 16 entries of 24 limbs.
+    p256TableSelect: { secrets: { 4: 15 }, elements: 384 },
+    p256WindowStep: { secrets: { 4: 15 }, elements: 384 },
+    // All ones for the entry the digit names and zero for the rest, from `ctEq`.
+    p256BaseMove: { secrets: { 4: "mask" } },
+    // A comb digit's 5 index bits and its sign bit, and a table of 32 entries of 16 limbs.
+    p256BaseSelect: { secrets: { 4: 63 }, elements: 512 },
+    p256BaseStep: { elements: 512 },
+  },
+  // A mask, as `ctEq` makes it.
+  "ct_asm_primitives.ts": {
+    selectU32: { secrets: { 0: "mask" } },
+    selectU64: { secrets: { 0: "mask" } },
+  },
+  // An exponent's nibble, and the 16 entries of 64 limbs its guard asks for.
+  "ct_asm_rsa.ts": { rsaSignWindowStepAt: { secrets: { 3: 15 }, elements: 1024 } },
+}
 
 /**
  * The inputs a fixture's functions are ever given, where that is narrower than
@@ -138,20 +219,27 @@ const DOMAINS = {
 }
 
 /**
- * The `prepare` lines that fill an array's buffer for class `cls` and, given
- * `bits`, narrow it to signed limbs below 2^bits. A fixture's function and a
- * domain's control both build their lines here, from one buffer name, so the
- * narrowing a control is timed through is the one the fixture gets.
+ * The `prepare` lines that fill an array's buffer for class `cls`, class 0
+ * with the word `fixed`, and, given `bits`, narrow it to signed limbs below
+ * 2^bits. A fixture's function and a domain's control both build their lines
+ * here, from one buffer name, so the narrowing a control is timed through is
+ * the one the fixture gets.
  */
-const fillArray = (buffer, bytes, cls, bits) => [
-  `  ct_fill(${buffer}, ${bytes}, ${cls});`,
+const fillArray = (buffer, bytes, cls, fixed, bits) => [
+  `  ct_fill(${buffer}, ${bytes}, ${cls}, ${fixed});`,
   ...(bits === undefined ? [] : [`  ct_signed_limbs((int64_t *)${buffer}, ${ELEMENTS}, ${bits});`]),
 ]
 
-/** `fillArray` for a scalar: fill `variable` for class `cls` and, given `mask`, mask it. */
-const fillScalar = (variable, cls, mask) => [
-  `  ct_fill(&${variable}, sizeof ${variable}, ${cls});`,
-  ...(mask === undefined ? [] : [`  ${variable} &= ${mask};`]),
+/**
+ * `fillArray` for a scalar: fill `variable` for class `cls`, class 0 with
+ * `fixed`, and, given `mask`, mask it, or for `"mask"` spread its low bit over
+ * the whole word.
+ */
+const fillScalar = (variable, cls, fixed, mask) => [
+  `  ct_fill(&${variable}, sizeof ${variable}, ${cls}, ${fixed});`,
+  ...(mask === undefined
+    ? []
+    : [mask === "mask" ? `  ${variable} = 0 - (${variable} & 1);` : `  ${variable} &= ${mask};`]),
 ]
 
 /**
@@ -160,8 +248,9 @@ const fillScalar = (variable, cls, mask) => [
  * or `fillScalar`, as the fixture's are, and handed to a leak in `dudect.c`.
  * A narrowing that erased the secret (`ct_signed_limbs`, or a bound or mask in
  * `DOMAINS`, gone to zero) leaves both classes equal, so the control does not
- * differ and the run fails. They are not the fixture's control: CT-12's
- * `expect=branch` functions are still required.
+ * differ and the run fails. Both leaks tell zero from nonzero, so their class 0
+ * is zero whatever `--fixed-class` says. They are not the fixture's control:
+ * CT-12's `expect=branch` functions are still required.
  */
 const domainControls = (domain, first) => {
   const lines = []
@@ -175,7 +264,7 @@ const domainControls = (domain, first) => {
     lines.push(
       `static _Alignas(16) unsigned char ${n}_d[${ELEMENTS * 8}];`,
       `static void ${n}_prepare(int c) {`,
-      ...fillArray(`${n}_d`, ELEMENTS * 8, "c", bits),
+      ...fillArray(`${n}_d`, ELEMENTS * 8, "c", "0", bits),
       "}",
       `static void ${n}_call(void) { sink = (uint64_t)ct_first_nonzero((const int64_t *)${n}_d, ${ELEMENTS}); }`,
       ""
@@ -188,7 +277,7 @@ const domainControls = (domain, first) => {
     lines.push(
       `static int64_t ${n}_s;`,
       `static void ${n}_prepare(int c) {`,
-      ...fillScalar(`${n}_s`, "c", mask),
+      ...fillScalar(`${n}_s`, "c", "0", mask),
       "}",
       `static void ${n}_call(void) { sink = ct_work_if(${n}_s); }`,
       ""
@@ -226,6 +315,7 @@ let only = null
 let onlyFunction = null
 let outOfDomain = false
 let nullRun = false
+let fixedClass = "half"
 let aaPass = true
 /** The value after the option at `i`, refusing an option given last or followed by another. */
 const optionValue = (i) => {
@@ -248,6 +338,8 @@ for (let i = 0; i < args.length; i++) {
     onlyFunction = optionValue(i++)
   } else if (args[i] === "--out-of-domain") {
     outOfDomain = true
+  } else if (args[i] === "--fixed-class") {
+    fixedClass = optionValue(i++)
   } else if (args[i] === "--null") {
     nullRun = true
   } else if (args[i] === "--no-aa") {
@@ -263,6 +355,9 @@ if (!Number.isInteger(samples) || samples < 1000) {
 }
 if (!Number.isSafeInteger(seed) || seed < 1) {
   fail("--seed needs a whole number of at least 1, which is what makes a run repeatable")
+}
+if (!Object.hasOwn(FIXED_CLASSES, fixedClass)) {
+  fail(`--fixed-class needs one of ${Object.keys(FIXED_CLASSES).join(", ")}, not ${fixedClass}`)
 }
 if (nish !== null && !fs.existsSync(nish)) {
   fail(`--nish ${nish}: no compiler there`)
@@ -359,12 +454,13 @@ const cpuFingerprint = () => {
  * The C file that calls one fixture's functions: for each, static buffers and
  * headers for its arrays, a `prepare` that fills its secrets for a class, and
  * a `call` that makes the call and keeps the answer where the optimiser cannot
- * drop it. With a `domain`, each function's secrets are narrowed to its
- * entry there, and the domain's controls are added (`domainControls`). An
- * `error` when a signature has a type it cannot build, or a domain does not
- * fit the functions it names.
+ * drop it. A secret's class 0 is the word `runFixed` and a public scalar is
+ * zero, but for what `inputs`, the fixture's entry in `INPUTS`, says. With a
+ * `domain`, each function's secrets are narrowed to its entry there, and the
+ * domain's controls are added (`domainControls`). An `error` when a signature
+ * has a type it cannot build, or a table does not fit the functions it names.
  */
-const driverFor = (specs, domain) => {
+const driverFor = (specs, domain, runFixed, inputs) => {
   const lines = ["#include <stdbool.h>", '#include "dudect.h"', "", "static volatile uint64_t sink;", ""]
   const table = []
   const untimed = Object.keys(domain ?? {}).find((fn) => !specs.some((spec) => spec.name === fn))
@@ -373,6 +469,16 @@ const driverFor = (specs, domain) => {
   }
   for (const [n, spec] of specs.entries()) {
     const params = []
+    const { fixed = runFixed, publics = {}, secrets = {}, elements = ELEMENTS } = inputs[spec.name] ?? {}
+    for (const [kind, named] of Object.entries({ public: publics, secret: secrets })) {
+      const misplaced = Object.keys(named).find(
+        (i) =>
+          C_TYPES[spec.types[i]] === undefined || spec.secretArgs.includes(Number(i)) !== (kind === "secret")
+      )
+      if (misplaced !== undefined) {
+        return { error: `INPUTS names argument ${misplaced} of ${spec.name}, which is no ${kind} scalar` }
+      }
+    }
     const fills = []
     const decls = []
     const entry = domain?.[spec.name]
@@ -389,17 +495,18 @@ const driverFor = (specs, domain) => {
         if (element === undefined) {
           return { error: `cannot call ${spec.name}: an array of ${type.slice(0, -2)}` }
         }
-        const bytes = ELEMENTS * element[1]
+        const bytes = elements * element[1]
         const buffer = `f${n}_d${i}`
         decls.push(`static _Alignas(16) unsigned char ${buffer}[${bytes}];`)
-        decls.push(`static ct_array f${n}_a${i} = { ${ELEMENTS}, ${ELEMENTS}, ${buffer} };`)
+        decls.push(`static ct_array f${n}_a${i} = { ${elements}, ${elements}, ${buffer} };`)
         const filled = secret || spec.contents
         // Every byte is in a module's domain (a scalar, a u in X25519), so a `u8[]` is never narrowed.
         const narrowed = entry !== undefined && filled && type !== "u8[]"
         if (narrowed && (type !== "i64[]" || entry.limbs === undefined)) {
           return { error: `the domain of ${spec.name} gives no limbs for its secret ${type}` }
         }
-        fills.push(...fillArray(buffer, bytes, filled ? "c" : "0", narrowed ? entry.limbs : undefined))
+        const [klass, word] = filled ? ["c", fixed] : ["0", "0"]
+        fills.push(...fillArray(buffer, bytes, klass, word, narrowed ? entry.limbs : undefined))
         usedLimbs ||= narrowed
         params.push(["ct_array *", `&f${n}_a${i}`])
       } else {
@@ -414,7 +521,8 @@ const driverFor = (specs, domain) => {
         if (narrowed && entry.scalar === undefined) {
           return { error: `the domain of ${spec.name} gives no mask for its secret ${type}` }
         }
-        fills.push(...fillScalar(variable, secret ? "c" : "0", narrowed ? entry.scalar : undefined))
+        const [klass, word] = secret ? ["c", fixed] : ["0", String(publics[i] ?? 0)]
+        fills.push(...fillScalar(variable, klass, word, secrets[i] ?? (narrowed ? entry.scalar : undefined)))
         usedScalar ||= narrowed
         if (scalar[0] === "bool") {
           fills.push(`  ${variable} = (*(unsigned char *)&${variable} & 1) != 0;`)
@@ -463,9 +571,9 @@ const fixtures = fs
   .filter((f) => /^ct_asm_\w+\.ts$/.test(f) && (only === null || f.includes(only) || f === CONTROL_FIXTURE))
   .sort()
 // A domain is only read when its fixture runs, so one left behind by a rename would narrow nothing, silently.
-const stale = Object.keys(DOMAINS).find((f) => !fs.existsSync(path.join(casesDir, f)))
+const stale = Object.keys({ ...DOMAINS, ...INPUTS }).find((f) => !fs.existsSync(path.join(casesDir, f)))
 if (stale !== undefined) {
-  fail(`DOMAINS names ${stale}, and there is no tests/cases/${stale}`)
+  fail(`DOMAINS or INPUTS names ${stale}, and there is no tests/cases/${stale}`)
 }
 // The control alone is not a match: a misspelt filter would otherwise run only it.
 if (only === null ? fixtures.length === 0 : !fixtures.some((f) => f.includes(only))) {
@@ -555,7 +663,16 @@ for (const file of fixtures) {
       : Object.fromEntries(
           Object.entries(DOMAINS[file]).filter(([fn]) => specs.some((spec) => spec.name === fn))
         )
-  const driver = driverFor(specs, domain)
+  const inputs = INPUTS[file] ?? {}
+  // Read against every function of the fixture, since --function times fewer.
+  const unknown = Object.keys(inputs).find((fn) => {
+    const spec = all.find((candidate) => candidate.name === fn)
+    return spec === undefined || (inputs[fn].fixed !== undefined && spec.expect !== "branch")
+  })
+  if (unknown !== undefined) {
+    fail(`${name}: INPUTS names ${unknown}, which it does not time that way`)
+  }
+  const driver = driverFor(specs, domain, FIXED_CLASSES[fixedClass], inputs)
   if (driver.error !== undefined) {
     fail(`${name}: ${driver.error}`)
   }
@@ -625,7 +742,7 @@ if (aaPass && !nullRun) {
 
 console.log(fingerprint)
 console.log(
-  `ct-timing: ${samples} measurements a function, seed ${seed}, re-measured on seed ${freshSeed}; threshold |t| > ${THRESHOLD}${nullRun ? "; the A/A run (--null): both classes are class 1" : ""}${aa.size > 0 ? `; same-runner A/A pass on seed ${aaSeed}, re-measured on seed ${aaFreshSeed}` : ""}`
+  `ct-timing: ${samples} measurements a function, class 0 is ${fixedClass} (${FIXED_CLASSES[fixedClass]}), seed ${seed}, re-measured on seed ${freshSeed}; threshold |t| > ${THRESHOLD}${nullRun ? "; the A/A run (--null): both classes are class 1" : ""}${aa.size > 0 ? `; same-runner A/A pass on seed ${aaSeed}, re-measured on seed ${aaFreshSeed}` : ""}`
 )
 console.log("")
 const aaColumn = aa.size > 0

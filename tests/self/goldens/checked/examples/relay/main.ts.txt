@@ -6138,16 +6138,16 @@ function sha256BigSigma0(x: u32): u32 -> @nish.sha256BigSigma0
   calls: nish.sha256Rotr
   stackSites=0 stackLocals=0
   callee +0:42 sha256Rotr -> @nish.sha256Rotr
-  callee +0:61 sha256Rotr -> @nish.sha256Rotr
-  callee +0:81 sha256Rotr -> @nish.sha256Rotr
+  callee +0:53 sha256Rotr -> @nish.sha256Rotr
+  callee +0:64 sha256Rotr -> @nish.sha256Rotr
 function sha256BigSigma1(x: u32): u32 -> @nish.sha256BigSigma1
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
   calls: nish.sha256Rotr
   stackSites=0 stackLocals=0
   callee +0:42 sha256Rotr -> @nish.sha256Rotr
-  callee +0:61 sha256Rotr -> @nish.sha256Rotr
-  callee +0:81 sha256Rotr -> @nish.sha256Rotr
+  callee +0:53 sha256Rotr -> @nish.sha256Rotr
+  callee +0:64 sha256Rotr -> @nish.sha256Rotr
 function sha256SmallSigma0(x: u32): u32 -> @nish.sha256SmallSigma0
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
