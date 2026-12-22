@@ -66897,9 +66897,10 @@ if (selects("console_log_one_write")) {
 #include <unistd.h>
 
 int main(int argc, char **argv) {
+  if (argc != 3) return 4;
   static char text[4096], in[65536];
   int fds[2], lines = 0, status;
-  size_t len = 0, want = argc > 2 ? (size_t)atoi(argv[2]) : 0;
+  size_t len = 0, want = (size_t)atoi(argv[2]);
   char first = 0;
   if (want == 0) want = (PIPE_BUF < 4096 ? PIPE_BUF : 4096) - 1;
   if (want >= sizeof text || pipe(fds) != 0) return 4;

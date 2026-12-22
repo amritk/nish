@@ -1856,12 +1856,11 @@ static void test_security(void) {
      between the two. The longest such line, and an empty one. */
   static struct { uint64_t len; char data[4096]; } text;
   static char long_line[4200];
-  int calls = 0;
   memset(text.data, 'x', sizeof text.data);
   for (int i = 0; i < 2; i++) {
     text.len = i == 0 ? 4095 : 0;
     sec_check(pipe(out) == 0, "RT-11", "the pipe could not be made");
-    calls = 0;
+    int calls = 0;
     sec_write_calls = &calls;
     nish_write((const nish_str *)&text, out[1], 1);
     sec_write_calls = NULL;
