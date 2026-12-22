@@ -54352,21 +54352,48 @@ if (SHARD > 1) {
  * - A key of `DEALT_SECTIONS` is delegated by name, so each one has a block,
  *   and the table names each key and each section once.
  * - No two sections have the same body, or both shards holding it run it.
+ * - No section reads `SHARD`, nor a dealt one `sectionShard`: a second shard
+ *   condition, beside `dealtHere` or inside the block, may never hold. One read
+ *   through another name for either is not seen.
+ * - A declaration every shard passes, the delegations and the stop call neither
+ *   `check` nor `skip`. One made through a named helper is not seen.
  */
 const dealProblems = (text) => {
   const ts = require("typescript")
   const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
   const problems = []
   const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
-  const conjuncts = (node) =>
-    ts.isParenthesizedExpression(node)
-      ? conjuncts(node.expression)
-      : ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-        ? [...conjuncts(node.left), ...conjuncts(node.right)]
-        : [node]
+  const conjuncts = (node) => {
+    const inner = ts.skipParentheses(node)
+    return ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+      ? [...conjuncts(inner.left), ...conjuncts(inner.right)]
+      : [inner]
+  }
   const isDealt = (node) => ts.isCallExpression(node) && node.expression.getText(file) === "dealtHere"
   const isDeclaration = (node) =>
     ts.isVariableStatement(node) || ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isImportDeclaration(node)
+
+  const isCheck = (node) => ts.isCallExpression(node) && ["check", "skip"].includes(node.expression.getText(file))
+  /** A name in an expression, so not `env.SHARD` or the key of `{ SHARD: "1/9" }`. */
+  const isRead = (node, names) =>
+    ts.isIdentifier(node) &&
+    names.includes(node.text) &&
+    !((ts.isPropertyAssignment(node.parent) || ts.isPropertyAccessExpression(node.parent)) && node.parent.name === node)
+  /** A function given a name, which runs where it is called: a callback runs where it stands. */
+  const isNamedFunction = (node) =>
+    ts.isFunctionLike(node) &&
+    (ts.isFunctionDeclaration(node) ||
+      ts.isClassElement(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isVariableDeclaration(node.parent) ||
+      ts.isPropertyAssignment(node.parent))
+  /** Calls `act` on each node under `node`, less what is under one `skipped` accepts. */
+  const walk = (node, act, skipped = () => false) => {
+    if (!skipped(node)) {
+      act(node)
+      ts.forEachChild(node, (child) => walk(child, act, skipped))
+    }
+  }
 
   const table = file.statements
     .filter(ts.isVariableStatement)
@@ -54395,6 +54422,8 @@ const dealProblems = (text) => {
   const bodies = new Map()
   for (const [i, statement] of file.statements.entries()) {
     const dealt = ts.isIfStatement(statement) ? conjuncts(statement.expression).filter(isDealt) : []
+    // The statement before the stop is the loop that delegates the dealt sections.
+    const isDelegation = i === from || i === stop - 1 || i === stop
     if (dealt.length === 1 && statement.elseStatement === undefined) {
       const key = dealt[0].arguments[0]?.text
       allowed.add(dealt[0])
@@ -54405,9 +54434,24 @@ const dealProblems = (text) => {
       } else {
         keys.set(key, keys.get(key) + 1)
       }
-    } else if (i > from && i < stop - 1 && !isDeclaration(statement)) {
-      // The statement before the stop is the loop that delegates the dealt sections.
+    } else if (i > from && i < stop && !isDelegation && !isDeclaration(statement)) {
       problems.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
+    }
+    if (isDelegation || (i > from && i < stop && isDeclaration(statement))) {
+      const report = (node) => {
+        if (isCheck(node)) {
+          problems.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
+        }
+      }
+      walk(statement, report, isNamedFunction)
+    }
+    if (dealt.length > 0 || (i > from && !isDelegation)) {
+      const shardNames = i > stop ? ["SHARD"] : ["SHARD", "sectionShard"]
+      walk(statement, (node) => {
+        if (isRead(node, shardNames)) {
+          problems.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
+        }
+      })
     }
     if (i > from && ts.isIfStatement(statement)) {
       const body = statement.thenStatement.getText(file)
@@ -54422,13 +54466,11 @@ const dealProblems = (text) => {
       problems.push(`${key} is dealt and delegated, and no section before the stop runs it`)
     }
   }
-  const visit = (node) => {
+  walk(file, (node) => {
     if (isDealt(node) && !allowed.has(node)) {
       problems.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
     }
-    ts.forEachChild(node, visit)
-  }
-  visit(file)
+  })
   return problems
 }
 
@@ -54459,6 +54501,11 @@ if (selects("ci-scope", "ci.yml")) {
     const split = "if (irDelegated > 0) { delegate() }\n"
     const left = "if (wanted) { three() }\n"
     const whole = table() + split + blockA + blockB + stop + left
+    const sound = [
+      ["the file as it is", whole],
+      ["a named helper that checks", whole.replace(blockB, `const helper = () => { check("c", true) }\n${blockB}`)],
+      ["a property called SHARD", whole.replace("two()", 'two({ SHARD: "1/9" }, process.env.SHARD)')],
+    ]
     const wrong = [
       ["a group with no block", table() + split + blockA + stop + left],
       ["a group left after the stop", table() + split + blockA + stop + left + blockB],
@@ -54471,13 +54518,23 @@ if (selects("ci-scope", "ci.yml")) {
       ["a group under another's gate", whole.replace("two()", 'if (dealtHere("a")) { two() }')],
       ["a group under an ||", whole.replace("&& wanted", "|| wanted")],
       ["a group with an else", whole.replace("{ two() }", "{ two() } else { five() }")],
+      ["a group with a shard named beside it", whole.replace("&& wanted", "&& SHARD === 1")],
+      ["a group with a shard named inside it", whole.replace("two()", "if (SHARD === 1) { two() }")],
+      ["a shard named after the stop", whole + "if (SHARD === 2) { six() }\n"],
+      ["a check in a declaration", whole.replace(stop, `const seven = check("c", true)\n${stop}`)],
+      ["a check in a called function", whole.replace(stop, `const seven = (() => { check("c", true) })()\n${stop}`)],
+      ["a check in a callback", whole.replace(stop, `const seven = ["c"].map((n) => check(n, true))\n${stop}`)],
+      ["a check beside the link programs' delegation", whole.replace("{ delegate() }", '{ delegate(); check("c", true) }')],
+      ["a group that asks for another's shard", whole.replace("two()", 'if (sectionShard("a") === 1) { two() }')],
+      ["a check in the stop", whole.replace("summarise()", 'check("c", true); summarise()')],
       ["a file with no stop", whole.replace("SHARD > 1", "SHARD > 2")],
     ]
     const missed = wrong.filter(([, text]) => dealProblems(text).length === 0).map(([name]) => name)
+    const refused = sound.flatMap(([name, text]) => dealProblems(text).map((p) => `${name}: ${p}`))
     check(
-      `the shards' deal: a sound file has no problem and each of ${wrong.length} unsound ones does`,
-      dealProblems(whole).length === 0 && missed.length === 0,
-      `${dealProblems(whole).join("\n")}\nnot seen: ${missed.join(", ")}`
+      `the shards' deal: ${sound.length} sound files have no problem and each of ${wrong.length} unsound ones does`,
+      refused.length === 0 && missed.length === 0,
+      `${refused.join("\n")}\nnot seen: ${missed.join(", ")}`
     )
   }
   const on = (files, extra = {}) =>

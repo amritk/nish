@@ -367,7 +367,8 @@ const PRE_LINK_STARTS = /^native run limit: /
  * prints after the first, so the stretches simply sum.
  */
 const SHARD_ONE_STARTS = [
-  /^ci-scope: every case that must run every lane/,
+  // The first of `ci-scope`'s checks; a run from before the deal had its own printed the second.
+  /^(the shards' deal: every section|ci-scope: every case that must run every lane)/,
   /^every program LINK_READ_LATER keeps in shard 1/,
   /^sandbox: /,
   /^unsafe_get_set: /,
@@ -388,8 +389,6 @@ const SHARD_ONE_STARTS = [
  */
 const MOVED_STEPS =
   /^##\[group\]Run (bash scripts\/smoke\.sh|bash docs\/cookbook\/regen\.sh --check|build\/nish examples\/add\.ts -o build\/add\.ll)/
-/** What a shard that stops prints for every section after the link programs it does not run. */
-const STOPPED = "every section after the tests/link programs that is not dealt"
 
 const fail = (message) => {
   console.error(`shard-costs: ${message}`)
@@ -464,10 +463,10 @@ const delegations = (lines) =>
 
 /**
  * The pieces one shard's log measures, keyed as the table keys them.
- * `unnamed` holds the names no shard of the run delegates: groups split out of
- * another since, which only the shard that prints their checks ran.
+ * `named` holds the names some shard of the run delegates: a group in none was
+ * split out of another since, so only the shard that prints its checks ran it.
  */
-const measureShard = (lines, shard, shards, linkCount, unnamed) => {
+const measureShard = (lines, shard, shards, linkCount, named) => {
   const summary = lines.findIndex((l) => /^\d+ passed, \d+ failed/.test(l.body))
   if (summary < 0) {
     fail(`shard ${shard}/${shards} has no summary line; was the run green?`)
@@ -506,9 +505,7 @@ const measureShard = (lines, shard, shards, linkCount, unnamed) => {
   }
   const out = {}
   // Each section after the link programs, in the order they run: where it
-  // starts. A shard that stopped and ran a `tail` group under no name of its
-  // own is from a run before that group was dealt, when shard 1 ran it.
-  const stopped = delegated.has(STOPPED)
+  // starts.
   const after = []
   const starts = []
   // The golden cases print first, under their own names, and a case's name
@@ -517,7 +514,7 @@ const measureShard = (lines, shard, shards, linkCount, unnamed) => {
   let from = Math.max(0, find(PRE_LINK_STARTS, 0, summary))
   for (const s of owned.filter((o) => !o.beforeLink)) {
     const i = find(RECOGNIZERS[s.key], from, summary)
-    if (i < 0 && (unnamed.has(s.name) || (s.tail && stopped && shard > 1))) {
+    if (i < 0 && !named.has(s.name)) {
       continue
     }
     if (i < 0) {
@@ -655,10 +652,9 @@ const measureRun = (dir) => {
     }
   }
   const named = new Set(logs.flatMap((lines) => [...delegations(lines)]))
-  const unnamed = new Set(sections.map((s) => s.name).filter((name) => !named.has(name)))
   const run = { link: {} }
   logs.forEach((lines, i) => {
-    const got = measureShard(lines, i + 1, shards, i === 0 ? undefined : (counts.get(i + 1) ?? 0), unnamed)
+    const got = measureShard(lines, i + 1, shards, i === 0 ? undefined : (counts.get(i + 1) ?? 0), named)
     Object.assign(run.link, got.link)
     for (const [key, value] of Object.entries(got)) {
       if (key !== "link") {

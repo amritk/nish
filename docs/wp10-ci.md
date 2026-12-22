@@ -691,13 +691,13 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
 
   | Shard | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
   | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Before | 1,013 | 826 | 833 | 840 | 810 | 836 | 840 | 706 | 828 |
-  | After | 837 | 837 | 837 | 837 | 837 | 837 | 837 | 837 | 837 |
+  | Before | 1,001 | 831 | 830 | 838 | 803 | 835 | 838 | 709 | 830 |
+  | After | 835 | 835 | 835 | 835 | 835 | 835 | 835 | 835 | 835 |
 
-  The old table priced its own deal at an even 833 s because it charged
+  The old table priced its own deal at an even 831 s, mostly because it charged
   `fault-eval`, which shard 1 ran, to `sanitizers`, another shard's group:
-  shard 1 was 180 s longer than the deal knew. The work is the same 7,533 s
-  either way, so 837 s, 14 minutes before setup, is as short as nine shards
+  shard 1 was 170 s longer than the deal knew. The work is the same 7,514 s
+  either way, so 835 s, 14 minutes before setup, is as short as nine shards
   get, and they are still expected to miss 11 minutes.
 
   Two `wasm-memories` blocks and the runner's deal asked `dealtHere` after the
@@ -705,7 +705,9 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   gave them to shard 1, and the even split of a grain-capped region asked
   nothing before it, so it ran in all nine. Every shard was green throughout.
   `dealProblems` in `tests/run.js` now reads the file's own top-level blocks
-  and fails `ci-scope` on a section that would run in no shard or in two.
+  and fails `ci-scope` on a section that would run in no shard or in two. It
+  does not see a check a named helper makes between the split and the stop, nor
+  a shard condition read through another name for `SHARD`.
 
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
