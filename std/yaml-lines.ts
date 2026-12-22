@@ -28,20 +28,30 @@
  * Under Node a string is UTF-16 and `column` still skips every unit from
  * `0x80` to `0xBF`, so `©` or `µ` does not count: the column is exact for
  * ASCII everywhere and for any text only natively.
+ *
+ * `line0`, `utf16Column0` and `utf16Column` answer what an editor protocol or a
+ * JavaScript tool counts: a line from 0, and a column in UTF-16 code units from
+ * 0 or from 1, where `😀` is two. They give a place in a text the same answer
+ * natively, where they are worked out from the UTF-8 bytes, and under Node.
+ * `line0` clamps as `line` does; the columns refuse what `column` refuses.
  */
+
+import { textUnitsAreBytes } from "nish/text"
 
 const YAML_LINES_LF: i32 = 10
 /** A UTF-8 continuation byte is `10xxxxxx`: at least this and below `0xC0`. */
 const YAML_LINES_CONTINUATION: i32 = 128
 const YAML_LINES_LEAD: i32 = 192
+/** The first byte of a 4-byte UTF-8 sequence, a character UTF-16 spells as a pair, is at least this. */
+const YAML_LINES_ASTRAL_LEAD: i32 = 240
 /** The largest column an `i32` holds; one past a line this long has none. */
 const YAML_LINES_MAX_COLUMN: i32 = 2147483647
 
-/** The `Err` of a `column` or `byteColumn` asked for an offset outside the text. */
+/** The `Err` of a column asked for an offset outside the text. */
 const yamlLinesOutside = (offset: i32, length: i32): string =>
   `offset ${offset} is outside the text, whose offsets run from 0 to ${length}`
 
-/** The `Err` of a `column` or `byteColumn` whose answer no `i32` holds. */
+/** The `Err` of a column whose answer no `i32` holds. */
 const yamlLinesTooWide = (offset: i32): string =>
   `offset ${offset} is past column 2147483647 of its line, which no i32 holds`
 
@@ -128,6 +138,18 @@ export class YamlLineIndex {
   }
 
   /**
+   * Which line an offset is on, counted from 0.
+   *
+   * @param offset A byte offset into the text; clamped to `[0, text.length]`.
+   * @returns The 0-based line, one less than `line` answers.
+   */
+  line0(offset: i32): i32 {
+    // `line` is never below 1; the test is what proves the subtraction fits.
+    const line: i32 = this.line(offset)
+    return line > 0 ? line - 1 : 0
+  }
+
+  /**
    * Where an offset is on its line, in characters.
    *
    * @param offset A byte offset into the text, from 0 to `text.length`.
@@ -166,6 +188,35 @@ export class YamlLineIndex {
    *   or when it is past a line of 2^31 - 1 bytes, whose next column no `i32` holds.
    */
   byteColumn(offset: i32): Result<i32, string> {
+    return this.spanFrom(offset, 1)
+  }
+
+  /**
+   * Where an offset is on its line, in UTF-16 code units: the column JavaScript tools count.
+   *
+   * @param offset A byte offset into the text, from 0 to `text.length`.
+   * @returns `Ok` of the 1-based column, one more than `utf16Column0` answers. `Err` naming the offset
+   *   when it lies outside the text, or when no `i32` holds the column.
+   */
+  utf16Column(offset: i32): Result<i32, string> {
+    return textUnitsAreBytes() ? this.utf16From(offset, 1) : this.spanFrom(offset, 1)
+  }
+
+  /**
+   * Where an offset is on its line, in UTF-16 code units counted from 0: the `character` of an editor
+   * protocol's position.
+   *
+   * @param offset A byte offset into the text, from 0 to `text.length`.
+   * @returns `Ok` of the UTF-16 units between the line's start and `offset`: two for a character past
+   *   U+FFFF, one for any other. Natively an `offset` inside a UTF-8 sequence is past its whole
+   *   character. `Err` naming the offset when it lies outside the text, or when no `i32` holds the column.
+   */
+  utf16Column0(offset: i32): Result<i32, string> {
+    return textUnitsAreBytes() ? this.utf16From(offset, 0) : this.spanFrom(offset, 0)
+  }
+
+  /** The column of `offset` in the text's own units, the line's first unit being column `first`, 0 or 1. */
+  private spanFrom(offset: i32, first: u32): Result<i32, string> {
     const length: i32 = toI32(this.text.length)
     if (offset < 0 || offset > length) {
       return Err(yamlLinesOutside(offset, length))
@@ -176,8 +227,30 @@ export class YamlLineIndex {
     if (start < 0 || start > offset) {
       return Err(`offset ${offset} lies outside its line, recorded as starting at ${start}`)
     }
-    const span: i32 = offset - start
-    return span < YAML_LINES_MAX_COLUMN ? Ok(span + 1) : Err(yamlLinesTooWide(offset))
+    // At most 2^31, which a `u32` holds and the largest column does not.
+    const column: u32 = toU32(offset - start) + first
+    return column <= toU32(YAML_LINES_MAX_COLUMN) ? Ok(toI32(column)) : Err(yamlLinesTooWide(offset))
+  }
+
+  /** The column of `offset` in UTF-16 units, counted from the line's UTF-8 bytes; `first` as in `spanFrom`. */
+  private utf16From(offset: i32, first: u32): Result<i32, string> {
+    const text: string = this.text
+    const length: i32 = toI32(text.length)
+    if (offset < 0 || offset > length) {
+      return Err(yamlLinesOutside(offset, length))
+    }
+    let i: i32 = this.lineStart(this.linesFrom(offset))
+    // A byte adds at most two and there are at most 2^31 - 1 of them, so the
+    // count is at most 2^32 - 1 and never wraps, whatever bytes the text holds.
+    let column: u32 = first
+    while (i >= 0 && i < offset && i < length) {
+      const code: i32 = toI32(text.charCodeAt(i))
+      if (code < YAML_LINES_CONTINUATION || code >= YAML_LINES_LEAD) {
+        column += code >= YAML_LINES_ASTRAL_LEAD ? 2 : 1
+      }
+      i += 1
+    }
+    return column <= toU32(YAML_LINES_MAX_COLUMN) ? Ok(toI32(column)) : Err(yamlLinesTooWide(offset))
   }
 
   /** `offset` clamped to `[0, text.length]`. */

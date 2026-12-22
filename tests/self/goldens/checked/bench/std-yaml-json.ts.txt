@@ -8702,7 +8702,7 @@ function indexOfAnyScan(text: string, bytes: string, from: i32): i32 -> @nish.in
   local +2:7 i: i32 (let)
   local +6:11 code: i32 (const)
   local +7:9 j: i32 (let)
-function textUnitsAreBytes(): boolean -> @nish.textUnitsAreBytes
+function textUnitsAreBytes(): boolean -> @nish.textUnitsAreBytes [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function codePointLength(text: string): i32 -> @nish.codePointLength [exported]
@@ -10022,9 +10022,11 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 module std/yaml-lines.ts [package nish]
+import textUnitsAreBytes from "nish/text" -> function @nish.textUnitsAreBytes
 const YAML_LINES_LF: i32 = 10
 const YAML_LINES_CONTINUATION: i32 = 128
 const YAML_LINES_LEAD: i32 = 192
+const YAML_LINES_ASTRAL_LEAD: i32 = 240
 const YAML_LINES_MAX_COLUMN: i32 = 2147483647
 struct YamlLineIndex (class) size=16 align=8 exported
   field text: string index=0 offset=0
@@ -10033,8 +10035,13 @@ struct YamlLineIndex (class) size=16 align=8 exported
   method lineCount -> @nish.YamlLineIndex.lineCount
   method lineStart -> @nish.YamlLineIndex.lineStart
   method line -> @nish.YamlLineIndex.line
+  method line0 -> @nish.YamlLineIndex.line0
   method column -> @nish.YamlLineIndex.column
   method byteColumn -> @nish.YamlLineIndex.byteColumn
+  method utf16Column -> @nish.YamlLineIndex.utf16Column
+  method utf16Column0 -> @nish.YamlLineIndex.utf16Column0
+  method spanFrom -> @nish.YamlLineIndex.spanFrom
+  method utf16From -> @nish.YamlLineIndex.utf16From
   method clamp -> @nish.YamlLineIndex.clamp
   method linesFrom -> @nish.YamlLineIndex.linesFrom
 function yamlLinesOutside(offset: i32, length: i32): string -> @nish.yamlLinesOutside
@@ -10073,6 +10080,14 @@ function YamlLineIndex.line(this: YamlLineIndex, offset: i32): i32 -> @nish.Yaml
   stackSites=0 stackLocals=0
   callee +0:12 YamlLineIndex.linesFrom -> @nish.YamlLineIndex.linesFrom
   callee +0:27 YamlLineIndex.clamp -> @nish.YamlLineIndex.clamp
+function YamlLineIndex.line0(this: YamlLineIndex, offset: i32): i32 -> @nish.YamlLineIndex.line0 [exported method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: offset
+  calls: nish.YamlLineIndex.line
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.YamlLineIndex.line#0
+  stackSites=0 stackLocals=0
+  local +0:11 line: i32 (const)
+  callee +0:23 YamlLineIndex.line -> @nish.YamlLineIndex.line
 function YamlLineIndex.column(this: YamlLineIndex, offset: i32): Result<i32, string> -> @nish.YamlLineIndex.column [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: offset
@@ -10089,6 +10104,31 @@ function YamlLineIndex.column(this: YamlLineIndex, offset: i32): Result<i32, str
   local +8:13 code: i32 (const)
   callee +11:22 yamlLinesTooWide -> @nish.yamlLinesTooWide
 function YamlLineIndex.byteColumn(this: YamlLineIndex, offset: i32): Result<i32, string> -> @nish.YamlLineIndex.byteColumn [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: offset
+  calls: nish.YamlLineIndex.spanFrom
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.YamlLineIndex.spanFrom#0
+  stackSites=0 stackLocals=0
+  callee +0:12 YamlLineIndex.spanFrom -> @nish.YamlLineIndex.spanFrom
+function YamlLineIndex.utf16Column(this: YamlLineIndex, offset: i32): Result<i32, string> -> @nish.YamlLineIndex.utf16Column [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: offset
+  calls: nish.YamlLineIndex.spanFrom nish.YamlLineIndex.utf16From nish.textUnitsAreBytes
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.YamlLineIndex.utf16From#0 nish.YamlLineIndex.spanFrom#0
+  stackSites=0 stackLocals=0
+  callee +0:12 textUnitsAreBytes -> @nish.textUnitsAreBytes
+  callee +0:34 YamlLineIndex.utf16From -> @nish.YamlLineIndex.utf16From
+  callee +0:62 YamlLineIndex.spanFrom -> @nish.YamlLineIndex.spanFrom
+function YamlLineIndex.utf16Column0(this: YamlLineIndex, offset: i32): Result<i32, string> -> @nish.YamlLineIndex.utf16Column0 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: offset
+  calls: nish.YamlLineIndex.spanFrom nish.YamlLineIndex.utf16From nish.textUnitsAreBytes
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.YamlLineIndex.utf16From#0 nish.YamlLineIndex.spanFrom#0
+  stackSites=0 stackLocals=0
+  callee +0:12 textUnitsAreBytes -> @nish.textUnitsAreBytes
+  callee +0:34 YamlLineIndex.utf16From -> @nish.YamlLineIndex.utf16From
+  callee +0:62 YamlLineIndex.spanFrom -> @nish.YamlLineIndex.spanFrom
+function YamlLineIndex.spanFrom(this: YamlLineIndex, offset: i32, first: u32): Result<i32, string> -> @nish.YamlLineIndex.spanFrom [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: offset
   calls: nish.YamlLineIndex.lineStart nish.YamlLineIndex.linesFrom nish.yamlLinesOutside nish.yamlLinesTooWide nish_alloc_struct nish_str_concat nish_str_from_i32
@@ -10099,8 +10139,23 @@ function YamlLineIndex.byteColumn(this: YamlLineIndex, offset: i32): Result<i32,
   local +4:11 start: i32 (const)
   callee +4:24 YamlLineIndex.lineStart -> @nish.YamlLineIndex.lineStart
   callee +4:39 YamlLineIndex.linesFrom -> @nish.YamlLineIndex.linesFrom
-  local +10:11 span: i32 (const)
-  callee +11:62 yamlLinesTooWide -> @nish.yamlLinesTooWide
+  local +11:11 column: u32 (const)
+  callee +12:77 yamlLinesTooWide -> @nish.yamlLinesTooWide
+function YamlLineIndex.utf16From(this: YamlLineIndex, offset: i32, first: u32): Result<i32, string> -> @nish.YamlLineIndex.utf16From [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: first offset
+  calls: nish.YamlLineIndex.lineStart nish.YamlLineIndex.linesFrom nish.yamlLinesOutside nish.yamlLinesTooWide nish_alloc_struct
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.YamlLineIndex.lineStart#0 nish.YamlLineIndex.linesFrom#0
+  stackSites=0 stackLocals=0
+  local +0:11 text: string (const)
+  local +1:11 length: i32 (const)
+  callee +3:18 yamlLinesOutside -> @nish.yamlLinesOutside
+  local +5:9 i: i32 (let)
+  callee +5:18 YamlLineIndex.lineStart -> @nish.YamlLineIndex.lineStart
+  callee +5:33 YamlLineIndex.linesFrom -> @nish.YamlLineIndex.linesFrom
+  local +8:9 column: u32 (let)
+  local +10:13 code: i32 (const)
+  callee +16:77 yamlLinesTooWide -> @nish.yamlLinesTooWide
 function YamlLineIndex.clamp(this: YamlLineIndex, offset: i32): i32 -> @nish.YamlLineIndex.clamp [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: offset
