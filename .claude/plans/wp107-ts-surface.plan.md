@@ -487,7 +487,7 @@ This table seeds the guide page and the `tests/run.js` check. Each row is a form
 | Form | Why it stays refused | Rewrite |
 | --- | --- | --- |
 | Non-discriminated unions, string-literal unions, overloads | values have one fixed layout | a string enum, a discriminated union |
-| `extends` on a class, `abstract` | no inheritance in strict mode (compat plan C7) | `implements` and a free function |
+| `extends` on a class, `abstract` | no inheritance in strict mode (compat plan C7, cancelled 2026-12-22) | `implements` and a free function |
 | `try`/`catch`/`throw` | no unwinding | `Result<T, E>` |
 | `instanceof`, `typeof`, `in`, `delete`, `void` | no runtime type tags | a discriminant field |
 | optional parameters | every call passes every argument | a default |
@@ -510,7 +510,7 @@ This table seeds the guide page and the `tests/run.js` check. Each row is a form
 | nested function declarations, object-literal methods | functions are top-level or arrows | a top-level function or an arrow |
 | `const enum` | every enum member already folds | `enum` |
 | default type arguments | type arguments are inferred | pass the type |
-| generators, `for await`, `Iterator.*`, `Array.fromAsync` | no suspended frames (compat plan C6) | a loop |
+| generators, `for await`, `Iterator.*`, `Array.fromAsync` | no suspended frames (compat plan C6, cancelled 2026-12-22) | a loop |
 | `bigint`, `symbol`, `Proxy`, `Reflect`, `eval`, regex literals, `WeakMap`, `WeakRef`, `Intl`, `structuredClone` | no runtime for them | `i64` or `u64`, `nish/regex` |
 | namespaces, decorators, `declare global`, dynamic `import()`, `import.meta`, import attributes, `import defer`, source-phase imports | modules are compile-time source | named imports |
 | `Math.sumPrecise`, `Error.isError`, `Promise.allKeyed` | not in Node 26.13.1, or no error object | a loop, `Result` |
