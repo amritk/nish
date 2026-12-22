@@ -40,9 +40,12 @@
 @.str.11 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"and the next change below still reaches it\00" }, align 8
 @.str.12 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c" may dispose the one it interrupts\00" }, align 8
 @.str.13 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"and what that makes next still goes with its owner\00" }, align 8
-@.str.14 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"signals_effects\00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a nested effect\00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"an effect run by a write\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"an effect may dispose the last signal it read\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"and then no longer follows what it stopped reading\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"but still follows what it reads\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"signals_effects\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"a nested effect\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"an effect run by a write\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @nish.Effect.constructor(%struct.Effect* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #1
@@ -52,8 +55,6 @@ declare void @nish.Rt.addColumns(%struct.Rt* noundef nonnull readonly align 8 de
 declare noundef i32 @nish.Rt.addStore(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.Rt.claim(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #1
 declare noundef i32 @nish.Rt.freeListOf(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef) #3
-declare noundef i32 @nish.Rt.reuse(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.Rt.add(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.Rt.node(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.Rt.slotOf(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #3
 declare noundef i32 @nish.Rt.kindOf(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #3
@@ -61,6 +62,7 @@ declare noundef i32 @nish.Rt.storeOf(%struct.Rt* noundef nonnull readonly align 
 declare noundef i32 @nish.Rt.genOf(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #3
 declare void @nish.Rt.adopt(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #1
 declare noundef zeroext i1 @nish.Rt.canChange(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture) #3
+declare noundef zeroext i1 @nish.Rt.computing(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture) #3
 declare noundef zeroext i1 @nish.Rt.live(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef) #3
 declare void @nish.Rt.link(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef) #1
 declare void @nish.Rt.stamp(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef) #1
@@ -79,11 +81,12 @@ declare noundef zeroext i1 @nish.Rt.refresh(%struct.Rt* noundef nonnull align 8 
 declare void @nish.Rt.runEffect(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef) #0
 declare void @nish.Rt.settleDeps(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef) #0
 declare void @nish.Rt.runHandler(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef) #0
-declare void @nish.Rt.resumeReader(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef) #1
+declare void @nish.Rt.runBody(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare void @nish.Rt.flush(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture) #0
 declare void @nish.Rt.begin(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture) #1
 declare void @nish.Rt.end(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture) #0
 declare noundef zeroext i1 @nish.Rt.track(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.Rt.writable(%struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef) #3
 declare void @nish.Rt.settle(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef) #0
 declare void @nish.Rt.changed(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef) #0
 declare void @nish.Rt.invalidate(%struct.Rt* noundef nonnull align 8 dereferenceable(288) nocapture, i32 noundef) #0
@@ -158,11 +161,11 @@ declare noundef zeroext i1 @nish.Store$$Cx.setCtxBool(%struct.Store$$Cx* noundef
 declare noundef zeroext i1 @nish.Store$$Cx.setCtxStr(%struct.Store$$Cx* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Cx* noundef nonnull align 8 dereferenceable(88)) #0
 declare noundef zeroext i1 @nish.Store$$Cx.updateText(%struct.Store$$Cx* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.Store$$Cx.update(%struct.Store$$Cx* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #0
-declare void @nish.Cells$$Cx$i32.put(%struct.Cells$$Cx$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef, %struct.Cx* noundef nonnull align 8 dereferenceable(88), i32 noundef, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #1
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$i32* @nish.Cells$$Cx$i32.make(%struct.Cells$$Cx$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Cx* noundef nonnull align 8 dereferenceable(88), i32 noundef, i32 noundef) #1
 declare noundef zeroext i1 @nish.Cells$$Cx$i32.update(%struct.Cells$$Cx$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare void @nish.Cells$$Cx$f64.put(%struct.Cells$$Cx$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef, %struct.Cx* noundef nonnull align 8 dereferenceable(88), i32 noundef, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #1
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells$$Cx$f64.make(%struct.Cells$$Cx$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Cx* noundef nonnull align 8 dereferenceable(88), i32 noundef, double noundef) #1
 declare noundef zeroext i1 @nish.Cells$$Cx$f64.update(%struct.Cells$$Cx$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare void @nish.Cells$$Cx$bool.put(%struct.Cells$$Cx$bool* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef, %struct.Cx* noundef nonnull align 8 dereferenceable(88), i32 noundef, %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #1
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cells$$Cx$bool.make(%struct.Cells$$Cx$bool* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Cx* noundef nonnull align 8 dereferenceable(88), i32 noundef, i1 noundef zeroext) #1
 declare noundef zeroext i1 @nish.Cells$$Cx$bool.update(%struct.Cells$$Cx$bool* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #0
 declare void @nish.Ref$$TextBuf.constructor(%struct.Ref$$TextBuf* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, %struct.TextBuf* noundef nonnull align 8 dereferenceable(24)) #1
 declare noundef zeroext i1 @nish.Ref$$TextBuf.live(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #3
@@ -190,7 +193,7 @@ declare void @nish.TextBuf.i32(%struct.TextBuf* noundef nonnull align 8 derefere
 declare void @nish.TextBuf.f64(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, double noundef) #0
 declare void @nish.TextBuf.text(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare noundef i8 @nish.TextBuf.byte(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #3
-declare void @nish.TextBuf.shift(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i32 noundef, i1 noundef zeroext) #0
+declare void @nish.TextBuf.shift(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef zeroext i1 @nish.TextBuf.isEdge(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #3
 declare noundef zeroext i1 @nish.TextBuf.splice(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef nonnull align 8 i8* @nish.TextBuf.toStr(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
@@ -1153,6 +1156,103 @@ land.end.2:
   ret void
 }
 
+define hidden void @endsItsLast(%struct.Cx* noundef nonnull align 8 dereferenceable(88) nocapture %c) #0 {
+entry:
+  %m.addr = alloca %struct.Signal$i32*, align 8
+  %0 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 9
+  %1 = load i32, i32* %0, align 4, !tbaa !22
+  %2 = call i32 @bump(i32 %1)
+  %3 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 9
+  store i32 %2, i32* %3, align 4, !tbaa !22
+  %4 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 8
+  %5 = load %struct.Signal$i32*, %struct.Signal$i32** %4, align 8, !tbaa !21
+  store %struct.Signal$i32* %5, %struct.Signal$i32** %m.addr, align 8
+  %6 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 12
+  %7 = load i1, i1* %6, align 1, !tbaa !25
+  br i1 %7, label %land.rhs, label %land.end
+
+land.rhs:
+  %8 = load %struct.Signal$i32*, %struct.Signal$i32** %m.addr, align 8
+  %9 = icmp ne %struct.Signal$i32* %8, null
+  br label %land.end
+
+land.end:
+  %10 = phi i1 [ false, %entry ], [ %9, %land.rhs ]
+  br i1 %10, label %if.then, label %if.end
+
+if.then:
+  %11 = load %struct.Signal$i32*, %struct.Signal$i32** %m.addr, align 8
+  %12 = call i1 @nish.Signal$i32.dispose(%struct.Signal$i32* %11)
+  %13 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 1
+  %14 = load %struct.Signal$i32*, %struct.Signal$i32** %13, align 8, !tbaa !27
+  %15 = call i32 @nish.Signal$i32.get(%struct.Signal$i32* %14)
+  ret void
+
+if.end:
+  %16 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 12
+  store i1 true, i1* %16, align 1, !tbaa !25
+  %17 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 1
+  %18 = load %struct.Signal$i32*, %struct.Signal$i32** %17, align 8, !tbaa !27
+  %19 = call i32 @nish.Signal$i32.get(%struct.Signal$i32* %18)
+  %20 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 2
+  %21 = load %struct.Signal$i32*, %struct.Signal$i32** %20, align 8, !tbaa !28
+  %22 = call i32 @nish.Signal$i32.get(%struct.Signal$i32* %21)
+  %23 = load %struct.Signal$i32*, %struct.Signal$i32** %m.addr, align 8
+  %24 = icmp ne %struct.Signal$i32* %23, null
+  br i1 %24, label %if.then.1, label %if.end.1
+
+if.then.1:
+  %25 = load %struct.Signal$i32*, %struct.Signal$i32** %m.addr, align 8
+  %26 = call i32 @nish.Signal$i32.get(%struct.Signal$i32* %25)
+  br label %if.end.1
+
+if.end.1:
+  ret void
+}
+
+define internal void @endedDependency(%struct.Rt* noundef nonnull align 8 dereferenceable(288) %rt, %struct.Store$$Cx* noundef nonnull readonly align 8 dereferenceable(80) nocapture %s) #0 {
+entry:
+  %c.addr = alloca %struct.Cx*, align 8
+  %0 = call i8* @nish_alloc_struct(i64 88)
+  %1 = bitcast i8* %0 to %struct.Cx*
+  call void @Cx.constructor(%struct.Cx* %1, %struct.Rt* %rt)
+  store %struct.Cx* %1, %struct.Cx** %c.addr, align 8
+  %2 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %3 = call %struct.Signal$i32* @nish.signal$i32(%struct.Rt* %rt, i32 3)
+  %4 = getelementptr inbounds %struct.Cx, %struct.Cx* %2, i32 0, i32 8
+  store %struct.Signal$i32* %3, %struct.Signal$i32** %4, align 8, !tbaa !21
+  %5 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %6 = call %struct.Effect* @nish.Store$$Cx.effect(%struct.Store$$Cx* %s, %struct.Cx* %5, i32 12)
+  %7 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %8 = getelementptr inbounds %struct.Cx, %struct.Cx* %7, i32 0, i32 1
+  %9 = load %struct.Signal$i32*, %struct.Signal$i32** %8, align 8, !tbaa !27
+  %10 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %9, i32 2)
+  %11 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %12 = getelementptr inbounds %struct.Cx, %struct.Cx* %11, i32 0, i32 9
+  %13 = load i32, i32* %12, align 4, !tbaa !22
+  %14 = icmp eq i32 %13, 2
+  call void @expect(i8* bitcast ({ i64, [46 x i8] }* @.str.14 to i8*), i1 %14)
+  %15 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %16 = getelementptr inbounds %struct.Cx, %struct.Cx* %15, i32 0, i32 2
+  %17 = load %struct.Signal$i32*, %struct.Signal$i32** %16, align 8, !tbaa !28
+  %18 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %17, i32 20)
+  %19 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %20 = getelementptr inbounds %struct.Cx, %struct.Cx* %19, i32 0, i32 9
+  %21 = load i32, i32* %20, align 4, !tbaa !22
+  %22 = icmp eq i32 %21, 2
+  call void @expect(i8* bitcast ({ i64, [51 x i8] }* @.str.15 to i8*), i1 %22)
+  %23 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %24 = getelementptr inbounds %struct.Cx, %struct.Cx* %23, i32 0, i32 1
+  %25 = load %struct.Signal$i32*, %struct.Signal$i32** %24, align 8, !tbaa !27
+  %26 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %25, i32 3)
+  %27 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %28 = getelementptr inbounds %struct.Cx, %struct.Cx* %27, i32 0, i32 9
+  %29 = load i32, i32* %28, align 4, !tbaa !22
+  %30 = icmp eq i32 %29, 3
+  call void @expect(i8* bitcast ({ i64, [32 x i8] }* @.str.16 to i8*), i1 %30)
+  ret void
+}
+
 define noundef i32 @nish_main() #0 {
 entry:
   %t.addr = alloca %struct.Suite*, align 8
@@ -1160,7 +1260,7 @@ entry:
   %s.addr = alloca %struct.Store$$Cx*, align 8
   %0 = call i8* @nish_alloc_struct(i64 32)
   %1 = bitcast i8* %0 to %struct.Suite*
-  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [16 x i8] }* @.str.14 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [16 x i8] }* @.str.17 to i8*))
   store %struct.Suite* %1, %struct.Suite** %t.addr, align 8
   %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_SUITE, i64 0, i32 2
@@ -1199,13 +1299,16 @@ entry:
   call void @writtenBelow(%struct.Rt* %25, %struct.Store$$Cx* %26)
   %27 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
   %28 = load %struct.Store$$Cx*, %struct.Store$$Cx** %s.addr, align 8
-  call void @endedInside(%struct.Rt* %27, %struct.Store$$Cx* %28, i8* bitcast ({ i64, [16 x i8] }* @.str.15 to i8*), i1 true)
+  call void @endedInside(%struct.Rt* %27, %struct.Store$$Cx* %28, i8* bitcast ({ i64, [16 x i8] }* @.str.18 to i8*), i1 true)
   %29 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
   %30 = load %struct.Store$$Cx*, %struct.Store$$Cx** %s.addr, align 8
-  call void @endedInside(%struct.Rt* %29, %struct.Store$$Cx* %30, i8* bitcast ({ i64, [25 x i8] }* @.str.16 to i8*), i1 false)
-  %31 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %32 = call i32 @nish.Suite.done(%struct.Suite* %31)
-  ret i32 %32
+  call void @endedInside(%struct.Rt* %29, %struct.Store$$Cx* %30, i8* bitcast ({ i64, [25 x i8] }* @.str.19 to i8*), i1 false)
+  %31 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
+  %32 = load %struct.Store$$Cx*, %struct.Store$$Cx** %s.addr, align 8
+  call void @endedDependency(%struct.Rt* %31, %struct.Store$$Cx* %32)
+  %33 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %34 = call i32 @nish.Suite.done(%struct.Suite* %33)
+  ret i32 %34
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {

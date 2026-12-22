@@ -213,6 +213,7 @@ export class Rt {
   private dropping: boolean = false
   private closed: boolean = false
 
+  /** Makes an empty graph, with no store. */
   constructor() {
     this.addColumns(0, 0, 0)
     // Link 0 is the null link, as node 0 is the null node.
@@ -275,41 +276,31 @@ export class Rt {
     return store * 8 + kind
   }
 
-  /** A freed node of this store and kind, or 0. The caller re-points its store slot. */
-  private reuse(kind: i32, store: i32): i32 {
-    if (!this.canChange()) {
-      return 0
-    }
-    const list = this.freeListOf(kind, store)
-    const n = at(this.freeNode, list)
-    if (n !== 0) {
-      if (list >= 0 && list < toI32(this.freeNode.length)) {
-        this.freeNode[list] = at(this.ownNext, n)
-      }
-      this.adopt(n)
-    }
-    return n
-  }
-
-  /** A new node bound to `slot` of `store`. 0 when the graph may not change now, or has no such store. */
-  private add(kind: i32, store: i32, slot: i32): i32 {
-    if (!this.canChange() || toI32(this.flags.length) >= MAX || this.freeListOf(kind, store) < 0) {
-      return 0
-    }
-    const n = toI32(this.flags.length)
-    this.addColumns(kind, store, slot)
-    this.adopt(n)
-    return n
-  }
-
   /**
    * A node of this store and kind: a freed one, whose slot it keeps, else a new one bound to `slot`.
+   * 0 when the graph may not change now, or has no such store.
    *
    * @internal
    */
   node(kind: i32, store: i32, slot: i32): i32 {
-    const n = this.reuse(kind, store)
-    return n !== 0 ? n : this.add(kind, store, slot)
+    const list = this.freeListOf(kind, store)
+    if (list < 0 || !this.canChange()) {
+      return 0
+    }
+    let n = at(this.freeNode, list)
+    if (n !== 0) {
+      if (list < toI32(this.freeNode.length)) {
+        this.freeNode[list] = at(this.ownNext, n)
+      }
+    } else {
+      n = toI32(this.flags.length)
+      if (n >= MAX) {
+        return 0
+      }
+      this.addColumns(kind, store, slot)
+    }
+    this.adopt(n)
+    return n
   }
 
   /**
@@ -354,7 +345,11 @@ export class Rt {
    * @internal
    */
   canChange(): boolean {
-    return !this.closed && (this.active === 0 || at(this.kind, this.active) < COMPUTED_I32)
+    return !this.closed && !this.computing()
+  }
+
+  private computing(): boolean {
+    return this.active !== 0 && at(this.kind, this.active) >= COMPUTED_I32
   }
 
   /**
@@ -447,7 +442,7 @@ export class Rt {
     const older = at(this.prevSub, l)
     const newer = at(this.nextSub, l)
     put(this.prevDep, after, before)
-    if (at(this.depsTail, sub) === l || after === 0) {
+    if (at(this.depsTail, sub) === l) {
       put(this.depsTail, sub, before)
     }
     if (before !== 0) {
@@ -685,12 +680,8 @@ export class Rt {
     this.current = n
     this.run = this.run + 1
     this.runDepth = up(depth)
-    const { openBase, openLength } = this
-    this.openBase = openLength
-    this.callStore(n)
-    this.closeScopes(openLength, openBase)
+    this.runBody(n, outer, outerGen)
     this.runDepth = depth
-    this.resumeReader(outer, outerGen)
     this.current = at(this.resume, depth)
     // An effect may dispose itself, and its slot may already hold another node.
     if (at(this.gen, n) === gen) {
@@ -725,20 +716,25 @@ export class Rt {
     const outerGen = at(this.gen, outer)
     this.active = 0
     this.begin()
+    this.runBody(n, outer, outerGen)
+    this.end()
+  }
+
+  // Calls the body, leaves the scopes it left open, and goes back to recording
+  // for `outer`, or for nothing when the body disposed it.
+  private runBody(n: i32, outer: i32, outerGen: i32): void {
     const { openBase, openLength } = this
     this.openBase = openLength
     this.callStore(n)
     this.closeScopes(openLength, openBase)
-    this.resumeReader(outer, outerGen)
-    this.end()
+    this.active = at(this.gen, outer) === outerGen ? outer : 0
   }
 
-  /** Goes back to recording for `outer`, or for nothing when what just ran disposed it. */
-  private resumeReader(outer: i32, gen: i32): void {
-    this.active = at(this.gen, outer) === gen ? outer : 0
-  }
-
+  // Runs every effect that became due, unless a batch is open.
   private flush(): void {
+    if (this.batchDepth !== 0) {
+      return
+    }
     while (this.queueHead >= 0 && this.queueHead < this.queueLength) {
       const n = at(this.queue, this.queueHead)
       this.queueHead = up(this.queueHead)
@@ -757,17 +753,23 @@ export class Rt {
     this.queueLength = 0
   }
 
-  /** Opens a batch: a write runs no effect until the matching `end`. Batches nest. */
+  /**
+   * Opens a batch: a write runs no effect until the matching `end`. Batches
+   * nest. Inside a computed this does nothing, and nor does `end`.
+   */
   begin(): void {
-    this.batchDepth = up(this.batchDepth)
+    if (!this.computing()) {
+      this.batchDepth = up(this.batchDepth)
+    }
   }
 
   /** Closes a batch. The outermost one runs every effect that became due, each once. */
   end(): void {
-    this.batchDepth = down(this.batchDepth)
-    if (this.batchDepth === 0) {
-      this.flush()
+    if (this.computing()) {
+      return
     }
+    this.batchDepth = down(this.batchDepth)
+    this.flush()
   }
 
   // ---- what a handle calls ----
@@ -786,6 +788,15 @@ export class Rt {
       this.link(n, this.active)
     }
     return true
+  }
+
+  /**
+   * Whether a handle is good and the graph may change now.
+   *
+   * @internal
+   */
+  writable(n: i32, gen: i32): boolean {
+    return this.live(n, gen) && this.canChange()
   }
 
   /**
@@ -815,9 +826,7 @@ export class Rt {
     if (subs !== 0) {
       this.propagate(subs, this.runDepth > 0)
       this.shallowPropagate(subs)
-      if (this.batchDepth === 0) {
-        this.flush()
-      }
+      this.flush()
     }
   }
 
@@ -828,13 +837,9 @@ export class Rt {
    */
   invalidate(n: i32): void {
     put(this.flags, n, at(this.flags, n) | DIRTY)
-    if (at(this.subs, n) !== 0) {
-      // Subscribers are only pending: the new value may equal the old one.
-      this.propagate(at(this.subs, n), this.runDepth > 0)
-    }
-    if (this.batchDepth === 0) {
-      this.flush()
-    }
+    // Subscribers are only pending: the new value may equal the old one.
+    this.propagate(at(this.subs, n), this.runDepth > 0)
+    this.flush()
   }
 
   // ---- ownership ----
@@ -928,7 +933,7 @@ export class Rt {
    * @internal
    */
   dispose(n: i32, gen: i32): boolean {
-    if (!this.live(n, gen) || !this.canChange()) {
+    if (!this.writable(n, gen)) {
       return false
     }
     this.disposeOwned(n)
@@ -973,14 +978,17 @@ export class Rt {
     }
     // What is made next, here or once an outer effect goes on, goes to where a
     // scope was entered from, or to the owner, which disposing would free too.
-    this.forgetOwner(n)
+    const kind = at(this.kind, n)
+    if (kind === EFFECT || kind === SCOPE) {
+      this.forgetOwner(n)
+    }
     const gen = at(this.gen, n)
     if (gen < 2147483647) {
       put(this.gen, n, gen + 1)
     }
     // A slot whose generation is spent is never reused, so no old handle can match it.
     if (gen < 2147483646) {
-      const list = this.freeListOf(at(this.kind, n), at(this.store, n))
+      const list = this.freeListOf(kind, at(this.store, n))
       if (list < toI32(this.freeNode.length) && list >= 0) {
         put(this.ownNext, n, this.freeNode[list])
         this.freeNode[list] = n
@@ -1004,7 +1012,7 @@ export class Rt {
    * @returns `false` when it is closed already, or while a computed runs.
    */
   close(): boolean {
-    if (this.closed || !this.canChange()) {
+    if (!this.canChange()) {
       return false
     }
     this.disposeOwned(0)
@@ -1131,6 +1139,9 @@ const putDigits = (out: TextBuf, v: f64): i32 => {
  * Appending allocates only when the text outgrows its buffer, which then
  * doubles, except in `f64`, whose digits are a string given back before it
  * returns. An append that would pass 1,000,000,000 bytes adds nothing.
+ *
+ * The runtime makes and fills one for each computed text and each `Text`. A
+ * `new TextBuf()` of a program's own always reads as empty.
  */
 export class TextBuf {
   private bytes: u8[]
@@ -1144,6 +1155,7 @@ export class TextBuf {
   at: i32 = 0
   private same: boolean = true
 
+  /** Makes an empty buffer. */
   constructor() {
     this.bytes = new Array<u8>(16)
   }
@@ -1288,13 +1300,17 @@ export class TextBuf {
    * @param n - the number.
    */
   i32(n: i32): void {
+    // The longest is 11 bytes: a sign and 10 digits.
+    if (!this.fits(11)) {
+      return
+    }
     if (n < 0) {
       this.put(45)
     }
     const wide: i64 = toI64(n)
     const v: i64 = wide < 0 ? -wide : wide
     let p: i64 = 1000000000
-    while (p > 1 && v / p === toI64(0)) {
+    while (p > 1 && v < p) {
       p = p / 10
     }
     while (p > 0) {
@@ -1343,12 +1359,12 @@ export class TextBuf {
   }
 
   // Moves `n` bytes, last first when they move up, so no byte is read after it is written over.
-  private shift(from: i32, to: i32, n: i32, backward: boolean): void {
+  private shift(from: i32, to: i32, n: i32): void {
     if (from < 0 || from > LIMIT || to < 0 || to > LIMIT || n < 0 || n > LIMIT) {
       return
     }
     for (let k: i32 = 0; k < n && k < LIMIT; k = k + 1) {
-      const i = backward ? n - 1 - k : k
+      const i = to > from ? n - 1 - k : k
       if (i >= 0 && i < LIMIT) {
         this.poke(to + i, this.byte(from + i))
       }
@@ -1387,7 +1403,7 @@ export class TextBuf {
     this.ensure(length)
     this.same = length === n
     if (tail !== to) {
-      this.shift(to, tail, rest, tail > to)
+      this.shift(to, tail, rest)
     }
     this.write(from, s)
     this.length = length
@@ -1557,7 +1573,7 @@ export class Signal<T> {
    */
   set(v: T): boolean {
     const r = this.ref
-    if (!r.live() || !r.rt.canChange()) {
+    if (!r.rt.writable(r.node, r.gen)) {
       return false
     }
     if (r.value !== v) {
@@ -1619,7 +1635,7 @@ export class Text {
    */
   splice(from: i32, to: i32, s: string): boolean {
     const r = this.ref
-    if (!r.live() || !r.rt.canChange() || !r.value.splice(from, to, s)) {
+    if (!r.rt.writable(r.node, r.gen) || !r.value.splice(from, to, s)) {
       return false
     }
     if (r.value.edited()) {
@@ -1700,7 +1716,7 @@ export class Handler {
    */
   fire(): boolean {
     const rt = this.rt
-    if (!rt.live(this.node, this.gen) || !rt.canChange()) {
+    if (!rt.writable(this.node, this.gen)) {
       return false
     }
     rt.runHandler(this.node)
@@ -1778,10 +1794,16 @@ class Cells<C, T> {
   private fns: Derive<C, T>[] = []
   private refs: Ref<T>[] = []
 
-  put(i: i32, c: C, f: Derive<C, T>, r: Ref<T>): void {
-    setAt(this.ctx, i, c)
-    setAt(this.fns, i, f)
-    setAt(this.refs, i, r)
+  make(rt: Rt, store: i32, kind: i32, c: C, f: Derive<C, T>, zero: T): Ref<T> {
+    const n = rt.node(kind, store, toI32(this.ctx.length))
+    const r = new Ref<T>(rt, n, zero)
+    if (n !== 0) {
+      const i = rt.slotOf(n)
+      setAt(this.ctx, i, c)
+      setAt(this.fns, i, f)
+      setAt(this.refs, i, r)
+    }
+    return r
   }
 
   update(i: i32): boolean {
@@ -1804,8 +1826,11 @@ class Cells<C, T> {
  *
  * A computed only reads: inside one, writing, making and disposing are refused.
  * Each is computed when first read, and again when read after something it read
- * changed. The first read of a chain of computeds runs one inside the other, so
- * its depth is bounded by the native stack: a chain of 10,000 is tested.
+ * changed. The first read of a chain of computeds runs one inside the other,
+ * each through the code of the one that reads it, so its depth is bounded by the
+ * native stack: a chain of 10,000 is tested, and needs a stack of 2 MiB. So does
+ * the first read after the chain lost its last reader. Any other read, a write
+ * and a `dispose` take the same stack at any depth.
  */
 export class Store<C> {
   private readonly rt: Rt
@@ -1846,12 +1871,7 @@ export class Store<C> {
    * @returns its handle, which is dead when the graph is closed or a computed is running.
    */
   computedI32(c: C, f: Derive<C, i32>): Ref<i32> {
-    const n = this.node(COMPUTED_I32, toI32(this.i32s.ctx.length))
-    const r = new Ref<i32>(this.rt, n, 0)
-    if (n !== 0) {
-      this.i32s.put(this.rt.slotOf(n), c, f, r)
-    }
-    return r
+    return this.i32s.make(this.rt, this.id, COMPUTED_I32, c, f, 0)
   }
 
   /**
@@ -1862,12 +1882,7 @@ export class Store<C> {
    * @returns its handle, dead as `computedI32` says.
    */
   computedF64(c: C, f: Derive<C, f64>): Ref<f64> {
-    const n = this.node(COMPUTED_F64, toI32(this.f64s.ctx.length))
-    const r = new Ref<f64>(this.rt, n, 0.0)
-    if (n !== 0) {
-      this.f64s.put(this.rt.slotOf(n), c, f, r)
-    }
-    return r
+    return this.f64s.make(this.rt, this.id, COMPUTED_F64, c, f, 0.0)
   }
 
   /**
@@ -1878,12 +1893,7 @@ export class Store<C> {
    * @returns its handle, dead as `computedI32` says.
    */
   computedBool(c: C, f: Derive<C, boolean>): Ref<boolean> {
-    const n = this.node(COMPUTED_BOOL, toI32(this.bools.ctx.length))
-    const r = new Ref<boolean>(this.rt, n, false)
-    if (n !== 0) {
-      this.bools.put(this.rt.slotOf(n), c, f, r)
-    }
-    return r
+    return this.bools.make(this.rt, this.id, COMPUTED_BOOL, c, f, false)
   }
 
   /**
@@ -1956,13 +1966,7 @@ export class Store<C> {
   // Whether a handle is a computed of this kind and this store that may change
   // now. One of another store, another graph or a freed node is not.
   private mine(rt: Rt, n: i32, gen: i32, kind: i32): boolean {
-    return (
-      rt === this.rt &&
-      rt.live(n, gen) &&
-      rt.storeOf(n) === this.id &&
-      rt.kindOf(n) === kind &&
-      rt.canChange()
-    )
+    return rt === this.rt && rt.writable(n, gen) && rt.storeOf(n) === this.id && rt.kindOf(n) === kind
   }
 
   // Points a node of one kind at another context, and marks it to run again.

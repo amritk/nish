@@ -1173,6 +1173,18 @@
                           ]
                         }
                       },
+                      "/signals": {
+                        "type": "page",
+                        "title": "signals",
+                        "filepath": "docs/reference/signals.md",
+                        "head": {
+                          "title": "signals · Nish",
+                          "meta": [{ "property": "og:title", "content": "signals" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/signals" }
+                          ]
+                        }
+                      },
                       "/sort": {
                         "type": "page",
                         "title": "sort",

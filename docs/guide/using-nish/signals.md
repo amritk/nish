@@ -250,8 +250,9 @@ $ nish run size.ts
 A computed read inside the batch already sees the new values. Batches nest, and
 every `begin` needs its `end`: a batch left open holds back every effect.
 
-An effect may write signals. The effects that makes due run after it, and an
-effect does not run again for its own write.
+An effect may write signals. The effects its write makes due run at the write,
+before the effect goes on, unless a batch is open. An effect does not run again
+for its own write.
 
 ## Freeing what you made
 
@@ -276,11 +277,12 @@ export const main = (): i32 => {
 ```
 
 A freed place is used again by the next thing of its kind, so a list whose rows
-come and go does not grow. A scope made inside another belongs to it. So does
-anything made while an effect or a handler runs, unless a scope is entered
-there: what an effect made is freed when the effect runs again, and what a
-handler made stays with the handler. Each handle has a `dispose()` of its own
-too.
+come and go does not grow. A scope made inside another belongs to it, and what
+an effect makes, with no scope entered there, is freed when the effect runs
+again. A handler owns nothing: what it makes belongs to the scope or the effect
+that is current when it fires. For one your program fires from outside both, that
+is nothing at all, so enter a scope in it, or what it makes lives until its own
+`dispose()` or `rt.close()`. Every handle has a `dispose()`.
 
 ## Text
 
@@ -331,8 +333,10 @@ never reaches the new one.
 - **A computed that reads itself**, directly or through others, gets the last
   value it had rather than looping.
 - **A long chain needs stack.** Computeds that read each other are worked out
-  one inside the other the first time. A chain of 10,000 is tested, and needs a
-  native stack of 2 MiB; Linux gives a program 8 MiB unless you change it.
+  one inside the other the first time, and again the first time after the last
+  thing that read the chain is disposed. A chain of 10,000 is tested, and needs a
+  native stack of 2 MiB; Linux gives a program 8 MiB unless you change it. Once
+  a chain is worked out, writing to it needs no more stack than a short one.
 - **One thread.** A graph and its handles belong to the thread that made them.
 - **The licence travels with your program.** The graph is ported from
   [alien-signals](https://github.com/stackblitz/alien-signals), under the MIT

@@ -14,4 +14,7 @@ PASS  a nested effect may dispose the one it interrupts
 PASS  and what that makes next still goes with its owner
 PASS  an effect run by a write may dispose the one it interrupts
 PASS  and what that makes next still goes with its owner
-signals_effects: 16 passed, 0 failed, 0 skipped
+PASS  an effect may dispose the last signal it read
+PASS  and then no longer follows what it stopped reading
+PASS  but still follows what it reads
+signals_effects: 19 passed, 0 failed, 0 skipped

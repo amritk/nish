@@ -66771,6 +66771,25 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
     .readdirSync(casesDir)
     .filter((name) => name.startsWith("signals_") && fs.existsSync(path.join(casesDir, name, "main.ts")))
     .filter((name) => !only || name.includes(only))
+  const assembles = (label, dir) => {
+    if (!HAS_LLVM_AS) {
+      skip(`${label}: llvm-as is not installed`)
+      return
+    }
+    const refused = fs
+      .readdirSync(dir)
+      .filter((file) => file.endsWith(".ll"))
+      .map((file) => ({
+        file,
+        run: spawnSync("llvm-as", [path.join(dir, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+      }))
+      .filter(({ run }) => run.status !== 0)
+    check(
+      `${label}: llvm-as accepts every module`,
+      refused.length === 0,
+      refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
+    )
+  }
   check("signals: there is a program to run", programs.length > 0, `none under ${casesDir} matches ${only}`)
   for (const name of programs) {
     const at = path.join(casesDir, name)
@@ -66789,26 +66808,7 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
     if (built.status !== 0) {
       continue
     }
-    if (HAS_LLVM_AS) {
-      const refused = fs
-        .readdirSync(path.join(out, "ll"))
-        .filter((file) => file.endsWith(".ll"))
-        .map((file) => ({
-          file,
-          run: spawnSync("llvm-as", [path.join(out, "ll", file), "-o", "/dev/null"], {
-            encoding: "utf8",
-            timeout: 60000,
-          }),
-        }))
-        .filter(({ run }) => run.status !== 0)
-      check(
-        `${name}: llvm-as accepts every module`,
-        refused.length === 0,
-        refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
-      )
-    } else {
-      skip(`${name}: llvm-as is not installed`)
-    }
+    assembles(name, path.join(out, "ll"))
     const golden = path.join(at, "expected.ll")
     const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "ll", "main.ll"), "utf8")))
     if (process.env.UPDATE_GOLDENS) {
@@ -66829,8 +66829,8 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
       ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
       shown(ran)
     )
-    // `signals_api` calls every public function, so in f64 mode, where a bare
-    // literal and a `.length` are both f64, it reaches the whole module again.
+    // `signals_api` is the case that calls the most of the module, so it is built
+    // again in f64 mode, where a bare literal and a `.length` are both f64.
     if (name === "signals_api") {
       const wide = path.join(out, "run-f64")
       const builtWide = spawnNish(
@@ -66838,6 +66838,9 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
         { cwd: root, encoding: "utf8", timeout: 300000 }
       )
       check(`${name}: compiles and links under --number-mode f64`, builtWide.status === 0, shown(builtWide))
+      if (builtWide.status === 0) {
+        assembles(`${name} under --number-mode f64`, path.join(out, "ll-f64"))
+      }
       const ranWide = spawnSync(wide, [], { encoding: "utf8", timeout: 120000 })
       check(
         `${name}: prints the same under --number-mode f64`,

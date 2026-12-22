@@ -228,6 +228,35 @@ const endedInside = (rt: Rt, s: Store<Cx>, how: string, nested: boolean): void =
   expect('and what that makes next still goes with its owner', around.dispose() && made !== null && !made.ref.live())
 }
 
+// Reads three signals, and on its next run ends the last before it reads the first.
+const endsItsLast = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  const m = c.made
+  if (c.wrote && m !== null) {
+    m.dispose()
+    c.a.get()
+    return
+  }
+  c.wrote = true
+  c.a.get()
+  c.b.get()
+  if (m !== null) {
+    m.get()
+  }
+}
+
+const endedDependency = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.made = signal(rt, 3)
+  s.effect(c, endsItsLast)
+  c.a.set(2)
+  expect('an effect may dispose the last signal it read', c.runs === 2)
+  c.b.set(20)
+  expect('and then no longer follows what it stopped reading', c.runs === 2)
+  c.a.set(3)
+  expect('but still follows what it reads', c.runs === 3)
+}
+
 export const main = (): i32 => {
   const t = new Suite('signals_effects')
   SUITE[0] = t
@@ -240,5 +269,6 @@ export const main = (): i32 => {
   writtenBelow(rt, s)
   endedInside(rt, s, 'a nested effect', true)
   endedInside(rt, s, 'an effect run by a write', false)
+  endedDependency(rt, s)
   return t.done()
 }

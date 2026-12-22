@@ -75,6 +75,18 @@ const meddler = (c: Cx): i32 => {
   return c.a.get()
 }
 
+// Closes a batch it did not open, and notes how often the effect had run by then.
+const closer = (c: Cx): i32 => {
+  c.rt.end()
+  c.seen = c.innerRuns
+  return c.a.get()
+}
+
+const opener = (c: Cx): i32 => {
+  c.rt.begin()
+  return c.a.get()
+}
+
 const see = (c: Cx): void => {
   c.runs = bump(c.runs)
   c.seen = refOf(c.chain)
@@ -137,6 +149,19 @@ const inComputed = (rt: Rt, s: Store<Cx>): void => {
   expect('and the signal keeps its value', c.a.get() === 1)
 }
 
+const batchInComputed = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  s.effect(c, count)
+  const r = s.computedI32(c, closer)
+  rt.begin()
+  c.a.set(2)
+  expect('a computed cannot close a batch, so no effect runs inside it', r.get() === 2 && c.seen === 1)
+  expect('and the batch is still open after it', c.innerRuns === 1)
+  rt.end()
+  expect('until its own end', c.innerRuns === 2)
+  expect('nor can a computed open one', s.computedI32(c, opener).get() === 2 && c.a.set(3) && c.innerRuns === 3)
+}
+
 const isDead = (x: Signal<i32> | null): boolean => x !== null && !x.ref.live()
 
 // On a runtime of its own, so that it is known which nodes are free.
@@ -175,6 +200,10 @@ const stale = (rt: Rt, s: Store<Cx>): void => {
   const sig = c.a
   expect('a disposed signal keeps its last value', sig.dispose() && sig.get() === 42)
   expect('and takes no write', !sig.set(1) && sig.get() === 42)
+  expect('nor a second dispose', !sig.dispose())
+  s.effect(c, count)
+  const heir = signal(rt, 0)
+  expect('an effect that reads it does not follow its node', heir.ref.node === sig.ref.node && heir.set(1) && c.innerRuns === 1)
 }
 
 const repointed = (rt: Rt, s: Store<Cx>): void => {
@@ -202,6 +231,7 @@ const foreign = (rt: Rt, s: Store<Cx>): void => {
   s.effect(c, see)
   c2.a.set(2)
   expect('a foreign read is right, and is not tracked', c.seen === 1 && c.runs === 1)
+  expect('and a read after the write sees it', refOf(c.chain) === 0)
   expect('closing answers true, then false', rt2.close() && !rt2.close())
   expect('and every handle of it is stale', !theirs.live() && !c2.a.set(3))
   expect('while the other runtime goes on', c.a.set(3))
@@ -250,6 +280,7 @@ export const main = (): i32 => {
   STORES[0] = s
   slotReused(rt, s)
   inComputed(rt, s)
+  batchInComputed(rt, s)
   madeDead()
   stale(rt, s)
   repointed(rt, s)
