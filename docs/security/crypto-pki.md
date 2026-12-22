@@ -1321,7 +1321,8 @@ The owner chose what ships (#1028): the list's ICANN section, in the program.
   old or was edited by hand. It reads the committed date and never the network.
 - **The rules are read as written.** `*.kobe.jp` makes `foo.kobe.jp` a suffix
   and not `kobe.jp` itself, as the list's format says, so a wildcard over
-  `kobe.jp` is accepted.
+  `kobe.jp` is accepted (`crypto_pki`: "a wildcard over the parent of a
+  wildcard rule").
 
 #### PKI-29 (Informational): a common name the subjectAltName lacks is not refused
 

@@ -66679,6 +66679,12 @@ if (!only || "crypto_pki_public_suffix_list".includes(only)) {
           "gen-public-suffix: the table is not the one the script wrote; run node scripts/gen-public-suffix.mjs\n",
       shown(edited)
     )
+    const swallowed = generate("--module", "--check")
+    check(
+      "crypto_pki_public_suffix_list: an option does not take the next option as its value",
+      swallowed.status === 1 && swallowed.stderr === "gen-public-suffix: --module needs a value\n",
+      shown(swallowed)
+    )
     const list = path.join(dir, "list.dat")
     fs.writeFileSync(
       list,

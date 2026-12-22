@@ -353,9 +353,9 @@ Ported from libsecp256k1 (https://github.com/bitcoin-core/secp256k1), src/modinv
 ### `std/crypto/LICENSE-public-suffix-list`
 
 The [Public Suffix List](https://publicsuffix.org/), maintained by Mozilla and
-volunteers, under the Mozilla Public License 2.0; the licence text is that
-licence's, verbatim. `scripts/gen-public-suffix.mjs` takes the ICANN section
-and writes it as one string, grouped by parent name.
+volunteers, under the Mozilla Public License 2.0; the licence text is the
+list's own `LICENSE`, verbatim. `scripts/gen-public-suffix.mjs` takes the ICANN
+section and writes it as one string, grouped by parent name.
 
 ```notice
 Data from the Public Suffix List (https://publicsuffix.org/), its ICANN section rewritten as the string below. This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. See std/crypto/LICENSE-public-suffix-list.

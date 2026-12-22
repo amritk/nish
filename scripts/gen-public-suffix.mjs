@@ -46,7 +46,7 @@ const option = (name) => {
     return null
   }
   const value = process.argv[at + 1]
-  if (value === undefined) {
+  if (value === undefined || value.startsWith("--")) {
     fail(`${name} needs a value`)
   }
   return value
