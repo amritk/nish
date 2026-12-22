@@ -212,8 +212,10 @@ export const main = (): i32 => {
 `string` is an immutable sequence of bytes, usually UTF-8 text; the bytes are
 not validated. Strings compare by content with `===`, concatenate with `+`, and
 are how you print a number, through a template literal: `` `${n}` ``. `String(n)` and `n.toString()` do
-not exist. The [Arrays and strings](arrays-and-strings.md#strings) page covers what you
-can do with one.
+not exist. `<` and `>` do not take strings: to put text in order, use
+[`collateCompare`](../using-nish/standard-library.md#nishcollate). The
+[Arrays and strings](arrays-and-strings.md#strings) page covers what you can do
+with one.
 
 <!-- nish:ok -->
 ```ts

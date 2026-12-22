@@ -33596,6 +33596,13 @@ const DECLARED = [
     changelog: "a wildcard over a public suffix",
     why: "a case new in this change: it imports nish/crypto/public-suffix, which the reference refuses as not part of the standard library",
   },
+  // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
+  ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "Unicode collation",
+    why: "a program new in this change: it imports nish/collate, which the reference refuses as no module of its standard library",
+  })),
   // WP61 coerce conversions (#3512): std/json-typed.ts reads a coerced integer exactly through nish/json-number.
   ...[
     "examples/merge-patch.ts",
@@ -33673,6 +33680,13 @@ const DECLARED = [
     changelog: "encode URL components, query pairs and form bodies",
     why: "a case new in this change: the reference's nish/net/url has no encoders and no FormWriter, so it refuses the program",
   },
+  // WP74 S3 (#2073): the bench and two cases of nish/net/sse, which no released nish has.
+  ...["bench/std-net-sse.ts", "tests/link/net_sse/main.ts", "tests/link/net_sse_fetch/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "server-sent events with nish/net/sse",
+    why: "the program is new with this change and imports nish/net/sse, which the seed does not ship, so the reference refuses it",
+  })),
   // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
   ...byFinding("zero-based lines and UTF-16 columns")(
     "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
@@ -33682,6 +33696,19 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // WP68 S3 (#1895): the reference's nish/bytes predates the last-pair tail of `putDecimalI32`.
+  {
+    program: "tests/link/wp68_decimal_heads/main.ts",
+    file: "bytes.ll",
+    changelog: "write lengths and Postgres integers two digits a step",
+    why: "a case new in this change that imports nish/bytes: the reference ships an older std/bytes.ts, without the exports and strings added since, so the whole-module copy differs",
+  },
+  {
+    program: "tests/link/wp68_decimal_heads/main.ts",
+    file: "main.h",
+    changelog: "write lengths and Postgres integers two digits a step",
+    why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
+  },
 ]
 
 /**
