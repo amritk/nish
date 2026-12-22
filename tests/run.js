@@ -67207,12 +67207,13 @@ int main(int argc, char **argv) {
     }
     const arm = path.join(tree, "arm")
     const built = linked(["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"], arm)
-    if (built.status !== 0 || !has("qemu-aarch64")) {
-      const why = built.status === 0 ? "no qemu-aarch64" : String(built.stderr).trim().split("\n")[0]
+    const emulator = "qemu-aarch64"
+    if (built.status !== 0 || !has(emulator)) {
+      const why = built.status === 0 ? `no ${emulator}` : String(built.stderr).trim().split("\n")[0]
       skip(`crypto_dit: an AArch64 program does not link or run here (${why}): the runtime's bit is not read back`)
     } else {
       const on = (cpuName, args) =>
-        spawnSync("qemu-aarch64", ["-cpu", cpuName, arm, ...args], { encoding: "utf8", timeout: 30000 })
+        spawnSync(emulator, ["-cpu", cpuName, arm, ...args], { encoding: "utf8", timeout: 30000 })
       say(
         "a pair turns the bit on and puts back what it found, off or on, and an inner pair leaves an outer one's on",
         on("max", []),

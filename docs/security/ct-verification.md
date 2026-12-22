@@ -218,10 +218,10 @@ it calls to `ldr`, `ldp`, `str`, `stp`, `add`, `sub`, `neg`, `and`, `eor`,
 field functions, and one unconditional `b` (`fieldSquare`'s tail call into
 `fieldMul`): no divide and no conditional branch, and every one of them is in
 Arm's list of instructions whose timing does not depend on their data under
-FEAT_DIT. Neither `std/crypto` nor the runtime sets PSTATE.DIT, which is 0 by
-default, so on aarch64 that is the cores' behaviour rather than a guarantee
-(only the timing drivers set it, for [the reading with DIT
-on](#the-reading-with-dit-on)).
+FEAT_DIT. `x25519` and `x25519Base` set PSTATE.DIT around the ladder on Linux
+where the kernel reports FEAT_DIT, so there that is the architecture's
+guarantee; on macOS and on a core without FEAT_DIT it is the cores' behaviour
+([The bit around std/crypto](#the-bit-around-stdcrypto)).
 
 **The verdict: an artefact, not a leak.** In 54 runs on this VM since (a VM
 of the same class as the one that read 35–42, not that host),
@@ -429,12 +429,50 @@ were), nor about inputs the fixtures never use.
 PSTATE.DIT is a bit of an AArch64 thread's state. While it is set, a core with
 FEAT_DIT runs the instructions on Arm's list in a time that does not depend on
 their data; while it is clear, which is how Linux starts a program, the
-architecture promises nothing. `std/crypto` does not set it: a caller's keys
-are handled with DIT as the caller left it, and the aarch64 rows of this record
-still rest on what the cores do rather than on a guarantee.
+architecture promises nothing.
 
-What the timing harness does is read both states. The timing pass and the A/A
-pass run with DIT explicitly cleared. Where the kernel reports `HWCAP_DIT`, a
+### The bit around std/crypto
+
+An exported function or public method of the eleven files `aes`,
+`chacha20poly1305`, `ct`, `ed25519`, `hkdf`, `hmac`, `mlkem`, `p256`, `p384`,
+`rsa-sign` and `x25519` that takes a secret runs its work between `ditEnter()`
+and `ditLeave(entered)` of `std/crypto/ct.ts`, or hands it to one that does.
+The two compile to `nish_dit_enter` and `nish_dit_leave` in
+`runtime/runtime-chacha20.c`. The first reads the bit, sets it if it was clear
+and answers whether it did; the second clears it only for that answer. So a
+pair inside another leaves the outer one's bit on, and a caller that had set
+the bit finds it still set.
+
+| platform | what the pair does | what the aarch64 or x86-64 reading rests on |
+| --- | --- | --- |
+| Linux aarch64, `HWCAP_DIT` reported | sets the bit and puts it back | the architecture's guarantee, for the instructions on Arm's list |
+| Linux aarch64 without it | asks the kernel once a process, and sets nothing | the cores' behaviour |
+| macOS arm64 | nothing: `nish_dit_enter` answers 0 | the cores' behaviour (open, below) |
+| x86-64 | nothing: `nish_dit_enter` answers 0 | the cores' behaviour, or the operating system's DOITM setting |
+| wasm32 | no call is emitted | nothing: an engine's code is outside this record |
+
+What the guarantee does not reach:
+
+- **Other modules.** The rest of `std/crypto` (`sha256`, `sha3`, `sha512`,
+  `base64url`, `scram`, `bcrypt` and `jwt` among them) and `std/net` hold no
+  pair of their own. Their code runs with the bit on when a function above
+  calls it, and as the caller left it otherwise.
+- **Exported pieces.** The field and round functions the check lists as
+  `DIT_PIECES` (`f25519Mul64`, `aesBitslicedRound` and the like) rely on their
+  caller's pair.
+- **Arithmetic the compiler moves.** The declarations carry no `memory(...)`
+  attribute, so LLVM may not move a load or a store across either call. It may
+  move arithmetic on a value already in a register, such as a comparison's
+  last `diff === 0`, whose result is the public answer.
+- **macOS arm64.** Apple's cores have FEAT_DIT, and the runtime does not ask
+  for it there. Open.
+- **The cost on aarch64 hardware**, which has not been measured.
+
+### Reading it in the timing harness
+
+The harness times fixtures that import nothing from `std/crypto`, so no pair
+runs in them and the harness alone decides the bit. It reads both states. The
+timing pass and the A/A pass run with DIT explicitly cleared. Where the kernel reports `HWCAP_DIT`, a
 third pass then runs every driver again with DIT set, on the timing pass's own
 seed and in the same linked binaries, so the two readings of a function differ
 by the bit and by the moment they were taken. Its largest |t| is the table's
@@ -807,7 +845,7 @@ own (above).
 
 **The lowering** (anchors at `7890aee`). The compiler asks `nish_aes_hw` again
 in front of each of the four seam calls (`src/codegen/emit.ts:1443`,
-`emitKernelArm` at `:1737` today; the seams are recognised by `isAesSeam`,
+`emitKernelArm` at `:2583` today; the seams are recognised by `isAesSeam`,
 `src/features/simd/kernels.ts:89`), and branches on its answer: the kernel on one arm, the
 bitsliced walker's own call on the other. The branch is the dispatch above,
 asked once per call rather than once per process, and its answer is the
@@ -827,9 +865,12 @@ call, a compare of its answer with zero and the branch.
 AESENCLAST, AESKEYGENASSIST and PCLMULQDQ, and AESE, AESMC and PMULL, are
 taken as data-independent. Intel lists them among the instructions whose
 latency does not depend on their data (its data operand independent timing
-list), and Arm among those FEAT_DIT makes so; the kernels do not set
-PSTATE.DIT, so on aarch64 that is the cores' behaviour rather than a
-guarantee, and a core where it does not hold is outside this check.
+list), and Arm among those FEAT_DIT makes so. The kernels do not set
+PSTATE.DIT themselves: the functions of `std/crypto/aes.ts` that reach them do,
+on Linux where the kernel reports FEAT_DIT, and elsewhere on aarch64 it is the
+cores' behaviour rather than a guarantee
+([The bit around std/crypto](#the-bit-around-stdcrypto)). A core where it does
+not hold is outside this check.
 
 Microcode, frequency effects of the AES units, and the cost of the resolver's
 first call, which reads the environment and the CPU but nothing secret. A build
@@ -862,8 +903,12 @@ register, and clear the ones they use before they return, which tests/run.js's
 | A reading above 4.5 is a finding only when it repeats on a fresh seed, and one that does not is still shown (CT-19) | the verdicts "crossed once, did not repeat" and "**differs**, and again on a fresh seed", the summary's "crossed once and not again: …", and the header's "re-measured on seed" in `tests/ct-timing.js`; `--null`'s "the A/A run: X of N functions above \|t\| = 4.5, Y of them again on a fresh seed". Not in `npm test`: shown by the threshold-1.5 run in [the re-measure rule](#the-re-measure-rule), and run weekly by `ct-timing.yml` |
 | Each timing run names the CPU it ran on and its own runner's null, and the null never changes the verdict | `cpuFingerprint`'s "ct-timing: CPU (cpu0, from /proc/cpuinfo and sysfs)" and "ct-timing: CPU from os.cpus() only", "unreadable" for a field the kernel does not give; the A/A pass's "same-runner A/A pass on seed", "the same-runner A/A pass: " and "the same-runner A/A pass crossed on", and `--no-aa`, in `tests/ct-timing.js`; `grep '^ct-timing: CPU'` and `grep 'same-runner A/A pass: '` in `ct-timing.yml`'s report job. Not in `npm test`: shown by the threshold-1.5 run in [the CPU fingerprint and the same-runner null](#the-cpu-fingerprint-and-the-same-runner-null), and run weekly by `ct-timing.yml` |
 | Each timing run says whether PSTATE.DIT was on, from the bit read back, and a run whose bit is not the one asked for is refused | `crypto_dit: a timing run says whether this machine's DIT was on`, `crypto_dit: a core with FEAT_DIT is timed with it off, then on`, `crypto_dit: a run asked for DIT on that reads it back off is refused` and `crypto_dit: a run asked for DIT off that reads it back on is refused`; `crypto_dit: --no-dit leaves the pass with it on out` and `crypto_dit: --null leaves the pass with it on out` for the two ways to leave it out. All but the first run AArch64 drivers under `qemu-aarch64 -cpu max` |
-| A core without FEAT_DIT is not asked for it, where touching the bit is an illegal instruction | `crypto_dit: a core without FEAT_DIT is never asked for it`, on `qemu-aarch64 -cpu cortex-a57` |
-| `runtime/runtime-chacha20.c`'s `nish_chacha20_xor`, read the same way, branches only on public values and loads and stores only at public addresses, and the unit exports only it and `nish_chacha20_hw` (WP38 S10) | `ct_asm: runtime-chacha20.c nish_chacha20_xor on ${target}: no branch on a secret, call, secret-indexed access or secret-dependent latency` and `ct_asm: runtime-chacha20.c exports on ${target}: exports exactly the kernels read here and nish_chacha20_hw` (3 checks each) |
+| A function of the eleven `std/crypto` files that handles a secret runs in a pair, and no path leaves between its two halves | `crypto_dit: every exported function and public method of std/crypto's eleven files that handles a secret runs in a ditEnter/ditLeave pair` and `crypto_dit: no path of a function of std/crypto leaves between its ditEnter and its ditLeave`; `crypto_dit: the reading of a pair refuses a return inside it, a lost leave and work after it` shows the second can fail. A name exempted from the first is in `DIT_PUBLIC` or `DIT_PIECES` in `tests/run.js` |
+| The optimiser neither drops a pair, nor merges two, nor moves the reads of the secret outside one | `crypto_dit: opt -O2 keeps a call of nish_dit_enter before the bytes are read and one of nish_dit_leave after, for each of two calls` |
+| A pair puts back what it found, off or on, and an inner pair leaves an outer one's bit on; a core without FEAT_DIT is asked for nothing; off AArch64 the answer is 0 | `crypto_dit: a pair turns the bit on and puts back what it found, off or on, and an inner pair leaves an outer one's on`, `crypto_dit: a core without FEAT_DIT is asked for nothing, and the pair answers 0` and `crypto_dit: off AArch64 nish_dit_enter answers 0, nested too`; the first two need an AArch64 libc and qemu-user, and skip without them |
+| A wasm32 build holds no call of the pair | `crypto_dit: a wasm32 build holds no call of the pair, which has nothing to set there` |
+| A core without FEAT_DIT is not asked for it by the harness, where touching the bit is an illegal instruction | `crypto_dit: a core without FEAT_DIT is never asked for it`, on `qemu-aarch64 -cpu cortex-a57` |
+| `runtime/runtime-chacha20.c`'s `nish_chacha20_xor`, read the same way, branches only on public values and loads and stores only at public addresses, and the unit exports only it, `nish_chacha20_hw` and the DIT pair, which take no secret (WP38 S10) | `ct_asm: runtime-chacha20.c nish_chacha20_xor on ${target}: no branch on a secret, call, secret-indexed access or secret-dependent latency` and `ct_asm: runtime-chacha20.c exports on ${target}: exports exactly the kernels read here and nish_chacha20_hw` (3 checks each) |
 | Each `runtime/runtime-aes.c` kernel, read from `clang -O2` for both targets, branches only on public values and loads and stores only at public addresses (WP38 S5) | `ct_asm: ${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, the `kernel` promise "no branch on a secret, call, secret-indexed access or secret-dependent latency" (12 checks: both targets, and x86-64 at `x86-64-v3`) |
 | The unit exports no function the reading leaves out, so a fifth kernel cannot go unread | the same, the `exports` promise "exports exactly the kernels read here and nish_aes_hw" (3 checks); and `exportMisses` in `tests/ct-asm-runtime.js`, which runs at load and requires a sixth `.globl` to be named unread and a missing kernel to be named missing |
 | The runtime check refuses a table lookup and a branch on data in real compiler output | the same, the `leak` promise `refused for ${r.expect}` (6 checks, `tests/simd/aes-leaky.c`) |
