@@ -39,7 +39,6 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 
 const root = path.resolve(import.meta.dirname, "..")
 
@@ -51,69 +50,108 @@ const root = path.resolve(import.meta.dirname, "..")
  * A case with no captures (one whose strict sites only refuse) still runs.
  */
 const VARIANT = "a variant `jsonDecodeUnion` reads, which does not coerce in this version"
-const HOLDS_UNION = "holds a union that is not `| null` (or one in an array or map), which a coerce class refuses"
-const CASES = {
-  json_coerce: {},
-  json_coerce_differential: {
-    skip: "its own S/C twins already decode every body it writes under both, the generated corpus this differential keeps",
-  },
-  json_constraints: {},
-  json_enum_string: {
-    keep: { Account: HOLDS_UNION, Circle: VARIANT, Square: VARIANT, Blob: VARIANT },
-    strictSites: { "shapes.ts:67": "decodes Account" },
-  },
-  json_kind_union: {
-    keep: {
-      Schema: HOLDS_UNION,
-      TypeOne: "`unwrap` with `kind`, which a coerce header refuses",
-      TypeMany: "`unwrap` with `kind`, which a coerce header refuses",
-      ExtraAllow: "`unwrap` with `kind`, which a coerce header refuses",
-      ExtraShape: "`unwrap` with `kind`, which a coerce header refuses",
+const HOLDS_UNION =
+  "holds a union that is not `| null` (or one in an array or map), which a coerce class refuses"
+const CASES = new Map([
+  ["json_coerce", {}],
+  [
+    "json_coerce_differential",
+    {
+      skip: "its own S/C twins already decode every body it writes under both, the generated corpus this differential keeps",
     },
-    strictSites: { "main.ts:86": "decodes Schema", "main.ts:133": "decodes Schema" },
-  },
-  json_merge_patch: {},
-  json_optional_default: {
-    // A body the strict class accepts has no unknown key under "error", and
-    // coerce skips one as "ignore" does, so the twin drops the option.
-    edits: [
-      ["main.ts", 'unknown: "error", ', ""],
-      ["main.ts", 'unknown: "ignore", ', ""],
-    ],
-  },
-  json_presence: {},
-  json_ref: {},
-  json_rest: { keep: { PathParam: VARIANT, QueryParam: VARIANT } },
-  json_tagged_union: {
-    keep: {
-      Num: VARIANT,
-      Neg: HOLDS_UNION,
-      Add: HOLDS_UNION,
-      Env: HOLDS_UNION,
-      Scope: HOLDS_UNION,
-      Left: VARIANT,
-      Right: VARIANT,
-      Open: VARIANT,
-      Close: VARIANT,
+  ],
+  ["json_constraints", {}],
+  [
+    "json_enum_string",
+    {
+      keep: new Map([
+        ["Account", HOLDS_UNION],
+        ["Circle", VARIANT],
+        ["Square", VARIANT],
+        ["Blob", VARIANT],
+      ]),
+      strictSites: new Map([["shapes.ts:67", "decodes Account"]]),
     },
-    strictSites: {
-      "main.ts:91": "decodes Num",
-      "main.ts:196": "decodes Env",
-      "main.ts:213": "decodes Scope",
-      "main.ts:218": "decodes Scope",
+  ],
+  [
+    "json_kind_union",
+    {
+      keep: new Map([
+        ["Schema", HOLDS_UNION],
+        ["TypeOne", "`unwrap` with `kind`, which a coerce header refuses"],
+        ["TypeMany", "`unwrap` with `kind`, which a coerce header refuses"],
+        ["ExtraAllow", "`unwrap` with `kind`, which a coerce header refuses"],
+        ["ExtraShape", "`unwrap` with `kind`, which a coerce header refuses"],
+      ]),
+      strictSites: new Map([
+        ["main.ts:86", "decodes Schema"],
+        ["main.ts:133", "decodes Schema"],
+      ]),
     },
-  },
-  json_zero_cost: {},
-  par_json_decode: {},
-  par_json_lines: {},
-  std_json_typed: {
-    // The constructors already set these; a coerce field states its default.
-    edits: [
-      ["models.ts", "  level: Level;\n  sign: Sign;", "  level: Level = Level.Low;\n  sign: Sign = Sign.Zero;"],
-      ["tag.ts", "  level: Level;", "  level: Level = Level.Low;"],
-    ],
-  },
-}
+  ],
+  ["json_merge_patch", {}],
+  [
+    "json_optional_default",
+    {
+      // A body the strict class accepts has no unknown key under "error", and
+      // coerce skips one as "ignore" does, so the twin drops the option.
+      edits: [
+        ["main.ts", 'unknown: "error", ', ""],
+        ["main.ts", 'unknown: "ignore", ', ""],
+      ],
+    },
+  ],
+  ["json_presence", {}],
+  ["json_ref", {}],
+  [
+    "json_rest",
+    {
+      keep: new Map([
+        ["PathParam", VARIANT],
+        ["QueryParam", VARIANT],
+      ]),
+    },
+  ],
+  [
+    "json_tagged_union",
+    {
+      keep: new Map([
+        ["Num", VARIANT],
+        ["Neg", HOLDS_UNION],
+        ["Add", HOLDS_UNION],
+        ["Env", HOLDS_UNION],
+        ["Scope", HOLDS_UNION],
+        ["Left", VARIANT],
+        ["Right", VARIANT],
+        ["Open", VARIANT],
+        ["Close", VARIANT],
+      ]),
+      strictSites: new Map([
+        ["main.ts:91", "decodes Num"],
+        ["main.ts:196", "decodes Env"],
+        ["main.ts:213", "decodes Scope"],
+        ["main.ts:218", "decodes Scope"],
+      ]),
+    },
+  ],
+  ["json_zero_cost", {}],
+  ["par_json_decode", {}],
+  ["par_json_lines", {}],
+  [
+    "std_json_typed",
+    {
+      // The constructors already set these; a coerce field states its default.
+      edits: [
+        [
+          "models.ts",
+          "  level: Level;\n  sign: Sign;",
+          "  level: Level = Level.Low;\n  sign: Sign = Sign.Zero;",
+        ],
+        ["tag.ts", "  level: Level;", "  level: Level = Level.Low;"],
+      ],
+    },
+  ],
+])
 
 const HELPERS = `const HEX: string = "0123456789abcdef";
 const hexOf = (src: u8[], from: i32, to: i32): string => {
@@ -185,18 +223,26 @@ const HEADER = /static (readonly )?json\s*=\s*\{/
 const markCoerce = (text, keep) => {
   const ls = text.split("\n")
   for (let i = ls.length - 1; i >= 0; i--) {
-    if (!CLASS_LINE.test(ls[i])) continue
+    if (!CLASS_LINE.test(ls[i])) {
+      continue
+    }
     const name = /class (\w+)/.exec(ls[i])[1]
-    if (Object.hasOwn(keep, name)) continue
+    if (keep.has(name)) {
+      continue
+    }
     let j = i + 1
     let header = -1
     while (j < ls.length && !/^\}/.test(ls[j])) {
-      if (HEADER.test(ls[j])) header = j
+      if (HEADER.test(ls[j])) {
+        header = j
+      }
       j++
     }
-    if (header < 0) ls.splice(i + 1, 0, "  static readonly json = { coerce: true }")
-    else if (!/coerce\s*:/.test(ls[header]))
+    if (header < 0) {
+      ls.splice(i + 1, 0, "  static readonly json = { coerce: true }")
+    } else if (!/coerce\s*:/.test(ls[header])) {
       ls[header] = ls[header].replace(HEADER, (m) => `${m} coerce: true,`)
+    }
   }
   return ls.join("\n")
 }
@@ -213,11 +259,15 @@ const RANGE = "-21"
  * strict one with nothing changed but some `null`s.
  */
 const infiniteOnly = (hex, post, g) => {
-  if (g.reason !== RANGE || g.repairs === "0") return false
+  if (g.reason !== RANGE || g.repairs === "0") {
+    return false
+  }
   const body = Buffer.from(hex, "hex").toString("utf8")
   const nums = body.match(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g) ?? []
   const infinite = nums.filter((n) => !Number.isFinite(Number(n))).length
-  if (Number(g.repairs) > infinite) return false
+  if (Number(g.repairs) > infinite) {
+    return false
+  }
   const parts = post.split("null").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   return new RegExp(`^${parts.join("(?:null|-?[0-9][0-9.eE+-]*)")}$`).test(g.post)
 }
@@ -226,35 +276,51 @@ const infiniteOnly = (hex, post, g) => {
 const writeCopy = (name, dir, mode, cfg, opts) => {
   const src = path.join(root, "tests", "link", name)
   for (const f of fs.readdirSync(src)) {
-    if (fs.statSync(path.join(src, f)).isFile()) fs.copyFileSync(path.join(src, f), path.join(dir, f))
+    if (fs.statSync(path.join(src, f)).isFile()) {
+      fs.copyFileSync(path.join(src, f), path.join(dir, f))
+    }
   }
-  fs.writeFileSync(path.join(dir, "__capture.ts"), mode === "strict" ? STRICT_SHIM : coerceShim(opts.corrupt, opts.drop))
-  const strictSites = { ...(cfg.strictSites ?? {}) }
+  fs.writeFileSync(
+    path.join(dir, "__capture.ts"),
+    mode === "strict" ? STRICT_SHIM : coerceShim(opts.corrupt, opts.drop)
+  )
+  const strictSites = cfg.strictSites ?? new Map()
   let sites = 0
-  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "__capture.ts")) {
+  for (const f of fs.readdirSync(dir).filter((name) => name.endsWith(".ts") && name !== "__capture.ts")) {
     const file = path.join(dir, f)
     const lines = fs.readFileSync(file, "utf8").split("\n")
     let n = 0
     let out = lines.map((l, i) => {
       const site = `${f}:${i + 1}`
-      const shim = mode === "coerce" && Object.hasOwn(strictSites, site) ? "__capKeep" : "__capDecode"
+      const shim = mode === "coerce" && strictSites.has(site) ? "__capKeep" : "__capDecode"
       return l
-        .replace(/\bjsonDecode\(/g, () => (n++, sites++, `${shim}("${site}", `))
-        .replace(/\bparallelFrom\(/g, () => (n++, "__serialFrom("))
+        .replace(/\bjsonDecode\(/g, () => {
+          n++
+          sites++
+          return `${shim}("${site}", `
+        })
+        .replace(/\bparallelFrom\(/g, () => {
+          n++
+          return "__serialFrom("
+        })
     })
     if (mode === "coerce") {
       let text = out.join("\n")
       for (const [ef, from, to] of cfg.edits ?? []) {
-        if (ef !== f) continue
-        if (!text.includes(from)) throw new Error(`${name}: edit ${JSON.stringify(from)} not found in ${f}`)
+        if (ef !== f) {
+          continue
+        }
+        if (!text.includes(from)) {
+          throw new Error(`${name}: edit ${JSON.stringify(from)} not found in ${f}`)
+        }
         text = text.split(from).join(to)
       }
-      out = markCoerce(text, cfg.keep ?? {}).split("\n")
+      out = markCoerce(text, cfg.keep ?? new Map()).split("\n")
     }
     if (n > 0) {
       const first = out.findIndex((l) => l.startsWith("import "))
       out.splice(
-        first < 0 ? 0 : first,
+        Math.max(first, 0),
         0,
         `import { __capDecode, __capKeep, __serialFrom } from "./__capture.ts";`
       )
@@ -306,30 +372,34 @@ const main = () => {
   const names = []
   while (argv.length > 0) {
     const a = argv.shift()
-    if (a === "--drop") opts.drop = argv.shift()
-    else if (a === "--corrupt") opts.corrupt = true
-    else names.push(a)
+    if (a === "--drop") {
+      opts.drop = argv.shift()
+    } else if (a === "--corrupt") {
+      opts.corrupt = true
+    } else {
+      names.push(a)
+    }
   }
   let failed = 0
   const found = discover()
   for (const n of found) {
-    if (!Object.hasOwn(CASES, n)) {
+    if (!CASES.has(n)) {
       console.log(`not ok ${n}: a strict JSON case this differential does not list`)
       failed++
     }
   }
-  for (const n of Object.keys(CASES)) {
+  for (const n of [...CASES.keys()]) {
     if (!found.includes(n)) {
       console.log(`not ok ${n}: listed, but not a strict JSON case that decodes`)
       failed++
     }
   }
-  const todo = names.length > 0 ? names : Object.keys(CASES)
+  const todo = names.length > 0 ? names : [...CASES.keys()]
   let matched = 0
   let keptTotal = 0
   let infiniteTotal = 0
   for (const name of todo) {
-    const cfg = CASES[name]
+    const cfg = CASES.get(name)
     if (!cfg) {
       console.log(`not ok ${name}: not a listed case`)
       failed++
@@ -356,7 +426,7 @@ const main = () => {
       // A copy that did not build prints nothing to stdout; one that
       // panicked or failed a check after printing still says what it
       // decoded, so only a run with no output, or a timeout, is an error.
-      const broke = (r) => r.error || (r.status !== 0 && (r.stdout ?? "").trim() === "");
+      const broke = (r) => r.error || (r.status !== 0 && (r.stdout ?? "").trim() === "")
       if (broke(sr) || broke(cr)) {
         const r = broke(sr) ? sr : cr
         console.log(
@@ -376,18 +446,20 @@ const main = () => {
       for (const l of coes) {
         const [, site, hex, pre, post, reason, repairs] = l.split("\t")
         const k = `${site}\t${hex}\t${pre}`
-        if (!byKey.has(k)) byKey.set(k, [])
+        if (!byKey.has(k)) {
+          byKey.set(k, [])
+        }
         byKey.get(k).push({ post, reason, repairs })
       }
       const keptBodies = new Set([...keeps].map((l) => l.split("\t").slice(1, 3).join("\t")))
-      const strictSites = { ...(cfg.strictSites ?? {}) }
+      const strictSites = cfg.strictSites ?? new Map()
       const bad = []
       let ok = 0
       let kept = 0
       let infinite = 0
       for (const l of caps) {
         const [, site, hex, pre, post] = l.split("\t")
-        if (Object.hasOwn(strictSites, site) && keptBodies.has(`${site}\t${hex}`)) {
+        if (strictSites.has(site) && keptBodies.has(`${site}\t${hex}`)) {
           kept++
           continue
         }
@@ -397,9 +469,11 @@ const main = () => {
           continue
         }
         const hit = got.find((g) => g.post === post && g.reason === "0" && g.repairs === "0")
-        if (hit) ok++
-        else if (got.some((g) => infiniteOnly(hex, post, g))) infinite++
-        else {
+        if (hit) {
+          ok++
+        } else if (got.some((g) => infiniteOnly(hex, post, g))) {
+          infinite++
+        } else {
           const g = got[0]
           bad.push(
             `${site}: body ${hex.slice(0, 60)} strict ${post.slice(0, 80)} coerce ${g.post.slice(0, 80)} reason ${g.reason} repairs ${g.repairs}`
@@ -411,10 +485,12 @@ const main = () => {
       keptTotal += kept
       if (bad.length > 0) {
         console.log(`not ok ${name}: ${bad.length} of ${caps.size} strict bodies differ under coerce`)
-        for (const b of bad.slice(0, 10)) console.log(`#   ${b}`)
+        for (const b of bad.slice(0, 10)) {
+          console.log(`#   ${b}`)
+        }
         failed++
       } else {
-        const why = Object.keys(cfg.keep ?? {})
+        const why = [...(cfg.keep ?? new Map()).keys()]
         console.log(
           `ok ${name}: ${ok} strict bodies decode identically under coerce${infinite > 0 ? `, ${infinite} with an infinite f64 defaulted` : ""}${kept > 0 ? `, ${kept} kept strict (${why.join(", ")})` : ""}`
         )
