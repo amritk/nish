@@ -23,7 +23,7 @@ to build.
 | 2 | JSON parsed with every value's and key's source range, as jsonc-parser gives them | Built (`parseRanged`); not checked against jsonc-parser | S1 |
 | 3 | JSON error recovery: jsonc-parser's errors, its partial tree, comments accepted, duplicate keys reported | Missing | S2 |
 | 4 | YAML: `.inf` and `.nan` as numbers, and keys spelled as Spectral spells them | Refused / different | S3 |
-| 5 | Zero-based lines and UTF-16 columns | Missing | S4 |
+| 5 | Zero-based lines and UTF-16 columns | Missing; built by S4 (§4) | S4 |
 | 6 | String order: Unicode collation | Missing | S5 |
 | 7 | Globs: fast-glob's for document arguments, minimatch's for `overrides` | Missing | S6 |
 | 8 | Regex lookaround, backreferences and JavaScript's Annex B syntax | Refused by design | Not planned (§7) |
@@ -173,21 +173,24 @@ UTF-16 code unit: jsonc-parser's `startCharacter` counts them, and
 `@stoplight/yaml`'s line map is built over a JavaScript string
 (`parseWithPointers.ts`, `computeLineMap`). `YamlLineIndex` answers a 1-based
 `line` and a 1-based `column` in characters, every byte that is not a UTF-8
-continuation byte (`std/yaml-lines.ts:12` to `:13`, `:22` to `:26`), or
+continuation byte (`std/yaml-lines.ts:12` to `:13`, `:25` to `:30`), or
 `byteColumn`. The two agree until a line holds a character outside the Basic
 Multilingual Plane, which is one character and two UTF-16 units.
 
-**Build** `utf16Column(offset)` and zero-based `line0` and `utf16Column0`,
-each no costlier than `column` is today. A caller that wants both reads
+**Built**: `utf16Column(offset)` and zero-based `line0` and `utf16Column0`,
+each no costlier than `column`: one line search, and for a column one
+scan of the line's prefix, or none under Node. A caller that wants both reads
 `line0` once and counts from its line start; there is no call that returns an
 object. `utf16Column` and `utf16Column0` refuse an offset outside the text
 with `Err`, as `column` and `byteColumn` do, and `line0` clamps as `line`
-does. Natively the count is the bytes that are not continuation bytes plus
-one for each 4-byte lead; under Node, where offsets are already UTF-16 units,
-it is the offset less the line start. The host test is `std/text.ts`'s
-`textUnitsAreBytes`, shared, not copied. The index
-is not YAML-specific — `parseRanged`'s ranges need it too — but it keeps its module
-and name: moving it would move every pointer to it, for no reader's benefit.
+does. `tests/link/std_yaml_lines` pins them on both hosts, and
+`tests/link/std_yaml_lines_native` inside a UTF-8 sequence. Natively the count
+is the bytes that are not continuation bytes plus one for each 4-byte lead;
+under Node, where offsets are already UTF-16 units, it is the offset less the
+line start. The host test is `std/text.ts`'s `textUnitsAreBytes`, shared, not
+copied. The index is not YAML-specific — `parseRanged`'s ranges need it too —
+but it keeps its module and name: moving it would move every pointer to it, for
+no reader's benefit.
 
 ## 5. String order: collation (S5)
 
