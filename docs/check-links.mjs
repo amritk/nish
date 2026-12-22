@@ -3,7 +3,9 @@
 //
 //   node docs/check-links.mjs            exit 1 and list every broken link
 //
-// Scans README.md, CHANGELOG.md, std/README.md, src/README.md, and docs/**/*.md. For each `[text](target)` or
+// Scans README.md, CHANGELOG.md, std/README.md, src/README.md, the instruction
+// files (CLAUDE.md, AGENTS.md, llms.txt, .claude/*.md, bench/README.md,
+// contracts/README.md, skills/writing-nish/SKILL.md), and docs/**/*.md. For each `[text](target)` or
 // `[ref]: target` outside a fenced code block: http(s)/mailto targets are
 // skipped; a relative path must exist; a `#fragment` must match a heading of
 // the target file (GitHub slug rules: lower-case, punctuation deleted, each
@@ -11,6 +13,9 @@
 // headingSlugs below, which is written to agree with github-slugger rather than
 // to approximate it). A bare `#fragment` refers to the current file. Absolute
 // paths and directories are allowed as targets.
+//
+// A raw URL at `main` (raw.githubusercontent.com, with or without
+// `refs/heads/`, or github.com/.../raw/main/) is read as the blob link.
 //
 // A link to this repository on github.com at `main`
 // (`https://github.com/amritk/nish/blob/main/<path>`, or `tree/main/` for a
@@ -52,7 +57,29 @@ const listMarkdown = (dir) => {
   return out
 }
 
-const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md"]
+// The instruction files an agent follows are read too, so a rename cannot leave
+// their pointers broken; llms.txt is plain text with Markdown links.
+const instructionFiles = [
+  "CLAUDE.md",
+  "AGENTS.md",
+  "llms.txt",
+  "bench/README.md",
+  "contracts/README.md",
+  "skills/writing-nish/SKILL.md",
+  ...fs
+    .readdirSync(path.join(root, ".claude"))
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => `.claude/${f}`),
+]
+
+const missing = instructionFiles.filter((f) => !fs.existsSync(path.join(root, f)))
+if (missing.length > 0) {
+  console.error(`instruction file(s) missing, so their links cannot be checked: ${missing.join(", ")}`)
+  process.exit(1)
+}
+
+const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ...instructionFiles]
   .map((f) => path.join(root, f))
   .filter((f) => fs.existsSync(f))
   .concat(listMarkdown(path.join(root, "docs")))
@@ -176,8 +203,12 @@ const REFDEF = /^\s*\[[^\]]+\]:\s*(\S+)/
 
 // This repository's files on github.com, at main.
 const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
+// llms.txt links the same files by their raw URL, which is checked as the github.com one.
+const RAW_URL =
+  /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/(?:refs\/heads\/)?)main\//
 // One in running prose, which ends before trailing punctuation, as GitHub's autolink does.
-const BARE_REPO_URL = /https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
+const BARE_REPO_URL =
+  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
 
 // The site's pages, by absolute path, from scalar.config.json's routes.
 const scalarConfig = path.join(root, "scalar.config.json")
@@ -266,7 +297,9 @@ for (const file of files) {
         .replace(REFDEF, "")
         .matchAll(BARE_REPO_URL)
       for (const target of [...targets, ...[...bare].map((m) => m[0])]) {
-        const repo = REPO_URL.exec(target.replace(/^<|>$/g, ""))
+        const repo = REPO_URL.exec(
+          target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
+        )
         const page =
           repo === null ? null : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
         if (page !== null) {
@@ -279,7 +312,9 @@ for (const file of files) {
       }
     }
     for (let target of targets) {
-      target = target.replace(/^<|>$/g, "")
+      // Reports print the target as written, so a search for it finds the line.
+      const written = target
+      target = target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
       const repo = REPO_URL.exec(target)
       if (repo === null && /^(https?:|mailto:|tel:)/i.test(target)) {
         continue
@@ -302,7 +337,7 @@ for (const file of files) {
         }
         if (!fs.existsSync(resolved)) {
           problems.push(
-            `${where}: broken link \`${target}\` (no such file: ${path.relative(root, resolved)})`
+            `${where}: broken link \`${written}\` (no such file: ${path.relative(root, resolved)})`
           )
           continue
         }
@@ -313,7 +348,7 @@ for (const file of files) {
         }
         if (!slugsOf(resolved).github.has(fragment.toLowerCase())) {
           problems.push(
-            `${where}: broken anchor \`${target}\` (no heading #${fragment} in ${path.relative(root, resolved)})`
+            `${where}: broken anchor \`${written}\` (no heading #${fragment} in ${path.relative(root, resolved)})`
           )
         } else if (
           repo === null &&

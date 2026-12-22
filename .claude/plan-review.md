@@ -35,7 +35,7 @@ it might be fine.
   pins, and with `node --experimental-strip-types` where the stage relies on
   erasure: a form that needs a transform (an `enum`, a parameter property, a
   `namespace`) is not erasable.
-- **Check every path against the tree.** `src/` moved (#3529); a plan
+- **Check every path against the tree.** `src/` moved; a plan
   written before a move names files that are gone. `git ls-files <path>`.
 - **Check every cited issue, PR, diagnostic code and test name exists**
   and says what the plan says it does.
@@ -98,7 +98,8 @@ it might be fine.
   (blank the old form in place rather than deleting lines).
 - A stage that edits `std/` lists the line-move pins, nish-cmp `DECLARED`
   entries and `bench/instructions.json` rows it will move
-  (CLAUDE.md → "Definition of done").
+  ([`selfhost.md`](./selfhost.md#the-goldens) → "The goldens",
+  [`evidence.md`](./evidence.md#instruction-counts) → "Instruction counts").
 - A stage that retires a negative test confirms the test is really retired
   (the form now compiles) and not just renamed.
 

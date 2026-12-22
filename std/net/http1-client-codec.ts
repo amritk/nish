@@ -77,7 +77,7 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
-import { tryCopyBytes } from "nish/bytes"
+import { putDecimalI64, tryCopyBytes } from "nish/bytes"
 import {
   HTTP1_BODY,
   HTTP1_CLOSED,
@@ -189,25 +189,6 @@ const http1ClientWindowEnd = (bytes: u8[], off: i32, len: i32): i32 => {
   let end: i32 = -1
   if (gap >= 0) {
     end = size - gap
-  }
-  return end
-}
-
-/** Writes the decimal digits of `n`, which is not negative, at `out[at ..)`, which holds them, and answers where they end. */
-const http1ClientPutDecimal = (out: u8[], at: i32, n: i64): i32 => {
-  // An `i64` has 1 to 19 digits, and the caller counted room for them at
-  // `at`, inside an array, so `at` is far below 2^31 - 20. The tests restate
-  // both for the bounds proof; a call outside them writes nothing.
-  const digits: i32 = http1ClientDigits(n)
-  if (digits < 1 || digits > 19 || at < 0 || at > 2147483628) {
-    return at
-  }
-  const end: i32 = at + digits
-  let v: i64 = n
-  for (let k: i32 = end - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
-    // `v % 10` is a digit, 0 to 9, so adding '0' cannot wrap.
-    out[k] = toU8(toU32(toI32(v % toI64(10))) + toU32(48))
-    v = v / toI64(10)
   }
   return end
 }
@@ -444,8 +425,8 @@ const http1ClientPutField = (out: u8[], at: i32, names: string[], values: string
  * here; a `Connection` that lists `upgrade`, which only
  * `http1UpgradeRequestHead` may write; and a `bodyLength` below -2.
  *
- * Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Either way
- * `out` is untouched.
+ * Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Both are
+ * decided before the first byte is written.
  *
  * @param out The buffer the head is written into; nothing outside the head's bytes changes.
  * @param at The index in `out` the request line starts at; a negative one answers `HTTP1_NO_ROOM`.
@@ -503,8 +484,12 @@ const http1ClientPutHead = (
   }
   if (bodyLength >= toI64(0)) {
     end = http1PutText(out, end, "Content-Length: ")
-    end = http1ClientPutDecimal(out, end, bodyLength)
-    end = http1PutText(out, end, "\r\n")
+    // `http1ClientRequestNeed` counted the digits, so they fit: this return is unreachable, and would leave a partial head.
+    const digitsEnd: i32 = putDecimalI64(out, end, bodyLength)
+    if (digitsEnd < 0) {
+      return HTTP1_NO_ROOM
+    }
+    end = http1PutText(out, digitsEnd, "\r\n")
   } else if (bodyLength === toI64(-1)) {
     end = http1PutText(out, end, "Transfer-Encoding: chunked\r\n")
   }

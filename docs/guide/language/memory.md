@@ -384,6 +384,10 @@ it outside the block.
 never read: it exists so that the block has something to release when it
 ends. Under Node, where the program runs as plain TypeScript, it does nothing.
 
+`using` takes only `arena()`, a [`scope()` or a `Mutex`'s
+`lock()`](../using-nish/threads.md), or an object of a class that owns a
+[native handle](../using-nish/interop.md).
+
 `Arena.release` and `Arena.reset`, the older way to do this, released memory
 without checking that nothing still pointed into it. They were removed before
 1.0, and a call to either is now an unknown builtin: write `using a = arena()`
