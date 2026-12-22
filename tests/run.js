@@ -66673,11 +66673,11 @@ if (!only || "tfb_lock_stress".includes(only)) {
     nish: '[ "$1" != --help ] || exit 0\n[ "$1" != "$FAKE_BUILD" ] || exit 1\n[ -z "$FAKE_BUILD" ] || { sleep 0.5; echo done >late; }\ncp bin/entry "$3"',
     entry: `say() { for _ in $(seq "$1"); do echo "$2"; done; }
 name=\${0##*/}
-trap '[ "$name" = db-entry ] || say "$((\${8} - FAKE_SILENT))" "async-db-503 busy=0 sql_40P01=$FAKE_COUNTED"; exit "$FAKE_EXIT"' TERM
+trap '[ "$name" = db-entry ] || say "$((\${8} - FAKE_SILENT))" "async-db-503 busy=0 sql_40P01=$FAKE_COUNTED" | tr -d "$FAKE_DROP"; exit "$FAKE_EXIT"' TERM
 [ -z "$FAKE_DEAF" ] || exit 1
 say "$FAKE_CONNECTIONS" "00000:LOG:  connection authorized: user=nish_tfb" >>build/tfb/lock-pg/log
 say "$FAKE_DEADLOCKS" "40P01:ERROR:  deadlock detected" >>build/tfb/lock-pg/log
-echo "listening $5 workers=$8"
+echo listening
 while :; do sleep 0.05; done`,
   }
   for (const [name, body] of Object.entries(standIns)) {
@@ -66702,6 +66702,7 @@ while :; do sleep 0.05; done`,
         FAKE_BUILD: "",
         FAKE_SILENT: "0",
         FAKE_COUNTED: "0",
+        FAKE_DROP: "\\r",
         FAKE_EXIT: "0",
         FAKE_DEAF: "",
         FAKE_CONNECTIONS: "2",
@@ -66716,6 +66717,7 @@ while :; do sleep 0.05; done`,
     ["passes when both entries answered and neither deadlocked", {}, [], 0, `db-entry: ${line} entry_40P01=- lock_waits=0 connections=2\nasync-db: ${line} entry_40P01=0 lock_waits=0 connections=2\n`],
     ["fails on a deadlock in the log", { FAKE_DEADLOCKS: "1" }, db, 1, "log_40P01=1 "],
     ["fails on a deadlock an entry counted", { FAKE_COUNTED: "1" }, twin, 1, "entry_40P01=2 "],
+    ["counts both workers whose counters share a line", { FAKE_COUNTED: "1", FAKE_DROP: "\\n" }, twin, 1, "entry_40P01=2 "],
     ["fails on an answer that is not 2xx", { FAKE_WRK: "  Non-2xx or 3xx responses: 7" }, db, 1, "2xx=93 non2xx=7 "],
     ["fails when nothing was answered", { FAKE_REQUESTS: "0" }, db, 1, "2xx=0 non2xx=0 "],
     ["fails on a socket error", { FAKE_WRK: "  Socket errors: connect 0, read 3, write 0, timeout 1" }, db, 1, "socket_errors=4 "],

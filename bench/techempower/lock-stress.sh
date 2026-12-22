@@ -178,7 +178,7 @@ fi
 # Runs entry $1 on HTTP port $2, and prints its line; false on any of the
 # header's causes that are the entry's.
 stress() {
-  local name=$1 port=$2 from out total bad ok lost lines counted="-" stopped=0 inLog waits conns
+  local name=$1 port=$2 from out total bad ok lost counters counted="-" stopped=0 inLog waits conns
   from=$(nextLine)
   : >"$entryLog"
   "build/tfb/$name" "$pgPort" nish_tfb nish-tfb nish_tfb "$port" 127.0.0.1 127.0.0.1 "$workers" 4 >>"$entryLog" 2>&1 &
@@ -205,15 +205,15 @@ stress() {
   waits=$(logged "$from" 'still waiting for')
   conns=$(logged "$from" 'connection authorized: user=nish_tfb')
   if [ "$name" = async-db ]; then
-    # One line a worker: a worker that died without its line would hide its count.
-    lines=$(grep -c '^async-db-503 .*sql_40P01=' "$entryLog" || true)
-    [ "$lines" -eq "$workers" ] || { echo "lock-stress.sh: $lines of $name's $workers workers printed a sql_40P01 counter" >&2; return 1; }
-    counted=$(awk '/^async-db-503 / { for (i = 2; i <= NF; i++) if ($i ~ /^sql_40P01=/) { sub(/.*=/, "", $i); sum += $i } } END { print sum + 0 }' "$entryLog")
+    # One counter a worker: a worker that died without its own would hide its count.
+    # Counters, not lines: the workers share the log, and two can write on one line.
+    read -r counters counted < <(grep -o 'sql_40P01=[0-9]*' "$entryLog" | awk -F= '{ sum += $2 } END { print NR, sum + 0 }')
+    [ "$counters" -eq "$workers" ] || { echo "lock-stress.sh: $counters of $name's $workers workers printed a sql_40P01 counter" >&2; return 1; }
   fi
   echo "$name: 2xx=$ok non2xx=${bad:-0} socket_errors=${lost:-0} log_40P01=$inLog entry_40P01=$counted lock_waits=$waits connections=$conns"
   [ "$stopped" -eq 0 ] || { echo "lock-stress.sh: $name exited $stopped, not 0" >&2; return 1; }
   [ "$ok" -gt 0 ] && [ "${bad:-0}" -eq 0 ] && [ "${lost:-0}" -eq 0 ] && [ "$conns" -ge 2 ] && [ "$inLog" -eq 0 ] &&
-    { [ "$counted" = - ] || [ "$counted" -eq 0 ]; }
+    [[ $counted == [-0] ]]
 }
 
 echo "/updates?queries=20, 256 connections, $duration s an entry, $workers workers; Postgres $("$pgBin/postgres" --version | awk '{ print $3 }')"
