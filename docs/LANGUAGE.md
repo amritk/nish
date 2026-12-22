@@ -13300,9 +13300,9 @@ answers 1 afterwards. It is **Linux only**: -95 on Darwin and under Node.
 - *Tests:* `link/net_prefork_pin`; `reject_os_affinity_wasm`,
   `reject_os_affinity_task`.
 
-**Per thread.** Linux keeps the nice value, the policy and the CPU mask per thread: a
-call sets the calling thread's and every thread started after it. So all three
-belong at the top of `main`, before a `scope()` or a parallel loop starts the
+**Per thread.** Linux keeps the nice value, the policy and the CPU mask per
+thread: a call sets the calling thread's and every thread started after it. So
+all three belong at the top of `main`, before a `scope()` or a parallel loop starts the
 pool, and a task or a parallel body that calls one is refused as any shared
 write is (`reject_os_nice_task`, `reject_os_affinity_task`). None ever crashes
 the program: a failure is only the answer.
@@ -15070,7 +15070,8 @@ stands and releases to it on every exit of the block. It is the
 same rule with the block as the pass, and refused rather than quietly dropped
 when the rule fails.
 
-- **`arena()` is only the initialiser of a `using` declaration**, which is a statement of a block (the
+- **`arena()` is only the initialiser of a `using` declaration**, which is a
+  statement of a block (the
   [`using` placement rule](#scoped-tasks-using-s--scope)); anywhere else it is
   `` `arena()` must be the initialiser of a `using` declaration, `using a = arena()`: the arena releases what was allocated after it when the block that declares it ends, and an `arena()` written anywhere else has no block to end ``
   (NL2416, `tests/cases/reject_using_arena_not_using`). The binding holds the
