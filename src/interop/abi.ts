@@ -1245,23 +1245,19 @@ const refuseBuilders = (compilation: Compilation, fns: ExternalFunction[]): bool
   const table = compilation.table
   const programs = compilation.modules.map((unit) => unit.checker.program)
   // The loop only finds the first offender; the message is built once, after it.
-  let found = -1
+  let fn: ExternalFunction | null = null
   let type = -1
-  let f = 0
-  while (found < 0 && f < fns.length) {
-    const sig = fns[f].sig
-    type = holdsBuilder(programs, table, sig.returnType)
-      ? sig.returnType
-      : firstHolder(programs, table, sig.paramTypes)
+  for (const each of fns) {
+    const answer = each.sig.returnType
+    type = holdsBuilder(programs, table, answer) ? answer : firstHolder(programs, table, each.sig.paramTypes)
     if (type >= 0) {
-      found = f
+      fn = each
+      break
     }
-    f = f + 1
   }
-  if (found < 0 || found >= fns.length) {
+  if (fn === null) {
     return true
   }
-  const fn = fns[found]
   const at = sigNameNode(fn.sig)
   compilation.sink.report(
     fn.unit.source,

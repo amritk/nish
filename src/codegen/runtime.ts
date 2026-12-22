@@ -188,6 +188,10 @@ const plain = (name: string, signature: string, effect: i32): RuntimeFunction =>
 const mayNotReturn = (name: string, signature: string, effect: i32): RuntimeFunction =>
   new RuntimeFunction(name, signature, attrs1("nounwind"), effect)
 
+/** A `void` runtime function that writes the builder it takes first and may grow it; `rest` is its other parameters. */
+const growsBuilder = (name: string, rest: string): RuntimeFunction =>
+  mayNotReturn(name, `declare void @${name}(${BUILDER_REF}${rest})`, EFFECT_WRITE)
+
 /**
  * The runtime ABI as one ordered table, with a name index beside it.
  *
@@ -280,59 +284,15 @@ export class RuntimeTable {
     // WP56: `nish:string`'s builder (the end of runtime/runtime-text.c). The
     // runtime keeps neither the header nor the bytes, and one that grows the
     // block exits 1 when the memory runs out, so it is not `willreturn`.
-    this.add(
-      mayNotReturn("nish_builder_open", `declare void @nish_builder_open(${BUILDER_REF})`, EFFECT_WRITE)
-    )
-    this.add(
-      mayNotReturn(
-        "nish_builder_reserve",
-        `declare void @nish_builder_reserve(${BUILDER_REF}, i32 noundef)`,
-        EFFECT_WRITE
-      )
-    )
-    this.add(
-      mayNotReturn(
-        "nish_builder_append",
-        `declare void @nish_builder_append(${BUILDER_REF}, i8* noundef readonly nocapture, i64 noundef)`,
-        EFFECT_WRITE
-      )
-    )
-    this.add(
-      mayNotReturn(
-        "nish_builder_append_i64",
-        `declare void @nish_builder_append_i64(${BUILDER_REF}, i64 noundef)`,
-        EFFECT_WRITE
-      )
-    )
-    this.add(
-      mayNotReturn(
-        "nish_builder_append_u64",
-        `declare void @nish_builder_append_u64(${BUILDER_REF}, i64 noundef)`,
-        EFFECT_WRITE
-      )
-    )
-    this.add(
-      mayNotReturn(
-        "nish_builder_append_f64",
-        `declare void @nish_builder_append_f64(${BUILDER_REF}, double noundef)`,
-        EFFECT_WRITE
-      )
-    )
-    this.add(
-      mayNotReturn(
-        "nish_builder_append_builder",
-        `declare void @nish_builder_append_builder(${BUILDER_REF}, ${BUILDER_REF})`,
-        EFFECT_WRITE
-      )
-    )
-    this.addWrites(
-      WRITES_ALLOC,
-      mayNotReturn(
-        "nish_builder_to_string",
-        `declare noalias noundef nonnull align 8 i8* @nish_builder_to_string(${BUILDER_REF})`,
-        EFFECT_WRITE
-      )
-    )
+    this.add(growsBuilder("nish_builder_open", ""))
+    this.add(growsBuilder("nish_builder_reserve", ", i32 noundef"))
+    this.add(growsBuilder("nish_builder_append", ", i8* noundef readonly nocapture, i64 noundef"))
+    this.add(growsBuilder("nish_builder_append_i64", ", i64 noundef"))
+    this.add(growsBuilder("nish_builder_append_u64", ", i64 noundef"))
+    this.add(growsBuilder("nish_builder_append_f64", ", double noundef"))
+    this.add(growsBuilder("nish_builder_append_builder", `, ${BUILDER_REF}`))
+    const toString = `declare noalias noundef nonnull align 8 i8* @nish_builder_to_string(${BUILDER_REF})`
+    this.addWrites(WRITES_ALLOC, mayNotReturn("nish_builder_to_string", toString, EFFECT_WRITE))
     this.add(plain("nish_builders_release", "declare void @nish_builders_release(i32 noundef)", EFFECT_WRITE))
     // WP49 stage 5: the executor (runtime/runtime-async.c), linked only for IR
     // that declares one of these (scripts/build.sh's `async_wanted`). Every
