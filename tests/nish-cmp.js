@@ -13034,6 +13034,8 @@ const WP91_S1 = "compress, src/ and examples, and one check for every file"
 const wp91s1 = byFinding(WP91_S1)
 /** The changelog words of WP90 S1, the multipart/form-data reader. */
 const MULTIPART_BODIES = "multipart/form-data bodies"
+/** The changelog words of WP74 S2, the multipart/form-data writer. The change's commit subject carries these words verbatim. */
+const MULTIPART_WRITER = "write multipart/form-data bodies"
 /** The changelog words of examples-strict S2 (#2296): a caller's proof discharges a std callee's leading contract guard. */
 const CALLER_CONTRACT = "a caller's proof discharges a std callee's contract panic"
 
@@ -30105,6 +30107,49 @@ const DECLARED = [
     why: "the case is new with this change and imports nish/net/multipart, which the seed does not ship, so the reference refuses it",
   },
   {
+    program: "tests/link/net_multipart/main.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the case is new with this change and imports `MultipartWriter` from nish/net/multipart, which the seed does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/net_multipart_random/main.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the case is new with this change and imports nish/net/multipart-random, which the seed does not ship, so the reference refuses it",
+  },
+  {
+    program: "bench/std-net-multipart-random.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the bench is new with this change and imports nish/net/multipart-random, which the seed does not ship, so the reference refuses it",
+  },
+  ...[
+    "bench/std-net-multipart.ts",
+    "tests/link/net_multipart_read/main.ts",
+    "tests/link/web_frameworks_entry/main.ts",
+  ].map((program) => ({
+    program,
+    file: "multipart.ll",
+    changelog: MULTIPART_WRITER,
+    why: "std/net/multipart.ts gains `MultipartWriter` and the functions it calls, so the module the program links grows",
+  })),
+  ...["bench/std-net-multipart.ts", "tests/link/net_multipart_read/main.ts"].map((program) => ({
+    program,
+    file: "bytes.ll",
+    changelog: MULTIPART_WRITER,
+    why: "the writer imports nish/bytes, which the reader alone did not, so the program links one more module",
+  })),
+  ...[
+    ["bench/std-net-multipart.ts", "std-net-multipart.h"],
+    ["tests/link/net_multipart_read/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: MULTIPART_WRITER,
+    why: "std/net/multipart.ts gains the `MultipartWriter` and `MultipartPart` classes, so the header declares both",
+  })),
+  {
     program: "tests/cases/deny_panics_caller.ts",
     file: "exit",
     changelog: CALLER_CONTRACT,
@@ -33446,6 +33491,34 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
+  ...[
+    ["bench/std-release.ts", "std-release.h"],
+    ["tests/link/net_grpc_buffer/main.ts", "main.h"],
+    ["tests/link/net_http1_commit_window/main.ts", "main.h"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "main.h"],
+    ["tests/link/net_proto_getsum/main.ts", "main.h"],
+    ["tests/link/net_url_parse/main.ts", "main.h"],
+    ["tests/link/net_url_parse_f64/main.ts", "main.h"],
+    ["tests/link/net_websocket_malformed_strict/main.ts", "main.h"],
+    ["tests/link/std_postgres_cause/main.ts", "main.h"],
+    ["tests/link/std_url/main.ts", "main.h"],
+    ["tests/link/std_url_escape/main.ts", "main.h"],
+    ["tests/link/std_url_pairs/main.ts", "main.h"],
+    ["tests/link/std_url_space/main.ts", "main.h"],
+    ["tests/link/std_url_window/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "nish/net/url gains the class FormWriter, so a header generated for a program that imports the module declares its struct, and every line after it moves down",
+  })),
+  {
+    program: "tests/link/net_url_encode/main.ts",
+    file: "exit",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "a case new in this change: the reference's nish/net/url has no encoders and no FormWriter, so it refuses the program",
+  },
   // WP74 S3 (#2073): the bench and two cases of nish/net/sse, which no released nish has.
   ...["bench/std-net-sse.ts", "tests/link/net_sse/main.ts", "tests/link/net_sse_fetch/main.ts"].map((program) => ({
     program,
