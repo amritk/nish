@@ -33442,6 +33442,7 @@ const DECLARED = [
     "docs/cookbook/decl-ffi-global.ts",
     "tests/link/ffi_global_libc_variable/main.ts",
     "tests/link/ffi_global_modules/main.ts",
+    "tests/link/ffi_global_private_function/main.ts",
     "tests/link/ffi_global_threads_read/main.ts",
   ].map((program) => ({
     program,

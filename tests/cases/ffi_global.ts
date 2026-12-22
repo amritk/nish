@@ -37,6 +37,17 @@ const keep = (): void => {
   handle = was
 }
 
+// Each writes with the one operator it names, so its attributes say whether
+// that operator counts as a write. `ratio` is a float, whose `++` has no
+// overflow check: the check's panic path would hide the answer.
+const tick = (): void => {
+  ratio++
+}
+
+const untick = (): void => {
+  --ratio
+}
+
 export const run = (): i32 => {
   const before = counter
   bump()
@@ -54,6 +65,10 @@ export const run = (): i32 => {
   ratio *= 2.0
   console.log(`flags ${flags}, big ${big}, ratio ${ratio}, none ${none === null}`)
   keep()
+  tick()
+  tick()
+  untick()
+  console.log(`ticked ${ratio}`)
   console.log(`cell ${cellAt(handle)}`)
   held = cellOf()
   const was = ready

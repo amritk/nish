@@ -6,6 +6,7 @@
 export declare class _IO_FILE {}
 
 export declare let own: CPtr | null
+export declare let optmark: i32
 export declare let environ: CPtr | null
 export declare let stderr: _IO_FILE | null
 export declare let one_cell: CPtr | null
@@ -20,6 +21,10 @@ export declare let target: i32
  *   delete: a word Nish reserves
  *   OutI64: the name of an out class the module may declare
  *   errno: `errno`, which `cErrno()` from `nish:unsafe` reads
+ *   Error: `Error`, which no Nish module may declare
+ *   Function: `Function`, which no Nish module may declare
+ *   globalThis: `globalThis`, which no Nish module may declare
+ *   unbound_mark: not an integer constant
  *   widest: a pointer to `__int128`, which has no Nish type
  *   aliased: declared with an asm label or alias, so its symbol is not its name
  */

@@ -247,13 +247,17 @@ export declare let version: CPtr | null
 declare const origin: point
 ```
 
-Import one and use its name: a read loads C's current value, and an
-assignment to a `declare let` stores to it. A pointer variable is a `CPtr`, a
-`char *` included, because C may free the text while you hold it: copy the name
-to a local, test it for `null` and pass it to
-[`readCString`](../language/memory.md). A struct variable is not exported, as a struct's layout
-is read only in its own module: `readStruct(origin)` there copies it. A
-program with threads may read a variable and not write it. See
+Import one and use its name: a read loads C's current value. Only the module
+that declares a `declare let` may assign to it, so write a C variable through a
+C function, or through your own module's `declare let`. A pointer to an opaque
+struct has that struct's class as its type (`cell | null`), and any other
+pointer variable is a `CPtr`. That includes a `char *`, because C may free the
+text while you hold it: copy the name to a local, test it for `null` and pass
+it to [`readCString`](../language/memory.md). A struct variable is not
+exported, as a struct's layout is read only in its own module:
+`readStruct(origin)` there copies it, in a build with `--allow-panics`. A
+struct with a `volatile` field is listed and not bound. A program with threads
+may read a variable and not write it. See
 [C variables](interop.md#c-variables-declare-const-and-declare-let).
 
 ## What is not bound

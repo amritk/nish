@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1113
+export const RULE_COUNT: i32 = 1115
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -637,6 +637,8 @@ const diagnosticRules = (): string[] => [
   "NL2795",
   "` is generic or takes a function parameter, so it has a body for each instantiation and no one address for `declare function ",
   "NL2880",
+  "` itself, whose layout is read only in the module that declares it, so export a function that copies it out with `readStruct(",
+  "NL2919",
   "each value of `enum` and `const` is a literal of the field's own type, written as it decodes, so a decoded value can equal it",
   "NL2900",
   ": a C type's size differs between the two data models, so regenerate the module with `nish c-import --target` for this build",
@@ -923,6 +925,8 @@ const diagnosticRules = (): string[] => [
   "NL2775",
   "` returns is the one thing that leaves the secret, so it is written down rather than inferred",
   "NL2452",
+  "`: only the module that declares a C variable writes it, so export a function there that does",
+  "NL2918",
   "`nish.host` is an array of strings, each the path of a host module relative to `package.json`",
   "NL2694",
   "A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (",

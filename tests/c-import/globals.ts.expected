@@ -10,6 +10,16 @@ declare class point {
   y: f64
 }
 
+declare class timer {
+  kind: i32
+  ticks: i32
+}
+
+declare class holder {
+  id: i32
+  inner: timer
+}
+
 /** How many times the library was opened. */
 export declare let opened: i32
 export declare const limit: i32
@@ -41,6 +51,8 @@ export declare let twice: i32
  *   maybe: declared weak, so it may have no address
  *   imported_weakly: declared weak, so it may have no address
  *   signalled: a `volatile` variable, which a load the optimizer may merge cannot read
+ *   uptime: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
+ *   held_timer: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
  *   also_signalled: a `volatile` variable, which a load the optimizer may merge cannot read
  *   moving: a `volatile` variable, which a load the optimizer may merge cannot read
  *   table: an array

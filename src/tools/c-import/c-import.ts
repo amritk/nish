@@ -773,6 +773,8 @@ class CRecord {
   fieldNames: string[]
   fieldTypes: string[]
   fieldBitfields: boolean[]
+  /** Whether a field of its own is `volatile`; `holdsVolatile` also asks the structs inside it. */
+  volatileField: boolean = false
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
   why: string = ""
   /** The attribute that gives it other than natural layout, or empty. */
@@ -1196,6 +1198,12 @@ class Importer {
     return this.text(this.member(v, "type"), "qualType")
   }
 
+  /** The type of `node` with every typedef resolved, where a typedef's `const` or `volatile` shows. */
+  desugaredType(node: i32): string {
+    const desugared = this.text(this.member(node, "type"), "desugaredQualType")
+    return desugared.length > 0 ? desugared : this.qualType(node)
+  }
+
   // ---- The file each declaration is in ----
   //
   // clang writes a location's `file` only when it differs from the last one it
@@ -1423,13 +1431,11 @@ class Importer {
     if (inHeader && v.doc.length === 0) {
       v.doc = this.docOf(node)
     }
-    const type = this.member(node, "type")
     // The first declaration with a type to say wins: a composite type only
     // completes an array, which is refused either way.
     if (v.qualType.length === 0) {
       v.qualType = this.qualType(node)
-      const desugared = this.text(type, "desugaredQualType")
-      v.desugared = desugared.length > 0 ? desugared : v.qualType
+      v.desugared = this.desugaredType(node)
     }
     if (v.why.length === 0) {
       v.why = this.variableAttrWhy(node)
@@ -1487,6 +1493,24 @@ class Importer {
     return r.inHeader && r.complete && r.className.length > 0 && this.fits(index) ? index : -1
   }
 
+  /** Whether record `index`, one that `fits`, has a `volatile` field, its own or of a struct inside it. */
+  holdsVolatile(index: i32): boolean {
+    if (index < 0 || index >= this.records.length) {
+      return false
+    }
+    const r = this.records[index]
+    if (r.volatileField) {
+      return true
+    }
+    for (const spelling of r.fieldTypes) {
+      const t = this.resolve(spelling)
+      if (t.base === BASE_RECORD && t.pointers === 0 && this.holdsVolatile(this.recordOf(t.tag))) {
+        return true
+      }
+    }
+    return false
+  }
+
   /** The Nish type of the variable of type `t`, or `!` and the reason it has none. */
   variableType(t: CType): string {
     // A `char *` variable is a `CPtr`, never a `string`: a `string` would be a
@@ -1531,6 +1555,9 @@ class Importer {
     if (v.name === "errno") {
       return "!`errno`, which `cErrno()` from `nish:unsafe` reads"
     }
+    if (v.name === "Error" || v.name === "Function" || v.name === "globalThis") {
+      return `!\`${v.name}\`, which no Nish module may declare`
+    }
     if (v.name.startsWith("nish_") || isCFunctionName(v.name)) {
       return "!its name is one the runtime, the C library or the program's start-up defines"
     }
@@ -1543,7 +1570,11 @@ class Importer {
     if (type.startsWith("!")) {
       return type
     }
-    if (this.variableRecord(t) >= 0) {
+    const record = this.variableRecord(t)
+    if (record >= 0) {
+      if (this.holdsVolatile(record)) {
+        return "!a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge"
+      }
       // A struct's name is its address, so it is a `const` whatever C says, and
       // it stays here with its class, which the module does not export.
       return `declare const ${this.word(v.name, AS_IDENT)}: ${type}`
@@ -1677,6 +1708,7 @@ class Importer {
         r.fieldNames.push(this.text(child, "name"))
         r.fieldTypes.push(this.qualType(child))
         r.fieldBitfields.push(this.flag(child, "isBitfield"))
+        r.volatileField = r.volatileField || hasWord(ownQualifiers(this.desugaredType(child)), "volatile")
         const attrs = this.inner(child)
         for (let j = 0; j < this.count(attrs); j++) {
           const at = this.doc.at(attrs, j)
@@ -2842,7 +2874,7 @@ class Importer {
         matched = globMatches(this.allow[i], this.funcs[j].name)
       }
       if (!matched && !this.namesVariable(this.allow[i])) {
-        this.fail(`overrides: "allow" glob "${this.allow[i]}" matches no function the header declares`, 1)
+        this.fail(`overrides: "allow" glob "${this.allow[i]}" matches no function the header declares, and no variable`, 1)
       }
     }
     this.decideNames()
@@ -3814,6 +3846,11 @@ class Importer {
     }
     for (let i = 0; i < this.macros.length; i++) {
       const m = this.macros[i]
+      if (m.why.length > 0 && m.body === m.name && names.get(m.name, -1) >= 0) {
+        // `#define opterr opterr` beside `extern int opterr;` tells `#ifdef`
+        // that the name is there; the module binds it.
+        continue
+      }
       const why = m.why.length > 0 ? m.why : this.claimName(m.name, names, owners, "an earlier constant")
       if (why.length > 0) {
         report.push(reportLine(m.name, why))

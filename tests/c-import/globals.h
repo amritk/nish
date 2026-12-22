@@ -48,6 +48,13 @@ extern int32_t over_aligned __attribute__((aligned(16)));
 extern int32_t maybe __attribute__((weak));
 extern int32_t imported_weakly __attribute__((weak_import));
 extern volatile int32_t signalled;
+
+/* A struct with a `volatile` field, its own or of a struct inside it. */
+typedef struct { int32_t kind; volatile int32_t ticks; } timer;
+typedef struct { int32_t id; timer inner; } holder;
+extern timer uptime;
+extern holder held_timer;
+
 extern flag also_signalled;
 extern int32_t *volatile moving;
 extern row table;

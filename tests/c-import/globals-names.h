@@ -15,6 +15,18 @@ extern struct own *own;
 /* A macro over a thread-local accessor in every libc. */
 extern int errno;
 
+/* Names no Nish module may declare. */
+extern int Error;
+extern int Function;
+extern int globalThis;
+
+/* The macro says the name is there for `#ifdef`, and names nothing else. */
+extern int optmark;
+#define optmark optmark
+
+/* The same macro with nothing bound under its name is still reported. */
+#define unbound_mark unbound_mark
+
 /* Data the C library defines: bound, unlike `puts`. */
 extern char **environ;
 extern struct _IO_FILE *stderr;

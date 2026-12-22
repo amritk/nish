@@ -2110,7 +2110,7 @@ export class Compilation {
     }
     spellCSymbolsApart(checked, this.opts.strictExports)
     this.rejectForeignShadows()
-    refuseCGlobals(checked, this.table, this.opts.threads, this.sink)
+    refuseCGlobals(checked, this.table, this.opts.strictExports, this.opts.threads, this.sink)
     if (this.sink.hasErrors()) {
       return false
     }

@@ -46,7 +46,7 @@ it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `unsafePath`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `parse`, `dumpAst`, `readHeader`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `selectedVariable`, `namesVariable`, `readVariable`, `variableDecl`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `unsafePath`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `parse`, `dumpAst`, `readHeader`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `variableDecl`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
@@ -176,15 +176,17 @@ spelling of a type, which carries an attribute's string argument verbatim
 that is not printable ASCII as its name and a fixed reason. A function from a header the
 first one includes is bound only when the overrides file's `allow` names it
 (`selected`). `allow` selects functions and variables
-(`selectedVariable`), and nothing else: structs, enums and macros come from the
+(`selected`, `namesVariable`), and nothing else: structs, enums and macros come from the
 header itself whether or not `allow` is given.
 
 A variable is written `declare const` or `declare let` under its own name, which
 goes through `word` as an identifier, and only when its symbol is that name: one
 that is `static`, thread-local, weak or declared with an `asm` label is listed.
 So is one whose name the runtime, the C library's functions or the start-up code
-defines, and one a plain load would misread: `volatile`, an array, a union, a
-type with its own alignment. A `char *` variable is a `CPtr`, never a `string`,
+defines, and one a plain load would misread: `volatile`, a struct with a `volatile`
+field at any depth, an array, a union, a type with its own alignment
+(`globals.h`). A name no declaration can take (`Error`, `Function`,
+`globalThis`) is listed too (`globals-names.h`). A `char *` variable is a `CPtr`, never a `string`,
 so no read of one copies text C may have freed (`globals.h`). On wasm32 every
 variable is listed (`globals-wasm32.h`).
 

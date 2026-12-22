@@ -746,10 +746,10 @@ folded value.
 | Step | Where | What it does |
 | --- | --- | --- |
 | Parse both forms, marked foreign | `src/syntax/parser.ts`, `DeclareVar` | `declare const enum` keeps its own path |
-| Collect and judge the declaration | `src/checker/declarations.ts`, `checkCGlobal` | the type, wasm32, `string`, `errno`, the initialiser |
-| Read `x`; accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts` | each access is recorded against the variable, and nothing narrows |
+| Collect and judge the declaration | `src/checker/declarations.ts`, `checkCGlobal` | the type, wasm32, `string`, `errno`, the initialiser, an `export` of a struct |
+| Read `x`; accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts` | each access is recorded against the variable, and nothing narrows; a write to a `declare const` or through an import is refused |
 | Refuse a write in a program with threads | `src/features/module-storage/c-global-rules.ts`, `refuseCGlobals`, called from `src/driver/compilation.ts` | over the recorded writes, once every body is checked |
-| Refuse two types, or a function, for one symbol | `src/features/module-storage/c-global-rules.ts` | the linker has one symbol of a name across modules |
+| Refuse two types, or a function, for one symbol | `src/features/module-storage/c-global-rules.ts` | the linker has one symbol of a name across modules, so a private function of a module that names no such variable is allowed |
 | Declare `@x = external global T`, load and store it | `src/features/module-storage/c-globals.ts`, dispatched from `src/codegen/emit.ts` | never `constant`, and no attribute |
 | Charge `ffi`, and count each access as a memory effect | `src/analysis/attributes.ts` | a function that reads a C variable is not pure |
 | Bind an `extern` variable | `src/tools/c-import/c-import.ts` | and list, with the reason, one it does not bind |
@@ -760,7 +760,7 @@ section first had it: a module checked later may be the one that imports
 
 `errno` stays refused. It is a macro over a thread-local accessor, so there is
 no symbol to link, and `cErrno()` is its spelling: `declare let errno` is
-NL2910 (`reject_ffi_errno_let`), and `declare var errno` is still the parser's
+NL2910 (`ffi_global_errno`, `reject_ffi_errno_let`), and `declare var errno` is still the parser's
 refusal (`reject_ffi_errno_global`).
 
 A `declare class` with fields names the struct itself, and `readStruct` copies

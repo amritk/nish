@@ -1427,13 +1427,21 @@ const checkUnary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
 /**
  * Bind the assignment target `target` to `info`, the C variable it names
  * (WP99 S8), and record the write, which a build with threads refuses. `false`
- * for a `declare const`, which is refused here.
+ * for a `declare const` and for an import, which TypeScript makes read-only
+ * (TS2632); both are refused here.
  */
 const writeCGlobal = (ctx: CheckContext, target: Node, info: CGlobalInfo): boolean => {
   if (!info.mutable) {
     ctx.error(
       target,
       `Cannot assign to \`${target.text}\` because it is a \`declare const\`: a C variable this program writes is declared with \`declare let\``
+    )
+    return false
+  }
+  if (info.origin !== ctx.source) {
+    ctx.error(
+      target,
+      `Cannot assign to \`${target.text}\` because it is imported from \`${info.origin.path}\`: only the module that declares a C variable writes it, so export a function there that does`
     )
     return false
   }

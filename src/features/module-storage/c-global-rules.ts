@@ -6,14 +6,18 @@
 // `src/checker/declarations.ts`'s.
 
 import { isCLibrarySymbol, isCLibraryVariable } from "../../capabilities/c-symbols"
-import { CGlobalInfo, CheckedProgram } from "../../checker/program"
+import { CGlobalInfo, CheckedProgram, FunctionSig } from "../../checker/program"
 import { TypeTable } from "../../checker/types"
 import { DiagnosticSink } from "../../diagnostics/diagnostics"
 import { StringMap, StringSet } from "../../support/map"
 
-/** Whether a variable of this name would meet a function the C library or the program's start-up defines. */
+/**
+ * Whether a variable of this name would meet a function the program's start-up
+ * defines, or one of the C library functions `c-symbols.ts` lists. That list is
+ * what this compiler reserves, not all of libc.
+ */
 export const isCFunctionName = (name: string): boolean =>
-  name === "main" || (isCLibrarySymbol(name) && !isCLibraryVariable(name))
+  name === "main" || name === "_start" || (isCLibrarySymbol(name) && !isCLibraryVariable(name))
 
 /**
  * The type as the declaration wrote it; a struct variable's own is `CPtr`, its
@@ -69,8 +73,32 @@ const refuseSecondType = (
   )
 }
 
-/** One C name, one meaning: a variable of one type, and no function. */
-const refuseClashes = (programs: CheckedProgram[], table: TypeTable, sink: DiagnosticSink): void => {
+/**
+ * Whether `sig` is `internal` in its module (`emitFunction` in
+ * `src/codegen/emit.ts`) and that module names no C variable the same, so the
+ * two never meet: an import under another name still emits the C one. A
+ * `hidden` function is not asked about, because `spellCSymbolsApart` has given
+ * it a `$` that no C variable's name holds.
+ */
+const isApart = (program: CheckedProgram, sig: FunctionSig, strictExports: boolean): boolean => {
+  if (!strictExports || sig.exported || sig.refHidden) {
+    return false
+  }
+  for (const info of program.cGlobalList) {
+    if (info.name === sig.name) {
+      return false
+    }
+  }
+  return true
+}
+
+/** One C name, one meaning: a variable of one type, and no function the linker sees. */
+const refuseClashes = (
+  programs: CheckedProgram[],
+  table: TypeTable,
+  strictExports: boolean,
+  sink: DiagnosticSink
+): void => {
   const at = new StringMap()
   const declared: CGlobalInfo[] = []
   for (const program of programs) {
@@ -106,6 +134,9 @@ const refuseClashes = (programs: CheckedProgram[], table: TypeTable, sink: Diagn
       if (variable < 0 || variable >= declared.length || !sig.definedIn(program.source)) {
         continue
       }
+      if (isApart(program, sig, strictExports)) {
+        continue
+      }
       const name = sig.decl.children[0]
       sink.report(
         program.source,
@@ -121,11 +152,12 @@ const refuseClashes = (programs: CheckedProgram[], table: TypeTable, sink: Diagn
 export const refuseCGlobals = (
   programs: CheckedProgram[],
   table: TypeTable,
+  strictExports: boolean,
   threads: boolean,
   sink: DiagnosticSink
 ): void => {
   if (threads) {
     refuseThreadedWrites(programs, sink)
   }
-  refuseClashes(programs, table, sink)
+  refuseClashes(programs, table, strictExports, sink)
 }

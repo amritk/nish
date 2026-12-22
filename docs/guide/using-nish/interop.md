@@ -1888,7 +1888,8 @@ A test does not narrow a C variable, because C may change it before the next
 read, so copy a pointer to a local first: `const held = handle`, then
 `if (held !== null)`. A `char *` variable is a `CPtr`, not a `string`: copy it
 with `readCString`. A `declare class` with fields declares the struct itself,
-always with `declare const`, and `readStruct(origin)` copies it out.
+always with `declare const`, and `readStruct(origin)` copies it out. That call
+panics on a `NULL` pointer, so it needs a build with `--allow-panics`.
 
 A write is refused in a program with threads, because another thread may be
 using the variable: set it through a C function that takes the library's lock.
@@ -1902,10 +1903,11 @@ variable, and is read with `cErrno()`. The rules and every refusal are in
 A declared function has no body. One module can bind a library and export
 its functions and opaque classes for the others to import: each module that
 calls one is charged `ffi`, and a `declare class` with fields stays in the
-module that declares it, as
-[A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module)
-sets out. Calling C has a cost
-beyond the call: the compiler cannot prove anything about code it cannot see,
+module that declares it. A C variable is exported and imported the same way,
+but an importer only reads it: to change one, export a function that assigns it
+from the module that declares it. A struct variable is not exported. See
+[A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module).
+Calling C has a cost beyond the call: the compiler cannot prove anything about code it cannot see,
 so it drops the optimisation facts it would otherwise give the caller and
 everything that calls it. The rules are in
 [Calling C](../../reference/language/declarations.md#calling-c).

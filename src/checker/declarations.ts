@@ -774,6 +774,13 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
       )
       return null
     }
+    if (isExported(stmt)) {
+      ctx.error(
+        nameNode,
+        `\`${spelled}\` cannot be exported: it is the C struct \`${ctx.table.typeName(bare)}\` itself, whose layout is read only in the module that declares it, so export a function that copies it out with \`readStruct(${name})\``
+      )
+      return null
+    }
     info.layout = layout
     info.type = T_CPTR
     return info

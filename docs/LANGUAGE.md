@@ -8785,16 +8785,19 @@ header does not mark `_Nonnull`.
 one.** `declare const origin: Point` is C's `extern struct point origin;`. Its
 name is the struct's address, a `CPtr`, and
 [`readStruct`](#readstruct-a-struct-out-of-memory-c-owns) copies the fields
-out: `const now: Point = readStruct(origin)`. `tsc` reads the name as a
-`Point` and reports that argument, though the Nish compiler accepts it. The
-struct is not written whole, so it is never `declare let`. Its layout stays in
-its module, so the variable is not exported: export a function that returns
-the field.
+out: `const now: Point = readStruct(origin)`. `readStruct` may panic
+(`ffi-null`), so a default build refuses the call: build with
+`--allow-panics`. `tsc` reads the name as a `Point` and reports that argument,
+though the Nish compiler accepts it. The struct is not written whole, so it is
+never `declare let`. Its layout stays in its module, so an `export` of the
+variable is refused: export a function that returns the field.
 
 Every other variable is exported and imported like a `declare function`, under
-its own name or with `as`, and an importing module reads and writes the same
-symbol (`tests/link/ffi_global_modules`). Two modules may each declare one
-variable, with one type. A local or a parameter of the same name hides it, as
+its own name or with `as`, and an importing module reads the same symbol.
+**Only the module that declares a variable writes it**, as a TypeScript import
+is read-only: export a function there that does the write
+(`tests/link/ffi_global_modules`). Two modules may each declare one variable,
+with one type. A local or a parameter of the same name hides it, as
 it hides any module name.
 
 A read or a write charges `ffi` to the function that makes it, so
@@ -8804,20 +8807,22 @@ A read or a write charges `ffi` to the function that makes it, so
 | Refused | Code | Case |
 | --- | --- | --- |
 | any C variable in a wasm32 or page module, which links none | NL2909 | `ffi_global_wasm32` |
-| `errno` | NL2910 | `reject_ffi_errno_let` |
+| `errno` | NL2910 | `ffi_global_errno`, `reject_ffi_errno_let` |
 | no type annotation | NL2911 | `ffi_global_untyped` |
 | an initialiser: C defines the first value | NL2912 | `ffi_global_initialiser` |
 | a struct variable that is nullable, or a `declare let` | NL2913 | `ffi_global_struct_null`, `ffi_global_struct_let` |
 | `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2914 | `ffi_global_string` |
 | an imported C variable used as a type | NL2915 | `ffi_global_import_type` |
-| any other type: an array, a class | NL2916 | `ffi_global_array` |
+| any other type: an array, a class, `void` | NL2916 | `ffi_global_array`, `ffi_global_void` |
 | a write to a `declare const` | NL2917 | `ffi_global_const_write`, `ffi_global_const_bump` |
+| a write to an imported variable | NL2918 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
+| an `export` of a struct variable | NL2919 | `ffi_global_struct_export` |
 | a ranged integer, a promise C never made | NL2385 | `ffi_global_range` |
 | a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
 | a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
-| the name of a function the C library or the start-up code defines | NL3070 | `ffi_global_libc_function` |
+| `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
 | two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types` |
-| a function of the program with the variable's name | NL3072 | `ffi_global_function_clash` |
+| a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash` |
 
 **A program with threads reads a C variable and never writes one.** Nothing in
 the declaration says which thread owns it, so a write under `--threads`, or in
