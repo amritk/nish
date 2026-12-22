@@ -53879,6 +53879,25 @@ if (selects("ci-scope", "ci.yml")) {
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
   )
+  // simd-arm64 is the one aarch64 run of std/crypto under Valgrind, so a pull request
+  // that changes any std/crypto module or the check itself runs it.
+  const memcheckOwn = [
+    "std/crypto/p256.ts",
+    "std/crypto/x25519.ts",
+    "std/crypto/aes.ts",
+    "tests/ct-memcheck.js",
+    "tests/ct-memcheck/main.ts",
+    "tests/ct-memcheck/hook.c",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.simd !== true || r.deferred.includes("simd")
+  })
+  const memcheckOther = on(["std/json.ts"])
+  check(
+    "ci-scope: simd runs on a pull request that changes std/crypto or tests/ct-memcheck, and is deferred for one that changes another std/ module",
+    memcheckOwn.length === 0 && memcheckOther.lanes.simd === false && memcheckOther.deferred.includes("simd"),
+    `own paths that do not run it: ${memcheckOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(memcheckOther.lanes)} deferred ${memcheckOther.deferred.join()}`
+  )
   // The why= line names the lanes that are off, in LANES order, and says so
   // when none is; a full-run reason replaces both. The partial case is pinned
   // to its literal text so the names come from the test, not the output.
