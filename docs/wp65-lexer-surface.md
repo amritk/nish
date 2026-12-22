@@ -124,7 +124,7 @@ reserved by the emitter (`isWithCapacityInstance`, `emitReservedData` in
 is too short, one new block of exactly `n` slots and one `memcpy` of the old
 elements into it, then a `memset` of the new slots only, so a slot
 a `pop` left behind is zeroed again before the length covers it
-(`tests/cases/arr_grow`, `arr_with_capacity`). The dropped fill is
+(`tests/cases/arr_grow`, `arr_grow_bool`, `arr_with_capacity`). The dropped fill is
 `src/analysis/fill-dead.ts`, for a number or boolean `T`: the statement after
 `const a = new Array<T>(n)` (or `let a`) must be `for (let i = 0; i < n; i++) a[i] = e`
 (`i < a.length`, `++i` and `i += 1` too), where `e` names `a` nowhere and

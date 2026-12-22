@@ -2,6 +2,8 @@
 // they are filled; a block too short moves once, its old elements copied once
 // (`emitGrowInPlace` in src/codegen/arrays.ts). A slot a `pop` left behind is
 // zeroed again before the length covers it, so no stale value is ever read.
+// A `boolean[]` is `arr_grow_bool`: its zero is `false`, and `--emit-ts` writes
+// one body for the whole generic, so it refuses the two in one program (NL4013).
 
 import { grow } from "nish/array"
 
@@ -31,9 +33,6 @@ export const main = (): void => {
   const fs: f64[] = [1.5]
   grow(fs, 3)
   console.log(`${fs.length} ${fs[0]} ${fs[2]}`)
-  const bs: boolean[] = [true]
-  grow(bs, 2)
-  console.log(`${bs.length} ${bs[0]} ${bs[1]}`)
   const us: u8[] = [255]
   grow(us, 1000)
   console.log(`${us.length} ${us[0]} ${us[999]}`)

@@ -33423,7 +33423,7 @@ const DECLARED = [
     })
   ),
   // WP65 S2 (#1630): nish/array gains withCapacity and grow, which the 0.74.0 seed's std/ does not export.
-  ...["tests/cases/arr_grow.ts", "tests/cases/arr_with_capacity.ts"].map((program) => ({
+  ...["tests/cases/arr_grow.ts", "tests/cases/arr_grow_bool.ts", "tests/cases/arr_with_capacity.ts"].map((program) => ({
     program,
     file: "exit",
     changelog: "withCapacity and grow",

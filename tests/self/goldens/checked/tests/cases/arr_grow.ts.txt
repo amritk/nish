@@ -24,17 +24,6 @@ function grow<f64>(xs: f64[], n: i32): f64[] -> @nish.grow$f64 [exported instanc
   local -7:11 k: i32 (const)
   local -2:13 fresh: f64[] (const)
   local -1:16 j: i32 (let)
-function grow<boolean>(xs: boolean[], n: i32): boolean[] -> @nish.grow$bool [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  escaping: xs
-  calls: nish_array_grow
-  pointer xs: size=0 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  local -9:9 len: i32 (const)
-  local -7:11 k: i32 (const)
-  local -2:13 fresh: boolean[] (const)
-  local -1:16 j: i32 (let)
 function grow<u8>(xs: u8[], n: i32): u8[] -> @nish.grow$u8 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -57,7 +46,7 @@ function sum(xs: readonly i32[]): i32 -> @sum
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.grow$bool nish.grow$f64 nish.grow$i32 nish.grow$u8 nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_u64 sum
+  calls: nish.grow$f64 nish.grow$i32 nish.grow$u8 nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32 nish_str_from_u64 sum
   stackSites=0 stackLocals=0
   local -5:9 xs: i32[] (const)
   callee -4:3 grow<i32> -> @nish.grow$i32
@@ -69,7 +58,5 @@ function main(): void -> @nish_main [exported entry]
   callee +8:30 sum -> @sum
   local +9:9 fs: f64[] (const)
   callee +10:3 grow<f64> -> @nish.grow$f64
-  local +12:9 bs: boolean[] (const)
-  callee +13:3 grow<boolean> -> @nish.grow$bool
-  local +15:9 us: u8[] (const)
-  callee +16:3 grow<u8> -> @nish.grow$u8
+  local +12:9 us: u8[] (const)
+  callee +13:3 grow<u8> -> @nish.grow$u8
