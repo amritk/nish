@@ -291,8 +291,8 @@ export class RuntimeTable {
     this.add(growsBuilder("nish_builder_append_u64", ", i64 noundef"))
     this.add(growsBuilder("nish_builder_append_f64", ", double noundef"))
     this.add(growsBuilder("nish_builder_append_builder", `, ${BUILDER_REF}`))
-    const toString = `declare noalias noundef nonnull align 8 i8* @nish_builder_to_string(${BUILDER_REF})`
-    this.addWrites(WRITES_ALLOC, mayNotReturn("nish_builder_to_string", toString, EFFECT_WRITE))
+    const toStringDecl = `declare noalias noundef nonnull align 8 i8* @nish_builder_to_string(${BUILDER_REF})`
+    this.addWrites(WRITES_ALLOC, mayNotReturn("nish_builder_to_string", toStringDecl, EFFECT_WRITE))
     this.add(plain("nish_builders_release", "declare void @nish_builders_release(i32 noundef)", EFFECT_WRITE))
     // WP49 stage 5: the executor (runtime/runtime-async.c), linked only for IR
     // that declares one of these (scripts/build.sh's `async_wanted`). Every

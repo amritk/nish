@@ -10,13 +10,7 @@ import { isFloat, isUnsigned, T_BOOL } from "../../checker/types"
 import { loadData } from "../../codegen/arrays"
 import { Emitter } from "../../codegen/emit"
 import { paramValue } from "../../codegen/ir"
-import {
-  boolText,
-  loadStringLength,
-  stringData,
-  stringifyCallee,
-  widenFloat,
-} from "../../codegen/strings"
+import { boolText, loadStringLength, stringData, stringifyCallee, widenFloat } from "../../codegen/strings"
 import { templateParts } from "../../codegen/util"
 import {
   BUILDER_APPEND,
