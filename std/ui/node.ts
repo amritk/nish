@@ -539,8 +539,7 @@ export class UiNode {
 
   /** @internal */
   showBytes(t: TextBuf): void {
-    const room = this.room
-    const to = room === null ? new TextBuf() : room
+    const to = this.room ?? new TextBuf()
     this.room = to
     to.take(t)
     this.bytes = to
@@ -702,7 +701,7 @@ export class Ui {
 // before it.
 const LAST = new Array<Ui | null>(1)
 
-const uiOf = (rt: Rt): Ui | null => {
+const onGraph = (rt: Rt): Ui | null => {
   let at = LAST[0]
   while (at !== null && at.rt !== rt) {
     at = at.before
@@ -711,22 +710,22 @@ const uiOf = (rt: Rt): Ui | null => {
 }
 
 const updateI32s = (rt: Rt, n: i32): boolean => {
-  const ui = uiOf(rt)
+  const ui = onGraph(rt)
   return ui !== null && ui.i32s.update(n)
 }
 
 const updateF64s = (rt: Rt, n: i32): boolean => {
-  const ui = uiOf(rt)
+  const ui = onGraph(rt)
   return ui !== null && ui.f64s.update(n)
 }
 
 const updateBools = (rt: Rt, n: i32): boolean => {
-  const ui = uiOf(rt)
+  const ui = onGraph(rt)
   return ui !== null && ui.bools.update(n)
 }
 
 const updateTexts = (rt: Rt, n: i32): boolean => {
-  const ui = uiOf(rt)
+  const ui = onGraph(rt)
   return ui !== null && ui.texts.update(n)
 }
 
@@ -737,7 +736,7 @@ const updateTexts = (rt: Rt, n: i32): boolean => {
  * @returns the `Ui`: a second call with one graph answers the same.
  */
 export const makeUi = (rt: Rt): Ui => {
-  const made = uiOf(rt)
+  const made = onGraph(rt)
   if (made !== null) {
     return made
   }

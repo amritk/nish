@@ -171,17 +171,18 @@ export class Dirty {
         order.push(n)
       }
     }
+    for (const n of order) {
+      n.mark = Mark.None
+    }
     let i: i32 = 0
     while (i >= 0 && i < toI32(order.length)) {
       for (const c of order[i].children) {
         if (c.mark === Mark.Layout) {
+          c.mark = Mark.None
           order.push(c)
         }
       }
       i = i + 1
-    }
-    for (const n of order) {
-      n.mark = Mark.None
     }
     empty(this.layoutDirty)
   }
