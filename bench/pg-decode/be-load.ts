@@ -88,18 +88,19 @@ export const main = (): i32 => {
   if (a === null) {
     return 2
   }
-  if (a.size < 1 || a.size > 1000000) {
+  const size: i32 = a.size
+  if (size < 1 || size > 1000000) {
     writeError("be-load: size must be 1 to 1000000\n")
     return 2
   }
   const t0 = now()
   let sum: u32 = 0
   if (a.kernel === "sha1") {
-    sum = sha1(a.size, a.iterations)
+    sum = sha1(size, a.iterations)
   } else if (a.kernel === "zlib") {
-    sum = zlib(a.size, a.iterations)
+    sum = zlib(size, a.iterations)
   } else if (a.kernel === "ws") {
-    sum = ws(a.size, a.iterations)
+    sum = ws(size, a.iterations)
   } else if (a.kernel === "h2") {
     sum = h2(a.iterations)
   } else {
