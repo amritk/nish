@@ -3754,7 +3754,7 @@ function madeNode(program: CheckedProgram, at: Node, kind: NodeKind, text: strin
   sharedWrite: via CheckedProgram.newNode
   escaping: kind text
   calls: CheckedProgram.newNode none
-  pointer program: size=1048 writesThrough=true captured=false passedTo=CheckedProgram.newNode#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=CheckedProgram.newNode#0
   pointer at: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 CheckedProgram.newNode -> @CheckedProgram.newNode

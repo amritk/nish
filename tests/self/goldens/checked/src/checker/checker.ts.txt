@@ -4437,7 +4437,7 @@ function Checker.checkInstanceBody(this: Checker, info: Instantiation): void -> 
   escaping: info
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance Checker.checkFunctionBody
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.checkFunctionBody#0
-  pointer info: size=248 writesThrough=true captured=true passedTo=CheckedProgram.enterInstance#1
+  pointer info: size=240 writesThrough=true captured=true passedTo=CheckedProgram.enterInstance#1
   stackSites=0 stackLocals=0
   local -5:11 savedBindings: StringMap (const)
   local -4:11 savedInstance: Instantiation | null (const)
@@ -4717,7 +4717,7 @@ function Checker.prebindFailureType(this: Checker, imp: ImportBinding, target: C
   calls: CheckedProgram.addStruct CheckedProgram.struct StringMap.has
   pointer this: size=40 writesThrough=false captured=false
   pointer imp: size=96 writesThrough=true captured=false
-  pointer target: size=1048 writesThrough=false captured=false passedTo=CheckedProgram.struct#0
+  pointer target: size=1040 writesThrough=false captured=false passedTo=CheckedProgram.struct#0
   stackSites=0 stackLocals=0
   local -4:11 struct: StructInfo | null (const)
   callee -4:20 CheckedProgram.struct -> @CheckedProgram.struct
@@ -4779,7 +4779,7 @@ function Checker.bindImport(this: Checker, index: i32, target: CheckedProgram): 
   escaping: index
   calls: CheckContext.error CheckedProgram.cGlobal CheckedProgram.constant CheckedProgram.exported CheckedProgram.struct CheckedProgram.structTemplate CheckedProgram.template Checker.bindBuiltinImport Checker.bindCGlobalImport Checker.bindConstantImport Checker.bindStructImport Checker.bindStructTemplateImport Checker.bindTemplateImport Checker.importedType StringMap.get StringMap.set StringSet.has isBuiltinSpecifier nish_array_grow nish_panic_index nish_str_concat nish_str_eq
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.importedType#0 Checker.bindBuiltinImport#0 Checker.bindConstantImport#0 Checker.bindCGlobalImport#0 Checker.bindStructImport#0 Checker.bindStructTemplateImport#0 Checker.bindTemplateImport#0
-  pointer target: size=1048 writesThrough=false captured=false passedTo=CheckedProgram.constant#0 CheckedProgram.cGlobal#0 CheckedProgram.struct#0 CheckedProgram.structTemplate#0 CheckedProgram.template#0 CheckedProgram.exported#0
+  pointer target: size=1040 writesThrough=false captured=false passedTo=CheckedProgram.constant#0 CheckedProgram.cGlobal#0 CheckedProgram.struct#0 CheckedProgram.structTemplate#0 CheckedProgram.template#0 CheckedProgram.exported#0
   stackSites=0 stackLocals=0
   local -86:11 imp: ImportBinding (const)
   local -82:11 typeImport: ImportBinding | null (const)
@@ -4941,14 +4941,14 @@ function declaredEnum(target: CheckedProgram | null, name: string): EnumInfo | n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.ownEnum
-  pointer target: size=1048 writesThrough=false captured=false passedTo=CheckedProgram.ownEnum#0
+  pointer target: size=1040 writesThrough=false captured=false passedTo=CheckedProgram.ownEnum#0
   stackSites=0 stackLocals=0
   callee +0:3 CheckedProgram.ownEnum -> @CheckedProgram.ownEnum
 function declaredAlias(target: CheckedProgram | null, name: string): AliasInfo | null -> @declaredAlias
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.ownAlias
-  pointer target: size=1048 writesThrough=false captured=false passedTo=CheckedProgram.ownAlias#0
+  pointer target: size=1040 writesThrough=false captured=false passedTo=CheckedProgram.ownAlias#0
   stackSites=0 stackLocals=0
   callee +0:3 CheckedProgram.ownAlias -> @CheckedProgram.ownAlias
 function parameterSpelling(ctx: CheckContext, sig: FunctionSig, name: string): string -> @parameterSpelling [exported]
@@ -5076,7 +5076,7 @@ function indexGuardAdvice(program: CheckedProgram, table: TypeTable, index: Node
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via shadowsGuardName
   calls: TypeTable.isRanged TypeTable.typeName nish_panic_index nish_str_concat shadowsGuardName
-  pointer program: size=1048 writesThrough=true captured=false passedTo=shadowsGuardName#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=shadowsGuardName#0
   pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.typeName#0
   pointer index: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5102,7 +5102,7 @@ function offsetGuardAdvice(program: CheckedProgram, offset: Offset, sum: string,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via shadowsGuardName
   calls: nish_str_concat shadowsGuardName
-  pointer program: size=1048 writesThrough=true captured=false passedTo=shadowsGuardName#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=shadowsGuardName#0
   pointer offset: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 f64Mode: boolean (const)
@@ -5224,7 +5224,7 @@ function shadowsGuardName(program: CheckedProgram, name: string): boolean -> @sh
   sharedWrite: +0:5
   escaping: name
   calls: guardNameBit guardNamesDeclared
-  pointer program: size=1048 writesThrough=true captured=false
+  pointer program: size=1040 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:28 guardNamesDeclared -> @guardNamesDeclared
   callee +2:34 guardNameBit -> @guardNameBit
@@ -6171,7 +6171,7 @@ function defaultFailureCode(program: CheckedProgram, node: Node): void -> @defau
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckedProgram.newNode defaultFailureCode nish_array_grow nish_panic_index nish_str_eq
-  pointer program: size=1048 writesThrough=true captured=false passedTo=CheckedProgram.newNode#0 CheckedProgram.newNode#0 defaultFailureCode#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=CheckedProgram.newNode#0 CheckedProgram.newNode#0 defaultFailureCode#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -9:9 code: string (const)
@@ -6203,7 +6203,7 @@ function scanCollectionNames(node: Node, names: CollectionNames, program: Checke
   calls: CollectionNames.note boundTypeParameters nish_panic_index nish_str_eq noteAnnotatedNew scanCollectionNames
   pointer node: size=40 writesThrough=true captured=true passedTo=boundTypeParameters#0 noteAnnotatedNew#0
   pointer names: size=16 writesThrough=true captured=false passedTo=CollectionNames.note#0 scanCollectionNames#1
-  pointer program: size=1048 writesThrough=false captured=false passedTo=noteAnnotatedNew#1 scanCollectionNames#2
+  pointer program: size=1040 writesThrough=false captured=false passedTo=noteAnnotatedNew#1 scanCollectionNames#2
   stackSites=0 stackLocals=0
   local +0:9 bound: Node | null (const)
   callee +0:17 boundTypeParameters -> @boundTypeParameters
@@ -6227,7 +6227,7 @@ function noteAnnotatedNew(decl: Node, program: CheckedProgram, hideMap: boolean,
   sharedWrite: +0:3
   calls: StringMap.set nish_array_grow nish_panic_index nish_str_eq nish_str_from_i32
   pointer decl: size=40 writesThrough=false captured=false
-  pointer program: size=1048 writesThrough=false captured=false
+  pointer program: size=1040 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -15:9 annotation: Node (const)
   local -14:9 init: Node (const)

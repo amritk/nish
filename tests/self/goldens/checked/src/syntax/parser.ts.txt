@@ -280,6 +280,7 @@ struct Parser (class) size=112 align=8 exported
   method parseModuleConst -> @Parser.parseModuleConst
   method parseVariableDeclarations -> @Parser.parseVariableDeclarations
   method parseType -> @Parser.parseType
+  method parseIntersection -> @Parser.parseIntersection
   method parsePostfixType -> @Parser.parsePostfixType
   method keyofAhead -> @Parser.keyofAhead
   method parsePrimaryType -> @Parser.parsePrimaryType
@@ -2183,10 +2184,10 @@ function Parser.parseEnumMember(this: Parser): Node -> @Parser.parseEnumMember [
   callee +1:26 Parser.eat -> @Parser.eat
   callee +1:49 Parser.parseExpression -> @Parser.parseExpression
   callee +1:74 Parser.empty -> @Parser.empty
-function Parser.parseModuleConst(this: Parser, start: i32): Node -> @Parser.parseModuleConst [exported method]
+function Parser.parseModuleConst(this: Parser, start: i32, foreign: boolean): Node -> @Parser.parseModuleConst [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
-  escaping: start
+  escaping: foreign start
   calls: Parser.advance Parser.at Parser.expectSemicolon Parser.node Parser.parseVariableDeclarations nish_array_grow
   pointer this: size=112 writesThrough=true captured=false passedTo=Parser.node#0 Parser.at#0 Parser.at#0 Parser.advance#0 Parser.parseVariableDeclarations#0 Parser.expectSemicolon#0
   stackSites=0 stackLocals=0
@@ -2197,11 +2198,11 @@ function Parser.parseModuleConst(this: Parser, start: i32): Node -> @Parser.pars
   callee +6:5 Parser.advance -> @Parser.advance
   callee +7:24 Parser.parseVariableDeclarations -> @Parser.parseVariableDeclarations
   callee +8:5 Parser.expectSemicolon -> @Parser.expectSemicolon
-function Parser.parseVariableDeclarations(this: Parser, lower: boolean): Node -> @Parser.parseVariableDeclarations [exported method]
+function Parser.parseVariableDeclarations(this: Parser, lower: boolean, foreign: boolean): Node -> @Parser.parseVariableDeclarations [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
-  calls: Parser.at Parser.closeList Parser.eat Parser.empty Parser.list Parser.lowerPattern Parser.node Parser.parseBindingName Parser.parseExpression Parser.parseTypeAnnotation nish_array_grow nish_panic_index
-  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.list#0 Parser.node#0 Parser.parseBindingName#0 Parser.at#0 Parser.parseTypeAnnotation#0 Parser.empty#0 Parser.eat#0 Parser.parseExpression#0 Parser.empty#0 Parser.lowerPattern#0 Parser.eat#0 Parser.closeList#0
+  calls: Parser.at Parser.closeList Parser.eat Parser.empty Parser.list Parser.lowerPattern Parser.node Parser.parseBindingName Parser.parseExpression Parser.parseIntersection Parser.parseTypeAnnotation nish_array_grow nish_panic_index
+  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.list#0 Parser.node#0 Parser.parseBindingName#0 Parser.at#0 Parser.parseTypeAnnotation#0 Parser.empty#0 Parser.at#0 Parser.parseIntersection#0 Parser.eat#0 Parser.parseExpression#0 Parser.empty#0 Parser.lowerPattern#0 Parser.eat#0 Parser.closeList#0
   stackSites=0 stackLocals=0
   local -5:11 list: Node (const)
   callee -5:18 Parser.list -> @Parser.list
@@ -2210,15 +2211,18 @@ function Parser.parseVariableDeclarations(this: Parser, lower: boolean): Node ->
   local -1:13 declaration: Node (const)
   callee -1:27 Parser.node -> @Parser.node
   callee +0:33 Parser.parseBindingName -> @Parser.parseBindingName
-  callee +1:33 Parser.at -> @Parser.at
-  callee +1:54 Parser.parseTypeAnnotation -> @Parser.parseTypeAnnotation
-  callee +1:83 Parser.empty -> @Parser.empty
-  callee +2:33 Parser.eat -> @Parser.eat
-  callee +2:56 Parser.parseExpression -> @Parser.parseExpression
-  callee +2:81 Parser.empty -> @Parser.empty
-  callee +5:9 Parser.lowerPattern -> @Parser.lowerPattern
-  callee +10:12 Parser.eat -> @Parser.eat
-  callee +14:5 Parser.closeList -> @Parser.closeList
+  local +1:13 annotation: Node (const)
+  callee +1:26 Parser.at -> @Parser.at
+  callee +1:47 Parser.parseTypeAnnotation -> @Parser.parseTypeAnnotation
+  callee +1:76 Parser.empty -> @Parser.empty
+  callee +2:44 Parser.at -> @Parser.at
+  callee +2:63 Parser.parseIntersection -> @Parser.parseIntersection
+  callee +3:33 Parser.eat -> @Parser.eat
+  callee +3:56 Parser.parseExpression -> @Parser.parseExpression
+  callee +3:81 Parser.empty -> @Parser.empty
+  callee +6:9 Parser.lowerPattern -> @Parser.lowerPattern
+  callee +11:12 Parser.eat -> @Parser.eat
+  callee +15:5 Parser.closeList -> @Parser.closeList
 function Parser.parseType(this: Parser): Node -> @Parser.parseType [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:5
@@ -2233,6 +2237,18 @@ function Parser.parseType(this: Parser): Node -> @Parser.parseType [exported met
   callee -1:19 Parser.node -> @Parser.node
   callee +1:12 Parser.eat -> @Parser.eat
   callee +2:27 Parser.parsePostfixType -> @Parser.parsePostfixType
+function Parser.parseIntersection(this: Parser, first: Node): Node -> @Parser.parseIntersection [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: +0:5
+  escaping: first
+  calls: Parser.eat Parser.node Parser.parseType nish_array_grow
+  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.node#0 Parser.eat#0 Parser.parseType#0
+  pointer first: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -1:11 intersection: Node (const)
+  callee -1:26 Parser.node -> @Parser.node
+  callee +1:12 Parser.eat -> @Parser.eat
+  callee +2:34 Parser.parseType -> @Parser.parseType
 function Parser.parsePostfixType(this: Parser): Node -> @Parser.parsePostfixType [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7

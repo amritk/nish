@@ -37,7 +37,7 @@ export declare let on_event: CPtr | null
 export declare const fixed_handler: CPtr | null
 export declare let handlers: CPtr | null
 export declare let port: CPtr | null
-declare const origin: point
+declare const origin: point & CPtr
 /** Defined here. */
 export declare let twice: i32
 

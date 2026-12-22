@@ -3691,7 +3691,7 @@ function convertsBy(program: CheckedProgram, node: Node, name: string): boolean 
   sharedWrite: via shadowsGuardName
   escaping: name
   calls: nish_panic_index nish_str_eq shadowsGuardName
-  pointer program: size=1048 writesThrough=true captured=false passedTo=shadowsGuardName#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=shadowsGuardName#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:4 shadowsGuardName -> @shadowsGuardName
@@ -3711,7 +3711,7 @@ function lengthParam(program: CheckedProgram, table: TypeTable, sig: FunctionSig
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via convertsBy
   calls: convertsBy memberLength nish_panic_index nish_str_eq
-  pointer program: size=1048 writesThrough=true captured=false passedTo=convertsBy#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=convertsBy#0
   pointer table: size=184 writesThrough=false captured=false passedTo=memberLength#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=memberLength#1
   pointer names: size=40 writesThrough=false captured=false
@@ -3724,7 +3724,7 @@ function widenedParam(program: CheckedProgram, sig: FunctionSig, node: Node): i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via convertsBy
   calls: convertsBy intParam nish_panic_index
-  pointer program: size=1048 writesThrough=true captured=false passedTo=convertsBy#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=convertsBy#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=intParam#0
   pointer node: size=40 writesThrough=false captured=false passedTo=convertsBy#1
   stackSites=0 stackLocals=0
@@ -3734,7 +3734,7 @@ function productCap(program: CheckedProgram, node: Node): i32 -> @productCap
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via convertsBy
   calls: convertsBy decimalValue nish_panic_index
-  pointer program: size=1048 writesThrough=true captured=false passedTo=convertsBy#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=convertsBy#0
   pointer node: size=40 writesThrough=false captured=false passedTo=convertsBy#1 decimalValue#0
   stackSites=0 stackLocals=0
   callee +0:3 decimalValue -> @decimalValue
@@ -3752,7 +3752,7 @@ function constantOf(program: CheckedProgram, sig: FunctionSig, names: RunNames, 
   sharedWrite: +0:5
   escaping: node
   calls: CheckedProgram.constant convertsBy decimalValue isFreshName nish_array_grow nish_panic_index
-  pointer program: size=1048 writesThrough=true captured=false passedTo=convertsBy#0 CheckedProgram.constant#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=convertsBy#0 CheckedProgram.constant#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=isFreshName#0
   pointer names: size=40 writesThrough=false captured=false passedTo=isFreshName#1
   pointer node: size=40 writesThrough=true captured=true passedTo=convertsBy#1
@@ -3778,7 +3778,7 @@ function constantAtom(program: CheckedProgram, sig: FunctionSig, names: RunNames
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via src_contracts_caller$.constantOf
   calls: Atom.constructor constantShape intParam mirrored nish_alloc_struct nish_panic_index src_contracts_caller$.constantOf
-  pointer program: size=1048 writesThrough=true captured=false passedTo=src_contracts_caller$.constantOf#0 src_contracts_caller$.constantOf#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=src_contracts_caller$.constantOf#0 src_contracts_caller$.constantOf#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=intParam#0 src_contracts_caller$.constantOf#1 intParam#0 src_contracts_caller$.constantOf#1
   pointer names: size=40 writesThrough=false captured=false passedTo=src_contracts_caller$.constantOf#2 src_contracts_caller$.constantOf#2
   pointer node: size=40 writesThrough=false captured=false
@@ -3799,7 +3799,7 @@ function productOf(program: CheckedProgram, sig: FunctionSig, names: RunNames, n
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish_array_grow nish_panic_index nish_str_eq widenedParam
-  pointer program: size=1048 writesThrough=true captured=false passedTo=widenedParam#0 widenedParam#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=widenedParam#0 widenedParam#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=widenedParam#1 widenedParam#1
   pointer names: size=40 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
@@ -3814,7 +3814,7 @@ function widenedRest(program: CheckedProgram, table: TypeTable, sig: FunctionSig
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via convertsBy
   calls: Atom.constructor convertsBy lengthParam memberLength nish_alloc_struct nish_panic_index nish_str_eq widenedParam
-  pointer program: size=1048 writesThrough=true captured=false passedTo=convertsBy#0 widenedParam#0 widenedParam#0 lengthParam#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=convertsBy#0 widenedParam#0 widenedParam#0 lengthParam#0
   pointer table: size=184 writesThrough=false captured=false passedTo=memberLength#0 lengthParam#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=widenedParam#1 widenedParam#1 memberLength#1 lengthParam#2
   pointer names: size=40 writesThrough=false captured=false passedTo=lengthParam#3
@@ -3836,7 +3836,7 @@ function atomOf(program: CheckedProgram, table: TypeTable, sig: FunctionSig, nam
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via productOf
   calls: Atom.constructor constantAtom intParam lengthParam nish_alloc_struct nish_panic_index nish_str_eq productCap productOf widenedRest
-  pointer program: size=1048 writesThrough=true captured=false passedTo=productOf#0 productCap#0 widenedRest#0 constantAtom#0 lengthParam#0 lengthParam#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=productOf#0 productCap#0 widenedRest#0 constantAtom#0 lengthParam#0 lengthParam#0
   pointer table: size=184 writesThrough=false captured=false passedTo=widenedRest#1 lengthParam#1 lengthParam#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=productOf#1 widenedRest#2 constantAtom#1 intParam#0 intParam#0 lengthParam#2 intParam#0 lengthParam#2 intParam#0
   pointer names: size=40 writesThrough=false captured=false passedTo=productOf#2 widenedRest#3 constantAtom#2 lengthParam#3 lengthParam#3
@@ -3873,7 +3873,7 @@ function atomsOf(program: CheckedProgram, table: TypeTable, sig: FunctionSig, na
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: atomOf atomsOf nish_array_grow nish_panic_index nish_str_eq
-  pointer program: size=1048 writesThrough=true captured=false passedTo=atomsOf#0 atomsOf#0 atomOf#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=atomsOf#0 atomsOf#0 atomOf#0
   pointer table: size=184 writesThrough=false captured=false passedTo=atomsOf#1 atomsOf#1 atomOf#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=atomsOf#2 atomsOf#2 atomOf#2
   pointer names: size=40 writesThrough=false captured=false passedTo=atomsOf#3 atomsOf#3 atomOf#3
@@ -3888,7 +3888,7 @@ function isGuardPanic(program: CheckedProgram, callee: Node): boolean -> @isGuar
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via shadowsGuardName
   calls: CheckedProgram.builtinImport nish_str_eq shadowsGuardName
-  pointer program: size=1048 writesThrough=true captured=false passedTo=CheckedProgram.builtinImport#0 shadowsGuardName#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=CheckedProgram.builtinImport#0 shadowsGuardName#0
   pointer callee: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 imported: BuiltinExport | null (const)
@@ -3898,7 +3898,7 @@ function isPanicBlock(program: CheckedProgram, node: Node): boolean -> @src_cont
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via isGuardPanic
   calls: isGuardPanic nish_panic_index
-  pointer program: size=1048 writesThrough=true captured=false passedTo=isGuardPanic#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=isGuardPanic#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 stmt: Node (const)
@@ -3911,7 +3911,7 @@ function takesArgumentsAsWritten(sig: FunctionSig): boolean -> @src_contracts_ca
 function mayHoldContract(program: CheckedProgram, sig: FunctionSig): boolean -> @mayHoldContract
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn nish_panic_index nish_str_eq src_contracts_caller$.takesArgumentsAsWritten
-  pointer program: size=1048 writesThrough=false captured=false
+  pointer program: size=1040 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0 src_contracts_caller$.takesArgumentsAsWritten#0
   stackSites=0 stackLocals=0
   callee +0:6 FunctionSig.definedIn -> @FunctionSig.definedIn
@@ -3940,7 +3940,7 @@ function bindName(program: CheckedProgram, table: TypeTable, sig: FunctionSig, n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: RunNames.constructor constDeclarator convertsBy isFreshName memberLength nish_array_grow nish_panic_index nish_str_eq productOf
-  pointer program: size=1048 writesThrough=true captured=false passedTo=convertsBy#0 productOf#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=convertsBy#0 productOf#0
   pointer table: size=184 writesThrough=false captured=false passedTo=memberLength#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=isFreshName#0 memberLength#1 productOf#1
   pointer names: size=40 writesThrough=false captured=false passedTo=isFreshName#1
@@ -3960,7 +3960,7 @@ function bindName(program: CheckedProgram, table: TypeTable, sig: FunctionSig, n
 function functionNamed(program: CheckedProgram, name: string): FunctionSig | null -> @src_contracts_caller$.functionNamed
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer program: size=1048 writesThrough=false captured=false
+  pointer program: size=1040 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 found: FunctionSig | null (let)
   local +1:14 sig: FunctionSig (const)
@@ -3975,7 +3975,7 @@ function forwardAtoms(program: CheckedProgram, table: TypeTable, sig: FunctionSi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Atom.constructor FunctionSig.definedIn holdsConstant isCallerContract isFreshName nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq noteCallerContract src_contracts_caller$.functionNamed src_contracts_caller$.paramAt
-  pointer program: size=1048 writesThrough=false captured=false passedTo=src_contracts_caller$.functionNamed#0
+  pointer program: size=1040 writesThrough=false captured=false passedTo=src_contracts_caller$.functionNamed#0
   pointer table: size=184 writesThrough=false captured=false passedTo=noteCallerContract#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=isFreshName#0 src_contracts_caller$.paramAt#0
   pointer names: size=40 writesThrough=false captured=false passedTo=isFreshName#1
@@ -4010,7 +4010,7 @@ function noteCallerContract(program: CheckedProgram, table: TypeTable, sig: Func
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: FunctionSig.body RunNames.constructor StringSet.add atomsOf bindName endBuffer forwardAtoms forwardCall mayHoldContract nish_array_grow nish_panic_index src_contracts_caller$.isPanicBlock
-  pointer program: size=1048 writesThrough=true captured=false passedTo=mayHoldContract#0 bindName#0 src_contracts_caller$.isPanicBlock#0 forwardAtoms#0 atomsOf#0
+  pointer program: size=1040 writesThrough=true captured=false passedTo=mayHoldContract#0 bindName#0 src_contracts_caller$.isPanicBlock#0 forwardAtoms#0 atomsOf#0
   pointer table: size=184 writesThrough=false captured=false passedTo=bindName#1 forwardAtoms#1 atomsOf#1
   pointer sig: size=336 writesThrough=true captured=false passedTo=mayHoldContract#1 FunctionSig.body#0 bindName#2 forwardAtoms#2 atomsOf#2
   pointer seen: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 forwardAtoms#4

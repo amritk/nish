@@ -5078,11 +5078,12 @@ function Emitter.emitRawExpression(this: Emitter, expr: Node): string -> @Emitte
 function Emitter.emitIdentifier(this: Emitter, expr: Node): string -> @Emitter.emitIdentifier [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitCGlobalRead
-  calls: Emitter.alignSuffix Emitter.llvm Emitter.narrowedRead Emitter.paramObject Emitter.slotOf Emitter.typeOf IRFunction.emitValue TypeTable.fnRefWidth TypeTable.isMaybe closureConstant constantText emitCGlobalRead emitNamespaceProperty internalErrorFor maybeLocalIndex nish_exit nish_panic_index nish_str_concat nish_str_from_i32 paramValue storageDeclaration tableDeclaration
+  calls: CheckedProgram.cGlobalAt Emitter.alignSuffix Emitter.llvm Emitter.narrowedRead Emitter.paramObject Emitter.slotOf Emitter.typeOf IRFunction.emitValue TypeTable.fnRefWidth TypeTable.isMaybe closureConstant constantText emitCGlobalRead emitNamespaceProperty internalErrorFor maybeLocalIndex nish_exit nish_panic_index nish_str_concat nish_str_from_i32 paramValue storageDeclaration tableDeclaration
   pointer this: size=456 writesThrough=false captured=false passedTo=emitCGlobalRead#0 storageDeclaration#0 tableDeclaration#0 constantText#0 Emitter.typeOf#0 closureConstant#0 Emitter.typeOf#0 emitNamespaceProperty#0 Emitter.paramObject#0 Emitter.narrowedRead#0 Emitter.narrowedRead#0 maybeLocalIndex#0 Emitter.llvm#0 Emitter.slotOf#0 Emitter.alignSuffix#0 Emitter.narrowedRead#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 Emitter.typeOf#1 Emitter.narrowedRead#1 Emitter.narrowedRead#1 Emitter.narrowedRead#1
   stackSites=0 stackLocals=0
   local +0:11 cGlobal: CGlobalInfo | null (const)
+  callee +0:21 CheckedProgram.cGlobalAt -> @CheckedProgram.cGlobalAt
   callee +2:14 emitCGlobalRead -> @emitCGlobalRead
   local +4:11 constant: ConstInfo | null (const)
   callee +8:9 storageDeclaration -> @storageDeclaration
@@ -5133,23 +5134,25 @@ function Emitter.narrowedRead(this: Emitter, expr: Node, local: Local, value: st
 function Emitter.emitUnaryExpression(this: Emitter, expr: Node): string -> @Emitter.emitUnaryExpression [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitCGlobalIncDec
-  calls: emitCGlobalIncDec emitUnary nish_panic_index nish_str_eq
+  calls: CheckedProgram.cGlobalAt emitCGlobalIncDec emitUnary nish_panic_index nish_str_eq
   pointer this: size=456 writesThrough=true captured=false passedTo=emitCGlobalIncDec#0 emitUnary#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitCGlobalIncDec#1 emitUnary#1
   stackSites=0 stackLocals=0
   local +0:11 cGlobal: CGlobalInfo | null (const)
+  callee +0:21 CheckedProgram.cGlobalAt -> @CheckedProgram.cGlobalAt
   callee +2:9 emitCGlobalIncDec -> @emitCGlobalIncDec
   callee +3:9 emitUnary -> @emitUnary
 function Emitter.emitBinaryExpression(this: Emitter, expr: Node): string -> @Emitter.emitBinaryExpression [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitBinary
-  calls: emitAssignment emitBinary emitCGlobalAssignment isAssignmentOperator nish_panic_index
+  calls: CheckedProgram.cGlobalAt emitAssignment emitBinary emitCGlobalAssignment isAssignmentOperator nish_panic_index
   pointer this: size=456 writesThrough=true captured=false passedTo=emitBinary#0 emitCGlobalAssignment#0 emitAssignment#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitBinary#1 emitCGlobalAssignment#1 emitAssignment#1
   stackSites=0 stackLocals=0
   callee +0:10 isAssignmentOperator -> @isAssignmentOperator
   callee +1:14 emitBinary -> @emitBinary
   local +3:11 cGlobal: CGlobalInfo | null (const)
+  callee +3:21 CheckedProgram.cGlobalAt -> @CheckedProgram.cGlobalAt
   callee +4:31 emitCGlobalAssignment -> @emitCGlobalAssignment
   callee +4:76 emitAssignment -> @emitAssignment
 function Emitter.guardedRead(this: Emitter, expr: Node, value: string): string -> @Emitter.guardedRead [exported method]

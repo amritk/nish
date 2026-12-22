@@ -4014,7 +4014,7 @@ function checkCGlobal(ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CGlobalInfo.constructor CheckContext.error TypeTable.isOpaque TypeTable.isRanged TypeTable.stripNull TypeTable.typeName isExported isForeignType layoutClass nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=isExported#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=CGlobalInfo.constructor#4
   stackSites=0 stackLocals=0
@@ -4027,29 +4027,34 @@ function checkCGlobal(ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | 
   callee +16:5 CheckContext.error -> @CheckContext.error
   callee +23:5 CheckContext.error -> @CheckContext.error
   callee +27:5 CheckContext.error -> @CheckContext.error
-  local +33:9 type: i32 (const)
-  callee +33:16 resolveType -> @resolveType
-  local +34:9 info: CGlobalInfo (const)
-  callee +34:16 new CGlobalInfo -> @CGlobalInfo.constructor
-  local +35:9 bare: i32 (const)
-  callee +35:16 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +36:7 TypeTable.isOpaque -> @TypeTable.isOpaque
-  local +39:9 layout: StructInfo | null (const)
-  callee +39:18 layoutClass -> @layoutClass
-  callee +42:7 CheckContext.error -> @CheckContext.error
-  callee +44:45 TypeTable.typeName -> @TypeTable.typeName
-  callee +44:165 TypeTable.typeName -> @TypeTable.typeName
-  callee +48:9 isExported -> @isExported
-  callee +49:7 CheckContext.error -> @CheckContext.error
-  callee +51:68 TypeTable.typeName -> @TypeTable.typeName
-  callee +60:5 CheckContext.error -> @CheckContext.error
-  callee +62:28 TypeTable.typeName -> @TypeTable.typeName
-  callee +66:7 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +67:5 CheckContext.error -> @CheckContext.error
-  callee +69:28 TypeTable.typeName -> @TypeTable.typeName
-  callee +73:27 isForeignType -> @isForeignType
-  callee +74:5 CheckContext.error -> @CheckContext.error
-  callee +76:28 TypeTable.typeName -> @TypeTable.typeName
+  local +35:9 annotation: Node (const)
+  local +36:9 joined: boolean (const)
+  local +37:9 type: i32 (const)
+  callee +37:16 resolveType -> @resolveType
+  local +38:9 info: CGlobalInfo (const)
+  callee +38:16 new CGlobalInfo -> @CGlobalInfo.constructor
+  local +39:9 bare: i32 (const)
+  callee +39:16 TypeTable.stripNull -> @TypeTable.stripNull
+  local +40:9 layout: StructInfo | null (const)
+  callee +40:18 layoutClass -> @layoutClass
+  callee +42:5 CheckContext.error -> @CheckContext.error
+  callee +48:7 TypeTable.isOpaque -> @TypeTable.isOpaque
+  local +52:11 struct: boolean (const)
+  callee +53:53 resolveType -> @resolveType
+  callee +55:7 CheckContext.error -> @CheckContext.error
+  callee +57:45 TypeTable.typeName -> @TypeTable.typeName
+  callee +57:165 TypeTable.typeName -> @TypeTable.typeName
+  callee +61:9 isExported -> @isExported
+  callee +62:7 CheckContext.error -> @CheckContext.error
+  callee +64:68 TypeTable.typeName -> @TypeTable.typeName
+  callee +73:5 CheckContext.error -> @CheckContext.error
+  callee +75:28 TypeTable.typeName -> @TypeTable.typeName
+  callee +79:7 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +80:5 CheckContext.error -> @CheckContext.error
+  callee +82:28 TypeTable.typeName -> @TypeTable.typeName
+  callee +86:27 isForeignType -> @isForeignType
+  callee +87:5 CheckContext.error -> @CheckContext.error
+  callee +89:28 TypeTable.typeName -> @TypeTable.typeName
 function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string): void -> @checkForeignSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

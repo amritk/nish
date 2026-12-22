@@ -3,8 +3,8 @@
 entry: tests/cases/ffi_global.ts
 import readStruct from "nish:unsafe" -> builtin readStruct
 unsafe import 7:10 readStruct from "nish:unsafe"
-unsafe call 77:22 readStruct (node 398)
-unsafe call 79:25 readStruct (node 414)
+unsafe call 77:22 readStruct (node 401)
+unsafe call 79:25 readStruct (node 417)
 struct Origin (class) size=16 align=8
   field x: i32 index=0 offset=0
   field y: i64 index=1 offset=8

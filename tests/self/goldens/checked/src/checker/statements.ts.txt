@@ -4394,7 +4394,7 @@ function sweepForms(ctx: CheckContext, node: Node, owner: Node | null): void -> 
   callee +31:7 refuseAtChild -> @refuseAtChild
   callee +32:11 isMemberList -> @isMemberList
   callee +33:9 refuseMembers -> @refuseMembers
-  callee +34:18 isDeclaratorList -> @isDeclaratorList
+  callee +34:29 isDeclaratorList -> @isDeclaratorList
   local +35:20 decl: Node (const)
   callee +36:11 refuseDeclarator -> @refuseDeclarator
   callee +37:11 sweepNested -> @sweepNested
