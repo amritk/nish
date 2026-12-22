@@ -26,7 +26,9 @@ WASI_SYSROOT=/usr node playground/build.mjs
 | `page.js` | `page/main.mjs` bundled with CodeMirror and xterm.js |
 | `build-worker.js` | `worker/build.mjs` bundled: builds the editor's program on Run |
 | `run-worker.js` | `worker/run.mjs` bundled: runs one linked program |
-| `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run |
+| `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run; the two large ones are gzipped (`*.gz`) and the worker inflates them |
+| `licenses/**` | the licence text of everything the site ships, listed in its `index.html`; a package with no text fails the build |
+| `_headers`, `404.html` | what Cloudflare Pages reads: every path's headers, and the answer to a path with no file |
 
 The runtime is compiled ahead of time because YoWASP ships no wasi-libc
 headers, and the objects are the same for every program. That build needs
@@ -87,12 +89,39 @@ toggle drops it.
 A program reads stdin from the terminal: the run worker sleeps in
 `Atomics.wait` on a `SharedArrayBuffer` until the page hands it a typed line,
 and Ctrl-D ends the input. A `SharedArrayBuffer` needs the page to be
-cross-origin isolated, which `--serve` does with its COOP and COEP headers;
-the deployed site's headers are S4's.
+cross-origin isolated, which the COOP and COEP headers in `_headers` do, on the
+deployed site and under `--serve` alike.
 
 Share puts the source in the address's hash, deflate-raw and base64url, and
 opening such a link fills the editor and runs nothing. The page's security
 record is [`docs/security/playground.md`](../docs/security/playground.md).
 
-YoWASP's LLVM (`llvm.core.wasm`) is about 74 MB, which the first Run
-downloads; making that smaller or lazier is S4's.
+YoWASP's LLVM (`llvm.core.wasm`) is about 74 MB. It ships gzipped, 22.6 MB,
+which the first Run downloads: Cloudflare Pages takes no file over 25 MiB.
+
+## Deploying
+
+Each release deploys the site: `release.yml`'s `playground` job calls
+`.github/workflows/playground.yml`, which builds `dist/` from the tag and
+uploads it to Cloudflare Pages with the `wrangler` that
+`deploy/package-lock.json` pins. To deploy by hand, run the `playground`
+workflow from `main` or a release's tag with `deploy` ticked. The last deploy
+to run is the live site, whatever its version: re-running an old release's job,
+or deploying an old tag, puts that version back. A pull request
+that touches a file the build reads builds the site and deploys nothing.
+
+The owner sets this up once. Until then the deploy step fails and names the
+secret that is missing.
+
+1. In Cloudflare, create a Pages project named `nish-playground` by Direct
+   Upload, with `main` as its production branch.
+2. Add `playground.nishlang.com` as the project's custom domain.
+3. Create an API token whose only permission is Account → Cloudflare Pages →
+   Edit, for that account alone.
+4. In this repository's Actions secrets, add `CLOUDFLARE_API_TOKEN` (the token)
+   and `CLOUDFLARE_ACCOUNT_ID`.
+5. Run the `playground` workflow from `main` with `deploy` ticked, and open
+   <https://playground.nishlang.com>.
+
+The token's record is SC-36 in
+[`docs/security/supply-chain.md`](../docs/security/supply-chain.md).
