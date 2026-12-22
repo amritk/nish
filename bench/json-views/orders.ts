@@ -162,8 +162,7 @@ const putF64 = (b: u8[], at: i32, x: f64): void => {
 
 const putStr = (f: Flat, at: i32, s: string): void => {
   const n: i32 = toI32(s.length)
-  const start = f.str
-  const b = f.buf
+  const { str: start, buf: b } = f
   if (start >= 0 && n >= 0 && start + n <= toI32(b.length)) {
     for (let i: i32 = 0; i < n; i++) {
       b[start + i] = toU8(s.charCodeAt(i))

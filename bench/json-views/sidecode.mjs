@@ -69,7 +69,9 @@ const NUMBER = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/
 const i32Of = (v, d) => {
   let x = v
   if (typeof v === "string") {
-    if (!NUMBER.test(v)) return d
+    if (!NUMBER.test(v)) {
+      return d
+    }
     x = Number(v)
   } else if (typeof v !== "number") {
     return d
@@ -77,29 +79,47 @@ const i32Of = (v, d) => {
   return Number.isInteger(x) && x >= -2147483648 && x <= 2147483647 ? x : d
 }
 const f64Of = (v, d) => {
-  if (typeof v === "number") return v
-  if (typeof v === "string" && NUMBER.test(v)) return Number(v)
+  if (typeof v === "number") {
+    return v
+  }
+  if (typeof v === "string" && NUMBER.test(v)) {
+    return Number(v)
+  }
   return d
 }
 const boolOf = (v, d) => {
-  if (v === true || v === false) return v
-  if (v === 1 || v === "1" || v === "true") return true
-  if (v === 0 || v === "0" || v === "false") return false
+  if (v === true || v === false) {
+    return v
+  }
+  if (v === 1 || v === "1" || v === "true") {
+    return true
+  }
+  if (v === 0 || v === "0" || v === "false") {
+    return false
+  }
   return d
 }
 const strOf = (v, d) => {
-  if (typeof v === "string") return v
-  if (typeof v === "number" || typeof v === "boolean") return String(v)
+  if (typeof v === "string") {
+    return v
+  }
+  if (typeof v === "number" || typeof v === "boolean") {
+    return String(v)
+  }
   return d
 }
 const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v)
 
 const coerceAddress = (v) => {
-  if (!isObject(v)) return { street: "", city: "", zip: 0 }
+  if (!isObject(v)) {
+    return { street: "", city: "", zip: 0 }
+  }
   return { street: strOf(v.street, ""), city: strOf(v.city, ""), zip: i32Of(v.zip, 0) }
 }
 const coerceCustomer = (v) => {
-  if (!isObject(v)) return { id: 0, vip: false, name: "", email: "", address: coerceAddress(null) }
+  if (!isObject(v)) {
+    return { id: 0, vip: false, name: "", email: "", address: coerceAddress(null) }
+  }
   return {
     id: i32Of(v.id, 0),
     vip: boolOf(v.vip, false),
@@ -109,7 +129,9 @@ const coerceCustomer = (v) => {
   }
 }
 const coerceLine = (v) => {
-  if (!isObject(v)) return { sku: "", qty: 0, price: 0 }
+  if (!isObject(v)) {
+    return { sku: "", qty: 0, price: 0 }
+  }
   return { sku: strOf(v.sku, ""), qty: i32Of(v.qty, 0), price: f64Of(v.price, 0) }
 }
 const coerceOrder = (v) => {
@@ -119,7 +141,9 @@ const coerceOrder = (v) => {
   const raw = v.lines
   const lines = []
   if (Array.isArray(raw)) {
-    for (let j = 0; j < raw.length; j++) lines.push(coerceLine(raw[j]))
+    for (let j = 0; j < raw.length; j++) {
+      lines.push(coerceLine(raw[j]))
+    }
   }
   return {
     id: i32Of(v.id, 0),
@@ -137,7 +161,9 @@ export const coerceOrders = (v) => {
   const raw = isObject(v) ? v.orders : null
   const orders = []
   if (Array.isArray(raw)) {
-    for (let i = 0; i < raw.length; i++) orders.push(coerceOrder(raw[i]))
+    for (let i = 0; i < raw.length; i++) {
+      orders.push(coerceOrder(raw[i]))
+    }
   }
   return { orders }
 }
@@ -169,7 +195,9 @@ const strictCustomer = (v) => {
 const strictOrder = (v) => {
   objStrict(v)
   const raw = v.lines
-  if (!Array.isArray(raw)) fail("lines")
+  if (!Array.isArray(raw)) {
+    fail("lines")
+  }
   const lines = []
   for (let j = 0; j < raw.length; j++) {
     const l = objStrict(raw[j])
@@ -189,9 +217,13 @@ const strictOrder = (v) => {
 /** `{ orders }` checked field by field against the classes, as the strict decode checks them. */
 export const strictOrders = (v) => {
   const raw = objStrict(v).orders
-  if (!Array.isArray(raw)) fail("orders")
+  if (!Array.isArray(raw)) {
+    fail("orders")
+  }
   const orders = []
-  for (let i = 0; i < raw.length; i++) orders.push(strictOrder(raw[i]))
+  for (let i = 0; i < raw.length; i++) {
+    orders.push(strictOrder(raw[i]))
+  }
   return { orders }
 }
 
@@ -322,7 +354,9 @@ export class FlatDoc {
       let s = ""
       for (let k = 0; k < len; k++) {
         const b = u8[off + k]
-        if (b > 127) return utf8.decode(u8.subarray(off, off + len))
+        if (b > 127) {
+          return utf8.decode(u8.subarray(off, off + len))
+        }
         s += String.fromCharCode(b)
       }
       return s
@@ -343,11 +377,15 @@ class FlatList {
     this.View = View
   }
   at(i) {
-    if (!(i >= 0 && i < this.length)) return undefined
+    if (!(i >= 0 && i < this.length)) {
+      return undefined
+    }
     return new this.View(this.d, this.off + i * this.size)
   }
   *[Symbol.iterator]() {
-    for (let i = 0; i < this.length; i++) yield new this.View(this.d, this.off + i * this.size)
+    for (let i = 0; i < this.length; i++) {
+      yield new this.View(this.d, this.off + i * this.size)
+    }
   }
 }
 
