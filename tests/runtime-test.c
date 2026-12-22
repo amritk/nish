@@ -1840,8 +1840,8 @@ static void test_security(void) {
   sec_check(sec_write_eintr == 0 && have == 12 && memcmp(line, "interrupted\n", 12) == 0, "RT-11",
             "nish_write took an interrupted write for a failure");
 
-  /* The newline is its own write, and is retried the same way: an empty
-     message makes it the first write the call makes. */
+  /* An empty message is a line of one byte, its newline, retried the same
+     way. */
   sec_check(pipe(out) == 0, "RT-11", "the pipe could not be made");
   sec_write_eintr = 1;
   nish_write(lit(""), out[1], 1);
@@ -1850,6 +1850,44 @@ static void test_security(void) {
   while ((n_read = read(out[0], line + have, sizeof line - (size_t)have)) > 0) have += n_read;
   close(out[0]);
   sec_check(sec_write_eintr == 0 && have == 1 && line[0] == '\n', "RT-11", "nish_write lost an interrupted newline");
+
+  /* RT-11, revised (#1904): a line of at most 4,096 bytes, newline included,
+     is one write, so another process on the same pipe cannot put its text
+     between the two. The longest such line, and an empty one. */
+  static struct { uint64_t len; char data[4096]; } text;
+  static char long_line[4200];
+  int calls = 0;
+  memset(text.data, 'x', sizeof text.data);
+  for (int i = 0; i < 2; i++) {
+    text.len = i == 0 ? 4095 : 0;
+    sec_check(pipe(out) == 0, "RT-11", "the pipe could not be made");
+    calls = 0;
+    sec_write_calls = &calls;
+    nish_write((const nish_str *)&text, out[1], 1);
+    sec_write_calls = NULL;
+    close(out[1]);
+    have = 0;
+    while ((n_read = read(out[0], long_line + have, sizeof long_line - (size_t)have)) > 0) have += n_read;
+    close(out[0]);
+    sec_check(calls == 1, "RT-11", "a line of at most 4,096 bytes took more than one write");
+    sec_check(have == (ssize_t)text.len + 1 && memcmp(long_line, text.data, text.len) == 0 && long_line[text.len] == '\n',
+              "RT-11", "a line of at most 4,096 bytes did not arrive whole");
+  }
+
+  /* One byte longer and the text goes out from the string, its newline after
+     it. Neither is lost, to a short write or to an interrupted one. */
+  text.len = 4096;
+  sec_check(pipe(out) == 0, "RT-11", "the pipe could not be made");
+  sec_write_eintr = 1;
+  sec_write_max = 1000;
+  nish_write((const nish_str *)&text, out[1], 1);
+  sec_write_max = 0;
+  close(out[1]);
+  have = 0;
+  while ((n_read = read(out[0], long_line + have, sizeof long_line - (size_t)have)) > 0) have += n_read;
+  close(out[0]);
+  sec_check(sec_write_eintr == 0 && have == 4097 && memcmp(long_line, text.data, 4096) == 0 && long_line[4096] == '\n', "RT-11",
+            "a line longer than nish_write's buffer did not arrive whole");
 
   /* An arithmetic panic's message (`nish_die`) goes through the same loop. It
      exits, so it runs in a child whose stderr is the pipe. `fputs` gave up on
