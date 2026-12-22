@@ -2,10 +2,7 @@
 
 **Status: signed off, no cluster extracted yet.** S1, this note with its
 survey and benches, landed in `ba537505` (#1779), and §12 checks it against
-`main`. That commit changed nothing under `std/`, `src/` or `runtime/`. Under
-`tests/` it changed only the generated goldens of the `bench/wp68-*` programs
-(`tests/self/goldens/checked/`) and their `DECLARED` entries in
-`tests/nish-cmp.js`. The stages are in §11 and on
+`main`. The stages are in §11 and on
 [its open-work issue](https://github.com/amritk/nish/issues/1868). The owner
 has answered all six decisions (§9).
 
@@ -346,7 +343,8 @@ The `json` and `json64` sides pass the cursor in and return it, so they drop
 the `w.buf` and `w.end` loads and stores the shipped writers make on each
 call; their ratios time the digit loop alone. The non-negative and signed
 inputs draw each value's length at random, so a branch on the length
-mispredicts: the worst case for a branchy digit count. The status input is the codes
+mispredicts: the worst case for a branchy digit count. The status input is
+the codes
 an HTTP server writes: three digits, 100 to 599.
 
 | Input | Side | x first | Reading |
@@ -680,8 +678,8 @@ date and the issue that records it.
   alternative is one `std/internal/` directory with the tier in the file name
   (`atom-hex.ts`), which is shorter but hides the rule from the path.
   **Recommended:** the two directories.
-  **Decided 2026-11-22** ([#1879](https://github.com/amritk/nish/issues/1879)): as recommended, `std/atoms/` and
-  `std/molecules/`. Confirmed 2026-12-21.
+  **Decided 2026-11-22** ([#1879](https://github.com/amritk/nish/issues/1879)): as
+  recommended, `std/atoms/` and `std/molecules/`. Confirmed 2026-12-21.
 - **D2, public or internal.** Tag the atoms and molecules `@internal`, so they
   stay out of the reference and out of the semver promise. Make one public
   only when a user program asks for it, through its own PR. A user can still
@@ -700,12 +698,12 @@ date and the issue that records it.
   shown to give the same answer through the shared one. Otherwise keep the
   difference as a second, named atom, for example `hexValueTrusted` beside
   `hexValue`. Never widen a lenient copy silently. **Recommended:** as stated.
-  **Decided 2026-11-22, restated 2026-12-21** ([#1965](https://github.com/amritk/nish/issues/1965)): as recommended.
-  Copies merge only where their callers agree on the contract, shown by a test
+  **Decided 2026-11-22, restated 2026-12-21** ([#1965](https://github.com/amritk/nish/issues/1965)):
+  as recommended. Copies merge only where their callers agree on the contract, shown by a test
   that their output is identical. A helper that differs stays a second, named
   atom.
-  For `grow` ([#1972](https://github.com/amritk/nish/issues/1972), same two dates) there is one shared grow, whose
-  policy is chosen by measured time and peak memory across the callers'
+  For `grow` ([#1972](https://github.com/amritk/nish/issues/1972), same
+  two dates) there is one shared grow, whose policy is chosen by measured time and peak memory across the callers'
   benches. It is adopted only where neither rises; elsewhere the copy stays as
   a named variant.
 - **D5, enforcement.** Use `noRestrictedImports` overrides in `biome.json`
@@ -725,17 +723,17 @@ date and the issue that records it.
   stage that moves one adds a `ct-asm` spec for it. The shared hex table is
   for non-secret input only. **Recommended:** as stated, with each crypto
   caller's input recorded as secret or public in its stage.
-  **Decided 2026-11-22 and 2026-12-21** ([#1963](https://github.com/amritk/nish/issues/1963)): a big-endian load that
-  reads secret input stays local, in its constant-time form, beside its wipe
-  rules. Only loads of public input move to the shared one, which is
+  **Decided 2026-11-22 and 2026-12-21** ([#1963](https://github.com/amritk/nish/issues/1963)):
+  a big-endian load that reads secret input stays local, in its constant-time
+  form, beside its wipe rules. Only loads of public input move to the shared one, which is
   `getU32BE` rewritten in place as the shift form, after its Postgres callers
   are timed in `bench/pg-decode`. For hex, **decided 2026-12-21** (#1879):
   `jwtHexValue`, `pkiHexDigit` and `tlsHexNibble` stay on arithmetic, off the
   shared table, until their input is recorded as public.
 
 One further answer settles S3's design. **Decided 2026-12-21**
-([#1895](https://github.com/amritk/nish/issues/1895)): `http1PutDecimal`, `http1ClientPutDecimal` and `pgPutDecimal`
-move onto the shipped `putDecimalI32` and `putDecimalI64`, and S3 adds no new
+([#1895](https://github.com/amritk/nish/issues/1895)): `http1PutDecimal`,
+`http1ClientPutDecimal` and `pgPutDecimal` move onto the shipped `putDecimalI32` and `putDecimalI64`, and S3 adds no new
 decimal writer.
 
 ## 10. Security
@@ -800,8 +798,8 @@ names are as of `0eefa5e9`; on `main` some have moved:
   which folds a 32-bit word per step, not a byte. S9 checks whether it is
   still an FNV-1a copy before it moves it.
 - **Big-endian load:** `sha1LoadWord` is not a function. The load is inline
-  in `std/crypto/sha1.ts`'s message schedule. `std/net/postgres-async.ts` now reads
-  its frame lengths inline and no longer calls `getI32BE`, and
+  in `std/crypto/sha1.ts`'s message schedule.
+  `std/net/postgres-async.ts` now reads its frame lengths inline and no longer calls `getI32BE`, and
   `std/net/dns-message.ts` no longer calls `getU32BE`. `getI32BE`'s remaining
   `std/net/` caller is `std/net/postgres.ts`.
 
@@ -828,8 +826,8 @@ follow-up here.
 
 ## 12. S1 acceptance
 
-This section checks S1 against `main` at `9f95a1da`, on 2026-12-22. The proposal ran under
-[#1773](https://github.com/amritk/nish/issues/1773), whose ten criteria were
+This section checks S1 against `main` at `9f95a1da`, on 2026-12-22. The
+proposal ran under [#1773](https://github.com/amritk/nish/issues/1773), whose ten criteria were
 never checked, because the run stopped before #1779 merged as `ba537505`.
 
 ### The ten criteria
@@ -840,7 +838,7 @@ never checked, because the run stopped before #1779 merged as `ba537505`.
 
 | # | Criterion | Verdict | Evidence |
 | --- | --- | --- | --- |
-| 1 | A survey of at least six clusters, with every site, its lines and whether the copies diverge | **MET** | §3.2 has eight clusters. `node bench/wp68-survey.mjs` on the tree at `0eefa5e9` prints the same 86 sites and 1,181 lines, cluster by cluster. Of the 86 listed sites, 73 matched as written, 9 differed only by a `src/` folder that moved later, and 4 had a wrong line number, corrected with this section |
+| 1 | A survey of at least six clusters, with every site, its lines and whether the copies diverge | **MET** | §3.2 has eight clusters. `node bench/wp68-survey.mjs` on the tree at `0eefa5e9` prints the same 86 sites and 1,181 lines, cluster by cluster. Of the 86 listed sites, 73 matched as written, 9 differed only by a `src/` folder that moved later, and 4 had a line number that later edits had moved off `0eefa5e9`, put back with this section |
 | 2 | The method is stated and re-runnable, and every figure can be reproduced from committed code | **MET**, with a fix made here | §3.1 and §4.1 give both commands, and both exit 0 on `main`. The figures named `38031fa9`, a branch commit the squash merge dropped; they now name `ba537505` |
 | 3 | The tiers, where each lives and an enforceable import rule | **MET** | §5 defines them, and D5 (§9) settles Biome's `noRestrictedImports`. The rule itself lands with S2: neither `std/atoms/` nor `std/molecules/` exists yet |
 | 4 | Per cluster the fastest copy is measured and named, clusters are ranked by gain, and each gate is a measured result | **PARTIAL** | Five clusters are measured (§4.2) and ranked (§4.4). `digit`, `grow` and `fnv` are not, so S7, S8 and S9 each measure their baseline first (§11) |
@@ -889,5 +887,5 @@ The benches still build and run on `main`, and in every run the sides'
 checksums agree. One result bears on S3. In two runs with the 0.74.0 seed,
 `putDecimalI32`, the writer S3 moves `http1PutDecimal` onto, was slower than
 `http1PutDecimal`: by 17–18% on non-negative values, and by 3–4% on status
-codes, where the noise band is as wide. Two runs in a shared container are a warning, not a baseline, so S3 times the
-two before it moves that caller.
+codes, where the noise band is as wide. Two runs in a shared container are a
+warning, not a baseline, so S3 times the two before it moves that caller.
