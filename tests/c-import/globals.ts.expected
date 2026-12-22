@@ -20,6 +20,35 @@ declare class holder {
   inner: timer
 }
 
+declare class bank {
+  regs: Record<integer<0, 1>, i32>
+}
+
+declare class ro_bank {
+  regs: Record<integer<0, 1>, i32>
+}
+
+declare class const_bank {
+  regs: Record<integer<0, 1>, i32>
+}
+
+declare class paired_bank {
+  regs: Record<integer<0, 1>, i32>
+}
+
+declare class board {
+  inner: bank
+}
+
+declare class samples {
+  all: Record<integer<0, 1>, i32>
+  at: CPtr | null
+}
+
+declare class sheet {
+  inner: samples
+}
+
 /** How many times the library was opened. */
 export declare let opened: i32
 export declare const limit: i32
@@ -40,6 +69,8 @@ export declare let port: CPtr | null
 declare const origin: point & CPtr
 /** Defined here. */
 export declare let twice: i32
+declare const readings: samples & CPtr
+declare const sheet0: sheet & CPtr
 
 
 /* Not bound:
@@ -53,6 +84,11 @@ export declare let twice: i32
  *   signalled: a `volatile` variable, which a load the optimizer may merge cannot read
  *   uptime: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
  *   held_timer: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
+ *   bank0: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
+ *   bank1: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
+ *   bank2: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
+ *   bank3: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
+ *   board0: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
  *   also_signalled: a `volatile` variable, which a load the optimizer may merge cannot read
  *   moving: a `volatile` variable, which a load the optimizer may merge cannot read
  *   table: an array

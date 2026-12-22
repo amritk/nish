@@ -6934,12 +6934,12 @@ A read or a write charges `ffi` to the function that makes it, so
 | --- | --- | --- |
 | any C variable in a wasm32 or page module, which links none | NL2909 | `ffi_global_wasm32` |
 | `errno` | NL2910 | `ffi_global_errno`, `reject_ffi_errno_let` |
-| no type annotation | NL2911 | `ffi_global_untyped` |
+| no type annotation | NL2911 | `ffi_global_untyped`, `ffi_global_joined_untyped` |
 | an initialiser: C defines the first value | NL2912 | `ffi_global_initialiser` |
 | a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2913 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
 | `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2914 | `ffi_global_string` |
 | an imported C variable used as a type | NL2915 | `ffi_global_import_type` |
-| any other type: an array, a class, `void`, or `&` on a type that is not a struct | NL2916 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar` |
+| any other type: an array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2916 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
 | a write to a `declare const` | NL2917 | `ffi_global_const_write`, `ffi_global_const_bump` |
 | a write to an imported variable | NL2918 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
 | an `export` of a struct variable | NL2919 | `ffi_global_struct_export` |
@@ -6948,7 +6948,7 @@ A read or a write charges `ffi` to the function that makes it, so
 | a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
 | `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
 | two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types` |
-| a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash` |
+| a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) in a build without `--no-strict-exports` | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash`, `ffi_global_public_function` |
 
 **A program with threads reads a C variable and never writes one.** Nothing in
 the declaration says which thread owns it, so a write under `--threads`, or in

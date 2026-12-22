@@ -71,10 +71,10 @@ extern paired_bank bank3;
 extern board board0;
 
 /* Bound: no element is `volatile`, and a typedef may name its own tag. */
-typedef int32_t cell;
-typedef struct cells { cell all[2]; reg *at; } cells;
-typedef struct { cells inner; } sheet;
-extern cells grid;
+typedef int32_t sample;
+typedef struct samples { sample all[2]; reg *at; } samples;
+typedef struct { samples inner; } sheet;
+extern samples readings;
 extern sheet sheet0;
 
 extern flag also_signalled;
