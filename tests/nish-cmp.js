@@ -34300,6 +34300,16 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // The same export seen from every other importer of nish/text: one `define` line of text.ll.
+  {
+    changelog: "zero-based lines and UTF-16 columns",
+    why: "std/text.ts exports `textUnitsAreBytes` for nish/yaml-lines, so its definition loses `internal`; putting that word back gives the reference's text.ll",
+    undo: (text) =>
+      text.replace(
+        /^define (noundef zeroext i1 @nish\.textUnitsAreBytes\(\) )/m,
+        "define internal $1"
+      ),
+  },
   // WP68 S3 (#1895): the reference's nish/bytes predates the last-pair tail of `putDecimalI32`.
   {
     program: "tests/link/wp68_decimal_heads/main.ts",
