@@ -8,7 +8,7 @@ has ever written. This page shows three ways to write such a program, starting
 with the one to use by default, and how to check that memory stays flat.
 
 The reference sections are
-[Memory model](../../reference/language/semantics-decisions.md#memory-model),
+[Memory model](../../reference/language/memory-model.md),
 [`using a = arena()`](../../reference/language/builtins.md#using-a--arena) and
 [Regions: `nish:region`](../../reference/language/builtins.md#regions-nishregion).
 
@@ -121,7 +121,7 @@ allocated can be reached once it returns, and the loop in `main` releases the
 memory of each call before it starts the next.
 
 Compile with
-[`--explain-memory`](../../reference/language/semantics-decisions.md#explaining-kept-memory)
+[`--explain-memory`](../../reference/language/semantics-decisions/explaining-kept-memory.md)
 to see what the compiler decided. It reports the function and the loop inside
 it, and says nothing about the loop in `main`, which is the one that matters:
 

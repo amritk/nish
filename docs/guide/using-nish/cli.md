@@ -705,7 +705,7 @@ target, or with a comment before it; or in a file that binds a name
 `toI32`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
 parameter, loop variable, field, method or import), which the edit would
 call instead of the conversion. The full list is NL8006's row in
-[the language reference](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags).
+[the language reference](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md).
 
 ## Colour, and when an agent runs `nish`
 
@@ -1149,11 +1149,11 @@ system's poller fails
 `Map`, `Set`, `split` and most JSON reads pass, but the standard library is
 not yet panic-free: a call such as `base64urlEncode` from
 `nish/crypto/base64url` is refused too, for now
-([The no-panic scope](../../reference/language/semantics-decisions.md#the-no-panic-scope)).
+([The no-panic scope](../../reference/language/semantics-decisions/the-no-panic-scope.md)).
 Its count of panic sites only falls, and a `panic` it keeps on purpose
 means the call broke a contract the function's doc states, such as an
 index outside an array the caller sized
-([Panics the standard library keeps](../../reference/language/semantics-decisions.md#panics-the-standard-library-keeps)). A
+([Panics the standard library keeps](../../reference/language/semantics-decisions/panics-the-standard-library-keeps.md)). A
 function, arrow `const` or method that checks a window `(buf, off, len)`
 with the one guard shape the compiler reads moves that check to each call,
 and so does a *forwarder*, one whose first statement calls such a guard
@@ -1162,7 +1162,7 @@ default. A forwarder that passes a fixed count, `check(b, off, 4)`, leaves
 only `off` to its caller, and `off >= 0 && off + 4 <= b.length` proves it;
 after the guard's own call, the reads `b[off]` to `b[off + 3]` need no proof
 of their own
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md),
 `window`). So does a function or method whose first statements are
 `if (…) { panic(m) }` guards comparing its own integer parameters with `0`,
 each other, an array's or string's length (`toI32(b.length)`), a constant
@@ -1176,7 +1176,7 @@ that passes its own parameters on to another function with such guards.
 Sizes you only know at run time prove a product guard when you test them
 first, `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(limit)) { return … }`,
 with `limit` no larger than the callee's
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md),
 `contract`).
 
 **`--allow-panics`** relaxes the default: only the modules a `"noPanic"`
@@ -1232,6 +1232,6 @@ refuses every class with `off: --compact off`. `nish run` takes the flag.
 what its checker recorded, one line per node.
 
 The reference for diagnostics and the flags that shape them is
-[Diagnostics and debugging flags](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags);
+[Diagnostics and debugging flags](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md);
 the exit codes and the caches are also described in
 [INSTALL.md](../../INSTALL.md#4-exit-codes).

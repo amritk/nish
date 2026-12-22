@@ -275,7 +275,7 @@ function the module does not export, passes on what its returns leave: when
 `this.bytes[at]` needs no test of its own. A public method or an exported
 function passes nothing on, since another module may run a different body
 behind it, so its caller keeps its own test
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites)).
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md)).
 
 <!-- nish:ok -->
 ```ts

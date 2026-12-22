@@ -402,7 +402,10 @@ checked.
 - **The language specification.** `language.md` is the text of
   `docs/LANGUAGE.md` before its first `##` heading, with a card per
   section; each `##` section is `language/<slug>.md`, its headings raised
-  one level so the section's is the page's title. Every link into the spec
+  one level so the section's is the page's title. A section too long to read
+  as one page is listed in `scripts/language-pages.mjs`, and each of its `###`
+  subsections becomes `language/<section>/<slug>.md`, or `language/<slug>.md`
+  for one listed beside its section, as the memory model is. Every link into the spec
   is rewritten to the page that holds its heading, and a heading whose ID on
   the page differs from its ID in the whole file gets an `<a id>` with the
   old one, so no anchor breaks.

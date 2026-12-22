@@ -17459,7 +17459,7 @@ a million levels and segfault without the move and without the marker.
   rather than dropping it, as it refuses `-o` and `--link`: fix first, then
   compile for the target. It refuses `-g`, `--threads`, `--runtime-decls` and
   `--plain` the same way, for the same reason.
-- **`--no-strict-exports`**: see *Linkage* above
+- **`--no-strict-exports`**: see [Semantics decisions](#semantics-decisions)
   (`tests/cases/export_no_strict`).
 - **`--strict-exports`** is still accepted and now says explicitly what the
   compiler does anyway; it exists so a build script written before the default
@@ -17472,7 +17472,7 @@ a million levels and segfault without the move and without the marker.
   [`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping) calls
   that skip one check at their own site: `wrappingAdd`, `wrappingSub` and
   `wrappingMul`, or `uncheckedGet` and `uncheckedSet` (`tests/nish/cli.ts`).
-- **`--no-stack-alloc`**: see *Memory model* above.
+- **`--no-stack-alloc`**: see [Stack allocation](#1-stack-allocation).
 
 ### The CPU level
 
@@ -18970,7 +18970,7 @@ only a wrong program reaches
   allocation can fail and no guard in the source prevents it. Stack overflow is
   a fault the operating system raises, with no handler in the runtime and no
   check in the IR. Signed overflow is a site, `overflow`, because it is checked
-  (see *Signed integer overflow is a checked panic* above). Neither are
+  (see [Semantics decisions](#semantics-decisions)). Neither are
   `process.exit(n)`, which is a deliberate exit, or a call into a `declare
   function`, whose body is C the compiler does not see.
 - **The file is a contract**, like `--json`: one `{"functions":[...]}` object,

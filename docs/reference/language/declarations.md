@@ -113,7 +113,7 @@ contextual type, so an object literal gets its struct, a class value converts
 to an interface it implements, a numeric literal takes the declared width and
 `[]` takes its element type; and a value it allocates is returned rather than
 local, so the caller brackets the call with the arena reclaim
-([Memory model](semantics-decisions.md#memory-model)). `tests/cases/fn_arrow_concise` pins all five,
+([Memory model](memory-model.md)). `tests/cases/fn_arrow_concise` pins all five,
 each of which the block form has always had.
 
 **A capture-free top-level function is a value** in either spelling: a
@@ -180,7 +180,7 @@ destructured parameters (`Destructured parameters are not supported`,
 `Optional parameters are not supported`, `reject_param_optional`, which names
 `x: T = <default>` instead; the compatibility dialect's `optional-params`
 feature accepts one read through `??`, [The compatibility
-dialect](semantics-decisions.md#the-compatibility-dialect)), a default or rest parameter anywhere but the
+dialect](semantics-decisions/the-compatibility-dialect.md)), a default or rest parameter anywhere but the
 declarations [Default and rest parameters](#default-and-rest-parameters)
 lists (`reject_param_default`, `reject_param_rest`), overloads
 (`` Duplicate function `f` ``, `tests/cases/reject_fn_duplicate`; a
@@ -547,7 +547,7 @@ method and `X.length =` are
 index into `X` is proven as an index into a local array is: `X[3]` of a
 storage of 4, or `X[i]` under `i < X.length`, or under `i < N` for the
 constant `N` it was made with, keeps no check
-([panic sites](semantics-decisions.md#panic-sites)).
+([panic sites](semantics-decisions/panic-sites.md)).
 
 **Its name is a place, not a value.** Binding, returning, storing or
 passing `X` itself is
@@ -3349,7 +3349,7 @@ A `readable`, `writable`, `readableWithin` or `writableWithin` call answers
 it does for a closed descriptor: every pending descriptor wait wakes with
 `false`, and the timers keep running. The errno does not reach the program. A
 failed create is tried again at the next wait. No such call is a
-[panic site](semantics-decisions.md#panic-sites), so `--deny-panics` accepts it
+[panic site](semantics-decisions/panic-sites.md), so `--deny-panics` accepts it
 ([`docs/security/async.md`](../../security/async.md), ASYNC-21;
 `tests/link/async_poller_fail`, `tests/link/deny_panics_async`).
 
@@ -3525,9 +3525,9 @@ any element is written or any thread started: a shorter one panics with
 `parallelMapInto: dst has 2 elements and src has 3` and exits 1
 (`tests/link/par_dst_short`). `src` and `dst` may be the same array
 (`tests/link/par_map`). The call is a [`parallel-length` panic
-site](semantics-decisions.md#panic-sites) of its caller, proven where `src.length <= dst.length`
+site](semantics-decisions/panic-sites.md) of its caller, proven where `src.length <= dst.length`
 holds, so a guard `if (dst.length < src.length) return` lets a
-[no-panic](semantics-decisions.md#the-no-panic-scope) module call it.
+[no-panic](semantics-decisions/the-no-panic-scope.md) module call it.
 
 **`parallelMap(src, f)`** answers a new array of `f(src[i])` for every
 index of `src`, and **`parallelFrom(n, f)`** a new array of `n` elements,
@@ -4034,9 +4034,9 @@ at the call, or an arrow written there, which may read its function's
 `const` locals (below). `at` is checked at the spawn and
 again when the answer is stored; out of range is
 `spawn: destination index 3 is out of range for an array of 1 elements` and exit 1.
-The call is a [`spawn-slot` panic site](semantics-decisions.md#panic-sites) of its caller, proven
+The call is a [`spawn-slot` panic site](semantics-decisions/panic-sites.md) of its caller, proven
 as `dst[at]` would be, so a loop below `dst.length` lets a
-[no-panic](semantics-decisions.md#the-no-panic-scope) module spawn into each slot.
+[no-panic](semantics-decisions/the-no-panic-scope.md) module spawn into each slot.
 
 **`s.spawn(entry, arg)` and `s.spawn(() => ...)` have no destination.** The
 task runs as any other does and its scope stores nothing when it joins, so
@@ -6182,7 +6182,7 @@ read the NUL as the end of the string — `"secret\0.txt"` would pass a
 callee, the argument's position and the parameter:
 `` `strlen`: argument 1 (s) holds a NUL byte, which C would read as the end of
 the string `` (`tests/cases/panics_ffi_nul`). That is the
-[`ffi-nul` panic site](semantics-decisions.md#panic-sites). A literal with no NUL in it is proved
+[`ffi-nul` panic site](semantics-decisions/panic-sites.md). A literal with no NUL in it is proved
 at compile time, so `puts("hello")` has no check and no site. So is a local
 the code has searched for NUL and not assigned since: `s.indexOf("\u0000")
 < 0` proves it in the branch it holds, and `s.indexOf("\u0000") >= 0` in
@@ -6241,7 +6241,7 @@ ffi.copy:
 - **A `string` result that is `NULL` panics after the call**, because a
   `string` cannot hold it: `` `getenv` returned NULL for a `string` result;
   declare it `string | null` `` (`tests/cases/panics_ffi_null`). That is the
-  [`ffi-null` panic site](semantics-decisions.md#panic-sites). Declare the result `string | null`
+  [`ffi-null` panic site](semantics-decisions/panic-sites.md). Declare the result `string | null`
   whenever the C function's manual says it may answer `NULL`.
 - **A result C allocated for the caller to free (`strdup`, `realpath` with no
   buffer) is a `CPtr`, not a `string`**: the copy would leave C's allocation
@@ -6362,7 +6362,7 @@ It is an `unsafe` call to `--deny unsafe`, and the `CPtr` it reads came from
 a `declare function`, which is `ffi`.
 
 **A `NULL` pointer panics before the copy**, with the
-[`ffi-null`](semantics-decisions.md#panic-sites) kind, as
+[`ffi-null`](semantics-decisions/panic-sites.md) kind, as
 [`readStruct`](#readstruct-a-struct-out-of-memory-c-owns)'s does:
 `` `readCString` read a NULL pointer ``, exit 1
 (`tests/cases/panics_ffi_read_cstring_null`). The parameter is `CPtr`, so
@@ -7310,7 +7310,7 @@ ffi.copy:
   read with [`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns) while
   C keeps it live.
 - **A `NULL` pointer panics before the copy**, with the
-  [`ffi-null`](semantics-decisions.md#panic-sites) kind:
+  [`ffi-null`](semantics-decisions/panic-sites.md) kind:
   `` `readStruct` read a NULL pointer into a `Lconv` ``
   (`tests/cases/panics_ffi_read_struct_null`). The argument is a `CPtr`, so a
   `CPtr | null` is narrowed first
@@ -7362,7 +7362,7 @@ threads each run a call that passed the same function, C on either thread
 may call it, and the check cannot tell which registration it came through.
 On `wasm32` the counter is a plain global, so the thread half is not
 checked there. Under `--deny-panics` a call that passes a callback is an
-`ffi-callback` [panic site](semantics-decisions.md#panic-sites), because no proof removes the
+`ffi-callback` [panic site](semantics-decisions/panic-sites.md), because no proof removes the
 check.
 
 **A panic inside it ends the program.** It prints and exits 1, as any

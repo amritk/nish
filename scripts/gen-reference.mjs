@@ -59,6 +59,7 @@ import { Application, ReflectionKind } from "typedoc"
 import ts from "typescript"
 import { parseCodesRegistry } from "./codes-registry.js"
 import { flattenLongLists } from "./flat-lists.mjs"
+import { pageOpenedBy, splitSections } from "./language-pages.mjs"
 import { printJson, withHeads } from "./route-head.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
@@ -70,8 +71,6 @@ const languageRoute = "/reference/language"
 const languageTitle = "Language specification"
 const languageSource = "docs/LANGUAGE.md"
 const languagePage = `${outDir}/language.md`
-/** One page per `##` section of the spec, beside its index. */
-const languageDir = `${outDir}/language`
 const baselineFile = "scripts/undocumented.txt"
 
 const Kind = {
@@ -1384,12 +1383,35 @@ const collectPages = (project) => {
 
 // ---- Routes ---------------------------------------------------------------
 
-/** The /reference/language group: the spec's index, then its sections in order. */
+/**
+ * The /reference/language group: the spec's index, then its sections in order,
+ * a split section as a group of its own that opens with the section's page. A
+ * subsection listed beside its section comes just before it.
+ */
 const languageRoutes = () => {
-  const [index, ...sections] = languageParts().parts
-  const children = { "/": { type: "page", title: "Overview", filepath: index.page } }
-  for (const sec of sections) {
-    children[`/${sec.slug}`] = { type: "page", title: sec.title.replace(/`/g, ""), filepath: sec.page }
+  const { parts } = languageParts()
+  const pageRoute = (sec, title = sec.title.replace(/`/g, "")) => ({
+    type: "page",
+    title,
+    filepath: sec.page,
+  })
+  const children = { "/": pageRoute(parts[0], "Overview") }
+  for (const sec of parts.filter((p) => p.level === 2)) {
+    const subs = parts.filter((p) => p.section === sec)
+    for (const sub of subs.filter((p) => p.beside)) {
+      children[`/${sub.slug}`] = pageRoute(sub)
+    }
+    const under = subs.filter((p) => !p.beside)
+    if (under.length === 0) {
+      children[`/${sec.slug}`] = pageRoute(sec)
+      continue
+    }
+    const pages = under.map((sub) => [`/${sub.slug}`, pageRoute(sub)])
+    children[`/${sec.slug}`] = {
+      type: "group",
+      title: sec.title.replace(/`/g, ""),
+      children: { "/": pageRoute(sec, "Overview"), ...Object.fromEntries(pages) },
+    }
   }
   return { type: "group", title: languageTitle, children }
 }
@@ -1657,19 +1679,41 @@ const configText = (text, pages) => {
 
 let languageCache = null
 /**
- * docs/LANGUAGE.md cut at its `##` headings: the part before the first (the
- * index's opening text), then one part per section, each with its lines
- * `[from, to)` and its page; and `home`, the part holding each heading by its
+ * docs/LANGUAGE.md cut into its pages (scripts/language-pages.mjs): the part
+ * before the first `##` (the index's opening text), then one part per section
+ * and per subsection with a page of its own, each with its lines `[from, to)`,
+ * its page and, for a subsection, the `section` it is part of; and `home`, the part holding each heading by its
  * GitHub ID in the whole file, which is what every link into the spec names.
  */
 const languageParts = () => {
   if (languageCache === null) {
     const lines = fs.readFileSync(path.join(root, languageSource), "utf8").split("\n")
     const hs = headings(lines.join("\n"))
-    const parts = [{ page: languagePage, from: 0, title: null, slug: null }]
-    for (const h of hs.filter((x) => x.level === 2)) {
-      const title = lines[h.index].replace(/^##\s+/, "").trim()
-      parts.push({ page: `${languageDir}/${h.github}.md`, from: h.index, title, slug: h.github })
+    const parts = [{ page: languagePage, from: 0, level: 1, title: null, slug: null, section: null }]
+    let section = null
+    for (const h of hs) {
+      const page = pageOpenedBy(h.level, h.github, section?.slug)
+      if (page === null) {
+        continue
+      }
+      const title = lines[h.index].replace(/^#+\s+/, "").trim()
+      const part = { page, from: h.index, level: h.level, title, slug: h.github, section: null }
+      if (h.level === 2) {
+        section = part
+      } else {
+        part.section = section
+        part.beside = splitSections.get(section.slug).beside.includes(h.github)
+      }
+      parts.push(part)
+    }
+    for (const [slug, { beside }] of splitSections) {
+      for (const name of [slug, ...beside]) {
+        if (!parts.some((p) => p.slug === name)) {
+          throw new Error(
+            `scripts/language-pages.mjs: ${languageSource} has no section #${name} to split out`
+          )
+        }
+      }
     }
     for (const [i, part] of parts.entries()) {
       part.to = parts[i + 1]?.from ?? lines.length
@@ -1706,8 +1750,10 @@ const languageLink = (frag, page) => {
 
 /**
  * docs/LANGUAGE.md as the docs site's pages: an index (its title, its opening
- * text and a card per section) and one page per `##` section, that heading
- * the page's title and each below it one level up. Links are rewritten for
+ * text and a card per section) and one page per part, its heading the page's
+ * title and each below it raised to match. A split section's page ends with a
+ * card per subsection, under the anchors those had when they were on it, so a
+ * link to one still lands beside the page it moved to. Links are rewritten for
  * where each page lives, a `#fragment` to the page holding its heading, and
  * an `<a id>` written above each heading whose ID on its page, on GitHub or
  * the docs site, is not its ID in the whole spec, so every anchor written for
@@ -1738,7 +1784,7 @@ const renderLanguage = (link) => {
       if (/^\s*(```|~~~)/.test(line)) {
         inFence = !inFence
       }
-      return !inFence && part.slug !== null && /^#{2,6}\s/.test(line) ? line.slice(1) : line
+      return !inFence && part.slug !== null && /^#{2,6}\s/.test(line) ? line.slice(part.level - 1) : line
     })
     // Each heading's IDs on this page, beside the one the whole spec gave it.
     const local = headings(body.join("\n"))
@@ -1781,19 +1827,27 @@ const renderLanguage = (link) => {
           .replace(/^(\s*\[[^\]]+\]:\s*)(\S+)/, (_, head, target) => `${head}${relink(target, part.page)}`)
       )
     }
-    if (part.slug === null) {
+    const below = parts.filter((p) => (part.slug === null ? p.level === 2 || p.beside : p.section === part))
+    if (below.length > 0) {
       while (text.at(-1) === "") {
         text.pop()
       }
-      const cards = parts
-        .slice(1)
-        .map((sec) =>
-          tag(
-            "scalar-card",
-            `title="${attr(sec.title.replace(/`/g, ""))}" icon="phosphor/regular/book-open" href="${path.posix.relative(outDir, sec.page)}"`,
-            languageLead(sec)
-          )
+      if (part.slug !== null) {
+        text.push(
+          "",
+          ...below.map((sub) => anchorLine(sub.slug)),
+          "",
+          "The rest of this section has a page for each part:"
         )
+      }
+      const from = path.posix.dirname(part.page)
+      const cards = below.map((sec) =>
+        tag(
+          "scalar-card",
+          `title="${attr(sec.title.replace(/`/g, ""))}" icon="phosphor/regular/book-open" href="${path.posix.relative(from, sec.page)}"`,
+          languageLead(sec)
+        )
+      )
       text.push("", tag("scalar-grid", 'cols="2"', cards.join("\n\n")), "")
     }
     out.set(part.page, text.join("\n"))
@@ -2377,9 +2431,9 @@ const renderSchema = (s, link) => {
     )
   }
   const to = linkFrom(link, page)
-  // A sibling schema page may not be written yet, so it is checked against
-  // SCHEMAS rather than against the disk.
-  const siblings = new Set(SCHEMAS.map(schemaPage))
+  // A sibling schema page or a page of the spec may not be written yet, so it
+  // is checked against what this run writes rather than against the disk.
+  const siblings = new Set([...SCHEMAS.map(schemaPage), ...languageParts().parts.map((p) => p.page)])
   const relink = (target) =>
     siblings.has(path.posix.join(configDir, target.split("#")[0])) ? target : to(target)
   const body = files[0].content

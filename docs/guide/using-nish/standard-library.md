@@ -455,7 +455,7 @@ compiled program and UTF-16 units under Node, so on text that is not ASCII
 the two differ: `padStart("é", 3, " ")` is `" é"` compiled and `"  é"` under
 Node. `--warn-portability` does not flag a pad call, because the length it
 reads is read inside the library and the result is a string
-([portability warnings](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags)),
+([portability warnings](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md)),
 so pad only ASCII text, or work out the width with `codePointLength`. A
 `fill` that is not ASCII is cut only where a character starts, so the result
 can fall short of `width` rather than end in half a character.

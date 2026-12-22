@@ -38,6 +38,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { pageOpenedBy } from "../scripts/language-pages.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -227,21 +228,21 @@ const collectPages = (entries) => {
 collectPages(routes)
 
 // docs/LANGUAGE.md is not routed, but scripts/gen-reference.mjs publishes it
-// cut at its `##` headings as docs/reference/language/<slug>.md, keeping every
-// heading's anchor, so a routed page links a section of the spec there. Each
-// GitHub heading slug of the spec, to the slug of the `##` section holding it
-// (null before the first).
+// cut into pages by scripts/language-pages.mjs, keeping every heading's anchor,
+// so a routed page links a section of the spec there. Each GitHub heading slug
+// of the spec, to the page holding it and whether it is that page's title.
 const languageFile = "docs/LANGUAGE.md"
 let languageHome = null
-const languageSection = (fragment) => {
+const languageHeading = (fragment) => {
   if (languageHome === null) {
     languageHome = new Map()
     let section = null
+    let page = "docs/reference/language.md"
     for (const { level, slug } of githubHeadings(fs.readFileSync(path.join(root, languageFile), "utf8"))) {
-      if (level === 2) {
-        section = slug
-      }
-      languageHome.set(slug, section)
+      const opened = pageOpenedBy(level, slug, section)
+      section = level === 2 ? slug : section
+      page = opened ?? page
+      languageHome.set(slug, { page, title: opened !== null })
     }
   }
   return languageHome.get(fragment.toLowerCase())
@@ -258,15 +259,11 @@ const sitePageOf = (rel, fragment) => {
     if (fragment === undefined || fragment === "") {
       return "docs/reference/language.md"
     }
-    const section = languageSection(fragment)
-    if (section === undefined) {
+    const heading = languageHeading(fragment)
+    if (heading === undefined || !routedPages.has(path.join(root, heading.page))) {
       return null
     }
-    const page = section === null ? "docs/reference/language.md" : `docs/reference/language/${section}.md`
-    if (!routedPages.has(path.join(root, page))) {
-      return null
-    }
-    return section === fragment.toLowerCase() ? page : `${page}#${fragment}`
+    return heading.title ? heading.page : `${heading.page}#${fragment}`
   }
   if (!routedPages.has(path.join(root, rel))) {
     return null

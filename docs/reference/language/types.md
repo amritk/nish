@@ -125,7 +125,7 @@ arrays they name. They name the JS typed array a host passes
 **`class C`, `interface I`**, LLVM `%struct.C*`:
 `%struct.C = type { fields in declaration order }`, laid out as clang lays
 out the same C struct, with no header and no vtable. An object is arena- or
-stack-allocated ([Memory model](semantics-decisions.md#memory-model)). Not in C.
+stack-allocated ([Memory model](memory-model.md)). Not in C.
 
 **`T | null`**: whatever `T` points to; `null` is the constant `null`. Not
 in C.
@@ -286,7 +286,7 @@ at all (`perf_rng_getbyte`). A lower end above zero is never proven
 from a guard, because the proof records no lower bound but zero, and the
 sum a compound assignment or an increment stores back is never proven at
 all; both keep their check. A check that survives inside a loop is a
-performance warning ([Diagnostics](semantics-decisions.md#diagnostics-and-debugging-flags)), and a counter declared
+performance warning ([Diagnostics](semantics-decisions/diagnostics-and-debugging-flags.md)), and a counter declared
 with a range is the loop that warns and then panics
 (`perf_rng_counter`).
 
@@ -666,7 +666,7 @@ answers `d` while the bounds check panics:
 or a nullable already narrowed to `T`) keeps Phase 0's refusal,
 `` Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead) ``
 (`reject_nullish`, `reject_nullish_nullable`); the `nullish` feature of
-[the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits it.
+[the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits it.
 
 **An optional chain**: `a?.b?.c ?? d` reads each link only where the
 receiver before its `?.` is not `null`, and answers `d` where one is, as
@@ -678,7 +678,7 @@ assignment target or behind a parenthesis that ends the chain, it is
 (`reject_optional_chain`, `reject_optional_chain_paren`,
 `reject_optional_chain_argument`, `reject_optional_chain_assign`,
 `reject_optional_chain_template`); the `optional-chaining` feature of
-[the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits a chain that
+[the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits a chain that
 is a statement of its own. A link reads a field, a string's or an
 array's `length`, or calls a method, and its receiver is read as `T`
 (`optional_chain_field`, `optional_chain_order`,

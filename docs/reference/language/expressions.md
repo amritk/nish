@@ -313,7 +313,7 @@ divide with overflow` is simply unreachable on an unsigned type.
 
 `new C(args)` for a class: allocates `sizeof(C)` bytes in the arena, or
 on the stack when the object provably does not escape
-([Memory model](semantics-decisions.md#memory-model)), and runs the constructor (or the inline
+([Memory model](memory-model.md)), and runs the constructor (or the inline
 initializers) (`tests/cases/cls_point`, `mem_stack_struct`).
 
 `new Array<T>(n)`: `n` zero-filled elements; `T` must be a scalar, a

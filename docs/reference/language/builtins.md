@@ -593,7 +593,7 @@ module of the package by default, the `"nish".noPanic` list under
 `--allow-panics` — `uncheckedGet` and `uncheckedSet` are allowed, listed
 as `unchecked` sites with `"allowed": true`, because they cannot panic and
 the import has already said, at the top of the module, that an index out of
-range is the author's to rule out ([The no-panic scope](semantics-decisions.md#the-no-panic-scope),
+range is the author's to rule out ([The no-panic scope](semantics-decisions/the-no-panic-scope.md),
 `deny_panics_unsafe`). `readCString` and `readStruct` are not: each tests
 its pointer for `NULL`, an `ffi-null` site no proof removes
 (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
@@ -621,7 +621,7 @@ and the no-panic scope can see it.
 program reaches: a caller passed a value the function's documentation rules
 out, and the value is written in the caller's own code. It ends the program
 exactly as `panic` does, and the only difference is what the
-[no-panic scope](semantics-decisions.md#the-no-panic-scope) makes of it.
+[no-panic scope](semantics-decisions/the-no-panic-scope.md) makes of it.
 
 ```ts
 import { misuse } from "nish:panic";
@@ -990,7 +990,7 @@ integer divide (`div`/`idiv`, `udiv`/`sdiv`) or a floating divide or square
 root whose operand a secret reaches (the `latency` kind, seeded by
 `ct_asm_refused`'s `secretDivide`). It reads what `clang -O2` emits for the
 baseline CPU of each target, and for x86-64 at `x86-64-v3`, the one level
-[`--cpu`](semantics-decisions.md#the-cpu-level) offers, and nothing else, so a build with another
+[`--cpu`](semantics-decisions/the-cpu-level.md) offers, and nothing else, so a build with another
 profile or `-march` is not what was read
 ([docs/security/ct-verification.md](../../security/ct-verification.md), CT-2, CT-16).
 It reads only the functions a fixture names, so a module function that is
@@ -1803,7 +1803,7 @@ thread's; `enter` of a region already entered and `free` of an entered one
 panic and never a double free. A child's handle is dead once its parent is
 freed (`tests/link/region_child_stale`), and `child` with no region entered
 stops the program. Each call
-is a `region` site the [no-panic scope](semantics-decisions.md#the-no-panic-scope) refuses
+is a `region` site the [no-panic scope](semantics-decisions/the-no-panic-scope.md) refuses
 (`reject_deny_panics_region`), and no proof removes it. Past 16,777,216 live
 regions `region` stops the program as well.
 
@@ -2511,7 +2511,7 @@ source's own errno when it fails (`EPERM` under a filter that refuses
 ever substituted on `Err`; the bytes are not a key, and the caller is told
 so. Like every `Result` it [must be handled](result-and-error-handling.md#the-three-rules): a
 bare call, or a value bound and never read, is refused. It is **no panic
-site**, so code held to [no panic](semantics-decisions.md#the-no-panic-scope) calls it and turns
+site**, so code held to [no panic](semantics-decisions/the-no-panic-scope.md) calls it and turns
 the `Err` into its own (`tests/link/deny_panics_entropy`). When the only
 reader of the answer is `.isOk()` or `.isErr()`, the array stays
 `nocapture`; otherwise the answer holds it.
@@ -2576,7 +2576,7 @@ the compatibility dialect's `date` feature a UTC `Date` object, made by
 `reject_os_date_new`, `reject_os_date_call`, `reject_os_date_parse`,
 `reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). The
 refusal of `new Date()`, `new Date(ms)` and `Date.UTC` notes the `date`
-feature, which admits them ([The compatibility dialect](semantics-decisions.md#the-compatibility-dialect)). A local
+feature, which admits them ([The compatibility dialect](semantics-decisions/the-compatibility-dialect.md)). A local
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
@@ -4287,7 +4287,7 @@ refused (`` Argument 2 of `slice`: expected i32, got i64 ``;
 `reject_arr_slice_i64_bound`), so convert it first: with `toI32(n)` in the
 default i32 mode, and with `Number(n)` under `--number-mode f64`, where the
 message reads `expected f64`. Neither conversion works in the other mode. An array's `slice` is a
-`slice` [panic site](semantics-decisions.md#panic-sites) of its caller: its check is
+`slice` [panic site](semantics-decisions/panic-sites.md) of its caller: its check is
 `std/array.ts`'s own `panic(...)`, which a caller does not follow, and the
 range is judged at the call as a string `slice`'s is, so a guard such as
 `if (a >= 0 && a <= b && b <= xs.length)` proves it (`deny_panics_ranges`)
@@ -4541,7 +4541,7 @@ What `Arena.mark` and `Arena.used` answer is on the globals page
 
 These two read the position of the arena the runtime allocates from
 ([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md#3-explicit-control)); the
-[Memory model](semantics-decisions.md#memory-model)'s automatic placement and
+[Memory model](memory-model.md)'s automatic placement and
 [`using a = arena()`](#using-a--arena) below free it. `Arena.release` and
 `Arena.reset` were removed before 1.0: a call to either is an unknown builtin
 (NL2244, the `arena_removed` block of `tests/run.js`).
@@ -4554,7 +4554,7 @@ These two read the position of the arena the runtime allocates from
 that a caller is never hoisted across an allocation, and a function that calls
 either — itself or through a callee — is never the callee of a tail call whose
 scope release moved ahead of it, so the position it reports is the one it would
-have reported before ([Tail calls](semantics-decisions.md#tail-calls)). A function that
+have reported before ([Tail calls](memory-model.md#tail-calls)). A function that
 calls `Arena.mark` in its own body (`managesArena`) never gets an automatic
 arena scope, for the function or for a loop's pass, so the position it reads
 is never moved under it by a scope it did not write.
@@ -4566,7 +4566,7 @@ is never moved under it by a scope it did not write.
 The global builtin is [`arena`](../builtins.md#arena). A block that
 declares `using a = arena()` takes the arena's mark where the declaration
 stands and releases to it on every exit of the block. It is the
-[per-pass scope](semantics-decisions.md#when-a-loops-pass-gets-a-scope) written by the program, held to the
+[per-pass scope](memory-model.md#when-a-loops-pass-gets-a-scope) written by the program, held to the
 same rule with the block as the pass, and refused rather than quietly dropped
 when the rule fails.
 
@@ -4912,7 +4912,7 @@ one whose left operand is neither is refused in the words Phase 0 always
 used,
 `` Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead) ``
 (`reject_nullish`, `reject_nullish_nullable`), which the `nullish`
-feature of [the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits.
+feature of [the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits.
 
 **Everywhere else a maybe is refused**, and the message names the place,
 because the rewrite differs by place. Some fail under `tsc` too (an
@@ -5738,7 +5738,7 @@ deterministic (`caps_exit`, `caps_signal`).
 `deterministic`, the program's set, then each package, module and exported
 function (and every instantiation of one) with its set and a witness chain
 per capability, `{ "function", "at": "path:line:col", "calls" }` per call,
-and then its `"panics"`: every [panic site](semantics-decisions.md#panic-sites) the function has,
+and then its `"panics"`: every [panic site](semantics-decisions/panic-sites.md) the function has,
 `{ "kind", "at": "path:line:col" }` followed by `"proven"`, `"callee"`,
 `"via"` and `"allowed"` as `--emit-panics` writes them after its position
 (its `"obligation"` key is not repeated here).
@@ -5808,7 +5808,7 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
   `caps_policy_manifest_unknown`), `unsafe` under `allow` (NL3034,
   `caps_policy_manifest_unsafe`) and a capability under both (NL3035,
   `caps_policy_manifest_both`).
-- **The `"nish"` field is read strictly**, as [the no-panic scope](semantics-decisions.md#the-no-panic-scope) says:
+- **The `"nish"` field is read strictly**, as [the no-panic scope](semantics-decisions/the-no-panic-scope.md) says:
   a key is decoded as `JSON.parse` decodes it, so a policy written with an
   escape is honoured (`caps_policy_manifest_escaped_policy`,
   `caps_policy_manifest_escaped_entry`), and anything the reader could

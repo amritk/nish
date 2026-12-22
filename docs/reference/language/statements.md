@@ -161,7 +161,7 @@ The condition must be `boolean`: there is no truthiness
 
 `a` must be an array (`` `for...of` requires an array, got string ``,
 `tests/cases/reject_arr_forof_non_array`;
-[the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) walks a string one
+[the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) walks a string one
 code point at a time under `for-of-string`), or a walk of the global `Map` or
 `Set`: `m.keys()`, `m.values()`, a `Set` itself, `s.keys()` or `s.values()`
 ([`Map` and `Set`](builtins.md#map-and-set)), or a `Channel` from `nish/threads`, which
@@ -209,7 +209,7 @@ Any other type is `` `switch` requires an integer discriminant, got <type> ``
 (`tests/cases/reject_switch_string`). Only an integer switch lowers to
 LLVM's `switch` and a jump table; a string switch would have been a chain
 of `nish_str_eq` calls wearing a switch's clothes, and `if`/`else` says that
-honestly. [The compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits
+honestly. [The compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits
 that chain under `string-switch`.
 
 Every `case` label is an **integer constant expression** of the

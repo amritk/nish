@@ -599,7 +599,7 @@ that check at your call as it would `dst[at]`: a spawn in a loop
 `for (let i = 0; i < out.length; i++) s.spawn(task, i, out, i)`, or under a
 guard `at >= 0 && at < out.length`, has its slot proven, and builds under
 the no-panic default when its task cannot panic either
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites)).
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md)).
 
 **A task follows the rules of a parallel `f` above:** it writes nothing
 another thread can see (except through a `Mutex` or a `Channel`, below) and
