@@ -115,9 +115,14 @@ const holds = (schema, value, exact) => {
   return kind === schema.type
 }
 
-/** Why no class of a group can hold `value`. */
-const reasonOf = (schema, value) => {
-  if ([value].flat().every((v) => kindOf(v) === "number")) {
+/** `value` with every number in it spelled `1`, which every number type reads. */
+const asOnes = (value) =>
+  JSON.parse(JSON.stringify(value), (_key, inner) => (typeof inner === "number" ? JSON.rawJSON("1") : inner))
+
+/** Why no class of a group, read as `variants`, can hold `value`. */
+const reasonOf = (schema, variants, value) => {
+  if (variants.some(({ field }) => holds(field, asOnes(value), false))) {
+    // Another spelling of its numbers would do.
     return REASON_INTEGER
   }
   if (Array.isArray(value)) {
@@ -220,7 +225,8 @@ const main = (argv) => {
     }))
     const refusals = new Set()
     let read = false
-    for (const { field, flags, added } of variantsOf(group.schema)) {
+    const variants = variantsOf(group.schema)
+    for (const { field, flags, added } of variants) {
       const name = `Suite${modules.length}`
       const schema = {
         ["$schema"]: "https://json-schema.org/draft/2020-12/schema",
@@ -274,7 +280,7 @@ const main = (argv) => {
     tests.push(...groupTests)
     for (const entry of groupTests) {
       if (!entry.seen) {
-        leftOut.push(`${entry.label}: ${reasonOf(group.schema, entry.test.data)}`)
+        leftOut.push(`${entry.label}: ${reasonOf(group.schema, variants, entry.test.data)}`)
       }
     }
   }

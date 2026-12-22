@@ -68,3 +68,21 @@ minimum: minimum validation with signed integer: ignores non-numbers: an instanc
 maximum: maximum validation: ignores non-numbers: an instance of another JSON type than the field
 exclusiveMinimum: exclusiveMinimum validation: ignores non-numbers: an instance of another JSON type than the field
 exclusiveMaximum: exclusiveMaximum validation: ignores non-numbers: an instance of another JSON type than the field
+minLength: minLength validation: ignores non-strings: an instance of another JSON type than the field
+maxLength: maxLength validation: ignores non-strings: an instance of another JSON type than the field
+pattern: pattern validation: ignores booleans: an instance of another JSON type than the field
+pattern: pattern validation: ignores integers: an instance of another JSON type than the field
+pattern: pattern validation: ignores floats: an instance of another JSON type than the field
+pattern: pattern validation: ignores objects: an instance of another JSON type than the field
+pattern: pattern validation: ignores arrays: an instance of another JSON type than the field
+pattern: pattern validation: ignores null: an instance of another JSON type than the field
+minItems: minItems validation: ignores non-arrays: an instance of another JSON type than the field
+maxItems: maxItems validation: ignores non-arrays: an instance of another JSON type than the field
+minProperties: minProperties validation: ignores arrays: an instance of another JSON type than the field
+minProperties: minProperties validation: ignores strings: an instance of another JSON type than the field
+minProperties: minProperties validation: ignores other non-objects: an instance of another JSON type than the field
+minProperties: minProperties validation: ignores null: an instance of another JSON type than the field
+minProperties: minProperties validation: ignores booleans: an instance of another JSON type than the field
+maxProperties: maxProperties validation: ignores arrays: an instance of another JSON type than the field
+maxProperties: maxProperties validation: ignores strings: an instance of another JSON type than the field
+maxProperties: maxProperties validation: ignores other non-objects: an instance of another JSON type than the field

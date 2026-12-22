@@ -10,7 +10,6 @@ OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`)
 S4 writes the validation keywords into WP61's `constraints`, checks `format`
 unless `--formats-as-tags` is given, and gives every field an initial value
 that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
-Seven of the JSON Schema Test Suite's files are still to be packed for it (§12).
 S4b, the coerce switch, and S5 are design only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
 answered §10's `format` question (checked by default, #1962) and the reverse
@@ -1132,12 +1131,12 @@ constraints in decode" lands. The coerce switch is S4b, below.
 - a refused pattern and an unknown format;
 - the JSON Schema Test Suite's 2020-12 cases for these keywords.
 
-**Built:** all of it but the seven suite files named below. `node tests/run.js schema` runs
-`tests/schema-corpus/corpus.js` (a directory per keyword family, each instance
-with its code and offset) and `tests/json-schema-suite/drive.js`, which wraps
-each packed group's schema as the one required field of a class.
+**Built.** `node tests/run.js schema` runs `tests/schema-corpus/corpus.js` (a
+directory per keyword family, each instance with its code and offset) and
+`tests/json-schema-suite/drive.js`, which wraps each packed group's schema as
+the one required field of a class.
 
-The driver matches 91 of the 224 tests in the ten packed files for these
+The driver matches 131 of the 282 tests in the 17 packed files for these
 keywords; `left-out.txt` beside it names each of the others, and the run fails
 when that list is not exact:
 
@@ -1151,9 +1150,16 @@ when that list is not exact:
 | `maximum` | 8 | 7 | 1 | 0 | 0 | 0 | 0 |
 | `exclusiveMinimum` | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
 | `exclusiveMaximum` | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
+| `minLength` | 7 | 6 | 1 | 0 | 0 | 0 | 0 |
+| `maxLength` | 7 | 6 | 1 | 0 | 0 | 0 | 0 |
+| `pattern` | 12 | 6 | 6 | 0 | 0 | 0 | 0 |
+| `minItems` | 6 | 5 | 1 | 0 | 0 | 0 | 0 |
+| `maxItems` | 6 | 5 | 1 | 0 | 0 | 0 | 0 |
+| `minProperties` | 10 | 5 | 5 | 0 | 0 | 0 | 0 |
+| `maxProperties` | 10 | 7 | 3 | 0 | 0 | 0 | 0 |
 | `optional/bignum` | 9 | 9 | 0 | 0 | 0 | 0 | 0 |
 | `optional/float-overflow` | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **224** | **91** | **12** | **12** | **16** | **8** | **85 (22 groups)** |
+| **Total** | **282** | **131** | **30** | **12** | **16** | **8** | **85 (22 groups)** |
 
 - *Another JSON type*: the upstream schema has no `type`, so its cases hold
   instances of any type. The wrapped field has one type, and the decode refuses
@@ -1170,10 +1176,7 @@ when that list is not exact:
   arrays without `items` (4) or is empty (1); `uniqueItems` is beside
   `prefixItems` (4).
 
-The suite's files for `minLength`, `maxLength`, `pattern`, `minItems`,
-`maxItems`, `minProperties` and `maxProperties` are not packed yet, so only the
-corpus covers those seven. `format` has none here either: the core
-`format.json` reads the keyword as an annotation, which §10 item 10's
+`format` has no file here: the core `format.json` reads the keyword as an annotation, which §10 item 10's
 checked-by-default answer contradicts.
 
 **Exit:** every validation keyword of §4.4 is checked in the decode; for

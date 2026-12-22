@@ -1,6 +1,6 @@
 # JSON-Schema-Test-Suite, packed
 
-Twelve files of the
+Nineteen files of the
 [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)'s
 draft 2020-12 tests, in [`cases.txt`](cases.txt), for the keyword helpers
 `std/json-equal.ts`, `std/json-number.ts` and `std/json-pointer.ts`, and for the
@@ -24,12 +24,20 @@ the sha256 of each file it packs, all under `tests/draft2020-12/`:
 | `maximum.json` | 2 | 8 | `tests/link/std_json_number`, `drive.js` |
 | `exclusiveMinimum.json` | 1 | 4 | `tests/link/std_json_number`, `drive.js` |
 | `exclusiveMaximum.json` | 1 | 4 | `tests/link/std_json_number`, `drive.js` |
+| `minLength.json` | 2 | 7 | `drive.js` |
+| `maxLength.json` | 2 | 7 | `drive.js` |
+| `pattern.json` | 3 | 12 | `drive.js` |
+| `minItems.json` | 2 | 6 | `drive.js` |
+| `maxItems.json` | 2 | 6 | `drive.js` |
+| `minProperties.json` | 2 | 10 | `drive.js` |
+| `maxProperties.json` | 3 | 10 | `drive.js` |
 | `optional/bignum.json` | 7 | 9 | `tests/link/std_json_number`, `drive.js` |
 | `optional/float-overflow.json` | 1 | 1 | `tests/link/std_json_number`, `drive.js` |
 | `optional/format/json-pointer.json` | 1 | 40 | `tests/link/std_json_pointer` |
 | `optional/format/relative-json-pointer.json` | 1 | 26 | `tests/link/std_json_pointer` |
 
-That is 60 groups and 290 tests, every one of them run by its link test.
+That is 76 groups and 348 tests. The table's link tests run every test of the
+files they read; `std/` has no helper for the seven files only `drive.js` reads.
 
 ## The format
 
@@ -67,7 +75,7 @@ file holds the count the caller names.
 
 ## The generator's driver
 
-[`drive.js`](drive.js) holds `nish schema` to the ten keyword files, and
+[`drive.js`](drive.js) holds `nish schema` to the 17 keyword files, and
 `node tests/run.js schema` runs it. It wraps each group's schema as the one
 required field `v` of an object, generates the class, and decodes `{"v":
 <instance>}` for each test: a valid instance must decode, and an invalid one

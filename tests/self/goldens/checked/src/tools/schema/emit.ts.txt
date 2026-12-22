@@ -9619,15 +9619,16 @@ function SchemaGen.scalarType(this: SchemaGen, v: i32, pointer: string, name: st
 function SchemaGen.unlimited(this: SchemaGen, held: SchemaType, what: string): boolean -> @SchemaGen.unlimited [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
-  calls: SchemaGen.refuse nish_panic_index nish_str_at nish_str_concat
-  pointer this: size=176 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0
+  calls: SchemaGen.refuse nish_panic_index nish_str_at nish_str_concat nish_str_eq
+  pointer this: size=176 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.refuse#0
   pointer held: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 limits: SchemaConstraints | null (const)
   local +5:13 first: SchemaLimit (const)
-  local +6:13 key: string (const)
-  callee +7:14 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +10:14 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +7:16 SchemaGen.refuse -> @SchemaGen.refuse
+  local +12:13 key: string (const)
+  callee +13:14 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +16:14 SchemaGen.refuse -> @SchemaGen.refuse
 function SchemaGen.plainType(this: SchemaGen, v: i32, pointer: string, className: string, root: boolean, name: string, nullable: boolean): SchemaType | null -> @SchemaGen.plainType [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
@@ -10106,36 +10107,41 @@ function SchemaGen.checkDefaults(this: SchemaGen): void -> @SchemaGen.checkDefau
   sharedWrite: via SchemaGen.buildsOnce
   calls: SchemaGen.builds SchemaGen.buildsOnce SchemaGen.placeholderIn SchemaGen.refuse SchemaGen.unionHeld nish_array_grow nish_str_concat nish_str_eq
   pointer this: size=176 writesThrough=true captured=false passedTo=SchemaGen.buildsOnce#0 SchemaGen.refuse#0 SchemaGen.builds#0 SchemaGen.unionHeld#0 SchemaGen.refuse#0 SchemaGen.placeholderIn#0 SchemaGen.builds#0 SchemaGen.refuse#0
-  stackSites=1 stackLocals=1
+  stackSites=3 stackLocals=3
   local +0:11 state: i32[] (const)
   local +1:14 i: i32 (let)
   local +4:14 i: i32 (let)
   callee +5:12 SchemaGen.buildsOnce -> @SchemaGen.buildsOnce
-  local +9:14 i: i32 (let)
-  local +10:13 cls: SchemaClass (const)
-  callee +17:9 SchemaGen.refuse -> @SchemaGen.refuse
-  local +23:16 j: i32 (let)
-  local +24:15 f: SchemaField (const)
-  local +25:15 held: i32 (const)
-  callee +25:59 SchemaGen.builds -> @SchemaGen.builds
-  local +26:15 union: SchemaField | null (const)
-  callee +26:55 SchemaGen.unionHeld -> @SchemaGen.unionHeld
-  callee +28:11 SchemaGen.refuse -> @SchemaGen.refuse
-  local +34:15 reset: SchemaField | null (const)
-  callee +34:56 SchemaGen.placeholderIn -> @SchemaGen.placeholderIn
-  callee +34:75 SchemaGen.builds -> @SchemaGen.builds
+  local +11:11 unions: boolean[] (const)
+  local +12:11 placeholders: boolean[] (const)
+  local +13:14 i: i32 (let)
+  local +17:14 i: i32 (let)
+  local +18:13 cls: SchemaClass (const)
+  callee +25:9 SchemaGen.refuse -> @SchemaGen.refuse
+  local +31:16 j: i32 (let)
+  local +32:15 f: SchemaField (const)
+  local +33:15 held: i32 (const)
+  callee +33:59 SchemaGen.builds -> @SchemaGen.builds
+  local +34:15 union: SchemaField | null (const)
+  callee +34:55 SchemaGen.unionHeld -> @SchemaGen.unionHeld
   callee +36:11 SchemaGen.refuse -> @SchemaGen.refuse
-function SchemaGen.placeholderIn(this: SchemaGen, i: i32, depth: i32): SchemaField | null -> @SchemaGen.placeholderIn [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  local +42:15 reset: SchemaField | null (const)
+  callee +43:13 SchemaGen.placeholderIn -> @SchemaGen.placeholderIn
+  callee +43:32 SchemaGen.builds -> @SchemaGen.builds
+  callee +46:11 SchemaGen.refuse -> @SchemaGen.refuse
+function SchemaGen.placeholderIn(this: SchemaGen, i: i32, seen: boolean[]): SchemaField | null -> @SchemaGen.placeholderIn [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   escaping: i
   calls: SchemaGen.builds SchemaGen.placeholderIn
   pointer this: size=176 writesThrough=false captured=false passedTo=SchemaGen.placeholderIn#0 SchemaGen.builds#0
+  pointer seen: size=0 writesThrough=true captured=false passedTo=SchemaGen.placeholderIn#2
   stackSites=0 stackLocals=0
-  local +0:11 cls: SchemaClass (const)
-  local +1:16 f: SchemaField (const)
-  local +5:13 inner: SchemaField | null (const)
-  callee +5:21 SchemaGen.placeholderIn -> @SchemaGen.placeholderIn
-  callee +5:40 SchemaGen.builds -> @SchemaGen.builds
+  local +1:11 cls: SchemaClass (const)
+  local +2:16 f: SchemaField (const)
+  local +6:13 inner: SchemaField | null (const)
+  callee +6:21 SchemaGen.placeholderIn -> @SchemaGen.placeholderIn
+  callee +6:40 SchemaGen.builds -> @SchemaGen.builds
 function SchemaGen.buildsOnce(this: SchemaGen, i: i32, state: i32[]): boolean -> @SchemaGen.buildsOnce [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -10151,18 +10157,20 @@ function SchemaGen.buildsOnce(this: SchemaGen, i: i32, state: i32[]): boolean ->
   callee +4:20 SchemaGen.builds -> @SchemaGen.builds
   callee +6:16 SchemaGen.refuse -> @SchemaGen.refuse
   callee +11:12 SchemaGen.buildsOnce -> @SchemaGen.buildsOnce
-function SchemaGen.unionHeld(this: SchemaGen, i: i32, depth: i32): SchemaField | null -> @SchemaGen.unionHeld [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+function SchemaGen.unionHeld(this: SchemaGen, i: i32, seen: boolean[]): SchemaField | null -> @SchemaGen.unionHeld [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   escaping: i
   calls: SchemaGen.builds SchemaGen.unionHeld nish_str_eq
   pointer this: size=176 writesThrough=false captured=false passedTo=SchemaGen.unionHeld#0 SchemaGen.builds#0
+  pointer seen: size=0 writesThrough=true captured=false passedTo=SchemaGen.unionHeld#2
   stackSites=0 stackLocals=0
-  local +0:11 cls: SchemaClass (const)
-  local +1:14 j: i32 (let)
-  local +2:13 f: SchemaField (const)
-  local +6:13 inner: SchemaField | null (const)
-  callee +7:32 SchemaGen.unionHeld -> @SchemaGen.unionHeld
-  callee +7:47 SchemaGen.builds -> @SchemaGen.builds
+  local +1:11 cls: SchemaClass (const)
+  local +2:14 j: i32 (let)
+  local +3:13 f: SchemaField (const)
+  local +7:13 inner: SchemaField | null (const)
+  callee +7:64 SchemaGen.unionHeld -> @SchemaGen.unionHeld
+  callee +7:79 SchemaGen.builds -> @SchemaGen.builds
 function SchemaGen.claimName(this: SchemaGen, name: string, pointer: string): boolean -> @SchemaGen.claimName [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
@@ -10494,7 +10502,7 @@ function SchemaGen.field(this: SchemaGen, cls: SchemaClass, v: i32, key: string,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: key pointer v
-  calls: RESERVED SchemaGen.annotations SchemaGen.defaultOf SchemaGen.defaultValue SchemaGen.isObjectSchema SchemaGen.jsdoc SchemaGen.nameFor SchemaGen.refuse SchemaGen.typeOf identifierOf listHas nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq nish_str_new pascalOf schemaDocText
+  calls: RESERVED SchemaGen.annotations SchemaGen.defaultOf SchemaGen.defaultValue SchemaGen.isObjectSchema SchemaGen.jsdoc SchemaGen.nameFor SchemaGen.refuse SchemaGen.typeOf commentLines identifierOf listHas nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq nish_str_new pascalOf schemaDocText
   pointer this: size=176 writesThrough=true captured=false passedTo=SchemaGen.isObjectSchema#0 SchemaGen.nameFor#0 SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.typeOf#0 SchemaGen.refuse#0 SchemaGen.annotations#0 SchemaGen.defaultValue#0 SchemaGen.refuse#0 SchemaGen.defaultOf#0 SchemaGen.jsdoc#0
   pointer cls: size=88 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -10533,9 +10541,10 @@ function SchemaGen.field(this: SchemaGen, cls: SchemaClass, v: i32, key: string,
   callee +10:17 SchemaGen.defaultValue -> @SchemaGen.defaultValue
   local +16:15 settable: string (const)
   callee +17:16 SchemaGen.refuse -> @SchemaGen.refuse
-  local +29:11 extra: string[] (const)
-  callee +30:23 SchemaGen.defaultOf -> @SchemaGen.defaultOf
-  callee +33:13 SchemaGen.jsdoc -> @SchemaGen.jsdoc
+  callee +25:82 commentLines -> @commentLines
+  local +31:11 extra: string[] (const)
+  callee +32:23 SchemaGen.defaultOf -> @SchemaGen.defaultOf
+  callee +35:13 SchemaGen.jsdoc -> @SchemaGen.jsdoc
 function SchemaGen.defaultOf(this: SchemaGen, v: i32, pointer: string): i32 -> @SchemaGen.defaultOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.annotated

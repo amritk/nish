@@ -1,6 +1,6 @@
 ---
 name: WP62 — Nish classes from a JSON Schema
-overview: nish schema writes typed-JSON classes from a draft 2020-12 schema or OpenAPI 3.1 components, keeping every keyword as a type, a WP61 constraint, JSDoc, or a refusal naming its JSON Pointer. S1 to S3 are built; S4 (validation keywords) is built but for seven suite files; S4b (x-nish and the coerce switch), S5 (corpus, guide page) and S6 (reverse generator) remain, with their owner decisions recorded.
+overview: nish schema writes typed-JSON classes from a draft 2020-12 schema or OpenAPI 3.1 components, keeping every keyword as a type, a WP61 constraint, JSDoc, or a refusal naming its JSON Pointer. S1 to S4 are built; S4b (x-nish and the coerce switch), S5 (corpus, guide page) and S6 (reverse generator) remain, with their owner decisions recorded.
 spec: docs/wp62-json-schema-classes.md
 priority: 60
 issue: 1860
@@ -51,7 +51,7 @@ stages:
     title: WP62 S4 — validation keywords onto WP61 constraints
     goal: Validation keywords become WP61's constraints literal with format checked by default, every initial value meets them, and what the literal cannot say is refused.
     verification: node tests/run.js schema && node tests/run.js json && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
-    status: pending
+    status: done
     issue: 1962
     todos:
       - id: s4-constraints
@@ -65,7 +65,7 @@ stages:
         status: done
       - id: s4-suite-exit
         content: Run the JSON Schema Test Suite's 2020-12 cases for each S4 keyword by wrapping each case's schema as a typed field, count the cases matched, and list each case left out with its reason (no type, an instance of another JSON type, a format the core suite treats as an annotation) in docs/wp62-json-schema-classes.md — see WP62 S4 — validation keywords onto WP61 constraints
-        status: pending
+        status: done
       - id: s4-family-corpus
         content: Add one tests/schema-corpus/ directory per keyword family whose generated classes decode each valid instance and fail each invalid one with JSON_DECODE_CONSTRAINT at its pinned offset, and close #3470 and #3471 — see WP62 S4 — validation keywords onto WP61 constraints
         status: done
@@ -128,7 +128,7 @@ stages:
 # WP62 — Nish classes from a JSON Schema
 
 ## Context
-S1, S2 and S3 have landed: S1 in #3441 (`b38fd0ea`), S2 in #3454 (`29c1d0b3`), S3 in #3489 (`2c47d027`) with its follow-up #3499 (`42b6a252`); their issues #1915, #1933 and #1951 are closed. S4 is built, except that `tests/json-schema-suite/` does not hold the seven files its section names yet, so the corpus alone covers those keywords; S4b, S5 and S6 are design only; see [the design note](../../docs/wp62-json-schema-classes.md). Spec: [design note §12](../../docs/wp62-json-schema-classes.md#12-stages); the keyword table is [§4](../../docs/wp62-json-schema-classes.md#4-the-keyword-table). S4 depends on WP61's S1 (constraints in decode) and S2 (coercion), whose plan is `wp61-json-typed-checks.plan.md`; both have landed (#1880 and #1896 are closed). S4b starts when S4 has merged, S5 when S4b has, and S6 when S5 has: each reads what the one before it writes and edits the same files.
+S1, S2 and S3 have landed: S1 in #3441 (`b38fd0ea`), S2 in #3454 (`29c1d0b3`), S3 in #3489 (`2c47d027`) with its follow-up #3499 (`42b6a252`); their issues #1915, #1933 and #1951 are closed. S4 is built; S4b, S5 and S6 are design only; see [the design note](../../docs/wp62-json-schema-classes.md). Spec: [design note §12](../../docs/wp62-json-schema-classes.md#12-stages); the keyword table is [§4](../../docs/wp62-json-schema-classes.md#4-the-keyword-table). S4 depends on WP61's S1 (constraints in decode) and S2 (coercion), whose plan is `wp61-json-typed-checks.plan.md`; both have landed (#1880 and #1896 are closed). S4b starts when S4 has merged, S5 when S4b has, and S6 when S5 has: each reads what the one before it writes and edits the same files.
 
 **Shared (append-only):** `tests/nish-cmp.js`
 
@@ -158,7 +158,7 @@ Validation keywords onto WP61's `constraints` literal with `format` checked by d
 
 **The suite exit is counted, not "every case".** The design note's exit asked that "the suite's verdicts are matched for each" keyword. As worded no stage can meet it: every upstream 2020-12 case for these keywords has a schema with no `type` (`{"minimum": 1.1}`), which the generator needs to pick a field type, and most groups carry an "ignores non-numbers" or "ignores non-strings" case whose valid instance is another JSON type, which a typed field refuses (`tests/json-schema-suite/cases.txt`, lines 45 to 55). The core suite's `format.json` also expects every format to be an annotation, which the owner's checked-by-default answer contradicts. The stage wraps each case's schema as one typed field, runs the instances of the field's type, and records in the design note how many it matched and each case it left out with the reason; the format checks are held to `tests/json-schema-suite-format/` (`optional/format`), which `std_json_format` already runs.
 
-- **The suite's files.** `tests/json-schema-suite/` lacks upstream's `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties` and `maxProperties` files. `pack.js` pins the upstream commit: add the names to its `FILES`, move `GROUP_COUNT`, repack, and move the counts its README and `THIRD_PARTY_NOTICES.md` state. This stage's suite driver in `tests/run.js` is the reader of the new files, and the README's "Read by" column says so. It holds the exact list of cases left out (§8.2 step 7), which fails on a stale entry as well as on a new failure. No CI step runs `pack.js --check`, so run it before pushing.
+- **The suite's files.** `tests/json-schema-suite/` lacked upstream's `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties` and `maxProperties` files. `pack.js` pins the upstream commit: add the names to its `FILES`, move `GROUP_COUNT`, repack, and move the counts its README and `THIRD_PARTY_NOTICES.md` state. This stage's suite driver in `tests/run.js` is the reader of the new files, and the README's "Read by" column says so. It holds the exact list of cases left out (§8.2 step 7), which fails on a stale entry as well as on a new failure. No CI step runs `pack.js --check`, so run it before pushing.
 - **`minContains` and `maxContains`** are in the generator's `S4_KEYWORDS` but have no typed form: §4.3 refuses them with `contains`. They get that refusal, not a constraint.
 - **`--before-constraints` lapses.** §9.2 defines it as the weakening for "before WP61's S1: constraints in decode". That stage has merged, so the state it covers can no longer happen. This stage removes it from `LATER_FLAGS` and from every section of the note that names it (§3, §4.4, §7, §9.2, §12).
 - **The initial value meets the constraints** (§5.1). `defaultValue` in `emit.ts` reads `default`, `examples` and the type's zero and nothing else, and the compiler does not check an initial value against `constraints`: `""` under `minLength: 5` and `"z"` under `enum: ["a"]` both compile. Nothing but this stage's own tests catches a wrong one.
