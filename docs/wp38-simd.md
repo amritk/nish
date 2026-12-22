@@ -3101,6 +3101,196 @@ for S1, because S1's result says whether the byte half of S3 is needed at all.
 S6a and S6b are independent of each other and of S2 and S3, and either can go
 first; S6c waits for both, because its bar is a ratio against what they leave.
 
+#### S13: the SSE4.1 rounding, measured
+
+**S13: the ten `bench/math` kernels against their twins, and the whole suite
+before and after the rounding change (#1044).** `Math.floor`, `ceil`, `trunc`
+and `round` have used `roundsd` on a CPU with SSE4.1 since #960 (squash commit
+`384371b5`; its parent on `main` is `71e3f387`). Both runs are from one
+machine: 4 virtual CPUs reporting "Intel(R) Xeon(R) Processor @ 2.30GHz", clang
+18.1.3, rustc 1.97.0, go 1.27.5. The binaries are the ones `bench/run.mjs`
+builds. Because its `--interleaved` mode refuses `math`, a scratch driver, not
+in the repository, timed them: every side once per round, in an order that
+rotates, after one warm-up round. The cells are the median and the quartiles in
+milliseconds. A single-threaded row is user plus system CPU time under
+`taskset -c 2`; a `par` row is wall time on all four CPUs. The band is the gap
+between two byte-identical copies of the first column. Every side of a row
+printed the same answer in every table.
+
+**The ten kernels**, 18 rounds, at `7f3af1cb`. S12 had not merged, but it
+changes no lowering.
+
+| Kernel | Nish | Nish, a copy | C | Rust | Rust, native CPU | Go | band | against the fastest of C, Rust and Go |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `atan2` | 234.5 (222.5 to 304.5) | 244.1 (223.0 to 269.8) | 378.0 (369.9 to 419.3) | 353.3 (340.7 to 390.9) | 348.8 (341.2 to 383.7) | 331.7 (318.0 to 380.5) | 4.1% | -29.3%, Go |
+| `tan` | 248.3 (238.7 to 298.7) | 271.5 (244.7 to 303.5) | 348.1 (292.0 to 413.6) | 322.1 (267.1 to 386.0) | 247.3 (240.2 to 278.0) | 225.3 (221.1 to 236.4) | 9.4% | +10.2%, Go |
+| `hypot` | 85.4 (69.7 to 97.9) | 81.3 (67.7 to 93.8) | 119.2 (107.9 to 146.7) | 113.0 (93.9 to 138.9) | 120.2 (93.0 to 138.2) | 82.2 (74.8 to 124.3) | 4.8% | +3.9%, Go |
+| `sign-int` | 172.5 (168.9 to 177.9) | 170.4 (168.8 to 177.5) | 172.5 (169.1 to 175.6) | 170.3 (169.2 to 174.8) | 173.1 (169.0 to 176.8) | 187.5 (170.9 to 195.4) | 1.2% | +1.3%, Rust |
+| `sign-float` | 173.5 (172.6 to 226.3) | 176.5 (172.6 to 227.7) | 215.2 (203.7 to 295.1) | 179.5 (171.4 to 216.2) | 172.0 (169.4 to 185.1) | 576.2 (565.8 to 708.8) | 1.8% | -3.4%, Rust |
+| `imul` | 171.2 (168.9 to 176.9) | 171.1 (169.2 to 175.9) | 169.9 (169.1 to 173.9) | 171.6 (170.3 to 174.8) | 172.3 (169.5 to 177.3) | 186.4 (185.0 to 196.1) | 0.1% | +0.8%, C |
+| `round` | 298.2 (293.1 to 337.3) | 307.0 (297.2 to 348.3) | 370.1 (313.6 to 475.1) | 513.1 (481.1 to 672.5) | 222.0 (205.9 to 258.9) | 1071 (1039 to 1095) | 2.9% | -19.4%, C |
+| `min` | 191.5 (179.0 to 270.4) | 240.1 (180.1 to 279.0) | 193.4 (178.2 to 293.3) | 240.3 (227.1 to 340.4) | 219.9 (213.7 to 293.9) | 453.0 (438.3 to 604.2) | 25.4% | -1.0%, C |
+| `max` | 183.3 (174.3 to 198.8) | 178.9 (175.5 to 189.5) | 185.3 (175.5 to 233.4) | 253.7 (239.9 to 301.3) | 218.7 (211.6 to 247.0) | 507.3 (440.5 to 680.6) | 2.4% | -1.1%, C |
+| `f32-to-bits` | 172.3 (171.4 to 174.2) | 172.5 (171.6 to 179.6) | 171.9 (171.7 to 173.9) | 174.5 (172.9 to 177.1) | 173.9 (172.5 to 180.7) | 179.8 (173.2 to 189.2) | 0.1% | +0.2%, C |
+
+- **Seven of the ten have a median at or below the fastest of C, Rust and Go,
+  or are above it by less than the band.** `atan2`, `sign-float`, `round`,
+  `min` and `max` are at or below it; `hypot` is 3.9% above Go in a 4.8% band.
+  `min`'s own copy was 25.4% off in this run, so its median says little; the
+  fastest round of each was 176.5 ms for Nish and 175.7 for C.
+- **`tan` is 10.2% behind Go, past its 9.4% band.** It does more work: 125.8
+  instructions a call against Go's 106.8, under cachegrind. It is ahead of C
+  and of baseline Rust. #960 did not cause it: `tan` cost 113.9 instructions a
+  call with #960's compiler and costs 125.8 at `7f3af1cb`. `atan2` went from
+  152.2 to 157.2 and `hypot` from 49.3 to 50.2 over the same range, in which
+  `std/math.ts`, which holds all three, was edited. The commit that did it was
+  not looked for.
+- **`sign-int` is 1.3% behind Rust, past a 1.2% band**: 12.0 instructions a call
+  against Rust's 11.5, and the same 12.0 as C.
+- **`imul` and `f32-to-bits` are 0.8% and 0.2% behind C, past bands of 0.1%.**
+  Nish and C execute the same 8.5 and 8.0 instructions a call, and about 57,000
+  more in the whole process. Two copies of the C binary differ by 1.5% and
+  0.5%, more than either gap, and the fastest rounds are 168.4 ms against C's
+  168.3 and 170.8 against 171.1.
+- **`sign-float`'s old 22 ms gap to `main` is not there.** The two copies are
+  173.5 and 176.5 ms here, and in the whole-suite run
+  below #960 is 0.2% under its parent.
+- A Rust build for the native CPU is not a same-baseline twin. Nish is
+  34.3% behind it on `round`, where it inlines `roundsd`, and the comparison
+  column leaves it out.
+
+**The whole suite, #960 against its parent.** One run of 9 rounds timed all 61
+rows. For `fib`, `nbody`, `spectral`, `sieve`, `strbuild`, `vec3`, `result` and
+the map benches the two compilers build **byte-identical executables**, so #960
+cannot have moved them, and what the table shows is this machine's noise. It
+reaches 13.9% on a row whose band is 2.1%:
+
+| Row | parent | parent, a copy | #960 | band | #960 against the parent |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `fib` | 439.9 (407.2 to 482.5) | 415.0 (402.7 to 476.8) | 425.9 (404.4 to 487.0) | 5.6% | -3.2% |
+| `nbody` | 839.3 (805.4 to 923.6) | 802.3 (783.5 to 949.3) | 891.8 (794.0 to 959.4) | 4.4% | +6.2% |
+| `spectral` | 378.8 (378.3 to 392.6) | 378.8 (377.7 to 391.4) | 385.9 (378.0 to 389.9) | 0.0% | +1.9% |
+| `sieve` | 706.8 (683.2 to 739.7) | 716.4 (693.6 to 852.7) | 715.9 (686.7 to 929.3) | 1.4% | +1.3% |
+| `strbuild` | 11.9 (11.7 to 14.4) | 11.6 (11.2 to 12.5) | 11.7 (11.3 to 13.8) | 2.7% | -1.7% |
+| `vec3` | 281.2 (279.5 to 293.6) | 281.4 (280.4 to 301.8) | 284.9 (279.2 to 292.9) | 0.1% | +1.3% |
+| `result` | 232.3 (231.2 to 251.8) | 233.9 (232.2 to 241.3) | 235.3 (231.4 to 252.6) | 0.7% | +1.3% |
+| `map-proto-ordered@65536` | 295.0 (252.1 to 333.2) | 293.8 (247.2 to 299.8) | 290.8 (270.7 to 318.3) | 0.4% | -1.4% |
+| `map-proto-ordered-fp@65536` | 249.8 (180.7 to 255.9) | 243.2 (183.0 to 252.9) | 242.6 (195.0 to 252.0) | 2.6% | -2.9% |
+| `map-proto-ordered-fp32@65536` | 221.3 (186.4 to 231.1) | 217.5 (170.2 to 220.7) | 216.3 (186.0 to 231.5) | 1.7% | -2.3% |
+| `map-proto-unordered@65536` | 218.1 (197.5 to 231.9) | 225.7 (212.2 to 236.5) | 200.3 (180.5 to 202.4) | 3.5% | -8.2% |
+| `map-wordcount:fused@65536` | 28.4 (27.9 to 30.9) | 28.3 (27.1 to 33.5) | 28.5 (27.7 to 30.4) | 0.3% | +0.2% |
+| `map-wordcount:double@65536` | 35.9 (35.0 to 37.3) | 37.1 (35.8 to 46.0) | 37.4 (36.1 to 39.1) | 3.4% | +3.9% |
+| `map-presize:grow@65536` | 37.9 (34.5 to 38.9) | 37.0 (35.6 to 39.4) | 37.1 (35.2 to 44.1) | 2.3% | -2.1% |
+| `map-presize:reserve@65536` | 30.2 (28.2 to 36.2) | 28.9 (26.5 to 34.2) | 30.3 (27.8 to 40.5) | 4.3% | +0.3% |
+| `map-vs-stringmap:map@65536` | 241.3 (228.1 to 282.6) | 240.9 (231.3 to 276.4) | 236.9 (228.3 to 245.3) | 0.2% | -1.8% |
+| `map-vs-stringmap:stringmap@65536` | 89.2 (81.1 to 102.8) | 97.0 (81.3 to 101.1) | 97.5 (82.0 to 103.2) | 8.7% | +9.3% |
+| `map-proto-ordered@1048576` | 10387 (9814 to 12965) | 12222 (10045 to 13326) | 11045 (10031 to 12315) | 17.7% | +6.3% |
+| `map-proto-ordered-fp@1048576` | 8290 (6935 to 10651) | 8205 (7925 to 11262) | 8986 (8302 to 10487) | 1.0% | +8.4% |
+| `map-proto-ordered-fp32@1048576` | 8867 (7431 to 9046) | 8406 (7328 to 8833) | 9078 (7849 to 9351) | 5.2% | +2.4% |
+| `map-proto-unordered@1048576` | 6560 (6344 to 8027) | 6701 (6431 to 7526) | 7474 (6890 to 7723) | 2.1% | +13.9% |
+| `map-wordcount:fused@1048576` | 1144 (1037 to 1339) | 1191 (1088 to 1234) | 1224 (1121 to 1504) | 4.1% | +7.0% |
+| `map-wordcount:double@1048576` | 2104 (1531 to 2209) | 2094 (1283 to 2167) | 1906 (1608 to 2222) | 0.5% | -9.4% |
+| `map-presize:grow@1048576` | 868.1 (760.2 to 928.9) | 843.8 (783.6 to 906.4) | 801.8 (741.6 to 882.3) | 2.8% | -7.6% |
+| `map-presize:reserve@1048576` | 815.6 (672.2 to 845.6) | 784.7 (635.5 to 835.6) | 805.4 (689.0 to 827.9) | 3.8% | -1.3% |
+| `map-vs-stringmap:map@1048576` | 11581 (10675 to 12877) | 12033 (11000 to 15378) | 11912 (11229 to 13330) | 3.9% | +2.9% |
+| `map-vs-stringmap:stringmap@1048576` | 3818 (3580 to 4410) | 3844 (3611 to 5009) | 4077 (3753 to 4241) | 0.7% | +6.8% |
+
+The other 34 rows are `bench/math` and the parallel benches, whose executables
+do differ: `std/threads.ts` rounds too, and each gains the constructor that
+picks the routine. They were timed again for 24 rounds. The last column is
+cachegrind's count for the whole process. A bold figure is slower by more than
+the band:
+
+| Row | parent | parent, a copy | #960 | band | #960 against the parent | instructions, parent to #960 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `math atan2` | 230.0 (224.0 to 264.3) | 231.8 (223.3 to 299.7) | 225.5 (221.9 to 285.5) | 0.8% | -1.9% | 3044287978 to 3044291388 |
+| `math tan` | 202.9 (200.5 to 223.2) | 202.5 (200.5 to 233.6) | 205.2 (200.3 to 231.2) | 0.2% | **+1.1%** | 2277237158 to 2277240582 |
+| `math hypot` | 66.1 (65.0 to 73.3) | 66.3 (65.0 to 75.8) | 65.6 (65.2 to 74.1) | 0.3% | -0.7% | 985655305 to 985658715 |
+| `math sign-int` | 169.2 (168.8 to 175.5) | 169.7 (168.8 to 173.5) | 169.8 (168.8 to 177.0) | 0.3% | **+0.3%** | 1920430550 to 1920433946 |
+| `math sign-float` | 172.1 (171.0 to 179.6) | 171.8 (171.2 to 178.4) | 171.8 (171.2 to 184.3) | 0.2% | -0.2% | 2714805571 to 2714808981 |
+| `math imul` | 169.2 (168.7 to 171.2) | 169.5 (168.5 to 171.6) | 170.4 (168.8 to 172.4) | 0.1% | **+0.7%** | 1360430550 to 1360433946 |
+| `math round` | 308.3 (306.0 to 349.0) | 308.2 (305.2 to 336.7) | 290.1 (288.3 to 306.7) | 0.0% | -5.9% | 5278555567 to 4957933978 |
+| `math min` | 175.9 (174.8 to 177.9) | 176.9 (174.3 to 182.9) | 180.5 (176.7 to 205.4) | 0.5% | **+2.6%** | 3675430567 to 3675433991 |
+| `math max` | 178.7 (175.6 to 199.4) | 176.8 (175.4 to 189.2) | 177.1 (175.1 to 228.6) | 1.1% | -0.9% | 3834180566 to 3834183990 |
+| `math f32-to-bits` | 171.9 (171.1 to 173.2) | 171.6 (171.1 to 172.6) | 171.6 (171.2 to 172.6) | 0.2% | -0.2% | 1280430548 to 1280433972 |
+| `par-compute seq` | 677.9 (667.9 to 701.4) | 671.2 (667.3 to 716.8) | 670.2 (665.5 to 711.6) | 1.0% | -1.1% | 935883318 to 935884621 |
+| `par-compute par` | 202.4 (194.5 to 208.7) | 201.1 (189.7 to 207.6) | 200.0 (189.9 to 206.0) | 0.6% | -1.2% | 929600872 to 929602175 |
+| `par-alloc seq` | 167.4 (148.0 to 196.1) | 150.4 (145.7 to 166.2) | 151.6 (146.6 to 187.2) | 10.2% | -9.4% | 2981479314 to 2981482226 |
+| `par-alloc par` | 47.9 (44.8 to 54.5) | 48.5 (44.9 to 52.3) | 49.3 (46.0 to 53.3) | 1.2% | **+3.0%** | varies, below |
+| `par-nbody seq` | 141.1 (140.4 to 143.5) | 140.6 (140.4 to 142.7) | 140.7 (140.3 to 143.8) | 0.3% | -0.3% | 1183280387 to 1183281685 |
+| `par-nbody par` | 48.8 (47.5 to 51.9) | 49.6 (48.6 to 50.7) | 49.6 (48.3 to 53.6) | 1.6% | **+1.7%** | 1183160108 to 1183161415 |
+| `par-short seq` | 46.9 (46.4 to 59.2) | 47.1 (46.4 to 60.3) | 46.7 (46.4 to 57.3) | 0.5% | -0.5% | 521429174 to 521430963 |
+| `par-short par` | 49.2 (48.1 to 61.3) | 49.4 (47.8 to 60.3) | 50.6 (47.8 to 62.1) | 0.5% | **+2.9%** | 562323650 to 562325439 |
+| `par-regions seq` | 453.8 (450.9 to 486.1) | 453.8 (450.8 to 495.6) | 455.4 (452.4 to 474.6) | 0.0% | **+0.4%** | 8259135402 to 8259138337 |
+| `par-regions par` | 52.9 (50.2 to 59.4) | 52.0 (49.7 to 58.5) | 54.8 (50.6 to 60.3) | 1.7% | **+3.6%** | 1971368555 to 1971347234 |
+| `par-histogram seq` | 18.8 (18.7 to 19.4) | 18.8 (18.7 to 19.5) | 18.7 (18.7 to 19.2) | 0.2% | -0.5% | 103495459 to 103498149 |
+| `par-histogram par` | 543.6 (427.5 to 658.6) | 789.4 (749.9 to 1019) | 506.8 (449.2 to 634.2) | 45.2% | -6.8% | 118730502 to 118733250 |
+| `par-histogram-atomic seq` | 16.2 (16.1 to 16.8) | 16.2 (16.0 to 16.5) | 16.2 (16.1 to 16.3) | 0.1% | -0.1% | 70694426 to 70696859 |
+| `par-histogram-atomic par` | 228.3 (215.8 to 269.7) | 224.9 (202.5 to 262.9) | 219.7 (200.7 to 257.1) | 1.5% | -3.8% | 86729387 to 86731831 |
+| `par-heavy seq` | 2192 (2147 to 2231) | 2201 (2156 to 2326) | 2237 (2168 to 2394) | 0.4% | **+2.0%** | 30891382669 to 30891385581 |
+| `par-heavy par` | 957.9 (865.5 to 1052) | 963.2 (936.2 to 1018) | 982.7 (927.3 to 1014) | 0.5% | **+2.6%** | 30555966400 to 30555965245 |
+| `par-heavy-fold seq` | 1974 (1909 to 2068) | 1998 (1915 to 2109) | 2008 (1940 to 2195) | 1.2% | **+1.7%** | 30471952789 to 30471955724 |
+| `par-heavy-fold par` | 737.5 (641.5 to 795.3) | 717.2 (643.5 to 781.6) | 724.1 (675.2 to 787.3) | 2.8% | -1.8% | 30136519934 to 30136615824 |
+| `par-heavy4 seq` | 10033 (9787 to 10257) | 9954 (9827 to 10468) | 9805 (9521 to 10163) | 0.8% | -2.3% | 94812575317 to 94812578243 |
+| `par-heavy4 par` | 3142 (2965 to 3268) | 3140 (2920 to 3299) | 3228 (3153 to 3296) | 0.0% | **+2.7%** | 120985759504 to 120985687866 |
+| `par-scale seq` | 565.8 (436.7 to 617.0) | 529.4 (444.2 to 569.5) | 541.5 (483.1 to 656.0) | 6.4% | -4.3% | 3378321020 to 3378323932 |
+| `par-scale par` | 349.1 (302.6 to 389.4) | 368.4 (295.1 to 416.5) | 333.6 (292.9 to 400.3) | 5.5% | -4.4% | 3042864763 to 3042859118 |
+| `par-single seq` | 260.8 (234.2 to 282.6) | 259.4 (238.7 to 279.9) | 269.2 (244.0 to 281.0) | 0.5% | **+3.2%** | 939813079 to 939816005 |
+| `par-single par` | 246.9 (221.6 to 257.4) | 250.6 (225.4 to 259.5) | 234.4 (214.1 to 254.3) | 1.5% | -5.0% | 872713092 to 872715985 |
+
+`par-alloc par` hands out work as threads ask for it, and its count moves with
+the schedule: 1.73 to 3.01 billion on the parent and 1.46 to 3.01 billion on
+#960 over six runs of each. `par-histogram par`'s 45.2% band followed the
+length of the executable's path and not the compiler: the longer-named copy of
+#960's binary was as slow as the parent's, 973.2 and 1009 ms against 661.2 for
+both originals. With paths of one length the two copies of the parent were
+12.7% apart and #960 1.2% slower.
+
+**`round` gains 5.9%, with 6.1% fewer instructions, and it is the one kernel
+#960 speeds up.** Every other single-threaded row executes the parent's
+instructions and 1,298 to 3,424 more for the whole process, at most 0.0034%.
+So no row does measurably more work per call. Fourteen rows are past the band
+in this run and twelve of the 34 were in the first, and only four in both:
+`math min`, `par-regions seq`, `par-regions par` and `par-heavy par`. Those
+four were run a third time, for 40 rounds, with a second copy of #960:
+
+| Row | parent | parent, a copy | #960 | #960, a copy |
+| --- | ---: | ---: | ---: | ---: |
+| `math min` | 174.8 (173.9 to 180.0) | 174.8 (174.0 to 177.0), +0.0% | 176.2 (175.7 to 177.8), +0.8% | 176.3 (175.8 to 178.3), +0.9% |
+| `par-regions seq` | 451.5 (450.1 to 455.2) | 452.0 (450.1 to 454.9), +0.1% | 450.8 (449.9 to 453.4), -0.2% | 451.5 (450.1 to 468.6), -0.0% |
+| `par-regions par` | 49.2 (47.0 to 53.9) | 50.2 (46.9 to 54.7), +1.9% | 52.9 (49.4 to 57.1), +7.4% | 53.8 (50.0 to 56.4), +9.4% |
+| `par-heavy par` | 827.3 (779.0 to 890.8) | 814.4 (771.6 to 876.5), -1.6% | 842.8 (778.1 to 880.8), +1.9% | 845.0 (784.3 to 903.4), +2.1% |
+
+The three that stayed slower were then checked for code placement, with 42
+rounds of six builds: two copies of each compiler's, and one of each padded so
+its code sits at the other's addresses. The padding also changes the form of
+the calls into shared libraries; `min`'s loop makes none.
+
+| Row | parent | parent, a copy | #960 at the parent's addresses | parent at #960's addresses | #960 | #960, a copy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `math min` | 175.6 (174.4 to 201.8) | 179.5 (174.4 to 192.3), +2.2% | 175.4 (174.2 to 196.3), -0.1% | 177.4 (176.1 to 181.5), +1.0% | 176.4 (176.0 to 180.7), +0.4% | 177.0 (176.2 to 180.4), +0.8% |
+| `par-regions par` | 53.0 (49.8 to 57.9) | 54.2 (49.3 to 60.0), +2.2% | 54.0 (50.1 to 58.7), +1.8% | 55.9 (51.7 to 61.6), +5.4% | 54.3 (51.5 to 58.5), +2.3% | 54.6 (51.3 to 58.6), +3.0% |
+| `par-heavy par` | 969.6 (879.6 to 1021) | 939.8 (878.4 to 993.5), -3.1% | 939.2 (861.8 to 1026), -3.1% | 963.1 (917.9 to 1019), -0.7% | 950.0 (878.5 to 1033), -2.0% | 956.9 (856.6 to 1031), -1.3% |
+
+**The regressions, by name:**
+
+- **`math min`: about 0.8% slower, and the cause is where its loop lands.** The
+  loop is the same instructions, 272 bytes further on: its head moved from 16
+  to 32 bytes past a 64-byte boundary. The first quartiles split by address and
+  not by compiler: 174.2 to 174.4 ms for the three builds at the parent's
+  addresses, 176.0 to 176.2 for the three at #960's.
+- **`par-regions par`: slower in all four runs**, by 4.1%, 3.6%, 7.4% and 2.3%.
+  Its code is the parent's, 160 bytes further on, plus the constructor, and its
+  instruction count is inside what repeats of one binary differ by. The parent
+  at #960's addresses is slower too, by 5.4%, and #960 at the parent's is
+  inside the band, which points to placement. The quartiles overlap, so this run does not prove it.
+- **`par-heavy par` is not established.** It was past the band in the first
+  three runs, by 7.4%, 2.6% and 1.9%, and 2.0% faster than the parent in the
+  fourth, where two copies of the parent were 3.1% apart. Its instruction count
+  is inside what repeats of one binary differ by.
+- `par-regions seq` was level in the third run. No other row was past its band
+  in both of the first two.
+
 ---
 
 ## 8. Decisions
