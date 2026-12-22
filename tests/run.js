@@ -66731,6 +66731,111 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- bench/techempower/lock-stress.sh: what fails it ---
+// The script proves an absence, so every way it can pass without having looked
+// is a check here. Stand-ins for Postgres, wrk, psql, the compiler and the
+// entries give it each outcome, in a tree of its own.
+if (!only || "tfb_lock_stress".includes(only)) {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-lock-stress-"))
+  const bin = path.join(tree, "bin")
+  fs.mkdirSync(path.join(tree, "bench", "techempower"), { recursive: true })
+  fs.mkdirSync(path.join(tree, "scripts"))
+  fs.mkdirSync(bin)
+  const script = path.join("bench", "techempower", "lock-stress.sh")
+  for (const file of [script, path.join("scripts", "nish-compiler.sh")]) {
+    fs.copyFileSync(path.join(root, file), path.join(tree, file))
+  }
+  const standIns = {
+    // Not root, whatever the runner is: no runuser and no chown.
+    id: "echo 1000",
+    nproc: 'echo "$FAKE_CPUS"',
+    initdb: 'mkdir -p "$2"',
+    pg_ctl: '[ "$3" != -l ] || : >"$4"',
+    postgres: "echo postgres 0 16",
+    // $2 is the cluster's directory. The provoked deadlock fails one session of two.
+    psql: 'case $(cat) in *"id = 2;"*pg_sleep*) for _ in $(seq "$FAKE_PROVOKED"); do echo "40P01:ERROR:  deadlock detected" >>"$2/log"; done ;; esac',
+    wrk: 'echo "  $FAKE_REQUESTS requests in 1.00s"; [ -z "$FAKE_WRK" ] || echo "$FAKE_WRK"; exit "$FAKE_WRK_EXIT"',
+    nish: '[ "$1" != --help ] || exit 0\n[ "$1" != "$FAKE_BUILD" ] || exit 1\n[ -z "$FAKE_BUILD" ] || { sleep 0.5; echo done >late; }\ncp bin/entry "$3"',
+    entry: `say() { for _ in $(seq "$1"); do echo "$2"; done; }
+name=\${0##*/}
+trap '[ "$name" = db-entry ] || say "$((\${8} - FAKE_SILENT))" "async-db-503 busy=0 sql_40P01=$FAKE_COUNTED" | tr -d "$FAKE_DROP"; exit "$FAKE_EXIT"' TERM
+[ -z "$FAKE_DEAF" ] || exit 1
+say "$FAKE_CONNECTIONS" "00000:LOG:  connection authorized: user=nish_tfb" >>build/tfb/lock-pg/log
+say "$FAKE_DEADLOCKS" "40P01:ERROR:  deadlock detected" >>build/tfb/lock-pg/log
+echo listening
+while :; do sleep 0.05; done`,
+  }
+  for (const [name, body] of Object.entries(standIns)) {
+    fs.writeFileSync(path.join(bin, name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 })
+  }
+  const stress = (fakes, args, stdio = "pipe") =>
+    spawnSync("bash", [script, "--duration", "1", ...args], {
+      cwd: tree,
+      encoding: "utf8",
+      stdio,
+      timeout: 60000,
+      env: {
+        ...process.env,
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        PG_BIN: bin,
+        NISH: path.join(bin, "nish"),
+        FAKE_CPUS: "2",
+        FAKE_PROVOKED: "1",
+        FAKE_REQUESTS: "100",
+        FAKE_WRK: "",
+        FAKE_WRK_EXIT: "0",
+        FAKE_BUILD: "",
+        FAKE_SILENT: "0",
+        FAKE_COUNTED: "0",
+        FAKE_DROP: "\\r",
+        FAKE_EXIT: "0",
+        FAKE_DEAF: "",
+        FAKE_CONNECTIONS: "2",
+        FAKE_DEADLOCKS: "0",
+        ...fakes,
+      },
+    })
+  const db = ["--only", "db-entry"]
+  const twin = ["--only", "async-db"]
+  const line = "2xx=100 non2xx=0 socket_errors=0 log_40P01=0"
+  const cases = [
+    ["passes when both entries answered and neither deadlocked", {}, [], 0, `db-entry: ${line} entry_40P01=- lock_waits=0 connections=2\nasync-db: ${line} entry_40P01=0 lock_waits=0 connections=2\n`],
+    ["fails on a deadlock in the log", { FAKE_DEADLOCKS: "1" }, db, 1, "log_40P01=1 "],
+    ["fails on a deadlock an entry counted", { FAKE_COUNTED: "1" }, twin, 1, "entry_40P01=2 "],
+    ["counts both workers whose counters share a line", { FAKE_COUNTED: "1", FAKE_DROP: "\\n" }, twin, 1, "entry_40P01=2 "],
+    ["fails on an answer that is not 2xx", { FAKE_WRK: "  Non-2xx or 3xx responses: 7" }, db, 1, "2xx=93 non2xx=7 "],
+    ["fails when nothing was answered", { FAKE_REQUESTS: "0" }, db, 1, "2xx=0 non2xx=0 "],
+    ["fails on a socket error", { FAKE_WRK: "  Socket errors: connect 0, read 3, write 0, timeout 1" }, db, 1, "socket_errors=4 "],
+    ["fails when wrk fails", { FAKE_WRK_EXIT: "1" }, db, 1, "100 requests in"],
+    ["fails below two connections", { FAKE_CONNECTIONS: "1" }, db, 1, "connections=1\n"],
+    ["fails when a worker printed no counters", { FAKE_SILENT: "1" }, twin, 1, "1 of async-db's 2 workers printed a sql_40P01 counter"],
+    ["fails when an entry does not exit 0", { FAKE_EXIT: "3" }, db, 1, "db-entry exited 3, not 0"],
+    ["fails when an entry never listens", { FAKE_DEAF: "1" }, db, 1, "db-entry never said it was listening"],
+    ["fails when its count misses the provoked deadlock", { FAKE_PROVOKED: "0" }, db, 1, "the log shows 0 deadlocks for the one provoked"],
+    ["refuses one CPU", { FAKE_CPUS: "1" }, db, 1, "one CPU gives one worker"],
+    ["runs at most 16 workers", { FAKE_CPUS: "40" }, twin, 0, ", 16 workers;"],
+    ["exits 2 on an unknown argument", {}, ["--what"], 2, "unknown argument --what"],
+    ["exits 2 on a duration that is not a number", {}, ["--duration", "1s"], 2, "--duration takes a positive whole number, not '1s'"],
+    ["exits 2 on an unknown entry", {}, ["--only", "db"], 2, "--only takes db-entry or async-db, not 'db'"],
+  ]
+  for (const [what, fakes, args, status, text] of cases) {
+    const ran = stress(fakes, args)
+    check(
+      `tfb_lock_stress: ${what}`,
+      ran.status === status && `${ran.stdout}${ran.stderr}`.includes(text),
+      `exit ${ran.status}, not ${status} with ${JSON.stringify(text)}\n${ran.stdout}${ran.stderr}`
+    )
+  }
+  // No pipes: a compiler left running holds them open, and spawnSync would wait for it.
+  const broken = stress({ FAKE_BUILD: "bench/techempower/db-main.ts" }, [], "ignore")
+  check(
+    "tfb_lock_stress: a failed build fails it once the other build has ended",
+    broken.status === 1 && fs.existsSync(path.join(tree, "late")),
+    `exit ${broken.status}`
+  )
+  fs.rmSync(tree, { recursive: true, force: true })
+}
+
 // --- net_relay and net_relay_f64 share no scratch directory ---
 // The link pool runs the two at once, and both rewrite a certificate and a key
 // while a watcher polls them. When they named one directory each read the
