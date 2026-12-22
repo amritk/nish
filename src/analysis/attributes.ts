@@ -3995,6 +3995,11 @@ class FactCollector {
    * anything.
    */
   typesMeet(a: i32, b: i32): boolean {
+    // Two values of one type meet at that type, unless it holds no memory at
+    // all: neither side's reachable types need collecting.
+    if (a === b && a >= 0) {
+      return !this.isPlainValue(this.table.stripNull(a))
+    }
     const left: i32[] = []
     const right: i32[] = []
     if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {

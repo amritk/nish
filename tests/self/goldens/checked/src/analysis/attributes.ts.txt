@@ -5982,14 +5982,16 @@ function FactCollector.meetsArgument(this: FactCollector, other: Node, arg: Node
 function FactCollector.typesMeet(this: FactCollector, a: i32, b: i32): boolean -> @FactCollector.typesMeet [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
-  calls: FactCollector.reachedTypes
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.reachedTypes#0 FactCollector.reachedTypes#0
+  calls: FactCollector.isPlainValue FactCollector.reachedTypes TypeTable.stripNull
+  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0
   stackSites=2 stackLocals=2
-  local +0:11 left: i32[] (const)
-  local +1:11 right: i32[] (const)
-  callee +2:10 FactCollector.reachedTypes -> @FactCollector.reachedTypes
-  callee +2:41 FactCollector.reachedTypes -> @FactCollector.reachedTypes
-  local +5:16 t: i32 (const)
+  callee +0:15 FactCollector.isPlainValue -> @FactCollector.isPlainValue
+  callee +0:33 TypeTable.stripNull -> @TypeTable.stripNull
+  local +2:11 left: i32[] (const)
+  local +3:11 right: i32[] (const)
+  callee +4:10 FactCollector.reachedTypes -> @FactCollector.reachedTypes
+  callee +4:41 FactCollector.reachedTypes -> @FactCollector.reachedTypes
+  local +7:16 t: i32 (const)
 function FactCollector.reachedTypes(this: FactCollector, from: i32, out: i32[]): boolean -> @FactCollector.reachedTypes [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
