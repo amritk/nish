@@ -38,7 +38,8 @@ Two goals, one design:
    ([wp39-http-server.md](wp39-http-server.md) Part A).
 2. **A server a TypeScript programmer can read on day one.** A route handler
    that calls another service writes `await fetch(url)` and goes on, and the
-   process serves other requests until the answer arrives.
+   process serves other requests until the answer arrives. (`fetch` itself
+   cannot be imported beside `serve` yet: §2.)
 
 The same mechanism serves both. TFB's database tests are won by servers that
 keep many requests in flight per core and pipeline their queries to Postgres.
@@ -116,10 +117,10 @@ const HOME: i32 = 0
 const USER: i32 = 1
 
 const user = async (req: Request): Promise<Response> => {
-  const id = req.tryParamNumber(0)
-  if (id.isErr()) { return new Response(400).text(id.error) }
+  const id = req.paramNumber(0) // -1 unless the segment is a decimal number
+  if (id < 0) { return new Response(400).text("the id is not a number") }
   await sleep(5) // stands in for a wait on a socket: other requests run meanwhile
-  return new Response(200).json(`{"id":${id.value}}`)
+  return new Response(200).json(`{"id":${id}}`)
 }
 
 const handle = async (req: Request): Promise<Response> => {

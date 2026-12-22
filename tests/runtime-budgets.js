@@ -655,9 +655,9 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * dispatch of every socket call on a slot to runtime-uring.c, the readiness loop's
  * drain of ring completions, the send backpressure and close of a slot, the fallback
  * to epoll whenever the probe or a set's open fails (NURING-20, NURING-22), and the room
- * left for epoll's events when ring slots fill the batch (NURING-18). It stays in this
- * unit, and the ceiling is raised rather than split off as the rule above asks,
- * because a unit of its own would save nothing: `nish_net_poll` and every socket call
+ * left for epoll's events when ring slots fill the batch (NURING-18). It is an
+ * addition to this unit's own area, so the rule above raises the ceiling, and
+ * a unit of its own would save nothing: `nish_net_poll` and every socket call
  * branch on the handle kind, so any program that uses `nish:net` links the slot layer
  * from whichever file holds it, and the speed build's full LTO optimises across the
  * units either way. The split would add a sixth budget and a cross-unit interface for

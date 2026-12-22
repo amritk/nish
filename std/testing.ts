@@ -38,13 +38,13 @@
  *      process, so "check the length, then read the element" has to be a real
  *      branch — `if (!suite.eqI32("len", a.length, 3)) { return suite.done(); }`
  *      is how a test stops before the read that would abort the whole run.
- *   4. **An assertion names its type**, so there is one per type rather than
- *      one generic `eq` that takes its width from its arguments. The
- *      alternative — a single `eq` taking strings and asking every caller to
- *      interpolate — would report `expected "3", got "4"` for two numbers and
+ *   4. **An assertion names its type.** The language would allow one generic
+ *      `eq`; there is one per type by choice, so that the call says which type
+ *      it compares. A single `eq` taking strings, with every caller
+ *      interpolating, would report `expected "3", got "4"` for two numbers and
  *      lose the type in the message.
  *   5. **There are no optional parameters**, and no assertion declares a
- *      default, so each one takes its name and its detail in full.
+ *      default, so every call passes every argument, the name included.
  *
  * **The output is deliberately the shape `tests/run.js` prints** —
  * `PASS  <name>`, `FAIL  <name>` with an indented detail line,
