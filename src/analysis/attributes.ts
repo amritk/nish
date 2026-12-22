@@ -3993,9 +3993,13 @@ class FactCollector {
    * arm or a field, followed down) is reachable from the other. Types are
    * nominal, so memory of one class is never bound to a slot of another; a
    * `Map`, a `Set`, a struct not found and any kind not followed reach
-   * anything.
+   * anything. A type that holds memory meets itself, whatever it reaches, so
+   * that common case is answered without the two walks.
    */
   typesMeet(a: i32, b: i32): boolean {
+    if (a >= 0 && a === b && !this.isPlainValue(a)) {
+      return true
+    }
     const left: i32[] = []
     const right: i32[] = []
     if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {
@@ -5775,7 +5779,7 @@ const markLock = (facts: FunctionFacts): BodilessStance => {
 /**
  * `nish/crypto/ct`'s `ditEnter` and `ditLeave`: the source bodies are empty,
  * and the emitter writes the real ones, a call that turns the thread's
- * PSTATE.DIT on and a call that puts it back (`src/features/simd/dit.ts`).
+ * PSTATE.DIT on and a call that puts it back (`src/codegen/emit.ts`).
  * Facts read off the empty bodies would call both `readnone`, and LLVM would
  * drop the pair, merge two of them, or move reads of the caller's memory out. So
  * the instance says it writes, which its caller inherits. The bit is the

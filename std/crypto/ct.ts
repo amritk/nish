@@ -57,7 +57,7 @@ export const ditEnter = (): boolean => false
  * @param _entered What that `ditEnter` answered.
  */
 export const ditLeave = (_entered: boolean): void => {
-  // The compiler writes the native body; see src/features/simd/dit.ts.
+  // The compiler writes the native body; see `emitDitBody` in src/codegen/emit.ts.
 }
 
 /**

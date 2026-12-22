@@ -236,7 +236,6 @@ import {
   SHA256_HW,
   SHA256_KERNEL,
 } from "../features/simd/kernels"
-import { emitDitBody } from "../features/simd/dit"
 import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
 import { compatMetadata } from "../features/compat/compat"
@@ -2856,6 +2855,27 @@ export const foreignExtended = (abi: string, prefix: boolean): string => {
     return abi
   }
   return prefix ? `zeroext ${abi}` : `${abi} zeroext`
+}
+
+/**
+ * The body of `nish/crypto/ct`'s `ditEnter` or `ditLeave` (`isDitToggle`): one
+ * call to the runtime pair that turns AArch64's data-independent timing on and
+ * puts back what was there (`runtime/runtime-chacha20.c`). `markDit` in
+ * `src/analysis/attributes.ts` says what a caller is told of them. A wasm build
+ * has no such bit and no unit to link, so there the pair is empty.
+ */
+const emitDitBody = (emitter: Emitter, sig: FunctionSig): void => {
+  const fn = emitter.fn
+  const wasm = isWasmBuild(emitter.opts)
+  if (sig.sourceName === "ditEnter") {
+    const entered = wasm
+      ? "false"
+      : fn.emitValue(`icmp ne i32 ${fn.emitValue(`call i32 ${emitter.useRuntime("nish_dit_enter")}()`)}, 0`)
+    fn.emit(`ret i1 ${entered}`)
+  } else if (!wasm) {
+    const entered = fn.emitValue(`zext i1 ${paramValue(sig.paramNames[0])} to i32`)
+    fn.emit(`call void ${emitter.useRuntime("nish_dit_leave")}(i32 ${entered})`)
+  }
 }
 
 /** Appends the start and end of every loop under `node` to `spans`. */
