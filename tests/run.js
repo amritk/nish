@@ -66694,4 +66694,103 @@ if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
   }
 }
 
+// --- WP92 S1: the signals design note's sketches hold under the compiler under test ---
+// `docs/wp92-signals.md` rests on seven programs, on four ways to keep a string
+// computed's text, on what a read costs and on the spellings the compiler
+// refuses. Each program checks itself and exits 1 on a wrong answer, so it must
+// link, exit 0 and print no `FAIL`; each refused spelling must still give the
+// code the note quotes. The programs are named one by one so that knip sees them
+// used, and the directory is read so that one added without a line here fails.
+if (!only || "wp92-signals".includes(only)) {
+  const { fileURLToPath } = await import("node:url")
+  const { refusals } = await import("../docs/wp92-signals/refused.mjs")
+  const { OPTIONS } = await import("../docs/wp92-signals/text-memory/run.mjs")
+  const { MODES } = await import("../docs/wp92-signals/read-cost/run.mjs")
+  // Each with how many lines it prints, so a sketch that returns early fails.
+  const sketches = [
+    [import.meta.resolve("../docs/wp92-signals/bindings.ts"), 12],
+    [import.meta.resolve("../docs/wp92-signals/graph.ts"), 75],
+    [import.meta.resolve("../docs/wp92-signals/hud.ts"), 4],
+    [import.meta.resolve("../docs/wp92-signals/input.ts"), 10],
+    [import.meta.resolve("../docs/wp92-signals/list.ts"), 11],
+    [import.meta.resolve("../docs/wp92-signals/theme.ts"), 5],
+    [import.meta.resolve("../docs/wp92-signals/todo.ts"), 5],
+  ].map(([url, lines]) => ({ file: fileURLToPath(url), flags: [], prints: "ok  ", lines }))
+  const memory = [
+    import.meta.resolve("../docs/wp92-signals/text-memory/kept.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/arena.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/writer.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/region.ts"),
+  ].map((url) => {
+    const file = fileURLToPath(url)
+    const option = OPTIONS.find(({ name }) => name === path.basename(file, ".ts"))
+    return { file, flags: option?.flags ?? [], prints: "changed 1000\n" }
+  })
+  const readCost = {
+    file: fileURLToPath(import.meta.resolve("../docs/wp92-signals/read-cost/read.ts")),
+    flags: [],
+    prints: "read ",
+  }
+  const programs = [...sketches, ...memory, readCost]
+  const at = path.join(root, "docs", "wp92-signals")
+  const onDisk = [at, path.join(at, "text-memory"), path.join(at, "read-cost")].flatMap((dir) =>
+    fs
+      .readdirSync(dir)
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => path.join(dir, name))
+  )
+  check(
+    "wp92-signals: every program in docs/wp92-signals/, its text-memory/ and its read-cost/ is run here",
+    onDisk.length === programs.length && onDisk.every((file) => programs.some((p) => p.file === file)),
+    onDisk.join("\n")
+  )
+  const dir = path.join(buildDir, "wp92-signals")
+  fs.mkdirSync(dir, { recursive: true })
+  for (const { file, flags, prints, lines } of programs) {
+    const name = path.relative(at, file)
+    const exe = path.join(dir, path.basename(file, ".ts"))
+    const built = spawnNish([file, "-o", `${exe}-ll/`, "--link", exe, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      `wp92-signals: ${name} links${flags.length > 0 ? ` with ${flags.join(" ")}` : ""}, exits 0 and finds nothing wrong`,
+      ran.status === 0 &&
+        ran.stdout.includes(prints) &&
+        !ran.stdout.includes("FAIL") &&
+        (lines === undefined || ran.stdout.split(prints).length - 1 === lines),
+      shown(ran)
+    )
+  }
+  // The read-cost table compares three ways to do the same reads, so they must
+  // answer the same sum.
+  const sums = MODES.map(({ mode }) =>
+    spawnSync(path.join(dir, "read"), [mode, "10"], { encoding: "utf8", timeout: 60000 })
+  )
+  check(
+    "wp92-signals: read-cost's three ways to read answer the same sum",
+    sums.length === 3 && sums.every((r) => r.status === 0 && r.stdout === sums[0].stdout && r.stdout.startsWith("read ")),
+    sums.map(shown).join("\n")
+  )
+  for (const { name, want, code, message } of refusals(NISH)) {
+    check(`wp92-signals: refused with ${want}: ${name}`, code === want, `${code}: ${message}`)
+  }
+}
+
+// --- WP60 S1: `<T extends I>` moves no IR ---
+// A method call through `T extends Counter`, where `Counter` is an interface
+// that declares `bump`, binds `T` to the class at each call site just as a
+// constraint naming the class itself does: the two cases differ only in the
+// constraint and must lower to the same IR, byte for byte.
+if (!only || "gen_constraint_iface_method".includes(only)) {
+  const golden = (name) => fs.readFileSync(path.join(casesDir, `${name}.ll`), "utf8")
+  check(
+    "gen_constraint_iface_method: a call through `T extends <interface>` lowers to the same IR as through `T extends <class>`",
+    golden("gen_constraint_iface_method") === golden("gen_constraint_iface_method_class"),
+    "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
+  )
+}
+
 summarise()
