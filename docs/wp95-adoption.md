@@ -389,3 +389,91 @@ moved; every other row held on all four figures.
 | self-compile | 12,523,534,960 → 12,521,523,663 (−2,011,297) | 7,093,925 → 7,093,877 (−48) | 3,640,264,353 → 3,639,626,801 | 3,788,440,061 → 3,788,051,125 |
 | Storage and 14 crypto rows | −120 each | 0 | 0 | 0 |
 | gfx-raytrace | 26,844,757 → 26,844,693 (−64) | 0 | 0 | 0 |
+
+
+## S3 — for-of in place of index loops that only read the element
+
+### Kept because the rewrite grew a figure
+
+Eight index loops keep their old form. Rewritten as for-of, each raised a
+figure that `node scripts/no-regress.mjs --base origin/main` checks, and the
+run failed on it. A for-of keeps an `i64` `forof.idx` counter and reloads the
+length each pass; the index loop kept an `i32` index. In these functions
+LLVM's code came out larger, and in `HpackHuffman` slower.
+
+| Site | Function | Figure when rewritten |
+| --- | --- | --- |
+| `std/net/hpack.ts:502` | `HpackHuffman` constructor | std-net-qpack +650,188 instructions, +240 `.text` bytes; std-net-http2-frame +93,888 instructions, +304 bytes |
+| `std/net/quic.ts:3237` | `QuicConnection.acksSkipped` | crypto-tls13 +16 `.text` bytes |
+| `std/crypto/base64url.ts:299` | `base64StdPadEncode` | pg-codec +48 `.text` bytes, pg-carrier +16 |
+| `std/crypto/x509.ts:1251` | `x509IsUtf8Name` | crypto-x509-parse +16 `.text` bytes |
+| `std/cli-args.ts:183`, `:191` | `editDistance` | std-cli-args +240 `.text` bytes, with `:1189` |
+| `std/cli-args.ts:1189` | `Cli.longNames` | (same row) |
+| `src/tools/schema/emit.ts:1885` | `SchemaGen` | self-compile +176 `.text` bytes |
+
+Each figure was found by reverting one site at a time on the rewritten tree
+and rebuilding the row's program, so it is the growth that site alone caused.
+The sizes do not add: the three `std/cli-args.ts` loops grew the row by +112,
++160 and +208 bytes alone, and only all three reverted together bring it
+below the base (−16). With all eight kept, the self-compile is 240 bytes
+smaller than the base and every row above is at or below it. These eight
+sites hold the `index-loop` rows of `scripts/old-idioms.txt` that the code
+size keeps.
+
+### Kept because they are not S3's
+
+- **The element read through a lock guard:** `examples/histogram.ts:109`
+  and `examples/histogram-atomic.ts:183`. Nish refuses a for-of over an array
+  read through a guard (NL2467).
+- **Loops that build a new array:** `std/cli-args.ts:1208`, `:1406`,
+  `:1743`, `std/gfx/actions.ts:517` and `std/term.ts:2584`. Their for-of form
+  is a body the `loop-push` rule counts, so the rewrite belongs to S7.
+
+The rule was narrowed for one shape that is not the exact form: an index used
+in a template literal's `${}` is a use of the index, not only a read of
+`xs[i]`. That covered 22 sites (`src/tools/schema/emit.ts` holds 9 of them).
+`node scripts/old-idioms.mjs --self-test` plants
+``for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) }`` and fails when
+the narrowing is reverted.
+
+### Rewritten
+
+| Tree | Sites |
+| --- | ---: |
+| `src/` | 61 |
+| `std/` | 60 |
+| `examples/` | 18 |
+| `bench/` | 43 |
+
+The total is 182 of the 219 sites in S0's baseline. The other 37 are the 8
+kept for size, the 22 the narrowed rule no longer counts, the 2 NL2467 sites
+and the 5 left to S7. `scripts/old-idioms.txt` keeps 15 `index-loop` sites,
+those named above.
+
+### No-regress
+
+`node scripts/no-regress.mjs --base origin/main`, base `67fab24666` against
+this branch. It covers 92 rows; none rises, and it exits 0. The base was
+measured twice: every figure held between the two base runs except
+gfx-raytrace's instruction count, which moved by 7 (its band). CPU:
+Intel(R) Xeon(R) Processor @ 2.10GHz. This table lists only the rows that
+moved; every other row held on all four figures.
+
+| Row | Instructions | `.text` bytes | Peak heap | Total heap |
+| --- | ---: | ---: | ---: | ---: |
+| self-compile | 12,521,523,330 → 12,513,357,194 (−8,166,136) | 7,093,877 → 7,093,637 (−240) | 3,639,626,801 → 3,637,735,937 | 3,788,051,125 → 3,785,305,885 |
+| std-cli-args | 77,817,127 → 77,510,461 (−306,666) | 57,602 → 57,586 (−16) | 0 | 0 |
+| std-term-rate | 178,958,039 → 178,718,638 (−239,401) | 12,660 → 12,596 (−64) | 0 | 0 |
+| pg-carrier | 82,226,383 → 82,196,381 (−30,002) | 635,346 → 635,314 (−32) | 0 | 0 |
+| crypto-jwt-verify | 269,418,400 → 269,416,536 (−1,864) | 0 | 0 | 0 |
+| crypto-x509-parse | 68,510,178 → 68,509,968 (−210) | 0 | 0 | 0 |
+| crypto-tls13 | 75,245,933 → 75,245,777 (−156) | 0 | 0 | 0 |
+| Storage and 11 crypto rows | −120 each | 0 | 0 | 0 |
+| gfx-raytrace | 26,844,415 → 26,844,304 (−111, band 7) | 0 | 0 | 0 |
+
+An earlier full run of the same tree failed on json-fields, +14
+instructions (122,219,344 → 122,219,358). The branch changes no file the
+bench reaches (`bench/json-fields/`, `std/json.ts`, `std/bytes.ts`). The
+base and head compilers emit identical IR for it, and the base side read 358
+in every other run, including `--only json-fields`. That +14 was the base
+measurement, not the change; this run holds it at 0.
