@@ -767,7 +767,7 @@ function checkFile(p: ProtoParser): void -> @checkFile
   callee -99:10 StringSet.add -> @StringSet.add
   callee -98:7 ProtoParser.refuse -> @ProtoParser.refuse
   local -94:14 svc: ProtoService (const)
-  local -93:14 k: i32 (let)
+  local -93:16 method: string (const)
   local -92:13 constant: string (const)
   callee -92:24 methodConstant -> @methodConstant
   callee -91:11 isProtoReserved -> @isProtoReserved
@@ -775,7 +775,7 @@ function checkFile(p: ProtoParser): void -> @checkFile
   callee -84:12 StringSet.add -> @StringSet.add
   callee -83:9 ProtoParser.refuse -> @ProtoParser.refuse
   local -75:14 e: ProtoEnum (const)
-  local -74:14 k: i32 (let)
+  local -74:16 value: string (const)
   callee -73:11 isProtoReserved -> @isProtoReserved
   callee -72:9 ProtoParser.refuse -> @ProtoParser.refuse
   callee -66:12 StringSet.add -> @StringSet.add
@@ -785,7 +785,7 @@ function checkFile(p: ProtoParser): void -> @checkFile
   callee -56:21 new StringSet -> @StringSet.constructor
   callee -55:5 StringSet.add -> @StringSet.add
   callee -54:5 StringSet.add -> @StringSet.add
-  local -53:14 o: i32 (let)
+  local -53:16 oneof: string (const)
   callee -52:12 StringSet.add -> @StringSet.add
   callee -51:9 ProtoParser.refuse -> @ProtoParser.refuse
   local -47:11 numbers: StringSet (const)

@@ -171,6 +171,9 @@ hand-builtin std/math.ts 1
 hand-builtin std/net/http1-client-codec.ts 1
 hand-builtin std/net/http1-codec.ts 1
 hand-builtin std/temporal.ts 1
+index-loop bench/const-table.ts 3
+index-loop bench/scan.ts 1
+index-loop bench/simd-s3a/depth-checked.ts 1
 index-loop examples/histogram-atomic.ts 1
 index-loop examples/histogram.ts 1
 index-loop src/tools/schema/emit.ts 1

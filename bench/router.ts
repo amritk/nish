@@ -443,13 +443,13 @@ export const main = (): i32 => {
   }
   const staticNames = STATIC_TARGETS()
   const staticTargets: u8[][] = []
-  for (let k: i32 = 0; k < toI32(staticNames.length); k++) {
-    const target = httpFieldBytes(staticNames[k])
+  for (const staticName of staticNames) {
+    const target = httpFieldBytes(staticName)
     staticTargets.push(target)
     const a = router.match(method, 0, toI32(method.length), target, 0, toI32(target.length), params)
     const b = linearMatch(table, method, target, check)
     if (a < 0 || a !== b || router.tryParamCount(a) !== 0 || router.lastVisited() !== 0) {
-      panic(`router.ts: ${staticNames[k]} is route ${a} to the router and ${b} to the scan`)
+      panic(`router.ts: ${staticName} is route ${a} to the router and ${b} to the scan`)
     }
   }
 

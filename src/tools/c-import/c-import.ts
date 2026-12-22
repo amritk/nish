@@ -1357,8 +1357,8 @@ class Importer {
     }
     const out = new StringBuilder()
     out.add("/**\n")
-    for (let i = 0; i < lines.length; i++) {
-      out.add(lines[i].length > 0 ? ` * ${this.word(lines[i], AS_COMMENT)}\n` : " *\n")
+    for (const line of lines) {
+      out.add(line.length > 0 ? ` * ${this.word(line, AS_COMMENT)}\n` : " *\n")
     }
     out.add(" */\n")
     return out.toText()

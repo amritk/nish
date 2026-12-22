@@ -1338,7 +1338,7 @@ function main(): i32 -> @nish_main [exported entry]
   local +41:9 staticNames: string[] (const)
   callee +41:23 STATIC_TARGETS -> @STATIC_TARGETS
   local +42:9 staticTargets: u8[][] (const)
-  local +43:12 k: i32 (let)
+  local +43:14 staticName: string (const)
   local +44:11 target: u8[] (const)
   callee +44:20 httpFieldBytes -> @nish.httpFieldBytes
   local +46:11 a: i32 (const)

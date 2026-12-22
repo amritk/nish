@@ -1134,18 +1134,18 @@ const checkFile = (p: ProtoParser): void => {
     }
   }
   for (const svc of file.services) {
-    for (let k = 0; k < svc.methods.length; k++) {
-      const constant = methodConstant(svc.name, svc.methods[k])
+    for (const method of svc.methods) {
+      const constant = methodConstant(svc.name, method)
       if (isProtoReserved(constant)) {
         p.refuse(
-          `method ${svc.methods[k]} of service ${svc.name}, whose constant ${constant} the module would not compile with`,
+          `method ${method} of service ${svc.name}, whose constant ${constant} the module would not compile with`,
           svc.line
         )
         return
       }
       if (!names.add(constant)) {
         p.refuse(
-          `method ${svc.methods[k]} of service ${svc.name}, whose constant ${constant} the module already has`,
+          `method ${method} of service ${svc.name}, whose constant ${constant} the module already has`,
           svc.line
         )
         return
@@ -1153,17 +1153,17 @@ const checkFile = (p: ProtoParser): void => {
     }
   }
   for (const e of file.enums) {
-    for (let k = 0; k < e.values.length; k++) {
-      if (isProtoReserved(`${e.name}_${e.values[k]}`)) {
+    for (const value of e.values) {
+      if (isProtoReserved(`${e.name}_${value}`)) {
         p.refuse(
-          `the enum value ${e.values[k]}, whose constant ${e.name}_${e.values[k]} the module would not compile with`,
+          `the enum value ${value}, whose constant ${e.name}_${value} the module would not compile with`,
           e.line
         )
         return
       }
-      if (!names.add(`${e.name}_${e.values[k]}`)) {
+      if (!names.add(`${e.name}_${value}`)) {
         p.refuse(
-          `the enum value ${e.values[k]}, whose constant ${e.name}_${e.values[k]} the module already has`,
+          `the enum value ${value}, whose constant ${e.name}_${value} the module already has`,
           e.line
         )
         return
@@ -1174,9 +1174,9 @@ const checkFile = (p: ProtoParser): void => {
     const members = new StringSet()
     members.add("encode")
     members.add("decode")
-    for (let o = 0; o < msg.oneofs.length; o++) {
-      if (!members.add(`${msg.oneofs[o]}_case`)) {
-        p.refuse(`a second oneof named ${msg.oneofs[o]} in message ${msg.name}`, msg.line)
+    for (const oneof of msg.oneofs) {
+      if (!members.add(`${oneof}_case`)) {
+        p.refuse(`a second oneof named ${oneof} in message ${msg.name}`, msg.line)
         return
       }
     }

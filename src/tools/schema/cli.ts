@@ -272,8 +272,8 @@ export const schemaCommand = (argv: string[]): i32 => {
     console.error(`schema: ${args.input}: ${gen.failure}`)
     return 1
   }
-  for (let i = 0; i < gen.warnings.length; i++) {
-    console.error(`schema: ${args.input}: warning: ${gen.warnings[i]}`)
+  for (const warning of gen.warnings) {
+    console.error(`schema: ${args.input}: warning: ${warning}`)
   }
   const module = emitSchema(gen, basename(args.input), sha256Hex(text), flagsLine(args.options))
   if (args.check) {

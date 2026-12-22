@@ -378,7 +378,7 @@ function emitProto(file: ProtoFile, source: string, digest: string, command: str
   callee +35:5 StringBuilder.add -> @StringBuilder.add
   local +36:16 s: ProtoService (const)
   local +37:13 prefix: string (const)
-  local +38:16 k: i32 (let)
+  local +38:18 method: string (const)
   callee +39:9 StringBuilder.add -> @StringBuilder.add
   callee +40:9 addMethodConstant -> @addMethodConstant
   callee +41:9 StringBuilder.add -> @StringBuilder.add

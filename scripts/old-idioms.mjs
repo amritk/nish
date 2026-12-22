@@ -349,10 +349,12 @@ const indexLoopSites = (src, source) => {
     const written =
       /\uE000\s*(?:[-+*/%&|^]|<<|>>>?|\*\*)?=(?!=)|(?:\+\+|--)\s*\uE000|\uE000\s*(?:\+\+|--)/.test(rest)
     const index = new RegExp(String.raw`(?<![\w$.])${i}(?![\w$])`)
-    // An index read in a template literal (`${i}`) is a use the blanking hides.
-    const used =
-      index.test(rest) || index.test(interpolations(source.slice(loop.from, loop.from + loop.body.length)))
-    if (rest !== loop.body && !written && !used) {
+    // An index read in a template literal (`${i}`) is a use the blanking hides;
+    // an element read there (`${xs[i]}`) is not, so it is marked like `rest`'s.
+    const inTemplates = interpolations(source.slice(loop.from, loop.from + loop.body.length)).replace(element, "\uE000")
+    const used = index.test(rest) || index.test(inTemplates)
+    const read = rest !== loop.body || inTemplates.includes("\uE000")
+    if (read && !written && !used) {
       found.push({ line: lineOf(src, loop.at) })
     }
   }
@@ -581,10 +583,11 @@ const planted = [
   /* 37 */ "const n7 = p === null ? null : p.xs[0].name // a mid-chain element: `p?.xs[0].name ?? null`",
   /* 38 */ "const n8 = p || x !== null ? x : d // a disjunct: not nullish",
   /* 39 */ "for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) } // the index in a template: kept",
+  /* 40 */ "for (let i = 0; i < xs.length; i++) { f(`${xs[i]}`) } // only the element in a template: counted",
 ].join("\n")
 const plantedWant = {
   nullish: [1, 2, 3, 35, 37],
-  "index-loop": [6],
+  "index-loop": [6, 40],
   "kind-consts": [9, 10],
   "consecutive-loads": [12, 16],
   "stem-prefix": [19],

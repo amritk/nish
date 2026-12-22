@@ -578,10 +578,10 @@ export const emitProto = (file: ProtoFile, source: string, digest: string, comma
     head.add("\n")
     for (const s of file.services) {
       const prefix = file.pkg.length > 0 ? `/${file.pkg}.${s.name}/` : `/${s.name}/`
-      for (let k = 0; k < s.methods.length; k++) {
+      for (const method of s.methods) {
         head.add("export const ")
-        addMethodConstant(head, s.name, s.methods[k])
-        head.add(`: string = "${prefix}${s.methods[k]}"\n`)
+        addMethodConstant(head, s.name, method)
+        head.add(`: string = "${prefix}${method}"\n`)
       }
     }
   }

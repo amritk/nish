@@ -884,9 +884,9 @@ function Importer.docComment(this: Importer, doc: string): string -> @Importer.d
   local +4:11 out: StringBuilder (const)
   callee +4:17 new StringBuilder -> @StringBuilder.constructor
   callee +5:5 StringBuilder.add -> @StringBuilder.add
-  local +6:14 i: i32 (let)
+  local +6:16 line: string (const)
   callee +7:7 StringBuilder.add -> @StringBuilder.add
-  callee +7:43 Importer.word -> @Importer.word
+  callee +7:39 Importer.word -> @Importer.word
   callee +9:5 StringBuilder.add -> @StringBuilder.add
   callee +10:12 StringBuilder.toText -> @StringBuilder.toText
 function Importer.listedVar(this: Importer, node: i32): boolean -> @Importer.listedVar [method]
