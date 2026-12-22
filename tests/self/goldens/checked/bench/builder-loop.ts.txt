@@ -98,10 +98,10 @@ function builder(): Builder -> @nish.builder [exported]
   callee +1:3 openIn -> @nish.openIn
 import builder from "nish:string" -> function @nish.builder
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 10:10 wrappingAdd from "nish:unsafe"
-unsafe call 38:11 wrappingAdd (node 172)
-unsafe call 40:13 wrappingAdd (node 200)
-unsafe call 40:41 wrappingAdd (node 209)
+unsafe import 11:10 wrappingAdd from "nish:unsafe"
+unsafe call 39:11 wrappingAdd (node 172)
+unsafe call 41:13 wrappingAdd (node 200)
+unsafe call 41:41 wrappingAdd (node 209)
 function interfaceBytes(id: i32, fields: i32): i32 -> @interfaceBytes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.Builder.append nish.builder nish_arena_mark nish_arena_release nish_builders_release
