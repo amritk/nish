@@ -142,8 +142,9 @@ export const main = (): i32 => {
 - **A reduce is deterministic.** The array is folded in fixed blocks and the
   blocks are combined in order, so an `f64` sum is the same bits on one core or
   sixty-four. For that to be the fold you meant, `f` must be associative and
-  `identity` its identity: `(a, b) => a - b`, or `+` with an identity of `1`,
-  is refused.
+  `identity` its identity (`0` for `+`, `1` for `*`): `(a, b) => a - b`, or `+` with an identity of `1`,
+  is refused (NL2350). Only an arrow of one operator is checked: a named
+  function is trusted, so check that one yourself.
 
 That is what lets each element parse its own slice of the caller's bytes: a
 `JsonDecoder` keeps the bytes it reads and writes only the state it built for
@@ -272,17 +273,18 @@ argument or writes anything else its caller can see is refused at the call
 (NL2345 for output), because every thread would make that write at once and
 the order would be the scheduler's. An `f` that takes a `Mutex`'s lock, even
 through a call, is refused (NL2474): only a scope's tasks and the thread that
-opened the scope lock.
+opened the scope lock. Starting, signalling or waiting for a process
+(`spawnSync`, `spawn`, `kill`, `waitPid` and the rest) or setting its
+scheduling (`setNice`, `setIdlePriority`, `setCpuAffinity`) writes state
+outside the program, so it is refused too; `availableParallelism` and
+`totalMemory` may be called.
 
 What `f` allocates is freed after each element, so storing an allocation into
 another object (NL2352) and touching `Arena` (NL2351) are refused: either
 could leave a pointer to freed memory.
 
-A reduce whose arrow is plainly not associative, or whose identity is wrong
-(it is `0` for `+` and `1` for `*`), is refused (NL2350), because the blocks
-are combined in a fixed order. Only an arrow of one operator is checked: a
-named function is trusted, so check that one yourself. The rules are
-in the reference, [Data parallelism](../../reference/language/declarations.md#data-parallelism-nishthreads).
+The rules are in the reference,
+[Data parallelism](../../reference/language/declarations.md#data-parallelism-nishthreads).
 
 <!-- nish:err NL2345 -->
 ```ts
@@ -621,9 +623,8 @@ export const main = (): i32 => {
   another call's answer is refused, so allocate inside the `secret(...)`.
 - **A scope never leaves its block.** It is only ever the receiver of
   `spawn`: passing, storing or returning it is refused, and so is a scope
-  bound without `using`. `using` itself takes only a scope, a `Mutex`'s
-  `lock()`, [`arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)
-  or an object of a class that owns a native handle.
+  bound without `using`
+  ([what else `using` takes](../language/memory.md#freeing-a-batch-yourself-using-a--arena)).
 - **Spawning costs no memory.** Every task has run before the function, the
   loop pass or the
   [`using a = arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)

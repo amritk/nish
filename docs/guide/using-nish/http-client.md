@@ -110,8 +110,13 @@ answer was cut off part way, or that was never answered, is not sent again.
 In an `async` function, `await fetch(url, init)` fetches without holding up
 the process: while it looks the name up, connects, runs the TLS handshake of
 an https URL, writes and waits for the answer, the program's other tasks run
-([Async functions](../language/async.md)). Two fetches under
-`awaitAll` are in flight together:
+([Async functions](../language/async.md)).
+
+A program that imports `nish/net/serve` or `nish/net/handler` cannot import
+`nish/net/fetch` as well (`NL3028`): a server uses
+[`nish/net/upstream`](calling-services.md).
+
+Two fetches under `awaitAll` are in flight together:
 
 <!-- nish:ok -->
 ```ts

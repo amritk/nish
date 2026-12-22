@@ -1031,21 +1031,9 @@ reference you kept to it sees the reset, and a class default needs a class
 that takes no constructor arguments. Every other key is still required.
 
 The literal is read by the compiler and is not a field, and it is the only
-`static` a class may have. Each mistake in it is a compile error of its own,
-reported where the class is declared:
-
-| Code | The mistake |
-| --- | --- |
-| NL2492 | `json` is not `static readonly`, has a type annotation, or is on a generic class |
-| NL2493 | the options are not written out as a literal |
-| NL2494 | an option that does not exist |
-| NL2495 | a name that is not one of the class's fields |
-| NL2496 | a `rename` to something that is not a string |
-| NL2497 | two fields with the same key |
-| NL2499 | a `rename` to a key that is not valid UTF-8 |
-| NL2883 | an `optional` field with no initializer, unless its constructor assigns it `[]`, `new Map()` or `new C()` once, unconditionally, and nothing more |
-| NL2884 | an `optional` class field whose class takes constructor arguments, or whose constructor does more than assign defaults |
-| NL2885 | an `unknown` that is not `"ignore"` or `"error"`, or one given beside `rest` |
+`static` a class may have. Each mistake in it is a compile error of its own
+(`NL2492` to `NL2900`), reported where the class is declared. The reference
+lists them: [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
 
 A `JsonNumber` field keeps a number exactly as it was written, so a number
 wider than a `u64` or with more digits than an `f64` comes back byte for byte.
@@ -3792,7 +3780,9 @@ export const main = (): i32 => {
 };
 ```
 
-Inside the function `expose` calls, never branch on the key or index a table
+The function `expose` calls may reach no I/O, clock, entropy or C, and no
+`panic` or exit whose message or status is computed (NL2448), so what it
+returns is all that leaves. Inside it, never branch on the key or index a table
 with it. `ctEq(a, b)` is all ones when two `u32`s or two `u64`s are equal and
 zero otherwise, `ctSelect(mask, a, b)` picks `a` or `b` by that mask, and
 neither ever becomes a branch: see
