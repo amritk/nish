@@ -29,9 +29,9 @@ export function main(): number {
 
 **Allow panics** is ticked to begin with, so a program may hold code that can
 panic, as `nish run --allow-panics` lets it; a panic ends the run with exit
-status 134. Untick it to build strict, where the compiler refuses such code and
-says which guard it wants. See
-[Panic sites](../../reference/language/semantics-decisions.md#panic-sites).
+status 1, and a stack overflow with 134. Untick it to build strict, where the
+compiler refuses such code and says which guard it wants. See [Panic
+sites](../../reference/language/semantics-decisions.md#panic-sites).
 
 ## What it refuses
 
@@ -66,8 +66,10 @@ export function main(): number {
 
 A few things fail later than that:
 
-- Starting a process (`spawnSync` and the calls beside it) compiles, and
-  answers -1 when the program runs.
+- `spawnSync` and `spawnSyncTo` compile, and answer -1 when the program runs.
+  The other process calls, such as `spawn`, are refused.
+- `unlinkSync`, `renameSync`, `readdirSync` and `realpathSync` compile, and give
+  back an error.
 - A C function you declare with `declare function`, and `std/sqlite`, have no
   library in the page to link against.
 - Threads work, but the tasks of a scope run one after another.
@@ -89,8 +91,11 @@ A native build on Linux prints:
 0.5984721441039565
 ```
 
-To check a result against the playground, build with `nish --profile wasi`. To
-make your own native and wasm builds agree with each other, compile with
+To check a result against the playground, build with `nish --profile wasi`. A
+maths call on a value the compiler can work out ahead of time, such as
+`Math.sin(2.5)`, can still differ: your machine's compiler computes it with your
+machine's library. To make your own native and wasm builds agree with each
+other, compile with
 [`--deterministic`](../../reference/language/builtins.md#--deterministic); the
 playground does not pass that flag. See
 [`Math`](../../reference/language/builtins.md#math).
@@ -101,4 +106,5 @@ playground does not pass that flag. See
 the link. Where the browser will not copy it, take it from the address bar.
 Opening a shared link loads the program and does not run it: read it, then
 press **Run**. The part after `#` stays in the browser, so the program is not
-sent to the site. A link holds up to 128 KiB of compressed program.
+sent to the site. A very large program gets no link: the compressed part is
+limited to 128 KiB of text, and the source to 256 KiB.

@@ -114,24 +114,28 @@ bundling.
 | --- | --- | --- |
 | clang and wasm-ld (LLVM 22), and the resource headers beside them | [`@yowasp/clang`](https://github.com/YoWASP/clang) 22.0.0-git20695-13, its `gen/` directory | Apache-2.0 WITH LLVM-exception ([LLVM](https://github.com/llvm/llvm-project)) |
 | The JavaScript that loads them | the YoWASP wrapper in the same package | Apache-2.0, as its package README states ("the same as the (base) LLVM license"); its `package.json` says ISC |
-| libc++, libc++abi and compiler-rt, in `llvm-resources.tar` | [LLVM](https://github.com/llvm/llvm-project), in the same package | Apache-2.0 WITH LLVM-exception |
+| The libc++, libc++abi and compiler-rt archives and the libc++ headers and module sources, in `llvm-resources.tar` | [LLVM](https://github.com/llvm/llvm-project), in the same package | Apache-2.0 WITH LLVM-exception |
 | compiler-rt's wasm32 builtins, copied from the WASI sysroot | [LLVM](https://github.com/llvm/llvm-project) | Apache-2.0 WITH LLVM-exception |
-| `crt1-command.o` and `libc.a`, copied from the WASI sysroot, and the copy in `llvm-resources.tar` | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; its parts keep their own: dlmalloc (CC0), emmalloc (MIT), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) |
+| `crt1-command.o` and `libc.a`, copied from the WASI sysroot, and the headers and libraries in `llvm-resources.tar` | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; its parts keep their own: dlmalloc (CC0), emmalloc (MIT), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) |
 | the musl code in wasi-libc | [musl](https://musl.libc.org/), Copyright © 2005-2020 Rich Felker, et al. | MIT |
+| `@yowasp/runtime`, bundled into the YoWASP JavaScript | [YoWASP/runtime-js](https://github.com/YoWASP/runtime-js), Catherine (whitequark) | ISC |
+| `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT |
 | The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT |
 | The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT |
 
-The bundler strips licence comments, so the notices of the MIT code in the
-page's bundle are kept here:
+The bundlers strip licence comments, so the notices of the MIT code in the
+page's bundle, and of `nanotar` in YoWASP's, are recorded here:
 
 - CodeMirror: Copyright (C) 2018-2021 by Marijn Haverbeke and others.
 - Lezer: Copyright (C) 2018 by Marijn Haverbeke and others.
 - `@marijn/find-cluster-break`, `crelt`, `style-mod` and `w3c-keyname`:
   Copyright (C) Marijn Haverbeke (2024, 2020, 2018 and 2016).
-- xterm.js: Copyright (c) 2017-2019, The xterm.js authors; Copyright (c)
+- xterm.js: Copyright (c) 2014-2024, The xterm.js authors; Copyright (c)
   2014-2016, SourceLair Private Company; Copyright (c) 2012-2013, Christopher
-  Jeffrey.
+  Jeffrey; Copyright (c) Microsoft Corporation; Copyright (c) 2011 Fabrice
+  Bellard.
 - `@xterm/addon-fit`: Copyright (c) 2019, The xterm.js authors.
+- `nanotar`: Copyright (c) Pooya Parsa.
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
@@ -150,6 +154,22 @@ page's bundle are kept here:
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+`@yowasp/runtime`, under the ISC licence:
+
+> Copyright (C) Catherine <whitequark@whitequark.org>
+>
+> Permission to use, copy, modify, and/or distribute this software for any
+> purpose with or without fee is hereby granted, provided that the above
+> copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+> WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+> ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Notices
 
