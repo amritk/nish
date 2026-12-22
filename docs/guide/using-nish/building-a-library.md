@@ -128,11 +128,11 @@ error:
 
 Set the hook before `nish_init`, as above, and it reports a mismatch too.
 
-After the hook, `panic`, `expect` and a value outside its range type end the
-process with `exit(1)`, so the host's `atexit` handlers and C++ static
-destructors still run. They must not call the library. Any other failed check,
-such as an index out of range, ends it with `_exit(1)`, which skips them, so put
-what must always happen in the hook.
+After the hook, a failed index, slice or integer operation, running out of
+memory and a refused `nish_init` end the process with `_exit(1)`, which skips
+the host's `atexit` handlers and C++ static destructors. Every other panic,
+`panic` and `expect` among them, ends it with `exit(1)`, so they still run, and
+they must not call the library. Put what must always happen in the hook.
 
 To find what can panic, leave `--allow-panics` off: the compiler then refuses
 each site it cannot prove safe

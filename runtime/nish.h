@@ -332,11 +332,11 @@ void nish_init(int32_t threads, int32_t abi);
    final newline, not NUL-terminated and valid only during the call. An
    `expect` that prints an error chain passes its first 1024 bytes. The process
    still ends when the hook returns, so a host logs or flushes here: it must
-   not call back into Nish code, `longjmp` out or throw. `panic`, `expect`
-   and a value outside its range type end in `exit`, which runs the host's
-   `atexit` handlers, and any other failed check in `_exit`, which does not;
-   such a handler must not call back either. Null removes the hook. Native
-   only. */
+   not call back into Nish code, `longjmp` out or throw. A failed index, slice
+   or integer operation, no memory and a refused `nish_init` then end in
+   `_exit`; every other panic, `panic` and `expect` among them, ends in
+   `exit`, which runs the host's `atexit` handlers, and those must not call
+   back either. Null removes the hook. Native only. */
 void nish_set_panic_hook(void (*hook)(const char *msg, size_t len));
 /* The threaded wasm runtime's heap and lock (runtime-wasm.c, WP89 §21): a
    freestanding module has no libc, so runtime-cross.c and runtime-parallel.c

@@ -1283,8 +1283,17 @@ llvm_tool() {                          # <name>: LLVM's, beside $CC or on PATH, 
   command -v "$1" || { echo "error: --lib needs llvm-$1 or $1" >&2; return 1; }
 }
 build_library() {
-  local i n=0 darwin=0 objects=() joined=() flags=() name threaded
+  local i n=0 darwin=0 objects=() joined=() flags=() linker=() defines=() name threaded nm ar objcopy
   case "$(uname -s)" in Darwin) darwin=1 ;; esac
+  nm=$(llvm_tool nm)
+  if [ "$lib" = static ]; then ar=$(llvm_tool ar); fi
+  if [ "$darwin" = 0 ]; then objcopy=$(llvm_tool objcopy); fi
+  for i in "${common[@]}"; do
+    case "$i" in
+      --target=*|--sysroot=*) flags+=("$i") ;;
+      -fuse-ld=*) linker+=("$i") ;;
+    esac
+  done
   # Joining objects does not compare a thread-local `nish_arena` with a plain
   # one, which the ordinary link refuses, so a half-threaded build stops here.
   for i in ${lls[@]+"${lls[@]}"}; do
@@ -1317,22 +1326,15 @@ build_library() {
   fi
   # The preprocessor drops nish.h's comments, which name functions a host
   # cannot call.
-  flags=(-E -P)
-  if [ "$threads" = 1 ]; then flags+=(-DNISH_THREADS=1); fi
-  for i in "${common[@]}"; do
-    case "$i" in --target=*|--sysroot=*) flags+=("$i") ;; esac
-  done
-  "$CC" "${flags[@]}" "$lib_runtime/nish.h" > "$work/nish.i" || exit 1
+  if [ "$threads" = 1 ]; then defines=(-DNISH_THREADS=1); fi
+  "$CC" -E -P ${defines[@]+"${defines[@]}"} ${flags[@]+"${flags[@]}"} "$lib_runtime/nish.h" > "$work/nish.i" || exit 1
   grep -oE 'nish_[A-Za-z0-9_]+' "$work/nish.i" > "$work/entries"
 
-  flags=()
-  for i in "${common[@]}"; do
-    case "$i" in -fuse-ld=*|--target=*|--sysroot=*) flags+=("$i") ;; esac
-  done
+  flags+=(${linker[@]+"${linker[@]}"})
   "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "${objects[@]}" -o "$work/all.o" || exit 1
   # Mach-O spells a C name with a leading underscore, and ld64 fails on a
   # listed name nothing defines, so the list is cut to what is defined.
-  "$lib_nm" -g --defined-only "$work/all.o" | sed -nE 's/^[0-9a-fA-F]* *[A-Za-z] //p' > "$work/defined"
+  "$nm" -g --defined-only "$work/all.o" | sed -nE 's/^[0-9a-fA-F]* *[A-Za-z] //p' > "$work/defined"
   if [ "$darwin" = 1 ]; then sed 's/^_//' "$work/defined" > "$work/plain"; mv "$work/plain" "$work/defined"; fi
   name=$(grep -vxFf "$work/defined" "$work/exports" | head -n 1 || true)
   [ -z "$name" ] || { echo "error: --lib-exports names '$name', which no input defines" >&2; exit 1; }
@@ -1341,12 +1343,12 @@ build_library() {
     sed 's/^/_/' "$work/keep" > "$work/plain"; mv "$work/plain" "$work/keep"
     "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "-Wl,-exported_symbols_list,$work/keep" "$work/all.o" -o "$work/library.o" || exit 1
   else
-    "$lib_objcopy" "--keep-global-symbols=$work/keep" "$work/all.o" "$work/library.o" || exit 1
+    "$objcopy" "--keep-global-symbols=$work/keep" "$work/all.o" "$work/library.o" || exit 1
   fi
 
   if [ "$lib" = static ]; then
     # `ar` adds to an archive that exists, so it writes a new one.
-    "$lib_ar" rcs "$work/library.a" "$work/library.o" || exit 1
+    "$ar" rcs "$work/library.a" "$work/library.o" || exit 1
     mv -f -- "$work/library.a" "$out"
     return
   fi
@@ -1366,11 +1368,7 @@ build_library() {
     ${link_libs[@]+"${link_libs[@]}"} "${syslibs[@]}" -o "$out"
 }
 case "$profile${lib:+ library}" in
-  *" library")
-    lib_nm=$(llvm_tool nm)
-    lib_ar=$(llvm_tool ar)
-    if [ "$(uname -s)" != Darwin ]; then lib_objcopy=$(llvm_tool objcopy); fi
-    build_library ;;
+  *" library") build_library ;;
   debug)
     "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
   speed|size)

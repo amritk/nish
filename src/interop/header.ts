@@ -295,7 +295,7 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
  */
 export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] =>
   fns
-    .filter((fn) => fn.sig.name !== "main" && cPrototype(compilation.table, fn).length > 0)
+    .filter((fn) => cPrototype(compilation.table, fn).length > 0)
     .map((fn) => fn.sig.name)
 
 export const generateHeader = (
@@ -331,19 +331,19 @@ export const generateHeader = (
   lines.push(" * a C array of that struct; every other element type is one pointer per")
   // WP48: a compact program's links count from a range the runtime reserves.
   // Every other header keeps its banner byte for byte.
-  if (compilation.opts.compactLinks && compilation.opts.lib.length > 0) {
+  if (compilation.opts.compactLinks) {
     lines.push(" * slot. The comment above each prototype says which.")
     lines.push(" *")
-    lines.push(" * This program has compact classes (WP48). A class that holds a link is")
-    lines.push(" * opaque: C holds it and passes it back to an exported function. */")
-  } else if (compilation.opts.compactLinks) {
-    lines.push(" * slot. The comment above each prototype says which.")
-    lines.push(" *")
-    lines.push(" * This program has compact classes (WP48): compile every runtime unit with")
-    lines.push(" * -DNISH_ARENA_RANGE=1, or build the runtime with scripts/build.sh")
-    lines.push(" * --arena-range. That runtime reserves the range their 32-bit links count")
-    lines.push(" * from. A class that holds a link is opaque: C holds it and passes it back")
-    lines.push(" * to an exported function. */")
+    if (compilation.opts.lib.length > 0) {
+      lines.push(" * This program has compact classes (WP48). A class that holds a link is")
+      lines.push(" * opaque: C holds it and passes it back to an exported function. */")
+    } else {
+      lines.push(" * This program has compact classes (WP48): compile every runtime unit with")
+      lines.push(" * -DNISH_ARENA_RANGE=1, or build the runtime with scripts/build.sh")
+      lines.push(" * --arena-range. That runtime reserves the range their 32-bit links count")
+      lines.push(" * from. A class that holds a link is opaque: C holds it and passes it back")
+      lines.push(" * to an exported function. */")
+    }
   } else {
     lines.push(" * slot. The comment above each prototype says which. */")
   }

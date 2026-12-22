@@ -1795,7 +1795,7 @@ const commandMain = (): number => {
   // and needs no entry, as it never has.
   if (
     !emitChecked &&
-    ((link.length > 0 && opts.lib.length === 0) || runMode || opts.emitTs.length > 0) &&
+    (opts.link.length > 0 || opts.emitTs.length > 0) &&
     compilation.entry().checker.program.entryMain === null
   ) {
     let asker = "--link"
