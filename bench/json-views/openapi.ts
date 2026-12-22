@@ -198,6 +198,9 @@ class Api {
 
 // The largest storage there is; Cloudflare's document is 16.5 MB minified.
 export const INBOX = new Array<u8>(16777216)
+/** How the last decode went: its code, `stopped`, the repair count, `reason`,
+ * `errorAt`, then place, code, keyword and action of the first 16 repairs. */
+export const LOG = new Array<i32>(72)
 
 const HEADER_SIZE: i32 = 16
 const API_SIZE: i32 = 56
@@ -232,7 +235,19 @@ const decodeDoc = (n: i32): Api | null => {
   // Cloudflare's paths, schemas, properties and responses take some 100,000 keys.
   d.maxMapKeys = 1073741824
   const doc = new Api()
-  if (jsonDecode(d, doc) !== 0) {
+  const rc = jsonDecode(d, doc)
+  LOG[0] = rc
+  LOG[1] = d.stopped
+  LOG[2] = d.repairCount
+  LOG[3] = d.reason
+  LOG[4] = d.errorAt
+  for (let i: i32 = 0; i < 16 && i < d.repairCount; i++) {
+    LOG[5 + i * 4] = d.repairAt(i)
+    LOG[6 + i * 4] = d.repairCode(i)
+    LOG[7 + i * 4] = d.repairKeyword(i)
+    LOG[8 + i * 4] = d.repairAction(i)
+  }
+  if (rc !== 0) {
     return null
   }
   return doc
@@ -253,7 +268,7 @@ export const decodeToJson = (n: i32): string => {
   if (doc === null) {
     return ""
   }
-  const out = new Array<u8>(n * 2 + 1024)
+  const out = new Array<u8>(n * 2 + 1048576)
   const w = new JsonWriter(out, 0)
   jsonEncode(w, doc)
   if (w.failed !== 0) {
