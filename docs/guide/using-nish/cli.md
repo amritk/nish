@@ -528,8 +528,8 @@ so keep that program native. An `async` function that only awaits other
 
 The `nish:unsafe` functions are imports from `nish/runtime` too:
 `uncheckedGet`, `uncheckedSet` and the `wrapping*` arithmetic run under Node,
-and `readCString` and `readStruct`, which read C memory, have no export, so
-a program that calls either does not run under Node.
+and `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, which copy C
+memory, have no export, so a program that calls one does not run under Node.
 
 The `nish:term` functions are written as imports from `nish/runtime` too, and
 they resolve. Under Node, `isTerminal` and `terminalSize` answer, and

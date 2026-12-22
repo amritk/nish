@@ -14043,16 +14043,16 @@ function sha256BigSigma0(x: u32): u32 -> @nish.sha256BigSigma0
   calls: nish.sha256Rotr
   stackSites=0 stackLocals=0
   callee +0:42 sha256Rotr -> @nish.sha256Rotr
-  callee +0:61 sha256Rotr -> @nish.sha256Rotr
-  callee +0:81 sha256Rotr -> @nish.sha256Rotr
+  callee +0:53 sha256Rotr -> @nish.sha256Rotr
+  callee +0:64 sha256Rotr -> @nish.sha256Rotr
 function sha256BigSigma1(x: u32): u32 -> @nish.sha256BigSigma1
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
   calls: nish.sha256Rotr
   stackSites=0 stackLocals=0
   callee +0:42 sha256Rotr -> @nish.sha256Rotr
-  callee +0:61 sha256Rotr -> @nish.sha256Rotr
-  callee +0:81 sha256Rotr -> @nish.sha256Rotr
+  callee +0:53 sha256Rotr -> @nish.sha256Rotr
+  callee +0:64 sha256Rotr -> @nish.sha256Rotr
 function sha256SmallSigma0(x: u32): u32 -> @nish.sha256SmallSigma0
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
@@ -19119,66 +19119,54 @@ function p256WipeSignScratch(sc: P256SignScratch): void -> @nish.p256WipeSignScr
   callee +4:3 p256WipePoint -> @nish.p256WipePoint
   callee +5:3 p256WipeScratch -> @nish.p256WipeScratch
 function p256SignSha256Into(sc: P256SignScratch, priv: Secret<u8[]>, msg: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.p256SignSha256Into [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.signSha256Body
-  escaping: at len off
-  calls: nish.ditEnter nish.ditLeave nish.signSha256Body
-  pointer sc: size=144 writesThrough=true captured=false passedTo=nish.signSha256Body#0
-  pointer priv: size=8 writesThrough=false captured=false passedTo=nish.signSha256Body#1
-  pointer msg: size=0 writesThrough=true captured=false passedTo=nish.signSha256Body#2
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.signSha256Body#5
-  stackSites=0 stackLocals=0
-  local +0:9 entered: boolean (const)
-  callee +0:28 ditEnter -> @nish.ditEnter
-  local +1:9 written: boolean (const)
-  callee +1:28 signSha256Body -> @nish.signSha256Body
-  callee +2:3 ditLeave -> @nish.ditLeave
-function signSha256Body(sc: P256SignScratch, priv: Secret<u8[]>, msg: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.signSha256Body
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
-  calls: nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed nish.p256AffineX nish.p256BaseMultWith nish.p256BaseTable nish.p256DigestInto nish.p256DigestScalar nish.p256FiatNonzero nish.p256FiatScalarMul nish.p256FillBytes nish.p256LimbsFromBytes nish.p256LimbsToBytes nish.p256NonceSeparated nish.p256ReduceOnce nish.p256ScalarInRange nish.p256ScalarInverse nish.p256ShaInto nish.p256SignMac nish.p256SignNonceKey nish.p256SignScratchSized nish.p256WindowFits nish.p256WipeSignScratch nish_arena_release
+  calls: nish.ditEnter nish.ditLeave nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed nish.p256AffineX nish.p256BaseMultWith nish.p256BaseTable nish.p256DigestInto nish.p256DigestScalar nish.p256FiatNonzero nish.p256FiatScalarMul nish.p256FillBytes nish.p256LimbsFromBytes nish.p256LimbsToBytes nish.p256NonceSeparated nish.p256ReduceOnce nish.p256ScalarInRange nish.p256ScalarInverse nish.p256ShaInto nish.p256SignMac nish.p256SignNonceKey nish.p256SignScratchSized nish.p256WindowFits nish.p256WipeSignScratch nish_arena_release
   pointer sc: size=144 writesThrough=true captured=false passedTo=nish.p256SignScratchSized#0 nish.p256SignNonceKey#0 nish.p256SignMac#0 nish.p256SignNonceKey#0 nish.p256SignMac#0 nish.p256SignMac#0 nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed#1 nish.p256NonceSeparated#0 nish.p256SignMac#0 nish.p256SignMac#0 nish.p256WipeSignScratch#0
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange#0 nish.p256SignNonceKey#1 nish.p256SignNonceKey#1 nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed#0
   pointer msg: size=0 writesThrough=true captured=false passedTo=nish.p256ShaInto#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.p256LimbsToBytes#0 nish.p256LimbsToBytes#0
   stackSites=0 stackLocals=0
-  callee -6:8 p256WindowFits -> @nish.p256WindowFits
+  callee -7:8 p256WindowFits -> @nish.p256WindowFits
+  local -4:9 entered: boolean (const)
+  callee -4:28 ditEnter -> @nish.ditEnter
   callee +0:16 p256BaseTable -> @nish.p256BaseTable
   local +2:9 _scope: i64 (const)
-  callee +3:8 expose<u8[], boolean, p256ScalarInRange> -> @nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange
-  local +12:7 ok: boolean (let)
-  callee +13:5 p256SignScratchSized -> @nish.p256SignScratchSized
-  callee +14:5 p256ShaInto -> @nish.p256ShaInto
-  callee +15:5 p256DigestInto -> @nish.p256DigestInto
-  callee +16:5 p256DigestScalar -> @nish.p256DigestScalar
-  callee +17:5 p256LimbsToBytes -> @nish.p256LimbsToBytes
-  callee +19:5 p256FillBytes -> @nish.p256FillBytes
-  callee +20:5 p256FillBytes -> @nish.p256FillBytes
-  callee +24:5 p256SignNonceKey -> @nish.p256SignNonceKey
-  callee +25:5 p256SignMac -> @nish.p256SignMac
-  callee +26:5 p256SignNonceKey -> @nish.p256SignNonceKey
-  callee +27:5 p256SignMac -> @nish.p256SignMac
-  local +28:7 signed: boolean (let)
-  local +29:7 rounds: i32 (let)
-  callee +31:10 p256SignMac -> @nish.p256SignMac
-  callee +32:15 p256ScalarInRange -> @nish.p256ScalarInRange
-  callee +33:12 p256BaseMultWith -> @nish.p256BaseMultWith
-  callee +35:9 p256AffineX -> @nish.p256AffineX
-  callee +36:9 p256ReduceOnce -> @nish.p256ReduceOnce
-  callee +37:14 p256LimbsFromBytes -> @nish.p256LimbsFromBytes
-  callee +40:9 p256FiatScalarMul -> @nish.p256FiatScalarMul
-  callee +41:9 p256ScalarInverse -> @nish.p256ScalarInverse
-  local +42:15 s: u32[] | null (const)
-  callee +42:33 exposeWith<u8[], P256SignScratch, u32[] | null, p256SignSExposed> -> @nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed
-  callee +45:20 p256FiatNonzero -> @nish.p256FiatNonzero
-  callee +45:51 p256FiatNonzero -> @nish.p256FiatNonzero
-  callee +47:16 p256LimbsToBytes -> @nish.p256LimbsToBytes
-  callee +47:51 p256LimbsToBytes -> @nish.p256LimbsToBytes
-  callee +65:9 p256NonceSeparated -> @nish.p256NonceSeparated
-  callee +66:9 p256SignMac -> @nish.p256SignMac
-  callee +67:9 p256SignMac -> @nish.p256SignMac
-  callee +70:3 p256WipeSignScratch -> @nish.p256WipeSignScratch
+  local +3:7 ok: boolean (let)
+  callee +5:8 expose<u8[], boolean, p256ScalarInRange> -> @nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange
+  callee +16:5 p256SignScratchSized -> @nish.p256SignScratchSized
+  callee +17:5 p256ShaInto -> @nish.p256ShaInto
+  callee +18:5 p256DigestInto -> @nish.p256DigestInto
+  callee +19:5 p256DigestScalar -> @nish.p256DigestScalar
+  callee +20:5 p256LimbsToBytes -> @nish.p256LimbsToBytes
+  callee +22:5 p256FillBytes -> @nish.p256FillBytes
+  callee +23:5 p256FillBytes -> @nish.p256FillBytes
+  callee +27:5 p256SignNonceKey -> @nish.p256SignNonceKey
+  callee +28:5 p256SignMac -> @nish.p256SignMac
+  callee +29:5 p256SignNonceKey -> @nish.p256SignNonceKey
+  callee +30:5 p256SignMac -> @nish.p256SignMac
+  local +31:7 signed: boolean (let)
+  local +32:7 rounds: i32 (let)
+  callee +34:10 p256SignMac -> @nish.p256SignMac
+  callee +35:15 p256ScalarInRange -> @nish.p256ScalarInRange
+  callee +36:12 p256BaseMultWith -> @nish.p256BaseMultWith
+  callee +38:9 p256AffineX -> @nish.p256AffineX
+  callee +39:9 p256ReduceOnce -> @nish.p256ReduceOnce
+  callee +40:14 p256LimbsFromBytes -> @nish.p256LimbsFromBytes
+  callee +43:9 p256FiatScalarMul -> @nish.p256FiatScalarMul
+  callee +44:9 p256ScalarInverse -> @nish.p256ScalarInverse
+  local +45:15 s: u32[] | null (const)
+  callee +45:33 exposeWith<u8[], P256SignScratch, u32[] | null, p256SignSExposed> -> @nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed
+  callee +48:20 p256FiatNonzero -> @nish.p256FiatNonzero
+  callee +48:51 p256FiatNonzero -> @nish.p256FiatNonzero
+  callee +50:16 p256LimbsToBytes -> @nish.p256LimbsToBytes
+  callee +50:51 p256LimbsToBytes -> @nish.p256LimbsToBytes
+  callee +68:9 p256NonceSeparated -> @nish.p256NonceSeparated
+  callee +69:9 p256SignMac -> @nish.p256SignMac
+  callee +70:9 p256SignMac -> @nish.p256SignMac
+  callee +73:3 p256WipeSignScratch -> @nish.p256WipeSignScratch
+  callee +74:3 ditLeave -> @nish.ditLeave
 module std/crypto/rsa-sign.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
 import expose from "nish:secret" -> generic function expose

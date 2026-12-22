@@ -134,13 +134,14 @@ seconds, whatever runner its rows would otherwise take.
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
 
 **Deferred lanes.** Six of those lanes run code no other job runs:
-`simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths,
+`simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
+and of `std/crypto` under Valgrind on aarch64 (`tests/ct-memcheck.js`),
 `sha256_macos` of runtime-sha256.c's Apple detection, `gfx_macos` of the
 Cocoa and Metal link, `gfx_windows` of the mingw-w64 link and DX12,
 `ref32_macos` of the based ref32 decode in a debugger, and `postgres` of a live server, which a recorded
 exchange can disagree with. Each is `pullRequests: false` in
 `scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
-their lowerings, the gfx runtime, the postgres client and its tests, the
+their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
 debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
 It also defers the other platforms' rows of `bootstrap` and

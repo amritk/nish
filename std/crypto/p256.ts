@@ -5145,33 +5145,20 @@ export const p256SignSha256Into = (
   out: u8[],
   at: i32
 ): boolean => {
-  const entered: boolean = ditEnter()
-  const written: boolean = signSha256Body(sc, priv, msg, off, len, out, at)
-  ditLeave(entered)
-  return written
-}
-
-/** `p256SignSha256Into`, for it to run with data-independent timing on. */
-const signSha256Body = (
-  sc: P256SignScratch,
-  priv: Secret<u8[]>,
-  msg: u8[],
-  off: i32,
-  len: i32,
-  out: u8[],
-  at: i32
-): boolean => {
   if (!p256WindowFits(toI32(out.length), at, P256_SIGNATURE_SIZE)) {
     return false
   }
+  const entered: boolean = ditEnter()
   // Whether the table is built yet is public: it is the first signature or not. It
   // is built before the arena opens, so it outlives this call.
   if (toI32(sc.table.length) === 0) {
     sc.table = p256BaseTable()
   }
   using _scope = arena()
+  let ok: boolean = true
+  // Not a return: every path from here has to reach the `ditLeave` below.
   if (!expose(priv, p256ScalarInRange)) {
-    return false
+    ok = false
   }
   // Each hashing step answers `false` only for a scratch whose arrays an
   // importer resized; the signer then stops rather than derive a nonce from
@@ -5179,7 +5166,8 @@ const signSha256Body = (
   // A resized `h1` or `z`, or a limb array the loop computes in, fails a step
   // here, and the signer answers false through the one wipe below, as every
   // later step's refusal does.
-  let ok: boolean =
+  ok =
+    ok &&
     p256SignScratchSized(sc) &&
     p256ShaInto(msg, off, len, sc.kt, sc.hash, sc.schedule, sc.tail) &&
     p256DigestInto(sc.h1, sc.hash) &&
@@ -5238,5 +5226,6 @@ const signSha256Body = (
     }
   }
   p256WipeSignScratch(sc)
+  ditLeave(entered)
   return signed
 }

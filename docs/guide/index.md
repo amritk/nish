@@ -166,6 +166,8 @@ programs compiled to WebAssembly in the browser, on WebGPU.
   [threads](using-nish/threads.md),
   [shared memory between processes](using-nish/shared-memory.md),
   [SQLite](using-nish/sqlite.md),
+  [stored credentials](using-nish/credentials.md),
+  [signals](using-nish/signals.md),
   [drawing with the GPU](using-nish/gpu.md),
   [terminal programs](using-nish/terminal.md),
   [the sandbox](using-nish/sandbox.md),

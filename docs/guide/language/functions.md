@@ -287,12 +287,16 @@ export const main = (): i32 => {
   `let`, which could change before the arrow runs; bind it to a `const`
   first (`nish --fix` does). It may not read `this` (bind `const self = this`),
   or the function's own function parameters. An arrow inside another arrow
-  reads only its own parameters, and an arrow given to a method or a
-  constructor, or to `expose`, captures nothing. The exception is the
-  callback of an array method, `xs.sort(cmp)`, `xs.map(f)`, `xs.filter(f)`,
-  `xs.some(f)`, `xs.every(f)` or `xs.findIndex(f)`, which captures as an
+  reads only its own parameters, and an arrow given to `expose` captures
+  nothing. The callback of an array method, `xs.sort(cmp)`, `xs.map(f)`,
+  `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)` or
+  `xs.forEach(f)`, and of `forEach` on a `Map` or a `Set`, captures as an
   arrow argument does ([Sorting](arrays-and-strings.md#sorting),
-  [`map`, `filter` and `slice`](arrays-and-strings.md#map-filter-and-slice)):
+  [`map`, `filter` and `slice`](arrays-and-strings.md#map-filter-and-slice)).
+  An arrow given to a method or a constructor of a class may capture too, as
+  [an arrow that is kept](#an-arrow-that-captures): the parameter's type there
+  is an alias, because `f: (x: i32) => i32` written out is `NL2338`.
+  Reading a `let` is refused:
 
 <!-- nish:err NL2585 -->
 ```ts

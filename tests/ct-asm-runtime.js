@@ -431,8 +431,7 @@ const MODULE_UNITS = [
       // Drivers that handle a secret: discipline, as the record says.
       ["p256SignScalar", "its retry loop allocates again at a site still live; each step it calls is read"],
       ["p256SignExposed$", "the range check, p256DigestScalar and p256SignScalar in turn"],
-      ["p256SignSha256Into", "the DIT pair around signSha256Body"],
-      ["signSha256Body", "a retry loop over the caller's scratch; each step it calls is read"],
+      ["p256SignSha256Into", "a retry loop over the caller's scratch; each step it calls is read"],
       ["p256SignMac", "one call of p256HmacInto, which is read; its two pointers are copied as one vector"],
       ["p256SignNonceKey", "takes one of two arrays by a pointer the model cannot place; its steps are read"],
       [

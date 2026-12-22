@@ -26,7 +26,8 @@ test now pins each property.
 - Read, not changed (outside this stage): the `ct_asm` block of
   `tests/run.js` (lines 3346–3530 at the base), `.github/workflows/ci.yml` and
   `.github/workflows/ct-timing.yml`, and every other `tests/cases/ct_asm_*`
-  fixture, each owned by its module's stage.
+  fixture, each owned by its module's stage. (`ct-timing.yml` has since been
+  changed for CT-24, which added its `p256_runs` input.)
 
 ## Threat model
 
@@ -95,7 +96,8 @@ a pass nobody earned, so the model is held to err towards refusing.
 | CT-18 | Low | `tests/ct-asm.js:790`, `:870` (at `ea34c4e`) | Found in review of WP38 S5. The SSE4.2 string compares (`pcmpistri`, `pcmpestri`, `pcmpistrm`, `pcmpestrm` and their `v` forms) write CF, ZF, SF and OF from their operands, and a register they do not name: an index into `%ecx` (the `i` forms) or a mask into `%xmm0` (the `m` forms). `preciseFlags`' list of instructions that leave the flags alone took them in with every other `p…` instruction, so a `jc` or `setc` after one on a secret read as public; and in either mode the implicit `%ecx` or `%xmm0` kept the taint it had before. The kernels compile to none of them. | Fixed: they are left out of the keep list, and the step writes `%ecx` or `%xmm0` and the flags with their operands' taint (with `%eax` and `%edx` for the `e` forms); six `AUDIT_CORNERS` rows that each fail before the fix -- the flags under `preciseFlags`, the `%ecx` and `%xmm0` writes, an `e` form whose only secret is the length in `%eax`, and a secret block read from memory -- each also shown to fail with its own arm of the step deleted where another row does not cover it, and a seventh, a compare on public operands, that must pass. |
 | CT-19 | Low | `tests/ct-timing.js:431` (at `c8a00d6`: `const differs = r.max > THRESHOLD`, one seed); `tests/cases/ct_asm_mac.ts:14` (`macEqual`) | The weekly run [38205978049](https://github.com/amritk/nish/actions/runs/38205978049) failed on `macEqual`: |t| = 5.64 at cropped percentile 89 on `ubuntu-latest` (an AMD EPYC 7763, seed 781192836), with its uncropped test at -0.92, and 1.71 on the aarch64 runner in the same run (#599). The next weekly run, [39201550804](https://github.com/amritk/nish/actions/runs/39201550804), read 3.35 at cropped percentile 76 on an AMD EPYC 9V74, and passed. The harness compared the largest of 102 correlated tests, taken once on one seed, with 4.5, so one excursion in one percentile's tail failed the run with no leak behind it. | Fixed: a function above 4.5 is timed again, by itself in the same linked driver, on a fresh seed, and is a finding only when it crosses on both; the controls must still differ on their first measurement ([the re-measure rule](#the-re-measure-rule)). `macEqual` itself is not changed: on 20 seeds at 1,000,000 samples on this VM it read 0.79–2.89, inside the spread of the quiet functions beside it, and its x86-64 code has no branch and no instruction whose time follows its operands. |
 | CT-20 | Low | `tests/ct-asm.js:1865` (`armReadsDestination`; before the fix it was a list of accumulating forms that ended `…\|aese\|aesd)$`) | Found reading the SHA-256 kernel for WP38 ([crypto-sha256-hw.md](crypto-sha256-hw.md)). aarch64's `sha256h`, `sha256h2`, `sha256su0` and `sha256su1` accumulate into their destination, and the model read each as overwriting it, so a secret in the destination came out public and a load at its address passed: CT-17's gap, for the four SHA-256 instructions. The runtime check (`tests/ct-asm-runtime.js`) reads them as reading their destination already, and `contents: true` makes every word the kernel touches secret, so its verdict on `nish_sha256_compress` did not depend on it; no Nish fixture compiles to any of them. | Fixed (#1055): each is read as reading its destination; a corner in `AUDIT_CORNERS` (`sha256su0` into a load address), which fails before the fix. x86-64's `sha256msg1`, `sha256msg2` and `sha256rnds2` were already read as reading theirs; three more corners pin that. |
-| CT-23 | Low | `docs/security/ct-verification.md:574` (at `67fab246`) | The loops, key schedules, inversions, encodings and drivers of `chacha20poly1305.ts`, `aes.ts`, `x25519.ts` and `p256.ts` were constant-time by review only: no fixture held them, and the model could not have read them, since it did not follow an allocation or place a store at a counted index. A copy that is read can also drift from the module it was taken from. | Fixed: the check now reads the modules themselves, compiled from `std/crypto` on each run, and follows every call inside them ([below](#the-modules-read-themselves)). It found no leak in the 35 functions it starts from or in what they reach. Twelve functions of `p256.ts` and `x25519.ts` that handle a secret are still not read, each with its reason under [held by discipline only](#functions-still-held-by-discipline-only). |
+| CT-23 | Low | `docs/security/ct-verification.md:574` (at `67fab246`) | The loops, key schedules, inversions, encodings and drivers of `chacha20poly1305.ts`, `aes.ts`, `x25519.ts` and `p256.ts` were constant-time by review only: no fixture held them, and the model could not have read them, since it did not follow an allocation or place a store at a counted index. A copy that is read can also drift from the module it was taken from. | Fixed: the check now reads the modules themselves, compiled from `std/crypto` on each run, and follows every call inside them ([below](#the-modules-read-themselves)). It found no leak in the 35 functions it starts from or in what they reach. Eleven functions of `p256.ts` and `x25519.ts` that handle a secret are still not read, each with its reason under [held by discipline only](#functions-still-held-by-discipline-only). |
+| CT-24 | Low | `tests/cases/ct_asm_p256.ts`: `p256FiatMul`, `p256TableMove`, `p256TableSelect`, `p256PointDouble`, `p256PointAdd`, `p256WindowStep`, `p256PointAddMixed`; `tests/ct-timing.js` (at `67fab24`: class 0 is always zero) | The dispatched run [39733198500](https://github.com/amritk/nish/actions/runs/39733198500) read these seven above 4.5 twice on an `Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz` (Ice Lake), at \|t\| 5.66 to 56.27 (#807). `tests/ct-asm.js` passes all seven, so an effect behind the reading is outside its instruction model. The harness could not tell a cause that follows the value of the secret from others, because its fixed class was only ever zero. | **Open, no verdict.** No reading has been taken on an 8370C since, so whether it repeats there, whether the input class causes it and what that CPU's own null is are all unknown. The harness can now ask: class 0 is a word with half its bits set, a digit, flag or mask holds only values a caller passes, `--fixed-class zero` keeps class 0 at zero, and `ct-timing.yml`'s `p256_runs` times both ([the readings](#ct-24-the-readings)). |
 
 No fixture failed the stricter checker: every function in every
 `tests/cases/ct_asm_*` passes on both targets after CT-2 to CT-11, so none of
@@ -255,8 +257,9 @@ reduced elements, below 2^26 in magnitude, limb 1's final carry out of limb 0
 included (`f25519Carry`); and the swap bit is 0 or 1.
 
 `ct_signed_limbs` in `tests/ct-timing/dudect.c` makes each secret limb signed
-with a magnitude below the bound, after `ct_fill`, in both classes, so zero
-stays zero and the class is still only in `ct_fill`'s mask. The run fails with
+with a magnitude below the bound, after `ct_fill`, in both classes, so a fixed
+word stays one fixed limb (and zero stays zero) and the class is still only in
+`ct_fill`'s mask. The run fails with
 exit 2 when a fixture in `DOMAINS` is gone, when its entry names a function it
 does not time or misses one it does, and when an entry narrows a secret its
 function does not take or leaves one unnarrowed.
@@ -269,7 +272,8 @@ differ like any `expect=branch` function. What they cover is the narrowing
 itself: their `prepare` lines come from the same emitters as the fixture's
 (`fillArray`, `fillScalar`), with the same bound or mask from `DOMAINS`, and
 call the same `ct_signed_limbs`, so a narrowing that erases the secret fails
-them.
+them. Their class 0 is zero whatever `--fixed-class` says, since zero is the
+value both leaks turn on.
 
 They do not read the fixture's own lines back; that each of those
 narrows the buffer it fills holds by construction, since the emitter is given
@@ -330,9 +334,9 @@ from six runs at 1,000,000 samples (seeds 11 to 66), on this VM:
 
 `macEqual` sits inside the spread of the K1 comparisons, which nothing has
 read as leaking, and on 20 more seeds (7,919 × 1 to 20) its max |t| was
-0.79–2.89. The two classes hand it different answers (both arrays zero, so
-`0xFFFFFFFF`; random, so 0), but it computes the answer with the same
-instructions either way. Its 5.64 and 3.35 were both at upper cropped
+0.79–2.89. The two classes hand it different answers (both arrays the same
+fixed word, zero when these were taken, so `0xFFFFFFFF`; random, so 0), but it
+computes the answer with the same instructions either way. Its 5.64 and 3.35 were both at upper cropped
 percentiles (89 and 76) with the uncropped test near zero (-0.92 and 0.35):
 the tail of the distribution moved, not its body, which is what an interrupt
 or a frequency change on a shared host does.
@@ -429,7 +433,103 @@ it zero, and a run with a quiet null can still cross on noise. It does not
 make a weak leak, |t| near the threshold, visible: such a leak and a noisy
 null look alike, which is why both are put in front of a person. It says
 nothing about a CPU the runners never drew (the fingerprint says which ones
-were), nor about inputs the fixtures never use.
+were), nor about inputs the fixtures never use. One of those is an operand of
+all zeros, which only `--fixed-class zero` times: a path taken for that value
+alone does not show against the half-weight word. A public scalar the harness
+is not told a value for is zero, so a loop it bounds may do no turns.
+
+## CT-24: the readings
+
+**What was read on the 8370C.** One run,
+[39733198500](https://github.com/amritk/nish/actions/runs/39733198500), at
+1,000,000 samples a function on seed 650019092, re-measured on seed
+3548136485484906148, with class 0 zero. The two right-hand columns are one run
+each of `node tests/ct-timing.js --samples 1000000 ct_asm_p256` on another CPU,
+an `Intel(R) Xeon(R) Processor @ 2.30GHz` (family 6 model 167, a 4-vCPU cloud
+VM), on seeds 897597669 (zero) and 897697547 (half). They are not evidence
+about the 8370C, and they time `p256TableMove`, `p256TableSelect` and
+`p256WindowStep` on narrower inputs than the 8370C run did ("What is not
+known", below). Each cell is max |t|.
+
+| function | 8370C, zero | 8370C, zero, again | model 167, zero | model 167, half |
+| --- | --- | --- | --- | --- |
+| `p256FiatMul` | 56.27 | 54.17 | 2.56 | 1.44 |
+| `p256TableMove` | 11.98 | 50.29 | 1.97 | 1.57 |
+| `p256TableSelect` | 33.48 | 54.72 | 1.15 | 1.60 |
+| `p256PointDouble` | 21.46 | 20.18 | 2.59 | 2.16 |
+| `p256PointAdd` | 5.66 | 6.07 | 2.48 | 2.93 |
+| `p256WindowStep` | 24.18 | 24.55 | 3.36 | 2.05 |
+| `p256PointAddMixed` | 13.11 | 11.73 | 1.72 | 2.21 |
+
+On model 167 none of the 24 functions timed crossed 4.5 in either run, none of
+the 26 in either A/A pass did, and both controls differed (`naiveEqual` 783.62
+and 1000.62, `leakyDivstep` 443.45 and 878.52).
+
+**What the weekly runs read since.** Nine more, all with class 0 zero, and
+none drew an 8370C on x86-64. P-256 functions above
+4.5 there (a finding is one that crossed again on the fresh seed too):
+
+| run | x86-64 CPU | P-256 functions that crossed (then again) |
+| --- | --- | --- |
+| [40271340354](https://github.com/amritk/nish/actions/runs/40271340354) | AMD EPYC 7763 | `p256PointDouble` 5.55 (5.28); `p256WindowStep` 6.08 (1.98) |
+| [41389864971](https://github.com/amritk/nish/actions/runs/41389864971) | AMD EPYC 7763 | `p256BaseStep` 8.24 (10.53) |
+| [42563166694](https://github.com/amritk/nish/actions/runs/42563166694) | AMD EPYC 7763 | none |
+| [43806329809](https://github.com/amritk/nish/actions/runs/43806329809) | AMD EPYC 9V74 | none |
+| [45113368539](https://github.com/amritk/nish/actions/runs/45113368539) | Intel Xeon 6975P-C | none |
+| [46355019265](https://github.com/amritk/nish/actions/runs/46355019265) | AMD EPYC 9V74 | `p256TableSelect` 4.88 (2.69) |
+| [47751167638](https://github.com/amritk/nish/actions/runs/47751167638) | AMD EPYC 7763 | none |
+| [49214792709](https://github.com/amritk/nish/actions/runs/49214792709) | AMD EPYC 9V45 | `p256WindowStep` 4.56 (6.50); `p256PointDouble` 4.56 (4.16); `p256BaseStep` 5.76 (2.89) |
+| [50729827186](https://github.com/amritk/nish/actions/runs/50729827186) | AMD EPYC 9V74 | none |
+
+The last two also exited 2, because the control `sha3XorBlockBranching` did not
+differ: the harness left its public `rate` at zero, so its loop did no turns. It
+is given SHA3-256's 136 now (`INPUTS`).
+
+So a P-256 function crossing twice is not peculiar to Ice Lake, and does not
+happen in every run on one CPU model. The readings of 20 and more have been
+seen only in the one 8370C run.
+
+**What is not known.** Whether the seven repeat on an 8370C; whether they
+still differ there when class 0 is not zero; and how often that CPU's A/A pass
+crosses. The A/A runs in [the same-runner null](#the-cpu-fingerprint-and-the-same-runner-null)
+drew other CPUs. A Hertzbleed-class effect (power, and so frequency, that
+follows the operands' bits) and an effect of the Ice Lake core itself are both
+possible, and neither is measured.
+
+For three of the seven the 8370C run did not compare operands alone. Its class
+0 gave `p256TableMove` a `hit` of zero, so one class moved nothing and the
+other moved. It gave `p256TableSelect` and `p256WindowStep` the digit 0, which
+selects entry 0, against a random 32-bit digit, which almost never names one of
+the 16 entries, so the other class selected nothing. Those random digits are
+values no caller passes, and the harness's 256-element arrays were shorter than
+the 384 elements the two functions index. Their readings on that run may come
+from any of this, and `p256TableMove` and `p256TableSelect` are masked moves
+with no multiply in them that read among the largest.
+
+**What the harness can now ask.** Class 0 is `0x9c5a3369c5a6964b`, repeated:
+four bits set in every byte, so about the weight a random secret has on
+average. For a secret that is only an operand, a difference that is there
+against zeros and goes against this word points at the operands' weight; one
+that stays does not. **That rule does not hold for a digit, a flag or a mask**,
+where the class also changes which entry is selected or whether a move
+happens. Each of those now holds only values its callers pass, in both classes
+(`INPUTS`, `secrets`): class 1 is random over that range, and class 0 is one
+value in it, under `half` the P-256 digit 11, a flag of 1 or a mask of all ones, and
+under `zero` the digit 0, a flag of 0 or a mask of zero. So a leak in which
+path is taken can show under either, and no conclusion about weight follows
+from comparing the two. For `p256TableMove`, `p256TableSelect` and
+`p256WindowStep` the two classes ask whether the reading repeats, not why. The
+arrays a table function takes are as long as it indexes (`elements`). A control
+that stops at the first zero keeps a zero class, or its loop would run to the
+end in both classes. The readings in this record from before this change
+(CT-13, CT-19 and the seven above) were taken with zeros; `--null` runs are
+unaffected, since both their classes are random.
+
+**To close it.** Dispatch `ct-timing.yml` with `p256_runs` until the
+fingerprint names an 8370C, and read the seven under both classes beside that
+runner's A/A pass. That has not been done: the one dispatch this change tried
+was refused (HTTP 403, the token may not dispatch), so no `p256_runs` run has
+been made in CI.
 
 ## The reading with DIT on
 
@@ -790,8 +890,7 @@ that is read neither way. Their constant time rests on review.
     object is still live, which the model refuses. Each step it calls is read.
   - `p256SignExposed$`: the range check, `p256DigestScalar` and
     `p256SignScalar` in turn.
-  - `p256SignSha256Into`: the DIT pair around `signSha256Body`.
-  - `signSha256Body`: a retry loop over the caller's scratch. Each step it
+  - `p256SignSha256Into`: a retry loop over the caller's scratch. Each step it
     calls is read.
   - `p256SignMac`: one call of `p256HmacInto`, which is read. Its two pointers
     are copied as one vector.
@@ -968,6 +1067,7 @@ register, and clear the ones they use before they return, which tests/run.js's
 | Each refusal check is named for the kind it expects (CT-14) | `EXPECT_KINDS` and each spec's `promise` in `tests/ct-asm.js` |
 | Both targets are read, or the run fails (CT-15) | `ct_asm: clang targets x86-64 / aarch64` |
 | The timing harness can see a leak it is shown | the control in `tests/ct-timing.js`; a quiet control is exit 2 |
+| Class 0 of an operand is one word with four bits set in every byte, zero for the two controls that stop at a zero and for a domain's own controls, and zero under `--fixed-class zero`; `sha3XorBlock` and its branching control are timed at a rate of 136; a digit, a flag and a mask hold only values their callers pass, and a table function's arrays are as long as it indexes; both classes make the same draws (CT-24) | `ct_asm: tests/ct-timing.js fixes class 0 to one word with four bits set in every byte, and to zero under --fixed-class zero`, `ct_asm: tests/ct-timing.js keeps class 0 zero for the two controls that stop at a zero and for a domain's own controls`, `ct_asm: tests/ct-timing.js times sha3XorBlock and its branching control at SHA3-256's rate`, `ct_asm: tests/ct-timing.js gives a digit, a flag and a mask only values their callers pass, and arrays as long as they index` and `ct_asm: tests/ct-timing/dudect.c fills class 0 with the fixed word it is given, and draws the same for both classes` |
 | A reading above 4.5 is a finding only when it repeats on a fresh seed, and one that does not is still shown (CT-19) | the verdicts "crossed once, did not repeat" and "**differs**, and again on a fresh seed", the summary's "crossed once and not again: …", and the header's "re-measured on seed" in `tests/ct-timing.js`; `--null`'s "the A/A run: X of N functions above \|t\| = 4.5, Y of them again on a fresh seed". Not in `npm test`: shown by the threshold-1.5 run in [the re-measure rule](#the-re-measure-rule), and run weekly by `ct-timing.yml` |
 | Each timing run names the CPU it ran on and its own runner's null, and the null never changes the verdict | `cpuFingerprint`'s "ct-timing: CPU (cpu0, from /proc/cpuinfo and sysfs)" and "ct-timing: CPU from os.cpus() only", "unreadable" for a field the kernel does not give; the A/A pass's "same-runner A/A pass on seed", "the same-runner A/A pass: " and "the same-runner A/A pass crossed on", and `--no-aa`, in `tests/ct-timing.js`; `grep '^ct-timing: CPU'` and `grep 'same-runner A/A pass: '` in `ct-timing.yml`'s report job. Not in `npm test`: shown by the threshold-1.5 run in [the CPU fingerprint and the same-runner null](#the-cpu-fingerprint-and-the-same-runner-null), and run weekly by `ct-timing.yml` |
 | Each timing run says whether PSTATE.DIT was on, from the bit read back, and a run whose bit is not the one asked for is refused | `crypto_dit: a timing run says whether this machine's DIT was on`, `crypto_dit: a core with FEAT_DIT is timed with it off, then on`, `crypto_dit: a run asked for DIT on that reads it back off is refused` and `crypto_dit: a run asked for DIT off that reads it back on is refused`; `crypto_dit: --no-dit leaves the pass with it on out` and `crypto_dit: --null leaves the pass with it on out` for the two ways to leave it out. All but the first run AArch64 drivers under `qemu-aarch64 -cpu max`, and skip without an AArch64 libc and qemu-user |
