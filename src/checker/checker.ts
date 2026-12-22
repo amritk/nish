@@ -2156,6 +2156,7 @@ export class Checker {
         imp.sig === null &&
         imp.struct === null &&
         imp.constant === null &&
+        imp.cGlobal === null &&
         imp.builtin === null &&
         imp.template === null
       ) {
@@ -2196,6 +2197,7 @@ export class Checker {
     const localName = imp.localName
     if (
       this.program.constants.has(localName) ||
+      this.program.cGlobals.has(localName) ||
       this.ctx.sigs.has(localName) ||
       this.program.structs.has(localName)
     ) {
@@ -2231,6 +2233,7 @@ export class Checker {
         `\`${localName}\` is a C variable imported from \`${imp.specifier}\`, not a type`
       )
     }
+    imp.cGlobal = info
     this.program.addCGlobal(localName, info)
   }
 }

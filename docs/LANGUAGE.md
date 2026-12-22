@@ -8036,10 +8036,12 @@ ffi.ok:
   `using` handle runs at scope exit is the compiler's call, not the program's,
   and is not captured.
 - **Not a global.** errno is a macro over a thread-local accessor in every
-  libc, so there is no `errno` symbol to declare, and `declare let errno: i32`
-  is the parser's
-  `` a module holds only `function`, `class`, `interface`, `const`, `type`, `enum` and `import`, found `IDENT` ``
-  (`reject_ffi_errno_global`).
+  libc, so there is no `errno` symbol to declare as
+  [a C variable](#a-c-variable-declare-const-and-declare-let), and
+  `declare let errno: i32` is refused:
+  `` `declare let errno` is refused: C's `errno` is a macro over a
+  thread-local, not a variable to link against, so read it with `cErrno()`
+  from `nish:unsafe` `` (NL2910, `reject_ffi_errno_let`).
 - **Refused:** an argument (`` `cErrno` expects exactly 0 arguments, got 1 ``,
   `reject_ffi_errno_arg`), a call without the import (NL2456,
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
@@ -8729,6 +8731,94 @@ ffi.null:
   C by pointer like any other `declare class`. It is now an opaque pointer, and
   `new Db()` is NL2806: a program that built one declares the C function that
   makes it instead, or gives the class the fields C lays out.
+
+#### A C variable: `declare const` and `declare let`
+
+**`declare const name: T` reads a variable C defines, and `declare let
+name: T` reads and writes one** (WP99 S8). The symbol is the name, as it is
+for a `declare function`, and the program links whatever defines it:
+
+```ts
+declare const limit: i32
+declare let level: i32
+declare function reload(): void
+
+export const main = (): i32 => {
+  level = limit
+  reload()
+  return level
+}
+```
+
+```llvm
+@limit = external global i32
+@level = external global i32
+  %0 = load i32, i32* @limit
+  store i32 %0, i32* @level
+  call void @reload()
+  %1 = load i32, i32* @level
+```
+
+**Every read is a load where the source makes it, and every write a store.**
+The value is C's to change between any two of them, so it is never folded,
+and a test of it narrows nothing: copy it to a local first
+(`const held = handle`, then `held !== null`). `=`, the compound assignments,
+`++` and `--` all write (`tests/cases/ffi_global`). The load is an ordinary
+one, not a `volatile` one, so LLVM may merge two reads with no call or store
+between them: read a variable a signal handler or a device changes through a
+C function.
+
+**The type is written, and is what C declared**: `i32`, `i64`, `u8`, `u16`,
+`u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
+`declare class`, either pointer with `| null`, or a `declare class` with
+fields. Nothing here checks it against C's own declaration; `nish c-import`
+writes it from the header.
+
+**A `declare class` with fields declares the struct itself, not a pointer to
+one.** `declare const origin: Point` is C's `extern struct point origin;`. Its
+name is the struct's address, a `CPtr`, and
+[`readStruct`](#readstruct-a-struct-out-of-memory-c-owns) copies the fields
+out: `const now: Point = readStruct(origin)`. `tsc` reads the name as a
+`Point` and reports that argument, though the Nish compiler accepts it. The
+struct is not written whole, so it is never `declare let`. Its layout stays in
+its module, so the variable is not exported: export a function that returns
+the field.
+
+Every other variable is exported and imported like a `declare function`, under
+its own name or with `as`, and an importing module reads and writes the same
+symbol (`tests/link/ffi_global_modules`). Two modules may each declare one
+variable, with one type. A local or a parameter of the same name hides it, as
+it hides any module name.
+
+A read or a write charges `ffi` to the function that makes it, so
+`--deny ffi` refuses the program with the chain from `main`
+(`tests/link/ffi_global_deny_ffi`).
+
+| Refused | Code | Case |
+| --- | --- | --- |
+| any C variable in a wasm32 or page module, which links none | NL2909 | `ffi_global_wasm32` |
+| `errno` | NL2910 | `reject_ffi_errno_let` |
+| no type annotation | NL2911 | `ffi_global_untyped` |
+| an initialiser: C defines the first value | NL2912 | `ffi_global_initialiser` |
+| a struct variable that is nullable, or a `declare let` | NL2913 | `ffi_global_struct_null`, `ffi_global_struct_let` |
+| `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2914 | `ffi_global_string` |
+| an imported C variable used as a type | NL2915 | `ffi_global_import_type` |
+| any other type: an array, a class | NL2916 | `ffi_global_array` |
+| a write to a `declare const` | NL2917 | `ffi_global_const_write`, `ffi_global_const_bump` |
+| a ranged integer, a promise C never made | NL2385 | `ffi_global_range` |
+| a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
+| a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
+| the name of a function the C library or the start-up code defines | NL3070 | `ffi_global_libc_function` |
+| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types` |
+| a function of the program with the variable's name | NL3072 | `ffi_global_function_clash` |
+
+**A program with threads reads a C variable and never writes one.** Nothing in
+the declaration says which thread owns it, so a write under `--threads`, or in
+any module of a program that imports `nish/threads`, is NL3069: set it through
+a C function that takes the library's own lock. A read is accepted, because a
+variable set once at start-up is the common case
+(`tests/link/ffi_global_threads_read`), but it is a plain load: a variable
+another thread may be writing is read through a C function too.
 
 #### A binding exported from one module
 
@@ -11239,7 +11329,7 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
 | `wrappingMul(a: T, b: T): T` | `mul`, never `nsw` and never checked | none | `unsafe_wrapping`; `reject_unsafe_type` |
 | `readCString(p: CPtr): string` | a NULL test that panics `ffi-null`, then a call to `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses ([`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns)) | read; allocates; may panic | `ffi_owned_string`, `panics_ffi_read_cstring_null`; `reject_unsafe_read_cstring`, `reject_ffi_owned_string_arena` |
 | `readStruct(p: CPtr): T` | a NULL test that panics `ffi-null`, then `nish_alloc_struct` of the layout's size and one `llvm.memcpy` into it, `T` the `declare class` the context names ([`readStruct`](#readstruct-a-struct-out-of-memory-c-owns)) | read; allocates; may panic | `ffi_struct_read`, `panics_ffi_read_struct_null`; `reject_unsafe_read_struct_context`, `_null`, `_type_args` |
-| `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_global` |
+| `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_let` |
 
 - **The import is required.** The seven are declared as globals in
   `runtime/nish.d.ts`, as every `nish:` export is, so `tsc` reads either

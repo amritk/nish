@@ -12,6 +12,8 @@ const int32_t limit = 12;
 static int cell = 77;
 void *handle = &cell;
 void *none = 0;
+void *held = 0;
+_Bool ready = 1;
 
 struct Origin {
   int32_t x;
@@ -25,6 +27,14 @@ void bump(void) {
 
 int32_t counterInC(void) {
   return counter;
+}
+
+void *cellOf(void) {
+  return &cell;
+}
+
+int32_t readyInC(void) {
+  return ready;
 }
 
 int32_t cellAt(void *p) {

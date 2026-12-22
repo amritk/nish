@@ -19,16 +19,24 @@ import { CGlobalInfo } from "../../checker/program"
 import { isFloat } from "../../checker/types"
 import { FLAG_POSTFIX, Node } from "../../syntax/nodes"
 
-const load = (emitter: Emitter, info: CGlobalInfo): string => {
+/** The type `@name` is declared with. C's `_Bool` is a byte, so a `boolean` is declared as one. */
+const storageType = (emitter: Emitter, info: CGlobalInfo): string => {
   const ty = emitter.llvm(info.type)
+  return ty === "i1" ? "i8" : ty
+}
+
+const load = (emitter: Emitter, info: CGlobalInfo): string => {
+  const ty = storageType(emitter, info)
   emitter.declareGlobal(`@${info.name} = external global ${ty}`)
-  return emitter.fn.emitValue(`load ${ty}, ${ty}* @${info.name}${emitter.alignSuffix(info.type)}`)
+  const loaded = emitter.fn.emitValue(`load ${ty}, ${ty}* @${info.name}${emitter.alignSuffix(info.type)}`)
+  return ty === emitter.llvm(info.type) ? loaded : emitter.fn.emitValue(`icmp ne i8 ${loaded}, 0`)
 }
 
 const store = (emitter: Emitter, info: CGlobalInfo, value: string): void => {
-  const ty = emitter.llvm(info.type)
+  const ty = storageType(emitter, info)
+  const stored = ty === emitter.llvm(info.type) ? value : emitter.fn.emitValue(`zext i1 ${value} to i8`)
   emitter.declareGlobal(`@${info.name} = external global ${ty}`)
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* @${info.name}${emitter.alignSuffix(info.type)}`)
+  emitter.fn.emit(`store ${ty} ${stored}, ${ty}* @${info.name}${emitter.alignSuffix(info.type)}`)
 }
 
 /**

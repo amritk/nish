@@ -17319,6 +17319,18 @@ attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end decl-ffi-pointer -->
 
+### A C variable: `declare const` and `declare let`
+
+C defines the variable, so the module declares `external global` and never an
+initialiser, and the symbol is the name as written (WP99 S8). Every read is a
+`load` where the source makes it and every assignment a `store`. The global is
+never spelled `constant`, even for a `declare const`: that word is a promise
+this compiler cannot check, that no code anywhere changes it. So `reload`
+below may change `level`, and the last read loads it again.
+
+<!-- cookbook:begin decl-ffi-global -->
+<!-- cookbook:end decl-ffi-global -->
+
 ### A `string` parameter, borrowed as `const char *`
 
 A `string` in a `declare function` parameter is C's NUL-terminated

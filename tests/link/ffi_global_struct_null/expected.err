@@ -1,0 +1,1 @@
+`declare const origin` is the C struct `Point` itself, which is never null and is not written whole: declare it `declare const origin: Point` and copy it out with `readStruct(origin)`

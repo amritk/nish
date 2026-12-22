@@ -228,10 +228,38 @@ the module that declares it. Call it there, from a function of your own in
 that module, or generate the module with `allow` naming only the functions a
 program imports.
 
+## Variables
+
+An `extern` variable is declared too: `declare const` when the header says
+`const`, `declare let` otherwise.
+
+```c
+extern int opened;
+extern const int limit;
+extern const char *version;
+extern const struct point origin;
+```
+
+```ts
+export declare let opened: i32
+export declare const limit: i32
+export declare let version: CPtr | null
+declare const origin: point
+```
+
+Import one and use its name: a read loads C's current value, and an
+assignment to a `declare let` stores to it. A pointer variable is a `CPtr`, a
+`char *` included, because C may free the text while you hold it: copy the name
+to a local, test it for `null` and pass it to
+[`readCString`](../language/memory.md). A struct variable is not exported, as a struct's layout
+is read only in its own module: `readStruct(origin)` there copies it. A
+program with threads may read a variable and not write it. See
+[C variables](interop.md#c-variables-declare-const-and-declare-let).
+
 ## What is not bound
 
-The comment at the end of the module names every function, struct and macro
-the command skipped, and why. Nothing is skipped silently. What it does not
+The comment at the end of the module names every function, variable, struct and
+macro the command skipped, and why. Nothing is skipped silently. What it does not
 bind today:
 
 - a variadic function (`printf`), one that takes a `va_list`, one that takes
@@ -264,7 +292,9 @@ bind today:
 - a function declared `_Noreturn` or `noreturn`, with a calling convention
   other than the C default (`ms_abi`), with another attribute in its type,
   or without a prototype (`int f()`, which C17 reads as unknown parameters);
-- a variable (`extern int counter`);
+- a variable that is an array, a union, a struct with no `declare class`,
+  `volatile`, thread-local, `static`, weak, or declared with an `asm` label or
+  its own alignment, and every variable on wasm32, which links none;
 - a name that is not an ASCII identifier: clang accepts `$` and Unicode
   letters in a C name (`get$value`, a Cyrillic `а` in `pаss`), which a Nish
   module does not copy. The declaration is listed, or the struct holding the
@@ -273,8 +303,8 @@ bind today:
 - a name Nish reserves (`eval`, `Array`, an out class name such as `OutI64`),
   and a name two declarations want: a function and a struct both called
   `stat`, or a macro with an enum constant's name. The function, then the out
-  class, then the struct, then the enum constant, then the macro keeps it; the
-  others are listed. A parameter with a reserved name is renamed with a
+  class, then the struct, then the variable, then the enum constant, then the
+  macro keeps it; the others are listed. A parameter with a reserved name is renamed with a
   trailing `_` instead;
 - a function from another header the first one includes, unless `allow`
   names it (below). These are not listed: only the header's own functions

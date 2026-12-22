@@ -1202,7 +1202,8 @@ export class Emitter {
   emitImportDeclarations(): void {
     const seen = new StringSet()
     for (const imp of this.program.imports) {
-      if (imp.constant !== null) {
+      // Nor does a C variable: each load or store of one declares it (WP99 S8).
+      if (imp.constant !== null || imp.cGlobal !== null) {
         continue
       }
       // A builtin import declares nothing: the call it names lowers the same

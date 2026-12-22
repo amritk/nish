@@ -18,12 +18,16 @@ declare let flags: u8
 declare let big: i64
 declare let ratio: f64
 declare let handle: CPtr
+declare let held: Cell | null
+declare let ready: boolean
 declare const limit: i32
 declare const none: Cell | null
 declare const origin: Origin
 
 declare function bump(): void
 declare function counterInC(): i32
+declare function readyInC(): i32
+declare function cellOf(): Cell
 declare function cellAt(p: CPtr): i32
 
 const shadow = (limit: i32): i32 => limit + 1
@@ -51,6 +55,10 @@ export const run = (): i32 => {
   console.log(`flags ${flags}, big ${big}, ratio ${ratio}, none ${none === null}`)
   keep()
   console.log(`cell ${cellAt(handle)}`)
+  held = cellOf()
+  const was = ready
+  ready = !was
+  console.log(`held ${held !== null}, was ready ${was}, now ${ready}, in C ${readyInC()}`)
   const at: Origin = readStruct(origin)
   bump()
   const later: Origin = readStruct(origin)

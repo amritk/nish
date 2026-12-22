@@ -1,7 +1,7 @@
 // `nish c-import`: a C header becomes a checked-in Nish module of
-// `declare function`s, `declare class`es, out classes and `export const`s,
-// with a report of what it could not bind (WP66 S2, docs/wp66-c-headers.md
-// §5–§7).
+// `declare function`s, `declare class`es, `declare const` and `declare let`
+// variables, out classes and `export const`s, with a report of what it could
+// not bind (WP66 S2, docs/wp66-c-headers.md §5–§7; variables, WP99 S8).
 //
 // Nothing here parses C. clang reads the header and this file reads clang's
 // answers: `-ast-dump=json` for the declarations, `-E -dD` for the list of
@@ -27,6 +27,7 @@ import { StringMap, StringSet } from "../../support/map"
 import { basename, dirname } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
+import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
 import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
 
@@ -845,6 +846,43 @@ class CFunc {
   }
 }
 
+/** A variable the headers declare at file scope, its redeclarations merged. */
+class CVar {
+  name: string = ""
+  qualType: string = ""
+  /** `qualType` with every typedef resolved, where a typedef's `const` or `volatile` shows. */
+  desugared: string = ""
+  /** Why a declaration of it keeps it from being bound, or `""`. */
+  why: string = ""
+  /** Whether the header's own file declares it. */
+  inHeader: boolean = false
+  line: i32 = 0
+  doc: string = ""
+}
+
+/** Whether `word` is one of the space-separated words of `text`. */
+const hasWord = (text: string, word: string): boolean => ` ${text} `.indexOf(` ${word} `) >= 0
+
+/**
+ * The qualifiers a variable of type `spelling` has itself, not those of what
+ * it points to: what follows the last `*`, inside the `(*...)` declarator for
+ * a function pointer.
+ */
+const ownQualifiers = (spelling: string): string => {
+  const open = spelling.indexOf("(*")
+  let own = spelling
+  if (open >= 0) {
+    const close = spelling.indexOf(")", open)
+    own = close > open ? spelling.substring(open, close) : spelling.slice(open)
+  }
+  let star = own.indexOf("*")
+  while (star >= 0) {
+    own = own.slice(star + 1)
+    star = own.indexOf("*")
+  }
+  return own
+}
+
 /**
  * A report line as the module's closing comment can hold it: `name` only
  * when it is printable ASCII, and the reason only when the whole line is.
@@ -988,9 +1026,9 @@ class Importer {
   overrides: FnOverride[]
   overrideIndex: StringMap
   allow: string[]
-  /** The variables the header's own file declares, listed as not bound. */
-  varNames: string[]
-  varLines: i32[]
+  /** Every variable the headers declare, in order, by name through `varIndex`. */
+  vars: CVar[]
+  varIndex: StringMap
   usedOut: StringSet
   /** The out classes the function being declared needs, kept only if it is bound. */
   pendingOut: string[]
@@ -1035,8 +1073,8 @@ class Importer {
     this.overrides = []
     this.overrideIndex = new StringMap()
     this.allow = []
-    this.varNames = []
-    this.varLines = []
+    this.vars = []
+    this.varIndex = new StringMap()
     this.usedOut = new StringSet()
     this.classNames = new StringSet()
     this.fnNames = new StringSet()
@@ -1262,10 +1300,8 @@ class Importer {
         continue
       } else if (this.kindIs(node, "FunctionDecl")) {
         this.readFunction(node, inHeader)
-      } else if (this.kindIs(node, "VarDecl") && inHeader && !this.listedVar(node)) {
-        // `extern int x; int x = 3;` is one variable, listed once.
-        this.varNames.push(this.text(node, "name"))
-        this.varLines.push(this.curLine)
+      } else if (this.kindIs(node, "VarDecl")) {
+        this.readVariable(node, inHeader)
       }
       this.trackRest(node)
     }
@@ -1364,14 +1400,159 @@ class Importer {
     return out.toText()
   }
 
-  /** Whether `node`'s name is already listed, compared in place so the loop allocates nothing. */
-  listedVar(node: i32): boolean {
-    for (let i = 0; i < this.varNames.length; i++) {
-      if (this.textIs(node, "name", this.varNames[i])) {
+  /** Reads a variable's declaration: `extern int x; int x = 3;` is one variable, read twice. */
+  readVariable(node: i32, inHeader: boolean): void {
+    const name = this.text(node, "name")
+    const seen = this.varIndex.get(name, -1)
+    const v = seen >= 0 && seen < this.vars.length ? this.vars[seen] : new CVar()
+    if (seen < 0) {
+      v.name = name
+      this.varIndex.set(name, this.vars.length)
+      this.vars.push(v)
+    }
+    if (inHeader && !v.inHeader) {
+      v.inHeader = true
+      v.line = this.curLine
+    }
+    if (inHeader && v.doc.length === 0) {
+      v.doc = this.docOf(node)
+    }
+    const type = this.member(node, "type")
+    // The first declaration with a type to say wins: a composite type only
+    // completes an array, which is refused either way.
+    if (v.qualType.length === 0) {
+      v.qualType = this.qualType(node)
+      const desugared = this.text(type, "desugaredQualType")
+      v.desugared = desugared.length > 0 ? desugared : v.qualType
+    }
+    if (v.why.length === 0) {
+      v.why = this.variableAttrWhy(node)
+    }
+  }
+
+  /**
+   * Why a variable's declaration keeps it from being bound, whatever its
+   * type, or `""`. Read on every declaration, as `attrWhy` is.
+   */
+  variableAttrWhy(node: i32): string {
+    if (this.textIs(node, "storageClass", "static")) {
+      return "has no symbol to link (static)"
+    }
+    if (this.text(node, "tls").length > 0) {
+      return "a thread-local variable"
+    }
+    const children = this.inner(node)
+    for (let i = 0; i < this.count(children); i++) {
+      const child = this.doc.at(children, i)
+      if (this.kindIs(child, "AsmLabelAttr") || this.kindIs(child, "AliasAttr")) {
+        return "declared with an asm label or alias, so its symbol is not its name"
+      }
+      if (this.kindIs(child, "AlignedAttr")) {
+        return "declared with its own alignment"
+      }
+      if (this.kindIs(child, "WeakAttr") || this.kindIs(child, "WeakImportAttr")) {
+        return "declared weak, so it may have no address"
+      }
+      if (this.kindIs(child, "DLLImportAttr")) {
+        return "declared `dllimport`, so it is reached through an import table"
+      }
+    }
+    return ""
+  }
+
+  /**
+   * The record a variable of type `t` is a value of, when the module declares
+   * it as a class with fields, or -1.
+   */
+  variableRecord(t: CType): i32 {
+    if (t.base !== BASE_RECORD || t.pointers !== 0 || t.aligned) {
+      return -1
+    }
+    const index = this.recordOf(t.tag)
+    if (index < 0 || index >= this.records.length) {
+      return -1
+    }
+    const r = this.records[index]
+    return r.inHeader && r.complete && r.className.length > 0 && this.fits(index) ? index : -1
+  }
+
+  /** The Nish type of the variable of type `t`, or `!` and the reason it has none. */
+  variableType(t: CType): string {
+    // A `char *` variable is a `CPtr`, never a `string`: a `string` would be a
+    // copy, and C may point the variable elsewhere.
+    const pointer = t.nonnull ? "CPtr" : "CPtr | null"
+    if (t.base === BASE_FNPTR) {
+      return pointer
+    }
+    if (t.pointers > 0) {
+      if (t.base === BASE_REFUSED) {
+        return `!a pointer to ${t.reason}`
+      }
+      const at = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
+      if (at >= 0 && at < this.records.length && this.records[at].opaque) {
+        return `${this.word(this.records[at].className, AS_IDENT)}${t.nonnull ? "" : " | null"}`
+      }
+      return pointer
+    }
+    if (t.aligned) {
+      return "!a typedef with its own `aligned` attribute"
+    }
+    if (t.base === BASE_RECORD) {
+      const index = this.variableRecord(t)
+      return index >= 0 && index < this.records.length
+        ? this.word(this.records[index].className, AS_IDENT)
+        : `!a ${t.tag.startsWith("union") ? "union" : "struct"} that is not a declare class (\`${t.tag}\`)`
+    }
+    return this.valueType(t)
+  }
+
+  /** The declaration of `v`, or `!` and the reason it is not bound. */
+  variableDecl(v: CVar): string {
+    if (!isIdent(v.name)) {
+      return "!its name is not an ASCII identifier"
+    }
+    if (this.triple.startsWith("wasm32")) {
+      return "!a variable, and a wasm32 module links no C variable"
+    }
+    if (v.why.length > 0) {
+      return `!${v.why}`
+    }
+    if (v.name === "errno") {
+      return "!`errno`, which `cErrno()` from `nish:unsafe` reads"
+    }
+    if (v.name.startsWith("nish_") || isCFunctionName(v.name)) {
+      return "!its name is one the runtime, the C library or the program's start-up defines"
+    }
+    const own = ownQualifiers(v.desugared)
+    if (hasWord(own, "volatile")) {
+      return "!a `volatile` variable, which a load the optimizer may merge cannot read"
+    }
+    const t = this.resolve(v.qualType)
+    const type = this.variableType(t)
+    if (type.startsWith("!")) {
+      return type
+    }
+    if (this.variableRecord(t) >= 0) {
+      // A struct's name is its address, so it is a `const` whatever C says, and
+      // it stays here with its class, which the module does not export.
+      return `declare const ${this.word(v.name, AS_IDENT)}: ${type}`
+    }
+    return `export declare ${hasWord(own, "const") ? "const" : "let"} ${this.word(v.name, AS_IDENT)}: ${type}`
+  }
+
+  /** Whether `glob` matches a variable the headers declare. */
+  namesVariable(glob: string): boolean {
+    for (const v of this.vars) {
+      if (globMatches(glob, v.name)) {
         return true
       }
     }
     return false
+  }
+
+  /** Whether the module is to declare the variable `v`. */
+  selectedVariable(v: CVar): boolean {
+    return this.hasAllow ? this.allowed(v.name) : v.inHeader
   }
 
   readTypedef(node: i32): void {
@@ -2654,7 +2835,7 @@ class Importer {
       for (let j = 0; j < this.funcs.length && !matched; j++) {
         matched = globMatches(this.allow[i], this.funcs[j].name)
       }
-      if (!matched) {
+      if (!matched && !this.namesVariable(this.allow[i])) {
         this.fail(`overrides: "allow" glob "${this.allow[i]}" matches no function the header declares`, 1)
       }
     }
@@ -3064,11 +3245,13 @@ class Importer {
 
   /** Whether the function is one the module binds or reports. */
   selected(f: CFunc): boolean {
-    if (!this.hasAllow) {
-      return f.inHeader
-    }
+    return this.hasAllow ? this.allowed(f.name) : f.inHeader
+  }
+
+  /** Whether an `"allow"` glob names `name`. */
+  allowed(name: string): boolean {
     for (let i = 0; i < this.allow.length; i++) {
-      if (globMatches(this.allow[i], f.name)) {
+      if (globMatches(this.allow[i], name)) {
         return true
       }
     }
@@ -3230,11 +3413,11 @@ class Importer {
   }
 
   /**
-   * Why the constant `name` cannot be declared: a reserved word, or a name the
-   * module already gives to a function, class or earlier constant. Empty when
-   * it can, and then the name is claimed.
+   * Why the constant or variable `name` cannot be declared: a reserved word, or
+   * a name the module already gives to an earlier declaration. Empty when it
+   * can, and then the name is claimed for `claimant`.
    */
-  claimConst(name: string, names: StringMap, owners: string[]): string {
+  claimName(name: string, names: StringMap, owners: string[], claimant: string): string {
     if (isNameReserved(name)) {
       return "a word Nish reserves"
     }
@@ -3246,7 +3429,7 @@ class Importer {
       return `the module already gives \`${name}\` to ${owners[owner]}`
     }
     names.set(name, owners.length)
-    owners.push("an earlier constant")
+    owners.push(claimant)
     return ""
   }
 
@@ -3381,6 +3564,23 @@ class Importer {
         returned[index] = true
       }
     }
+    for (let i = 0; i < this.vars.length; i++) {
+      const v = this.vars[i]
+      if (!this.selectedVariable(v) || this.variableDecl(v).startsWith("!")) {
+        continue
+      }
+      const t = this.resolve(v.qualType)
+      const index = this.pointee(t)
+      if (t.pointers >= 2) {
+        this.keepCPtr(
+          index,
+          `\`${v.name}\` is a pointer to a pointer to it, which only a \`CPtr\` can stand for`
+        )
+      } else if (index >= 0 && index < named.length && index < returned.length) {
+        named[index] = true
+        returned[index] = true
+      }
+    }
     for (let i = 0; i < this.records.length; i++) {
       const r = this.records[i]
       if (!r.inHeader || !r.complete || !this.fits(i)) {
@@ -3452,7 +3652,7 @@ class Importer {
     const reportLines: i32[] = []
 
     // The names the module gives out, each to its first claimant: functions,
-    // then classes, then constants, so a constant never shadows a declaration.
+    // then classes, variables and constants, so a constant never shadows a declaration.
     const names = new StringMap()
     const owners: string[] = []
     this.decideOpaque()
@@ -3490,10 +3690,6 @@ class Importer {
         report.push(reportLine(f.name, '"allow" does not name it'))
         reportLines.push(f.line)
       }
-    }
-    for (let i = 0; i < this.varNames.length && i < this.varLines.length; i++) {
-      report.push(reportLine(this.varNames[i], "a variable, which the generator does not bind"))
-      reportLines.push(this.varLines[i])
     }
 
     const outs: string[] = [
@@ -3545,6 +3741,26 @@ class Importer {
       }
     }
 
+    const variables = new StringBuilder()
+    for (let i = 0; i < this.vars.length; i++) {
+      const v = this.vars[i]
+      if (this.selectedVariable(v)) {
+        const decl = this.variableDecl(v)
+        const why = decl.startsWith("!")
+          ? decl.slice(1)
+          : this.claimName(v.name, names, owners, `the variable \`${v.name}\``)
+        if (why.length > 0) {
+          report.push(reportLine(v.name, why))
+          reportLines.push(v.inHeader ? v.line : 1000000000 + i)
+        } else {
+          variables.add(`${this.docComment(v.doc)}${decl}\n`)
+        }
+      } else if (v.inHeader) {
+        report.push(reportLine(v.name, '"allow" does not name it'))
+        reportLines.push(v.line)
+      }
+    }
+
     const consts = new StringBuilder()
     for (let i = 0; i < this.enums.length; i++) {
       const e = this.enums[i]
@@ -3562,7 +3778,7 @@ class Importer {
         if (why.length === 0) {
           why =
             type.length > 0
-              ? this.claimConst(name, names, owners)
+              ? this.claimName(name, names, owners, "an earlier constant")
               : `an enumerator of ${this.enumScalar(e).reason.length > 0 ? this.enumScalar(e).reason : "a type that has no Nish scalar"}`
         }
         if (why.length > 0) {
@@ -3577,7 +3793,7 @@ class Importer {
     }
     for (let i = 0; i < this.macros.length; i++) {
       const m = this.macros[i]
-      const why = m.why.length > 0 ? m.why : this.claimConst(m.name, names, owners)
+      const why = m.why.length > 0 ? m.why : this.claimName(m.name, names, owners, "an earlier constant")
       if (why.length > 0) {
         report.push(reportLine(m.name, why))
         reportLines.push(m.line)
@@ -3594,6 +3810,10 @@ class Importer {
     sortReport(report, reportLines)
     if (!consts.isEmpty()) {
       out.add(consts.toText())
+      out.add("\n")
+    }
+    if (!variables.isEmpty()) {
+      out.add(variables.toText())
       out.add("\n")
     }
     out.add(functions.toText())

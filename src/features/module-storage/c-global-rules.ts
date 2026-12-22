@@ -23,31 +23,17 @@ const isCLibraryVariable = (name: string): boolean =>
   name === "program_invocation_name" ||
   name === "program_invocation_short_name"
 
-/** The type as the declaration wrote it; a struct variable's own is `CPtr`, its address. */
+/** Whether a variable of this name would meet a function the C library or the program's start-up defines. */
+export const isCFunctionName = (name: string): boolean =>
+  name === "main" || (isCLibrarySymbol(name) && !isCLibraryVariable(name))
+
+/**
+ * The type as the declaration wrote it; a struct variable's own is `CPtr`, its
+ * address. A class name is unique in the program, so equal texts are one type.
+ */
 const typeText = (table: TypeTable, info: CGlobalInfo): string => {
   const layout = info.layout
   return layout === null ? table.typeName(info.type) : layout.name
-}
-
-/** Two packages may each declare a class `Point`, so a struct is compared by its fields as well as its name. */
-const sameVariable = (table: TypeTable, a: CGlobalInfo, b: CGlobalInfo): boolean => {
-  if (typeText(table, a) !== typeText(table, b)) {
-    return false
-  }
-  const left = a.layout
-  const right = b.layout
-  if (left === null || right === null) {
-    return left === null && right === null
-  }
-  if (left.fields.length !== right.fields.length) {
-    return false
-  }
-  for (let i: i32 = 0; i < left.fields.length && i < right.fields.length; i++) {
-    if (left.fields[i].name !== right.fields[i].name || left.fields[i].type !== right.fields[i].type) {
-      return false
-    }
-  }
-  return true
 }
 
 /**
@@ -84,7 +70,7 @@ const refuseClashes = (programs: CheckedProgram[], table: TypeTable, sink: Diagn
         continue // an import, which its own module answers for
       }
       const name = info.decl.children[0]
-      if (info.name === "main" || (isCLibrarySymbol(info.name) && !isCLibraryVariable(info.name))) {
+      if (isCFunctionName(info.name)) {
         sink.report(
           info.origin,
           name.start,
@@ -97,7 +83,7 @@ const refuseClashes = (programs: CheckedProgram[], table: TypeTable, sink: Diagn
       if (before < 0 || before >= declared.length) {
         at.set(info.name, declared.length)
         declared.push(info)
-      } else if (!sameVariable(table, info, declared[before])) {
+      } else if (typeText(table, info) !== typeText(table, declared[before])) {
         sink.report(
           info.origin,
           name.start,

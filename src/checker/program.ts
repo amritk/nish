@@ -1983,14 +1983,16 @@ export class ImportBinding {
   sig: FunctionSig | null
   struct: StructInfo | null
   constant: ConstInfo | null
+  /** Or the C variable an `export declare const` or `export declare let` names (WP99 S8). */
+  cGlobal: CGlobalInfo | null
   /**
-   * Set instead of the three above when the specifier is a `nish:` module: the
+   * Set instead of the four above when the specifier is a `nish:` module: the
    * import names a builtin, so there is no signature to bind and no symbol to
    * declare, only the canonical spelling the builtin checkers are keyed by.
    */
   builtin: BuiltinExport | null
   /**
-   * Set instead of the four above when the imported name is an exported generic
+   * Set instead of the five above when the imported name is an exported generic
    * function (WP18 G7). There is no one signature to bind: the import names a
    * template, and each type-argument tuple a call site here picks becomes a
    * symbol of its own, defined by the module that declares it and listed in
@@ -2009,6 +2011,7 @@ export class ImportBinding {
     this.sig = null
     this.struct = null
     this.constant = null
+    this.cGlobal = null
     this.builtin = null
     this.template = null
     this.structTemplate = null

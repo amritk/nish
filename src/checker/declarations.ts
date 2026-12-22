@@ -738,7 +738,7 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
     return null
   }
   if (name.startsWith("nish_")) {
-    ctx.error(nameNode, `C variable \`${name}\` starts with \`nish_\`, which is reserved for the runtime`)
+    ctx.error(nameNode, "Names starting with `nish_` are reserved for the runtime")
     return null
   }
   if (name === "errno") {
@@ -788,7 +788,7 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
   if (ctx.table.isRanged(type)) {
     ctx.error(
       decl.children[1],
-      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a range is a promise the C side never made: declare it \`${ctx.table.typeName(ctx.table.baseOf(type))}\``
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a range is a promise the C side never made: declare it \`i32\``
     )
     return null
   }

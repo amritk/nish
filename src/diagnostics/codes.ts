@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1114
+export const RULE_COUNT: i32 = 1113
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1299,8 +1299,6 @@ const diagnosticRules = (): string[] => [
   "NL2700",
   " (it has `isOk`, `isErr`, `orReturn`, `unwrapOr` and `expect`)",
   "NL2005",
-  ", and a range is a promise the C side never made: declare it `",
-  "NL2915",
   "` has overload signatures and cannot be described to C or Node",
   "NL2802",
   "` is generic, so it names no one function to pass as argument ",
@@ -1839,7 +1837,7 @@ const diagnosticRules = (): string[] => [
   "` but not exported (add `export`)",
   "NL2045",
   "` is a C variable imported from `",
-  "NL2918",
+  "NL2915",
   "` is not a string: write `String(",
   "NL2789",
   "` requires boolean operands, got ",
