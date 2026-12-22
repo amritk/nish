@@ -8,6 +8,7 @@ import {
   namesSecret,
 } from "../features/secret/secret"
 import { rejectStoredMask } from "../features/simd/simd"
+import { rejectStoredDyn } from "../features/dyn/refuse"
 import { rejectForeignPointer, rejectLayoutElement, resolveType, typedArrayElement } from "./annotations"
 import { checkBuiltinArity, isArgvExpression, requireStatementPosition } from "./builtins"
 import { CheckContext } from "./context"
@@ -99,6 +100,9 @@ export const checkArrayLiteral = (ctx: CheckContext, expr: Node, scope: Scope, w
       continue
     }
     if (rejectStoredMask(ctx, type, "an array element", element)) {
+      continue
+    }
+    if (rejectStoredDyn(ctx, type, "an array element", element)) {
       continue
     }
     if (rejectLayoutElement(ctx, type, element)) {
@@ -933,6 +937,9 @@ export const checkNewArray = (ctx: CheckContext, expr: Node, name: string, scope
       return T_ERROR
     }
     if (rejectStoredMask(ctx, elem, "an array element", typeArgs.children[0])) {
+      return T_ERROR
+    }
+    if (rejectStoredDyn(ctx, elem, "an array element", typeArgs.children[0])) {
       return T_ERROR
     }
     if (rejectLayoutElement(ctx, elem, typeArgs.children[0])) {

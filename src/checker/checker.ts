@@ -14,6 +14,7 @@ import { attachOverloads } from "../features/compat/overloads"
 import { recordAccumulation } from "../features/accumulate/check"
 import { removedFileBuiltin } from "./builtins"
 import {
+  checkDeferredDyn,
   checkExportedLayouts,
   aliasType,
   checkGenericAlias,
@@ -1688,6 +1689,7 @@ export class Checker {
       this.bindImport(i, targets[i])
       i = i + 1
     }
+    checkDeferredDyn(this.ctx)
     // A page module's float `%` calls `fmodF64` (`importMath`).
     const rem = this.ctx.sigs.get(FLOAT_REM_LOCAL, -1)
     if (rem >= 0) {

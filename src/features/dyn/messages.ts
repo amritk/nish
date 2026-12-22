@@ -31,9 +31,9 @@ export const dynStored = (shown: string, place: string): string =>
   `a \`${shown}\` lives in locals, parameters and returns: storing one in ${place} is not supported yet; ` +
   `keep the class's own \`kind\` field and \`switch\` on it`
 
-/** `Dyn<I>` in a signature C or the host reads. */
-export const dynAcrossAbi = (name: string, shown: string): string =>
-  `a \`${name}\` is a \`${shown}\`: C cannot hold it, because its tag is an index this program's ` +
+/** `Dyn<I>` in a signature C or the host reads; `what` names the parameter or the return. */
+export const dynAcrossAbi = (what: string, shown: string): string =>
+  `${what} is a \`${shown}\`: C cannot hold it, because its tag is an index this program's ` +
   "dispatchers read, not a type C can name"
 
 /** A field read on a `Dyn<I>`: only `I`'s methods are reachable through it. */

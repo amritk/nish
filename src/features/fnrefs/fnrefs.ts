@@ -17,6 +17,7 @@ import { Scope } from "../../checker/symbols"
 import { T_ERROR, TypeTable } from "../../checker/types"
 import { BuildMode, hostVisible } from "../../checker/visibility"
 import { isGuardType } from "../parallel/parallel"
+import { rejectDynAcrossAbi } from "../dyn/refuse"
 import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "../../syntax/nodes"
 import { StringSet } from "../../support/map"
 import { ROOT_PACKAGE } from "../../driver/packages"
@@ -623,17 +624,25 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
           if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
             ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
           }
+          // WP60 S2: a `Dyn<I>`'s tag is this program's numbering too.
+          rejectDynAcrossAbi(
+            ctx,
+            sig.paramTypes[i],
+            `Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``,
+            at
+          )
           classesOf(table, sig.paramTypes[i], reached)
         }
         i = i + 1
       }
+      const returnAt =
+        sig.decl.kind !== NodeKind.Constructor && sig.decl.children.length > 2
+          ? sig.decl.children[2]
+          : sig.decl
       if (holdsFnRef(table, sig.returnType)) {
-        const at =
-          sig.decl.kind !== NodeKind.Constructor && sig.decl.children.length > 2
-            ? sig.decl.children[2]
-            : sig.decl
-        ctx.error(at, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
+        ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
       }
+      rejectDynAcrossAbi(ctx, sig.returnType, `The return of \`${sig.sourceName}\``, returnAt)
       classesOf(table, sig.returnType, reached)
     }
   }

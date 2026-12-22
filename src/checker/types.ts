@@ -1051,6 +1051,28 @@ export class TypeTable {
     return type >= 0 && this.kinds[type] === K_DYN
   }
 
+  /**
+   * The `Dyn<I>` anywhere in `type`, as `holdsMask` looks: itself, an
+   * element, a nullable's value or a `Result` arm; -1 for none.
+   */
+  findDyn(type: i32): i32 {
+    if (type < 0) {
+      return -1
+    }
+    const kind = this.kinds[type]
+    if (kind === K_DYN) {
+      return type
+    }
+    if (kind === K_ARRAY || kind === K_NULLABLE || kind === K_MAYBE) {
+      return this.findDyn(this.refs[type])
+    }
+    if (kind === K_RESULT) {
+      const ok = this.findDyn(this.refs[type])
+      return ok >= 0 ? ok : this.findDyn(this.errs[type])
+    }
+    return -1
+  }
+
   /** The interface struct type of a `Dyn<I>`. */
   dynInterface(type: i32): i32 {
     return this.refs[type]

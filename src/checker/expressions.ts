@@ -369,13 +369,20 @@ export const recordCoercion = (ctx: CheckContext, node: Node, from: i32, want: i
  * mismatch is not reported over it.
  */
 const refuseDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32): boolean => {
+  const iface = ctx.table.typeName(ctx.table.dynInterface(want))
+  if (ctx.table.isDyn(from) && ctx.table.dynInterface(from) !== ctx.table.dynInterface(want)) {
+    // `Dyn<J>` to `Dyn<I>`: the tag indexes `J`'s member list, which names
+    // no class `I`'s dispatchers know, so it is refused as a plain `J` is.
+    ctx.error(node, dynFromPlain(ctx.table.typeName(from), iface))
+    ctx.program.nodeTypes[node.id] = want
+    return true
+  }
   const source: StructInfo | null = ctx.table.isStruct(from)
     ? ctx.program.struct(ctx.table.nameOf(from))
     : null
   if (source === null) {
     return false
   }
-  const iface = ctx.table.typeName(ctx.table.dynInterface(want))
   const shown = ctx.table.typeName(from)
   ctx.error(
     node,

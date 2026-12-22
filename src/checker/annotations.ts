@@ -16,6 +16,7 @@
 
 import { containerMessage as secretContainerMessage } from "../features/secret/secret"
 import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
+import { rejectStoredDyn } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
 import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
@@ -160,6 +161,9 @@ const elementType = (node: Node, ctx: CheckContext): i32 => {
     return T_ERROR
   }
   if (rejectStoredMask(ctx, elem, "an array element", node)) {
+    return T_ERROR
+  }
+  if (rejectStoredDyn(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
   if (rejectLayoutElement(ctx, elem, node)) {
@@ -774,13 +778,40 @@ const resolveDyn = (node: Node, args: Node, argc: i32, ctx: CheckContext): i32 =
   if (iface === T_ERROR) {
     return T_ERROR
   }
+  const named = ctx.table.kindOf(iface) === K_STRUCT
+  if (named && ctx.program.struct(ctx.table.nameOf(iface)) === null) {
+    // An import pass 1b has not bound yet: asked again once it is.
+    ctx.program.deferredDyn.push(node)
+    ctx.program.deferredDynArgs.push(args.children[0])
+    return ctx.table.dynOf(iface)
+  }
+  return refuseUndispatchable(node, iface, ctx) ? T_ERROR : ctx.table.dynOf(iface)
+}
+
+/**
+ * Refuses `Dyn<I>` at `node` when `I`, already resolved, is not an interface
+ * that declares a method; whether it did.
+ */
+const refuseUndispatchable = (node: Node, iface: i32, ctx: CheckContext): boolean => {
   const info: StructInfo | null =
     ctx.table.kindOf(iface) === K_STRUCT ? ctx.program.struct(ctx.table.nameOf(iface)) : null
   const isInterface = info !== null && info.kind === STRUCT_INTERFACE
   if (info === null || !isInterface || !declaresMethod(info.decl)) {
-    return ctx.errorType(node, dynNotDispatchable(ctx.table.typeName(iface), isInterface))
+    ctx.error(node, dynNotDispatchable(ctx.table.typeName(iface), isInterface))
+    return true
   }
-  return ctx.table.dynOf(iface)
+  return false
+}
+
+/** The `Dyn<I>` checks pass 1 deferred, made now that every import is bound. */
+export const checkDeferredDyn = (ctx: CheckContext): void => {
+  let i = 0
+  while (i < ctx.program.deferredDyn.length) {
+    refuseUndispatchable(ctx.program.deferredDyn[i], resolveType(ctx.program.deferredDynArgs[i], ctx), ctx)
+    i = i + 1
+  }
+  ctx.program.deferredDyn = []
+  ctx.program.deferredDynArgs = []
 }
 
 /** Whether an interface declaration has a method member. */

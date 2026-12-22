@@ -2151,6 +2151,14 @@ export class CheckedProgram {
    * the ones that turn out to be functions or constants.
    */
   importsUsedAsTypes: StringSet
+  /**
+   * `Dyn<I>` annotations whose `I` was an import not yet bound: pass 1 cannot
+   * tell yet whether it is an interface that declares a method, so
+   * `Checker.bindImports` asks once every import is bound.
+   */
+  deferredDyn: Node[]
+  /** The `I` written in each `deferredDyn` annotation, at the same index. */
+  deferredDynArgs: Node[]
 
   /** Name -> index into `constantList`, for the constants visible here. */
   constants: StringMap
@@ -2601,6 +2609,8 @@ export class CheckedProgram {
     this.deferredInstances = []
     this.typeNames = new StringSet()
     this.importsUsedAsTypes = new StringSet()
+    this.deferredDyn = []
+    this.deferredDynArgs = []
     this.constants = new StringMap()
     this.constantList = []
     this.aliases = new StringMap()

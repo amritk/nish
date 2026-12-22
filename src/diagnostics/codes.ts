@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1100
+export const RULE_COUNT: i32 = 1107
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -677,6 +677,8 @@ const diagnosticRules = (): string[] => [
   "NL2010",
   ".capabilities.dependencies` is an object that names each dependency once, with an array of the capabilities granted it",
   "NL3041",
+  ">`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made",
+  "NL2912",
   ", which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`",
   "NL2369",
   "` cannot declare `static readonly json`: a handle is never serialised, and its options would name the pointer it owns",
@@ -813,6 +815,8 @@ const diagnosticRules = (): string[] => [
   "NL2753",
   "`, which has no `null`, so `null` cannot be its default: only a `T | null` parameter defaults to `null`",
   "NL2659",
+  "`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name",
+  "NL2914",
   "`extends` is not supported: Nish has no inheritance. Declare the base's fields as the first fields of `",
   "NL2278",
   "A `case` clause cannot declare a variable directly; wrap the clause body in a block (`case 1: { ... }`)",
@@ -913,6 +917,8 @@ const diagnosticRules = (): string[] => [
   "NL2775",
   "` returns is the one thing that leaves the secret, so it is written down rather than inferred",
   "NL2452",
+  "`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`",
+  "NL2909",
   "`nish.host` is an array of strings, each the path of a host module relative to `package.json`",
   "NL2694",
   "A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (",
@@ -1087,6 +1093,8 @@ const diagnosticRules = (): string[] => [
   "NL2822",
   "region memory kept by memory outside the region points at freed memory once ",
   "NL2609",
+  " is not supported yet; keep the class's own `kind` field and `switch` on it",
+  "NL2913",
   "` is generic: a function reference names one non-generic top-level function",
   "NL2725",
   "` mentions a type parameter no other argument binds; annotate the parameter",
@@ -1403,6 +1411,8 @@ const diagnosticRules = (): string[] => [
   "NL2101",
   "` requires two operands of the same numeric type, got ",
   "NL2102",
+  "` to read: call one of its interface's methods instead",
+  "NL2915",
   "`, which does not, so every call here would allocate `",
   "NL2736",
   "a guard is handed only to a function named at the call",
@@ -1592,6 +1602,8 @@ const diagnosticRules = (): string[] => [
   "NL1042",
   "Generic type parameters are forbidden on a ",
   "NL1054",
+  "needs an interface that declares a method: ",
+  "NL2910",
   ", which the region rules have no facts for",
   "NL2616",
   ": `$` separates a generic's name from its ",
@@ -1742,6 +1754,8 @@ const diagnosticRules = (): string[] => [
   "NL2154",
   "`void` expressions are forbidden in ",
   "NL1037",
+  ">`: it does not declare `implements ",
+  "NL2911",
   "Labeled statements are forbidden in ",
   "NL1046",
   "Labelled `continue` is not supported",

@@ -34,6 +34,7 @@ import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
 import { rejectStoredMask } from "../features/simd/simd"
+import { rejectStoredDyn } from "../features/dyn/refuse"
 import { deferExportedLayout, rejectForeignPointer, resolveType } from "./annotations"
 import { annotationSpelling } from "./arrays"
 import {
@@ -883,6 +884,8 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   } else if (rejectOpaque(ctx, type, "a field", decl.children[1])) {
     return
   } else if (rejectStoredMask(ctx, type, "a field", decl.children[1])) {
+    return
+  } else if (rejectStoredDyn(ctx, type, "a field", decl.children[1])) {
     return
   } else if (owner.exported) {
     deferExportedLayout(ctx, type, "a field of an exported class or interface", decl.children[1])

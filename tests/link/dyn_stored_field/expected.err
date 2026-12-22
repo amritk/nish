@@ -1,0 +1,1 @@
+main.ts:6:10: error: a `Dyn<Shape>` needs an interface that declares a method: `Shape` is not an interface
