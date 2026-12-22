@@ -43,18 +43,34 @@ as `parse` does and record, in the same pass, each value's byte range (`start`,
 UTF-16 code units under Node (`std/json-value.ts:74` to `:76`); §4's index
 turns them into lines and columns.
 
-What nothing checks is that they are the ranges Spectral reports.
-`@stoplight/json` builds its tree from jsonc-parser's visitor
-(`src/parseWithPointers.ts:89` to `:218`), and a finding lands at that tree's
-node. `tests/link/std_json_value_ranges` checks each range against the bytes it
-covers, not against jsonc-parser.
+They are held against the ranges Spectral reports. `@stoplight/json` builds
+its tree from jsonc-parser's visitor (`src/parseWithPointers.ts:89` to
+`:218`), and a finding lands at the node `getLocationForJsonPath` finds there.
+`scripts/gen-json-ranges.mjs` runs both over the documents of
+`tests/json-ranges/corpus.mjs`, which are every value kind, nesting, whitespace,
+escapes, non-ASCII and astral text, and the files JSONTestSuite says every
+parser accepts, and records each node's offset and length. It refuses a value
+`getLocationForJsonPath` does not answer at that path, except under a key it
+cannot look up (`""` and `" "`, which it reads as `0`).
 
-**Build** a differential: every value's and key's range from `parseRanged`
-against the offset and length jsonc-parser 2.2 gives the same node, driven as
-`@stoplight/json` drives it, over valid documents with every value kind,
-nesting, whitespace, escapes, and non-ASCII and astral text, compared in UTF-16
-code units. A range that differs is fixed in `parseRanged`, or recorded with
-the reason when no finding is placed at that node.
+`tests/run.js` turns the byte offsets of `parseRanged` and `parseTextRanged`
+into UTF-16 code units and compares every value's and key's range with those,
+natively and under Node. It fails on one that differs and is not listed in
+`tests/json-ranges/compare.mjs` with the answer Nish gives, and on one listed
+that no longer differs. `parseTextRanged` is given a string of one unit per
+byte under Node, as `String.fromBytes` makes there: any other string beyond
+ASCII is outside what it reads under Node (`std/json-value.ts:133` to `:139`).
+CI compares with the recorded ranges and does not run jsonc-parser:
+`node scripts/gen-json-ranges.mjs --check` does that, by hand.
+
+What is listed is one difference, a repeated key. Both parsers keep its last
+value, but `@stoplight/json` looks a path up in a tree that keeps every member
+and answers the first one, so in `{"a": 1, "a": {"c": 22}}` it places `/a` at
+the `1`, which the document no longer has, and finds nothing at `/a/c`.
+`parseRanged` gives the range of the value it holds. The key's own range is
+the same in both. A finding can land on such a path, and Spectral and a linter
+on `parseRanged` then place it differently; both also report the repeated key
+itself, once S2 does.
 
 ## 2. JSON error recovery, as Spectral sees it (S2)
 
