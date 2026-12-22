@@ -97,9 +97,15 @@
  * keeping a 64-slot array measured 11 more, and one render for both link kinds 23
  * more. It is the core's because a panic is: it claims the first panic and exits
  * as `nish_panic` does, and `runtime.c` links alone.
+ *
+ * Raised by 320, to 2,907, for the host's panic hook and `nish_init` (WP99 S14,
+ * docs/wp99-native-interop.md D5), measured 2,907 against 2,587 on 2026-12-22 with
+ * clang 18.1.3 on linux-x64. Every native panic now hands its message to the hook, so
+ * the range panics format into a buffer, and `nish_panic_chain` keeps the first 1,024
+ * bytes of what it writes. It is the core's because every panic is.
  */
 // TEXT here is the .text section of the core runtime.c, not runtime-text.c (next).
-const RUNTIME_TEXT_BUDGET = 2587
+const RUNTIME_TEXT_BUDGET = 2907
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-text.c`:
  * strings (`nish_str_*`) and the number formatting (`nish_f64_format`, the Zmij tables'
@@ -281,8 +287,11 @@ const RUNTIME_OS_TEXT_BUDGET = 6144
  *
  * Raised by 504, to 2,804, for `nish_panic_chain` (as above), measured 2,804
  * against 2,300 on 2026-12-03 with clang 18.1.3 on linux-x64.
+ *
+ * Raised by 279, to 3,083, for the panic hook and `nish_init` (as above), measured
+ * 3,083 against 2,804 on 2026-12-22 with clang 18.1.3 on linux-x64.
  */
-const RUNTIME_THREADS_TEXT_BUDGET = 2804
+const RUNTIME_THREADS_TEXT_BUDGET = 3083
 /**
  * Ceilings on the sum of the `.text*` sections of `clang -Oz -DNISH_ARENA_RANGE=1 -c
  * runtime/runtime.c`, alone and with `-DNISH_THREADS=1`: the compact-class runtime of
@@ -312,9 +321,12 @@ const RUNTIME_THREADS_TEXT_BUDGET = 2804
  *
  * Raised to 3,188 and 3,421 (493 and 504 more) for `nish_panic_chain` (as above),
  * measured on 2026-12-03 with clang 18.1.3 on linux-x64 against 2,695 and 2,917.
+ *
+ * Raised to 3,508 and 3,700 (320 and 279 more) for the panic hook and `nish_init` (as
+ * above), measured on 2026-12-22 with clang 18.1.3 on linux-x64.
  */
-const RUNTIME_RANGE_TEXT_BUDGET = 3188
-const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3421
+const RUNTIME_RANGE_TEXT_BUDGET = 3508
+const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3700
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c
  * runtime/runtime-parallel.c` -- the half that divides a range of work across
