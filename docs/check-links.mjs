@@ -67,7 +67,7 @@ const instructionFiles = [
     .readdirSync(path.join(root, ".claude"))
     .filter((f) => f.endsWith(".md"))
     .sort()
-    .map((f) => `.claude/${f}`)
+    .map((f) => `.claude/${f}`),
 ]
 
 const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ...instructionFiles]
