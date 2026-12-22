@@ -27,6 +27,7 @@ WASI_SYSROOT=/usr node playground/build.mjs
 | `build-worker.js` | `worker/build.mjs` bundled: builds the editor's program on Run |
 | `run-worker.js` | `worker/run.mjs` bundled: runs one linked program |
 | `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run; the two large ones are gzipped (`*.gz`) and the worker inflates them |
+| `licenses/**` | the licence text of everything the site ships, listed in its `index.html`; a package with no text fails the build |
 | `_headers`, `404.html` | what Cloudflare Pages reads: every path's headers, and the answer to a path with no file |
 
 The runtime is compiled ahead of time because YoWASP ships no wasi-libc

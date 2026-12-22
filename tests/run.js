@@ -67016,13 +67016,14 @@ if (!only || "playground-llvm".includes(only)) {
 // WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
 // takes a program from source to output with nish.wasm, YoWASP's clang and
 // wasm-ld, and web/wasi.mjs, and must print what `nish --profile wasi` builds
-// print under Node's WASI. Three parts:
+// print under Node's WASI. Four parts:
 //
 // - its clang and wasm-ld flags are the driver's: read from scripts/build.sh's
 //   wasi link line, so a change there that the playground does not follow
 //   fails here by name;
 // - `playground/build.mjs` writes the assets a page downloads, and `--check`
 //   finds them equal to a fresh build;
+// - those assets hold the licence text of everything third-party in them;
 // - a fixed sample of the differential corpus and every playground example
 //   run through the pipeline, in one child bounded by its timeout, and each
 //   prints the stdout and exit status the reference build prints. An example
@@ -67104,6 +67105,102 @@ if (!only || "playground".includes(only)) {
       timeout: 900000,
     })
     check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
+
+    // Every licence text the site owes, in it and whole. What is owed is read
+    // from the packages, the sources and THIRD_PARTY_NOTICES.md, not from the
+    // build: one text for each package npm installs for the page, by its
+    // lockfile, and each that YoWASP's bundle says it holds; every text under
+    // playground/licenses/, std/ and runtime/; nish's own; and, for each
+    // shipped file "## Files" lists, the text its row names.
+    const licenceProblems = (out) => {
+      const playground = path.join(root, "playground")
+      const served = fs.existsSync(path.join(out, "licenses"))
+        ? fs.readdirSync(path.join(out, "licenses"), { recursive: true }).filter((file) => file.endsWith(".txt"))
+        : []
+      const textAt = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null)
+      const problems = []
+      const owe = (what, at, source) => {
+        const want = textAt(source)
+        if (want === null || want.trim() === "") {
+          problems.push(`${what} is shipped, but there is no text at ${path.relative(root, source)}`)
+        } else if (textAt(path.join(out, "licenses", at)) !== want) {
+          problems.push(`licenses/${at} is not ${path.relative(root, source)}`)
+        }
+      }
+      owe("nish", "nish.txt", path.join(root, "LICENSE"))
+      const lock = JSON.parse(fs.readFileSync(path.join(playground, "package-lock.json"), "utf8"))
+      const installed = Object.entries(lock.packages)
+        .filter(([at, entry]) => at !== "" && entry.dev !== true)
+        .map(([at]) => at.slice(at.lastIndexOf("node_modules/") + "node_modules/".length))
+      const nested = [...fs.readFileSync(bundle, "utf8").matchAll(/^\/\/ (?:.*\/)?node_modules\/((?:@[^/\n]+\/)?[^/\n]+)\//gm)].map((m) => m[1])
+      if (nested.length === 0) {
+        problems.push("YoWASP's bundle.js names none of the packages in it")
+      }
+      // Both sides name a package's text by its name, so two versions of one
+      // would be served a single text.
+      for (const name of new Set(installed.filter((entry, i) => installed.indexOf(entry) !== i))) {
+        problems.push(`the lockfile installs ${name} twice, and only one of its texts is served`)
+      }
+      // A package's own text, or the copy here of one that carries none.
+      for (const name of new Set([...installed, ...nested])) {
+        const own = name === "@yowasp/clang" ? "llvm/LICENSE-yowasp-clang.txt" : `node_modules/${name}/LICENSE`
+        const at = `npm/${name}.txt`
+        owe(name, at, path.join(playground, fs.existsSync(path.join(playground, own)) ? own : `licenses/${at}`))
+      }
+      const ours = fs.readdirSync(path.join(playground, "licenses"), { recursive: true }).filter((file) => file.endsWith(".txt"))
+      for (const file of ours) {
+        owe(file, file, path.join(playground, "licenses", file))
+      }
+      for (const file of ["std", "runtime"].flatMap((dir) =>
+        fs.readdirSync(path.join(root, dir), { recursive: true }).map((entry) => `${dir}/${entry}`)
+      )) {
+        if (path.basename(file).startsWith("LICENSE-")) {
+          owe(file, `${file}.txt`, path.join(root, file))
+        }
+      }
+      // The table of what the playground ships says where each text is served,
+      // so one dropped from playground/licenses/ is missed too.
+      const notices = fs.readFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), "utf8")
+      const table = (notices.split("\n## What the playground ships\n")[1] ?? "").split("\n## ")[0]
+      const named = [...table.matchAll(/`((?:toolchain|npm)\/[^`<*]+\.txt)`/g)].map((m) => m[1])
+      for (const file of named.filter((entry) => !served.includes(entry))) {
+        problems.push(`THIRD_PARTY_NOTICES.md names licenses/${file}, which is not in the build`)
+      }
+      for (const file of served.filter((entry) => entry.startsWith("toolchain/") && !named.includes(entry))) {
+        problems.push(`licenses/${file} is in no row of THIRD_PARTY_NOTICES.md`)
+      }
+      // A listed file ships as itself, or as the object built from it. Its
+      // text is a file of licenses/, or the listed file, served whole.
+      const listing = notices.split("\n## Files\n")[1] ?? ""
+      const shipped = [...listing.matchAll(/^\| `([^`]+)` \|.*\| `([^`]+)` \|$/gm)].filter(
+        ([, file]) =>
+          fs.existsSync(path.join(out, file)) ||
+          (file.startsWith("runtime/") && file.endsWith(".c") && fs.existsSync(path.join(out, file.replace(/\.c$/, ".o"))))
+      )
+      if (shipped.length === 0) {
+        problems.push('no file under "## Files" in THIRD_PARTY_NOTICES.md is in the build')
+      }
+      for (const [, file, text] of shipped) {
+        const want = textAt(path.join(root, text))
+        if (want === null || ![`licenses/${text}.txt`, text].some((at) => textAt(path.join(out, at)) === want)) {
+          problems.push(`${file} is shipped without ${text}`)
+        }
+      }
+      const index = textAt(path.join(out, "licenses", "index.html")) ?? ""
+      for (const file of served.filter((entry) => !index.includes(`href="./${entry}"`))) {
+        problems.push(`licenses/index.html does not link ${file}`)
+      }
+      if (!(textAt(path.join(out, "index.html")) ?? "").includes('href="./licenses/"')) {
+        problems.push("index.html does not link ./licenses/")
+      }
+      return problems
+    }
+    const owedProblems = licenceProblems(dist)
+    check(
+      `${name}: the built site holds the licence text of every package and copied file it ships, and links them`,
+      owedProblems.length === 0,
+      owedProblems.join("\n")
+    )
 
     // The cache name must move with every file a Run downloads: a page that
     // kept its name across a std/ change would run the old library from a

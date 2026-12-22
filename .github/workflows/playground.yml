@@ -38,6 +38,7 @@ on:
       - "scripts/fetch-seed.sh"
       - "scripts/nish-compiler.sh"
       - "install.sh"
+      - "LICENSE"
       - "package.json"
       - "tsconfig.json"
       - "nish-capabilities.lock.json"

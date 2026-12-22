@@ -12,6 +12,7 @@
 //   run-worker.js      worker/run.mjs bundled: runs one linked program
 //   yowasp/*           @yowasp/clang's files, loaded by build-worker.js on the first Run;
 //                      one over FILE_LIMIT is <name>.gz, which that worker inflates
+//   licenses/**        the licence text of everything above, and index.html, which lists them
 //   _headers           the response headers Cloudflare Pages sends, and --serve too
 //   404.html           what Pages answers a missing path with
 //
@@ -267,9 +268,89 @@ const examples = () =>
 /** The largest file Cloudflare Pages takes, in bytes. */
 const FILE_LIMIT = 25 * 1024 * 1024
 
+/** The packages `paths` lead into, by the last `node_modules/` in each, sorted. */
+const packagesIn = (paths) =>
+  [
+    ...new Set(
+      paths.flatMap((path) => /.*(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path)?.[1] ?? [])
+    ),
+  ].sort()
+
+/** Library modules that carry their data's licence in their own header, and ship whole. */
+const SELF_LICENSED = ["std/collate.ts", "std/regex.ts"]
+
 /**
- * The page: its HTML and CSS, the bundles, YoWASP's files, and what the host
- * reads. The build worker's cache name is `assetVersion` of the files already
+ * `licenses/`: the text of every licence the site's files are under, and a
+ * list of them. `bundled` is the packages the page's bundles read or copy from;
+ * the ones inside YoWASP's own bundle are read from the path comments its
+ * bundler left. `playground/licenses/` is served as it is laid out, and holds
+ * `npm/<name>.txt` for a package that carries no text; one with neither fails
+ * the build.
+ */
+const licenses = (out, bundled) => {
+  const yowasp = readFileSync(join(here, "node_modules", "@yowasp", "clang", "gen", "bundle.js"), "utf8")
+  const nested = packagesIn(yowasp.match(/(?<=^\/\/ )node_modules\/.*$/gm) ?? [])
+  if (nested.length === 0) {
+    fail("@yowasp/clang's bundle.js no longer names the packages in it, so their licences are unknown")
+  }
+  const packages = [...new Set([...bundled, "@yowasp/clang", ...nested])].sort()
+  const texts = [
+    ["nish.txt", join(root, "LICENSE")],
+    ...walk(join(here, "licenses")).map((file) => [file, join(here, "licenses", file)]),
+  ]
+  for (const name of packages) {
+    const to = `npm/${name}.txt`
+    const file =
+      name === "@yowasp/clang"
+        ? join(here, "llvm", "LICENSE-yowasp-clang.txt")
+        : join(here, "node_modules", name, "LICENSE")
+    if (existsSync(file)) {
+      texts.push([to, file])
+    } else if (!texts.some(([served]) => served === to)) {
+      fail(`${name} is shipped, but has no LICENSE; add its text as playground/licenses/${to}`)
+    }
+  }
+  for (const dir of ["runtime", "std"]) {
+    for (const file of walk(join(root, dir)).filter((name) => /(?:^|\/)LICENSE-[^/]+$/.test(name))) {
+      texts.push([`${dir}/${file}.txt`, join(root, dir, file)])
+    }
+  }
+  for (const [to, from] of texts) {
+    mkdirSync(dirname(join(out, "licenses", to)), { recursive: true })
+    copyFileSync(from, join(out, "licenses", to))
+  }
+  const links = [
+    ...texts.map(([to]) => [`./${to}`, to]),
+    ...SELF_LICENSED.map((file) => [`../${file}`, `${file} (in its header)`]),
+  ]
+  writeFileSync(
+    join(out, "licenses", "index.html"),
+    `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Licences · nish Playground</title>
+  </head>
+  <body>
+    <h1>Licences</h1>
+    <p>
+      The playground is nish and the third-party code below. <code>npm/</code> is the page's packages,
+      <code>std/</code> and <code>runtime/</code> the code nish's library and runtime are derived from, and
+      <code>toolchain/</code> clang, wasm-ld, libc++, compiler-rt, wasi-libc and musl.
+    </p>
+    <ul>
+${links.map(([href, text]) => `      <li><a href="${href}">${text}</a></li>`).join("\n")}
+    </ul>
+  </body>
+</html>
+`
+  )
+}
+
+/**
+ * The page: its HTML and CSS, the bundles, YoWASP's files, the licences, and
+ * what the host reads. The build worker's cache name is `assetVersion` of the files already
  * in `out`, and it is told which of YoWASP's files are shipped gzipped.
  */
 const page = (out) => {
@@ -291,12 +372,13 @@ const page = (out) => {
     PLAYGROUND_EXAMPLES: JSON.stringify(examples()),
     PLAYGROUND_GZIPPED: JSON.stringify(gzipped),
   }
+  const inputs = []
   for (const [entry, output] of [
     ["page/main.mjs", "page.js"],
     ["worker/build.mjs", "build-worker.js"],
     ["worker/run.mjs", "run-worker.js"],
   ]) {
-    esbuild.buildSync({
+    const { metafile } = esbuild.buildSync({
       entryPoints: [join(here, entry)],
       outfile: join(out, output),
       bundle: true,
@@ -309,11 +391,14 @@ const page = (out) => {
       external: ["node:*"],
       define,
       logLevel: "error",
+      metafile: true,
     })
+    inputs.push(...Object.keys(metafile.inputs))
   }
   copyFileSync(join(here, "index.html"), join(out, "index.html"))
   copyFileSync(join(here, "playground.css"), join(out, "playground.css"))
   copyFileSync(join(here, "node_modules", "@xterm", "xterm", "css", "xterm.css"), join(out, "xterm.css"))
+  licenses(out, packagesIn([...inputs, "node_modules/@xterm/xterm/css/xterm.css"]))
   copyFileSync(join(here, "_headers"), join(out, "_headers"))
   copyFileSync(join(here, "deploy", "404.html"), join(out, "404.html"))
 }
@@ -326,6 +411,7 @@ const TYPES = {
   ".json": "application/json",
   ".wasm": "application/wasm",
   ".ts": "text/plain; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
 }
 
 /**
