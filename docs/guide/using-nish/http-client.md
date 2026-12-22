@@ -422,6 +422,71 @@ connection.
 The policy decides where a fetch may go; it does not make the response safe to
 trust. Read the body under your own limits, as for any server you do not run.
 
+## Building a query or a form body
+
+`FormWriter`, from `nish/net/url`, writes name and value pairs as an HTML form
+sends them, `name=value` joined by `&`. It escapes what would end a value early,
+so a value can hold any text. The bytes are the ones `URLSearchParams` writes.
+
+<!-- nish:ok -->
+```ts
+import { HttpRequest } from "nish/net/fetch";
+import { FormWriter, percentEncode, percentEncodedLength, URL_ENCODE_PATH_SEGMENT } from "nish/net/url";
+
+/** `text` as one segment of a path. */
+const segment = (text: string): string => {
+  const src: u8[] = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(src.length) && i < toI32(text.length); i++) {
+    src[i] = toU8(text.charCodeAt(i));
+  }
+  const need: i32 = percentEncodedLength(src, 0, toI32(src.length), URL_ENCODE_PATH_SEGMENT);
+  if (need < 0) {
+    return "";
+  }
+  const out: u8[] = new Array<u8>(need);
+  const wrote: i32 = percentEncode(src, 0, toI32(src.length), out, 0, URL_ENCODE_PATH_SEGMENT);
+  return wrote >= 0 && wrote <= toI32(out.length) ? String.fromBytes(out, 0, wrote) : "";
+};
+
+export const main = (): i32 => {
+  const query: FormWriter = new FormWriter();
+  query.add("q", "salt & pepper");
+  query.add("page", "2");
+  const bytes: u8[] = query.finish();
+  const search: string = String.fromBytes(bytes, 0, toI32(bytes.length));
+  console.log(`https://example.com/shops/${segment("Tom's 50/50")}?${search}`);
+
+  const form: FormWriter = new FormWriter();
+  form.add("name", "Zoë");
+  form.add("note", "a=b&c");
+  const body: u8[] = form.finish();
+  const req: HttpRequest = new HttpRequest("POST", "https://example.com/orders");
+  req.header("content-type", "application/x-www-form-urlencoded");
+  req.body = body;
+  console.log(String.fromBytes(body, 0, toI32(body.length)));
+  return 0;
+};
+```
+
+```console
+$ nish run form.ts
+https://example.com/shops/Tom's%2050%2F50?q=salt+%26+pepper&page=2
+name=Zo%C3%AB&note=a%3Db%26c
+```
+
+Hand `req` to `fetchSync` or to a client, as in
+[Fetching a URL](#fetching-a-url). Set the `content-type` yourself: the server
+needs it to know the body is a form. `finish` keeps the pairs, so one writer can
+be added to and finished again.
+
+For one value on its own, `percentEncode` with `URL_ENCODE_COMPONENT` does what
+`encodeURIComponent` does. Encode each value, never a whole URL: the `/` and `?`
+that hold a URL together are escaped too.
+
+A path segment keeps a `\`, and `.` and `..` keep their meaning however they are
+encoded. Refuse all three in a segment you did not choose, or the server may
+read a different path from the one you built.
+
 ## The protocol alone
 
 `nish/net/http1-client-codec` is the client side of HTTP/1.1 without the socket: it

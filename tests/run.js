@@ -59389,6 +59389,80 @@ if (!only || "std_url".includes(only) || only.startsWith("std_url")) {
   }
 }
 
+// `nish/net/url`'s encoders and its form writer. The link loop runs `main.ts`
+// natively; here it runs under the Node prelude and prints the same bytes, and
+// four things `main.ts` cannot show are checked beside it: what the encoders
+// allocate, text that is no valid UTF-8 on each side, a body a server reads
+// back, and that the checked-in vectors are what Node writes today.
+if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode")) {
+  const dir = path.join(linkDir, "net_url_encode")
+  const timeout = 120_000
+  const underNode = runUnderPrelude(path.join(dir, "main.ts"), [], "main", { timeout })
+  check(
+    "link/net_url_encode: under the Node prelude it exits 0 and prints expected.out",
+    underNode.status === 0 && underNode.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(underNode)
+  )
+  const units = runUnderPrelude(path.join(dir, "units.ts"), [], "main", { timeout })
+  const unitsWant = new URLSearchParams([
+    ["half", "a\ud800b"],
+    ["other half", "\udc00"],
+    ["half then text", "\ud800\ue000"],
+    ["whole", "\ud83d\ude00"],
+  ])
+  check(
+    "link/net_url_encode: under the Node prelude FormWriter writes half a surrogate pair as URLSearchParams does",
+    units.status === 0 && units.stdout === `${unitsWant}\n`,
+    shown(units)
+  )
+  const generated = path.join(buildDir, "net_url_encode_vectors.ts")
+  const generator = spawnSync(process.execPath, [path.join(dir, "generate.mjs"), generated], { encoding: "utf8", timeout })
+  check(
+    "link/net_url_encode: vectors.ts is what generate.mjs writes",
+    generator.status === 0 && fs.readFileSync(generated, "utf8") === fs.readFileSync(path.join(dir, "vectors.ts"), "utf8"),
+    shown(generator)
+  )
+  if (HAS_CLANG) {
+    const native = (name) => {
+      const outDir = path.join(buildDir, `net_url_encode_${name}`) + path.sep
+      const exe = path.join(outDir, "app")
+      const entry = path.join(dir, `${name}.ts`)
+      const built = spawnNish([entry, "-o", outDir, "--link", exe, ...linkProfile("net_url_encode")], {
+        cwd: root,
+        encoding: "utf8",
+        timeout,
+      })
+      return built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout }) : built
+    }
+    const alloc = native("alloc")
+    const kept = /^finish kept ([1-9][0-9]*), one array of its length ([0-9]+)$/m.exec(alloc.stdout)
+    check(
+      "link/net_url_encode: 10,000 rounds of percentEncode and percentEncodedLength leave Arena.used() where it was",
+      alloc.status === 0 && /^rounds 10000 failures 0 encoders kept 0 checksum [1-9][0-9]*\n/.test(alloc.stdout),
+      shown(alloc)
+    )
+    check(
+      "link/net_url_encode: FormWriter.finish allocates its body once and nothing else",
+      alloc.status === 0 && kept !== null && kept[1] === kept[2],
+      shown(alloc)
+    )
+    const bytes = native("units")
+    check(
+      "link/net_url_encode: natively FormWriter writes the bytes of text that is no valid UTF-8 as they are",
+      bytes.status === 0 && bytes.stdout === "half=a%ED%A0%80b&other+half=%ED%B0%80&half+then+text=%ED%A0%80%EE%80%80&whole=%F0%9F%98%80\n",
+      shown(bytes)
+    )
+    const fetched = native("fetch")
+    check(
+      "link/net_url_encode: a form body sent with fetchSync gives its server the same pairs",
+      fetched.status === 0 && fetched.stdout === "the server read the same 7 pairs\n",
+      shown(fetched)
+    )
+  } else {
+    skip("skipped: link/net_url_encode: no clang, so alloc.ts, units.ts and fetch.ts are not built")
+  }
+}
+
 // WP38 S1: `indexOfAny` from `nish/text` is the runtime kernel natively and
 // the walker `std/text.ts` writes under Node, so the four programs that call it
 // print the same and exit the same both ways: the edges, and the empty, long
