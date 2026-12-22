@@ -37,6 +37,14 @@ const inCompress = (text, f) => {
   return text.slice(0, from) + f(text.slice(from, to)) + text.slice(to)
 }
 
+/** Gives the one-line helper `name` the expression `to`, keeping its signature. */
+const helper = (text, name, to, what) =>
+  edit(text, new RegExp(`^(const ${name} = \\(.*\\): u32 => ).*$`, "m"), (_, head) => head + to, 1, what)
+
+/** Moves schedule word t to `word(t mod 16)` in every round of `body`. */
+const rollSchedule = (body, word, what) =>
+  edit(body, /\bw\[(\d+)\]/g, (_, t) => word(Number(t) % 16), 16 * 2 + 48 * 6, what)
+
 /** Each part: what it changes and the edit. */
 export const PARTS = {
   // The schedule in 16 rolling locals instead of `w[]`: word t lives in
@@ -55,7 +63,7 @@ export const PARTS = {
           1,
           "locals"
         )
-        return edit(withLocals, /\bw\[(\d+)\]/g, (_, t) => `w${Number(t) % 16}`, 16 * 2 + 48 * 6, "locals")
+        return rollSchedule(withLocals, (k) => `w${k}`, "locals")
       }),
   },
   // Maj(x, y, z) = y ^ ((x ^ y) & (y ^ z)), and this round's y ^ z is the last
@@ -85,14 +93,7 @@ export const PARTS = {
   // CSE finds. This puts back the form before it, so the two can be timed again.
   oldmaj: {
     what: "Maj as `(x & y) ^ (z & (x ^ y))`, the form before the shipped one",
-    apply: (text) =>
-      edit(
-        text,
-        /^const sha256Majority = .*$/m,
-        "const sha256Majority = (x: u32, y: u32, z: u32): u32 => (x & y) ^ (z & (x ^ y))",
-        1,
-        "oldmaj"
-      ),
+    apply: (text) => helper(text, "sha256Majority", "(x & y) ^ (z & (x ^ y))", "oldmaj"),
   },
   // The shipped Σ is three nested rotates: ROTR^6(ROTR^5(ROTR^14(x) ^ x) ^ x) is
   // ROTR^25 ^ ROTR^11 ^ ROTR^6, two XORs and three rotates as before but one
@@ -100,18 +101,16 @@ export const PARTS = {
   oldsigma: {
     what: "Σ0 and Σ1 as the XOR of three rotates of `x`, the form before the shipped one",
     apply: (text) => {
-      const s0 = edit(
+      const s0 = helper(
         text,
-        /^const sha256BigSigma0 = .*$/m,
-        "const sha256BigSigma0 = (x: u32): u32 => sha256Rotr(x, 2) ^ sha256Rotr(x, 13) ^ sha256Rotr(x, 22)",
-        1,
+        "sha256BigSigma0",
+        "sha256Rotr(x, 2) ^ sha256Rotr(x, 13) ^ sha256Rotr(x, 22)",
         "oldsigma"
       )
-      return edit(
+      return helper(
         s0,
-        /^const sha256BigSigma1 = .*$/m,
-        "const sha256BigSigma1 = (x: u32): u32 => sha256Rotr(x, 6) ^ sha256Rotr(x, 11) ^ sha256Rotr(x, 25)",
-        1,
+        "sha256BigSigma1",
+        "sha256Rotr(x, 6) ^ sha256Rotr(x, 11) ^ sha256Rotr(x, 25)",
         "oldsigma"
       )
     },
@@ -120,30 +119,20 @@ export const PARTS = {
   snested: {
     what: "σ0 and σ1 as two nested rotates",
     apply: (text) => {
-      const s0 = edit(
+      const s0 = helper(
         text,
-        /^const sha256SmallSigma0 = .*$/m,
-        "const sha256SmallSigma0 = (x: u32): u32 => sha256Rotr(sha256Rotr(x, 11) ^ x, 7) ^ (x >>> 3)",
-        1,
+        "sha256SmallSigma0",
+        "sha256Rotr(sha256Rotr(x, 11) ^ x, 7) ^ (x >>> 3)",
         "snested"
       )
-      return edit(
-        s0,
-        /^const sha256SmallSigma1 = .*$/m,
-        "const sha256SmallSigma1 = (x: u32): u32 => sha256Rotr(sha256Rotr(x, 2) ^ x, 17) ^ (x >>> 10)",
-        1,
-        "snested"
-      )
+      return helper(s0, "sha256SmallSigma1", "sha256Rotr(sha256Rotr(x, 2) ^ x, 17) ^ (x >>> 10)", "snested")
     },
   },
   // The schedule in the first 16 words of `w`, word t in `w[t mod 16]`: the
   // same rolling window as `locals`, left where HMAC's wipe of `w` reaches it.
   ring: {
     what: "the schedule as a 16-word ring in `w[0..16)`",
-    apply: (text) =>
-      inCompress(text, (body) =>
-        edit(body, /\bw\[(\d+)\]/g, (_, t) => `w[${Number(t) % 16}]`, 16 * 2 + 48 * 6, "ring")
-      ),
+    apply: (text) => inCompress(text, (body) => rollSchedule(body, (k) => `w[${k}]`, "ring")),
   },
   // K_t from a module-level `readonly u32[]` and rounds 16 to 63 as three
   // passes of sixteen, the shape of OpenSSL's scalar body. A pass is the

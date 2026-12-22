@@ -130,9 +130,9 @@ in parentheses; the cycle cells are medians:
 974 for `hs256` and 8774 for `pbkdf2`, and every mode printed Node's lines;
 under `NISH_SHA256=soft` it ran 0 times in each, with the same lines.
 
-On a CPU without SHA-NI (target B, Cascade Lake), with clang, GNU `objdump`
-2.32 or later, `taskset`, the libcrypto headers and
-`libcrypto.a`, the `openssl` CLI and the seed that builds the compiler:
+On a CPU without SHA-NI (target B, Cascade Lake), with clang, GNU `objdump` 2.32
+or later, `taskset`, the libcrypto headers and `libcrypto.a`, the `openssl` CLI
+and the seed that builds the compiler:
 
 ```bash
 set -o pipefail
@@ -191,8 +191,8 @@ ns on 16 KiB messages (minimum 289.4, spread 30.1%, 26 interleaved rounds), whic
 is 2.21 blocks of the AVX2 body and 1.99 of the Nish one. On a CPU without
 SHA-NI, 3 messages of equal length must therefore be ready to beat the AVX2 body
 (2 to 3 over the rounds), and 2 to 3 to beat the Nish body, before the cost of
-gathering them. Against the SHA-NI kernel the median is
-all 8 (7 to 10 over the rounds). The table and its limits are in
+gathering them. Against the SHA-NI kernel the median is all 8 (7 to 10 over the
+rounds). The table and its limits are in
 [bench/sha256-block/README.md](https://github.com/amritk/nish/blob/main/bench/sha256-block/README.md#multibuffer).
 
 ## Findings

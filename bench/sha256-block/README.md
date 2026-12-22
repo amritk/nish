@@ -211,16 +211,17 @@ The build is the default x86-64, `NISH_SHA256=soft`. `shipped` is the base and
 | ring | 3000 | 136 | 129 | 572 |
 | ring + ktable | 1479 | 61 | 114 | 229 |
 
-`ring` keeps the schedule in the first 16 words of `w`. `ktable` then runs rounds 16 to 63 as a
-loop of sixteen over a module-level `const K: readonly u32[]`.
+`ring` keeps the schedule in the first 16 words of `w`. `ktable` then runs
+rounds 16 to 63 as a loop of sixteen over a module-level
+`const K: readonly u32[]`.
 
-Times are ns a block on the 16 KiB message: 26 interleaved rounds, pinned to
-CPU 3 with `taskset -c 3`, on an Intel(R) Xeon(R) Processor @ 2.10GHz (avx2,
-bmi2, sha_ni, avx512f), OpenSSL 3.0.13. The A-vs-A band is ±0.7%. The host moved
-between two speeds during the run, which is what the spread shows; the columns
-are interleaved, so each one saw both. The bench code and `std/` of every table
-here and under "Multibuffer" are those of the commit "narrow the SHA-256 scalar
-gap to OpenSSL" on `main`, and every run was pinned to CPU 3.
+Times are ns a block on the 16 KiB message: 26 interleaved rounds on an Intel(R)
+Xeon(R) Processor @ 2.10GHz (avx2, bmi2, sha_ni, avx512f), OpenSSL 3.0.13. The
+A-vs-A band is ±0.7%. The host moved between two speeds during the run, which is
+what the spread shows; the columns are interleaved, so each one saw both. The
+bench code and `std/` of every table here and under "Multibuffer" are those of
+the commit "narrow the SHA-256 scalar gap to OpenSSL" on `main`, and every run
+was pinned to CPU 3 with `taskset -c 3`.
 
 | Column | min | median | spread | median against shipped |
 | --- | --- | --- | --- | --- |
@@ -242,14 +243,14 @@ returns, and this one changes three expressions.
 
 The same run on the other cases, `min / median (spread)`:
 
-| Case | before | shipped | median, before to shipped | band |
-| --- | --- | --- | --- | --- |
-| block 64 B, ns a block | 245.5 / 302.3 (21.9%) | 236.6 / 268.9 (25.6%) | −11.1% | ±8.1% |
-| hmac-sha256 64 B, ns | 1173.4 / 1286.0 (28.9%) | 1117.2 / 1252.2 (24.2%) | −2.6% | ±6.6% |
-| hs256 sign+verify, ns | 3437.7 / 4235.2 (22.0%) | 3353.7 / 4034.4 (23.5%) | −4.7% | ±0.5% |
-| pbkdf2 1000, µs | 339.7 / 425.8 (38.5%) | 314.6 / 402.9 (37.7%) | −5.4% | ±1.9% |
+| Case | before | shipped | median, before to shipped | band | rounds |
+| --- | --- | --- | --- | --- | --- |
+| block 64 B, ns a block | 245.5 / 302.3 (21.9%) | 236.6 / 268.9 (25.6%) | −11.1% | ±8.1% | 26 |
+| hmac-sha256 64 B, ns | 1173.4 / 1286.0 (28.9%) | 1117.2 / 1252.2 (24.2%) | −2.6% | ±6.6% | 24 |
+| hs256 sign+verify, ns | 3437.7 / 4235.2 (22.0%) | 3353.7 / 4034.4 (23.5%) | −4.7% | ±0.5% | 18 |
+| pbkdf2 1000, µs | 339.7 / 425.8 (38.5%) | 314.6 / 402.9 (37.7%) | −5.4% | ±1.9% | 18 |
 
-The HMAC row is inside its band. The rounds are 26, 24, 18 and 18.
+The HMAC row is inside its band.
 
 **At `--cpu x86-64-v3` the rewrite is a small loss.** The same machine and pin,
 `--cpu x86-64-v3 --avx2 --variant oldmaj+oldsigma`, `min / median (spread)`:
@@ -402,11 +403,12 @@ change against `nish-soft`'s minimum (run 1 / run 2). The band is
 The bands of the last three rows are their `vs soft` column's own copy
 (±0.2% or less on every row). OpenSSL on the same runs, as 16 KiB / 64 B
 minimum ns a block: scalar 134.9 / 157.5, AVX2 114.2 / 141.2, SHA-NI 31.9 /
-57.6. The Nish AVX2 body is level with OpenSSL's scalar body (which rotates
-with `ror`, not `rorx`: `objdump -d
---disassemble=sha256_block_data_order` on 3.0.13's `libcrypto.a` shows 256 of the
-first and none of the second; the shared library has no symbols to find it by) on 16 KiB, and 14% behind its AVX2 body, which
-schedules two blocks at once in ymm registers.
+57.6. The Nish AVX2 body is level with OpenSSL's scalar body on 16 KiB,
+and 14% behind its AVX2 body, which schedules two blocks at once in ymm
+registers. OpenSSL's scalar body rotates with `ror`, not `rorx`:
+`objdump -d --disassemble=sha256_block_data_order` on 3.0.13's `libcrypto.a`
+shows 256 of the first and none of the second. The shared library has no symbols
+to find it by.
 
 Per call, for `bench/crypto/hash`'s program at the default build, with
 `NISH_SHA256` set to `soft`, to `avx2`, and left unset (SHA-NI) on one
@@ -512,8 +514,8 @@ What this figure rests on:
   Lake may give another ratio, and may lower the clock under AVX2; "Rerunning on
   target B" is the check.
 - **It counts the block function alone.** Collecting the messages, laying their
-  schedules out across lanes and splitting the digests back out are extra. On 64
-  B messages the run gives 2 (2–2) for both Nish bodies, but those columns
+  schedules out across lanes and splitting the digests back out are extra. On
+  64 B messages the run gives 2 (2–2) for both Nish bodies, but those columns
   include `sha256()`'s own work around its two blocks and the 8-lane one does
   not, so the 16 KiB row is the one to use.
 - **The 8-lane body reads more memory.** Its call streams 8 messages of 16 KiB,
