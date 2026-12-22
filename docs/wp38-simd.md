@@ -3101,6 +3101,99 @@ for S1, because S1's result says whether the byte half of S3 is needed at all.
 S6a and S6b are independent of each other and of S2 and S3, and either can go
 first; S6c waits for both, because its bar is a ratio against what they leave.
 
+**S11: `checksum.ll` may move for every importer. Decided and measured.** S8's
+Adler-32 seam sits in `std/compress/checksum.ts`, so the `checksum.ll` that
+every importer of `nish/compress` writes changed, whether or not the program
+calls `adler32Update`. The owner ruled on it on 2026-12-21
+([#1494](https://github.com/amritk/nish/issues/1494)): the move stays accepted
+on condition that an importer's linked `.text` and wasm32 module size are
+quoted at both commits, and that the wasi row is read from a CI shard log on
+`main` built with a sysroot. If either size grows, the seam goes to a module
+of its own. The `speed`, `size` and wasm32 builds below did not grow. `debug`
+did, and the owner ruled on #1494 on 2026-12-22 that `debug` does not count. So
+the seam stays in `checksum.ts`, and a `debug` build of either importer below
+stays 3,584 bytes larger.
+
+The sizes are bytes at #1451's squash commit, `da11874f`, and at its parent,
+`98a8decd`, on x86-64 with LLVM 18. `bench/gzip/main.ts` and `bench/crc32.ts`
+never call `adler32Update`, so the condition is on them; `bench/adler32.ts`
+does, and is there for contrast.
+
+| Program | `speed` `.text`, before → after | `size` `.text`, before → after | `wasi` module, before → after |
+| --- | ---: | ---: | ---: |
+| `bench/gzip/main.ts` | 59,823 → 59,823 | 58,668 → 58,668 | 90,242 → 90,242 |
+| `bench/crc32.ts` | 58,623 → 58,623 | 55,875 → 55,875 | 87,652 → 87,652 |
+| `bench/adler32.ts` | 7,731 → 8,466 | 6,132 → 6,525 | 42,560 → 42,559 |
+
+Neither size grew for the two importers: each linked file has the same SHA-256
+at both commits, while the `checksum.ll` it was linked from differs. The
+commands, run in a checkout of each commit with `$program` and `$profile` set:
+
+```bash
+bash scripts/fetch-seed.sh 0.38.0
+NISH_BOOTSTRAP=$PWD/build/seed/bin/nish bash scripts/bootstrap.sh
+# add --profile wasi to this line, and WASI_SYSROOT=/usr to the next, for wasi
+build/nish "$program" -o out/ir/
+bash scripts/build.sh out/ir/*.ll runtime/runtime.c -o out/exe --profile "$profile"
+llvm-size-18 -A out/exe   # .text, native
+stat -c %s out/exe        # the wasm32 module
+sha256sum out/exe
+```
+
+The `debug` profile does grow, by 3,584 bytes of `.text` on both importers
+(258,258 → 261,842 and 258,882 → 262,466). It links without section GC, so it
+keeps every function. By function, and the same on both importers:
+
+| What `debug` gained | Bytes |
+| --- | ---: |
+| `adler32Update`, 716 bytes before the split, now `adler32Update` (114) and `adler32Walk` (676), 790 together | 74 |
+| the six `nish_adler32_*` functions of `runtime/runtime-checksum.c` | 3,440 |
+| padding between functions | 70 |
+
+The function sizes are a diff of this command's output at the two commits, on
+the `debug` executables the commands above build. The padding is what they leave
+of the 3,584:
+
+```bash
+llvm-nm-18 -S out/exe | awk '$3 ~ /^[tT]$/ {print $4, $2}' | sort   # sizes in hex
+```
+
+`debug` links the runtime's functions wherever the seam sits, so moving the seam
+would not win back the 3,440 bytes.
+
+`wasi` is the only wasm32 profile in the table. For the freestanding ones, this
+importer went from 17,912 to 17,911 bytes under `wasm` and from 4,156 to 4,155
+under `wasm-host`, at the same two commits. It takes the commands above with
+`--target wasm32-unknown-unknown` on the `build/nish` line and
+`runtime/runtime-wasm.c` in place of `runtime/runtime.c`:
+
+```ts
+import { crc32 } from "nish/compress/checksum"
+
+export const sum = (n: i32): u32 => {
+  const buf: u8[] = new Array<u8>(n)
+  for (let i: i32 = 0; i < n; i++) {
+    buf[i] = toU8(i & 255)
+  }
+  return crc32(buf, 0, n)
+}
+```
+
+The sizes above are from local builds. The wasi row the ruling asks for is the
+suite's pass or fail line for the Adler-32 kernel under `--profile wasi`, on
+`tests/link/std_compress_adler_paths`, and it carries no size. It is from
+`main` at `67fab246`,
+[job 157124503618](https://github.com/amritk/nish/actions/runs/50901874405/job/157124503618),
+`test (ubuntu-latest, shard 2/9)`, with `WASI_SYSROOT=/usr`:
+
+```
+2026-12-21T21:35:30.8209164Z PASS  adler32 kernel: --profile wasi compiles std_compress_adler_paths to IR and a .wasm that reference no nish_adler32_ symbol, and it prints its expected.out
+```
+
+That shard reports 8,090 passed, 0 failed and 10 skipped. The wasi row is not
+among the skips; the NEON path of Adler-32 is, because the runner cannot run an
+AArch64 binary.
+
 #### S12: `Math.sign` on floats
 
 S12 changes no lowering. #1043 recorded `bench/math`'s `sign-float` 4 to 5%
