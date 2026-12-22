@@ -1116,12 +1116,12 @@ const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
     k -= 2
   }
-  // Below 100 now; the `%` is what proves the index.
-  const p: i32 = toI32(rest % 100) * 2
-  if (rest >= 10 && k >= 2 && k <= toI32(dst.length)) {
+  const last: i32 = toI32(rest)
+  if (last >= 0 && last < 10 && k >= 1 && k <= toI32(dst.length)) {
+    dst[k - 1] = toU8(48 + last)
+  } else if (last >= 0 && last < 100 && k >= 2 && k <= toI32(dst.length)) {
+    const p: i32 = last * 2
     dst[k - 2] = BYTES_DIGIT_PAIRS[p]
-    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
-  } else if (k >= 1 && k <= toI32(dst.length)) {
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
   }
 }

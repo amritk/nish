@@ -4200,6 +4200,12 @@ both. Its `MultipartWriter` writes such a body for a client to send, and
 only, so a program that imports it does not build for WebAssembly.
 [Uploading a file](http-client.md#uploading-a-file) shows the two.
 
+`nish/net/sse` reads a `text/event-stream` body, the server-sent events a
+browser's `EventSource` reads, event by event from the bytes you hold. A line
+or an event over your limits is refused, and the reconnection is your loop's
+work; [Reading an event stream](http-client.md#reading-an-event-stream) shows
+both.
+
 `nish/net/handler` is a request and response layer over `Http1Server`: an
 `HttpHandler` accepts, reads and routes, and your loop takes whole requests
 (`wait`, `ready`, `take`) and answers each with `send`, `sendJson`,

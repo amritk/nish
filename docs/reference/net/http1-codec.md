@@ -841,7 +841,7 @@ Answers where the head ends; `HTTP1_REFUSED` for everything
 fields among the caller's (a singleton, RFC 9110 §5.3), and a `date`
 that is not field text on a final status, the only one it is sent on;
 `HTTP1_NO_ROOM` when it is well formed but does not fit, the `Date` line
-counted when it is sent. Either way `out` is untouched.
+counted when it is sent. Both are decided before the first byte is written.
 
 ```ts
 const http1WriteResponseHead: (
