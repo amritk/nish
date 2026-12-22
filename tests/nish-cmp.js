@@ -33455,6 +33455,13 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // WP68 S3 (#1895): the reference's nish/bytes predates the last-pair tail of `putDecimalI32`.
+  {
+    program: "tests/link/wp68_decimal_heads/main.ts",
+    file: "bytes.ll",
+    changelog: "write lengths and Postgres integers two digits a step",
+    why: "a case new in this change that imports nish/bytes: the reference ships an older std/bytes.ts, without the exports and strings added since, so the whole-module copy differs",
+  },
 ]
 
 /**
