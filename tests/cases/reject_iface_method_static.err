@@ -1,0 +1,1 @@
+Interface `Shape` cannot declare `area` as `static`: an interface method is a plain signature, `area(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters

@@ -3719,13 +3719,13 @@ function errorKind(ctx: CheckContext, type: i32): i32 -> @errorKind [exported]
 function isFailureError(info: StructInfo): boolean -> @isFailureError
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:24 stdModuleName -> @stdModuleName
 function reachesFailureError(info: StructInfo, depth: i32): boolean -> @reachesFailureError
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isFailureError reachesFailureError
-  pointer info: size=216 writesThrough=false captured=false passedTo=isFailureError#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=isFailureError#0
   stackSites=0 stackLocals=0
   callee +0:7 isFailureError -> @isFailureError
   local +6:14 iface: StructInfo (const)
@@ -4232,7 +4232,7 @@ function isStdError(ctx: CheckContext, iface: StructInfo): boolean -> @isStdErro
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isFailure failureError nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=failureError#0
-  pointer iface: size=216 writesThrough=false captured=false
+  pointer iface: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 error: StructInfo | null (const)
   callee +0:17 failureError -> @failureError
@@ -4241,14 +4241,14 @@ function implementsStdError(ctx: CheckContext, info: StructInfo): boolean -> @im
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isStdError
   pointer ctx: size=464 writesThrough=false captured=false passedTo=isStdError#0
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 iface: StructInfo (const)
   callee +1:9 isStdError -> @isStdError
 function isFailureInstance(info: StructInfo): boolean -> @isFailureInstance
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isFailure nish_str_eq
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: StructInstantiation | null (const)
   callee +4:5 CheckedProgram.isFailure -> @CheckedProgram.isFailure
@@ -4260,7 +4260,7 @@ function tagText(ctx: CheckContext, info: StructInfo): string -> @tagText
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isFailure nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 CheckedProgram.isFailure -> @CheckedProgram.isFailure
 function markErrorTag(ctx: CheckContext, info: StructInfo): void -> @markErrorTag [exported]
@@ -4269,7 +4269,7 @@ function markErrorTag(ctx: CheckContext, info: StructInfo): void -> @markErrorTa
   escaping: info
   calls: CheckContext.error StructInfo.field errorTagMessage implementsStdError isFailureInstance nish_panic_index nish_str_concat nish_str_eq tagText
   pointer ctx: size=464 writesThrough=true captured=false passedTo=implementsStdError#0 CheckContext.error#0 tagText#0 CheckContext.error#0
-  pointer info: size=216 writesThrough=true captured=true passedTo=implementsStdError#1 isFailureInstance#0 StructInfo.field#0 tagText#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=implementsStdError#1 isFailureInstance#0 StructInfo.field#0 tagText#1
   stackSites=0 stackLocals=0
   callee -23:8 implementsStdError -> @implementsStdError
   local -20:9 failure: boolean (const)
@@ -4282,13 +4282,13 @@ function markErrorTag(ctx: CheckContext, info: StructInfo): void -> @markErrorTa
   callee -6:38 tagText -> @tagText
   local -5:9 init: Node | null (const)
   callee -3:5 CheckContext.error -> @CheckContext.error
-  callee -3:50 errorTagMessage -> @errorTagMessage
+  callee -3:35 errorTagMessage -> @errorTagMessage
 function writableNameMessage(ctx: CheckContext, cls: StructInfo, iface: StructInfo): string | null -> @writableNameMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StructInfo.field TypeTable.typeName implementsStdError isStdError nish_str_concat
   pointer ctx: size=464 writesThrough=false captured=false passedTo=isStdError#0 implementsStdError#0
-  pointer cls: size=216 writesThrough=false captured=false passedTo=implementsStdError#1
-  pointer iface: size=216 writesThrough=false captured=false passedTo=isStdError#1 StructInfo.field#0
+  pointer cls: size=224 writesThrough=false captured=false passedTo=implementsStdError#1
+  pointer iface: size=224 writesThrough=false captured=false passedTo=isStdError#1 StructInfo.field#0
   stackSites=0 stackLocals=0
   callee +0:7 isStdError -> @isStdError
   callee +0:34 implementsStdError -> @implementsStdError

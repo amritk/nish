@@ -259,7 +259,7 @@ const manifestReadList = (manifest: string, at: i32, out: ManifestList): void =>
     // A string is decoded, escapes and all, as JSON.parse reads it; anything
     // else is kept as written, and so names nothing and is reported.
     const decoded: string | null = manifest.charCodeAt(i) === QUOTE ? manifestDecodeString(manifest, i) : null
-    out.entries.push(decoded !== null ? decoded : manifest.substring(i, end))
+    out.entries.push(decoded ?? manifest.substring(i, end))
     out.offsets.push(i)
     out.ends.push(end)
     i = manifestSkipBlank(manifest, end)

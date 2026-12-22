@@ -192,7 +192,7 @@ const termIoNowMs = (): f64 => toF64(monotonicNanos()) / 1000000.0
 /** The environment variable `name`, or "" when it is unset. */
 const termIoGetenv = (name: string): string => {
   const v: string | null = getenv(name)
-  return v === null ? "" : v
+  return v ?? ""
 }
 
 /** The variables `nish/term-probe` reads, with `graphics` standing for `NISH_TERM_GRAPHICS` when it is unset. */

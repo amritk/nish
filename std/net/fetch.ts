@@ -1924,7 +1924,7 @@ const httpClientLoadTrust = (options: HttpOptions, fault: HttpClientFault): TlsC
   const path: string | null = options.rootsPemPath
   const roots: PkiRoots = path !== null ? pkiLoadRoots(path, [], []) : pkiLoadSystemRoots()
   if (toI32(roots.roots.length) === 0) {
-    const where: string = path !== null ? path : "SSL_CERT_FILE, SSL_CERT_DIR or the system's bundle"
+    const where: string = path ?? "SSL_CERT_FILE, SSL_CERT_DIR or the system's bundle"
     fault.fail(HTTP_E_CERTIFICATE, `no trusted root certificate could be read from ${where}`)
     return null
   }
@@ -3625,7 +3625,7 @@ export const fetch = async (
   url: string,
   init: RequestInit | null = null
 ): Promise<Result<FetchResponse, FetchError>> => {
-  const req: RequestInit = init !== null ? init : new RequestInit()
+  const req: RequestInit = init ?? new RequestInit()
   const fault: HttpClientFault = new HttpClientFault()
   const res: FetchResponse | null = await httpClientFetchAsync(url, req, fault)
   if (res === null) {

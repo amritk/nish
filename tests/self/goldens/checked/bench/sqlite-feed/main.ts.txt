@@ -431,7 +431,7 @@ function openDatabase(path: string, flags: i32, vfs: string): Result<Database, S
   local +5:11 message: string | null (const)
   callee +5:21 nishsqlite_open_errmsg -> @nishsqlite_open_errmsg
   callee +6:16 new SqliteError -> @nish.SqliteError.constructor
-  callee +6:57 describe -> @nish.describe
+  callee +6:49 describe -> @nish.describe
   callee +8:13 new Database -> @nish.Database.constructor
 function Database.constructor(this: Database, handle: i32): void -> @nish.Database.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
@@ -1936,6 +1936,41 @@ function indexOfByte(b: u8[], byte: u8, from: i32, to: i32): i32 -> @nish.indexO
   local +0:7 i: i32 (let)
   local +1:9 needle: u8x16 (const)
   local +6:11 bits: i32 (const)
+function rangesInside(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.rangesInside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function orderWalk(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 -> @nish.orderWalk
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish_panic_index
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 ai: i32 (let)
+  local +1:7 bi: i32 (let)
+  local +2:7 left: i32 (let)
+  local +13:11 x: u8 (const)
+  local +14:11 y: u8 (const)
+function equalBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.equalBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:3 rangesInside -> @nish.rangesInside
+  callee +0:46 orderWalk -> @nish.orderWalk
+function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): Result<i32, string> -> @nish.compareBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside nish_alloc_struct nish_str_concat nish_str_from_i32 nish_str_from_i64
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:7 rangesInside -> @nish.rangesInside
+  callee +1:15 orderWalk -> @nish.orderWalk
 module std/json.ts [package nish]
 import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64

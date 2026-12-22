@@ -582,7 +582,7 @@ const callbackArity = (ctx: CheckContext, arg: Node, scope: Scope): i32 => {
     return -1
   }
   const bound = ctx.functionBindings.get(written.text)
-  const fn = bound !== null ? bound : ctx.signature(written.text)
+  const fn = bound ?? ctx.signature(written.text)
   return fn === null ? -1 : fn.writtenArity()
 }
 
@@ -1381,7 +1381,7 @@ class RefWalk {
   /** A `spawn` at `node`: hold every name its task reads until its scope joins. */
   holdTaskInputs(node: Node): void {
     const callee = this.program.nodeCallees[node.id]
-    const instance: Instantiation | null = callee === null ? null : callee.instance
+    const instance: Instantiation | null = callee?.instance ?? null
     const member = node.children[0]
     if (instance === null || instance.parallel !== PAR_SPAWN || member.kind !== NodeKind.Member) {
       return

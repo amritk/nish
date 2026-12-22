@@ -4836,7 +4836,7 @@ function analyzeEscapes(unit: AnalysisUnit, table: TypeTable, sig: FunctionSig, 
   callee +14:3 EscapeAnalysis.decide -> @EscapeAnalysis.decide
   local +19:9 owner: StructInfo | null (const)
   local +20:9 initializer: Node | null (const)
-  callee +20:53 StructInfo.allocatingInitializer -> @StructInfo.allocatingInitializer
+  callee +20:36 StructInfo.allocatingInitializer -> @StructInfo.allocatingInitializer
   callee +23:5 EscapeResult.noteEscape -> @EscapeResult.noteEscape
   callee +29:23 namesNestedFunction -> @namesNestedFunction
   callee +30:5 EscapeAnalysis.decideElementParams -> @EscapeAnalysis.decideElementParams

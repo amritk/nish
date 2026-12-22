@@ -3704,7 +3704,7 @@ function isAwaitSite(ctx: CheckContext, expr: Node): boolean -> @isAwaitSite
   local +0:9 stmt: Node | null (const)
   local +2:11 current: FunctionSig | null (const)
   local +3:11 body: Node | null (const)
-  callee +3:50 FunctionSig.body -> @FunctionSig.body
+  callee +3:31 FunctionSig.body -> @FunctionSig.body
   callee +4:61 unwrapParens -> @unwrapParens
   local +7:11 whole: Node (const)
   callee +7:19 unwrapParens -> @unwrapParens

@@ -3732,6 +3732,7 @@ import PAR_REDUCE from "./program" -> const PAR_REDUCE
 import PAR_SPAWN from "./program" -> const PAR_SPAWN
 import ROLE_FUNCTION from "./program" -> const ROLE_FUNCTION
 import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
+import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
 import StructInstantiation from "./program" -> struct StructInstantiation
 import StructTemplateInfo from "./program" -> struct StructTemplateInfo
@@ -3825,13 +3826,13 @@ function mapIntrinsicRole(template: TemplateInfo): i32 -> @mapIntrinsicRole
 function isMapOwner(info: StructInfo): boolean -> @isMapOwner [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: StructInstantiation | null (const)
 function isCollectionStruct(info: StructInfo): boolean -> @isCollectionStruct [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isCollectionTemplate
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: StructInstantiation | null (const)
   callee +1:31 isCollectionTemplate -> @isCollectionTemplate
@@ -4253,7 +4254,7 @@ function reachForeignLayout(ctx: CheckContext, info: StructInfo, symbols: boolea
   sharedWrite: +0:5
   calls: CheckedProgram.addStruct CheckedProgram.structByType nish_array_grow reachForeignSymbols
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignSymbols#0
-  pointer info: size=216 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2
+  pointer info: size=224 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
   local -8:9 held: StructInfo | null (const)
   callee -8:16 CheckedProgram.structByType -> @CheckedProgram.structByType
@@ -4264,7 +4265,7 @@ function reachForeignSymbols(ctx: CheckContext, held: StructInfo): void -> @reac
   sharedWrite: +0:3
   calls: CheckedProgram.structIndex nish_array_grow
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer held: size=216 writesThrough=false captured=false passedTo=CheckedProgram.structIndex#1
+  pointer held: size=224 writesThrough=false captured=false passedTo=CheckedProgram.structIndex#1
   stackSites=0 stackLocals=0
   local -10:9 program: CheckedProgram (const)
   local -9:9 index: i32 (const)
@@ -4276,7 +4277,7 @@ function reachForeignMember(ctx: CheckContext, info: StructInfo, symbols: boolea
   escaping: info symbols
   calls: StringSet.add nish_array_grow reachForeignLayout
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignLayout#0
-  pointer info: size=216 writesThrough=true captured=true passedTo=reachForeignLayout#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=reachForeignLayout#1
   pointer walked: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   pointer pending: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4288,7 +4289,7 @@ function registerForeignLayouts(ctx: CheckContext, root: StructInfo, from: Check
   escaping: symbols
   calls: CheckedProgram.structByType StringSet.constructor reachForeignMember referencedStructTypes
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignMember#0 reachForeignMember#0
-  pointer root: size=216 writesThrough=true captured=true passedTo=reachForeignMember#1
+  pointer root: size=224 writesThrough=true captured=true passedTo=reachForeignMember#1
   pointer from: size=464 writesThrough=false captured=false
   stackSites=3 stackLocals=3
   local +0:9 pending: StructInfo[] (const)
@@ -4965,7 +4966,7 @@ function resolveFunctionArgument(ctx: CheckContext, call: Node, template: Templa
   local +86:9 bound: FunctionSig | null (const)
   callee +86:17 FunctionBindings.get -> @FunctionBindings.get
   local +87:9 fn: FunctionSig | null (const)
-  callee +87:39 CheckContext.signature -> @CheckContext.signature
+  callee +87:23 CheckContext.signature -> @CheckContext.signature
   callee +89:9 CheckContext.template -> @CheckContext.template
   callee +90:7 refuseOnce -> @refuseOnce
   callee +93:75 argumentOf -> @argumentOf
@@ -5540,21 +5541,21 @@ function satisfiesConstraint(asker: CheckContext, home: CheckContext, arg: i32, 
 function implementsDeclaration(cls: StructInfo, iface: StructInfo): boolean -> @implementsDeclaration [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer cls: size=216 writesThrough=false captured=false
-  pointer iface: size=216 writesThrough=false captured=false
+  pointer cls: size=224 writesThrough=false captured=false
+  pointer iface: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 info: StructInfo (const)
   local +7:14 name: string (const)
 function checkConstraints(asker: CheckContext, home: CheckContext, templateName: string, typeParams: string[], constraints: ConstraintList, args: i32[], at: Node): boolean -> @checkConstraints
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error CheckedProgram.struct ConstraintList.at TypeTable.nameOf TypeTable.typeName nish_panic_index nish_str_concat satisfiesConstraint
-  pointer asker: size=464 writesThrough=true captured=false passedTo=satisfiesConstraint#0 CheckContext.error#0
-  pointer home: size=464 writesThrough=false captured=false passedTo=satisfiesConstraint#1
-  pointer typeParams: size=0 writesThrough=false captured=false
+  calls: CheckContext.error CheckedProgram.struct ConstraintList.at TypeTable.nameOf TypeTable.typeName isMethodBearingSelf nish_panic_index nish_str_concat reportMethodBearingSelf satisfiesConstraint
+  pointer asker: size=464 writesThrough=true captured=false passedTo=satisfiesConstraint#0 CheckContext.error#0 isMethodBearingSelf#0 reportMethodBearingSelf#0
+  pointer home: size=464 writesThrough=false captured=false passedTo=satisfiesConstraint#1 isMethodBearingSelf#1 reportMethodBearingSelf#1
+  pointer typeParams: size=0 writesThrough=true captured=false
   pointer constraints: size=16 writesThrough=false captured=false passedTo=ConstraintList.at#0
   pointer args: size=0 writesThrough=false captured=false
-  pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
+  pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 reportMethodBearingSelf#4
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 want: i32 (const)
@@ -5569,6 +5570,33 @@ function checkConstraints(asker: CheckContext, home: CheckContext, templateName:
   local +10:13 fix: string (const)
   callee +14:7 CheckContext.error -> @CheckContext.error
   callee +17:16 TypeTable.typeName -> @TypeTable.typeName
+  callee +21:22 isMethodBearingSelf -> @isMethodBearingSelf
+  callee +22:7 reportMethodBearingSelf -> @reportMethodBearingSelf
+function reportMethodBearingSelf(asker: CheckContext, home: CheckContext, param: string, want: i32, at: Node): void -> @reportMethodBearingSelf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  escaping: want
+  calls: CheckContext.error TypeTable.typeName nish_str_concat
+  pointer asker: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer home: size=464 writesThrough=false captured=false
+  pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
+  stackSites=0 stackLocals=0
+  local +0:9 bound: string (const)
+  callee +0:17 TypeTable.typeName -> @TypeTable.typeName
+  callee +1:3 CheckContext.error -> @CheckContext.error
+function isMethodBearingSelf(asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean -> @isMethodBearingSelf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: arg constraint
+  calls: CheckedProgram.struct TypeTable.nameOf
+  pointer asker: size=464 writesThrough=false captured=false
+  pointer home: size=464 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 want: StructInfo | null (const)
+  callee +0:16 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +0:36 TypeTable.nameOf -> @TypeTable.nameOf
+  local +4:9 got: StructInfo | null (const)
+  callee +4:15 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +4:36 TypeTable.nameOf -> @TypeTable.nameOf
 function checkStructConstraints(home: CheckContext, template: StructTemplateInfo, args: i32[], at: Node, asker: CheckContext): boolean -> @checkStructConstraints
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5857,7 +5885,7 @@ function originOf(ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
   callee +10:14 originOf -> @originOf
   local +12:13 whenTrue: TypeOrigin | null (const)
   callee +12:24 originOf -> @originOf
-  callee +13:45 originOf -> @originOf
+  callee +13:26 originOf -> @originOf
   callee +22:16 unknownOrigin -> @unknownOrigin
   callee +24:34 originOf -> @originOf
   callee +26:14 originElement -> @originElement
@@ -5906,7 +5934,7 @@ function refuseParameterMember(ctx: CheckContext, receiver: Node, receiverType: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via originOf
   escaping: receiverType
-  calls: CheckContext.errorOnce CheckedProgram.struct StringMap.get StringMap.size StructInfo.field StructInfo.method TypeTable.isStruct TypeTable.nameOf TypeTable.typeName constraintInScope nish_panic_overflow nish_str_concat originOf originParameter
+  calls: CheckContext.errorOnce CheckedProgram.struct StringMap.get StringMap.size StructInfo.field StructInfo.method StructInfo.signature TypeTable.isStruct TypeTable.nameOf TypeTable.typeName constraintInScope nish_panic_overflow nish_str_concat originOf originParameter
   pointer ctx: size=464 writesThrough=true captured=false passedTo=originParameter#0 originOf#0 constraintInScope#0 CheckContext.errorOnce#0 CheckContext.errorOnce#0
   pointer receiver: size=40 writesThrough=true captured=true passedTo=originOf#1
   pointer member: size=40 writesThrough=false captured=false passedTo=CheckContext.errorOnce#1 CheckContext.errorOnce#1
@@ -5929,8 +5957,10 @@ function refuseParameterMember(ctx: CheckContext, receiver: Node, receiverType: 
   local +26:9 info: StructInfo | null (const)
   callee +26:16 CheckedProgram.struct -> @CheckedProgram.struct
   callee +26:35 TypeTable.nameOf -> @TypeTable.nameOf
-  callee +30:16 StructInfo.method -> @StructInfo.method
-  callee +30:52 StructInfo.field -> @StructInfo.field
-  local +33:9 kind: string (const)
-  callee +34:3 CheckContext.errorOnce -> @CheckContext.errorOnce
-  callee +37:79 TypeTable.typeName -> @TypeTable.typeName
+  local +33:9 found: boolean (const)
+  callee +34:7 StructInfo.method -> @StructInfo.method
+  callee +34:44 StructInfo.signature -> @StructInfo.signature
+  callee +35:7 StructInfo.field -> @StructInfo.field
+  local +39:9 kind: string (const)
+  callee +40:3 CheckContext.errorOnce -> @CheckContext.errorOnce
+  callee +43:79 TypeTable.typeName -> @TypeTable.typeName

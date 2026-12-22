@@ -4100,7 +4100,7 @@ function checkedPattern(walk: Walk, node: Node, operands: Operands): string | nu
   callee -16:77 processArgv -> @processArgv
   local -11:11 text: string (const)
   local -10:11 read: string (const)
-  callee -10:38 Walk.spanOf -> @Walk.spanOf
+  callee -10:30 Walk.spanOf -> @Walk.spanOf
   local -9:9 value: string (let)
   local -7:13 t: string (const)
   callee -7:17 Walk.temporary -> @Walk.temporary

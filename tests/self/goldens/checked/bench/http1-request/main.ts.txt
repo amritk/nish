@@ -1292,6 +1292,41 @@ function indexOfByte(b: u8[], byte: u8, from: i32, to: i32): i32 -> @nish.indexO
   local +0:7 i: i32 (let)
   local +1:9 needle: u8x16 (const)
   local +6:11 bits: i32 (const)
+function rangesInside(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.rangesInside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function orderWalk(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 -> @nish.orderWalk
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish_panic_index
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 ai: i32 (let)
+  local +1:7 bi: i32 (let)
+  local +2:7 left: i32 (let)
+  local +13:11 x: u8 (const)
+  local +14:11 y: u8 (const)
+function equalBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.equalBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:3 rangesInside -> @nish.rangesInside
+  callee +0:46 orderWalk -> @nish.orderWalk
+function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): Result<i32, string> -> @nish.compareBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside nish_alloc_struct nish_str_concat nish_str_from_i32 nish_str_from_i64
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:7 rangesInside -> @nish.rangesInside
+  callee +1:15 orderWalk -> @nish.orderWalk
 module std/net/http1-server.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
@@ -1918,7 +1953,7 @@ function Http1Connection.constructor(this: Http1Connection, config: Http1Config,
   stackSites=0 stackLocals=0
   callee +0:5 http1ServerCheckCap -> @nish.http1ServerCheckCap
   callee +4:19 new Http1Parser -> @nish.Http1Parser.constructor
-  callee +5:33 new HttpDate -> @nish.HttpDate.constructor
+  callee +5:25 new HttpDate -> @nish.HttpDate.constructor
   local +26:9 limit: i64 (let)
   local +27:11 head: i64 (const)
   local +28:11 line: i64 (const)
@@ -2660,7 +2695,7 @@ function Http1Server.connection(this: Http1Server, slot: i32): Http1Connection -
   stackSites=0 stackLocals=0
   local +0:11 conn: Http1Connection | null (const)
   callee +0:42 Http1Server.tryConnection -> @nish.Http1Server.tryConnection
-  callee +3:35 new Http1Connection -> @nish.Http1Connection.constructor
+  callee +3:20 new Http1Connection -> @nish.Http1Connection.constructor
 function Http1Server.tryConnection(this: Http1Server, slot: i32): Http1Connection | null -> @nish.Http1Server.tryConnection [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Server.attach
@@ -2717,7 +2752,7 @@ function Http1Server.attach(this: Http1Server, slot: i32): Http1Connection | nul
   local -3:9 k: i32 (let)
   local +2:11 taken: Http1Connection | null (const)
   local +4:11 conn: Http1Connection | null (const)
-  callee +4:67 Http1Server.build -> @nish.Http1Server.build
+  callee +4:51 Http1Server.build -> @nish.Http1Server.build
   local +12:11 lent: i32[] (const)
   callee +19:5 Http1Connection.lendTo -> @nish.Http1Connection.lendTo
 function Http1Server.rest(this: Http1Server, slot: i32): void -> @nish.Http1Server.rest [exported method]
@@ -26701,7 +26736,7 @@ function TlsTcpServer.signatureInput(this: TlsTcpServer, slot: i32): u8[] | null
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
-  callee +1:28 TlsRecordServer.signatureInput -> @nish.TlsRecordServer.signatureInput
+  callee +1:12 TlsRecordServer.signatureInput -> @nish.TlsRecordServer.signatureInput
 function TlsTcpServer.sign(this: TlsTcpServer, slot: i32, signature: u8[]): i32 -> @nish.TlsTcpServer.sign [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.sign
