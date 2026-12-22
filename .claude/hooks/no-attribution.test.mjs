@@ -106,7 +106,7 @@ const cases = [
     'gh pr create --title "fix: scan git -C sub commit" -F msg.txt',
     'gh issue create -t "git -C sub tag is unscanned" --body-file msg.txt',
     "gh pr create --title 'git -C clean\\ dir commit' -F msg.txt",
-    'git commit -m ok && echo "git -C sub commit" && git commit -F msg.txt',
+    'git commit -m "docs: explain git -C sub commit" -F msg.txt',
   ].map((command) => [`BLOCK  prose that names git -C: ${command}`, 2, bash(command, tmp)]),
   // The file name is the last word inside the quotes of the outer command.
   ...[

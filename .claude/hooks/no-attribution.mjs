@@ -17,9 +17,12 @@
 //     subcommand, or `gh pr`, `issue`, `release` or `api`. The match is on the
 //     subcommand, so `git tag -l` is scanned too. The whole command is scanned,
 //     and so is the file named by `-F`, `-t`, `--file`, `--body-file` or
-//     `--template`, from the directory `-C` gives. Not read: a file joined to
-//     its option (`-Fmsg.txt`, `-aF msg.txt`), the `@file` of a
-//     `gh api -F body=@file`, and a path that needs the shell to expand it
+//     `--template`, from the directory `-C` gives, and from the working
+//     directory too when a command in the call has no global options. Not
+//     read: a file joined to its option (`-Fmsg.txt`, `-aF msg.txt`), the
+//     `@file` of a `gh api -F body=@file`, a path that needs the shell to
+//     expand it, and a name with shell syntax straight after it, as in
+//     `(git commit -F msg.txt)`
 //   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
 //     pull request, writes an issue, a comment or a review, pushes files or
 //     creates a repository. Every string in its input is scanned
@@ -110,13 +113,13 @@ const directoryOf = (options, cwd) =>
   )
 
 /**
- * The directories a message file may be read from: the one its command runs in,
- * and the working directory when any command here has no option in front. A
- * match can be prose (a `gh pr create --title` that names `git -C x commit`),
- * so a `-C` alone never hides the file in the working directory.
+ * The directories a message file may be read from: the one given by the last
+ * match before it, and the working directory when any match has no global
+ * options. A match can be prose, so in `gh pr create --title "git -C x commit"`
+ * the `-C` does not hide the file in the working directory. It still does when
+ * every match has options, as when a `git -C` commit names another in its text.
  */
 const directoriesOf = (writers, at, cwd) => {
-  // The option belongs to the last command that starts before it.
   const writer = writers.findLast(({ index }) => index < at)
   const directory = directoryOf(writer?.[1] ?? "", cwd)
   return writers.some(([, options]) => !options) ? new Set([directory, cwd]) : [directory]
