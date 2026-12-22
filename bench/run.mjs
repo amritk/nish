@@ -1047,6 +1047,7 @@ const STD_COUNTED = [
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },
   { name: "std-ring", what: "SpscRing and MpscRing pushes and pops in one process" },
+  { name: "builder-loop", what: "string builders made by a loop's callee and let go" },
   { name: "std-net-quic-packet", what: "QUIC headers written and parsed, varints and packet numbers" },
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
