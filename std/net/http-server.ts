@@ -1599,8 +1599,7 @@ export class HttpServer {
       }
     }
     if (was > 0) {
-      for (let k: i32 = 0; k < toI32(this.requests.length); k++) {
-        const r: HttpServerRequest = this.requests[k]
+      for (const r of this.requests) {
         if (r.kind === HTTP_SERVER_H2 && r.entry >= 0) {
           r.entry = httpServerCell(r.entry / was, width, r.entry % was, toI32(streams.length))
         }

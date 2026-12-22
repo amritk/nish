@@ -51,8 +51,7 @@ const accel = (p: Probe): f64 => {
   }
   const bi = bodies[i]
   let a: f64 = 0.0
-  for (let j: i32 = 0; j < toI32(bodies.length); j++) {
-    const bj = bodies[j]
+  for (const bj of bodies) {
     const dx = bj.x - bi.x
     const dy = bj.y - bi.y
     const dz = bj.z - bi.z
@@ -130,8 +129,7 @@ export const main = (): i32 => {
         b.vz = b.vz + dt * acc[k + 2]
       }
     }
-    for (let i: i32 = 0; i < toI32(bodies.length); i++) {
-      const b = bodies[i]
+    for (const b of bodies) {
       b.x = b.x + dt * b.vx
       b.y = b.y + dt * b.vy
       b.z = b.z + dt * b.vz
