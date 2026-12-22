@@ -33450,7 +33450,7 @@ const DECLARED = [
   ...["bench/std-glob.ts", "tests/link/std_glob/main.ts", "tests/link/std_glob_caps/main.ts"].map((program) => ({
     program,
     file: "exit",
-    changelog: "fast-glob's and minimatch's dialects",
+    changelog: "nish/glob",
     why: "a program new in this change: it imports nish/glob, which the reference does not have",
   })),
 ]
