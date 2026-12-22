@@ -748,7 +748,12 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
     )
     return null
   }
-  if (decl.children[1].kind === NodeKind.Empty) {
+  // `Point & CPtr` is the struct at C's address: the class names the layout and
+  // the `CPtr` is what the name reads as, so `readStruct` takes it under `tsc` too.
+  const annotation = decl.children[1]
+  const joined = annotation.kind === NodeKind.TypeIntersection
+  const first = joined ? annotation.children[0] : annotation
+  if (first.kind === NodeKind.Empty) {
     ctx.error(nameNode, `\`${spelled}\` needs a type annotation: nothing here says what C declared it as`)
     return null
   }
@@ -759,22 +764,20 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
     )
     return null
   }
-  // `Point & CPtr` is the struct at C's address: the class names the layout and
-  // the `CPtr` is what the name reads as, so `readStruct` takes it under `tsc` too.
-  const annotation = decl.children[1]
-  const joined = annotation.kind === NodeKind.TypeIntersection
-  const type = resolveType(joined ? annotation.children[0] : annotation, ctx)
+  const type = resolveType(first, ctx)
   const info = new CGlobalInfo(name, type, !constant, decl, ctx.source)
   const bare = ctx.table.stripNull(type)
   const layout = layoutClass(ctx.program, ctx.table, bare)
-  if (joined && layout === null) {
+  // An opaque class has a layout, of no fields, so `&` has nothing to join there.
+  const opaque = ctx.table.isOpaque(bare)
+  if (joined && (layout === null || opaque)) {
     ctx.error(
       annotation,
       `\`${spelled}\` is an intersection of types, and a C variable is a scalar, a \`CPtr\` or a \`declare class\`: only a class with fields is joined, as \`Point & CPtr\``
     )
     return null
   }
-  if (ctx.table.isOpaque(bare)) {
+  if (opaque) {
     return info
   }
   if (layout !== null) {

@@ -749,7 +749,7 @@ folded value.
 | Collect and judge the declaration | `src/checker/declarations.ts`, `checkCGlobal` | the type, wasm32, `string`, `errno`, the initialiser, an `export` of a struct |
 | Read `x`; accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts` | each access is recorded against the variable, and nothing narrows; a write to a `declare const` or through an import is refused |
 | Refuse a write in a program with threads | `src/features/module-storage/c-global-rules.ts`, `refuseCGlobals`, called from `src/driver/compilation.ts` | over the recorded writes, once every body is checked |
-| Refuse two types, or a function, for one symbol | `src/features/module-storage/c-global-rules.ts` | the linker has one symbol of a name across modules, so a private function of a module that names no such variable is allowed |
+| Refuse two types, or a function, for one symbol | `src/features/module-storage/c-global-rules.ts` | the linker has one symbol of a name across modules, so a private function of a module that names no such variable is allowed, except under `--no-strict-exports`, which makes none private |
 | Declare `@x = external global T`, load and store it | `src/features/module-storage/c-globals.ts`, dispatched from `src/codegen/emit.ts` | never `constant`, and no attribute |
 | Charge `ffi`, and count each access as a memory effect | `src/analysis/attributes.ts` | a function that reads a C variable is not pure |
 | Bind an `extern` variable | `src/tools/c-import/c-import.ts` | and list, with the reason, one it does not bind |

@@ -1652,7 +1652,23 @@ class Importer {
 
   /** Whether the declaration itself is `volatile`, not only what it points at. */
   volatileDecl(node: i32): boolean {
-    return hasWord(ownQualifiers(this.desugaredType(node)), "volatile")
+    return this.isVolatile(this.desugaredType(node))
+  }
+
+  /**
+   * Whether a value of type `spelling` is `volatile`. clang resolves no typedef
+   * under an array, so `vi32[2]` is followed to what `vi32` names here. Only a
+   * whole typedef name is, never a tag: `typedef struct in in;` would not end.
+   */
+  isVolatile(spelling: string): boolean {
+    if (hasWord(ownQualifiers(spelling), "volatile")) {
+      return true
+    }
+    const open = spelling.indexOf("[")
+    const element = trimSpaces(open >= 0 ? spelling.slice(0, open) : spelling)
+    const named = element.startsWith("const ") ? element.slice(6) : element
+    const index = this.typedefs.get(named, -1)
+    return index >= 0 && index < this.typedefTypes.length && this.isVolatile(this.typedefTypes[index])
   }
 
   readRecord(node: i32, inHeader: boolean): void {

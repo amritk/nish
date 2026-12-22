@@ -55,6 +55,28 @@ typedef struct { int32_t id; timer inner; } holder;
 extern timer uptime;
 extern holder held_timer;
 
+/* The same field as an array, whose element or whole type a typedef names. */
+typedef volatile int32_t reg;
+typedef const reg ro_reg;
+typedef reg reg_pair[2];
+typedef struct { reg regs[2]; } bank;
+typedef struct { ro_reg regs[2]; } ro_bank;
+typedef struct { const reg regs[2]; } const_bank;
+typedef struct { reg_pair regs; } paired_bank;
+typedef struct { bank inner; } board;
+extern bank bank0;
+extern ro_bank bank1;
+extern const_bank bank2;
+extern paired_bank bank3;
+extern board board0;
+
+/* Bound: no element is `volatile`, and a typedef may name its own tag. */
+typedef int32_t cell;
+typedef struct cells { cell all[2]; reg *at; } cells;
+typedef struct { cells inner; } sheet;
+extern cells grid;
+extern sheet sheet0;
+
 extern flag also_signalled;
 extern int32_t *volatile moving;
 extern row table;

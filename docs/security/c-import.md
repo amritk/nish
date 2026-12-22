@@ -184,7 +184,8 @@ goes through `word` as an identifier, and only when its symbol is that name: one
 that is `static`, thread-local, weak or declared with an `asm` label is listed.
 So is one whose name the runtime, the C library's functions or the start-up code
 defines, and one a plain load would misread: `volatile`, a struct with a `volatile`
-field at any depth, an array, a union, a type with its own alignment
+field at any depth or an array field of `volatile` elements, however typedefs name
+them (`isVolatile`), an array, a union, a type with its own alignment
 (`globals.h`). A name no declaration can take (`Error`, `Function`,
 `globalThis`) is listed too (`globals-names.h`). A `char *` variable is a `CPtr`, never a `string`,
 so no read of one copies text C may have freed (`globals.h`). On wasm32 every
