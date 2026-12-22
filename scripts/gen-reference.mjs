@@ -1278,7 +1278,8 @@ const renderIndex = (pages) => {
  * which the compiler refuses. Their page comes from `runtime/nish.d.ts`, as
  * every builtin module's does, so the reference and the editor read one doc
  * source; the `std/` file gets no page of its own, and its comments say only
- * how the module is built.
+ * how the module is built. `nish:string` is one too, but the compiler carries
+ * its source itself, so there is no `std/` file to leave out here.
  */
 const SOURCE_MODULES = new Set(["region", "secret"])
 

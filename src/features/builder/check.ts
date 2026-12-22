@@ -1,0 +1,270 @@
+// The checker's half of `nish:string` (`src/features/builder/emit.ts` is the emitter's):
+// which function of the module a signature is, and what a program is told when
+// it breaks one of the module's rules.
+
+import { FactsTable, FunctionFacts } from "../../analysis/attributes"
+import { CheckedProgram, FunctionSig, ParallelCall, StructInfo } from "../../checker/program"
+import { TypeTable } from "../../checker/types"
+import { Node, NodeKind } from "../../syntax/nodes"
+import { ParentTable } from "../../syntax/parents"
+import { parallelBodyOf, ScopeFinding } from "../parallel/parallel"
+
+/** What one of `nish:string`'s functions is, or that it is none of them. */
+const BUILDER_NONE: i32 = 0
+/** `open(b)`: `nish_builder_open`, the one that puts a builder on the stack. */
+export const BUILDER_OPEN: i32 = 1
+/** `reserveIn(b, bytes)`: `nish_builder_reserve`. */
+export const BUILDER_RESERVE: i32 = 2
+/** `appendTo(b, text)`: `nish_builder_append` of a string's bytes. */
+export const BUILDER_APPEND: i32 = 3
+/** `appendRange(b, bytes, start, end)`: `nish_builder_append` of an array's window. */
+export const BUILDER_APPEND_RANGE: i32 = 4
+/** `appendOther(b, other)`: `nish_builder_append_builder`. */
+export const BUILDER_APPEND_OTHER: i32 = 5
+/** `textOf(b)`: `nish_builder_to_string`. */
+export const BUILDER_TEXT_OF: i32 = 6
+/** `clearIn(b)`: a store of 0 to `length`. */
+export const BUILDER_CLEAR: i32 = 7
+
+/** The role of a function of `nish:string`'s source named `name`. */
+const roleNamed = (name: string): i32 => {
+  if (name === "open") {
+    return BUILDER_OPEN
+  }
+  if (name === "reserveIn") {
+    return BUILDER_RESERVE
+  }
+  if (name === "appendTo") {
+    return BUILDER_APPEND
+  }
+  if (name === "appendRange") {
+    return BUILDER_APPEND_RANGE
+  }
+  if (name === "appendOther") {
+    return BUILDER_APPEND_OTHER
+  }
+  if (name === "textOf") {
+    return BUILDER_TEXT_OF
+  }
+  return name === "clearIn" ? BUILDER_CLEAR : BUILDER_NONE
+}
+
+/** The `BUILDER_*` role of `sig` where `program` defines it: none takes a type parameter, so the module names them. */
+export const builderRoleIn = (program: CheckedProgram, sig: FunctionSig): i32 =>
+  program.isBuilderLibrary() && sig.owner === null && sig.instance === null && sig.definedIn(program.source)
+    ? roleNamed(sig.sourceName)
+    : BUILDER_NONE
+
+/** Whether `sig` is one of the intrinsics whose body the emitter writes. */
+export const isBuilderIntrinsic = (program: CheckedProgram, sig: FunctionSig): boolean =>
+  builderRoleIn(program, sig) !== BUILDER_NONE
+
+/** Mark `info` as `nish:string`'s `Builder` when `program` is that module, as the class is collected. */
+export const markBuilderClass = (program: CheckedProgram, info: StructInfo): void => {
+  if (program.isBuilderLibrary() && info.name === "Builder") {
+    info.builder = true
+  }
+}
+
+/** Whether `sig` is `Builder.append`, whose template argument is appended part by part. */
+const isBuilderAppend = (sig: FunctionSig): boolean => {
+  const owner = sig.owner
+  return (
+    owner !== null &&
+    owner.builder &&
+    sig.decl.kind === NodeKind.Method &&
+    sig.decl.children[0].text === "append"
+  )
+}
+
+/**
+ * Whether `call` is `b.append(`...`)`, whose parts are appended one by one and
+ * whose template is never a string. The analyses and the emitter both ask this
+ * one question, so what one leaves uncounted the other does not build.
+ */
+export const isTemplateAppend = (program: CheckedProgram, call: Node): boolean => {
+  if (call.kind !== NodeKind.Call) {
+    return false
+  }
+  const sig = program.nodeCallees[call.id]
+  if (sig === null || !isBuilderAppend(sig)) {
+    return false
+  }
+  const args = call.children[1].children
+  return args.length === 1 && args[0].kind === NodeKind.Template
+}
+
+/** Whether `template` is the argument of a `b.append(`...`)`, so that no string is built for the literal itself. */
+export const isAppendedTemplate = (
+  program: CheckedProgram,
+  parents: ParentTable,
+  template: Node
+): boolean => {
+  const list = parents.parentOf(template)
+  if (list === null || list.kind !== NodeKind.List) {
+    return false
+  }
+  const call = parents.parentOf(list)
+  return call !== null && isTemplateAppend(program, call)
+}
+
+/** Whether `sig`'s first argument is text it copies and keeps no pointer to: `Builder.append` and the intrinsic it calls. */
+export const isAppendOfText = (program: CheckedProgram, sig: FunctionSig): boolean =>
+  isBuilderAppend(sig) || builderRoleIn(program, sig) === BUILDER_APPEND
+
+/** What `new Builder()` outside the module is told: the class's constructor would leave the builder off the stack. */
+export const builderNewMessage = (): string =>
+  "A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`"
+
+/**
+ * Whether `name` is a field of the builder's header that a program may not
+ * reach. Nish refuses no access for `private` alone, and a program that wrote
+ * the capacity or the block's address would make the runtime write outside it,
+ * so outside the module a `Builder` has `length` and its methods.
+ */
+export const hidesBuilderField = (program: CheckedProgram, info: StructInfo, name: string): boolean =>
+  info.builder && name !== "length" && !program.isBuilderLibrary()
+
+/** What importing `nish:string` on wasm32 is told: `runtime/runtime-wasm.c` has no heap beside the arena to keep the bytes in. */
+export const BUILDER_WASM_MESSAGE: string =
+  "`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them"
+
+/** Whether `fn` puts a builder on its thread's stack, itself or through what it calls. */
+const makesBuilders = (fn: FunctionSig, facts: FactsTable): boolean => {
+  const own: FunctionFacts | null = facts.get(fn.name)
+  return own !== null && own.makesBuilders
+}
+
+/** What a body `runner` starts on several threads is told when it makes a builder, or "" when it makes none. */
+export const threadMakerMessage = (runner: string, fn: FunctionSig, facts: FactsTable): string =>
+  makesBuilders(fn, facts)
+    ? `\`${fn.sourceName}\` makes a builder, and \`${runner}\` runs it on another thread, whose builders no scope of the caller frees: ` +
+      "return the text as a `string` and append it to a builder of the caller"
+    : ""
+
+/**
+ * What a task started by `runner` (`spawn` or `awaitAll`) is told when it makes
+ * a builder, or "" when it makes none. The stack is freed down to the depth a
+ * scope opened at, so a task that is suspended while another opens and closes
+ * a scope on the same thread would have its builder freed under it.
+ */
+const taskMakerMessage = (runner: string, fn: FunctionSig, facts: FactsTable): string =>
+  makesBuilders(fn, facts)
+    ? `\`${fn.sourceName}\` makes a builder, and \`${runner}\` runs it interleaved with other tasks on one thread, where a scope's exit frees every builder made since it opened: ` +
+      "make the builder where the task is started, and append what the task answers"
+    : ""
+
+/** What a value of `type` that `what` names is told when it holds a builder and leaves the function that owns it. */
+const builderCrossingMessage = (table: TypeTable, what: string, type: i32): string =>
+  `${what} holds a \`Builder\` (\`${table.typeName(type)}\`), and a builder is used only by the thread and the task that made it: pass the \`string\` its \`toString()\` answers`
+
+/** Whether a value of `type` holds a `Builder` at any depth: itself, an element, a field, an arm. */
+const holdsBuilder = (programs: CheckedProgram[], table: TypeTable, type: i32): boolean =>
+  holdsBuilderIn(programs, table, type, [])
+
+const holdsBuilderIn = (programs: CheckedProgram[], table: TypeTable, type: i32, seen: i32[]): boolean => {
+  if (type < 0 || seen.indexOf(type) >= 0) {
+    return false
+  }
+  seen.push(type)
+  if (table.isNullable(type)) {
+    return holdsBuilderIn(programs, table, table.stripNull(type), seen)
+  }
+  if (table.isArray(type)) {
+    return holdsBuilderIn(programs, table, table.refOf(type), seen)
+  }
+  if (table.isResult(type)) {
+    return (
+      holdsBuilderIn(programs, table, table.okOf(type), seen) ||
+      holdsBuilderIn(programs, table, table.errOf(type), seen)
+    )
+  }
+  if (table.isUnion(type)) {
+    return table.variantsOf(type).some((variant) => holdsBuilderIn(programs, table, variant, seen))
+  }
+  if (!table.isStruct(type)) {
+    return false
+  }
+  const name = table.nameOf(type)
+  for (const program of programs) {
+    const info = program.struct(name)
+    if (info !== null) {
+      return info.builder || info.fields.some((field) => holdsBuilderIn(programs, table, field.type, seen))
+    }
+  }
+  return false
+}
+
+/** The first of `types` that holds a builder, or -1. */
+export const firstHolder = (programs: CheckedProgram[], table: TypeTable, types: i32[]): i32 => {
+  for (const type of types) {
+    if (holdsBuilder(programs, table, type)) {
+      return type
+    }
+  }
+  return -1
+}
+
+/** The first builder holder the caller of the parallel or `scope()` call `call` shares with its body `fn`, or -1. */
+const sharedHolder = (
+  programs: CheckedProgram[],
+  table: TypeTable,
+  call: ParallelCall,
+  fn: FunctionSig
+): i32 => {
+  const instance = call.sig.instance
+  if (instance !== null) {
+    const typeArg = firstHolder(programs, table, instance.typeArgs)
+    if (typeArg >= 0) {
+      return typeArg
+    }
+  }
+  const param = firstHolder(programs, table, fn.paramTypes)
+  return param >= 0 ? param : firstHolder(programs, table, [fn.returnType])
+}
+
+/**
+ * Every place `program` lets a builder, or a function that makes one, run
+ * beside another thread or task. What a parallel body and a `scope()` task may
+ * make is reported beside their other rules (`threadMakerMessage`), and a
+ * channel already refuses any object as its element.
+ */
+export const builderFindings = (
+  programs: CheckedProgram[],
+  table: TypeTable,
+  facts: FactsTable,
+  program: CheckedProgram
+): ScopeFinding[] => {
+  const findings: ScopeFinding[] = []
+  for (const call of program.asyncSpawns) {
+    const maker = taskMakerMessage("spawn", call.sig, facts)
+    if (maker.length > 0) {
+      findings.push(new ScopeFinding(call.node, maker))
+    }
+    const type = firstHolder(programs, table, call.sig.paramTypes)
+    if (type >= 0) {
+      const what = `An argument of the task \`${call.sig.sourceName}\``
+      findings.push(new ScopeFinding(call.node, builderCrossingMessage(table, what, type)))
+    }
+  }
+  for (const call of program.awaitedLanes) {
+    const maker = taskMakerMessage("awaitAll", call.sig, facts)
+    if (maker.length > 0) {
+      findings.push(new ScopeFinding(call.node, maker))
+    }
+  }
+  for (const calls of [program.spawnCalls, program.parallelCalls]) {
+    for (const call of calls) {
+      const fn = parallelBodyOf(call.sig)
+      if (fn === null) {
+        continue
+      }
+      const type = sharedHolder(programs, table, call, fn)
+      if (type >= 0) {
+        const what = `A value that \`${fn.sourceName}\` takes or answers on another thread`
+        findings.push(new ScopeFinding(call.node, builderCrossingMessage(table, what, type)))
+      }
+    }
+  }
+  return findings
+}

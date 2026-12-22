@@ -32,6 +32,7 @@ import { Node, NodeKind } from "../syntax/nodes"
 import { CheckedProgram, FunctionSig } from "../checker/program"
 import { StringBuilder, addJsonQuoted } from "../support/strings"
 import { TypeTable } from "../checker/types"
+import { buildersJson } from "../features/builder/report" // WP56
 
 /** No scope of the walk encloses the node: the function's own placement decides. */
 const SCOPE_NONE: i32 = 0
@@ -655,9 +656,11 @@ const outsideLoops = (): Around => new Around(null, null, null, null, [])
  * and per site `{"kind","line","column","placement"}`, followed by `"callee"`
  * for a `call` (the user function whose memory it receives) and a `builtin`,
  * and `"accumulates":true` for a site whose memory piles up pass after pass.
+ * A function with a scope that frees the builders made in it has
+ * `"builders":[{"scope","line","column"}]` after its sites (`buildersJson`).
  * A generic function is listed once per instantiation, under its own symbol.
  */
-export const arenaJson = (units: AnalysisUnit[], facts: FactsTable): string => {
+export const arenaJson = (units: AnalysisUnit[], facts: FactsTable, table: TypeTable): string => {
   const drops = new CalleeDrops(units, facts)
   const listed: ListedFunction[] = []
   for (const unit of units) {
@@ -675,10 +678,11 @@ export const arenaJson = (units: AnalysisUnit[], facts: FactsTable): string => {
       }
       const walk = new ArenaWalk(unit, facts, sig, f, null, drops)
       walkNode(walk, program, body, SCOPE_NONE, outsideLoops())
+      const builders = buildersJson(program, table, facts, f, sig.decl, body)
       if (instance !== null) {
         program.leaveInstance()
       }
-      listed.push(new ListedFunction(sig, unit, walk.sites))
+      listed.push(new ListedFunction(sig, unit, walk.sites, builders))
     }
   }
   const reached = reachedFromPasses(drops, listed)
@@ -715,7 +719,7 @@ export const arenaJson = (units: AnalysisUnit[], facts: FactsTable): string => {
         site.accumulates || (inherits && site.placement === "unscoped" && leftBehind(drops, entry, site.node))
       out.add(accumulates ? ',"accumulates":true}' : "}")
     }
-    out.add("]}")
+    out.add(`]${entry.builders}}`)
   }
   out.add("\n]}\n")
   return out.toText()
@@ -1361,11 +1365,14 @@ class ListedFunction {
   sig: FunctionSig
   unit: AnalysisUnit
   sites: ArenaSite[]
+  /** The record's `"builders"` key, or `""` (`buildersJson`). */
+  builders: string
 
-  constructor(sig: FunctionSig, unit: AnalysisUnit, sites: ArenaSite[]) {
+  constructor(sig: FunctionSig, unit: AnalysisUnit, sites: ArenaSite[], builders: string) {
     this.sig = sig
     this.unit = unit
     this.sites = sites
+    this.builders = builders
   }
 }
 

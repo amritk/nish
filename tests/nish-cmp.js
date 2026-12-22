@@ -33446,6 +33446,23 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP56 S2: the string builder's own programs. The reference has no `nish:string`.
+  ...[
+    "bench/builder-loop.ts",
+    "docs/cookbook/mem-builder.ts",
+    "tests/cases/mem_builder_api.ts",
+    "tests/cases/mem_builder_await.ts",
+    "tests/cases/mem_builder_pass_scope.ts",
+    "tests/cases/mem_builder_region.ts",
+    "tests/cases/mem_builder_scopes.ts",
+    "tests/cases/mem_builder_template.ts",
+    "tests/link/builder_export_header/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "builder() from nish:string",
+    why: "a program new in this change: it imports `nish:string`, which the reference refuses as an unknown builtin module",
+  })),
 ]
 
 /**

@@ -1856,6 +1856,84 @@ what a callee answers from outside). A number, a `boolean`, an `enum` and a
   (`nish/runtime`) has no regions yet, so it refuses the module (NL4015,
   `reject_emit_ts_region`).
 
+## Builders: `nish:string`
+
+A builder collects text a piece at a time and keeps its bytes outside the
+arena. A loop that appends to a builder made before it therefore still gives
+its own memory back after every pass, where `s = s + piece` and
+`parts.push(piece)` hold every piece until the function returns.
+
+Reference: [`nish:string`](../nish-string.md).
+
+```ts
+import { builder } from "nish:string"
+
+const interfaceText = (name: string, fields: readonly string[]): string => {
+  const out = builder()
+  out.append(`export interface ${name} {\n`)
+  for (const field of fields) {
+    out.append(`  ${field}: string;\n`)
+  }
+  out.append("}\n")
+  return out.toString()
+}
+```
+
+| Export | Meaning |
+| --- | --- |
+| `builder()` | a new, empty `Builder`. It has no block of bytes until the first append or `reserve` |
+| `b.append(text)` | adds `text`. A template literal adds its parts one by one, with no temporary string |
+| `b.appendBytes(bytes, start, end)` | adds `bytes[start]` up to, but not including, `bytes[end]`; a range that is not `0 <= start <= end <= bytes.length` stops the program |
+| `b.appendBuilder(other)` | adds what `other` holds now; `other` may be `b` |
+| `b.toString()` | the text as a new string: one copy, in the arena. The builder can still be used |
+| `b.clear()` | empties the builder and keeps its block for the next text |
+| `b.reserve(bytes)` | makes room for `bytes` bytes in total, never less than it has |
+| `b.length` | how many UTF-8 bytes it holds |
+
+**`append` of a template literal builds no string for the literal.** Every part is evaluated
+first, from left to right, and then each is appended in order. A string part is
+copied into the builder, and a number is written straight into it, in the form
+the template would give it. A part that reads or appends to `b` itself runs
+before this `append` adds anything (`tests/cases/mem_builder_template`). A part
+whose value has to be computed as a string first, such as a call that answers
+one, still allocates that string.
+
+**A builder has no `close`.** It lives as long as the memory its `builder()`
+call allocated: the function, loop pass, `using a = arena()` block or
+`nish:region` that gives that memory back frees the builder's block too
+(`tests/cases/mem_builder_scopes`, `tests/cases/mem_builder_region`). A builder
+that is returned or stored in an object lives as long as that object, and one
+made where nothing gives memory back lives until the program ends. Code that
+makes no builder pays nothing: only a scope that may have made one checks, with
+one load and one compare, whether there is a block to free. `--emit-arena`
+lists those scopes under an optional `"builders"` key of the function's record,
+one `{"scope","line","column"}` each, where `scope` is `function`, `pass` or
+`block`; a function with none has no such key.
+
+| Refused | Code |
+| --- | --- |
+| `new Builder()` | **NL2909** (`builder_reject_new`) |
+| a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2910** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
+| one handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2911** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread or a task | **NL2912** (`builder_reject_crossing`, `reject_builder_spawn_argument`) |
+| the module on `wasm32`, which has no memory outside the arena | **NL2913** (`builder_reject_wasm`) |
+| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`) |
+
+- **A `builder()` call is an allocation like any other.** One that outlives its
+  `using a = arena()` block or its region is refused with that construct's own
+  codes, NL2418 to NL2421 for the block and NL2609 and NL2610 for the region.
+- **`length` is the only field.** Any other name is an unknown field
+  (`reject_builder_field`).
+- **A builder holds at most 2,147,483,647 bytes.** An append past that stops
+  the program as running out of memory does, with exit status 1. A bad
+  `appendBytes` range stops it with
+  `slice out of range: [start, end) of length n`.
+- Under Node, and in `--emit-ts` output, a builder is a list of parts that
+  `toString()` joins, and `length` still counts UTF-8 bytes. The one
+  difference is `appendBytes` with a range that cuts a character in two: there
+  the broken bytes read back as U+FFFD, where native code keeps them as they
+  are.
+
 ## `process`
 
 The reference for each member of `process`, with its parameters, its answer and its capability, is its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.

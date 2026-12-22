@@ -165,9 +165,12 @@ int *nish_errno_ptr(void);
  * offset 8, which is ABI) where they mark the arena and call
  * `nish_builders_release(depth)` before they release it, when it has grown.
  *
- * A host that calls an exported function which makes builders and then
- * recycles the arena itself calls `nish_builders_release(0)` first:
- * `nish_reset_arena` and `nish_free_arena` do not free the blocks. */
+ * An exported function built with `--emit-header` or `--emit-napi` frees the
+ * builders it made before it returns, unless it keeps what it allocated
+ * somewhere besides its answer. For one that does, or an object built with
+ * neither flag, a host that recycles the arena itself calls
+ * `nish_builders_release(0)` first: `nish_reset_arena` and `nish_free_arena`
+ * do not free the blocks. */
 /* One live block on the stack; it never moves, though its block does. */
 typedef struct nish_builder_cell {
   struct nish_builder_cell *below;
@@ -189,6 +192,10 @@ void nish_builder_open(nish_builder *b);
 void nish_builder_reserve(nish_builder *b, int32_t bytes);
 /* Every append past 2^31 - 1 bytes fails as an allocation does. */
 void nish_builder_append(nish_builder *b, const char *bytes, uint64_t len);
+/* A number as `nish_str_from_i64`, `_u64` and `_f64` print it, with no string made. */
+void nish_builder_append_i64(nish_builder *b, int64_t v);
+void nish_builder_append_u64(nish_builder *b, uint64_t v);
+void nish_builder_append_f64(nish_builder *b, double v);
 /* `other` may be `b`. */
 void nish_builder_append_builder(nish_builder *b, const nish_builder *other);
 /* A copy of the bytes in the current arena; the builder stays usable. */

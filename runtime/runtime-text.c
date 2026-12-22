@@ -6,9 +6,9 @@
  * docs/wp50-wasm-host.md §7) so that the freestanding wasm link can take the
  * same code a native program runs: nothing a wasm link takes from this file
  * needs libc beyond the mem* routines (the builders of `nish:string`, at the
- * end, use malloc and are native only), and a wasm32 build without WASI spells those as the
- * builtins `-mbulk-memory` lowers to memory.copy and memory.fill, and the two
- * searches as loops. A module that formats a number for a page therefore
+ * end, use malloc and are native only), and a wasm32 build without WASI spells
+ * those as the builtins `-mbulk-memory` lowers to memory.copy and memory.fill,
+ * and the two searches as loops. A module that formats a number for a page therefore
  * prints the digits a native program prints, which tests/run.js holds to a
  * corpus (`host-import`).
  *
@@ -195,11 +195,15 @@ int64_t nish_str_index_of(const nish_str *s, const nish_str *sub) { return nish_
 
 /* Decimal digits of `u`, with a '-' in front when `neg`. 20 digits is the
    widest a uint64_t can be, plus the sign. */
+#define NISH_I64_MAX_TEXT 21
+static char *nish_digits(char end[], uint64_t u, int neg) {
+  do { *--end = '0' + u % 10; u /= 10; } while (u);
+  if (neg) *--end = '-';
+  return end;
+}
 static nish_str *str_from_digits(uint64_t u, int neg) {
-  char tmp[21], *p = tmp + 21;
-  do { *--p = '0' + u % 10; u /= 10; } while (u);
-  if (neg) *--p = '-';
-  return nish_str_new(p, tmp + 21 - p);
+  char tmp[NISH_I64_MAX_TEXT], *stop = tmp + sizeof tmp, *p = nish_digits(stop, u, neg);
+  return nish_str_new(p, (uint64_t)(stop - p));
 }
 
 nish_str *nish_str_from_i64(int64_t v) {
@@ -1460,6 +1464,21 @@ void nish_builder_append(nish_builder *b, const char *bytes, uint64_t len) {
   nish_builder_grow(b, (uint64_t)b->length + len);
   memcpy(b->data + b->length, bytes, len);
   b->length += (int32_t)len;
+}
+
+/* A template's number part: the digits `nish_str_from_*` writes, formatted on
+   the stack, so an append of a template leaves nothing in the arena. */
+static void nish_builder_append_digits(nish_builder *b, uint64_t u, int neg) {
+  char tmp[NISH_I64_MAX_TEXT], *stop = tmp + sizeof tmp, *p = nish_digits(stop, u, neg);
+  nish_builder_append(b, p, (uint64_t)(stop - p));
+}
+void nish_builder_append_i64(nish_builder *b, int64_t v) {
+  nish_builder_append_digits(b, v < 0 ? -(uint64_t)v : (uint64_t)v, v < 0);
+}
+void nish_builder_append_u64(nish_builder *b, uint64_t v) { nish_builder_append_digits(b, v, 0); }
+void nish_builder_append_f64(nish_builder *b, double v) {
+  char out[NISH_F64_MAX];
+  nish_builder_append(b, out, (uint64_t)nish_f64_format(v, out));
 }
 
 /* `other` may be `b`: its block is read after the growth that may move it. */

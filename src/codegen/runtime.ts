@@ -45,6 +45,12 @@ export const ARENA_GLOBAL: string = "@nish_arena = external global %struct.nish_
  */
 export const ARENA_GLOBAL_TLS: string =
   "@nish_arena = external thread_local(initialexec) global %struct.nish_arena, align 8"
+/** WP56: the thread's builder stack, `struct nish_builders` in runtime/nish.h: the newest cell, and how many. */
+export const BUILDERS_TYPE: string = "%struct.nish_builders = type { i8*, i32 }"
+export const BUILDERS_GLOBAL: string = "@nish_builders = external global %struct.nish_builders, align 8"
+/** One stack per thread under `--threads`, as the arena is, and for the same reason. */
+export const BUILDERS_GLOBAL_TLS: string =
+  "@nish_builders = external thread_local(initialexec) global %struct.nish_builders, align 8"
 /**
  * `process.argv` (WP7): the `string[]` the entry wrapper builds once with
  * `nish_argv_init(argc, argv)`; every module that reads it loads this global.
@@ -64,6 +70,9 @@ export const ERRNO_SLOT_GLOBAL_TLS: string =
  * constructor `src/features/collections/emit.ts` registers beside the first string hash.
  */
 export const HASH_KEY_GLOBAL: string = "@nish_hash_key = external global [2 x i64], align 8"
+
+/** A `Builder`'s header as a runtime function takes it: read and written through, never kept. */
+const BUILDER_REF: string = "i8* noundef nonnull align 8 nocapture"
 
 /** What calling a function does to memory; the rank is the order they merge in. */
 export const EFFECT_NONE: i32 = 0
@@ -268,6 +277,63 @@ export class RuntimeTable {
     this.add(plain("nish_region_free", "declare void @nish_region_free(i64 noundef)", EFFECT_WRITE))
     this.add(plain("nish_region_adopt", "declare void @nish_region_adopt(i64 noundef)", EFFECT_WRITE))
     this.add(plain("nish_region_lane", "declare noundef i64 @nish_region_lane(i8* noundef)", EFFECT_WRITE))
+    // WP56: `nish:string`'s builder (the end of runtime/runtime-text.c). The
+    // runtime keeps neither the header nor the bytes, and one that grows the
+    // block exits 1 when the memory runs out, so it is not `willreturn`.
+    this.add(
+      mayNotReturn("nish_builder_open", `declare void @nish_builder_open(${BUILDER_REF})`, EFFECT_WRITE)
+    )
+    this.add(
+      mayNotReturn(
+        "nish_builder_reserve",
+        `declare void @nish_builder_reserve(${BUILDER_REF}, i32 noundef)`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nish_builder_append",
+        `declare void @nish_builder_append(${BUILDER_REF}, i8* noundef readonly nocapture, i64 noundef)`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nish_builder_append_i64",
+        `declare void @nish_builder_append_i64(${BUILDER_REF}, i64 noundef)`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nish_builder_append_u64",
+        `declare void @nish_builder_append_u64(${BUILDER_REF}, i64 noundef)`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nish_builder_append_f64",
+        `declare void @nish_builder_append_f64(${BUILDER_REF}, double noundef)`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nish_builder_append_builder",
+        `declare void @nish_builder_append_builder(${BUILDER_REF}, ${BUILDER_REF})`,
+        EFFECT_WRITE
+      )
+    )
+    this.addWrites(
+      WRITES_ALLOC,
+      mayNotReturn(
+        "nish_builder_to_string",
+        `declare noalias noundef nonnull align 8 i8* @nish_builder_to_string(${BUILDER_REF})`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(plain("nish_builders_release", "declare void @nish_builders_release(i32 noundef)", EFFECT_WRITE))
     // WP49 stage 5: the executor (runtime/runtime-async.c), linked only for IR
     // that declares one of these (scripts/build.sh's `async_wanted`). Every
     // one touches the executor's state, and `spawn` and the waits panic when

@@ -276,7 +276,7 @@ export const isNishModule = (specifier: string): boolean =>
 
 /** Every module name, for the diagnostic that lists them. */
 export const nishModuleNames = (): string =>
-  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}`
+  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${BUILTIN_SCHEME}string, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}`
 
 /**
  * `nish:secret`: key material and the rules that keep it in (docs/LANGUAGE.md,
@@ -297,14 +297,24 @@ export const SECRET_SPECIFIER: string = "nish:secret"
  */
 export const REGION_SPECIFIER: string = "nish:region"
 
+/**
+ * `nish:string`: a builder whose bytes live outside the arena
+ * (docs/LANGUAGE.md, "Builders"). It has source behind it too, but no file:
+ * the text is the compiler's (`src/features/builder/module.ts`), its rules are keyed
+ * on that module (`src/features/builder/check.ts`) and the emitter writes its
+ * intrinsics (`src/features/builder/emit.ts`).
+ */
+export const STRING_SPECIFIER: string = "nish:string"
+
 /** Whether a `nish:` specifier is one with source behind it, resolved and bound as a module rather than renamed. */
 export const isNishSourceModule = (specifier: string): boolean =>
-  specifier === SECRET_SPECIFIER || specifier === REGION_SPECIFIER
+  specifier === SECRET_SPECIFIER || specifier === REGION_SPECIFIER || specifier === STRING_SPECIFIER
 
 /**
  * Whether an import names a builtin the checker renames, with no file behind
- * it: every `nish:` specifier but `nish:secret` and `nish:region`, an unknown one included, so
- * that it is still reported as a bad module rather than as a missing file.
+ * it: every `nish:` specifier but `nish:secret`, `nish:region` and
+ * `nish:string`, an unknown one included, so that it is still reported as a
+ * bad module rather than as a missing file.
  */
 export const isBuiltinSpecifier = (specifier: string): boolean =>
   isNishSpecifier(specifier) && !isNishSourceModule(specifier)

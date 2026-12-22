@@ -37,6 +37,15 @@ import { emitWipeBody } from "../features/secret/emit"
 import { SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
 import { emitRegionBody } from "../features/region/emit"
 import { isRegionIntrinsic, regionRoleIn } from "../features/region/check"
+import { builderRoleIn, isBuilderIntrinsic, isTemplateAppend } from "../features/builder/check"
+import {
+  emitBuilderBody,
+  emitTemplateAppend,
+  loadBuilderDepth,
+  noteBlockBuilders,
+  releaseBlockBuilders,
+  releaseBuildersTo,
+} from "../features/builder/emit"
 import { emitShmWindowBody } from "../features/shm-window/emit"
 import { isShmWindowIntrinsic, shmWindowRole } from "../features/shm-window/window"
 import { emitJsonParts, emitJsonRoute, JsonPart } from "../features/json/emit"
@@ -255,6 +264,9 @@ import {
 import {
   ARENA_GLOBAL,
   ARENA_GLOBAL_TLS,
+  BUILDERS_GLOBAL,
+  BUILDERS_GLOBAL_TLS,
+  BUILDERS_TYPE,
   ARENA_TYPE,
   ARGV_GLOBAL,
   ERRNO_SLOT_GLOBAL,
@@ -304,6 +316,8 @@ export class LoopTarget {
    */
   markBuf: string
   markOff: string
+  /** WP56: the builder stack's depth at the top of the pass, when the pass makes builders; `""` otherwise. */
+  builderDepth: string
   /**
    * WP32: for a walk of the global `Map` or `Set`, the call that ends it,
    * which a `return` out of the loop emits too (`emitWalkExits`); `""`
@@ -320,6 +334,7 @@ export class LoopTarget {
     this.hasBreak = false
     this.markBuf = ""
     this.markOff = ""
+    this.builderDepth = ""
     this.walkClose = ""
     this.labelOnly = false
   }
@@ -401,6 +416,14 @@ export class Emitter {
   constructorsGlobal: i32
   /** A scoped pass reads `@nish_arena` itself, so the module declares it even if it allocates nothing. */
   readsArenaGlobal: boolean
+  /** WP56: a scope reads the builder stack's depth from `@nish_builders`. */
+  readsBuildersGlobal: boolean
+  /** WP56: the depth the current function's scope took beside `%arena.mark`, or `""`. */
+  scopeBuilderDepth: string
+  /** WP56: the depth taken beside the last call-site reclaim's mark, or `""` (`beginReclaim`). */
+  reclaimBuilderDepth: string
+  /** WP56: beside `openScopes`, the depth each `using a = arena()` that makes builders took, or `""`. */
+  openScopeBuilders: string[]
   /** Whether a link decode or encode read `@nish_ref_base` (WP48, the based decode). */
   readsRefBase: boolean
   /** Whether a compact class's links decode zero-based on this target (`zeroBasedLinks`). */
@@ -576,6 +599,10 @@ export class Emitter {
     this.usedRuntime = new StringSet()
     this.definesRuntime = new StringSet()
     this.readsArenaGlobal = false
+    this.readsBuildersGlobal = false
+    this.scopeBuilderDepth = ""
+    this.reclaimBuilderDepth = ""
+    this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
     this.strings = new StringMap()
@@ -740,7 +767,9 @@ export class Emitter {
     // A non-exported function uses the private per-arm `Result` ABI; the
     // condition is the linkage one below, and the two must not drift.
     const abi = sig.resultAbi(this.table)
-    const looped = emitsAsLoop(this, sig, facts)
+    // WP56: a self-append loop frees nothing between its turns, so a scope that
+    // releases builders keeps the recursion.
+    const looped = emitsAsLoop(this, sig, facts) && !facts.builderScope
     let i = 0
     while (i < sig.paramNames.length) {
       // WP29: a compile-time function parameter is a position in the call and
@@ -823,6 +852,9 @@ export class Emitter {
     this.openScopeSeals = []
     this.openScopeLocals = []
     this.openScopeJoined = []
+    this.openScopeBuilders = []
+    this.scopeBuilderDepth = ""
+    this.reclaimBuilderDepth = ""
     this.current = facts
     this.currentSig = sig
     this.tailCallId = -1
@@ -839,6 +871,9 @@ export class Emitter {
     // WP6: an automatic arena scope remembers the bump position before anything is allocated.
     if (facts.arenaScope) {
       this.fn.emit(`%arena.mark = call i64 ${this.useRuntime("nish_arena_mark")}()`)
+    }
+    if (facts.builderScope) {
+      this.scopeBuilderDepth = loadBuilderDepth(this) // WP56
     }
     // WP17: a `Result` parameter small enough to pack arrives as an `i64`, or
     // as the tag and one slot per arm under the private ABI. Either way it is
@@ -886,6 +921,8 @@ export class Emitter {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {
       emitRegionBody(this, sig, regionRoleIn(this.program, sig)) // WP46
+    } else if (isBuilderIntrinsic(this.program, sig)) {
+      emitBuilderBody(this, sig, builderRoleIn(this.program, sig)) // WP56
     } else if (isShmWindowIntrinsic(this.program, sig)) {
       emitShmWindowBody(this, sig, shmWindowRole(this.program, sig))
     } else if (isLockMethod(sig)) {
@@ -936,6 +973,8 @@ export class Emitter {
     if (!reclaimsReturnedString(callee, this.facts)) {
       return ""
     }
+    const facts = this.facts.get(callee.name)
+    this.reclaimBuilderDepth = facts !== null && facts.makesBuilders ? loadBuilderDepth(this) : ""
     return this.fn.emitValue(`call i64 ${this.useRuntime("nish_arena_mark")}()`)
   }
 
@@ -949,6 +988,7 @@ export class Emitter {
     if (mark.length === 0) {
       return value
     }
+    releaseBuildersTo(this, this.reclaimBuilderDepth)
     return this.fn.emitValue(`call i8* ${this.useRuntime("nish_arena_keep")}(i64 ${mark}, i8* ${value})`)
   }
 
@@ -965,6 +1005,11 @@ export class Emitter {
     this.tailCallId = -1
     // WP49: a suspending function's `ret` is rewritten into a store to its frame.
     if (suspends(this.currentSig)) {
+      return false
+    }
+    // WP56: without an arena scope `marksTailCall` has not shown that the
+    // callee reads nothing of this frame's, which its builders are.
+    if (this.current.builderScope && !this.current.arenaScope) {
       return false
     }
     let inner = value
@@ -1042,6 +1087,9 @@ export class Emitter {
   emitScopeExit(): void {
     emitWalkExits(this) // WP32: a `return` leaves every walk around it
     emitHeldReleases(this) // WP29 P3, WP53 H1.2: after the value, which may read through a guard or a handle
+    if (this.current.builderScope) {
+      releaseBuildersTo(this, this.scopeBuilderDepth) // WP56
+    }
     if (this.current.arenaScope) {
       this.fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 %arena.mark)`)
       return
@@ -1055,6 +1103,7 @@ export class Emitter {
       depth = depth + 1
     }
     if (block >= 0 && depth >= this.openScopeLoops[block]) {
+      releaseBlockBuilders(this, block)
       this.fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${this.openScopes[block]})`)
       return
     }
@@ -1641,6 +1690,10 @@ export class Emitter {
         this.module.addGlobal(ARENA_GLOBAL)
       }
     }
+    if (this.readsBuildersGlobal) {
+      this.module.addTypeDecl(BUILDERS_TYPE)
+      this.module.addGlobal(this.opts.threads ? BUILDERS_GLOBAL_TLS : BUILDERS_GLOBAL)
+    }
     // The array header type is referenced by `nish_array_grow`'s declaration.
     if (all || this.usedRuntime.has("nish_array_grow")) {
       this.module.addTypeDecl(ARRAY_TYPE)
@@ -1680,7 +1733,12 @@ export class Emitter {
   emitBlock(block: Node): void {
     const scopes = this.openScopes.length
     for (const stmt of block.children) {
+      const opened = this.openScopes.length
       this.emitStatement(stmt)
+      noteBlockBuilders(this, block, opened) // WP56
+    }
+    if (!this.fn.currentBlock().terminated()) {
+      releaseBlockBuilders(this, scopes)
     }
     // WP29 P2: a block that fell off its end joins the scopes it opened.
     closeBlockScopes(this, scopes)
@@ -1721,6 +1779,7 @@ export class Emitter {
     this.readsArenaGlobal = true
     loop.markBuf = this.fn.emitValue(`load i8*, i8** ${this.arenaField(0)}, align 8`)
     loop.markOff = this.fn.emitValue(`load i64, i64* ${this.arenaField(1)}, align 8`)
+    loop.builderDepth = this.current.passMakesBuilders(body) ? loadBuilderDepth(this) : ""
     this.emitStatementKind(body)
     if (!this.fn.currentBlock().terminated()) {
       this.releasePass(loop)
@@ -1740,6 +1799,7 @@ export class Emitter {
    */
   releasePass(loop: LoopTarget): void {
     const fn = this.fn
+    releaseBuildersTo(this, loop.builderDepth)
     if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
       const base = fn.emitValue(`ptrtoint i8* ${loop.markBuf} to i64`)
       const mark = fn.emitValue(`add i64 ${base}, ${loop.markOff}`)
@@ -2272,6 +2332,9 @@ export class Emitter {
       }
       if (isScopeJoinCall(this, expr)) {
         return emitScopeTryJoin(this, expr) // a scope's `join()` answers its thread start
+      }
+      if (isTemplateAppend(this.program, expr)) {
+        return emitTemplateAppend(this, callee.children[0], expr.children[1].children[0]) // WP56
       }
       return emitMethodCall(this, expr)
     }

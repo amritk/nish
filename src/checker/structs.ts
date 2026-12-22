@@ -30,6 +30,7 @@ import {
   isThreadsSource,
   markAtomicClass,
 } from "../features/parallel/parallel"
+import { markBuilderClass } from "../features/builder/check"
 import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
@@ -1866,6 +1867,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
   }
   checkJsonOptions(ctx, info)
   markAtomicClass(ctx.program, info)
+  markBuilderClass(ctx.program, info)
   const floor = computeLayout(ctx, info)
   info.collected = true
   reportWastefulPadding(ctx, info, floor, prefix)

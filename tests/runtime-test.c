@@ -2015,6 +2015,9 @@ extern NISH_TLS struct nish_builders nish_builders;
 void nish_builder_open(nish_builder *b);
 void nish_builder_reserve(nish_builder *b, int32_t bytes);
 void nish_builder_append(nish_builder *b, const char *bytes, uint64_t len);
+void nish_builder_append_i64(nish_builder *b, int64_t v);
+void nish_builder_append_u64(nish_builder *b, uint64_t v);
+void nish_builder_append_f64(nish_builder *b, double v);
 void nish_builder_append_builder(nish_builder *b, const nish_builder *other);
 nish_str *nish_builder_to_string(const nish_builder *b);
 void nish_builders_release(uint32_t depth);
@@ -2087,6 +2090,18 @@ static void test_builders(void) {
   assert(nish_arena_mark() == mark);
   assert(b->length == 10000 && b->cap == 16384);
   for (int i = 0; i < 10000; i++) assert(b->data[i] == '0' + i % 10);
+
+  /* A number part prints as `nish_str_from_*` does, and makes no string. */
+  nish_builder *n = builder_new();
+  mark = nish_arena_mark();
+  nish_builder_append_i64(n, INT64_MIN);
+  nish_builder_append_i64(n, 0);
+  nish_builder_append_u64(n, UINT64_MAX);
+  nish_builder_append_f64(n, -0.1);
+  nish_builder_append_f64(n, 1e21);
+  assert(nish_arena_mark() == mark);
+  static const char digits[] = "-9223372036854775808" "0" "18446744073709551615" "-0.1" "1e+21";
+  assert(n->length == (int32_t)sizeof digits - 1 && !memcmp(n->data, digits, sizeof digits - 1));
 
   /* `reserve` names the whole capacity and never shrinks it. */
   char *block = b->data;

@@ -59,6 +59,7 @@ import {
   unwrapStringPassthrough,
 } from "../codegen/util"
 import { FLAG_USING, Node, NodeKind } from "../syntax/nodes"
+import { isAppendedTemplate } from "../features/builder/check"
 import { literalLength } from "../codegen/arrays"
 import { isResultConstructorCall, resultMethodName } from "../codegen/result"
 import { StringSet } from "../support/map"
@@ -583,7 +584,10 @@ class EscapeAnalysis {
         this.sites.push(new Site(node, false))
       }
     } else if (isTemplateExpression(node)) {
-      if (unwrapStringPassthrough(program, node) === node) {
+      if (
+        unwrapStringPassthrough(program, node) === node &&
+        !isAppendedTemplate(program, this.unit.parents, node)
+      ) {
         this.sites.push(new Site(node, false))
       }
     } else if (node.kind === NodeKind.Call) {
@@ -2313,6 +2317,8 @@ class PassWalk {
   listingLocals: Local[]
   /** The pass bumps the arena, itself or through a callee that leaves memory behind. */
   allocates: boolean
+  /** WP56: the pass calls a function that makes builders. */
+  makesBuilders: boolean
   /**
    * The walk is over a `using a = arena()` block rather than a loop's pass
    * (`decideArenaBlock`): the release is the program's, so arena control and
@@ -2338,6 +2344,7 @@ class PassWalk {
     this.elementLocals = []
     this.elementSources = []
     this.allocates = false
+    this.makesBuilders = false
     this.listingLocals = []
     this.block = false
     this.returnsByValue = false
@@ -2480,6 +2487,9 @@ class PassWalk {
     }
     if (g.netAllocates) {
       this.allocates = true
+    }
+    if (g.makesBuilders) {
+      this.makesBuilders = true
     }
     // A task runs, and its answer is stored, when its scope joins: after this
     // block has released, for a scope the block did not declare. A pass may
@@ -2746,6 +2756,7 @@ const decidePass = (
   walk.visit(body)
   walk.refuseCarriedStores(f, body.start, body.end)
   scope.allocates = walk.allocates
+  scope.makesBuilders = walk.makesBuilders
   scope.scoped = scope.why === LOOP_NOTHING && walk.allocates
 }
 
@@ -2805,6 +2816,30 @@ const calleeAt = (program: CheckedProgram, table: TypeTable, node: Node): Functi
     return constructorOf(program, table, intrinsicType(program, node))
   }
   return null
+}
+
+/**
+ * WP56: whether a call or `new` under `node` makes builders, which is when the
+ * scope around it brackets the builder stack beside the arena. A callee with no
+ * facts makes none: `builder()` is reached only through Nish code.
+ */
+export const makesBuildersIn = (
+  program: CheckedProgram,
+  table: TypeTable,
+  facts: FactsTable,
+  node: Node
+): boolean => {
+  if (node.kind === NodeKind.Arrow) {
+    return false
+  }
+  const callee = calleeAt(program, table, node)
+  if (callee !== null) {
+    const g = facts.get(callee.name)
+    if (g !== null && g.makesBuilders) {
+      return true
+    }
+  }
+  return node.children.some((child) => makesBuildersIn(program, table, facts, child))
 }
 
 /** A call or `new` under `node` that leaves memory behind. An arrow's body is another function's. */

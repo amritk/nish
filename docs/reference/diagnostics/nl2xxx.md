@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 900 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 906 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16894,4 +16894,52 @@ export const main = (): i32 => {
 
 ```log
 `Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape`
+```
+
+## NL2909
+
+The message of an error contains:
+
+```log
+A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`
+```
+
+## NL2910
+
+The message of an error contains:
+
+```log
+` runs it on another thread, whose builders no scope of the caller frees: return the text as a `string` and append it to a builder of the caller
+```
+
+## NL2911
+
+The message of an error contains:
+
+```log
+` runs it interleaved with other tasks on one thread, where a scope's exit frees every builder made since it opened: make the builder where the task is started, and append what the task answers
+```
+
+## NL2912
+
+The message of an error contains:
+
+```log
+`), and a builder is used only by the thread and the task that made it: pass the `string` its `toString()` answers
+```
+
+## NL2913
+
+The message of an error contains:
+
+```log
+`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them
+```
+
+## NL2914
+
+The message of an error contains:
+
+```log
+`: import `Builder` and `builder` from `
 ```

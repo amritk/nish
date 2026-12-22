@@ -15,6 +15,7 @@ import { closeHeaderScope, emitAddGuards, emitAppendRange, openHeaderScope, rele
 import { Emitter, LoopTarget } from "./emit"
 import { emitScopeJoins } from "../features/parallel/emit"
 import { emitRangedStore } from "./builtins"
+import { releaseBlockBuilders } from "../features/builder/emit"
 import {
   emitFloatArithmetic,
   withoutEquals,
@@ -403,6 +404,11 @@ const labelled = (emitter: Emitter, label: string): i32 => {
  * passes' memory too.
  */
 const leaveTo = (emitter: Emitter, at: i32): void => {
+  let opened = 0
+  while (opened < emitter.openScopeLoops.length && emitter.openScopeLoops[opened] <= at) {
+    opened = opened + 1
+  }
+  releaseBlockBuilders(emitter, opened) // WP56
   emitScopeJoins(emitter, at + 1, true)
   let i = emitter.loops.length - 1
   while (i > at) {
