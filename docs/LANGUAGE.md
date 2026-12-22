@@ -12483,7 +12483,7 @@ also free the builders its callee left, and the key does not list those calls.
 
 | Refused | Code |
 | --- | --- |
-| `new Builder()`, a field's initializer included | **NL2909** (`builder_reject_new`, `reject_builder_field_initializer`) |
+| `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2909** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
 | an import of the module as `nish/string` | **NL2914** (`builder_reject_std_name`) |
 | a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2910** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
 | a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2911** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
@@ -12492,6 +12492,16 @@ also free the builders its callee left, and the key does not list those calls.
 | an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
 | `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2915** (`reject_builder_json`, `reject_builder_json_field`) |
 
+- **A capture is seen only on a function handed over by itself.** The type of a
+  function does not say what it captured, so one that captured a builder and
+  sits in a record or an array given to `spawn` is not refused. Do not hand one
+  to a task that way: the builder is still the spawner's.
+- **A function that frees its builders and calls itself keeps a stack frame for
+  every call.** Such a function is not turned into a loop
+  (`tests/cases/mem_builder_recursion`), and it need not make the builder
+  itself: calling a function that does is enough, even one that answers a
+  `string`. Write a deep recursion of that kind, such as
+  `return text(n).length + down(n - 1)`, as a loop.
 - **A `builder()` call is an allocation like any other.** One that outlives its
   `using a = arena()` block or its region is refused with that construct's own
   codes, NL2418 to NL2421 for the block and NL2609 and NL2610 for the region.

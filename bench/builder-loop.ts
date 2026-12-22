@@ -3,8 +3,9 @@
 // `aliasBytes` has a scope that may make one and, fifteen times in sixteen,
 // makes none: a release those exits have to call moves this count. The inline
 // compare alone does not, because the linker inlines the release and its own
-// test of the depth: the `mem_builder_*` goldens pin the compare. The appends
-// are templates and numbers, so none of them builds a temporary string.
+// test of the depth: the `mem_builder_*` goldens pin the compare and the
+// inline read of the depth. The appends are templates and numbers, so none of
+// them builds a temporary string.
 // It prints the sum of the bytes it counted.
 import { builder } from "nish:string"
 import { wrappingAdd } from "nish:unsafe"

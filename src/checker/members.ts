@@ -1237,6 +1237,10 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   if (errorKind(ctx, target) === ERROR_OBJECT) {
     return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
   }
+  // WP56: neither a literal nor `new` records a builder on its thread's stack.
+  if (info.builder) {
+    return ctx.errorType(expr, builderNewMessage())
+  }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
