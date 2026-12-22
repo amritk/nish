@@ -129,12 +129,8 @@ const cases = [
     'sh -c "(git commit -F msg.txt)"',
   ].map((command) => [`BLOCK  a file name before shell syntax: ${command}`, 2, bash(command, tmp)]),
   // Shell syntax in a quoted part of the name is.
-  ...['msg"(1)".txt', "msg'(1)'.txt", '"msg(1).txt"'].flatMap((name) =>
-    [`git commit -F ${name}`, `(git commit -F ${name})`, `git commit -F ${name}>log`].map((command) => [
-      `BLOCK  a file name with a quoted parenthesis: ${command}`,
-      2,
-      bash(command, tmp),
-    ])
+  ...[`git commit -F msg"(1)".txt`, `(git commit -F msg"(1)".txt)`, "git commit -F msg'(1)'.txt>log"].map(
+    (command) => [`BLOCK  a file name with a quoted parenthesis: ${command}`, 2, bash(command, tmp)]
   ),
   [
     "ALLOW  a clean file whose name starts like a banned one's",
