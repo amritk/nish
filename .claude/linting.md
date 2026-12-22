@@ -89,7 +89,7 @@ match, so each block repeats the group that keeps `tests/`, `scripts/`,
 - The rules let `src/` import either tier, but no file there does yet. A file
   that both `src/` and a `std/` module reach gets its package from whichever
   import comes first, so its self-host golden differs from one program to the
-  next (`docs/wp68-shared-libraries.md` §14).
+  next (`docs/wp68-shared-libraries.md` §15).
 - `std/math.ts`, `failure.ts`, `sort.ts`, `array.ts`, `collections.ts`, `map.ts`,
   `secret.ts` and `region.ts` import neither tier: the compiler copies them
   into the module that uses them, and an import there would give every

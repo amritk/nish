@@ -1,4 +1,4 @@
-// WP68 (docs/wp68-shared-libraries.md §4 and §14): the hex-digit decoders std/
+// WP68 (docs/wp68-shared-libraries.md §4 and §15): the hex-digit decoders std/
 // and src/ carried, timed beside the shared one. `table` and `guarded` are
 // `hexValue` and `hexCodeValue` of `std/atoms/hex.ts` themselves.
 // Each side decodes every element of the same 4 MiB buffer and folds the

@@ -226,7 +226,7 @@ const isLineEnd = (c: i32): boolean => c === CH_EOF || c === CH_LF || c === CH_C
  * `std/atoms/hex.ts`'s `hexCodeValue`: importing that file by its path would
  * load it as the root package's module under one entry and as package `nish`'s
  * under another, so its callers would dump two ways
- * (docs/wp68-shared-libraries.md, section 14).
+ * (docs/wp68-shared-libraries.md, section 15).
  */
 export const hexValue = (c: i32): i32 => {
   if (isDigit(c)) {
