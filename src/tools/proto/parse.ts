@@ -1162,10 +1162,7 @@ const checkFile = (p: ProtoParser): void => {
         return
       }
       if (!names.add(`${e.name}_${value}`)) {
-        p.refuse(
-          `the enum value ${value}, whose constant ${e.name}_${value} the module already has`,
-          e.line
-        )
+        p.refuse(`the enum value ${value}, whose constant ${e.name}_${value} the module already has`, e.line)
         return
       }
     }

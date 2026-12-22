@@ -351,7 +351,10 @@ const indexLoopSites = (src, source) => {
     const index = new RegExp(String.raw`(?<![\w$.])${i}(?![\w$])`)
     // An index read in a template literal (`${i}`) is a use the blanking hides;
     // an element read there (`${xs[i]}`) is not, so it is marked like `rest`'s.
-    const inTemplates = interpolations(source.slice(loop.from, loop.from + loop.body.length)).replace(element, "\uE000")
+    const inTemplates = interpolations(source.slice(loop.from, loop.from + loop.body.length)).replace(
+      element,
+      "\uE000"
+    )
     const used = index.test(rest) || index.test(inTemplates)
     const read = rest !== loop.body || inTemplates.includes("\uE000")
     if (read && !written && !used) {
