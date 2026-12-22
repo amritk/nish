@@ -711,9 +711,6 @@ const sampler = (db, pick) => {
 }
 
 const checkNode = (db) => {
-  if (process.versions.cldr.split(".")[0] !== CLDR_VERSION) {
-    die(`this Node has CLDR ${process.versions.cldr}, not ${CLDR_VERSION}`)
-  }
   const icu = new Intl.Collator("en")
   const bad = []
   // Every code point: sorted by the model, neighbours must sort the same in ICU.
@@ -834,6 +831,10 @@ const malformedFixture = () => {
 
 // ---- Main ------------------------------------------------------------------------------
 
+// Another release cannot check the tables, so nothing is downloaded for it.
+if (process.versions.cldr.split(".")[0] !== CLDR_VERSION) {
+  die(`this Node has CLDR ${process.versions.cldr}, not ${CLDR_VERSION}`)
+}
 const unicode = await load()
 const disagreements = checkNode(unicode)
 const built = tables(unicode)

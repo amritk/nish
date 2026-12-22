@@ -66674,7 +66674,7 @@ if (dealtHere("wasmHost") && (!only || "collate".includes(only) || only.startsWi
     "node",
     [
       "--import",
-      'data:text/javascript,Object.defineProperty(process,"versions",{value:{...process.versions,cldr:"47.0"}})',
+      'data:text/javascript,Object.defineProperty(process,"versions",{value:{...process.versions,cldr:"47.0"}});globalThis.fetch=()=>{throw Error("reached the network")}',
       path.join(root, "scripts", "gen-collate.mjs"),
       "--check",
     ],
