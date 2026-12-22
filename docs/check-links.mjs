@@ -70,6 +70,12 @@ const instructionFiles = [
     .map((f) => `.claude/${f}`),
 ]
 
+const missing = instructionFiles.filter((f) => !fs.existsSync(path.join(root, f)))
+if (missing.length > 0) {
+  console.error(`instruction file(s) missing, so their links cannot be checked: ${missing.join(", ")}`)
+  process.exit(1)
+}
+
 const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ...instructionFiles]
   .map((f) => path.join(root, f))
   .filter((f) => fs.existsSync(f))
@@ -194,6 +200,8 @@ const REFDEF = /^\s*\[[^\]]+\]:\s*(\S+)/
 
 // This repository's files on github.com, at main.
 const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
+// llms.txt links the same files by their raw URL, which is checked as the github.com one.
+const RAW_URL = /^https:\/\/raw\.githubusercontent\.com\/amritk\/nish\/main\//
 // One in running prose, which ends before trailing punctuation, as GitHub's autolink does.
 const BARE_REPO_URL = /https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
 
@@ -297,7 +305,7 @@ for (const file of files) {
       }
     }
     for (let target of targets) {
-      target = target.replace(/^<|>$/g, "")
+      target = target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
       const repo = REPO_URL.exec(target)
       if (repo === null && /^(https?:|mailto:|tel:)/i.test(target)) {
         continue
