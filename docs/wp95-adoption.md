@@ -436,7 +436,7 @@ bound, so the counter's increment keeps its overflow check.
 
 The gfx demos `examples/gfx/demos/build.mjs` writes are each smaller raw
 than the base's. Under this container's `gzip -9`, `raytrace.wasm` is
-65,041 → 65,033 raw bytes and 33,770 → 33,802 compressed (+32); no check pins
+65,041 → 65,030 raw bytes and 33,770 → 33,806 compressed (+36); no check pins
 that figure and the stage does not bisect it.
 
 ### Kept because they are not S3's
