@@ -48,7 +48,7 @@ export const main = (): i32 => {
       }
     }
   }
-  if (seen !== toU64(n) * toU64(EVENTS) || events.retry !== 3000 || events.lastEventId() !== "31") {
+  if (seen !== toU64(n) * toU64(EVENTS) || events.retry !== 3000 || (events.lastEventId() ?? "") !== "31") {
     return 1
   }
   console.log(`${sum}`)
