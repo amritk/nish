@@ -1,1 +1,1 @@
-{"type":"object","properties":{"a":{"type":"array","items":{"type":"string"},"maxItems":3}}}
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Doc", "type": "object", "properties": {"a": {"type": "string", "maxItems": 3}}}

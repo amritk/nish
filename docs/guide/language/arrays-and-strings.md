@@ -88,6 +88,10 @@ export const main = (): i32 => {
 };
 ```
 
+To sort strings, pass `collateCompare` from
+[`nish/collate`](../using-nish/standard-library.md#nishcollate):
+`names.sort(collateCompare)` puts them in the order people expect of words.
+
 Three things are refused where JavaScript would do something surprising or
 Nish cannot follow:
 

@@ -466,13 +466,15 @@ a browser game draws and plays through, `std-temporal-arith`, `std-temporal-form
 `std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
-`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
+`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-collate` for
+`nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
 from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
 class record's array fields written as JSON through a byte buffer held in a field, `std-bytes-index-of-byte` for
 `indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
-`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `await-all-nowait` for an `awaitAll` whose members never wait; `--only std` names them, and the pool is pinned to one thread
+`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `std-net-multipart-random` for a `MultipartWriter` on boundaries drawn at random,
+`await-all-nowait` for an `awaitAll` whose members never wait, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 
@@ -3978,6 +3980,10 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+- `wasm-simd128.mjs`: the committed kernels as WASI modules with and without
+  `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
+  sides' sizes. It needs `WASI_SYSROOT`. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
 
 ## The interleaved verdict table
 

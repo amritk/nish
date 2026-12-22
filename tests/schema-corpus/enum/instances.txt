@@ -1,0 +1,23 @@
+valid {"color":"red","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+# color
+valid {"color":"green","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+valid {"color":"\u0072ed","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+enum 9 {"color":"blue","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+enum 9 {"color":"Red","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+enum 9 {"color":"","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+# level
+valid {"color":"red","level":3,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+enum 23 {"color":"red","level":0,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+enum 23 {"color":"red","level":4,"wide":4294967296,"bare":"on","maybe":null,"shade":"dark"}
+# wide
+valid {"color":"red","level":2,"wide":1,"bare":"on","maybe":null,"shade":"dark"}
+enum 32 {"color":"red","level":2,"wide":2,"bare":"on","maybe":null,"shade":"dark"}
+# bare
+valid {"color":"red","level":2,"wide":4294967296,"bare":"off","maybe":null,"shade":"dark"}
+enum 50 {"color":"red","level":2,"wide":4294967296,"bare":"ON","maybe":null,"shade":"dark"}
+# maybe
+valid {"color":"red","level":2,"wide":4294967296,"bare":"on","maybe":"a","shade":"dark"}
+enum 63 {"color":"red","level":2,"wide":4294967296,"bare":"on","maybe":"c","shade":"dark"}
+# shade
+valid {"color":"red","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"light"}
+enum 76 {"color":"red","level":2,"wide":4294967296,"bare":"on","maybe":null,"shade":"pale"}

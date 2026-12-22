@@ -1,0 +1,1 @@
+schema: refused/multiple-of-huge-exponent.json: #/properties/x/multipleOf: the integer multiples of 1e1000000000 are not those of any `i64`

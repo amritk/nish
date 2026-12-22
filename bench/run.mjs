@@ -320,6 +320,7 @@ const EXTRA_ARGS = {
   "std-crypto-bcrypt": ["--allow-panics"],
   "std-net-dns-config": ["--allow-panics"],
   "std-net-multipart": ["--allow-panics"],
+  "std-net-multipart-random": ["--allow-panics"],
   "std-net-protobuf": ["--allow-panics"],
   "std-net-qpack": ["--allow-panics"],
 }
@@ -1104,6 +1105,7 @@ const STD_COUNTED = [
     name: "std-yaml-json-load",
     what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
   },
+  { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
@@ -1153,6 +1155,14 @@ const STD_COUNTED = [
   {
     name: "std-net-multipart",
     what: "a MultipartReader over a three-part upload form, and the part count and field lookups",
+  },
+  {
+    name: "std-net-multipart-random",
+    what: "a MultipartWriter over two fields and a file, on boundaries multipart-random draws",
+  },
+  {
+    name: "std-net-sse",
+    what: "an SseParser over a stream of 32 events, fed 1400 bytes at a time",
   },
   {
     name: "std-net-dns-config",

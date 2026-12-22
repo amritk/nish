@@ -14,12 +14,12 @@ import { netAddress, netClose, netLocalPort, netRead, netWrite, pollAdd, pollCre
 import { kill, monotonicNanos, platform, spawn, spawnSyncTo, waitPid } from "nish:process";
 import { readFileSync, realpathSync, unlinkSync } from "nish:fs";
 
-const selfPath = (): string => {
+export const selfPath = (): string => {
   return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 /** Wait `ms` milliseconds. */
-const pause = (ms: i32): void => {
+export const waitMs = (ms: i32): void => {
   const loop: i32 = pollCreate();
   const ready: i32[] = new Array<i32>(2);
   pollWait(loop, ready, ms);
@@ -202,7 +202,7 @@ class Server {
         at += n;
       } else if (n === -11) {
         tries++;
-        pause(1);
+        waitMs(1);
       } else {
         return;
       }
@@ -500,7 +500,7 @@ class Server {
 
 // --- the client ------------------------------------------------------------------
 
-class Tally {
+export class Tally {
   passed: i32 = 0;
   failed: i32 = 0;
 
@@ -649,12 +649,12 @@ const runClient = (portA: i32, portB: i32): i32 => {
   // --- a stale kept-alive connection
   const s1: HttpResponse | null = client.fetch(get(`${base}/stale`));
   t.check(bodyOf(s1) === "stale", "the server answers and then closes the kept connection");
-  pause(100);
+  waitMs(100);
   const s2: HttpResponse | null = client.fetch(get(`${base}/hello`));
   t.check(s2 !== null && bodyOf(s2) === "hello" && conn(s2) !== conn(s1), "the close is seen before a GET is sent, and it goes on a fresh connection");
   const s3a: HttpResponse | null = client.fetch(get(`${base}/stale`));
   bodyOf(s3a);
-  pause(100);
+  waitMs(100);
   const s3: HttpResponse | null = client.fetch(post(`${base}/echo`, "once"));
   t.check(bodyOf(s3).endsWith("\r\n\r\nonce") && conn(s3) !== conn(s3a), "and so does a POST, which no retry could send");
 
@@ -697,7 +697,7 @@ const runClient = (portA: i32, portB: i32): i32 => {
   t.check(e1Body === "first" && bodyOf(e2) === "hello" && conn(e2) !== conn(e1), "a response followed in its segment by another nobody asked for is read, and its connection dropped");
   const e3: HttpResponse | null = ex.fetch(get(`${base}/extra-later`));
   const e3Body: string = bodyOf(e3);
-  pause(150);
+  waitMs(150);
   const e4: HttpResponse | null = ex.fetch(get(`${base}/hello`));
   t.check(e3Body === "first" && bodyOf(e4) === "hello" && conn(e4) !== conn(e3), "and so is one whose server spoke while it sat idle");
 
@@ -774,7 +774,7 @@ const runClient = (portA: i32, portB: i32): i32 => {
   od.totalTimeoutMs = 150;
   const oc: FetchSyncClient = new FetchSyncClient(od);
   const twoPart: HttpResponse | null = oc.fetch(get(`${base}/two-part`));
-  pause(300);
+  waitMs(300);
   t.check(twoPart !== null && twoPart.body.readAll(toI32(100)) === null && oc.error === HTTP_E_TOTAL_TIMEOUT, "a body whose rest is already waiting is still cut off once totalTimeoutMs has passed");
   const listener: i32 = tcpListen("127.0.0.1", 0, 0);
   const fullPort: i32 = netLocalPort(listener);

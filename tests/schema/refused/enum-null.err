@@ -1,0 +1,1 @@
+schema: refused/enum-null.json: #/properties/a/enum: `enum` holds `null`, which the type does not
