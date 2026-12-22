@@ -1298,6 +1298,18 @@
                     "type": "group",
                     "title": "Text",
                     "children": {
+                      "/collate": {
+                        "type": "page",
+                        "title": "collate",
+                        "filepath": "docs/reference/collate.md",
+                        "head": {
+                          "title": "collate · Nish",
+                          "meta": [{ "property": "og:title", "content": "collate" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/collate" }
+                          ]
+                        }
+                      },
                       "/json": {
                         "type": "page",
                         "title": "json",
@@ -2639,6 +2651,21 @@
                           ]
                         }
                       },
+                      "/multipart-random": {
+                        "type": "page",
+                        "title": "multipart-random",
+                        "filepath": "docs/reference/net/multipart-random.md",
+                        "head": {
+                          "title": "multipart-random · Nish",
+                          "meta": [{ "property": "og:title", "content": "multipart-random" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/multipart-random"
+                            }
+                          ]
+                        }
+                      },
                       "/oidc": {
                         "type": "page",
                         "title": "oidc",
@@ -2939,6 +2966,18 @@
                           "meta": [{ "property": "og:title", "content": "serve" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/serve" }
+                          ]
+                        }
+                      },
+                      "/sse": {
+                        "type": "page",
+                        "title": "sse",
+                        "filepath": "docs/reference/net/sse.md",
+                        "head": {
+                          "title": "sse · Nish",
+                          "meta": [{ "property": "og:title", "content": "sse" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/sse" }
                           ]
                         }
                       },

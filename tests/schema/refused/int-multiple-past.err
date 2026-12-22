@@ -1,0 +1,1 @@
+schema: refused/int-multiple-past.json: #/properties/a/multipleOf: the integer multiples of 9223372036854775808 are not those of any `i64`

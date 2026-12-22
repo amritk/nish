@@ -4114,8 +4114,9 @@ export const main = (): i32 => {
   reused). A panic ends the process and joins nothing (`throw` is refused by
   Phase 0, `reject_throw`).
 - **A scope is introduced by `using`, and `using` takes only a scope, a
-  [`Mutex`'s lock](#a-lock-that-owns-its-data-mutext) or an
-  [`arena()`](builtins.md#using-a--arena).** A scope bound any other way is
+  [`Mutex`'s lock](#a-lock-that-owns-its-data-mutext), an
+  [`arena()`](builtins.md#using-a--arena) or a
+  [handle class](#a-handle-class-a-class-that-owns-a-cptr).** A scope bound any other way is
   `` `scope()` must be the initialiser of a `using` declaration: a scope joins its tasks when the block that declares it ends, so a scope bound any other way would be one nobody joins; declare it as `using s = scope()` ``
   (`tests/cases/reject_thread_scope_not_using`), and a `using` of anything else is
   `` `using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, in this version: they are the values whose disposal the language defines — a scope joins its tasks, a guard releases its lock, an arena releases what its block allocated — so a `using` of anything else would promise a disposal nothing performs ``
@@ -4130,8 +4131,10 @@ export const main = (): i32 => {
   `` A `ThreadScope` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it ``
   (`tests/cases/reject_thread_scope_escapes`). That, and the join at every exit,
   is the whole proof that every task is joined: there is no handle to forget.
-- **`[Symbol.dispose]` is `nish/threads`'s alone.** `ThreadScope` and
-  `MutexGuard` declare one, so TypeScript and Node accept `using s = scope()`
+- **`[Symbol.dispose]` is declared by `nish/threads` and by a
+  [handle class](#a-handle-class-a-class-that-owns-a-cptr) alone.** A handle
+  class's names the C function that closes it. `ThreadScope` and `MutexGuard`
+  declare one, so TypeScript and Node accept `using s = scope()`
   and `using g = m.lock()`; the compiler emits the join and the release itself
   and never calls it. `Channel`'s `[Symbol.iterator]`, Node's way into a
   `for...of`, is the one other computed name, and is `nish/threads`'s alone

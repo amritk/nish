@@ -69,6 +69,13 @@ keeps what the child printed so far in `stdout` and `stderr`. A negative
 started that still holds its output keeps the run going until the deadline,
 so a child that leaves one behind answers -3 even when it exited 0.
 
+A deadline kill does not take descendants with it: if the child is a shell
+that started a grandchild, the shell dies and the grandchild keeps running.
+To make the child the process that runs the work, put `exec` in the shell
+command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
+(`["slow-tool", "--flag"]`). Either way the kill reaches only that process, so
+any processes it started itself can still be running after the deadline.
+
 ```ts
 const out: u8[] = []
 const err: u8[] = []
@@ -266,6 +273,7 @@ shown).
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
+| [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
@@ -295,7 +303,7 @@ shown).
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
 | [`nish/net/*`](#nishnet) | TLS 1.3, QUIC, HTTP/1.1, HTTP/2, HTTP/3, WebSocket (both sides of its handshake), an HTTP router, static files, form uploads, a PostgreSQL client |
 | [`nish/compress/*`](compression.md) | gzip, zlib and raw DEFLATE, both ways, into buffers you own or streamed; CRC-32 and Adler-32; `nish/net/http-compress` for `Accept-Encoding` and gzip responses |
-| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL |
+| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL; `percentEncode` and `FormWriter` to build a path, a query or a form body |
 | [`nish/net/dns-message`](#nishnetdns-message) | `dnsBuildQuery` and `dnsParseReply`: one DNS question as bytes, and the A or AAAA addresses a reply gives it, following its CNAME chain, with every count and pointer bounded |
 | [`nish/net/dns-config`](#nishnetdns-config) | `dnsParseResolvConf` and `dnsParseHosts`: `/etc/resolv.conf` and `/etc/hosts` read into fixed tables; `dnsHostsFind` and `dnsParseAddress` |
 | [`nish/net/dns-resolver`](#nishnetdns-resolver) | `DnsResolver`: a DNS stub resolver with no I/O of its own, which says what to send and reads what came back; it builds for `wasm32` |
@@ -613,6 +621,54 @@ would need more states than the table holds (about 1 MiB). A `Regex` keeps
 that table and its other scratch memory between calls, so repeated searches
 allocate little beyond their answers — which also means one `Regex` is used
 by one thread at a time.
+
+## `nish/collate`
+
+`<` and `>` do not take strings. `collateCompare(a, b)` says which of two
+strings comes first in the order people expect of words: it answers `-1`, `0`
+or `1`, so it is a comparator for `sort` as it stands.
+
+<!-- nish:ok -->
+```ts
+import { collateCompare } from "nish/collate";
+
+export const main = (): i32 => {
+  const tags: string[] = ["store", "Pets", "user", "résumé", "pets", "resume"];
+  tags.sort(collateCompare);
+  console.log(tags.join(" "));
+  console.log(`${collateCompare("item 10", "item 9")}`);
+  return 0;
+};
+```
+
+```console
+$ nish run collate.ts
+pets Pets resume résumé store user
+-1
+```
+
+Letters decide first, then accents, then case, with lowercase first. Spaces
+and punctuation count: they sort before digits, and digits sort before
+letters. Digits compare one at a time, so `item 10` comes before `item 9`.
+
+The order is the one JavaScript gives for `a.localeCompare(b, "en")`: the
+Unicode Collation Algorithm with CLDR's root collation, release 48. The locale
+and the release are part of the module, so a program sorts the same way on
+every machine. JavaScript uses whichever release its engine carries, and a
+bare `a.localeCompare(b)` uses the machine's locale, so either can answer
+differently for a few characters. Some vowel signs of the Gurung Khema script
+differ under the same release too: Unicode defines two ways to write a run of
+them as the same text, which Nish answers and Node does not.
+
+Two spellings of the same text compare equal, so `é` as one character is `é`
+as a letter and an accent, although `===` tells them apart. Bytes that are not
+UTF-8 sort as U+FFFD, the replacement character.
+
+Most comparisons allocate nothing. A string is copied only when its combining
+marks are out of Unicode's canonical order, or when it holds characters that
+sort together as one letter, as some in Tibetan and Indic scripts do. A
+program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
+order's tables; one that does not call it carries none of them.
 
 ## `nish/json`
 
@@ -1546,9 +1602,9 @@ and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
 
 | The field | What converts |
 | --- | --- |
-| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value is a whole number in the type's range; past 2^53 only digits with no fraction or exponent count |
-| `f64` | a string holding a JSON number |
-| `boolean` | `"true"` and `"false"`, and a number whose value is 0 or 1, or a string holding one |
+| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value, read exactly from its text, is a whole number in the type's range: `"7"`, `7.0` and `1.5e1` convert, `7.5` does not |
+| `f64` | a string holding a JSON number; a number past the double range, such as `1e999`, takes its default |
+| `boolean` | `"true"` and `"false"`, and `1` and `0` written just so, as a number or in a string: `1.0`, `1e0` and `-0` take the default |
 | `string` | a number, `true` or `false`, as the text it was written in |
 
 The number grammar is JSON's, so `" 1"`, `"0x10"` and `"1e"` stay strings
@@ -4180,6 +4236,15 @@ form with a file input sends, part by part from the bytes you hold, and
 boundary comes in. `multipartPartCount`, `multipartFieldData` and
 `multipartFieldFilename` read a small form in one call each. A part's
 `filename` is what the sender wrote, not a safe path; [Reading a file upload](http-server.md#reading-a-file-upload) shows
+both. Its `MultipartWriter` writes such a body for a client to send, and
+`nish/net/multipart-random` draws the boundary it needs; that module is native
+only, so a program that imports it does not build for WebAssembly.
+[Uploading a file](http-client.md#uploading-a-file) shows the two.
+
+`nish/net/sse` reads a `text/event-stream` body, the server-sent events a
+browser's `EventSource` reads, event by event from the bytes you hold. A line
+or an event over your limits is refused, and the reconnection is your loop's
+work; [Reading an event stream](http-client.md#reading-an-event-stream) shows
 both.
 
 `nish/net/handler` is a request and response layer over `Http1Server`: an
@@ -4592,6 +4657,23 @@ relative `g`. A non-ASCII host is refused, so pass an
 international name in its punycode `xn--` form. An IPv6 host is
 compared as written, so `[::1]` and `[0::1]` are different origins; check
 an address after you resolve the name, never the string, before you trust it.
+
+**To build a URL or a form body**, `FormWriter` joins name and value pairs as
+`URLSearchParams` does, and `percentEncode` encodes bytes into an array of
+yours, sized with `percentEncodedLength`:
+
+| Set | Keeps, beside letters and digits | Use it for |
+| --- | --- | --- |
+| `URL_ENCODE_COMPONENT` | `- _ . ! ~ * ' ( )`, as `encodeURIComponent` | one query key or value |
+| `URL_ENCODE_PATH_SEGMENT` | printable ASCII but `" # % / < > ? ^ { }` and the backquote | one segment of a path |
+| `URL_ENCODE_FORM` | `* - . _`, and a space becomes `+` | one form name or value |
+
+The first two sets encode a space, as `%20`.
+
+`percentEncode` allocates nothing, and answers the bytes it wrote or a negative
+`URL_*_ERR_*` code, having then written nothing.
+[Building a query or a form body](http-client.md#building-a-query-or-a-form-body)
+shows both.
 
 ## `nish/net/dns-message`
 
