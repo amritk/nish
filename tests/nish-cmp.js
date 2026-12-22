@@ -33396,6 +33396,19 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // PKI-28: std/crypto/pki.ts imports the new nish/crypto/public-suffix, so every program that reaches it writes one more module.
+  {
+    file: "public-suffix.ll",
+    changelog: "a wildcard over a public suffix",
+    why: "std/crypto/pki.ts asks the new std/crypto/public-suffix.ts whether a wildcard's base is a public suffix, so every program that reaches pki.ts writes that module and the reference has no such module to write",
+  },
+  // PKI-28: the case that calls the new module itself.
+  {
+    program: "tests/link/crypto_pki_public_suffix/main.ts",
+    file: "exit",
+    changelog: "a wildcard over a public suffix",
+    why: "a case new in this change: it imports nish/crypto/public-suffix, which the reference refuses as not part of the standard library",
+  },
 ]
 
 /**

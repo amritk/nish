@@ -66646,4 +66646,74 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- the Public Suffix List behind nish/crypto/pki (PKI-28) ---
+// `--check` reads the module and the clock, never the network. The rest runs on
+// copies in a temporary directory, so no check here writes to the tree.
+if (!only || "crypto_pki_public_suffix_list".includes(only)) {
+  const generate = (...args) =>
+    spawnSync("node", ["scripts/gen-public-suffix.mjs", ...args], { cwd: root, encoding: "utf8", timeout: 60000 })
+  const source = fs.readFileSync(path.join(root, "std/crypto/public-suffix.ts"), "utf8")
+  const version = /^\/\/ Version: (\S+)$/m.exec(source)[1]
+  const dayAfter = (days) => new Date(Date.parse(version) + days * 86400000).toISOString().slice(0, 10)
+  const committed = generate("--check")
+  check("crypto_pki_public_suffix_list: the committed list is as generated and not stale", committed.status === 0, shown(committed))
+  const lastDay = generate("--check", "--today", dayAfter(365))
+  const stale = generate("--check", "--today", dayAfter(366))
+  check(
+    "crypto_pki_public_suffix_list: a list passes at 365 days old and is refused as stale at 366",
+    lastDay.status === 0 &&
+      stale.status === 1 &&
+      stale.stderr ===
+        `gen-public-suffix: the list of ${version} is 366 days old, over 365; run node scripts/gen-public-suffix.mjs\n`,
+    `${shown(lastDay)}\n${shown(stale)}`
+  )
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-public-suffix-"))
+  try {
+    const copy = path.join(dir, "public-suffix.ts")
+    fs.writeFileSync(copy, source.replace("|uk=,ac,", "|uk=,"))
+    const edited = generate("--check", "--module", copy)
+    check(
+      "crypto_pki_public_suffix_list: a table edited by hand is refused",
+      edited.status === 1 &&
+        edited.stderr ===
+          "gen-public-suffix: the table is not the one the script wrote; run node scripts/gen-public-suffix.mjs\n",
+      shown(edited)
+    )
+    const list = path.join(dir, "list.dat")
+    fs.writeFileSync(
+      list,
+      `// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0.
+
+// VERSION: 2026-01-02_03-04-05_UTC
+// COMMIT: 0123456789abcdef0123456789abcdef01234567
+
+// ===BEGIN ICANN DOMAINS===
+uk
+co.uk
+ac.uk
+*.ck
+!www.ck
+個人.hk
+// ===END ICANN DOMAINS===
+// ===BEGIN PRIVATE DOMAINS===
+github.io
+// ===END PRIVATE DOMAINS===
+`
+    )
+    const wrote = generate("--from", list, "--module", copy)
+    const written = fs.readFileSync(copy, "utf8")
+    check(
+      "crypto_pki_public_suffix_list: the table holds the ICANN rules by parent, in A-labels, without the PRIVATE section or one-label rules",
+      wrote.status === 0 &&
+        written.includes('RULES: string =\n  "|ck=,!www,*,|hk=,xn--gmqw5a,|uk=,ac,co,|"\n') &&
+        written.includes("// Version: 2026-01-02\n// Commit: 0123456789abcdef0123456789abcdef01234567\n") &&
+        generate("--check", "--module", copy, "--today", "2026-01-03").status === 0,
+      `${shown(wrote)}\n${/RULES: string =\n.*/.exec(written)?.[0].slice(0, 200)}`
+    )
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 summarise()

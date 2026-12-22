@@ -5,9 +5,10 @@ where a program's root certificates come from, what the loader does with a
 file it cannot use, and what it bounds (PKI-R1 to PKI-R12). `nish/crypto/pki`:
 whether the chain a TLS server sent leads to one of those roots and names the
 host dialled, and what one call may cost ([Path validation](#path-validation-nishcryptopki),
-PKI-1 to PKI-33). Both are written with the code rather than after an audit,
-so that the audit starts from evidence; the path validator is then run
-against x509-limbo's server-authentication cases, which found PKI-18 and
+PKI-1 to PKI-33), with `nish/crypto/public-suffix`, the suffix list its
+hostname match asks (PKI-28). They are written with the code rather than after
+an audit, so that the audit starts from evidence; the path validator is then
+run against x509-limbo's server-authentication cases, which found PKI-18 and
 PKI-21 to PKI-24.
 
 Anchors are function names: in `std/crypto/pki-roots.ts` on the head that
@@ -17,7 +18,8 @@ and PKI-21 to PKI-32, on the head that merges the x509-limbo run, whose base
 is `50af350c`, PKI-27 as it stands since #1028's first change, on the head
 that merges it, whose base is `8dd49b6b`, PKI-33 on the change that fixes
 it, whose base is `187336a6`, and PKI-26 on the change that fixes it, whose
-base is `b4820e77`.
+base is `b4820e77`. PKI-28 is on the change that fixes it, whose base is the
+same.
 
 **Result.** The loader reads the roots `SSL_CERT_FILE` and `SSL_CERT_DIR`
 name, or else the first system bundle and `/etc/ssl/certs`, and gives them
@@ -51,6 +53,7 @@ trust settings are not consulted (PKI-R11).
 | File | Functions |
 | --- | --- |
 | `std/crypto/pki.ts` | `pkiVerifyServer`, `pkiMatchHostname`, `pkiVerifySignature`, `pkiTrustStore`, `pkiDistrustSpki`, `pkiReason`, `PkiTrustStore`, `PkiResult`, and every private helper: `PkiSearch`, `pkiExtend`, `pkiCandidate`, `pkiIsDistrusted`, `pkiNote`, `pkiLeafCode`, `pkiLeafProfileCode`, `pkiSubscriberKeyCode`, `pkiSerialSound`, `pkiSanDnsSound`, `pkiIssuerCode`, `pkiKeyIdsCode`, `pkiCriticalitySound`, `pkiTimeCode`, `pkiConstraintsCode`, `pkiSelfIssued`, `pkiDirAllowed`, `pkiIpAllowed`, `pkiIpWithin`, `pkiIpMappedPrefix`, `pkiIpV4Within`, `pkiIpExcludedBy`, `pkiDnsAllowed`, `pkiSubtreeRoot`, `pkiDnsWithin`, `pkiCheckSignature`, `pkiSignatureCode`, `pkiEcdsaCode`, `pkiRsaCode`, `pkiRsaKeyCode`, `pkiHostDns`, `pkiDnsMatch`, `pkiParseIp`, `pkiParseIpv6`, `pkiParseIpv4`, `pkiHexDigit`, `pkiDigit`, `pkiLabelCount`, `pkiValidDns`, `pkiStripDot`, `pkiFoldEqualAt`, `pkiLower`, `pkiHex`, `pkiHexNibble`, `pkiBytesEqual` |
+| `std/crypto/public-suffix.ts` | `isPublicSuffix`, and the table `scripts/gen-public-suffix.mjs` writes |
 | `std/crypto/pki-roots.ts` | `pkiLoadSystemRoots`, `pkiLoadRootsFor`, `pkiLoadRoots`, `pkiSystemBundles`, `pkiRootsDirEntry`, `PkiRoots`; `PkiRootsLoad`, `pkiRootsKeep`, `pkiRootsBlock`, `pkiRootsSplit`, `pkiRootsFile`, `pkiRootsDir`, `pkiRootsSplitDirs`, `pkiRootsIsDigit`, `pkiRootsIsHex`, `pkiRootsSkip`, `pkiRootsLineKind`, `pkiRootsHex`, `pkiRootsHexDigit`, `PKI_ROOTS_SYSTEM_STORE` |
 | `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the host's half, compiled for every target but Windows |
 | `std/crypto/pki-roots-host.windows.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`, `pkiRootsHostSplit`: the Windows twin, compiled in its place for `x86_64-w64-windows-gnu` (WP79 S4) |
@@ -487,8 +490,8 @@ leaf to a root of the store with these properties:
 Each refusal has a reason code of its own (PKI-14). Each cost an attacker can
 raise has a named bound, and passing a bound is a refusal, never a slow
 answer (PKI-1). Run against x509-limbo, the module accepted chains that
-limbo refuses; PKI-18 (Medium) and PKI-21 to PKI-24, PKI-26 and PKI-27
-(Low) fix them. PKI-33 (Low, fixed) closes an
+limbo refuses; PKI-18 (Medium) and PKI-21 to PKI-24 and PKI-26 to
+PKI-28 (Low) fix them, but for the one case PKI-28 keeps. PKI-33 (Low, fixed) closes an
 excluded IPv4 subtree to the IPv4-mapped IPv6 form of its addresses. Open,
 and counted:
 
@@ -498,7 +501,6 @@ and counted:
 - PKI-20 (Low): Names are compared byte for byte, not folded as RFC 5280
   §7.1 says. This fails closed.
 - PKI-25 (Low): six chains limbo accepts are refused. This fails closed.
-- PKI-28 (Low): a wildcard is not checked against the Public Suffix List;
 - PKI-30 (Low): a leaf without extKeyUsage is accepted;
 - PKI-31 (Low): a dNSName subtree with a leading period is not refused;
 - PKI-32 (Low): a root without a subjectKeyIdentifier anchors a path.
@@ -692,7 +694,7 @@ verdict is printed with its reason, and a case whose verdict is not limbo's
 must be listed in `divergences.ts` with the finding that keeps it.
 
 Before PKI-18 and PKI-21 to PKI-24, 63 cases diverged; 30 did after them,
-and 21 do since PKI-26 and PKI-27 were fixed, all listed under PKI-25,
+and 20 do since PKI-26 to PKI-28 were fixed, all listed under PKI-25,
 PKI-26 and PKI-28 to PKI-32. No limbo case trusts a CA with a pathLenConstraint,
 so `generate.mjs` adds two cases of its own from limbo's certificates (its
 `ANCHORED`): a pathLen:0 CA trusted as the root over another CA, refused,
@@ -1292,17 +1294,34 @@ in `tests/link/crypto_pki_limbo/divergences.ts` as an intended difference. A
 private CA whose nameConstraints is not critical is therefore refused. Low
 because what was lost is catching a CA that misissues.
 
-#### PKI-28 (Low): a wildcard is not checked against the Public Suffix List
+#### PKI-28 (Low, fixed): a wildcard was not checked against the Public Suffix List
 
-A wildcard dNSName whose base is a public suffix, such as `*.co.uk`, is
-accepted for a name one label below it. The module ships no suffix list; BR
-§3.2.2.6 forbids a CA to issue such a certificate. This is Low: the wildcard
-still covers one label only, and a publicly trusted CA may not issue it. The
-follow-up is a Public Suffix List the module ships and checks a wildcard's
-base against; #1028 tracks it, and whether to ship one at all.
+A wildcard dNSName whose base is a public suffix, such as `*.co.uk`, was
+accepted for a name one label below it. BR §3.2.2.6 forbids a CA to issue
+such a certificate, which is why this is Low. `pkiMatchHostname` now asks
+`isPublicSuffix` (`std/crypto/public-suffix.ts`) about the host's parent
+when only a wildcard matched, and answers no name if it is a suffix. A SAN
+that names the host exactly still matches, whatever its parent.
 
-Tests: `webpki::san::public-suffix-multi-label-wildcard-san` and
-`webpki::san::public-suffix-private-namespace-wildcard-san`.
+Tests: `webpki::san::public-suffix-multi-label-wildcard-san`, which limbo
+refuses and which was accepted before; and in `crypto_pki` the hostname cases
+over `co.uk`. `crypto_pki_public_suffix` checks the lookup's own answers.
+
+The owner chose what ships (#1028): the list's ICANN section, in the program.
+
+- **The hosting namespaces are not covered.** The list's PRIVATE section, such
+  as `s3.amazonaws.com`, is left out, so `*.s3.amazonaws.com` still matches a
+  name below it. `webpki::san::public-suffix-private-namespace-wildcard-san`
+  tests that and stays in `divergences.ts` as an intended difference. The
+  wildcard covers one label, and the namespace's owner decides who gets one.
+- **The list is a copy, and it ages.** It is the list of 2026-12-21. A suffix
+  created since is not on it, so a wildcard over one is accepted as before. A
+  suffix withdrawn since is still refused. `node scripts/gen-public-suffix.mjs
+  --check`, which `tests/run.js` runs, fails when the copy is over 365 days
+  old or was edited by hand. It reads the committed date and never the network.
+- **The rules are read as written.** `*.kobe.jp` makes `foo.kobe.jp` a suffix
+  and not `kobe.jp` itself, as the list's format says, so a wildcard over
+  `kobe.jp` is accepted.
 
 #### PKI-29 (Informational): a common name the subjectAltName lacks is not refused
 

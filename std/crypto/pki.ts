@@ -51,7 +51,6 @@
  * shorter, and the first found a later one of the same length.
  *
  * An extension marked against RFC 5280 §4.2 refuses the chain.
- *
  * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies and
  * RFC 5280 §7.1's Name folding are not checked; each is a finding of
  * docs/security/crypto-pki.md. Nothing here is secret — certificates, names
@@ -69,6 +68,7 @@
 import { ed25519Verify, ED25519_PUBLIC_KEY_SIZE } from "nish/crypto/ed25519"
 import { p256Verify, P256_POINT_SIZE } from "nish/crypto/p256"
 import { p384Verify, P384_POINT_SIZE } from "nish/crypto/p384"
+import { isPublicSuffix } from "nish/crypto/public-suffix"
 import {
   RSA_HASH_SHA256,
   RSA_HASH_SHA384,
@@ -561,7 +561,8 @@ const pkiHostDns = (hostname: string): string | null => {
  * Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the
  * subjectAltName iPAddresses, octet for octet; any other name, ASCII and
  * compared without case after one trailing dot is stripped from each side,
- * against the dNSNames, a wildcard only as a whole leftmost label. The
+ * against the dNSNames, a wildcard only as a whole leftmost label and never
+ * directly over a public suffix (`*.co.uk`, by `isPublicSuffix`). The
  * subject's common name is never read, so a certificate without a
  * subjectAltName names no host. Nothing but the names is checked.
  *
@@ -584,12 +585,19 @@ export const pkiMatchHostname = (leaf: X509Certificate, hostname: string): boole
   if (host === null) {
     return false
   }
+  let wildcard: boolean = false
   for (const d of leaf.sanDns) {
     if (pkiDnsMatch(d, host)) {
-      return true
+      if (!d.startsWith("*")) {
+        return true
+      }
+      wildcard = true
     }
   }
-  return false
+  // A wildcard that matched covers the host's own parent, so one lookup answers
+  // for every one of them, however many the certificate repeats.
+  const dot: i32 = toI32(host.indexOf("."))
+  return wildcard && dot >= 0 && dot < toI32(host.length) && !isPublicSuffix(host.substring(dot + 1))
 }
 
 // ---------------------------------------------------------------------------

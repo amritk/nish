@@ -139,7 +139,13 @@ certificate.
 The host is matched against the server certificate's DNS names and IP
 addresses, never its common name. Letters match without case, and a wildcard
 is only a whole leftmost label: `*.example.com` names `www.example.com` but
-not `example.com` or `a.b.example.com`. An IP address, `192.0.2.1` or `::1`,
+not `example.com` or `a.b.example.com`. A wildcard directly over a public
+suffix, such as `*.co.uk`, names nothing: anyone may register a name there.
+The suffixes are the ICANN section of the
+[Public Suffix List](https://publicsuffix.org/), a copy built into the program
+that is as old as your Nish release. The namespaces a hosting company lends
+out, such as `s3.amazonaws.com`, are not in that section, so a wildcard over
+one still matches. An IP address, `192.0.2.1` or `::1`,
 matches only an IP address in the certificate. A DNS host must be ASCII:
 pass an internationalized name in its A-label form (`xn--…`), or the result
 is `PKI_ERR_HOSTNAME`. `pkiMatchHostname(leaf, host)`

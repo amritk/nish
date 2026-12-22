@@ -5,8 +5,9 @@
 // chains refused that limbo accepts, and PKI-26 one more: a nameConstraints
 // that is not critical, which limbo refuses under RFC 5280 and accepts under
 // the web PKI. Every other finding here is a chain accepted that limbo
-// refuses: PKI-28 because the fix needs a Public Suffix List; PKI-29
-// to PKI-31 because pki follows RFC 5280 or the other validators there;
+// refuses: PKI-28 because the suffix is in the Public Suffix List's
+// PRIVATE section and pki reads its ICANN section alone; PKI-29 to PKI-31
+// because pki follows RFC 5280 or the other validators there;
 // PKI-32 because the rule would refuse a root Mozilla's store ships.
 import { LimboDivergence } from "./types"
 
@@ -31,6 +32,5 @@ export const limboDivergences = (): LimboDivergence[] => [
   { id: "webpki::cn::case-mismatch", finding: "PKI-29", accepts: true },
   { id: "webpki::eku::ee-without-eku", finding: "PKI-30", accepts: true },
   { id: "webpki::nc::permitted-dns-match-noncritical", finding: "PKI-26", accepts: false },
-  { id: "webpki::san::public-suffix-multi-label-wildcard-san", finding: "PKI-28", accepts: true },
   { id: "webpki::san::public-suffix-private-namespace-wildcard-san", finding: "PKI-28", accepts: true },
 ];

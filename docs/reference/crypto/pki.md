@@ -79,7 +79,7 @@ Distrusts a key in `store`: from now on, `pkiVerifyServer` refuses with `PKI_ERR
 
 <scalar-card title="pki​Match​Hostname" icon="phosphor/regular/function" href="#pkimatchhostname">
 
-Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the subjectAltName iPAddresses, octet for octet; any other name, ASCII and compared without case after one trailing dot is stripped from each side, against the dNSNames, a wildcard only as a whole leftmost label.
+Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the subjectAltName iPAddresses, octet for octet; any other name, ASCII and compared without case after one trailing dot is stripped from each side, against the dNSNames, a wildcard only as a whole leftmost label and never directly over a public suffix (`*.co.uk`, by `isPublicSuffix`).
 
 </scalar-card>
 
@@ -152,7 +152,6 @@ a root: one that reached a root beats any that did not, a longer one a
 shorter, and the first found a later one of the same length.
 
 An extension marked against RFC 5280 §4.2 refuses the chain.
-
 Revocation (CRLs, OCSP, Certificate Transparency), certificate policies and
 RFC 5280 §7.1's Name folding are not checked; each is a finding of
 docs/security/crypto-pki.md. Nothing here is secret — certificates, names
@@ -210,7 +209,8 @@ Whether the hash was added: false, and nothing added, unless it is
 Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the
 subjectAltName iPAddresses, octet for octet; any other name, ASCII and
 compared without case after one trailing dot is stripped from each side,
-against the dNSNames, a wildcard only as a whole leftmost label. The
+against the dNSNames, a wildcard only as a whole leftmost label and never
+directly over a public suffix (`*.co.uk`, by `isPublicSuffix`). The
 subject's common name is never read, so a certificate without a
 subjectAltName names no host. Nothing but the names is checked.
 

@@ -147,7 +147,7 @@ webpki::san::mismatch-subdomain-san: FAILURE ERR_HOSTNAME
 webpki::san::mismatch-subdomain-apex-san: FAILURE ERR_HOSTNAME
 webpki::san::mismatch-apex-subdomain-san: FAILURE ERR_HOSTNAME
 webpki::san::public-suffix-wildcard-san: FAILURE ERR_HOSTNAME
-webpki::san::public-suffix-multi-label-wildcard-san: SUCCESS, limbo says FAILURE: kept, PKI-28
+webpki::san::public-suffix-multi-label-wildcard-san: FAILURE ERR_HOSTNAME
 webpki::san::public-suffix-private-namespace-wildcard-san: SUCCESS, limbo says FAILURE: kept, PKI-28
 webpki::san::leftmost-wildcard-san: SUCCESS
 webpki::san::wildcard-embedded-leftmost-san: FAILURE ERR_HOSTNAME
@@ -670,4 +670,4 @@ online::microsoft.com: SUCCESS
 online::stackoverflow.com: SUCCESS
 nish::anchor-pathlen::pathlen::intermediate-violates-pathlen-0: FAILURE ERR_PATH_LENGTH
 nish::anchor-pathlen::pathlen::ee-with-intermediate-pathlen-0: SUCCESS
-x509-limbo: 672 cases, 107 accepted, 651 as limbo says, 21 divergences kept
+x509-limbo: 672 cases, 106 accepted, 652 as limbo says, 20 divergences kept

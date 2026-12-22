@@ -154,6 +154,12 @@ PASS  not the IPv4 address it maps
 PASS  a dNSName in capitals
 PASS  a dNSName with a trailing dot
 PASS  not *.com
+PASS  not a wildcard over a public suffix
+PASS  not over one of a wildcard rule
+PASS  a wildcard over a name below a public suffix
+PASS  a wildcard over an exception to a rule
+PASS  the name itself beside such a wildcard
+PASS  not over a public suffix in capitals
 PASS  not a partial wildcard
 PASS  not a wildcard inside
 PASS  not an invalid dNSName
@@ -163,7 +169,7 @@ PASS  not a label of 64
 PASS  a label of 63
 PASS  a name of 253 octets
 PASS  not a name of 254 octets
-pki hostnames (f64 mode): 41 passed, 0 failed, 0 skipped
+pki hostnames (f64 mode): 47 passed, 0 failed, 0 skipped
 PASS  every code has a sentence of its own
 PASS  an unknown code has one too
 pki reasons (f64 mode): 2 passed, 0 failed, 0 skipped
