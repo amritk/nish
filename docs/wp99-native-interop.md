@@ -738,30 +738,31 @@ code ships with its security record").
 
 ## 11. S8: where a C global enters the compiler
 
-Not built yet. This is read from the source, so that the stage's file list is
-right before it starts. Today both forms are refused by the parser: `declare
-const optind: i32;` and `declare let optind: i32;` answer `` a module holds only
-`function`, `class`, `interface`, `const`, `type`, `enum` and `import`, found
-`IDENT` ``.
+Built. `declare const name: T` and `declare let name: T` parse to their own
+node, and the C variable has its own side table, `cGlobals` in
+`src/checker/program.ts`, so no reader of `nodeConstants` can take one for a
+folded value.
 
-| Step | Where | Why there |
+| Step | Where | What it does |
 | --- | --- | --- |
-| Parse both forms, marked foreign | `src/syntax/parser.ts` | `declare const enum` keeps its own path |
-| Let a foreign `let` past the top-level `let` refusal (NL2084) | `src/checker/statements.ts`, `refuseBindingForm` | it refuses every module binding that is neither `const` nor `var` |
-| Collect the global with no initialiser | `src/checker/checker.ts`, `collectConstants` | it skips a `let`, and refuses a `const` with no initialiser |
-| Judge the type, wasm32, `string` and `errno` | `src/checker/declarations.ts`, beside `checkForeignSignature` | the foreign type rules are there, and `ctx.wasm` is already set |
-| Accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts`, the `=` and `++` paths | with no local in scope, a name the module binds is refused as a module constant |
-| Refuse a write under `--threads` | `src/checker/context.ts` and `src/driver/compilation.ts` | the checker has no `threads` fact; the driver sets `ctx.wasm` after construction, and this is its twin |
-| Declare `@x = external global T`, load and store it | `src/codegen/emit.ts` | module storage is emitted there |
-| Charge `ffi`, and count each access as a memory effect | `src/capabilities/`, `src/analysis/attributes.ts` | a function that reads a C global is not pure |
+| Parse both forms, marked foreign | `src/syntax/parser.ts`, `DeclareVar` | `declare const enum` keeps its own path |
+| Collect and judge the declaration | `src/features/module-storage/c-globals.ts` | the type, wasm32, `string`, `errno`, the initialiser |
+| Read `x`; accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts` | each access is recorded against the variable, and nothing narrows |
+| Refuse a write in a program with threads | `src/driver/compilation.ts`, `refuseCGlobals` | over the recorded writes, once every body is checked |
+| Refuse two types, or a function, for one symbol | `src/features/module-storage/c-global-rules.ts` | the linker has one symbol of a name across modules |
+| Declare `@x = external global T`, load and store it | `src/codegen/emit.ts` | never `constant`, and no attribute |
+| Charge `ffi`, and count each access as a memory effect | `src/analysis/attributes.ts` | a function that reads a C variable is not pure |
+| Bind an `extern` variable | `src/tools/c-import/c-import.ts` | and list, with the reason, one it does not bind |
 
-A read alone does not need the `expressions.ts` change, because
-`checkIdentifier` already answers a module binding's type. A write does.
-`nodeConstants` is read as a folded value by the bounds prover, the contracts
-and emit-ts, so a C global needs either its own side table or a test at each
-of those readers: a global C can change is never a constant.
+The threads refusal is in the driver rather than a checker flag, as this
+section first had it: a module checked later may be the one that imports
+`nish/threads`, so no single module's check knows the answer.
 
-`errno` stays refused when the forms land. It is a macro over a thread-local
-accessor, so there is no symbol to link, and `cErrno()` is its spelling.
-`reject_ffi_errno_global` pins the parser's message today and moves with the
-stage.
+`errno` stays refused. It is a macro over a thread-local accessor, so there is
+no symbol to link, and `cErrno()` is its spelling: `declare let errno` is
+NL2910 (`reject_ffi_errno_let`), and `declare var errno` is still the parser's
+refusal (`reject_ffi_errno_global`).
+
+A `declare class` with fields names the struct itself, and `readStruct` copies
+it. `tsc` reports that argument, because `runtime/nish.d.ts` types the parameter
+`CPtr`; the Nish compiler accepts it.

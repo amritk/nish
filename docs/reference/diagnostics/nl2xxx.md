@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 900 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 909 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16894,4 +16894,76 @@ export const main = (): i32 => {
 
 ```log
 `Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape`
+```
+
+## NL2909
+
+The message of an error contains:
+
+```log
+` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+## NL2910
+
+The message of an error contains:
+
+```log
+` is a macro over a thread-local, not a variable to link against, so read it with `cErrno()` from `nish:unsafe`
+```
+
+## NL2911
+
+The message of an error contains:
+
+```log
+` needs a type annotation: nothing here says what C declared it as
+```
+
+## NL2912
+
+The message of an error contains:
+
+```log
+` has an initialiser, and C defines the variable and its first value
+```
+
+## NL2913
+
+The message of an error contains:
+
+```log
+` itself, which is never null and is not written whole: declare it `declare const …
+```
+
+## NL2914
+
+The message of an error contains:
+
+```log
+…, and a `char *` variable is a `CPtr`: C may move or free the text between two reads
+```
+
+## NL2915
+
+The message of an error contains:
+
+```log
+` is a C variable imported from `
+```
+
+## NL2916
+
+The message of an error contains:
+
+```log
+…, and a C variable is a scalar, a `CPtr` or a `declare class`
+```
+
+## NL2917
+
+The message of an error contains:
+
+```log
+` because it is a `declare const`: a C variable this program writes is declared with `declare let`
 ```

@@ -39,6 +39,7 @@ export declare let twice: i32
  *   renamed: declared with an asm label or alias, so its symbol is not its name
  *   over_aligned: declared with its own alignment
  *   maybe: declared weak, so it may have no address
+ *   imported_weakly: declared weak, so it may have no address
  *   signalled: a `volatile` variable, which a load the optimizer may merge cannot read
  *   also_signalled: a `volatile` variable, which a load the optimizer may merge cannot read
  *   moving: a `volatile` variable, which a load the optimizer may merge cannot read

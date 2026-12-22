@@ -1827,6 +1827,10 @@ export const main = (): i32 => {
   may not keep the address. It stays in its module: no exported signature
   holds one, however deep (NL2746, NL2756), and a page module (freestanding
   wasm, `--emit-dts`) refuses one (NL2757).
+- **A C variable** is `declare const name: T` (read) or `declare let name: T`
+  (read and write), with no initialiser. Copy it to a local before a `!== null`
+  test. A `char *` is a `CPtr`; `errno` is `cErrno()`. No write in a program
+  with threads (NL3069), and none at all on wasm32 (NL2909).
 - **One module may export its bindings.** `export declare function` and an
   opaque `export declare class Handle {}` are imported by name like any
   export; each module that calls one is charged `ffi`. A `declare class` with

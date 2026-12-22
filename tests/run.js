@@ -66646,4 +66646,31 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- WP99 S8: a variable only a Windows target can refuse ---
+// `goldens.js` writes every header for one target, and `__declspec(dllimport)`
+// is an attribute only a Windows target's AST carries, so this header is read
+// for one here.
+if (!only || "c-import".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("c-import: a dllimport variable: no clang")
+  } else {
+    const dir = path.join(buildDir, "c-import-dllimport")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, "dll.h"), "extern __declspec(dllimport) int shared;\nextern int plain;\n")
+    const run = spawnNish(["c-import", "dll.h", "--target", "x86_64-w64-windows-gnu", "-o", "dll.ts"], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+    const text = run.status === 0 ? fs.readFileSync(path.join(dir, "dll.ts"), "utf8") : ""
+    check(
+      "c-import: a `dllimport` variable is listed as not bound, and its plain neighbour is bound",
+      text.includes("\nexport declare let plain: i32\n") &&
+        !text.includes("declare let shared") &&
+        text.includes(" *   shared: declared `dllimport`, so it is reached through an import table\n"),
+      shown(run)
+    )
+  }
+}
+
 summarise()

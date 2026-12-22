@@ -304,11 +304,11 @@ bind today:
   and a name two declarations want: a function and a struct both called
   `stat`, or a macro with an enum constant's name. The function, then the out
   class, then the struct, then the variable, then the enum constant, then the
-  macro keeps it; the others are listed. A parameter with a reserved name is renamed with a
-  trailing `_` instead;
-- a function from another header the first one includes, unless `allow`
-  names it (below). These are not listed: only the header's own functions
-  are, including those `allow` leaves out. A struct from an included header
+  macro keeps it; the others are listed. A parameter with a reserved name is
+  renamed with a trailing `_` instead;
+- a function or variable from another header the first one includes, unless
+  `allow` names it (below). These are not listed: only the header's own
+  functions and variables are, including those `allow` leaves out. A struct from an included header
   is never a `declare class`: a pointer to it is a `CPtr`.
 
 Write those by hand, beside the generated module, in a file of your own.
@@ -332,7 +332,7 @@ says so; pass it with `--overrides`:
 ```
 
 - `header` is the header this file is for; a different header is refused.
-- `allow` lists the functions to bind, as globs (`*` matches any run of
+- `allow` lists the functions and variables to bind, as globs (`*` matches any run of
   characters, `?` any one character). Without it, every function in the header itself is bound;
   with it, only the functions it names are, from whatever header declared
   them, and every other function is listed as not bound. It does not select
@@ -374,7 +374,7 @@ that is not bound (variadic, `static`, declared with an `asm` label, outside
 `allow`, or not in the header), a file with neither `allow` nor `functions`,
 an empty `functions`, an empty object for a function or a parameter, `"nullable": false`, `"readonly": false`, an empty
 `"buffer"`, `"nullable"` with `"buffer"`, an `allow` glob that matches no
-function, `"nullable"` on a parameter already bound as nullable or as an out
+function and no variable, `"nullable"` on a parameter already bound as nullable or as an out
 class or marked `_Nonnull` in the header, a `"return"` that asks for what the
 result already is, an `"owned"` free function that is not bound, or a key
 written twice in one object. Each function's override is checked once

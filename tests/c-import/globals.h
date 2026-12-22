@@ -46,6 +46,7 @@ extern _Thread_local int32_t per_thread;
 extern int32_t renamed __asm__("real_renamed");
 extern int32_t over_aligned __attribute__((aligned(16)));
 extern int32_t maybe __attribute__((weak));
+extern int32_t imported_weakly __attribute__((weak_import));
 extern volatile int32_t signalled;
 extern flag also_signalled;
 extern int32_t *volatile moving;

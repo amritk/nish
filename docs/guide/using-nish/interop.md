@@ -1864,6 +1864,41 @@ wasm32 build without `--profile wasi` has no C library, so `cErrno` is refused
 there. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
+### C variables: `declare const` and `declare let`
+
+A variable a C library defines is declared the same way: `declare const` to
+read it, `declare let` to read and write it. The type is written, there is no
+initialiser, and the name is the C symbol:
+
+<!-- nish:ok -->
+```ts
+declare const limit: i32;
+declare let level: i32;
+declare function reload(): void;
+
+export const main = (): i32 => {
+  level = limit;
+  reload();
+  return level;
+};
+```
+
+Each read loads what C holds at that moment, and each assignment stores to it.
+A test does not narrow a C variable, because C may change it before the next
+read, so copy a pointer to a local first: `const held = handle`, then
+`if (held !== null)`. A `char *` variable is a `CPtr`, not a `string`: copy it
+with `readCString`. A `declare class` with fields declares the struct itself,
+always with `declare const`, and `readStruct(origin)` copies it out.
+
+A write is refused in a program with threads, because another thread may be
+using the variable: set it through a C function that takes the library's lock.
+A wasm32 module links no C variable, so there each one is refused; declare a
+function that returns the value. C's `errno` is a macro rather than a
+variable, and is read with `cErrno()`. The rules and every refusal are in
+[A C variable](../../reference/language/declarations.md#a-c-variable-declare-const-and-declare-let).
+
+### Sharing one binding between modules
+
 A declared function has no body. One module can bind a library and export
 its functions and opaque classes for the others to import: each module that
 calls one is charged `ffi`, and a `declare class` with fields stays in the
