@@ -33739,6 +33739,19 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // `PreforkConfig` gains `steer`.
+  ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].map((program) => ({
+    program,
+    file: "main.ll",
+    changelog: "spread connections over every worker",
+    why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes and the program that lays one out moves",
+  })),
+  {
+    program: "tests/link/net_prefork_spread/main.ts",
+    file: "exit",
+    changelog: "spread connections over every worker",
+    why: "the program sets `PreforkConfig.steer`, which the seed's nish/net/prefork does not declare, so only the candidate compiles it",
+  },
 ]
 
 /**
