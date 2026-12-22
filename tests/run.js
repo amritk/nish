@@ -67480,6 +67480,64 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- nish/net/sse: only the constructor and lastEventId allocate ---
+// std/net/sse.ts says a parser reads a stream of any length in the memory its
+// constructor took. This reads the module's IR as tests/link/net_sse compiles
+// it: outside the constructor (with the helper that fills its buffers) and
+// `lastEventId`, every `call` must be an LLVM intrinsic, or a function read
+// here that is not one of those, so an allocation fails it, by name.
+if (!only || "net_sse_alloc".includes(only)) {
+  const dir = path.join(buildDir, "net_sse_alloc") + path.sep
+  fs.rmSync(dir, { recursive: true, force: true })
+  const built = spawnNish([path.join(root, "tests", "link", "net_sse", "main.ts"), ALLOW_PANICS, "-o", dir], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120_000,
+  })
+  const irOf = (file) => {
+    const ll = path.join(dir, file)
+    return built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+  }
+  const ir = irOf("sse.ll")
+  // `tryCopyBytes` is the one function it takes from another module.
+  const copy = irOf("bytes.ll").match(/^define [^@]*@nish\.tryCopyBytes\([\s\S]*?^\}/m)?.[0] ?? ""
+  const calls = new Map(
+    [...`${ir}\n${copy}`.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [
+      m[1],
+      [...m[0].matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((c) => c[1]),
+    ])
+  )
+  const method = (name) => `nish.SseParser.${name}`
+  const allocates = new Set(["nish_alloc_struct", "nish.zeros", method("constructor"), method("lastEventId")])
+  const outside = [...calls]
+    .filter(([name]) => !allocates.has(name))
+    .flatMap(([name, callees]) =>
+      callees
+        .filter((c) => !c.startsWith("llvm.") && (!calls.has(c) || allocates.has(c)))
+        .map((c) => `${name} calls ${c}`)
+    )
+  const missing = ["feed", "next", "buffer", "end"].map(method).filter((name) => !calls.has(name))
+  // The two that do allocate are seen to, so the scan can see an allocation.
+  const seen =
+    (calls.get("nish.zeros") ?? []).includes("nish_alloc_struct") &&
+    (calls.get(method("lastEventId")) ?? []).includes("nish_str_new")
+  check(
+    "nish/net/sse: only the constructor and lastEventId allocate",
+    ir !== "" && missing.length === 0 && seen && outside.length === 0,
+    ir === ""
+      ? shown(built)
+      : `not defined in sse.ll: ${missing.join(", ") || "none"}; allocations seen where expected: ${seen}; calls that may allocate: ${outside.join(", ") || "none"}`
+  )
+  // The null path: nothing above its `ret i8* null` calls, and a string is built below it.
+  const lastId = ir.match(/^define [^@]*@nish\.SseParser\.lastEventId\([\s\S]*?^\}/m)?.[0] ?? ""
+  const [beforeNull, afterNull = ""] = lastId.split("  ret i8* null\n")
+  check(
+    "nish/net/sse: lastEventId builds no string when it answers null",
+    !/\bcall\b/.test(beforeNull) && afterNull.includes("@nish_str_new("),
+    lastId || "lastEventId is not defined in sse.ll"
+  )
+}
+
 // The std/crypto modules themselves, not copies of them (CT-23 in
 // docs/security/ct-verification.md): each is compiled by the compiler under test
 // and every function it defines is read, or named with why it is not
