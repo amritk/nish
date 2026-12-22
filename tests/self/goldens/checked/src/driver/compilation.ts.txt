@@ -4113,7 +4113,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   escaping: opts
   calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct realPath
   pointer this: size=320 writesThrough=true captured=false
-  pointer opts: size=256 writesThrough=true captured=true passedTo=hostDescribesExports#0
+  pointer opts: size=264 writesThrough=true captured=true passedTo=hostDescribesExports#0
   stackSites=0 stackLocals=0
   callee +0:18 new TypeTable -> @TypeTable.constructor
   callee +3:35 hostDescribesExports -> @hostDescribesExports

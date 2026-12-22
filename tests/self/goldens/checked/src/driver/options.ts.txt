@@ -3623,7 +3623,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import NUMBER_MODE_I32 from "../checker/context" -> const NUMBER_MODE_I32
 const ALLOW_PANICS_FLAG: string = "--allow-panics" [exported]
 const DENY_MISUSE_FLAG: string = "--deny-misuse" [exported]
-struct Options (class) size=256 align=8 exported
+struct Options (class) size=264 align=8 exported
   field numberMode: i32 index=0 offset=0
   field optimizeAttributes: boolean index=1 offset=4
   field runtimeDecls: boolean index=2 offset=5
@@ -3640,50 +3640,51 @@ struct Options (class) size=256 align=8 exported
   field emitNapiAsync: string index=13 offset=56
   field emitTs: string index=14 offset=64
   field link: string index=15 offset=72
-  field profile: string index=16 offset=80
-  field packageRoot: string index=17 offset=88
-  field json: boolean index=18 offset=96
-  field rangeReference: boolean index=19 offset=97
-  field noElision: boolean index=20 offset=98
-  field unlabelledBuiltin: string index=21 offset=104
-  field statelessInstance: string index=22 offset=112
-  field warnPortability: boolean index=23 offset=120
-  field emitPanics: string index=24 offset=128
-  field denyPanics: boolean index=25 offset=136
-  field denyPanicsFlag: boolean index=26 offset=137
-  field denyMisuse: boolean index=27 offset=138
-  field denyRetention: boolean index=28 offset=139
-  field emitArena: string index=29 offset=144
-  field explainMemory: boolean index=30 offset=152
-  field explainLayout: boolean index=31 offset=153
-  field compact: boolean index=32 offset=154
-  field noPanicListed: boolean index=33 offset=155
-  field capabilityReport: boolean index=34 offset=156
-  field allowCapabilities: i32 index=35 offset=160
-  field denyCapabilities: i32 index=36 offset=164
-  field deterministic: boolean index=37 offset=168
-  field embedTzdata: i32 index=38 offset=172
-  field sandbox: i32 index=39 offset=176
-  field sandboxCapabilities: i32 index=40 offset=180
-  field sandboxNetRings: i32 index=41 offset=184
-  field panicSites: boolean index=42 offset=188
-  field rootSymbols: string[] index=43 offset=192
-  field holdsRoots: boolean index=44 offset=200
-  field sandboxRead: string[] index=45 offset=208
-  field sandboxWrite: string[] index=46 offset=216
-  field sandboxExec: string[] index=47 offset=224
-  field updateCapabilityLock: boolean index=48 offset=232
-  field compat: boolean index=49 offset=233
-  field compatFlag: boolean index=50 offset=234
-  field compatFeatures: string[] index=51 offset=240
-  field numberModeFlag: boolean index=52 offset=248
+  field lib: string index=16 offset=80
+  field profile: string index=17 offset=88
+  field packageRoot: string index=18 offset=96
+  field json: boolean index=19 offset=104
+  field rangeReference: boolean index=20 offset=105
+  field noElision: boolean index=21 offset=106
+  field unlabelledBuiltin: string index=22 offset=112
+  field statelessInstance: string index=23 offset=120
+  field warnPortability: boolean index=24 offset=128
+  field emitPanics: string index=25 offset=136
+  field denyPanics: boolean index=26 offset=144
+  field denyPanicsFlag: boolean index=27 offset=145
+  field denyMisuse: boolean index=28 offset=146
+  field denyRetention: boolean index=29 offset=147
+  field emitArena: string index=30 offset=152
+  field explainMemory: boolean index=31 offset=160
+  field explainLayout: boolean index=32 offset=161
+  field compact: boolean index=33 offset=162
+  field noPanicListed: boolean index=34 offset=163
+  field capabilityReport: boolean index=35 offset=164
+  field allowCapabilities: i32 index=36 offset=168
+  field denyCapabilities: i32 index=37 offset=172
+  field deterministic: boolean index=38 offset=176
+  field embedTzdata: i32 index=39 offset=180
+  field sandbox: i32 index=40 offset=184
+  field sandboxCapabilities: i32 index=41 offset=188
+  field sandboxNetRings: i32 index=42 offset=192
+  field panicSites: boolean index=43 offset=196
+  field rootSymbols: string[] index=44 offset=200
+  field holdsRoots: boolean index=45 offset=208
+  field sandboxRead: string[] index=46 offset=216
+  field sandboxWrite: string[] index=47 offset=224
+  field sandboxExec: string[] index=48 offset=232
+  field updateCapabilityLock: boolean index=49 offset=240
+  field compat: boolean index=50 offset=241
+  field compatFlag: boolean index=51 offset=242
+  field compatFeatures: string[] index=52 offset=248
+  field numberModeFlag: boolean index=53 offset=256
   constructor -> @Options.constructor
   method recordsPanics -> @Options.recordsPanics
 function Options.constructor(this: Options): void -> @Options.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=256 writesThrough=true captured=false
+  pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Options.recordsPanics(this: Options): boolean -> @Options.recordsPanics [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=256 writesThrough=false captured=false
+  pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0

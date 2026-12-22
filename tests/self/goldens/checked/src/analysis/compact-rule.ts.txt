@@ -3889,7 +3889,7 @@ function displayName(table: TypeTable, info: StructInfo): string -> @displayName
 function notNative(opts: Options, programs: CheckedProgram[]): string -> @notNative
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: buildModeOf isWasmBuild nish_arena_mark nish_arena_release
-  pointer opts: size=256 writesThrough=false captured=false passedTo=isWasmBuild#0 buildModeOf#0
+  pointer opts: size=264 writesThrough=false captured=false passedTo=isWasmBuild#0 buildModeOf#0
   pointer programs: size=0 writesThrough=false captured=false passedTo=buildModeOf#1
   stackSites=0 stackLocals=0
   callee +0:7 isWasmBuild -> @isWasmBuild
@@ -3932,7 +3932,7 @@ function explainLayout(opts: Options, table: TypeTable, modules: LayoutModule[],
   sharedWrite: +0:9
   escaping: pointers
   calls: LayoutReport.constructor SourceFile.columnOf SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText buildGraph classKey collectClasses collectInstances displayName forbidden isWasmBuild linksTo madeInLoop narrowedSize nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 notNative pays
-  pointer opts: size=256 writesThrough=false captured=false passedTo=isWasmBuild#0 notNative#0
+  pointer opts: size=264 writesThrough=false captured=false passedTo=isWasmBuild#0 notNative#0
   pointer table: size=184 writesThrough=false captured=false passedTo=displayName#0 narrowedSize#0 narrowedSize#0 linksTo#0 narrowedSize#0 narrowedSize#0 forbidden#0
   pointer modules: size=0 writesThrough=false captured=false passedTo=collectInstances#0 buildGraph#0
   stackSites=8 stackLocals=8

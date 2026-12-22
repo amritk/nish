@@ -38,6 +38,12 @@ link a native binary; the entry exports main
 
 </scalar-field>
 
+<scalar-field name="--lib" type="static|shared">
+
+make --link write a library for a C host
+
+</scalar-field>
+
 <scalar-field name="--profile" type="speed|size|debug|wasi">
 
 the link recipe; speed is -O3 with LTO
