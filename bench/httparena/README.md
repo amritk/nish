@@ -110,7 +110,8 @@ closes no idle connection before `nish/net/http-server`'s 60 s idle timeout
 even share of the million, at least 16,384 and at most the 1,048,576 one
 server holds, less what TLS on 8081 takes past half of it: 62,500 a worker on HttpArena's 64-CPU server cpuset. The
 headroom is for uneven shares: the kernel picks a connection's worker by a
-hash of its addresses, which hands every worker a share but not an equal one.
+hash of its addresses, which spreads many connections over every worker, but
+not equally.
 The entry pins its workers and turns prefork's CPU steering off (`steer`):
 steered, a connection went to the worker numbered like the CPU it arrived on,
 and a load generator busy on few CPUs left the other workers idle. A slot not yet used costs about 40 bytes (a worker given

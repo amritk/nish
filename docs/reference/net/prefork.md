@@ -222,7 +222,7 @@ Steering follows the CPUs the packets arrive on, not the load: when they
 all arrive on a few CPUs, as from a load generator or a network card with
 few receive queues, the other workers are handed nothing. `steer = false`
 keeps the workers pinned and lets the kernel's hash of each connection's
-addresses pick the listener, which gives every worker a share.
+addresses pick the listener, which spreads many connections over them all.
 
 More workers than `availableParallelism()` is refused, said on stderr and
 answered as `PREFORK_SPAWN_FAILED` before any worker starts, since a

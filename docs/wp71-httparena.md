@@ -183,10 +183,11 @@ on the same CPUs, and `nish/net/prefork` is measured at 1, 2 and 4 cores
 flag 4 in `runtime/runtime-net.c`), and QUIC steers by connection ID
 ([h3-multicore.md](h3-multicore.md)). The entry pins and does not steer
 (`PreforkConfig.steer` false, WP109 S2): steering follows the CPUs the load
-generator's packets arrive on, and left whole workers without a connection. How any of it scales to 32 cores, and
-how far each profile is from its leader on HttpArena's machine, is not known
-until HttpArena measures the entry (S4). S4d's table has the distance from the
-board entries it ran against, on a 4-CPU container only.
+generator's packets arrive on, and on a 4-CPU host two of four workers were
+seen holding every connection. How any of it scales to 32 cores, and how far
+each profile is from its leader on HttpArena's machine, is not known until
+HttpArena measures the entry (S4). S4d's table has the distance from the board entries it
+ran against, on a 4-CPU container only.
 
 ## 4. Stages
 
