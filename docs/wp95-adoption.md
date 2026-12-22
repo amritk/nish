@@ -426,7 +426,7 @@ rose on the rewrite: three failed CI, and one grew a built page:
 | Site | Function | Figure when rewritten |
 | --- | --- | --- |
 | `std/gfx/input.ts:348` | `GfxInput.touchCount` | a new `overflow` panic site at its `n++`: `std/gfx/input.ts` gained its first panic site (`std-panics`, open-world and `--link`), and `tests/gfx/bounds.ts`, built with no panics allowed, refused its calls |
-| `std/gfx/touch.ts:323` | `GfxDrag.update` | a new `overflow` panic site at its `count++`, failing the same `std-panics` checks for `std/gfx/touch.ts`; the two sites raised `closedWorld`'s count from 255 to 257 |
+| `std/gfx/touch.ts:322` | `GfxDrag.update` | a new `overflow` panic site at its `count++`, failing the same `std-panics` checks for `std/gfx/touch.ts`; the two sites raised `closedWorld`'s count from 255 to 257 |
 | `examples/wasm-arena/sim.ts:327` | `foldAll` | `wasm-size`: `client.bytes.mjs` 6,687 gzip bytes against its 6,686 ceiling (+1) |
 | `std/term.ts:1870` | `KeyState.apply` | `docs/site/break/game.wasm`, built by `examples/break-web/build.mjs`, 110,192 → 110,195 bytes (+3); with this one site kept it is byte-for-byte the base's |
 
@@ -445,9 +445,20 @@ that figure and the stage does not bisect it.
   and `examples/histogram-atomic.ts:183`. Nish refuses a for-of over an array
   read through a guard (NL2467).
 - **Loops that build a new array:** `std/cli-args.ts:1208`, `:1406`,
-  `:1743`, `std/gfx/actions.ts:517`, `std/term.ts:1754` (`KeyDecoder.merged`)
-  and `std/term.ts:2584`. Their for-of form
+  `:1743` and `std/gfx/actions.ts:517`. Their for-of form
   is a body the `loop-push` rule counts, so the rewrite belongs to S7.
+- **`std/term.ts`, kept as the base has it:** `:1754` (`KeyDecoder.merged`)
+  and `:2585` (`termNamesKey`). S3's first push rewrote `KeyDecoder.merged`
+  and `KeyState.apply` (`:1870`, in the table above). CI's `link/std_term`
+  check then failed, because `tests/link/std_term/term.ll` no longer matched
+  the IR the rewrite emits; the stage did not regenerate that golden.
+  Keeping all three loops leaves `std/term.ts`, that golden and `game.wasm`
+  exactly as the base has them. This does not make
+  `KeyDecoder.merged` different from the copy loops S3 rewrote elsewhere
+  (`examples/relay/grant.ts:155`, `:200`); its push is also the file's one
+  `loop-push` row. `termNamesKey` reads only `batch[k]` and returns early. It
+  has S3's shape and was not rewritten, so it keeps its `index-loop` row for
+  the stage that next changes `std/term.ts`.
 - **Named comparators:** `bench/const-table.ts:30`, `:37`, `:57`
   (`tableA`, `tableB`, `chain`), `bench/scan.ts:34` (`scanJson`) and
   `bench/simd-s3a/depth-checked.ts:23`. Each is a scalar baseline another
