@@ -136,7 +136,9 @@ secret.
 
 A `set` that fails leaves the account's old secret as it was. A `delete` that
 answers `CRED_E_STORE` may already have removed the secret: it does that before it
-updates its list of accounts. Call `delete` again once the disk can be written.
+updates its list of accounts. Call `delete` again once the disk can be written:
+it finishes the work, and answers `CRED_E_NOT_FOUND` if the secret was already
+gone.
 
 ## When the store is locked
 

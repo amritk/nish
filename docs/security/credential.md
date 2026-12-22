@@ -122,7 +122,7 @@ run with its guard taken out of the module, and failed.
   is `CRED_E_STORE` and the secret is gone: "delete, the index", "delete, the
   index: the secret is gone". The other files are as they were ("delete, the
   index: nothing else is"), and a second `delete` takes the name out of the
-  index: "delete, the index: again".
+  index and answers `CRED_E_NOT_FOUND`: "delete, the index: again".
 - **A write that fails leaves no temporary file or lock**: "the lock: nothing is
   left", "a secret: nothing is left", "a first secret: nothing is left", "the
   index: nothing is left", "delete, the index: nothing else is". These checks and

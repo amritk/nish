@@ -89,7 +89,7 @@ class CredentialStore
 | `accounts(): string[]` | The accounts that have a secret, in the order they were first stored. |
 | `breakLock(): i32` | Removes the lock, whoever holds it, and the temporary files its holder left. Call it only when the holder is known to be gone: two writers at once can lose one of their changes. |
 | `code(): i32` | What the last call answered. |
-| `delete(account: string): i32` | Removes an account's secret.<br><br>The secret goes first and the list of names after it, so `CRED_E_STORE` can mean that the secret is gone and only the list could not be written. `get` tells which, and a second `delete` finishes the work. |
+| `delete(account: string): i32` | Removes an account's secret.<br><br>The secret goes first, then the list of names, so `CRED_E_STORE` can mean that only the list could not be written. `get` tells which. A second `delete` then finishes the work, and answers `CRED_E_NOT_FOUND`: the secret is gone. |
 | `detail(): string` | Why the last call failed, for a person to read. It never holds a secret. |
 | `get(account: string): Secret<u8[]> \| null` | Reads a secret. |
 | `set(account: string, value: Secret<u8[]>): i32` | Stores a secret, in place of the one the account had. |

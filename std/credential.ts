@@ -509,9 +509,9 @@ export class CredentialStore {
   /**
    * Removes an account's secret.
    *
-   * The secret goes first and the list of names after it, so `CRED_E_STORE` can
-   * mean that the secret is gone and only the list could not be written. `get`
-   * tells which, and a second `delete` finishes the work.
+   * The secret goes first, then the list of names, so `CRED_E_STORE` can mean
+   * that only the list could not be written. `get` tells which. A second `delete`
+   * then finishes the work, and answers `CRED_E_NOT_FOUND`: the secret is gone.
    *
    * @param account Whose secret.
    * @returns `CRED_OK`, `CRED_E_NOT_FOUND` when there was none, or an error code.
