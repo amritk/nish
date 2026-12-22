@@ -3523,7 +3523,7 @@ function base64urlEncode(data: u8[]): string -> @nish.base64urlEncode [exported]
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +4:7 bits: u32 (let)
-  local +5:12 k: i32 (let)
+  local +5:14 x: u8 (const)
   callee +12:38 base64urlCharOf -> @nish.base64urlCharOf
   callee +18:36 base64urlCharOf -> @nish.base64urlCharOf
 function base64urlDecode(text: string): u8[] | null -> @nish.base64urlDecode [exported]
@@ -7031,7 +7031,7 @@ function run(rate: f64, c: PgBatchClockConfig, arrivals: i64[], hist: i64[]): Fi
   local +38:13 work: f64 (const)
   local +45:16 i: i32 (let)
   local +53:9 next: i64 (let)
-  local +54:14 i: i32 (let)
+  local +54:16 x: i64 (const)
   local +59:11 deadline: i64 (const)
   callee +59:27 PgBatchClock.deadline -> @nish.PgBatchClock.deadline
   callee +70:7 PgBatchClock.arrived -> @nish.PgBatchClock.arrived

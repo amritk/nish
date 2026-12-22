@@ -9285,12 +9285,12 @@ function flagsLine(opts: SchemaOptions): string -> @flagsLine
   callee +2:5 pushFlag -> @pushFlag
   local +4:12 i: i32 (let)
   callee +5:5 pushFlag -> @pushFlag
-  local +13:12 i: i32 (let)
+  local +13:14 el: string (const)
   callee +14:5 pushFlag -> @pushFlag
-  local +16:12 i: i32 (let)
+  local +16:14 x: string (const)
   callee +17:5 pushFlag -> @pushFlag
 function schemaCommand(argv: string[]): i32 -> @schemaCommand [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via schemaArgs
   calls: SchemaGen.constructor basename basenameWithout emitSchema flagsLine generateSchema nish.JsonDocument.constructor nish.JsonDocument.parseText nish.JsonLimits.constructor nish_alloc_struct nish_arena_release nish_read_file nish_str_concat nish_str_eq nish_str_from_i32 nish_write realPath schemaArgs schemaUsage sha256Hex writeTextFile
   pointer argv: size=0 writesThrough=true captured=false passedTo=schemaArgs#0
@@ -9314,7 +9314,7 @@ function schemaCommand(argv: string[]): i32 -> @schemaCommand [exported]
   callee +25:3 generateSchema -> @generateSchema
   callee +25:29 basenameWithout -> @basenameWithout
   callee +25:45 basename -> @basename
-  local +30:12 i: i32 (let)
+  local +30:14 warning: string (const)
   local +33:9 module: string (const)
   callee +33:18 emitSchema -> @emitSchema
   callee +33:34 basename -> @basename

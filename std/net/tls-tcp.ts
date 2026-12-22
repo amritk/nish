@@ -828,8 +828,8 @@ export class TlsTcpServer {
    */
   enableTickets(): void {
     this.tickets = true
-    for (let k: i32 = 0; k < toI32(this.connections.length); k++) {
-      this.connections[k].tls.enableTickets()
+    for (const x of this.connections) {
+      x.tls.enableTickets()
     }
   }
 

@@ -340,8 +340,8 @@ const percentDecode = (text: string): string | null => {
 }
 
 const listHas = (list: string[], s: string): boolean => {
-  for (let i = 0; i < list.length; i++) {
-    if (list[i] === s) {
+  for (const x of list) {
+    if (x === s) {
       return true
     }
   }
@@ -548,13 +548,13 @@ export class SchemaGen {
   constructor(doc: JsonDocument, options: SchemaOptions) {
     this.doc = doc
     this.options = options
-    for (let i = 0; i < options.namePointers.length; i++) {
+    for (const namePointer of options.namePointers) {
       this.nameUsed.push(false)
-      this.nameAt.push(this.flagPointer("--name", options.namePointers[i]))
+      this.nameAt.push(this.flagPointer("--name", namePointer))
     }
-    for (let i = 0; i < options.omit.length; i++) {
+    for (const omitItem of options.omit) {
       this.omitUsed.push(false)
-      this.omitAt.push(this.flagPointer("--omit", options.omit[i]))
+      this.omitAt.push(this.flagPointer("--omit", omitItem))
     }
   }
 
@@ -662,16 +662,16 @@ export class SchemaGen {
     const doc = this.doc
     const text = TEXT_ANNOTATIONS()
     const flags = FLAG_ANNOTATIONS()
-    for (let i = 0; i < text.length; i++) {
-      const x = doc.get(v, text[i])
+    for (const textItem of text) {
+      const x = doc.get(v, textItem)
       if (x >= 0 && doc.kind(x) !== JSON_VALUE_STRING) {
-        return this.annotationRefused(pointer, text[i], "a string")
+        return this.annotationRefused(pointer, textItem, "a string")
       }
     }
-    for (let i = 0; i < flags.length; i++) {
-      const x = doc.get(v, flags[i])
+    for (const flagsItem of flags) {
+      const x = doc.get(v, flagsItem)
       if (x >= 0 && doc.kind(x) !== JSON_VALUE_BOOLEAN) {
-        return this.annotationRefused(pointer, flags[i], "a boolean")
+        return this.annotationRefused(pointer, flagsItem, "a boolean")
       }
     }
     const examples = doc.get(v, "examples")
@@ -693,8 +693,8 @@ export class SchemaGen {
     const title = doc.get(v, "title")
     if (title >= 0 && doc.kind(title) === JSON_VALUE_STRING && !isBlankSchemaText(doc.string(title))) {
       const lines = docLines(doc.string(title))
-      for (let i = 0; i < lines.length; i++) {
-        out.head.push(lines[i])
+      for (const docText of lines) {
+        out.head.push(docText)
       }
     }
     const description = doc.get(v, "description")
@@ -704,15 +704,15 @@ export class SchemaGen {
       !isBlankSchemaText(doc.string(description))
     ) {
       const lines = docLines(doc.string(description))
-      for (let i = 0; i < lines.length; i++) {
-        out.body.push(lines[i])
+      for (const docText of lines) {
+        out.body.push(docText)
       }
     }
     const comment = doc.get(v, "$comment")
     if (comment >= 0 && doc.kind(comment) === JSON_VALUE_STRING) {
       const lines = commentLines(doc.string(comment))
-      for (let i = 0; i < lines.length; i++) {
-        out.comments.push(lines[i])
+      for (const linesItem of lines) {
+        out.comments.push(linesItem)
       }
     }
     const deprecated = doc.get(v, "deprecated")
@@ -791,8 +791,8 @@ export class SchemaGen {
     const text = new StringBuilder()
     this.pretty(text, v, 0)
     const lines = docLines(text.toText())
-    for (let i = 0; i < lines.length; i++) {
-      out.tags.push(lines[i])
+    for (const line of lines) {
+      out.tags.push(line)
     }
   }
 
@@ -916,8 +916,8 @@ export class SchemaGen {
       }
     }
     const ones = ["oneOf", "anyOf"]
-    for (let o = 0; o < ones.length; o++) {
-      const list = doc.get(v, ones[o])
+    for (const onesItem of ones) {
+      const list = doc.get(v, onesItem)
       for (let i = 0; list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list); i++) {
         if (this.isNullSchema(doc.at(list, i))) {
           return true
@@ -1153,9 +1153,9 @@ export class SchemaGen {
     const t = new SchemaType()
     if (name !== "object" && !root) {
       const structural = ["properties", "required", "additionalProperties"]
-      for (let k = 0; k < structural.length; k++) {
-        if (doc.get(v, structural[k]) >= 0) {
-          this.refuse(`${pointer}/${structural[k]}`, `\`${structural[k]}\` on a \`${name}\` schema`)
+      for (const key of structural) {
+        if (doc.get(v, key) >= 0) {
+          this.refuse(`${pointer}/${key}`, `\`${key}\` on a \`${name}\` schema`)
           return null
         }
       }
@@ -1194,11 +1194,11 @@ export class SchemaGen {
       return null
     }
     const beside = ["type", "properties", "required", "additionalProperties", "oneOf", "anyOf", "$ref"]
-    for (let k = 0; k < beside.length; k++) {
-      if (doc.get(v, beside[k]) >= 0) {
+    for (const key of beside) {
+      if (doc.get(v, key) >= 0) {
         this.refuse(
-          `${pointer}/${beside[k]}`,
-          `\`${beside[k]}\` beside \`allOf\` has no typed-JSON form; put it in a branch`
+          `${pointer}/${key}`,
+          `\`${key}\` beside \`allOf\` has no typed-JSON form; put it in a branch`
         )
         return null
       }
@@ -1389,8 +1389,8 @@ export class SchemaGen {
       return false
     }
     const shapes = ["$ref", "oneOf", "anyOf", "allOf", "items", "nullable"]
-    for (let k = 0; k < shapes.length; k++) {
-      if (doc.get(v, shapes[k]) >= 0) {
+    for (const shape of shapes) {
+      if (doc.get(v, shape) >= 0) {
         return false
       }
     }
@@ -1776,15 +1776,15 @@ export class SchemaGen {
       }
     }
     const maps = ["properties", "$defs", "definitions"]
-    for (let m = 0; m < maps.length; m++) {
-      const map = doc.get(v, maps[m])
+    for (const mapsItem of maps) {
+      const map = doc.get(v, mapsItem)
       for (let i = 0; map >= 0 && doc.kind(map) === JSON_VALUE_OBJECT && i < doc.length(map); i++) {
         this.findVariants(doc.at(map, i), depth + 1)
       }
     }
     const lists = ["oneOf", "anyOf", "allOf"]
-    for (let l = 0; l < lists.length; l++) {
-      const list = doc.get(v, lists[l])
+    for (const listsItem of lists) {
+      const list = doc.get(v, listsItem)
       for (let i = 0; list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list); i++) {
         this.findVariants(doc.at(list, i), depth + 1)
       }
@@ -1857,8 +1857,7 @@ export class SchemaGen {
         )
         return
       }
-      for (let j = 0; j < cls.fields.length; j++) {
-        const f = cls.fields[j]
+      for (const f of cls.fields) {
         const held = f.optional && f.t.kind === "class" ? this.builds(f.t) : -1
         const union: SchemaField | null = held >= 0 ? this.unionHeld(held, unions) : null
         if (union !== null) {
@@ -1908,8 +1907,7 @@ export class SchemaGen {
     }
     state[i] = 1
     const cls = this.classes[i]
-    for (let j = 0; j < cls.fields.length; j++) {
-      const f = cls.fields[j]
+    for (const f of cls.fields) {
       const next = this.builds(f.t)
       if (next >= 0 && next < state.length && next < this.classes.length && state[next] === 1) {
         return this.refuse(
@@ -1932,8 +1930,7 @@ export class SchemaGen {
     }
     seen[i] = true
     const cls = this.classes[i]
-    for (let j = 0; j < cls.fields.length; j++) {
-      const f = cls.fields[j]
+    for (const f of cls.fields) {
       if (f.t.kind === "union" && !f.t.nullable) {
         return f
       }
@@ -1962,11 +1959,11 @@ export class SchemaGen {
         `class \`${name}\` is a name a decoding program already has; ${pointer.length === 0 ? "--root <Name>" : `--name #${pointer}=<Name>`} settles it`
       )
     }
-    for (let i = 0; i < this.classes.length; i++) {
-      if (this.classes[i].name === name || this.classes[i].tagEnum === name) {
+    for (const cls of this.classes) {
+      if (cls.name === name || cls.tagEnum === name) {
         return this.refuse(
           pointer,
-          `class \`${name}\` is also #${this.classes[i].pointer}'s; --name ${`#${pointer}`}=<Name> settles it`
+          `class \`${name}\` is also #${cls.pointer}'s; --name ${`#${pointer}`}=<Name> settles it`
         )
       }
     }
@@ -2066,11 +2063,11 @@ export class SchemaGen {
       return null
     }
     const keys = ["properties", "required"]
-    for (let k = 0; k < keys.length; k++) {
-      if (doc.get(v, keys[k]) >= 0) {
+    for (const key of keys) {
+      if (doc.get(v, key) >= 0) {
         this.refuse(
-          `${pointer}/${keys[k]}`,
-          `\`${keys[k]}\` beside an \`additionalProperties\` schema: a class with a map of the rest has no typed-JSON form`
+          `${pointer}/${key}`,
+          `\`${key}\` beside an \`additionalProperties\` schema: a class with a map of the rest has no typed-JSON form`
         )
         return null
       }
@@ -2503,11 +2500,11 @@ export class SchemaGen {
       name = `${name}_`
     }
     f.name = name
-    for (let i = 0; i < cls.fields.length; i++) {
-      if (cls.fields[i].name === name) {
+    for (const field of cls.fields) {
+      if (field.name === name) {
         return this.refuse(
           pointer,
-          `field \`${name}\` is also #${cls.fields[i].pointer}'s; --name #${pointer}=<name> settles it`
+          `field \`${name}\` is also #${field.pointer}'s; --name #${pointer}=<name> settles it`
         )
       }
     }
@@ -2812,30 +2809,30 @@ export class SchemaGen {
   /** The JSDoc lines (without `/**`) for `notes`, with `extra` after the body. */
   jsdoc(notes: SchemaDoc, extra: string[]): string[] {
     const out: string[] = []
-    for (let i = 0; i < notes.head.length; i++) {
-      out.push(notes.head[i])
+    for (const headItem of notes.head) {
+      out.push(headItem)
     }
     const body: string[] = []
-    for (let i = 0; i < notes.body.length; i++) {
-      body.push(notes.body[i])
+    for (const bodyItem of notes.body) {
+      body.push(bodyItem)
     }
-    for (let i = 0; i < extra.length; i++) {
-      body.push(extra[i])
+    for (const extraItem of extra) {
+      body.push(extraItem)
     }
     if (body.length > 0) {
       if (out.length > 0) {
         out.push("")
       }
-      for (let i = 0; i < body.length; i++) {
-        out.push(body[i])
+      for (const item of body) {
+        out.push(item)
       }
     }
     if (notes.tags.length > 0) {
       if (out.length > 0) {
         out.push("")
       }
-      for (let i = 0; i < notes.tags.length; i++) {
-        out.push(notes.tags[i])
+      for (const el of notes.tags) {
+        out.push(el)
       }
     }
     return out
@@ -2957,17 +2954,17 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
   }
   if (doc.get(root, "$ref") >= 0) {
     const notes = ITEM_NOTES()
-    for (let i = 0; i < notes.length; i++) {
-      if (doc.get(root, notes[i]) >= 0) {
+    for (const note of notes) {
+      if (doc.get(root, note) >= 0) {
         gen.warnings.push(
-          `#/${notes[i]}: beside the root's \`$ref\` it annotates no field, so class \`${t.text}\` does not carry it`
+          `#/${note}: beside the root's \`$ref\` it annotates no field, so class \`${t.text}\` does not carry it`
         )
       }
     }
   }
   const holders = ["$defs", "definitions"]
-  for (let h = 0; h < holders.length; h++) {
-    generateEntries(gen, doc.get(root, holders[h]), `/${holders[h]}`, holders[h])
+  for (const holder of holders) {
+    generateEntries(gen, doc.get(root, holder), `/${holder}`, holder)
   }
 }
 
@@ -3030,15 +3027,15 @@ const addJsdoc = (out: StringBuilder, lines: string[], indent: string): void => 
     return
   }
   out.add(`${indent}/**\n`)
-  for (let i = 0; i < lines.length; i++) {
-    out.add(lines[i].length === 0 ? `${indent} *\n` : `${indent} * ${lines[i]}\n`)
+  for (const line of lines) {
+    out.add(line.length === 0 ? `${indent} *\n` : `${indent} * ${line}\n`)
   }
   out.add(`${indent} */\n`)
 }
 
 const addComments = (out: StringBuilder, lines: string[], indent: string): void => {
-  for (let i = 0; i < lines.length; i++) {
-    out.add(lines[i].length === 0 ? `${indent}//\n` : `${indent}// ${lines[i]}\n`)
+  for (const line of lines) {
+    out.add(line.length === 0 ? `${indent}//\n` : `${indent}// ${line}\n`)
   }
 }
 
@@ -3046,8 +3043,7 @@ const addComments = (out: StringBuilder, lines: string[], indent: string): void 
 const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
   out.add("  static readonly json = {\n")
   let renames = 0
-  for (let i = 0; i < cls.fields.length; i++) {
-    const f = cls.fields[i]
+  for (const f of cls.fields) {
     if (f.name !== f.key) {
       out.add(renames === 0 ? "    rename: { " : ", ")
       out.add(`${f.name}: `)
@@ -3059,8 +3055,7 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
     out.add(" },\n")
   }
   let optional = 0
-  for (let i = 0; i < cls.fields.length; i++) {
-    const f = cls.fields[i]
+  for (const f of cls.fields) {
     if (f.optional) {
       out.add(optional === 0 ? "    optional: [" : ", ")
       out.add(`"${f.name}"`)
@@ -3099,8 +3094,8 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
 const addUnion = (out: StringBuilder, cls: SchemaClass): void => {
   out.add(`export type ${cls.name} = ${variantNames(cls).join(" | ")};\n`)
   out.add(`export enum ${cls.tagEnum} {\n`)
-  for (let i = 0; i < cls.members.length; i++) {
-    out.add(`  ${cls.members[i]},\n`)
+  for (const member of cls.members) {
+    out.add(`  ${member},\n`)
   }
   out.add("}\n")
   if (cls.defaultUsed && cls.variants.length > 0) {
@@ -3111,8 +3106,8 @@ const addUnion = (out: StringBuilder, cls: SchemaClass): void => {
 /** The class names of the union `cls`'s variants, in its branches' order. */
 const variantNames = (cls: SchemaClass): string[] => {
   const names: string[] = []
-  for (let i = 0; i < cls.variants.length; i++) {
-    names.push(cls.variants[i].name)
+  for (const variant of cls.variants) {
+    names.push(variant.name)
   }
   return names
 }
@@ -3132,8 +3127,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
   if (gen.usesJsonNumber) {
     out.add('\nimport { JsonNumber } from "nish/json-typed";\n')
   }
-  for (let c = 0; c < gen.classes.length; c++) {
-    const cls = gen.classes[c]
+  for (const cls of gen.classes) {
     out.add("\n")
     addComments(out, cls.comments, "")
     addJsdoc(out, cls.doc, "")
@@ -3144,8 +3138,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
     out.add(`export class ${cls.name} {\n`)
     addOptions(out, cls)
     let assigned = 0
-    for (let i = 0; i < cls.fields.length; i++) {
-      const f = cls.fields[i]
+    for (const f of cls.fields) {
       addComments(out, f.comments, "  ")
       addJsdoc(out, f.doc, "  ")
       if (f.ctorValue.length > 0) {
@@ -3157,8 +3150,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
     }
     if (assigned > 0) {
       out.add("\n  constructor() {\n")
-      for (let i = 0; i < cls.fields.length; i++) {
-        const f = cls.fields[i]
+      for (const f of cls.fields) {
         if (f.ctorValue.length > 0) {
           out.add(`    this.${f.name} = ${f.ctorValue};\n`)
         }

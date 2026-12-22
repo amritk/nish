@@ -341,7 +341,7 @@ function docText(s: string): string -> @docText
   local +4:9 raw: string[] (const)
   callee +4:15 splitByte -> @splitByte
   local +5:9 lines: string[] (const)
-  local +6:12 i: i32 (let)
+  local +6:14 x: string (const)
   local +7:9 line: string (let)
   callee +11:12 trimSpaces -> @trimSpaces
   callee +15:14 trimSpaces -> @trimSpaces
@@ -884,18 +884,18 @@ function Importer.docComment(this: Importer, doc: string): string -> @Importer.d
   local +4:11 out: StringBuilder (const)
   callee +4:17 new StringBuilder -> @StringBuilder.constructor
   callee +5:5 StringBuilder.add -> @StringBuilder.add
-  local +6:14 i: i32 (let)
+  local +6:16 line: string (const)
   callee +7:7 StringBuilder.add -> @StringBuilder.add
-  callee +7:43 Importer.word -> @Importer.word
+  callee +7:39 Importer.word -> @Importer.word
   callee +9:5 StringBuilder.add -> @StringBuilder.add
   callee +10:12 StringBuilder.toText -> @StringBuilder.toText
 function Importer.listedVar(this: Importer, node: i32): boolean -> @Importer.listedVar [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node
   calls: Importer.textIs
   pointer this: size=272 writesThrough=false captured=false passedTo=Importer.textIs#0
   stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
+  local +0:16 varName: string (const)
   callee +1:11 Importer.textIs -> @Importer.textIs
 function Importer.readTypedef(this: Importer, node: i32): void -> @Importer.readTypedef [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -1140,53 +1140,52 @@ function Importer.typeWhy(this: Importer, fnType: string, paramCount: i32): stri
   pointer this: size=272 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Importer.resolve(this: Importer, spelling: string): CType -> @Importer.resolve [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:7
   escaping: spelling
   calls: CType.constructor Importer.builtinType Importer.enumType Importer.resolve StringMap.get arrayType closingParen firstDeclarator isIdent nish_alloc_struct nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new refusedType trimSpaces typeWords
   pointer this: size=272 writesThrough=false captured=false passedTo=Importer.enumType#0 Importer.resolve#0 Importer.builtinType#0
   stackSites=0 stackLocals=0
-  callee -139:14 refusedType -> @refusedType
-  callee -136:14 refusedType -> @refusedType
-  callee -131:14 refusedType -> @refusedType
-  callee -128:14 refusedType -> @refusedType
-  callee -123:14 refusedType -> @refusedType
-  local -121:11 star: i32 (const)
-  callee -121:18 firstDeclarator -> @firstDeclarator
-  local -115:13 close: i32 (const)
-  callee -115:21 closingParen -> @closingParen
-  callee -113:16 refusedType -> @refusedType
-  local -111:13 after: string (const)
-  callee -111:21 trimSpaces -> @trimSpaces
-  local -109:15 array: CType (const)
-  callee -109:23 new CType -> @CType.constructor
-  callee -100:18 refusedType -> @refusedType
-  callee -98:16 refusedType -> @refusedType
-  local -96:13 fn: CType (const)
-  callee -96:18 new CType -> @CType.constructor
-  local -91:13 fn: CType (const)
-  callee -91:18 new CType -> @CType.constructor
-  local -87:11 open: i32 (const)
-  callee -85:14 arrayType -> @arrayType
-  local -83:11 words: string[] (const)
-  callee -83:19 typeWords -> @typeWords
-  local -82:9 pointers: i32 (let)
-  local -81:9 constBase: boolean (let)
-  local -78:9 levelConst: boolean (let)
-  local -77:9 pointeeConst: boolean (let)
-  local -74:9 nullable: boolean (let)
-  local -73:9 nonnull: boolean (let)
-  local -72:9 tagWord: string (let)
-  local -71:9 tagName: string (let)
-  local -70:9 named: string (let)
-  local -69:9 longs: i32 (let)
-  local -68:9 isShort: boolean (let)
-  local -67:9 isUnsigned: boolean (let)
-  local -66:9 isSigned: boolean (let)
-  local -65:9 builtin: string (let)
-  local -64:9 refusedWord: string (let)
-  local -63:14 i: i32 (let)
-  local -62:13 w: string (const)
+  callee -138:14 refusedType -> @refusedType
+  callee -135:14 refusedType -> @refusedType
+  callee -130:14 refusedType -> @refusedType
+  callee -127:14 refusedType -> @refusedType
+  callee -122:14 refusedType -> @refusedType
+  local -120:11 star: i32 (const)
+  callee -120:18 firstDeclarator -> @firstDeclarator
+  local -114:13 close: i32 (const)
+  callee -114:21 closingParen -> @closingParen
+  callee -112:16 refusedType -> @refusedType
+  local -110:13 after: string (const)
+  callee -110:21 trimSpaces -> @trimSpaces
+  local -108:15 array: CType (const)
+  callee -108:23 new CType -> @CType.constructor
+  callee -99:18 refusedType -> @refusedType
+  callee -97:16 refusedType -> @refusedType
+  local -95:13 fn: CType (const)
+  callee -95:18 new CType -> @CType.constructor
+  local -90:13 fn: CType (const)
+  callee -90:18 new CType -> @CType.constructor
+  local -86:11 open: i32 (const)
+  callee -84:14 arrayType -> @arrayType
+  local -82:11 words: string[] (const)
+  callee -82:19 typeWords -> @typeWords
+  local -81:9 pointers: i32 (let)
+  local -80:9 constBase: boolean (let)
+  local -77:9 levelConst: boolean (let)
+  local -76:9 pointeeConst: boolean (let)
+  local -73:9 nullable: boolean (let)
+  local -72:9 nonnull: boolean (let)
+  local -71:9 tagWord: string (let)
+  local -70:9 tagName: string (let)
+  local -69:9 named: string (let)
+  local -68:9 longs: i32 (let)
+  local -67:9 isShort: boolean (let)
+  local -66:9 isUnsigned: boolean (let)
+  local -65:9 isSigned: boolean (let)
+  local -64:9 builtin: string (let)
+  local -63:9 refusedWord: string (let)
+  local -62:16 w: string (const)
   local -7:9 t: CType (let)
   callee -7:13 new CType -> @CType.constructor
   callee -5:11 refusedType -> @refusedType
@@ -1355,18 +1354,17 @@ function Importer.readMacros(this: Importer): void -> @Importer.readMacros [meth
   calls: Importer.clang Importer.fail Importer.readDefine StringMap.get clangText llvm.fptosi.sat.i32.f64 nish_panic_overflow nish_panic_slice nish_parse_number nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new splitByte trimSpaces
   pointer this: size=272 writesThrough=true captured=false passedTo=Importer.clang#0 Importer.fail#0 Importer.readDefine#0
   stackSites=0 stackLocals=0
-  local -30:11 argv: string[] (const)
-  local -29:11 run: ClangRun (const)
-  callee -29:17 Importer.clang -> @Importer.clang
-  callee -24:7 Importer.fail -> @Importer.fail
-  callee -24:54 clangText -> @clangText
-  local -21:11 lines: string[] (const)
-  callee -21:19 splitByte -> @splitByte
-  callee -21:29 clangText -> @clangText
-  local -20:9 file: string (let)
-  local -17:9 lineNo: i32 (let)
-  local -16:14 i: i32 (let)
-  local -15:13 line: string (const)
+  local -29:11 argv: string[] (const)
+  local -28:11 run: ClangRun (const)
+  callee -28:17 Importer.clang -> @Importer.clang
+  callee -23:7 Importer.fail -> @Importer.fail
+  callee -23:54 clangText -> @clangText
+  local -20:11 lines: string[] (const)
+  callee -20:19 splitByte -> @splitByte
+  callee -20:29 clangText -> @clangText
+  local -19:9 file: string (let)
+  local -16:9 lineNo: i32 (let)
+  local -15:16 line: string (const)
   local -13:15 open: i32 (const)
   local -12:15 close: i32 (const)
   callee -4:9 Importer.readDefine -> @Importer.readDefine
@@ -1447,21 +1445,20 @@ function Importer.probeBatch(this: Importer, start: i32, end: i32): void -> @Imp
   local -3:14 i: i32 (let)
   local -2:13 m: CMacro (const)
 function Importer.dropProbed(this: Importer, err: u8[], lines: i32[]): i32 -> @Importer.dropProbed [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:13
   calls: Importer.probePath clangText nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_new parseI64 splitByte
   pointer this: size=272 writesThrough=false captured=false passedTo=Importer.probePath#0
   pointer err: size=0 writesThrough=false captured=false passedTo=clangText#0
   pointer lines: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -10:9 dropped: i32 (let)
-  local -9:11 errors: string[] (const)
-  callee -9:20 splitByte -> @splitByte
-  callee -9:30 clangText -> @clangText
-  local -8:11 prefix: string (const)
-  callee -8:23 Importer.probePath -> @Importer.probePath
-  local -7:14 i: i32 (let)
-  local -6:13 e: string (const)
+  local -9:9 dropped: i32 (let)
+  local -8:11 errors: string[] (const)
+  callee -8:20 splitByte -> @splitByte
+  callee -8:30 clangText -> @clangText
+  local -7:11 prefix: string (const)
+  callee -7:23 Importer.probePath -> @Importer.probePath
+  local -6:16 e: string (const)
   local -4:15 line: i32 (const)
   callee -4:28 parseI64 -> @parseI64
   local -2:17 index: i32 (const)
@@ -1833,16 +1830,16 @@ function Importer.countOf(this: Importer, f: CFunc, o: FnOverride | null, param:
   local +0:11 p: i32 (const)
   callee +0:15 Importer.paramOverride -> @Importer.paramOverride
 function Importer.isNamedCount(this: Importer, f: CFunc, o: FnOverride | null, param: string, named: StringSet): boolean -> @Importer.isNamedCount [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Importer.countOf StringSet.has nish_str_eq
   pointer this: size=272 writesThrough=false captured=false passedTo=Importer.countOf#0
   pointer f: size=56 writesThrough=false captured=false passedTo=Importer.countOf#1
   pointer o: size=56 writesThrough=false captured=false passedTo=Importer.countOf#2
   pointer named: size=8 writesThrough=false captured=false passedTo=StringSet.has#0
   stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
+  local +0:16 paramName: string (const)
   callee +1:11 StringSet.has -> @StringSet.has
-  callee +1:41 Importer.countOf -> @Importer.countOf
+  callee +1:35 Importer.countOf -> @Importer.countOf
 function Importer.paramOverride(this: Importer, o: FnOverride | null, param: string): i32 -> @Importer.paramOverride [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
@@ -1859,12 +1856,12 @@ function Importer.whyUnbound(this: Importer, f: CFunc): string -> @Importer.whyU
   callee +0:10 Importer.selected -> @Importer.selected
   callee +3:10 isIdent -> @isIdent
 function Importer.selected(this: Importer, f: CFunc): boolean -> @Importer.selected [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: globMatches
   pointer this: size=272 writesThrough=false captured=false
   pointer f: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
+  local +0:16 allowItem: string (const)
   callee +1:11 globMatches -> @globMatches
 function Importer.functionDecl(this: Importer, f: CFunc, useOverride: boolean): string -> @Importer.functionDecl [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -1986,7 +1983,7 @@ function Importer.emitClass(this: Importer, index: i32, out: StringBuilder, done
   callee +13:16 Importer.docComment -> @Importer.docComment
   callee +13:32 Importer.recordDoc -> @Importer.recordDoc
   callee +13:67 Importer.word -> @Importer.word
-  local +14:14 i: i32 (let)
+  local +14:16 fieldsItem: string (const)
   callee +15:7 StringBuilder.add -> @StringBuilder.add
   callee +17:5 StringBuilder.add -> @StringBuilder.add
 function Importer.claimConst(this: Importer, name: string, names: StringMap, owners: string[]): string -> @Importer.claimConst [method]
@@ -2019,21 +2016,19 @@ function Importer.decideNames(this: Importer): void -> @Importer.decideNames [me
   pointer this: size=272 writesThrough=true captured=false passedTo=Importer.selected#0
   stackSites=0 stackLocals=0
   local +1:11 candidates: StringSet (const)
-  local +2:14 i: i32 (let)
-  local +3:13 f: CFunc (const)
-  callee +4:11 Importer.selected -> @Importer.selected
-  callee +4:62 isNameReserved -> @isNameReserved
-  callee +4:89 isOutName -> @isOutName
-  callee +5:9 StringSet.add -> @StringSet.add
-  local +8:11 classNames: StringSet (const)
-  local +9:14 i: i32 (let)
-  local +10:13 r: CRecord (const)
-  callee +14:12 isIdent -> @isIdent
-  callee +16:18 isClassReserved -> @isClassReserved
+  local +2:16 f: CFunc (const)
+  callee +3:11 Importer.selected -> @Importer.selected
+  callee +3:62 isNameReserved -> @isNameReserved
+  callee +3:89 isOutName -> @isOutName
+  callee +4:9 StringSet.add -> @StringSet.add
+  local +7:11 classNames: StringSet (const)
+  local +8:16 r: CRecord (const)
+  callee +12:12 isIdent -> @isIdent
+  callee +14:18 isClassReserved -> @isClassReserved
+  callee +16:18 StringSet.has -> @StringSet.has
   callee +18:18 StringSet.has -> @StringSet.has
-  callee +20:18 StringSet.has -> @StringSet.has
-  callee +23:9 StringSet.add -> @StringSet.add
-  local +27:14 i: i32 (let)
+  callee +21:9 StringSet.add -> @StringSet.add
+  local +25:16 recordsItem: CRecord (const)
 function Importer.keepCPtr(this: Importer, index: i32, why: string): void -> @Importer.keepCPtr [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -2057,49 +2052,48 @@ function Importer.decideOpaque(this: Importer): void -> @Importer.decideOpaque [
   local +2:11 returned: boolean[] (const)
   local +3:11 named: boolean[] (const)
   local +4:14 i: i32 (let)
-  local +8:14 i: i32 (let)
-  local +9:13 f: CFunc (const)
-  callee +10:12 Importer.selected -> @Importer.selected
-  callee +10:32 isNameReserved -> @isNameReserved
-  callee +10:58 isOutName -> @isOutName
-  local +13:13 decl: string (const)
-  callee +13:20 Importer.functionDecl -> @Importer.functionDecl
-  local +18:13 oi: i32 (const)
-  callee +18:18 StringMap.get -> @StringMap.get
-  local +19:13 o: FnOverride | null (const)
-  local +20:16 j: i32 (let)
-  local +21:15 p: i32 (const)
-  callee +21:19 Importer.paramOverride -> @Importer.paramOverride
-  local +25:15 t: CType (const)
-  callee +25:19 Importer.resolve -> @Importer.resolve
-  local +26:15 at: i32 (const)
-  callee +26:20 Importer.pointee -> @Importer.pointee
-  callee +31:11 Importer.keepCPtr -> @Importer.keepCPtr
-  callee +32:13 Importer.pointee -> @Importer.pointee
-  local +37:13 spelling: string (const)
-  callee +37:24 Importer.returnSpelling -> @Importer.returnSpelling
-  local +38:13 t: CType (const)
-  callee +38:46 new CType -> @CType.constructor
-  callee +38:60 Importer.resolve -> @Importer.resolve
-  local +39:13 index: i32 (const)
-  callee +39:21 Importer.pointee -> @Importer.pointee
-  callee +44:9 Importer.keepCPtr -> @Importer.keepCPtr
-  callee +49:9 Importer.keepCPtr -> @Importer.keepCPtr
-  local +54:14 i: i32 (let)
-  local +55:13 r: CRecord (const)
-  callee +56:42 Importer.fits -> @Importer.fits
-  local +59:16 j: i32 (let)
-  local +60:15 index: i32 (const)
-  callee +60:23 Importer.pointee -> @Importer.pointee
-  callee +60:36 Importer.resolve -> @Importer.resolve
-  callee +64:9 Importer.keepCPtr -> @Importer.keepCPtr
-  local +70:14 i: i32 (let)
-  local +71:13 r: CRecord (const)
-  callee +90:19 isIdent -> @isIdent
-  callee +92:18 isClassReserved -> @isClassReserved
-  callee +94:18 StringSet.has -> @StringSet.has
-  callee +96:18 StringSet.has -> @StringSet.has
-  callee +99:9 StringSet.add -> @StringSet.add
+  local +8:16 f: CFunc (const)
+  callee +9:12 Importer.selected -> @Importer.selected
+  callee +9:32 isNameReserved -> @isNameReserved
+  callee +9:58 isOutName -> @isOutName
+  local +12:13 decl: string (const)
+  callee +12:20 Importer.functionDecl -> @Importer.functionDecl
+  local +17:13 oi: i32 (const)
+  callee +17:18 StringMap.get -> @StringMap.get
+  local +18:13 o: FnOverride | null (const)
+  local +19:16 j: i32 (let)
+  local +20:15 p: i32 (const)
+  callee +20:19 Importer.paramOverride -> @Importer.paramOverride
+  local +24:15 t: CType (const)
+  callee +24:19 Importer.resolve -> @Importer.resolve
+  local +25:15 at: i32 (const)
+  callee +25:20 Importer.pointee -> @Importer.pointee
+  callee +30:11 Importer.keepCPtr -> @Importer.keepCPtr
+  callee +31:13 Importer.pointee -> @Importer.pointee
+  local +36:13 spelling: string (const)
+  callee +36:24 Importer.returnSpelling -> @Importer.returnSpelling
+  local +37:13 t: CType (const)
+  callee +37:46 new CType -> @CType.constructor
+  callee +37:60 Importer.resolve -> @Importer.resolve
+  local +38:13 index: i32 (const)
+  callee +38:21 Importer.pointee -> @Importer.pointee
+  callee +43:9 Importer.keepCPtr -> @Importer.keepCPtr
+  callee +48:9 Importer.keepCPtr -> @Importer.keepCPtr
+  local +53:14 i: i32 (let)
+  local +54:13 r: CRecord (const)
+  callee +55:42 Importer.fits -> @Importer.fits
+  local +58:16 j: i32 (let)
+  local +59:15 index: i32 (const)
+  callee +59:23 Importer.pointee -> @Importer.pointee
+  callee +59:36 Importer.resolve -> @Importer.resolve
+  callee +63:9 Importer.keepCPtr -> @Importer.keepCPtr
+  local +69:14 i: i32 (let)
+  local +70:13 r: CRecord (const)
+  callee +89:19 isIdent -> @isIdent
+  callee +91:18 isClassReserved -> @isClassReserved
+  callee +93:18 StringSet.has -> @StringSet.has
+  callee +95:18 StringSet.has -> @StringSet.has
+  callee +98:9 StringSet.add -> @StringSet.add
 function Importer.emit(this: Importer, args: CImportArgs): string -> @Importer.emit [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -2149,83 +2143,80 @@ function Importer.emit(this: Importer, args: CImportArgs): string -> @Importer.e
   callee +18:11 StringBuilder.add -> @StringBuilder.add
   callee +18:28 Importer.docComment -> @Importer.docComment
   callee +19:11 StringMap.set -> @StringMap.set
-  local +21:20 j: i32 (let)
+  local +21:22 item: string (const)
   callee +22:13 StringSet.add -> @StringSet.add
   callee +26:21 reportLine -> @reportLine
   local +30:14 i: i32 (let)
   callee +31:19 reportLine -> @reportLine
   local +35:11 outs: string[] (const)
-  local +46:14 i: i32 (let)
-  local +47:13 name: string (const)
-  callee +48:11 StringSet.has -> @StringSet.has
-  local +49:15 type: string (const)
-  callee +53:9 StringBuilder.add -> @StringBuilder.add
-  local +57:11 done: StringSet (const)
-  callee +57:18 new StringSet -> @StringSet.constructor
-  local +58:14 i: i32 (let)
-  local +59:13 r: CRecord (const)
-  callee +61:13 Importer.fits -> @Importer.fits
-  callee +62:11 Importer.emitClass -> @Importer.emitClass
-  callee +63:11 StringMap.set -> @StringMap.set
-  callee +66:23 reportLine -> @reportLine
-  callee +70:9 StringBuilder.add -> @StringBuilder.add
-  callee +71:14 Importer.docComment -> @Importer.docComment
-  callee +71:30 Importer.recordDoc -> @Importer.recordDoc
-  callee +71:72 Importer.word -> @Importer.word
-  callee +73:9 StringMap.set -> @StringMap.set
-  callee +76:21 reportLine -> @reportLine
-  callee +79:21 reportLine -> @reportLine
-  local +84:11 consts: StringBuilder (const)
-  callee +84:20 new StringBuilder -> @StringBuilder.constructor
-  local +85:14 i: i32 (let)
-  local +86:13 e: CEnum (const)
-  local +88:13 j: i32 (let)
-  local +92:15 name: string (const)
-  local +93:15 type: string (const)
-  callee +93:22 Importer.enumConstType -> @Importer.enumConstType
-  local +94:13 why: string (let)
-  callee +95:34 isIdent -> @isIdent
-  callee +101:17 Importer.claimConst -> @Importer.claimConst
-  callee +102:37 Importer.enumScalar -> @Importer.enumScalar
-  callee +102:76 Importer.enumScalar -> @Importer.enumScalar
-  callee +105:23 reportLine -> @reportLine
-  callee +108:11 StringBuilder.add -> @StringBuilder.add
-  callee +109:16 Importer.docComment -> @Importer.docComment
-  callee +109:93 Importer.word -> @Importer.word
-  callee +109:123 Importer.word -> @Importer.word
-  callee +109:154 Importer.word -> @Importer.word
-  local +114:14 i: i32 (let)
-  local +115:13 m: CMacro (const)
-  local +116:13 why: string (const)
-  callee +116:46 Importer.claimConst -> @Importer.claimConst
-  callee +118:21 reportLine -> @reportLine
-  callee +121:9 StringBuilder.add -> @StringBuilder.add
-  callee +122:14 Importer.docComment -> @Importer.docComment
-  callee +122:30 Importer.docAbove -> @Importer.docAbove
-  callee +122:68 Importer.word -> @Importer.word
-  callee +122:109 Importer.word -> @Importer.word
-  callee +125:9 StringBuilder.add -> @StringBuilder.add
-  callee +126:14 Importer.docComment -> @Importer.docComment
-  callee +126:30 Importer.docAbove -> @Importer.docAbove
-  callee +126:68 Importer.word -> @Importer.word
-  callee +126:100 Importer.word -> @Importer.word
-  callee +126:133 Importer.word -> @Importer.word
-  callee +130:5 sortReport -> @sortReport
-  callee +131:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +132:7 StringBuilder.add -> @StringBuilder.add
-  callee +132:15 StringBuilder.toText -> @StringBuilder.toText
-  callee +133:7 StringBuilder.add -> @StringBuilder.add
-  callee +135:5 StringBuilder.add -> @StringBuilder.add
-  callee +135:13 StringBuilder.toText -> @StringBuilder.toText
-  callee +137:7 StringBuilder.add -> @StringBuilder.add
-  local +138:16 i: i32 (let)
-  local +139:15 line: string (const)
-  callee +139:22 Importer.word -> @Importer.word
-  callee +140:9 StringBuilder.add -> @StringBuilder.add
-  callee +141:9 StringBuilder.add -> @StringBuilder.add
-  callee +142:9 StringBuilder.add -> @StringBuilder.add
-  callee +144:7 StringBuilder.add -> @StringBuilder.add
-  callee +146:12 StringBuilder.toText -> @StringBuilder.toText
+  local +46:16 name: string (const)
+  callee +47:11 StringSet.has -> @StringSet.has
+  local +48:15 type: string (const)
+  callee +52:9 StringBuilder.add -> @StringBuilder.add
+  local +56:11 done: StringSet (const)
+  callee +56:18 new StringSet -> @StringSet.constructor
+  local +57:14 i: i32 (let)
+  local +58:13 r: CRecord (const)
+  callee +60:13 Importer.fits -> @Importer.fits
+  callee +61:11 Importer.emitClass -> @Importer.emitClass
+  callee +62:11 StringMap.set -> @StringMap.set
+  callee +65:23 reportLine -> @reportLine
+  callee +69:9 StringBuilder.add -> @StringBuilder.add
+  callee +70:14 Importer.docComment -> @Importer.docComment
+  callee +70:30 Importer.recordDoc -> @Importer.recordDoc
+  callee +70:72 Importer.word -> @Importer.word
+  callee +72:9 StringMap.set -> @StringMap.set
+  callee +75:21 reportLine -> @reportLine
+  callee +78:21 reportLine -> @reportLine
+  local +83:11 consts: StringBuilder (const)
+  callee +83:20 new StringBuilder -> @StringBuilder.constructor
+  local +84:16 e: CEnum (const)
+  local +86:13 j: i32 (let)
+  local +90:15 name: string (const)
+  local +91:15 type: string (const)
+  callee +91:22 Importer.enumConstType -> @Importer.enumConstType
+  local +92:13 why: string (let)
+  callee +93:34 isIdent -> @isIdent
+  callee +99:17 Importer.claimConst -> @Importer.claimConst
+  callee +100:37 Importer.enumScalar -> @Importer.enumScalar
+  callee +100:76 Importer.enumScalar -> @Importer.enumScalar
+  callee +103:23 reportLine -> @reportLine
+  callee +106:11 StringBuilder.add -> @StringBuilder.add
+  callee +107:16 Importer.docComment -> @Importer.docComment
+  callee +107:93 Importer.word -> @Importer.word
+  callee +107:123 Importer.word -> @Importer.word
+  callee +107:154 Importer.word -> @Importer.word
+  local +112:16 m: CMacro (const)
+  local +113:13 why: string (const)
+  callee +113:46 Importer.claimConst -> @Importer.claimConst
+  callee +115:21 reportLine -> @reportLine
+  callee +118:9 StringBuilder.add -> @StringBuilder.add
+  callee +119:14 Importer.docComment -> @Importer.docComment
+  callee +119:30 Importer.docAbove -> @Importer.docAbove
+  callee +119:68 Importer.word -> @Importer.word
+  callee +119:109 Importer.word -> @Importer.word
+  callee +122:9 StringBuilder.add -> @StringBuilder.add
+  callee +123:14 Importer.docComment -> @Importer.docComment
+  callee +123:30 Importer.docAbove -> @Importer.docAbove
+  callee +123:68 Importer.word -> @Importer.word
+  callee +123:100 Importer.word -> @Importer.word
+  callee +123:133 Importer.word -> @Importer.word
+  callee +127:5 sortReport -> @sortReport
+  callee +128:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
+  callee +129:7 StringBuilder.add -> @StringBuilder.add
+  callee +129:15 StringBuilder.toText -> @StringBuilder.toText
+  callee +130:7 StringBuilder.add -> @StringBuilder.add
+  callee +132:5 StringBuilder.add -> @StringBuilder.add
+  callee +132:13 StringBuilder.toText -> @StringBuilder.toText
+  callee +134:7 StringBuilder.add -> @StringBuilder.add
+  local +135:18 el: string (const)
+  local +136:15 line: string (const)
+  callee +136:22 Importer.word -> @Importer.word
+  callee +137:9 StringBuilder.add -> @StringBuilder.add
+  callee +138:9 StringBuilder.add -> @StringBuilder.add
+  callee +139:9 StringBuilder.add -> @StringBuilder.add
+  callee +141:7 StringBuilder.add -> @StringBuilder.add
+  callee +143:12 StringBuilder.toText -> @StringBuilder.toText
 function cImport(argv: string[]): i32 -> @cImport [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via parseArgs
