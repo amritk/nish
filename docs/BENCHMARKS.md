@@ -8150,8 +8150,8 @@ ran is that of `b4820e77`:
 
 ```
 /updates?queries=20, 256 connections, 60 s an entry, 4 workers; Postgres 16.16
-db-entry: 2xx=1058020 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=4
-async-db: 2xx=1110116 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=0 lock_waits=0 connections=16
+db-entry: 2xx=920518 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=4
+async-db: 2xx=1058776 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=0 lock_waits=0 connections=16
 ```
 
 Neither entry deadlocked, and no lock wait reached a second. The counts of
@@ -8166,8 +8166,8 @@ from (select * from (select unnest($1::int8[]) as id, unnest($2::int8[]) as r) a
 ```
 
 ```
-db-entry: 2xx=46154 non2xx=6 socket_errors=0 log_40P01=7 entry_40P01=- lock_waits=9 connections=4
-async-db: 2xx=13657 non2xx=11 socket_errors=0 log_40P01=11 entry_40P01=11 lock_waits=21 connections=16
+db-entry: 2xx=47687 non2xx=7 socket_errors=0 log_40P01=7 entry_40P01=- lock_waits=9 connections=4
+async-db: 2xx=14370 non2xx=12 socket_errors=0 log_40P01=12 entry_40P01=12 lock_waits=16 connections=16
 ```
 
 The number of workers matters to that check. With one worker, `db-main.ts`
@@ -8176,7 +8176,7 @@ clients reach one connection, whose transactions run in turn. The same random
 order for 10 s, with the script edited to run one worker, gave no deadlock:
 
 ```
-db-entry: 2xx=68241 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=1
+db-entry: 2xx=50286 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=1
 ```
 
 The script therefore runs one worker a CPU, up to 16, and fails when an entry
