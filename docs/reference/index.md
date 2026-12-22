@@ -20,7 +20,7 @@ The globals and the 12 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 14 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 15 modules.
 
 </scalar-card>
 
@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 16 modules.
+Strings, regular expressions, JSON and YAML: 17 modules.
 
 </scalar-card>
 
@@ -56,13 +56,13 @@ Threads, locks, shared memory and queues between processes or a wasm page: 8 mod
 
 <scalar-card title="Data" icon="phosphor/regular/database" href="#data">
 
-SQLite and compression: 5 modules.
+SQLite, compression and stored credentials: 6 modules.
 
 </scalar-card>
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 61 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 63 modules.
 
 </scalar-card>
 
@@ -108,7 +108,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish:secret`](nish-secret.md) | Key material as an opaque value that the checker keeps from leaving the program by any road but one, and that is zeroed, with a store no optimiser may remove, before the function that made it lets go of it. |
 | [`nish:simd`](nish-simd.md) | Sixteen-byte vectors of one lane type, and the lane-wise operations on them, each lowered to target-independent LLVM vector IR. |
 | [`nish:term`](nish-term.md) | Terminal input for a full-screen program: read a key the moment it is pressed, wait for one with a timeout that doubles as a frame clock, and ask the terminal whether it is one, how big it is, and to stop echoing. |
-| [`nish:unsafe`](nish-unsafe.md) | Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, and the errno a C call left. |
+| [`nish:unsafe`](nish-unsafe.md) | Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, bytes copied out of and into C memory, and the errno a C call left. |
 
 ## Standard library
 
@@ -123,6 +123,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/math`](math.md) | `Math.atan2`, `Math.tan` and `Math.hypot` on `f64`, and on a freestanding wasm build `Math.sin`, `Math.cos`, `Math.exp`, `Math.log`, `Math.pow` and the `%` of two `f64`s, in Nish rather than libm, so a program answers the same on every target and the optimiser sees the whole function. |
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
+| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
 | [`nish/temporal-tzdata-embedded`](temporal-tzdata-embedded.md) | Where `nish/temporal` finds an IANA time zone in a program built with `--embed-tzdata`: a copy of the tz database, compiled into the program, that reads neither the environment nor the file system, so the program builds for `wasm32` and under `--deterministic`. |
 | [`nish/temporal-tzdata`](temporal-tzdata.md) | Where `nish/temporal` finds an IANA time zone: the system's zoneinfo directory, `$TZDIR` or `/usr/share/zoneinfo`, read through `nish/temporal-tzif-load`. |
@@ -142,6 +143,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 
 | Module | |
 | --- | --- |
+| [`nish/collate`](collate.md) | The order people expect of words, for the strings `<` refuses. |
 | [`nish/json-constraints`](json-constraints.md) | The checks behind a class's `static json` `constraints`, which the decoder `jsonDecode` writes calls after each value it reads. |
 | [`nish/json-equal`](json-equal.md) | Whether two JSON values are equal by JSON Schema's rule, a canonical text and a hash that agree with it, and the first repeated element of an array, which is what `const`, `enum` and `uniqueItems` ask. |
 | [`nish/json-format`](json-format.md) | The string formats of JSON Schema draft 2020-12 (§7.3 of the validation vocabulary), each a predicate, and one dispatcher that answers valid, invalid or unknown for a format named in a schema. |
@@ -226,6 +228,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/compress/deflate`](compress/deflate.md) | DEFLATE (RFC 1951), both ways, in pure Nish: a compressor with levels and a decompressor that refuses malformed input with an error code. |
 | [`nish/compress/gzip`](compress/gzip.md) | The gzip file format (RFC 1952) around `nish/compress/deflate`: a ten-byte header, the DEFLATE stream, and a trailer of the CRC-32 and the length of the data mod 2^32. |
 | [`nish/compress/zlib`](compress/zlib.md) | The zlib format (RFC 1950) around `nish/compress/deflate`: a two-byte header, the DEFLATE stream and the Adler-32 of the data, big-endian. |
+| [`nish/credential`](credential.md) | A small store for the secrets a program keeps between runs: an API token, a refresh token, a password, each named by a service and an account. |
 | [`nish/sqlite`](sqlite.md) | `nish/sqlite` (the file `std/sqlite.ts`) — SQLite, the database in a file, from a Nish program. |
 
 ### Networking
@@ -256,7 +259,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/http3-frame`](net/http3-frame.md) | The frames and stream types of HTTP/3 (RFC 9114 §6.2, §7): frame headers, SETTINGS, the one-identifier frames (GOAWAY, MAX_PUSH_ID, CANCEL_PUSH), and which types are HTTP/2's reserved ones or unknown. |
 | [`nish/net/http3-server`](net/http3-server.md) | HTTP/3 over QUIC on one UDP socket: a pool of slots, each a reusable `QuicConnection` with an `Http3Connection` beside it, a `QuicListener` in front for the datagrams no slot owns, for a program that owns its readiness loop. |
 | [`nish/net/http3`](net/http3.md) | The server side of an HTTP/3 connection (RFC 9114) on the streams of a `QuicConnection` (`nish/net/quic`): the control stream and SETTINGS both ways, the QPACK encoder and decoder streams (opened, at dynamic table capacity 0), requests and responses on bidirectional streams with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes. |
-| [`nish/net/multipart`](net/multipart.md) | A `multipart/form-data` body read part by part, as an HTML form with a file input sends it (RFC 7578, framed by RFC 2046 §5.1.1). |
+| [`nish/net/multipart-random`](net/multipart-random.md) | The boundary `nish/net/multipart`'s `MultipartWriter` frames a body with, drawn from the operating system's CSPRNG, and a `finish` that draws another when a part holds it. |
+| [`nish/net/multipart`](net/multipart.md) | A `multipart/form-data` body read part by part, as an HTML form with a file input sends it (RFC 7578, framed by RFC 2046 §5.1.1), and one written for `fetch` to send (`MultipartWriter`, below). |
 | [`nish/net/oidc`](net/oidc.md) | Verify a JWT from an OpenID Connect issuer: find the issuer's keys through discovery (OpenID Connect Discovery 1.0), read its JWK Set (RFC 7517, RFC 7518 §6, RFC 8037), follow its key rotation, and check a token's signature and claims with `nish/crypto/jwt`. |
 | [`nish/net/outbound`](net/outbound.md) | The policy for a program that fetches URLs it did not choose: a webhook sender, a link previewer, an importer that takes a URL from a form. |
 | [`nish/net/postgres-async`](net/postgres-async.md) | `PgAsyncPool`, PostgreSQL connections an `async` task awaits a query on, so a task's query waits on its socket while the executor runs the others. |
@@ -277,6 +281,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/quic`](net/quic.md) | The server side of a QUIC version 1 connection (RFC 9000, RFC 9001, RFC 9221): the TLS 1.3 handshake carried in CRYPTO frames at three encryption levels, transport parameters both ways, acknowledgements per packet number space, the connection-ID table, streams both ways (`nish/net/quic-stream`) and DATAGRAM frames once the handshake is done. |
 | [`nish/net/router`](net/router.md) | A method and path router for HTTP servers, independent of the carrier: the same table answers an HTTP/1 request line and an HTTP/2 or HTTP/3 `:path`. |
 | [`nish/net/serve`](net/serve.md) | An HTTP/1.1 server for an `async` program: one task and one region per request, answers in request order. |
+| [`nish/net/sse`](net/sse.md) | Server-sent events: a `text/event-stream` body read event by event, as the WHATWG HTML standard's "Interpreting an event stream" says (https://html.spec.whatwg.org/multipage/server-sent-events.html). |
 | [`nish/net/static`](net/static.md) | Serves the files under one directory through `nish/net/http-server` (HTTP/1.1, HTTP/2 over TLS and cleartext, HTTP/3) or through `nish/net/handler` (HTTP/1.1), with a content type per extension, an ETag and a Last-Modified, a single byte range, and a path check that refuses to leave the directory. |
 | [`nish/net/tls-tcp`](net/tls-tcp.md) | TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). |
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |
@@ -289,7 +294,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/tls/ticket`](net/tls/ticket.md) | TLS 1.3 session tickets a server seals for itself (RFC 8446 §4.6.1), and the strike register that makes each one single-use (§8.1). |
 | [`nish/net/tls/verify`](net/tls/verify.md) | The TLS client's one authentication seam: whether the server a `TlsRecordClient` reached is the one its `serverName` says, decided at `TLS_RECORD_AUTH` and handed to the connection as its verdict. |
 | [`nish/net/upstream`](net/upstream.md) | Outbound HTTP/1.1 calls from a route handler that never block its worker: a pool of keep-alive connections to one origin, registered on the `HttpHandler`'s own poll loop and read through the `nish/net/http1-client-codec` codec. |
-| [`nish/net/url`](net/url.md) | The request target's path and query, split and percent-decoded in place, and its query string read as key/value pairs; and whole URLs, parsed into their parts and references resolved against them. |
+| [`nish/net/url`](net/url.md) | The request target's path and query, split and percent-decoded in place, and its query string read as key/value pairs; the percent-encoders and the form body writer that produce them; and whole URLs, parsed into their parts and references resolved against them. |
 | [`nish/net/websocket`](net/websocket.md) | RFC 6455 WebSocket framing and both sides of the opening handshake, sans-IO: bytes in, events and bytes out. |
 | [`nish/net/webtransport`](net/webtransport.md) | WebTransport over HTTP/3, server side, as draft-ietf-webtrans-http3-02 has it and as Chrome and the `wtransport` 0.7 crate negotiate it: sessions made by an extended CONNECT (RFC 9220) with `:protocol` `webtransport`, HTTP datagrams (RFC 9297) carrying the session's quarter stream ID, the session's unidirectional and bidirectional streams, and CLOSE_WEBTRANSPORT_SESSION and DRAIN_WEBTRANSPORT_SESSION on the CONNECT stream's capsules. |
 | [`nish/release`](release.md) | What the newest release of a project on GitHub is, whether it is newer than the one running, and a small cache so a program asks at most once a day. |

@@ -103,8 +103,8 @@ export class RelayIdentity {
 export const relayDottedHex = (bytes: u8[]): string => {
   const digits: string = "0123456789abcdef"
   const parts: string[] = []
-  for (let k: i32 = 0; k < toI32(bytes.length); k++) {
-    const v: i32 = toI32(bytes[k])
+  for (const x of bytes) {
+    const v: i32 = toI32(x)
     parts.push(`${digits.substring(v >> 4, (v >> 4) + 1)}${digits.substring(v & 15, (v & 15) + 1)}`)
   }
   return parts.join(":")

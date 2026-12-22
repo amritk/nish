@@ -1,0 +1,151 @@
+diff --git a/scripts/benchmark.sh b/scripts/benchmark.sh
+index 3ede61b..7c37d83 100755
+--- a/scripts/benchmark.sh
++++ b/scripts/benchmark.sh
+@@ -141,7 +141,7 @@ if [ "$LOADGEN_DOCKER" = "true" ]; then
+     info "load generators: docker mode"
+     GCANNON_MODE=docker
+     DOCKER_FLAGS=(
+-        --rm --init --network host
++        --rm --init --name httparena-loadgen --network host
+         --cpuset-cpus="$GCANNON_CPUS"
+         --security-opt seccomp=unconfined
+         --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576
+diff --git a/scripts/conn_hold.py b/scripts/conn_hold.py
+index 39e20ab..f9d456a 100644
+--- a/scripts/conn_hold.py
++++ b/scripts/conn_hold.py
+@@ -82,13 +82,25 @@ def _size_kib(s: str | None) -> int:
+         return 0
+ 
+ 
++def _memory_files(d: str) -> tuple[str, str, str]:
++    """The memory total, the memory.stat and its inactive-file key for the
++    server's cgroup. A hybrid host keeps memory on cgroup v1, in another tree
++    than the cpu.stat, under v1's names for the same three figures."""
++    v1 = d.replace("/sys/fs/cgroup/unified/", "/sys/fs/cgroup/memory/")
++    if v1 != d and not os.path.exists(os.path.join(d, "memory.current")):
++        return (os.path.join(v1, "memory.usage_in_bytes"),
++                os.path.join(v1, "memory.stat"), "total_inactive_file ")
++    return (os.path.join(d, "memory.current"),
++            os.path.join(d, "memory.stat"), "inactive_file ")
++
++
+ def _cgroup_mem_kib(cpu_stat: str | None) -> int:
+     """The server cgroup's memory now, in KiB: memory.current, which sits next
+     to the cpu.stat the caller passes. 0 when it cannot be read."""
+     if not cpu_stat:
+         return 0
+     try:
+-        with open(os.path.join(os.path.dirname(cpu_stat), "memory.current")) as f:
++        with open(_memory_files(os.path.dirname(cpu_stat))[0]) as f:
+             return int(f.read().strip()) // 1024
+     except (OSError, ValueError):
+         return 0
+@@ -100,14 +112,14 @@ def _cgroup_usage_kib(cpu_stat: str | None) -> int | None:
+     every other profile's sampled peak. None when it cannot be read."""
+     if not cpu_stat:
+         return None
+-    d = os.path.dirname(cpu_stat)
++    current_file, stat_file, inactive_key = _memory_files(os.path.dirname(cpu_stat))
+     try:
+-        with open(os.path.join(d, "memory.current")) as f:
++        with open(current_file) as f:
+             current = int(f.read().strip())
+         inactive = 0
+-        with open(os.path.join(d, "memory.stat")) as f:
++        with open(stat_file) as f:
+             for line in f:
+-                if line.startswith("inactive_file "):
++                if line.startswith(inactive_key):
+                     inactive = int(line.split()[1])
+                     break
+         return max(current - inactive, 0) // 1024
+diff --git a/scripts/lib/framework.sh b/scripts/lib/framework.sh
+index 9847d71..47cf16b 100644
+--- a/scripts/lib/framework.sh
++++ b/scripts/lib/framework.sh
+@@ -63,7 +63,9 @@ framework_subscribes_to() {
+ framework_build() {
+     info "building image: $IMAGE_NAME"
+     local build_script="frameworks/$FRAMEWORK/build.sh"
+-    if [ -x "$build_script" ]; then
++    if docker image inspect "$IMAGE_NAME" >/dev/null 2>&1; then
++        info "using the image setup.sh built"
++    elif [ -x "$build_script" ]; then
+         "$build_script" || fail "$build_script exited non-zero"
+     else
+         docker build -t "$IMAGE_NAME" "frameworks/$FRAMEWORK" \
+diff --git a/scripts/lib/stats.sh b/scripts/lib/stats.sh
+index cb12a09..f081d53 100644
+--- a/scripts/lib/stats.sh
++++ b/scripts/lib/stats.sh
+@@ -155,7 +155,8 @@ _cgroup_cpu_path() {
+     [ -n "$id" ] || return 1
+     local p
+     for p in "/sys/fs/cgroup/system.slice/docker-$id.scope/cpu.stat" \
+-             "/sys/fs/cgroup/docker/$id/cpu.stat"; do
++             "/sys/fs/cgroup/docker/$id/cpu.stat" \
++             "/sys/fs/cgroup/unified/docker/$id/cpu.stat"; do
+         if [ -r "$p" ]; then printf '%s' "$p"; return 0; fi
+     done
+     return 1
+diff --git a/scripts/lib/tools/gcannon.sh b/scripts/lib/tools/gcannon.sh
+index 9f929a7..6cacfdf 100644
+--- a/scripts/lib/tools/gcannon.sh
++++ b/scripts/lib/tools/gcannon.sh
+@@ -232,7 +232,7 @@ gcannon_run() {
+         timeout "$limit" "${wrap[@]}" "${check[@]}" taskset -c "$GCANNON_CPUS" \
+             env LD_LIBRARY_PATH=/usr/lib "$GCANNON" "${args[@]}" 2>&1 || true
+     else
+-        timeout "$limit" "${wrap[@]}" "${check[@]}" docker run --rm --init --network host \
++        timeout "$limit" "${wrap[@]}" "${check[@]}" docker run --rm --init --name httparena-loadgen --network host \
+             --cpuset-cpus="$GCANNON_CPUS" \
+             --security-opt seccomp=unconfined \
+             --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 \
+@@ -256,7 +256,7 @@ _gcannon_hold_run() {
+     if [ "$GCANNON_MODE" = "native" ]; then
+         prefix=(taskset -c "$GCANNON_CPUS" env LD_LIBRARY_PATH=/usr/lib "$GCANNON")
+     else
+-        prefix=(docker run --rm --network host --cpuset-cpus="$GCANNON_CPUS"
++        prefix=(docker run --rm --name httparena-loadgen --network host --cpuset-cpus="$GCANNON_CPUS"
+                 --security-opt seccomp=unconfined
+                 --ulimit memlock=-1:-1 --ulimit nofile="$nofile:$nofile"
+                 -v "$REQUESTS_DIR:$REQUESTS_DIR:ro" "$GCANNON_IMAGE")
+@@ -448,6 +448,7 @@ gcannon_parse() {
+     # received-frame count; for everything else we take 2xx/3xx as before.
+     local duration_secs ok
+     duration_secs=$(echo "$output" | grep -oP '(?:requests|frames sent) in \K[\d.]+' | head -1)
++    [ -n "$duration_secs" ] && echo "duration=${duration_secs}s"
+     duration_secs=${duration_secs:-1}
+ 
+     case "$endpoint" in
+diff --git a/scripts/lib/tools/wrk.sh b/scripts/lib/tools/wrk.sh
+index 46e88ce..7a769ef 100644
+--- a/scripts/lib/tools/wrk.sh
++++ b/scripts/lib/tools/wrk.sh
+@@ -69,6 +69,8 @@ wrk_parse() {
+     # a percentile, as h2load_parse decides for h2load.
+     echo "p99_lat=$(echo "$output" | awk '$1 == "99%" {print $2; exit}')"
+ 
++    echo "duration=$(echo "$output" | grep -oP 'requests in \K[\d.]+\w+' | head -1)"
++
+     echo "reconnects=0"
+     echo "bandwidth=$(echo "$output" | grep -oP 'Transfer/sec:\s+\K\S+' | head -1 || echo 0)"
+ 
+diff --git a/frameworks/libuvcpp/Dockerfile b/frameworks/libuvcpp/Dockerfile
+index 0014355..2ad1255 100644
+--- a/frameworks/libuvcpp/Dockerfile
++++ b/frameworks/libuvcpp/Dockerfile
+@@ -579,8 +579,9 @@ RUN apt-get update \
+ RUN set -eux; \
+     mkdir -p /opt/openssl-src; \
+     curl -fsSL --retry 3 --retry-delay 5 -o /tmp/openssl.tar.gz \
+-        "https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/openssl-${OPENSSL_VERSION}"; \
+-    tar xzf /tmp/openssl.tar.gz -C /opt/openssl-src --strip-components=1; \
++        "https://static.crates.io/crates/openssl-src/openssl-src-300.5.0+${OPENSSL_VERSION}.crate"; \
++    echo "e8ce546f549326b0e6052b649198487d91320875da901e7bd11a06d1ee3f9c2f  /tmp/openssl.tar.gz" | sha256sum -c -; \
++    tar xzf /tmp/openssl.tar.gz -C /opt/openssl-src --strip-components=2 "openssl-src-300.5.0+${OPENSSL_VERSION}/openssl"; \
+     cd /opt/openssl-src; \
+     ./Configure --prefix=/opt/openssl --libdir=lib no-shared no-tests -fPIC; \
+     make -j"$(nproc)"; \

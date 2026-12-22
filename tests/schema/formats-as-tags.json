@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "FormatsAsTags",
+  "description": "Under --formats-as-tags a format is a tag, whatever its name.",
+  "properties": {
+    "id": {"type": "string", "format": "uuid"},
+    "phone": {"type": "string", "format": "phone"},
+    "mail": {"type": "string", "format": "email", "minLength": 1}
+  }
+}

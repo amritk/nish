@@ -1,0 +1,1 @@
+schema: refused/bound-not-number.json: #/properties/a/minimum: `minimum` is not a number

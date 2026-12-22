@@ -397,72 +397,70 @@ function control(input: GfxInput): void -> @control
   calls: arenaBot arenaReset arenaWorldX arenaWorldY demoHeight demoWidth hudStick inMute keep keepStick llvm.fptosi.sat.i32.f64 mapOf nish.GfxActionMap.down nish.GfxActionMap.pressed nish.GfxActionMap.update nish.GfxActionMap.x nish.GfxActionMap.y nish.GfxStick.update nish.gfxMute nish.gfxMuted nish_floor restore stickHomeX stickOf
   pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxStick.update#1 nish.GfxStick.update#1 nish.GfxActionMap.update#1
   stackSites=0 stackLocals=0
-  local -26:9 w: f64 (const)
-  callee -26:18 demoWidth -> @demoWidth
-  local -25:9 h: f64 (const)
-  callee -25:18 demoHeight -> @demoHeight
-  local -24:9 top: f64 (const)
-  local -23:9 half: f64 (const)
-  local -22:9 left: GfxStick (const)
-  callee -22:16 stickOf -> @stickOf
-  local -21:9 right: GfxStick (const)
-  callee -21:17 stickOf -> @stickOf
-  callee -20:3 GfxStick.update -> @nish.GfxStick.update
+  local -25:9 w: f64 (const)
+  callee -25:18 demoWidth -> @demoWidth
+  local -24:9 h: f64 (const)
+  callee -24:18 demoHeight -> @demoHeight
+  local -23:9 top: f64 (const)
+  local -22:9 half: f64 (const)
+  local -21:9 left: GfxStick (const)
+  callee -21:16 stickOf -> @stickOf
+  local -20:9 right: GfxStick (const)
+  callee -20:17 stickOf -> @stickOf
   callee -19:3 GfxStick.update -> @nish.GfxStick.update
-  callee -18:3 keepStick -> @keepStick
+  callee -18:3 GfxStick.update -> @nish.GfxStick.update
   callee -17:3 keepStick -> @keepStick
-  local -16:9 map: GfxActionMap (const)
-  callee -16:15 mapOf -> @mapOf
-  callee -15:3 restore -> @restore
-  callee -14:3 GfxActionMap.update -> @nish.GfxActionMap.update
-  callee -13:3 keep -> @keep
-  local -10:7 muteClick: boolean (let)
-  local -9:12 i: i32 (let)
-  local -8:11 e: TermEvent (const)
+  callee -16:3 keepStick -> @keepStick
+  local -15:9 map: GfxActionMap (const)
+  callee -15:15 mapOf -> @mapOf
+  callee -14:3 restore -> @restore
+  callee -13:3 GfxActionMap.update -> @nish.GfxActionMap.update
+  callee -12:3 keep -> @keep
+  local -9:7 muteClick: boolean (let)
+  local -8:14 e: TermEvent (const)
   callee -3:13 inMute -> @inMute
   local +10:9 device: i32 (const)
   local +15:7 touchMute: boolean (let)
-  local +16:12 i: i32 (let)
-  local +17:11 t: GfxTouch (const)
-  callee +18:19 inMute -> @inMute
-  local +22:9 muteTap: boolean (const)
-  callee +24:7 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
-  callee +25:5 gfxMute -> @nish.gfxMute
-  callee +25:14 gfxMuted -> @nish.gfxMuted
-  local +28:7 mask: i32 (let)
-  local +29:12 p: i32 (let)
-  local +35:9 unplugged: boolean (const)
-  local +37:9 blurred: boolean (const)
-  local +39:9 playing: boolean (const)
-  callee +39:29 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
-  callee +39:65 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
-  callee +39:86 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
-  local +40:9 wasPaused: boolean (const)
-  callee +41:7 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
-  local +52:9 active: boolean (const)
-  callee +52:27 GfxActionMap.down -> @nish.GfxActionMap.down
-  callee +52:45 GfxActionMap.down -> @nish.GfxActionMap.down
-  callee +52:63 GfxActionMap.down -> @nish.GfxActionMap.down
-  local +58:9 bot: boolean (const)
-  callee +61:5 arenaReset -> @arenaReset
-  callee +65:5 arenaBot -> @arenaBot
-  callee +67:21 GfxActionMap.x -> @nish.GfxActionMap.x
-  callee +68:21 GfxActionMap.y -> @nish.GfxActionMap.y
-  local +69:9 ax: f64 (let)
-  callee +69:19 GfxActionMap.x -> @nish.GfxActionMap.x
-  local +70:9 ay: f64 (let)
-  callee +70:19 GfxActionMap.y -> @nish.GfxActionMap.y
-  local +71:11 aiming: boolean (const)
-  local +73:11 firing: boolean (const)
-  callee +75:12 arenaWorldX -> @arenaWorldX
-  callee +76:12 arenaWorldY -> @arenaWorldY
-  callee +83:24 GfxActionMap.down -> @nish.GfxActionMap.down
-  callee +88:26 gfxMuted -> @nish.gfxMuted
-  local +90:9 touch: boolean (const)
+  local +16:14 t: GfxTouch (const)
+  callee +17:19 inMute -> @inMute
+  local +21:9 muteTap: boolean (const)
+  callee +23:7 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
+  callee +24:5 gfxMute -> @nish.gfxMute
+  callee +24:14 gfxMuted -> @nish.gfxMuted
+  local +27:7 mask: i32 (let)
+  local +28:12 p: i32 (let)
+  local +34:9 unplugged: boolean (const)
+  local +36:9 blurred: boolean (const)
+  local +38:9 playing: boolean (const)
+  callee +38:29 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
+  callee +38:65 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
+  callee +38:86 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
+  local +39:9 wasPaused: boolean (const)
+  callee +40:7 GfxActionMap.pressed -> @nish.GfxActionMap.pressed
+  local +51:9 active: boolean (const)
+  callee +51:27 GfxActionMap.down -> @nish.GfxActionMap.down
+  callee +51:45 GfxActionMap.down -> @nish.GfxActionMap.down
+  callee +51:63 GfxActionMap.down -> @nish.GfxActionMap.down
+  local +57:9 bot: boolean (const)
+  callee +60:5 arenaReset -> @arenaReset
+  callee +64:5 arenaBot -> @arenaBot
+  callee +66:21 GfxActionMap.x -> @nish.GfxActionMap.x
+  callee +67:21 GfxActionMap.y -> @nish.GfxActionMap.y
+  local +68:9 ax: f64 (let)
+  callee +68:19 GfxActionMap.x -> @nish.GfxActionMap.x
+  local +69:9 ay: f64 (let)
+  callee +69:19 GfxActionMap.y -> @nish.GfxActionMap.y
+  local +70:11 aiming: boolean (const)
+  local +72:11 firing: boolean (const)
+  callee +74:12 arenaWorldX -> @arenaWorldX
+  callee +75:12 arenaWorldY -> @arenaWorldY
+  callee +82:24 GfxActionMap.down -> @nish.GfxActionMap.down
+  callee +87:26 gfxMuted -> @nish.gfxMuted
+  local +89:9 touch: boolean (const)
+  callee +90:3 hudStick -> @hudStick
+  callee +90:35 stickHomeX -> @stickHomeX
   callee +91:3 hudStick -> @hudStick
-  callee +91:35 stickHomeX -> @stickHomeX
-  callee +92:3 hudStick -> @hudStick
-  callee +92:37 stickHomeX -> @stickHomeX
+  callee +91:37 stickHomeX -> @stickHomeX
 function shotSound(): i32 -> @shotSound
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.synthTone

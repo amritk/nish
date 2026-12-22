@@ -49,7 +49,43 @@ column must print the case's pinned checksum; `--validate` checks only that.
 iterations less the count at 10, over 100, so setup cancels. The header
 stamps the CPU model, its flags and the build flags.
 
+## Result: `putDecimal` on `nish/bytes`
+
+`putDecimal` now writes with `nish/bytes` `putDecimalI64`, and `pgPutDecimal`,
+the writer the next section describes, is gone. `putDecimalI64` answers -1 and
+writes nothing when the number does not fit, so `putDecimal` counts the digits
+(`pgDecimalLength`) and reserves only then, and writes again. Before, it
+counted and reserved for every integer. The bytes written are the same;
+`tests/link/std_postgres_decimal` checks them, and fails without the second
+write.
+
+Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), `--cpu x86-64`, 12 interleaved
+rounds under `taskset -c 2`. `base` is `std/` at `9f95a1da`, built by the same
+compiler; `nish` is the commit that adds this section.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --base 9f95a1da --case params --rounds 12
+node bench/pg-decode/run.mjs --base 9f95a1da --case params --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
+| --- | --- | --- | --- | --- |
+| params 1 | 300.4 (293.9-313.1) | 305.8 (298.8-424.3) | +1.8% | ±0.3% |
+| params 20 | 2947.0 (2852.6-3219.1) | 3112.4 (3054.7-3313.6) | +5.6% | ±0.5% |
+| params 100 | 14518.5 (14112.5-16971.3) | 15304.6 (14939.2-18146.3) | +5.4% | ±0.8% |
+
+Instructions an operation, the copy column within one of the build in each:
+
+| case | nish | base | base vs nish |
+| --- | --- | --- | --- |
+| params 1 | 3,316 | 3,359 | +1.3% |
+| params 20 | 26,405 | 28,354 | +7.4% |
+| params 100 | 127,818 | 136,501 | +6.8% |
+
 ## Result: the `putDecimal` cut
+
+This cut's writer, `pgPutDecimal`, has since been replaced (the section above);
+this section records it as it was.
 
 `putDecimal` (so `paramInt`, `paramIntArray` and `arrayInt`) now writes each
 integer once, right to left, into the `pgDecimalLength(value)` bytes it
@@ -248,7 +284,7 @@ callgrind_annotate --tree=caller cg.rows      # call counts, by caller
 | rank | candidate | where | now | estimate |
 | --- | --- | --- | --- | --- |
 | 1 | `arrayElement` scans each key a byte at a time for `"` and `\` before it copies the key with `copyBytes`. It also writes the comma and both quotes through `putByte`, which reserves each time (`reserve` costs 2.36M, 8.5%, nearly all from these). A byte-class run for the scan (`nish/bytes`'s runtime kernels), and one reserve covering the comma, the quotes and the key | `std/net/postgres.ts` `arrayElement`, `putByte`, `reserve` | 8.95M in `arrayElement` itself (32.2% of `params 100`), about 450 instr an element of 8 to 64 bytes (20,000 elements), plus `reserve` | -40% of it: about -3.6M, -13% |
-| 2 | What is left of `putDecimal` after its cut: `pgDecimalLength` still divides by 100 a step to count the digits before the writer divides again. Comparisons against the powers of ten would count them without dividing. Split the length from the write with `--dump-instr=yes` before taking it | `std/net/postgres.ts` `pgDecimalLength` (inlined into `putDecimal`) | 293 instr a call (20,200 calls: 5.92M, 21.3% of `params 100`), down from 375. These count `putDecimal` with `pgDecimalLength` inlined; `pgDecimalLength` used to sit outside it, so the drop is not the 116 an integer the result above measures over the whole run | uncertain, at most the length's share of it |
+| 2 | Taken since, by [`putDecimal` on `nish/bytes`](#result-putdecimal-on-nishbytes): `pgDecimalLength` runs only when the buffer must grow. What was left of `putDecimal` after its first cut was that count, dividing by 100 a step before the writer divided again | `std/net/postgres.ts` `pgDecimalLength` (inlined into `putDecimal`) | before that change: 293 instr a call (20,200 calls: 5.92M, 21.3% of `params 100`), down from 375. These count `putDecimal` with `pgDecimalLength` inlined; `pgDecimalLength` used to sit outside it, so the drop is not the 116 an integer the first cut measures over the whole run | taken |
 | 3 | The same fast path on `getU32BE`/`getI32BE`: 140,000 calls (7 a row) at about 25 instr each (3.53M), all from code inlined into `readRow`: the array's header words and its per-element lengths. The column-length read in `readRow` already has its own guard | `std/bytes.ts` `getU32BE` | 3.5M (14% of `rows 100`) | from about 25 to about 10 instr a call, so about 15 saved a call: -2.1M, about -8% of `rows 100` |
 | 4 | `PgConnection.readRow` together with the inlined column loop: each column re-reads its length and stores its window into per-column arrays. One bounds proof per message (checking the length words once against the message end) could drop the per-column checks | `std/net/postgres.ts` `readRow`, `reserveColumns` | 11.2M (45% of `rows 100`: 6.73M inlined plus 4.51M in `readRow` itself), about 560 instr a row (20,000 rows) | uncertain: -10 to -20% of it |
 | 5 | `binaryInt` re-checks the column's type, length and NULL on every read before it calls `getI64BE` | `std/net/postgres.ts` `binaryInt` | 37 instr a call (40,000 calls: 1.48M, 5.9%) | -0.6M, about -2% |

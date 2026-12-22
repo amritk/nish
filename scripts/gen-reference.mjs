@@ -1405,7 +1405,19 @@ const AREAS = [
     about: "Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner",
     key: "/core/..",
     icon: "atom",
-    names: ["array", "base64", "bytes", "date", "math", "pair", "random", "sort", "temporal*", "testing"],
+    names: [
+      "array",
+      "base64",
+      "bytes",
+      "date",
+      "math",
+      "pair",
+      "random",
+      "signals",
+      "sort",
+      "temporal*",
+      "testing",
+    ],
   },
   {
     title: "Collections",
@@ -1419,7 +1431,7 @@ const AREAS = [
     about: "Strings, regular expressions, JSON and YAML",
     key: "/text-area/..",
     icon: "text-aa",
-    names: ["text", "regex", "json*", "yaml*"],
+    names: ["text", "regex", "json*", "yaml*", "collate"],
   },
   {
     title: "Terminal and CLI",
@@ -1445,10 +1457,10 @@ const AREAS = [
   },
   {
     title: "Data",
-    about: "SQLite and compression",
+    about: "SQLite, compression and stored credentials",
     key: "/data/..",
     icon: "database",
-    names: ["sqlite", "compress"],
+    names: ["sqlite", "compress", "credential"],
   },
   {
     title: "Networking",

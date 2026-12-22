@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "InitialNudges",
+  "description": "The first value near zero that meets every keyword.",
+  "required": ["hundred", "wholeStep", "quarter", "halfStep", "tinyStep", "tooFine", "tooLong", "pastWhole", "pastFraction", "letters"],
+  "$defs": {
+    "Fine": {"type": "object", "properties": {"n": {"type": "integer"}}},
+    "Outer": {
+      "type": "object",
+      "properties": {"fine": {"$ref": "#/$defs/Fine"}, "tail": {"type": "integer", "minimum": 2}}
+    }
+  },
+  "properties": {
+    "hundred": {"type": "number", "minimum": 100},
+    "wholeStep": {"type": "number", "maximum": -3, "multipleOf": 2},
+    "quarter": {"type": "number", "minimum": 0.125, "multipleOf": 0.25},
+    "halfStep": {"type": "number", "minimum": 0.625, "multipleOf": 0.5},
+    "tinyStep": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 0.5, "multipleOf": 0.00000095367431640625},
+    "tooFine": {"type": "number", "minimum": 0.3},
+    "tooLong": {"type": "number", "minimum": 10.00000000000000005},
+    "pastWhole": {"type": "number", "minimum": 9007199254740993},
+    "pastFraction": {"type": "number", "minimum": 45035996273704966.5},
+    "letters": {"type": "string", "pattern": "^a+$", "maxLength": 3},
+    "fromExample": {"type": "integer", "minimum": 5, "example": 8},
+    "badExample": {"type": "integer", "minimum": 5, "example": 2},
+    "longDefault": {"type": "string", "maxLength": 3, "default": "toolong"},
+    "nested": {"$ref": "#/$defs/Outer"}
+  }
+}

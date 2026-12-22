@@ -33,7 +33,9 @@
 #       paths no x86-64 job can run, and the `aes kernel`, `sha256 kernel`,
 #       `chacha20 kernel` and `crc32 kernel` sections, std/crypto/aes.ts,
 #       std/crypto/sha256.ts, std/crypto/chacha20poly1305.ts and
-#       std/compress/checksum.ts lowered onto those kernels.
+#       std/compress/checksum.ts lowered onto those kernels; and the
+#       `ct_memcheck` section, std/crypto under Valgrind with its secrets
+#       marked undefined, on the aarch64 code no x86-64 job runs.
 # runtime-net: runtime/runtime-net.c's Darwin branch (kqueue, SO_NOSIGPIPE,
 #       errno translated to Linux's numbers) on a macOS runner: the runtime
 #       unit tests, plain and with -DNISH_THREADS, and every `net_` section.
@@ -1324,8 +1326,8 @@ jobs:
     runs-on: ${{ needs.scope.outputs.nish_cmp == 'false' && 'ubuntu-latest' || matrix.seed.runner }}
     # The byte compare, its second pass without sidecars over the programs
     # the first refused, and the two fuzz passes. The byte compare alone took
-    # about 6 minutes on the slower x86_64 runners once nish-cmp compiled four
-    # programs at a time and the elision check moved beside it into
+    # about 6 minutes on the slower x86_64 runners once nish-cmp compiled
+    # programs in parallel and the elision check moved beside it into
     # `nish-cmp-elision`, and 18 minutes on a slow runner in December 2026
     # (run 49999470404), where a second full pass without sidecars ran past
     # this limit; the serial compare took 12 to 20 and timed out the 0.37.0
@@ -1401,6 +1403,12 @@ jobs:
       # `NISH_BOOTSTRAP` rather than `--reference`, so the spelling is the one
       # scripts/bootstrap.sh and the harness already read and there is one name
       # for the seed across all three.
+      #
+      # `--jobs 4`, one per core, where the harness's default is one per two
+      # cores to leave a developer's machine usable. Nothing else runs here,
+      # and four compiles of the compiler's own modules at once, the heaviest
+      # programs in the corpus, stay inside the runner's 16 GB
+      # (docs/wp10-ci.md has the figures).
       - name: The released compiler and HEAD write the same bytes
         if: needs.scope.outputs.nish_cmp != 'false'
         env:
@@ -1408,7 +1416,7 @@ jobs:
         run: |
           set -o pipefail
           "$SEED" --version
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --verbose | tee "$RUNNER_TEMP/nish-cmp.log"
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --jobs 4 --verbose | tee "$RUNNER_TEMP/nish-cmp.log"
 
       # The same comparison on the .ll files alone (WP48 S4b), for the
       # programs the step above reports as refused by both. Both compilers
@@ -1432,7 +1440,7 @@ jobs:
             exit 0
           fi
           echo "nish-cmp: comparing the IR alone of the ${#refused[@]} program(s) refused by both above"
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --no-sidecars --candidate build/self/compile "${refused[@]}" \
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --jobs 4 --no-sidecars --candidate build/self/compile "${refused[@]}" \
             | tee "$RUNNER_TEMP/nish-cmp-no-sidecars.log"
 
       # The same equality on programs nobody wrote, which every seeded
@@ -1621,7 +1629,7 @@ jobs:
     timeout-minutes: 20
     # The runner walks the corpus one program at a time; `--shard` deals the
     # programs six ways, and the runner's own `--jobs` (one process per core
-    # by default) runs each third as several of itself. Four jobs of one
+    # by default) runs each shard as several of itself. Four jobs of one
     # runner each took 8 to 13 minutes (run 40820090678) with three cores of
     # four idle. Two jobs of four runners each took 8 minutes on a fast
     # machine and passed 15 on a slow one (run 40997535378), when every
@@ -1636,8 +1644,8 @@ jobs:
     # halve each one's corpus, the runner now compiles the runtime once per
     # process rather than once per case (a third of the corpus with four jobs
     # on four cores: 13m13s before, 6m08s after, every check passed both
-    # times), and it deals by its own measured costs (tests/runner-costs.json:
-    # 575.6 s of link programs to each sixth), so the bound stays 20.
+    # times), and it deals cases and link programs alike by its own measured
+    # costs (tests/runner-costs.json), so the bound stays 20.
     # The `/6` below, twice, is this list's length, and tests/run.js checks
     # that they agree.
     strategy:
@@ -1699,15 +1707,14 @@ jobs:
       # the step shell with SIGPIPE ignored, `exec` keeps an ignored signal,
       # and `io_spawn_piped` checks that a child starts with SIGPIPE at its
       # default. Node reset it when it started the runner; nothing else does.
-      # The runner deals its link programs by their cost: its own seconds in
-      # tests/runner-costs.json (`node scripts/shard-costs.mjs --runner` reads
-      # them from this step's `TIME` lines), else tests/shard-costs.json's (by
-      # position, the last slice carried 504 s of them against 351 s for the
-      # first); `--check-runner` reads that deal
+      # The runner deals its golden cases and link programs by their cost: its
+      # own seconds in tests/runner-costs.json (`node scripts/shard-costs.mjs
+      # --runner` reads them from this step's `TIME` lines), else, for a link
+      # program, tests/shard-costs.json's. `--check-runner` reads that deal
       # through `--list`, a slice per row of `jobs` parts, and fails one that
-      # misses or repeats a program or is uneven. `jobs` is the runner's own
-      # default (a core each, at most 8), passed to both so the deal checked
-      # is the deal run.
+      # misses or repeats an item, splits the two cases that share a file, or
+      # is uneven. `jobs` is the runner's own default (a core each, at most 8),
+      # passed to both so the deal checked is the deal run.
       - name: The corpus, through the Nish runner
         env:
           SHARD: ${{ matrix.shard }}
@@ -1767,7 +1774,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18
+          packages: clang-18 lld-18 llvm-18 valgrind
 
       - name: Link the LLVM 18 tools by their plain names
         if: needs.scope.outputs.simd != 'false'
@@ -1794,7 +1801,7 @@ jobs:
 
       # Each `node tests/run.js` below needs that stage1; this step links it, or
       # restores the one an earlier run linked from the same inputs, and the
-      # seven runs copy it from build/cache rather than each spending 40 s on
+      # eight runs copy it from build/cache rather than each spending 40 s on
       # the link (tests/self/compiler-cache.js).
       - name: The compiler under test
         if: needs.scope.outputs.simd != 'false'
@@ -1869,6 +1876,23 @@ jobs:
           set -o pipefail
           node tests/run.js "chacha20 kernel" | tee "$RUNNER_TEMP/chacha20-kernel.log"
           grep -E '^PASS  chacha20 kernel: chacha20_hw_agree with NISH_CHACHA20 unset calls the kernel, whose vectors this CPU has' "$RUNNER_TEMP/chacha20-kernel.log"
+
+      # std/crypto under Valgrind with its secrets marked undefined. The `test`
+      # shards run it on x86-64; the code clang writes for aarch64, and the ARMv8
+      # and NEON kernels, run here alone. The greps name both kernel choices and
+      # both known leaks, so a skip or a run on the wrong kernels cannot pass.
+      - name: std/crypto under Valgrind memcheck, natively on AArch64
+        if: needs.scope.outputs.simd != 'false'
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/ct-memcheck.log"
+          node tests/run.js ct_memcheck | tee "$log"
+          grep -F "ct_memcheck: this CPU's kernels on arm64: kernels aes=1 chacha20=1 sha256=1" "$log"
+          for kernels in "this CPU's kernels" "the software kernels"; do
+            grep -F "PASS  ct_memcheck: std/crypto on arm64 branches on no secret and indexes with none, with $kernels" "$log"
+          done
+          grep -F "PASS  ct_memcheck: the known branch leak in naiveEqual is reported on arm64" "$log"
+          grep -F "PASS  ct_memcheck: the known address leak in indexedLookup is reported on arm64" "$log"
 
       # WP38's CRC-32 on AArch64: the compiler's branch to the ARMv8 CRC32
       # kernel, run end to end against the Nish walk.

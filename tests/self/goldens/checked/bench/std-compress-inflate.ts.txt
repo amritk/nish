@@ -2254,7 +2254,8 @@ function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDi
   local -8:7 k: i32 (let)
   local -6:11 pair: i32 (const)
   local -1:11 p: i32 (const)
-  local +5:9 p: i32 (const)
+  local +4:9 last: i32 (const)
+  local +8:11 p: i32 (const)
 function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer dst: size=0 writesThrough=false captured=false
@@ -2372,7 +2373,7 @@ function main(): i32 -> @nish_main [exported entry]
   local +2:9 levels: i32[] (const)
   local +3:9 streams: u8[][] (const)
   local +4:9 ends: i32[] (const)
-  local +5:12 k: i32 (let)
+  local +5:14 level: i32 (const)
   local +6:11 out: u8[] (const)
   callee +6:37 compressBound -> @nish.compressBound
   local +7:11 end: i32 (const)

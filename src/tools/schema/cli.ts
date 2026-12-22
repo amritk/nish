@@ -15,13 +15,7 @@ import { sha256Hex } from "../../driver/run-cache"
 const SCHEMA_USAGE: string = "schema <schema.json> -o <out.ts> [--check] [flags]"
 
 /** Flags §9.2 names that a later stage of WP62 implements. */
-const LATER_FLAGS = (): string[] => [
-  "--defs-only",
-  "--presence",
-  "--coerce",
-  "--formats-as-tags",
-  "--before-constraints",
-]
+const LATER_FLAGS = (): string[] => ["--defs-only", "--presence", "--coerce"]
 
 /** The parsed command line: `status` is the exit status when it is already answered, else -1. */
 class SchemaArgs {
@@ -54,6 +48,7 @@ const schemaHelp = (): void => {
   console.log("  --omit <#pointer>         leave out the property at a pointer")
   console.log("  --allow-unknown <name>    keep an unknown keyword as a JSDoc tag")
   console.log("  --drop-vendor             drop x-* keywords")
+  console.log("  --formats-as-tags         keep format as a @format tag, unchecked")
 }
 
 /** Whether `name` can name a class or field: ASCII letters, digits and `_`, no leading digit. */
@@ -161,6 +156,9 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
     } else if (arg === "--drop-vendor") {
       opts.dropVendor = true
       i++
+    } else if (arg === "--formats-as-tags") {
+      opts.formatsAsTags = true
+      i++
     } else if (LATER_FLAGS().indexOf(arg) >= 0) {
       return schemaUsage(args, `${arg} lands in a later stage of nish schema`)
     } else if (arg.startsWith("-")) {
@@ -228,14 +226,17 @@ const flagsLine = (opts: SchemaOptions): string => {
   if (opts.camel) {
     flags.push("--camel")
   }
-  for (let i = 0; i < opts.omit.length; i++) {
-    pushFlag(flags, "--omit", opts.omit[i])
+  for (const el of opts.omit) {
+    pushFlag(flags, "--omit", el)
   }
-  for (let i = 0; i < opts.allowUnknown.length; i++) {
-    pushFlag(flags, "--allow-unknown", opts.allowUnknown[i])
+  for (const x of opts.allowUnknown) {
+    pushFlag(flags, "--allow-unknown", x)
   }
   if (opts.dropVendor) {
     flags.push("--drop-vendor")
+  }
+  if (opts.formatsAsTags) {
+    flags.push("--formats-as-tags")
   }
   return flags.join(" ")
 }
@@ -272,8 +273,8 @@ export const schemaCommand = (argv: string[]): i32 => {
     console.error(`schema: ${args.input}: ${gen.failure}`)
     return 1
   }
-  for (let i = 0; i < gen.warnings.length; i++) {
-    console.error(`schema: ${args.input}: warning: ${gen.warnings[i]}`)
+  for (const warning of gen.warnings) {
+    console.error(`schema: ${args.input}: warning: ${warning}`)
   }
   const module = emitSchema(gen, basename(args.input), sha256Hex(text), flagsLine(args.options))
   if (args.check) {

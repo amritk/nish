@@ -263,8 +263,7 @@ export const outboundHostAllowed = (policy: OutboundPolicy, host: string): boole
   }
   const name: string = outboundTrimDot(outboundLower(host))
   const literal: boolean = outboundIsLiteral(name)
-  for (let i: i32 = 0; i < toI32(policy.allowHosts.length); i += 1) {
-    const entry: string = policy.allowHosts[i]
+  for (const entry of policy.allowHosts) {
     if (entry === name) {
       return true
     }

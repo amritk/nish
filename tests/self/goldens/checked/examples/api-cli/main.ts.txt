@@ -250,10 +250,9 @@ function closest(typed: string, names: string[]): string -> @nish.closest
   local +5:7 best: i32 (let)
   local +6:7 near: string (let)
   local +7:9 cols: Cell[] (const)
-  local +8:12 i: i32 (let)
-  local +9:11 name: string (const)
-  local +10:11 d: i32 (const)
-  callee +10:15 editDistance -> @nish.editDistance
+  local +8:14 name: string (const)
+  local +9:11 d: i32 (const)
+  callee +9:15 editDistance -> @nish.editDistance
 function FlagSpec.constructor(this: FlagSpec, short: string, long: string, meta: string, value: i32, negated: boolean): void -> @nish.FlagSpec.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: long meta negated short value
@@ -460,20 +459,19 @@ function Cli.scopeHas(this: Cli, scope: i32, spec: FlagSpec): boolean -> @nish.C
   callee +0:65 Cli.taken -> @nish.Cli.taken
   callee +3:37 Cli.taken -> @nish.Cli.taken
 function Cli.addFlag(this: Cli, call: string, owner: i32, scope: CommandRec, spec: string, description: string): Result<CliFlag, string> -> @nish.Cli.addFlag [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:5
   escaping: call description owner spec
   calls: nish.Cli.scopeHas nish.CliFlag.answersTo nish.CliFlag.constructor nish.Map$str$$CliFlag.set nish.parseFlagSpec nish.scopeKey nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.Cli.scopeHas#0 nish.Cli.scopeHas#0
   pointer scope: size=72 writesThrough=true captured=true passedTo=nish.CliFlag.constructor#3
   stackSites=0 stackLocals=0
-  local -34:11 parsed: Result<FlagSpec, string> (const)
-  callee -34:20 parseFlagSpec -> @nish.parseFlagSpec
-  local -30:11 s: FlagSpec (const)
-  callee -26:9 Cli.scopeHas -> @nish.Cli.scopeHas
-  local -25:13 where: string (const)
-  local -21:16 i: i32 (let)
-  local -20:15 f: CliFlag (const)
+  local -33:11 parsed: Result<FlagSpec, string> (const)
+  callee -33:20 parseFlagSpec -> @nish.parseFlagSpec
+  local -29:11 s: FlagSpec (const)
+  callee -25:9 Cli.scopeHas -> @nish.Cli.scopeHas
+  local -24:13 where: string (const)
+  local -20:18 f: CliFlag (const)
   callee -18:11 CliFlag.answersTo -> @nish.CliFlag.answersTo
   callee -17:25 CliFlag.answersTo -> @nish.CliFlag.answersTo
   callee -11:16 Cli.scopeHas -> @nish.Cli.scopeHas
@@ -822,41 +820,38 @@ function Cli.helpOf(this: Cli, c: CommandRec, style: Style): string -> @nish.Cli
   stackSites=3 stackLocals=3
   local +0:11 rows: HelpRow[] (const)
   local +1:11 shape: string[] (const)
-  local +8:16 i: i32 (let)
-  local +9:15 child: CommandRec (const)
-  local +11:17 label: string (const)
-  callee +12:21 new HelpRow -> @nish.HelpRow.constructor
-  local +16:14 i: i32 (let)
-  local +17:13 a: CliArgument (const)
-  local +18:13 dots: string (const)
-  local +19:13 label: string (const)
-  callee +21:17 new HelpRow -> @nish.HelpRow.constructor
-  callee +24:5 Cli.flagRows -> @nish.Cli.flagRows
-  callee +25:15 new HelpRow -> @nish.HelpRow.constructor
-  callee +27:17 new HelpRow -> @nish.HelpRow.constructor
-  callee +29:5 Cli.flagRows -> @nish.Cli.flagRows
-  local +33:9 column: i32 (let)
-  local +34:14 i: i32 (let)
-  local +35:13 row: HelpRow (const)
-  local +37:13 width: i64 (const)
-  local +47:11 usage: string (const)
-  local +48:11 menu: HelpMenu (const)
-  callee +48:18 new HelpMenu -> @nish.HelpMenu.constructor
-  callee +49:5 HelpMenu.header -> @nish.HelpMenu.header
-  local +52:11 said: string (const)
-  callee +52:72 Style.dim -> @nish.Style.dim
-  callee +53:5 HelpMenu.line -> @nish.HelpMenu.line
-  callee +53:18 Style.heading -> @nish.Style.heading
-  callee +53:45 Style.name -> @nish.Style.name
-  callee +53:70 Style.flag -> @nish.Style.flag
-  local +54:9 open: string (let)
-  local +55:14 i: i32 (let)
-  local +56:13 row: HelpRow (const)
-  callee +59:9 HelpMenu.section -> @nish.HelpMenu.section
-  callee +61:7 HelpMenu.row -> @nish.HelpMenu.row
-  callee +64:7 HelpMenu.line -> @nish.HelpMenu.line
-  callee +65:7 HelpMenu.line -> @nish.HelpMenu.line
-  callee +67:12 HelpMenu.text -> @nish.HelpMenu.text
+  local +8:18 child: CommandRec (const)
+  local +10:17 label: string (const)
+  callee +11:21 new HelpRow -> @nish.HelpRow.constructor
+  local +15:16 a: CliArgument (const)
+  local +16:13 dots: string (const)
+  local +17:13 label: string (const)
+  callee +19:17 new HelpRow -> @nish.HelpRow.constructor
+  callee +22:5 Cli.flagRows -> @nish.Cli.flagRows
+  callee +23:15 new HelpRow -> @nish.HelpRow.constructor
+  callee +25:17 new HelpRow -> @nish.HelpRow.constructor
+  callee +27:5 Cli.flagRows -> @nish.Cli.flagRows
+  local +31:9 column: i32 (let)
+  local +32:14 i: i32 (let)
+  local +33:13 row: HelpRow (const)
+  local +35:13 width: i64 (const)
+  local +45:11 usage: string (const)
+  local +46:11 menu: HelpMenu (const)
+  callee +46:18 new HelpMenu -> @nish.HelpMenu.constructor
+  callee +47:5 HelpMenu.header -> @nish.HelpMenu.header
+  local +50:11 said: string (const)
+  callee +50:72 Style.dim -> @nish.Style.dim
+  callee +51:5 HelpMenu.line -> @nish.HelpMenu.line
+  callee +51:18 Style.heading -> @nish.Style.heading
+  callee +51:45 Style.name -> @nish.Style.name
+  callee +51:70 Style.flag -> @nish.Style.flag
+  local +52:9 open: string (let)
+  local +53:16 row: HelpRow (const)
+  callee +56:9 HelpMenu.section -> @nish.HelpMenu.section
+  callee +58:7 HelpMenu.row -> @nish.HelpMenu.row
+  callee +61:7 HelpMenu.line -> @nish.HelpMenu.line
+  callee +62:7 HelpMenu.line -> @nish.HelpMenu.line
+  callee +64:12 HelpMenu.text -> @nish.HelpMenu.text
 function Cli.helpText(this: Cli, handle: i32, style: Style): string -> @nish.Cli.helpText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cli.keep
@@ -932,23 +927,21 @@ function ParseResult.finishWalk(this: ParseResult): void -> @nish.ParseResult.fi
   local +33:11 taken: i32 (const)
   callee +35:7 ParseResult.fail -> @nish.ParseResult.fail
 function ParseResult.firstMissing(this: ParseResult, owner: i32): CliFlag | null -> @nish.ParseResult.firstMissing [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ParseResult.lastValue
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.ParseResult.lastValue#0
   stackSites=0 stackLocals=0
   local +0:11 required: CliFlag[] (const)
-  local +1:14 i: i32 (let)
-  local +2:13 f: CliFlag (const)
-  callee +3:32 ParseResult.lastValue -> @nish.ParseResult.lastValue
+  local +1:16 f: CliFlag (const)
+  callee +2:32 ParseResult.lastValue -> @nish.ParseResult.lastValue
 function ParseResult.lastValue(this: ParseResult, f: i32): string | null -> @nish.ParseResult.lastValue [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 found: string | null (let)
-  local +1:14 i: i32 (let)
-  local +2:13 s: FlagSet (const)
+  local +1:16 s: FlagSet (const)
 function ParseResult.readFlag(this: ParseResult, f: CliFlag): boolean -> @nish.ParseResult.readFlag [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ParseResult.lastValue nish_str_eq
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.ParseResult.lastValue#0
   pointer f: size=72 writesThrough=false captured=false
@@ -956,7 +949,7 @@ function ParseResult.readFlag(this: ParseResult, f: CliFlag): boolean -> @nish.P
   local +0:11 given: string | null (const)
   callee +0:19 ParseResult.lastValue -> @nish.ParseResult.lastValue
 function ParseResult.readValue(this: ParseResult, f: CliFlag): string | null -> @nish.ParseResult.readValue [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ParseResult.lastValue
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.ParseResult.lastValue#0
   pointer f: size=72 writesThrough=false captured=false
@@ -975,7 +968,7 @@ function ParseResult.readValues(this: ParseResult, f: CliFlag): string[] -> @nis
   local +9:13 given: string | null (const)
   callee +9:21 ParseResult.lastValue -> @nish.ParseResult.lastValue
 function ParseResult.readSource(this: ParseResult, f: CliFlag): i32 -> @nish.ParseResult.readSource [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ParseResult.lastValue
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.ParseResult.lastValue#0
   pointer f: size=72 writesThrough=false captured=false
@@ -996,7 +989,7 @@ function ParseResult.readPositionals(this: ParseResult, a: CliArgument): string[
   local +0:11 out: string[] (const)
   local +4:14 i: i32 (let)
 function ParseResult.flag(this: ParseResult, f: i32): boolean -> @nish.ParseResult.flag [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: f
   calls: nish.Cli.checkFlag nish.ParseResult.readFlag
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.ParseResult.readFlag#0
@@ -1005,7 +998,7 @@ function ParseResult.flag(this: ParseResult, f: i32): boolean -> @nish.ParseResu
   callee +0:16 Cli.checkFlag -> @nish.Cli.checkFlag
   callee +1:34 ParseResult.readFlag -> @nish.ParseResult.readFlag
 function ParseResult.value(this: ParseResult, f: i32): string | null -> @nish.ParseResult.value [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: f
   calls: nish.Cli.checkFlag nish.ParseResult.readValue
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.ParseResult.readValue#0
@@ -1023,7 +1016,7 @@ function ParseResult.values(this: ParseResult, f: i32): string[] -> @nish.ParseR
   callee +0:16 Cli.checkFlag -> @nish.Cli.checkFlag
   callee +1:31 ParseResult.readValues -> @nish.ParseResult.readValues
 function ParseResult.source(this: ParseResult, f: i32): i32 -> @nish.ParseResult.source [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: f
   calls: nish.Cli.checkFlag nish.ParseResult.readSource
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.ParseResult.readSource#0
@@ -3482,7 +3475,8 @@ function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDi
   local -8:7 k: i32 (let)
   local -6:11 pair: i32 (const)
   local -1:11 p: i32 (const)
-  local +5:9 p: i32 (const)
+  local +4:9 last: i32 (const)
+  local +8:11 p: i32 (const)
 function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer dst: size=0 writesThrough=false captured=false

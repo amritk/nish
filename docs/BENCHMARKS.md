@@ -1359,6 +1359,64 @@ taskset -c 1-3 wrk -t 3 -c 64 -d 3s -H "Host: tfb-server" http://127.0.0.1:<port
 - **`db`, `queries`, `updates`, `fortunes`:** `PgAsyncPool` sends one query per connection at a time, where the explicit pool pipelines every request's queries down its 4 connections. A task that finds every connection claimed sleeps 1 ms doubling to 16 ms rather than being woken by a release. The non-2xx answers at 64 and 256 connections are claims that waited out `claimWaitMs`. That is read from the code, not from a trace.
 - **`cached-queries`** reads Postgres only to fill the cache, so it is the one database test near the band. The async database entry's peak RSS is lower (12–21 MiB against 65–66 MiB): the explicit entry reserves its carrier's query room up front.
 
+### The async entry's non-2xx answers by cause
+
+The first run above had ten rounds in which `wrk` counted non-2xx answers from the async entry, and `wrk` does not say why an answer failed. The entry now counts each 503 by cause and prints one `async-db-503` line when it is stopped, which `run.sh` puts in its notes. This section runs `bash bench/techempower/run.sh --only db --rounds 5` with those counters.
+
+**Outcome: this run had no non-2xx answer to attribute.** `wrk` counted 0 non-2xx answers and 0 socket errors in all 225 measurements, 75 of them the async entry's. Every counter of an answer a client could have received reads 0: `serve`'s own 503 for too many handlers in flight (`busy`), a pool with no seat to give (`seat_full`, `seat_none`), a Postgres error by SQLSTATE (`sql_40P01`, `sql_40001`, `sql_57014`, `sql_other`), a connection lost or an answer that could not be read (`sql_none`), and the entry's own reasons. What the entry did count is 3,218 requests whose client hung up before the answer: 1,690 while waiting for a query's answer (`query_cancelled`) and 1,528 while waiting for a connection (`seat_cancelled`). Nobody received those, so `wrk` does not count them.
+
+| | |
+| --- | --- |
+| Date | 2026-12-21 |
+| nish | `build/nish` built from `main` at `67fab2466` (nish 0.74.0). The bench code, counters included, is this section's commit: the squash commit of the pull request that adds it |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB |
+| Postgres | 16, the throwaway cluster `run.sh` starts in `build/tfb/pg` |
+| Pinning | `run.sh`'s own: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3; one worker and 4 Postgres connections each |
+| Command | `PG_BIN=/usr/lib/postgresql/16/bin bash bench/techempower/run.sh --only db --rounds 5` |
+
+The counts are the sum of 5 rounds. They cover each round's 1 s warm-up as well as its 10 s, so an entry with `c` connections can have at most `2c` requests open when `wrk` closes them, and no round counted more. "Every other cause" is the line's `total` less the two columns before it.
+
+| test | connections | `wrk`'s non-2xx | `seat_cancelled` | `query_cancelled` | every other cause | `total` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/db` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/db` | 256 | 0 | 0 | 0 | 0 | 0 |
+| `/queries?queries=20` | 16 | 0 | 0 | 2 | 0 | 2 |
+| `/queries?queries=20` | 64 | 0 | 0 | 115 | 0 | 115 |
+| `/queries?queries=20` | 256 | 0 | 384 | 487 | 0 | 871 |
+| `/updates?queries=20` | 16 | 0 | 0 | 58 | 0 | 58 |
+| `/updates?queries=20` | 64 | 0 | 3 | 343 | 0 | 346 |
+| `/updates?queries=20` | 256 | 0 | 1,030 | 557 | 0 | 1,587 |
+| `/fortunes` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/fortunes` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/fortunes` | 256 | 0 | 111 | 128 | 0 | 239 |
+| `/cached-queries?count=100` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/cached-queries?count=100` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/cached-queries?count=100` | 256 | 0 | 0 | 0 | 0 | 0 |
+| all | | 0 | 1,528 | 1,690 | 0 | 3,218 |
+
+What this does not settle is the first run's failures. That run had no counters, and the reason given for it above (claims that waited out `claimWaitMs`) is read from the code. `serve` and the Postgres pool have changed since, and [the next measurement](#techempower-the-async-entry-re-measured-after-the-serve-and-pool-fixes-wp49-stage-6) already marked no database cell of the async entry `*`. The failures did not appear here either, so neither that reason nor another is measured, and this run does not say which change ended them. If they do come back, the notes name the cause: a `wrk` count above the line's `total` would mean a cause that is not counted.
+
+The rates of the same run, in req/s, are the median (minimum–maximum) of 5 interleaved rounds of 10 s. The band is the gap between `db-entry` and its byte-identical copy, over `db-entry`, on medians. They are here to show what load the counts were taken under. They judge no gate: the rounds spread widely on this machine.
+
+| test | connections | `db-entry` | `db-entry-copy` | band | `async-db` | async against `db-entry` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` | 16 | 29,665 (25,354–69,499) | 28,660 (22,439–68,542) | 3.4% | 60,295 (48,873–68,572) | +103.3% |
+| `/db` | 64 | 97,993 (84,703–116,838) | 83,414 (31,663–108,722) | 14.9% | 105,647 (92,985–132,575) | +7.8% |
+| `/db` | 256 | 100,895 (85,288–119,117) | 104,160 (95,469–118,095) | 3.2% | 110,841 (84,123–127,391) | +9.9% |
+| `/queries?queries=20` | 16 | 25,002 (19,992–27,904) | 28,553 (23,653–32,607) | 14.2% | 24,543 (22,499–29,511) | −1.8% |
+| `/queries?queries=20` | 64 | 30,988 (24,264–35,409) | 32,821 (25,793–39,414) | 5.9% | 32,677 (25,682–35,163) | +5.5% |
+| `/queries?queries=20` | 256 | 34,447 (27,041–43,029) | 43,046 (35,980–45,159) | 25.0% | 31,127 (24,429–34,388) | −9.6% |
+| `/updates?queries=20` | 16 | 7,487 (5,730–7,980) | 6,646 (6,206–7,538) | 11.2% | 7,359 (6,008–7,728) | −1.7% |
+| `/updates?queries=20` | 64 | 6,031 (5,455–8,539) | 7,140 (5,294–7,544) | 18.4% | 7,580 (6,722–9,456) | +25.7% |
+| `/updates?queries=20` | 256 | 8,057 (5,861–10,134) | 7,753 (6,442–8,431) | 3.8% | 10,007 (8,816–11,268) | +24.2% |
+| `/fortunes` | 16 | 56,963 (55,083–59,488) | 57,068 (53,818–66,117) | 0.2% | 43,321 (37,340–44,703) | −23.9% |
+| `/fortunes` | 64 | 61,031 (57,686–78,257) | 68,185 (64,198–76,498) | 11.7% | 66,672 (57,160–73,903) | +9.2% |
+| `/fortunes` | 256 | 63,164 (62,323–68,207) | 56,834 (52,966–64,795) | 10.0% | 39,072 (34,560–44,510) | −38.1% |
+| `/cached-queries?count=100` | 16 | 58,641 (46,080–70,966) | 60,580 (44,704–68,767) | 3.3% | 68,796 (58,228–72,728) | +17.3% |
+| `/cached-queries?count=100` | 64 | 72,982 (63,878–80,365) | 76,416 (65,434–81,206) | 4.7% | 73,771 (69,413–86,760) | +1.1% |
+| `/cached-queries?count=100` | 256 | 49,397 (43,541–63,893) | 58,915 (47,744–65,695) | 19.3% | 77,700 (60,754–91,081) | +57.3% |
+
 ## TechEmpower: the async entry re-measured after the serve and pool fixes (WP49 stage 6)
 
 The same gate as [the first measurement](#techempower-the-async-entry-against-the-explicit-one-wp49-stage-6), which stays above as the before, run again on `main` once `serve` answered a pipelined burst in one write (#1378) and the async Postgres pool pipelined queries across tasks (#1379). The method, the pinning, the `*` rule and the caveats are the first measurement's: one 4-core VM shared by wrk, Postgres and the server, so a relative A/B and not a TechEmpower rank ([D6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#9-decisions)). The cells are req/s, median (minimum) of 3 interleaved rounds of 10 s, and the band is the gap between each pair of identical builds' medians in this run. `run.sh`'s inside rule is one-sided: a delta `d` is inside when `d >= −band`, so an async median above the entry's counts as inside whatever the band. That is how `/updates` is inside at 256 connections (+4.8% against a 2.5% band) and `/queries` at 16 (+3.0% against 3.0%): not slower by more than the noise, rather than level within it. One caveat of the first measurement no longer holds: the explicit entry no longer makes more `/updates` than the async one (the async entry is level or above it), so it no longer adds more of `world`'s dead tuples. Peak RSS is the server's `VmHWM`, the largest over every round and concurrency of the test.
@@ -3492,6 +3550,8 @@ At `/plaintext` 16,384, the async entry had 1,114 read errors in one round of th
 | | system calls a request | 2.108 | 2.395 |
 
 The async entry runs 1,853 Ir a request more than the explicit one on `/plaintext` 256, 2,150 more on `/json` 64 and 2,179 more on `/db` 64. The plaintext pair agrees with the 5-round callgrind medians at `580b30b46` in "TechEmpower: the gate after serve's depth-first bursts and batched sends" (3,826 explicit and 5,676 async a request handled, at 256) to within 0.5%. The async entry's top frames by self Ir a request are `Http1Connection.nextRequest` (2,249.9, against the explicit entry's 2,174.7), `Router.match` (444.5), `ServeConns.send` (397.2) and `ServeConns.driveOn` (268.2).
+
+**Writes are not merged across requests.** Each `/updates` request sends its own `UPDATE ... FROM unnest(...)`. `nish/net/postgres` leaves merging different requests' writes into one statement to the program, because one request's failure would fail every request in that statement. The gain is expected mainly in the `/updates` shape, many small writes to one table at once; it was not measured.
 
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
@@ -6374,6 +6434,357 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. `ben
 h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 kB holding. At the medians h2c idles 23,620 kB above none, about 23 bytes a slot, and holds 24,796 kB above it; before idled 887,688 kB above none. The 22 bytes a slot that remain are the six arrays the HTTP/2 side indexes by slot (`h2Grow` in `std/net/http-server.ts`), which every slot gets whether or not it sees a preface. `wrk`'s request rates on this box were noise and are not recorded.
 <!-- httparena-held-rss:end -->
 
+<!-- httparena-placement-reading:begin -->
+## HttpArena entry: where Nish places against four board entries on one small machine (WP71 S4)
+
+Not measured by `bench/run.mjs`, which carries this section and the tables after it over unchanged. HttpArena's own `benchmark.sh` ran each of the 21 profiles that `bench/httparena/meta.json` lists on a 4-CPU cloud container, for `nish`, a second run of `nish` as the A-vs-A side, and four entries of HttpArena's board: `rama`, `libuvcpp` and `genhttp-ioxide`, which are standard entries as `nish` is, and `proa`, which is a tuned one. `genhttp-ioxide` does not list the two gRPC profiles, so those have three peers.
+
+- **Sample commits:** the entry at `b61341c3be9647d1f73aaf5cbb0dfae1724deea2`, HttpArena at `3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`, Nish 0.74.0. The tables are the picture before the performance work that follows them.
+- **Rounds:** five for every side of every profile, with the order of the sides rotated each round, taken on 2026-12-22: 620 samples, none failed. The plain group and the TLS group ran in two containers with the same CPU model, and all sides of a profile ran in one of them. The samples are in [`bench/httparena/placement/results/`](https://github.com/amritk/nish/tree/main/bench/httparena/placement/results), and [the README](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#placement-against-the-board) says how to take them again.
+- **Band:** the largest gap between the two Nish sides in one round, the larger score over the smaller, less 1. A side inside the band of Nish's median is tied with it.
+- **Not HttpArena's figures:** the server and the load generator shared the same four CPUs (the harness pins neither; the Nish entry pins each of its workers to a CPU, as it always does), and 11 profiles ran at a smaller load than the board's ([every value the host file scales](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#what-the-host-file-scales)). No rate below is an HttpArena rate, and none predicts one. Read the places and ratios only.
+- **Peers as patched:** `setup.sh` changed one file of each standard peer so that it builds and starts in the container. Where the kernel has no TLS module, `genhttp-ioxide` encrypts in OpenSSL instead of the kernel, so its TLS rows are not its board configuration. The samples do not record which of the two ran.
+- **Reconnects:** `libuvcpp` reconnected 477 to 544 times in each round of `echo-ws` and `echo-ws-pipeline`, at 512 connections. No other side reconnected on those two. The cause is not known.
+
+### What the places say
+
+- **First alone (1):** `async-db`.
+- **Tied for first, ahead of at least one peer (4):** `baseline` and `limited-conn` with `libuvcpp`, `genhttp-ioxide` and `proa`; `latency-1m` with `genhttp-ioxide` and `proa`; `async` with `libuvcpp`, `genhttp-ioxide` and `proa`.
+- **Cannot be ranked (4):** every peer is inside the band on `latency-10k`, `echo-ws`, `json-h2c` and `unary-grpc`. The table prints "1 of 5" or "1 of 4" for them, which says only that no peer is ahead by more than the band.
+- **Behind at least one peer, not last (7):** `json-comp` (2 of 5), `echo-ws-limited` (2, tied with the three standard peers), `static-h2` (2, tied with `libuvcpp`), `baseline-h3` (2, tied with `libuvcpp`), `static-h3` (2, tied with `libuvcpp` and `genhttp-ioxide`), `json-tls` (3) and `8gbit` (3, tied with `rama` and `genhttp-ioxide`).
+- **Last (5):** every peer is ahead by more than the band on `echo-ws-pipeline`, `connections-1m`, `baseline-h2`, `baseline-h2c` and `unary-grpc-tls`.
+
+The best side is ahead of Nish by more than the band on 12 profiles. Each is a follow-up, not explained here:
+
+| Profile | Nish / best | Best side | A standard peer is ahead too |
+| --- | ---: | --- | --- |
+| `echo-ws-pipeline` | 0.09 | `proa` | yes |
+| `baseline-h2` | 0.27 | `proa` | yes |
+| `unary-grpc-tls` | 0.34 | `proa` | yes |
+| `baseline-h2c` | 0.34 | `rama` | yes |
+| `json-comp` | 0.63 | `proa` | no |
+| `static-h3` | 0.65 | `proa` | no |
+| `connections-1m` | 0.69 | `proa` | yes |
+| `json-tls` | 0.70 | `proa` | yes |
+| `static-h2` | 0.70 | `proa` | no |
+| `8gbit` | 0.71 | `proa` | yes |
+| `baseline-h3` | 0.72 | `proa` | no |
+| `echo-ws-limited` | 0.80 | `proa` | no |
+
+**Three bands are wide because Nish's own rounds split into two rates.** On `baseline-h2c`, `json-h2c` and `unary-grpc`, 8 of the 30 Nish rounds ran at 62,894 to 101,136 requests/s on 188% to 195% of a CPU, and the other 22 at 139,594 or more on 238% to 280%. The bands are 153.2%, 122.0% and 157.7%, so a peer at twice Nish's rate still counts as tied. `baseline-h2c` comes out last even so. The other two get no usable place. The cause is not known ([#3716](https://github.com/amritk/nish/issues/3716)).
+
+### How far to trust each place
+
+The four peers have published results at the same HttpArena commit (`site/data/results/<framework>.json`), so their order here can be checked against their order there. The table compares it at every connection count the board publishes for the profile, scoring both with the formulas of the tables below. "Pairs" counts the pairs of peers that stand in the same order in both. A place is **weak** evidence when the orders differ or when no published count is the one used here (**scaled**). "Beyond the band" means that at least one pair stands the other way round here by more than the A-vs-A band. `genhttp` is `genhttp-ioxide`.
+
+| Profile | Connections here | On the board | Peers' order here | Peers' published order | Pairs in the same order | Evidence |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| `baseline` | 512 | 4,096 | proa, genhttp, libuvcpp, rama | genhttp, proa, libuvcpp, rama | 5 of 6 | **weak**: scaled; order differs, inside the band |
+| `limited-conn` | 512 | 4,096 | proa, libuvcpp, genhttp, rama | genhttp, proa, libuvcpp, rama | 4 of 6 | **weak**: scaled; order differs, beyond the band |
+| `json-comp` | 512 | 4,096; 16,384 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `latency-1m` | 128 | 1,024 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `latency-10k` | 128 | 1,024 | proa, genhttp, rama, libuvcpp | genhttp, rama, proa, libuvcpp | 4 of 6 | **weak**: scaled; order differs, inside the band |
+| `async-db` | 512 | 1,024 | genhttp, proa, rama, libuvcpp | proa, genhttp, rama, libuvcpp | 5 of 6 | **weak**: scaled; order differs, beyond the band |
+| `echo-ws` | 512 | 512; 4,096; 16,384 | proa, rama, libuvcpp, genhttp | proa, genhttp, libuvcpp, rama | 3 of 6 | **weak**: order differs, inside the band |
+| `echo-ws-pipeline` | 512 | 512; 4,096; 16,384 | proa, genhttp, rama, libuvcpp | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `echo-ws-limited` | 512 | 512; 4,096 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `async` | 4,096 | 32,000 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `connections-1m` | 16,000 | 1,000,000 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: scaled; order differs, inside the band |
+| `json-tls` | 512 | 4,096 | proa, rama, libuvcpp, genhttp | proa, genhttp, rama, libuvcpp | 4 of 6 | **weak**: scaled; order differs, beyond the band |
+| `8gbit` | 32 | 512 | proa, libuvcpp, rama, genhttp | proa, genhttp, rama, libuvcpp | 3 of 6 | **weak**: scaled; order differs, beyond the band |
+| `baseline-h2` | 256 | 256; 1,024 | proa, rama, libuvcpp, genhttp | proa, genhttp, rama, libuvcpp (256); genhttp, proa, rama, libuvcpp (1,024) | 4 of 6 (256), 3 of 6 (1,024) | **weak**: order differs, beyond the band |
+| `static-h2` | 256 | 256; 1,024 | proa, libuvcpp, genhttp, rama | libuvcpp, proa, genhttp, rama (256); proa, libuvcpp, genhttp, rama (1,024) | 5 of 6 (256), 6 of 6 (1,024) | **weak**: order differs, beyond the band |
+| `baseline-h2c` | 256 | 256; 1,024; 4,096 | rama, libuvcpp, proa, genhttp | proa, genhttp, libuvcpp, rama (256); proa, genhttp, rama, libuvcpp (1,024); genhttp, proa, rama, libuvcpp (4,096) | 1 of 6 (256), 2 of 6 (1,024), 1 of 6 (4,096) | **weak**: order differs, inside the band |
+| `json-h2c` | 256 | 1,024; 4,096 | rama, proa, genhttp, libuvcpp | proa, genhttp, rama, libuvcpp | 4 of 6 | **weak**: scaled; order differs, inside the band |
+| `baseline-h3` | 64 | 64 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `static-h3` | 64 | 64 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | same order at the same load |
+| `unary-grpc` | 256 | 256; 1,024 | proa, rama, libuvcpp | proa, libuvcpp, rama | 2 of 3 | **weak**: order differs, inside the band |
+| `unary-grpc-tls` | 256 | 256; 1,024 | proa, rama, libuvcpp | proa, libuvcpp, rama | 2 of 3 | **weak**: order differs, beyond the band |
+
+- The orders agree at every compared count on 4 of the 21 profiles: `json-comp`, `latency-1m`, `async` and `static-h3`. The first three are scaled, which leaves `static-h3` as the only place that is not weak evidence by this rule. Even there the gaps differ: `genhttp-ioxide` published twice `libuvcpp`'s rate and leads it by 3% here.
+- On 7 profiles a pair of peers is reversed by more than the band: `limited-conn`, `async-db`, `json-tls`, `8gbit`, `baseline-h2`, `static-h2` and `unary-grpc-tls`. That includes `async-db`, the one profile Nish leads alone.
+- On the other 10 the reversed pairs are inside the band. The band is Nish's own spread, so it says nothing about how steady the peers are. On `json-h2c` it hides a clear reversal: `rama` is 1.81 times `genhttp-ioxide` here and their rounds do not overlap, while the board has `genhttp-ioxide` ahead at both counts it publishes.
+- Over all the compared counts, 137 of 192 pairs stand in the same order.
+
+These places compare the sides on this machine. They do not show what rank Nish would take on HttpArena's.
+<!-- httparena-placement-reading:end -->
+
+<!-- httparena-placement:begin -->
+### Profiles of the plain group
+
+- `baseline`, `limited-conn`, `json-comp`, `latency-1m`, `latency-10k`, `async-db`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `async`, `connections-1m`: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 16 GiB, HttpArena `3433ebf3eb09`, Nish 0.74.0 with the entry of `b61341c3be96`, harness `22fdb4e9`, machine `73405306`.
+- rama: not as the board runs it, because setup.sh changed `frameworks/rama/src/server.rs`.
+- libuvcpp: not as the board runs it, because setup.sh changed `frameworks/libuvcpp/Dockerfile`.
+- genhttp-ioxide: not as the board runs it, because setup.sh changed `frameworks/genhttp-ioxide/Program.cs`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 313,111 | 334,332 (proa, tuned) | 0.94 | 27.9% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `limited-conn` | requests/s | 202,542 | 229,708 (proa, tuned) | 0.88 | 20.2% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `json-comp` | requests/s x (smallest body / own body)^2 | 49,657 | 78,828 (proa, tuned) | 0.63 | 22.3% | 2 of 5 |
+| `latency-1m` | latency score of 100 | 91.1 | 94.1 (proa, tuned) | 0.97 | 12.6% | 1 of 5, tied with genhttp-ioxide, proa |
+| `latency-10k` | latency score of 100 | 88.8 | 95.4 (proa, tuned) | 0.93 | 25.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `async-db` | requests/s | 43,685 | 43,685 (nish) | 1.00 | 7.2% | 1 of 5 |
+| `echo-ws` | requests/s | 377,845 | 412,861 (proa, tuned) | 0.92 | 13.1% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `echo-ws-pipeline` | requests/s | 618,089 | 6,647,600 (proa, tuned) | 0.09 | 8.5% | 5 of 5 |
+| `echo-ws-limited` | requests/s | 226,162 | 284,399 (proa, tuned) | 0.80 | 23.3% | 2 of 5, tied with rama, libuvcpp, genhttp-ioxide |
+| `async` | requests/s | 246,202 | 263,845 (proa, tuned) | 0.93 | 37.3% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `connections-1m` | held-connection score of 100 | 67.9 | 98.7 (proa, tuned) | 0.69 | 10.5% | 5 of 5 |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 334,332 | 241,060 to 347,944 |
+| nish-again | standard | 5 | 318,535 | 268,043 to 368,793 |
+| nish | standard | 5 | 313,111 | 286,019 to 370,385 |
+| genhttp-ioxide | standard | 5 | 305,156 | 264,861 to 316,127 |
+| libuvcpp | standard | 5 | 271,909 | 259,888 to 308,433 |
+| rama | standard | 5 | 221,784 | 189,930 to 238,736 |
+
+**`limited-conn`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 229,708 | 177,202 to 250,529 |
+| libuvcpp | standard | 5 | 204,560 | 173,043 to 213,709 |
+| nish | standard | 5 | 202,542 | 177,243 to 215,237 |
+| nish-again | standard | 5 | 187,909 | 172,805 to 212,988 |
+| genhttp-ioxide | standard | 5 | 181,213 | 156,441 to 199,583 |
+| rama | standard | 5 | 161,868 | 143,724 to 164,961 |
+
+**`json-comp`** (requests/s x (smallest body / own body)^2)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | bytes a response |
+| --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 78,828 | 77,337 to 84,007 | 97,803 (95,843 to 104,169) | 1,444 (1,443 to 1,444) |
+| nish | standard | 5 | 49,657 | 44,614 to 51,802 | 104,542 (93,940 to 109,127) | 1,881 (1,881 to 1,883) |
+| nish-again | standard | 5 | 47,533 | 42,365 to 51,921 | 100,064 (89,162 to 109,512) | 1,881 (1,881 to 1,883) |
+| genhttp-ioxide | standard | 5 | 32,540 | 31,634 to 34,135 | 56,904 (55,256 to 59,688) | 1,714 (1,713 to 1,715) |
+| libuvcpp | standard | 5 | 23,921 | 21,590 to 26,856 | 29,141 (26,247 to 32,667) | 1,430 (1,429 to 1,431) |
+| rama | standard | 5 | 21,974 | 20,955 to 23,741 | 21,959 (20,956 to 23,736) | 1,296 (1,296 to 1,297) |
+
+**`latency-1m`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 94.1 | 92.3 to 96.4 | 39,948 (39,940 to 39,976) | 11.72 us (11.59 us to 12.71 us) | 574 us (448 us to 645 us) | 120 us (108 us to 179 us) |
+| nish | standard | 5 | 91.1 | 77.9 to 94.2 | 39,968 (39,938 to 39,973) | 10.89 us (10.12 us to 13.50 us) | 2.73 ms (1.86 ms to 2.87 ms) | 160 us (137 us to 225 us) |
+| genhttp-ioxide | standard | 5 | 86.4 | 77.8 to 89.7 | 39,955 (39,940 to 39,959) | 14.32 us (13.59 us to 16.70 us) | 793 us (637 us to 1.29 ms) | 136 us (104 us to 144 us) |
+| nish-again | standard | 5 | 82.9 | 72.0 to 92.4 | 39,952 (39,910 to 39,965) | 12.81 us (10.69 us to 14.76 us) | 2.68 ms (2.12 ms to 2.99 ms) | 174 us (150 us to 276 us) |
+| libuvcpp | standard | 5 | 76.1 | 74.9 to 82.0 | 39,957 (39,946 to 39,971) | 18.12 us (15.70 us to 18.29 us) | 1.06 ms (649 us to 1.28 ms) | 144 us (128 us to 165 us) |
+| rama | standard | 5 | 74.5 | 73.6 to 75.5 | 39,952 (39,949 to 39,957) | 19.61 us (18.71 us to 19.83 us) | 859 us (815 us to 992 us) | 139 us (134 us to 152 us) |
+
+**`latency-10k`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 95.4 | 85.7 to 99.3 | 9,992 (9,984 to 9,992) | 16.44 us (15.11 us to 20.87 us) | 248 us (218 us to 289 us) | 126 us (107 us to 144 us) |
+| nish-again | standard | 5 | 88.8 | 70.9 to 89.2 | 9,991 (9,988 to 9,992) | 16.30 us (15.33 us to 22.90 us) | 1.67 ms (1.42 ms to 2.12 ms) | 149 us (142 us to 179 us) |
+| nish | standard | 5 | 88.8 | 83.0 to 89.8 | 9,988 (9,982 to 9,992) | 16.09 us (14.82 us to 18.43 us) | 1.47 ms (1.12 ms to 1.70 ms) | 145 us (135 us to 150 us) |
+| genhttp-ioxide | standard | 5 | 86.0 | 73.1 to 90.7 | 9,991 (9,984 to 9,993) | 20.95 us (19.59 us to 26.02 us) | 259 us (224 us to 333 us) | 121 us (104 us to 184 us) |
+| rama | standard | 5 | 85.3 | 84.6 to 87.6 | 9,990 (9,990 to 9,993) | 22.78 us (20.95 us to 23.26 us) | 233 us (221 us to 281 us) | 100 us (97 us to 114 us) |
+| libuvcpp | standard | 5 | 79.7 | 74.3 to 85.1 | 9,992 (9,987 to 9,994) | 24.99 us (22.64 us to 28.49 us) | 273 us (215 us to 277 us) | 112 us (104 us to 137 us) |
+
+**`async-db`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| nish | standard | 5 | 43,685 | 42,819 to 44,840 |
+| nish-again | standard | 5 | 42,811 | 41,817 to 43,511 |
+| genhttp-ioxide | standard | 5 | 34,477 | 34,099 to 35,918 |
+| proa | tuned | 5 | 22,949 | 20,244 to 25,149 |
+| rama | standard | 5 | 21,827 | 20,932 to 23,028 |
+| libuvcpp | standard | 5 | 17,143 | 16,778 to 18,171 |
+
+**`echo-ws`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 412,861 | 401,920 to 453,396 |
+| nish-again | standard | 5 | 388,175 | 344,999 to 424,264 |
+| nish | standard | 5 | 377,845 | 371,622 to 423,376 |
+| rama | standard | 5 | 364,264 | 331,145 to 411,000 |
+| libuvcpp | standard | 5 | 356,787 | 326,356 to 375,532 |
+| genhttp-ioxide | standard | 5 | 352,217 | 336,967 to 369,315 |
+
+**`echo-ws-pipeline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 6,647,600 | 6,224,096 to 7,116,611 |
+| genhttp-ioxide | standard | 5 | 4,428,864 | 4,229,795 to 4,933,926 |
+| rama | standard | 5 | 4,374,972 | 4,126,563 to 4,456,902 |
+| libuvcpp | standard | 5 | 4,367,142 | 4,104,236 to 4,526,825 |
+| nish-again | standard | 5 | 622,190 | 562,578 to 646,207 |
+| nish | standard | 5 | 618,089 | 565,127 to 675,108 |
+
+**`echo-ws-limited`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 284,399 | 214,142 to 329,566 |
+| libuvcpp | standard | 5 | 230,655 | 212,867 to 248,222 |
+| nish | standard | 5 | 226,162 | 182,323 to 258,046 |
+| nish-again | standard | 5 | 224,853 | 201,904 to 229,084 |
+| genhttp-ioxide | standard | 5 | 222,840 | 197,997 to 236,053 |
+| rama | standard | 5 | 212,644 | 180,814 to 219,782 |
+
+**`async`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 263,845 | 224,240 to 269,541 |
+| nish-again | standard | 5 | 246,645 | 177,225 to 259,384 |
+| nish | standard | 5 | 246,202 | 222,076 to 269,578 |
+| genhttp-ioxide | standard | 5 | 191,649 | 172,673 to 237,145 |
+| libuvcpp | standard | 5 | 184,914 | 131,791 to 200,086 |
+| rama | standard | 5 | 121,037 | 116,048 to 132,335 |
+
+**`connections-1m`** (held-connection score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | held | CPU a request | memory a connection | p50 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 98.7 | 96.8 to 99.9 | 16,000 (16,000 to 16,000) | 44.95 us (42.22 us to 46.80 us) | 4.9 KiB (4.9 KiB to 5.0 KiB) | 119 us (116 us to 126 us) | 324 us (301 us to 597 us) |
+| libuvcpp | standard | 5 | 79.7 | 78.0 to 81.2 | 16,000 (16,000 to 16,000) | 69.83 us (66.13 us to 73.24 us) | 7.8 KiB (7.8 KiB to 7.8 KiB) | 139 us (135 us to 146 us) | 382 us (350 us to 783 us) |
+| genhttp-ioxide | standard | 5 | 76.7 | 74.8 to 78.0 | 16,000 (16,000 to 16,000) | 48.92 us (44.16 us to 53.24 us) | 26.0 KiB (25.8 KiB to 26.1 KiB) | 125 us (118 us to 128 us) | 394 us (381 us to 508 us) |
+| rama | standard | 5 | 76.3 | 74.3 to 79.5 | 16,000 (16,000 to 16,000) | 49.96 us (46.06 us to 51.36 us) | 24.5 KiB (24.4 KiB to 24.5 KiB) | 116 us (111 us to 120 us) | 434 us (295 us to 644 us) |
+| nish-again | standard | 5 | 69.1 | 65.5 to 71.4 | 16,000 (16,000 to 16,000) | 51.73 us (43.79 us to 59.20 us) | 50.3 KiB (50.2 KiB to 50.4 KiB) | 114 us (103 us to 124 us) | 1.55 ms (1.06 ms to 1.73 ms) |
+| nish | standard | 5 | 67.9 | 64.6 to 71.1 | 16,000 (16,000 to 16,000) | 52.27 us (46.06 us to 58.24 us) | 50.3 KiB (50.3 KiB to 50.4 KiB) | 115 us (104 us to 125 us) | 1.73 ms (1.35 ms to 2.12 ms) |
+
+### Profiles of the tls group
+
+- `json-tls`, `8gbit`, `baseline-h2`, `static-h2`, `baseline-h2c`, `json-h2c`, `baseline-h3`, `static-h3`, `unary-grpc`, `unary-grpc-tls`: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 16 GiB, HttpArena `3433ebf3eb09`, Nish 0.74.0 with the entry of `b61341c3be96`, harness `22fdb4e9`, machine `37d7bd39`.
+- rama: not as the board runs it, because setup.sh changed `frameworks/rama/src/server.rs`.
+- libuvcpp: not as the board runs it, because setup.sh changed `frameworks/libuvcpp/Dockerfile`.
+- genhttp-ioxide: not as the board runs it, because setup.sh changed `frameworks/genhttp-ioxide/Program.cs`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `json-tls` | requests/s | 89,855 | 128,709 (proa, tuned) | 0.70 | 13.0% | 3 of 5 |
+| `8gbit` | latency score of 100 | 63.7 | 90.2 (proa, tuned) | 0.71 | 23.0% | 3 of 5, tied with rama, genhttp-ioxide |
+| `baseline-h2` | requests/s | 220,763 | 813,607 (proa, tuned) | 0.27 | 6.0% | 5 of 5 |
+| `static-h2` | requests/s | 80,430 | 114,554 (proa, tuned) | 0.70 | 18.6% | 2 of 5, tied with libuvcpp |
+| `baseline-h2c` | requests/s | 247,657 | 721,122 (rama) | 0.34 | 153.2% | 5 of 5 |
+| `json-h2c` | requests/s | 139,594 | 296,188 (rama) | 0.47 | 122.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `baseline-h3` | requests/s | 278,412 | 384,879 (proa, tuned) | 0.72 | 20.0% | 2 of 5, tied with libuvcpp |
+| `static-h3` | requests/s | 39,929 | 61,682 (proa, tuned) | 0.65 | 28.1% | 2 of 5, tied with libuvcpp, genhttp-ioxide |
+| `unary-grpc` | requests/s | 242,351 | 581,854 (proa, tuned) | 0.42 | 157.7% | 1 of 4, tied with rama, libuvcpp, proa |
+| `unary-grpc-tls` | requests/s | 178,727 | 520,451 (proa, tuned) | 0.34 | 8.9% | 4 of 4 |
+
+**`json-tls`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 128,709 | 119,713 to 163,079 |
+| rama | standard | 5 | 106,839 | 88,575 to 119,594 |
+| nish-again | standard | 5 | 94,394 | 77,981 to 101,578 |
+| nish | standard | 5 | 89,855 | 81,720 to 103,934 |
+| libuvcpp | standard | 5 | 75,789 | 63,351 to 80,359 |
+| genhttp-ioxide | standard | 5 | 70,604 | 46,392 to 83,675 |
+
+**`8gbit`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 90.2 | 87.9 to 91.8 | 4,985 (4,981 to 4,988) | 54.65 us (46.65 us to 56.10 us) | 1.71 ms (1.07 ms to 1.94 ms) | 364 us (360 us to 382 us) |
+| libuvcpp | standard | 5 | 85.1 | 80.4 to 87.4 | 4,988 (4,985 to 4,990) | 75.49 us (73.03 us to 87.51 us) | 595 us (457 us to 768 us) | 207 us (194 us to 223 us) |
+| rama | standard | 5 | 74.2 | 69.5 to 82.0 | 4,992 (4,988 to 4,993) | 77.71 us (64.28 us to 98.06 us) | 1.88 ms (835 us to 2.20 ms) | 389 us (367 us to 409 us) |
+| nish | standard | 5 | 63.7 | 60.6 to 73.5 | 4,966 (4,963 to 4,972) | 85.86 us (68.52 us to 93.95 us) | 6.67 ms (5.51 ms to 7.40 ms) | 466 us (434 us to 501 us) |
+| nish-again | standard | 5 | 62.1 | 55.9 to 63.8 | 4,966 (4,961 to 4,971) | 89.94 us (86.15 us to 103.30 us) | 7.55 ms (6.71 ms to 9.35 ms) | 492 us (449 us to 552 us) |
+| genhttp-ioxide | standard | 5 | 60.5 | 58.5 to 66.8 | 4,987 (4,984 to 4,991) | 102.65 us (90.21 us to 118.46 us) | 3.86 ms (3.00 ms to 6.50 ms) | 444 us (420 us to 497 us) |
+
+**`baseline-h2`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 813,607 | 695,415 to 889,686 |
+| rama | standard | 5 | 734,268 | 614,378 to 771,597 |
+| libuvcpp | standard | 5 | 676,126 | 606,365 to 785,956 |
+| genhttp-ioxide | standard | 5 | 635,803 | 569,685 to 689,430 |
+| nish-again | standard | 5 | 223,372 | 216,641 to 226,503 |
+| nish | standard | 5 | 220,763 | 210,806 to 225,295 |
+
+**`static-h2`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 114,554 | 103,764 to 132,818 |
+| libuvcpp | standard | 5 | 83,505 | 76,345 to 96,487 |
+| nish | standard | 5 | 80,430 | 66,753 to 87,974 |
+| nish-again | standard | 5 | 74,176 | 69,179 to 84,628 |
+| genhttp-ioxide | standard | 5 | 50,079 | 46,649 to 52,181 |
+| rama | standard | 5 | 36,040 | 30,409 to 38,675 |
+
+**`baseline-h2c`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| rama | standard | 5 | 721,122 | 617,224 to 757,964 |
+| libuvcpp | standard | 5 | 680,413 | 643,683 to 717,391 |
+| proa | tuned | 5 | 629,763 | 577,549 to 877,159 |
+| genhttp-ioxide | standard | 5 | 627,667 | 491,775 to 730,118 |
+| nish | standard | 5 | 247,657 | 98,073 to 299,907 |
+| nish-again | standard | 5 | 223,661 | 97,824 to 433,082 |
+
+**`json-h2c`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| rama | standard | 5 | 296,188 | 245,044 to 310,085 |
+| proa | tuned | 5 | 292,955 | 267,221 to 332,922 |
+| genhttp-ioxide | standard | 5 | 163,990 | 138,524 to 180,033 |
+| nish-again | standard | 5 | 148,732 | 62,894 to 184,498 |
+| libuvcpp | standard | 5 | 145,099 | 132,201 to 150,964 |
+| nish | standard | 5 | 139,594 | 81,415 to 164,338 |
+
+**`baseline-h3`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 384,879 | 372,317 to 457,135 |
+| nish | standard | 5 | 278,412 | 270,100 to 310,924 |
+| nish-again | standard | 5 | 259,012 | 230,009 to 315,201 |
+| libuvcpp | standard | 5 | 240,797 | 216,345 to 260,529 |
+| genhttp-ioxide | standard | 5 | 227,014 | 208,987 to 245,735 |
+| rama | standard | 5 | 188,965 | 158,179 to 196,882 |
+
+**`static-h3`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 61,682 | 48,816 to 62,863 |
+| nish | standard | 5 | 39,929 | 37,969 to 42,591 |
+| nish-again | standard | 5 | 37,170 | 33,242 to 42,073 |
+| genhttp-ioxide | standard | 5 | 32,272 | 31,146 to 40,431 |
+| libuvcpp | standard | 5 | 31,353 | 26,084 to 35,201 |
+| rama | standard | 5 | 22,561 | 21,234 to 25,336 |
+
+**`unary-grpc`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 581,854 | 517,021 to 590,137 |
+| rama | standard | 5 | 381,952 | 354,795 to 404,589 |
+| libuvcpp | standard | 5 | 314,743 | 312,143 to 361,952 |
+| nish | standard | 5 | 242,351 | 215,080 to 259,027 |
+| nish-again | standard | 5 | 220,540 | 85,310 to 308,568 |
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+
+**`unary-grpc-tls`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 520,451 | 513,208 to 559,487 |
+| rama | standard | 5 | 334,353 | 283,526 to 365,170 |
+| libuvcpp | standard | 5 | 295,201 | 257,295 to 317,377 |
+| nish | standard | 5 | 178,727 | 154,418 to 179,316 |
+| nish-again | standard | 5 | 168,135 | 163,944 to 176,866 |
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+<!-- httparena-placement:end -->
+
 <!-- http-lazy-slots:begin -->
 ## Http1Server lazy slots: start-up RSS and throughput (WP39 H1, #744)
 
@@ -7993,3 +8404,138 @@ earlier copy of the index.
 One 10.00 MB file costs `today.ts` 70.25 MB over the 0-file run, 7.0× the
 file. Wall time is listed for scale and no gate reads it: its bands reach
 256 ms.
+
+## TechEmpower: the lock order of `/updates`
+
+`/updates` writes its rows with one statement (`TFB_UPDATE_SQL` in
+`bench/techempower/db-server.ts`), and each statement ends with its own `Sync`,
+so it is a transaction of its own. The entries sort its ids. That keeps two
+updates from deadlocking only if Postgres also locks the rows in that order,
+which SQL does not promise. An `UPDATE` locks each row as its plan yields it,
+so the plan decides the order.
+
+### The plans
+
+`EXPLAIN (ANALYZE, BUFFERS)` of the statement, prepared as the entries prepare
+it, in Postgres 16.16 on TFB's `world` table with 10,000 rows, after
+`vacuum analyze`. The ids are distinct, random and ascending. Each count was run
+with `plan_cache_mode` forced to a custom and to a generic plan, the two kinds
+a prepared statement can get. Which kind the entries got was not recorded.
+
+| ids | custom plan | generic plan |
+| ---: | --- | --- |
+| 1 | nested loop, `v` outside | nested loop, `v` outside |
+| 20 | nested loop, `v` outside | nested loop, `v` outside |
+| 500 | hash join, `v` probes a one-batch hash of `world` | nested loop, `v` outside |
+
+`v` is the unnested arrays, so it yields the ids in array order, ascending. A
+nested loop with `v` outside keeps that order, and so does a hash join that
+probes with `v` in one batch: all six runs lock in ascending id order. The same
+six plans were chosen before the table was first analyzed. The three custom
+plans, for 1, 20 and 500 ids:
+
+```
+Update on world  (cost=0.29..8.34 rows=0 width=0) (actual time=0.129..0.130 rows=0 loops=1)
+  Buffers: shared hit=17
+  ->  Nested Loop  (cost=0.29..8.34 rows=1 width=50) (actual time=0.061..0.064 rows=1 loops=1)
+        Buffers: shared hit=6
+        ->  Subquery Scan on v  (cost=0.00..0.04 rows=1 width=56) (actual time=0.026..0.028 rows=1 loops=1)
+              ->  ProjectSet  (cost=0.00..0.03 rows=1 width=16) (actual time=0.006..0.007 rows=1 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Index Scan using world_pkey on world  (cost=0.29..8.30 rows=1 width=10) (actual time=0.032..0.032 rows=1 loops=1)
+              Index Cond: (id = v.id)
+              Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.700 ms
+Execution Time: 0.218 ms
+```
+
+```
+Update on world  (cost=0.29..134.42 rows=0 width=0) (actual time=0.325..0.326 rows=0 loops=1)
+  Buffers: shared hit=201
+  ->  Nested Loop  (cost=0.29..134.42 rows=20 width=50) (actual time=0.057..0.210 rows=20 loops=1)
+        Buffers: shared hit=63
+        ->  Subquery Scan on v  (cost=0.00..0.32 rows=20 width=56) (actual time=0.025..0.035 rows=20 loops=1)
+              ->  ProjectSet  (cost=0.00..0.12 rows=20 width=16) (actual time=0.006..0.010 rows=20 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Index Scan using world_pkey on world  (cost=0.29..6.70 rows=1 width=10) (actual time=0.008..0.008 rows=1 loops=20)
+              Index Cond: (id = v.id)
+              Buffers: shared hit=63
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.634 ms
+Execution Time: 0.409 ms
+```
+
+```
+Update on world  (cost=270.00..280.08 rows=0 width=0) (actual time=4.431..4.433 rows=0 loops=1)
+  Buffers: shared hit=3116 dirtied=2 written=2
+  ->  Hash Join  (cost=270.00..280.08 rows=500 width=50) (actual time=2.558..2.873 rows=500 loops=1)
+        Hash Cond: (v.id = world.id)
+        Buffers: shared hit=53
+        ->  Subquery Scan on v  (cost=0.00..7.52 rows=500 width=56) (actual time=0.024..0.202 rows=500 loops=1)
+              ->  ProjectSet  (cost=0.00..2.52 rows=500 width=16) (actual time=0.004..0.066 rows=500 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Hash  (cost=145.00..145.00 rows=10000 width=10) (actual time=2.445..2.446 rows=10000 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 558kB
+              Buffers: shared hit=45
+              ->  Seq Scan on world  (cost=0.00..145.00 rows=10000 width=10) (actual time=0.005..1.066 rows=10000 loops=1)
+                    Buffers: shared hit=45
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.774 ms
+Execution Time: 4.540 ms
+```
+
+### The stress
+
+`bash bench/techempower/lock-stress.sh` runs `/updates?queries=20` at 256
+connections for 60 s against each entry in turn, on a Postgres with
+`log_lock_waits` on and `deadlock_timeout` at its default of one second. It
+counts SQLSTATE 40P01 in the server's log, and in the async entry's own
+counters. Before it runs an entry it provokes one deadlock with two `psql`
+sessions and stops unless the log shows exactly one. One run on an Intel(R)
+Xeon(R) Processor @ 2.30GHz with four CPUs, nothing pinned but the entries' own
+workers, with `lock-stress.sh` as the commit that added this section has it.
+That commit changed no code of either entry, only a comment, so the code they
+ran is that of `b4820e77`:
+
+```
+/updates?queries=20, 256 connections, 60 s an entry, 4 workers; Postgres 16.16
+db-entry: 2xx=920518 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=4
+async-db: 2xx=1058776 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=0 lock_waits=0 connections=16
+```
+
+Neither entry deadlocked, and no lock wait reached a second. The counts of
+answers show how much ran, not which entry is faster: this is one run with no
+noise band.
+
+To check that the stress can fail, the statement was given a random order, for
+10 s an entry. Both entries deadlocked, and the script exited 1:
+
+```sql
+from (select * from (select unnest($1::int8[]) as id, unnest($2::int8[]) as r) as q order by random()) as v
+```
+
+```
+db-entry: 2xx=47687 non2xx=7 socket_errors=0 log_40P01=7 entry_40P01=- lock_waits=9 connections=4
+async-db: 2xx=14370 non2xx=12 socket_errors=0 log_40P01=12 entry_40P01=12 lock_waits=16 connections=16
+```
+
+The number of workers matters to that check. With one worker, `db-main.ts`
+opens a second Postgres connection only past 1,024 statements in flight, so 256
+clients reach one connection, whose transactions run in turn. The same random
+order for 10 s, with the script edited to run one worker, gave no deadlock:
+
+```
+db-entry: 2xx=50286 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=1
+```
+
+The script therefore runs one worker a CPU, up to 16, and fails when an entry
+opened fewer than two connections. `node tests/run.js tfb_lock_stress` checks
+that and its other causes of failure with stand-ins for the servers.
+
+So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
+20 ids. For 500 the evidence is the plan alone, and a hash join that built its
+hash from `v`, or needed more than one batch, would not keep the order.
