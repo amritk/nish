@@ -148,7 +148,8 @@ jobs:
           name: playground-dist
           path: playground/dist
           if-no-files-found: error
-          retention-days: 7
+          # As long as GitHub lets a run be re-run, so `deploy` can be, alone.
+          retention-days: 30
 
   deploy:
     name: deploy to Cloudflare Pages

@@ -104,7 +104,9 @@ Each release deploys the site: `release.yml`'s `playground` job calls
 `.github/workflows/playground.yml`, which builds `dist/` from the tag and
 uploads it to Cloudflare Pages with the `wrangler` that
 `deploy/package-lock.json` pins. To deploy by hand, run the `playground`
-workflow from `main` or a release's tag with `deploy` ticked. A pull request
+workflow from `main` or a release's tag with `deploy` ticked. The last deploy
+to run is the live site, whatever its version: re-running an old release's job,
+or deploying an old tag, puts that version back. A pull request
 that touches a file the build reads builds the site and deploys nothing.
 
 The owner sets this up once. Until then the deploy step fails and names the

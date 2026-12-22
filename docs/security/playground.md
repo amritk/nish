@@ -4,7 +4,8 @@ The record for WP98 S3, the page at `playground/index.html` that edits a
 program, builds it with the compiler in a worker, runs it in a second worker
 and writes its output to a terminal. It says what was checked, how, what was
 found, and which test pins each answer. The `file:line` anchors are at the S3
-branch's own files, on top of `main` `afdb9bd3`.
+branch's own files, on top of `main` `afdb9bd3`, except those into
+`playground/build.mjs`, which are at S4's.
 
 ## Scope
 
@@ -78,7 +79,7 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 | A link that inflates past 256 KiB is refused, and the inflate stops there | the running size test and `reader.cancel()` (`share.mjs:95`) | `${name}: a small share link that inflates past 256 KiB is refused` (`cap`) |
 | Bytes that are not UTF-8 are refused, not replaced | `TextDecoder` with `fatal: true` (`share.mjs:105`) | `${name}: a share link whose bytes are not UTF-8 is refused` (`fatal`) |
 | Stop ends a program that never returns within a second, and its worker closes | `finish` terminates the run worker (`main.mjs:364`) | `${name}: Chromium: Stop answers within a second for a program that never returns, and its worker closes` (`noterm`) |
-| The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers of `playground/_headers`, which `headersOf` (`build.mjs:340`) gives every answer | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`); `${name}: the serve mode sends the headers dist/_headers gives a path` |
+| The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers of `playground/_headers`, which `serve` (`build.mjs:351`) gives every answer | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`); `${name}: the serve mode sends the headers dist/_headers gives a path` |
 | The deployed site is isolated the same way on every path, a missing one included, and no file is kept past a deploy without asking | the `/*` rule of `playground/_headers`, which Cloudflare Pages reads from `dist/` | `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`; `${name}: dist/_headers gives every path one Cache-Control, which revalidates` |
 | `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:347`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
 

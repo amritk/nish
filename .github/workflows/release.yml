@@ -806,7 +806,7 @@ jobs:
   # GITHUB_TOKEN, whose events start no workflow, so `on: release` would never
   # run. It needs `release`, whose binaries seed the build. Beside `npm`, not
   # in front of it: a deploy that fails leaves the last site up, and is fixed
-  # by re-running this job alone.
+  # by re-running this job alone while its release is still the newest.
   playground:
     name: playground
     needs: [release]

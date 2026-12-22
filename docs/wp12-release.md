@@ -244,7 +244,8 @@ Releases ride a train; nothing is published from a developer machine.
    `playground` runs there too: it calls `playground.yml`, which builds
    `playground/dist` from the tag and deploys it to playground.nishlang.com on
    Cloudflare Pages. Nothing waits on it, and a red one leaves the last site up:
-   re-run it alone, or run the `playground` workflow by hand from `main` with
+   re-run it alone while its release is the newest (an older one would put the
+   older site back), or run the `playground` workflow by hand from `main` with
    `deploy` ticked. Unlike `npm` it does need a token, a repository secret; until
    the owner has done the one-time setup in
    [`playground/README.md`](../playground/README.md#deploying) the job fails and

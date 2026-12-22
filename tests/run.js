@@ -57115,6 +57115,46 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     `secrets named ${tokenUses(playgroundYml)} times; the last deploy step:\n${lastStep}`
   )
 
+  // What the token's job runs is wrangler and nothing of the checkout: it
+  // fetches playground/deploy/ alone, uses GitHub's own actions, and its two
+  // commands are the install and the deploy.
+  const deployCheckout = deploySteps.filter((s) => /uses: actions\/checkout@/.test(s))
+  const deployUses = [...siteDeploy.matchAll(/\buses: (\S+)/g)].map((m) => m[1])
+  check(
+    "playground.yml: `deploy` checks out playground/deploy/ alone and runs none of the checkout's code",
+    deployCheckout.length === 1 &&
+      /^ {10}sparse-checkout: \/playground\/deploy\/$/m.test(deployCheckout[0]) &&
+      /^ {10}sparse-checkout-cone-mode: false$/m.test(deployCheckout[0]) &&
+      /^ {10}persist-credentials: false$/m.test(deployCheckout[0]) &&
+      deployUses.length > 0 &&
+      deployUses.every((u) => /^actions\/(?:checkout|setup-node|download-artifact)@[0-9a-f]{40}$/.test(u)) &&
+      (siteDeploy.match(/\brun:/g) ?? []).length === 2,
+    `uses ${deployUses.join(", ")}; its checkout:\n${deployCheckout.join("\n")}`
+  )
+
+  // What is deployed comes from main or a release's tag, and from no cache
+  // another run saved (SC-30 in docs/security/supply-chain.md).
+  const siteSteps = stepsOf(uncommented(siteJob))
+  const refStep = siteSteps[0] ?? ""
+  const refScript = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(refStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
+  const refused = spawnSync("bash", ["-e", "-c", refScript], {
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, GITHUB_REF: "refs/heads/topic" },
+  })
+  const aptStep = siteSteps.find((s) => /uses: \.\/\.github\/actions\/apt-install$/m.test(s)) ?? ""
+  check(
+    "playground.yml: a deploy is refused unless it is from main or a v* tag, and its build restores no cache",
+    refStep.includes(
+      "if: ${{ inputs.deploy && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}"
+    ) &&
+      refused.status === 1 &&
+      /^::error::refs\/heads\/topic /m.test(refused.stdout) &&
+      /^ {4}needs: build$/m.test(siteDeploy) &&
+      /^ {10}cache: \$\{\{ inputs\.deploy && 'false' \|\| 'true' \}\}$/m.test(aptStep) &&
+      !/actions\/cache|^ {10}cache: (?!\$\{\{ inputs\.deploy)/m.test(uncommented(playgroundYml)),
+    `exit ${refused.status}: ${refused.stdout}${refused.stderr}; the steps:\n${refStep}\n${aptStep}`
+  )
+
   // The step names each missing secret and fails before wrangler starts. Run
   // here with a `wrangler` that records that it was reached.
   const deployScript = /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(lastStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
