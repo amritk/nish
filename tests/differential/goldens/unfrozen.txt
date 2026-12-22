@@ -786,6 +786,8 @@ cases/region_child_local_map added after R6: no rewriter to freeze it with
 cases/region_child_map added after R6: no rewriter to freeze it with
 cases/region_child_plain added after R6: no rewriter to freeze it with
 cases/region_copied_churn added after R6: no rewriter to freeze it with
+cases/region_file_io added after R6: no rewriter to freeze it with
+cases/region_per_target added after R6: no rewriter to freeze it with
 cases/res_context_class added after R6: no rewriter to freeze it with
 cases/res_context_code added after R6: no rewriter to freeze it with
 cases/res_context_enum added after R6: no rewriter to freeze it with

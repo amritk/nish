@@ -275,6 +275,75 @@ that is not 32 bytes fails every https fetch rather than being skipped
 TLS, and a body cut off without TLS's `close_notify`, are `HTTP_E_TLS`.
 Revocation is not checked.
 
+## Uploading a file
+
+A server that takes uploads from an HTML form takes them from your program too,
+as a `multipart/form-data` body. `multipartWriter` starts one, `field` and
+`file` add its parts, and `multipartFinish` answers the bytes to send:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { multipartFinish, multipartWriter } from "nish/net/multipart-random";
+
+export const main = (): i32 => {
+  const drawn = multipartWriter();
+  if (drawn.isErr()) {
+    console.error("no random boundary");
+    return 1;
+  }
+  const form = drawn.value;
+  form.field("title", "Prices");
+  const file: u8[] = [105, 100, 44, 112, 114, 105, 99, 101, 10]; // "id,price" and a newline
+  if (form.file("sheet", "prices.csv", "text/csv", file) !== 0) {
+    console.error("the content type holds a line break");
+    return 1;
+  }
+  const body = multipartFinish(form);
+  if (body.isErr()) {
+    console.error(`the form could not be written: ${body.error}`);
+    return 1;
+  }
+
+  const req = new HttpRequest("POST", "http://example.com/upload");
+  req.header("Content-Type", form.contentType());
+  req.body = body.value;
+  const res: HttpResponse | null = fetchSync(req, new HttpOptions());
+  if (res === null) {
+    console.error("the upload failed");
+    return 1;
+  }
+  console.log(`${res.status}`);
+  return 0;
+};
+```
+
+Ask for `contentType()` after `multipartFinish`, not before. The two must name
+the same **boundary**, the line that separates the parts, and `multipartFinish`
+draws a new one if a part happens to hold it.
+
+What you pass is safe to take from someone else:
+
+- A `"`, CR or LF in a field's name or a filename is written `%22`, `%0D` or
+  `%0A`, as browsers write it, so it cannot add a header line or a parameter.
+- A content type with a CR or LF is refused: `file` answers
+  `MULTIPART_ERR_CONTENT_TYPE` and adds no part. Pass `""` for
+  `application/octet-stream`.
+- A field's value and a file's bytes are sent as they are.
+
+The body is built whole in memory, beside the files you added, so it suits a
+file you can hold twice. `file` does not copy the array you pass: leave it
+alone until `multipartFinish` returns.
+
+`nish/net/multipart-random` is native only, because WebAssembly has no source
+of random bytes here. A program that builds for WebAssembly uses
+`MultipartWriter` from `nish/net/multipart` with a boundary of its own, and its
+`finish` answers `MULTIPART_ERR_COLLISION` when a part holds that boundary. Do
+not use a fixed boundary for a file someone else chose: they could always make
+that upload fail.
+
+[Reading a file upload](http-server.md#reading-a-file-upload) is the other end.
+
 ## Fetching a URL someone else chose
 
 A program that fetches a URL a user typed, a webhook a customer registered, or
