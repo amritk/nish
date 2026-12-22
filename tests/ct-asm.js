@@ -539,10 +539,6 @@ export class Taint {
     return this.stackAt.get(register)
   }
 
-  isStack(register) {
-    return this.stackOf(register) !== undefined
-  }
-
   /** What a register operand, or an immediate, holds. */
   valueOf(op) {
     const single = op.registers.length === 1 ? op.registers[0] : null
@@ -674,7 +670,8 @@ export class Taint {
   }
 
   /**
-   * This state joined with `other`, where control flow meets: everything
+   * Joins `other` into this state, where control flow meets, and answers
+   * whether that changed it: everything
    * secret on either side is secret, and a stack place the sides do not agree
    * on is one this cannot place. Under `regions` it is still in one of the
    * regions either side names: a side that holds no address there adds none,
@@ -682,13 +679,6 @@ export class Taint {
    * only one side wrote holds, on the other, whatever the frame held, which is
    * secret if anything unplaced was.
    */
-  join(other) {
-    const joined = this.clone()
-    joined.joinIn(other)
-    return joined
-  }
-
-  /** `join`, into this state itself; whether that changed it. */
   joinIn(other) {
     let changed = false
     const place = (a, b) => (a === b ? a : this.around([a, b]))
@@ -723,10 +713,17 @@ export class Taint {
         changed = true
       }
     }
+    const alone = (at, byte, unwritten) =>
+      joinByte(at, {
+        ...byte,
+        secret: byte.secret || unwritten.unwrittenSecret(at),
+        loaded: true,
+        from: null,
+      })
     for (const [at, x] of this.bytes.unlike(other.bytes)) {
       const y = other.bytes.get(at)
       if (y === undefined) {
-        joinByte(at, { ...x, secret: x.secret || other.unwrittenSecret(at), loaded: true, from: null })
+        alone(at, x, other)
       } else if (x !== y) {
         const same = x.from === y.from && x.width === y.width
         const joined = {
@@ -744,7 +741,7 @@ export class Taint {
     }
     for (const [at, y] of other.bytes.unlike(this.bytes)) {
       if (!this.bytes.has(at)) {
-        joinByte(at, { ...y, secret: y.secret || this.unwrittenSecret(at), loaded: true, from: null })
+        alone(at, y, this)
       }
     }
     for (const flag of ["unknownSecret", "contents"]) {
@@ -856,7 +853,7 @@ export class Taint {
       // targets' addresses are eight bytes, and a narrower read through a
       // counted index, `keystream[w]` in an array built on the stack, is an
       // element, not the frame's own pointer beside it.
-      let secret = this.regions === null ? this.unknownSecret : this.regions.secretAt(regionsOf(at))
+      let secret = this.unwrittenSecret(at)
       let stack = false
       for (const [, b] of this.bytesAround(at)) {
         secret = secret || b.secret
@@ -1364,14 +1361,14 @@ class Regions {
   }
 
   /** The region `name` is, the same each time it is asked for, and whether it is already live. */
-  open(name, elements) {
+  open(name, { elements = false, secret = true } = {}) {
     const { ids } = this.shared
     if (!ids.has(name)) {
       ids.set(name, ids.size + 1)
     }
     const id = ids.get(name)
     const live = this.known.has(id)
-    this.known.set(id, { secret: true, elements })
+    this.known.set(id, { secret, elements })
     return { at: id * REGION_SPAN, live }
   }
 
@@ -1405,8 +1402,7 @@ class Regions {
 const allocate = (t, secret) => {
   // What the call drops goes first: nothing holds the new object's address yet.
   t.leaveCallee()
-  const { at, live } = t.regions.open(`${t.path}@${t.site}`, false)
-  t.regions.known.get(regionOf(at)).secret = secret
+  const { at, live } = t.regions.open(`${t.path}@${t.site}`, { secret })
   t.setValue(t.target.result, { secret: false, loaded: false, stack: at })
   // Two objects of one site alive at once would share one region's bytes.
   return live ? "unmodelled" : null
@@ -1435,9 +1431,7 @@ const REGION_CALLS = new Map([
         }
         const copied = t.readStack(t.around([source]), 1)
         t.writeStack(t.around([at]), 1, { ...copied, stack: undefined }, false)
-        t.leaveCallee()
-        t.setValue(t.target.result, { secret: false, loaded: false, stack: at })
-        return null
+        return returnPublic(t, at)
       },
     },
   ],
@@ -1460,7 +1454,7 @@ const REGION_CALLS = new Map([
           return "unmodelled"
         }
         const plain = { secret: false, loaded: false, stack: undefined }
-        const { at: data } = t.regions.open(`elements@${at}`, false)
+        const { at: data } = t.regions.open(`elements@${at}`)
         t.writeStack(t.around([data]), 1, { ...plain, secret: true }, false)
         t.writeStack(at + ARRAY_DATA, 8, { ...plain, stack: data }, true)
         t.writeStack(at + ARRAY_CAPACITY, 8, plain, true)
@@ -1501,17 +1495,15 @@ const REGION_CALLS = new Map([
       args: 3,
       run: (t, [to]) => {
         const at = t.stackOf(to)
-        t.leaveCallee()
-        t.setValue(t.target.result, { secret: false, loaded: false, stack: at })
-        return null
+        return returnPublic(t, at)
       },
     },
   ],
 ])
 
-const returnPublic = (t) => {
+const returnPublic = (t, stack) => {
   t.leaveCallee()
-  t.set(t.target.result, false, false)
+  t.setValue(t.target.result, { secret: false, loaded: false, stack })
   return null
 }
 
@@ -3036,13 +3028,17 @@ const CALL_CORNERS = [
   ["leakElsewhere", "load outside put"],
 ]
 
+/** Whether a corner that must be refused as `kind`, or pass for `null`, was read any other way: `found` is what it read. */
+export const misread = (kind, found) =>
+  kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)
+
 const cornerMisses = () => {
   const missed = []
   for (const [name, secret, kind, body, options = {}] of [...STACK_CORNERS, ...AUDIT_CORNERS]) {
     const target = CT_TARGETS.find((t) => t.name === name)
     const [spec] = ctSpecs(`// ct-check: f secret=${secret}\nexport const f = (a: u32, b: u32): u32 => a\n`)
     const found = ctViolations(body, { ...spec, ...options }, target)
-    if (kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)) {
+    if (misread(kind, found)) {
       missed.push(`${name}, expected ${kind ?? "no violation"}: ${body.join("; ")}`)
     }
   }
@@ -3054,7 +3050,7 @@ const cornerMisses = () => {
       specs.find((sp) => sp.name === fn),
       CT_TARGETS[0]
     )
-    if (kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)) {
+    if (misread(kind, found)) {
       missed.push(
         `${fn}, expected ${kind ?? "no violation"}: ${found.map((v) => `${v.kind}: ${v.line}`).join("; ")}`
       )
@@ -3199,7 +3195,7 @@ const argumentValue = (t, structs, type, name) => {
   if (fields === undefined) {
     throw new Error(`ct-asm: no layout for the IR type ${type}`)
   }
-  const { at } = t.regions.open(name, false)
+  const { at } = t.regions.open(name)
   let offset = 0
   fields.forEach((field, i) => {
     const width = irWidth(field)
@@ -3207,7 +3203,7 @@ const argumentValue = (t, structs, type, name) => {
     const inner = `${name}.${i}`
     const value =
       field === "i8*"
-        ? { ...plain, stack: t.regions.open(inner, true).at }
+        ? { ...plain, stack: t.regions.open(inner, { elements: true }).at }
         : argumentValue(t, structs, field, inner)
     t.writeStack(at + offset, width, value, true)
     offset += width
@@ -3733,7 +3729,7 @@ const moduleCornerMisses = () => {
     const ir = `${CORNER_STRUCTS}define void @f(${parameters}) #0 {\n}\n`
     const spec = { name: "f", secret: options.secret, loops: options.loops }
     const found = moduleViolations(listing, ir, spec, target)
-    if (kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)) {
+    if (misread(kind, found)) {
       missed.push(
         `(${parameters}), expected ${kind ?? "no violation"}: ${lines.join("; ")}: found ${JSON.stringify(found)}`
       )

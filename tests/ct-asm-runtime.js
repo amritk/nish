@@ -76,6 +76,7 @@ import {
   ctSpecs,
   ctViolations,
   functionBody,
+  misread,
   moduleForReading,
   moduleViolations,
   settle,
@@ -161,23 +162,26 @@ export const ctTargetName = (target) =>
   target.level === undefined ? target.name : `${target.name} at ${target.level}`
 
 /**
- * `clang -O2 -S` of `file` for `target`: the listing's lines, or the failure.
- * `-ffreestanding` because a host has its own libc's headers and no other
- * target's, and the kernels already ask for no libc calls (`no_builtin`), so
- * it changes nothing they compile to.
+ * `clang -O2 -S` of `file` for `target`, with the flags `extra`: the listing's
+ * lines, or the failure.
  */
-const runtimeAsm = (root, file, target) => {
+const clangAsm = (file, target, extra, options = {}) => {
   const cc = spawnSync(
     "clang",
-    ["-O2", "-S", "-ffreestanding", `--target=${target.triple}`, ...(target.flags ?? []), file, "-o", "-"],
-    {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    }
+    ["-O2", "-S", ...extra, `--target=${target.triple}`, ...(target.flags ?? []), file, "-o", "-"],
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 300000, ...options }
   )
-  return cc.status === 0 ? { ok: true, lines: cc.stdout.split("\n") } : { ok: false, why: String(cc.stderr) }
+  return cc.status === 0
+    ? { ok: true, lines: cc.stdout.split("\n") }
+    : { ok: false, why: String(cc.stderr || cc.error) }
 }
+
+/**
+ * A runtime unit's listing. `-ffreestanding` because a host has its own libc's
+ * headers and no other target's, and the kernels already ask for no libc calls
+ * (`no_builtin`), so it changes nothing they compile to.
+ */
+const runtimeAsm = (root, file, target) => clangAsm(file, target, ["-ffreestanding"], { cwd: root })
 
 /**
  * How a listing's exported functions (its `.globl` symbols) differ from the
@@ -217,28 +221,14 @@ export const fixtureChecks = (root, march) => {
     .sort()) {
     const fixture = file.slice(0, -".ll".length)
     const specs = ctSpecs(fs.readFileSync(path.join(casesDir, `${fixture}.ts`), "utf8"))
-    const cc = spawnSync(
-      "clang",
-      [
-        "-O2",
-        "-S",
-        "-Wno-override-module",
-        `--target=${target.triple}`,
-        ...target.flags,
-        path.join(casesDir, file),
-        "-o",
-        "-",
-      ],
-      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-    )
-    if (cc.status !== 0) {
-      results.push({ fixture, fn: "(clang)", ok: false, detail: cc.stderr })
+    const asm = clangAsm(path.join(casesDir, file), target, ["-Wno-override-module"])
+    if (!asm.ok) {
+      results.push({ fixture, fn: "(clang)", ok: false, detail: asm.why })
       continue
     }
-    const lines = cc.stdout.split("\n")
     for (const spec of specs) {
       const body =
-        spec.problems.length === 0 ? functionBody(lines, spec.name, target, { labels: spec.loops }) : null
+        spec.problems.length === 0 ? functionBody(asm.lines, spec.name, target, { labels: spec.loops }) : null
       const found = body === null ? [] : ctViolations(body, spec, target)
       const kinds = [...new Set(found.map((v) => v.kind))]
       results.push({
@@ -512,24 +502,11 @@ const irAsm = (irs, ll, target) => {
   const lines = []
   for (const ir of irs) {
     fs.writeFileSync(ll, ir)
-    const cc = spawnSync(
-      "clang",
-      [
-        "-O2",
-        "-S",
-        "-Wno-override-module",
-        `--target=${target.triple}`,
-        ...(target.flags ?? []),
-        ll,
-        "-o",
-        "-",
-      ],
-      { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 300000 }
-    )
-    if (cc.status !== 0) {
-      return { ok: false, why: String(cc.stderr || cc.error) }
+    const asm = clangAsm(ll, target, ["-Wno-override-module"])
+    if (!asm.ok) {
+      return asm
     }
-    for (const line of cc.stdout.split("\n")) {
+    for (const line of asm.lines) {
       lines.push(line)
     }
   }
@@ -805,7 +782,7 @@ const cornerMisses = () => {
   for (const [name, secretArgs, kind, lines] of CORNERS) {
     const target = CT_TARGETS.find((t) => t.name === name)
     const { found } = runtimeViolations(lines, secretArgs, target)
-    if (kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)) {
+    if (misread(kind, found)) {
       missed.push(
         `${name}, expected ${kind ?? "no violation"}: ${lines.join("; ")}\n  found: ${listed(found, "; ") || "nothing"}`
       )
@@ -844,18 +821,21 @@ if (missedCorners.length > 0) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const root = path.join(import.meta.dirname, "..")
-  let failed = 0
-  if (process.argv[2] === "--fixtures") {
-    for (const march of process.argv.slice(3)) {
-      for (const r of fixtureChecks(root, march)) {
-        console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.fixture} ${r.fn} at ${march}`)
-        if (!r.ok) {
-          failed++
-          console.log(r.detail)
-        }
+  /** Prints each check and leaves: 1 when any failed. */
+  const report = (results, label) => {
+    for (const r of results) {
+      console.log(`${r.ok ? "PASS" : "FAIL"}  ${label(r)}`)
+      if (!r.ok) {
+        console.log(r.detail)
       }
     }
-    process.exit(failed > 0 ? 1 : 0)
+    process.exit(results.some((r) => !r.ok) ? 1 : 0)
+  }
+  if (process.argv[2] === "--fixtures") {
+    report(
+      process.argv.slice(3).flatMap((march) => fixtureChecks(root, march).map((r) => ({ ...r, march }))),
+      (r) => `${r.fixture} ${r.fn} at ${r.march}`
+    )
   }
   const nish = [process.env.NISH, "build/nish", "build/seed/bin/nish"].find((p) => p && fs.existsSync(p))
   // One child of `moduleReadings`: its checks as JSON.
@@ -879,21 +859,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       process.argv[2] === "--modules"
         ? moduleReadings(root, nish, named.length === 0 ? MODULE_FILES : named)
         : moduleReadings(root, nish, MODULE_FILES, named.map(ctAtLevel))
-    for (const r of await readings) {
-      console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.file} ${r.fn} on ${r.target}: ${r.what ?? r.kind}`)
-      if (!r.ok) {
-        failed++
-        console.log(r.detail)
-      }
-    }
-    process.exit(failed > 0 ? 1 : 0)
+    report(await readings, (r) => `${r.file} ${r.fn} on ${r.target}: ${r.what ?? r.kind}`)
   }
-  for (const r of [...runtimeChecks(root), ...runtimeChecks(root, "x86-64-v3")]) {
-    console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.file} ${r.fn} on ${r.target}: ${r.expect ?? r.kind}`)
-    if (!r.ok) {
-      failed++
-      console.log(r.detail)
-    }
-  }
-  process.exit(failed > 0 ? 1 : 0)
+  report(
+    [...runtimeChecks(root), ...runtimeChecks(root, "x86-64-v3")],
+    (r) => `${r.file} ${r.fn} on ${r.target}: ${r.expect ?? r.kind}`
+  )
 }

@@ -595,6 +595,10 @@ anything, a secret stored to a global, a parameter that is neither a pointer
 nor an integer, and on x86-64 `leave`, a `pop` into memory, `maskmovdqu` and
 every x87 instruction.
 
+An instruction the model has no rule for is read by the operands it prints. One
+that also uses a register it does not print, as `cpuid` and `lahf` do, is
+misread and not refused: nothing checks that a listing holds none.
+
 Two arguments are read as two objects. A caller that passes one array twice is
 outside the reading: a secret stored through the one parameter is not seen
 through the other, where that is a length or another field of the object. Its
