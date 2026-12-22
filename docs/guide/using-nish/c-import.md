@@ -96,7 +96,9 @@ Each part of the header becomes one kind of declaration:
 
 The C integer types become the Nish width of the same size and sign on the
 target: `int` is `i32`, `int64_t` and `long long` are `i64`, `size_t` is `u64`
-on a 64-bit target and `u32` on wasm32. `float` and `double` are `f32` and
+on a 64-bit target and `u32` on wasm32. `short` is `i16` and `signed char` is
+`i8`; a plain `char` is `i8` or `u8` by the
+[target](#targets-and-the-data-model). `float` and `double` are `f32` and
 `f64`. A `_Bool` parameter or result is `boolean`; a struct with a `_Bool`
 field and a pointer to `_Bool` are not bound.
 
@@ -246,15 +248,11 @@ bind today:
 - a union, a struct with a bitfield, a packed struct or one with an
   `aligned` attribute or under `#pragma pack`, whose layout a `declare class`
   cannot copy;
-- a struct with an array field whose element is not an `i32`, `i64`, `u8`,
-  `u16`, `u32`, `u64`, `f32` or `f64` (an array of pointers, structs, arrays,
-  `_Bool`, plain `char` where the target makes it signed, or an `aligned`
-  typedef; on AArch64 Linux an array of plain `char` is a `u8` array), a
-  flexible array
+- a struct with an array field whose element is not an `i32`, `i64`, `i8`,
+  `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` (an array of pointers, structs, arrays,
+  `_Bool`, or an `aligned` typedef), a flexible array
   member (`int data[]`) and a zero-length array;
 - `long double`, `__int128` and `_Complex`, in any spelling or word order;
-- `signed char` and `short`, which have no Nish width, and a plain `char`
-  where the target makes it signed;
 - a type clang does not resolve to one of the above, an unnamed struct,
   union or enum, a `typeof` type, and a type with an attribute;
 - an enum whose values need more than 4 bytes, and a packed enum, narrower
@@ -377,6 +375,20 @@ limits.ts:3:16: error: this module was written by nish c-import for ILP32, and t
 
 Regenerate the module with `--target` for that build, and keep one module per
 data model if you build for both.
+
+The target also decides whether a plain `char` is signed: it is on x86-64 and on
+Apple's arm64, where it becomes `i8`, and it is not on AArch64 Linux, where it
+becomes `u8`. A module that binds one says which it assumed (`// Plain char:
+signed`), and a build for a target that disagrees refuses it (NL3073):
+
+```console
+$ nish c-import letters.h --target aarch64-linux-gnu -o letters.ts
+$ nish main.ts
+letters.ts:4:16: error: this module was written by nish c-import for a target whose plain `char` is unsigned, and this build's is signed: ...
+```
+
+A `const char *` is a `string` on every target, and a header that uses `char`
+nowhere else writes no such line.
 
 ## Exit codes
 

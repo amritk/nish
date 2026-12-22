@@ -431,6 +431,8 @@ const boundedPasses = (unit: AnalysisUnit, facts: FactsTable, loop: Node): boole
 const isPureConversion = (program: CheckedProgram, call: Node): boolean =>
   isBuiltinConversion(program, call, "toI32") ||
   isBuiltinConversion(program, call, "toI64") ||
+  isBuiltinConversion(program, call, "toI8") ||
+  isBuiltinConversion(program, call, "toI16") ||
   isBuiltinConversion(program, call, "toU8") ||
   isBuiltinConversion(program, call, "toU16") ||
   isBuiltinConversion(program, call, "toU32") ||

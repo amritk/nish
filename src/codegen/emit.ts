@@ -275,7 +275,10 @@ import {
   K_ARRAY,
   T_F32,
   T_F64,
+  isNarrowSigned,
+  T_I16,
   T_I32,
+  T_I8,
   T_I64,
   T_STRING,
   T_U16,
@@ -356,8 +359,10 @@ const lentElemSize = (table: TypeTable, t: i32): i32 => {
     return 0
   }
   switch (table.kindOf(table.refOf(t))) {
+    case T_I8:
     case T_U8:
       return 1
+    case T_I16:
     case T_U16:
       return 2
     case T_I32:
@@ -1314,11 +1319,11 @@ export class Emitter {
       params.push(
         isForeignBuffer(this.table, type) || this.table.isFnRef(type)
           ? "i8*"
-          : foreignExtended(this.llvmAbi(type, ABI_HOST), false)
+          : foreignExtended(this.llvmAbi(type, ABI_HOST), type, false)
       )
       i = i + 1
     }
-    const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), true)
+    const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType, true)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
     if (
@@ -1401,7 +1406,7 @@ export class Emitter {
       }
     }
     const result = this.llvmAbi(sig.returnType, ABI_HOST)
-    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const extended = foreignExtended(result, sig.returnType, true)
     const call = `call ${extended} @__real_${sig.name}(${passed.join(", ")})`
     if (result === "void") {
       body.push(`  ${call}`)
@@ -1471,8 +1476,8 @@ export class Emitter {
    * A host module's export (WP50 S2, `docs/wp50-wasm-host.md` §4): the same
    * empty-attribute declaration, imported from the page's `host` namespace (or
    * from a page module's own, `module`, WP101 S1b) by its own name, so `wasm-ld` leaves it an import and needs no
-   * `--allow-undefined`. A value narrower than i32 is `zeroext`: wasm passes it
-   * as an i32, and the page reads and writes the whole word.
+   * `--allow-undefined`. A value narrower than i32 is extended
+   * (`foreignExtended`): wasm passes it as an i32, and the page reads and writes the whole word.
    */
   hostDeclarationFor(sig: FunctionSig, module: string): string {
     const params = this.hostParams(sig)
@@ -1481,7 +1486,7 @@ export class Emitter {
       `"wasm-import-name"="${sig.name}"`,
     ])
     const result = this.llvmAbi(sig.returnType, ABI_HOST)
-    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const extended = foreignExtended(result, sig.returnType, true)
     return `declare ${extended} @${sig.name}(${params.join(", ")}) ${group}`
   }
 
@@ -1506,7 +1511,7 @@ export class Emitter {
 
   hostAbi(type: i32): string {
     const abi = this.llvmAbi(type, ABI_HOST)
-    return isNarrowAbi(abi) ? `${abi} zeroext` : abi
+    return foreignExtended(abi, type, false)
   }
 
   declarationFor(sig: FunctionSig): string {
@@ -2367,7 +2372,10 @@ export class Emitter {
       // `declare` (`foreignExtended`).
       // The attribute is a literal, so the pass allocates only the operand.
       const operandAbi = this.llvmAbi(want, calleeAbi)
-      const widened = sig.foreign() && isNarrowAbi(operandAbi) ? " zeroext" : ""
+      let widened = ""
+      if (sig.foreign() && isNarrowAbi(operandAbi)) {
+        widened = isNarrowSigned(want) ? " signext" : " zeroext"
+      }
       operands.push(`${operandAbi}${widened} ${value}`)
       operandTypes.push(this.llvmAbi(want, calleeAbi))
       operandValues.push(value)
@@ -2521,7 +2529,7 @@ export class Emitter {
     // saved coming out, before the result is marshalled.
     const errno = sig.foreign() && !hostFunction(sig) && this.program.capturesErrno ? this.zeroErrno() : ""
     const returnAbi = this.llvmAbi(sig.returnType, calleeAbi)
-    const callResult = sig.foreign() ? foreignExtended(returnAbi, true) : returnAbi
+    const callResult = sig.foreign() ? foreignExtended(returnAbi, sig.returnType, true) : returnAbi
     const call = `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)
     if (sig.returnType === T_VOID) {
@@ -2832,24 +2840,26 @@ export const emitProgram = (
 
 /**
  * An integer narrower than i32: a wasm host value, which crosses to the page
- * zero-extended, and a C argument or result, which the caller widens.
+ * extended, and a C argument or result, which the caller widens.
  */
 export const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
 
 /**
  * A C parameter's or result's ABI type with the extension clang gives the same
  * C type (#1755): `u8`, `u16` and `boolean` are `unsigned char`,
- * `unsigned short` and `_Bool`, so `zeroext`. x86-64 SysV, Apple arm64 and
+ * `unsigned short` and `_Bool`, so `zeroext`; `i8` and `i16` are `signed char`
+ * and `short`, so `signext` (#2793). x86-64 SysV, Apple arm64 and
  * wasm32 leave the widening of a narrow argument to the caller, and a
  * clang-built callee reads the whole register, so without it C sees whatever
  * high bits produced the value. The same holds for a result coming back.
- * `prefix` places the attribute before the type, as a result takes it. Nish
- * has no signed narrow integer, so `signext` does not arise; an `i8` or `i16`
- * would take `signext` under the same rule.
+ * `prefix` places the attribute before the type, as a result takes it.
  */
-export const foreignExtended = (abi: string, prefix: boolean): string => {
+export const foreignExtended = (abi: string, type: i32, prefix: boolean): string => {
   if (!isNarrowAbi(abi)) {
     return abi
+  }
+  if (isNarrowSigned(type)) {
+    return prefix ? `signext ${abi}` : `${abi} signext`
   }
   return prefix ? `zeroext ${abi}` : `${abi} zeroext`
 }

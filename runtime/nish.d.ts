@@ -63,6 +63,14 @@ type i32 = number;
  */
 type i64 = number;
 /**
+ * An 8-bit signed integer, C's `signed char`. It never mixes with another width
+ * without a conversion, and signed overflow panics, as an `i32`'s does; `toI8`
+ * converts to it.
+ */
+type i8 = number;
+/** A 16-bit signed integer, C's `short`. Its overflow panics; `toI16` converts to it. */
+type i16 = number;
+/**
  * An 8-bit unsigned integer, the element of a byte buffer (`u8[]`). Unsigned
  * arithmetic wraps, in both number modes; `toU8` converts to it.
  */
@@ -707,7 +715,7 @@ declare function parseFloat(s: string): f64;
  * of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
  * `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
  * Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
- * number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+ * number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``.
  * Capability: none.
  *
  * @param x the value to convert.
@@ -723,6 +731,23 @@ declare function toI32(x: number | boolean): i32;
  * @returns `x` in 64 signed bits.
  */
 declare function toI64(x: number | boolean): i64;
+/**
+ * `x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so
+ * `toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127`
+ * (NaN is 0). Capability: none.
+ *
+ * @param x the value to convert.
+ * @returns `x` in 8 signed bits.
+ */
+declare function toI8(x: number | boolean): i8;
+/**
+ * `x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into
+ * `-32768 .. 32767`. Capability: none.
+ *
+ * @param x the value to convert.
+ * @returns `x` in 16 signed bits.
+ */
+declare function toI16(x: number | boolean): i16;
 /**
  * `x` as a `u8`: a wider integer is truncated, and a float saturates into
  * `0 .. 255`, so a negative value is 0. An integer source of the same width
@@ -833,7 +858,7 @@ declare function bitsToF32(bits: i32): f32;
  * operand is one type, `u32` or `u64`. Both are `number` here, so one generic
  * declaration stands for the two. Any other type is refused, as `` `ctEq` takes
  * u32 or u64 operands (convert with toU32 or toU64), got i64 `` (NL2399):
- * `i32`, `i64`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
+ * `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
  * included, and a boolean mask in particular.
  *
  * Operands of two types are `` `ctSelect` needs every operand of one type, got
@@ -1018,7 +1043,7 @@ declare function misuse(message: string): never;
  * `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
  * which is the whole of the trade. The array holds numbers (`i32`, `i64`, `u8`,
  * `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
- * `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or
+ * `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or
  * f64), got string[] `` (NL2455). The index is an `i32`, so an `f64` one is ``
  * `uncheckedGet` expects an argument of type i32, got f64 ``. A `readonly`
  * array may be read.
@@ -4417,7 +4442,7 @@ declare module "nish:unsafe" {
    * an index proven before it stays proven after; it records no passed check
    * of its own.
    *
-   * @param xs An array of numbers: `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+   * @param xs An array of numbers: `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
    *   `f32` or `f64` elements (NL2455 otherwise). A `readonly` array may be
    *   read.
    * @param i The index, an `i32`. Undefined behaviour outside
@@ -6249,6 +6274,10 @@ declare module "nish" {
   export type i32 = number;
   /** A 64-bit signed integer, a `bigint` on the page. */
   export type i64 = bigint;
+  /** An 8-bit signed integer, a `number` on the page. */
+  export type i8 = number;
+  /** A 16-bit signed integer, a `number` on the page. */
+  export type i16 = number;
   /** An 8-bit unsigned integer, a `number` on the page. */
   export type u8 = number;
   /** A 16-bit unsigned integer, a `number` on the page. */

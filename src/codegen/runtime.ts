@@ -1765,7 +1765,7 @@ export class RuntimeTable {
     for (const f of binary) {
       this.addIntrinsic(`llvm.${f}.f64`, "double", "double, double")
     }
-    const signed: string[] = ["i32", "i64"]
+    const signed: string[] = ["i8", "i16", "i32", "i64"]
     for (const t of signed) {
       this.addIntrinsic(`llvm.abs.${t}`, t, `${t}, i1`)
       this.addIntrinsic(`llvm.smin.${t}`, t, `${t}, ${t}`)

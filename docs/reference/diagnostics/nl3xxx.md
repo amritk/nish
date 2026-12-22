@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 67 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 68 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -848,4 +848,12 @@ export const main = (): number => 0;
 
 ```log
 --link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+```
+
+## NL3073
+
+The message of an error contains:
+
+```log
+… above 127 is another number there, so regenerate the module with `nish c-import --target` for this build
 ```

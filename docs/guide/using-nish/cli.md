@@ -680,7 +680,7 @@ here. A division gets none either in a generic function; where an operand's
 type differs from the conversion's; for an `i64` or `u64`, which no
 conversion leaves alone; for a `/=` on a field, an element or a ranged
 target, or with a comment before it; or in a file that binds a name
-`toI32`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
+`toI32`, `toI8`, `toI16`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
 parameter, loop variable, field, method or import), which the edit would
 call instead of the conversion. The full list is NL8006's row in
 [the language reference](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags).

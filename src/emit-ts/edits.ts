@@ -111,6 +111,16 @@ const WIDTH_TYPES: string =
   " i32 i64 u8 u16 u32 u64 f32 f64 integer Int32Array Float32Array Float64Array BigInt64Array "
 
 /**
+ * The width types `nish/runtime` does not declare, so the output declares each
+ * one the module spells (`narrowAliases`).
+ */
+const NARROW_TYPES: string = " i8 i16 "
+
+/** The declarations of the `NARROW_TYPES` in `names`, or "" for none. */
+export const narrowAliases = (names: StringSet): string =>
+  (names.has("i8") ? "type i8 = number\n" : "") + (names.has("i16") ? "type i16 = number\n" : "")
+
+/**
  * What the output declares where the module spells the ambient `HostHandle`:
  * `nish/runtime` has none. It is runtime/nish.d.ts's shape, keyed by a string
  * and not a `unique symbol`, since two declarations of a `unique symbol` are
@@ -215,6 +225,8 @@ export class Walk {
   failureTypes: StringSet
   /** Every width type the module spells, in first-use order. */
   widths: StringSet
+  /** The `NARROW_TYPES` the module spells, which the output declares for itself (`narrowAliases`). */
+  narrows: StringSet
   /** Every identifier the module spells but an ambient call's callee: the names a helper must not be imported as. */
   names: StringSet
   /**
@@ -366,6 +378,7 @@ export class Walk {
       addFailureType(this.failureTypes, imp)
     }
     this.widths = new StringSet()
+    this.narrows = new StringSet()
     this.hostHandle = false
     this.names = new StringSet()
     this.typeNames = new StringSet()
@@ -679,6 +692,10 @@ const ambientCallee = (walk: Walk, node: Node): string => {
 const observe = (walk: Walk, node: Node): string => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
+    return ""
+  }
+  if (node.kind === NodeKind.TypeRef && listedWord(NARROW_TYPES, node.text)) {
+    walk.narrows.add(node.text)
     return ""
   }
   if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && walk.failureTypes.has(node.text)) {
@@ -1086,6 +1103,9 @@ const bodyIndex = (node: Node): i32 => {
 const observeWidths = (walk: Walk, node: Node): void => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
+  }
+  if (node.kind === NodeKind.TypeRef && listedWord(NARROW_TYPES, node.text)) {
+    walk.narrows.add(node.text)
   }
   if (node.kind === NodeKind.TypeRef && node.text === "HostHandle") {
     walk.hostHandle = true

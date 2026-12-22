@@ -534,6 +534,12 @@ The size of the terminal on stdout, else stderr, as a fresh array: read it again
 
 </scalar-card>
 
+<scalar-card title="to​I16" icon="phosphor/regular/function" href="#toi16">
+
+`x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into `-32768 .. 32767`.
+
+</scalar-card>
+
 <scalar-card title="to​I32" icon="phosphor/regular/function" href="#toi32">
 
 `x` as an `i32`.
@@ -543,6 +549,12 @@ The size of the terminal on stdout, else stderr, as a fresh array: read it again
 <scalar-card title="to​I64" icon="phosphor/regular/function" href="#toi64">
 
 `x` as an `i64`: a signed source is sign-extended, an unsigned one zero-extended, and a float saturates (NaN is 0, out of range clamps).
+
+</scalar-card>
+
+<scalar-card title="to​I8" icon="phosphor/regular/function" href="#toi8">
+
+`x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so `toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127` (NaN is 0).
 
 </scalar-card>
 
@@ -1246,7 +1258,7 @@ never turned into a branch: `a` for an all-ones mask, `b` for zero. Every
 operand is one type, `u32` or `u64`. Both are `number` here, so one generic
 declaration stands for the two. Any other type is refused, as `` `ctEq` takes
 u32 or u64 operands (convert with toU32 or toU64), got i64 `` (NL2399):
-`i32`, `i64`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
+`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
 included, and a boolean mask in particular.
 
 Operands of two types are `` `ctSelect` needs every operand of one type, got
@@ -4111,6 +4123,27 @@ the value to convert.
 
 </scalar-field>
 
+### toI16
+
+`x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into
+`-32768 .. 32767`. Capability: none.
+
+```ts
+const toI16: (x: number | boolean) => i16
+```
+
+<scalar-field name="x" type="number | boolean" required>
+
+the value to convert.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i16">
+
+`x` in 16 signed bits.
+
+</scalar-field>
+
 ### toI32
 
 `x` as an `i32`. An integer of 32 bits or more wraps to its low 32 bits, a
@@ -4125,7 +4158,7 @@ The result of a `u8`, a `u16` or a ranged integer lies in the declared range
 of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
 `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
 Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
-number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``.
 Capability: none.
 
 ```ts
@@ -4163,6 +4196,28 @@ the value to convert.
 <scalar-field name="returns" type="i64">
 
 `x` in 64 signed bits.
+
+</scalar-field>
+
+### toI8
+
+`x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so
+`toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127`
+(NaN is 0). Capability: none.
+
+```ts
+const toI8: (x: number | boolean) => i8
+```
+
+<scalar-field name="x" type="number | boolean" required>
+
+the value to convert.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i8">
+
+`x` in 8 signed bits.
 
 </scalar-field>
 
@@ -4631,7 +4686,7 @@ the bytes sent, or a negative errno: -11 when the send buffer is full; -22 also 
 `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
 which is the whole of the trade. The array holds numbers (`i32`, `i64`, `u8`,
 `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
-`uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or
+`uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or
 f64), got string[] `` (NL2455). The index is an `i32`, so an `f64` one is ``
 `uncheckedGet` expects an argument of type i32, got f64 ``. A `readonly`
 array may be read.
@@ -6004,6 +6059,14 @@ available in both number modes.
 type f64 = number
 ```
 
+### i16
+
+A 16-bit signed integer, C's `short`. Its overflow panics; `toI16` converts to it.
+
+```ts
+type i16 = number
+```
+
 ### i32
 
 A 32-bit signed integer: `number` in i32 mode, and the type of an array index.
@@ -6022,6 +6085,16 @@ overflow panics, and it crosses to JavaScript as a `bigint`.
 
 ```ts
 type i64 = number
+```
+
+### i8
+
+An 8-bit signed integer, C's `signed char`. It never mixes with another width
+without a conversion, and signed overflow panics, as an `i32`'s does; `toI8`
+converts to it.
+
+```ts
+type i8 = number
 ```
 
 ### integer

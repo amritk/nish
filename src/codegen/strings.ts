@@ -42,7 +42,9 @@ import {
   T_BOOL,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
+  T_I8,
   T_I64,
   T_STRING,
   T_U64,
@@ -139,7 +141,7 @@ export const stringifyCallee = (type: i32): string => {
   if (isUnsigned(type)) {
     return "nish_str_from_u64"
   }
-  if (type === T_I32) {
+  if (type === T_I8 || type === T_I16 || type === T_I32) {
     return "nish_str_from_i32"
   }
   if (type === T_I64) {
@@ -169,6 +171,11 @@ const emitToString = (emitter: Emitter, expr: Node): string => {
   if (isUnsigned(type) && ty !== "i64") {
     value = emitter.fn.emitValue(`zext ${ty} ${value} to i64`)
     ty = "i64"
+  }
+  // `i8` and `i16` keep their sign on the way to the i32 formatter.
+  if (type === T_I8 || type === T_I16) {
+    value = emitter.fn.emitValue(`sext ${ty} ${value} to i32`)
+    ty = "i32"
   }
   // An `f32` widens to double and reuses the f64 formatter: `fpext` is exact,
   // so the digits are JavaScript's for the float's *value*, and the runtime

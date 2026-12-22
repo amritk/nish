@@ -32,6 +32,7 @@ import {
   applyModuleEdits,
   emitModule,
   HOST_HANDLE_ALIAS,
+  narrowAliases,
   REGION_REFUSAL,
   SIGNAL_REFUSAL,
   usesTemporalGlobal,
@@ -539,7 +540,7 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
       r = r + 1
     }
     // A file with no import or export is a script to tsc, whose alias would be
-    // global and meet the page's own `HostHandle`: `export {}` keeps it the file's.
+    // global and meet the page's own `HostHandle` or `i8`: `export {}` keeps it the file's.
     const scriptFile =
       walk.helpers.size() === 0 &&
       walk.widths.size() === 0 &&
@@ -554,7 +555,8 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
       stdImport(out, outputs, modules, walk.failureNames, true, compilation.opts.json) +
       temporalImport(out, outputs, unit, walk.program, compilation.opts.json) +
       (walk.hostHandle ? HOST_HANDLE_ALIAS : "") +
-      (walk.hostHandle && scriptFile ? "export {}\n" : "") +
+      narrowAliases(walk.narrows) +
+      ((walk.hostHandle || walk.narrows.size() > 0) && scriptFile ? "export {}\n" : "") +
       (walk.usesStorage ? walk.storageImport : "")
     if (header.length > 0) {
       const at = importOffset(unit.source.text)

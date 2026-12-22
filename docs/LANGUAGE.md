@@ -228,6 +228,8 @@ type `--emit-header` writes; a dash means the type cannot cross to C.
 | `f64`, `number` in f64 mode | `double` | 8 / 8 | `double` |
 | `f32` | `float` | 4 / 4 | `float` |
 | `i64` | `i64` | 8 / 8 | `int64_t` |
+| `i8` | `i8` | 1 / 1 | `int8_t` |
+| `i16` | `i16` | 2 / 2 | `int16_t` |
 | `u8` | `i8` | 1 / 1 | `uint8_t` |
 | `u16` | `i16` | 2 / 2 | `uint16_t` |
 | `u32` | `i32` | 4 / 4 | `uint32_t` |
@@ -324,7 +326,7 @@ interned, and two types are the same type exactly when they are the same
   `` Unsupported type `...` `` / `` Unsupported type reference `...` ``
   (`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
   `keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
-  number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
+  number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
   (NL2038), and it is refused in a generic declaration nothing instantiates too, because the
   rule is a pass over the whole module rather than a step in resolving an
   annotation (`reject_type_keyof`, `reject_type_keyof_template`). `keyof` is
@@ -344,7 +346,7 @@ interned, and two types are the same type exactly when they are the same
   mode is `Cannot initialize f64 variable ... with i32` *(CLI only)*;
   `x + n` with `x: i64`, `n: number` is rejected
   (`tests/cases/reject_i64_mixed`); convert explicitly with `toI32`,
-  `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
+  `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
   (`tests/cases/conversions`, `u_conv_roundtrip`, `f32_conversions`). Width and
   signedness are part of the
   type, so `f32 + f64` is
@@ -550,7 +552,7 @@ call gives, `` Non-integer literal `1.5` where i32 is expected ``
 is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a
 user function or to
-`toI32/toI64/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
+`toI32/toI64/toI8/toI16/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
 `this.rng.f64()`). An operand of any other shape gives the literal its type
 only when that type is `f64` or `f32`: in i32 mode `6.283185307179586 *
 this.rng.f64()` and `500 + 9000 * u` with `u: f64` are float arithmetic
@@ -600,6 +602,32 @@ makes it fit, so written bare it is
 `` Literal `9223372036854775808` does not fit in i64 ``. `--emit-ts` writes
 each of these as a `bigint` literal of the same digits, so every backend prints
 the same integer (`tests/differential/emit-ts.js`).
+
+### Small signed integers
+
+`i8` and `i16` are signed integers of 8 and 16 bits: C's `signed char` and
+`short`. They keep every rule of `i32` at their own width, and the table below
+reads for them as it does for `i32`:
+
+- **Arithmetic is checked at the type's own width.** `+`, `-`, `*`, unary `-`
+  and `++` are `llvm.s{add,sub,mul}.with.overflow.i8` or `.i16` and a branch to
+  the panic, so `(127: i8) + 1` is "attempt to add with overflow" where
+  `(255: u8) + 1` is `0`. The compiler never proves an `i8` or `i16` operation
+  to fit: each one needs `--allow-panics`. Where a value wide enough for the
+  answer will do, compute in `i32` and convert the result
+  (`tests/cases/i8_i16_arith`).
+- **A literal has to fit.** `const a: i8 = 128` is
+  `` Literal `128` does not fit in i8 `` (`tests/cases/reject_i8_literal`).
+- **Mixing is an error**, with `i32` and with the unsigned type of the same
+  width alike (`tests/cases/reject_i16_mixed`).
+- **They are stored at their own size** in a field, an array element, an inline
+  array and a `Result` (`tests/cases/i8_i16_places`), and cross to C
+  [sign-extended](#calling-c).
+
+A foreign buffer of either (`i8[]` as a `declare function` parameter) is refused
+as before, and `wrappingAdd`, `wrappingSub` and `wrappingMul` take `i32` and
+`i64` only. `--emit-ts` writes both types as `number` and keeps the check and
+the wrap of each conversion.
 
 ### Unsigned integers
 
@@ -2188,8 +2216,8 @@ having no top-level code and therefore no initialisation order.
   and other constants**: the operators of [Operators](#operators) over numeric,
   boolean, and string literals, other module constants (declared anywhere in
   the module, or imported), parentheses, and the
-  [numeric conversions](#numeric-conversions) `toI32`, `toI64`, `toU8`,
-  `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
+  [numeric conversions](#numeric-conversions) `toI32`, `toI64`, `toI8`,
+  `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
   call, a `new` (other than [module storage](#module-storage)'s), a local, a
   parameter — is
   `` A module constant's initialiser must be a literal, another constant, or arithmetic over them ``
@@ -7745,7 +7773,14 @@ declare zeroext i1 @is_odd(i32)
   %3 = call i32 @widen_u8(i8 zeroext %2)
 ```
 
-Nish has no signed integer narrower than `i32`, so no argument takes `signext`.
+An `i8` or `i16` crosses as C's `signed char` or `short` the same way, with
+`signext` where those have `zeroext`; `toI8(-3)` reaches C as -3
+(`tests/cases/ffi_small_signed`):
+
+```llvm
+declare i32 @widen_i8(i8 signext)
+declare signext i16 @halve_i16(i16 signext)
+```
 
 #### A `string` parameter: borrowed for the length of the call
 
@@ -11079,13 +11114,14 @@ the rules are here.
 
 | Function | Takes | Gives |
 | --- | --- | --- |
-| `toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
+| `toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
 | `f64ToBits`, `bitsToF64` | `f64`, `i64` | `i64`, `f64` |
 | `f32ToBits`, `bitsToF32` | `f32`, `i32` | `i32`, `f32` |
 | `Number` | `string \| i32 \| i64 \| f64 \| boolean` | `f64` |
 | `parseInt`, `parseFloat` | `string` | `i32`, `f64` |
 
-**To an integer (`toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`).** An
+**To an integer (`toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`,
+`toU64`).** An
 integer source wider than the target wraps: it keeps its low bits. One of the
 same width keeps every bit, whatever its signedness. A narrower one is
 extended by its **own** signedness, sign-extended when it is signed and
@@ -11099,7 +11135,7 @@ range, so a negative float is 0 in an unsigned type.
   one: `zext`; a float source: saturating `llvm.fptosi.sat` for a signed
   target and `llvm.fptoui.sat` for an unsigned one.
 - *Tests:* `conversions`, `u_conv_roundtrip`, `u_conv_widths`, `u_conv_f64`,
-  `u_conv_same_width`; `reject_toi32_string`, `reject_u_conversion_arg`.
+  `u_conv_same_width`, `i8_i16_arith`; `reject_toi32_string`, `reject_u_conversion_arg`.
 
 **To a float (`toF32`, `toF64`).** An `f64` rounds to the nearest `f32`, an
 `f32` widens exactly, and an integer converts by its own signedness.
@@ -11207,7 +11243,7 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   name, with no import, is the user's function, as with every builtin.
 - **`uncheckedGet` and `uncheckedSet` take an array of numbers**: `i32`,
   `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
-  is `` `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got string[] ``
+  is `` `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got string[] ``
   (NL2455). A number is copied in and out and held by nothing, so the store
   needs none of the escape and inline-array reasoning `xs[i] = v` carries. The
   index is an `i32`, and an `f64` one is
@@ -17747,7 +17783,7 @@ by the caller.
   | NL8003 | a record copied in (3.3) | a local record `p` copied into a record array `ps` (`ps.push(p)`, an element of an array literal, `ps[i] = p`), when a field of one copy is written after the copy and the other copy is read after that write; the exact predicate is below the table | stores the same object, so a write through one is seen through the other |
   | NL8004 | a store over a live element (3.3) | a whole-slot store `ps[i] = v` into a record array while an element reference into the same array (`const r = ps[j]`, or `r` of `for (const r of ps)`) is still read afterwards; `i` and `j` are not compared, and a field store `ps[i].x = v` is not a whole-slot store | puts a new object in the slot and leaves `r` holding the old one |
   | NL8005 | zero-fill (3.3) | `new Array<T>(n)` of a number or a boolean, unless `n`'s value is zero, however it is spelled: `0x0`, `-0`, `0.0` or a `const` that folds to 0 (`tests/cases/port_array_zero_fill`; `[]`, a zero length and the typed arrays are silent, `port_array_quiet`, `port_array_quiet_f64`) | fills it with holes, which read back as `undefined` |
-  | NL8006 | integer `/` (3.1) | `/` or `/=` on an integer type, not already the argument of its own type's conversion (`toI32(a / b)` does not warn) | divides exactly and keeps the fraction. **`review`:** the division wrapped in its type's own conversion, `toI32(a / b)`, `toU8`, `toU16` or `toU32` (`q /= d` becomes `q = toI32(q / d)`), which emits no instruction here and truncates the quotient under Node; none in a generic body, whose one rewrite would serve every instantiation, for `/=` on anything but a name (`p.x /= 2`), which the rewrite would evaluate twice, for a `/=` on a ranged target, whose type is the range and not the conversion's, for a `/=` whose divisor holds a `/` (`q /= a / b`), whose own edit would land inside this one, or with a comment before its `/=`, which the rewrite would drop, where the quotient's type or an operand's is not exactly the conversion's (a `u8` divided into an `i32`), whose conversion would change a value, in a module that binds the conversion's name as anything but the builtin (a `const`, function, parameter, loop variable, member or import named `toI32`, renamed imports included), where the edit would call that binding, or for `i64` and `u64`, which no conversion leaves alone here and truncates there. A ranged operand's `/` takes the edit: its quotient is the base type, and a quotient's conversion to its own type keeps the quotient's proven range, so `toI32(a / 4) + 1` skips the overflow check `a / 4 + 1` skips. The edits compose: `a / b / c` warns twice, both edits insert `toI32(` at one offset, and applied together from the end they nest, `toI32(toI32(a / b) / c)` (`tests/fix/port-div-*`, `port-nofix-div-*`) |
+  | NL8006 | integer `/` (3.1) | `/` or `/=` on an integer type, not already the argument of its own type's conversion (`toI32(a / b)` does not warn) | divides exactly and keeps the fraction. **`review`:** the division wrapped in its type's own conversion, `toI32(a / b)`, `toI8`, `toI16`, `toU8`, `toU16` or `toU32` (`q /= d` becomes `q = toI32(q / d)`), which emits no instruction here and truncates the quotient under Node; none in a generic body, whose one rewrite would serve every instantiation, for `/=` on anything but a name (`p.x /= 2`), which the rewrite would evaluate twice, for a `/=` on a ranged target, whose type is the range and not the conversion's, for a `/=` whose divisor holds a `/` (`q /= a / b`), whose own edit would land inside this one, or with a comment before its `/=`, which the rewrite would drop, where the quotient's type or an operand's is not exactly the conversion's (a `u8` divided into an `i32`), whose conversion would change a value, in a module that binds the conversion's name as anything but the builtin (a `const`, function, parameter, loop variable, member or import named `toI32`, renamed imports included), where the edit would call that binding, or for `i64` and `u64`, which no conversion leaves alone here and truncates there. A ranged operand's `/` takes the edit: its quotient is the base type, and a quotient's conversion to its own type keeps the quotient's proven range, so `toI32(a / 4) + 1` skips the overflow check `a / 4 + 1` skips. The edits compose: `a / b / c` warns twice, both edits insert `toI32(` at one offset, and applied together from the end they nest, `toI32(toI32(a / b) / c)` (`tests/fix/port-div-*`, `port-nofix-div-*`) |
   | NL8007 | wrapping (3.1) | `+ - *`, their `op=` forms, `++` and `--` on `u8`/`u16`/`u32`; a ranged integer is left out, because every write into its range is checked | keeps counting past the range. **No `review`:** a mask (`(a + b) & 0xff`) or `>>> 0` still warns and adds an `and` or `lshr` here, and `toU8` and its kin saturate under Node where the native value wraps (`tests/fix/port-nofix-wrap`) |
   | NL8008 | `i32 >>>` (3.1) | `>>>` or `>>>=` whose result is `i32`, unless the count is a constant `k` — a literal, or a `const` that folds to one — with `k & 31` not 0: such a shift is at most 2^31 − 1, so it reads back the same both ways (`-16 >>> 2` is `1073741820` in each), and `x >>> 0` or a count that is not a constant is reported | reads the result back unsigned. **No `review`:** `(x >>> k) \| 0` still warns and adds an `or` here, and `toI32` saturates under Node where the native bits read back signed (`tests/fix/port-nofix-shift`) |
   | NL8009 | 64-bit integers (3.1) | a binding, parameter, field or return type declared `i64` or `u64` | holds a double, which rounds past 2^53 |
@@ -19887,7 +19923,7 @@ messages are exact for the cases cited; other entries quote the checker
   `` `Math.sqrt` requires an f64 argument, got i32 (use --number-mode f64 or toF64(x)) ``
   (`reject_math_i32`)
 - **conversion of a non-number**:
-  `` `toI32` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``
+  `` `toI32` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``
   (`reject_toi32_string`)
 - **I/O with the wrong type**:
   `` `readFileSync` expects an argument of type string, got i32 ``

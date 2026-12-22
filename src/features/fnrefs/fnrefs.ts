@@ -21,6 +21,7 @@ import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } fr
 import { StringSet } from "../../support/map"
 import { ROOT_PACKAGE } from "../../driver/packages"
 import { unwrapParens } from "../../codegen/util"
+import { charSignRefusal } from "../../tools/c-import/model"
 
 /** The refusal for a generic function named in a value position. */
 const genericReferenceMessage = (name: string): string =>
@@ -578,6 +579,23 @@ const paramList = (decl: Node): Node | null => {
 }
 
 /**
+ * Refuses each module `nish c-import` wrote for a target whose plain `char`
+ * has the other signedness (`src/tools/c-import/model.ts`).
+ */
+const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
+  if (mode.charSign.length === 0) {
+    return
+  }
+  for (const ctx of contexts) {
+    const source = ctx.program.source
+    const refusal = charSignRefusal(source.text, mode.charSign)
+    if (refusal !== null) {
+      ctx.sink.report(source, refusal.start, refusal.end, refusal.message)
+    }
+  }
+}
+
+/**
  * §5.2: no reference crosses into code this compiler did not see. A
  * parameter or return of a function `hostVisible` answers yes for, the entry
  * point among them, or of a `declare function`, and a field of a class reachable from one is
@@ -588,8 +606,12 @@ const paramList = (decl: Node): Node | null => {
  * function parameter is bound at a call this compiler checked, so it is not
  * in scope, and neither is a `declare function`'s callback parameter, which
  * C is given an address for (WP66 S6).
+ *
+ * It is the pass that knows both the whole program and the build's target, so
+ * it also refuses a `c-import` module written for the other plain `char`.
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
+  refuseCharSign(contexts, mode)
   const reached: i32[] = []
   for (const ctx of contexts) {
     const program = ctx.program

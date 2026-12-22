@@ -173,6 +173,7 @@ import {
   K_NULLABLE,
   K_RESULT,
   K_STRUCT,
+  isNarrowSigned,
   T_BOOL,
   T_I32,
   T_STRING,
@@ -8972,6 +8973,13 @@ export const returnAttributes = (table: TypeTable, type: i32, deref: i32, abi: i
   attrs.push("noundef")
   if (type === T_BOOL) {
     attrs.push("zeroext")
+    return attrs
+  }
+  // A C caller takes a `signed char` or `short` as already sign-extended. The
+  // parameters carry no `signext`: LLVM would trust it, and a call from Nish
+  // does not extend its operands.
+  if (isNarrowSigned(type)) {
+    attrs.push("signext")
     return attrs
   }
   if (type === T_STRING) {

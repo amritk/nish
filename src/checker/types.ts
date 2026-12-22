@@ -27,15 +27,17 @@ import { StringMap } from "../support/map"
 export const T_ERROR: i32 = 0 // D1's sentinel: a type that failed to check
 export const T_I32: i32 = 1
 export const T_I64: i32 = 2
-export const T_U8: i32 = 3
-export const T_U16: i32 = 4
-export const T_U32: i32 = 5
-export const T_U64: i32 = 6
-export const T_F32: i32 = 7
-export const T_F64: i32 = 8
-export const T_BOOL: i32 = 9
-export const T_STRING: i32 = 10
-export const T_VOID: i32 = 11
+export const T_I8: i32 = 3
+export const T_I16: i32 = 4
+export const T_U8: i32 = 5
+export const T_U16: i32 = 6
+export const T_U32: i32 = 7
+export const T_U64: i32 = 8
+export const T_F32: i32 = 9
+export const T_F64: i32 = 10
+export const T_BOOL: i32 = 11
+export const T_STRING: i32 = 12
+export const T_VOID: i32 = 13
 /**
  * `CPtr` (WP27 S2): an address a C function handed back, and nothing else.
  *
@@ -49,7 +51,7 @@ export const T_VOID: i32 = 11
  * compiler laid out may look at it: `isPointerParam` in `src/analysis/attributes.ts` is
  * an allow-list for exactly that reason.
  */
-export const T_CPTR: i32 = 12
+export const T_CPTR: i32 = 14
 /**
  * How a program spells the foreign pointer.
  *
@@ -63,7 +65,7 @@ export const T_CPTR: i32 = 12
  */
 export const CPTR_NAME: string = "CPtr"
 /** The first id a `TypeTable` hands out; everything below is fixed. */
-const T_FIRST_DERIVED: i32 = 13
+const T_FIRST_DERIVED: i32 = 15
 
 /**
  * A type that crosses the C boundary as exactly one machine value (WP27 S1) —
@@ -136,6 +138,8 @@ const isForeignScalar = (t: i32): boolean =>
   t === T_ERROR ||
   t === T_I32 ||
   t === T_I64 ||
+  t === T_I8 ||
+  t === T_I16 ||
   t === T_U8 ||
   t === T_U16 ||
   t === T_U32 ||
@@ -147,18 +151,18 @@ const isForeignScalar = (t: i32): boolean =>
 
 // The kinds of the types that are not scalars. `kindOf` answers one of these
 // or the scalar id itself, so a `switch` over a kind is exhaustive.
-export const K_ARRAY: i32 = 13
-export const K_STRUCT: i32 = 14
-export const K_NULLABLE: i32 = 15
+export const K_ARRAY: i32 = 15
+export const K_STRUCT: i32 = 16
+export const K_NULLABLE: i32 = 17
 /** `Result<T, E>` (WP16): a pointer to a monomorphised two-arm struct. */
-export const K_RESULT: i32 = 16
+export const K_RESULT: i32 = 18
 /**
  * A numeric `enum` (WP23): a distinct type whose representation is `i32`.
  * `names[type]` is the declared name, which is its identity, exactly as a
  * struct's is — and `isInteger` is deliberately false for it, so arithmetic on
  * a discriminant is refused where arithmetic on an `i32` is not.
  */
-export const K_ENUM: i32 = 17
+export const K_ENUM: i32 = 19
 /**
  * `V | undefined` (WP32, docs/wp32-map.md §3.2): what `Map.get` answers, a
  * *maybe*. It is not `T | null`: a maybe covers every `V`, scalars included,
@@ -168,7 +172,7 @@ export const K_ENUM: i32 = 17
  * so nothing asks for its layout: `llvmType` answers `V`'s, which is the type
  * of the payload half.
  */
-const K_MAYBE: i32 = 18
+const K_MAYBE: i32 = 20
 /**
  * `integer<Lo, Hi>` (WP31, docs/wp31-ranged-integers.md §4): an `i32` the
  * compiler knows lies in `[Lo, Hi]`. `refs[type]` is `Lo` and `errs[type]` is
@@ -176,7 +180,7 @@ const K_MAYBE: i32 = 18
  * `integer<0, 255>` are one id. It is `i32` in IR, in memory and at the ABI;
  * the range is the checker's, and every write into one is checked.
  */
-const K_RANGED: i32 = 19
+const K_RANGED: i32 = 21
 /**
  * An enum member type, `Kind.Array`: the one value of the enum `refs[type]`
  * whose integer is `errs[type]`, spelled `names[type]`. It is keyed by the
@@ -186,7 +190,7 @@ const K_RANGED: i32 = 19
  * and nothing else, and a read of one is its enum everywhere a value is
  * computed with (`baseOf`).
  */
-const K_ENUM_MEMBER: i32 = 20
+const K_ENUM_MEMBER: i32 = 22
 /** The member values `TypeTable.enumMemberOf` keeps a table for, from 0; others are interned by key. */
 const MEMBER_TABLE_LIMIT: i32 = 4096
 /**
@@ -199,7 +203,7 @@ const MEMBER_TABLE_LIMIT: i32 = 4096
  * offset 0, so a union converts to a wider one for nothing and a variant
  * enters one with a `bitcast`.
  */
-const K_UNION: i32 = 21
+const K_UNION: i32 = 23
 /**
  * A 128-bit vector from `nish:simd` (WP38 S3): `refs[type]` is the lane type,
  * one of `u8`, `u16`, `i32`, `u32`, `f32` and `f64`, and the lane count is
@@ -207,7 +211,7 @@ const K_UNION: i32 = 21
  * name of their own. It is a value, as an `f64` is: an LLVM `<N x T>` in a
  * register, sixteen bytes in memory and sixteen-byte aligned there.
  */
-const K_VECTOR: i32 = 22
+const K_VECTOR: i32 = 24
 /**
  * A region handle from `nish:region`, `Region<T>` (docs/LANGUAGE.md,
  * "Regions"): `refs[type]` is the root's type. It is a value, an `i64` the
@@ -215,7 +219,7 @@ const K_VECTOR: i32 = 22
  * nothing in the region alive and points at nothing a `free` could leave
  * dangling.
  */
-const K_REGION: i32 = 23
+const K_REGION: i32 = 25
 /**
  * A lane mask from `nish:simd` (WP38 S3): what a lane-wise compare answers,
  * one truth per lane of the vectors it compared. `refs[type]` is the unsigned
@@ -226,7 +230,7 @@ const K_REGION: i32 = 23
  * module keeps, and never a field, an element, a type argument or an export
  * (`rejectStoredMask` in `src/features/simd/simd.ts`).
  */
-const K_MASK: i32 = 24
+const K_MASK: i32 = 26
 /**
  * A `HostHandle<"kind">` (WP50 S2, `docs/wp50-wasm-host.md` §4): an `i32` the
  * page's TypeScript gave out, naming something only the page holds. `names`
@@ -234,7 +238,7 @@ const K_MASK: i32 = 24
  * ids and neither is assignable to the other or to a number. It is a value
  * the program stores and compares and hands back, never one it computes with.
  */
-const K_HOST_HANDLE: i32 = 25
+const K_HOST_HANDLE: i32 = 27
 /**
  * A function reference (WP51 S1, `docs/wp51-function-references.md` §2): a
  * `(a: A, b: B) => R` written outside a parameter of a top-level function. It
@@ -244,7 +248,7 @@ const K_HOST_HANDLE: i32 = 25
  * `errs[type]` is the return type. It is interned by its signature, so two
  * spellings of one signature are one type and assignable both ways.
  */
-const K_FNREF: i32 = 26
+const K_FNREF: i32 = 28
 
 // What the checker has proved about a `Result` at one use site. The state is
 // part of the *id* because narrowing maps a variable to a type, and it is
@@ -305,6 +309,9 @@ export const ARRAY_STRUCT: string = "%struct.nish_array"
  */
 export const isFloat = (type: i32): boolean => type === T_F32 || type === T_F64
 
+/** `i8` and `i16`: checked like `i32`, and sign-extended wherever they widen. */
+export const isNarrowSigned = (type: i32): boolean => type === T_I8 || type === T_I16
+
 /** Unsigned integers: the predicate that picks `udiv`, `icmp ult`, `lshr`, `zext`, `uitofp`. */
 export const isUnsigned = (type: i32): boolean =>
   type === T_U8 || type === T_U16 || type === T_U32 || type === T_U64
@@ -312,6 +319,10 @@ export const isUnsigned = (type: i32): boolean =>
 /** Width in bits of an integer type; 0 for everything else, which is also the membership test. */
 export const intBits = (type: i32): i32 => {
   switch (type) {
+    case T_I8:
+      return 8
+    case T_I16:
+      return 16
     case T_U8:
       return 8
     case T_U16:
@@ -1463,6 +1474,8 @@ export class TypeTable {
     return (
       kind === T_VOID ||
       kind === T_BOOL ||
+      kind === T_I8 ||
+      kind === T_I16 ||
       kind === T_U8 ||
       kind === T_U16 ||
       kind === T_I32 ||
@@ -1578,6 +1591,10 @@ export class TypeTable {
         return "i32"
       case T_I64:
         return "i64"
+      case T_I8:
+        return "i8"
+      case T_I16:
+        return "i16"
       case T_U8:
         return "i8"
       case T_U16:
@@ -1641,12 +1658,16 @@ export class TypeTable {
   /** Natural alignment in bytes, as clang and rustc use for the same LLVM types. */
   alignOf(type: i32): i32 {
     switch (this.kinds[type]) {
+      case T_I8:
+        return 1
       case T_U8:
         return 1
       case T_BOOL:
         return 1
       case T_VOID:
         return 1
+      case T_I16:
+        return 2
       case T_U16:
         return 2
       case T_I32:
@@ -1727,6 +1748,10 @@ export class TypeTable {
         return "i32"
       case T_I64:
         return "i64"
+      case T_I8:
+        return "i8"
+      case T_I16:
+        return "i16"
       case T_U8:
         return "u8"
       case T_U16:

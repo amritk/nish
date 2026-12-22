@@ -306,8 +306,8 @@ having no top-level code and therefore no initialisation order.
   and other constants**: the operators of [Operators](expressions.md#operators) over numeric,
   boolean, and string literals, other module constants (declared anywhere in
   the module, or imported), parentheses, and the
-  [numeric conversions](builtins.md#numeric-conversions) `toI32`, `toI64`, `toU8`,
-  `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
+  [numeric conversions](builtins.md#numeric-conversions) `toI32`, `toI64`, `toI8`,
+  `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
   call, a `new` (other than [module storage](#module-storage)'s), a local, a
   parameter — is
   `` A module constant's initialiser must be a literal, another constant, or arithmetic over them ``
@@ -5867,7 +5867,14 @@ declare zeroext i1 @is_odd(i32)
   %3 = call i32 @widen_u8(i8 zeroext %2)
 ```
 
-Nish has no signed integer narrower than `i32`, so no argument takes `signext`.
+An `i8` or `i16` crosses as C's `signed char` or `short` the same way, with
+`signext` where those have `zeroext`; `toI8(-3)` reaches C as -3
+(`tests/cases/ffi_small_signed`):
+
+```llvm
+declare i32 @widen_i8(i8 signext)
+declare signext i16 @halve_i16(i16 signext)
+```
 
 ### A `string` parameter: borrowed for the length of the call
 

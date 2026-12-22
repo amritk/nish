@@ -48,6 +48,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -58,9 +60,9 @@ import {
 } from "./types"
 
 const SUPPORTED_REFERENCES: string =
-  "(supported: number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
+  "(supported: number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
 const SUPPORTED_TYPES: string =
-  "(Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)"
+  "(Phase 1 supports number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
 
 /** The element type of a typed-array alias, or -1 when `name` is not one. */
 export const typedArrayElement = (name: string): i32 => {
@@ -103,6 +105,12 @@ const scalarNamed = (name: string, numberMode: i32): i32 => {
   }
   if (name === "i64") {
     return T_I64
+  }
+  if (name === "i8") {
+    return T_I8
+  }
+  if (name === "i16") {
+    return T_I16
   }
   if (name === "u8") {
     return T_U8

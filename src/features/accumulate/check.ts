@@ -24,10 +24,11 @@
 //   or atomic class, and with no compile-time, defaulted or rest parameter
 //   and no captures.
 // - It returns a type whose `+` is checked, and no parameter is ranged or a
-//   `Result`. That set is the signed integers, `i32` and `i64` — the types
-//   `emitIntBinary` in `src/codegen/ops.ts` sends through `emitCheckedArith` —
-//   and the loop's proof (beside the emitter) holds at the MAX and MIN of
-//   either. `u8`, `u16`, `u32` and `u64` stay out: their `+` wraps by
+//   `Result`. That set is the signed integers of 32 bits or more, `i32` and
+//   `i64`: `emitIntBinary` in `src/codegen/ops.ts` sends their sum through
+//   `emitCheckedArith`, and the loop's proof (beside the emitter) holds at
+//   the MAX and MIN of either. `i8` and `i16` are checked too and keep their
+//   recursion. `u8`, `u16`, `u32` and `u64` stay out: their `+` wraps by
 //   definition (`docs/LANGUAGE.md`, "Unsigned integers"), there is no
 //   overflow check for LLVM's tail-recursion elimination to trip on, and so
 //   nothing for this loop to do. `f64` and `f32` stay out for the same
@@ -90,7 +91,7 @@ import {
   STRUCT_CLASS,
 } from "../../checker/program"
 import { STORAGE_PARAM } from "../../checker/symbols"
-import { isInteger, isUnsigned } from "../../checker/types"
+import { T_I32, T_I64 } from "../../checker/types"
 
 /** What `tailKind` found in one tail position, as a bitmask. */
 const TAIL_BASE: i32 = 1
@@ -169,7 +170,7 @@ const signatureQualifies = (ctx: CheckContext, sig: FunctionSig): boolean => {
  * by `emitIntBinary`'s own test. An unsigned `+` wraps and a float's has no
  * check, so neither has an overflow the loop could hand back.
  */
-const hasCheckedSum = (type: i32): boolean => isInteger(type) && !isUnsigned(type)
+const hasCheckedSum = (type: i32): boolean => type === T_I32 || type === T_I64
 
 /** A plain function, or a method of a class that is neither generic nor atomic. */
 const ownerQualifies = (sig: FunctionSig): boolean => {

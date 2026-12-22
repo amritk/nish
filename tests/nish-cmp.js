@@ -33719,6 +33719,19 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP99 S2 (#2793): the programs that name `i8` or `i16`, which no released nish has.
+  ...[
+    "docs/cookbook/expr-small-signed.ts",
+    "tests/cases/ffi_small_signed.ts",
+    "tests/cases/i8_i16_arith.ts",
+    "tests/cases/i8_i16_overflow.ts",
+    "tests/cases/i8_i16_places.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the program is new with this change and names i8 or i16, which the reference does not know, so the reference refuses it",
+  })),
 ]
 
 /**

@@ -1358,7 +1358,7 @@ export class Checker {
     if (!isTableElement(elem)) {
       this.ctx.error(
         decl.children[1],
-        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
+        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds i8, i16, u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
       )
       return
     }

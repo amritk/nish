@@ -77,6 +77,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -187,6 +189,12 @@ const builtinConversionTarget = (name: string): i32 => {
   }
   if (name === "toI64") {
     return T_I64
+  }
+  if (name === "toI8") {
+    return T_I8
+  }
+  if (name === "toI16") {
+    return T_I16
   }
   if (name === "toU8") {
     return T_U8

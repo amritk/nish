@@ -421,13 +421,14 @@ the rules are here.
 
 | Function | Takes | Gives |
 | --- | --- | --- |
-| `toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
+| `toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
 | `f64ToBits`, `bitsToF64` | `f64`, `i64` | `i64`, `f64` |
 | `f32ToBits`, `bitsToF32` | `f32`, `i32` | `i32`, `f32` |
 | `Number` | `string \| i32 \| i64 \| f64 \| boolean` | `f64` |
 | `parseInt`, `parseFloat` | `string` | `i32`, `f64` |
 
-**To an integer (`toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`).** An
+**To an integer (`toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`,
+`toU64`).** An
 integer source wider than the target wraps: it keeps its low bits. One of the
 same width keeps every bit, whatever its signedness. A narrower one is
 extended by its **own** signedness, sign-extended when it is signed and
@@ -441,7 +442,7 @@ range, so a negative float is 0 in an unsigned type.
   one: `zext`; a float source: saturating `llvm.fptosi.sat` for a signed
   target and `llvm.fptoui.sat` for an unsigned one.
 - *Tests:* `conversions`, `u_conv_roundtrip`, `u_conv_widths`, `u_conv_f64`,
-  `u_conv_same_width`; `reject_toi32_string`, `reject_u_conversion_arg`.
+  `u_conv_same_width`, `i8_i16_arith`; `reject_toi32_string`, `reject_u_conversion_arg`.
 
 **To a float (`toF32`, `toF64`).** An `f64` rounds to the nearest `f32`, an
 `f32` widens exactly, and an integer converts by its own signedness.
@@ -549,7 +550,7 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
   name, with no import, is the user's function, as with every builtin.
 - **`uncheckedGet` and `uncheckedSet` take an array of numbers**: `i32`,
   `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
-  is `` `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got string[] ``
+  is `` `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got string[] ``
   (NL2455). A number is copied in and out and held by nothing, so the store
   needs none of the escape and inline-array reasoning `xs[i] = v` carries. The
   index is an `i32`, and an `f64` one is

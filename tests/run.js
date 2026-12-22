@@ -24768,6 +24768,28 @@ if (dealtHere("arrayChecks")) {
     } else if (matrix !== null) {
       check("ovf_matrix: links", false, String(matrix.stderr))
     }
+    // i8_i16_overflow is the same at the two narrow widths, and a recursive i8 sum.
+    const narrowLl = caseLl("i8_i16_overflow")
+    const narrowExe = path.join(buildDir, "i8_i16_overflow")
+    const narrow = fs.existsSync(narrowLl) ? linkNative(narrowExe, narrowLl) : null
+    if (narrow !== null && narrow.status === 0) {
+      const words = ["add", "subtract", "multiply", "negate", "add", "add", "subtract", "multiply", "subtract", "add"]
+      const failed = []
+      for (let k = 0; k < words.length; k++) {
+        const needle = `attempt to ${words[k]} with overflow`
+        const run = spawnSync(narrowExe, [String(k)], { encoding: "utf8" })
+        if (run.status !== 1 || !run.stderr.includes(needle) || run.stdout !== "") {
+          failed.push(`case ${k}: want "${needle}", got ${shown(run)}`)
+        }
+      }
+      check(
+        `i8_i16_overflow: each of the ${words.length} operations exits 1 with its own "attempt to ... with overflow" and prints nothing`,
+        failed.length === 0,
+        failed.join("\n")
+      )
+    } else if (narrow !== null) {
+      check("i8_i16_overflow: links", false, String(narrow.stderr))
+    }
     const repro = path.join(buildDir, "ovf_repro_speed")
     const built = spawnNish(
       [path.join(casesDir, "ovf_repro.ts"), "-o", `${repro}.ll`, "--link", repro, "--profile", "speed"],
@@ -64024,8 +64046,8 @@ export const main = (): i32 => {
     // one cost left is the copy a `const char *` result is made into a
     // `string` with, which is what keeps it valid after C frees it.
     const INTEROP_PINS = {
-      "runtime/sqlite/sqlite3.h": { bound: 242, typed: 66, untypedPositions: 243, atCost: 221 },
-      "tests/c-import/survey.h": { bound: 25, typed: 18, untypedPositions: 7, atCost: 24 },
+      "runtime/sqlite/sqlite3.h": { bound: 243, typed: 67, untypedPositions: 243, atCost: 222 },
+      "tests/c-import/survey.h": { bound: 28, typed: 21, untypedPositions: 7, atCost: 27 },
     }
     const surveyRun = spawnSync(
       process.execPath,
@@ -64068,6 +64090,100 @@ export const main = (): i32 => {
         ) &&
         surveyRow.costs.map((c) => c.name).join() === "survey_name",
       JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
+    )
+
+    // WP99 S2: `tests/c-import/chars.h` for this host, linked with the C it
+    // declares and run on negative values, and the module's record of the
+    // plain `char` it assumed. The refusal of the other signedness is
+    // `tests/link/c_import_char_sign`; here the same target passes and a
+    // module that binds no plain `char` records nothing to refuse.
+    const charsModule = path.join(cImportDir, "chars.ts")
+    const chars = cImport(["chars.h", "-o", charsModule])
+    const charsText = chars.status === 0 ? fs.readFileSync(charsModule, "utf8") : ""
+    fs.writeFileSync(
+      charsModule,
+      `${charsText}
+declare function chars_letters(): CPtr
+export const run = (): i32 => {
+  const s = new sample()
+  s.small = chars_schar(toI8(-5))
+  s.wide = chars_short(toI16(-300))
+  s.pair[0] = chars_int16(toI16(-30000))
+  s.pair[1] = toI16(chars_int8(toI8(-128)))
+  const b = new OutI16()
+  const small = s.small
+  const wide = s.wide
+  console.log(\`\${small} \${wide} \${chars_sum(s)} \${chars_not(small < 0)}\`)
+  chars_store(null, b, chars_letters())
+  console.log(\`\${b.value}\`)
+  return 0
+}
+`
+    )
+    const charsC = path.join(cImportDir, "chars.c")
+    fs.writeFileSync(
+      charsC,
+      `#include <stddef.h>
+#include ${JSON.stringify(path.join(fixtures, "chars.h"))}
+signed char chars_schar(signed char c) { return c; }
+short chars_short(short s) { return s; }
+int8_t chars_int8(int8_t c) { return c; }
+int16_t chars_int16(int16_t s) { return s; }
+char chars_plain(char c) { return c; }
+bool chars_not(bool b) { return !b; }
+int chars_sum(const struct sample *s) { return s->small + s->wide + s->pair[0] + s->pair[1]; }
+void chars_store(signed char *a, short *b, char *c) { if (a != NULL) *a = -7; *b = -32768; *c = 0; }
+char *chars_letters(void) { static char letters[4]; return letters; }
+int chars_flags(bool *flags) { return flags[0]; }
+int run(void);
+int main(void) { return run(); }
+`
+    )
+    const charsLl = path.join(cImportDir, "chars.ll")
+    const charsBuilt = spawnNish([charsModule, "-o", charsLl], { encoding: "utf8" })
+    const charsExe = path.join(cImportDir, "chars")
+    const charsLinked =
+      charsBuilt.status === 0
+        ? spawnSync(
+            "bash",
+            [path.join(root, "scripts", "build.sh"), charsLl, path.join(root, "runtime", "runtime.c"), charsC, "-o", charsExe],
+            { encoding: "utf8" }
+          )
+        : charsBuilt
+    const charsRun = charsLinked.status === 0 ? spawnSync(charsExe, [], { encoding: "utf8" }) : charsLinked
+    check(
+      "c-import: signed char, short, int8_t, int16_t and bool cross to C and back with their values, by value, in a struct and through a short out cell",
+      charsRun.status === 0 && charsRun.stdout === "-5 -300 -30433 false\n-32768\n",
+      shown(charsRun)
+    )
+    const armChars = path.join(cImportDir, "chars-arm.ts")
+    const armShort = path.join(cImportDir, "chars-short-arm.ts")
+    const arm = ["--target", "aarch64-unknown-linux-gnu"]
+    const armRuns = [
+      cImport(["chars.h", ...arm, "-o", armChars]),
+      cImport(["chars-short.h", ...arm, "-o", armShort]),
+    ]
+    const armText = armRuns.every((r) => r.status === 0) ? fs.readFileSync(armChars, "utf8") : ""
+    check(
+      "c-import: a plain char is a u8 for aarch64 Linux, and the module records that it is unsigned there",
+      armText.includes("\n// Plain char: unsigned\n") &&
+        armText.includes("function chars_plain(c: u8): u8\n") &&
+        armText.includes("function chars_schar(c: i8): i8\n"),
+      `${armRuns.map(shown).join("\n")}\n${armText}`
+    )
+    const buildFor = (file, target) =>
+      spawnNish([file, "--target", target, "-o", path.join(cImportDir, "for.ll")], { encoding: "utf8" })
+    const x86 = "x86_64-unknown-linux-gnu"
+    const armOnArm = buildFor(armChars, arm[1])
+    const armOnX86 = buildFor(armChars, x86)
+    const shortOnX86 = buildFor(armShort, x86)
+    check(
+      "c-import: the unsigned-char module builds for aarch64 Linux and is refused for x86-64, and one that binds no plain char builds for both",
+      armOnArm.status === 0 &&
+        armOnX86.status === 1 &&
+        armOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed") &&
+        shortOnX86.status === 0,
+      [armOnArm, armOnX86, shortOnX86].map(shown).join("\n")
     )
 
     const out = path.join(cImportDir, "out.ts")

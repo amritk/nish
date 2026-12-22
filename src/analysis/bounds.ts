@@ -199,6 +199,7 @@ import {
   TypeTable,
   intBits,
   isInteger,
+  isNarrowSigned,
   isNumeric,
   isUnsigned,
 } from "../checker/types"
@@ -6735,7 +6736,7 @@ class Interval {
 
 /**
  * The base type a node's signed arithmetic is checked at, or -1 when it is
- * not checked: `+ - *` and `+= -= *=` on an `i32` or an `i64` (a ranged value
+ * not checked: `+ - *` and `+= -= *=` on a signed integer (a ranged value
  * computes at its base), unary `-` on one — but not on a literal, which the
  * emitter writes as the negated constant — and `++` / `--`. `checksOverflow`
  * is the export, so that `src/analysis/attributes.ts` asks the same question the
@@ -6762,7 +6763,7 @@ const checkedArithmeticType = (program: CheckedProgram, table: TypeTable, node: 
     return -1
   }
   const base = table.baseOf(type)
-  return base === T_I32 || base === T_I64 ? base : -1
+  return isInteger(base) && !isUnsigned(base) ? base : -1
 }
 
 /** Whether `node` is signed arithmetic the emitter checks unless it is proven (`checkedArithmeticType`). */
@@ -7726,7 +7727,9 @@ const orderedDifference = (walk: BoundsWalk, state: State, node: Node): boolean 
 const judgeOverflow = (walk: BoundsWalk, state: State, node: Node, left: Node, right: Node | null): void => {
   const ctx = walk.ctx
   const type = checkedArithmeticType(ctx.program, ctx.table, node)
-  if (type < 0 || ctx.program.nodeProvenNoOverflow[node.id]) {
+  // The intervals below are at an `i32`'s or an `i64`'s ends, so an `i8` or
+  // `i16` operation keeps its check.
+  if (type < 0 || isNarrowSigned(type) || ctx.program.nodeProvenNoOverflow[node.id]) {
     return
   }
   // The target of `x op= e` and of `x++` is written by the node itself, after

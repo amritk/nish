@@ -340,6 +340,7 @@ compatible only when their types are identical.
 | --- | --- | --- |
 | `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
+| `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: any arithmetic needs `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |
 | `f32`, `f64` | IEEE-754 | `f32` is never the lowering of `number` |
 | `boolean` | `i1` | no truthiness anywhere |
@@ -381,7 +382,7 @@ export const hash = (bytes: u8[]): i32 => {
 
 **Mixing widths is an error, always.** `f32 + f64`, `i64 + number`, even
 `u32 + i32` (same LLVM type, different signedness) are rejected. Convert
-explicitly: `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
+explicitly: `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
 
 **Signed overflow panics.** By default an operation the compiler cannot
 prove fits is a compile error (NL2457). Under `--allow-panics`, `+ - *`,
@@ -1574,7 +1575,7 @@ A top-level `const` names a value the compiler already knows. **No symbol is
 emitted and no initialiser runs** — every use lowers to the value itself.
 
 - The **type annotation is required**, and so is an initialiser.
-- The type must be a number type (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+- The type must be a number type (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32`, `f64`, `number`), `boolean`, or `string`. A class or interface
   constant would need an allocation, and there is no code to run it.
 - The initialiser is literals, other constants (declared anywhere, or
@@ -2377,7 +2378,7 @@ or `u32`; `clz64(x)` `ctz64(x)` `popcount64(x)` on an `i64` or `u64`. Bare
 names, not `Math`'s: `mulHigh(a, b)` (high 64 bits of a `u64` product) and
 `mulHighIsNative()`.
 
-**Conversions.** `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32`
+**Conversions.** `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32`
 `toF64`; `f64ToBits(x)` / `bitsToF64(b)` and `f32ToBits(x)` / `bitsToF32(b)`
 reinterpret; `Number(x)`, `parseFloat(s)`, `parseInt(s)` (base 10, `i32`, no
 `NaN`: no digits give `0`).
