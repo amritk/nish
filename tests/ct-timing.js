@@ -772,15 +772,16 @@ if (nullRun) {
   )
   process.exit(0)
 }
+const crossed = (readings) => readings.filter((r) => r.max > THRESHOLD)
 /** How many of a second pass's functions crossed, which, and how many crossed again. */
 const crossings = (readings) => {
-  const crossed = readings.filter((r) => r.max > THRESHOLD)
-  const names = crossed.length === 0 ? "" : ` (${crossed.map((r) => r.fn).join(", ")})`
-  const twice = crossed.filter((r) => r.again > THRESHOLD)
-  return `${crossed.length} of ${readings.length} functions above |t| = ${THRESHOLD}${names}, ${twice.length} of them again on a fresh seed`
+  const first = crossed(readings)
+  const names = first.length === 0 ? "" : ` (${first.map((r) => r.fn).join(", ")})`
+  const twice = first.filter((r) => r.again > THRESHOLD)
+  return `${first.length} of ${readings.length} functions above |t| = ${THRESHOLD}${names}, ${twice.length} of them again on a fresh seed`
 }
 // Printed before the controls are judged, so a run that fails on them still says what its null read.
-const aaOver = [...aa.values()].filter((r) => r.max > THRESHOLD)
+const aaOver = crossed([...aa.values()])
 if (aa.size > 0) {
   console.log(`ct-timing: the same-runner A/A pass: ${crossings([...aa.values()])}`)
 }

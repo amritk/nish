@@ -67020,6 +67020,23 @@ while :; do sleep 0.05; done`,
   fs.rmSync(tree, { recursive: true, force: true })
 }
 
+const DIT_CROSS = ["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"]
+const DIT_EMULATOR = "qemu-aarch64"
+/**
+ * Why no AArch64 program links or runs here, or null where one does. Asked of a
+ * program with nothing in it, so a host without a cross libc is a skip and a
+ * driver of ours that does not compile is a failure.
+ */
+const ditCrossProblem = (tree) => {
+  const empty = path.join(tree, "empty.c")
+  fs.writeFileSync(empty, "int main(void) { return 0; }\n")
+  const libc = spawnSync("clang", [...DIT_CROSS, empty, "-o", path.join(tree, "empty")], { encoding: "utf8", timeout: 60000 })
+  if (libc.status !== 0) {
+    return String(libc.stderr).trim().split("\n")[0] || `clang exited ${libc.status}`
+  }
+  return has(DIT_EMULATOR) ? null : `no ${DIT_EMULATOR}`
+}
+
 // --- tests/ct-timing.js: whether Arm's DIT was on for each reading ---
 // The readings are a machine's and are not checked here: what is, is that the
 // run says which state the bit was in, that the bit was in it, and that the
@@ -67035,7 +67052,12 @@ if (!only || "crypto_dit".includes(only)) {
         ["tests/ct-timing.js", "--nish", NISH, "--samples", "1000", "--seed", "7", ...flags, "refused"],
         { cwd: root, encoding: "utf8", timeout: 120000, env: { ...process.env, ...env } }
       )
-      return { status: ran.status, text: `${ran.stdout}${ran.stderr}` }
+      const ended = ran.error?.code ?? ran.signal
+      return {
+        status: ran.status,
+        ended: ended ? `stopped by ${ended}` : `exit ${ran.status}`,
+        text: `${ran.stdout}${ran.stderr}`,
+      }
     }
     const OFF = "ct-timing: PSTATE.DIT: off for every reading, each read back\n"
     const BOTH = "ct-timing: PSTATE.DIT: off for every column but the last, and on for that one, each read back\n"
@@ -67053,7 +67075,7 @@ if (!only || "crypto_dit".includes(only)) {
           ran.text.includes(state) &&
           header.endsWith(`| verdict |${columns}`) &&
           ran.text.includes("ct-timing: with DIT on: ") === columns.includes("DIT on"),
-        `exit ${ran.status}\n${ran.text}`
+        `${ran.ended}\n${ran.text}`
       )
     }
     const AA = " A/A \\|t\\| |"
@@ -67068,18 +67090,8 @@ if (!only || "crypto_dit".includes(only)) {
     // them: it links for AArch64 and leaves a script that runs the binary. Every
     // run below times the one fixture, so the first link serves them all.
     const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`
-    const cross = ["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"]
-    const empty = path.join(tree, "empty.c")
-    fs.writeFileSync(empty, "int main(void) { return 0; }\n")
-    const libc = spawnSync("clang", [...cross, empty, "-o", path.join(tree, "empty")], {
-      encoding: "utf8",
-      timeout: 60000,
-    })
-    if (libc.status !== 0 || !has("qemu-aarch64")) {
-      const why =
-        libc.status !== 0
-          ? String(libc.stderr).trim().split("\n")[0] || `clang exited ${libc.status}`
-          : "no qemu-aarch64"
+    const why = ditCrossProblem(tree)
+    if (why !== null) {
       skip(`crypto_dit: an AArch64 driver does not link or run here (${why}): the DIT pass is not run on a chosen CPU`)
     } else {
       fs.writeFileSync(
@@ -67088,7 +67100,7 @@ if (!only || "crypto_dit".includes(only)) {
 for a in "$@"; do out=$a; done
 PATH=${quote(process.env.PATH)}
 linked=${quote(path.join(tree, "linked"))}
-[ -f "$linked" ] || clang ${cross.join(" ")} "$@" || exit 1
+[ -f "$linked" ] || clang ${DIT_CROSS.join(" ")} "$@" || exit 1
 [ -f "$linked" ] || mv "$out" "$linked"
 cp "$linked" "$out.a64"
 printf '#!/bin/sh\\nCT_DIT=\${FAKE_DIT:-$CT_DIT} exec qemu-aarch64 -cpu "$FAKE_CPU" "%s.a64" "$@"\\n' "$out" > "$out"
@@ -67111,7 +67123,7 @@ chmod +x "$out"
         check(
           `crypto_dit: a run asked for DIT ${asked} that reads it back ${read} is refused`,
           ran.status === 2 && ran.text.includes(`was run with DIT ${asked}, and read it back as ${read}`),
-          `exit ${ran.status}, not 2\n${ran.text}`
+          `${ran.ended}, not exit 2\n${ran.text}`
         )
       }
     }
@@ -67144,9 +67156,8 @@ if (!only || "crypto_dit toggle".includes(only)) {
      f25519Small f25519Carry f25519Add f25519Sub f25519Mul f25519Square f25519SquareTimes f25519Pow250
      f25519Invert f25519Swap f25519Decode f25519Encode`.split(/\s+/)
   )
-  const functions = new Map()
-  for (const file of DIT_FILES) {
-    const text = fs.readFileSync(path.join(root, "std", "crypto", `${file}.ts`), "utf8")
+  /** Adds every function and method `text` declares to `functions`, a method as `Class.member`. */
+  const readInto = (functions, file, text) => {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
     const marked = (node, kind) => (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind)
     for (const statement of source.statements) {
@@ -67166,6 +67177,10 @@ if (!only || "crypto_dit toggle".includes(only)) {
         }
       }
     }
+  }
+  const functions = new Map()
+  for (const file of DIT_FILES) {
+    readInto(functions, file, fs.readFileSync(path.join(root, "std", "crypto", `${file}.ts`), "utf8"))
   }
   /** Every name a body calls or hands on, a method of the same class under its class's name. */
   const namesIn = (name, body) => {
@@ -67229,24 +67244,53 @@ if (!only || "crypto_dit toggle".includes(only)) {
     uncovered.length === 0 && stale.length === 0 && open.length > 100,
     `outside a pair and in neither list: ${uncovered.join(" ") || "none"}; listed and not open, or in a pair: ${stale.join(" ") || "none"}; ${open.length} read`
   )
-  /** The pieces `name` reaches with no pair on the way, each as the path to it. */
-  const bare = (name, seen = new Set()) => {
-    if (seen.has(name) || !functions.has(name) || toggles(name)) {
+  /**
+   * The pieces `name` reaches with no pair on the way, each as the path to it. In a
+   * function with a pair that is what it does before the enter. No type is read, so
+   * a name stands for every method so called and for the constructor of a class.
+   */
+  const bare = (functions, name, seen = new Set()) => {
+    if (seen.has(name) || !functions.has(name)) {
       return []
     }
     seen.add(name)
-    return DIT_PIECES.has(name)
-      ? [name]
-      : namesIn(name, functions.get(name).body).flatMap((callee) => bare(callee, seen).map((rest) => `${name} > ${rest}`))
+    if (DIT_PIECES.has(name)) {
+      return [name]
+    }
+    const { body } = functions.get(name)
+    const enter = ts.isBlock(body) ? body.statements.findIndex((statement) => /\bditEnter\(/.test(statement.getText())) : -1
+    const meant = (callee) => [...functions.keys()].filter(
+      (key) => key === callee || key === `${callee}.constructor` || key.endsWith(`.${callee}`)
+    )
+    return (enter < 0 ? [body] : body.statements.slice(0, enter))
+      .flatMap((node) => namesIn(name, node))
+      .flatMap(meant)
+      .flatMap((callee) => bare(functions, callee, seen).map((rest) => `${name} > ${rest}`))
   }
-  const reached = open.filter((name) => !listed(name)).flatMap((name) => bare(name))
+  const reached = open.filter((name) => !listed(name)).flatMap((name) => bare(functions, name))
   check(
     "crypto_dit: no exported function of std/crypto's eleven files reaches a piece of a cipher or field outside a pair",
     reached.length === 0,
     reached.join("; ")
   )
+  const reaches = (text) => {
+    const read = new Map()
+    readInto(read, "bare.ts", `const f25519Mul = () => {}\nclass K { constructor() { f25519Mul() }\nmix() { f25519Mul() } }\n${text}`)
+    return bare(read, "f").length > 0
+  }
+  check(
+    "crypto_dit: the search for a bare piece follows a call, a method, a constructor and the work before a pair",
+    reaches("const g = () => { f25519Mul() }\nconst f = () => g()") &&
+      reaches("const f = (k: K) => { k.mix() }") &&
+      reaches("const f = () => { const k = new K() }") &&
+      reaches("const f = () => { f25519Mul()\nconst entered: boolean = ditEnter()\nditLeave(entered) }") &&
+      !reaches("const f = () => { const entered: boolean = ditEnter()\nf25519Mul()\nditLeave(entered) }")
+  )
   const pairs = [...functions].filter(([name]) => toggles(name))
-  const broken = pairs.flatMap(([name, { body }]) => pairProblem(body) === null ? [] : [`${name}: ${pairProblem(body)}`])
+  const broken = pairs.flatMap(([name, { body }]) => {
+    const problem = pairProblem(body)
+    return problem === null ? [] : [`${name}: ${problem}`]
+  })
   check(
     "crypto_dit: no path of a function of std/crypto leaves between its ditEnter and its ditLeave",
     broken.length === 0 && pairs.length > 50,
@@ -67388,14 +67432,15 @@ int main(int argc, char **argv) {
       say("off AArch64 nish_dit_enter answers 0, nested too", ran, "00\n")
     }
     const arm = path.join(tree, "arm")
-    const built = linked(["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"], arm)
-    const emulator = "qemu-aarch64"
-    if (built.status !== 0 || !has(emulator)) {
-      const why = built.status === 0 ? `no ${emulator}` : String(built.stderr).trim().split("\n")[0]
+    const why = ditCrossProblem(tree)
+    if (why !== null) {
       skip(`crypto_dit: an AArch64 program does not link or run here (${why}): the runtime's bit is not read back`)
     } else {
+      const built = linked(DIT_CROSS, arm)
       const on = (cpuName, args) =>
-        spawnSync(emulator, ["-cpu", cpuName, arm, ...args], { encoding: "utf8", timeout: 30000 })
+        built.status === 0
+          ? spawnSync(DIT_EMULATOR, ["-cpu", cpuName, arm, ...args], { encoding: "utf8", timeout: 30000 })
+          : built
       say(
         "a pair turns the bit on and puts back what it found, off or on, and an inner pair leaves an outer one's on",
         on("max", []),
