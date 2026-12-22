@@ -65,8 +65,8 @@ through the shipped function:
 `nish/bytes` `getU32BE`, which `getI32BE` calls, now shifts its top byte in
 instead of multiplying it. The `rows` cases read it for each array's header
 words and element lengths, and they gain nothing: every row is inside its band
-or level with it, and the instruction counts are within one of each other. The callers outside
-Postgres (`--loads`) are in
+or level with it, and the instruction counts are within one of each other. The
+callers outside Postgres (`--loads`) are in
 [WP68's results](../../docs/wp68-shared-libraries.md#14-result-s4-the-big-endian-load).
 
 Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved

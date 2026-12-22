@@ -1028,8 +1028,8 @@ each other.
 
 Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved
 rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same
-compiler; `nish` is the commit that adds this section. The band is the median of a byte-identical copy
-against `nish`'s, and a change inside it is noise.
+compiler; `nish` is the commit that adds this section. The band is the median
+of a byte-identical copy against `nish`'s, and a change inside it is noise.
 
 ```bash
 taskset -c 2 node bench/pg-decode/run.mjs --base 7b5228dc --case rows --rounds 12
