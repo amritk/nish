@@ -3109,9 +3109,10 @@ and `round` have used `roundsd` on a CPU with SSE4.1 since #960 (squash commit
 `384371b5`; its parent on `main` is `71e3f387`). Both runs are from one
 machine: 4 virtual CPUs reporting "Intel(R) Xeon(R) Processor @ 2.30GHz", clang
 18.1.3, rustc 1.97.0, go 1.27.5. The binaries are the ones `bench/run.mjs`
-builds. Because its `--interleaved` mode refuses `math`, a scratch driver, not
-in the repository, timed them: every side once per round, in an order that
-rotates, after one warm-up round. The cells are the median and the quartiles in
+builds. Because its `--interleaved` mode refuses `math`, a driver of its own
+timed them, and [the script below](#s13-running-the-measurements-again) repeats
+its method: every side once per round, in an order that rotates, after one
+warm-up round. The cells are the median and the quartiles in
 milliseconds. A single-threaded row is user plus system CPU time under
 `taskset -c 2`; a `par` row is wall time on all four CPUs. The band is the gap
 between two byte-identical copies of the first column. Every side of a row
@@ -3250,9 +3251,48 @@ parent were 12.7% apart and #960 1.2% slower.
 #960 speeds up.** Every other single-threaded row executes the parent's
 instructions and 1,298 to 3,424 more for the whole process, at most 0.0034%.
 So no row does measurably more work per call. Fourteen rows are past the band
-in this run and twelve of the 34 were in the first, and only four in both:
-`math min`, `par-regions seq`, `par-regions par` and `par-heavy par`. Those
-four were run a third time, for 40 rounds, with a second copy of #960:
+in this run. Twelve of the same 34 were in the first run, of 9 rounds:
+
+| Row | parent | parent, a copy | #960 | band | #960 against the parent |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `math atan2` | 239.0 (223.1 to 345.5) | 261.7 (226.7 to 339.6) | 330.7 (254.2 to 356.3) | 9.5% | **+38.4%** |
+| `math tan` | 240.9 (200.4 to 276.1) | 254.0 (200.4 to 264.7) | 228.7 (200.8 to 261.6) | 5.5% | -5.0% |
+| `math hypot` | 65.7 (64.7 to 90.4) | 66.4 (64.9 to 90.6) | 67.7 (65.0 to 92.1) | 1.2% | **+3.1%** |
+| `math sign-int` | 172.0 (168.8 to 178.2) | 173.0 (169.3 to 177.3) | 169.5 (169.2 to 178.9) | 0.6% | -1.4% |
+| `math sign-float` | 195.7 (171.3 to 231.2) | 175.9 (171.5 to 184.7) | 172.5 (171.4 to 186.9) | 10.1% | -11.8% |
+| `math imul` | 169.9 (168.9 to 177.5) | 170.5 (168.8 to 177.9) | 169.5 (169.2 to 178.0) | 0.3% | -0.2% |
+| `math round` | 331.8 (307.3 to 457.4) | 456.3 (311.2 to 471.7) | 310.6 (289.2 to 430.7) | 37.5% | -6.4% |
+| `math min` | 177.6 (174.2 to 293.1) | 186.0 (175.6 to 289.4) | 190.7 (176.3 to 300.1) | 4.7% | **+7.4%** |
+| `math max` | 189.2 (175.3 to 311.8) | 190.3 (175.3 to 318.5) | 212.8 (175.2 to 314.9) | 0.6% | **+12.5%** |
+| `math f32-to-bits` | 173.8 (171.2 to 178.6) | 175.7 (173.4 to 178.3) | 176.2 (173.4 to 178.9) | 1.1% | **+1.4%** |
+| `par-compute seq` | 668.6 (665.6 to 669.9) | 675.7 (664.8 to 681.3) | 673.5 (664.7 to 679.4) | 1.0% | +0.7% |
+| `par-compute par` | 208.1 (197.2 to 210.9) | 205.5 (199.5 to 207.3) | 205.5 (204.5 to 208.6) | 1.2% | -1.2% |
+| `par-alloc seq` | 153.6 (147.5 to 161.3) | 149.9 (147.8 to 153.2) | 147.6 (146.3 to 154.5) | 2.4% | -4.0% |
+| `par-alloc par` | 47.9 (46.1 to 52.3) | 48.7 (45.3 to 53.3) | 48.6 (46.0 to 51.9) | 1.7% | +1.4% |
+| `par-nbody seq` | 141.7 (140.1 to 141.9) | 141.3 (140.2 to 143.3) | 142.2 (141.5 to 145.1) | 0.3% | **+0.4%** |
+| `par-nbody par` | 48.0 (47.7 to 49.2) | 48.0 (47.8 to 49.2) | 47.9 (47.5 to 51.5) | 0.1% | -0.3% |
+| `par-short seq` | 46.6 (46.3 to 47.3) | 47.3 (46.4 to 51.1) | 47.3 (46.4 to 52.7) | 1.5% | **+1.6%** |
+| `par-short par` | 48.8 (47.9 to 56.5) | 48.2 (48.1 to 48.8) | 48.3 (47.9 to 48.9) | 1.1% | -1.0% |
+| `par-regions seq` | 481.7 (453.7 to 546.2) | 459.5 (451.4 to 567.1) | 545.3 (453.2 to 605.1) | 4.6% | **+13.2%** |
+| `par-regions par` | 52.9 (51.0 to 55.6) | 52.2 (50.3 to 55.2) | 55.1 (53.4 to 55.5) | 1.4% | **+4.1%** |
+| `par-histogram seq` | 18.7 (18.6 to 19.5) | 18.8 (18.6 to 20.4) | 18.7 (18.6 to 20.0) | 0.9% | +0.4% |
+| `par-histogram par` | 554.0 (545.8 to 561.5) | 917.5 (881.6 to 972.9) | 572.2 (556.9 to 596.7) | 65.6% | +3.3% |
+| `par-histogram-atomic seq` | 16.2 (16.1 to 18.4) | 16.2 (16.0 to 18.5) | 16.3 (16.1 to 19.0) | 0.1% | **+0.8%** |
+| `par-histogram-atomic par` | 266.9 (242.0 to 285.9) | 262.9 (228.9 to 285.9) | 265.4 (249.9 to 274.1) | 1.5% | -0.6% |
+| `par-heavy seq` | 2361 (2217 to 2757) | 2327 (2264 to 2533) | 2371 (2331 to 2571) | 1.4% | +0.4% |
+| `par-heavy par` | 995.5 (987.1 to 1073) | 1032 (1015 to 1111) | 1069 (1044 to 1091) | 3.7% | **+7.4%** |
+| `par-heavy-fold seq` | 1979 (1940 to 2154) | 2078 (2064 to 2136) | 2068 (1975 to 2451) | 5.0% | +4.5% |
+| `par-heavy-fold par` | 736.9 (706.3 to 798.5) | 759.4 (682.5 to 819.5) | 694.9 (681.7 to 775.4) | 3.0% | -5.7% |
+| `par-heavy4 seq` | 9868 (9856 to 10026) | 10447 (10055 to 10619) | 9879 (9635 to 9963) | 5.9% | +0.1% |
+| `par-heavy4 par` | 3292 (3226 to 3330) | 3351 (3097 to 3441) | 3265 (3257 to 3286) | 1.8% | -0.8% |
+| `par-scale seq` | 573.1 (465.4 to 616.0) | 588.2 (462.6 to 678.7) | 602.3 (462.5 to 723.0) | 2.6% | **+5.1%** |
+| `par-scale par` | 343.0 (304.6 to 417.2) | 350.2 (317.0 to 365.7) | 325.1 (318.3 to 383.3) | 2.1% | -5.2% |
+| `par-single seq` | 276.6 (273.9 to 282.0) | 278.6 (271.6 to 292.7) | 274.2 (261.9 to 289.2) | 0.7% | -0.9% |
+| `par-single par` | 240.4 (230.2 to 241.9) | 238.1 (233.8 to 256.2) | 236.2 (221.4 to 242.9) | 1.0% | -1.7% |
+
+Only four rows are bold in both tables: `math min`, `par-regions seq`,
+`par-regions par` and `par-heavy par`. Those four were run a third time, for 40
+rounds, with a second copy of #960:
 
 | Row | parent | parent, a copy | #960 | #960, a copy |
 | --- | ---: | ---: | ---: | ---: |
@@ -3291,6 +3331,299 @@ the calls into shared libraries; `min`'s loop makes none.
   is inside what repeats of one binary differ by.
 - `par-regions seq` was level in the third run. No other row was past its band
   in both of the first two.
+- **The other ten bold rows of the 24-round table are not established as
+  slower.** cachegrind finds almost no extra work in nine: each whole process
+  is at most 3,424 instructions above the parent's (`tan`, of 2.3 billion), and
+  `par-heavy4 par` is below it. A call costs 113.9 instructions for `tan` and
+  8.5 for `imul` with either compiler. The tenth, `par-alloc par`, has a count
+  that follows the schedule, so it says nothing either way. All ten, and
+  `round`, were timed again for 24 rounds with a second copy of #960, the
+  single-threaded ones on CPU 2:
+
+  | Row | parent | parent, a copy | #960 | #960, a copy |
+  | --- | ---: | ---: | ---: | ---: |
+  | `math tan` | 200.8 (200.2 to 207.1) | 202.5 (200.6 to 206.8), +0.8% | 201.6 (200.6 to 217.9), +0.4% | 201.9 (200.9 to 217.3), +0.5% |
+  | `math sign-int` | 174.1 (168.9 to 179.6) | 175.1 (169.1 to 178.9), +0.6% | 171.4 (168.7 to 178.3), -1.5% | 173.1 (168.9 to 177.9), -0.6% |
+  | `math imul` | 169.4 (168.8 to 170.4) | 168.9 (168.7 to 171.6), -0.3% | 169.1 (168.6 to 170.9), -0.2% | 169.3 (168.8 to 170.4), -0.1% |
+  | `math round` | 308.0 (306.8 to 312.0) | 307.3 (306.0 to 317.5), -0.2% | 289.0 (288.4 to 292.3), -6.2% | 289.3 (287.9 to 292.8), -6.1% |
+  | `par-alloc par` | 47.7 (46.5 to 51.0) | 46.7 (44.5 to 48.8), -2.1% | 47.3 (44.4 to 49.3), -0.8% | 48.3 (45.4 to 50.9), +1.3% |
+  | `par-nbody par` | 50.3 (48.5 to 53.5) | 51.0 (48.9 to 57.4), +1.3% | 50.3 (48.8 to 58.2), -0.1% | 49.5 (48.3 to 52.1), -1.6% |
+  | `par-short par` | 48.4 (47.7 to 49.8) | 50.0 (47.9 to 52.9), +3.2% | 49.5 (48.1 to 52.5), +2.3% | 48.4 (47.8 to 52.5), -0.1% |
+  | `par-heavy seq` | 2334.1 (2216.5 to 2639.5) | 2343.6 (2238.3 to 2493.3), +0.4% | 2367.3 (2205.0 to 2436.4), +1.4% | 2266.6 (2213.9 to 2627.2), -2.9% |
+  | `par-heavy-fold seq` | 2206.4 (1989.6 to 2506.2) | 2079.9 (1991.1 to 2337.1), -5.7% | 2132.4 (1971.9 to 2323.5), -3.4% | 2008.6 (1958.7 to 2395.7), -9.0% |
+  | `par-heavy4 par` | 3028.0 (2944.0 to 3141.9) | 3067.9 (2933.3 to 3188.3), +1.3% | 3034.6 (2919.3 to 3171.4), +0.2% | 3031.6 (2952.0 to 3188.0), +0.1% |
+  | `par-single seq` | 256.7 (244.3 to 284.1) | 265.3 (244.1 to 276.0), +3.3% | 254.2 (244.2 to 270.3), -0.9% | 262.5 (250.9 to 273.0), +2.3% |
+
+  Nine of the ten are inside their band or faster than the parent. The first
+  copy of #960's `par-heavy seq` is 1.4% slower, past its 0.4% band, but the
+  second, the same bytes, is 2.9% faster, so that row is not settled. What made
+  the ten slower in the 24-round table was not found: more work per call is
+  ruled out for the nine, and no layout check was run on any.
+- **The eight rows bold only in the first run** (`atan2`, `hypot`, `max`,
+  `f32-to-bits`, `par-nbody seq`, `par-short seq`, `par-histogram-atomic seq`
+  and `par-scale seq`) are all at or below the parent in the 24-round table,
+  whose last column has the instruction counts of both sides. No cause was
+  looked for.
+
+#### S13: running the measurements again
+
+The recorded tables came from a driver outside the repository. This script
+repeats its method: the same builds, the same rotation after one warm-up round,
+the same pinning and the same medians. `kernels` times `bench/math` and its
+twins, `suite` two compilers against each other with a copy of each,
+`placement` adds the two padded builds, and `count` prints cachegrind's
+instruction count for the whole process, twice for each compiler. It needs
+Linux on x86-64, clang, `taskset`, and four CPUs for the `par` rows; `kernels`
+needs `rustc` and `go`, `count` needs `valgrind`, and `placement` needs
+`objdump`.
+
+It was copied out of this page and run on the same machine. At `7f3af1cb` it
+builds the same bytes for Nish's `bench/math` as the binary the kernel table
+timed. `suite`, for 24 rounds, gave the eleven-row table above, with `round`
+6.2% faster where the 24-round run here has 5.9%. `count` gave 6.1% fewer
+instructions for `round` again. `kernels` ran for 9 rounds, `tan` again behind
+Go and `round` again ahead of C, and `placement` for 24 rounds on `math min`
+alone. That machine was noisier by then: two copies of the parent's `min` were
+6.1% apart, so that run neither confirms nor contradicts the 0.8%. The other
+rows were not timed again with this copy.
+
+```sh
+git worktree add --detach /tmp/s13/a 71e3f387 # the parent of #960
+git worktree add --detach /tmp/s13/b 384371b5 # #960
+for tree in /tmp/s13/a /tmp/s13/b; do
+  (cd $tree && bash scripts/fetch-seed.sh 0.26.0 &&
+    NISH_BOOTSTRAP=$PWD/build/seed/bin/nish bash scripts/bootstrap.sh)
+done
+sed -n '/^\/\/ node s13.mjs/,/^```$/p' docs/wp38-simd.md | sed '$d' > /tmp/s13/s13.mjs
+cd /tmp/s13
+node s13.mjs kernels <a checkout with build/nish built> --rounds 18
+node s13.mjs suite a b --rounds 9
+node s13.mjs suite a b --rounds 24 --rows '^(math|par-)'
+node s13.mjs suite a b --rounds 40 --rows '^(math min|par-regions|par-heavy par)'
+node s13.mjs placement a b --rounds 42 --rows '^(math min|par-regions par|par-heavy par)$'
+node s13.mjs count a b --rows '^(math|par-)'
+```
+
+```js
+// node s13.mjs kernels|suite|placement|count <tree>... [--rounds N] [--rows REGEX]
+import { execFileSync, spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
+const argv = process.argv.slice(2)
+const flag = (name, fallback) => {
+  const at = argv.indexOf(name)
+  return at < 0 ? fallback : argv.splice(at, 2)[1]
+}
+const rounds = Number(flag("--rounds", "24"))
+const only = new RegExp(flag("--rows", "."))
+const [mode, ...given] = argv
+const trees = given.map((tree) => path.resolve(tree))
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "s13-"))
+const env = { ...process.env }
+delete env.NISH_SIMD
+const run = (exe, args, opts = {}) => execFileSync(exe, args, { env, encoding: "utf8", maxBuffer: 1e9, stdio: "pipe", ...opts })
+
+const KERNELS = "atan2 tan hypot sign-int sign-float imul round min max f32-to-bits".split(" ")
+const PLAIN = "fib nbody spectral sieve strbuild vec3 result".split(" ")
+const PAR = "compute alloc nbody short regions histogram histogram-atomic heavy heavy-fold heavy4 scale single".split(" ")
+const MAPS = [
+  ...["ordered", "ordered-fp", "ordered-fp32", "unordered"].map((name) => [`map-proto-${name}`, ["time"]]),
+  ...["fused", "double"].map((how) => ["map-wordcount", ["time", how]]),
+  ...["grow", "reserve"].map((how) => ["map-presize", ["time", how]]),
+  ...["map", "stringmap"].map((how) => ["map-vs-stringmap", ["time", how]]),
+]
+// [row, program, its arguments, a size for the map benches]
+const SUITE = [
+  ...PLAIN.map((name) => [name, name, []]),
+  ...KERNELS.map((kernel) => [`math ${kernel}`, "math", [kernel]]),
+  ...["65536", "1048576"].flatMap((n) =>
+    MAPS.map(([name, args]) => [`${[name, ...args.slice(1)].join(":")}@${n}`, name, args, n])
+  ),
+  ...PAR.flatMap((name) => ["seq", "par"].map((how) => [`par-${name} ${how}`, `par-${name}`, [how]])),
+]
+
+// Each side is a directory with a two-letter name, so every path of a row has
+// one length: par-histogram's time follows the length of its own path.
+const exeOf = (side, program, size = "") => path.join(work, side, program + size)
+const built = new Set()
+const link = (tree, side, program, size, pad = 0) => {
+  const exe = exeOf(side, program, size)
+  if (pad === 0 && built.has(exe)) return exe
+  built.add(exe)
+  fs.mkdirSync(path.dirname(exe), { recursive: true })
+  const lines = fs.readFileSync(`${tree}/bench/${program}.ts`, "utf8").split("\n")
+  const source = `build/bench/src/${program}.ts`
+  fs.mkdirSync(`${tree}/build/bench/src`, { recursive: true })
+  const resize = (line) => (size && line.includes("bench:n") ? line.replace(/\b\d+\b/, size) : line)
+  fs.writeFileSync(`${tree}/${source}`, lines.map(resize).join("\n"))
+  const argsFile = `${tree}/bench/${program}.args`
+  const extra = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/) : []
+  // A compiler that holds a package to no panic by default refuses bench/math.ts.
+  if (run(`${tree}/build/nish`, ["--help"]).includes("--allow-panics")) extra.push("--allow-panics")
+  const cc = pad ? { CC: `${work}/cc`, PAD: String(pad) } : {}
+  const opts = { cwd: tree, env: { ...env, ...cc } }
+  run(`${tree}/build/nish`, [source, ...extra, "--link", exe, "--profile", "speed"], opts)
+  return exe
+}
+const copy = (from, to) => {
+  fs.mkdirSync(path.dirname(to), { recursive: true })
+  fs.copyFileSync(from, to)
+  return to
+}
+
+// Wall and CPU milliseconds of one child, from wait4.
+fs.writeFileSync(
+  `${work}/timeit.c`,
+  `#include <stdio.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#define MS(t, sub, per) ((t).tv_sec * 1e3 + (t).sub / per)
+int main(int c, char **v) {
+  struct timespec a, b; struct rusage u; int st;
+  clock_gettime(CLOCK_MONOTONIC, &a);
+  pid_t p = fork();
+  if (!p) { execv(v[1], v + 1); _exit(127); }
+  wait4(p, &st, 0, &u);
+  clock_gettime(CLOCK_MONOTONIC, &b);
+  fprintf(stderr, "%.3f %.3f\\n", MS(b, tv_nsec, 1e6) - MS(a, tv_nsec, 1e6),
+          MS(u.ru_utime, tv_usec, 1e3) + MS(u.ru_stime, tv_usec, 1e3));
+  return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+}
+`
+)
+run("clang", ["-O2", `${work}/timeit.c`, "-o", `${work}/timeit`])
+const threaded = (row) => row.endsWith(" par")
+const once = (row, exe, args) => {
+  const pin = threaded(row) ? [] : ["taskset", "-c", "2"]
+  const [cmd, ...rest] = [...pin, `${work}/timeit`, exe, ...args]
+  const r = spawnSync(cmd, rest, { env, encoding: "utf8", timeout: 300000 })
+  if (r.status !== 0) throw new Error(`${row}: ${exe} exited ${r.status}: ${r.stderr}`)
+  const [wall, cpu] = r.stderr.trim().split("\n").at(-1).split(" ").map(Number)
+  return { ms: threaded(row) ? wall : cpu, out: r.stdout }
+}
+const quantile = (values, p) => {
+  const sorted = [...values].sort((a, b) => a - b)
+  const at = (sorted.length - 1) * p
+  const low = Math.floor(at)
+  return sorted[low] + (sorted[Math.ceil(at)] - sorted[low]) * (at - low)
+}
+// rows: [{ row, args, sides: { label: exe } }]; the first side is the base.
+const time = (rows) => {
+  const ms = new Map()
+  const answers = new Map()
+  for (let round = -1; round < rounds; round++)
+    for (const { row, args, sides } of rows) {
+      const labels = Object.keys(sides)
+      const first = (round + labels.length) % labels.length
+      for (const label of [...labels.slice(first), ...labels.slice(0, first)]) {
+        const one = once(row, sides[label], args)
+        // The map benches print their own timings to stderr, not here.
+        if (!answers.has(row)) answers.set(row, one.out)
+        if (answers.get(row) !== one.out) throw new Error(`${row}: ${label} printed another answer`)
+        const key = `${row}/${label}`
+        if (round >= 0) ms.set(key, [...(ms.get(key) ?? []), one.ms])
+      }
+    }
+  const labels = Object.keys(rows[0].sides)
+  console.log(`${rounds} rounds, ${os.cpus()[0].model}, ms: median (quartiles), change of the median from ${labels[0]}\n`)
+  console.log(`| Row | ${labels.join(" | ")} |\n| --- |${" ---: |".repeat(labels.length)}`)
+  for (const { row } of rows) {
+    const base = quantile(ms.get(`${row}/${labels[0]}`), 0.5)
+    const cells = labels.map((label) => {
+      const [q1, mid, q3] = [0.25, 0.5, 0.75].map((p) => quantile(ms.get(`${row}/${label}`), p))
+      const change = (mid / base - 1) * 100
+      return `${mid.toFixed(1)} (${q1.toFixed(1)} to ${q3.toFixed(1)}), ${change < 0 ? "" : "+"}${change.toFixed(1)}%`
+    })
+    console.log(`| \`${row}\` | ${cells.join(" | ")} |`)
+  }
+}
+
+const picked = SUITE.filter(([row]) => only.test(row))
+if (mode === "kernels") {
+  const [tree] = trees
+  const at = (side) => exeOf(side, "math")
+  link(tree, "n1", "math", "")
+  for (const side of ["c1", "r1", "v1", "g1"]) fs.mkdirSync(path.dirname(at(side)), { recursive: true })
+  run("clang", ["-O3", "-s", `${tree}/bench/math.c`, "-lm", "-o", at("c1")])
+  const rust = "-C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols".split(" ")
+  run("rustc", [...rust, `${tree}/bench/math.rs`, "-o", at("r1")])
+  run("rustc", [...rust, "-C", "target-cpu=native", `${tree}/bench/math.rs`, "-o", at("v1")])
+  run("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", at("g1"), `${tree}/bench/math.go`])
+  const sides = {
+    Nish: at("n1"),
+    "Nish, a copy": copy(at("n1"), at("n2")),
+    C: at("c1"),
+    "C, a copy": copy(at("c1"), at("c2")),
+    Rust: at("r1"),
+    "Rust, native CPU": at("v1"),
+    Go: at("g1"),
+  }
+  time(KERNELS.filter((row) => only.test(row)).map((row) => ({ row, args: [row], sides })))
+} else if (mode === "suite") {
+  const [parent, change] = trees
+  const rows = picked.map(([row, program, args, size]) => {
+    const [a, b] = [link(parent, "a1", program, size), link(change, "b1", program, size)]
+    if (fs.readFileSync(a).equals(fs.readFileSync(b))) console.log(`${row}: both compilers build the same bytes`)
+    const [a2, b2] = [copy(a, exeOf("a2", program, size)), copy(b, exeOf("b2", program, size))]
+    return { row, args, sides: { parent: a, "parent, a copy": a2, change: b, "change, a copy": b2 } }
+  })
+  time(rows)
+} else if (mode === "count") {
+  // The whole process's instructions, twice for each tree.
+  const count = (exe, args) => {
+    const tool = ["--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null"]
+    const r = spawnSync("valgrind", [...tool, exe, ...args], { env, encoding: "utf8", timeout: 3600000 })
+    if (r.status !== 0) throw new Error(`${exe}: ${r.stderr}`)
+    return r.stderr.match(/I\s+refs:\s+([\d,]+)/)[1].replaceAll(",", "")
+  }
+  for (const [row, program, args, size] of picked) {
+    const exes = trees.map((tree, i) => link(tree, `t${i}`, program, size))
+    console.log(row, ...exes.flatMap((exe) => [count(exe, args), count(exe, args)]))
+  }
+} else if (mode === "placement") {
+  // CC links an object of PAD bytes of int3 ahead of the program's own code.
+  fs.writeFileSync(
+    `${work}/cc`,
+    `#!/bin/bash
+case " $* " in *" -o "*) ;; *) exec clang "$@" ;; esac
+printf '.section .text.pad,"axR",@progbits\\n.p2align 4\\n.skip %s,0xcc\\n' "$PAD" > ${work}/pad.s
+clang -c ${work}/pad.s -o ${work}/pad.o && exec clang ${work}/pad.o "$@"
+`,
+    { mode: 0o755 }
+  )
+  // The hot loop's address: its last minsd in math, its last imul elsewhere.
+  const loopAt = (program, exe) => {
+    const op = program === "math" ? "minsd" : "imul"
+    const lines = run("objdump", ["-d", "--no-show-raw-insn", exe]).split("\n")
+    return Number.parseInt(lines.findLast((line) => new RegExp(`:\\t${op}`).test(line)), 16)
+  }
+  const [parent, change] = trees
+  const padded = (tree, side, program, target) => {
+    const off = target - loopAt(program, link(tree, side, program, "", 16))
+    const exe = link(tree, side, program, "", 16 + (((off % 4096) + 4096) % 4096))
+    if ((loopAt(program, exe) - target) % 4096 !== 0) throw new Error(`${program}: ${side} is misaligned`)
+    return exe
+  }
+  const rows = picked.map(([row, program, args]) => {
+    const [a, b] = [link(parent, "a1", program, ""), link(change, "b1", program, "")]
+    const sides = {
+      parent: a,
+      "parent, a copy": copy(a, exeOf("a2", program)),
+      "change at the parent's addresses": padded(change, "b3", program, loopAt(program, a)),
+      "parent at the change's addresses": padded(parent, "a3", program, loopAt(program, b)),
+      change: b,
+      "change, a copy": copy(b, exeOf("b2", program)),
+    }
+    return { row, args, sides }
+  })
+  time(rows)
+} else throw new Error(`unknown mode ${mode}`)
+fs.rmSync(work, { recursive: true })
+```
 
 ---
 
