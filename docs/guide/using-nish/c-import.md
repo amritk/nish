@@ -244,7 +244,7 @@ extern const struct point origin;
 export declare let opened: i32
 export declare const limit: i32
 export declare let version: CPtr | null
-declare const origin: point
+declare const origin: point & CPtr
 ```
 
 Import one and use its name: a read loads C's current value. Only the module

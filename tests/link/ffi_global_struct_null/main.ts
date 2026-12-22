@@ -3,7 +3,7 @@ declare class Point {
   x: i32;
   y: i32;
 }
-declare const origin: Point | null;
+declare const origin: (Point | null) & CPtr;
 
 export const main = (): i32 => {
   return 0;

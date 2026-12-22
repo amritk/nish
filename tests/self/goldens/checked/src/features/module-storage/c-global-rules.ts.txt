@@ -3624,6 +3624,7 @@ import isCLibrarySymbol from "../../capabilities/c-symbols" -> function @isCLibr
 import isCLibraryVariable from "../../capabilities/c-symbols" -> function @isCLibraryVariable
 import CGlobalInfo from "../../checker/program" -> struct CGlobalInfo
 import CheckedProgram from "../../checker/program" -> struct CheckedProgram
+import FunctionSig from "../../checker/program" -> struct FunctionSig
 import TypeTable from "../../checker/types" -> struct TypeTable
 import DiagnosticSink from "../../diagnostics/diagnostics" -> struct DiagnosticSink
 import StringMap from "../../support/map" -> struct StringMap
@@ -3633,8 +3634,8 @@ function isCFunctionName(name: string): boolean -> @isCFunctionName [exported]
   escaping: name
   calls: isCLibrarySymbol isCLibraryVariable nish_str_eq
   stackSites=0 stackLocals=0
-  callee +0:23 isCLibrarySymbol -> @isCLibrarySymbol
-  callee +0:50 isCLibraryVariable -> @isCLibraryVariable
+  callee +0:44 isCLibrarySymbol -> @isCLibrarySymbol
+  callee +0:71 isCLibraryVariable -> @isCLibraryVariable
 function typeText(table: TypeTable, info: CGlobalInfo): string -> @typeText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName
@@ -3673,10 +3674,18 @@ function refuseSecondType(table: TypeTable, info: CGlobalInfo, first: CGlobalInf
   callee +1:17 typeText -> @typeText
   local +5:9 name: Node (const)
   callee +6:3 DiagnosticSink.report -> @DiagnosticSink.report
-function refuseClashes(programs: CheckedProgram[], table: TypeTable, sink: DiagnosticSink): void -> @refuseClashes
+function isApart(program: CheckedProgram, sig: FunctionSig, strictExports: boolean): boolean -> @isApart
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer program: size=1048 writesThrough=false captured=false
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 info: CGlobalInfo (const)
+function refuseClashes(programs: CheckedProgram[], table: TypeTable, strictExports: boolean, sink: DiagnosticSink): void -> @refuseClashes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
-  calls: DiagnosticSink.report FunctionSig.definedIn StringMap.constructor StringMap.get StringMap.set isCFunctionName nish_array_grow nish_panic_index nish_str_concat refuseSecondType
+  escaping: strictExports
+  calls: DiagnosticSink.report FunctionSig.definedIn StringMap.constructor StringMap.get StringMap.set isApart isCFunctionName nish_array_grow nish_panic_index nish_str_concat refuseSecondType
   pointer programs: size=0 writesThrough=false captured=false
   pointer table: size=184 writesThrough=false captured=false passedTo=refuseSecondType#0
   pointer sink: size=48 writesThrough=false captured=false passedTo=DiagnosticSink.report#0 refuseSecondType#3 DiagnosticSink.report#0
@@ -3698,15 +3707,17 @@ function refuseClashes(programs: CheckedProgram[], table: TypeTable, sink: Diagn
   local +31:13 variable: i32 (const)
   callee +31:24 StringMap.get -> @StringMap.get
   callee +32:59 FunctionSig.definedIn -> @FunctionSig.definedIn
-  local +35:13 name: Node (const)
-  callee +36:7 DiagnosticSink.report -> @DiagnosticSink.report
-function refuseCGlobals(programs: CheckedProgram[], table: TypeTable, threads: boolean, sink: DiagnosticSink): void -> @refuseCGlobals [exported]
+  callee +35:11 isApart -> @isApart
+  local +38:13 name: Node (const)
+  callee +39:7 DiagnosticSink.report -> @DiagnosticSink.report
+function refuseCGlobals(programs: CheckedProgram[], table: TypeTable, strictExports: boolean, threads: boolean, sink: DiagnosticSink): void -> @refuseCGlobals [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseThreadedWrites
+  escaping: strictExports
   calls: refuseClashes refuseThreadedWrites
   pointer programs: size=0 writesThrough=false captured=false passedTo=refuseThreadedWrites#0 refuseClashes#0
   pointer table: size=184 writesThrough=false captured=false passedTo=refuseClashes#1
-  pointer sink: size=48 writesThrough=false captured=false passedTo=refuseThreadedWrites#1 refuseClashes#2
+  pointer sink: size=48 writesThrough=false captured=false passedTo=refuseThreadedWrites#1 refuseClashes#3
   stackSites=0 stackLocals=0
   callee +0:5 refuseThreadedWrites -> @refuseThreadedWrites
   callee +2:3 refuseClashes -> @refuseClashes

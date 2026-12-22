@@ -4013,9 +4013,9 @@ function isCallbackSignature(table: TypeTable, type: i32): boolean -> @isCallbac
 function checkCGlobal(ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | null -> @checkCGlobal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CGlobalInfo.constructor CheckContext.error TypeTable.isOpaque TypeTable.isRanged TypeTable.stripNull TypeTable.typeName isForeignType layoutClass nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
-  pointer stmt: size=40 writesThrough=false captured=false
+  calls: CGlobalInfo.constructor CheckContext.error TypeTable.isOpaque TypeTable.isRanged TypeTable.stripNull TypeTable.typeName isExported isForeignType layoutClass nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq resolveType
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
+  pointer stmt: size=40 writesThrough=false captured=false passedTo=isExported#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=CGlobalInfo.constructor#4
   stackSites=0 stackLocals=0
   local +0:9 nameNode: Node (const)
@@ -4039,14 +4039,17 @@ function checkCGlobal(ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | 
   callee +42:7 CheckContext.error -> @CheckContext.error
   callee +44:45 TypeTable.typeName -> @TypeTable.typeName
   callee +44:165 TypeTable.typeName -> @TypeTable.typeName
-  callee +53:5 CheckContext.error -> @CheckContext.error
-  callee +55:28 TypeTable.typeName -> @TypeTable.typeName
-  callee +59:7 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +48:9 isExported -> @isExported
+  callee +49:7 CheckContext.error -> @CheckContext.error
+  callee +51:68 TypeTable.typeName -> @TypeTable.typeName
   callee +60:5 CheckContext.error -> @CheckContext.error
   callee +62:28 TypeTable.typeName -> @TypeTable.typeName
-  callee +66:27 isForeignType -> @isForeignType
+  callee +66:7 TypeTable.isRanged -> @TypeTable.isRanged
   callee +67:5 CheckContext.error -> @CheckContext.error
   callee +69:28 TypeTable.typeName -> @TypeTable.typeName
+  callee +73:27 isForeignType -> @isForeignType
+  callee +74:5 CheckContext.error -> @CheckContext.error
+  callee +76:28 TypeTable.typeName -> @TypeTable.typeName
 function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string): void -> @checkForeignSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

@@ -764,5 +764,6 @@ NL2910 (`ffi_global_errno`, `reject_ffi_errno_let`), and `declare var errno` is 
 refusal (`reject_ffi_errno_global`).
 
 A `declare class` with fields names the struct itself, and `readStruct` copies
-it. `tsc` reports that argument, because `runtime/nish.d.ts` types the parameter
-`CPtr`; the Nish compiler accepts it.
+it. `runtime/nish.d.ts` types that parameter `CPtr`, so the variable is written
+`Point & CPtr` and `tsc` accepts the call too. The parser takes an intersection
+in a C variable alone, and `checkCGlobal` takes only that pair.

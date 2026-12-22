@@ -4,7 +4,7 @@ declare class Point {
   x: i32;
   y: i32;
 }
-declare let origin: Point;
+declare let origin: Point & CPtr;
 
 export const main = (): i32 => {
   return 0;

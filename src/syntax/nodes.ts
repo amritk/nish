@@ -291,6 +291,9 @@ export enum NodeKind {
   // kind of its own because it is storage C owns: nothing that folds,
   // initialises or moves a module constant may take it for one.
   DeclareVar = 79,
+  // `T & CPtr`, the type of a `declare const` that is a C struct, and an
+  // intersection nowhere else; children: the members
+  TypeIntersection = 80,
 }
 
 // `flags` on NodeKind.Unary: which side the operator was written on.
@@ -614,6 +617,8 @@ export const nodeName = (kind: NodeKind): string => {
       return "TYPE_ARRAY"
     case NodeKind.TypeUnion:
       return "TYPE_UNION"
+    case NodeKind.TypeIntersection:
+      return "TYPE_INTERSECTION"
     case NodeKind.TypeNull:
       return "TYPE_NULL"
     case NodeKind.Super:

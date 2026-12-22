@@ -1887,9 +1887,10 @@ Each read loads what C holds at that moment, and each assignment stores to it.
 A test does not narrow a C variable, because C may change it before the next
 read, so copy a pointer to a local first: `const held = handle`, then
 `if (held !== null)`. A `char *` variable is a `CPtr`, not a `string`: copy it
-with `readCString`. A `declare class` with fields declares the struct itself,
-always with `declare const`, and `readStruct(origin)` copies it out. That call
-panics on a `NULL` pointer, so it needs a build with `--allow-panics`.
+with `readCString`. A `declare class` with fields is the struct itself. Write
+its type with `& CPtr`, `declare const origin: Point & CPtr`, and copy it out
+with `readStruct(origin)`. That call panics on a `NULL` pointer, so it needs a
+build with `--allow-panics`.
 
 A write is refused in a program with threads, because another thread may be
 using the variable: set it through a C function that takes the library's lock.

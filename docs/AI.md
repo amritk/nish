@@ -1830,9 +1830,10 @@ export const main = (): i32 => {
 - **A C variable** is `declare const name: T` (read) or `declare let name: T`
   (read and write), with no initialiser. Copy it to a local before a `!== null`
   test. A `char *` is a `CPtr`; `errno` is `cErrno()`. An import of one only
-  reads it (NL2918): the declaring module writes it. A struct one is not
-  exported (NL2919). No write in a program
-  with threads (NL3069), and none at all on wasm32 (NL2909).
+  reads it (NL2918): the declaring module writes it. A struct is
+  `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
+  exported (NL2919). No write in a program with threads (NL3069), and no C
+  variable at all on wasm32 (NL2909).
 - **One module may export its bindings.** `export declare function` and an
   opaque `export declare class Handle {}` are imported by name like any
   export; each module that calls one is charged `ffi`. A `declare class` with

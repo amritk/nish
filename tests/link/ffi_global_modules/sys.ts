@@ -11,7 +11,7 @@ export declare let level: i32
 export const setLevel = (n: i32): void => {
   level = n
 }
-declare const origin: Spot
+declare const origin: Spot & CPtr
 export declare function level_in_c(): i32
 
 // A struct's layout stays in its module, so an importer gets the copy's fields.

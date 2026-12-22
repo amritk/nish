@@ -22,7 +22,7 @@ declare let held: Cell | null
 declare let ready: boolean
 declare const limit: i32
 declare const none: Cell | null
-declare const origin: Origin
+declare const origin: Origin & CPtr
 
 declare function bump(): void
 declare function counterInC(): i32

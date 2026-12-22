@@ -8771,7 +8771,7 @@ C function.
 **The type is written, and is what C declared**: `i32`, `i64`, `u8`, `u16`,
 `u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
 `declare class`, either pointer with `| null`, or a `declare class` with
-fields. Nothing here checks it against C's own declaration; `nish c-import`
+fields, joined with `& CPtr`. Nothing here checks it against C's own declaration; `nish c-import`
 writes it from the header.
 
 **A `Name` variable is not checked for `NULL`.** A `declare function` that
@@ -8782,14 +8782,16 @@ and never clears it. `nish c-import` writes `| null` for every pointer the
 header does not mark `_Nonnull`.
 
 **A `declare class` with fields declares the struct itself, not a pointer to
-one.** `declare const origin: Point` is C's `extern struct point origin;`. Its
-name is the struct's address, a `CPtr`, and
+one**, and is written with `& CPtr`: `declare const origin: Point & CPtr` is
+C's `extern struct point origin;`. `Point` is its layout, and the `CPtr` is what
+the name reads as, the struct's address, so
 [`readStruct`](#readstruct-a-struct-out-of-memory-c-owns) copies the fields
 out: `const now: Point = readStruct(origin)`. `readStruct` may panic
 (`ffi-null`), so a default build refuses the call: build with
-`--allow-panics`. `tsc` reads the name as a `Point` and reports that argument,
-though the Nish compiler accepts it. The struct is not written whole, so it is
-never `declare let`. Its layout stays in its module, so an `export` of the
+`--allow-panics`. This is the only place Nish takes an `&` between types, and
+the only pair: a plain `Point`, a `| null` or a third member is refused
+(`tests/link/ffi_global_struct_bare`). The struct is not written whole, so it
+is never `declare let`. Its layout stays in its module, so an `export` of the
 variable is refused: export a function that returns the field.
 
 Every other variable is exported and imported like a `declare function`, under
@@ -8810,10 +8812,10 @@ A read or a write charges `ffi` to the function that makes it, so
 | `errno` | NL2910 | `ffi_global_errno`, `reject_ffi_errno_let` |
 | no type annotation | NL2911 | `ffi_global_untyped` |
 | an initialiser: C defines the first value | NL2912 | `ffi_global_initialiser` |
-| a struct variable that is nullable, or a `declare let` | NL2913 | `ffi_global_struct_null`, `ffi_global_struct_let` |
+| a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2913 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
 | `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2914 | `ffi_global_string` |
 | an imported C variable used as a type | NL2915 | `ffi_global_import_type` |
-| any other type: an array, a class, `void` | NL2916 | `ffi_global_array`, `ffi_global_void` |
+| any other type: an array, a class, `void`, or `&` on a type that is not a struct | NL2916 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar` |
 | a write to a `declare const` | NL2917 | `ffi_global_const_write`, `ffi_global_const_bump` |
 | a write to an imported variable | NL2918 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
 | an `export` of a struct variable | NL2919 | `ffi_global_struct_export` |

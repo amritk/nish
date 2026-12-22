@@ -726,7 +726,7 @@ export class Parser {
       return this.exportable(declaration, exported)
     }
     if (this.at(TOK_CONST) || this.at(TOK_LET) || this.varAhead()) {
-      return this.exportable(this.parseModuleConst(start), exported)
+      return this.exportable(this.parseModuleConst(start, false), exported)
     }
     // `type` and `enum` are contextual keywords, ordinary identifiers
     // everywhere else, so they are matched by text here exactly as `from` and
@@ -753,7 +753,7 @@ export class Parser {
       (this.peek() === TOK_CONST || this.peek() === TOK_LET)
     ) {
       this.advance() // `declare`
-      const variable = this.flagged(this.parseModuleConst(start), FLAG_FOREIGN)
+      const variable = this.flagged(this.parseModuleConst(start, true), FLAG_FOREIGN)
       variable.kind = NodeKind.DeclareVar
       return this.exportable(variable, exported)
     }
@@ -2136,7 +2136,7 @@ export class Parser {
     // `const f = (): i32 => 1, g = 2`: the names after the first, a sixth
     // child only when written, for the checker to refuse (NL2274).
     if (this.eat(TOK_COMMA)) {
-      node.children.push(this.parseVariableDeclarations(false))
+      node.children.push(this.parseVariableDeclarations(false, false))
     }
     this.expectSemicolon()
     node.end = this.previousEnd
@@ -3300,7 +3300,7 @@ export class Parser {
     return member
   }
 
-  parseModuleConst(start: i32): Node {
+  parseModuleConst(start: i32, foreign: boolean): Node {
     const node = this.node(NodeKind.ModuleConst, start, this.end)
     if (this.at(TOK_CONST)) {
       node.flags = node.flags | FLAG_CONST
@@ -3310,7 +3310,7 @@ export class Parser {
     // Otherwise a top-level `let`, which the checker refuses (NL2084), or
     // (NL2272) when it binds an arrow: the arrow is its initialiser.
     this.advance()
-    node.children.push(this.parseVariableDeclarations(false))
+    node.children.push(this.parseVariableDeclarations(false, foreign))
     this.expectSemicolon()
     node.end = this.previousEnd
     return node
@@ -3322,14 +3322,15 @@ export class Parser {
    * (`lowerPattern`). A module constant's is not lowered, for the checker
    * to refuse whole (NL2191).
    */
-  parseVariableDeclarations(lower: boolean): Node {
+  parseVariableDeclarations(lower: boolean, foreign: boolean): Node {
     const list = this.list()
     let end = this.start
     while (true) {
       const start = this.start
       const declaration = this.node(NodeKind.VarDecl, start, this.end)
       declaration.children.push(this.parseBindingName())
-      declaration.children.push(this.at(TOK_COLON) ? this.parseTypeAnnotation() : this.empty())
+      const annotation = this.at(TOK_COLON) ? this.parseTypeAnnotation() : this.empty()
+      declaration.children.push(foreign && this.at(TOK_AMP) ? this.parseIntersection(annotation) : annotation)
       declaration.children.push(this.eat(TOK_ASSIGN) ? this.parseExpression() : this.empty())
       declaration.end = this.previousEnd
       if (lower && declaration.children[0].kind === NodeKind.BindingPattern) {
@@ -3363,6 +3364,21 @@ export class Parser {
     }
     union.end = this.previousEnd
     return union
+  }
+
+  /**
+   * The rest of `Point & CPtr` after `first`: the type of a C variable that is a
+   * struct (WP99 S8), and the only place `&` joins types. A member is a whole
+   * type, so `Point & CPtr | null` reaches the checker, which says why not.
+   */
+  parseIntersection(first: Node): Node {
+    const intersection = this.node(NodeKind.TypeIntersection, first.start, first.end)
+    intersection.children.push(first)
+    while (this.eat(TOK_AMP)) {
+      intersection.children.push(this.parseType())
+    }
+    intersection.end = this.previousEnd
+    return intersection
   }
 
   parsePostfixType(): Node {
@@ -3725,7 +3741,7 @@ export class Parser {
       }
     }
     this.advance()
-    node.children.push(this.parseVariableDeclarations(true))
+    node.children.push(this.parseVariableDeclarations(true, false))
     this.expectSemicolon()
     node.end = this.previousEnd
     return node
@@ -3922,7 +3938,7 @@ export class Parser {
         declaration.flags = declaration.flags | FLAG_VAR
       }
       this.advance()
-      declaration.children.push(this.parseVariableDeclarations(true))
+      declaration.children.push(this.parseVariableDeclarations(true, false))
       declaration.end = this.previousEnd
       this.noIn = outerNoIn
       if (this.atForOfKeyword()) {

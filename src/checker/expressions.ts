@@ -1278,7 +1278,7 @@ const checkIdentifier = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   }
   const cGlobal = ctx.program.cGlobal(expr.text)
   if (cGlobal !== null) {
-    ctx.program.nodeCGlobals[expr.id] = cGlobal
+    ctx.program.bindCGlobal(expr.id, cGlobal)
     return cGlobal.type
   }
   // WP51: a top-level function named as a value is a reference to it.
@@ -1445,7 +1445,7 @@ const writeCGlobal = (ctx: CheckContext, target: Node, info: CGlobalInfo): boole
     )
     return false
   }
-  ctx.program.nodeCGlobals[target.id] = info
+  ctx.program.bindCGlobal(target.id, info)
   ctx.program.cGlobalWrites.push(new CGlobalWrite(info, ctx.source, target))
   return true
 }

@@ -1577,7 +1577,7 @@ class Importer {
       }
       // A struct's name is its address, so it is a `const` whatever C says, and
       // it stays here with its class, which the module does not export.
-      return `declare const ${this.word(v.name, AS_IDENT)}: ${type}`
+      return `declare const ${this.word(v.name, AS_IDENT)}: ${type} & CPtr`
     }
     return `export declare ${hasWord(own, "const") ? "const" : "let"} ${this.word(v.name, AS_IDENT)}: ${type}`
   }
@@ -2874,7 +2874,10 @@ class Importer {
         matched = globMatches(this.allow[i], this.funcs[j].name)
       }
       if (!matched && !this.namesVariable(this.allow[i])) {
-        this.fail(`overrides: "allow" glob "${this.allow[i]}" matches no function the header declares, and no variable`, 1)
+        this.fail(
+          `overrides: "allow" glob "${this.allow[i]}" matches no function the header declares, and no variable`,
+          1
+        )
       }
     }
     this.decideNames()

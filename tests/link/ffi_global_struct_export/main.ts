@@ -5,7 +5,7 @@ declare class Spot {
   x: i32
   y: i32
 }
-export declare const origin: Spot;
+export declare const origin: Spot & CPtr;
 
 export const main = (): i32 => {
   const at: Spot = readStruct(origin);

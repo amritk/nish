@@ -4723,11 +4723,11 @@ class FactCollector {
    * the address of a struct.
    */
   collectCGlobalFacts(node: Node): void {
-    if (this.unit.program.cGlobalList.length === 0) {
+    const program = this.unit.program
+    if (program.cGlobalList.length === 0) {
       return // the module declares and imports none
     }
-    const cGlobals = this.unit.program.nodeCGlobals
-    const info = cGlobals[node.id]
+    const info = program.cGlobalAt(node.id)
     if (info !== null) {
       this.facts.readsMemory = true
       if (this.known !== null) {
@@ -4738,7 +4738,7 @@ class FactCollector {
     const writes =
       (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
       (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
-    if (writes && cGlobals[node.children[0].id] !== null) {
+    if (writes && program.cGlobalAt(node.children[0].id) !== null) {
       this.facts.effect = EFFECT_WRITE
     }
   }

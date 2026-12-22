@@ -2131,7 +2131,7 @@ export class Emitter {
    * name lowers to the value, with no global and no load.
    */
   emitIdentifier(expr: Node): string {
-    const cGlobal = this.program.nodeCGlobals[expr.id]
+    const cGlobal = this.program.cGlobalAt(expr.id)
     if (cGlobal !== null) {
       return emitCGlobalRead(this, cGlobal)
     }
@@ -2204,7 +2204,7 @@ export class Emitter {
   }
 
   emitUnaryExpression(expr: Node): string {
-    const cGlobal = this.program.nodeCGlobals[expr.children[0].id]
+    const cGlobal = this.program.cGlobalAt(expr.children[0].id)
     return cGlobal !== null && (expr.text === "++" || expr.text === "--")
       ? emitCGlobalIncDec(this, expr, cGlobal)
       : emitUnary(this, expr)
@@ -2214,7 +2214,7 @@ export class Emitter {
     if (!isAssignmentOperator(expr.text)) {
       return emitBinary(this, expr)
     }
-    const cGlobal = this.program.nodeCGlobals[expr.children[0].id]
+    const cGlobal = this.program.cGlobalAt(expr.children[0].id)
     return cGlobal !== null ? emitCGlobalAssignment(this, expr, cGlobal) : emitAssignment(this, expr)
   }
 

@@ -3694,26 +3694,27 @@ struct CType (class) size=56 align=8
   field length: i32 index=14 offset=44 initialized
   field element: string index=15 offset=48 initialized
   constructor -> @CType.constructor
-struct CRecord (class) size=104 align=8
+struct CRecord (class) size=112 align=8
   field key: string index=0 offset=0 initialized
   field className: string index=1 offset=8 initialized
   field fieldNames: string[] index=2 offset=16
   field fieldTypes: string[] index=3 offset=24
   field fieldBitfields: boolean[] index=4 offset=32
-  field why: string index=5 offset=40 initialized
-  field layout: string index=6 offset=48 initialized
-  field nameClash: string index=7 offset=56 initialized
-  field fit: i32 index=8 offset=64
-  field line: i32 index=9 offset=68 initialized
-  field isUnion: boolean index=10 offset=72 initialized
-  field complete: boolean index=11 offset=73 initialized
-  field inHeader: boolean index=12 offset=74 initialized
-  field typedefNamed: boolean index=13 offset=75 initialized
-  field declaredInHeader: boolean index=14 offset=76 initialized
-  field headerLine: i32 index=15 offset=80 initialized
-  field opaque: boolean index=16 offset=84 initialized
-  field opaqueWhy: string index=17 offset=88 initialized
-  field doc: string index=18 offset=96 initialized
+  field volatileField: boolean index=5 offset=40 initialized
+  field why: string index=6 offset=48 initialized
+  field layout: string index=7 offset=56 initialized
+  field nameClash: string index=8 offset=64 initialized
+  field fit: i32 index=9 offset=72
+  field line: i32 index=10 offset=76 initialized
+  field isUnion: boolean index=11 offset=80 initialized
+  field complete: boolean index=12 offset=81 initialized
+  field inHeader: boolean index=13 offset=82 initialized
+  field typedefNamed: boolean index=14 offset=83 initialized
+  field declaredInHeader: boolean index=15 offset=84 initialized
+  field headerLine: i32 index=16 offset=88 initialized
+  field opaque: boolean index=17 offset=92 initialized
+  field opaqueWhy: string index=18 offset=96 initialized
+  field doc: string index=19 offset=104 initialized
   constructor -> @CRecord.constructor
 struct CEnum (class) size=64 align=8
   field name: string index=0 offset=0 initialized
@@ -3825,6 +3826,7 @@ struct Importer (class) size=272 align=8
   method inner -> @Importer.inner
   method count -> @Importer.count
   method qualType -> @Importer.qualType
+  method desugaredType -> @Importer.desugaredType
   method trackLoc -> @Importer.trackLoc
   method trackRange -> @Importer.trackRange
   method trackRest -> @Importer.trackRest
@@ -3839,6 +3841,7 @@ struct Importer (class) size=272 align=8
   method renamesSymbol -> @Importer.renamesSymbol
   method variableAttrWhy -> @Importer.variableAttrWhy
   method variableRecord -> @Importer.variableRecord
+  method holdsVolatile -> @Importer.holdsVolatile
   method variableType -> @Importer.variableType
   method variableDecl -> @Importer.variableDecl
   method namesVariable -> @Importer.namesVariable
@@ -4171,7 +4174,7 @@ function nonNullBuffer(element: string): string -> @nonNullBuffer
   stackSites=0 stackLocals=0
 function CRecord.constructor(this: CRecord): void -> @CRecord.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=104 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function CEnum.constructor(this: CEnum): void -> @CEnum.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -4368,6 +4371,16 @@ function Importer.qualType(this: Importer, v: i32): string -> @Importer.qualType
   stackSites=0 stackLocals=0
   callee +0:12 Importer.text -> @Importer.text
   callee +0:22 Importer.member -> @Importer.member
+function Importer.desugaredType(this: Importer, node: i32): string -> @Importer.desugaredType [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: Importer.member Importer.qualType Importer.text
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.text#0 Importer.member#0 Importer.qualType#0
+  stackSites=0 stackLocals=0
+  local +0:11 desugared: string (const)
+  callee +0:23 Importer.text -> @Importer.text
+  callee +0:33 Importer.member -> @Importer.member
+  callee +1:47 Importer.qualType -> @Importer.qualType
 function Importer.trackLoc(this: Importer, loc: i32): void -> @Importer.trackLoc [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4517,7 +4530,7 @@ function Importer.recordDoc(this: Importer, r: CRecord): string -> @Importer.rec
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get
   pointer this: size=272 writesThrough=false captured=false
-  pointer r: size=104 writesThrough=false captured=false
+  pointer r: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 t: i32 (const)
   callee +0:15 StringMap.get -> @StringMap.get
@@ -4543,8 +4556,8 @@ function Importer.readVariable(this: Importer, node: i32, inHeader: boolean): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: node
-  calls: Importer.docOf Importer.member Importer.qualType Importer.text Importer.variableAttrWhy StringMap.get StringMap.set nish_alloc_struct nish_array_grow
-  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.text#0 Importer.docOf#0 Importer.member#0 Importer.qualType#0 Importer.text#0 Importer.variableAttrWhy#0
+  calls: Importer.desugaredType Importer.docOf Importer.qualType Importer.text Importer.variableAttrWhy StringMap.get StringMap.set nish_alloc_struct nish_array_grow
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.text#0 Importer.docOf#0 Importer.qualType#0 Importer.desugaredType#0 Importer.variableAttrWhy#0
   stackSites=0 stackLocals=0
   local -4:11 name: string (const)
   callee -4:18 Importer.text -> @Importer.text
@@ -4553,12 +4566,9 @@ function Importer.readVariable(this: Importer, node: i32, inHeader: boolean): vo
   local -2:11 v: CVar (const)
   callee +1:7 StringMap.set -> @StringMap.set
   callee +9:15 Importer.docOf -> @Importer.docOf
-  local +11:11 type: i32 (const)
-  callee +11:18 Importer.member -> @Importer.member
-  callee +15:20 Importer.qualType -> @Importer.qualType
-  local +16:13 desugared: string (const)
-  callee +16:25 Importer.text -> @Importer.text
-  callee +20:15 Importer.variableAttrWhy -> @Importer.variableAttrWhy
+  callee +14:20 Importer.qualType -> @Importer.qualType
+  callee +15:21 Importer.desugaredType -> @Importer.desugaredType
+  callee +18:15 Importer.variableAttrWhy -> @Importer.variableAttrWhy
 function Importer.renamesSymbol(this: Importer, child: i32): boolean -> @Importer.renamesSymbol [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: child
@@ -4597,6 +4607,19 @@ function Importer.variableRecord(this: Importer, t: CType): i32 -> @Importer.var
   callee +0:19 Importer.recordOf -> @Importer.recordOf
   local +4:11 r: CRecord (const)
   callee +5:66 Importer.fits -> @Importer.fits
+function Importer.holdsVolatile(this: Importer, index: i32): boolean -> @Importer.holdsVolatile [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Importer.resolve
+  escaping: index
+  calls: Importer.holdsVolatile Importer.recordOf Importer.resolve
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.resolve#0 Importer.holdsVolatile#0 Importer.recordOf#0
+  stackSites=0 stackLocals=0
+  local +0:11 r: CRecord (const)
+  local +4:16 spelling: string (const)
+  local +5:13 t: CType (const)
+  callee +5:17 Importer.resolve -> @Importer.resolve
+  callee +6:57 Importer.holdsVolatile -> @Importer.holdsVolatile
+  callee +6:76 Importer.recordOf -> @Importer.recordOf
 function Importer.variableType(this: Importer, t: CType): string -> @Importer.variableType [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.word
@@ -4615,23 +4638,25 @@ function Importer.variableType(this: Importer, t: CType): string -> @Importer.va
 function Importer.variableDecl(this: Importer, v: CVar): string -> @Importer.variableDecl [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.resolve
-  calls: Importer.resolve Importer.variableRecord Importer.variableType Importer.word hasWord isCFunctionName isIdent nish_str_at nish_str_concat nish_str_eq ownQualifiers
-  pointer this: size=272 writesThrough=true captured=false passedTo=Importer.resolve#0 Importer.variableType#0 Importer.variableRecord#0 Importer.word#0 Importer.word#0
+  calls: Importer.holdsVolatile Importer.resolve Importer.variableRecord Importer.variableType Importer.word hasWord isCFunctionName isIdent nish_str_at nish_str_concat nish_str_eq ownQualifiers
+  pointer this: size=272 writesThrough=true captured=false passedTo=Importer.resolve#0 Importer.variableType#0 Importer.variableRecord#0 Importer.holdsVolatile#0 Importer.word#0 Importer.word#0
   pointer v: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:10 isIdent -> @isIdent
-  callee +12:39 isCFunctionName -> @isCFunctionName
-  local +15:11 own: string (const)
-  callee +15:17 ownQualifiers -> @ownQualifiers
-  callee +16:9 hasWord -> @hasWord
-  local +19:11 t: CType (const)
-  callee +19:15 Importer.resolve -> @Importer.resolve
-  local +20:11 type: string (const)
-  callee +20:18 Importer.variableType -> @Importer.variableType
-  callee +24:9 Importer.variableRecord -> @Importer.variableRecord
-  callee +27:31 Importer.word -> @Importer.word
-  callee +29:30 hasWord -> @hasWord
-  callee +29:73 Importer.word -> @Importer.word
+  callee +15:39 isCFunctionName -> @isCFunctionName
+  local +18:11 own: string (const)
+  callee +18:17 ownQualifiers -> @ownQualifiers
+  callee +19:9 hasWord -> @hasWord
+  local +22:11 t: CType (const)
+  callee +22:15 Importer.resolve -> @Importer.resolve
+  local +23:11 type: string (const)
+  callee +23:18 Importer.variableType -> @Importer.variableType
+  local +27:11 record: i32 (const)
+  callee +27:20 Importer.variableRecord -> @Importer.variableRecord
+  callee +29:11 Importer.holdsVolatile -> @Importer.holdsVolatile
+  callee +34:31 Importer.word -> @Importer.word
+  callee +36:30 hasWord -> @hasWord
+  callee +36:73 Importer.word -> @Importer.word
 function Importer.namesVariable(this: Importer, glob: string): boolean -> @Importer.namesVariable [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: glob
@@ -4682,8 +4707,8 @@ function Importer.readRecord(this: Importer, node: i32, inHeader: boolean): void
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: inHeader node
-  calls: CJson.at CRecord.constructor Importer.count Importer.docOf Importer.flag Importer.inner Importer.kindIs Importer.qualType Importer.readRecord Importer.text Importer.textIs StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.text#0 Importer.textIs#0 Importer.flag#0 Importer.text#0 Importer.text#0 Importer.docOf#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.text#0 Importer.qualType#0 Importer.flag#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.readRecord#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.text#0
+  calls: CJson.at CRecord.constructor Importer.count Importer.desugaredType Importer.docOf Importer.flag Importer.inner Importer.kindIs Importer.qualType Importer.readRecord Importer.text Importer.textIs StringMap.get StringMap.set hasWord nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat ownQualifiers
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.text#0 Importer.textIs#0 Importer.flag#0 Importer.text#0 Importer.text#0 Importer.docOf#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.text#0 Importer.qualType#0 Importer.flag#0 Importer.desugaredType#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.readRecord#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.text#0
   stackSites=0 stackLocals=0
   local -8:11 name: string (const)
   callee -8:18 Importer.text -> @Importer.text
@@ -4717,21 +4742,24 @@ function Importer.readRecord(this: Importer, node: i32, inHeader: boolean): void
   callee +46:27 Importer.text -> @Importer.text
   callee +47:27 Importer.qualType -> @Importer.qualType
   callee +48:31 Importer.flag -> @Importer.flag
-  local +49:15 attrs: i32 (const)
-  callee +49:23 Importer.inner -> @Importer.inner
-  local +50:18 j: i32 (let)
-  callee +50:29 Importer.count -> @Importer.count
-  local +51:17 at: i32 (const)
-  callee +51:22 CJson.at -> @CJson.at
-  callee +52:41 Importer.kindIs -> @Importer.kindIs
-  callee +52:75 Importer.kindIs -> @Importer.kindIs
-  callee +53:27 Importer.kindIs -> @Importer.kindIs
-  callee +56:18 Importer.kindIs -> @Importer.kindIs
-  callee +57:9 Importer.readRecord -> @Importer.readRecord
-  callee +59:9 Importer.kindIs -> @Importer.kindIs
+  callee +49:46 hasWord -> @hasWord
+  callee +49:54 ownQualifiers -> @ownQualifiers
+  callee +49:68 Importer.desugaredType -> @Importer.desugaredType
+  local +50:15 attrs: i32 (const)
+  callee +50:23 Importer.inner -> @Importer.inner
+  local +51:18 j: i32 (let)
+  callee +51:29 Importer.count -> @Importer.count
+  local +52:17 at: i32 (const)
+  callee +52:22 CJson.at -> @CJson.at
+  callee +53:41 Importer.kindIs -> @Importer.kindIs
+  callee +53:75 Importer.kindIs -> @Importer.kindIs
+  callee +54:27 Importer.kindIs -> @Importer.kindIs
+  callee +57:18 Importer.kindIs -> @Importer.kindIs
+  callee +58:9 Importer.readRecord -> @Importer.readRecord
   callee +60:9 Importer.kindIs -> @Importer.kindIs
   callee +61:9 Importer.kindIs -> @Importer.kindIs
-  callee +63:53 Importer.text -> @Importer.text
+  callee +62:9 Importer.kindIs -> @Importer.kindIs
+  callee +64:53 Importer.text -> @Importer.text
 function Importer.readEnum(this: Importer, node: i32, inHeader: boolean): void -> @Importer.readEnum [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5018,7 +5046,7 @@ function Importer.whyNotClass(this: Importer, r: CRecord): string -> @Importer.w
   sharedWrite: via Importer.fieldType
   calls: Importer.fieldType Importer.resolve isFieldReserved isIdent nish_panic_slice nish_str_at nish_str_concat nish_str_from_i32 nish_str_new
   pointer this: size=272 writesThrough=true captured=false passedTo=Importer.fieldType#0 Importer.resolve#0
-  pointer r: size=104 writesThrough=false captured=false
+  pointer r: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   local +1:13 field: string (const)
@@ -5864,7 +5892,7 @@ function Importer.decideOpaque(this: Importer): void -> @Importer.decideOpaque [
 function Importer.emit(this: Importer, args: CImportArgs): string -> @Importer.emit [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: Importer.claimName Importer.decideOpaque Importer.docAbove Importer.docComment Importer.emitClass Importer.enumConstType Importer.enumScalar Importer.fits Importer.functionDecl Importer.recordDoc Importer.selected Importer.variableDecl Importer.word StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText StringMap.constructor StringMap.set StringSet.add StringSet.constructor StringSet.has basename dataModelOf isIdent isNameReserved isOutName nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_from_i64 nish_str_index_of nish_str_index_of_from nish_str_new reportLine shellWord sortReport
+  calls: Importer.claimName Importer.decideOpaque Importer.docAbove Importer.docComment Importer.emitClass Importer.enumConstType Importer.enumScalar Importer.fits Importer.functionDecl Importer.recordDoc Importer.selected Importer.variableDecl Importer.word StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor StringSet.has basename dataModelOf isIdent isNameReserved isOutName nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_from_i64 nish_str_index_of nish_str_index_of_from nish_str_new reportLine shellWord sortReport
   pointer this: size=272 writesThrough=true captured=false passedTo=Importer.word#0 Importer.word#0 Importer.word#0 Importer.decideOpaque#0 Importer.selected#0 Importer.functionDecl#0 Importer.docComment#0 Importer.fits#0 Importer.emitClass#0 Importer.docComment#0 Importer.recordDoc#0 Importer.word#0 Importer.selected#0 Importer.variableDecl#0 Importer.claimName#0 Importer.docComment#0 Importer.enumConstType#0 Importer.claimName#0 Importer.enumScalar#0 Importer.enumScalar#0 Importer.docComment#0 Importer.word#0 Importer.word#0 Importer.word#0 Importer.claimName#0 Importer.docComment#0 Importer.docAbove#0 Importer.word#0 Importer.word#0 Importer.docComment#0 Importer.docAbove#0 Importer.word#0 Importer.word#0 Importer.word#0 Importer.word#0
   pointer args: size=40 writesThrough=false captured=false
   stackSites=11 stackLocals=11
@@ -5968,40 +5996,41 @@ function Importer.emit(this: Importer, args: CImportArgs): string -> @Importer.e
   callee +125:154 Importer.word -> @Importer.word
   local +130:14 i: i32 (let)
   local +131:13 m: CMacro (const)
-  local +132:13 why: string (const)
-  callee +132:46 Importer.claimName -> @Importer.claimName
-  callee +134:21 reportLine -> @reportLine
-  callee +137:9 StringBuilder.add -> @StringBuilder.add
-  callee +138:14 Importer.docComment -> @Importer.docComment
-  callee +138:30 Importer.docAbove -> @Importer.docAbove
-  callee +138:68 Importer.word -> @Importer.word
-  callee +138:109 Importer.word -> @Importer.word
-  callee +141:9 StringBuilder.add -> @StringBuilder.add
-  callee +142:14 Importer.docComment -> @Importer.docComment
-  callee +142:30 Importer.docAbove -> @Importer.docAbove
-  callee +142:68 Importer.word -> @Importer.word
-  callee +142:100 Importer.word -> @Importer.word
-  callee +142:133 Importer.word -> @Importer.word
-  callee +146:5 sortReport -> @sortReport
-  callee +147:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +148:7 StringBuilder.add -> @StringBuilder.add
-  callee +148:15 StringBuilder.toText -> @StringBuilder.toText
-  callee +149:7 StringBuilder.add -> @StringBuilder.add
-  callee +151:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +152:7 StringBuilder.add -> @StringBuilder.add
-  callee +152:15 StringBuilder.toText -> @StringBuilder.toText
+  callee +132:52 StringMap.get -> @StringMap.get
+  local +137:13 why: string (const)
+  callee +137:46 Importer.claimName -> @Importer.claimName
+  callee +139:21 reportLine -> @reportLine
+  callee +142:9 StringBuilder.add -> @StringBuilder.add
+  callee +143:14 Importer.docComment -> @Importer.docComment
+  callee +143:30 Importer.docAbove -> @Importer.docAbove
+  callee +143:68 Importer.word -> @Importer.word
+  callee +143:109 Importer.word -> @Importer.word
+  callee +146:9 StringBuilder.add -> @StringBuilder.add
+  callee +147:14 Importer.docComment -> @Importer.docComment
+  callee +147:30 Importer.docAbove -> @Importer.docAbove
+  callee +147:68 Importer.word -> @Importer.word
+  callee +147:100 Importer.word -> @Importer.word
+  callee +147:133 Importer.word -> @Importer.word
+  callee +151:5 sortReport -> @sortReport
+  callee +152:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
   callee +153:7 StringBuilder.add -> @StringBuilder.add
-  callee +155:5 StringBuilder.add -> @StringBuilder.add
-  callee +155:13 StringBuilder.toText -> @StringBuilder.toText
+  callee +153:15 StringBuilder.toText -> @StringBuilder.toText
+  callee +154:7 StringBuilder.add -> @StringBuilder.add
+  callee +156:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
   callee +157:7 StringBuilder.add -> @StringBuilder.add
-  local +158:16 i: i32 (let)
-  local +159:15 line: string (const)
-  callee +159:22 Importer.word -> @Importer.word
-  callee +160:9 StringBuilder.add -> @StringBuilder.add
-  callee +161:9 StringBuilder.add -> @StringBuilder.add
-  callee +162:9 StringBuilder.add -> @StringBuilder.add
-  callee +164:7 StringBuilder.add -> @StringBuilder.add
-  callee +166:12 StringBuilder.toText -> @StringBuilder.toText
+  callee +157:15 StringBuilder.toText -> @StringBuilder.toText
+  callee +158:7 StringBuilder.add -> @StringBuilder.add
+  callee +160:5 StringBuilder.add -> @StringBuilder.add
+  callee +160:13 StringBuilder.toText -> @StringBuilder.toText
+  callee +162:7 StringBuilder.add -> @StringBuilder.add
+  local +163:16 i: i32 (let)
+  local +164:15 line: string (const)
+  callee +164:22 Importer.word -> @Importer.word
+  callee +165:9 StringBuilder.add -> @StringBuilder.add
+  callee +166:9 StringBuilder.add -> @StringBuilder.add
+  callee +167:9 StringBuilder.add -> @StringBuilder.add
+  callee +169:7 StringBuilder.add -> @StringBuilder.add
+  callee +171:12 StringBuilder.toText -> @StringBuilder.toText
 function cImport(argv: string[]): i32 -> @cImport [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via parseArgs

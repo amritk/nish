@@ -967,7 +967,6 @@ export class Instantiation {
   nodeTypes: i32[]
   nodeLocals: (Local | null)[]
   nodeConstants: (ConstInfo | null)[]
-  nodeCGlobals: (CGlobalInfo | null)[]
   nodeCallees: (FunctionSig | null)[]
   nodeCoercions: i32[]
   nodeCaseValues: i64[]
@@ -1058,7 +1057,6 @@ export class Instantiation {
     this.nodeTypes = new Array<i32>(nodeCount)
     this.nodeLocals = new Array<Local | null>(nodeCount)
     this.nodeConstants = new Array<ConstInfo | null>(nodeCount)
-    this.nodeCGlobals = new Array<CGlobalInfo | null>(nodeCount)
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeCoercions = new Array<i32>(nodeCount)
     this.nodeCaseValues = new Array<i64>(nodeCount)
@@ -1087,14 +1085,12 @@ export class Instantiation {
     const zero: i64 = 0
     const noLocal: Local | null = null
     const noConstant: ConstInfo | null = null
-    const noCGlobal: CGlobalInfo | null = null
     const noSig: FunctionSig | null = null
     const noCopy: SpreadCopy | null = null
     while (this.nodeTypes.length < nodeCount) {
       this.nodeTypes.push(-1)
       this.nodeLocals.push(noLocal)
       this.nodeConstants.push(noConstant)
-      this.nodeCGlobals.push(noCGlobal)
       this.nodeCallees.push(noSig)
       this.nodeCoercions.push(-1)
       this.nodeCaseValues.push(zero)
@@ -1119,7 +1115,6 @@ export class Instantiation {
     this.nodeTypes = outer.nodeTypes
     this.nodeLocals = outer.nodeLocals
     this.nodeConstants = outer.nodeConstants
-    this.nodeCGlobals = outer.nodeCGlobals
     this.nodeCallees = outer.nodeCallees
     this.nodeCoercions = outer.nodeCoercions
     this.nodeCaseValues = outer.nodeCaseValues
@@ -2254,7 +2249,6 @@ export class CheckedProgram {
   savedNodeTypes: i32[]
   savedNodeLocals: (Local | null)[]
   savedNodeConstants: (ConstInfo | null)[]
-  savedNodeCGlobals: (CGlobalInfo | null)[]
   savedNodeCallees: (FunctionSig | null)[]
   savedNodeCoercions: i32[]
   savedNodeCaseValues: i64[]
@@ -2434,7 +2428,12 @@ export class CheckedProgram {
   nodeLocals: (Local | null)[]
   /** Identifier node id -> the module constant it names, when it is not a variable. */
   nodeConstants: (ConstInfo | null)[]
-  /** Identifier node id -> the C extern variable it reads or writes (WP99 S8). */
+  /**
+   * Identifier node id -> the C extern variable it reads or writes (WP99 S8),
+   * read through `cGlobalAt`: it is only as long as the last such use needs, so
+   * a module that names none pays nothing. One table serves every generic
+   * instance, because a name binds to the same variable in each.
+   */
   nodeCGlobals: (CGlobalInfo | null)[]
   /** Call node id -> the callee, free functions and methods alike. */
   nodeCallees: (FunctionSig | null)[]
@@ -2660,7 +2659,6 @@ export class CheckedProgram {
     this.savedNodeTypes = []
     this.savedNodeLocals = []
     this.savedNodeConstants = []
-    this.savedNodeCGlobals = []
     this.savedNodeCallees = []
     this.savedNodeCoercions = []
     this.savedNodeCaseValues = []
@@ -2713,7 +2711,7 @@ export class CheckedProgram {
     this.nodeTypes = new Array<i32>(nodeCount)
     this.nodeLocals = new Array<Local | null>(nodeCount)
     this.nodeConstants = new Array<ConstInfo | null>(nodeCount)
-    this.nodeCGlobals = new Array<CGlobalInfo | null>(nodeCount)
+    this.nodeCGlobals = []
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeFnRefs = new Array<FunctionSig | null>(nodeCount)
     this.refCalls = []
@@ -2798,14 +2796,12 @@ export class CheckedProgram {
     const zero: i64 = 0
     const noLocal: Local | null = null
     const noConstant: ConstInfo | null = null
-    const noCGlobal: CGlobalInfo | null = null
     const noSig: FunctionSig | null = null
     const noCopy: SpreadCopy | null = null
     while (this.nodeTypes.length < nodeCount) {
       this.nodeTypes.push(-1)
       this.nodeLocals.push(noLocal)
       this.nodeConstants.push(noConstant)
-      this.nodeCGlobals.push(noCGlobal)
       this.nodeCallees.push(noSig)
       this.nodeFnRefs.push(noSig)
       this.nodeBuiltins.push("")
@@ -2994,6 +2990,9 @@ export class CheckedProgram {
 
   /** The C extern variable called `name` in this module, or `null`. */
   cGlobal(name: string): CGlobalInfo | null {
+    if (this.cGlobalList.length === 0) {
+      return null // asked of every name in the program, and most declare none
+    }
     const at = this.cGlobals.get(name, -1)
     return at < 0 ? null : this.cGlobalList[at]
   }
@@ -3002,6 +3001,24 @@ export class CheckedProgram {
   addCGlobal(name: string, info: CGlobalInfo): void {
     this.cGlobals.set(name, this.cGlobalList.length)
     this.cGlobalList.push(info)
+  }
+
+  /** Record that identifier node `id` names the C variable `info`. */
+  bindCGlobal(id: i32, info: CGlobalInfo): void {
+    const none: CGlobalInfo | null = null
+    while (this.nodeCGlobals.length < id) {
+      this.nodeCGlobals.push(none)
+    }
+    if (id < this.nodeCGlobals.length) {
+      this.nodeCGlobals[id] = info
+    } else {
+      this.nodeCGlobals.push(info)
+    }
+  }
+
+  /** The C variable identifier node `id` names, or `null`. */
+  cGlobalAt(id: i32): CGlobalInfo | null {
+    return id < this.nodeCGlobals.length ? this.nodeCGlobals[id] : null
   }
 
   /** The `type` alias called `name` in this module, or `null`. */
@@ -3184,7 +3201,6 @@ export class CheckedProgram {
     this.savedNodeTypes = this.nodeTypes
     this.savedNodeLocals = this.nodeLocals
     this.savedNodeConstants = this.nodeConstants
-    this.savedNodeCGlobals = this.nodeCGlobals
     this.savedNodeCallees = this.nodeCallees
     this.savedNodeCoercions = this.nodeCoercions
     this.savedNodeCaseValues = this.nodeCaseValues
@@ -3198,7 +3214,6 @@ export class CheckedProgram {
     this.nodeTypes = info.nodeTypes
     this.nodeLocals = info.nodeLocals
     this.nodeConstants = info.nodeConstants
-    this.nodeCGlobals = info.nodeCGlobals
     this.nodeCallees = info.nodeCallees
     this.nodeCoercions = info.nodeCoercions
     this.nodeCaseValues = info.nodeCaseValues
@@ -3217,7 +3232,6 @@ export class CheckedProgram {
     this.nodeTypes = this.savedNodeTypes
     this.nodeLocals = this.savedNodeLocals
     this.nodeConstants = this.savedNodeConstants
-    this.nodeCGlobals = this.savedNodeCGlobals
     this.nodeCallees = this.savedNodeCallees
     this.nodeCoercions = this.savedNodeCoercions
     this.nodeCaseValues = this.savedNodeCaseValues

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 909 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 911 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16978,4 +16978,20 @@ The message of an error contains:
 
 ```log
 ` because it is a `declare const`: a C variable this program writes is declared with `declare let`
+```
+
+## NL2918
+
+The message of an error contains:
+
+```log
+`: only the module that declares a C variable writes it, so export a function there that does
+```
+
+## NL2919
+
+The message of an error contains:
+
+```log
+` itself, whose layout is read only in the module that declares it, so export a function that copies it out with `readStruct(…
 ```

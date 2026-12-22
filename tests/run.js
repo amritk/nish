@@ -66809,8 +66809,8 @@ if (!only || "c-import".includes(only)) {
         "double ratio = 1.5;\nspot origin = { 3, 4 };\n" +
         "int64_t total_in_c(void) { return ready ? total : -1; }\n",
       "main.ts":
-        'import { limit, total, ready, ratio, originCoded, total_in_c } from "./vars"\n\n' +
-        "export const main = (): i32 => {\n  total = toI64(limit)\n  ready = true\n" +
+        'import { limit, total, ready, ratio, originCoded, set, total_in_c } from "./vars"\n\n' +
+        "export const main = (): i32 => {\n  set()\n" +
         "  console.log(`${limit} ${total} ${total_in_c()} ${ready} ${ratio} ${originCoded()}`)\n  return 0\n}\n",
       "package.json": '{ "name": "c-import-variables", "private": true, "nish": { "link": { "sources": ["vars.c"] } } }\n',
     }
@@ -66820,12 +66820,14 @@ if (!only || "c-import".includes(only)) {
     const nish = (args) => spawnNish(args, { cwd: dir, encoding: "utf8", timeout: 60000 })
     const bound = nish(["c-import", "vars.h", "-o", "vars.ts"])
     if (bound.status === 0) {
-      // A struct's layout stays in its module, so the reader of `origin` is written there.
+      // A struct's layout stays in its module, and only that module writes a variable,
+      // so the reader of `origin` and the writer of the two are added there.
       const vars = path.join(dir, "vars.ts")
       fs.writeFileSync(
         vars,
         `import { readStruct, wrappingAdd, wrappingMul } from "nish:unsafe"\n${fs.readFileSync(vars, "utf8")}\n` +
-          "export const originCoded = (): i32 => {\n  const at: spot = readStruct(origin)\n  return wrappingAdd(wrappingMul(at.x, 100), at.y)\n}\n"
+          "export const originCoded = (): i32 => {\n  const at: spot = readStruct(origin)\n  return wrappingAdd(wrappingMul(at.x, 100), at.y)\n}\n" +
+          "export const set = (): void => {\n  total = toI64(limit)\n  ready = true\n}\n"
       )
     }
     const built = bound.status === 0 ? nish(["main.ts", "-o", "out/", "--link", "vars"]) : bound
