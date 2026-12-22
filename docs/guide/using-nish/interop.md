@@ -1261,9 +1261,10 @@ The count is paired by position, so it is your word, not the compiler's proof.
 as the third argument, so the one count is the whole size. Every buffer of a
 run has the same element type, since its one count is in elements: an
 `f32[]` and a `u8[]` before one count are refused (NL2824), so give each its
-own count. A buffer with no `u64` after it, a count of another type, an
-`f64[]` or `i64[]` (whose alignment is not the same on every target), a
-`u8[] | null` and a buffer result are each refused; a count of another width, or one elsewhere in
+own count. A buffer with no `u64` after it (NL2549), a count of another type
+(NL2550), an `f64[]` or `i64[]` (whose alignment is not the same on every
+target, NL2551), a `u8[] | null` (NL2552) and a buffer result are each
+refused; a count of another width, or one elsewhere in
 the declaration, is named with `CountedBy` (below).
 
 A call passes a pointer to the array's first element, not a copy, and checks
@@ -1500,7 +1501,18 @@ export const main = (): i32 => {
 
 A handle is never copied into a local or captured: you call its methods,
 lend it to a parameter of its own type, or hand it on to something that owns
-it. A class may own several native objects — `CPtr` fields, opaque
+it. `new File(path)` is written only as a `using` initialiser, as the result
+of a top-level factory, or as the argument of a constructor that owns it.
+Each owned field is `readonly` and written once at the top of the constructor.
+Its pointer is read as `this.file` in the class's own methods, or, in a
+constructor or method of any class, as `f.file` of a handle `f` lent to it or
+held by a `using` in it.
+
+A resource with one owner is shaped this way. Keep an id into a table
+instead, as `nish/sqlite` does, only for an object that is shared, kept in a
+collection or owned by the page.
+
+A class may own several native objects — `CPtr` fields, opaque
 `declare class` pointers, `HostHandle`s — and other handle classes, and a
 library module can export it, with a top-level factory that returns it as
 the class, `| null`, or a `Result`, and functions that borrow it. Mark the
@@ -1655,14 +1667,15 @@ A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
 `stamp`. The class has fields and nothing else: no initialiser, no method or
-constructor, no `readonly`, no `extends`, no `export`. It cannot appear in
-an exported function's or class's signature, nor can any type that holds one
-(a `Result`, an array, a generic instance or a class with such a field), so no
-generated header or binding has to describe it. A `CPtr` field is the
+constructor, no `readonly`, no `extends`, no `export` (NL2746). It cannot
+appear in an exported function's or class's signature, nor can any type that
+holds one (a `Result`, an array, a generic instance or a class with such a
+field, NL2756), so no generated header or binding has to describe it. A `CPtr` field is the
 target's pointer, four bytes under `--profile wasi`. A build a web page loads
 (freestanding wasm, or one that writes `--emit-dts`) has no C to lend a struct
-to and refuses a `declare class`. Any other field type is refused, since it has no C
-spelling; that includes `number`, whose width `--number-mode` picks:
+to and refuses a `declare class` (NL2757). Any other field type is refused,
+since it has no C spelling; that includes `number`, whose width `--number-mode` picks, written
+directly or through a type alias (NL2755):
 
 <!-- nish:err NL2752 -->
 ```ts
@@ -1734,7 +1747,9 @@ or `gmtime`, often answers the same static buffer every call. `readStruct`
 from `nish:unsafe` copies that struct into a `declare class` instance the
 program owns, so a later call that overwrites C's buffer leaves the copy
 alone. The type to copy into comes from the context, an annotation or a
-return type, and the copy is the class's size in bytes:
+return type, and the copy is the class's size in bytes. Write the annotation:
+`readStruct<Lconv>(p)` is refused (NL2763), and so is a call whose context
+names no class (NL2764):
 
 <!-- allow-panics: copies the struct with `readStruct`, whose `NULL` test the checker keeps after `p === null` narrows the pointer yet; follows a `CPtr` field C may leave `NULL` with `readCString`, a test which nothing proves away -->
 <!-- nish:ok --allow-panics -->
@@ -1906,8 +1921,8 @@ its functions and opaque classes for the others to import: each module that
 calls one is charged `ffi`, and a `declare class` with fields stays in the
 module that declares it, as
 [A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module)
-sets out. Calling C has a cost
-beyond the call: the compiler cannot prove anything about code it cannot see,
-so it drops the optimisation facts it would otherwise give the caller and
-everything that calls it. The rules are in
+sets out. A module that imports a binding cannot export it again. Calling C
+has a cost beyond the call: the compiler cannot prove anything about code it
+cannot see, so it drops the optimisation facts (LLVM's `readnone` and
+`willreturn`) it would otherwise give the caller and everything that calls it. The rules are in
 [Calling C](../../reference/language/declarations.md#calling-c).
