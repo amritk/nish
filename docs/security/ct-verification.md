@@ -437,22 +437,24 @@ is not told a value for is zero, so a loop it bounds may do no turns.
 3548136485484906148, with class 0 zero. The two right-hand columns are one run
 each of `node tests/ct-timing.js --samples 1000000 ct_asm_p256` on another CPU,
 an `Intel(R) Xeon(R) Processor @ 2.30GHz` (family 6 model 167, a 4-vCPU cloud
-VM), on seeds 892823829 (zero) and 892908706 (half). They are not evidence
-about the 8370C. Each cell is max |t|.
+VM), on seeds 897597669 (zero) and 897697547 (half). They are not evidence
+about the 8370C, and they time `p256TableMove`, `p256TableSelect` and
+`p256WindowStep` on narrower inputs than the 8370C run did ("What is not
+known", below). Each cell is max |t|.
 
 | function | 8370C, zero | 8370C, zero, again | model 167, zero | model 167, half |
 | --- | --- | --- | --- | --- |
-| `p256FiatMul` | 56.27 | 54.17 | 1.30 | 2.60 |
-| `p256TableMove` | 11.98 | 50.29 | 2.12 | 1.78 |
-| `p256TableSelect` | 33.48 | 54.72 | 2.11 | 1.51 |
-| `p256PointDouble` | 21.46 | 20.18 | 1.40 | 2.43 |
-| `p256PointAdd` | 5.66 | 6.07 | 1.72 | 1.72 |
-| `p256WindowStep` | 24.18 | 24.55 | 2.60 | 2.85 |
-| `p256PointAddMixed` | 13.11 | 11.73 | 2.27 | 2.56 |
+| `p256FiatMul` | 56.27 | 54.17 | 2.56 | 1.44 |
+| `p256TableMove` | 11.98 | 50.29 | 1.97 | 1.57 |
+| `p256TableSelect` | 33.48 | 54.72 | 1.15 | 1.60 |
+| `p256PointDouble` | 21.46 | 20.18 | 2.59 | 2.16 |
+| `p256PointAdd` | 5.66 | 6.07 | 2.48 | 2.93 |
+| `p256WindowStep` | 24.18 | 24.55 | 3.36 | 2.05 |
+| `p256PointAddMixed` | 13.11 | 11.73 | 1.72 | 2.21 |
 
 On model 167 none of the 24 functions timed crossed 4.5 in either run, none of
-the 26 in either A/A pass did, and both controls differed (`naiveEqual` 1027.38
-and 968.51, `leakyDivstep` 607.07 and 805.14).
+the 26 in either A/A pass did, and both controls differed (`naiveEqual` 783.62
+and 1000.62, `leakyDivstep` 443.45 and 878.52).
 
 **What the weekly runs read since.** Nine more, all with class 0 zero, and
 none drew an 8370C on x86-64. P-256 functions above
