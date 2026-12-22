@@ -1427,13 +1427,14 @@ export const main = (): i32 => {
 ```
 
 - **Tasks run when the block ends.** From the first `spawn` to there, don't
-  read a destination (NL2394) or an atomic (NL2513), write memory a task reads,
-  or take a lock tasks share (NL2472). A `scope()` needs `using` (NL2388); a
-  task follows a parallel `f`'s rules but may lock and send, not open a scope
-  or call a parallel function. An answer's destination is a fresh `const` array
-  that is only indexed, walked with `for...of`, measured with `.length`, used
-  through its methods or given as a destination: never pass, bind or return it
-  (NL2394).
+  touch a destination's elements (NL2394), read an atomic (NL2513), write memory
+  a task reads, or take a lock tasks share (NL2472). A `scope()` needs `using`
+  (NL2388); a task follows a parallel `f`'s rules but may lock and send, not
+  open a scope or call a parallel function. An answer's destination is a fresh
+  `const` array that is only indexed, walked with `for...of`, measured with
+  `.length`, given as a destination or used through `push`, `pop`, `indexOf`,
+  `join`, `set` or `fill`: never pass, bind, return or `slice` it, or call a
+  method that takes a callback (NL2394).
   Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must test
   (NL2852).
 - **A guard is only `g.value`**, its fields and elements. Only a number,
@@ -1443,10 +1444,10 @@ export const main = (): i32 => {
   `string | null` through `?.`. Do not bind, store or return `g` itself
   (NL2466). Hand it, once per call, only to a top-level, non-generic function
   named at the call whose parameter is a `MutexGuard<T>`, like `bump`, never to
-  a method or constructor (NL2536). Call no array or class method through it
-  (NL2469); a string's methods are fine. Store only numbers, booleans, enums,
-  strings and `null`. One lock at a time, with no scope, parallel call or
-  receive under it.
+  a method or constructor (NL2536). Call only a string's methods through it
+  (NL2469). Store only numbers, booleans, enums and strings, and `null` only
+  into a `string | null` slot (NL2537). One lock at a time, with no scope,
+  parallel call or receive under it.
 - **An atomic** has `load`, `store`, `add`, `sub`, `min`, `max`, `exchange` and
   `compareExchange`; updates answer the old value. `AtomicI64` holds an
   `i64`; many counters go in one `AtomicI32Array` or `AtomicI64Array`,
@@ -2141,11 +2142,10 @@ export const main = (): i32 => {
   or any member stored; after a `switch`, what its exits left (each `break`,
   the last clause's end, and the unmatched case when there is no `default`);
   after a loop, what its condition leaves false at the head, joined until it
-  no longer changes, and each `break`, as `tsc` reads it. In a loop, some
-  shapes (a path `h.k`, a store inside an expression, a value read through an
-  element or a call, a swap, over 29 members) hold every member the body
-  stored, or the whole type, so a few comparisons `tsc` refuses (TS2367)
-  compile (LANGUAGE.md, "Accepted here, refused by `tsc`").
+  no longer changes, and each `break`, as `tsc` reads it. In a loop, a path
+  `h.k`, or a local in a shape LANGUAGE.md lists under "Accepted here, refused
+  by `tsc`" (a store inside an expression, a swap), holds every member the body
+  stored, or the whole type, so a few comparisons `tsc` refuses compile.
 - **Refused by design:** unions as `Map`/`Set` keys (NL2353), a generic
   class as a variant (NL2522), covariant arrays (`Circle[]` is not
   `Shape[]`), inferred unions (an unannotated ternary or array of two
@@ -2201,9 +2201,9 @@ export const main = (): i32 => {
   condition — `{"exports": {".": {"nish": "./src/index.ts"}}}` — and the mode
   gets a spelling of its own, `nish-i32` / `nish-f64`, for source that is only
   correct under one `--number-mode`. The mode-qualified condition wins wherever
-  the package declares it. A package with neither, as an ordinary npm package
-  is, is `` Package `lodash` has no Nish entry point ``. One that offers
-  only the other mode is `` supports Nish in f64 mode only ``, one whose
+  the package declares it. A package with none of the three, as most on
+  npm, is `` Package `lodash` has no Nish entry point ``. One that offers only
+  the other mode is `` supports Nish in f64 mode only ``, one whose
   `"engines": {"nish": ">=X.Y.Z"}` is above this compiler `` needs a newer
   compiler ``, and a `package.json` that is not JSON names its line and
   column — each with its own `--json` code (`NL3017`–`NL3021`).
