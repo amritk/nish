@@ -4297,17 +4297,16 @@ function refuseBuilders(compilation: Compilation, fns: ExternalFunction[]): bool
   local +0:9 table: TypeTable (const)
   local +1:9 programs: CheckedProgram[] (const)
   callee +1:20 map<ModuleUnit, CheckedProgram, (unit) => ...> -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0
-  local +3:7 found: i32 (let)
+  local +3:7 fn: ExternalFunction | null (let)
   local +4:7 type: i32 (let)
-  local +5:7 f: i32 (let)
-  local +7:11 sig: FunctionSig (const)
-  callee +8:12 holdsBuilder -> @holdsBuilder
-  callee +10:9 firstHolder -> @firstHolder
-  local +19:9 fn: ExternalFunction (const)
-  local +20:9 at: Node (const)
-  callee +20:14 sigNameNode -> @sigNameNode
-  callee +21:3 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +25:67 TypeTable.typeName -> @TypeTable.typeName
+  local +5:14 each: ExternalFunction (const)
+  local +6:11 answer: i32 (const)
+  callee +7:12 holdsBuilder -> @holdsBuilder
+  callee +7:61 firstHolder -> @firstHolder
+  local +16:9 at: Node (const)
+  callee +16:14 sigNameNode -> @sigNameNode
+  callee +17:3 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +21:67 TypeTable.typeName -> @TypeTable.typeName
 function refuseStringEnums(compilation: Compilation, fns: ExternalFunction[]): boolean -> @refuseStringEnums
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
