@@ -1430,17 +1430,18 @@ export const main = (): i32 => {
 - **Tasks run when the block ends.** From the first `spawn` to there, don't read
   a destination or an atomic (NL2513), write memory a task reads, or take a
   lock tasks share (NL2472). A `scope()` needs `using` (NL2388); a task follows
-  a parallel `f`'s rules but may lock and send; it opens no scope and calls no
-  parallel function. An answer needs a destination, a fresh `const` array.
-  Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must write and
-  test (NL2852).
-- **A guard is only `g.value`**, its fields and its elements: never bind, store
-  or return `g` or an object in it (NL2466, NL2467), call no method through it,
-  and store only numbers, booleans, enums and strings. One lock at
-  a time, with no scope, parallel call or receive under it.
+  a parallel `f`'s rules but may lock and send, not open a scope or call a
+  parallel function. An answer's destination is a fresh `const` array.
+  Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must test
+  (NL2852).
+- **A guard is only `g.value`**, its fields and elements. Never pass, bind,
+  store, return or `for...of` an object or array it reaches (NL2467), nor `g`
+  (NL2466), except to a helper like `bump`. Call no method through it; store
+  only numbers, booleans, enums and strings. One lock at a time,
+  with no scope, parallel call or receive under it.
 - **An atomic** has `load`, `store`, `add`, `sub`, `min`, `max`, `exchange` and
-  `compareExchange`, each update answering the old value. `AtomicI64` holds an
-  `i64`; many counters go in one `AtomicI32Array` or `AtomicI64Array`,
+  `compareExchange`; updates answer the old value. `AtomicI64` holds an
+  `i64`; many go in one `AtomicI32Array` or `AtomicI64Array`,
   `bins.add(i, 1)`. Add once per batch, not per value.
 - **Make updates commute** (an integer sum, not an `f64` one): the order is the
   scheduler's.

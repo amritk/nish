@@ -877,9 +877,11 @@ export const main = (): i32 => {
   You may hand `g` to a
   function of your own, called by name — `bump(g)` with
   `const bump = (g: MutexGuard<Counter>): void => { … }` — which uses it the
-  same way. Don't bind `g` or `g.value` to another name, store or return
-  either, or keep an array they reach: anything that outlives the block would
-  outlive the lock (NL2466 for the guard, NL2467 for what it reaches).
+  same way. Don't bind, store or return `g` (NL2466). Don't pass, bind, store,
+  return or walk with `for...of` an object or an array it reaches, whether that
+  is `g.value` itself or one held in a field or an element (NL2467): anything
+  that outlives the block would outlive the lock. Loop over an array by index,
+  reading `g.value.bins[i]`.
 - **The lock is released at every exit of the block**, and at a `return` only
   after the returned value is computed, so `return g.value.n` reads under the
   lock. Bind one lock per `using`.
@@ -947,18 +949,18 @@ export const main = (): i32 => {
 
 **What is refused, and why.** The guard is the lock, so anything that could
 keep the guard past its block is refused. A helper is a plain function called
-by name. Binding, storing, returning or walking the guard itself is refused
+by name. Binding, storing or returning the guard itself is refused
 (NL2466), and handing `g` to a method, a constructor or a generic function is
 refused too (NL2536), since `this` or a type parameter is a way for the guard
 to be kept, and so is handing it twice in one call.
 
-Binding, storing, returning or walking an object read through the guard, `const
-c = g.value`, is refused (NL2467); storing anything but a number, a `boolean`,
-an enum or a `string` into it is refused (NL2468). `null` is stored only into a
-`string | null` slot; into a slot that holds an object, `next: Link | null`, it
-is refused (NL2537), since a guard stores no object. A guard bound with `const`
-would never be released (NL2465). A second lock inside a guard's block is
-refused (NL2470) because two tasks each holding one lock and waiting for the
+Passing, binding, storing, returning or walking an object or an array read
+through the guard, `const c = g.value`, is refused (NL2467); storing anything
+but a number, a `boolean`, an enum or a `string` into it is refused (NL2468).
+`null` is stored only into a `string | null` slot; into a slot that holds an
+object, `next: Link | null`, it is refused (NL2537), since a guard stores no
+object. A guard bound with `const` would never be released (NL2465). A second
+lock inside a guard's block is refused (NL2470) because two tasks each holding one lock and waiting for the
 other would wait forever.
 
 <!-- nish:err NL2536 -->
