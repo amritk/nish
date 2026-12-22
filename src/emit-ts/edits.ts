@@ -1638,8 +1638,9 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
       continue
     }
     if (
-      (stmt.kind === NodeKind.FunctionDecl || stmt.kind === NodeKind.Class) &&
-      (stmt.flags & FLAG_FOREIGN) !== 0
+      stmt.kind === NodeKind.DeclareVar ||
+      ((stmt.kind === NodeKind.FunctionDecl || stmt.kind === NodeKind.Class) &&
+        (stmt.flags & FLAG_FOREIGN) !== 0)
     ) {
       walk.refuse(stmt, FOREIGN_REFUSAL)
       continue

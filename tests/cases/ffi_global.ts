@@ -1,0 +1,59 @@
+// WP99 S8: C extern variables. `declare const x: T` is a load of `@x` and
+// `declare let x: T` a load or a store, each made where it is written: `bump`
+// changes `counter` from C between two reads, so a value kept from the first
+// would print. `limit` is `const` in C and is still loaded, because its value
+// is C's. `origin` is a struct, not a pointer to one, so its name is its
+// address and `readStruct` copies it. A parameter may take a variable's name.
+import { readStruct } from "nish:unsafe";
+
+declare class Origin {
+  x: i32
+  y: i64
+}
+
+declare class Cell {}
+
+declare let counter: i32
+declare let flags: u8
+declare let big: i64
+declare let ratio: f64
+declare let handle: CPtr
+declare const limit: i32
+declare const none: Cell | null
+declare const origin: Origin
+
+declare function bump(): void
+declare function counterInC(): i32
+declare function cellAt(p: CPtr): i32
+
+const shadow = (limit: i32): i32 => limit + 1
+
+const keep = (): void => {
+  const was = handle
+  handle = was
+}
+
+export const run = (): i32 => {
+  const before = counter
+  bump()
+  console.log(`counter ${before} then ${counter}, limit ${limit}, shadowed ${shadow(1)}`)
+  counter = 5
+  counter += limit
+  const old = counter++
+  const now = --counter
+  counter *= 2
+  console.log(`old ${old}, now ${now}, in C ${counterInC()}`)
+  flags |= 0x30
+  flags &= 0xf3
+  big -= 1
+  ratio++
+  ratio *= 2.0
+  console.log(`flags ${flags}, big ${big}, ratio ${ratio}, none ${none === null}`)
+  keep()
+  console.log(`cell ${cellAt(handle)}`)
+  const at: Origin = readStruct(origin)
+  bump()
+  const later: Origin = readStruct(origin)
+  console.log(`origin ${at.x} ${at.y}, later ${later.x}`)
+  return 0
+};

@@ -31,6 +31,7 @@ import { isThreadsSource } from "../features/parallel/parallel"
 import { isSqliteSource } from "../features/shm-window/window"
 import {
   FLAG_COMPUTED,
+  FLAG_CONST,
   FLAG_DEFAULT,
   FLAG_EXPORTED,
   FLAG_GATHERED,
@@ -41,7 +42,7 @@ import {
   Node,
   NodeKind,
 } from "../syntax/nodes"
-import { FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
+import { CGlobalInfo, FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
 import { checkLiteralInitializer, foreignCountWidth, layoutClass, rejectOpaque } from "./structs"
 import {
   isForeignBuffer,
@@ -716,6 +717,89 @@ const isCallbackSignature = (table: TypeTable, type: i32): boolean => {
   }
   const result = table.fnRefResultOf(type)
   return isForeignType(table, result) && table.stripNull(result) !== T_CPTR
+}
+
+/**
+ * One declarator of a `declare const` or `declare let` (WP99 S8), or `null`
+ * when it is refused. The type is what one load of C's symbol answers, so the
+ * list is `checkForeignSignature`'s less what only a call can give: a `string`
+ * is copied out as a call returns, and a buffer is lent for one.
+ */
+export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | null => {
+  const nameNode = decl.children[0]
+  const name = nameNode.text
+  const constant = (stmt.flags & FLAG_CONST) !== 0
+  const spelled = `declare ${constant ? "const" : "let"} ${name}`
+  if (ctx.source.host || ctx.pageModule || ctx.wasm) {
+    ctx.error(
+      nameNode,
+      `\`${spelled}\` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it`
+    )
+    return null
+  }
+  if (name.startsWith("nish_")) {
+    ctx.error(nameNode, `C variable \`${name}\` starts with \`nish_\`, which is reserved for the runtime`)
+    return null
+  }
+  if (name === "errno") {
+    ctx.error(
+      nameNode,
+      `\`${spelled}\` is refused: C's \`errno\` is a macro over a thread-local, not a variable to link against, so read it with \`cErrno()\` from \`nish:unsafe\``
+    )
+    return null
+  }
+  if (decl.children[1].kind === NodeKind.Empty) {
+    ctx.error(nameNode, `\`${spelled}\` needs a type annotation: nothing here says what C declared it as`)
+    return null
+  }
+  if (decl.children[2].kind !== NodeKind.Empty) {
+    ctx.error(
+      decl.children[2],
+      `\`${spelled}\` has an initialiser, and C defines the variable and its first value`
+    )
+    return null
+  }
+  const type = resolveType(decl.children[1], ctx)
+  const info = new CGlobalInfo(name, type, !constant, decl, ctx.source)
+  const bare = ctx.table.stripNull(type)
+  if (ctx.table.isOpaque(bare)) {
+    return info
+  }
+  const layout = layoutClass(ctx.program, ctx.table, bare)
+  if (layout !== null) {
+    if (bare !== type || !constant) {
+      ctx.error(
+        decl.children[1],
+        `\`${spelled}\` is the C struct \`${ctx.table.typeName(bare)}\` itself, which is never null and is not written whole: declare it \`declare const ${name}: ${ctx.table.typeName(bare)}\` and copy it out with \`readStruct(${name})\``
+      )
+      return null
+    }
+    info.layout = layout
+    info.type = T_CPTR
+    return info
+  }
+  if (bare === T_STRING) {
+    ctx.error(
+      decl.children[1],
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a \`char *\` variable is a \`CPtr\`: C may move or free the text between two reads`
+    )
+    return null
+  }
+  if (ctx.table.isRanged(type)) {
+    ctx.error(
+      decl.children[1],
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a range is a promise the C side never made: declare it \`${ctx.table.typeName(ctx.table.baseOf(type))}\``
+    )
+    return null
+  }
+  if (type === T_VOID || !isForeignType(ctx.table, type)) {
+    ctx.error(
+      decl.children[1],
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a C variable is a scalar, a \`CPtr\` or a \`declare class\``
+    )
+    return null
+  }
+  return info
 }
 
 /**

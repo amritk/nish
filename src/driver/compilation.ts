@@ -228,6 +228,7 @@ import {
   wasmTwinOf,
   windowsTwinOf,
 } from "../checker/std-modules"
+import { refuseCGlobals } from "../features/module-storage/c-global-rules"
 import { twinMismatch } from "../features/module-storage/twins"
 import {
   HOST_IMPORT_MODULE,
@@ -2109,6 +2110,7 @@ export class Compilation {
     }
     spellCSymbolsApart(checked, this.opts.strictExports)
     this.rejectForeignShadows()
+    refuseCGlobals(checked, this.table, this.opts.threads, this.sink)
     if (this.sink.hasErrors()) {
       return false
     }

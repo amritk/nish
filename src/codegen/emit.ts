@@ -32,6 +32,11 @@
 
 import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "../features/failure/seams"
 import { ownedCloses } from "../features/handles/handles"
+import {
+  emitCGlobalAssignment,
+  emitCGlobalIncDec,
+  emitCGlobalRead,
+} from "../features/module-storage/c-globals"
 import { RootTraces } from "../features/module-storage/root"
 import { emitWipeBody } from "../features/secret/emit"
 import { SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
@@ -2095,7 +2100,7 @@ export class Emitter {
       case NodeKind.This:
         return "%this"
       case NodeKind.Unary:
-        return emitUnary(this, expr)
+        return this.emitUnaryExpression(expr)
       case NodeKind.Binary:
         return this.emitBinaryExpression(expr)
       case NodeKind.Conditional:
@@ -2125,6 +2130,10 @@ export class Emitter {
    * name lowers to the value, with no global and no load.
    */
   emitIdentifier(expr: Node): string {
+    const cGlobal = this.program.nodeCGlobals[expr.id]
+    if (cGlobal !== null) {
+      return emitCGlobalRead(this, cGlobal)
+    }
     const constant = this.program.nodeConstants[expr.id]
     if (constant !== null && constant.storage) {
       // WP50 S3: module storage is its static header, declared where imported.
@@ -2193,8 +2202,19 @@ export class Emitter {
     return this.fn.emitValue(`bitcast ${this.llvm(declared)} ${value} to ${this.llvm(read)}`)
   }
 
+  emitUnaryExpression(expr: Node): string {
+    const cGlobal = this.program.nodeCGlobals[expr.children[0].id]
+    return cGlobal !== null && (expr.text === "++" || expr.text === "--")
+      ? emitCGlobalIncDec(this, expr, cGlobal)
+      : emitUnary(this, expr)
+  }
+
   emitBinaryExpression(expr: Node): string {
-    return isAssignmentOperator(expr.text) ? emitAssignment(this, expr) : emitBinary(this, expr)
+    if (!isAssignmentOperator(expr.text)) {
+      return emitBinary(this, expr)
+    }
+    const cGlobal = this.program.nodeCGlobals[expr.children[0].id]
+    return cGlobal !== null ? emitCGlobalAssignment(this, expr, cGlobal) : emitAssignment(this, expr)
   }
 
   /**

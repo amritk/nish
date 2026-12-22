@@ -4158,6 +4158,7 @@ class FactCollector {
     this.collectClassFacts(node)
     this.collectResultFacts(node)
     this.collectArrayFacts(node)
+    this.collectCGlobalFacts(node)
     this.collectDivisionFacts(node)
     this.collectOverflowFacts(node)
     this.collectRangeFacts(node)
@@ -4713,6 +4714,29 @@ class FactCollector {
         return // own alloca (WP6)
       }
       this.facts.readsMemory = true
+    }
+  }
+
+  /**
+   * A C extern variable (WP99 S8). The variable is C's as a `declare function`'s
+   * body is, so naming it is `ffi`, whether the name is read, written, or only
+   * the address of a struct.
+   */
+  collectCGlobalFacts(node: Node): void {
+    const cGlobals = this.unit.program.nodeCGlobals
+    const info = cGlobals[node.id]
+    if (info !== null) {
+      this.facts.readsMemory = true
+      if (this.known !== null) {
+        this.facts.offerCapability(CAP_FFI, info.name, node, 0)
+      }
+      return
+    }
+    const writes =
+      (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
+      (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
+    if (writes && cGlobals[node.children[0].id] !== null) {
+      this.facts.effect = EFFECT_WRITE
     }
   }
 

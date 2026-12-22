@@ -185,6 +185,7 @@ const isModule = (file: Node): boolean => {
       kind === NodeKind.Class ||
       kind === NodeKind.Interface ||
       kind === NodeKind.ModuleConst ||
+      kind === NodeKind.DeclareVar ||
       kind === NodeKind.TypeAlias ||
       kind === NodeKind.Enum
     // The `main` a script's top-level code is moved into (`src/checker/script.ts`) is

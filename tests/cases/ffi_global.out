@@ -1,0 +1,5 @@
+counter 40 then 140, limit 12, shadowed 2
+old 17, now 17, in C 34
+flags 51, big 8999999999, ratio 5, none true
+cell 77
+origin 4 4, later 5

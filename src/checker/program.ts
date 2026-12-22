@@ -967,6 +967,7 @@ export class Instantiation {
   nodeTypes: i32[]
   nodeLocals: (Local | null)[]
   nodeConstants: (ConstInfo | null)[]
+  nodeCGlobals: (CGlobalInfo | null)[]
   nodeCallees: (FunctionSig | null)[]
   nodeCoercions: i32[]
   nodeCaseValues: i64[]
@@ -1057,6 +1058,7 @@ export class Instantiation {
     this.nodeTypes = new Array<i32>(nodeCount)
     this.nodeLocals = new Array<Local | null>(nodeCount)
     this.nodeConstants = new Array<ConstInfo | null>(nodeCount)
+    this.nodeCGlobals = new Array<CGlobalInfo | null>(nodeCount)
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeCoercions = new Array<i32>(nodeCount)
     this.nodeCaseValues = new Array<i64>(nodeCount)
@@ -1085,12 +1087,14 @@ export class Instantiation {
     const zero: i64 = 0
     const noLocal: Local | null = null
     const noConstant: ConstInfo | null = null
+    const noCGlobal: CGlobalInfo | null = null
     const noSig: FunctionSig | null = null
     const noCopy: SpreadCopy | null = null
     while (this.nodeTypes.length < nodeCount) {
       this.nodeTypes.push(-1)
       this.nodeLocals.push(noLocal)
       this.nodeConstants.push(noConstant)
+      this.nodeCGlobals.push(noCGlobal)
       this.nodeCallees.push(noSig)
       this.nodeCoercions.push(-1)
       this.nodeCaseValues.push(zero)
@@ -1115,6 +1119,7 @@ export class Instantiation {
     this.nodeTypes = outer.nodeTypes
     this.nodeLocals = outer.nodeLocals
     this.nodeConstants = outer.nodeConstants
+    this.nodeCGlobals = outer.nodeCGlobals
     this.nodeCallees = outer.nodeCallees
     this.nodeCoercions = outer.nodeCoercions
     this.nodeCaseValues = outer.nodeCaseValues
@@ -1650,6 +1655,54 @@ export class StructInfo {
 }
 
 /**
+ * WP99 S8: a C extern variable, `declare const environ: CPtr` or
+ * `declare let optind: i32` at the top level. It is storage C owns, so it is
+ * never folded and never narrowed: each read is a fresh load of `@name`, and
+ * two reads may differ. Kept apart from `ConstInfo`, whose readers may treat
+ * the name as the value it folded to.
+ */
+export class CGlobalInfo {
+  name: string
+  /** What the name reads as: the declared type, or `CPtr` where `layout` is set. */
+  type: i32
+  /** `declare let`: the program may write it. */
+  mutable: boolean
+  exported: boolean
+  /** The declarator, whose first child is the name a diagnostic points at. */
+  decl: Node
+  origin: SourceFile
+  /**
+   * The `declare class` a struct variable is declared with, or `null`. C holds
+   * the struct itself under the name, not a pointer to it, so the name reads
+   * as its address and `readStruct` copies it out.
+   */
+  layout: StructInfo | null
+
+  constructor(name: string, type: i32, mutable: boolean, decl: Node, origin: SourceFile) {
+    this.name = name
+    this.type = type
+    this.mutable = mutable
+    this.exported = false
+    this.decl = decl
+    this.origin = origin
+    this.layout = null
+  }
+}
+
+/** One write of a `declare let` variable, which a build with threads refuses once every module is loaded. */
+export class CGlobalWrite {
+  info: CGlobalInfo
+  source: SourceFile
+  at: Node
+
+  constructor(info: CGlobalInfo, source: SourceFile, at: Node) {
+    this.info = info
+    this.source = source
+    this.at = at
+  }
+}
+
+/**
  * A module constant. It emits no symbol — every reference folds to the value —
  * so this record is the whole of its existence. The value lives in the field
  * its type selects: `intValue` for the integer widths and `boolean`,
@@ -2143,6 +2196,11 @@ export class CheckedProgram {
   /** Name -> index into `constantList`, for the constants visible here. */
   constants: StringMap
   constantList: ConstInfo[]
+  /** Name -> index into `cGlobalList`, for the C extern variables visible here (WP99 S8). */
+  cGlobals: StringMap
+  cGlobalList: CGlobalInfo[]
+  /** Every checked write of one, once per instance of a generic body that holds it. */
+  cGlobalWrites: CGlobalWrite[]
   /** Local name -> index into `builtinImportList`, for the `nish:` imports. */
   builtinImports: StringMap
   builtinImportList: BuiltinExport[]
@@ -2193,6 +2251,7 @@ export class CheckedProgram {
   savedNodeTypes: i32[]
   savedNodeLocals: (Local | null)[]
   savedNodeConstants: (ConstInfo | null)[]
+  savedNodeCGlobals: (CGlobalInfo | null)[]
   savedNodeCallees: (FunctionSig | null)[]
   savedNodeCoercions: i32[]
   savedNodeCaseValues: i64[]
@@ -2372,6 +2431,8 @@ export class CheckedProgram {
   nodeLocals: (Local | null)[]
   /** Identifier node id -> the module constant it names, when it is not a variable. */
   nodeConstants: (ConstInfo | null)[]
+  /** Identifier node id -> the C extern variable it reads or writes (WP99 S8). */
+  nodeCGlobals: (CGlobalInfo | null)[]
   /** Call node id -> the callee, free functions and methods alike. */
   nodeCallees: (FunctionSig | null)[]
   /**
@@ -2575,6 +2636,9 @@ export class CheckedProgram {
     this.importsUsedAsTypes = new StringSet()
     this.constants = new StringMap()
     this.constantList = []
+    this.cGlobals = new StringMap()
+    this.cGlobalList = []
+    this.cGlobalWrites = []
     this.aliases = new StringMap()
     this.aliasList = []
     this.templates = new StringMap()
@@ -2593,6 +2657,7 @@ export class CheckedProgram {
     this.savedNodeTypes = []
     this.savedNodeLocals = []
     this.savedNodeConstants = []
+    this.savedNodeCGlobals = []
     this.savedNodeCallees = []
     this.savedNodeCoercions = []
     this.savedNodeCaseValues = []
@@ -2645,6 +2710,7 @@ export class CheckedProgram {
     this.nodeTypes = new Array<i32>(nodeCount)
     this.nodeLocals = new Array<Local | null>(nodeCount)
     this.nodeConstants = new Array<ConstInfo | null>(nodeCount)
+    this.nodeCGlobals = new Array<CGlobalInfo | null>(nodeCount)
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeFnRefs = new Array<FunctionSig | null>(nodeCount)
     this.refCalls = []
@@ -2729,12 +2795,14 @@ export class CheckedProgram {
     const zero: i64 = 0
     const noLocal: Local | null = null
     const noConstant: ConstInfo | null = null
+    const noCGlobal: CGlobalInfo | null = null
     const noSig: FunctionSig | null = null
     const noCopy: SpreadCopy | null = null
     while (this.nodeTypes.length < nodeCount) {
       this.nodeTypes.push(-1)
       this.nodeLocals.push(noLocal)
       this.nodeConstants.push(noConstant)
+      this.nodeCGlobals.push(noCGlobal)
       this.nodeCallees.push(noSig)
       this.nodeFnRefs.push(noSig)
       this.nodeBuiltins.push("")
@@ -2921,6 +2989,18 @@ export class CheckedProgram {
     this.constantList.push(info)
   }
 
+  /** The C extern variable called `name` in this module, or `null`. */
+  cGlobal(name: string): CGlobalInfo | null {
+    const at = this.cGlobals.get(name, -1)
+    return at < 0 ? null : this.cGlobalList[at]
+  }
+
+  /** `name` is the local one, which an import may have renamed; `info.name` stays C's. */
+  addCGlobal(name: string, info: CGlobalInfo): void {
+    this.cGlobals.set(name, this.cGlobalList.length)
+    this.cGlobalList.push(info)
+  }
+
   /** The `type` alias called `name` in this module, or `null`. */
   alias(name: string): AliasInfo | null {
     const at = this.aliases.get(name, -1)
@@ -3101,6 +3181,7 @@ export class CheckedProgram {
     this.savedNodeTypes = this.nodeTypes
     this.savedNodeLocals = this.nodeLocals
     this.savedNodeConstants = this.nodeConstants
+    this.savedNodeCGlobals = this.nodeCGlobals
     this.savedNodeCallees = this.nodeCallees
     this.savedNodeCoercions = this.nodeCoercions
     this.savedNodeCaseValues = this.nodeCaseValues
@@ -3114,6 +3195,7 @@ export class CheckedProgram {
     this.nodeTypes = info.nodeTypes
     this.nodeLocals = info.nodeLocals
     this.nodeConstants = info.nodeConstants
+    this.nodeCGlobals = info.nodeCGlobals
     this.nodeCallees = info.nodeCallees
     this.nodeCoercions = info.nodeCoercions
     this.nodeCaseValues = info.nodeCaseValues
@@ -3132,6 +3214,7 @@ export class CheckedProgram {
     this.nodeTypes = this.savedNodeTypes
     this.nodeLocals = this.savedNodeLocals
     this.nodeConstants = this.savedNodeConstants
+    this.nodeCGlobals = this.savedNodeCGlobals
     this.nodeCallees = this.savedNodeCallees
     this.nodeCoercions = this.savedNodeCoercions
     this.nodeCaseValues = this.savedNodeCaseValues

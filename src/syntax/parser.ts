@@ -744,6 +744,19 @@ export class Parser {
     if (this.declaredTypeAhead()) {
       return this.exportable(this.parseDeclaredType(start), exported)
     }
+    // WP99 S8: `declare const x: i32` is a C extern variable. It follows
+    // `declaredTypeAhead`, which takes `declare const enum`.
+    if (
+      this.at(TOK_IDENT) &&
+      this.value === "declare" &&
+      this.aheadOnSameLine() &&
+      (this.peek() === TOK_CONST || this.peek() === TOK_LET)
+    ) {
+      this.advance() // `declare`
+      const variable = this.flagged(this.parseModuleConst(start), FLAG_FOREIGN)
+      variable.kind = NodeKind.DeclareVar
+      return this.exportable(variable, exported)
+    }
     if (this.namespaceAhead()) {
       return this.exportable(this.parseNamespace(start, 0), exported)
     }

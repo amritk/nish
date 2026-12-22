@@ -285,6 +285,12 @@ export enum NodeKind {
   ImportEquals = 77,
   // `export as namespace X` (NL2230): children: the name.
   NamespaceExport = 78,
+  // `declare const x: T` or `declare let x: T` at the top level (WP99 S8), a
+  // C extern variable: flags: FLAG_CONST, FLAG_EXPORTED and always
+  // FLAG_FOREIGN; children: LIST of VAR_DECL, as NodeKind.ModuleConst has. A
+  // kind of its own because it is storage C owns: nothing that folds,
+  // initialises or moves a module constant may take it for one.
+  DeclareVar = 79,
 }
 
 // `flags` on NodeKind.Unary: which side the operator was written on.
@@ -292,11 +298,11 @@ export const FLAG_PREFIX: i32 = 0
 export const FLAG_POSTFIX: i32 = 1
 
 // `flags` on NodeKind.FunctionDecl, NodeKind.Class, NodeKind.Interface, NodeKind.ModuleConst, NodeKind.TypeAlias,
-// NodeKind.Enum: bit 0 is
+// NodeKind.Enum, NodeKind.DeclareVar: bit 0 is
 // `export`. A bitfield rather than a field per modifier, because the checker
 // asks about them one at a time and the parser sets them in one place.
 export const FLAG_EXPORTED: i32 = 1
-// `flags` on NodeKind.Var and NodeKind.ModuleConst: bit 1 is `const` rather than `let`.
+// `flags` on NodeKind.Var, NodeKind.ModuleConst and NodeKind.DeclareVar: bit 1 is `const` rather than `let`.
 export const FLAG_CONST: i32 = 2
 // `flags` on NodeKind.Field: bit 2 is `readonly`. `public`, `private` and `protected`
 // are accepted and ignored (docs/LANGUAGE.md, Classes), so they are parsed and
@@ -357,8 +363,8 @@ export const FLAG_USING: i32 = 256
 //     layout written beside it like every other kind's: NodeKind.Try, NodeKind.With,
 //     NodeKind.Labeled, NodeKind.Regex, NodeKind.As, NodeKind.Spread, NodeKind.Decorator, NodeKind.Namespace,
 //     NodeKind.TypeOperator, NodeKind.BindingPattern, NodeKind.IndexSignature,
-//     NodeKind.ExportAssignment, NodeKind.ExportDeclaration, NodeKind.ImportEquals and
-//     NodeKind.NamespaceExport.
+//     NodeKind.ExportAssignment, NodeKind.ExportDeclaration, NodeKind.ImportEquals,
+//     NodeKind.NamespaceExport and NodeKind.DeclareVar.
 //   - A variant that differs only in what one child is keeps the node and
 //     puts the other thing in that child, when the child's own kind is the
 //     tell: `for (x of a)` is a FOR_OF whose head is an expression rather
@@ -658,6 +664,8 @@ export const nodeName = (kind: NodeKind): string => {
       return "IMPORT_EQUALS"
     case NodeKind.NamespaceExport:
       return "NAMESPACE_EXPORT"
+    case NodeKind.DeclareVar:
+      return "DECLARE_VAR"
     default:
       return "?"
   }
