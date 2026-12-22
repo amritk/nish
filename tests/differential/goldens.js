@@ -29,8 +29,8 @@
  * lived, so it records what the oracle actually compared and not what somebody
  * thought it compared.
  *
- * `.claude/selfhost.md` says to regenerate a golden from stage1 and never from
- * stage0. **This store is the one exception in the repository, and it is an
+ * `.claude/selfhost.md`, "The goldens", has a golden regenerated from stage1 and
+ * never from stage0. **This store is the one exception in the repository, and it is an
  * exception on purpose**: its reference is stage0's *checker*, because the
  * rewrite's types come from the compiler that typed the program, and stage1
  * has no rewriter to ask. That is exactly why it has to be frozen before

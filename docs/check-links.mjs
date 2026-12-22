@@ -3,7 +3,9 @@
 //
 //   node docs/check-links.mjs            exit 1 and list every broken link
 //
-// Scans README.md, CHANGELOG.md, std/README.md, src/README.md, and docs/**/*.md. For each `[text](target)` or
+// Scans README.md, CHANGELOG.md, std/README.md, src/README.md, the instruction
+// files (CLAUDE.md, AGENTS.md, llms.txt, .claude/*.md, bench/README.md,
+// contracts/README.md, skills/writing-nish/SKILL.md), and docs/**/*.md. For each `[text](target)` or
 // `[ref]: target` outside a fenced code block: http(s)/mailto targets are
 // skipped; a relative path must exist; a `#fragment` must match a heading of
 // the target file (GitHub slug rules: lower-case, punctuation deleted, each
@@ -52,7 +54,23 @@ const listMarkdown = (dir) => {
   return out
 }
 
-const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md"]
+// The instruction files an agent follows are read too, so a rename cannot leave
+// their pointers broken; llms.txt is plain text with Markdown links.
+const instructionFiles = [
+  "CLAUDE.md",
+  "AGENTS.md",
+  "llms.txt",
+  "bench/README.md",
+  "contracts/README.md",
+  "skills/writing-nish/SKILL.md",
+  ...fs
+    .readdirSync(path.join(root, ".claude"))
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => `.claude/${f}`)
+]
+
+const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ...instructionFiles]
   .map((f) => path.join(root, f))
   .filter((f) => fs.existsSync(f))
   .concat(listMarkdown(path.join(root, "docs")))
