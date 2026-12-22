@@ -33394,6 +33394,20 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "a negative new in this change: it decodes a coerce class through the strict JsonDecoder, which the reference compiles and the candidate refuses with NL2903, because a coerced decode now goes through jsonDecodeCoerce and a JsonCoerceDecoder",
   },
+  // WP62 S4 (#1962): src/tools/schema/constraints.ts is a program new in this change that compiles nish/bytes whole.
+  {
+    program: "src/tools/schema/constraints.ts",
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
+  },
+  // WP61's zero-cost restore (#3511), in the modules schema_refs compiles once WP62 S4 (#1962) gives its classes constraints.
+  ...["json-constraints.ll", "order.ll"].map((file) => ({
+    program: "tests/link/schema_refs/main.ts",
+    file,
+    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
+    why: "std/json-typed.ts's JsonDecoder drops the reference's trailing failedKeyword, its reason/stopped/errorAt fields and its repair counters, so its struct type and the dereferenceable size of every decoder parameter shrink from 72 to 32 bytes in the constraint checks and the generated decoder, and the values and attributes after them renumber",
+  })),
   // WP65 S1 (#3599): std/bytes.ts gains equalBytes and compareBytes, in the programs that compile nish/bytes whole.
   ...[
     "tests/cases/wp95_put_decimal_new/main.ts",
@@ -33491,20 +33505,34 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
-  // WP62 S4 (#1962): src/tools/schema/constraints.ts is a program new in this change that compiles nish/bytes whole.
-  {
-    program: "src/tools/schema/constraints.ts",
-    file: "bytes.ll",
-    changelog: "equalBytes and compareBytes",
-    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
-  },
-  // WP61's zero-cost restore (#3511), in the modules schema_refs compiles once WP62 S4 (#1962) gives its classes constraints.
-  ...["json-constraints.ll", "order.ll"].map((file) => ({
-    program: "tests/link/schema_refs/main.ts",
+  // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
+  ...[
+    ["bench/std-release.ts", "std-release.h"],
+    ["tests/link/net_grpc_buffer/main.ts", "main.h"],
+    ["tests/link/net_http1_commit_window/main.ts", "main.h"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "main.h"],
+    ["tests/link/net_proto_getsum/main.ts", "main.h"],
+    ["tests/link/net_url_parse/main.ts", "main.h"],
+    ["tests/link/net_url_parse_f64/main.ts", "main.h"],
+    ["tests/link/net_websocket_malformed_strict/main.ts", "main.h"],
+    ["tests/link/std_postgres_cause/main.ts", "main.h"],
+    ["tests/link/std_url/main.ts", "main.h"],
+    ["tests/link/std_url_escape/main.ts", "main.h"],
+    ["tests/link/std_url_pairs/main.ts", "main.h"],
+    ["tests/link/std_url_space/main.ts", "main.h"],
+    ["tests/link/std_url_window/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
     file,
-    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
-    why: "std/json-typed.ts's JsonDecoder drops the reference's trailing failedKeyword, its reason/stopped/errorAt fields and its repair counters, so its struct type and the dereferenceable size of every decoder parameter shrink from 72 to 32 bytes in the constraint checks and the generated decoder, and the values and attributes after them renumber",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "nish/net/url gains the class FormWriter, so a header generated for a program that imports the module declares its struct, and every line after it moves down",
   })),
+  {
+    program: "tests/link/net_url_encode/main.ts",
+    file: "exit",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "a case new in this change: the reference's nish/net/url has no encoders and no FormWriter, so it refuses the program",
+  },
   // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
   ...byFinding("zero-based lines and UTF-16 columns")(
     "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
