@@ -14,7 +14,7 @@
 //   anything else  an ErrorResponse, counted in `other`
 //
 // The table's flags make the next such answer go wrong in one way: refused,
-// held, cut off mid-answer, ended out of step, or too long to fit. A
+// held, cut off mid-answer, a row short, ended out of step, or too long to fit. A
 // connection that sends nothing is kept until the client is `finished`,
 // however long it idles, as a server's is. The table
 // is the one object the stand-in shares with the test's client; the
@@ -35,7 +35,7 @@ const UPDATE_SQL: string =
   "update world set randomnumber = v.r from (select unnest($1::int8[]) as id, unnest($2::int8[]) as r) as v where world.id = v.id"
 /** The fortune rows a crowded answer sends, past the 255 a page holds. */
 const CROWD: i32 = 300
-/** How long the stand-in waits for a connection, or holds a whole-table read, in milliseconds. */
+/** How long the stand-in waits for a connection, or holds a read, in milliseconds. */
 const WAIT_MS: i32 = 5000
 
 /** World's rows. */
@@ -56,12 +56,20 @@ export class Table {
   unordered: boolean = false
   /** Statements whose text is none of the entry's four. */
   other: i32 = 0
-  /** Whether the next World read, or whole-table read, is refused. */
+  /** Whether the next World read, or whole-table read, is refused with 57014, a cancel. */
   refuseWorld: boolean = false
   refuseCache: boolean = false
-  /** Whether a whole-table read waits until it is cleared; `cacheHeld` is set while one does. */
-  holdCache: boolean = false
-  cacheHeld: boolean = false
+  /** Whether the next World read is refused with 53300, a code the entry has no name for. */
+  refuseWorldOther: boolean = false
+  /** Whether the next fortunes read is refused with 40001, a serialization failure. */
+  refuseFortunes: boolean = false
+  /** Whether the next update is refused with 40P01, a deadlock. */
+  refuseUpdate: boolean = false
+  /** Whether the next World read answers one row fewer than it was asked for. */
+  shortWorld: boolean = false
+  /** Whether a World or whole-table read waits until it is cleared; `held` is set while one does. */
+  hold: boolean = false
+  held: boolean = false
   /** Whether the next World read is cut off after its first row, the connection closed. */
   dropWorld: boolean = false
   /**
@@ -315,18 +323,21 @@ export const standIn = async (listen: i32, table: Table, connections: i32): Prom
       o.begin(50)
       o.finish()
       let status: i32 = 73
-      if (sql === CACHE_SQL && table.holdCache) {
-        table.cacheHeld = true
-        let held: i32 = 0
-        while (table.holdCache && held < WAIT_MS) {
+      if ((sql === CACHE_SQL || sql === WORLD_SQL) && table.hold) {
+        table.held = true
+        let waited: i32 = 0
+        while (table.hold && waited < WAIT_MS) {
           await sleep(1)
-          held += 1
+          waited += 1
         }
-        table.cacheHeld = false
+        table.held = false
       }
       if (sql === WORLD_SQL && table.refuseWorld) {
         table.refuseWorld = false
         standInRefuse(o, "57014")
+      } else if (sql === WORLD_SQL && table.refuseWorldOther) {
+        table.refuseWorldOther = false
+        standInRefuse(o, "53300")
       } else if (sql === WORLD_SQL && table.dropWorld && toI32(values.length) === 1) {
         // One row of the answer, then the connection is gone.
         table.dropWorld = false
@@ -341,7 +352,9 @@ export const standIn = async (listen: i32, table: Table, connections: i32): Prom
           status = 84
         }
         table.worldReads += 1
-        const n: i32 = standInInts(values[0], ids)
+        const asked: i32 = standInInts(values[0], ids)
+        const n: i32 = table.shortWorld ? asked - 1 : asked
+        table.shortWorld = false
         let found: i32 = 0
         for (let k: i32 = 0; k < n && live; k++) {
           const id: i32 = ids[k]
@@ -363,6 +376,9 @@ export const standIn = async (listen: i32, table: Table, connections: i32): Prom
           }
         }
         o.complete(`SELECT ${ROWS}`)
+      } else if (sql === FORTUNE_SQL && table.refuseFortunes) {
+        table.refuseFortunes = false
+        standInRefuse(o, "40001")
       } else if (sql === FORTUNE_SQL && table.crowdFortunes) {
         table.crowdFortunes = false
         for (let k: i32 = 0; k < CROWD; k++) {
@@ -374,6 +390,9 @@ export const standIn = async (listen: i32, table: Table, connections: i32): Prom
           standInRow(o, k + 1, table.fortunes[k])
         }
         o.complete(`SELECT ${table.fortunes.length}`)
+      } else if (sql === UPDATE_SQL && table.refuseUpdate) {
+        table.refuseUpdate = false
+        standInRefuse(o, "40P01")
       } else if (sql === UPDATE_SQL && toI32(values.length) === 2) {
         table.updates += 1
         const n: i32 = standInInts(values[0], ids)

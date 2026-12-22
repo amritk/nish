@@ -155,7 +155,8 @@ const INPUTS = {
     sha3XorBlock: { publics: { 3: 136 } },
     sha3XorBlockBranching: { publics: { 3: 136 } },
   },
-  // A character code: 7 bits, so class 1 falls in and out of the alphabet.
+  // A character code: its callers pass a byte, 0..255. 7 bits, so class 1 falls
+  // in and out of the alphabet about equally; 128..255 is not timed.
   "ct_asm_k1_base64url.ts": { base64urlSextetOf: { secrets: { 0: 127 } } },
   // An index into the table's 8 entries.
   "ct_asm_mac.ts": { tableLookup: { secrets: { 1: 7 } } },

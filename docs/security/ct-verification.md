@@ -19,6 +19,10 @@ test now pins each property.
   it generates, the classes, the t-tests, the threshold and the exit codes.
 - Since WP38 S5 (at `ea34c4e`): `tests/ct-asm-runtime.js`, its reading of
   `runtime/runtime-aes.c`, and the negative case `tests/simd/aes-leaky.c`.
+- Since CT-23 (names, not lines, at the commit that adds the row):
+  `moduleForReading` and `moduleViolations` in `tests/ct-asm.js`, and
+  `MODULE_UNITS` in `tests/ct-asm-runtime.js`, which read four modules of
+  `std/crypto` rather than copies of them.
 - Read, not changed (outside this stage): the `ct_asm` block of
   `tests/run.js` (lines 3346–3530 at the base), `.github/workflows/ci.yml` and
   `.github/workflows/ct-timing.yml`, and every other `tests/cases/ct_asm_*`
@@ -87,11 +91,12 @@ a pass nobody earned, so the model is held to err towards refusing.
 | CT-13 | High if real; an artefact | `tests/cases/ct_asm_x25519.ts:157` (at `c8a00d6`; `ladderStep`), `std/crypto/x25519.ts`, `tests/ct-timing.js` | `ladderStep` measured |t| = 35–42 at 300,000 samples, every run, on this machine when the driver held all seven x25519 functions — and 1.4–2.9 when it was linked alone or twice, on the same inputs and seeds, and `fieldSub` once read 11. The verdict followed the link layout of the driver, not only the function. It might have been a microarchitectural effect of out-of-domain inputs (the harness handed it unreduced 64-bit limbs and a 64-bit `swap`) that some layouts expose, or a harness artefact. | Closed as an artefact, not a leak (#378); not counted. 20 runs at 1,000,000 samples with the committed harness (at `c90d8fa`), five seeds each in the module's domain and out of it, in the full driver and with `--function ladderStep`, read 1.34–3.10, where an effect the size of the 35–42 would read some 64–77 at that count; with the 34 earlier runs at 300,000 and three weekly CI runs on two architectures, none has reproduced it. Its code, inventoried for x86-64 and aarch64 at `-O2`, has no branch, no divide and no instruction whose time follows its operands ([the readings](#ct-13-the-readings)). The 35–42 was never re-run on the host that produced it, nor in the driver layout it was read in, and its cause is not measured. `tests/ct-timing.js` times the fixture on the inputs the module gives each function, with controls of its own that fail the run if the narrowing erases a leak (`DOMAINS`). |
 | CT-14 | Low | `tests/run.js:3418` | The check's name says "refused for a conditional branch" for every `expect=` other than `load`, so the new `call` and `latency` seeds are named as branches in the output (the assertion itself is right). | Fixed after this stage: each check is named by the `promise` `ctSpecs` gives its spec in `tests/ct-asm.js`: the kind it expects, and the `via=` callee where there is one, both from the `EXPECT_KINDS` table `ctSpecs` also reads its kinds from, so a kind it accepts always has a name. |
 | CT-15 | Low | `tests/run.js:3376` | A clang without the aarch64 target turns that half of the check into counted skips; `npm test` then exits 0 with a "Note", not the DEGRADED banner, since every tool is present. CI's clang has both targets today, but nothing requires it. | Fixed after this stage: `ct_asm: clang targets <target>` is a check for each of the two targets, and fails with clang's answer when one is missing; the target's fixtures are not tried again. Shown with a `clang` that refuses `--target=aarch64*`: 9 skips and exit 0 before, one failure and exit 1 after. The wasm32 compile, which reads no branches, is still a counted skip. |
-| CT-16 | Low | `tests/run.js:6488`; narrowed at `tests/run.js:6441`, `:9970`, `tests/ct-asm-runtime.js:214` (at `37566813`) | The checker reads `clang -O2` for the baseline CPU only. A program built with another profile or `-march` is not what was read, and the ISA extensions behind CT-5 and CT-6 never reach it. | Narrowed (WP38 S2): `--cpu x86-64-v3` is the one level a build may take besides the baseline (`docs/LANGUAGE.md`, "The CPU level"; every other value is refused), and x86-64 is now read at that level too, both the `tests/cases/ct_asm_*` fixtures and the runtime's kernels, so the AVX2, BMI2 and FMA encodings it permits reach the checker. CI's check reads no other level, and no profile other than `clang -O2`. `x86-64-v4`, `armv8.2-a` and `armv8.4-a+crypto` were measured for the flag and none is built or accepted (#1432; [wp38-simd.md](https://github.com/amritk/nish/blob/main/docs/wp38-simd.md) §7). `native` is refused (`compile: --cpu native is refused: under clang 18 the constant-time check (CT-16) refuses ...`, provoked in `tests/run.js`'s `cpu level` section, and the same from `scripts/build.sh`) on a one-off reading CI does not repeat: `node tests/ct-asm-runtime.js --fixtures <cpu>...` reads every committed `tests/cases/ct_asm_*.ll` golden (not a fresh compile of the fixture) at `-march=<cpu>` with the checks the `ct_asm` section makes at `x86-64-v3`. Run at the commit that adds `--fixtures` to `tests/ct-asm-runtime.js`, with clang 18.1.3, it fails `ct_asm_chacha20poly1305` at `znver2`, `znver3` and `znver4` (`ctChacha20Core` and `ctChacha20XorInto`, a `branch`) and at `sapphirerapids` (`ctChacha20XorInto`), and passes all 85 checks at `x86-64-v3`, `x86-64-v4`, `haswell`, `skylake-avx512` and `icelake-server`. Each refused branch reads a value clang kept in a stack slot at that CPU, a loop counter (`addl $-5, -20(%rsp)` then `jne`) or an overflow flag (`seto 15(%rsp)`, later `orb 15(%rsp), %cl` then `jne`), and under `secret=contents` the checker takes a stack slot's contents as secret. Whether that is a leak or the model, it is open: the check is not loosened, and `native` is not offered. A native build's CPU is the builder's, while CI reads only the levels its `ct_asm` section names on its own runner. |
+| CT-16 | Low | `tests/run.js:6488`; narrowed at `tests/run.js:6441`, `:9970`, `tests/ct-asm-runtime.js:214` (at `37566813`) | The checker reads `clang -O2` for the baseline CPU only. A program built with another profile or `-march` is not what was read, and the ISA extensions behind CT-5 and CT-6 never reach it. | Narrowed (WP38 S2): `--cpu x86-64-v3` is the one level a build may take besides the baseline (`docs/LANGUAGE.md`, "The CPU level"; every other value is refused), and x86-64 is now read at that level too, both the `tests/cases/ct_asm_*` fixtures and the runtime's kernels, so the AVX2, BMI2 and FMA encodings it permits reach the checker. CI's check reads no other level, and no profile other than `clang -O2`. `x86-64-v4`, `armv8.2-a` and `armv8.4-a+crypto` were measured for the flag and none is built or accepted (#1432; [wp38-simd.md](https://github.com/amritk/nish/blob/main/docs/wp38-simd.md) §7). `native` is refused (`compile: --cpu native is refused: under clang 18 the constant-time check (CT-16) refuses ...`, provoked in `tests/run.js`'s `cpu level` section, and the same from `scripts/build.sh`) on a one-off reading CI does not repeat: `node tests/ct-asm-runtime.js --fixtures <cpu>...` reads every committed `tests/cases/ct_asm_*.ll` golden (not a fresh compile of the fixture) at `-march=<cpu>` with the checks the `ct_asm` section makes at `x86-64-v3`. At the commit that added it, with clang 18.1.3, it failed `ct_asm_chacha20poly1305` at `znver2`, `znver3`, `znver4` and `sapphirerapids`, and whether that was a leak or the model was left open. It was the model (at the commit that adds CT-23): it took BMI2's `rorx`, `shlx`, `shrx`, `sarx` and `mulx` as writing the flags, which they leave alone, so a public loop counter's comparison came out secret when clang put one between it and its `jne`; it lost a public byte's mark where two paths that had pushed it met; and it kept an old address in a register `sbb` had subtracted from itself. Each is fixed with a corner that must pass beside one that must be refused. `--fixtures` now passes every fixture (107 checks) at each of `x86-64-v3`, `x86-64-v4`, `haswell`, `skylake-avx512`, `icelake-server`, `sapphirerapids`, `znver2`, `znver3` and `znver4`, and `--modules-at <cpu>...`, which reads the modules of CT-23 the same way, passes all 41 checks (35 functions, 6 leaks refused) at the same CPUs but `x86-64-v3`, which every run reads. `native` is still refused. A native build's CPU is the builder's, while CI reads only the levels its `ct_asm` section names on its own runner. |
 | CT-17 | Low | `tests/ct-asm.js:653`, `:659`, `:666`, `:859` (at `e3d4da1`) | Found reading vector code for WP38 S5 ([below](#the-runtimes-aes-kernels)). Five instructions that read their destination were read as overwriting it, so a secret in the destination came out public: `pshufb`, which the `v?pshuf` overwrite pattern took with `pshufd`; the SSE forms of `shufps` and `palignr`, in the three-operand overwrite list; `movhlps` and `movlhps`, taken as moves; and aarch64's `aese` and `aesd`, which XOR their destination with the key before SubBytes. A `pshufb` by a public mask, the byte reversal every GHASH implementation runs, laundered the block it reversed. No Nish fixture compiles to any of them. | Fixed: each is read as reading its destination; a corner each in `AUDIT_CORNERS`, which fail on the base. |
 | CT-18 | Low | `tests/ct-asm.js:790`, `:870` (at `ea34c4e`) | Found in review of WP38 S5. The SSE4.2 string compares (`pcmpistri`, `pcmpestri`, `pcmpistrm`, `pcmpestrm` and their `v` forms) write CF, ZF, SF and OF from their operands, and a register they do not name: an index into `%ecx` (the `i` forms) or a mask into `%xmm0` (the `m` forms). `preciseFlags`' list of instructions that leave the flags alone took them in with every other `p…` instruction, so a `jc` or `setc` after one on a secret read as public; and in either mode the implicit `%ecx` or `%xmm0` kept the taint it had before. The kernels compile to none of them. | Fixed: they are left out of the keep list, and the step writes `%ecx` or `%xmm0` and the flags with their operands' taint (with `%eax` and `%edx` for the `e` forms); six `AUDIT_CORNERS` rows that each fail before the fix -- the flags under `preciseFlags`, the `%ecx` and `%xmm0` writes, an `e` form whose only secret is the length in `%eax`, and a secret block read from memory -- each also shown to fail with its own arm of the step deleted where another row does not cover it, and a seventh, a compare on public operands, that must pass. |
 | CT-19 | Low | `tests/ct-timing.js:431` (at `c8a00d6`: `const differs = r.max > THRESHOLD`, one seed); `tests/cases/ct_asm_mac.ts:14` (`macEqual`) | The weekly run [38205978049](https://github.com/amritk/nish/actions/runs/38205978049) failed on `macEqual`: |t| = 5.64 at cropped percentile 89 on `ubuntu-latest` (an AMD EPYC 7763, seed 781192836), with its uncropped test at -0.92, and 1.71 on the aarch64 runner in the same run (#599). The next weekly run, [39201550804](https://github.com/amritk/nish/actions/runs/39201550804), read 3.35 at cropped percentile 76 on an AMD EPYC 9V74, and passed. The harness compared the largest of 102 correlated tests, taken once on one seed, with 4.5, so one excursion in one percentile's tail failed the run with no leak behind it. | Fixed: a function above 4.5 is timed again, by itself in the same linked driver, on a fresh seed, and is a finding only when it crosses on both; the controls must still differ on their first measurement ([the re-measure rule](#the-re-measure-rule)). `macEqual` itself is not changed: on 20 seeds at 1,000,000 samples on this VM it read 0.79–2.89, inside the spread of the quiet functions beside it, and its x86-64 code has no branch and no instruction whose time follows its operands. |
-| CT-20 | Low | `tests/ct-asm.js:993` (`ARM_READ_MODIFY_WRITE`; before the fix it ended `…\|aese\|aesd)$`) | Found reading the SHA-256 kernel for WP38 ([crypto-sha256-hw.md](crypto-sha256-hw.md)). aarch64's `sha256h`, `sha256h2`, `sha256su0` and `sha256su1` accumulate into their destination, and the model read each as overwriting it, so a secret in the destination came out public and a load at its address passed: CT-17's gap, for the four SHA-256 instructions. The runtime check (`tests/ct-asm-runtime.js`) reads them as reading their destination already, and `contents: true` makes every word the kernel touches secret, so its verdict on `nish_sha256_compress` did not depend on it; no Nish fixture compiles to any of them. | Fixed (#1055): each is read as reading its destination; a corner in `AUDIT_CORNERS` (`sha256su0` into a load address), which fails before the fix. x86-64's `sha256msg1`, `sha256msg2` and `sha256rnds2` were already read as reading theirs; three more corners pin that. |
+| CT-20 | Low | `tests/ct-asm.js:1865` (`armReadsDestination`; before the fix it was a list of accumulating forms that ended `…\|aese\|aesd)$`) | Found reading the SHA-256 kernel for WP38 ([crypto-sha256-hw.md](crypto-sha256-hw.md)). aarch64's `sha256h`, `sha256h2`, `sha256su0` and `sha256su1` accumulate into their destination, and the model read each as overwriting it, so a secret in the destination came out public and a load at its address passed: CT-17's gap, for the four SHA-256 instructions. The runtime check (`tests/ct-asm-runtime.js`) reads them as reading their destination already, and `contents: true` makes every word the kernel touches secret, so its verdict on `nish_sha256_compress` did not depend on it; no Nish fixture compiles to any of them. | Fixed (#1055): each is read as reading its destination; a corner in `AUDIT_CORNERS` (`sha256su0` into a load address), which fails before the fix. x86-64's `sha256msg1`, `sha256msg2` and `sha256rnds2` were already read as reading theirs; three more corners pin that. |
+| CT-23 | Low | `docs/security/ct-verification.md:574` (at `67fab246`) | The loops, key schedules, inversions, encodings and drivers of `chacha20poly1305.ts`, `aes.ts`, `x25519.ts` and `p256.ts` were constant-time by review only: no fixture held them, and the model could not have read them, since it did not follow an allocation or place a store at a counted index. A copy that is read can also drift from the module it was taken from. | Fixed: the check now reads the modules themselves, compiled from `std/crypto` on each run, and follows every call inside them ([below](#the-modules-read-themselves)). It found no leak in the 35 functions it starts from or in what they reach. Eleven functions of `p256.ts` and `x25519.ts` that handle a secret are still not read, each with its reason under [held by discipline only](#functions-still-held-by-discipline-only). |
 | CT-24 | Low | `tests/cases/ct_asm_p256.ts`: `p256FiatMul`, `p256TableMove`, `p256TableSelect`, `p256PointDouble`, `p256PointAdd`, `p256WindowStep`, `p256PointAddMixed`; `tests/ct-timing.js` (at `67fab24`: class 0 is always zero) | The dispatched run [39733198500](https://github.com/amritk/nish/actions/runs/39733198500) read these seven above 4.5 twice on an `Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz` (Ice Lake), at \|t\| 5.66 to 56.27 (#807). `tests/ct-asm.js` passes all seven, so an effect behind the reading is outside its instruction model. The harness could not tell a cause that follows the value of the secret from others, because its fixed class was only ever zero. | **Open, no verdict.** No reading has been taken on an 8370C since, so whether it repeats there, whether the input class causes it and what that CPU's own null is are all unknown. The harness can now ask: class 0 is a word with half its bits set, a digit, flag or mask holds only values a caller passes, `--fixed-class zero` keeps class 0 at zero, and `ct-timing.yml`'s `p256_runs` times both ([the readings](#ct-24-the-readings)). |
 
 No fixture failed the stricter checker: every function in every
@@ -122,7 +127,9 @@ fail instead of passing without following anything.
 
 `escape` (a stack address stored off the stack) and `unmodelled` have no seed,
 because no Nish source reliably compiles to either; they are held by the
-hand-written corners in `tests/ct-asm.js` (`STACK_CORNERS`, `AUDIT_CORNERS`).
+hand-written corners in `tests/ct-asm.js` (`STACK_CORNERS`, `AUDIT_CORNERS`,
+`MODULE_CORNERS`). The leaks written into the modules themselves are listed
+[with that reading](#the-modules-read-themselves).
 
 ## CT-13: the readings
 
@@ -635,30 +642,15 @@ scratch on their own stack as `x25519Ladder` does. And `f25519Mul` calls
 `f25519MulRow` once per row rather than looping over the rows: rolled, the
 row loop stores into `wide` on the stack at a counted index, which the model
 cannot place, so every spill slot after it (the `out` pointer among them)
-would read as secret, the reason Poly1305's padded tail stays discipline
-below. Written out, clang unrolls each row and every store has its offset.
+would read as secret. Written out, clang unrolls each row and every store has
+its offset.
 
-What stays discipline, and why the model cannot read it:
+What this reading leaves out:
 
-- **Poly1305's padded tail** (`poly1305Absorb` after its whole blocks). It
-  copies the last partial block into a zeroed stack block at an index the
-  model cannot place, so the frame's slots after it are taken as possibly
-  secret and every later read of them refused. Only the whole-block loop is
-  read.
-- **The AES key schedule** (`aesScheduleInto`, `aesKey`, `aesKeyInto`). It
-  allocates its scratch through `nish_arena_mark`, `memset` and
-  `nish_arena_release`, calls the model does not follow, and its loop reads
-  those calls' results. Its one non-linear step, SubWord, is read
-  (`aesSubWord`); the rest is XOR and rotation of words by public offsets.
-- **The CTR and GCM block loops** (`aesCtrInto`, `aesGcmCtr`,
-  `ghashBlocksInto`, `ghashUpdate`). They allocate scratch the same way and
-  loop for the message's length around what is read: the bitsliced batch
-  (`aesEncryptBatch`) and one GHASH multiply (`ghashMultiply`).
-- **The seal and open drivers** (`chacha20Poly1305Seal` and `Open`,
-  `aesGcmSeal` and `Open`, and the tag functions under them). Each allocates
-  its scratch and output through the arena, a call the model does not
-  follow, and branches on public lengths; the tag compare they end in is
-  read (`chacha20Poly1305TagMatch`, `aesGcmTagMask`).
+- **What allocates.** A fixture's model does not follow the arena, so
+  Poly1305's padded tail, the AES key schedule, the CTR and GCM loops and the
+  seal and open drivers are read [in the modules](#the-modules-read-themselves)
+  instead.
 - **The `wipe` calls.** A wipe is a volatile store the model does not need to
   read for constant time; that it survives `-O2` is pinned by
   `tests/wipes/crypto.js`.
@@ -666,18 +658,80 @@ What stays discipline, and why the model cannot read it:
   registers is a wipe question, not a timing one. tests/run.js's "the AES
   kernels clear their registers" reads the same `-O2` assembly for it: the
   clear before every `ret`, and no vector spill outside a wiped buffer.
-- `--cpu` beyond `x86-64-v3` (WP38 S2): the check reads the baseline and
-  `x86-64-v3` only.
+
+## The modules, read themselves
+
+`tests/ct-asm-runtime.js` compiles `chacha20poly1305.ts`, `aes.ts`,
+`x25519.ts` and `p256.ts` from `std/crypto`, asks clang for the assembly on
+x86-64, x86-64 at `x86-64-v3` and aarch64, and reads the functions
+`MODULE_UNITS` lists: 35 of them, each followed into every function it calls,
+its own loops and theirs settled as above. `node tests/ct-asm-runtime.js
+--modules [file.ts]...` runs this part alone.
+
+**What is secret.** Every element of every array a function is given, and the
+scalars its entry names (`hHi` and `hLo` of `ghashMultiply`, the digit of
+`p256TableSelect`). Lengths, the other scalars and which object a pointer is
+are public. A listed function that is given nothing secret is refused
+(`nosecret`), since its reading would pass whatever it did: one that handles
+only public data is named in `apart` instead. One branch is allowed where a function's entry has a `verdict`,
+which says what it is there for: the tag check of the two opens, and the range
+check of the key in `p256PublicKeyExposed$`. The check holds the number of
+branches at one. It does not hold which branch it is.
+
+**What is changed before clang sees it** (`moduleForReading`). Every function
+gets external linkage and `noinline`; the arena's inline fast path becomes a
+call; and a stack array or object becomes an allocation. So what is read is the
+module's own code function by function, not the inlined code a program ships.
+A branch clang adds only after inlining is outside this check, and the
+fixtures' copies, which clang inlines, are kept for that reason.
+
+**How memory is read.** Each allocation, and each object an argument points to,
+is a region of its own, and an address is a region and an offset. A byte
+nobody has written is secret unless the allocation zeroed it. A store at an
+index the model cannot place may be to any byte of its region and to no other
+region, which is what reads Poly1305's padded tail. An argument's elements stay
+secret whatever is stored over them. A callee's store through a frame address
+the model cannot place may be to any byte its callers left in their frames, the
+caller's caller among them. After a call, every register the callee may change
+is read as secret, its result aside, and the result is joined over each of its
+returns, a tail call's included. What the model cannot follow it refuses,
+as `unmodelled` or `escape`: a second object of one allocation site while the
+first can still be reached, an address stored where it could come back as
+anything, a secret stored to a global, a parameter that is neither a pointer
+nor an integer, and on x86-64 `leave`, a `pop` into memory, `maskmovdqu` and
+every x87 instruction.
+
+An instruction the model has no rule for is read by the operands it prints. One
+that also uses a register it does not print, as `cpuid` and `lahf` do, is
+misread and not refused: nothing checks that a listing holds none. An aarch64
+instruction that writes a vector register is read as keeping what the register
+held unless `ARM_VECTOR_OVERWRITE` lists it, so a form nobody has listed is a
+false alarm and not a missed leak.
+
+Two arguments are read as two objects. A caller that passes one array twice is
+outside the reading: a secret stored through the one parameter is not seen
+through the other, where that is a length or another field of the object. Its
+elements are secret either way.
+
+**What stops a function going unread.** A function of one of the four modules
+must be one of the 35, be reached from one, or be named in `apart` with a
+reason; a new one that is none of these fails the check. Each module is also
+read with a leak written into it, six in all, which must be refused: an early
+return on a keystream word, a store at an index taken from a key word, a swap
+skipped when the scalar's bit is clear, a table entry skipped unless it is the
+digit's, a reduction skipped when the value is below the modulus, and an HMAC
+key block cut short at a zero byte.
 
 ## Functions still held by discipline only
 
-The assembly check reads a function only if a fixture names it. Without
-`loops` it refuses every branch, so most fixtures are *copies* of each
+The assembly check reads a function if a fixture copies it, or if it is in one
+of the four modules [read themselves](#the-modules-read-themselves) or called
+from one that is read. Without
+`loops` a fixture refuses every branch, so most are *copies* of each
 module's straight-line cores (each kept honest by its `.out` or link test
 against the module's own vectors); the `loops` copies above are held to the
 module's text. What follows is every secret-handling function in `std/crypto`
-that no fixture reads, as a copy or otherwise. Their constant time rests on
-review.
+that is read neither way. Their constant time rests on review.
 
 - **`std/crypto/ct.ts`**: `timingSafeEqual`, `timingSafeEqualAt`, whose
   loops run for a length. (`ct_asm_k1_ct` reads copies of their cores:
@@ -703,61 +757,36 @@ review.
   `scramSha256Wiped`, `scramClientProofExposed` and
   `scramServerSignatureExposed`: HMACs over SaltedPassword and ClientKey, and
   the proof's XOR, all of fixed length ([postgres.md](postgres.md), PG-12).
-- **`std/crypto/sha256.ts`**: `sha256Compress`, `sha256LoadWord`,
-  `sha256CopyBytes`, `sha256` (secret whenever they hash a key, as in HMAC).
+- **`std/crypto/sha256.ts`**: `sha256`, and `Sha256`'s `update`, `tryUpdate`,
+  `updateAll`, `tryUpdateAll`, `absorbWhole` and `copy` (secret whenever they
+  hash a key, as in HMAC). The rest of the module, `sha256Compress` included,
+  is read where `p256Mac` calls it.
 - **`std/crypto/sha512.ts`**: `loadWord`, `storeWord`, the round helpers,
   `sha512`, `sha384`.
-- **`std/crypto/x25519.ts`**: `x25519Ladder` itself (its allocation and
-  wipes; the loop it calls is read), `f25519Decode` and `f25519Encode`
-  (their allocations; the work they call is read), `x25519Exposed`,
-  `x25519`, `x25519Base`.
-  (`f25519Add`, `f25519Sub`, `f25519MulA24`, `f25519Swap`, `f25519Mul`,
-  `f25519Square` and `x25519LadderStep` are read as copies in
-  `ct_asm_x25519`, and with `loops` `f25519SquareTimes`, `f25519Pow250`,
-  `f25519Invert`, `f25519DecodeInto`, `f25519EncodeInto` and
-  `x25519LadderLoop`.)
-- **`std/crypto/chacha20poly1305.ts`**: `chacha20QuarterRound`,
-  `chacha20State`, `chacha20Block`,
-  `chacha20`, `chacha20HeaderMask`, `poly1305Absorb`'s padded tail,
-  `poly1305`, `poly1305KeyGen`, `chacha20Poly1305Tag`,
-  `chacha20Poly1305Seal`, `chacha20Poly1305Open`. (`poly1305Clamp`,
-  `poly1305Block`, `poly1305Finish` and `chacha20Poly1305TagMatch` are read
-  as copies, and with `loops` `chacha20Core`, `chacha20XorInto` and
-  `poly1305Absorb`'s whole blocks.)
-- **`std/crypto/aes.ts`**: the key schedule (`aesScheduleInto`, `aesKey`,
-  `aesKeyInto`), `aesBlockInto`, `aesEncryptOne`, `aesEncryptBlock`,
-  `aesHeaderMask`, `ghashBlocksInto`, `ghashUpdate`, `ghashLengths`,
-  `aesGcmJ0`, `aesCtrInto`, `aesGcmCtr`, `aesGcmTag`, `aesGcmSeal`,
-  `aesGcmOpen`.
-  (`aesBitslicedRound` with the helpers it inlines, `ghashMultiply` and
-  `aesGcmTagMask` are read as copies, with `loops` `aesEncryptBatch`, and
-  as `branches` `aesPack`, `aesUnpack` and `aesSubWord`.)
-- **`std/crypto/p256.ts`**: `p256FiatNonzero`, `p256FieldInvert`,
-  `p256ScalarMult`, `p256BaseMult`, `p256BaseMultWith`, `p256LimbsFromBytes`, `p256LimbsToBytes`,
-  `p256ScalarInverse` with its safegcd helpers `p256Safegcd`, `p256ToSigned30`,
-  `p256FromSigned30`, `p256Divsteps30`, `p256UpdateDe30`, `p256UpdateFg30`,
-  `p256AddModulus30` and `p256Normalize30` (shared with `p256FieldInvert`
-  since #1430),
-  `p256Below`, `p256ReduceOnce`, `p256AffineX`,
-  `p256EncodePoint`, `p256DigestScalar`, `p256NonceKey`, `p256SignScalar`,
-  `p256PublicKey`, `p256Sign`, `p256SignSha256`.
+- **`std/crypto/x25519.ts`**: `x25519Base`, which calls `nish.exposeWith` as
+  `x25519` does, over the public base point. Everything else in the module is
+  read.
+- **`std/crypto/p256.ts`**: the drivers around what is read.
+  - `p256SignScalar`: its retry loop allocates again at a site whose last
+    object is still live, which the model refuses. Each step it calls is read.
+  - `p256SignExposed$`: the range check, `p256DigestScalar` and
+    `p256SignScalar` in turn.
+  - `p256SignSha256Into`: a retry loop over the caller's scratch. Each step it
+    calls is read.
+  - `p256SignMac`: one call of `p256HmacInto`, which is read. Its two pointers
+    are copied as one vector.
+  - `p256SignNonceKey`: takes one of two arrays by a pointer the model cannot
+    place. Its steps are read.
+  - `p256EcdhExposed$`: the peer's point comes back as a pointer or null. The
+    arithmetic it calls is read.
+  - `p256PublicKey`, `p256Ecdh` and `p256Sign`, which call `expose` over the
+    `Exposed$` functions, and `p256SignSha256`, which hashes the public message
+    and calls `p256Sign`.
 
-  (The field and scalar multiplies, add, subtract and conditional move, the
-  point doubling and addition, the table move and select, and one window step
-  are read as copies or reshaped copies, as are the signed comb's recoding
-  (`p256BaseRecode`, with `p256SubBorrow`, `p256FiatSelectznz` and
-  `p256FiatScalarAdd`, since ECC-7), digit, masked entry move
-  (`p256BaseMove`), 32-entry signed select, mixed addition and one comb step,
-  and safegcd's thirty
-  divsteps and its two matrix updates: `ct_asm_p256`'s `p256Divsteps30`, the
-  module's divstep loop unrolled thirty times, which `tests/run.js` holds to
-  the module's loop body text, and `p256UpdateDe30` and `p256UpdateFg30` with
-  their limb loops unrolled. Since ECC-8 the field multiply, square, add and
-  subtract are fiat's 64-bit ones, and their copies read the 64-bit helpers
-  as the module does: `p256FiatMulxU64Hi`, the add-with-carry and
-  subtract-with-borrow pairs, and `p256FiatCmovznzU64`, with `ct-check` lines
-  marking `p256FiatMulxU64Hi`'s operands and `p256FiatCmovznzU64`'s condition
-  and choices secret.) `p256Verify` handles only public data.
+  The point decoding and the verification (`p256DecodePoint`, `p256Verify`,
+  `p256VerifySha256` and the five functions only they call) handle only public
+  data. Nothing in `std/crypto/chacha20poly1305.ts` or `std/crypto/aes.ts` is
+  left to review.
 - **`std/crypto/mlkem.ts`**: `mlkemNtt`, `mlkemInvNtt`, `mlkemMulAcc`,
   `mlkemCbd`, `mlkemCopy`, `mlkemEncrypt`, `mlkemDecrypt`, `mlkemKeyGen`,
   `mlkemEncapsulationKeyExposed`, `mlkemEncaps`,
@@ -784,8 +813,8 @@ review.
 WP38 S5 adds C to the constant-time surface: `runtime/runtime-aes.c` (anchors
 below at `ea34c4e`), AES-GCM on AES-NI and PCLMULQDQ or on the ARMv8 AES and
 PMULL instructions, which the compiler calls in place of four functions of
-`std/crypto/aes.ts` (the lowering, below, since `7890aee`). Unlike every Nish fixture it loops over `length`, so
-`tests/ct-asm.js`, which refuses every conditional branch, cannot read it.
+`std/crypto/aes.ts` (the lowering, below, since `7890aee`). It loops over `length`, and is C, so no
+`tests/cases/ct_asm_*` fixture reads it.
 `tests/ct-asm-runtime.js` does, on the same taint model: the `Taint` state and
 the per-instruction steps are ct-asm.js's own, so a corner one learns the other
 knows.
@@ -871,8 +900,8 @@ Every key a process makes is scheduled and used under that one answer, which is
 what keeps the kernel's round-key layout and the bitsliced one from meeting in
 one array. A wasm32 build (`--target wasm32…` or `--profile wasi`) emits the
 call as written and references no `nish_aes_` symbol. What the branch does not
-change: which of the two bodies a call runs is read here (the kernel) or by
-`ct_asm_aes` and the discipline in `std/crypto/aes.ts`'s header (the walker),
+change: which of the two bodies a call runs is read here (the kernel) or in
+`std/crypto/aes.ts` itself and by `ct_asm_aes` (the walker),
 and the lowering adds no secret-dependent instruction of its own, only the
 call, a compare of its answer with zero and the branch.
 
@@ -902,12 +931,16 @@ register, and clear the ones they use before they return, which tests/run.js's
 | Every rule the assembly check enforces refuses a real violation, on both targets | `ct_asm: ct_asm_refused <fn> on x86-64 / x86-64 at x86-64-v3 / aarch64` (30 checks in `npm test`) |
 | No seed can be deleted, or its `expect=`/`via=` loosened, silently | `SEEDED` in `tests/ct-asm.js`, checked when the module loads |
 | A followed call's leak is found inside the callee, not in inlined code | `via=leakyRow` on `callsLeak` and `tailLeak`; `CALL_CORNERS` `leakVia` / `leakElsewhere` |
-| A chain of calls deeper than `CALL_DEPTH` is refused, not followed for ever | `CALL_CORNERS` `deep` |
-| Each gap in CT-2 to CT-10, CT-17, CT-18 and CT-20 is refused, and the shapes beside it still pass | `AUDIT_CORNERS` (37 rows: 19 for CT-2 to CT-10, 5 for CT-17, 7 for CT-18, 4 for CT-20, and 2 for the carry flag `dec` leaves, a `sete` that must pass and a `setb` that must be refused), checked when the module loads |
+| A chain of calls deeper than `CALL_DEPTH` (24, twice the deepest chain a reading follows: 12, in `x25519.ts`) is refused, not followed for ever | `CALL_CORNERS`: `link24` passes, `link25` is refused, and `deep`, which calls itself, is refused |
+| Each gap in CT-2 to CT-10, CT-17, CT-18 and CT-20 is refused, and the shapes beside it still pass | `AUDIT_CORNERS` (140 rows: 19 for CT-2 to CT-10, 5 for CT-17, 7 for CT-18, 4 for CT-20, 2 for the carry flag `dec` leaves, a `sete` that must pass and a `setb` that must be refused, and 103 added with CT-23: lane inserts and lane loads, a register combined with itself, a public low byte of a secret register, the flags after BMI and BMI2 instructions, how many bytes a rotate, a conversion and `ldpsw` read, the aarch64 instructions that keep what their destination held and the vector forms that overwrite it, and a base moved by a post-index register), checked when the module loads |
 | A loop is read whole: a secret carried round the back edge, a loop that stops on a secret and a secret table index on any pass are refused, a loop on a public counter passes, and a `loops` spec that reaches no back edge, in it or a callee, is refused (`noloop`) | `ct_asm: ${name} ${spec.name} on ${at}: ${spec.promise}` for every `loops` and `branches` spec in `ct_asm_chacha20poly1305`, `ct_asm_aes` and `ct_asm_x25519`, those written to fail among them; the `loops` rows of `STACK_CORNERS` (a public and a secret bounds-check panic, an unconditional panic ahead of a loop, an unrolled body with only a bounds check, a public counter loop, a secret carried round the back edge through the stack and through a register, the same unrolled body under `branches`, and `nish_abort` still refused as `call`) |
 | `set<cc>` writes one byte, and a narrow read at an unplaceable stack index is an element, not the frame's pointer | `STACK_CORNERS` in `tests/ct-asm.js`, each rule with a row that passes and one that is refused, checked when the module loads |
 | The ChaCha20, AES, X25519, ML-KEM and SHA-3 fixtures read with labels are the module's text | `ct_asm: ct_asm_chacha20poly1305's loop copies match std/crypto/chacha20poly1305.ts`, `ct_asm: ct_asm_aes's loop copies match std/crypto/aes.ts`, `ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts`, `ct_asm: ct_asm_mlkem's copies match std/crypto/mlkem.ts`, `ct_asm: ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts` |
-| A spec that makes nothing secret is refused | `seedMisses` in `tests/ct-asm.js` |
+| No branch on a secret, call out, secret-indexed access or secret-dependent latency in the modules themselves, in a listed function or anything it calls (CT-23) | `` ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]} ``, the `read` promise "no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee" (105 checks: 35 functions on three targets) |
+| A function of those modules cannot go unread without a reason (CT-23) | the same, the `covers` promise "each is read, reached by one that is, or named with why not" (4 checks, one a module) |
+| The module reading refuses a leak written into the module (CT-23) | the same, the `mutant` promise "refused with ${r.what} written into the module" (18 checks: 6 leaks on three targets) |
+| The module reading's memory model and its rewrite of the IR do what [the section](#the-modules-read-themselves) says | `MODULE_CORNERS` (235 rows, 109 of them one register each that a call may change) and `REWRITE_CORNER` in `tests/ct-asm.js`, checked when the module loads |
+| A spec that makes nothing secret is refused, and so is a listed module function that is given nothing secret | `seedMisses` in `tests/ct-asm.js`; the `nosecret` row of `MODULE_CORNERS` |
 | No existing fixture leaks by the stricter rules | every `ct_asm: … no branch, call, secret-indexed access or secret-dependent latency` check |
 | Each refusal check is named for the kind it expects (CT-14) | `EXPECT_KINDS` and each spec's `promise` in `tests/ct-asm.js` |
 | Both targets are read, or the run fails (CT-15) | `ct_asm: clang targets x86-64 / aarch64` |
@@ -920,7 +953,7 @@ register, and clear the ones they use before they return, which tests/run.js's
 | The unit exports no function the reading leaves out, so a fifth kernel cannot go unread | the same, the `exports` promise "exports exactly the kernels read here and nish_aes_hw" (3 checks); and `exportMisses` in `tests/ct-asm-runtime.js`, which runs at load and requires a sixth `.globl` to be named unread and a missing kernel to be named missing |
 | The runtime check refuses a table lookup and a branch on data in real compiler output | the same, the `leak` promise `refused for ${r.expect}` (6 checks, `tests/simd/aes-leaky.c`) |
 | The runtime check's joins and per-instruction flags read loops as they run | `CORNERS` in `tests/ct-asm-runtime.js`, checked when the module loads |
-| A destination-reading vector instruction keeps its destination's taint (CT-17, CT-20) | `AUDIT_CORNERS` in `tests/ct-asm.js` |
+| A destination-reading vector instruction keeps its destination's taint (CT-17, CT-20), and on aarch64 so does every vector form `ARM_VECTOR_OVERWRITE` does not list | `AUDIT_CORNERS` in `tests/ct-asm.js` |
 | The lowered branch runs the kernel and the walker to the same bytes, end to end, and the kernel where the CPU has it (WP38 S5, at `7890aee`) | `aes kernel: ${program} prints the same bytes with NISH_AES unset and with NISH_AES=soft, and they are its expected.out`, `aes kernel: ${program} under NISH_AES=soft calls no kernel` and `aes kernel: ${program} with NISH_AES unset calls all four kernels, which /proc/cpuinfo says this CPU runs`, each for `crypto_aes` and `crypto_aes_agree` |
 | x86-64 is read at the one `--cpu` level as well as the baseline, or the run fails (CT-16) | `ct_asm: clang targets ${ctTargetName(target)} (${target.triple}), so that ${…} of the check runs`, here `ct_asm: clang targets x86-64 at x86-64-v3 (x86_64-unknown-linux-gnu), so that level of the check runs`; `ct_asm: ${name} ${spec.name} on ${at}: ${spec.promise}` and `ct_asm: ${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}` with `x86-64 at x86-64-v3` for the target |
 | A wasm32 build references no kernel | `aes kernel: --profile wasi compiles crypto_aes_agree to IR and a .wasm that reference no nish_aes_ symbol, and it prints its expected.out` |
@@ -929,7 +962,8 @@ register, and clear the ones they use before they return, which tests/run.js's
 
 - `std/README.md`, wherever it describes the constant-time check: it also
   refuses a divide or square root of a secret (`latency`), and the functions
-  listed above under "held by discipline only" are not read by it.
+  listed above under "held by discipline only" are not read by it (since CT-23
+  the list no longer holds the ChaCha20-Poly1305 or AES functions).
 - `docs/LANGUAGE.md`, "Constant time": the same addition, and that the check
   reads `clang -O2` for the baseline CPU only (CT-16). *Since narrowed: it reads x86-64 at `x86-64-v3` too, and `docs/LANGUAGE.md` says so.*
 - `tests/run.js:3418` (CT-14) and `:3376` (CT-15) want a fix by whoever owns
