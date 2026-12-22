@@ -319,7 +319,8 @@ export class GfxDrag {
     this.longPressed = false
     let count: i32 = 0
     let first: GfxTouch | null = null
-    for (const c of input.touches) {
+    for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
+      const c = input.touches[i]
       if (c.down) {
         count++
         if (first === null) {

@@ -420,13 +420,27 @@ smaller than the base and every row above is at or below it. These eight
 sites hold the `index-loop` rows of `scripts/old-idioms.txt` that the code
 size keeps.
 
+Three more keep their old form because CI failed on the rewrite, on checks
+no-regress does not run:
+
+| Site | Function | Figure when rewritten |
+| --- | --- | --- |
+| `std/gfx/input.ts:348` | `GfxInput.touchCount` | a new `overflow` panic site at its `n++`: `std/gfx/input.ts` gained its first panic site (`std-panics`, open-world and `--link`), and `tests/gfx/bounds.ts`, built with no panics allowed, refused its calls |
+| `std/gfx/touch.ts:323` | `GfxDrag.update` | a new `overflow` panic site at its `count++`, failing the same `std-panics` checks for `std/gfx/touch.ts`; the two sites raised `closedWorld`'s count from 255 to 257 |
+| `examples/wasm-arena/sim.ts:327` | `foldAll` | `wasm-size`: `client.bytes.mjs` 6,687 gzip bytes against its 6,686 ceiling (+1) |
+
+With the `i32` index, the prover bounds the counter, which grows at most
+once a pass, by the index; the for-of's `i64` `forof.idx` gives it no `i32`
+bound, so the counter's increment keeps its overflow check.
+
 ### Kept because they are not S3's
 
 - **The element read through a lock guard:** `examples/histogram.ts:109`
   and `examples/histogram-atomic.ts:183`. Nish refuses a for-of over an array
   read through a guard (NL2467).
 - **Loops that build a new array:** `std/cli-args.ts:1208`, `:1406`,
-  `:1743`, `std/gfx/actions.ts:517` and `std/term.ts:2584`. Their for-of form
+  `:1743`, `std/gfx/actions.ts:517`, `std/term.ts:1754` (`KeyDecoder.merged`)
+  and `std/term.ts:2584`. Their for-of form
   is a body the `loop-push` rule counts, so the rewrite belongs to S7.
 - **Named comparators:** `bench/const-table.ts:30`, `:37`, `:57`
   (`tableA`, `tableB`, `chain`), `bench/scan.ts:34` (`scanJson`) and
@@ -454,14 +468,15 @@ which must be; reverting either half of the change fails it.
 | Tree | Sites |
 | --- | ---: |
 | `src/` | 77 |
-| `std/` | 60 |
-| `examples/` | 18 |
+| `std/` | 57 |
+| `examples/` | 17 |
 | `bench/` | 40 |
 
-The total is 195 of the 215 sites the rule finds on the base: 191 of S0's
-219 and the 4 it missed. The other 20 are the 8 kept for size, the 2 NL2467
-sites, the 5 left to S7 and the 5 named comparators.
-`scripts/old-idioms.txt` keeps those 20 `index-loop` sites.
+The total is 191 of the 215 sites the rule finds on the base: 187 of S0's
+219 and the 4 it missed. The other 24 are the 8 kept for size, the 3 kept
+for a panic site or a size ceiling, the 2 NL2467 sites, the 6 left to S7 and
+the 5 named comparators. `scripts/old-idioms.txt` keeps those 24
+`index-loop` sites.
 
 ### No-regress
 

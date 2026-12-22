@@ -5077,164 +5077,161 @@ entry:
 define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.KeyState.apply(%struct.KeyState* noundef nonnull align 8 dereferenceable(48) nocapture %this, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %events, double noundef %nowMs) #3 {
 entry:
   %out.addr = alloca %struct.nish_array*, align 8
-  %k.addr = alloca i32, align 4
   %e.addr = alloca %struct.TermEvent*, align 8
-  %h.addr = alloca %struct.TermHeldKey*, align 8
   %forof.idx = alloca i64, align 8
+  %h.addr = alloca %struct.TermHeldKey*, align 8
+  %forof.idx.1 = alloca i64, align 8
   %0 = call %struct.nish_array* @nish.KeyState.releaseDue(%struct.KeyState* %this, double %nowMs, %struct.nish_array* %events)
   store %struct.nish_array* %0, %struct.nish_array** %out.addr, align 8
-  store i32 0, i32* %k.addr, align 4
-  br label %for.cond
-
-for.cond:
-  %1 = load i32, i32* %k.addr, align 4
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %events, i64 0, i32 0
-  %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %4 = trunc i64 %3 to i32
-  %5 = icmp slt i32 %1, %4
-  br i1 %5, label %for.body, label %for.end
-
-for.body:
-  %6 = load i32, i32* %k.addr, align 4
-  %7 = sext i32 %6 to i64
-  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %events, i64 0, i32 2
-  %9 = load i8*, i8** %8, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %10 = bitcast i8* %9 to %struct.TermEvent**
-  %11 = getelementptr inbounds %struct.TermEvent*, %struct.TermEvent** %10, i64 %7
-  %12 = load %struct.TermEvent*, %struct.TermEvent** %11, align 8, !alias.scope !4, !noalias !3, !tbaa !18
-  store %struct.TermEvent* %12, %struct.TermEvent** %e.addr, align 8
-  %13 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %14 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %13, i32 0, i32 0
-  %15 = load i32, i32* %14, align 4, !tbaa !46
-  %16 = icmp eq i32 %15, 4
-  br i1 %16, label %land.rhs, label %land.end
-
-land.rhs:
-  %17 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %18 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %17, i32 0, i32 16
-  %19 = load i1, i1* %18, align 1, !tbaa !62
-  %20 = xor i1 %19, true
-  br label %land.end
-
-land.end:
-  %21 = phi i1 [ false, %for.body ], [ %20, %land.rhs ]
-  br i1 %21, label %if.then, label %if.else
-
-if.then:
-  %22 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 4
-  %23 = load %struct.nish_array*, %struct.nish_array** %22, align 8, !tbaa !82, !nonnull !83, !dereferenceable !84, !align !85
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
 forof.cond:
-  %24 = load i64, i64* %forof.idx, align 8
-  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
-  %26 = load i64, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %27 = icmp ult i64 %24, %26
-  br i1 %27, label %forof.body, label %forof.end
+  %1 = load i64, i64* %forof.idx, align 8
+  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %events, i64 0, i32 0
+  %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %4 = icmp ult i64 %1, %3
+  br i1 %4, label %forof.body, label %forof.end
 
 forof.body:
-  %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
-  %29 = load i8*, i8** %28, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %30 = bitcast i8* %29 to %struct.TermHeldKey**
-  %31 = getelementptr inbounds %struct.TermHeldKey*, %struct.TermHeldKey** %30, i64 %24
-  %32 = load %struct.TermHeldKey*, %struct.TermHeldKey** %31, align 8, !alias.scope !4, !noalias !3, !tbaa !18
-  store %struct.TermHeldKey* %32, %struct.TermHeldKey** %h.addr, align 8
-  %33 = load %struct.TermHeldKey*, %struct.TermHeldKey** %h.addr, align 8
-  %34 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  call void @nish.KeyState.release(%struct.KeyState* %this, %struct.TermHeldKey* %33, %struct.nish_array* %34)
-  br label %forof.inc
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %events, i64 0, i32 2
+  %6 = load i8*, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %7 = bitcast i8* %6 to %struct.TermEvent**
+  %8 = getelementptr inbounds %struct.TermEvent*, %struct.TermEvent** %7, i64 %1
+  %9 = load %struct.TermEvent*, %struct.TermEvent** %8, align 8, !alias.scope !4, !noalias !3, !tbaa !18
+  store %struct.TermEvent* %9, %struct.TermEvent** %e.addr, align 8
+  %10 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %11 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %10, i32 0, i32 0
+  %12 = load i32, i32* %11, align 4, !tbaa !46
+  %13 = icmp eq i32 %12, 4
+  br i1 %13, label %land.rhs, label %land.end
 
-forof.inc:
-  %35 = load i64, i64* %forof.idx, align 8
-  %36 = add i64 %35, 1
-  store i64 %36, i64* %forof.idx, align 8
-  br label %forof.cond
+land.rhs:
+  %14 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %15 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %14, i32 0, i32 16
+  %16 = load i1, i1* %15, align 1, !tbaa !62
+  %17 = xor i1 %16, true
+  br label %land.end
 
-forof.end:
+land.end:
+  %18 = phi i1 [ false, %forof.body ], [ %17, %land.rhs ]
+  br i1 %18, label %if.then, label %if.else
+
+if.then:
+  %19 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 4
+  %20 = load %struct.nish_array*, %struct.nish_array** %19, align 8, !tbaa !82, !nonnull !83, !dereferenceable !84, !align !85
+  store i64 0, i64* %forof.idx.1, align 8
+  br label %forof.cond.1
+
+forof.cond.1:
+  %21 = load i64, i64* %forof.idx.1, align 8
+  %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
+  %23 = load i64, i64* %22, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %24 = icmp ult i64 %21, %23
+  br i1 %24, label %forof.body.1, label %forof.end.1
+
+forof.body.1:
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 2
+  %26 = load i8*, i8** %25, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %27 = bitcast i8* %26 to %struct.TermHeldKey**
+  %28 = getelementptr inbounds %struct.TermHeldKey*, %struct.TermHeldKey** %27, i64 %21
+  %29 = load %struct.TermHeldKey*, %struct.TermHeldKey** %28, align 8, !alias.scope !4, !noalias !3, !tbaa !18
+  store %struct.TermHeldKey* %29, %struct.TermHeldKey** %h.addr, align 8
+  %30 = load %struct.TermHeldKey*, %struct.TermHeldKey** %h.addr, align 8
+  %31 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  call void @nish.KeyState.release(%struct.KeyState* %this, %struct.TermHeldKey* %30, %struct.nish_array* %31)
+  br label %forof.inc.1
+
+forof.inc.1:
+  %32 = load i64, i64* %forof.idx.1, align 8
+  %33 = add i64 %32, 1
+  store i64 %33, i64* %forof.idx.1, align 8
+  br label %forof.cond.1
+
+forof.end.1:
   br label %if.end
 
 if.else:
-  %37 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %38 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %37, i32 0, i32 0
-  %39 = load i32, i32* %38, align 4, !tbaa !46
-  %40 = icmp eq i32 %39, 1
-  br i1 %40, label %land.rhs.2, label %land.end.2
+  %34 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %35 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %34, i32 0, i32 0
+  %36 = load i32, i32* %35, align 4, !tbaa !46
+  %37 = icmp eq i32 %36, 1
+  br i1 %37, label %land.rhs.2, label %land.end.2
 
 land.rhs.2:
-  %41 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 7
-  %42 = load i1, i1* %41, align 1, !tbaa !80
+  %38 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 7
+  %39 = load i1, i1* %38, align 1, !tbaa !80
   br label %land.end.2
 
 land.end.2:
-  %43 = phi i1 [ false, %if.else ], [ %42, %land.rhs.2 ]
-  br i1 %43, label %land.rhs.1, label %land.end.1
+  %40 = phi i1 [ false, %if.else ], [ %39, %land.rhs.2 ]
+  br i1 %40, label %land.rhs.1, label %land.end.1
 
 land.rhs.1:
-  %44 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %45 = call i1 @nish.termIsCtrlC(%struct.TermEvent* %44)
+  %41 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %42 = call i1 @nish.termIsCtrlC(%struct.TermEvent* %41)
   br label %land.end.1
 
 land.end.1:
-  %46 = phi i1 [ false, %land.end.2 ], [ %45, %land.rhs.1 ]
-  br i1 %46, label %if.then.1, label %if.else.1
+  %43 = phi i1 [ false, %land.end.2 ], [ %42, %land.rhs.1 ]
+  br i1 %43, label %if.then.1, label %if.else.1
 
 if.then.1:
-  %47 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %48 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %47, i32 0, i32 4
-  %49 = load i32, i32* %48, align 4, !tbaa !50
-  %50 = icmp eq i32 %49, 1
-  br i1 %50, label %if.then.2, label %if.end.2
+  %44 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %45 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %44, i32 0, i32 4
+  %46 = load i32, i32* %45, align 4, !tbaa !50
+  %47 = icmp eq i32 %46, 1
+  br i1 %47, label %if.then.2, label %if.end.2
 
 if.then.2:
-  %51 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  %52 = call i8* @nish_alloc_struct(i64 80)
-  %53 = bitcast i8* %52 to %struct.TermEvent*
-  call void @nish.TermEvent.constructor(%struct.TermEvent* %53, i32 7)
-  %54 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %51, i64 0, i32 0
-  %55 = load i64, i64* %54, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %56 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %51, i64 0, i32 1
-  %57 = load i64, i64* %56, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %58 = icmp eq i64 %55, %57
-  br i1 %58, label %push.grow, label %push.store
+  %48 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  %49 = call i8* @nish_alloc_struct(i64 80)
+  %50 = bitcast i8* %49 to %struct.TermEvent*
+  call void @nish.TermEvent.constructor(%struct.TermEvent* %50, i32 7)
+  %51 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %48, i64 0, i32 0
+  %52 = load i64, i64* %51, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %53 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %48, i64 0, i32 1
+  %54 = load i64, i64* %53, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %55 = icmp eq i64 %52, %54
+  br i1 %55, label %push.grow, label %push.store
 
 push.grow:
-  call void @nish_array_grow(%struct.nish_array* %51, i64 8)
+  call void @nish_array_grow(%struct.nish_array* %48, i64 8)
   br label %push.store
 
 push.store:
-  %59 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %51, i64 0, i32 2
-  %60 = load i8*, i8** %59, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %61 = bitcast i8* %60 to %struct.TermEvent**
-  %62 = getelementptr inbounds %struct.TermEvent*, %struct.TermEvent** %61, i64 %55
-  store %struct.TermEvent* %53, %struct.TermEvent** %62, align 8, !alias.scope !4, !noalias !3, !tbaa !18
-  %63 = add i64 %55, 1
-  store i64 %63, i64* %54, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %64 = trunc i64 %63 to i32
+  %56 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %48, i64 0, i32 2
+  %57 = load i8*, i8** %56, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %58 = bitcast i8* %57 to %struct.TermEvent**
+  %59 = getelementptr inbounds %struct.TermEvent*, %struct.TermEvent** %58, i64 %52
+  store %struct.TermEvent* %50, %struct.TermEvent** %59, align 8, !alias.scope !4, !noalias !3, !tbaa !18
+  %60 = add i64 %52, 1
+  store i64 %60, i64* %51, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %61 = trunc i64 %60 to i32
   br label %if.end.2
 
 if.end.2:
-  br label %for.inc
+  br label %forof.inc
 
 if.else.1:
-  %65 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %66 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %65, i32 0, i32 0
-  %67 = load i32, i32* %66, align 4, !tbaa !46
-  %68 = icmp eq i32 %67, 1
-  br i1 %68, label %land.rhs.3, label %land.end.3
+  %62 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %63 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %62, i32 0, i32 0
+  %64 = load i32, i32* %63, align 4, !tbaa !46
+  %65 = icmp eq i32 %64, 1
+  br i1 %65, label %land.rhs.3, label %land.end.3
 
 land.rhs.3:
-  %69 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %70 = call i1 @nish.KeyState.press(%struct.KeyState* %this, %struct.TermEvent* %69, double %nowMs)
-  %71 = xor i1 %70, true
+  %66 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %67 = call i1 @nish.KeyState.press(%struct.KeyState* %this, %struct.TermEvent* %66, double %nowMs)
+  %68 = xor i1 %67, true
   br label %land.end.3
 
 land.end.3:
-  %72 = phi i1 [ false, %if.else.1 ], [ %71, %land.rhs.3 ]
-  br i1 %72, label %if.then.3, label %if.end.3
+  %69 = phi i1 [ false, %if.else.1 ], [ %68, %land.rhs.3 ]
+  br i1 %69, label %if.then.3, label %if.end.3
 
 if.then.3:
-  br label %for.inc
+  br label %forof.inc
 
 if.end.3:
   br label %if.end.1
@@ -5243,39 +5240,39 @@ if.end.1:
   br label %if.end
 
 if.end:
-  %73 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  %74 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
-  %75 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %73, i64 0, i32 0
-  %76 = load i64, i64* %75, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %77 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %73, i64 0, i32 1
-  %78 = load i64, i64* %77, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %79 = icmp eq i64 %76, %78
-  br i1 %79, label %push.grow.1, label %push.store.1
+  %70 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  %71 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
+  %72 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %70, i64 0, i32 0
+  %73 = load i64, i64* %72, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %74 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %70, i64 0, i32 1
+  %75 = load i64, i64* %74, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %76 = icmp eq i64 %73, %75
+  br i1 %76, label %push.grow.1, label %push.store.1
 
 push.grow.1:
-  call void @nish_array_grow(%struct.nish_array* %73, i64 8)
+  call void @nish_array_grow(%struct.nish_array* %70, i64 8)
   br label %push.store.1
 
 push.store.1:
-  %80 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %73, i64 0, i32 2
-  %81 = load i8*, i8** %80, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %82 = bitcast i8* %81 to %struct.TermEvent**
-  %83 = getelementptr inbounds %struct.TermEvent*, %struct.TermEvent** %82, i64 %76
-  store %struct.TermEvent* %74, %struct.TermEvent** %83, align 8, !alias.scope !4, !noalias !3, !tbaa !18
-  %84 = add i64 %76, 1
-  store i64 %84, i64* %75, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %85 = trunc i64 %84 to i32
-  br label %for.inc
+  %77 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %70, i64 0, i32 2
+  %78 = load i8*, i8** %77, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %79 = bitcast i8* %78 to %struct.TermEvent**
+  %80 = getelementptr inbounds %struct.TermEvent*, %struct.TermEvent** %79, i64 %73
+  store %struct.TermEvent* %71, %struct.TermEvent** %80, align 8, !alias.scope !4, !noalias !3, !tbaa !18
+  %81 = add i64 %73, 1
+  store i64 %81, i64* %72, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %82 = trunc i64 %81 to i32
+  br label %forof.inc
 
-for.inc:
-  %86 = load i32, i32* %k.addr, align 4
-  %87 = add nsw i32 %86, 1
-  store i32 %87, i32* %k.addr, align 4
-  br label %for.cond
+forof.inc:
+  %83 = load i64, i64* %forof.idx, align 8
+  %84 = add i64 %83, 1
+  store i64 %84, i64* %forof.idx, align 8
+  br label %forof.cond
 
-for.end:
-  %88 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  ret %struct.nish_array* %88
+forof.end:
+  %85 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  ret %struct.nish_array* %85
 }
 
 define void @nish.KeyState.delivered(%struct.KeyState* noundef nonnull align 8 dereferenceable(48) nocapture %this, double noundef %sentAtMs) #2 {

@@ -1751,8 +1751,8 @@ export class KeyDecoder {
   private merged(bytes: u8[], count: i32): u8[] {
     const work: u8[] = []
     const pending: u8[] = this.pending
-    for (const x of pending) {
-      work.push(x)
+    for (let k: i32 = 0; k < toI32(pending.length); k++) {
+      work.push(pending[k])
     }
     for (let k: i32 = 0; k < count && k < toI32(bytes.length); k++) {
       work.push(bytes[k])
