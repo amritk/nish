@@ -178,7 +178,7 @@ const reportRounds = (names: string[], times: i64[][], sums: i64[]): i32 => {
   let first: f64 = 0.0
   for (let side = 0; side < names.length; side++) {
     const t: i64[] = times[side]
-    t.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    t.sort((a, b) => (a < b ? -1 : 1))
     const mid: f64 = toF64(t[ROUNDS / 2])
     if (side === 0) {
       first = mid

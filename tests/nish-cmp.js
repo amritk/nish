@@ -15844,7 +15844,30 @@ const FETCH_CONTENT_CODING_DECLARED = [
   },
 ]
 
+/** WP68 S2's release-note words, from its subject. */
+const HEX_ATOM = "hex decoder from std/atoms/hex.ts"
+
+/**
+ * WP68 S2: the hex decoders of std/ call std/atoms/hex.ts, so every program
+ * that reaches one writes that module's IR, which the reference's std/ does
+ * not have.
+ */
+const HEX_ATOM_DECLARED = [
+  {
+    file: "hex.ll",
+    changelog: HEX_ATOM,
+    why: "std/atoms/hex.ts is a new module the json, yaml, regex, url, router and HTTP/1 modules import, so a program that reaches one of them writes its IR and the reference writes none",
+  },
+  {
+    program: "src/analysis/compact-rule.ts",
+    file: "compact-rule.mjs",
+    changelog: HEX_ATOM,
+    why: "std/atoms/hex.ts keeps its table in module storage, which numbers the storage symbols after it one higher, so the loader reads FAULT_EVALS_FILE under its new number",
+  },
+]
+
 const DECLARED = [
+  ...HEX_ATOM_DECLARED,
   ...FLIP_REAL_NAMES_DECLARED,
   ...FETCH_CONTENT_CODING_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
