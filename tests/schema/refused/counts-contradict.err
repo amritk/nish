@@ -1,0 +1,1 @@
+schema: refused/counts-contradict.json: #/properties/a/minLength: `minLength` is above `maxLength`, so no value is valid

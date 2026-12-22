@@ -1,0 +1,1 @@
+schema: refused/const-null-listed.json: #/properties/a/const: `const` leaves no value but `null`

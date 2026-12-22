@@ -1,0 +1,1 @@
+schema: refused/map-value-length.json: #/properties/a/additionalProperties/maxLength: `maxLength` on a map's value has no typed-JSON form

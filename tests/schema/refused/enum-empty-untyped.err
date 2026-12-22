@@ -1,0 +1,1 @@
+schema: refused/enum-empty-untyped.json: #/properties/x/enum: `enum` is empty, which no value matches

@@ -114,9 +114,10 @@ A pattern over `await` is refused with ``A pattern may destructure an `await` on
 ## Expression statements
 
 Any expression may be a statement; its value is discarded *(CLI only)*.
-`console.log(...)` and `process.exit(...)` return `void` and may appear
-*only* as statements (`can only be used as a statement`,
-`tests/cases/reject_console_log_as_value`). `writeFileSync(...)` and
+`console.log(...)` returns `void`, and `panic(...)`, `misuse(...)` and
+`process.exit(...)` are `never`: each may appear *only* as a statement
+(`can only be used as a statement`, `tests/cases/reject_console_log_as_value`),
+and the last three end the flow they are written in. `writeFileSync(...)` and
 `appendFileSync(...)` answer a `Result<void, i32>`, which may not be
 discarded ([Result and error handling](result-and-error-handling.md)): handle it or pass it on with `.orReturn()`.
 
