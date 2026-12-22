@@ -257,6 +257,25 @@ const endedDependency = (rt: Rt, s: Store<Cx>): void => {
   expect('but still follows what it reads', c.runs === 3)
 }
 
+// Always 0, so a write to `b` runs it and changes nothing above it.
+const flat = (c: Cx): i32 => (c.b.get() < 0 ? 1 : 0)
+
+const flatThenA = (c: Cx): void => {
+  c.runs = bump(c.runs)
+  c.seen = refOf(c.chain)
+  c.a.get()
+}
+
+const settledSignal = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.chain = s.computedI32(c, flat)
+  s.effect(c, flatThenA)
+  c.a.set(5)
+  expect('an effect follows the signal it reads after a computed', c.runs === 2)
+  c.b.set(20)
+  expect('and that write is not seen again when the computed stays the same', c.runs === 2)
+}
+
 export const main = (): i32 => {
   const t = new Suite('signals_effects')
   SUITE[0] = t
@@ -270,5 +289,6 @@ export const main = (): i32 => {
   endedInside(rt, s, 'a nested effect', true)
   endedInside(rt, s, 'an effect run by a write', false)
   endedDependency(rt, s)
+  settledSignal(rt, s)
   return t.done()
 }
