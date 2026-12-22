@@ -33461,7 +33461,7 @@ const DECLARED = [
   ].map((program) => ({
     program,
     file: "exit",
-    changelog: "add std/signals",
+    changelog: "std/signals",
     why: "the program imports nish/signals, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
   // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
