@@ -21,8 +21,9 @@
 //   7. (Linux) with workers that ignore SIGTERM, so the SIGKILL phase runs,
 //      and a child that is not a worker exiting during the shutdown, the
 //      supervisor reaps that child and every worker before `preforkWith`
-//      returns: the supervisor then lingers a second, and a pid it had not
-//      reaped would still answer `kill(pid, 0)` as a zombie.
+//      returns: the supervisor then stays until the driver has probed them,
+//      and a pid it had not reaped would still answer `kill(pid, 0)` as a
+//      zombie. A supervisor gone before the probes fails the check.
 //
 // Every wait is bounded, and every pid is checked before it is signalled or
 // waited on: a step whose child did not start or did not report says false
@@ -57,6 +58,8 @@ const BACKOFF_MS: i32 = 40;
 const CAP_MS: i32 = 160;
 const STARTS: i32 = 6;
 const STUBBORN_GRACE_MS: i32 = 1000;
+/** Step 7: how long the driver waits for "d", and the supervisor then for the driver. */
+const STUBBORN_WAIT_MS: i32 = 60000;
 
 /** Three workers where the kernel spreads a shared port, one elsewhere. */
 const workers = (): i32 => (platform === "linux" ? 3 : 1);
@@ -169,6 +172,27 @@ const linger = (args: string[]): number => {
 };
 
 /**
+ * A `stubborn` supervisor, once `preforkWith` has returned: send the driver
+ * "d" and a UDP port, then stay alive until the driver answers there that it
+ * has probed for unreaped children. Were this process to exit first, a child
+ * it left behind would go to init and no probe could see it. Ends without an
+ * answer after `STUBBORN_WAIT_MS`, or when the driver is gone.
+ */
+const holdForProbes = (port: i32, driver: i32): void => {
+  const fd = udpBind("127.0.0.1", 0, 0);
+  const loop = pollCreate();
+  pollAdd(loop, fd, 1, 0);
+  tell(port, `d ${netLocalPort(fd)}`);
+  for (let k: i32 = 0; k < STUBBORN_WAIT_MS / 1000 && signal(driver, 0); k++) {
+    if (message(fd, loop, 1000) !== "") {
+      break;
+    }
+  }
+  netClose(loop);
+  netClose(fd);
+};
+
+/**
  * The supervisor, or a worker: whichever `preforkWith` says this process is.
  * The supervisor appends its pid to the arguments its workers get.
  */
@@ -202,8 +226,7 @@ const supervise = (mode: string, port: i32): number => {
   const worker = preforkWith(argv, config);
   if (worker < 0) {
     if (mode === "stubborn") {
-      tell(port, "d");
-      pause(1000);
+      holdForProbes(port, parseInt(argv[3]));
     }
     return worker === -1 ? 0 : 1;
   }
@@ -497,19 +520,18 @@ const stubborn = (): void => {
   // can hold that past any fixed silence, so the wait follows the supervisor
   // itself: it ends on "d", or once the supervisor has exited (reaped here,
   // and a "d" it sent before exiting still read), or after a minute.
-  let done = false;
+  let ack: i32 = 0;
   let exited: i32[] = [0, 0];
-  while (!done && exited[0] !== sup && monotonicNanos() - from < 60000000000) {
+  while (ack === 0 && exited[0] !== sup && monotonicNanos() - from < toI64(STUBBORN_WAIT_MS) * 1000000) {
     exited = waitPid(sup, 1);
-    done = message(fd, loop, exited[0] === sup ? 0 : 1000) === "d";
+    const got = message(fd, loop, exited[0] === sup ? 0 : 1000);
+    ack = got.startsWith("d ") ? parseInt(got.substring(2)) : 0;
   }
   // `preforkWith` returned only after the grace period: SIGKILL ended them.
   const tookMs: i64 = (monotonicNanos() - from) / 1000000;
-  console.log(done && tookMs >= toI64(STUBBORN_GRACE_MS));
-  // On "d" the supervisor is alive (it holds "d" for a second before exiting),
-  // so a child it left unreaped is a zombie that answers `kill(pid, 0)`; each
-  // one has been reaped. Once the wait has reaped the supervisor instead, its
-  // orphans went to init, and this check cannot fail.
+  console.log(ack > 0 && tookMs >= toI64(STUBBORN_GRACE_MS));
+  // While the supervisor lives, a child it left unreaped is a zombie that
+  // answers `kill(pid, 0)`; each one has been reaped.
   let reaped = !signal(foreign, 0);
   for (const pid of pids) {
     if (signal(pid, 0)) {
@@ -517,7 +539,19 @@ const stubborn = (): void => {
       reaped = false;
     }
   }
+  // Asked after the probes, so 0 means the supervisor outlived them. Once it
+  // is gone its orphans are init's and the probes prove nothing, so that fails.
+  if (exited[0] !== sup) {
+    exited = waitPid(sup, 1);
+  }
+  if (exited[0] !== 0) {
+    console.log("the supervisor was gone before its children were probed");
+    reaped = false;
+  }
   console.log(reaped);
+  if (ack > 0) {
+    tell(ack, "k");
+  }
   console.log(exited[0] === sup ? exited[1] === 0 : exitsZero(sup, 10000));
   netClose(loop);
   netClose(fd);
