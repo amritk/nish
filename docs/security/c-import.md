@@ -172,7 +172,10 @@ refused, and so is one that resolves to a file that is there and that an
 `--include` path is or holds, read by clang or not, unless it begins with the
 line `nish c-import` starts a module with (`losesHeader`): a module kept among
 the headers is written again. A header that is included and no `--include`
-covers is not looked for.
+covers is not looked for. Each of these compares resolved paths, not files, so
+an `-o` that is a hard link to the header, the overrides or a covered header
+has another path, passes, and the file both names share is overwritten: a gap,
+not closed, and no test pins it.
 
 Tests: `c-import: a header whose path holds a quote is refused before clang runs`,
 `c-import: ${what} is refused before clang runs, and nothing is written` (an
@@ -180,7 +183,9 @@ output name with a newline, an output name with U+2028, an overrides path with
 a newline), `c-import: a header path with a space is quoted in the Regenerate line`,
 `c-import: -o naming the header itself is refused, and the header is kept`,
 `c-import: -o naming ${what} is refused, and the header is left as it was` (a
-header `--include` binds, and one it covers that clang never reads),
+header `--include` binds, and one it covers that clang never reads, each by its
+absolute path, a relative one, one with `..`, a symbolic link to it and a path
+through a linked directory),
 `c-import: a module in an --include directory is written again`,
 `c-import: ${JSON.stringify(flags.join(" "))} is refused` (an `-I` and an
 `--include` path and a `-D` value with those bytes) and

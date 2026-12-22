@@ -63310,14 +63310,34 @@ export const main = (): i32 => {
       ["a header --include covers and clang does not read", unread],
     ]) {
       const before = fs.readFileSync(file, "utf8")
-      const given = path.join(flagDir, "inc") + "/../inc/" + path.basename(file)
-      const overRun = cImport([outer, "--include", path.join(flagDir, "inc"), "-o", given])
+      const name = path.basename(file)
+      const toFile = path.join(flagDir, `to-${name}`)
+      fs.symlinkSync(file, toFile)
+      const toDir = path.join(flagDir, `dir-of-${name}`)
+      fs.symlinkSync(path.join(flagDir, "inc"), toDir)
+      const spellings = [
+        file,
+        path.relative(fixtures, file),
+        path.join(flagDir, "inc") + "/../inc/" + name,
+        toFile,
+        path.join(toDir, name),
+      ]
+      const overRuns = spellings.map((given) => {
+        const run = cImport([outer, "--include", path.join(flagDir, "inc"), "-o", given])
+        const kept = fs.readFileSync(file, "utf8") === before
+        fs.writeFileSync(file, before)
+        return { given, run, kept }
+      })
+      const missed = overRuns.filter(
+        ({ run, kept }) =>
+          run.status !== 1 ||
+          !run.stderr.includes("is a file --include covers that c-import did not write, which the module would overwrite") ||
+          !kept
+      )
       check(
         `c-import: -o naming ${what} is refused, and the header is left as it was`,
-        overRun.status === 1 &&
-          overRun.stderr.includes("is a file --include covers that c-import did not write, which the module would overwrite") &&
-          fs.readFileSync(file, "utf8") === before,
-        shown(overRun)
+        missed.length === 0,
+        missed.map(({ given, run }) => `${given}: ${shown(run)}`).join("\n")
       )
     }
     const beside = path.join(flagDir, "inc", "outer.ts")
