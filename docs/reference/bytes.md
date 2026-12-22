@@ -6,7 +6,9 @@ Fixed-width integers and doubles read from, and written into, a byte array at an
 
 ```ts
 import {
+  compareBytes,
   copyBytes,
+  equalBytes,
   getF32BE,
   getF32LE,
   getF64BE,
@@ -71,9 +73,21 @@ export const main = (): i32 => {
 
 <scalar-grid cols="2">
 
+<scalar-card title="compare​Bytes" icon="phosphor/regular/function" href="#comparebytes">
+
+The order of the `count` bytes of `a` from `aFrom` against the `count` bytes of `b` from `bFrom`, byte by byte as unsigned numbers, as C's `memcmp` orders them: the first byte that differs decides.
+
+</scalar-card>
+
 <scalar-card title="copy​Bytes" icon="phosphor/regular/function" href="#copybytes">
 
 `count` bytes of `src` from `from` written over `dst` from `at`, as one copy: where `dst` and `src` are one array and the two ranges overlap, the bytes land as if every one were read before any was written, as `copyWithin` promises.
+
+</scalar-card>
+
+<scalar-card title="equal​Bytes" icon="phosphor/regular/function" href="#equalbytes">
+
+Whether the `count` bytes of `a` from `aFrom` equal the `count` bytes of `b` from `bFrom`: the compare a lexer makes of a token against a keyword, with no string built and no copy made.
 
 </scalar-card>
 
@@ -424,6 +438,65 @@ runs are variable-time: they are for text, never for secret data.
 
 ## Functions
 
+### compareBytes
+
+The order of the `count` bytes of `a` from `aFrom` against the `count` bytes
+of `b` from `bFrom`, byte by byte as unsigned numbers, as C's `memcmp`
+orders them: the first byte that differs decides.
+
+A range that does not lie inside its array, and a negative `count`, answer
+`Err` naming the range rather than panic, so the function has no panic site
+and a `--deny-panics` caller needs no opt-out. Variable-time, as
+`equalBytes` is: it is for text, never for secret data.
+
+```ts
+const compareBytes: (
+  a: readonly u8[],
+  aFrom: i32,
+  b: readonly u8[],
+  bFrom: i32,
+  count: i32,
+) => Result<i32, string>
+```
+
+<scalar-field name="a" type="readonly u8[]" required>
+
+The first array; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="aFrom" type="i32" required>
+
+Where in `a` the first range starts.
+
+</scalar-field>
+
+<scalar-field name="b" type="readonly u8[]" required>
+
+The second array, which may be `a` itself; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="bFrom" type="i32" required>
+
+Where in `b` the second range starts.
+
+</scalar-field>
+
+<scalar-field name="count" type="i32" required>
+
+How many bytes each range holds.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, string&gt;">
+
+`Ok(-1)` when the range of `a` orders first, `Ok(1)` when it orders
+  last and `Ok(0)` when the two hold the same bytes, or `Err` naming the
+  range and its array's length when either range lies outside its array.
+
+</scalar-field>
+
 ### copyBytes
 
 `count` bytes of `src` from `from` written over `dst` from `at`, as one
@@ -474,6 +547,80 @@ Where in `src` the copied bytes start.
 <scalar-field name="count" type="i32" required>
 
 How many bytes to copy; zero copies nothing.
+
+</scalar-field>
+
+### equalBytes
+
+Whether the `count` bytes of `a` from `aFrom` equal the `count` bytes of `b`
+from `bFrom`: the compare a lexer makes of a token against a keyword, with
+no string built and no copy made.
+
+A range that does not lie inside its array, and a negative `count`, answer
+`false` rather than panic: no pair of equal ranges exists there, and a
+`--deny-panics` caller needs no opt-out. A `count` of zero in range answers
+`true`. Variable-time, as `indexOfByte` is: it stops at the first byte that
+differs, so it is for text, never for secret data (`timingSafeEqualAt` in
+`std/crypto/ct.ts` is the compare for that).
+
+<scalar-code-group>
+
+```ts example.ts
+import { equalBytes } from "nish/bytes";
+
+export const main = (): i32 => {
+  const src: u8[] = [32, 108, 101, 116, 32]; // " let "
+  const kw: u8[] = [108, 101, 116]; // "let"
+  return equalBytes(src, 1, kw, 0, 3) ? 0 : 1;
+};
+```
+
+</scalar-code-group>
+
+```ts
+const equalBytes: (
+  a: readonly u8[],
+  aFrom: i32,
+  b: readonly u8[],
+  bFrom: i32,
+  count: i32,
+) => boolean
+```
+
+<scalar-field name="a" type="readonly u8[]" required>
+
+The first array; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="aFrom" type="i32" required>
+
+Where in `a` the first range starts.
+
+</scalar-field>
+
+<scalar-field name="b" type="readonly u8[]" required>
+
+The second array, which may be `a` itself; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="bFrom" type="i32" required>
+
+Where in `b` the second range starts.
+
+</scalar-field>
+
+<scalar-field name="count" type="i32" required>
+
+How many bytes each range holds.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` when both ranges lie inside their arrays and hold the same
+  bytes, and `false` otherwise.
 
 </scalar-field>
 
