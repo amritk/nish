@@ -139,14 +139,13 @@ import {
   intBits,
   isFloat,
   isInteger,
+  isNarrowSigned,
   isNumeric,
   isUnsigned,
   T_BOOL,
   T_ERROR,
   T_F64,
-  T_I16,
   T_I32,
-  T_I8,
   T_I64,
   T_STRING,
   T_U64,
@@ -1055,7 +1054,7 @@ export const checkNumericLiteral = (
     return ctx.errorType(expr, `Literal \`${text}\` does not fit in i32`)
   }
   const wide = type === T_I64 || type === T_U64
-  if (!wide && !isUnsigned(type) && type !== T_I8 && type !== T_I16) {
+  if (!wide && !isUnsigned(type) && !isNarrowSigned(type)) {
     return type
   }
   const spelled = ctx.table.typeName(type)
@@ -1090,7 +1089,7 @@ export const checkNumericLiteral = (
   // `i8` and `i16`: 2^(bits - 1) is the minimum's magnitude, which only a
   // minus may write, as `-2147483648` is at `i32`.
   if (
-    (type === T_I8 || type === T_I16) &&
+    isNarrowSigned(type) &&
     numericLiteralValue(text) > Math.pow(2.0, toF64(intBits(type) - 1)) - (negated ? 0.0 : 1.0)
   ) {
     return ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)

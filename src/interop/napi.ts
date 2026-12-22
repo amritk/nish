@@ -598,7 +598,6 @@ const napiScalarBox = (table: TypeTable, t: i32): string => {
     case T_I32:
       return "napi_create_int32"
     case T_I8:
-      return "napi_create_int32"
     case T_I16:
       return "napi_create_int32"
     case T_F64:

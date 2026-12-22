@@ -2372,10 +2372,7 @@ export class Emitter {
       // `declare` (`foreignExtended`).
       // The attribute is a literal, so the pass allocates only the operand.
       const operandAbi = this.llvmAbi(want, calleeAbi)
-      let widened = ""
-      if (sig.foreign() && isNarrowAbi(operandAbi)) {
-        widened = isNarrowSigned(want) ? " signext" : " zeroext"
-      }
+      const widened = sig.foreign() ? abiExtension(operandAbi, want) : ""
       operands.push(`${operandAbi}${widened} ${value}`)
       operandTypes.push(this.llvmAbi(want, calleeAbi))
       operandValues.push(value)
@@ -2842,7 +2839,18 @@ export const emitProgram = (
  * An integer narrower than i32: a wasm host value, which crosses to the page
  * extended, and a C argument or result, which the caller widens.
  */
-export const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+
+/**
+ * The extension a narrow C value of `type` carries after its ABI type, with
+ * its leading space, or `""` for a wide one. A literal, so a loop may call it.
+ */
+export const abiExtension = (abi: string, type: i32): string => {
+  if (!isNarrowAbi(abi)) {
+    return ""
+  }
+  return isNarrowSigned(type) ? " signext" : " zeroext"
+}
 
 /**
  * A C parameter's or result's ABI type with the extension clang gives the same
@@ -2855,13 +2863,13 @@ export const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8
  * `prefix` places the attribute before the type, as a result takes it.
  */
 export const foreignExtended = (abi: string, type: i32, prefix: boolean): string => {
+  if (!prefix) {
+    return `${abi}${abiExtension(abi, type)}`
+  }
   if (!isNarrowAbi(abi)) {
     return abi
   }
-  if (isNarrowSigned(type)) {
-    return prefix ? `signext ${abi}` : `${abi} signext`
-  }
-  return prefix ? `zeroext ${abi}` : `${abi} zeroext`
+  return isNarrowSigned(type) ? `signext ${abi}` : `zeroext ${abi}`
 }
 
 /** Appends the start and end of every loop under `node` to `spans`. */

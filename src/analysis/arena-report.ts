@@ -14,6 +14,7 @@
 
 import { AnalysisUnit, CallSite, FactsTable, FunctionFacts, LoopScope } from "./attributes"
 import { isBuiltinConversion } from "./bounds"
+import { conversionTarget } from "../checker/builtins"
 import { builtinNameOf, dottedName, isAssignmentOperator, unwrapParens } from "../codegen/util"
 import {
   ArenaFinding,
@@ -428,17 +429,10 @@ const boundedPasses = (unit: AnalysisUnit, facts: FactsTable, loop: Node): boole
 }
 
 /** True when `call` is a numeric conversion builtin, which reads nothing but its argument. */
-const isPureConversion = (program: CheckedProgram, call: Node): boolean =>
-  isBuiltinConversion(program, call, "toI32") ||
-  isBuiltinConversion(program, call, "toI64") ||
-  isBuiltinConversion(program, call, "toI8") ||
-  isBuiltinConversion(program, call, "toI16") ||
-  isBuiltinConversion(program, call, "toU8") ||
-  isBuiltinConversion(program, call, "toU16") ||
-  isBuiltinConversion(program, call, "toU32") ||
-  isBuiltinConversion(program, call, "toU64") ||
-  isBuiltinConversion(program, call, "toF32") ||
-  isBuiltinConversion(program, call, "toF64")
+const isPureConversion = (program: CheckedProgram, call: Node): boolean => {
+  const name = call.children[0].text
+  return conversionTarget(name) >= 0 && isBuiltinConversion(program, call, name)
+}
 
 /**
  * True when `expr` reads only locals, fields (`.length` among them) and

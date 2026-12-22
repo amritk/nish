@@ -135,9 +135,7 @@ export const wasmType = (table: TypeTable, t: i32, position: i32): string => {
     case T_I32:
       return "number"
     case T_I8:
-      return "number"
     case T_I16:
-      return "number"
     case T_U8:
       return "number"
     case T_U16:
@@ -306,9 +304,7 @@ const wasmPayloadType = (table: TypeTable, t: i32): string => {
     case T_I32:
       return "number"
     case T_I8:
-      return "number"
     case T_I16:
-      return "number"
     case T_U8:
       return "number"
     case T_U16:
@@ -393,13 +389,7 @@ const wasmPayloadWriter = (table: TypeTable, t: i32, guard: boolean): string => 
         ? '(v) => BigInt.asUintN(32, BigInt(payloadIn(v, "integer")))'
         : "(v) => BigInt.asUintN(32, BigInt(v))"
     case T_I8:
-      return guard
-        ? '(v) => BigInt.asUintN(32, BigInt(payloadIn(v, "integer")))'
-        : "(v) => BigInt.asUintN(32, BigInt(v))"
     case T_I16:
-      return guard
-        ? '(v) => BigInt.asUintN(32, BigInt(payloadIn(v, "integer")))'
-        : "(v) => BigInt.asUintN(32, BigInt(v))"
     case T_U8:
       return guard
         ? '(v) => BigInt.asUintN(32, BigInt(payloadIn(v, "integer")))'

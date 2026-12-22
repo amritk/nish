@@ -166,9 +166,9 @@ const signatureQualifies = (ctx: CheckContext, sig: FunctionSig): boolean => {
 }
 
 /**
- * Whether `+` on `type` is the checked add the loop defers: a signed integer,
- * by `emitIntBinary`'s own test. An unsigned `+` wraps and a float's has no
- * check, so neither has an overflow the loop could hand back.
+ * Whether `+` on `type` is the checked add the loop defers: `i32` or `i64`. An
+ * unsigned `+` wraps and a float's has no check, so neither has an overflow the
+ * loop could hand back; `i8` and `i16` keep the plain checked add.
  */
 const hasCheckedSum = (type: i32): boolean => type === T_I32 || type === T_I64
 

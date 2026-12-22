@@ -38,13 +38,12 @@ import { foreignCountWidth } from "../checker/structs"
 import {
   isFloat,
   isForeignBuffer,
+  isNarrowSigned,
   isUnsigned,
   T_BOOL,
   T_F32,
   T_F64,
-  T_I16,
   T_I32,
-  T_I8,
   T_I64,
   T_STRING,
   T_U64,
@@ -141,7 +140,7 @@ export const stringifyCallee = (type: i32): string => {
   if (isUnsigned(type)) {
     return "nish_str_from_u64"
   }
-  if (type === T_I8 || type === T_I16 || type === T_I32) {
+  if (isNarrowSigned(type) || type === T_I32) {
     return "nish_str_from_i32"
   }
   if (type === T_I64) {
@@ -173,7 +172,7 @@ const emitToString = (emitter: Emitter, expr: Node): string => {
     ty = "i64"
   }
   // `i8` and `i16` keep their sign on the way to the i32 formatter.
-  if (type === T_I8 || type === T_I16) {
+  if (isNarrowSigned(type)) {
     value = emitter.fn.emitValue(`sext ${ty} ${value} to i32`)
     ty = "i32"
   }

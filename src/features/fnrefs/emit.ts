@@ -3,14 +3,14 @@
 // (docs/wp51-function-references.md §2.3, §6), and the table a wide set is
 // lowered to (WP93 S2).
 
-import { Emitter, foreignExtended, isNarrowAbi } from "../../codegen/emit"
+import { abiExtension, Emitter, foreignExtended } from "../../codegen/emit"
 import { emitPanicTail } from "../../codegen/builtins"
 import { IRBlock, IRFunction, paramValue } from "../../codegen/ir"
 import { Node } from "../../syntax/nodes"
 import { unwrapParens } from "../../codegen/util"
 import { CaptureSlot, capturesOf } from "../parallel/parallel"
 import { FunctionSig } from "../../checker/program"
-import { ABI_HOST, isNarrowSigned, T_VOID } from "../../checker/types"
+import { ABI_HOST, T_VOID } from "../../checker/types"
 import { isWasmBuild } from "../../checker/visibility"
 
 /** The message a debug build panics with when a tag is outside its dispatcher's set. */
@@ -292,16 +292,10 @@ export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
   const args: string[] = []
   for (let i = 0; i < sig.paramTypes.length; i = i + 1) {
     const inner = emitter.llvmAbi(sig.paramTypes[i], abi)
-    // `foreignExtended`, spelled here: a call to it leaves its string behind
-    // on every pass of this loop.
+    // Not `foreignExtended`: a call to it leaves its string behind on every
+    // pass of this loop, and `abiExtension` answers a literal.
     const host = emitter.llvmAbi(sig.paramTypes[i], ABI_HOST)
-    if (!isNarrowAbi(host)) {
-      params.push(`${host} %p${i}`)
-    } else if (isNarrowSigned(sig.paramTypes[i])) {
-      params.push(`${host} signext %p${i}`)
-    } else {
-      params.push(`${host} zeroext %p${i}`)
-    }
+    params.push(`${host}${abiExtension(host, sig.paramTypes[i])} %p${i}`)
     args.push(`${inner} %p${i}`)
   }
   const result = emitter.llvmAbi(sig.returnType, abi)

@@ -56,6 +56,7 @@
 // since a statement opening with `(` would call the line before it when that
 // line has no semicolon.
 
+import { conversionTarget } from "../checker/builtins"
 import { ConstInfo } from "../checker/program"
 import { Operands, Walk } from "./edits"
 import { elementArguments, idxArguments } from "./records"
@@ -1004,36 +1005,7 @@ const printed = (walk: Walk, node: Node, operands: Operands): string | null => {
 }
 
 /** The width a conversion builtin converts to, or "" for another name. */
-const conversionWidth = (name: string): string => {
-  if (name === "toI32") {
-    return "i32"
-  }
-  if (name === "toI64") {
-    return "i64"
-  }
-  if (name === "toI8") {
-    return "i8"
-  }
-  if (name === "toI16") {
-    return "i16"
-  }
-  if (name === "toU8") {
-    return "u8"
-  }
-  if (name === "toU16") {
-    return "u16"
-  }
-  if (name === "toU32") {
-    return "u32"
-  }
-  if (name === "toU64") {
-    return "u64"
-  }
-  if (name === "toF32") {
-    return "f32"
-  }
-  return name === "toF64" ? "f64" : ""
-}
+const conversionWidth = (name: string): string => kindName(conversionTarget(name))
 
 /** Whether the core's own `toI32`, `toI64` and `toF64` read and write `width` exactly. */
 const exactWidth = (width: string): boolean => width === "i32" || width === "i64" || width === "f64"

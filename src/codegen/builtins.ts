@@ -17,7 +17,7 @@
 // either half is a wrong attribute on the caller, which is what the IR oracle
 // is there to catch.
 
-import { isBuiltinFunction, isFdBuiltin, isPathBuiltin } from "../checker/builtins"
+import { conversionTarget, isBuiltinFunction, isFdBuiltin, isPathBuiltin } from "../checker/builtins"
 import { Emitter } from "./emit"
 import {
   emitConsoleError,
@@ -75,14 +75,7 @@ import {
   T_F32,
   T_F64,
   T_I32,
-  T_I64,
   T_STRING,
-  T_I16,
-  T_I8,
-  T_U16,
-  T_U32,
-  T_U64,
-  T_U8,
   TypeTable,
 } from "../checker/types"
 
@@ -180,41 +173,6 @@ const emitConversion = (emitter: Emitter, value: string, from: i32, to: i32): st
     op = isUnsigned(from) ? "zext" : "sext"
   }
   return emitter.fn.emitValue(`${op} ${fromTy} ${value} to ${toTy}`)
-}
-
-/** The type a plain-identifier conversion builtin targets, or -1 when the name is not one. */
-const builtinConversionTarget = (name: string): i32 => {
-  if (name === "toI32") {
-    return T_I32
-  }
-  if (name === "toI64") {
-    return T_I64
-  }
-  if (name === "toI8") {
-    return T_I8
-  }
-  if (name === "toI16") {
-    return T_I16
-  }
-  if (name === "toU8") {
-    return T_U8
-  }
-  if (name === "toU16") {
-    return T_U16
-  }
-  if (name === "toU32") {
-    return T_U32
-  }
-  if (name === "toU64") {
-    return T_U64
-  }
-  if (name === "toF32") {
-    return T_F32
-  }
-  if (name === "toF64") {
-    return T_F64
-  }
-  return -1
 }
 
 // ---- Math ---------------------------------------------------------------------------
@@ -1016,7 +974,7 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (isSimdExport(name)) {
     return emitSimdCall(emitter, expr, name)
   }
-  const target = builtinConversionTarget(name)
+  const target = conversionTarget(name)
   if (target >= 0) {
     const arg = firstArgument(expr)
     return emitConversion(emitter, emitter.emitExpression(arg), emitter.typeOf(arg), target)
@@ -1588,7 +1546,7 @@ export const identifierBuiltinCalleesNamed = (
   }
   const args = call.children[1]
   const firstType = args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1
-  const target = builtinConversionTarget(name)
+  const target = conversionTarget(name)
   if (target >= 0) {
     const intrinsic = firstType >= 0 ? conversionIntrinsic(table, firstType, target) : ""
     if (intrinsic.length > 0) {

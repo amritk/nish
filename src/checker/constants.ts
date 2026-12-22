@@ -37,8 +37,6 @@ import {
   T_I32,
   T_I64,
   T_STRING,
-  T_I16,
-  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -78,24 +76,27 @@ const isIntegerConstant = (type: i32): boolean => intBits(type) > 0
 const narrowSignedMax = (type: i32): i64 => (toI64(1) << toI64(intBits(type) - 1)) - toI64(1)
 
 /**
- * An integer of `type` from the low bits of `value`, held the way every
+ * The low bits of `value` as an integer of `type`, held the way every
  * reader of `intValue` expects it: `i8`, `i16` and `i32` sign-extended, `u8`, `u16` and
  * `u32` zero-extended, and `i64` and `u64` as their 64 bits, so a `u64` past
  * 2^63 is held negative and only its type says it is not.
  */
+const heldBits = (type: i32, value: i64): i64 => {
+  const bits = intBits(type)
+  if (bits === 64) {
+    return value
+  }
+  if (isUnsigned(type)) {
+    return value & ((toI64(1) << toI64(bits)) - toI64(1))
+  }
+  const spare = toI64(64 - bits)
+  return (value << spare) >> spare
+}
+
+/** The constant of integer type `type` that holds `heldBits` of `value`. */
 const intValue = (type: i32, value: i64): ConstValue => {
   const out = new ConstValue(type)
-  if (type === T_I32) {
-    out.intValue = toI64(toI32(value))
-  } else if (type === T_U8 || type === T_U16 || type === T_U32) {
-    out.intValue = value & ((toI64(1) << toI64(intBits(type))) - toI64(1))
-  } else if (isNarrowSigned(type)) {
-    // Held sign-extended, as an `i32` is: the low bits moved up and back down.
-    const spare = toI64(64 - intBits(type))
-    out.intValue = (value << spare) >> spare
-  } else {
-    out.intValue = value
-  }
+  out.intValue = heldBits(type, value)
   return out
 }
 
@@ -104,8 +105,7 @@ const intValue = (type: i32, value: i64): ConstValue => {
  * past a signed type's range is not, which `literalOf` lets through so that a
  * minus can bring it back to the minimum.
  */
-const holdsItself = (value: ConstValue): boolean =>
-  intValue(value.type, value.intValue).intValue === value.intValue
+const holdsItself = (value: ConstValue): boolean => heldBits(value.type, value.intValue) === value.intValue
 
 const floatValue = (value: f64): ConstValue => {
   const out = new ConstValue(T_F64)
@@ -437,14 +437,7 @@ const foldStorage = (ctx: CheckContext, info: ConstInfo): void => {
 
 /** Whether a constant table may hold `elem`: a fixed-width number whose bytes are its value. */
 export const isTableElement = (elem: i32): boolean =>
-  elem === T_I8 ||
-  elem === T_I16 ||
-  elem === T_U8 ||
-  elem === T_U16 ||
-  elem === T_U32 ||
-  elem === T_I32 ||
-  elem === T_I64 ||
-  elem === T_F64
+  elem === T_F64 || (isIntegerConstant(elem) && elem !== T_U64)
 
 /** The largest value of a table's unsigned element, or -1 for a signed one. */
 const unsignedMax = (elem: i32): i64 => {
@@ -527,7 +520,7 @@ const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
       info.tableFloats.push(value.floatValue)
     } else {
       const v = value.intValue
-      const fits = max >= toI64(0) ? v >= toI64(0) && v <= max : v === intValue(elem, v).intValue
+      const fits = max >= toI64(0) ? v >= toI64(0) && v <= max : v === heldBits(elem, v)
       if (!fits) {
         reject(
           ctx,
@@ -899,7 +892,7 @@ const foldUnary = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
     if (isUnsigned(operand.type)) {
       return intValue(operand.type, wrapSub(toI64(0), operand.intValue)) // unsigned negation wraps
     }
-    if (operand.type === T_I32 || operand.type === T_I64 || isNarrowSigned(operand.type)) {
+    if (isIntegerConstant(operand.type)) {
       // Negation is `0 - x`, which is the only unary form that can overflow:
       // `-MIN` is the value the width has no room for.
       return narrowConstant(
@@ -1167,7 +1160,7 @@ const narrowConstant = (
   over: boolean,
   wide: i64
 ): ConstValue => {
-  const value = intValue(type, wide).intValue
+  const value = heldBits(type, wide)
   const overflowed = over || value !== wide
   if (overflowed) {
     const spelled = ctx.table.typeName(type)

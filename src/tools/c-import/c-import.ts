@@ -815,8 +815,6 @@ class CEnum {
   constWhys: string[]
   /** The header's doc comment on each enumerator, as `docText` gives it, or empty. */
   constDocs: string[]
-  /** Whether the enumerator's value depends on the sign of a plain `char`. */
-  constChars: boolean[]
 
   constructor() {
     this.constNames = []
@@ -824,7 +822,6 @@ class CEnum {
     this.constLines = []
     this.constWhys = []
     this.constDocs = []
-    this.constChars = []
   }
 }
 
@@ -1572,7 +1569,6 @@ class Importer {
         e.constLines.push(this.curLine)
         e.constWhys.push(why)
         e.constDocs.push(inHeader ? this.docOf(child) : "")
-        e.constChars.push(this.charConsts.has(this.text(child, "name")))
         nextWhy = why
         // The implicit value after 2^63 - 1 is 2^63, which an i64 does not hold.
         const i64Max: i64 = parseI64("9223372036854775807")
@@ -3643,14 +3639,15 @@ class Importer {
     const consts = new StringBuilder()
     for (let i = 0; i < this.enums.length; i++) {
       const e = this.enums[i]
+      this.sawPlainChar = false
+      const type = e.inHeader ? this.enumConstType(e) : ""
+      const charTyped = this.sawPlainChar
       for (
         let j = 0;
         e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
         j++
       ) {
         const name = e.constNames[j]
-        this.sawPlainChar = false
-        const type = this.enumConstType(e)
         let why = j < e.constWhys.length ? e.constWhys[j] : ""
         if (why.length === 0 && !isIdent(name)) {
           why = "its name is not an ASCII identifier"
@@ -3665,7 +3662,7 @@ class Importer {
           report.push(reportLine(name, why))
           reportLines.push(e.constLines[j])
         } else {
-          plainChar = plainChar || this.sawPlainChar || (j < e.constChars.length && e.constChars[j])
+          plainChar = plainChar || charTyped || this.charConsts.has(name)
           consts.add(
             `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
           )
