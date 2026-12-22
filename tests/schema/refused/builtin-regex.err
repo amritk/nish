@@ -1,0 +1,1 @@
+schema: refused/builtin-regex.json: #/$defs/Regex: class `Regex` is a name a decoding program already has; --name #/$defs/Regex=<Name> settles it
