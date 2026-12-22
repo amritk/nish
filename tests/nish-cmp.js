@@ -33335,6 +33335,13 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "JsonCoerceDecoder is a new exported class of std/json-typed, so the header forward-declares `struct JsonCoerceDecoder;` where the reference's next line was, and every later line shifts; no IR or layout changes",
   })),
+  // WP65 S1 (#3599) meets WP61's zero-cost restore (#3511): json_zero_cost, new on this branch, compiles nish/bytes whole too.
+  {
+    program: "tests/link/json_zero_cost/main.ts",
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
+  },
   // WP61's zero-cost restore (#3511): a negative new in this change.
   {
     program: "tests/link/json_reject_coerce_strict_decoder/main.ts",
