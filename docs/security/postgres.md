@@ -245,7 +245,6 @@ A panic is for the program's own mistakes, never for a server's bytes:
 | `received` | a count past `inputRoom()` | — |
 | `receive` | a window outside its source | `link/std_postgres_receive_panic` |
 | `sent` | a count past the bytes queued | — |
-| `putDecimal` | none: it writes with `nish/bytes` `putDecimalI64`, which answers -1 and writes nothing when the number does not fit. `putDecimal` then reserves `pgDecimalLength(value)` bytes and writes again, so the buffer grows only when the number does not fit, and `paramInt`'s `maxOutput` check still counts 20 | `link/std_postgres_decimal`, which ends a number at the buffer's last byte and starts one with no room left; two of its lines fail without the second write |
 | `pgFind` | a range outside the buffer; every caller passes one inside a framed message, so no input reaches it | the fuzz below, which never reaches it |
 | `scramClientProofExposed` (`std/crypto/scram.ts`) | an HMAC shorter than 32 bytes; `hmacSha256` always answers 32 | — |
 | `PgPool` constructor | a size outside 1..1024 ("a PgPool size out of range") | `link/std_postgres_pool_size_panic` (1025 slots, after 1024 are taken) |
@@ -332,8 +331,12 @@ window. `pgFind` read past its buffer as a panic; it now reads a window past
 `b`'s end as one without the byte, which every caller refuses as a malformed
 message. Every caller bounds the window before the call, so no test reaches
 it. `pgPutDecimal` panicked on a decimal outside its room; its place is taken
-by `nish/bytes` `putDecimalI64`, whose -1 is `putDecimal`'s signal to grow
-(`link/std_postgres_decimal`).
+by `nish/bytes` `putDecimalI64`, which answers -1 and writes nothing when the
+number does not fit. `putDecimal` then reserves `pgDecimalLength(value)`
+bytes and writes again, so the buffer grows only when the number does not
+fit; `paramInt`'s `maxOutput` check still counts 20.
+`link/std_postgres_decimal` ends a number at the buffer's last byte and
+starts one with no room left; two of its lines fail without the second write.
 
 The socket windows are proven since WP88 S4: no `netRead` or `netWrite`
 in `std/net/postgres-async.ts` or `std/net/postgres-carrier.ts` keeps a

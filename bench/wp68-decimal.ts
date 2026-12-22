@@ -490,9 +490,10 @@ const sortTimes = (times: i64[]): void => {
 const each = (ns: i64): f64 => Math.round((toF64(ns) / toF64(COUNT)) * 100.0) / 100.0
 
 /**
- * Prints one line per side, the median, least and greatest of its rounds in
- * ns a value and the median's ratio to the first side's, then whether every
- * checksum equals the first. Answers 0 when they do and 1 otherwise.
+ * Prints one line per side: its median round and that median's ratio to the
+ * first side's, in the form `bench/wp68-run.mjs` reads for its noise warnings,
+ * then the median, least and greatest in ns a value. Then whether every
+ * checksum equals the first: answers 0 when they do and 1 otherwise.
  */
 const reportRounds = (names: string[], times: i64[][], sums: i64[]): i32 => {
   let agree = true
@@ -507,7 +508,7 @@ const reportRounds = (names: string[], times: i64[][], sums: i64[]): i32 => {
     const ratio: f64 = Math.round((mid / first) * 1000.0) / 1000.0
     const spread: string = `${each(t[0])}-${each(t[ROUNDS - 1])}`
     console.log(
-      `${names[side]}: ${each(t[ROUNDS / 2])} ns (${spread}), ${ratio}x of ${names[0]}, checksum ${sums[side]}`
+      `${names[side]}: ${mid / 1000.0} us, ${ratio}x of ${names[0]}, ${each(t[ROUNDS / 2])} ns a value (${spread}), checksum ${sums[side]}`
     )
     if (sums[side] !== sums[0]) {
       agree = false
