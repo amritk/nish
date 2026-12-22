@@ -7560,8 +7560,8 @@ std/cli.ts:918:14: layout: HelpMenu (std): 2 no link, 40 → 40 bytes
 explain-layout: 0 of 7 classes compact
 
 == bench/std-collate.ts
-std/collate.ts:293:7: layout: Cursor (std): 2 no link, 16 → 16 bytes
-std/collate.ts:441:7: layout: Join (std): 2 no link, 20 → 20 bytes
+std/collate.ts:542:7: layout: Cursor (std): 2 no link, 16 → 16 bytes
+std/collate.ts:690:7: layout: Join (std): 2 no link, 20 → 20 bytes
 explain-layout: 0 of 2 classes compact
 
 == bench/std-compress-checksum.ts
@@ -52937,8 +52937,8 @@ std/cli.ts:918:14: layout: HelpMenu (std): 2 no link, 40 → 40 bytes
 explain-layout: 0 of 7 classes compact
 
 == tests/link/std_collate/main.ts
-std/collate.ts:293:7: layout: Cursor (std): 2 no link, 16 → 16 bytes
-std/collate.ts:441:7: layout: Join (std): 2 no link, 20 → 20 bytes
+std/collate.ts:542:7: layout: Cursor (std): 2 no link, 16 → 16 bytes
+std/collate.ts:690:7: layout: Join (std): 2 no link, 20 → 20 bytes
 explain-layout: 0 of 2 classes compact
 
 == tests/link/std_compress/main.ts
