@@ -134,8 +134,9 @@ so "before the array escapes" needs no test of its own.
 it for each shape refused (a read before the loop, the array read in `e`, a
 short bound, a step of two, a bound that is not the length, a pointer `T`, a
 closure before the loop, an assigned bound, a start at one, a second statement
-in the body, a statement between the array and the loop, another bound name, a
-`<=` bound).
+in the body, a statement between the array and the loop, another bound name or
+another array's length, a `<=` or `>` bound, a test of another variable, a
+compound store, and a store to another array or to a fixed slot).
 
 **Tests:** the IR of each case showing the `memset` present or gone, a
 negative test showing that a read before the loop keeps the fill, and the

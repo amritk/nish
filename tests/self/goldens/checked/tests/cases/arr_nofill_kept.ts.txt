@@ -106,11 +106,56 @@ function atMostBound(n: i32): i32[] -> @atMostBound
   stackSites=0 stackLocals=0
   local +0:9 a: i32[] (const)
   local +1:12 i: i32 (let)
+function compoundStore(n: i32): i32[] -> @compoundStore
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index nish_panic_overflow
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:12 i: i32 (let)
+function otherArray(n: i32, b: i32[]): i32[] -> @otherArray
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:36
+  escaping: n
+  calls: nish_panic nish_panic_index
+  pointer b: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:9 a: i32[] (const)
+  local +0:12 i: i32 (let)
+function fixedSlot(n: i32): i32[] -> @fixedSlot
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:12 i: i32 (let)
+function otherLength(n: i32, b: i32[]): i32[] -> @otherLength
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:12 i: i32 (let)
+function neverRuns(n: i32): i32[] -> @neverRuns
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:12 i: i32 (let)
+function otherCounter(n: i32, j: i32): i32[] -> @otherCounter
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_panic nish_panic_index
+  stackSites=0 stackLocals=0
+  local +0:9 a: i32[] (const)
+  local +1:12 i: i32 (let)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: assignsBound atMostBound closes globalBound nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 otherBound readFirst readsItself startsAtOne statementBetween stepsTwo stopsShort twoStatements words
-  stackSites=0 stackLocals=0
+  calls: assignsBound atMostBound closes compoundStore fixedSlot globalBound neverRuns nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 otherArray otherBound otherCounter otherLength readFirst readsItself startsAtOne statementBetween stepsTwo stopsShort twoStatements words
+  stackSites=2 stackLocals=0
   callee +0:18 readFirst -> @readFirst
   local +1:9 r: i32[] (const)
   callee +1:13 readsItself -> @readsItself
@@ -137,6 +182,18 @@ function main(): void -> @nish_main [exported entry]
   callee +22:14 otherBound -> @otherBound
   local +24:9 ab: i32[] (const)
   callee +24:14 atMostBound -> @atMostBound
+  local +26:9 cs: i32[] (const)
+  callee +26:14 compoundStore -> @compoundStore
+  local +28:9 oa: i32[] (const)
+  callee +28:14 otherArray -> @otherArray
+  local +30:9 fs: i32[] (const)
+  callee +30:14 fixedSlot -> @fixedSlot
+  local +32:9 ol: i32[] (const)
+  callee +32:14 otherLength -> @otherLength
+  local +34:9 nr: i32[] (const)
+  callee +34:14 neverRuns -> @neverRuns
+  local +36:9 oc: i32[] (const)
+  callee +36:14 otherCounter -> @otherCounter
 function () => ...(a: i32[], n: i32): i32 -> @closes$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_panic_overflow

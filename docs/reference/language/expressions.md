@@ -331,7 +331,7 @@ divide with overflow` is simply unreachable on an unsigned type.
   `i += 1` too, the body one store), and `e` names `a` nowhere and assigns
   nothing (`src/analysis/fill-dead.ts`; `tests/cases/arr_nofill`, with each refused
   shape in `arr_nofill_kept`). A pointer or record `T` keeps its fill.
-  `withCapacity(xs, n)` and `grow(xs, n)` in `nish/array` fill nothing and
+  In `nish/array`, `withCapacity(xs, n)` fills nothing and `grow(xs, n)` fills
   only the new slots ([std/array](../array.md); `tests/cases/arr_with_capacity`, `arr_grow`, `arr_grow_bool`).
 - `new Int32Array(n)`, `new Float64Array(n)`, `new BigInt64Array(n)`: the
   same as `new Array<i32>(n)`, `new Array<f64>(n)`, `new Array<i64>(n)`, with

@@ -339,6 +339,11 @@ export const withCapacity = <T>(xs: readonly T[], _n: i32): T[] => {
  * at every doubling. A `T` that `new Array<T>(n)` refuses is refused here
  * for the same reason: it has no zero to fill with.
  *
+ * Call it once with the final length, not once per element: a block that is
+ * too short is replaced by one of exactly `n` slots, so raising the length a
+ * little at a time copies every element, and leaves the old block in the
+ * arena, on every call. `push` doubles its room and does not.
+ *
  * @param xs the array grown, in place.
  * @param n the length wanted; at or below `xs.length` nothing changes.
  * @returns `xs`.

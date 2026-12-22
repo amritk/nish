@@ -250,7 +250,10 @@ program did not write.
 ways an array is sized ahead. `withCapacity` copies `xs` with room for `n`, so
 pushing up to `n` never moves the storage, and fills nothing past the copy.
 `grow` raises the length of `xs` to `n` in place: the old elements are copied
-at most once and only the new slots are zeroed.
+at most once and only the new slots are zeroed. Call it with the final length:
+each call that needs room makes a block of exactly `n` slots, so growing by one
+in a loop copies the whole array every time. Use `push` for that, which doubles
+its room.
 
 <!-- nish:ok -->
 ```ts

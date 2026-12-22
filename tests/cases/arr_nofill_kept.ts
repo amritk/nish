@@ -110,6 +110,48 @@ const atMostBound = (n: i32): i32[] => {
   return a
 }
 
+/** A compound store reads the slot before it writes it. */
+const compoundStore = (n: i32): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; i < n; i++) a[i] += 1
+  return a
+}
+
+/** The loop stores another array, so nothing stores `a`. */
+const otherArray = (n: i32, b: i32[]): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; i < n; i++) b[i] = 1
+  return a
+}
+
+/** The loop stores one slot over and over: the others keep their zeros. */
+const fixedSlot = (n: i32): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; i < n; i++) a[0] = 1
+  return a
+}
+
+/** The bound is the length of another, shorter array. */
+const otherLength = (n: i32, b: i32[]): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; i < b.length; i++) a[i] = 1
+  return a
+}
+
+/** A `>` test is false at the start, so the loop never runs. */
+const neverRuns = (n: i32): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; i > n; i++) a[i] = 1
+  return a
+}
+
+/** The test names a variable that is not the counter; at `n` it ends the loop before it starts. */
+const otherCounter = (n: i32, j: i32): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i: i32 = 0; j < n; i++) a[i] = 1
+  return a
+}
+
 export const main = (): void => {
   console.log(`${readFirst(3)}`)
   const r = readsItself(3)
@@ -137,4 +179,16 @@ export const main = (): void => {
   console.log(`${ob[0]} ${ob[1]} ${ob[2]}`)
   const ab = atMostBound(3)
   console.log(`${ab[0]} ${ab[1]} ${ab[2]}`)
+  const cs = compoundStore(3)
+  console.log(`${cs[0]} ${cs[1]} ${cs[2]}`)
+  const oa = otherArray(3, [0, 0, 0])
+  console.log(`${oa[0]} ${oa[1]} ${oa[2]}`)
+  const fs = fixedSlot(3)
+  console.log(`${fs[0]} ${fs[1]} ${fs[2]}`)
+  const ol = otherLength(3, [0])
+  console.log(`${ol[0]} ${ol[1]} ${ol[2]}`)
+  const nr = neverRuns(3)
+  console.log(`${nr[0]} ${nr[1]} ${nr[2]}`)
+  const oc = otherCounter(3, 3)
+  console.log(`${oc[0]} ${oc[1]} ${oc[2]}`)
 }
