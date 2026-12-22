@@ -6109,6 +6109,61 @@ ffi.copy:
   the link; whether the program links there is the `declare function`'s
   question, answered by the libc the target has.
 
+### `readCBytes` and `writeCBytes`: bytes copied out of and into C memory
+
+**`readCBytes(p: CPtr, n: i32): u8[]` and
+`writeCBytes(p: CPtr, src: readonly u8[]): void`, from
+[`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping), copy bytes
+between C memory and a `u8[]`.** `readCBytes` answers a new array of the `n`
+bytes at `p`, and `writeCBytes` stores every byte of `src` at `p`. They are for
+a buffer C owns, so no C shim has to copy it (`tests/cases/ffi_bytes`,
+[cookbook](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)):
+
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe";
+
+declare function calloc(count: u64, size: u64): CPtr | null;
+declare function free(p: CPtr): void;
+
+const throughC = (bytes: readonly u8[]): u8[] => {
+  const p = calloc(16, 1);
+  if (p === null || bytes.length > 16) {
+    return [];
+  }
+  writeCBytes(p, bytes);
+  const back = readCBytes(p, bytes.length);
+  free(p);
+  return back;
+};
+```
+
+- **They are `nish:unsafe` because nothing proves the memory is there.** A `p`
+  that is `NULL`, dangling, already freed, or to fewer bytes than the count is
+  undefined behaviour, and so is a `writeCBytes` to memory C declared `const`.
+  Each is an `unsafe` call to `--deny unsafe`. The `CPtr` came from a
+  `declare function`, which is `ffi`, so `--deny ffi` refuses a program that
+  uses either (`reject_ffi_read_c_bytes_deny`, `reject_ffi_write_c_bytes_deny`).
+- **Neither tests its pointer.** The parameter is `CPtr`, so a `CPtr | null` is
+  refused until it is narrowed (`reject_unsafe_c_bytes`). Unlike
+  [`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns), there is no
+  `ffi-null` panic behind that: declare a result that may be `NULL` as
+  `CPtr | null`. A count of 0 touches no memory, so `NULL` is allowed there.
+- **A negative count is the only panic of `readCBytes`.** The count is the new
+  array's length, checked as `new Array<u8>(n)`'s is, with the
+  [`array-length`](semantics-decisions.md#panic-sites) kind: `array length out of range`, exit 1
+  (`tests/cases/panics_ffi_read_c_bytes_count`). A literal, a `.length` or a
+  guard such as `if (n >= 0)` proves it away, and the IR then has no check. The
+  count is an `i32`; narrow a `size_t` that C answered with `toI32`, which
+  keeps the low 32 bits, so test it against an upper bound before that.
+  `writeCBytes` takes its count from `src` and is no panic site.
+- **The copy `readCBytes` makes is the calling function's allocation**, as
+  `readCString`'s is: C's buffer is never held past the call, so `free(p)`
+  straight after it is safe, and a copy held outside a
+  `using a = arena()` block is refused inside it (`reject_ffi_bytes_arena`).
+- **`writeCBytes` copies as if through a buffer in between**, so `p` may point
+  into `src` itself. It is one `llvm.memmove`; `readCBytes` is one
+  `llvm.memcpy`, since its new array overlaps nothing.
+
 ### `cErrno`: the errno a C call left
 
 **`cErrno(): i32`, from
@@ -7085,7 +7140,8 @@ Each of these is refused, and each refusal is pinned by a case:
   is a parameter written as a function type, given a top-level function by
   name ([above](#a-c-callback-a-top-level-function-c-calls-back)).
 - **A read through a `CPtr`.** `p[0]` is `Cannot index a value of type CPtr`
-  (`reject_ffi_pointer_deref`); `readCString` and `readStruct` above are the two reads.
+  (`reject_ffi_pointer_deref`); `readCString`,
+  `readStruct` and `readCBytes` above are the three reads.
 - **Inline assembly.** `asm("nop")` is an unknown function (`reject_ffi_asm`).
 - **An allocator from C memory.** `arena()` takes no argument, so `using a =
   arena(p)` is refused (`reject_ffi_allocator`).

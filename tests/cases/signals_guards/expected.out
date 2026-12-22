@@ -1,0 +1,34 @@
+PASS  an effect that frees what it read last leaves the others alone
+PASS  a scope still frees its first after its middle and last are gone
+PASS  an equal computed runs none of its two readers
+PASS  a splice that only cuts the end is a change
+PASS  a computed may not enter a scope
+PASS  nor leave one
+PASS  a computed made inside one takes no other computed's place
+PASS  nor a text any other text's
+PASS  nor the bytes of one that is up to date
+PASS  nor a handler any other handler's
+PASS  and an effect made there never runs, and frees nothing
+PASS  store 0 is nobody's, so it makes nothing live
+PASS  and its handlers do not fire
+PASS  a scope is entered again once it was left
+PASS  leaving the outer scope passes over a disposed inner one
+PASS  a handler that ends leaves the scope it entered
+PASS  a computed nobody reads lets go of what it read, and derives anew
+PASS  an inner end leaves the outer batch open
+PASS  and the outer end runs it
+PASS  a text that became its own beginning is a change
+PASS  and so is another text of its length
+PASS  f64 writes after what is there
+PASS  byte reads 0 past the end, where an older text was longer
+PASS  a signal an effect peeks at does not run it
+PASS  nor does a computed
+PASS  and a peek is up to date
+PASS  a computed that read in another order still follows both
+PASS  and so does an effect
+PASS  down to the last it read
+PASS  a signal in a freed one's place has none of its readers
+PASS  an effect freed while it waits does not run
+PASS  a store updates no node of another store
+PASS  and it did not run
+signals_guards: 33 passed, 0 failed, 0 skipped
