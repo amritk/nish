@@ -414,11 +414,18 @@ const x86Width = (mnemonic, others) => {
     const name = register.text.replace(/^\*/, "")
     if (/^%[xyz]mm/.test(name)) {
       const full = { x: 16, y: 32, z: 64 }[name[1]]
-      if (/^v?(movq|movsd|movlp[sd]|movhp[sd]|pextrq)$/.test(mnemonic)) {
+      if (/^v?(movq|movsd|movlp[sd]|movhp[sd]|p(?:ins|ext)rq|pbroadcastq)$/.test(mnemonic)) {
         return [8, true]
       }
-      if (/^v?(movd|movss|pextrd|extractps)$/.test(mnemonic)) {
+      if (/^v?(movd|movss|p(?:ins|ext)rd|pbroadcastd|(?:insert|extract)ps|broadcastss)$/.test(mnemonic)) {
         return [4, true]
+      }
+      const lane = mnemonic.match(/^v?p(?:(?:ins|ext)r|broadcast)([bw])$/)
+      if (lane !== null) {
+        return [lane[1] === "b" ? 1 : 2, true]
+      }
+      if (/^v(?:insert|extract|broadcast)[if]128$/.test(mnemonic)) {
+        return [16, true]
       }
       if (/^v?(mov[au]p[sd]|movdq[au]|movnt\w+)$/.test(mnemonic)) {
         return [full, true]
@@ -1024,7 +1031,9 @@ export class Taint {
 
   /** Whether any region `places` may be in holds an address. */
   holdsAddress(places) {
-    return places.some((p) => p === null || regionsOf(p).some((id) => [...this.bytes.addressesIn(id)].length > 0))
+    return places.some(
+      (p) => p === null || regionsOf(p).some((id) => [...this.bytes.addressesIn(id)].length > 0)
+    )
   }
 
   /** Whether an address stored at `at` can be read back as itself: only at a known offset, and not among an argument's elements. */
@@ -1532,7 +1541,11 @@ const X86_LOW_BYTE = /^%(?:[abcd]l|[sd]il|[bs]pl|r\d+b)$/
 /** Whether an operand holds neither a secret nor an address. */
 const isPlain = (value) => !value.secret && value.stack === undefined
 const X86_READS_FLAGS = /^(set|cmov|sbb|adc|adox|rcl|rcr)/
-const X86_ZERO_IDIOM = /^(v?p?xor|sub|v?xorp[sd]|v?psub[bwdq])/
+/**
+ * An operand combined with itself into zero whatever it held. A float subtract
+ * is not one: a NaN less itself is a NaN.
+ */
+const X86_ZERO_IDIOM = /^(xor[bwlq]?|sub[bwlq]?|v?pxor[dq]?|v?xorp[sd]|v?psub[bwdq])$/
 const X86_WIDE = /^(i?mul|i?div)[bwlq]?$/
 /** A divide or square root, whose latency follows its operands. */
 const X86_LATENCY = /^(i?div[bwlq]?|v?(div|sqrt)[ps][sd])$/
@@ -1707,8 +1720,15 @@ const stepX86 = (t, mnemonic, operands) => {
   if (dest === null) {
     return null
   }
+  // `vpxor %xmm0, %xmm0, %xmm1` names its two equal sources before the
+  // register it zeroes.
   const zeroIdiom =
-    ops.length === 2 && !dest.memory && ops[0].text === ops[1].text && X86_ZERO_IDIOM.test(mnemonic)
+    (ops.length === 2 || ops.length === 3) &&
+    !dest.memory &&
+    !ops[0].memory &&
+    ops[0].imm === null &&
+    ops[0].text === ops[1].text &&
+    X86_ZERO_IDIOM.test(mnemonic)
   const partial = !dest.memory && X86_PARTIAL.test(dest.text)
   const merge = partial || X86_MERGE.test(mnemonic) || X86_MERGE_MASK.test(dest.text)
   const overwrite =
@@ -1731,7 +1751,8 @@ const stepX86 = (t, mnemonic, operands) => {
   // computed from a stack address is one this cannot place.
   let result = { secret, loaded, stack: mnemonic.startsWith("cmov") ? t.chosen(places) : t.computed(places) }
   if (zeroIdiom) {
-    result = { secret: false, loaded: false, stack: undefined }
+    // A byte cleared, or lanes under a mask, leaves the rest as it was.
+    result = merge ? { ...old } : { secret: false, loaded: false, stack: undefined }
   } else if (lea) {
     const place = t.addressOf(ops[0])
     result.stack = place.stack ? place.at : undefined
@@ -2568,6 +2589,49 @@ const STACK_CORNERS = [
  * the leak. Beside them, the shapes the fixes must still pass.
  */
 const AUDIT_CORNERS = [
+  // A lane insert reads its own lane from memory, not the sixteen bytes there.
+  ...[
+    ["vpinsrd $1, -20(%rsp), %xmm0, %xmm1", null],
+    ["vpinsrd $1, -16(%rsp), %xmm0, %xmm1", "load"],
+    ["pinsrd $1, -20(%rsp), %xmm1", null],
+    ["pinsrb $1, -17(%rsp), %xmm1", null],
+    ["pinsrw $1, -18(%rsp), %xmm1", null],
+    ["pinsrw $1, -16(%rsp), %xmm1", "load"],
+    ["vpinsrq $1, -24(%rsp), %xmm0, %xmm1", null],
+    ["vpinsrq $1, -20(%rsp), %xmm0, %xmm1", "load"],
+    ["vpbroadcastd -20(%rsp), %xmm1", null],
+    ["vbroadcastss -20(%rsp), %xmm1", null],
+    ["vinserti128 $1, -32(%rsp), %ymm0, %ymm1", null],
+    ["vinserti128 $1, -24(%rsp), %ymm0, %ymm1", "load"],
+  ].map(([insert, kind]) => [
+    "x86-64",
+    "a",
+    kind,
+    [
+      ...["-32(%rsp)", "-24(%rsp)"].map((slot) => `movq $0, ${slot}`),
+      "movq %rdi, -16(%rsp)",
+      insert,
+      "vmovd %xmm1, %eax",
+      "movl (%rdx,%rax,4), %eax",
+    ],
+  ]),
+  // A register combined with itself is zero, and only what was written is: the
+  // register named last, the byte an 8-bit form names, and not a float less
+  // itself, which a NaN survives.
+  ...[
+    ["vxorps %xmm0, %xmm0, %xmm0", "%xmm0", null],
+    ["vpxor %xmm0, %xmm0, %xmm1", "%xmm1", null],
+    ["vpxor %xmm0, %xmm0, %xmm1", "%xmm0", "load"],
+    ["vpxor %xmm1, %xmm0, %xmm0", "%xmm0", "load"],
+    ["subss %xmm0, %xmm0", "%xmm0", "load"],
+    ["vpxord %zmm1, %zmm1, %zmm0 {%k1}", "%xmm0", "load"],
+  ].map(([zero, read, kind]) => [
+    "x86-64",
+    "a",
+    kind,
+    ["vmovd %edi, %xmm0", zero, `vmovd ${read}, %eax`, "movl (%rdx,%rax,4), %eax"],
+  ]),
+  ["x86-64", "a", "load", ["movl %edi, %eax", "xorb %al, %al", "movl (%rdx,%rax,4), %eax"]],
   // A `notrack` or `lock` prefix hid the instruction behind it.
   ["x86-64", "a", "call", ["notrack jmpq *%rax"]],
   ["x86-64", "contents", "unmodelled", ["movq 16(%rdi), %rax", "lock xaddl %ecx, (%rax)"]],
@@ -3046,9 +3110,9 @@ const irWidth = (type) => {
  * one external symbol nothing is inlined into, so every one can be read on
  * its own and is followed at each call; the arena's inline fast path becomes
  * a call, `nish_alloc_zeroed` where the next instruction zeroes as many bytes
- * as were asked for. A stack array becomes an allocation too, so it is a
- * region of its own rather than bytes among the frame's spilled pointers. No
- * other instruction changes.
+ * as were asked for. A stack array or object becomes an allocation too, so it
+ * is a region of its own rather than bytes among the frame's spilled pointers.
+ * No other instruction changes.
  */
 export const moduleForReading = (ir) => {
   const declared =
@@ -3148,4 +3212,333 @@ export const moduleViolations = (listing, ir, spec, target) => {
     found.push({ kind: "noloop", line: `${spec.name} reaches no back edge, in it or a callee` })
   }
   return found
+}
+
+/** The types `MODULE_CORNERS`' parameters are pointers to. */
+const CORNER_STRUCTS = `%struct.nish_array = type { i64, i64, i8* }
+%struct.Two = type { i64, i64 }
+%struct.Holder = type { %struct.nish_array*, i64 }
+`
+
+const ARRAY = "%struct.nish_array* %a"
+const TWO = "%struct.Two* %p"
+/** Branches on the flags the line before set, and returns either way. */
+const ON_FLAGS = ["je .L9", ".L9:", "retq"]
+const callOf = (symbol) => `callq ${symbol}@PLT`
+/** `%rbx` is the header of an array with no elements yet, which `nish_array_grow` has then grown. */
+const GROWN = [
+  callOf(ZEROED),
+  "movq %rax, %rbx",
+  "movq %rbx, %rdi",
+  "movl $1, %esi",
+  callOf("nish_array_grow"),
+  "movq 16(%rbx), %rax",
+]
+/** `%rbx` is an array whose elements, at `%r12`, are zeroes. */
+const ZERO_ARRAY = [
+  "movl $24, %edi",
+  callOf(ZEROED),
+  "movq %rax, %rbx",
+  "movl $24, %edi",
+  callOf(ZEROED),
+  "movq %rax, %r12",
+  "movq %r12, 16(%rbx)",
+]
+const COMPRESS = [
+  "movq %rbx, %rdi",
+  "xorl %esi, %esi",
+  "xorl %edx, %edx",
+  "xorl %ecx, %ecx",
+  callOf("nish_sha256_compress"),
+]
+/** `%eax` holds a secret in every byte but the low one, which is whether the length is zero. */
+const BOOLEAN = ["movq 16(%rdi), %rax", "movl (%rax), %eax", "cmpq $0, (%rdi)", "sete %al"]
+
+/**
+ * What `moduleViolations` must make of a function of its own: `[kind or null,
+ * the IR parameters, the lines of `f`, options]`, where `options.g` is a
+ * callee, `options.secret` the scalars called secret, and `options.target`
+ * one other than x86-64. Rows come in pairs where they can: the leak a rule
+ * must keep refusing beside the code it must let through.
+ */
+const MODULE_CORNERS = [
+  // What an argument holds: lengths and fields public, elements secret, however deep.
+  [null, ARRAY, ["cmpq $0, (%rdi)", ...ON_FLAGS]],
+  ["branch", ARRAY, ["movq 16(%rdi), %rax", "cmpb $0, (%rax)", ...ON_FLAGS]],
+  [null, "%struct.Holder* %h", ["movq (%rdi), %rax", "cmpq $0, (%rax)", ...ON_FLAGS]],
+  [
+    "branch",
+    "%struct.Holder* %h",
+    ["movq (%rdi), %rax", "movq 16(%rax), %rax", "cmpb $0, (%rax)", ...ON_FLAGS],
+  ],
+  [null, "i32 %s", ["testl %edi, %edi", ...ON_FLAGS]],
+  ["branch", "i32 %s", ["testl %edi, %edi", ...ON_FLAGS], { secret: ["s"] }],
+  ["missing", "i32 %s", ["retq"], { secret: ["t"] }],
+  ["missing", ARRAY, ["retq"], { secret: ["a"] }],
+  // The seventh argument is passed on the stack.
+  ...[null, "branch"].map((kind) => [
+    kind,
+    "i32 %b, i32 %c, i32 %d, i32 %e, i32 %f, i32 %g, i32 %s",
+    ["cmpl $0, 8(%rsp)", ...ON_FLAGS],
+    { secret: kind === null ? [] : ["s"] },
+  ]),
+  [
+    "load",
+    `${ARRAY}, i64 %s`,
+    ["ldr x8, [x0, #16]", "ldrb w8, [x8, x1]", "ret"],
+    { target: "aarch64", secret: ["s"] },
+  ],
+  [null, `${ARRAY}, i64 %s`, ["ldr x8, [x0, #16]", "ldrb w8, [x8, x1]", "ret"], { target: "aarch64" }],
+  [
+    "branch",
+    ARRAY,
+    ["ldr x8, [x0, #16]", "ldrb w8, [x8]", "cbz w8, .L9", ".L9:", "ret"],
+    { target: "aarch64" },
+  ],
+  // An address among an argument's elements could be read back as anything.
+  ["escape", `${ARRAY}, ${TWO}`, ["movq 16(%rdi), %rax", "movq %rsi, (%rax)", "retq"]],
+  // In any other object it is read back as itself.
+  [
+    null,
+    `${TWO}, %struct.Two* %q`,
+    ["movq %rsi, (%rdi)", "movq (%rdi), %rax", "cmpq $0, (%rax)", ...ON_FLAGS],
+  ],
+  // What the arena hands back holds what was there before, unless it is zeroed.
+  ["branch", "i64 %n", [callOf("nish_alloc_struct"), "cmpq $0, (%rax)", ...ON_FLAGS]],
+  [null, "i64 %n", [callOf(ZEROED), "cmpq $0, (%rax)", ...ON_FLAGS]],
+  // Two objects of one allocation site alive at once are one region, so refused.
+  ...["unmodelled", null].map((kind) => [
+    kind,
+    "i64 %n",
+    [
+      "subq $16, %rsp",
+      "movq %rdi, %rbx",
+      ".L1:",
+      "movl $24, %edi",
+      callOf(ZEROED),
+      ...(kind === null ? [] : ["movq %rax, 8(%rsp)"]),
+      "xorl %eax, %eax",
+      "decq %rbx",
+      "jne .L1",
+      "addq $16, %rsp",
+      "retq",
+    ],
+  ]),
+  // A store through one of two objects may be to either, and is to no third.
+  ...[
+    ["%rdi", "branch"],
+    ["%rsi", "branch"],
+    ["%rdx", null],
+  ].map(([read, kind]) => [
+    kind,
+    `${TWO}, %struct.Two* %q, %struct.Two* %r, i64 %c, i64 %s`,
+    [
+      "movq %rdi, %rax",
+      "testq %rcx, %rcx",
+      "cmoveq %rsi, %rax",
+      "movq %r8, (%rax)",
+      `cmpq $0, (${read})`,
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
+  ...[
+    ["x0", "branch"],
+    ["x1", "branch"],
+    ["x2", null],
+  ].map(([read, kind]) => [
+    kind,
+    `${TWO}, %struct.Two* %q, %struct.Two* %r, i64 %c, i64 %s`,
+    ["cmp x3, #0", "csel x8, x0, x1, eq", "str x4, [x8]", `ldr x9, [${read}]`, "cbz x9, .L9", ".L9:", "ret"],
+    { target: "aarch64", secret: ["s"] },
+  ]),
+  // An address on one path and none on the other is still that object's.
+  [
+    "branch",
+    `${TWO}, i64 %c, i64 %s`,
+    [
+      "xorl %eax, %eax",
+      "testq %rsi, %rsi",
+      "je .L1",
+      "movq %rdi, %rax",
+      ".L1:",
+      "movq %rdx, (%rax)",
+      "cmpq $0, (%rdi)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ],
+  // A pointer stepped by one is one byte on; one negated is nowhere.
+  ...[
+    ["incq %rax", null],
+    ["decq %rax", "branch"],
+  ].map(([step, kind]) => [
+    kind,
+    `${TWO}, i64 %s`,
+    ["movq %rsi, (%rdi)", "leaq 7(%rdi), %rax", step, "cmpb $0, (%rax)", ...ON_FLAGS],
+    { secret: ["s"] },
+  ]),
+  ["branch", TWO, ["negq %rdi", "cmpq $0, (%rdi)", ...ON_FLAGS]],
+  // A copy takes what the source held, and an address in either end is refused.
+  ...[
+    ["nop", null],
+    ["movq %r12, 8(%rsi)", "branch"],
+    ["movq %rsi, 8(%rsi)", "unmodelled"],
+    ["movq %rsi, 8(%rbx)", "unmodelled"],
+  ].map(([before, kind]) => [
+    kind,
+    `${TWO}, i64 %s`,
+    [
+      "movq %rdi, %rbx",
+      "movq %rsi, %r12",
+      callOf(ZEROED),
+      "movq %rax, %rsi",
+      before,
+      "movq %rbx, %rdi",
+      "movl $16, %edx",
+      callOf("memcpy"),
+      "cmpq $0, (%rbx)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
+  // A grown array: its elements are secret whatever they held, its capacity
+  // public, and a store since is read back.
+  ["branch", "i64 %n", [...GROWN, "cmpb $0, (%rax)", ...ON_FLAGS]],
+  [null, "i64 %n", [...GROWN, "cmpq $0, 8(%rbx)", ...ON_FLAGS]],
+  [null, "i64 %n", [...GROWN, "movb $0, (%rax)", "cmpb $0, (%rax)", ...ON_FLAGS]],
+  ["branch", "i64 %n", [...GROWN, "movb $0, (%rax)", ...GROWN.slice(2), "cmpb $0, (%rax)", ...ON_FLAGS]],
+  // One whose elements hold an address, or whose header nobody wrote, is not followed.
+  ["unmodelled", "i64 %n", [...GROWN, "movq %rbx, (%rax)", ...GROWN.slice(2), "retq"]],
+  ["unmodelled", "i64 %n", [callOf("nish_alloc_struct"), ...GROWN.slice(1), "retq"]],
+  // The SHA-256 kernel writes the state's elements, and answers in public.
+  [null, "i64 %n", [callOf("nish_sha256_hw"), "testl %eax, %eax", ...ON_FLAGS]],
+  [null, "i64 %n", [...ZERO_ARRAY, "cmpq $0, (%r12)", ...ON_FLAGS]],
+  ["branch", "i64 %n", [...ZERO_ARRAY, ...COMPRESS, "cmpq $0, (%r12)", ...ON_FLAGS]],
+  [null, "i64 %n", [...ZERO_ARRAY, ...COMPRESS, "testl %eax, %eax", ...ON_FLAGS]],
+  ["unmodelled", TWO, ["movq %rdi, %rbx", ...COMPRESS, "retq"]],
+  // A boolean is the low byte of a register whose other bytes may be anything.
+  // It stays public through a whole copy, a spill and 8-bit logic, and reading
+  // more of the register than that byte does not.
+  [null, ARRAY, [...BOOLEAN, "testb %al, %al", ...ON_FLAGS]],
+  ["branch", ARRAY, [...BOOLEAN, "testl %eax, %eax", ...ON_FLAGS]],
+  [null, ARRAY, [...BOOLEAN, "movl %eax, %ecx", "testb %cl, %cl", ...ON_FLAGS]],
+  [null, ARRAY, [...BOOLEAN, "xorb $1, %al", "testb %al, %al", ...ON_FLAGS]],
+  [null, ARRAY, [...BOOLEAN, "pushq %rax", "popq %rcx", "testb %cl, %cl", ...ON_FLAGS]],
+  [null, ARRAY, [callOf("g"), "testb %al, %al", ...ON_FLAGS], { g: [...BOOLEAN, "retq"] }],
+  [
+    "branch",
+    `${ARRAY}, i32 %s`,
+    [...BOOLEAN, "andb %sil, %al", "testb %al, %al", ...ON_FLAGS],
+    { secret: ["s"] },
+  ],
+  ["branch", ARRAY, [...BOOLEAN.slice(0, 2), "testl %eax, %eax", "sete %al", "testb %al, %al", ...ON_FLAGS]],
+  [
+    "branch",
+    `${ARRAY}, i64 %i, i32 %s`,
+    [...BOOLEAN, "pushq %rax", "movb %dl, (%rsp,%rsi)", "popq %rcx", "testb %cl, %cl", ...ON_FLAGS],
+    { secret: ["s"] },
+  ],
+  // A call may change %rcx and not %rbx, and leaves nothing of its frame.
+  ["branch", "i64 %n", ["xorl %ecx, %ecx", callOf("nish_arena_mark"), "testl %ecx, %ecx", ...ON_FLAGS]],
+  [null, "i64 %n", ["xorl %ebx, %ebx", callOf("nish_arena_mark"), "testl %ebx, %ebx", ...ON_FLAGS]],
+  [
+    "branch",
+    "i64 %n",
+    [callOf("g"), "cmpq $0, -16(%rsp)", ...ON_FLAGS],
+    { g: ["movq $0, -8(%rsp)", "retq"] },
+  ],
+  // A callee that reaches into the caller's frame, past the arguments it was
+  // passed there, reads and writes what the caller has in it.
+  [
+    null,
+    "i64 %n",
+    ["subq $64, %rsp", "movq $0, 48(%rsp)", callOf("g"), "addq $64, %rsp", "retq"],
+    { g: ["cmpq $0, 56(%rsp)", ...ON_FLAGS] },
+  ],
+  [
+    "branch",
+    "i64 %s",
+    [
+      "subq $64, %rsp",
+      "movq $0, 48(%rsp)",
+      callOf("g"),
+      "cmpq $0, 48(%rsp)",
+      "je .L9",
+      ".L9:",
+      "addq $64, %rsp",
+      "retq",
+    ],
+    { secret: ["s"], g: ["movq %rdi, 56(%rsp)", "retq"] },
+  ],
+  // A tail call and a panic both leave the function: what they were called
+  // with is not what the next label is reached with.
+  ...["jmp g@PLT", callOf("nish_panic_bounds")].map((leave) => [
+    null,
+    `${ARRAY}, i64 %n`,
+    [
+      "cmpq $0, (%rdi)",
+      "je .L1",
+      "movq 16(%rdi), %rsi",
+      "movq (%rsi), %rsi",
+      leave,
+      ".L1:",
+      "testq %rsi, %rsi",
+      ...ON_FLAGS,
+    ],
+    { g: ["retq"] },
+  ]),
+  ["branch", ARRAY, ["jmp g@PLT"], { g: ["movq 16(%rdi), %rax", "cmpb $0, (%rax)", ...ON_FLAGS] }],
+  ["noloop", "i64 %n", ["retq"], { loops: true }],
+]
+
+/** One `alloca` of each kind and one allocation the next line zeroes, as the compiler writes them and as they are read. */
+const REWRITE_CORNER = [
+  `define internal void @f() #0 {
+  %a = alloca [4 x i64], align 8
+  %o = alloca %struct.Two, align 8
+  %z = call i8* @nish_alloc_struct(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %z, i8 0, i64 24, i1 false)
+  %y = call i8* @nish_alloc_struct(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %y, i8 0, i64 16, i1 false)
+}
+`,
+  `define void @f() noinline #0 {
+  %a.object = call i8* @nish_alloc_struct(i64 32)
+  %a = bitcast i8* %a.object to [4 x i64]*
+  %o.object = call i8* @nish_alloc_struct(i64 ptrtoint (%struct.Two* getelementptr (%struct.Two, %struct.Two* null, i32 1) to i64))
+  %o = bitcast i8* %o.object to %struct.Two*
+  %z = call i8* @nish_alloc_zeroed(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %z, i8 0, i64 24, i1 false)
+  %y = call i8* @nish_alloc_struct(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %y, i8 0, i64 16, i1 false)
+}
+`,
+]
+
+const moduleCornerMisses = () => {
+  const missed = []
+  for (const [kind, parameters, lines, options = {}] of MODULE_CORNERS) {
+    const target = CT_TARGETS.find((t) => t.name === (options.target ?? "x86-64"))
+    const listing = ["f:", ...lines, ".Lfunc_end0:", "g:", ...(options.g ?? ["retq"]), ".Lfunc_end1:"]
+    const ir = `${CORNER_STRUCTS}define void @f(${parameters}) #0 {\n}\n`
+    const spec = { name: "f", secret: options.secret, loops: options.loops }
+    const found = moduleViolations(listing, ir, spec, target)
+    if (kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)) {
+      missed.push(
+        `(${parameters}), expected ${kind ?? "no violation"}: ${lines.join("; ")}: found ${JSON.stringify(found)}`
+      )
+    }
+  }
+  if (moduleForReading(REWRITE_CORNER[0]) !== REWRITE_CORNER[1]) {
+    missed.push(`moduleForReading rewrote its corner as:\n${moduleForReading(REWRITE_CORNER[0])}`)
+  }
+  return missed
+}
+
+const missedModuleCorners = moduleCornerMisses()
+if (missedModuleCorners.length > 0) {
+  throw new Error(
+    `tests/ct-asm.js misreads the corners of how it reads a module:\n${missedModuleCorners.join("\n")}`
+  )
 }

@@ -66645,7 +66645,7 @@ if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) 
     fs.mkdirSync(work, { recursive: true })
     const compile = (file, out) => spawnNish([file, "-o", out], { cwd: root, encoding: "utf8", timeout: 300000 })
     for (const r of moduleChecks(root, work, compile)) {
-      const allowed = r.verdicts > 0 ? `, but for ${r.verdicts} on the tag's verdict` : ""
+      const allowed = r.verdict === undefined ? "" : `, but for one on the answer of ${r.verdict}`
       const promises = {
         covers: "each is read, reached by one that is, or named with why not",
         read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
