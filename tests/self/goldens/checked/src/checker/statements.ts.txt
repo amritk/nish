@@ -3670,6 +3670,8 @@ import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import isMapOwner from "./generics" -> function @isMapOwner
 import structOf from "./members" -> function @structOf
 import walkReaderOf from "./members" -> function @walkReaderOf
+import plainSignature from "./structs" -> function @plainSignature
+import staticNamedFirst from "./structs" -> function @staticNamedFirst
 import isChannelClass from "../features/parallel/parallel" -> function @isChannelClass
 import isIteratorMethod from "../features/parallel/parallel" -> function @isIteratorMethod
 import FunctionSig from "./program" -> struct FunctionSig
@@ -4454,10 +4456,11 @@ function refuseMemberAtChild(ctx: CheckContext, node: Node, i: i32, owner: Node)
   stackSites=0 stackLocals=0
   callee +0:7 leftToCollector -> @leftToCollector
   local +3:9 cls: string (const)
-  callee +5:5 CheckContext.error -> @CheckContext.error
-  callee +10:5 bodyMissing -> @bodyMissing
-  callee +12:5 CheckContext.error -> @CheckContext.error
-  callee +14:5 bodyMissing -> @bodyMissing
+  local +4:9 kind: string (const)
+  callee +6:5 CheckContext.error -> @CheckContext.error
+  callee +17:5 bodyMissing -> @bodyMissing
+  callee +19:5 CheckContext.error -> @CheckContext.error
+  callee +21:5 bodyMissing -> @bodyMissing
 function leftToCollector(member: Node, owner: Node, flags: i32): boolean -> @leftToCollector
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index typeParameterSlot
@@ -4513,10 +4516,19 @@ function isMemberList(node: Node, i: i32): boolean -> @isMemberList
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function interfaceMethodMessage(owner: string, member: Node): string -> @interfaceMethodMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_concat nish_str_eq staticNamedFirst
+  pointer member: size=40 writesThrough=false captured=false passedTo=staticNamedFirst#0
+  stackSites=0 stackLocals=0
+  local +0:9 method: string (const)
+  local +1:7 what: string (let)
+  local +2:7 shape: string (let)
+  callee +6:14 staticNamedFirst -> @staticNamedFirst
 function refuseMembers(ctx: CheckContext, owner: Node, members: Node): void -> @refuseMembers
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error isIteratorMethod jsonOptionsShapeMessage leftToCollector nish_panic_index nish_str_concat nish_str_eq sweepForms typeParameterSlot
+  calls: CheckContext.error interfaceMethodMessage isIteratorMethod jsonOptionsShapeMessage leftToCollector nish_panic_index nish_str_concat nish_str_eq plainSignature sweepForms typeParameterSlot
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 sweepForms#0
   pointer owner: size=40 writesThrough=false captured=false passedTo=typeParameterSlot#0 leftToCollector#1 sweepForms#2
   pointer members: size=40 writesThrough=false captured=false
@@ -4533,12 +4545,14 @@ function refuseMembers(ctx: CheckContext, owner: Node, members: Node): void -> @
   callee +25:7 CheckContext.error -> @CheckContext.error
   local +27:13 signature: string (const)
   callee +28:7 CheckContext.error -> @CheckContext.error
-  callee +30:7 CheckContext.error -> @CheckContext.error
-  callee +32:7 CheckContext.error -> @CheckContext.error
-  callee +36:8 isIteratorMethod -> @isIteratorMethod
-  callee +37:8 leftToCollector -> @leftToCollector
-  callee +44:7 CheckContext.error -> @CheckContext.error
-  callee +46:5 sweepForms -> @sweepForms
+  callee +32:8 plainSignature -> @plainSignature
+  callee +34:7 CheckContext.error -> @CheckContext.error
+  callee +34:25 interfaceMethodMessage -> @interfaceMethodMessage
+  callee +36:7 CheckContext.error -> @CheckContext.error
+  callee +40:8 isIteratorMethod -> @isIteratorMethod
+  callee +41:8 leftToCollector -> @leftToCollector
+  callee +48:7 CheckContext.error -> @CheckContext.error
+  callee +50:5 sweepForms -> @sweepForms
 function sweepTypeParameters(ctx: CheckContext, list: Node): void -> @sweepTypeParameters
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MapProperties",
+  "description": "minProperties and maxProperties count the keys of a map.",
+  "type": "object",
+  "required": ["labels", "counts"],
+  "properties": {
+    "labels": {"type": "object", "additionalProperties": {"type": "string"}, "minProperties": 1, "maxProperties": 2},
+    "counts": {"type": "object", "additionalProperties": {"type": "integer"}, "maxProperties": 1}
+  }
+}

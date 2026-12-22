@@ -10,7 +10,7 @@ the tree.
 
 ## What the npm package ships
 
-Ten of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
+Twelve of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
 formatter is adapted from Zmij. The package carries `runtime/LICENSE-zmij` beside
 it, because `package.json`'s `files` names the whole `runtime/` directory, and
 the release tarball and the platform packages copy that directory too. Zmij is
@@ -86,6 +86,19 @@ with all copies of the data or in their associated documentation, and makes
 no exception for object code: a program built with `nish/regex` holds the
 tables, so when distributed it carries the Unicode notice with it, as one
 built with `nish/crypto/aes` carries BearSSL's.
+
+The eleventh is `std/collate.ts`, whose tables (the region
+`scripts/gen-collate.mjs` writes) are derived from CLDR 48's root collation and
+the Unicode Character Database 17.0.0. The licence text is in the file itself,
+above the tables, and a program built with `nish/collate` holds the tables, so
+when distributed it carries the Unicode notice too.
+
+The twelfth is `std/signals.ts`, whose reactive graph is ported from
+alien-signals. The package carries `std/LICENSE-alien-signals` beside it, for
+the same reason. alien-signals is under the MIT License, which makes no
+exception for object code: a program built with `nish/signals` and distributed
+carries its notice with it, as one built with `nish/crypto/aes` carries
+BearSSL's.
 
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.
@@ -365,6 +378,19 @@ Inc., under its own permissive notice. The port reads FreeBSD msun's
 Ported from fdlibm (https://www.netlib.org/fdlibm/), as FreeBSD msun carries it, lib/msun/src/k_tan.c, k_sin.c, k_cos.c, s_tan.c, s_sin.c, s_cos.c, e_rem_pio2.c, k_rem_pio2.c, e_atan2.c, s_atan.c, e_hypot.c, e_exp.c, e_log.c, e_pow.c and e_fmod.c. Copyright (C) 1993 and (C) 2004 by Sun Microsystems, Inc. Used under the fdlibm licence; see std/LICENSE-fdlibm.
 ```
 
+### `std/LICENSE-alien-signals`
+
+[alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
+(c) 2024-present Johnson Chu, under the MIT License. The licence text is
+upstream's `LICENSE`, verbatim. `std/signals.ts` ports its `createReactiveSystem`
+and the queue and update functions around it,
+and `tests/cases/signals_upstream/main.ts`, which ships in no package, ports its
+tests.
+
+```notice
+Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals). Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICENSE-alien-signals.
+```
+
 ### `tests/json-suite/LICENSE-jsontestsuite`
 
 [JSONTestSuite](https://github.com/nst/JSONTestSuite)'s parsing corpus,
@@ -400,13 +426,13 @@ Test cases from the yaml-test-suite (https://github.com/yaml/yaml-test-suite). C
 
 The [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite),
 Copyright (c) 2012 Julian Berman, under the MIT licence. The licence text is
-upstream's `LICENSE`, verbatim. Twelve files of its `tests/draft2020-12/` at
+upstream's `LICENSE`, verbatim. Nineteen files of its `tests/draft2020-12/` at
 commit `89e83a7` (each pinned by sha256) are packed into one file, one test
 group per line, by
 [`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
 drops the whitespace between tokens and changes nothing else. The pack ships
-in no package: `tests/link/std_json_equal`, `tests/link/std_json_number` and
-`tests/link/std_json_pointer` read it.
+in no package: `tests/link/std_json_equal`, `tests/link/std_json_number`,
+`tests/link/std_json_pointer` and `tests/json-schema-suite/drive.js` read it.
 
 ```notice
 Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.
@@ -489,6 +515,26 @@ tables in `std/regex.ts`, the one file that holds them.
 Derived from the Unicode Character Database 16.0.0 (https://www.unicode.org/Public/16.0.0/ucd/), the files scripts/gen-regex-unicode.mjs names. Copyright © 1991-2026 Unicode, Inc. Used under the Unicode License v3, whose text follows.
 ```
 
+### `std/collate.ts`
+
+The [Unicode CLDR](https://cldr.unicode.org/), Copyright © 1991-2026 Unicode,
+Inc., under the Unicode License v3. The tables read `allkeys_CLDR.txt` and
+`FractionalUCA.txt` of release 48 (`common/uca/` at the tag `release-48`), and
+`UnicodeData.txt` of the Unicode Character Database 17.0.0, each pinned by its
+sha256 in the generator. The licence text is
+`https://www.unicode.org/license.txt`, verbatim, in a comment above the tables
+in `std/collate.ts`.
+
+`tests/collate/cldr-non-ignorable-short.txt.gz` is the same release's
+`CollationTest_CLDR_NON_IGNORABLE_SHORT.txt`, compressed and otherwise unchanged,
+under the same licence. It does not ship, and it has no row under "Files"
+because a compressed file cannot be read for a notice; its first lines are
+upstream's own.
+
+```notice
+The tables below are derived from CLDR 48's root collation and the Unicode Character Database 17.0.0, which reach this file through scripts/gen-collate.mjs under the Unicode License v3: COPYRIGHT AND PERMISSION NOTICE Copyright © 1991-2026 Unicode, Inc.
+```
+
 ### `tests/link/std_temporal_zoned/zones.zi`
 
 The [IANA time zone database](https://www.iana.org/time-zones), release
@@ -548,6 +594,17 @@ are generated from it.
 Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256.md at v0.2.1, with an Out of Scope section and a Secret Forms section added. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License, whose text follows.
 ```
 
+### `docs/wp92-signals/lib/LICENSE-alien-signals`
+
+[alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
+(c) 2024-present Johnson Chu, under the MIT License: the reactive graph a WP92
+design sketch ports. What `std/` ships is a port of its own, under
+`std/LICENSE-alien-signals`.
+
+```notice
+Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
+```
+
 ## Files
 
 | File | Derived from | Licence | Licence text |
@@ -598,6 +655,7 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 | `std/crypto/p384.ts` | fiat-crypto, `fiat-c/src/p384_32.c` (`mul`, `add`, `sub`, `nonzero`, `selectznz`, `set_one` and the `addcarryx`, `subborrowx`, `mulx` and `cmovznz` helpers) and `fiat-c/src/p384_scalar_32.c` (`mul`, `set_one`), as the `p384Fiat*` functions | MIT | `std/crypto/LICENSE-fiat-crypto-p384` |
 | `std/json-tokenizer.ts` | fast_float `include/fast_float/decimal_to_binary.h` (`compute_float` and `compute_product_approximation` for binary64), as `jsonTokEiselLemire`, `power_of_five_128`, as `jsonTokPowerOfFive`, and `include/fast_float/ascii_number.h` (`is_made_of_eight_digits_fast` and `parse_eight_digits_unrolled`), as `jsonTokEightDigits` and `jsonTokParseEight`; the table is regenerated by `scripts/gen-json-pow5.mjs` | BSL-1.0 | `std/LICENSE-fast-float` |
 | `std/regex.ts` | the Unicode Character Database 16.0.0: the General_Category, Script, Script_Extensions and binary-property range lists, their names and aliases, and the simple case folding (CaseFolding.txt, statuses C and S), as `REGEX_PROPERTY_NAMES`, `REGEX_PROPERTY_DATA` and `REGEX_FOLD_DATA`; the tables are regenerated by `scripts/gen-regex-unicode.mjs` | Unicode-3.0 | `std/regex.ts` |
+| `std/collate.ts` | CLDR 48's root collation (`allkeys_CLDR.txt`, `FractionalUCA.txt`) and the Unicode Character Database 17.0.0 (`UnicodeData.txt`: canonical decompositions and combining classes), packed as the tables `collateCompare` reads; the tables are regenerated by `scripts/gen-collate.mjs` | Unicode-3.0 | `std/collate.ts` |
 | `scripts/gen-json-pow5.mjs` | fast_float `script/table_generation.py`, written again with BigInt | BSL-1.0 | `std/LICENSE-fast-float` |
 | `tests/link/crypto_wycheproof/aes_gcm.ts` | Wycheproof `testvectors_v1/aes_gcm_test.json` at `3fa63dd`: the 213 cases with a 128- or 256-bit key and a 128-bit tag, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/ecdh_secp256r1.ts` | Wycheproof `testvectors_v1/ecdh_secp256r1_ecpoint_test.json` at `3fa63dd`: all 355 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
@@ -618,13 +676,16 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 | `tests/link/crypto_pki_limbo/certs.ts` | x509-limbo `limbo.json` at `1080e565`: every certificate those cases name, once each, as base64 DER | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/json-suite/test-parsing.txt` | JSONTestSuite `test_parsing/` at `1ef36fa`: all 318 files (95 `y_`, 188 `n_`, 35 `i_`), packed one per line by `tests/json-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-suite/LICENSE-jsontestsuite` |
 | `tests/yaml-suite/cases.txt` | yaml-test-suite (npm `yaml-test-suite@0.1.0`): all 402 cases (350 files), packed one per line by `tests/yaml-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/yaml-suite/LICENSE-yaml-test-suite` |
-| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 60 groups (290 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 76 groups (348 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (tag `23.2.0`): all 478 cases of `tests/draft2020-12/optional/format/` (20 files), packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
 | `tests/json-conformance/test262.txt` | test262 `test/built-ins/JSON/parse` and `test/built-ins/JSON/stringify` at `2e0a567`: the 772 `JSON.parse` and `JSON.stringify` calls of 64 files that are about JSON text, each with the answer the file's assertions require, extracted by `tests/json-conformance/extract.js` | BSD-3-Clause | `tests/json-conformance/LICENSE-test262` |
 | `tests/json-conformance/v8.txt` | V8 `test/mjsunit/json*.js` at `a74948b`: the 684 `JSON.parse` and `JSON.stringify` calls of 9 files that are about JSON text, extracted the same way; the 65,536 of `json.js`'s loop over every UTF-16 code unit are generated by `tests/run.js` instead | BSD-3-Clause | `tests/json-conformance/LICENSE-v8` |
 | `scripts/build-spec.sh` | vector v0.2.1 `scripts/build-spec.sh`, verbatim under the notice | MIT | `scripts/build-spec.sh` |
 | `specs/rfc8439-chacha20-poly1305.md` | vector v0.2.1 `specs/rfc8439-chacha20-poly1305.md`: its requirements, properties, test vectors and exclusions, with a dated front matter, a Nish author, an out-of-scope section, the chacha20QuarterRound export with the Section 2.1.1 and 2.2.1 requirements and rows, and rows for the Appendix A.1 to A.4 test vectors | MIT | `specs/rfc8439-chacha20-poly1305.md` |
 | `specs/rfc5869-hkdf-sha256.md` | vector v0.2.1 `specs/rfc5869-hkdf-sha256.md`, with an Out of Scope section and a Secret Forms section added | MIT | `specs/rfc5869-hkdf-sha256.md` |
+| `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
+| `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
+| `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
 
 ## IETF RFCs
 

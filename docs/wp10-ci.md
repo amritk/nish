@@ -134,13 +134,14 @@ seconds, whatever runner its rows would otherwise take.
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
 
 **Deferred lanes.** Six of those lanes run code no other job runs:
-`simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths,
+`simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
+and of `std/crypto` under Valgrind on aarch64 (`tests/ct-memcheck.js`),
 `sha256_macos` of runtime-sha256.c's Apple detection, `gfx_macos` of the
 Cocoa and Metal link, `gfx_windows` of the mingw-w64 link and DX12,
 `ref32_macos` of the based ref32 decode in a debugger, and `postgres` of a live server, which a recorded
 exchange can disagree with. Each is `pullRequests: false` in
 `scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
-their lowerings, the gfx runtime, the postgres client and its tests, the
+their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
 debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
 It also defers the other platforms' rows of `bootstrap` and
@@ -426,7 +427,10 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   reads a case's IR takes the path from `caseLl`, which compiles a case this
   shard does not own on demand, so a section reads the same `.ll` whichever
   shard runs it; a check fails on any reader that names a case's `.ll` by
-  hand instead. The two linked specimens, with and without `--threads`, stay
+  hand instead. Those sections skip a case with no `.ll`, so `caseLl` compiles
+  a selected case again when its file has gone and fails by name when it still
+  has none; the windows section, which clears a case's state before its Wine
+  run, leaves the `.ll`. The two linked specimens, with and without `--threads`, stay
   on shard 1. Shard 1 runs every section after them
   that is not dealt, together with the link programs whose output a later
   check reads (`LINK_READ_LATER`). The dealt sections (`DEALT_SECTIONS` in
@@ -435,8 +439,9 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   `file_` wasi builds, fnref, diagnostics, performance, `mem_awfy` and
   `tests/fix`), WP14 self-hosting, crypto-bench, the
   sanitizer and fuzz replays, the Nish runner's `pop` run, WP9 bench, the
-  runtime cache, SQLite linking, the WP13 differential, and eleven `tail`
-  groups of the sections after the link programs) and the remaining link
+  runtime cache, the SQLite objects, `cross_link`, the windows section, the
+  WP13 differential, and the `tail` groups of the sections after the link
+  programs) and the remaining link
   programs are dealt by cost: `tests/shard-costs.json` holds the seconds
   each took in a CI shard, and `linkShard` in `tests/run.js` gives each,
   largest first, to the shard with the least so far, shard 1 starting from its
@@ -638,6 +643,101 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   848, 750, 919 and 1,018 s under the earlier table and 776, 702, 838 and
   874 s under the new one.
 
+  Later in December the critical path had grown again. The last five green
+  `main` runs before this change, by the jobs API's start and end times
+  (queueing excluded, minutes, one attempt of each run):
+
+  | Run | Commit | Longest job | Longest `test` | Shortest `test` | Mean `test` | Spread | `nish-cmp` aarch64 | `nish-cmp` x86_64 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 50901874405 | `67fab246` | `test` 9/9 | 17.8 | 13.3 | 15.3 | 4.5 | 17.4 | 16.0 |
+  | 50892948655 | `4ef964cc` | `nish-cmp (x86_64-linux)` | 19.9 | 11.7 | 14.5 | 8.2 | 12.2 | 20.8 |
+  | 50860116681 | `825f2acb` | `test` 7/9 | 19.1 | 11.6 | 15.5 | 7.5 | 16.9 | 16.1 |
+  | 50852382949 | `e260129a` | `test` 1/9 | 20.6 | 12.3 | 15.0 | 8.3 | 17.8 | 17.8 |
+  | 50796581558 | `7db16926` | `test` 3/9 | 24.4 | 12.0 | 16.2 | 12.4 | 16.4 | 16.6 |
+
+  The longest job is a `test` shard in four runs and `nish-cmp` in one, and
+  the shard is a different one each time (9, 7, 1, 3), so no single piece
+  sets the critical path: the nine shards' mean is over 14 minutes in every
+  run.
+
+  `tests/shard-costs.json` was refitted from those five runs' logs, each piece
+  the median of the runs. The suite had grown from 5,783 s of priced work to
+  7,006 s: link programs 2,019 to 2,369 s, dealt sections 3,369 to 4,134 s,
+  and `shardOne`, what shard 1 runs before any of its share, 395 to 503 s. The
+  sections that moved most are `sqliteLink` (388 to 587 s), `cryptoBench` (101
+  to 249 s), `bench` (91 to 237 s) and `emitTs` (153 to 242 s). `shardOne`
+  excludes the workflow steps only shard 1 runs after the suite, and those the
+  workflow could give to another shard, the CRC-32 and Adler-32 bench checks,
+  take 3 to 5 s together, so they stay where they are.
+
+  A refit evens the shards and shortens none of the work: 7,006 s nine ways is
+  778 s a shard before setup, 13 minutes, so nine shards cannot reach 11. Nor
+  could shards alone go far below it then, because `sqliteLink` was one pinned
+  piece of 587 s.
+
+  Two pieces of fixed work were then split. `sqliteLink` held three sections
+  and only the windows one needs its shard, which installs Wine for it, so
+  that section keeps the key and the pin (191 s), and the SQLite objects
+  (`sqliteObjects`, 357 s) and `cross_link` (`crossLink`, 40 s) are dealt.
+  Five sections only shard 1 ran are `tail` groups: `faultEval` (145 s),
+  `hostSocket` (48 s, `host-socket` with `game-net-chat`), `gfx` (46 s),
+  `netReadSplit` (34 s) and `sqliteWalFull` (22 s). What is left to shard 1
+  is 382 s, the median in the same five logs. Its largest parts are the
+  playground (110 s), whose toolchain and Chromium the job installs in shard 1
+  only, `sandbox` (43 s) and `cpu-level` (27 s), whose
+  `PASS` lines the job's later steps grep, and the runtime objects (31 s),
+  which read the linked specimens.
+
+  The costs are the medians of runs 50941826168, 50901874405, 50892948655,
+  50860116681 and 50852382949. Each shard's projected seconds, before setup
+  and the sections every shard runs, with both deals priced from those
+  medians:
+
+  | Shard | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Before | 1,001 | 831 | 830 | 838 | 803 | 835 | 838 | 709 | 830 |
+  | After | 835 | 835 | 835 | 835 | 835 | 835 | 835 | 835 | 835 |
+
+  The old table priced its own deal at an even 831 s, mostly because it charged
+  `fault-eval`, which shard 1 ran, to `sanitizers`, another shard's group:
+  shard 1 was 170 s longer than the deal knew. The work is the same 7,514 s
+  either way, so 835 s, 14 minutes before setup, is as short as nine shards
+  get, and they are still expected to miss 11 minutes.
+
+  Two `wasm-memories` blocks and the runner's deal asked `dealtHere` after the
+  point where every shard but 1 stops, so they ran in no shard unless the deal
+  gave them to shard 1, and the even split of a grain-capped region asked
+  nothing before it, so it ran in all nine. Every shard was green throughout.
+  `dealProblems` in `tests/run.js` now reads the file's own top-level blocks
+  and fails `ci-scope` on a section that would run in no shard or in two. It
+  does not see a check a named helper makes between the split and the stop, nor
+  a shard condition read through another name for `SHARD`.
+
+  `json-coerce-corpus` was another: pinned to shard 3 after that point, it ran
+  in no shard of a sharded run. It is dealt now (`jsonCoerceCorpus`). None of
+  the five runs above has it, so it has no entry in the table and the deal
+  charges it the default 1 s, where its corpus pass alone took 20 s in a
+  4-core cloud container. The projection leaves it out, and the next refit
+  needs runs from after this change: `scripts/shard-costs.mjs` refuses a run in
+  which no shard ran a dealt section.
+
+  `nish-cmp` ran two programs at a time, the harness's default of one per two
+  cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
+  3,955 programs in a 4-core, 15 GB container (Intel Xeon at 2.30 GHz, both
+  sides the compiler at `67fab246`, five interleaved rounds):
+
+  | `--jobs` | Median | Spread | Peak memory of all compiles |
+  | --- | --- | --- | --- |
+  | 2 | 15.7 s | 15.6 to 15.9 s | 3.5 GB |
+  | 4 | 8.0 s | 7.5 to 8.8 s | 4.9 GB |
+
+  The compiler's own 158 modules, the heaviest programs in the corpus, peaked
+  at 11.1 GB together at `--jobs 4`, on a runner with 16 GB. That is the
+  highest of one run over them in three groups (9.6, 9.7 and 11.1 GB), not a
+  repeated measurement. An explicit `--jobs` also skips the memory cap the
+  harness puts on its default, so a corpus whose programs grow has to be
+  measured again.
+
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
   rather than running their section again, so those sections stay in shard
@@ -657,18 +757,24 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   line; a process now compiles them once per variant and links every case
   against the objects, which took a third of the corpus from 13m13s to 6m08s
   with four jobs on four cores, every check passing both times. And the
-  link programs are dealt by the runner's own seconds,
+  cases and link programs are dealt by the runner's own seconds,
   `tests/runner-costs.json`, which `node scripts/shard-costs.mjs --runner
-  --write <log> ...` takes as the median of the `TIME  link/<name> <ms> ms`
-  lines it prints, over `tests/shard-costs.json`'s for a program that table
-  does not name: that table's gaps in a pooled log priced `net_handler` at
-  6.7 s and `httparena_entry` at 0 where they take 55 and 97 s here.
+  --write <log> ...` takes as the median of the `TIME  case/<name> <ms> ms`
+  and `TIME  link/<name> <ms> ms` lines it prints. A link program that table
+  does not name falls back to `tests/shard-costs.json`, whose gaps in a pooled
+  log priced `net_handler` at 6.7 s and `httparena_entry` at 0 where they take
+  55 and 97 s here.
   `build/nish-runner --shard <i>/<n>` starts itself `--jobs` times (the core
   count up to 8 by default) as `--shard <i>/<n> --part <k>/<p>`, so job `i`
-  runs exactly the programs `--shard <i>/<n>` names. Cases are dealt
-  round-robin by position; link programs, most of the time, are dealt by
-  their cost, dearest first to the
-  lightest piece, first among the shards and then among a shard's parts. By
+  runs exactly the programs `--shard <i>/<n>` names. Cases and
+  link programs are dealt together by their cost, dearest first to the
+  lightest piece, first among the shards and then among a shard's parts.
+  Only the link programs used to be: the cases, dealt
+  round-robin by position, left the six shards 463.1 to 481.0 s on this
+  table, and dealing them by cost leaves 471.0 to 472.1 s. The cases are
+  196 s of the table's 2,830 s, so the links decide a shard's time. The table
+  is the median of three local runs of the whole corpus, 792, 788 and 731 s
+  with four jobs on an Intel Xeon at 2.30 GHz, every check passing each time. By
   position, shard 3 drew `net_handler`, `crypto_p384` and
   `std_postgres_carrier` (about 50 s each) and was the longest of every run:
   351, 398 and 504 s of link programs on the table's costs, the median of
@@ -676,12 +782,12 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   `node scripts/shard-costs.mjs --check-runner build/nish-runner 6 $(nproc)`
   before the corpus: it reads the deal through the runner's `--list`, which
   prints what the flags would run, and fails when a piece misses or repeats
-  a program or carries more than its siblings' mean plus the dearest
-  program. Each process keeps its
+  a case or program or carries more than its siblings' mean plus the dearest
+  one. Each process keeps its
   work under `build/nish-runner-jobs/<slice>-of-<total>/`; `build/test`,
   which cases write into by literal path, is shared, and `io_nish_import` and
   `io_nish_import_global`, which write the same file there by design, are
-  dealt one position so one process runs both. One runner at a time left
+  dealt as one item so one process runs both, which `--check-runner` also holds. One runner at a time left
   three of a runner's four cores idle: in run 40820090678 the four jobs took
   13.1, 13.0, 8.8 and 8.3 minutes, and the split was even -- 212 cases each,
   290 s of them on shards 1 and 2 and 160 s on 3 and 4, which were faster

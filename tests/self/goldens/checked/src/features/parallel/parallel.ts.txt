@@ -4632,7 +4632,7 @@ function captureWriteRemedy(program: CheckedProgram, target: Node): string -> @c
 function isThreadsLayout(info: StructInfo): boolean -> @isThreadsLayout [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: isThreadsModule nish_arena_mark nish_arena_release nish_str_eq threadsModuleName
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: StructInstantiation | null (const)
   callee +2:12 isThreadsModule -> @isThreadsModule
@@ -6319,7 +6319,7 @@ function checkBody(program: CheckedProgram, table: TypeTable, facts: FactsTable,
 function isThreadsClass(info: StructInfo | null, name: string): boolean -> @isThreadsClass
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isThreadsModule nish_str_eq
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: StructInstantiation | null (const)
   callee +4:5 isThreadsModule -> @isThreadsModule
@@ -6354,7 +6354,7 @@ function isGuardType(program: CheckedProgram, table: TypeTable, type: i32): bool
 function isChannelClass(info: StructInfo): boolean -> @isChannelClass [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isThreadsClass
-  pointer info: size=216 writesThrough=false captured=false passedTo=isThreadsClass#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=isThreadsClass#0
   stackSites=0 stackLocals=0
   callee +0:62 isThreadsClass -> @isThreadsClass
 function isChannelType(program: CheckedProgram, table: TypeTable, type: i32): boolean -> @isChannelType
@@ -6395,7 +6395,7 @@ function markAtomicClass(program: CheckedProgram, info: StructInfo): void -> @ma
   sharedWrite: +0:5
   calls: isThreadsModule nish_str_eq
   pointer program: size=1008 writesThrough=false captured=false passedTo=isThreadsModule#0
-  pointer info: size=216 writesThrough=true captured=false
+  pointer info: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -2:5 isThreadsModule -> @isThreadsModule
 function isAtomicArrayMethod(sig: FunctionSig): boolean -> @isAtomicArrayMethod [exported]
@@ -6416,7 +6416,7 @@ function isAtomicArrayConstructor(sig: FunctionSig | null): boolean -> @isAtomic
   callee +2:80 StructInfo.field -> @StructInfo.field
 function isAtomicClass(info: StructInfo | null): boolean -> @isAtomicClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function isAtomicReadonlyField(program: CheckedProgram, table: TypeTable, type: i32, name: string): boolean -> @isAtomicReadonlyField
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -6451,7 +6451,7 @@ function isAtomicArrayType(program: CheckedProgram, table: TypeTable, type: i32)
 function isThreadsStruct(info: StructInfo): boolean -> @isThreadsStruct [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isAtomicClass isThreadsLayout
-  pointer info: size=216 writesThrough=false captured=false passedTo=isAtomicClass#0 isThreadsLayout#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=isAtomicClass#0 isThreadsLayout#0
   stackSites=0 stackLocals=0
   callee +0:63 isAtomicClass -> @isAtomicClass
   callee +0:86 isThreadsLayout -> @isThreadsLayout

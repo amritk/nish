@@ -1,0 +1,1 @@
+schema: refused/enum-booleans-string.json: #/properties/x/enum: `enum` on a `boolean` schema has no typed-JSON form

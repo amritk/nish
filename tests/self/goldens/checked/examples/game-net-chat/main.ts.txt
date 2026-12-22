@@ -3796,7 +3796,8 @@ function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDi
   local -8:7 k: i32 (let)
   local -6:11 pair: i32 (const)
   local -1:11 p: i32 (const)
-  local +5:9 p: i32 (const)
+  local +4:9 last: i32 (const)
+  local +8:11 p: i32 (const)
 function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer dst: size=0 writesThrough=false captured=false
@@ -3848,6 +3849,41 @@ function indexOfByte(b: u8[], byte: u8, from: i32, to: i32): i32 -> @nish.indexO
   local +0:7 i: i32 (let)
   local +1:9 needle: u8x16 (const)
   local +6:11 bits: i32 (const)
+function rangesInside(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.rangesInside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function orderWalk(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 -> @nish.orderWalk
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish_panic_index
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 ai: i32 (let)
+  local +1:7 bi: i32 (let)
+  local +2:7 left: i32 (let)
+  local +13:11 x: u8 (const)
+  local +14:11 y: u8 (const)
+function equalBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.equalBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:3 rangesInside -> @nish.rangesInside
+  callee +0:46 orderWalk -> @nish.orderWalk
+function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): Result<i32, string> -> @nish.compareBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside nish_alloc_struct nish_str_concat nish_str_from_i32 nish_str_from_i64
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:7 rangesInside -> @nish.rangesInside
+  callee +1:15 orderWalk -> @nish.orderWalk
 module std/json.ts [package nish]
 import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64
@@ -6785,6 +6821,7 @@ function mediaTypeParam(m: MediaType, name: string): string | null -> @nish.medi
   local +2:9 count: i32 (const)
   local +4:7 k: i32 (let)
 module std/net/http1-codec.ts [package nish]
+import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import urlIsHostPort from "nish/net/url" -> function @nish.urlIsHostPort
 import and from "nish:simd" -> builtin and
@@ -7970,26 +8007,12 @@ function http1PutStatusLine(out: u8[], at: i32, limit: i32, status: i32): i32 ->
   local +7:9 end: i32 (const)
   callee +7:20 http1PutText -> @nish.http1PutText
   callee +14:10 http1Past -> @nish.http1Past
-function http1PutDecimal(out: u8[], at: i32, n: i32): i32 -> @nish.http1PutDecimal
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at n
-  calls: nish.http1DecimalDigits nish.http1Past
-  pointer out: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -6:9 digits: i32 (const)
-  callee -6:23 http1DecimalDigits -> @nish.http1DecimalDigits
-  local -5:9 end: i32 (const)
-  callee -5:20 http1Past -> @nish.http1Past
-  local -4:7 v: i32 (let)
-  local -2:12 k: i32 (let)
-  local -1:11 digit: i32 (const)
 function http1WriteResponseHead(out: u8[], at: i32, status: i32, reason: string, names: u8[][], values: u8[][], bodyLength: i32, connection: string, date: u8[]): i32 -> @nish.http1WriteResponseHead [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1PutStatusLine
   escaping: at bodyLength connection reason status
-  calls: nish.http1BytesAre nish.http1BytesAreFieldText nish.http1BytesAreToken nish.http1DecimalDigits nish.http1IsFieldText nish.http1Past nish.http1PutBytes nish.http1PutColonSpace nish.http1PutCrlf nish.http1PutDecimal nish.http1PutFixed nish.http1PutStatusLine nish.http1PutText
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutStatusLine#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutBytes#0 nish.http1PutColonSpace#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.http1PutDecimal#0 nish.http1PutCrlf#0 nish.http1PutText#0 nish.http1PutFixed#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutCrlf#0
+  calls: nish.http1BytesAre nish.http1BytesAreFieldText nish.http1BytesAreToken nish.http1DecimalDigits nish.http1IsFieldText nish.http1Past nish.http1PutBytes nish.http1PutColonSpace nish.http1PutCrlf nish.http1PutFixed nish.http1PutStatusLine nish.http1PutText nish.putDecimalI32
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutStatusLine#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutBytes#0 nish.http1PutColonSpace#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.putDecimalI32#0 nish.http1PutCrlf#0 nish.http1PutText#0 nish.http1PutFixed#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutCrlf#0
   pointer names: size=0 writesThrough=true captured=false
   pointer values: size=0 writesThrough=true captured=false
   pointer date: size=0 writesThrough=false captured=false passedTo=nish.http1BytesAreFieldText#0 nish.http1PutBytes#2
@@ -8026,13 +8049,14 @@ function http1WriteResponseHead(out: u8[], at: i32, status: i32, reason: string,
   callee +75:11 http1PutBytes -> @nish.http1PutBytes
   callee +76:11 http1PutCrlf -> @nish.http1PutCrlf
   callee +79:11 http1PutFixed -> @nish.http1PutFixed
-  callee +86:11 http1PutDecimal -> @nish.http1PutDecimal
-  callee +87:11 http1PutCrlf -> @nish.http1PutCrlf
-  callee +89:11 http1PutText -> @nish.http1PutText
-  callee +92:11 http1PutFixed -> @nish.http1PutFixed
-  callee +99:11 http1PutText -> @nish.http1PutText
-  callee +100:11 http1PutCrlf -> @nish.http1PutCrlf
-  callee +102:10 http1PutCrlf -> @nish.http1PutCrlf
+  local +87:11 digitsEnd: i32 (const)
+  callee +87:28 putDecimalI32 -> @nish.putDecimalI32
+  callee +91:11 http1PutCrlf -> @nish.http1PutCrlf
+  callee +93:11 http1PutText -> @nish.http1PutText
+  callee +96:11 http1PutFixed -> @nish.http1PutFixed
+  callee +103:11 http1PutText -> @nish.http1PutText
+  callee +104:11 http1PutCrlf -> @nish.http1PutCrlf
+  callee +106:10 http1PutCrlf -> @nish.http1PutCrlf
 module std/net/url.ts [package nish]
 const URL_DECODE_FORM: i32 = 1 [exported]
 const URL_DECODE_LENIENT: i32 = 2 [exported]
@@ -8041,6 +8065,10 @@ const URL_DECODE_ERR_ESCAPE: i32 = -1 [exported]
 const URL_DECODE_ERR_NUL: i32 = -2 [exported]
 const URL_DECODE_ERR_SPACE: i32 = -3 [exported]
 const URL_DECODE_ERR_WINDOW: i32 = -4 [exported]
+const URL_ENCODE_COMPONENT: i32 = 8 [exported]
+const URL_ENCODE_PATH_SEGMENT: i32 = 16 [exported]
+const URL_ENCODE_FORM: i32 = 32 [exported]
+const URL_ENCODE_ERR_SET: i32 = -6 [exported]
 const URL_QUERY_PAIR: i32 = 1 [exported]
 const URL_QUERY_END: i32 = 0 [exported]
 const URL_QUERY_ERR_PAIRS: i32 = -4 [exported]
@@ -8060,6 +8088,8 @@ const URL_AT: i32 = 64
 const URL_OPEN_BRACKET: i32 = 91
 const URL_CLOSE_BRACKET: i32 = 93
 const URL_BACKSLASH: i32 = 92
+const ENCODED_MAX: u64 = 2147483647
+const ENCODED_REPLACEMENT: i32 = 65533
 struct UrlPathSegments (class) size=32 align=8 exported
   field bytes: u8[] index=0 offset=0
   field start: i32 index=1 offset=8 initialized
@@ -8098,7 +8128,13 @@ struct Url (class) size=64 align=8 exported
   field fragment: string | null index=6 offset=48 initialized
   field port: i32 index=7 offset=56 initialized
   field hasAuthority: boolean index=8 offset=60 initialized
-function urlWindowEnd(bytes: u8[], off: i32, len: i32): i32 -> @nish.urlWindowEnd
+struct FormWriter (class) size=16 align=8 exported
+  field names: string[] index=0 offset=0
+  field values: string[] index=1 offset=8
+  constructor -> @nish.FormWriter.constructor
+  method add -> @nish.FormWriter.add
+  method finish -> @nish.FormWriter.finish
+function urlWindowEnd(bytes: readonly u8[], off: i32, len: i32): i32 -> @nish.urlWindowEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -8608,6 +8644,144 @@ function urlOrigin(u: Url): string | null -> @nish.urlOrigin [exported]
   callee +0:25 urlDefaultPort -> @nish.urlDefaultPort
   local +4:9 port: i32 (const)
   callee +5:27 urlHostText -> @nish.urlHostText
+function isEncodeSet(set: i32): boolean -> @nish.isEncodeSet
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function encodeKeeps(b: i32, set: i32): boolean -> @nish.encodeKeeps
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: b
+  calls: nish.urlIsAlpha nish.urlIsDigit
+  stackSites=0 stackLocals=0
+  callee +0:7 urlIsAlpha -> @nish.urlIsAlpha
+  callee +0:24 urlIsDigit -> @nish.urlIsDigit
+function encodesToOne(b: i32, set: i32): boolean -> @nish.encodesToOne
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: b set
+  calls: nish.encodeKeeps
+  stackSites=0 stackLocals=0
+  callee +0:3 encodeKeeps -> @nish.encodeKeeps
+function upperHexDigit(v: i32): u8 -> @nish.upperHexDigit
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 d: i32 (const)
+function encodeByteAt(out: u8[], w: i32, b: i32, set: i32): i32 -> @nish.encodeByteAt
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: b set w
+  calls: nish.encodesToOne nish.upperHexDigit
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:9 size: i32 (const)
+  callee -1:7 encodesToOne -> @nish.encodesToOne
+  callee +7:16 upperHexDigit -> @nish.upperHexDigit
+  callee +8:16 upperHexDigit -> @nish.upperHexDigit
+function percentEncodedLength(src: readonly u8[], off: i32, len: i32, set: i32): i32 -> @nish.percentEncodedLength [exported]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: len off set
+  calls: nish.encodesToOne nish.isEncodeSet nish.urlWindowEnd
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.urlWindowEnd#0
+  stackSites=0 stackLocals=0
+  callee +0:8 isEncodeSet -> @nish.isEncodeSet
+  local +3:9 n: i32 (const)
+  local +4:9 end: i32 (const)
+  callee +4:20 urlWindowEnd -> @nish.urlWindowEnd
+  local +10:7 escapes: u32 (let)
+  local +11:7 i: i32 (let)
+  callee +13:10 encodesToOne -> @nish.encodesToOne
+  local +18:9 total: u64 (const)
+function percentEncode(src: readonly u8[], off: i32, len: i32, out: u8[], at: i32, set: i32): i32 -> @nish.percentEncode [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.encodeByteAt
+  escaping: at len off set
+  calls: nish.encodeByteAt nish.percentEncodedLength nish.urlWindowEnd
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.percentEncodedLength#0 nish.urlWindowEnd#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.encodeByteAt#0
+  stackSites=0 stackLocals=0
+  local +0:9 length: i32 (const)
+  callee +0:23 percentEncodedLength -> @nish.percentEncodedLength
+  local +4:9 size: i32 (const)
+  local +11:9 n: i32 (const)
+  local +12:9 end: i32 (const)
+  callee +12:20 urlWindowEnd -> @nish.urlWindowEnd
+  local +13:7 i: i32 (let)
+  local +14:7 w: i32 (let)
+  callee +16:9 encodeByteAt -> @nish.encodeByteAt
+function formUnitsAreBytes(): boolean -> @nish.formUnitsAreBytes
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function formCodePoint(s: string, i: i32): i32 -> @nish.formCodePoint
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +4:9 c: i32 (const)
+  local +8:9 j: i32 (const)
+  local +10:11 low: i32 (const)
+function formByteText(s: string): string -> @nish.formByteText
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: s
+  calls: nish.formCodePoint nish.formUnitsAreBytes nish_array_grow nish_panic_slice nish_str_new
+  stackSites=1 stackLocals=1
+  callee +0:7 formUnitsAreBytes -> @nish.formUnitsAreBytes
+  local +3:9 n: i32 (const)
+  local +4:9 out: u8[] (const)
+  local +5:7 i: i32 (let)
+  local +7:11 step: i32 (const)
+  callee +7:23 formCodePoint -> @nish.formCodePoint
+  local +8:11 cp: i32 (const)
+function formTextLength(s: string): u64 -> @nish.formTextLength
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.encodesToOne
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +2:7 escapes: u32 (let)
+  local +3:7 i: i32 (let)
+  callee +5:10 encodesToOne -> @nish.encodesToOne
+function formTextAt(s: string, out: u8[], at: i32): i32 -> @nish.formTextAt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.encodeByteAt
+  escaping: at
+  calls: nish.encodeByteAt
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.encodeByteAt#0
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:7 w: i32 (let)
+  local +2:7 i: i32 (let)
+  callee +4:9 encodeByteAt -> @nish.encodeByteAt
+function formDelimiterAt(out: u8[], w: i32, b: i32): i32 -> @nish.formDelimiterAt
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: w
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function FormWriter.constructor(this: FormWriter): void -> @nish.FormWriter.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function FormWriter.add(this: FormWriter, name: string, value: string): void -> @nish.FormWriter.add [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: name value
+  calls: nish.formByteText nish_array_grow
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:21 formByteText -> @nish.formByteText
+  callee +1:22 formByteText -> @nish.formByteText
+function FormWriter.finish(this: FormWriter): u8[] -> @nish.FormWriter.finish [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.formDelimiterAt nish.formTextAt nish.formTextLength
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 total: u64 (let)
+  local +1:9 i: i32 (let)
+  callee +4:16 formTextLength -> @nish.formTextLength
+  callee +4:48 formTextLength -> @nish.formTextLength
+  local +12:11 size: i32 (const)
+  local +16:11 out: u8[] (const)
+  local +17:9 w: i32 (let)
+  callee +21:13 formDelimiterAt -> @nish.formDelimiterAt
+  callee +23:11 formTextAt -> @nish.formTextAt
+  callee +24:11 formDelimiterAt -> @nish.formDelimiterAt
+  callee +25:11 formTextAt -> @nish.formTextAt
 module std/net/http1-server.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
@@ -15192,6 +15366,7 @@ function sha1(data: u8[]): u8[] -> @nish.sha1 [exported]
   callee +17:7 sha1Finish -> @nish.sha1Finish
   callee +20:5 sha1Compress -> @nish.sha1Compress
 module std/net/http1-client-codec.ts [package nish]
+import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import HTTP1_BODY from "nish/net/http1-codec" -> const HTTP1_BODY
 import HTTP1_CLOSED from "nish/net/http1-codec" -> const HTTP1_CLOSED
@@ -15323,18 +15498,6 @@ function http1ClientWindowEnd(bytes: u8[], off: i32, len: i32): i32 -> @nish.htt
   local +1:9 room: i32 (const)
   local +5:9 gap: i32 (const)
   local +6:7 end: i32 (let)
-function http1ClientPutDecimal(out: u8[], at: i32, n: i64): i32 -> @nish.http1ClientPutDecimal
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at n
-  calls: nish.http1ClientDigits
-  pointer out: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -8:9 digits: i32 (const)
-  callee -8:23 http1ClientDigits -> @nish.http1ClientDigits
-  local -4:9 end: i32 (const)
-  local -3:7 v: i64 (let)
-  local -2:12 k: i32 (let)
 function http1ClientIsSchemeByte(c: i32): boolean -> @nish.http1ClientIsSchemeByte
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -15449,8 +15612,8 @@ function http1ClientPutHead(out: u8[], at: i32, method: string, target: string, 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1PutText
   escaping: at bodyLength method target upgrade
-  calls: nish.http1ClientPutDecimal nish.http1ClientPutField nish.http1PutText nish.http1SameWord
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1ClientPutField#0 nish.http1ClientPutField#0 nish.http1PutText#0 nish.http1ClientPutDecimal#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0
+  calls: nish.http1ClientPutField nish.http1PutText nish.http1SameWord nish.putDecimalI64
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1ClientPutField#0 nish.http1ClientPutField#0 nish.http1PutText#0 nish.putDecimalI64#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.http1ClientPutField#2 nish.http1ClientPutField#2
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.http1ClientPutField#3 nish.http1ClientPutField#3
   stackSites=0 stackLocals=0
@@ -15467,13 +15630,14 @@ function http1ClientPutHead(out: u8[], at: i32, method: string, target: string, 
   callee +11:10 http1SameWord -> @nish.http1SameWord
   callee +12:13 http1ClientPutField -> @nish.http1ClientPutField
   callee +16:11 http1PutText -> @nish.http1PutText
-  callee +17:11 http1ClientPutDecimal -> @nish.http1ClientPutDecimal
-  callee +18:11 http1PutText -> @nish.http1PutText
-  callee +20:11 http1PutText -> @nish.http1PutText
-  callee +23:11 http1PutText -> @nish.http1PutText
+  local +18:11 digitsEnd: i32 (const)
+  callee +18:28 putDecimalI64 -> @nish.putDecimalI64
+  callee +22:11 http1PutText -> @nish.http1PutText
   callee +24:11 http1PutText -> @nish.http1PutText
-  callee +25:11 http1PutText -> @nish.http1PutText
-  callee +27:10 http1PutText -> @nish.http1PutText
+  callee +27:11 http1PutText -> @nish.http1PutText
+  callee +28:11 http1PutText -> @nish.http1PutText
+  callee +29:11 http1PutText -> @nish.http1PutText
+  callee +31:10 http1PutText -> @nish.http1PutText
 function http1RequestHead(method: string, target: string, names: string[], values: string[], bodyLength: i64): u8[] | null -> @nish.http1RequestHead [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1ClientHeadArray

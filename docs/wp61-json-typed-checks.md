@@ -45,7 +45,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:2949`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:3617`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -73,7 +73,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:2238`), which calls `wrongType` (`:1203`), which
+`integer` (`std/json-typed.ts:1730`), which calls `wrongType` (`:1177`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -93,7 +93,7 @@ fails at `this.tok.tokStart`. That stays the default.
   `errorAt`), `ignoreUnknown` (`:1111`) and the map-key budget `maxMapKeys`.
   `fail(code, at)` (`:1189`) records only the first error. After a failure,
   `take` (`:1762`) returns at once, so every later read is a no-op.
-- `wrongType()` (`:1203`) and `unknownField()` (`:1962`) are `@internal` and
+- `wrongType()` (`:1177`) and `unknownField()` (`:1476`) are `@internal` and
   called by name by the generated decoder. `unknownField()` steps over an
   unknown key's value with the tokenizer's `skipValue` when `ignoreUnknown` is
   set (`:1983`).
@@ -160,7 +160,7 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
-`JsonNumber` (`std/json-typed.ts:770`) already keeps a number's text exactly.
+`JsonNumber` (`std/json-typed.ts:771`) already keeps a number's text exactly.
 
 ## 3. The decision
 
@@ -276,7 +276,7 @@ check branches to one block. In strict mode that block calls a new
 constraintFailed(keyword: i32): void
 ```
 
-This is the twin of `wrongType` (`std/json-typed.ts:1203`). It records
+This is the twin of `wrongType` (`std/json-typed.ts:1152`). It records
 `JSON_DECODE_CONSTRAINT = -27` at `tok.tokStart` through the same sticky
 `fail`, so a program that checks `d.failed` needs no change.
 
@@ -367,7 +367,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:2970`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:3638`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -509,10 +509,13 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:1980`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:1451`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
-   range: `RANGE` in strict mode.
+   range: `RANGE` in strict mode. For an `f64` field that is a number past
+   the double range, such as `1e999`: strict reads it as an infinity, which
+   `jsonEncode` cannot write back as a number, so coercion logs `RANGE`,
+   `DEFAULTED` (#3512).
 3. **A constraint fails** (§4).
 4. **`null` arrives** for a field that is not `| null`.
 5. **A key is missing.** For an `optional` field this is not a problem and is
@@ -617,7 +620,7 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1189`);
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1138`);
 - `take` returns at once once `failed` is not `OK` (`:1762`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
@@ -645,9 +648,10 @@ Coercion mode keeps that machinery exactly and changes only what reaches it:
 **Why the strict path does not move.** `fail`, `take` and `skipValue` are
 unchanged. `repair` and the epilogue are emitted only into a coerce class's
 parts, which a strict class never calls (§5.1, transitivity). A strict
-class's IR is byte-identical (§6); only `JsonDecoder`'s layout grows.
+class's IR is byte-identical (§6). As built, these fields live on
+`JsonCoerceDecoder`, not `JsonDecoder` (S2, "As built").
 
-After the `OK`, three new fields on `JsonDecoder` say what happened. `reset`
+After the `OK`, three new fields on the decoder say what happened. `reset`
 clears them, and none costs anything on the path where nothing goes wrong:
 
 - `reason: i32` is the first problem's code: the code the strict decode would
@@ -1018,7 +1022,7 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:3065`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:3733`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options
@@ -1217,6 +1221,70 @@ above, each the smaller change:
   - one stop test per limit;
   - the tokenizer read-offset check after a stop;
   - the top-level union cases.
+
+  The coerce-conversions stage built all of these except the union cases,
+  which this version refuses:
+  - `tests/link/json_coerce_differential` decodes 3,000 seeded bodies, clean,
+    messy and mutated, with a strict class and its coerce twin. Every body
+    strict accepts decodes to the same `jsonEncode` text under coerce, with
+    `reason`, `stopped` and `repairCount` all clear. The one exception is an
+    infinite `f64`, which strict accepts and coerce defaults with one
+    `RANGE` repair (§5.3). Every body answers `OK`, and its re-encoding
+    decodes strictly. An infinite `f` still has every other field compared,
+    with strict's `f` set to the default. No tokenizer step bound is counted.
+  - `tests/json-coerce-corpus.js` runs the differential over every strict
+    test body. For each `tests/link` case under `json_*`, `std_json*` and
+    `par_json*` that calls `jsonDecode`, it builds two copies. In the strict
+    copy each call prints the body it accepted and the value it decoded. In
+    the coerce copy every class gets `coerce: true` and each call goes
+    through `jsonDecodeCoerce`, printing the value, `reason` and
+    `repairCount`. Each body strict accepts must decode to the same
+    `jsonEncode` text under coerce with `reason` and `repairCount` both 0.
+    The one exception is again an infinite `f64`: a `RANGE` reason, no more
+    repairs than the body has infinite numbers, and the same text with only
+    strict's `null`s turned into numbers. On this branch that is 11,595
+    bodies over 14 cases, plus one infinite `f64` in `std_json_typed`.
+    The run fails on a case it finds and does not list. It also names what it
+    does not twin, with the reason:
+    - The classes a coerce header refuses stay strict, and their bodies are
+      counted as kept, not matched. These are the unions and their variants
+      in `json_enum_string`, `json_kind_union`, `json_tagged_union` and
+      `json_rest`. Their sites decode 16 bodies, all in the first three.
+    - The coerce twins of `json_optional_default` drop the `unknown` option
+      (coerce already skips an unknown key, as `"ignore"` does).
+    - The twins of `std_json_typed` give their enum fields the initializer
+      the constructor already sets.
+    - `json_coerce_differential` is skipped: its own twins already decode
+      every body it writes both ways.
+
+    `tests/run.js` runs it with two negatives, `--drop` (one site prints
+    nothing) and `--corrupt` (coerce prints the starting value), and expects
+    each to fail.
+  - `tests/link/json_coerce_stops` has one stop per limit (depth, string,
+    number, total window, map keys) and a syntax error. Each body goes on
+    past its stop, and the case checks the read offset after it and the log
+    cap at `JSON_REPAIR_LOG_CAP`.
+- **Integer conversion reads the text whole (#3512).** An integer field
+  read from a fraction or an exponent goes through `whole()`, which decides
+  on the token's text, so `1e999` into an `i64` is `RANGE`, never a
+  saturated `f64` cast.
+- **Booleans read only `true`, `false`, `1` and `0` (#3514).** A number or
+  numeric string converts only when its text is exactly `1` or `0`.
+  `1.0`, `1e0`, `"1.0"` and `-0` take the default. That is narrower than
+  §5.2's "exact value is 0 or 1" row, and it is §9, question 5's list.
+  `"01"` and `" 1"` already defaulted before this stage, because the
+  numeric-string shape check refuses them.
+- **The coerce state left `JsonDecoder` (#3511).** S2 first put `reason`,
+  `stopped`, the conversion tokenizer and the repair log on `JsonDecoder`,
+  which grew it from 32 to 72 bytes and moved every strict class's
+  `.json.decode` body: the arena mark and keep around a string read went
+  away. That broke §6's rule, so the state moved to `JsonCoerceDecoder`,
+  which wraps a strict `JsonDecoder` as `d`, and a coerce class is decoded
+  with `jsonDecodeCoerce(c, out)`. `jsonDecode` refuses a coerce class and
+  `jsonDecodeCoerce` a strict one (NL2903). `JsonDecoder` is back to its S1
+  layout, 32 bytes with `failedKeyword`, and `tests/link/json_zero_cost`
+  pins an unconstrained class's `.json.decode` body and that layout in its
+  `main.ll` golden.
 
 ### S3: the guide page and the benchmarks
 

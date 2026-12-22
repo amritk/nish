@@ -1,0 +1,53 @@
+  spanAt: i32 = 0
+  spanWord: i32 = 0
+  hi: i32 = -1
+  stopAt: i32 = -1
+
+  private nextHigh(from: i32): i32 {
+    const src: u8[] = this.tok.src
+    const end: i32 = toI32(src.length)
+    let i: i32 = from
+    while (i >= 0 && i <= end - 16 && i + 16 <= toI32(src.length)) {
+      if (bitmask(ge(loadU8x16(src, i), splatU8x16(0x80))) !== 0) { break }
+      i += 16
+    }
+    while (i >= 0 && i < toI32(src.length) && src[i] < 0x80) { i += 1 }
+    return i
+  }
+
+  /** Records where the current text token's bytes are, and how they are written. */
+  span(): void {
+    const tok: JsonTokenizer = this.tok
+    const raw: i32 = tok.tokEnd - tok.tokStart - 2
+    let w: i32 = raw
+    if (tok.stringLength() !== raw) { w |= 0x20000000 }
+    if (this.hi < tok.tokStart) { this.hi = this.nextHigh(tok.tokStart) }
+    if (this.hi < tok.tokEnd) { w |= 0x40000000 }
+    this.spanAt = tok.tokStart + 1
+    this.spanWord = w
+  }
+
+  /** `string`, answering the place of the text rather than the text. */
+  stringSpan(): boolean {
+    const k: i32 = this.take()
+    if (k === JSON_TOK_STRING) {
+      this.span()
+      return true
+    }
+    if (this.coerce && (k === JSON_TOK_NUMBER || k === JSON_TOK_TRUE || k === JSON_TOK_FALSE)) {
+      this.repair(JSON_DECODE_TYPE, this.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
+      this.spanAt = this.tok.tokStart
+      this.spanWord = this.tok.tokEnd - this.tok.tokStart
+      return true
+    }
+    if (k >= 0) { this.wrongType() }
+    return false
+  }
+
+  /** The first duplicate an unwinding found: the decoding is run again up to it. */
+  duplicateAt(at: i32): void {
+    if (this.stopAt < 0 || at < this.stopAt) { this.stopAt = at }
+  }
+  keyPlace(): i32 { return this.tok.tokStart }
+  source(): u8[] { return this.tok.src }
+

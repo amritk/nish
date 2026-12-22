@@ -12,11 +12,19 @@
  * strict one accepts writes the same bytes. A query past its pair cap ends
  * `URL_QUERY_ERR_PAIRS` after exactly the cap, and `urlDecode` is null
  * whenever the strict decode refuses, and never when it accepts and writes
- * only ASCII. A refusal is a negative code or
+ * only ASCII. The whole input is also encoded with each encode set into exactly
+ * `percentEncodedLength` bytes, which `percentDecode` gives back as the input,
+ * and into one byte less, which is refused. A refusal is a negative code or
  * a null; a panic, or answers that disagree, is a crash.
  */
 import {
+  URL_DECODE_ALLOW_NUL,
+  URL_DECODE_ERR_SPACE,
+  URL_DECODE_FORM,
   URL_DECODE_LENIENT,
+  URL_ENCODE_COMPONENT,
+  URL_ENCODE_FORM,
+  URL_ENCODE_PATH_SEGMENT,
   URL_QUERY_END,
   URL_QUERY_ERR_PAIRS,
   URL_QUERY_PAIR,
@@ -26,6 +34,8 @@ import {
   percentDecode,
   percentDecodeErrorAt,
   percentDecodePathSegment,
+  percentEncode,
+  percentEncodedLength,
   urlDecode,
   urlQueryFind,
   urlQueryGet,
@@ -66,8 +76,42 @@ const decodeChecked = (src: u8[], off: i32, len: i32, flags: i32): void => {
   percentDecodePathSegment(src, off, len, out, 0, flags)
 }
 
+/** Encodes all of `src` with `set` and decodes it again, checking that `src` comes back. */
+const encodeChecked = (src: u8[], set: i32, flags: i32): void => {
+  const len: i32 = toI32(src.length)
+  const need: i32 = percentEncodedLength(src, 0, len, set)
+  if (need < len) {
+    panic(`url: percentEncodedLength answered ${need} for ${len} bytes`)
+  }
+  const out: u8[] = new Array<u8>(need)
+  const n: i32 = percentEncode(src, 0, len, out, 0, set)
+  if (n !== need) {
+    panic(`url: percentEncode wrote ${n} bytes where percentEncodedLength said ${need}`)
+  }
+  const back: u8[] = new Array<u8>(len)
+  if (percentDecode(out, 0, need, back, 0, flags | URL_DECODE_ALLOW_NUL) !== len) {
+    panic("url: decoding what percentEncode wrote answered another length")
+  }
+  let i: i32 = 0
+  while (i < len) {
+    if (back[i] !== src[i]) {
+      panic("url: decoding what percentEncode wrote gave other bytes")
+    }
+    i += 1
+  }
+  if (need > 0) {
+    const short: u8[] = new Array<u8>(need - 1)
+    if (percentEncode(src, 0, len, short, 0, set) !== URL_DECODE_ERR_SPACE) {
+      panic("url: percentEncode took a buffer one byte too small")
+    }
+  }
+}
+
 export const fuzzOne = (data: u8[]): void => {
   const len: i32 = toI32(data.length)
+  encodeChecked(data, URL_ENCODE_COMPONENT, 0)
+  encodeChecked(data, URL_ENCODE_PATH_SEGMENT, 0)
+  encodeChecked(data, URL_ENCODE_FORM, URL_DECODE_FORM)
   let flags: i32 = 0
   while (flags < 8) {
     decodeChecked(data, 0, len, flags)

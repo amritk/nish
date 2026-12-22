@@ -10,8 +10,10 @@
 // whose host functions read a wasm module's memory at offsets the module chose,
 // `std/host/socket*.ts` and `runtime/page-socket.mjs`, which carry what a
 // WebSocket server sends into a module's memory (the rest of `std/host` is not
-// walked: a module there that reads the network is added here by hand), and `std/temporal-tz*.ts`, which reads zone files and ids a program may take
-// from its input. A file is in scope when its repository path, or a
+// walked: a module there that reads the network is added here by hand),
+// `std/temporal-tz*.ts`, which reads zone files and ids a program may take
+// from its input, and `std/credential.ts`, which keeps secrets in files other
+// processes can write. A file is in scope when its repository path, or a
 // glob that matches it, is backticked in the first cell of a row of a
 // record's `## Scope` table, or in the Scope column of
 // `docs/security/README.md`'s Areas table. A row of the "Not yet audited"
@@ -53,6 +55,7 @@ const surface = [
     .map((n) => `runtime/${n}`),
   ...walk("runtime/gfx", (n) => n.endsWith(".c")),
   ...(fs.existsSync(path.join(root, "runtime", "page-gpu.mjs")) ? ["runtime/page-gpu.mjs"] : []),
+  ...(fs.existsSync(path.join(root, "std", "credential.ts")) ? ["std/credential.ts"] : []),
   ...(fs.existsSync(path.join(root, "runtime", "page-gfx.mjs")) ? ["runtime/page-gfx.mjs"] : []),
   ...(fs.existsSync(path.join(root, "runtime", "page-socket.mjs")) ? ["runtime/page-socket.mjs"] : []),
   ...walk("std/host", (n) => n.startsWith("socket") && n.endsWith(".ts")),

@@ -68,7 +68,10 @@ export const isNishSpecifier = (specifier: string): boolean => specifier.startsW
  * panics with `ffi-null`; nothing checks the `NUL` or the size), so a call to any of them has
  * to be visible where it is written. `cErrno` (WP27 S5) checks nothing either:
  * it answers whatever the last foreign call left, which is only meaningful
- * where C documents that it sets errno. The eight are reached only through an import of this module
+ * where C documents that it sets errno. `readCBytes` and `writeCBytes` (WP99 S3)
+ * copy the count of bytes the caller gives out of and into C memory: nothing
+ * checks the pointer or that so many bytes are there, and a negative count is
+ * the one thing that panics. The ten are reached only through an import of this module
  * (`isUnsafeExport`, and `checkBuiltinFunction` for the global spelling).
  */
 export const unsafeModule = (): string => `${BUILTIN_SCHEME}unsafe`
@@ -82,7 +85,9 @@ export const isUnsafeExport = (name: string): boolean =>
   name === "wrappingMul" ||
   name === "readCString" ||
   name === "readStruct" ||
-  name === "cErrno"
+  name === "cErrno" ||
+  name === "readCBytes" ||
+  name === "writeCBytes"
 
 /**
  * `nish:panic`: `misuse(message)`, a panic its author meant, for a caller's
@@ -330,7 +335,7 @@ export const nishModuleExports = (specifier: string): string => {
     return "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend"
   }
   if (specifier === unsafeModule()) {
-    return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno"
+    return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno, readCBytes, writeCBytes"
   }
   if (specifier === COMPACT_SPECIFIER) {
     return "Compact, Wide"
