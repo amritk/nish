@@ -14,6 +14,9 @@
 // to approximate it). A bare `#fragment` refers to the current file. Absolute
 // paths and directories are allowed as targets.
 //
+// A raw URL at `main` (raw.githubusercontent.com, with or without
+// `refs/heads/`, or github.com/.../raw/main/) is read as the blob link.
+//
 // A link to this repository on github.com at `main`
 // (`https://github.com/amritk/nish/blob/main/<path>`, or `tree/main/` for a
 // directory) is checked as the relative link to `<path>` would be: the file
@@ -201,7 +204,8 @@ const REFDEF = /^\s*\[[^\]]+\]:\s*(\S+)/
 // This repository's files on github.com, at main.
 const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
 // llms.txt links the same files by their raw URL, which is checked as the github.com one.
-const RAW_URL = /^https:\/\/raw\.githubusercontent\.com\/amritk\/nish\/main\//
+const RAW_URL =
+  /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/)main\//
 // One in running prose, which ends before trailing punctuation, as GitHub's autolink does.
 const BARE_REPO_URL = /https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
 
@@ -292,7 +296,9 @@ for (const file of files) {
         .replace(REFDEF, "")
         .matchAll(BARE_REPO_URL)
       for (const target of [...targets, ...[...bare].map((m) => m[0])]) {
-        const repo = REPO_URL.exec(target.replace(/^<|>$/g, ""))
+        const repo = REPO_URL.exec(
+          target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
+        )
         const page =
           repo === null ? null : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
         if (page !== null) {
@@ -305,6 +311,8 @@ for (const file of files) {
       }
     }
     for (let target of targets) {
+      // Reports print the target as written, so a search for it finds the line.
+      const written = target
       target = target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
       const repo = REPO_URL.exec(target)
       if (repo === null && /^(https?:|mailto:|tel:)/i.test(target)) {
@@ -328,7 +336,7 @@ for (const file of files) {
         }
         if (!fs.existsSync(resolved)) {
           problems.push(
-            `${where}: broken link \`${target}\` (no such file: ${path.relative(root, resolved)})`
+            `${where}: broken link \`${written}\` (no such file: ${path.relative(root, resolved)})`
           )
           continue
         }
@@ -339,7 +347,7 @@ for (const file of files) {
         }
         if (!slugsOf(resolved).github.has(fragment.toLowerCase())) {
           problems.push(
-            `${where}: broken anchor \`${target}\` (no heading #${fragment} in ${path.relative(root, resolved)})`
+            `${where}: broken anchor \`${written}\` (no heading #${fragment} in ${path.relative(root, resolved)})`
           )
         } else if (
           repo === null &&

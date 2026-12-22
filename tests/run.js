@@ -12090,8 +12090,8 @@ if (dealtHere("selfHosting")) {
   // `scripts/bootstrap.sh` reads -- and it runs. Budget about three minutes
   // for it when it does: it is the whole corpus twice.
   // The gate's own comparison logic, driven here because the gate itself
-  // skips on any machine with no seed -- which is most of them, and is the
-  // shape of a guard nothing exercises (`.claude/selfhost.md`, "How `src/` is tested", lists the gates that skip without a seed). It is
+  // skips on any machine with no seed -- which is most of them -- so nothing
+  // else would exercise its comparison logic. It is
   // the one piece of that tool that can make two DIFFERING files look equal,
   // so it is the piece worth a stand-in (`reject-oracle.js`'s `selfCheck` and
   // `scripts/verify-binaries.sh` are the precedent).
