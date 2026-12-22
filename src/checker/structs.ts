@@ -2110,6 +2110,22 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
 }
 
 /**
+ * The class `from` names when it may become the `Dyn<I>` `want`: a class,
+ * not an interface, that declares `implements I`. `null` otherwise.
+ */
+export const dynMemberOf = (ctx: CheckContext, from: i32, want: i32): StructInfo | null => {
+  if (!ctx.table.isStruct(from)) {
+    return null
+  }
+  const source = ctx.program.struct(ctx.table.nameOf(from))
+  const wanted = ctx.program.struct(ctx.table.nameOf(ctx.table.dynInterface(want)))
+  if (source === null || wanted === null || source.kind !== STRUCT_CLASS) {
+    return null
+  }
+  return implementsDeclaration(source, wanted) ? source : null
+}
+
+/**
  * Whether a class value may stand where `want` is expected without a
  * conversion the reader has to write: `want` is an interface it implements.
  * That is one pointer `bitcast` — the interface's fields are the class's first
@@ -2124,6 +2140,21 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
 export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (want < 0) {
     return false
+  }
+  // WP60 S2: a class to `Dyn<I>` when it declares `implements I`, and a
+  // `Dyn<I>` back to `I`, which drops the tag.
+  if (ctx.table.isDyn(want)) {
+    return dynMemberOf(ctx, from, want) !== null
+  }
+  if (ctx.table.isDyn(from)) {
+    // Only a `$dyn.` dispatcher's arm narrows to a member class: the tag it
+    // switched on says which class the value holds.
+    const current = ctx.current
+    const narrows =
+      current !== null &&
+      current.dynDispatcher &&
+      ctx.table.dynMembersOf(ctx.table.dynInterface(from)).indexOf(want) >= 0
+    return narrows || ctx.table.dynInterface(from) === want
   }
   const target = ctx.table.stripNull(want) // a class converts to `I | null` as it does to `I`
   // A variant converts to its union, and a nullable one to the nullable

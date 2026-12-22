@@ -260,6 +260,13 @@ export const COMPACT_SPECIFIER: string = "nish:compact"
 /** Whether `name` is one of `nish:compact`'s two marker interfaces. */
 export const isCompactExport = (name: string): boolean => name === "Compact" || name === "Wide"
 
+/**
+ * `nish:dyn` (WP60 S2): `Dyn<I>`, an instance of any class that declares
+ * `implements I`, whose method calls dispatch on its class's tag
+ * (docs/LANGUAGE.md, "Dynamic dispatch: `Dyn<I>`"). `Dyn` is its one name.
+ */
+export const DYN_SPECIFIER: string = "nish:dyn"
+
 /** Whether the specifier is a module that exists. */
 export const isNishModule = (specifier: string): boolean =>
   specifier === `${BUILTIN_SCHEME}fs` ||
@@ -272,6 +279,7 @@ export const isNishModule = (specifier: string): boolean =>
   specifier === unsafeModule() ||
   specifier === COMPACT_SPECIFIER ||
   specifier === PANIC_SPECIFIER ||
+  specifier === DYN_SPECIFIER ||
   isNishSourceModule(specifier)
 
 /** Every module name, for the diagnostic that lists them. */
@@ -710,6 +718,9 @@ export const nishExport = (specifier: string, name: string): BuiltinExport | nul
   }
   if (specifier === PANIC_SPECIFIER) {
     return name === "misuse" ? new BuiltinExport("", name, false) : null
+  }
+  if (specifier === DYN_SPECIFIER) {
+    return name === "Dyn" ? new BuiltinExport("", name, false) : null
   }
   return null
 }

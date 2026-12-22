@@ -1,0 +1,1 @@
+this call through `d.step` can reach `Keep.step`, which keeps `o`, and `Add.step`, which does not, so every call here would allocate `o` in the arena; `Keep.step` reaches `d.step` through `const k: Dyn<Base> = new Keep(new Obj(0, 0))` (reject_dyn_escape_join.ts:52): call `Keep.step` directly, or store it where `d.step` does not read

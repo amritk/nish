@@ -1,0 +1,1 @@
+explain-memory: 0 of 0 allocating loops keep what a pass allocates past the pass; 0 of 0 allocating functions with a scalar result keep what they allocate past the call

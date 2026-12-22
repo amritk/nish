@@ -19,11 +19,12 @@ import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from 
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
 import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
-import { AliasInfo, CheckedProgram, STRUCT_CLASS, StructInfo } from "./program"
+import { AliasInfo, CheckedProgram, STRUCT_CLASS, STRUCT_INTERFACE, StructInfo } from "./program"
+import { DYN_ARITY, dynNotDispatchable } from "../features/dyn/messages"
 import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { deferInstantiation, instantiateWritten } from "./generics"
-import { REGION_SPECIFIER, SIMD_SPECIFIER, simdMaskWidth } from "./nish-modules"
+import { DYN_SPECIFIER, REGION_SPECIFIER, SIMD_SPECIFIER, simdMaskWidth } from "./nish-modules"
 import { TEMPORAL_GLOBAL, temporalExport, temporalOutsideMessage } from "../features/temporal/global"
 import {
   FLAG_DEFAULT,
@@ -508,6 +509,12 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     return resolveHostHandle(node, args, argc, ctx)
   }
 
+  // WP60 S2: `nish:dyn`'s `Dyn<I>`, by the name its import bound.
+  const dynImport = ctx.program.importNamed(name)
+  if (dynImport !== null && dynImport.specifier === DYN_SPECIFIER) {
+    return resolveDyn(node, args, argc, ctx)
+  }
+
   if (name === "Array") {
     if (argc !== 1) {
       return ctx.errorType(node, "`Array` needs exactly one type argument, e.g. `Array<number>`")
@@ -752,6 +759,33 @@ const resolveRanged = (node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   }
   return ctx.table.rangedOf(toI32(lo), toI32(hi))
 }
+
+/**
+ * `Dyn<I>` (WP60 S2, `docs/wp60-dyn-dispatch.md` §3): a tag and a pointer to
+ * an instance of a class that implements `I`. `I` must declare a method,
+ * read from its declaration rather than its collected signatures so the
+ * answer does not hang on which declaration was collected first.
+ */
+const resolveDyn = (node: Node, args: Node, argc: i32, ctx: CheckContext): i32 => {
+  if (argc !== 1) {
+    return ctx.errorType(node, DYN_ARITY)
+  }
+  const iface = resolveType(args.children[0], ctx)
+  if (iface === T_ERROR) {
+    return T_ERROR
+  }
+  const info: StructInfo | null =
+    ctx.table.kindOf(iface) === K_STRUCT ? ctx.program.struct(ctx.table.nameOf(iface)) : null
+  const isInterface = info !== null && info.kind === STRUCT_INTERFACE
+  if (info === null || !isInterface || !declaresMethod(info.decl)) {
+    return ctx.errorType(node, dynNotDispatchable(ctx.table.typeName(iface), isInterface))
+  }
+  return ctx.table.dynOf(iface)
+}
+
+/** Whether an interface declaration has a method member. */
+const declaresMethod = (decl: Node): boolean =>
+  decl.children[1].children.some((member) => member.kind === NodeKind.Method)
 
 /** Whether a literal type is a string, `"canvas"`, rather than a number: its text keeps the quotes. */
 const isStringLiteralType = (node: Node): boolean => node.text.startsWith('"') || node.text.startsWith("'")

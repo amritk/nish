@@ -2306,13 +2306,29 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   // construction; if it named exclusions instead, the next pointer-shaped type
   // would be admitted by a case nobody remembered to write, and a wrong
   // attribute is undefined behaviour rather than a missed optimisation.
-  const inner = table.stripNull(type)
+  const inner = pointerTarget(table, table.stripNull(type))
   if (table.isResult(inner)) {
     // An all-scalar `Result` travels by value everywhere but a host boundary,
     // so no pointer fact is claimed for it on either side.
     return !table.resultByValue(inner) && !table.resultAllScalar(inner)
   }
-  return table.isStruct(inner) || table.isArray(inner)
+  // A `Dyn<I>` of several classes is `{ i32, I* }`: its facts are for the
+  // escape proof, which follows it into its dispatcher's arms (§2.5), and the
+  // emitter claims no pointer attribute for an aggregate.
+  return table.isStruct(inner) || table.isArray(inner) || table.isDyn(inner)
+}
+
+/**
+ * The type a param's pointer points at: itself, except a `Dyn<I>` whose set
+ * is one class, which lowers to that class's own pointer
+ * (docs/wp60-dyn-dispatch.md §2.3) and so has its facts.
+ */
+const pointerTarget = (table: TypeTable, type: i32): i32 => {
+  if (table.isDyn(type)) {
+    const members = table.dynMembersOf(table.dynInterface(type))
+    return members.length === 1 ? members[0] : type
+  }
+  return type
 }
 
 class FactCollector {
@@ -5203,8 +5219,8 @@ const collectStatedFacts = (
       facts.pointerParams.push(
         new PointerParamFacts(
           sig.paramNames[i],
-          structSize(program, table, opts, table.stripNull(type)),
-          pointerAlign(program, table, type)
+          structSize(program, table, opts, pointerTarget(table, table.stripNull(type))),
+          pointerAlign(program, table, pointerTarget(table, type))
         )
       )
     }
@@ -5356,7 +5372,7 @@ const collectStatedFacts = (
   // (`emitTagCheck`). Its body, a `switch` of direct calls, says neither.
   if (sig.dispatcher && sig.refMembers.length === 0) {
     facts.hasTrap = true
-  } else if (sig.dispatcher && opts.profile === "debug") {
+  } else if ((sig.dispatcher || sig.dynDispatcher) && opts.profile === "debug") {
     const tail: string[] = []
     panicTailCallees(tail)
     collector.addCallees(tail)
@@ -8852,7 +8868,7 @@ export const paramAttributes = (
   // See the header comment: every pointer fact here is proved by `collectFacts`
   // plus the `pointerParams` fixpoint in `analyzeFunctions`.
   const pointer = f.pointerParam(name)
-  const kind = table.kindOf(type)
+  const kind = table.kindOf(pointerTarget(table, type))
   if (type === T_BOOL) {
     attrs.push("zeroext") // `boolean` is i1; the C ABI wants it zero-extended
     return attrs

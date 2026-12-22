@@ -26,17 +26,29 @@ if (out === undefined) {
 }
 mkdirSync(out, { recursive: true })
 const BODIES = [
-  "x * 3 + A", "(x ^ A) + 7", "(x << 1) - A", "(x * 5) ^ (A >>> 1)",
-  "(x + A) * 9", "(x >>> 3) + A * 11", "(x ^ (A << 2)) ^ 85", "(x | A) + 13",
-  "(x & 65535) * 17 + A", "(x - 19) ^ A", "x * 23 - (A & 7)", "((x >>> 5) ^ x) + A",
-  "(x << 3) + (x >>> 29) + A", "((x * 29) ^ (x >>> 7)) ^ A", "(x + 31) ^ (A << 1)", "((x ^ 40503) * 37) + A",
+  "x * 3 + A",
+  "(x ^ A) + 7",
+  "(x << 1) - A",
+  "(x * 5) ^ (A >>> 1)",
+  "(x + A) * 9",
+  "(x >>> 3) + A * 11",
+  "(x ^ (A << 2)) ^ 85",
+  "(x | A) + 13",
+  "(x & 65535) * 17 + A",
+  "(x - 19) ^ A",
+  "x * 23 - (A & 7)",
+  "((x >>> 5) ^ x) + A",
+  "(x << 3) + (x >>> 29) + A",
+  "((x * 29) ^ (x >>> 7)) ^ A",
+  "(x + 31) ^ (A << 1)",
+  "((x ^ 40503) * 37) + A",
 ]
 const SERIAL = Number(process.env.SERIAL ?? 200000000)
 const KS = [2, 4, 8, 13, 16]
 const SHAPES = ["strategy", "periodic", "aperiodic"]
 const XORSHIFT = (ind) => `${ind}s = s ^ (s << 13)\n${ind}s = s ^ (s >>> 17)\n${ind}s = s ^ (s << 5)\n`
 
-function program(shape, k, v) {
+const program = (shape, k, v) => {
   const dyn = v === "dyn"
   let s = ""
   if (dyn) {
@@ -47,20 +59,31 @@ function program(shape, k, v) {
     }
   } else {
     s += "interface Base { kind: i32; a: u32 }\n"
-    s += "class Obj implements Base {\n  kind: i32\n  a: u32\n  constructor(k: i32, a: u32) { this.kind = k; this.a = a }\n}\n"
-    for (let i = 0; i < k; i++) s += `function g${i}(o: Base, x: u32): u32 { return ${BODIES[i].replaceAll("A", "o.a")} }\n`
+    s +=
+      "class Obj implements Base {\n  kind: i32\n  a: u32\n  constructor(k: i32, a: u32) { this.kind = k; this.a = a }\n}\n"
+    for (let i = 0; i < k; i++) {
+      s += `function g${i}(o: Base, x: u32): u32 { return ${BODIES[i].replaceAll("A", "o.a")} }\n`
+    }
     s += "function call(o: Base, x: u32): u32 {\n  switch (o.kind) {\n"
-    for (let i = 0; i < k - 1; i++) s += `    case ${i}: return g${i}(o, x)\n`
+    for (let i = 0; i < k - 1; i++) {
+      s += `    case ${i}: return g${i}(o, x)\n`
+    }
     s += `    default: return g${k - 1}(o, x)\n  }\n}\n`
   }
   s += "export const main = (): void => {\n"
-  for (let i = 0; i < k; i++) s += dyn ? `  const c${i} = new C${i}(${i * 7 + 1})\n` : `  const c${i}: Base = new Obj(${i}, ${i * 7 + 1})\n`
+  for (let i = 0; i < k; i++) {
+    s += dyn
+      ? `  const c${i} = new C${i}(${i * 7 + 1})\n`
+      : `  const c${i}: Base = new Obj(${i}, ${i * 7 + 1})\n`
+  }
   s += "  const kinds: i32[] = []\n  let s: u32 = 2463534242\n"
   s += `  for (let j = 0; j < 1024; j++) {\n${XORSHIFT("    ")}    kinds.push(toI32((s >>> 8) % ${k}))\n  }\n`
   // select(subj, ind): leaves the chosen object in `o`
   const select = (subj, ind) => {
     let a = `${ind}let o: ${dyn ? "Dyn<Base>" : "Base"} = c${k - 1}\n${ind}switch (${subj}) {\n`
-    for (let i = 0; i < k - 1; i++) a += `${ind}  case ${i}: o = c${i}; break\n`
+    for (let i = 0; i < k - 1; i++) {
+      a += `${ind}  case ${i}: o = c${i}; break\n`
+    }
     return a + `${ind}  default: break\n${ind}}\n`
   }
   const call = dyn ? "o.f(acc)" : "call(o, acc)"
@@ -78,10 +101,14 @@ function program(shape, k, v) {
     }
     s += `    acc = ${call}\n  }\n`
   }
-  return s + "  console.log(`${acc}`)\n}\n"
+  return `${s}  console.log(\`\${acc}\`)\n}\n`
 }
 
 for (const sh of SHAPES) {
-  for (const k of KS) for (const v of ["hand", "dyn"]) writeFileSync(`${out}/s2_${sh}_k${k}_${v}.ts`, program(sh, k, v))
+  for (const k of KS) {
+    for (const v of ["hand", "dyn"]) {
+      writeFileSync(`${out}/s2_${sh}_k${k}_${v}.ts`, program(sh, k, v))
+    }
+  }
 }
 console.log(SHAPES.length * KS.length * 2)

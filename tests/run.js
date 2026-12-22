@@ -66646,4 +66646,20 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+
+// --- WP60 S2: a `Dyn<I>` set of one is the direct call ---
+// `Dyn<Shape>` that only `Square` ever enters lowers to `Square*` with no tag
+// and its call to `@Square.area` with no dispatcher (docs/wp60-dyn-dispatch.md
+// §2.3): the IR equals the program that names `Square`, once each file's own
+// name is taken out.
+if (!only || "dyn_set_of_one".includes(only)) {
+  const named = (name) => fs.readFileSync(path.join(casesDir, `${name}.ll`), "utf8").replaceAll(name, "<case>")
+  const dyn = named("dyn_set_of_one")
+  check(
+    "dyn: a set of one is the direct call",
+    dyn === named("dyn_set_of_one_direct") && !dyn.includes("$dyn."),
+    "tests/cases/dyn_set_of_one.ll and dyn_set_of_one_direct.ll differ"
+  )
+}
+
 summarise()

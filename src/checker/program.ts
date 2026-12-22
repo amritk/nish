@@ -160,6 +160,15 @@ export class FunctionSig {
    * line of the program is its own.
    */
   dispatcher: boolean
+  /**
+   * WP60: a `Dyn<I>` dispatcher, `$dyn.<module>.<I>.<method>.<n>`, which
+   * switches on the value's tag to its members' methods. Like `dispatcher` it
+   * is artificial, and only its body may read `.$tag` or narrow a `Dyn<I>`.
+   */
+  dynDispatcher: boolean
+  /** WP60: a `Dyn<I>` dispatcher's members' methods, in tag order, beside their tags. */
+  dynMembers: FunctionSig[]
+  dynTags: i32[]
   /** WP51: a dispatcher's members, in tag order: the arm for tag `members[k].refTag`. */
   refMembers: FunctionSig[]
   /** WP51: this function's number among the places of `src/features/fnrefs/places.ts`, or -1 before it has one. */
@@ -446,6 +455,9 @@ export class FunctionSig {
     this.refHidden = false
     this.callback = false
     this.dispatcher = false
+    this.dynDispatcher = false
+    this.dynMembers = []
+    this.dynTags = []
     this.refMembers = []
     this.refPlace = -1
     this.refSlotType = -1
@@ -2401,6 +2413,22 @@ export class CheckedProgram {
   /** WP51: beside each of `refCalls`, the reference type it calls through. */
   refCallTypes: i32[]
   /**
+   * WP60: every method call on a `Dyn<I>`, beside the `nodeCallees` table it
+   * was checked into and its receiver's type, so the dispatcher pass can point
+   * each one at its `$dyn.` dispatcher.
+   */
+  dynCalls: Node[]
+  dynCallTables: (FunctionSig | null)[][]
+  dynCallTypes: i32[]
+  /**
+   * WP60: every conversion of a class to a `Dyn<I>`, with the class and the
+   * interface, so a call's escape-join refusal can name where a member came
+   * into its set.
+   */
+  dynConversions: Node[]
+  dynConversionClasses: i32[]
+  dynConversionIfaces: i32[]
+  /**
    * WP51: every call through a reference once it has its dispatcher, with the
    * callee as written and, beside each of the dispatcher's members, where it
    * came into the callee's place (`` `k.f = u3` (main.ts:12) ``, or "" when it
@@ -2654,6 +2682,12 @@ export class CheckedProgram {
     this.cptrParamNodes = []
     this.refCallTables = []
     this.refCallTypes = []
+    this.dynCalls = []
+    this.dynCallTables = []
+    this.dynCallTypes = []
+    this.dynConversions = []
+    this.dynConversionClasses = []
+    this.dynConversionIfaces = []
     this.refSites = []
     this.refSiteCallees = []
     this.refSiteDispatchers = []

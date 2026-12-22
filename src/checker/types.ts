@@ -245,6 +245,14 @@ const K_HOST_HANDLE: i32 = 25
  * spellings of one signature are one type and assignable both ways.
  */
 const K_FNREF: i32 = 26
+/**
+ * WP60 S2: `Dyn<I>`, an instance of any class that declares `implements I`,
+ * carried with the tag of its class. `refs[type]` is the interface's struct
+ * type. Its value is `{ i32, %struct.I* }`: the tag a dispatcher switches on,
+ * numbered from 1 in the order the program's conversions name the classes
+ * (`dynMembersOf`), and the object.
+ */
+const K_DYN: i32 = 27
 
 // What the checker has proved about a `Result` at one use site. The state is
 // part of the *id* because narrowing maps a variable to a type, and it is
@@ -462,6 +470,13 @@ export class TypeTable {
    * 0 while none does. A type with no slots stays a bare `i32` tag.
    */
   fnRefWidths: i32[]
+  /**
+   * WP60 S2: each interface struct type a conversion to `Dyn` has named, and
+   * parallel to it the class struct types converted, in tag order (tag
+   * `k + 1` is `[k]`). The checker adds a class where it records a conversion.
+   */
+  dynIfaces: i32[]
+  dynMembers: i32[][]
 
   constructor() {
     this.json = false
@@ -472,6 +487,8 @@ export class TypeTable {
     this.fnRefParams = []
     this.fnRefMembers = []
     this.fnRefWidths = []
+    this.dynIfaces = []
+    this.dynMembers = []
     this.kinds = []
     this.refs = []
     this.names = []
@@ -1022,6 +1039,51 @@ export class TypeTable {
     return type >= 0 && this.kinds[type] === K_FNREF
   }
 
+  // ---- Dynamic dispatch (WP60 S2) -----------------------------------------
+
+  /** `Dyn<iface>`, where `iface` is an interface's struct type. */
+  dynOf(iface: i32): i32 {
+    return this.intern(K_DYN, iface, "")
+  }
+
+  /** Whether `type` is a `Dyn<I>`; -1 is not. */
+  isDyn(type: i32): boolean {
+    return type >= 0 && this.kinds[type] === K_DYN
+  }
+
+  /** The interface struct type of a `Dyn<I>`. */
+  dynInterface(type: i32): i32 {
+    return this.refs[type]
+  }
+
+  /**
+   * The tag of class `cls` in `Dyn<iface>`'s set, adding the class at the end
+   * of the set the first time a conversion names it.
+   */
+  addDynMember(iface: i32, cls: i32): i32 {
+    let at = this.dynIfaces.indexOf(iface)
+    if (at < 0) {
+      this.dynIfaces.push(iface)
+      const fresh: i32[] = []
+      this.dynMembers.push(fresh)
+      at = this.dynIfaces.length - 1
+    }
+    const members = this.dynMembers[at]
+    for (let k = 0; k < members.length; k++) {
+      if (members[k] === cls) {
+        return k + 1
+      }
+    }
+    members.push(cls)
+    return members.length
+  }
+
+  /** The classes converted to `Dyn<iface>`, in tag order; empty for none. */
+  dynMembersOf(iface: i32): i32[] {
+    const at = this.dynIfaces.indexOf(iface)
+    return at < 0 ? [] : this.dynMembers[at]
+  }
+
   /**
    * WP93 S4: the capture slots a reference of `type` carries after its tag,
    * looked through `| null`; 0 for a bare tag and for any other type.
@@ -1271,6 +1333,8 @@ export class TypeTable {
         return `hh.${this.names[type]}`
       case K_FNREF:
         return this.fnRefMangle(type)
+      case K_DYN:
+        return `dyn.${this.mangle(this.refs[type])}`
       default:
         return this.scalarName(type)
     }
@@ -1633,6 +1697,11 @@ export class TypeTable {
         return this.fnRefWidths[this.refs[type]] > 0
           ? `{ i32, [${this.fnRefWidths[this.refs[type]]} x i64] }`
           : "i32"
+      case K_DYN: {
+        // A set of one is its member's pointer, untagged (§2.3).
+        const members = this.dynMembersOf(this.refs[type])
+        return members.length === 1 ? this.llvmType(members[0]) : `{ i32, ${this.llvmType(this.refs[type])} }`
+      }
       default:
         process.exit(internalErrorFor(`internal error: llvmType of kind ${this.kinds[type]}`, this.json))
     }
@@ -1715,6 +1784,8 @@ export class TypeTable {
         return `HostHandle<"${this.names[type]}">`
       case K_FNREF:
         return this.fnRefName(type)
+      case K_DYN:
+        return `Dyn<${this.typeName(this.refs[type])}>`
       default:
         return this.scalarName(type)
     }

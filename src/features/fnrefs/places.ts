@@ -16,6 +16,7 @@
 // model — is wide: every function of its signature.
 
 import { checkSignatureBody } from "../../checker/checker"
+import { resolveDynCalls } from "../dyn/dispatch"
 import { CheckContext } from "../../checker/context"
 import { SourceFile } from "../../diagnostics/diagnostics"
 import { referenceTypeOf } from "./fnrefs"
@@ -1067,46 +1068,60 @@ const makeDispatcher = (
   }
   module.growTables()
   if (members.length > 0) {
-    const bindings = new FunctionBindings()
-    let k = 0
-    while (k < members.length) {
-      bindings.add(`$m${k}`, members[k])
-      k = k + 1
-    }
-    const savedCurrent = ctx.current
-    const savedFunctions = ctx.functionBindings
-    const savedErrored = ctx.errored
-    const savedLoopKinds = ctx.loopKinds
-    const savedLoopBreaks = ctx.loopBreaks
-    const savedLoopLabels = ctx.loopLabels
-    const savedLoopFrames = ctx.loopFrames
-    const savedFlowFrames = ctx.flowFrames
-    const savedStatement = ctx.statementExpression
-    const savedAwaitStatement = ctx.awaitStatement
-    ctx.current = fn
-    ctx.functionBindings = bindings
-    ctx.errored = false
-    ctx.loopKinds = []
-    ctx.loopBreaks = []
-    ctx.loopLabels = []
-    ctx.loopFrames = []
-    ctx.flowFrames = []
-    ctx.statementExpression = null
-    ctx.awaitStatement = null
-    checkSignatureBody(ctx, fn, scope, false)
-    ctx.current = savedCurrent
-    ctx.functionBindings = savedFunctions
-    ctx.errored = savedErrored
-    ctx.loopKinds = savedLoopKinds
-    ctx.loopBreaks = savedLoopBreaks
-    ctx.loopLabels = savedLoopLabels
-    ctx.loopFrames = savedLoopFrames
-    ctx.flowFrames = savedFlowFrames
-    ctx.statementExpression = savedStatement
-    ctx.awaitStatement = savedAwaitStatement
+    checkSyntheticBody(module, fn, members, scope)
   }
   module.program.functions.push(fn)
   return fn
+}
+
+/**
+ * Checks the body of `fn`, a dispatcher the compiler wrote, with `$m0...`
+ * bound to `members` and the checker's per-function state saved around it.
+ */
+export const checkSyntheticBody = (
+  module: RefModule,
+  fn: FunctionSig,
+  members: FunctionSig[],
+  scope: Scope
+): void => {
+  const ctx = module.ctx
+  const bindings = new FunctionBindings()
+  let k = 0
+  while (k < members.length) {
+    bindings.add(`$m${k}`, members[k])
+    k = k + 1
+  }
+  const savedCurrent = ctx.current
+  const savedFunctions = ctx.functionBindings
+  const savedErrored = ctx.errored
+  const savedLoopKinds = ctx.loopKinds
+  const savedLoopBreaks = ctx.loopBreaks
+  const savedLoopLabels = ctx.loopLabels
+  const savedLoopFrames = ctx.loopFrames
+  const savedFlowFrames = ctx.flowFrames
+  const savedStatement = ctx.statementExpression
+  const savedAwaitStatement = ctx.awaitStatement
+  ctx.current = fn
+  ctx.functionBindings = bindings
+  ctx.errored = false
+  ctx.loopKinds = []
+  ctx.loopBreaks = []
+  ctx.loopLabels = []
+  ctx.loopFrames = []
+  ctx.flowFrames = []
+  ctx.statementExpression = null
+  ctx.awaitStatement = null
+  checkSignatureBody(ctx, fn, scope, false)
+  ctx.current = savedCurrent
+  ctx.functionBindings = savedFunctions
+  ctx.errored = savedErrored
+  ctx.loopKinds = savedLoopKinds
+  ctx.loopBreaks = savedLoopBreaks
+  ctx.loopLabels = savedLoopLabels
+  ctx.loopFrames = savedLoopFrames
+  ctx.flowFrames = savedFlowFrames
+  ctx.statementExpression = savedStatement
+  ctx.awaitStatement = savedAwaitStatement
 }
 
 /**
@@ -1350,6 +1365,12 @@ export const shapeReferenceCalls = (program: CheckedProgram, written: boolean): 
     const call = program.refSites[s]
     const dispatcher = program.refSiteCallees[s]
     const list = call.children[1]
+    // A `Dyn<I>` call's site is a stand-in the tree never holds, so it has no shape to move.
+    const dyn = program.refSiteDispatchers[s].dynDispatcher
+    if (dyn) {
+      s = s + 1
+      continue
+    }
     if (written && call.children[0] === dispatcher) {
       call.children[0] = list.children[0]
       const args: Node[] = []
@@ -1382,6 +1403,9 @@ export const shapeReferenceCalls = (program: CheckedProgram, written: boolean): 
  * @returns Whether any reference exists, so dispatchers were made.
  */
 export const resolveReferences = (table: TypeTable, modules: RefModule[]): boolean => {
+  // `Dyn<I>` calls get their dispatchers first, so this pass walks them as
+  // ordinary functions (WP60 S2).
+  const dyn = resolveDynCalls(table, modules)
   let any = false
   for (const module of modules) {
     if (module.program.refCalls.length > 0) {
@@ -1394,7 +1418,7 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     }
   }
   if (!any || modules.length === 0) {
-    return false
+    return dyn
   }
   const pass = new RefPass(table, modules[0].program)
   numberMembers(pass, modules)

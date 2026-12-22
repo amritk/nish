@@ -120,8 +120,9 @@ import {
   temporalFromMessage,
   temporalOutsideMessage,
 } from "../features/temporal/global"
-import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
+import { CheckedProgram, FieldInfo, FunctionSig, STRUCT_INTERFACE, StructInfo, TemplateInfo } from "./program"
 import { coercesTo } from "./structs"
+import { dynFromPlain, dynNotImplemented } from "../features/dyn/messages"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "../features/simd/simd"
 import {
@@ -344,12 +345,43 @@ export const checkExpression = (ctx: CheckContext, expr: Node, scope: Scope, wan
  */
 export const recordCoercion = (ctx: CheckContext, node: Node, from: i32, want: i32): boolean => {
   if (!coercesTo(ctx, from, want)) {
-    return false
+    return want >= 0 && ctx.table.isDyn(want) && refuseDynConversion(ctx, node, from, want)
+  }
+  if (ctx.table.isDyn(want)) {
+    // The tag is the class's place in the interface's member list (§3.2).
+    const iface = ctx.table.dynInterface(want)
+    ctx.table.addDynMember(iface, from)
+    ctx.program.dynConversions.push(node)
+    ctx.program.dynConversionClasses.push(from)
+    ctx.program.dynConversionIfaces.push(iface)
   }
   // A nullable variant stays nullable as its union; everything else that
   // converts is a non-null struct, and lands on the non-null target.
   ctx.program.nodeCoercions[node.id] = from
   ctx.program.nodeTypes[node.id] = from === ctx.table.stripNull(from) ? ctx.table.stripNull(want) : want
+  return true
+}
+
+/**
+ * Reports a struct that cannot become the `Dyn<I>` `want`: a class that does
+ * not declare `implements I`, or a plain interface value, which names no
+ * class to tag. Answers whether it reported, so the caller's general
+ * mismatch is not reported over it.
+ */
+const refuseDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32): boolean => {
+  const source: StructInfo | null = ctx.table.isStruct(from)
+    ? ctx.program.struct(ctx.table.nameOf(from))
+    : null
+  if (source === null) {
+    return false
+  }
+  const iface = ctx.table.typeName(ctx.table.dynInterface(want))
+  const shown = ctx.table.typeName(from)
+  ctx.error(
+    node,
+    source.kind === STRUCT_INTERFACE ? dynFromPlain(shown, iface) : dynNotImplemented(shown, iface)
+  )
+  ctx.program.nodeTypes[node.id] = want
   return true
 }
 
