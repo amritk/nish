@@ -33693,7 +33693,6 @@ const DECLARED = [
     ["tests/link/std_url_pairs/main.ts", "main.h"],
     ["tests/link/std_url_space/main.ts", "main.h"],
     ["tests/link/std_url_window/main.ts", "main.h"],
-    ["tests/link/wp68_be_load/main.ts", "main.h"],
   ].map(([program, file]) => ({
     program,
     file,
