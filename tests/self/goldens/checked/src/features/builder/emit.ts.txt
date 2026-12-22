@@ -3749,12 +3749,12 @@ function noteBlockBuilders(emitter: Emitter, block: Node, opened: i32): void -> 
 function releaseBlockBuilders(emitter: Emitter, from: i32): void -> @releaseBlockBuilders [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via releaseBuildersTo
-  calls: llvm.smax.i32 nish_panic_index releaseBuildersTo
+  calls: releaseBuildersTo
   pointer emitter: size=480 writesThrough=true captured=false passedTo=releaseBuildersTo#0
   stackSites=0 stackLocals=0
   local +0:9 depths: string[] (const)
-  local +1:7 i: i32 (let)
-  callee +4:7 releaseBuildersTo -> @releaseBuildersTo
+  local +1:12 i: i32 (let)
+  callee +3:7 releaseBuildersTo -> @releaseBuildersTo
 function headerOf(emitter: Emitter, sig: FunctionSig, at: i32): string -> @headerOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue

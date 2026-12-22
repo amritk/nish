@@ -1,9 +1,10 @@
 // A loop whose callees make string builders (`nish:string`), under an
 // instruction count. `interfaceBytes` makes one builder a call and lets it go.
 // `aliasBytes` has a scope that may make one and, fifteen times in sixteen,
-// makes none: those exits are where the bracket has to cost only its inline
-// compare, and a release call made there without it moves this count. The
-// appends are templates and numbers, so none of them builds a temporary string.
+// makes none: a release those exits have to call moves this count. The inline
+// compare alone does not, because the linker inlines the release and its own
+// test of the depth: the `mem_builder_*` goldens pin the compare. The appends
+// are templates and numbers, so none of them builds a temporary string.
 // It prints the sum of the bytes it counted.
 import { builder } from "nish:string"
 import { wrappingAdd } from "nish:unsafe"

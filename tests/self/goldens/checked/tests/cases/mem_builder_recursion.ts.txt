@@ -114,7 +114,8 @@ function down(n: i32, step: i32): i32 -> @down
   local +0:9 line: Builder (const)
   callee +0:16 builder -> @nish.builder
   callee +1:3 Builder.append -> @nish.Builder.append
-  callee +2:10 down -> @down
+  local +2:9 signed: i32 (const)
+  callee +3:19 down -> @down
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print

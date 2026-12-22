@@ -106,6 +106,7 @@ ovf.fail:
 define internal noundef i32 @down(i32 noundef %n, i32 noundef %step) #0 {
 entry:
   %line.addr = alloca %struct.Builder*, align 8
+  %signed.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
   %0 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
   %1 = icmp sle i32 %n, 0
@@ -131,26 +132,28 @@ if.end:
   %6 = bitcast %struct.Builder* %5 to i8*
   %7 = sext i32 %n to i64
   call void @nish_builder_append_i64(i8* %6, i64 %7)
-  %8 = sub nsw i32 %n, 1
-  %9 = call i32 @down(i32 %8, i32 %step)
-  %10 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
-  %11 = getelementptr inbounds %struct.Builder, %struct.Builder* %10, i32 0, i32 1
-  %12 = load i32, i32* %11, align 4, !tbaa !5
-  %13 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %step, i32 %12)
-  %14 = extractvalue { i32, i1 } %13, 0
-  %15 = extractvalue { i32, i1 } %13, 1
-  br i1 %15, label %ovf.fail, label %ovf.ok
+  %8 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
+  %9 = getelementptr inbounds %struct.Builder, %struct.Builder* %8, i32 0, i32 1
+  %10 = load i32, i32* %9, align 4, !tbaa !5
+  %11 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %step, i32 %10)
+  %12 = extractvalue { i32, i1 } %11, 0
+  %13 = extractvalue { i32, i1 } %11, 1
+  br i1 %13, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %9, i32 %14)
-  %17 = extractvalue { i32, i1 } %16, 0
-  %18 = extractvalue { i32, i1 } %16, 1
-  br i1 %18, label %ovf.fail, label %ovf.ok.1
+  store i32 %12, i32* %signed.addr, align 4
+  %14 = load i32, i32* %signed.addr, align 4
+  %15 = sub nsw i32 %n, 1
+  %16 = call i32 @down(i32 %15, i32 %step)
+  %17 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %14, i32 %16)
+  %18 = extractvalue { i32, i1 } %17, 0
+  %19 = extractvalue { i32, i1 } %17, 1
+  br i1 %19, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %19 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
-  %20 = icmp ugt i32 %19, %0
-  br i1 %20, label %builders.free.1, label %builders.freed.1
+  %20 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %21 = icmp ugt i32 %20, %0
+  br i1 %21, label %builders.free.1, label %builders.freed.1
 
 builders.free.1:
   call void @nish_builders_release(i32 %0)
@@ -158,7 +161,7 @@ builders.free.1:
 
 builders.freed.1:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %17
+  ret i32 %18
 
 ovf.fail:
   %ovf.op = phi i32 [ 2, %if.end ], [ 0, %ovf.ok ]

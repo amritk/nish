@@ -74,13 +74,11 @@ export const noteBlockBuilders = (emitter: Emitter, block: Node, opened: i32): v
 /** Free the builders made in the open `using a = arena()` blocks from `from` in: the outermost one's depth covers the rest. */
 export const releaseBlockBuilders = (emitter: Emitter, from: i32): void => {
   const depths = emitter.openScopeBuilders
-  let i = Math.max(from, 0)
-  while (i < depths.length && i < emitter.openScopes.length) {
-    if (depths[i].length > 0) {
+  for (let i: i32 = 0; i < depths.length && i < emitter.openScopes.length; i++) {
+    if (i >= from && depths[i].length > 0) {
       releaseBuildersTo(emitter, depths[i])
       return
     }
-    i = i + 1
   }
 }
 

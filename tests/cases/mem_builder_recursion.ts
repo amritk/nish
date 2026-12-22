@@ -1,8 +1,8 @@
 // A function that calls itself in tail position after an addition becomes a loop,
 // but not one that makes a builder: the loop's turns rewind the arena alone, so
 // every turn's builder would wait for the last. It stays a recursion, and each
-// frame frees its own. `down` adds a number that may be negative, which is a
-// different loop with an exit of its own.
+// frame frees its own. `down` adds negative numbers, where the loop would leave
+// by a different exit.
 import { builder } from "nish:string"
 
 const sum = (n: i32): i32 => {
@@ -21,7 +21,8 @@ const down = (n: i32, step: i32): i32 => {
   }
   const line = builder()
   line.append(`${n}`)
-  return down(n - 1, step) + step * line.length
+  const signed = step * line.length
+  return signed + down(n - 1, step)
 }
 
 export const main = (): i32 => {

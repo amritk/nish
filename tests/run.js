@@ -68652,7 +68652,21 @@ export const greeting = (n: i32): u8[] => {
       `out: for (let k = 0; k < 1; k++) { for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { continue out }\nn += 1 } }`,
       marked,
     ],
-    ["a block that `return` leaves", leaves, "n += one(i, kept)", `${marked}\nconst kept: string[] = []`]
+    ["a block that `return` leaves", leaves, "n += one(i, kept)", `${marked}\nconst kept: string[] = []`],
+    // The addend is negative, which is where a recursion that adds after its
+    // call would leave the loop it is made into, if it were made into one.
+    [
+      "a recursion that adds",
+      `const down = (n: i32, step: i32): i32 => {
+  if (n <= 0) { return 0 }
+  const b = builder()
+  b.reserve(4000000)
+  const k = step + b.length
+  return k + down(n - 1, step)
+}`,
+      "n += down(2, -1) + 2",
+      marked,
+    ]
   )
   if (process.platform !== "linux") {
     skip("builder_runtime: the address-space cap needs Linux")
