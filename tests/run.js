@@ -66861,4 +66861,96 @@ while :; do sleep 0.05; done`,
   fs.rmSync(tree, { recursive: true, force: true })
 }
 
+// --- tests/ct-timing.js: whether Arm's DIT was on for each reading ---
+// The readings are a machine's and are not checked here: what is, is that the
+// run says which state the bit was in, that the bit was in it, and that the
+// pass with it on runs where there is one to set and nowhere else.
+if (!only || "crypto_dit".includes(only)) {
+  if (process.platform !== "linux") {
+    skip("crypto_dit: tests/ct-timing.js's DIT pass is Linux only")
+  } else {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-ct-dit-"))
+    const timing = (flags, env = {}) => {
+      const ran = spawnSync(
+        "node",
+        ["tests/ct-timing.js", "--nish", NISH, "--samples", "1000", "--seed", "7", ...flags, "refused"],
+        { cwd: root, encoding: "utf8", timeout: 120000, env: { ...process.env, ...env } }
+      )
+      return { status: ran.status, text: `${ran.stdout}${ran.stderr}` }
+    }
+    const OFF = "ct-timing: PSTATE.DIT: off for every reading, each read back\n"
+    const BOTH = "ct-timing: PSTATE.DIT: off for every column but the last, and on for that one, each read back\n"
+    const ABSENT = "ct-timing: PSTATE.DIT: none to set (no HWCAP_DIT), so every reading is this core without it\n"
+    const UNSUPPORTED =
+      "ct-timing: PSTATE.DIT: none to set on this platform (PSTATE.DIT is set on aarch64 Linux only)\n"
+    const says = (name, ran, state, columns) => {
+      const header = ran.text.split("\n").find((line) => line.startsWith("| fixture | function |")) ?? ""
+      check(
+        `crypto_dit: ${name}`,
+        ran.text.includes(state) &&
+          header.endsWith(`| verdict |${columns}`) &&
+          ran.text.includes("ct-timing: with DIT on: ") === columns.includes("DIT on"),
+        `exit ${ran.status}\n${ran.text}`
+      )
+    }
+    const AA = " A/A \\|t\\| |"
+    const ON = " DIT on \\|t\\| |"
+    const cpu = fs.readFileSync("/proc/cpuinfo", "utf8")
+    const hostHasDit = /^Features\s*:.*\bdit\b/m.test(cpu)
+    const host = process.arch !== "arm64" ? UNSUPPORTED : hostHasDit ? BOTH : ABSENT
+    says("a timing run says whether this machine's DIT was on", timing([]), host, `${AA}${host === BOTH ? ON : ""}`)
+
+    // The same script with every driver an AArch64 binary under qemu-user, whose
+    // `max` CPU has FEAT_DIT and whose Cortex-A57 has not. A stand-in clang makes
+    // them: it links for AArch64 and leaves a script that runs the binary.
+    const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`
+    const cross = ["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"]
+    const empty = path.join(tree, "empty.c")
+    fs.writeFileSync(empty, "int main(void) { return 0; }\n")
+    const libc = spawnSync("clang", [...cross, empty, "-o", path.join(tree, "empty")], {
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    if (libc.status !== 0 || !has("qemu-aarch64")) {
+      const why =
+        libc.status !== 0
+          ? String(libc.stderr).trim().split("\n")[0] || `clang exited ${libc.status}`
+          : "no qemu-aarch64"
+      skip(`crypto_dit: an AArch64 driver does not link or run here (${why}): the DIT pass is not run on a chosen CPU`)
+    } else {
+      fs.writeFileSync(
+        path.join(tree, "clang"),
+        `#!/bin/sh
+for a in "$@"; do out=$a; done
+PATH=${quote(process.env.PATH)}
+clang ${cross.join(" ")} "$@" || exit 1
+mv "$out" "$out.a64"
+printf '#!/bin/sh\\nCT_DIT=\${FAKE_DIT:-$CT_DIT} exec qemu-aarch64 -cpu "$FAKE_CPU" "%s.a64" "$@"\\n' "$out" > "$out"
+chmod +x "$out"
+`,
+        { mode: 0o755 }
+      )
+      const on = (cpuName, flags, env = {}) =>
+        timing(flags, { PATH: `${tree}:${process.env.PATH}`, FAKE_CPU: cpuName, FAKE_DIT: "", ...env })
+      says("a core with FEAT_DIT is timed with it off, then on", on("max", []), BOTH, `${AA}${ON}`)
+      says("--no-dit leaves the pass with it on out", on("max", ["--no-dit"]), OFF, AA)
+      says("--null leaves the pass with it on out", on("max", ["--null"]), OFF, "")
+      says("a core without FEAT_DIT is never asked for it", on("cortex-a57", []), ABSENT, AA)
+      // A driver whose bit is not the one asked for: each way round is refused.
+      for (const [held, asked, read] of [
+        ["0", "on", "off"],
+        ["1", "off", "on"],
+      ]) {
+        const ran = on("max", ["--no-aa"], { FAKE_DIT: held })
+        check(
+          `crypto_dit: a run asked for DIT ${asked} that reads it back ${read} is refused`,
+          ran.status === 2 && ran.text.includes(`was run with DIT ${asked}, and read it back as ${read}`),
+          `exit ${ran.status}, not 2\n${ran.text}`
+        )
+      }
+    }
+    fs.rmSync(tree, { recursive: true, force: true })
+  }
+}
+
 summarise()

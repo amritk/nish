@@ -218,8 +218,10 @@ it calls to `ldr`, `ldp`, `str`, `stp`, `add`, `sub`, `neg`, `and`, `eor`,
 field functions, and one unconditional `b` (`fieldSquare`'s tail call into
 `fieldMul`): no divide and no conditional branch, and every one of them is in
 Arm's list of instructions whose timing does not depend on their data under
-FEAT_DIT. Nothing sets PSTATE.DIT, which is 0 by default, so on aarch64 that
-is the cores' behaviour rather than a guarantee.
+FEAT_DIT. Neither `std/crypto` nor the runtime sets PSTATE.DIT, which is 0 by
+default, so on aarch64 that is the cores' behaviour rather than a guarantee
+(only the timing drivers set it, for [the reading with DIT
+on](#the-reading-with-dit-on)).
 
 **The verdict: an artefact, not a leak.** In 54 runs on this VM since (a VM
 of the same class as the one that read 35–42, not that host),
@@ -421,6 +423,50 @@ make a weak leak, |t| near the threshold, visible: such a leak and a noisy
 null look alike, which is why both are put in front of a person. It says
 nothing about a CPU the runners never drew (the fingerprint says which ones
 were), nor about inputs the fixtures never use.
+
+## The reading with DIT on
+
+PSTATE.DIT is a bit of an AArch64 thread's state. While it is set, a core with
+FEAT_DIT runs the instructions on Arm's list in a time that does not depend on
+their data; while it is clear, which is how Linux starts a program, the
+architecture promises nothing. `std/crypto` does not set it: a caller's keys
+are handled with DIT as the caller left it, and the aarch64 rows of this record
+still rest on what the cores do rather than on a guarantee.
+
+What the timing harness does is read both states. The timing pass and the A/A
+pass run with DIT explicitly cleared. Where the kernel reports `HWCAP_DIT`, a
+third pass then runs every driver again with DIT set, on the timing pass's own
+seed and in the same linked binaries, so the two readings of a function differ
+by the bit and by the moment they were taken. Its largest |t| is the table's
+`DIT on |t|` column, a function that crosses is re-measured on the fresh seed
+as in [the re-measure rule](#the-re-measure-rule), and a summary line counts
+the crossings and says whether the controls still differed. `--no-dit` leaves
+the pass out, and `--null` never runs it.
+
+The setting is checked. `DIT_C` in `tests/ct-timing.js`, linked into every
+driver, sets or clears the bit before `main` and reads it back when the driver
+exits; a driver whose bit is not the one asked for stops the run with exit 2.
+The output's `ct-timing: PSTATE.DIT: …` line says which of three things
+happened: both states were read, this core has no `HWCAP_DIT`, or the platform
+is not aarch64 Linux.
+
+Like the A/A pass it reports and does not decide: the exit code is the timing
+pass's. A function that crosses with DIT off and is quiet with it on is a
+reason to look at a data-dependent instruction on that core, not a proof of
+one.
+
+**What was run.** The pass has been run under `qemu-aarch64` only, which
+shows that the bit is set, held and read back, and says nothing about timing.
+No reading with DIT on has been taken on aarch64 hardware yet; the weekly
+`ct-timing.yml` run on `ubuntu-24.04-arm` takes one if that runner's core has
+FEAT_DIT, and its PSTATE.DIT line says if it has not.
+
+**What it does not cover.** x86-64 has the same kind of control, Intel's
+data operand independent timing mode (DOITM), but it is a bit of a
+model-specific register that only the kernel can write. A program cannot turn
+it on for itself, so on an Intel core that needs it the constant-time claims
+rest on the operating system's setting: a platform limit, which this harness
+neither changes nor reports. Neither mode covers power use or frequency.
 
 ## Checked arithmetic and the fixtures
 
@@ -814,6 +860,8 @@ register, and clear the ones they use before they return, which tests/run.js's
 | The timing harness can see a leak it is shown | the control in `tests/ct-timing.js`; a quiet control is exit 2 |
 | A reading above 4.5 is a finding only when it repeats on a fresh seed, and one that does not is still shown (CT-19) | the verdicts "crossed once, did not repeat" and "**differs**, and again on a fresh seed", the summary's "crossed once and not again: …", and the header's "re-measured on seed" in `tests/ct-timing.js`; `--null`'s "the A/A run: X of N functions above \|t\| = 4.5, Y of them again on a fresh seed". Not in `npm test`: shown by the threshold-1.5 run in [the re-measure rule](#the-re-measure-rule), and run weekly by `ct-timing.yml` |
 | Each timing run names the CPU it ran on and its own runner's null, and the null never changes the verdict | `cpuFingerprint`'s "ct-timing: CPU (cpu0, from /proc/cpuinfo and sysfs)" and "ct-timing: CPU from os.cpus() only", "unreadable" for a field the kernel does not give; the A/A pass's "same-runner A/A pass on seed", "the same-runner A/A pass: " and "the same-runner A/A pass crossed on", and `--no-aa`, in `tests/ct-timing.js`; `grep '^ct-timing: CPU'` and `grep 'same-runner A/A pass: '` in `ct-timing.yml`'s report job. Not in `npm test`: shown by the threshold-1.5 run in [the CPU fingerprint and the same-runner null](#the-cpu-fingerprint-and-the-same-runner-null), and run weekly by `ct-timing.yml` |
+| Each timing run says whether PSTATE.DIT was on, from the bit read back, and a run whose bit is not the one asked for is refused | `crypto_dit: a timing run says whether this machine's DIT was on`, `crypto_dit: a core with FEAT_DIT is timed with it off, then on`, `crypto_dit: a run asked for DIT on that reads it back off is refused` and `crypto_dit: a run asked for DIT off that reads it back on is refused`; `crypto_dit: --no-dit leaves the pass with it on out` and `crypto_dit: --null leaves the pass with it on out` for the two ways to leave it out. All but the first run AArch64 drivers under `qemu-aarch64 -cpu max` |
+| A core without FEAT_DIT is not asked for it, where touching the bit is an illegal instruction | `crypto_dit: a core without FEAT_DIT is never asked for it`, on `qemu-aarch64 -cpu cortex-a57` |
 | `runtime/runtime-chacha20.c`'s `nish_chacha20_xor`, read the same way, branches only on public values and loads and stores only at public addresses, and the unit exports only it and `nish_chacha20_hw` (WP38 S10) | `ct_asm: runtime-chacha20.c nish_chacha20_xor on ${target}: no branch on a secret, call, secret-indexed access or secret-dependent latency` and `ct_asm: runtime-chacha20.c exports on ${target}: exports exactly the kernels read here and nish_chacha20_hw` (3 checks each) |
 | Each `runtime/runtime-aes.c` kernel, read from `clang -O2` for both targets, branches only on public values and loads and stores only at public addresses (WP38 S5) | `ct_asm: ${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, the `kernel` promise "no branch on a secret, call, secret-indexed access or secret-dependent latency" (12 checks: both targets, and x86-64 at `x86-64-v3`) |
 | The unit exports no function the reading leaves out, so a fifth kernel cannot go unread | the same, the `exports` promise "exports exactly the kernels read here and nish_aes_hw" (3 checks); and `exportMisses` in `tests/ct-asm-runtime.js`, which runs at load and requires a sixth `.globl` to be named unread and a missing kernel to be named missing |
