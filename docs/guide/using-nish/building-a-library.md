@@ -72,6 +72,11 @@ same as for any C host:
   $ clang host.c libstats.so -I$NISH/runtime -Wl,-rpath,'$ORIGIN' -o host
   ```
 
+On Linux a shared library must find every C function it calls when it is
+linked. A `declare function` that only the host would define fails the build
+with `undefined symbol`: put it in a C library and name that with
+`--link-lib`, or build `--lib static`, where the host's own link supplies it.
+
 Either way the library shows the host only the functions `stats.h` declares
 and the `nish_` entry points `nish.h` declares. Everything else, the standard
 library's functions included, is hidden and cannot clash with a name of the
@@ -124,6 +129,9 @@ error:
   bytes of it; standard error has all of it.
 - It must not call back into the library, `longjmp` out of the hook, or throw
   a C++ exception. The process still ends once it returns.
+- If the library had put the terminal in [raw mode](terminal.md#raw-mode), it
+  is still raw while the hook runs, with echo and line input off. Nish restores
+  it after the hook returns, so the hook should not prompt for input.
 - `nish_set_panic_hook(NULL)` removes it.
 
 Set the hook before `nish_init`, as above, and it reports a mismatch too.

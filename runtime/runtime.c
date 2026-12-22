@@ -209,8 +209,10 @@ void nish_fatal_exit(void) {
 static void nish_write_all(int fd, const char *p, uint64_t n);
 
 /* A host's own report of a panic (WP99 D5, `nish_set_panic_hook` in nish.h).
-   Every native panic path prints its message, hands the same bytes to the
-   hook, and then ends the process as it would have without one: nothing
+   A native panic prints its message, hands the same bytes to the hook, and
+   then ends the process as it would have without one. A memory fault under
+   `--debug-arena` (`nish_debug_on_fault`) and a sandbox refusal
+   (runtime-sandbox.c) are not panics, and do not call it. Nothing
    unwinds into the host, and no Nish code runs again over an arena an
    invariant broke in. The exchange clears the hook as it reads it, so a hook
    that panics itself cannot be called twice. */

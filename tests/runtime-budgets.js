@@ -100,7 +100,7 @@
  *
  * Raised by 320, to 2,907, for the host's panic hook and `nish_init` (WP99 S14,
  * docs/wp99-native-interop.md D5), measured 2,907 against 2,587 on 2026-12-22 with
- * clang 18.1.3 on linux-x64. Every native panic now hands its message to the hook, so
+ * clang 18.1.3 on linux-x64. A native panic now hands its message to the hook, so
  * the range panics format into a buffer, and `nish_panic_chain` keeps the first 1,024
  * bytes of what it writes. It is the core's because every panic is.
  */

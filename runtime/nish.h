@@ -336,7 +336,10 @@ void nish_init(int32_t threads, int32_t abi);
    or integer operation, no memory and a refused `nish_init` then end in
    `_exit`; every other panic, `panic` and `expect` among them, ends in
    `exit`, which runs the host's `atexit` handlers, and those must not call
-   back either. Null removes the hook. Native only. */
+   back either. A library that holds the terminal in raw mode
+   (`setRawMode(true)`) still holds it while the hook runs: the restore comes
+   after, on both paths. A memory fault under `--debug-arena` ends the process
+   without the hook. Null removes the hook. Native only. */
 void nish_set_panic_hook(void (*hook)(const char *msg, size_t len));
 /* The threaded wasm runtime's heap and lock (runtime-wasm.c, WP89 §21): a
    freestanding module has no libc, so runtime-cross.c and runtime-parallel.c
