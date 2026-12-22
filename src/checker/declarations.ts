@@ -730,7 +730,7 @@ export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobal
   const name = nameNode.text
   const constant = (stmt.flags & FLAG_CONST) !== 0
   const spelled = `declare ${constant ? "const" : "let"} ${name}`
-  if (ctx.source.host || ctx.pageModule || ctx.wasm) {
+  if (ctx.pageModule || ctx.wasm) {
     ctx.error(
       nameNode,
       `\`${spelled}\` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it`

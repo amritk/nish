@@ -1,1 +1,1 @@
-{ "allow": ["zz_*", "yy_count"] }
+{ "allow": ["zz_*", "yy_count", "total", "counter"] }

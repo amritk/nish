@@ -1,0 +1,1 @@
+{"file":"tests/link/ffi_global_threads_generic/main.ts","line":5,"column":3,"endLine":5,"endColumn":8,"severity":"error","code":"NL3069","doc":"docs/reference/diagnostics/nl3xxx.md#nl3069","message":"Cannot write C variable `level` in a program with threads: another thread may be reading or writing it, so set it through a C function that takes C's own lock"}

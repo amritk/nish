@@ -16901,7 +16901,19 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+…` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+[`nl2909_c_global_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2909_c_global_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2909_c_global_emit_dts.d.ts`):
+
+```ts
+declare const limit: i32;
+
+export const read = (): i32 => limit;
+```
+
+```log
+`declare const limit` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
 ```
 
 ## NL2910

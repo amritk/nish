@@ -3621,16 +3621,13 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 import isCLibrarySymbol from "../../capabilities/c-symbols" -> function @isCLibrarySymbol
+import isCLibraryVariable from "../../capabilities/c-symbols" -> function @isCLibraryVariable
 import CGlobalInfo from "../../checker/program" -> struct CGlobalInfo
 import CheckedProgram from "../../checker/program" -> struct CheckedProgram
 import TypeTable from "../../checker/types" -> struct TypeTable
 import DiagnosticSink from "../../diagnostics/diagnostics" -> struct DiagnosticSink
 import StringMap from "../../support/map" -> struct StringMap
 import StringSet from "../../support/map" -> struct StringSet
-function isCLibraryVariable(name: string): boolean -> @isCLibraryVariable
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  stackSites=0 stackLocals=0
 function isCFunctionName(name: string): boolean -> @isCFunctionName [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name

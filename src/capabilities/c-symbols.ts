@@ -103,8 +103,20 @@
 export const isCReservedSymbol = (name: string): boolean =>
   name.startsWith("_") || name.startsWith("napi_") || name.startsWith("node_api_") || isCLibrarySymbol(name)
 
+/**
+ * The variables among the C library's names. A Nish definition of one would
+ * replace C's, as a function's would; a `declare const` of one binds it.
+ */
+export const isCLibraryVariable = (name: string): boolean =>
+  name === "__stderrp" ||
+  name === "environ" ||
+  name === "program_invocation_name" ||
+  name === "program_invocation_short_name" ||
+  name === "stderr"
+
 /** Whether a symbol of this name would replace one the C library defines for the runtime or the program. */
 export const isCLibrarySymbol = (name: string): boolean =>
+  isCLibraryVariable(name) ||
   name === "_CLOCK_MONOTONIC" ||
   name === "__cmsg_nxthdr" ||
   name === "__errno_location" ||
@@ -115,7 +127,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "__multi3" ||
   name === "__sched_cpucount" ||
   name === "__stack_pointer" ||
-  name === "__stderrp" ||
   name === "__tls_get_addr" ||
   name === "_exit" ||
   name === "abort" ||
@@ -273,7 +284,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "dprintf" ||
   name === "dsqrtl" ||
   name === "dsubl" ||
-  name === "environ" ||
   name === "epoll_create1" ||
   name === "epoll_ctl" ||
   name === "epoll_wait" ||
@@ -602,8 +612,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "prctl" ||
   name === "pread" ||
   name === "printf" ||
-  name === "program_invocation_name" ||
-  name === "program_invocation_short_name" ||
   name === "pthread_atfork" ||
   name === "pthread_attr_destroy" ||
   name === "pthread_attr_init" ||
@@ -733,7 +741,6 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "stat64" ||
   name === "statvfs" ||
   name === "statvfs64" ||
-  name === "stderr" ||
   name === "stpcpy" ||
   name === "stpncpy" ||
   name === "strcasecmp" ||

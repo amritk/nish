@@ -8774,6 +8774,13 @@ C function.
 fields. Nothing here checks it against C's own declaration; `nish c-import`
 writes it from the header.
 
+**A `Name` variable is not checked for `NULL`.** A `declare function` that
+returns `Name` is checked at the call, but a read of `declare let held: Cell`
+is the plain load above, and a `NULL` in it goes back to C as a `Cell`.
+Declare the variable `Cell | null` unless C sets it before any Nish code runs
+and never clears it. `nish c-import` writes `| null` for every pointer the
+header does not mark `_Nonnull`.
+
 **A `declare class` with fields declares the struct itself, not a pointer to
 one.** `declare const origin: Point` is C's `extern struct point origin;`. Its
 name is the struct's address, a `CPtr`, and

@@ -5,23 +5,11 @@
 // emitter names a symbol; what one declarator can say is
 // `src/checker/declarations.ts`'s.
 
-import { isCLibrarySymbol } from "../../capabilities/c-symbols"
+import { isCLibrarySymbol, isCLibraryVariable } from "../../capabilities/c-symbols"
 import { CGlobalInfo, CheckedProgram } from "../../checker/program"
 import { TypeTable } from "../../checker/types"
 import { DiagnosticSink } from "../../diagnostics/diagnostics"
 import { StringMap, StringSet } from "../../support/map"
-
-/**
- * The variables `isCLibrarySymbol` lists among its functions, because a Nish
- * definition of either would replace C's. Binding one is what a `declare
- * const` is for.
- */
-const isCLibraryVariable = (name: string): boolean =>
-  name === "environ" ||
-  name === "stderr" ||
-  name === "__stderrp" ||
-  name === "program_invocation_name" ||
-  name === "program_invocation_short_name"
 
 /** Whether a variable of this name would meet a function the C library or the program's start-up defines. */
 export const isCFunctionName = (name: string): boolean =>

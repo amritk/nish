@@ -4723,6 +4723,9 @@ class FactCollector {
    * the address of a struct.
    */
   collectCGlobalFacts(node: Node): void {
+    if (this.unit.program.cGlobalList.length === 0) {
+      return // the module declares and imports none
+    }
     const cGlobals = this.unit.program.nodeCGlobals
     const info = cGlobals[node.id]
     if (info !== null) {

@@ -16,27 +16,31 @@ import {
   withoutEquals,
 } from "../../codegen/ops"
 import { CGlobalInfo } from "../../checker/program"
-import { isFloat } from "../../checker/types"
+import { isFloat, T_BOOL } from "../../checker/types"
 import { FLAG_POSTFIX, Node } from "../../syntax/nodes"
 
 /** The type `@name` is declared with. C's `_Bool` is a byte, so a `boolean` is declared as one. */
-const storageType = (emitter: Emitter, info: CGlobalInfo): string => {
-  const ty = emitter.llvm(info.type)
-  return ty === "i1" ? "i8" : ty
+const storageType = (emitter: Emitter, info: CGlobalInfo): string =>
+  info.type === T_BOOL ? "i8" : emitter.llvm(info.type)
+
+/** Declares the storage as `ty` and gives its address. */
+const address = (emitter: Emitter, info: CGlobalInfo, ty: string): string => {
+  emitter.declareGlobal(`@${info.name} = external global ${ty}`)
+  return `${ty}* @${info.name}`
 }
 
 const load = (emitter: Emitter, info: CGlobalInfo): string => {
   const ty = storageType(emitter, info)
-  emitter.declareGlobal(`@${info.name} = external global ${ty}`)
-  const loaded = emitter.fn.emitValue(`load ${ty}, ${ty}* @${info.name}${emitter.alignSuffix(info.type)}`)
-  return ty === emitter.llvm(info.type) ? loaded : emitter.fn.emitValue(`icmp ne i8 ${loaded}, 0`)
+  const loaded = emitter.fn.emitValue(
+    `load ${ty}, ${address(emitter, info, ty)}${emitter.alignSuffix(info.type)}`
+  )
+  return info.type === T_BOOL ? emitter.fn.emitValue(`icmp ne i8 ${loaded}, 0`) : loaded
 }
 
 const store = (emitter: Emitter, info: CGlobalInfo, value: string): void => {
   const ty = storageType(emitter, info)
-  const stored = ty === emitter.llvm(info.type) ? value : emitter.fn.emitValue(`zext i1 ${value} to i8`)
-  emitter.declareGlobal(`@${info.name} = external global ${ty}`)
-  emitter.fn.emit(`store ${ty} ${stored}, ${ty}* @${info.name}${emitter.alignSuffix(info.type)}`)
+  const stored = info.type === T_BOOL ? emitter.fn.emitValue(`zext i1 ${value} to i8`) : value
+  emitter.fn.emit(`store ${ty} ${stored}, ${address(emitter, info, ty)}${emitter.alignSuffix(info.type)}`)
 }
 
 /**
@@ -49,9 +53,7 @@ export const emitCGlobalRead = (emitter: Emitter, info: CGlobalInfo): string => 
   if (layout === null) {
     return load(emitter, info)
   }
-  const bytes = `[${layout.size} x i8]`
-  emitter.declareGlobal(`@${info.name} = external global ${bytes}`)
-  return emitter.fn.emitValue(`bitcast ${bytes}* @${info.name} to i8*`)
+  return emitter.fn.emitValue(`bitcast ${address(emitter, info, `[${layout.size} x i8]`)} to i8*`)
 }
 
 /** `x = e` and `x op= e`. JS reads `x` before it evaluates `e`; the value is the stored result. */

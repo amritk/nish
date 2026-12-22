@@ -3629,60 +3629,65 @@ import isBitwiseAssignment from "../../codegen/ops" -> function @isBitwiseAssign
 import withoutEquals from "../../codegen/ops" -> function @withoutEquals
 import CGlobalInfo from "../../checker/program" -> struct CGlobalInfo
 import isFloat from "../../checker/types" -> function @isFloat
+import T_BOOL from "../../checker/types" -> const T_BOOL
 import FLAG_POSTFIX from "../../syntax/nodes" -> const FLAG_POSTFIX
 import Node from "../../syntax/nodes" -> struct Node
 function storageType(emitter: Emitter, info: CGlobalInfo): string -> @storageType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
-  calls: Emitter.llvm nish_str_eq
+  calls: Emitter.llvm
   pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.llvm#0
   pointer info: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 ty: string (const)
-  callee +0:14 Emitter.llvm -> @Emitter.llvm
+  callee +0:33 Emitter.llvm -> @Emitter.llvm
+function address(emitter: Emitter, info: CGlobalInfo, ty: string): string -> @address
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.declareGlobal
+  calls: Emitter.declareGlobal nish_str_concat
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.declareGlobal#0
+  pointer info: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 Emitter.declareGlobal -> @Emitter.declareGlobal
 function load(emitter: Emitter, info: CGlobalInfo): string -> @load
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via storageType
-  calls: Emitter.alignSuffix Emitter.declareGlobal Emitter.llvm IRFunction.emitValue nish_str_concat nish_str_eq storageType
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=storageType#0 Emitter.declareGlobal#0 Emitter.alignSuffix#0 Emitter.llvm#0
-  pointer info: size=40 writesThrough=false captured=false passedTo=storageType#1
+  calls: Emitter.alignSuffix IRFunction.emitValue address nish_str_concat storageType
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=storageType#0 address#0 Emitter.alignSuffix#0
+  pointer info: size=40 writesThrough=false captured=false passedTo=storageType#1 address#1
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
   callee +0:14 storageType -> @storageType
-  callee +1:3 Emitter.declareGlobal -> @Emitter.declareGlobal
-  local +2:9 loaded: string (const)
-  callee +2:18 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +2:74 Emitter.alignSuffix -> @Emitter.alignSuffix
-  callee +3:17 Emitter.llvm -> @Emitter.llvm
-  callee +3:52 IRFunction.emitValue -> @IRFunction.emitValue
+  local +1:9 loaded: string (const)
+  callee +1:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +2:20 address -> @address
+  callee +2:49 Emitter.alignSuffix -> @Emitter.alignSuffix
+  callee +4:33 IRFunction.emitValue -> @IRFunction.emitValue
 function store(emitter: Emitter, info: CGlobalInfo, value: string): void -> @store
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via storageType
   escaping: value
-  calls: Emitter.alignSuffix Emitter.declareGlobal Emitter.llvm IRFunction.emit IRFunction.emitValue nish_str_concat nish_str_eq storageType
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=storageType#0 Emitter.llvm#0 Emitter.declareGlobal#0 Emitter.alignSuffix#0
-  pointer info: size=40 writesThrough=false captured=false passedTo=storageType#1
+  calls: Emitter.alignSuffix IRFunction.emit IRFunction.emitValue address nish_str_concat storageType
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=storageType#0 address#0 Emitter.alignSuffix#0
+  pointer info: size=40 writesThrough=false captured=false passedTo=storageType#1 address#1
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
   callee +0:14 storageType -> @storageType
   local +1:9 stored: string (const)
-  callee +1:25 Emitter.llvm -> @Emitter.llvm
-  callee +1:59 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +2:3 Emitter.declareGlobal -> @Emitter.declareGlobal
-  callee +3:3 IRFunction.emit -> @IRFunction.emit
-  callee +3:65 Emitter.alignSuffix -> @Emitter.alignSuffix
+  callee +1:41 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +2:3 IRFunction.emit -> @IRFunction.emit
+  callee +2:45 address -> @address
+  callee +2:74 Emitter.alignSuffix -> @Emitter.alignSuffix
 function emitCGlobalRead(emitter: Emitter, info: CGlobalInfo): string -> @emitCGlobalRead [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via load
-  calls: Emitter.declareGlobal IRFunction.emitValue load nish_str_concat nish_str_from_i32
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=load#0 Emitter.declareGlobal#0
-  pointer info: size=40 writesThrough=false captured=false passedTo=load#1
+  calls: IRFunction.emitValue address load nish_str_concat nish_str_from_i32
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=load#0 address#0
+  pointer info: size=40 writesThrough=false captured=false passedTo=load#1 address#1
   stackSites=0 stackLocals=0
   local +0:9 layout: StructInfo | null (const)
   callee +2:12 load -> @load
-  local +4:9 bytes: string (const)
-  callee +5:3 Emitter.declareGlobal -> @Emitter.declareGlobal
-  callee +6:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +4:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +4:42 address -> @address
 function emitCGlobalAssignment(emitter: Emitter, expr: Node, info: CGlobalInfo): string -> @emitCGlobalAssignment [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression

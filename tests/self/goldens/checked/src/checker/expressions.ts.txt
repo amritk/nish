@@ -4553,21 +4553,21 @@ function checkUnary(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
   callee +31:87 f64Hint -> @f64Hint
   callee +37:12 CheckContext.errorType -> @CheckContext.errorType
   callee +39:10 CheckContext.errorType -> @CheckContext.errorType
-function writeCGlobal(ctx: CheckContext, target: Node): CGlobalInfo | null -> @writeCGlobal
+function writeCGlobal(ctx: CheckContext, target: Node, info: CGlobalInfo): boolean -> @writeCGlobal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CGlobalWrite.constructor CheckContext.error CheckedProgram.cGlobal nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
+  escaping: info
+  calls: CGlobalWrite.constructor CheckContext.error nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer target: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 CGlobalWrite.constructor#3
+  pointer info: size=40 writesThrough=true captured=true passedTo=CGlobalWrite.constructor#1
   stackSites=0 stackLocals=0
-  local -11:9 info: CGlobalInfo | null (const)
-  callee -11:16 CheckedProgram.cGlobal -> @CheckedProgram.cGlobal
   callee -6:5 CheckContext.error -> @CheckContext.error
   callee +1:34 new CGlobalWrite -> @CGlobalWrite.constructor
 function checkIncrement(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkIncrement
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
-  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.constant Scope.clearNarrowing Scope.lookup TypeTable.baseOf TypeTable.typeName checkExpression clearPaths isCapture isNumeric nish_str_concat refuseOuterWrite writeCGlobal
+  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.cGlobal CheckedProgram.constant Scope.clearNarrowing Scope.lookup TypeTable.baseOf TypeTable.typeName checkExpression clearPaths isCapture isNumeric nish_str_concat refuseOuterWrite writeCGlobal
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0 CheckContext.capturesOuter#0 isCapture#0 refuseOuterWrite#0 CheckContext.errorType#0 writeCGlobal#0 CheckContext.errorType#0 clearPaths#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 Scope.lookup#0 Scope.clearNarrowing#0 clearPaths#2
@@ -4587,11 +4587,13 @@ function checkIncrement(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @ch
   callee +23:14 refuseOuterWrite -> @refuseOuterWrite
   callee +26:11 CheckedProgram.constant -> @CheckedProgram.constant
   callee +27:16 CheckContext.errorType -> @CheckContext.errorType
-  callee +29:14 writeCGlobal -> @writeCGlobal
-  local +32:13 what: string (const)
-  callee +33:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +35:5 Scope.clearNarrowing -> @Scope.clearNarrowing
-  callee +36:5 clearPaths -> @clearPaths
+  local +29:13 info: CGlobalInfo | null (const)
+  callee +29:20 CheckedProgram.cGlobal -> @CheckedProgram.cGlobal
+  callee +30:31 writeCGlobal -> @writeCGlobal
+  local +33:13 what: string (const)
+  callee +34:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +36:5 Scope.clearNarrowing -> @Scope.clearNarrowing
+  callee +37:5 clearPaths -> @clearPaths
 function writesLeft(op: string): boolean -> @writesLeft [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: op
@@ -6276,28 +6278,28 @@ function checkAssignment(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @c
   pointer expr: size=40 writesThrough=false captured=false passedTo=checkMemberAssignment#1 checkElementAssignment#1 carryMembers#1 assignInto#1 assignInto#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkMemberAssignment#2 checkElementAssignment#2 clearPaths#2 pathVariable#2 holdMembers#1 Scope.lookup#0 assignInto#2 assignInto#2
   stackSites=0 stackLocals=0
-  local -45:9 target: Node (const)
-  local -43:11 stored: i32 (const)
-  callee -41:11 checkMemberAssignment -> @checkMemberAssignment
-  callee -40:11 checkElementAssignment -> @checkElementAssignment
-  callee -39:5 clearPaths -> @clearPaths
-  local -38:11 path: Local | null (const)
-  callee -38:18 pathVariable -> @pathVariable
-  callee -36:7 holdMembers -> @holdMembers
-  callee -33:7 carryMembers -> @carryMembers
-  callee -26:12 CheckContext.errorType -> @CheckContext.errorType
-  callee -20:12 CheckContext.errorType -> @CheckContext.errorType
-  local -18:9 local: Local | null (const)
-  callee -18:17 Scope.lookup -> @Scope.lookup
-  callee -17:26 CheckContext.capturesOuter -> @CheckContext.capturesOuter
-  callee -17:61 isCapture -> @isCapture
-  callee -16:12 refuseOuterWrite -> @refuseOuterWrite
-  callee -13:9 CheckedProgram.constant -> @CheckedProgram.constant
-  callee -12:14 CheckContext.errorType -> @CheckContext.errorType
-  callee -10:9 CheckedProgram.cGlobal -> @CheckedProgram.cGlobal
-  local -9:13 info: CGlobalInfo | null (const)
-  callee -9:20 writeCGlobal -> @writeCGlobal
-  callee -8:40 assignInto -> @assignInto
+  local -47:9 target: Node (const)
+  local -45:11 stored: i32 (const)
+  callee -43:11 checkMemberAssignment -> @checkMemberAssignment
+  callee -42:11 checkElementAssignment -> @checkElementAssignment
+  callee -41:5 clearPaths -> @clearPaths
+  local -40:11 path: Local | null (const)
+  callee -40:18 pathVariable -> @pathVariable
+  callee -38:7 holdMembers -> @holdMembers
+  callee -35:7 carryMembers -> @carryMembers
+  callee -28:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -22:12 CheckContext.errorType -> @CheckContext.errorType
+  local -20:9 local: Local | null (const)
+  callee -20:17 Scope.lookup -> @Scope.lookup
+  callee -19:26 CheckContext.capturesOuter -> @CheckContext.capturesOuter
+  callee -19:61 isCapture -> @isCapture
+  callee -18:12 refuseOuterWrite -> @refuseOuterWrite
+  callee -15:9 CheckedProgram.constant -> @CheckedProgram.constant
+  callee -14:14 CheckContext.errorType -> @CheckContext.errorType
+  local -12:11 info: CGlobalInfo | null (const)
+  callee -12:18 CheckedProgram.cGlobal -> @CheckedProgram.cGlobal
+  callee -10:14 writeCGlobal -> @writeCGlobal
+  callee -9:11 assignInto -> @assignInto
   callee -6:12 CheckContext.errorType -> @CheckContext.errorType
   callee -6:34 unknownIdentifier -> @unknownIdentifier
   local -3:11 what: string (const)

@@ -293,8 +293,11 @@ bind today:
   other than the C default (`ms_abi`), with another attribute in its type,
   or without a prototype (`int f()`, which C17 reads as unknown parameters);
 - a variable that is an array, a union, a struct with no `declare class`,
-  `volatile`, thread-local, `static`, weak, or declared with an `asm` label or
-  its own alignment, and every variable on wasm32, which links none;
+  `volatile`, thread-local, `static`, weak, `dllimport` on a Windows target,
+  or declared with an `asm` label, an `alias` attribute or its own alignment;
+  a variable called `errno`, or named like a function the C library or the
+  start-up code defines (`puts`, `main`); and every variable on wasm32, which
+  links none;
 - a name that is not an ASCII identifier: clang accepts `$` and Unicode
   letters in a C name (`get$value`, a Cyrillic `а` in `pаss`), which a Nish
   module does not copy. The declaration is listed, or the struct holding the
@@ -332,10 +335,11 @@ says so; pass it with `--overrides`:
 ```
 
 - `header` is the header this file is for; a different header is refused.
-- `allow` lists the functions and variables to bind, as globs (`*` matches any run of
-  characters, `?` any one character). Without it, every function in the header itself is bound;
-  with it, only the functions it names are, from whatever header declared
-  them, and every other function is listed as not bound. It does not select
+- `allow` lists the functions and variables to bind, as globs (`*` matches any
+  run of characters, `?` any one character). Without it, every function and
+  variable in the header itself is bound; with it, only those it names are,
+  from whatever header declared them, and every other function and variable of
+  the header itself is listed as not bound. It does not select
   structs, enums or macros: those still come from the header itself.
 - `functions` sets, per function:
   - `"return": "nonnull"`, for a pointer result C never returns as `NULL`.

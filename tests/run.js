@@ -66746,6 +66746,7 @@ if (!only || "c-import".includes(only)) {
     const run = spawnNish(["c-import", "dll.h", "--target", "x86_64-w64-windows-gnu", "-o", "dll.ts"], {
       cwd: dir,
       encoding: "utf8",
+      timeout: 60000,
     })
     const text = run.status === 0 ? fs.readFileSync(path.join(dir, "dll.ts"), "utf8") : ""
     check(
@@ -66754,6 +66755,55 @@ if (!only || "c-import".includes(only)) {
         !text.includes("declare let shared") &&
         text.includes(" *   shared: declared `dllimport`, so it is reached through an import table\n"),
       shown(run)
+    )
+  }
+}
+
+// --- WP99 S8: a header's variables, bound by c-import, read and written in C's memory ---
+// The goldens pin the text c-import writes; this links that text with the C
+// file that defines the variables, so a wrong type or symbol fails here.
+if (!only || "c-import".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("c-import: a header's variables link and run: no clang")
+  } else {
+    const dir = path.join(buildDir, "c-import-variables")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const files = {
+      "vars.h":
+        "#include <stdint.h>\ntypedef struct { int32_t x; int32_t y; } spot;\n" +
+        "extern const int32_t limit;\nextern int64_t total;\nextern _Bool ready;\n" +
+        "extern double ratio;\nextern spot origin;\nint64_t total_in_c(void);\n",
+      "vars.c":
+        '#include "vars.h"\nconst int32_t limit = 7;\nint64_t total = 5;\n_Bool ready = 0;\n' +
+        "double ratio = 1.5;\nspot origin = { 3, 4 };\n" +
+        "int64_t total_in_c(void) { return ready ? total : -1; }\n",
+      "main.ts":
+        'import { limit, total, ready, ratio, originCoded, total_in_c } from "./vars"\n\n' +
+        "export const main = (): i32 => {\n  total = toI64(limit)\n  ready = true\n" +
+        "  console.log(`${limit} ${total} ${total_in_c()} ${ready} ${ratio} ${originCoded()}`)\n  return 0\n}\n",
+      "package.json": '{ "name": "c-import-variables", "private": true, "nish": { "link": { "sources": ["vars.c"] } } }\n',
+    }
+    for (const [name, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(dir, name), text)
+    }
+    const nish = (args) => spawnNish(args, { cwd: dir, encoding: "utf8", timeout: 60000 })
+    const bound = nish(["c-import", "vars.h", "-o", "vars.ts"])
+    if (bound.status === 0) {
+      // A struct's layout stays in its module, so the reader of `origin` is written there.
+      const vars = path.join(dir, "vars.ts")
+      fs.writeFileSync(
+        vars,
+        `import { readStruct, wrappingAdd, wrappingMul } from "nish:unsafe"\n${fs.readFileSync(vars, "utf8")}\n` +
+          "export const originCoded = (): i32 => {\n  const at: spot = readStruct(origin)\n  return wrappingAdd(wrappingMul(at.x, 100), at.y)\n}\n"
+      )
+    }
+    const built = bound.status === 0 ? nish(["main.ts", "-o", "out/", "--link", "vars"]) : bound
+    const ran = built.status === 0 ? spawnSync(path.join(dir, "vars"), [], { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      "c-import: a header's variables link with the C file that defines them, and a write is seen by C",
+      ran.status === 0 && ran.stdout === "7 7 7 true 1.5 304\n",
+      shown(ran)
     )
   }
 }

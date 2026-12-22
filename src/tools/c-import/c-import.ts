@@ -61,6 +61,12 @@ const RETURN_NONNULL: i32 = 1
 const RETURN_NULLABLE: i32 = 2
 const RETURN_OWNED: i32 = 3
 
+/** Added to a place in the header's order, to put a declaration no header made after them all. */
+const AFTER_HEADER: i32 = 1000000000
+
+/** Why a declaration with an asm label or an alias is refused. */
+const RENAMED_SYMBOL: string = "declared with an asm label or alias, so its symbol is not its name"
+
 // A struct's `fits` state while it is being decided.
 const FIT_UNKNOWN: i32 = 0
 const FIT_DECIDING: i32 = 1
@@ -1430,6 +1436,11 @@ class Importer {
     }
   }
 
+  /** Whether attribute `child` gives the declaration a symbol other than its name. */
+  renamesSymbol(child: i32): boolean {
+    return this.kindIs(child, "AsmLabelAttr") || this.kindIs(child, "AliasAttr")
+  }
+
   /**
    * Why a variable's declaration keeps it from being bound, whatever its
    * type, or `""`. Read on every declaration, as `attrWhy` is.
@@ -1444,8 +1455,8 @@ class Importer {
     const children = this.inner(node)
     for (let i = 0; i < this.count(children); i++) {
       const child = this.doc.at(children, i)
-      if (this.kindIs(child, "AsmLabelAttr") || this.kindIs(child, "AliasAttr")) {
-        return "declared with an asm label or alias, so its symbol is not its name"
+      if (this.renamesSymbol(child)) {
+        return RENAMED_SYMBOL
       }
       if (this.kindIs(child, "AlignedAttr")) {
         return "declared with its own alignment"
@@ -1548,11 +1559,6 @@ class Importer {
       }
     }
     return false
-  }
-
-  /** Whether the module is to declare the variable `v`. */
-  selectedVariable(v: CVar): boolean {
-    return this.hasAllow ? this.allowed(v.name) : v.inHeader
   }
 
   readTypedef(node: i32): void {
@@ -1879,8 +1885,8 @@ class Importer {
     if (this.isCallingConvention(child)) {
       return "declared with a calling convention other than the C default"
     }
-    if (this.kindIs(child, "AsmLabelAttr") || this.kindIs(child, "AliasAttr")) {
-      return "declared with an asm label or alias, so its symbol is not its name"
+    if (this.renamesSymbol(child)) {
+      return RENAMED_SYMBOL
     }
     if (this.kindIs(child, "OverloadableAttr")) {
       return "declared overloadable, so clang mangles its symbol"
@@ -3228,7 +3234,7 @@ class Importer {
    * file says, or the empty string when it may get one.
    */
   whyUnbound(f: CFunc): string {
-    if (!this.selected(f)) {
+    if (!this.selected(f.name, f.inHeader)) {
       return this.hasAllow ? '"allow" does not name it' : "declared in another header"
     }
     if (!isIdent(f.name)) {
@@ -3243,9 +3249,9 @@ class Importer {
     return f.why
   }
 
-  /** Whether the function is one the module binds or reports. */
-  selected(f: CFunc): boolean {
-    return this.hasAllow ? this.allowed(f.name) : f.inHeader
+  /** Whether the function or variable `name` is one the module binds or reports. */
+  selected(name: string, inHeader: boolean): boolean {
+    return this.hasAllow ? this.allowed(name) : inHeader
   }
 
   /** Whether an `"allow"` glob names `name`. */
@@ -3456,7 +3462,13 @@ class Importer {
     const candidates = this.fnNames
     for (let i = 0; i < this.funcs.length; i++) {
       const f = this.funcs[i]
-      if (this.selected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
+      if (
+        this.selected(f.name, f.inHeader) &&
+        !f.noSymbol &&
+        !f.variadic &&
+        !isNameReserved(f.name) &&
+        !isOutName(f.name)
+      ) {
         candidates.add(f.name)
       }
     }
@@ -3520,7 +3532,7 @@ class Importer {
     }
     for (let i = 0; i < this.funcs.length; i++) {
       const f = this.funcs[i]
-      if (!this.selected(f) || isNameReserved(f.name) || isOutName(f.name)) {
+      if (!this.selected(f.name, f.inHeader) || isNameReserved(f.name) || isOutName(f.name)) {
         continue
       }
       const decl = this.functionDecl(f, true)
@@ -3566,11 +3578,20 @@ class Importer {
     }
     for (let i = 0; i < this.vars.length; i++) {
       const v = this.vars[i]
-      if (!this.selectedVariable(v) || this.variableDecl(v).startsWith("!")) {
+      if (
+        !this.selected(v.name, v.inHeader) ||
+        isNameReserved(v.name) ||
+        isOutName(v.name) ||
+        this.variableDecl(v).startsWith("!")
+      ) {
         continue
       }
       const t = this.resolve(v.qualType)
       const index = this.pointee(t)
+      if (index >= 0 && index < this.records.length && this.records[index].className === v.name) {
+        // A class of its own would take the variable's name.
+        continue
+      }
       if (t.pointers >= 2) {
         this.keepCPtr(
           index,
@@ -3660,7 +3681,7 @@ class Importer {
     const functions = new StringBuilder()
     for (let i = 0; i < this.funcs.length; i++) {
       const f = this.funcs[i]
-      if (this.selected(f)) {
+      if (this.selected(f.name, f.inHeader)) {
         this.pendingOut = []
         this.pendingLayout = false
         let decl = this.functionDecl(f, true)
@@ -3669,7 +3690,7 @@ class Importer {
         }
         if (decl.startsWith("!")) {
           report.push(reportLine(f.name, decl.slice(1)))
-          reportLines.push(f.inHeader ? f.line : 1000000000 + i)
+          reportLines.push(f.inHeader ? f.line : AFTER_HEADER + i)
         } else {
           // Another module may import a function whose types are all its
           // own to pass: an out class or a class with fields stays here.
@@ -3744,14 +3765,14 @@ class Importer {
     const variables = new StringBuilder()
     for (let i = 0; i < this.vars.length; i++) {
       const v = this.vars[i]
-      if (this.selectedVariable(v)) {
+      if (this.selected(v.name, v.inHeader)) {
         const decl = this.variableDecl(v)
         const why = decl.startsWith("!")
           ? decl.slice(1)
           : this.claimName(v.name, names, owners, `the variable \`${v.name}\``)
         if (why.length > 0) {
           report.push(reportLine(v.name, why))
-          reportLines.push(v.inHeader ? v.line : 1000000000 + i)
+          reportLines.push(v.inHeader ? v.line : AFTER_HEADER + i)
         } else {
           variables.add(`${this.docComment(v.doc)}${decl}\n`)
         }
