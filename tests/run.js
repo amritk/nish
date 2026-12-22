@@ -84,7 +84,7 @@ import {
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
-import { ctAtLevel, ctTargetName, runtimeChecks } from "./ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, runtimeChecks } from "./ct-asm-runtime.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -53590,6 +53590,11 @@ if (selects("ci-scope", "ci.yml")) {
     ["bench/http1-e2e/report.mjs", ".readdirSync(root)", "its own results directory"],
     ["bench/wp28-s2/run.mjs", "readdirSync(root, { recursive: true }).filter(isSource)", "an unpacked package"],
     ["scripts/rebuild-compare.sh", 'cd "$got" && find . -type f', "a release archive's contents"],
+    [
+      "bench/httparena/placement/setup.sh",
+      'cd "$context" && find . -type f',
+      "a Docker build context in the HttpArena clone",
+    ],
     ["tests/differential/lib.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/emit-ts.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/soundness.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
@@ -66812,6 +66817,26 @@ if (!only || "net_sse_alloc".includes(only)) {
     !/\bcall\b/.test(beforeNull) && afterNull.includes("@nish_str_new("),
     lastId || "lastEventId is not defined in sse.ll"
   )
+}
+
+// The std/crypto modules themselves, not copies of them (CT-23 in
+// docs/security/ct-verification.md): each is compiled by the compiler under test
+// and every function it defines is read, or named with why it is not
+// (`MODULE_UNITS` in tests/ct-asm-runtime.js).
+if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("ct_asm: no clang to compile the std/crypto modules to assembly")
+  } else {
+    for (const r of await moduleReadings(root, NISH)) {
+      const allowed = r.verdict === undefined ? "" : `, but for one branch, there for ${r.verdict}`
+      const promises = {
+        covers: "each is read, reached by one that is, or named with why not",
+        read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+        mutant: `refused with ${r.what} written into the module`,
+      }
+      check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)
+    }
+  }
 }
 
 // --- bench/techempower/lock-stress.sh: what fails it ---

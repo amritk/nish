@@ -69,6 +69,12 @@ keeps what the child printed so far in `stdout` and `stderr`. A negative
 started that still holds its output keeps the run going until the deadline,
 so a child that leaves one behind answers -3 even when it exited 0.
 
+A deadline kill does not take descendants with it: if the child is a shell
+that started a grandchild, the shell dies and the grandchild keeps running.
+To make the child the process that runs the work, put `exec` in the shell
+command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
+(`["slow-tool", "--flag"]`).
+
 ```ts
 const out: u8[] = []
 const err: u8[] = []
