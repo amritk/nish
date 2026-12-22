@@ -20,9 +20,10 @@ For a pattern the attacker writes, the audit found compile time
 unbounded for nested exact repeats of an empty body (REGEX-1), parse time
 quadratic in a class's ranges (REGEX-2) and in named groups (REGEX-3), and
 compile memory of about 424 MiB for a 10 KB pattern (REGEX-5); each is fixed
-with a cap or a cut, and a row of `tests/link/std_regex` pins it. Six
-findings are fixed (one Medium, five Low, REGEX-7 below) and one is accepted
-(Medium).
+with a cap or a cut, and a row of `tests/link/std_regex` pins it. Seven
+findings are fixed (one Medium, six Low, REGEX-7 and REGEX-8 below), one is
+accepted (Medium), and one is open (Medium): the `regex` fuzz target times out
+in most `fuzz.yml` runs, with no cause established (REGEX-9).
 
 Property escapes (`\p{…}`, `\P{…}`) and Unicode case folding under `i` came
 later (#1048). They grow a pattern's classes from tables rather than from its
@@ -85,6 +86,17 @@ first case, is its own.
 | REGEX-6 | Low | `src/features/simd/kernels.ts` (the `regexScanFrom` comment) | The comment states a mask array of 32 bytes per position. The contract in `runtime/nish.h`, and the kernel, need 288 bytes per position. No caller is affected. | Fixed: the comment states 288 bytes a position |
 | REGEX-7 | Low | `addProperty`, `foldRanges`, `finishClass` | Found while adding them: a property escape adds up to about 700 ranges from 9 pattern bytes (`\p{L}`), and a class under `i` adds its folded orbits, so the class cap of 10,000 bounds neither a pattern of many escapes outside classes nor the ranges folding adds after it. | Fixed: `countPropertyRanges` refuses a pattern whose escapes and folding add more than `REGEX_MAX_PROPERTY_RANGES` (100,000) ranges, "property escapes and case folding add more than 100000 ranges"; a class's own ranges stay under `REGEX_MAX_CLASS_RANGES` before folding; `storeRanges` merge-sorts more than `REGEX_INSERTION_SORT` (64) ranges, so the sort is O(r log r). Nothing is decoded ahead of time: a compile reads the folding table in place, `REGEX_FOLD_INDEX` (every sixteenth folding code point) bounding each lookup to one block of at most sixteen entries, with the table's size fixed by the generator, and only for a pattern that folds a code point in `REGEX_FOLD_SPANS`. Tests: the rows "property escapes past 100000 ranges", "case folding past 100000 ranges" and "property escapes just under 100000 ranges compile" (147 `\p{L}`, one escape short of the cap) |
 | REGEX-8 | Low | `std/regex.ts` throughout: the parser, the compiler, the DFA (`dfaForward`, `dfaReverse`, `dStep`, `dStartAt`, `dWideClass`), the VM, `count`, `pastEmpty` and `expand` | 131 sums, differences and products of positions, lengths, offsets and table values were computed as `toI32(toU32(a) + toU32(b))`, so a value past `i32` wrapped silently instead of being refused or proven in range. | **Fixed** in WP91 S2: the file has 0 such casts, down from 131. Of the 131 sites, 12 are plain operations the prover discharges (two of them now a bitwise or, `off \| c`, of a row start and a class below the row width), 114 are plain sums behind a guard the prover reads (a range test, a mask or a length cap), 4 run in `u32` all the way through (`dStartAt`'s slot and `dWideClass`'s search), and 1 is gone (a flagged DFA entry is now stored as `~(next << 4 \| flags)`). Pinned by: `scripts/wrap-casts.mjs`, in `npm run lint`, which fails on any cast wrap in the file, and three `tests/run.js` checks: `std-panics: scripts/wrap-casts.mjs passes the tree, with no cast wrap in std/, src/ or examples/`, which fails on any such cast in the file; `std-panics: scripts/wrap-casts.mjs --root fails on a cast wrap planted in std/compress/deflate.ts, src/ or examples/, and passes the unplanted copy`, which fails when the scan stops covering `std/`; and `std-panics: scripts/wrap-casts.mjs refuses the count-lowering flag it dropped, and no count file sits beside it`, which fails when a per-file allowance of casts comes back. What the guards answer for a subject past `i32` is under "Properties verified", untested. |
+| REGEX-9 | Medium, until a cause is known | `Regex.addThread`, `Regex.vm`, as the fuzz target reaches them | In eight of the nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19 the `regex` job stopped on libFuzzer's `timeout after 1 seconds`: one input of at most 4,096 bytes ran for over a second in the sanitizer build. The innermost Nish frame was `Regex.addThread` in six (10-30, 10-31, 11-14, 11-21, 12-05, 12-19) and `Regex.vm` in two (11-07, 11-28). An input is a pattern and a subject put through every call listed under [Fuzzing](#fuzzing), and the limit covers them together. | **Open.** No cause is established: the logs name where the clock ran out, not which call was slow, whether the inputs share a cause, or whether it is REGEX-4's iteration or a search that is not linear. No timeout input is in `tests/fuzz/regressions/`. |
+
+## Fuzzing
+
+Fuzzed by `tests/fuzz/targets/regex.ts`.
+
+| Target | What it drives | Executions |
+| --- | --- | ---: |
+| `regex` | `regexCompile` on a pattern under any of the `i`, `m` and `s` flags, then `test`, `exec`, `find`, `findAll`, `count`, `replace`, `replaceAll` and `split` on a subject, the answers checked against each other; and `regexEscape` of a pattern that is UTF-8, which must compile and match it | 4,132,334 |
+
+The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-12-12 ([48924976867](https://github.com/amritk/nish/actions/runs/48924976867)) on commit `bb38e84b`, starting from its seed corpus in `tests/fuzz/corpus/regex/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`. That job ended with no crash, timeout or OOM. It is the only one of the nine to do so: the other eight stopped early on a timeout, the latest a week after it, so it does not show REGEX-9 fixed.
 
 ## Properties verified
 
@@ -112,7 +124,7 @@ first case, is its own.
   - subjects with invalid UTF-8, U+2028 and truncated sequences;
   - `exec` from every offset;
   - malformed replacement templates.
-- Pinned by: the error rows in `tests/link/std_regex` (for example `regex: a repeat count is over 1000 at byte 1`), and the compile-bound rows: "a class of 10001 ranges", "1025 groups", "a backtrack stack past the slot table" and "an empty body repeated 1000^4 times compiles". The 250-depth and instruction caps have no row. No fuzz target is in tree.
+- Pinned by: the error rows in `tests/link/std_regex` (for example `regex: a repeat count is over 1000 at byte 1`), and the compile-bound rows: "a class of 10001 ranges", "1025 groups", "a backtrack stack past the slot table" and "an empty body repeated 1000^4 times compiles". The 250-depth and instruction caps have no row. The fuzz target `tests/fuzz/targets/regex.ts` drives the same calls; what its runs show is under [Fuzzing](#fuzzing).
 
 **Iteration terminates.** After an empty match, `findAll`, `count`, `replaceAll` and `split` step one character (`regexWidthAt`), which is at least one byte. Pinned by: the suite's empty-match rows.
 
