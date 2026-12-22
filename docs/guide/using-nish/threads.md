@@ -77,7 +77,9 @@ export const main = (): i32 => {
 
 - **A short array is just a loop.** The work is split only when every thread's
   share is big enough to pay for handing it to another thread, judged from
-  what `f` costs, so there is no reason to guard a call by size.
+  what `f` costs, so there is no reason to guard a call by size. A body as
+  cheap as `(x) => x + 1` is divided only past about 700,000 elements; one
+  with a loop in it, far sooner.
 - **A slow thread does not hold the others up.** A long array is cut into up
   to eight pieces per thread, and a thread that finishes one takes the next,
   so a core shared with another program, or elements that cost more than
@@ -107,8 +109,8 @@ export const main = (): i32 => {
 
   It may
   build strings and arrays on the way to its answer; they are freed after each
-  element, and the compiler warns that each element pays for that. An array it
-  makes itself, keeps in a `const` and hands to nothing that keeps it is its
+  element, and the compiler warns that each element pays for that (NL9012). An
+  array it makes itself, keeps in a `const` and hands to nothing that keeps it is its
   own: it may fill it, `push` onto it, or pass it to a helper that writes it.
   So is an object it makes with `new`, with what that object allocates for
   itself: arrays and objects its constructor or its field initializers
@@ -268,8 +270,18 @@ export const main = (): i32 => {
 **What is refused, and why.** An `f` that prints, stores through its
 argument or writes anything else its caller can see is refused at the call
 (NL2345 for output), because every thread would make that write at once and
-the order would be the scheduler's. So is a reduce whose arrow is plainly not
-associative, because the blocks are combined in a fixed order. The rules are
+the order would be the scheduler's. An `f` that takes a `Mutex`'s lock, even
+through a call, is refused (NL2474): only a scope's tasks and the thread that
+opened the scope lock.
+
+What `f` allocates is freed after each element, so storing an allocation into
+another object (NL2352) and touching `Arena` (NL2351) are refused: either
+could leave a pointer to freed memory.
+
+A reduce whose arrow is plainly not associative, or whose identity is wrong
+(it is `0` for `+` and `1` for `*`), is refused (NL2350), because the blocks
+are combined in a fixed order. Only an arrow of one operator is checked: a
+named function is trusted, so check that one yourself. The rules are
 in the reference, [Data parallelism](../../reference/language/declarations.md#data-parallelism-nishthreads).
 
 <!-- nish:err NL2345 -->
@@ -581,7 +593,11 @@ export const main = (): i32 => {
   `process.exit` are all refused), answers a number, a `boolean`, an enum, a
   `string` or an array of numbers, booleans or enums when it has a
   destination — a string or an array is copied into the parent's memory when
-  the scope joins — and opens no scope of its own.
+  the scope joins — and opens no scope of its own and calls no
+  `parallelMapInto`, `parallelMap`, `parallelFrom` or `parallelReduce`.
+
+  Its argument may be anything, an array or an object included, because nothing
+  writes that memory while the tasks run.
 
   Looking a key up
   in a shared `Map` or `Set` (`get`, `has`, `size`) is a read, so tasks may
@@ -605,7 +621,9 @@ export const main = (): i32 => {
   another call's answer is refused, so allocate inside the `secret(...)`.
 - **A scope never leaves its block.** It is only ever the receiver of
   `spawn`: passing, storing or returning it is refused, and so is a scope
-  bound without `using`.
+  bound without `using`. `using` itself takes only a scope, a `Mutex`'s
+  `lock()`, [`arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)
+  or an object of a class that owns a native handle.
 - **Spawning costs no memory.** Every task has run before the function, the
   loop pass or the
   [`using a = arena()`](../language/memory.md#freeing-a-batch-yourself-using-a--arena)
@@ -849,7 +867,11 @@ export const main = (): i32 => {
 - **Use the guard only as `g.value`, and only to read or store a number, a
   `boolean`, an enum or a `string` through it.** A string you store is copied
   into memory the `Mutex` owns, and one you read is copied out to you, so
-  neither side keeps a pointer the other can free.
+  neither side keeps a pointer the other can free. For a `Mutex<i32>` that is
+  `g.value = g.value + 1`.
+
+  Store only into a field or an element that already exists, and call no
+  method through the guard: there is no `g.value.bins.push(1)`.
 
   You may hand `g` to a
   function of your own, called by name — `bump(g)` with
@@ -857,14 +879,21 @@ export const main = (): i32 => {
   same way. Don't bind `g` or `g.value` to another name, store or return
   either, or keep an array they reach: anything that outlives the block would
   outlive the lock (NL2466 for the guard, NL2467 for what it reaches).
+- **The lock is released at every exit of the block**, and at a `return` only
+  after the returned value is computed, so `return g.value.n` reads under the
+  lock. Bind one lock per `using`.
+- **A `Mutex` reaches a task as its argument, or as a field of its argument's
+  class**, not in an array (NL2473). From the scope's first `spawn` to the end
+  of its block, the parent doesn't lock what the tasks share, even through a
+  call (NL2472); before and after, it may.
 - **One lock at a time, and no waiting while you hold it.** Inside a guard's
   block — directly or through any call — there is no second `lock()`, no
-  `scope()` and no parallel map. That is why a program that compiles cannot
-  deadlock.
-- **Make the updates commute**, as a count or an integer sum does. Natively
-  the tasks take the lock in whatever order the scheduler picks, and under
-  Node they take it in spawn order; only an order-independent update prints
-  the same both ways.
+  `scope()`, no parallel map and no receive from a `Channel`; a `send` is fine.
+  That is why a program that compiles cannot deadlock.
+- **Make the updates commute**, as a count or an integer sum does and an `f64`
+  sum does not. Natively the tasks take the lock in whatever order the
+  scheduler picks, and under Node they take it in spawn order; only an
+  order-independent update prints the same both ways.
 - **A lock nobody holds is cheap; keep the block short.** Taking a free lock
   is one atomic instruction. A task that finds the lock held checks again 64
   times in a tight loop and then keeps checking, giving its core up to
@@ -928,8 +957,8 @@ an enum or a `string` into it is refused (NL2468). `null` is stored only into a
 `string | null` slot; into a slot that holds an object, `next: Link | null`, it
 is refused (NL2537), since a guard stores no object. A guard bound with `const`
 would never be released (NL2465). A second lock inside a guard's block is
-refused because two tasks each holding one lock and waiting for the other would
-wait forever.
+refused (NL2470) because two tasks each holding one lock and waiting for the
+other would wait forever.
 
 <!-- nish:err NL2536 -->
 ```ts
@@ -1290,18 +1319,26 @@ export const main = (): i32 => {
 - **A channel carries a number, a `boolean`, an enum or a `string`.** A string
   is copied when it is sent and again when it is received, so the receiver
   owns what it gets. Never an array or an object.
-- **Declare it as a `const` just before its scope**, and hand it to a task as
-  the task's argument or as a field of the object you build for it in the
-  `spawn`, as `new Pipe(ch, 10)` does. Don't bind it to another name, store it
-  anywhere else or return it. `new Channel<i32>()` takes no capacity: a
-  channel is unbounded.
+- **Declare it as a `const` just before its scope**, in the block that holds the
+  `using` or the one around it, and hand it to a task as the task's argument or
+  as a field of the object you build for it in the `spawn`, as
+  `new Pipe(ch, 10)` does. Don't bind it to another name, store it anywhere
+  else or return it. `new Channel<i32>()` takes no capacity: a channel is
+  unbounded.
+- **Its type is always written `Channel<T>`**: no `| null`, no `Channel<T>[]`,
+  no `Map` of them. You may pass one to a function whose parameter is declared
+  `Channel<T>`, but not push it onto an array or pass it as a generic's `T`.
+  `send` is its only member.
+- **A `spawn` hands on only a channel its own function declared**, never one
+  that function was handed, and never one channel in two fields.
 - **In the constructor of a class that holds a channel, use `this` only for its
   own fields**: set them, update them, read the ones that are numbers, strings
   or arrays of those, and store into what a channel-free field holds. Never
   hand `this` on, call a method on it, or keep it anywhere.
 - **One scope and one receiver.** Only one scope's tasks use a channel, and it
-  has exactly one receiver: a single task, or the parent after the scope's
-  block. The parent sends only before the block.
+  has exactly one receiver: a single task, spawned outside any loop, or the
+  parent after the scope's block, never both. The parent sends only before the
+  block, and receives nothing inside it.
 - **Spawn every sender before the receiver**, and never let one task both send
   and receive on the same channel. Channels cannot deadlock because of this
   order.
@@ -1388,10 +1425,11 @@ export const main = (): i32 => {
 ```
 
 - **Crosses:** a number, a `boolean`, an enum, a `string`, and an array of
-  numbers, booleans or enums. That covers a task's answer stored in its
-  destination, each element of a `parallelMap` or `parallelFrom` that answers
-  strings, a value sent on a `Channel<string>`, and a string stored through a
-  guard.
+  numbers, booleans or enums. An enum is of either kind: a string enum crosses
+  as its number, since every thread reads the same table of its strings. That
+  covers a task's answer stored in its destination, each element of a
+  `parallelMap` or `parallelFrom` that answers strings, a value sent on a
+  `Channel<string>`, and a string stored through a guard.
 - **Doesn't cross:** an object of a class, an array of arrays, a `string[]`,
   a `Map` or a `Set`. Each holds pointers into the task's memory, which is
   gone once the task is joined, so an entry or a map that answers one is
