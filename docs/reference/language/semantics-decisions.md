@@ -1581,7 +1581,8 @@ entry
 
 **`array-length`**: `new Array<T>(n)` whose length type could make a bad
 header or a negative byte count (an `i64`, a float, an `i32` or a ranged
-integer, a `u32` under `--number-mode i32`)
+integer, a `u32` under `--number-mode i32`), and `readCBytes(p, n)`, whose
+`i32` count is the length of the array it makes
 
 - *What proves it away:* a narrower unsigned length, or a literal or named
   integer constant (as for `divide`) from 0 to 2^31 - 1 inclusive, one more
@@ -1594,7 +1595,8 @@ integer, a `u32` under `--number-mode i32`)
   `integer<0, N>` (the call reads a ranged value as its base `i32`, so it is a
   site, proven as it stands), a guard such as `if (n >= 0)`, or a literal, a
   `.length` or a sum of them; the site is listed as proven and the IR has no
-  check (`deny_panics_ranges`; `reject_deny_panics_array_length_unguarded`
+  check (`deny_panics_ranges`, and `panics_ffi_read_c_bytes_count` for
+  `readCBytes`; `reject_deny_panics_array_length_unguarded`
   and `reject_deny_panics_array_length`, an `i64`, stay refused)
 
 **`panic`**: `panic(message)`

@@ -3647,6 +3647,7 @@ import ATOM_WIDTH from "../contracts/caller" -> const ATOM_WIDTH
 import holdsConstant from "../contracts/caller" -> function @holdsConstant
 import isCallerContract from "../contracts/caller" -> function @isCallerContract
 import CheckContext from "../checker/context" -> struct CheckContext
+import builtinNameOf from "../codegen/util" -> function @builtinNameOf
 import cArrayField from "../codegen/util" -> function @cArrayField
 import isOptionalChain from "../codegen/util" -> function @isOptionalChain
 import unwrapParens from "../codegen/util" -> function @unwrapParens
@@ -5805,20 +5806,36 @@ function judgeParallelLength(walk: BoundsWalk, state: State, call: Node): void -
   callee +12:5 noteProof -> @noteProof
 function judgeArrayLength(walk: BoundsWalk, state: State, node: Node): void -> @judgeArrayLength
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via judgeLength
+  calls: TypeTable.isArray judgeLength nish_panic_index
+  pointer walk: size=216 writesThrough=false captured=false passedTo=judgeLength#0
+  pointer state: size=208 writesThrough=false captured=false passedTo=judgeLength#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=judgeLength#2
+  stackSites=0 stackLocals=0
+  local +0:9 args: Node[] (const)
+  callee +1:28 TypeTable.isArray -> @TypeTable.isArray
+  callee +2:5 judgeLength -> @judgeLength
+function judgeLength(walk: BoundsWalk, state: State, node: Node, length: Node): void -> @judgeLength
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via impliesNonNegative
-  calls: TypeTable.baseOf TypeTable.isArray impliesNonNegative nish_panic_index noteProof
+  calls: TypeTable.baseOf impliesNonNegative nish_panic_index noteProof
   pointer walk: size=216 writesThrough=false captured=false passedTo=impliesNonNegative#0 noteProof#0
   pointer state: size=208 writesThrough=false captured=false passedTo=impliesNonNegative#1
   pointer node: size=40 writesThrough=true captured=true passedTo=noteProof#1
+  pointer length: size=40 writesThrough=true captured=true passedTo=impliesNonNegative#2
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
-  local +1:9 args: Node[] (const)
-  callee +2:29 TypeTable.isArray -> @TypeTable.isArray
-  local +5:9 length: Node (const)
-  local +6:9 type: i32 (const)
-  callee +7:19 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +10:7 impliesNonNegative -> @impliesNonNegative
-  callee +11:5 noteProof -> @noteProof
+  local +1:9 type: i32 (const)
+  callee +2:19 TypeTable.baseOf -> @TypeTable.baseOf
+  callee +5:7 impliesNonNegative -> @impliesNonNegative
+  callee +6:5 noteProof -> @noteProof
+function isReadCBytes(program: CheckedProgram, call: Node): boolean -> @isReadCBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: builtinNameOf nish_panic_index nish_str_eq
+  pointer program: size=1008 writesThrough=false captured=false passedTo=builtinNameOf#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=builtinNameOf#1
+  stackSites=0 stackLocals=0
+  callee +0:3 builtinNameOf -> @builtinNameOf
 function isLocal(found: Local | null, v: Local): boolean -> @isLocal [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer found: size=64 writesThrough=false captured=false
@@ -6653,9 +6670,9 @@ function walkArgument(walk: BoundsWalk, state: State, arg: Node, callee: Functio
 function walkOperands(walk: BoundsWalk, state: State, expr: Node): void -> @walkOperands
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via walkExpression
-  calls: SliceStart.constructor addFacts applyAssignment applyCallEffects applyDecrement atomicArgumentsStill callsNothing cloneState conditionFacts copyInto exitFactsAt exitOfCall forgetCallEffects forgetPathsThrough holderOf intersect isArrayPop isAtomicElementCall isAwait isCallerContract isCharCodeAt isParallelMapInto isSliceCall isSlotSpawn isSubstringCall judge judgeArrayLength judgeClampBound judgeForeignStrings judgeOverflow judgeParallelLength judgePop judgeRangeCheck judgeSliceBound judgeVectorAccess lazyResultMethod lengthHolder localOf nish_panic_index nish_panic_overflow nish_str_eq noteCallSite noteProof provesPrecondition quietArguments recordPassedCheck unwrapBoundsParens vectorAccessLanes walkArgument walkBinary walkExpression writesLocal
-  pointer walk: size=216 writesThrough=true captured=false passedTo=walkExpression#0 walkExpression#0 judge#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 walkArgument#0 judge#0 judgeSliceBound#0 judgeClampBound#0 holderOf#0 recordPassedCheck#0 judge#0 judge#0 judgeParallelLength#0 judgeVectorAccess#0 judgePop#0 judgeRangeCheck#0 judgeForeignStrings#0 noteCallSite#0 applyCallEffects#0 exitOfCall#0 exitFactsAt#0 walkArgument#0 judgeArrayLength#0 provesPrecondition#0 noteProof#0 applyCallEffects#0 walkBinary#0 walkExpression#0 conditionFacts#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 judgeOverflow#0 forgetPathsThrough#0 applyAssignment#0 applyDecrement#0 walkExpression#0
-  pointer state: size=208 writesThrough=true captured=false passedTo=walkExpression#1 walkExpression#1 judge#1 walkExpression#1 walkExpression#1 cloneState#0 copyInto#0 intersect#0 forgetCallEffects#1 walkArgument#1 judge#1 judgeSliceBound#1 judgeClampBound#1 recordPassedCheck#1 judge#1 judge#1 judgeParallelLength#1 judgeVectorAccess#1 judgePop#1 judgeRangeCheck#1 judgeForeignStrings#1 noteCallSite#1 applyCallEffects#1 addFacts#0 walkArgument#1 judgeArrayLength#1 provesPrecondition#1 applyCallEffects#1 walkBinary#1 walkExpression#1 conditionFacts#1 cloneState#0 cloneState#0 copyInto#0 walkExpression#1 forgetCallEffects#1 judgeOverflow#1 forgetPathsThrough#1 applyAssignment#1 applyDecrement#1 walkExpression#1
+  calls: SliceStart.constructor addFacts applyAssignment applyCallEffects applyDecrement atomicArgumentsStill callsNothing cloneState conditionFacts copyInto exitFactsAt exitOfCall forgetCallEffects forgetPathsThrough holderOf intersect isArrayPop isAtomicElementCall isAwait isCallerContract isCharCodeAt isParallelMapInto isReadCBytes isSliceCall isSlotSpawn isSubstringCall judge judgeArrayLength judgeClampBound judgeForeignStrings judgeLength judgeOverflow judgeParallelLength judgePop judgeRangeCheck judgeSliceBound judgeVectorAccess lazyResultMethod lengthHolder localOf nish_panic_index nish_panic_overflow nish_str_eq noteCallSite noteProof provesPrecondition quietArguments recordPassedCheck unwrapBoundsParens vectorAccessLanes walkArgument walkBinary walkExpression writesLocal
+  pointer walk: size=216 writesThrough=true captured=false passedTo=walkExpression#0 walkExpression#0 judge#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 walkArgument#0 judge#0 judgeSliceBound#0 judgeClampBound#0 holderOf#0 recordPassedCheck#0 judge#0 judge#0 judgeParallelLength#0 judgeVectorAccess#0 judgePop#0 judgeRangeCheck#0 judgeForeignStrings#0 judgeLength#0 noteCallSite#0 applyCallEffects#0 exitOfCall#0 exitFactsAt#0 walkArgument#0 judgeArrayLength#0 provesPrecondition#0 noteProof#0 applyCallEffects#0 walkBinary#0 walkExpression#0 conditionFacts#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 judgeOverflow#0 forgetPathsThrough#0 applyAssignment#0 applyDecrement#0 walkExpression#0
+  pointer state: size=208 writesThrough=true captured=false passedTo=walkExpression#1 walkExpression#1 judge#1 walkExpression#1 walkExpression#1 cloneState#0 copyInto#0 intersect#0 forgetCallEffects#1 walkArgument#1 judge#1 judgeSliceBound#1 judgeClampBound#1 recordPassedCheck#1 judge#1 judge#1 judgeParallelLength#1 judgeVectorAccess#1 judgePop#1 judgeRangeCheck#1 judgeForeignStrings#1 judgeLength#1 noteCallSite#1 applyCallEffects#1 addFacts#0 walkArgument#1 judgeArrayLength#1 provesPrecondition#1 applyCallEffects#1 walkBinary#1 walkExpression#1 conditionFacts#1 cloneState#0 cloneState#0 copyInto#0 walkExpression#1 forgetCallEffects#1 judgeOverflow#1 forgetPathsThrough#1 applyAssignment#1 applyDecrement#1 walkExpression#1
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   stackSites=1 stackLocals=0
   local +0:9 ctx: CheckContext (const)
@@ -6711,51 +6728,53 @@ function walkOperands(walk: BoundsWalk, state: State, expr: Node): void -> @walk
   callee +97:7 judgePop -> @judgePop
   callee +99:5 judgeRangeCheck -> @judgeRangeCheck
   callee +100:5 judgeForeignStrings -> @judgeForeignStrings
-  callee +101:9 callsNothing -> @callsNothing
-  callee +107:7 noteCallSite -> @noteCallSite
-  callee +112:5 applyCallEffects -> @applyCallEffects
-  local +114:11 exit: ExitFacts | null (const)
-  callee +114:18 exitOfCall -> @exitOfCall
-  callee +116:7 addFacts -> @addFacts
-  callee +116:23 exitFactsAt -> @exitFactsAt
-  local +122:11 target: FunctionSig | null (const)
-  local +123:9 at: i32 (let)
-  local +124:16 arg: Node (const)
-  callee +125:7 walkArgument -> @walkArgument
-  callee +128:5 judgeArrayLength -> @judgeArrayLength
-  callee +133:7 isCallerContract -> @isCallerContract
-  callee +134:7 quietArguments -> @quietArguments
-  callee +135:7 provesPrecondition -> @provesPrecondition
-  callee +137:7 noteProof -> @noteProof
-  callee +139:5 applyCallEffects -> @applyCallEffects
-  callee +144:5 walkBinary -> @walkBinary
-  callee +149:5 walkExpression -> @walkExpression
-  local +150:11 facts: ConditionFacts (const)
-  callee +150:19 conditionFacts -> @conditionFacts
-  local +151:11 whenTrue: State (const)
-  callee +151:22 cloneState -> @cloneState
-  callee +152:5 addFacts -> @addFacts
-  callee +153:5 walkExpression -> @walkExpression
-  local +154:11 whenFalse: State (const)
-  callee +154:23 cloneState -> @cloneState
+  callee +101:9 isReadCBytes -> @isReadCBytes
+  callee +102:7 judgeLength -> @judgeLength
+  callee +104:9 callsNothing -> @callsNothing
+  callee +110:7 noteCallSite -> @noteCallSite
+  callee +115:5 applyCallEffects -> @applyCallEffects
+  local +117:11 exit: ExitFacts | null (const)
+  callee +117:18 exitOfCall -> @exitOfCall
+  callee +119:7 addFacts -> @addFacts
+  callee +119:23 exitFactsAt -> @exitFactsAt
+  local +125:11 target: FunctionSig | null (const)
+  local +126:9 at: i32 (let)
+  local +127:16 arg: Node (const)
+  callee +128:7 walkArgument -> @walkArgument
+  callee +131:5 judgeArrayLength -> @judgeArrayLength
+  callee +136:7 isCallerContract -> @isCallerContract
+  callee +137:7 quietArguments -> @quietArguments
+  callee +138:7 provesPrecondition -> @provesPrecondition
+  callee +140:7 noteProof -> @noteProof
+  callee +142:5 applyCallEffects -> @applyCallEffects
+  callee +147:5 walkBinary -> @walkBinary
+  callee +152:5 walkExpression -> @walkExpression
+  local +153:11 facts: ConditionFacts (const)
+  callee +153:19 conditionFacts -> @conditionFacts
+  local +154:11 whenTrue: State (const)
+  callee +154:22 cloneState -> @cloneState
   callee +155:5 addFacts -> @addFacts
   callee +156:5 walkExpression -> @walkExpression
-  callee +157:5 copyInto -> @copyInto
-  callee +157:21 intersect -> @intersect
-  local +162:11 operand: Node (const)
-  callee +163:5 walkExpression -> @walkExpression
-  callee +164:9 isAwait -> @isAwait
-  callee +165:7 forgetCallEffects -> @forgetCallEffects
-  callee +169:5 judgeOverflow -> @judgeOverflow
-  local +173:11 field: Node (const)
-  callee +173:19 unwrapBoundsParens -> @unwrapBoundsParens
-  callee +175:7 forgetPathsThrough -> @forgetPathsThrough
-  local +178:11 v: Local | null (const)
-  callee +178:15 localOf -> @localOf
-  callee +183:7 applyAssignment -> @applyAssignment
-  callee +185:7 applyDecrement -> @applyDecrement
-  local +194:14 child: Node (const)
-  callee +195:5 walkExpression -> @walkExpression
+  local +157:11 whenFalse: State (const)
+  callee +157:23 cloneState -> @cloneState
+  callee +158:5 addFacts -> @addFacts
+  callee +159:5 walkExpression -> @walkExpression
+  callee +160:5 copyInto -> @copyInto
+  callee +160:21 intersect -> @intersect
+  local +165:11 operand: Node (const)
+  callee +166:5 walkExpression -> @walkExpression
+  callee +167:9 isAwait -> @isAwait
+  callee +168:7 forgetCallEffects -> @forgetCallEffects
+  callee +172:5 judgeOverflow -> @judgeOverflow
+  local +176:11 field: Node (const)
+  callee +176:19 unwrapBoundsParens -> @unwrapBoundsParens
+  callee +178:7 forgetPathsThrough -> @forgetPathsThrough
+  local +181:11 v: Local | null (const)
+  callee +181:15 localOf -> @localOf
+  callee +186:7 applyAssignment -> @applyAssignment
+  callee +188:7 applyDecrement -> @applyDecrement
+  local +197:14 child: Node (const)
+  callee +198:5 walkExpression -> @walkExpression
 function storesBackRange(ctx: CheckContext, node: Node): boolean -> @storesBackRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isRanged isBoundsAssignment nish_panic_index nish_str_eq
@@ -7392,9 +7411,9 @@ function analyzeBounds(ctx: CheckContext, body: Node): BoundsWalk -> @analyzeBou
   callee +10:5 walkExpression -> @walkExpression
 function judgesAnything(ctx: CheckContext, node: Node): boolean -> @judgesAnything
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: FunctionSig.foreign checksOverflow isArraySliceInstance isAtomicArrayMethod isCallerContract isParallelMapInto judgesAnything nish_panic_index nish_str_eq rangeEntryOf unwrapBoundsParens windowCallName
+  calls: FunctionSig.foreign checksOverflow isArraySliceInstance isAtomicArrayMethod isCallerContract isParallelMapInto isReadCBytes judgesAnything nish_panic_index nish_str_eq rangeEntryOf unwrapBoundsParens windowCallName
   pointer ctx: size=464 writesThrough=false captured=false passedTo=rangeEntryOf#0 windowCallName#0 isParallelMapInto#0 judgesAnything#0 rangeEntryOf#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=rangeEntryOf#1 checksOverflow#2 windowCallName#1 isParallelMapInto#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=rangeEntryOf#1 checksOverflow#2 windowCallName#1 isParallelMapInto#1 isReadCBytes#1
   stackSites=0 stackLocals=0
   callee +0:39 rangeEntryOf -> @rangeEntryOf
   callee +3:7 checksOverflow -> @checksOverflow
@@ -7408,9 +7427,10 @@ function judgesAnything(ctx: CheckContext, node: Node): boolean -> @judgesAnythi
   callee +25:9 isAtomicArrayMethod -> @isAtomicArrayMethod
   callee +27:9 isCallerContract -> @isCallerContract
   callee +32:28 FunctionSig.foreign -> @FunctionSig.foreign
-  local +47:14 child: Node (const)
-  callee +49:37 judgesAnything -> @judgesAnything
-  callee +49:66 rangeEntryOf -> @rangeEntryOf
+  callee +35:9 isReadCBytes -> @isReadCBytes
+  local +50:14 child: Node (const)
+  callee +52:37 judgesAnything -> @judgesAnything
+  callee +52:66 rangeEntryOf -> @rangeEntryOf
 function i64Max(): i64 -> @i64Max
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow

@@ -10,7 +10,7 @@ the tree.
 
 ## What the npm package ships
 
-Ten of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
+Twelve of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
 formatter is adapted from Zmij. The package carries `runtime/LICENSE-zmij` beside
 it, because `package.json`'s `files` names the whole `runtime/` directory, and
 the release tarball and the platform packages copy that directory too. Zmij is
@@ -92,6 +92,13 @@ The eleventh is `std/collate.ts`, whose tables (the region
 the Unicode Character Database 17.0.0. The licence text is in the file itself,
 above the tables, and a program built with `nish/collate` holds the tables, so
 when distributed it carries the Unicode notice too.
+
+The twelfth is `std/signals.ts`, whose reactive graph is ported from
+alien-signals. The package carries `std/LICENSE-alien-signals` beside it, for
+the same reason. alien-signals is under the MIT License, which makes no
+exception for object code: a program built with `nish/signals` and distributed
+carries its notice with it, as one built with `nish/crypto/aes` carries
+BearSSL's.
 
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.
@@ -371,6 +378,19 @@ Inc., under its own permissive notice. The port reads FreeBSD msun's
 Ported from fdlibm (https://www.netlib.org/fdlibm/), as FreeBSD msun carries it, lib/msun/src/k_tan.c, k_sin.c, k_cos.c, s_tan.c, s_sin.c, s_cos.c, e_rem_pio2.c, k_rem_pio2.c, e_atan2.c, s_atan.c, e_hypot.c, e_exp.c, e_log.c, e_pow.c and e_fmod.c. Copyright (C) 1993 and (C) 2004 by Sun Microsystems, Inc. Used under the fdlibm licence; see std/LICENSE-fdlibm.
 ```
 
+### `std/LICENSE-alien-signals`
+
+[alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
+(c) 2024-present Johnson Chu, under the MIT License. The licence text is
+upstream's `LICENSE`, verbatim. `std/signals.ts` ports its `createReactiveSystem`
+and the queue and update functions around it,
+and `tests/cases/signals_upstream/main.ts`, which ships in no package, ports its
+tests.
+
+```notice
+Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals). Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICENSE-alien-signals.
+```
+
 ### `tests/json-suite/LICENSE-jsontestsuite`
 
 [JSONTestSuite](https://github.com/nst/JSONTestSuite)'s parsing corpus,
@@ -578,7 +598,8 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 
 [alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
 (c) 2024-present Johnson Chu, under the MIT License: the reactive graph a WP92
-design sketch ports. `std/` ships none of it.
+design sketch ports. What `std/` ships is a port of its own, under
+`std/LICENSE-alien-signals`.
 
 ```notice
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
@@ -663,6 +684,8 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), c
 | `specs/rfc8439-chacha20-poly1305.md` | vector v0.2.1 `specs/rfc8439-chacha20-poly1305.md`: its requirements, properties, test vectors and exclusions, with a dated front matter, a Nish author, an out-of-scope section, the chacha20QuarterRound export with the Section 2.1.1 and 2.2.1 requirements and rows, and rows for the Appendix A.1 to A.4 test vectors | MIT | `specs/rfc8439-chacha20-poly1305.md` |
 | `specs/rfc5869-hkdf-sha256.md` | vector v0.2.1 `specs/rfc5869-hkdf-sha256.md`, with an Out of Scope section and a Secret Forms section added | MIT | `specs/rfc5869-hkdf-sha256.md` |
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
+| `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
+| `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
 
 ## IETF RFCs
 

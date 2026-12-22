@@ -121,7 +121,8 @@ const isSpawnPipedArity = (name: string, call: Node): boolean => {
  * S3.3) copies C's bytes into the arena at the call, as a `declare function`'s
  * `string` result does, and `ffi_owned_string` pins it after `churn()`;
  * `readStruct` (S4.2) copies a C struct into a fresh layout instance there,
- * pinned by `ffi_struct_read`.
+ * pinned by `ffi_struct_read`, and `readCBytes` (WP99 S3) copies C's bytes into
+ * a new array there, pinned by `ffi_bytes`.
  */
 const isAllocatingBuiltin = (name: string): boolean =>
   name === "readFileSync" ||
@@ -132,7 +133,8 @@ const isAllocatingBuiltin = (name: string): boolean =>
   name === "waitPid" ||
   name === "terminalSize" ||
   name === "readCString" ||
-  name === "readStruct"
+  name === "readStruct" ||
+  name === "readCBytes"
 
 /**
  * Whether the builtin `name` answers an array whose elements were allocated by

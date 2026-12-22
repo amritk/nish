@@ -335,7 +335,8 @@ Accepted limits:
   so this is read from the code (`callbackEntry`'s depth global), untested.
 - **CI-A6 (Low). C's arguments are trusted.** A `CPtr` the callback is
   given is as trusted as one any `declare function` returns: reading it with
-  `readCString` or `readStruct` is `nish:unsafe`, and a wrong pointer reads
+  `readCString`, `readStruct` or `readCBytes`, or writing through it with
+  `writeCBytes`, is `nish:unsafe`, and a wrong pointer reads or overwrites
   the wrong bytes.
 
 ## Accepted limits

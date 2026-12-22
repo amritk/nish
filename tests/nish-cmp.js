@@ -33476,6 +33476,18 @@ const DECLARED = [
     changelog: "coercion",
     why: "a case new in this change: its classes carry `coerce` in their typed-JSON options, which the reference does not have",
   },
+  // #2794 (WP99 S3): the new cases that import `readCBytes` and `writeCBytes`.
+  ...[
+    "tests/cases/ffi_bytes.ts",
+    "tests/cases/ffi_bytes_span.ts",
+    "tests/cases/panics_ffi_read_c_bytes_count.ts",
+    "docs/cookbook/decl-ffi-bytes.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "readCBytes and writeCBytes",
+    why: "a case new in this change: it imports `readCBytes` or `writeCBytes` from `nish:unsafe`, which the reference does not export",
+  })),
   // WP49 S7: an awaitAll member bumps its 16-byte lane block in the caller's arena and asks for a region only when it first waits.
   {
     program: "tests/cases/async_await_all_arrays.ts",
@@ -33688,6 +33700,26 @@ const DECLARED = [
     file,
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
+  })),
+  // WP92 S2: programs that import nish/signals, which the reference's standard library does not have.
+  ...[
+    "tests/cases/signals_api/main.ts",
+    "tests/cases/signals_depth/main.ts",
+    "tests/cases/signals_effects/main.ts",
+    "tests/cases/signals_graph/main.ts",
+    "tests/cases/signals_guards/main.ts",
+    "tests/cases/signals_misuse/main.ts",
+    "tests/cases/signals_regress/main.ts",
+    "tests/cases/signals_scopes/main.ts",
+    "tests/cases/signals_strings/main.ts",
+    "tests/cases/signals_text/main.ts",
+    "tests/cases/signals_upstream/main.ts",
+    "bench/std-signals.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "std/signals",
+    why: "the program imports nish/signals, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
   // WP77 S1: programs that import `nish/credential`, which the reference does not have.
   ...[

@@ -391,6 +391,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
                 }
               },
+              "/signals": {
+                "type": "page",
+                "title": "Signals",
+                "filepath": "docs/guide/using-nish/signals.md",
+                "head": {
+                  "title": "Signals · Nish",
+                  "meta": [{ "property": "og:title", "content": "Signals" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/signals" }]
+                }
+              },
               "/credentials": {
                 "type": "page",
                 "title": "Stored credentials",
@@ -1170,6 +1180,18 @@
                           "meta": [{ "property": "og:title", "content": "random" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/random" }
+                          ]
+                        }
+                      },
+                      "/signals": {
+                        "type": "page",
+                        "title": "signals",
+                        "filepath": "docs/reference/signals.md",
+                        "head": {
+                          "title": "signals · Nish",
+                          "meta": [{ "property": "og:title", "content": "signals" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/signals" }
                           ]
                         }
                       },
