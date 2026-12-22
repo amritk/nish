@@ -33474,6 +33474,15 @@ const DECLARED = [
     changelog: "encode URL components, query pairs and form bodies",
     why: "a case new in this change: the reference's nish/net/url has no encoders and no FormWriter, so it refuses the program",
   },
+  // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
+  ...byFinding("zero-based lines and UTF-16 columns")(
+    "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
+    {
+      "tests/link/std_yaml/main.ts": ["exit"],
+      "tests/link/std_yaml_lines/main.ts": ["exit"],
+      "tests/link/std_yaml_lines_native/main.ts": ["exit"],
+    }
+  ),
 ]
 
 /**
