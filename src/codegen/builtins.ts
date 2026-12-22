@@ -1861,6 +1861,10 @@ export const identifierBuiltinCalleesNamed = (
   if (name === "cErrno") {
     return out
   }
+  // WP99 S3: an inline memmove of the array's own length, which cannot panic.
+  if (name === "writeCBytes") {
+    return out
+  }
   return out
 }
 
