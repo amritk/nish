@@ -49,6 +49,17 @@ column must print the case's pinned checksum; `--validate` checks only that.
 iterations less the count at 10, over 100, so setup cancels. The header
 stamps the CPU model, its flags and the build flags.
 
+`--loads` builds `be-load.ts` instead, with the same options and columns. It
+times the callers of `nish/bytes` `getU32BE` that are not Postgres's, each
+through the shipped function:
+
+| kernel | what one operation is | loads |
+| --- | --- | --- |
+| `sha1 <n>` | `Sha1.digestInto` over `<n>` bytes; a WebSocket accept key is 60 | 16 a block |
+| `zlib <n>` | `ZlibDecompressor.decompress` back to `<n>` bytes | 1, the Adler-32 trailer |
+| `ws <n>` | `websocketWriteFrame` of a masked `<n>`-byte frame | 1, the mask key |
+| `h2 <n>` | `http2ReadHeader` and `http2ParseFrame` of one 13-byte WINDOW_UPDATE | 1, the increment |
+
 ## Result: `putDecimal` on `nish/bytes`
 
 `putDecimal` now writes with `nish/bytes` `putDecimalI64`, and `pgPutDecimal`,
