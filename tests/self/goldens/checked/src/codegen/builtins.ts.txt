@@ -4890,8 +4890,7 @@ function identifierBuiltinCalleesNamed(program: CheckedProgram, table: TypeTable
   callee +261:14 netSymbol -> @netSymbol
   callee +262:9 netRangeBuffer -> @netRangeBuffer
   callee +270:5 panicTailCallees -> @panicTailCallees
-  callee +277:5 panicTailCallees -> @panicTailCallees
-  callee +284:5 panicTailCallees -> @panicTailCallees
+  callee +278:5 panicTailCallees -> @panicTailCallees
 function emitNetCall(emitter: Emitter, expr: Node, name: string): string -> @emitNetCall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitIndex

@@ -1827,16 +1827,10 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_str_new")
     return out
   }
-  // WP27 S4.2: a null test that panics, then a fresh arena struct and an
+  // WP27 S4.2 and WP99 S3: a null test or a length check that panics, then
+  // fresh arena memory (a struct, or an array's header and its buffer) and an
   // inline memcpy.
-  if (name === "readStruct") {
-    panicTailCallees(out)
-    out.push("nish_alloc_struct")
-    return out
-  }
-  // WP99 S3: the length check's panic, then the array's header and its buffer,
-  // and an inline memcpy.
-  if (name === "readCBytes") {
+  if (name === "readStruct" || name === "readCBytes") {
     panicTailCallees(out)
     out.push("nish_alloc_struct")
     return out
