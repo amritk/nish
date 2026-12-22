@@ -30979,7 +30979,7 @@ const DECLARED = [
     }
   ),
   ...beLoad(
-    "sha1.ts reads its message schedule with nish/bytes getU32BE, so these programs now link bytes.ll, which the seed"s std/ leaves out",
+    "sha1.ts reads its message schedule with nish/bytes getU32BE, so these programs now link bytes.ll, which the seed's std/ leaves out",
     {
       "tests/link/crypto_sha1/main.ts": ["bytes.ll"],
       "tests/link/crypto_sha1_f64/main.ts": ["bytes.ll"],
@@ -30987,7 +30987,7 @@ const DECLARED = [
     }
   ),
   ...beLoad(
-    "the case is new with this change, and its bytes.ll defines getU32BE with shifts where the seed"s std/ multiplies the top byte",
+    "the case is new with this change, and its bytes.ll defines getU32BE with shifts where the seed's std/ multiplies the top byte",
     {
       "tests/link/wp68_be_load/main.ts": ["bytes.ll"]
     }
