@@ -3869,21 +3869,11 @@ const MODULE_CORNERS = [
   [
     "load",
     `${TWO}, i32 %s`,
-    [
-      "movq $0, -8(%rsp)",
-      "movl %esi, -4(%rsp)",
-      "movq -8(%rsp), %rax",
-      "movq (%rdi,%rax,8), %rax",
-      "retq",
-    ],
+    ["movq $0, -8(%rsp)", "movl %esi, -4(%rsp)", "movq -8(%rsp), %rax", "movq (%rdi,%rax,8), %rax", "retq"],
     { secret: ["s"] },
   ],
   // Nor are the low four bytes of an address that address.
-  [
-    "branch",
-    TWO,
-    ["movq %rdi, -8(%rsp)", "movl -8(%rsp), %eax", "cmpq $0, (%rax)", ...ON_FLAGS],
-  ],
+  ["branch", TWO, ["movq %rdi, -8(%rsp)", "movl -8(%rsp), %eax", "cmpq $0, (%rax)", ...ON_FLAGS]],
   // A copy to or from an address this does not follow is refused.
   ...[`${TWO}, i64 %n`, `i64 %n, ${TWO}`].map((parameters) => [
     "unmodelled",
