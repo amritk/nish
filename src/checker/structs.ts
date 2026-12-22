@@ -1425,7 +1425,11 @@ const declareMethodTemplate = (ctx: CheckContext, owner: StructInfo, decl: Node)
   ctx.program.methodTemplateList.push(template)
 }
 
-/** Whether `node` holds a `new` of the class named `name`, at any depth. */
+/**
+ * Whether `node` holds a `new` of the class named `name`, at any depth. A
+ * `new` reached through a call is not followed: that cycle recurses at run
+ * time, as any unbounded recursion does (docs/LANGUAGE.md, "Fields").
+ */
 const constructsClass = (node: Node, name: string): boolean => {
   if (
     node.kind === NodeKind.New &&

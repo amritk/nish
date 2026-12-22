@@ -1,6 +1,6 @@
-// `new` with a module constant, a generic class, and a class that reads a
-// top-level function: each runs in the constructor, so each was refused when
-// an initializer had to be a literal.
+// A `new` whose argument is a module constant, a `new` of a generic class,
+// and an array literal with an element: each runs in the constructor, so each
+// was refused when an initializer had to be a literal.
 const START: i32 = 3;
 
 class Leaf {
