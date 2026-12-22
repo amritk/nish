@@ -33,7 +33,9 @@
 #       paths no x86-64 job can run, and the `aes kernel`, `sha256 kernel`,
 #       `chacha20 kernel` and `crc32 kernel` sections, std/crypto/aes.ts,
 #       std/crypto/sha256.ts, std/crypto/chacha20poly1305.ts and
-#       std/compress/checksum.ts lowered onto those kernels.
+#       std/compress/checksum.ts lowered onto those kernels; and the
+#       `ct_memcheck` section, std/crypto under Valgrind with its secrets
+#       marked undefined, on the aarch64 code no x86-64 job runs.
 # runtime-net: runtime/runtime-net.c's Darwin branch (kqueue, SO_NOSIGPIPE,
 #       errno translated to Linux's numbers) on a macOS runner: the runtime
 #       unit tests, plain and with -DNISH_THREADS, and every `net_` section.
@@ -1772,7 +1774,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18
+          packages: clang-18 lld-18 llvm-18 valgrind
 
       - name: Link the LLVM 18 tools by their plain names
         if: needs.scope.outputs.simd != 'false'
@@ -1799,7 +1801,7 @@ jobs:
 
       # Each `node tests/run.js` below needs that stage1; this step links it, or
       # restores the one an earlier run linked from the same inputs, and the
-      # seven runs copy it from build/cache rather than each spending 40 s on
+      # eight runs copy it from build/cache rather than each spending 40 s on
       # the link (tests/self/compiler-cache.js).
       - name: The compiler under test
         if: needs.scope.outputs.simd != 'false'
@@ -1874,6 +1876,23 @@ jobs:
           set -o pipefail
           node tests/run.js "chacha20 kernel" | tee "$RUNNER_TEMP/chacha20-kernel.log"
           grep -E '^PASS  chacha20 kernel: chacha20_hw_agree with NISH_CHACHA20 unset calls the kernel, whose vectors this CPU has' "$RUNNER_TEMP/chacha20-kernel.log"
+
+      # std/crypto under Valgrind with its secrets marked undefined. The `test`
+      # shards run it on x86-64; the code clang writes for aarch64, and the ARMv8
+      # and NEON kernels, run here alone. The greps name both kernel choices and
+      # both known leaks, so a skip or a run on the wrong kernels cannot pass.
+      - name: std/crypto under Valgrind memcheck, natively on AArch64
+        if: needs.scope.outputs.simd != 'false'
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/ct-memcheck.log"
+          node tests/run.js ct_memcheck | tee "$log"
+          grep -F "ct_memcheck: this CPU's kernels on arm64: kernels aes=1 chacha20=1 sha256=1" "$log"
+          for kernels in "this CPU's kernels" "the software kernels"; do
+            grep -F "PASS  ct_memcheck: std/crypto on arm64 branches on no secret and indexes with none, with $kernels" "$log"
+          done
+          grep -F "PASS  ct_memcheck: the known branch leak in naiveEqual is reported on arm64" "$log"
+          grep -F "PASS  ct_memcheck: the known address leak in indexedLookup is reported on arm64" "$log"
 
       # WP38's CRC-32 on AArch64: the compiler's branch to the ARMv8 CRC32
       # kernel, run end to end against the Nish walk.

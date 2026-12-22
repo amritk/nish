@@ -96,6 +96,7 @@
     "std-term-rate": { "n": 400000, "instructions": 178958372, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-term-probe": { "n": 25000, "instructions": 168601869, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-gfx-scale": { "n": 2000000, "instructions": 152489603, "commit": "bd9c05181", "valgrind": "valgrind-3.22.0" },
+    "std-signals": { "n": 2000, "instructions": 139622950, "commit": "38bd6eb5c", "valgrind": "valgrind-3.22.0" },
     "await-all-nowait": { "n": 1000000, "instructions": 46414433, "commit": "9debe8d3", "valgrind": "valgrind-3.22.0" },
     "std-credential": { "n": 2000, "instructions": 168638681, "commit": "56467a29", "valgrind": "valgrind-3.22.0" },
     "gfx-raytrace": { "n": 4, "instructions": 28573162, "commit": "c229527b", "valgrind": "valgrind-3.22.0" },
