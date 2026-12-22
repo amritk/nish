@@ -409,6 +409,15 @@ const isExtglobType = (c: i32): boolean =>
 
 const isDigit = (c: i32): boolean => c >= 0x30 && c <= 0x39
 
+/** Whether `c` is one of the ASCII characters of `set`. */
+const isOneOf = (set: string, c: i32): boolean => {
+  let found: boolean = false
+  for (let i: i32 = 0; i < toI32(set.length); i += 1) {
+    found = found || byteAt(set, i) === c
+  }
+  return found
+}
+
 const isLetter = (c: i32): boolean => (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a)
 
 /**
@@ -542,11 +551,15 @@ class GlobTable {
     return at
   }
 
+  /** The state that tries `way` after what `at` already tries, -1 for none. */
+  either(at: i32, way: i32): i32 {
+    return at < 0 ? way : this.state(OP_ALT, at, way)
+  }
+
   emitAlts(alts: GlobItem[][], next: i32, look: i32): i32 {
     let at: i32 = -1
     for (const alt of alts) {
-      const entry: i32 = this.emit(alt, next, look)
-      at = at < 0 ? entry : this.state(OP_ALT, at, entry)
+      at = this.either(at, this.emit(alt, next, look))
     }
     return at < 0 ? next : at
   }
@@ -684,18 +697,25 @@ class GlobFast {
       first = false
       if (c === CHAR_BACKSLASH) {
         k += 1
-      } else if (c === CHAR_BRACKET && this.at(k + 1) === CHAR_COLON) {
-        let e: i32 = advance(k, 2)
-        while (isLetter(this.at(e))) {
-          e = advance(e, 1)
-        }
-        if (this.at(e) === CHAR_COLON && this.at(advance(e, 1)) === CHAR_BRACKET_CLOSE) {
-          k = advance(e, 1)
-        }
+      } else {
+        const named: i32 = this.posixEnd(k)
+        k = named > 0 ? advance(named, 1) : k
       }
       k = advance(k, 1)
     }
     return -1
+  }
+
+  /** Where the name in the `[:name:]` at `k` ends, or -1 when none is there. */
+  posixEnd(k: i32): i32 {
+    if (this.at(k) !== CHAR_BRACKET || this.at(advance(k, 1)) !== CHAR_COLON) {
+      return -1
+    }
+    let e: i32 = advance(k, 2)
+    while (isLetter(this.at(e))) {
+      e = advance(e, 1)
+    }
+    return this.at(e) === CHAR_COLON && this.at(advance(e, 1)) === CHAR_BRACKET_CLOSE ? e : -1
   }
 
   /** Where the quoted text that opens at `i` ends, or the end of the pattern. */
@@ -821,16 +841,8 @@ class GlobFast {
     const body: i32[] = []
     while (k < difference(end, 1)) {
       const c: i32 = this.at(k)
-      let e: i32 = advance(k, 2)
-      while (isLetter(this.at(e))) {
-        e = advance(e, 1)
-      }
-      if (
-        c === CHAR_BRACKET &&
-        this.at(k + 1) === CHAR_COLON &&
-        this.at(e) === CHAR_COLON &&
-        this.at(advance(e, 1)) === CHAR_BRACKET_CLOSE
-      ) {
+      const e: i32 = this.posixEnd(k)
+      if (e > 0) {
         const ranges: string = this.posixRanges(advance(k, 2), e)
         for (let l: i32 = 0; l < toI32(ranges.length); l += 1) {
           body.push(byteAt(ranges, l))
@@ -1084,6 +1096,7 @@ class GlobFast {
       const next: i32 = this.at(i + 1)
       let now: i32 = AFTER_TEXT
       const shut: i32 = isExtglobType(c) && next === CHAR_OPEN ? slotOf(this.close, i + 1, -1) : -1
+      const classed: i32 = c === CHAR_BRACKET ? this.classEnd(i) : -1
       if (
         shut > 0 &&
         this.at(advance(i, 2)) !== CHAR_QUESTION &&
@@ -1119,11 +1132,10 @@ class GlobFast {
           i += 1
         }
         i = advance(end, 1)
-      } else if (c === CHAR_BRACKET && this.classEnd(i) > 0) {
-        const end: i32 = this.classEnd(i)
-        this.bracket(items, i, end)
+      } else if (classed > 0) {
+        this.bracket(items, i, classed)
         now = AFTER_BRACKET
-        i = end
+        i = classed
       } else if (c === CHAR_OPEN && slotOf(this.close, i, -1) > 0) {
         const end: i32 = slotOf(this.close, i, -1)
         pushGroup(
@@ -1324,7 +1336,7 @@ const lastKind = (items: GlobItem[]): i32 => {
 const isWordCode = (c: i32): boolean => isLetter(c) || isDigit(c) || c === 0x5f
 
 /** Whether a character in a class makes it more than a list of characters. */
-const isSpecial = (c: i32): boolean => codesOf("-*+?.^{$}(|)[]").indexOf(c) >= 0
+const isSpecial = (c: i32): boolean => isOneOf("-*+?.^{$}(|)[]", c)
 
 const groupKind = (c: i32): i32 => {
   if (c === CHAR_QUESTION) {
@@ -1489,7 +1501,7 @@ const groupClose = (codes: i32[], from: i32, to: i32): i32 => {
 }
 
 /** Whether minimatch keeps the backslash before `c` inside a class. */
-const isRegexSpecial = (c: i32): boolean => codesOf("().*{}+?[]^$\\!").indexOf(c) >= 0
+const isRegexSpecial = (c: i32): boolean => isOneOf("().*{}+?[]^$\\!", c)
 
 /** Reads a minimatch pattern into a `GlobTable`. */
 class GlobMini {
@@ -2093,7 +2105,7 @@ class GlobMini {
       let i: i32 = 0
       while (i < next) {
         const way: i32 = this.ref(slotOf(this.targets, advance(value, i & 0xffff), 0), role)
-        at = at < 0 ? way : table.state(OP_ALT, at, way)
+        at = table.either(at, way)
         i = advance(i, 1)
       }
       return at < 0 ? STATE_FAIL : at
@@ -2325,13 +2337,13 @@ class GlobMini {
       } else {
         const next: i32 = this.ref(slotOf(after, k, 0), mid)
         const way: i32 = this.guarded(this.table.state(OP_CLASS, next, id), first)
-        at = at < 0 ? way : this.table.state(OP_ALT, at, way)
+        at = this.table.either(at, way)
       }
       k = advance(k, 1)
     }
     if (literal) {
       const way: i32 = this.table.state(OP_CHAR, this.ref(node, mid), CHAR_BRACKET)
-      at = at < 0 ? way : this.table.state(OP_ALT, at, way)
+      at = this.table.either(at, way)
     }
     return at < 0 ? STATE_FAIL : at
   }
@@ -2350,12 +2362,12 @@ class GlobMini {
       const next: i32 = this.ref(then, mid)
       const look: i32 = holdsNot(item) ? this.ref(then, ROLE_AHEAD_END) : next
       const way: i32 = this.guarded(table.emitItem(item, next, look), first)
-      at = at < 0 ? way : table.state(OP_ALT, at, way)
+      at = table.either(at, way)
       k = advance(k, 1)
     }
     if (unclosed) {
       const way: i32 = this.plain(type, table.state(OP_CHAR, this.ref(node, mid), CHAR_OPEN), first)
-      at = at < 0 ? way : table.state(OP_ALT, at, way)
+      at = table.either(at, way)
     }
     return at < 0 ? STATE_FAIL : at
   }
@@ -2423,8 +2435,6 @@ class GlobMini {
 
 /** A compiled pattern. */
 export class Glob {
-  /** The pattern as it was given to the compile. */
-  source: string
   private table: GlobTable
   private root: i32
   /** The states tried on the last segment alone, or 0. */
@@ -2437,16 +2447,8 @@ export class Glob {
   private mark: i32[]
 
   /** @internal Use `globCompile` or `minimatchCompile`. */
-  constructor(
-    source: string,
-    table: GlobTable,
-    root: i32,
-    baseRoot: i32,
-    negated: boolean,
-    minimatch: boolean
-  ) {
+  constructor(table: GlobTable, root: i32, baseRoot: i32, negated: boolean, minimatch: boolean) {
     const n: i32 = toI32(table.op.length)
-    this.source = source
     this.table = table
     this.root = root
     this.baseRoot = baseRoot
@@ -2762,7 +2764,7 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
   if (table.error !== "") {
     return Err(table.error)
   }
-  return Ok(new Glob(pattern, table, root, 0, negated, false))
+  return Ok(new Glob(table, root, 0, negated, false))
 }
 
 /** What `String.prototype.trim` takes off, for the ASCII part of it. */
@@ -2797,10 +2799,10 @@ export const minimatchCompile = (pattern: string, matchBase: boolean): Result<Gl
   const table: GlobTable = new GlobTable()
   const text: string = trimmed(pattern)
   if (text === "") {
-    return Ok(new Glob(pattern, table, table.state(OP_ATEND, STATE_TRUE, 0), 0, false, true))
+    return Ok(new Glob(table, table.state(OP_ATEND, STATE_TRUE, 0), 0, false, true))
   }
   if (byteAt(text, 0) === CHAR_HASH) {
-    return Ok(new Glob(pattern, table, STATE_FAIL, 0, false, true))
+    return Ok(new Glob(table, STATE_FAIL, 0, false, true))
   }
   let bangs: i32 = 0
   while (byteAt(text, bangs) === CHAR_BANG) {
@@ -2808,7 +2810,7 @@ export const minimatchCompile = (pattern: string, matchBase: boolean): Result<Gl
   }
   const negated: boolean = (bangs & 1) === 1
   if (bangs === toI32(text.length)) {
-    return Ok(new Glob(pattern, table, table.state(OP_END, 0, 0), 0, negated, true))
+    return Ok(new Glob(table, table.state(OP_END, 0, 0), 0, negated, true))
   }
   const reader: GlobMini = new GlobMini(table)
   const entry: i32 = reader.read(text.substring(bangs, toI32(text.length)))
@@ -2821,7 +2823,7 @@ export const minimatchCompile = (pattern: string, matchBase: boolean): Result<Gl
     return Err(table.error)
   }
   const base: i32 = matchBase ? reader.ref(entry, flat) : 0
-  return Ok(new Glob(pattern, table, reader.ref(entry, deep), base, negated, true))
+  return Ok(new Glob(table, reader.ref(entry, deep), base, negated, true))
 }
 
 /** The errno of a path that is not there, and of one that is not a directory. */
@@ -2914,7 +2916,7 @@ const plainEnd = (pattern: string): i32 => {
   const n: i32 = toI32(pattern.length)
   for (let i: i32 = 0; i < n; i += 1) {
     const c: i32 = byteAt(pattern, i)
-    const special: boolean = '*?[]{}()|,^$"\\'.indexOf(pattern.substring(i, advance(i, 1))) >= 0
+    const special: boolean = isOneOf('*?[]{}()|,^$"\\', c)
     if (special || (isExtglobType(c) && byteAt(pattern, advance(i, 1)) === CHAR_OPEN)) {
       return i
     }

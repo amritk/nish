@@ -8,18 +8,7 @@
 // error it was refused with. `expand` prints one file to a line.
 import { Glob, globCompile, globExpandWithin, minimatchCompile } from "nish/glob"
 import { readFileSync } from "nish:fs"
-
-const linesOf = (text: string): string[] => {
-  const lines: string[] = []
-  let from: i32 = 0
-  for (let at: i32 = 0; at < toI32(text.length); at += 1) {
-    if (text.charCodeAt(at) === 10) {
-      lines.push(text.substring(from, at))
-      from = at + 1
-    }
-  }
-  return lines
-}
+import { splitLines } from "nish/text"
 
 const compile = (dialect: string, pattern: string): Result<Glob, string> =>
   dialect === "fast" ? globCompile(pattern) : minimatchCompile(pattern, dialect === "matchBase")
@@ -50,7 +39,7 @@ export const main = (): i32 => {
   const third = args[3]
   const fourth = args[4]
   if (verb === "match") {
-    match(second, linesOf(readFileSync(third).unwrapOr("")), linesOf(readFileSync(fourth).unwrapOr("")))
+    match(second, splitLines(readFileSync(third).unwrapOr("")), splitLines(readFileSync(fourth).unwrapOr("")))
     return 0
   }
   const found = globExpandWithin(args.slice(4), third, toI32(parseInt(second)))
