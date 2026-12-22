@@ -19,7 +19,7 @@
 //     --update-fixtures  rewrites what the fixtures expect; read the diff
 //
 // The band is the largest gap, over the rounds, between the two Nish sides of
-// one round. A gap between Nish and another side inside it is a tie.
+// one round. bench/httparena/README.md has the rule for a place.
 import fs from "node:fs"
 import path from "node:path"
 

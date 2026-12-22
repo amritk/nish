@@ -33622,6 +33622,17 @@ const DECLARED = [
     changelog: "for-of in place of index loops that only read the element",
     why: "a loop of std/net/outbound.ts whose index only read `xs[i]` is now a for-of, which keeps an i64 `forof.idx` counter and the element in its own slot where the loop kept an i32 `i.addr`, so the function's allocas and blocks change and every value after it renumbers",
   },
+  // WP77 S1: programs that import `nish/credential`, which the reference does not have.
+  ...[
+    "bench/std-credential.ts",
+    "tests/link/std_credential/main.ts",
+    "tests/link/std_credential_strict/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "and its file backend",
+    why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
+  })),
   // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
   ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
     program,
