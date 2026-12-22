@@ -19955,6 +19955,13 @@ if (dealtHere("netStartup")) {
       starved: "null: could not mint a self-signed certificate: the operating system gave no randomness\n",
       what: "relayMintIdentity answers null with its no-randomness error",
     },
+    {
+      name: "net_multipart_random",
+      allowed: [16],
+      fed: "0 0 0 false\n",
+      starved: "1 1 1 true\n",
+      what: "multipartBoundary, multipartWriter and multipartFinish answer EPERM and the writer keeps its boundary",
+    },
   ]
   for (const p of starvedPrograms) {
     if (only && !p.name.includes(only) && !"entropy".includes(only)) {
@@ -55854,6 +55861,87 @@ if (!only || "crypto_x509_random_wasm".includes(only)) {
   )
 }
 
+// MP-19: `nish/net/multipart-random` draws from `crypto.getRandomValues`, which
+// wasm32 refuses (NL2404), and `nish/net/multipart` must never import it: the
+// first program reads and writes a form and compiles, and the second imports
+// the drawing module and does not.
+if (!only || "net_multipart".includes(only) || "net_multipart_random".includes(only)) {
+  const compileWasm = (dir, file) => {
+    const outDir = path.join(buildDir, `${dir}-wasm`) + path.sep
+    fs.rmSync(outDir, { recursive: true, force: true })
+    return spawnNish([path.join(linkDir, dir, file), "--target", "wasm32", "-o", outDir, "--allow-panics"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120_000,
+      killSignal: "SIGKILL",
+    })
+  }
+  const writes = compileWasm("net_multipart", "wasm.ts")
+  check("net_multipart: a wasm32 program that writes a form and reads it compiles", writes.status === 0, shown(writes))
+  const draws = compileWasm("net_multipart_random", "main.ts")
+  check(
+    "net_multipart_random: a wasm32 program that draws a boundary is refused with NL2404",
+    draws.status === 1 && draws.stderr.includes("`crypto.getRandomValues` reaches the operating system"),
+    shown(draws)
+  )
+}
+
+// The bodies `MultipartWriter` writes, read by the form parser of Node's own
+// `fetch` rather than by the reader that shares a module with the writer. Each
+// `form <Content-Type>|<hex>` line of the fixture's expected.out, which the
+// link loop holds the program to, is parsed with `Response.formData`.
+if (!only || "net_multipart".includes(only)) {
+  const forms = fs
+    .readFileSync(path.join(linkDir, "net_multipart", "expected.out"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("form "))
+    .map((line) => line.slice("form ".length))
+  const parse = String.raw`
+    const read = async (form) => {
+      const bar = form.lastIndexOf("|")
+      const headers = { "content-type": form.slice(0, bar) }
+      const parsed = await new Response(Buffer.from(form.slice(bar + 1), "hex"), { headers }).formData()
+      const parts = []
+      for (const [name, value] of parsed) {
+        parts.push(typeof value === "string"
+          ? [name, value]
+          : [name, value.name, value.type, Buffer.from(await value.arrayBuffer()).toString("hex")])
+      }
+      return parts
+    }
+    console.log(JSON.stringify(await Promise.all(JSON.parse(process.argv[1]).map(read))))
+  `
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", parse, JSON.stringify(forms)], {
+    encoding: "utf8",
+    timeout: 60_000,
+    killSignal: "SIGKILL",
+  })
+  const hex = (text) => Buffer.from(text).toString("hex")
+  const wanted = [
+    [
+      ["title", "Holiday"],
+      ["notes", "one\r\ntwo\r\n"],
+      ["empty", ""],
+      ["nothing", "nothing.txt", "text/plain", ""],
+      ["photo", "beach.jpg", "image/jpeg", Buffer.from(Array.from({ length: 300 }, (_, i) => i & 255)).toString("hex")],
+    ],
+    [
+      ['say "hi"\r\n', "1"],
+      ["na\u00efve", 'my "file"\n.txt', "application/octet-stream", hex("\u00e9")],
+    ],
+    [
+      ["a\\", "C:\\d\\", "text/plain", hex("1")],
+      ["b\\", "2"],
+    ],
+    [["near", "near", "text/plain", hex("--\r\n--Xy\r\n--XyY--\r\n\r\n--")]],
+  ]
+  check(
+    "net_multipart: Node's Response.formData reads every field and file back",
+    r.status === 0 && r.stdout.trim() === JSON.stringify(wanted),
+    `wanted ${JSON.stringify(wanted)}\n${shown(r)}`
+  )
+}
+
 // `nish/crypto/pki` reads no file, so a wasm32 build that imports it without
 // `nish/crypto/pki-roots` compiles: a TLS client there brings its own roots.
 if (!only || "crypto_pki".includes(only)) {
@@ -67064,6 +67152,56 @@ while :; do sleep 0.05; done`,
     `exit ${broken.status}`
   )
   fs.rmSync(tree, { recursive: true, force: true })
+}
+
+// --- net_relay and net_relay_f64 share no scratch directory ---
+// The link pool runs the two at once, and both rewrite a certificate and a key
+// while a watcher polls them. When they named one directory each read the
+// other's half-written files (#1689). Run apart, each in an empty directory of
+// its own, so this fails on the path itself and not on the timing.
+if (!only || "net_relay_f64".includes(only)) {
+  for (const name of ["net_relay", "net_relay_f64"]) {
+    const argsFile = path.join(linkDir, name, "args")
+    const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+    const dir = path.join(buildDir, "link", `${name}.scratch`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    const work = path.join(dir, "work")
+    fs.mkdirSync(path.join(work, "build"), { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(linkDir, name, "main.ts"), "-o", dir + path.sep, "--link", exe, ...args],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+    if (!check(`${name}: links for the scratch directory checks`, built.status === 0, shown(built))) {
+      continue
+    }
+    const clean = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const made = fs.readdirSync(path.join(work, "build"))
+    check(
+      `${name}: writes under build/${name} and nowhere else in build/`,
+      clean.status === 0 && made.length === 1 && made[0] === name,
+      clean.death ?? `build/ holds ${made.join(", ")}\n${shown(clean)}`
+    )
+    if (name !== "net_relay") {
+      continue
+    }
+    // A directory where the chain belongs fails the identity checks, which
+    // must then say what the loader answered and what both paths hold.
+    const chain = path.join(work, "build", name, "chain.pem")
+    fs.rmSync(chain, { force: true })
+    fs.mkdirSync(chain, { recursive: true })
+    const broken = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const failure = broken.stdout.split(/^(?=PASS|FAIL)/m).find((part) => part.startsWith("FAIL  a PEM pair on disk is loaded"))
+    check(
+      "net_relay: a failing identity check prints the loader's error and both files",
+      broken.status === 1 &&
+        failure !== undefined &&
+        failure.includes(`error "could not load build/${name}/chain.pem`) &&
+        /^build\/net_relay\/chain\.pem: .*, unreadable \(error \d+\)$/m.test(failure) &&
+        /^build\/net_relay\/key\.pem: [\d.]+, \d+ bytes:\n-----BEGIN PRIVATE KEY-----$/m.test(failure),
+      broken.death ?? failure ?? shown(broken)
+    )
+  }
 }
 
 summarise()
