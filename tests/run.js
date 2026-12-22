@@ -66840,6 +66840,26 @@ if (!only || "c-import".includes(only)) {
   }
 }
 
+// --- WP99 S8: `&` joins types in a C variable alone ---
+// The parser refuses it on a module constant, so it is checked here for the
+// same reason as the line break below.
+if (!only || "ffi_global_joined_elsewhere".includes(only)) {
+  const dir = path.join(buildDir, "ffi-global-joined-elsewhere")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(
+    path.join(dir, "main.ts"),
+    "declare class Point {\n  x: i32;\n  y: i32;\n}\nconst origin: Point & CPtr = 0;\n\n" +
+      "export const main = (): i32 => 0;\n"
+  )
+  const run = spawnNish(["main.ts", "-o", "out/"], { cwd: dir, encoding: "utf8", timeout: 60000 })
+  check(
+    "ffi_global_joined_elsewhere: `Point & CPtr` on a module constant is a syntax error",
+    run.status === 1 && run.stderr.includes("main.ts:5:21: syntax error: expected `;`, found `&`"),
+    shown(run)
+  )
+}
+
 // --- WP99 S8: `declare` and its `const` stand on one line ---
 // A line break after `declare` makes it an expression statement, which the
 // parser refuses. It is checked here and not as a `tests/link` case, since the

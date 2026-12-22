@@ -773,8 +773,6 @@ class CRecord {
   fieldNames: string[]
   fieldTypes: string[]
   fieldBitfields: boolean[]
-  /** Whether a field of its own is `volatile`; `holdsVolatile` also asks the structs inside it. */
-  volatileField: boolean = false
   /** Why it is not a `declare class`, once `fit` is `FIT_NO`. */
   why: string = ""
   /** The attribute that gives it other than natural layout, or empty. */
@@ -786,6 +784,8 @@ class CRecord {
   line: i32 = 0
   isUnion: boolean = false
   complete: boolean = false
+  /** Whether a field of its own is `volatile`; `holdsVolatile` also asks the structs inside it. */
+  volatileField: boolean = false
   inHeader: boolean = false
   /** Named by a `typedef struct { ... } name;`, not by a tag of its own. */
   typedefNamed: boolean = false
@@ -1650,6 +1650,11 @@ class Importer {
     }
   }
 
+  /** Whether the declaration itself is `volatile`, not only what it points at. */
+  volatileDecl(node: i32): boolean {
+    return hasWord(ownQualifiers(this.desugaredType(node)), "volatile")
+  }
+
   readRecord(node: i32, inHeader: boolean): void {
     const name = this.text(node, "name")
     const isUnion = this.textIs(node, "tagUsed", "union")
@@ -1708,7 +1713,7 @@ class Importer {
         r.fieldNames.push(this.text(child, "name"))
         r.fieldTypes.push(this.qualType(child))
         r.fieldBitfields.push(this.flag(child, "isBitfield"))
-        r.volatileField = r.volatileField || hasWord(ownQualifiers(this.desugaredType(child)), "volatile")
+        r.volatileField = r.volatileField || this.volatileDecl(child)
         const attrs = this.inner(child)
         for (let j = 0; j < this.count(attrs); j++) {
           const at = this.doc.at(attrs, j)
