@@ -26,6 +26,8 @@
  * Written from the specification, not ported from another implementation.
  */
 
+import { getU32BE } from "nish/bytes"
+
 /** The length of a digest in bytes (FIPS 180-4 §1). */
 export const SHA1_SIZE: i32 = 20
 
@@ -45,10 +47,9 @@ const sha1Rotl = (x: u32, n: u32): u32 => (x << n) | (x >>> (32 - n))
 const sha1Compress = (h: u32[], w: u32[], src: u8[], at: i32): void => {
   if (toI32(h.length) >= 5 && toI32(w.length) >= 80) {
     // Step 1: the message schedule, big-endian words (§3.1), then (6.1.2).
-    const n: i32 = toI32(src.length)
     let p: i32 = at
-    for (let t: i32 = 0; t < 16 && p >= 0 && p < n - 3; t += 1) {
-      w[t] = (toU32(src[p]) << 24) | (toU32(src[p + 1]) << 16) | (toU32(src[p + 2]) << 8) | toU32(src[p + 3])
+    for (let t: i32 = 0; t < 16 && p >= 0 && p <= toI32(src.length) - 4; t += 1) {
+      w[t] = getU32BE(src, p)
       p += 4
     }
     for (let t: i32 = 16; t < 80; t += 1) {

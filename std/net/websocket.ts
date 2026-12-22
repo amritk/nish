@@ -76,7 +76,7 @@
  */
 import { base64StdPadDecodedLength, base64StdPadEncode, base64StdPadEncodeInto } from "nish/crypto/base64url"
 import { SHA1_SIZE, Sha1 } from "nish/crypto/sha1"
-import { tryCopyBytes } from "nish/bytes"
+import { getU32BE, tryCopyBytes } from "nish/bytes"
 import {
   HTTP1_NO_ROOM,
   HTTP1_REFUSED,
@@ -546,11 +546,7 @@ const websocketUnmaskInto = (
   }
   // The four key bytes in one word, high byte first, rotated a byte left
   // after each payload byte, so its top byte is always key byte k mod 4.
-  let key: u32 =
-    (toU32(buf[maskAt]) << 24) |
-    (toU32(buf[maskAt + 1]) << 16) |
-    (toU32(buf[maskAt + 2]) << 8) |
-    toU32(buf[maskAt + 3])
+  let key: u32 = getU32BE(buf, maskAt)
   for (let r: i32 = 0; r < (phase & 3); r += 1) {
     key = (key << 8) | (key >>> 24)
   }

@@ -65,7 +65,7 @@
  * Written from RFC 9113, not ported from another implementation.
  */
 
-import { tryCopyBytes } from "nish/bytes"
+import { getU32BE, tryCopyBytes } from "nish/bytes"
 
 /** The size of a frame header: a 24-bit length, a type, flags and a 31-bit stream identifier (§4.1). */
 export const H2_FRAME_HEADER_SIZE: i32 = 9
@@ -267,12 +267,7 @@ const http2FrameU32 = (buf: u8[], at: i32): i64 => {
   if (at < 0 || at >= toI32(buf.length) - 3) {
     return toI64(-1)
   }
-  return (
-    (toI64(buf[at]) << toI64(24)) |
-    (toI64(buf[at + 1]) << toI64(16)) |
-    (toI64(buf[at + 2]) << toI64(8)) |
-    toI64(buf[at + 3])
-  )
+  return toI64(getU32BE(buf, at))
 }
 
 /** The big-endian 31-bit value at `buf[at]`, its reserved top bit dropped, or -1 as `http2FrameU32` answers it. */
