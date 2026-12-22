@@ -1004,7 +1004,8 @@ is not measured; the fourth row of the first table is its writer alone.
 -1 for anything outside a byte first, for callers that hold a `charCodeAt` or a
 -1 for "no byte". `std/molecules/` exists with its README and no module yet.
 The survey's hex pattern now also finds the decoders it missed; with it, the
-tree goes from 24 sites (217 lines) at `7b5228dc` to 6 (52 lines).
+tree goes from 24 sites (217 lines) at `7b5228dc` to 7 (58 lines), one of them
+added since.
 
 **On the atom:** `std/json.ts`, `std/json-tokenizer.ts`, `std/json-typed.ts`,
 `std/regex.ts`, `std/term-pixels.ts`, `std/yaml.ts`, `std/yaml-json.ts`,
@@ -1023,6 +1024,7 @@ constants holding lower-case hex only, where the answers are the same.
 | `std/math.ts` `hexDigit` | The compiler copies `std/math.ts` into its importer, so it may import no atom. |
 | `std/net/tls/codec.ts` `tlsHexNibble`, `std/crypto/pki.ts` `pkiHexDigit`, `std/crypto/jwt.ts` `jwtHexValue` | D6: a table lookup's cache line depends on the byte, so code that may see key material keeps its arithmetic. |
 | `std/json-format.ts` `jfIsHex` | A yes-or-no test, not a decoder. |
+| `std/credential.ts` `hexValue` | Landed after this stage's base. It refuses `A` to `F`, so the atom would accept text it refuses. |
 
 **The tiers.** `biome.json` refuses an import that breaks §3's rule, in the
 `nish/` and the relative spelling. The `tiers` section of `tests/run.js` lints
