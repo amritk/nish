@@ -1342,8 +1342,8 @@ export const websocketOfferedProtocols = (p: Http1Parser): string[] | null => {
       websocketListInto(head, valueStart, valueEnd, out)
     }
   }
-  for (let k: i32 = 0; k < toI32(out.length); k += 1) {
-    if (!http1IsToken(out[k])) {
+  for (const x of out) {
+    if (!http1IsToken(x)) {
       return null
     }
   }
@@ -1389,8 +1389,8 @@ export const websocketOriginAllowed = (p: Http1Parser, allowed: string[]): boole
   if (found < 0 || found >= toI32(spans.length) - 3) {
     return false
   }
-  for (let k: i32 = 0; k < toI32(allowed.length); k += 1) {
-    if (websocketSpanFolds(head, spans[found + 2], spans[found + 3], allowed[k])) {
+  for (const x of allowed) {
+    if (websocketSpanFolds(head, spans[found + 2], spans[found + 3], x)) {
       return true
     }
   }
@@ -1712,8 +1712,8 @@ export const websocketCheckResponse = (
   if (protocols > 1 || !http1IsToken(protocol)) {
     return new WsHandshake(WS_HS_PROTOCOL, "")
   }
-  for (let i: i32 = 0; i < toI32(offered.length); i += 1) {
-    if (offered[i] === protocol) {
+  for (const x of offered) {
+    if (x === protocol) {
       return new WsHandshake(WS_HS_OK, protocol)
     }
   }

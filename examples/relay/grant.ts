@@ -152,8 +152,8 @@ const grantSha256 = (data: u8[]): u8[] => {
   ]
   // §5.1.1: the message, a 1 bit, zeros to 56 bytes into a block, and the length in bits.
   const m: u8[] = []
-  for (let i: i32 = 0; i < toI32(data.length); i++) {
-    m.push(data[i])
+  for (const x of data) {
+    m.push(x)
   }
   m.push(toU8(0x80))
   while ((toI32(m.length) & 63) !== 56) {
@@ -197,8 +197,8 @@ const grantPadHash = (key: u8[], pad: i32, data: u8[]): u8[] => {
   for (let k: i32 = 0; k < SHA256_BLOCK; k++) {
     block.push(toU8((k < toI32(key.length) ? toI32(key[k]) : GRANT_ZERO) ^ pad))
   }
-  for (let k: i32 = 0; k < toI32(data.length); k++) {
-    block.push(data[k])
+  for (const x of data) {
+    block.push(x)
   }
   const digest: u8[] = grantSha256(block)
   wipe(block)
@@ -325,8 +325,8 @@ export class GrantVerifier {
       return grantReject(out, CLOSE_TOKEN_INVALID, "bad signature")
     }
     const mac: u8[] = signature
-    for (let k: i32 = 0; k < toI32(mac.length); k++) {
-      signed.push(mac[k])
+    for (const x of mac) {
+      signed.push(x)
     }
     if (!exposeWith(secret, signed, grantTagHolds)) {
       return grantReject(out, CLOSE_TOKEN_INVALID, "bad signature")

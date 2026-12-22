@@ -2164,8 +2164,8 @@ export const bcryptVerify4 = (
     return Err("bcrypt: a batch is four hashes")
   }
   const six: string[] = []
-  for (let k: i32 = 0; k < toI32(hashes.length); k++) {
-    six.push(hashes[k])
+  for (const hash of hashes) {
+    six.push(hash)
   }
   six.push("")
   six.push("")
