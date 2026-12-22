@@ -2898,7 +2898,7 @@ for S1, because S1's result says whether the byte half of S3 is needed at all.
 S6a and S6b are independent of each other and of S2 and S3, and either can go
 first; S6c waits for both, because its bar is a ratio against what they leave.
 
-**S11: may `checksum.ll` move for every importer? Measured; one point open.** S8's
+**S11: `checksum.ll` may move for every importer. Decided and measured.** S8's
 Adler-32 seam sits in `std/compress/checksum.ts`, so the `checksum.ll` that
 every importer of `nish/compress` writes changed, whether or not the program
 calls `adler32Update`. The owner ruled on it on 2026-12-21
@@ -2907,8 +2907,9 @@ on condition that an importer's linked `.text` and wasm32 module size are
 quoted at both commits, and that the wasi row is read from a CI shard log on
 `main` built with a sysroot. If either size grows, the seam goes to a module
 of its own. The `speed`, `size` and wasm32 builds below did not grow. `debug`
-did, and the ruling names no profile, so whether `debug` counts is open on
-#1494. The seam stays in `checksum.ts` until that is answered.
+did, and the owner ruled on #1494 on 2026-12-22 that `debug` does not count. So
+the seam stays in `checksum.ts`, and a `debug` build of either importer below
+stays 3,584 bytes larger.
 
 The sizes are bytes at #1451's squash commit, `da11874f`, and at its parent,
 `98a8decd`, on x86-64 with LLVM 18. `bench/gzip/main.ts` and `bench/crc32.ts`
