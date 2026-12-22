@@ -23,15 +23,22 @@
 @.str.11 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
 @.str.12 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
 @.str.13 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"cell \00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [69 x i8] } { i64 68, [69 x i8] c"`cellOf` returned NULL for a `Cell` result; declare it `Cell | null`\00" }, align 8
+@held = external global i8*
+@ready = external global i8
+@.str.15 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"held \00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c", was ready \00" }, align 8
 @origin = external global [16 x i8]
-@.str.14 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"`readStruct` read a NULL pointer into a `Origin`\00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"origin \00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
-@.str.17 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c", later \00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"`readStruct` read a NULL pointer into a `Origin`\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"origin \00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c", later \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @bump()
 declare i32 @counterInC()
+declare i32 @readyInC()
+declare i8* @cellOf()
 declare i32 @cellAt(i8*)
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
@@ -95,6 +102,7 @@ entry:
   %before.addr = alloca i32, align 4
   %old.addr = alloca i32, align 4
   %now.addr = alloca i32, align 4
+  %was.addr = alloca i1, align 1
   %at.addr = alloca %struct.Origin*, align 8
   %later.addr = alloca %struct.Origin*, align 8
   %arena.mark = call i64 @nish_arena_mark()
@@ -209,51 +217,86 @@ ovf.ok.4:
   %75 = call i8* @nish_str_from_i32(i32 %74)
   %76 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.13 to i8*), i8* %75)
   call void @nish_print(i8* %76)
-  %77 = bitcast [16 x i8]* @origin to i8*
+  %77 = call i8* @cellOf()
   %78 = icmp eq i8* %77, null
   br i1 %78, label %ffi.null, label %ffi.copy
 
 ffi.null:
-  call void @nish_panic(i8* bitcast ({ i64, [49 x i8] }* @.str.14 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [69 x i8] }* @.str.14 to i8*))
   unreachable
 
 ffi.copy:
-  %79 = call i8* @nish_alloc_struct(i64 16)
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %79, i8* align 1 %77, i64 16, i1 false)
-  %80 = bitcast i8* %79 to %struct.Origin*
-  store %struct.Origin* %80, %struct.Origin** %at.addr, align 8
-  call void @bump()
-  %81 = bitcast [16 x i8]* @origin to i8*
-  %82 = icmp eq i8* %81, null
-  br i1 %82, label %ffi.null.1, label %ffi.copy.1
+  store i8* %77, i8** @held, align 8
+  %79 = load i8, i8* @ready, align 1
+  %80 = icmp ne i8 %79, 0
+  store i1 %80, i1* %was.addr, align 1
+  %81 = load i1, i1* %was.addr, align 1
+  %82 = xor i1 %81, true
+  %83 = zext i1 %82 to i8
+  store i8 %83, i8* @ready, align 1
+  %84 = load i8*, i8** @held, align 8
+  %85 = icmp ne i8* %84, null
+  %86 = select i1 %85, i8* bitcast ({ i64, [5 x i8] }* @.str.11 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*)
+  %87 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.15 to i8*), i8* %86)
+  %88 = call i8* @nish_str_concat(i8* %87, i8* bitcast ({ i64, [13 x i8] }* @.str.16 to i8*))
+  %89 = load i1, i1* %was.addr, align 1
+  %90 = select i1 %89, i8* bitcast ({ i64, [5 x i8] }* @.str.11 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*)
+  %91 = call i8* @nish_str_concat(i8* %88, i8* %90)
+  %92 = call i8* @nish_str_concat(i8* %91, i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*))
+  %93 = load i8, i8* @ready, align 1
+  %94 = icmp ne i8 %93, 0
+  %95 = select i1 %94, i8* bitcast ({ i64, [5 x i8] }* @.str.11 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*)
+  %96 = call i8* @nish_str_concat(i8* %92, i8* %95)
+  %97 = call i8* @nish_str_concat(i8* %96, i8* bitcast ({ i64, [8 x i8] }* @.str.6 to i8*))
+  %98 = call i32 @readyInC()
+  %99 = call i8* @nish_str_from_i32(i32 %98)
+  %100 = call i8* @nish_str_concat(i8* %97, i8* %99)
+  call void @nish_print(i8* %100)
+  %101 = bitcast [16 x i8]* @origin to i8*
+  %102 = icmp eq i8* %101, null
+  br i1 %102, label %ffi.null.1, label %ffi.copy.1
 
 ffi.null.1:
-  call void @nish_panic(i8* bitcast ({ i64, [49 x i8] }* @.str.14 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [49 x i8] }* @.str.17 to i8*))
   unreachable
 
 ffi.copy.1:
-  %83 = call i8* @nish_alloc_struct(i64 16)
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %83, i8* align 1 %81, i64 16, i1 false)
-  %84 = bitcast i8* %83 to %struct.Origin*
-  store %struct.Origin* %84, %struct.Origin** %later.addr, align 8
-  %85 = load %struct.Origin*, %struct.Origin** %at.addr, align 8
-  %86 = getelementptr inbounds %struct.Origin, %struct.Origin* %85, i32 0, i32 0
-  %87 = load i32, i32* %86, align 4
-  %88 = call i8* @nish_str_from_i32(i32 %87)
-  %89 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.15 to i8*), i8* %88)
-  %90 = call i8* @nish_str_concat(i8* %89, i8* bitcast ({ i64, [2 x i8] }* @.str.16 to i8*))
-  %91 = load %struct.Origin*, %struct.Origin** %at.addr, align 8
-  %92 = getelementptr inbounds %struct.Origin, %struct.Origin* %91, i32 0, i32 1
-  %93 = load i64, i64* %92, align 8
-  %94 = call i8* @nish_str_from_i64(i64 %93)
-  %95 = call i8* @nish_str_concat(i8* %90, i8* %94)
-  %96 = call i8* @nish_str_concat(i8* %95, i8* bitcast ({ i64, [9 x i8] }* @.str.17 to i8*))
-  %97 = load %struct.Origin*, %struct.Origin** %later.addr, align 8
-  %98 = getelementptr inbounds %struct.Origin, %struct.Origin* %97, i32 0, i32 0
-  %99 = load i32, i32* %98, align 4
-  %100 = call i8* @nish_str_from_i32(i32 %99)
-  %101 = call i8* @nish_str_concat(i8* %96, i8* %100)
-  call void @nish_print(i8* %101)
+  %103 = call i8* @nish_alloc_struct(i64 16)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %103, i8* align 1 %101, i64 16, i1 false)
+  %104 = bitcast i8* %103 to %struct.Origin*
+  store %struct.Origin* %104, %struct.Origin** %at.addr, align 8
+  call void @bump()
+  %105 = bitcast [16 x i8]* @origin to i8*
+  %106 = icmp eq i8* %105, null
+  br i1 %106, label %ffi.null.2, label %ffi.copy.2
+
+ffi.null.2:
+  call void @nish_panic(i8* bitcast ({ i64, [49 x i8] }* @.str.17 to i8*))
+  unreachable
+
+ffi.copy.2:
+  %107 = call i8* @nish_alloc_struct(i64 16)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 %107, i8* align 1 %105, i64 16, i1 false)
+  %108 = bitcast i8* %107 to %struct.Origin*
+  store %struct.Origin* %108, %struct.Origin** %later.addr, align 8
+  %109 = load %struct.Origin*, %struct.Origin** %at.addr, align 8
+  %110 = getelementptr inbounds %struct.Origin, %struct.Origin* %109, i32 0, i32 0
+  %111 = load i32, i32* %110, align 4
+  %112 = call i8* @nish_str_from_i32(i32 %111)
+  %113 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.18 to i8*), i8* %112)
+  %114 = call i8* @nish_str_concat(i8* %113, i8* bitcast ({ i64, [2 x i8] }* @.str.19 to i8*))
+  %115 = load %struct.Origin*, %struct.Origin** %at.addr, align 8
+  %116 = getelementptr inbounds %struct.Origin, %struct.Origin* %115, i32 0, i32 1
+  %117 = load i64, i64* %116, align 8
+  %118 = call i8* @nish_str_from_i64(i64 %117)
+  %119 = call i8* @nish_str_concat(i8* %114, i8* %118)
+  %120 = call i8* @nish_str_concat(i8* %119, i8* bitcast ({ i64, [9 x i8] }* @.str.20 to i8*))
+  %121 = load %struct.Origin*, %struct.Origin** %later.addr, align 8
+  %122 = getelementptr inbounds %struct.Origin, %struct.Origin* %121, i32 0, i32 0
+  %123 = load i32, i32* %122, align 4
+  %124 = call i8* @nish_str_from_i32(i32 %123)
+  %125 = call i8* @nish_str_concat(i8* %120, i8* %124)
+  call void @nish_print(i8* %125)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
