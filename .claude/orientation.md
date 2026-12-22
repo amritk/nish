@@ -18,11 +18,7 @@ bodies) → emit.
 The seed works the way rustc's and Go's do: the previous release builds
 stage1, stage1 builds stage2, and stage3 must be byte-identical to stage2.
 `scripts/fetch-seed.sh` downloads the last release into `build/seed/`, and
-`NISH_BOOTSTRAP=<path>` names another. Until WP19 R6 a second implementation in
-TypeScript ("stage0", built by `tsc` into `dist/`; it lived in its own `src/`
-while this compiler was in `self/`) was the seed and the
-oracle; it is deleted, and `docs/wp19-stage0-retirement.md` records what
-replaced each thing it did. Read [`selfhost.md`](./selfhost.md) next: every
+`NISH_BOOTSTRAP=<path>` names another. Read [`selfhost.md`](./selfhost.md) next: every
 change to the compiler is a change to `src/`.
 
 ## The seven things that are always true
@@ -132,7 +128,7 @@ npm run test:update         # write missing .ll goldens (the whole suite)
 UPDATE_GOLDENS=1 node tests/run.js <case>   # the same, for one case
 scripts/bootstrap.sh --verify   # the fixed point alone; npm test runs it too
 npm run test:cli            # the CLI contract, through the harness in Nish
-npm run lint                # file names + biome (.claude/linting.md), never a compile gate
+npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, biome (.claude/linting.md); never a compile gate
 ```
 
 `npm test` needs LLVM 18 on `PATH` (`clang`, `llc`, `llvm-as`, `opt`, `ld.lld`,
@@ -164,7 +160,7 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | Question | Document |
 | --- | --- |
 | I am working on `src/` | [`selfhost.md`](./selfhost.md) |
-| Where did stage0 go, and what replaced its oracles? | `docs/wp19-stage0-retirement.md` |
+| I am quoting a measurement, moving an instruction baseline or writing a security record | [`evidence.md`](./evidence.md) |
 | How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" |
 | What does the language allow? | `docs/LANGUAGE.md` |
 | I am writing a *program*, not the compiler | `docs/AI.md` — the same rules in one pass, examples compiled by `npm test` |
