@@ -3847,6 +3847,7 @@ struct Importer (class) size=272 align=8
   method namesVariable -> @Importer.namesVariable
   method readTypedef -> @Importer.readTypedef
   method volatileDecl -> @Importer.volatileDecl
+  method isVolatile -> @Importer.isVolatile
   method readRecord -> @Importer.readRecord
   method readEnum -> @Importer.readEnum
   method hasEnumerators -> @Importer.hasEnumerators
@@ -4707,12 +4708,26 @@ function Importer.readTypedef(this: Importer, node: i32): void -> @Importer.read
 function Importer.volatileDecl(this: Importer, node: i32): boolean -> @Importer.volatileDecl [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: node
-  calls: Importer.desugaredType hasWord ownQualifiers
-  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.desugaredType#0
+  calls: Importer.desugaredType Importer.isVolatile
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.isVolatile#0 Importer.desugaredType#0
   stackSites=0 stackLocals=0
-  callee +0:12 hasWord -> @hasWord
-  callee +0:20 ownQualifiers -> @ownQualifiers
-  callee +0:34 Importer.desugaredType -> @Importer.desugaredType
+  callee +0:12 Importer.isVolatile -> @Importer.isVolatile
+  callee +0:28 Importer.desugaredType -> @Importer.desugaredType
+function Importer.isVolatile(this: Importer, spelling: string): boolean -> @Importer.isVolatile [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: spelling
+  calls: Importer.isVolatile StringMap.get hasWord nish_panic_slice nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new ownQualifiers trimSpaces
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.isVolatile#0
+  stackSites=0 stackLocals=0
+  callee +0:9 hasWord -> @hasWord
+  callee +0:17 ownQualifiers -> @ownQualifiers
+  local +3:11 open: i32 (const)
+  local +4:11 element: string (const)
+  callee +4:21 trimSpaces -> @trimSpaces
+  local +5:11 named: string (const)
+  local +6:11 index: i32 (const)
+  callee +6:19 StringMap.get -> @StringMap.get
+  callee +7:62 Importer.isVolatile -> @Importer.isVolatile
 function Importer.readRecord(this: Importer, node: i32, inHeader: boolean): void -> @Importer.readRecord [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
