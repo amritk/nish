@@ -1601,44 +1601,118 @@ if (!only || "native run limit".includes(only)) {
 }
 
 /**
- * The compile of golden case `name` by the compiler under test, with its own
- * `.args`, for a check below that reads it again: section A's, if this shard
- * ran the case, and otherwise one made here the first time it is asked for
- * (`caseShard`). Either way `build/test/<name>.ll` is the file it wrote. A
- * case the run's filter did not select is not compiled: the answer is `null`,
- * as it was when every shard compiled the whole selection.
+ * The two ways a check below reads a golden case again. `compileOf(name)` is
+ * its compile by the compiler under test, with its own `.args`: section A's,
+ * if this shard ran the case, and otherwise one made here the first time it is
+ * asked for (`caseShard`). `llOf(name)` is where that compile's IR is,
+ * `<dir>/<name>.ll`. A case the run's filter did not select is not compiled:
+ * `compileOf` answers `null` and the file is absent, as they were when every
+ * shard compiled the whole selection.
+ *
+ * Many readers skip a case whose `.ll` is absent, which is right only for one
+ * the filter left out. So a selected case whose file has gone since it was
+ * compiled is compiled again, and one that still has none is handed to `lost`,
+ * which fails by name, unless the case writes none by design (`writesNone`):
+ * a rejection, or a dump flag whose golden is the compiler's stdout.
  */
-const caseCompile = (() => {
-  const made = new Map(selectedCases.map((name, at) => [name, caseRuns[at].compiled]))
-  return (name) => {
+const caseReaders = ({ made, dir, compile, writesNone, lost }) => {
+  const reported = new Set()
+  const llPath = (name) => path.join(dir, `${name}.ll`)
+  const compileOf = (name) => {
     if (!made.has(name)) {
       return null
     }
-    if (made.get(name) === null) {
-      const src = path.join(casesDir, `${name}.ts`)
-      made.set(name, spawnNish([src, "-o", path.join(buildDir, `${name}.ll`), ...caseArgs(name)], { cwd: root }))
+    const ll = llPath(name)
+    if (made.get(name) === null || (!writesNone(name) && !fs.existsSync(ll) && !reported.has(name))) {
+      made.set(name, compile(name, ll))
+      if (!writesNone(name) && !fs.existsSync(ll)) {
+        reported.add(name)
+        lost(name, made.get(name))
+      }
     }
     return made.get(name)
   }
-})()
+  const llOf = (name) => {
+    compileOf(name)
+    return llPath(name)
+  }
+  return { compileOf, llOf }
+}
 
 /**
- * Where golden case `name`'s IR is, `build/test/<name>.ll`, compiled first if
- * this shard has not compiled it yet (`caseCompile`). Every check after
- * section A that reads a case's `.ll` takes its path from here, so a case
- * dealt to another shard is read from a compile of its own and never skipped
- * as if it had not been built.
+ * `caseCompile` and `caseLl` over `build/test/`. Every check after section A
+ * that reads a case's `.ll` takes its path from `caseLl`, so a case dealt to
+ * another shard is read from a compile of its own and never skipped as if it
+ * had not been built.
  */
-const caseLl = (name) => {
-  caseCompile(name)
-  return path.join(buildDir, `${name}.ll`)
+const { compileOf: caseCompile, llOf: caseLl } = caseReaders({
+  made: new Map(selectedCases.map((name, at) => [name, caseRuns[at].compiled])),
+  dir: buildDir,
+  compile: (name, ll) => spawnNish([path.join(casesDir, `${name}.ts`), "-o", ll, ...caseArgs(name)], { cwd: root }),
+  writesNone: (name) => ["err", "stdout"].some((ext) => fs.existsSync(path.join(casesDir, `${name}.${ext}`))),
+  lost: (name, r) =>
+    check(`${name}: its compile leaves the .ll later checks read`, false, `exit ${r.status}, signal ${r.signal}\n${r.stderr}`),
+})
+
+/**
+ * Remove the state golden case `name` keeps as `<dir>/<name>.*`, before a run
+ * that cannot clear it with the case's own `rm -rf`. The case's `.ll` is the
+ * suite's and not the program's: `caseLl`'s readers want it afterwards.
+ */
+const clearCaseState = (name, dir) => {
+  for (const entry of fs.readdirSync(dir)) {
+    if (entry.startsWith(`${name}.`) && entry !== `${name}.ll`) {
+      fs.rmSync(path.join(dir, entry), { recursive: true, force: true })
+    }
+  }
+}
+
+// The windows section once cleared a case's `.ll` with its state, and the
+// sections after it in the same shard skipped the case in silence. Either half
+// of the fix keeps those checks; each is held on its own here.
+if (SHARD === 1) {
+  const dir = path.join(buildDir, "case-readers")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(path.join(dir, "kept.d"), { recursive: true })
+  for (const file of ["kept.ll", "kept.txt", "kept_too.txt"]) {
+    fs.writeFileSync(path.join(dir, file), "")
+  }
+  clearCaseState("kept", dir)
+  const left = fs.readdirSync(dir).sort().join(" ")
+  check("cases: clearing a case's state leaves its .ll and every other case's files", left === "kept.ll kept_too.txt", left)
+
+  const compiled = []
+  const lost = []
+  const { compileOf, llOf } = caseReaders({
+    made: new Map([["removed", { status: 0 }], ["dealt", null], ["never", null], ["refused", { status: 1 }]]),
+    dir,
+    compile: (name, ll) => {
+      compiled.push(name)
+      if (name !== "never") {
+        fs.writeFileSync(ll, "")
+      }
+      return { status: 0 }
+    },
+    writesNone: (name) => name === "refused",
+    lost: (name) => lost.push(name),
+  })
+  const present = ["removed", "removed", "dealt", "never", "never", "refused", "unselected"].map((name) => fs.existsSync(llOf(name)))
+  check(
+    "cases: a case whose .ll has gone is compiled again, and one that still has none fails by name, once",
+    present.join(" ") === "true true true false false false false" &&
+      compiled.join(" ") === "removed dealt never" &&
+      lost.join(" ") === "never" &&
+      compileOf("refused").status === 1 &&
+      compileOf("unselected") === null,
+    `present: ${present.join(" ")}\ncompiled: ${compiled.join(" ")}\nlost: ${lost.join(" ")}`
+  )
 }
 
 // A check that built a case's `.ll` path by hand would find the file only on
-// the shard that owns the case and skip as unbuilt on the other seven, so no
-// shard would fail when the check broke. Section A and the two accessors
-// above are the only places that name a case's `.ll` under `buildDir`; a
-// section that compiles a case itself writes it under a name of its own.
+// the shard that owns the case and skip as unbuilt on every other, so no
+// shard would fail when the check broke. Section A is the only place that
+// names a case's `.ll` under `buildDir` (the accessors above are handed it as
+// `dir`); a section that compiles a case itself writes it under a name of its own.
 if (SHARD === 1) {
   const source = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8").split("\n")
   const byHand = source.flatMap((line, at) => {
@@ -1651,9 +1725,9 @@ if (SHARD === 1) {
     )
     return computed || literal ? [{ line: at + 1, text: line.trim() }] : []
   })
-  // runCase's output, the two accessors, and perf_clamp_quiet's own compile:
-  // each names exactly one site.
-  const allowed = ["const outLl = ", "made.set(name, spawnNish(", "return path.join(buildDir", "clampQuietCompile.status"]
+  // runCase's output and perf_clamp_quiet's own compile: each names exactly
+  // one site.
+  const allowed = ["const outLl = ", "clampQuietCompile.status"]
   const stray = byHand.filter(({ text }) => !allowed.some((start) => text.startsWith(start)))
   const counts = allowed.map((start) => byHand.filter(({ text }) => text.startsWith(start)).length)
   check(
@@ -18499,21 +18573,6 @@ if (dealtHere("sqliteLink")) {
       )
       return { built: true, ...run }
     }
-    // tests/windows/run-manifest.mjs does the same before each native run. A
-    // file case reads the fixture `prepareFileCases` made under that name, so
-    // its files stay.
-    const clearCaseState = (name) => {
-      if (fileFixtureCases.includes(name)) {
-        return
-      }
-      const testDir = path.join(root, "build", "test")
-      fs.mkdirSync(testDir, { recursive: true })
-      for (const entry of fs.readdirSync(testDir)) {
-        if (entry.startsWith(`${name}.`)) {
-          fs.rmSync(path.join(testDir, entry), { recursive: true, force: true })
-        }
-      }
-    }
     // The std_ tests/link programs that read files through nish:fs, each
     // linked for the triple and judged by its expected.code and expected.out
     // from the repository root, where they find their fixtures under tests/.
@@ -18683,8 +18742,13 @@ if (dealtHere("sqliteLink")) {
         const argvFile = path.join(casesDir, `${name}.argv`)
         const argv = fs.existsSync(argvFile) ? fs.readFileSync(argvFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
         // A case that keeps state under build/test/ clears it with `rm -rf`,
-        // which Windows has no program for: clear `<name>.*` here instead.
-        clearCaseState(name)
+        // which Windows has no program for: clear `<name>.*` here instead, as
+        // tests/windows/run-manifest.mjs does before each native run. A file
+        // case reads the fixture `prepareFileCases` made under that name, so
+        // its files stay.
+        if (!fileFixtureCases.includes(name)) {
+          clearCaseState(name, buildDir)
+        }
         const run = await inNativeLane(() => runNative(name, "wine", [exe, ...argv], { env: winEnv }))
         const want = windowsWant(name, untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")))
         const ok = run.death === null && run.status === 0 && winStdout(run) === want

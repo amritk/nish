@@ -426,7 +426,10 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   reads a case's IR takes the path from `caseLl`, which compiles a case this
   shard does not own on demand, so a section reads the same `.ll` whichever
   shard runs it; a check fails on any reader that names a case's `.ll` by
-  hand instead. The two linked specimens, with and without `--threads`, stay
+  hand instead. Those sections skip a case with no `.ll`, so `caseLl` compiles
+  a selected case again when its file has gone and fails by name when it still
+  has none; the windows section, which clears a case's state before its Wine
+  run, leaves the `.ll`. The two linked specimens, with and without `--threads`, stay
   on shard 1. Shard 1 runs every section after them
   that is not dealt, together with the link programs whose output a later
   check reads (`LINK_READ_LATER`). The dealt sections (`DEALT_SECTIONS` in
