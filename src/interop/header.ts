@@ -294,9 +294,7 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
  * of a `--lib` library: what the header cannot spell, a host cannot call.
  */
 export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] =>
-  fns
-    .filter((fn) => cPrototype(compilation.table, fn).length > 0)
-    .map((fn) => fn.sig.name)
+  fns.filter((fn) => cPrototype(compilation.table, fn).length > 0).map((fn) => fn.sig.name)
 
 export const generateHeader = (
   compilation: Compilation,
