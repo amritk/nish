@@ -331,8 +331,8 @@ export class SseParser {
   /**
    * The last event id: the value of the last `id` line, which an event that
    * names none leaves as it was. It is what a reconnection sends as
-   * `Last-Event-ID`, and it never holds a CR, LF or NUL. It is built at each
-   * call.
+   * `Last-Event-ID`, and it never holds a CR, LF or NUL. A call that answers
+   * an id builds the string, and one that answers `null` builds none.
    *
    * @returns The id as of the last event `feed` read to its end, `""` once an
    *   empty `id` has cleared it, or `null` while the stream has given none: a

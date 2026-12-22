@@ -66804,6 +66804,14 @@ if (!only || "net_sse_alloc".includes(only)) {
       ? shown(built)
       : `not defined in sse.ll: ${missing.join(", ") || "none"}; allocations seen where expected: ${seen}; calls that may allocate: ${outside.join(", ") || "none"}`
   )
+  // The null path: nothing above its `ret i8* null` calls, and a string is built below it.
+  const lastId = ir.match(/^define [^@]*@nish\.SseParser\.lastEventId\([\s\S]*?^\}/m)?.[0] ?? ""
+  const [beforeNull, afterNull = ""] = lastId.split("  ret i8* null\n")
+  check(
+    "nish/net/sse: lastEventId builds no string when it answers null",
+    !/\bcall\b/.test(beforeNull) && afterNull.includes("@nish_str_new("),
+    lastId || "lastEventId is not defined in sse.ll"
+  )
 }
 
 // --- bench/techempower/lock-stress.sh: what fails it ---

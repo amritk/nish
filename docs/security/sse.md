@@ -95,7 +95,8 @@ that turns red fails that line. The case is `net_sse` unless another is named.
 lastEventId allocate` reads the module's LLVM IR, and `tryCopyBytes`'s, which
 `hold` and `takeId` call: no other method of `SseParser` calls an allocator.
 `lastEventId` builds a string at each call that answers an id, and none when it
-answers null.
+answers null (`nish/net/sse: lastEventId builds no string when it answers
+null`).
 
 **The caps are exact.** Each is accepted at its limit and refused one byte
 past it: "a line of maxLineBytes", "part of a mark of maxLineBytes is
@@ -150,4 +151,5 @@ Nothing fails without these, so they are untested:
 - `link/net_sse: exits with 0 and stdout matches expected.out`
 - `link/net_sse_fetch: exits with 0 and stdout matches expected.out`
 - `nish/net/sse: only the constructor and lastEventId allocate`
+- `nish/net/sse: lastEventId builds no string when it answers null`
 - `std-panics: no std/ module gains its first panic site`
