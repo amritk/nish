@@ -528,8 +528,8 @@ so keep that program native. An `async` function that only awaits other
 
 The `nish:unsafe` functions are imports from `nish/runtime` too:
 `uncheckedGet`, `uncheckedSet` and the `wrapping*` arithmetic run under Node,
-and `readCString` and `readStruct`, which read C memory, have no export, so
-a program that calls either does not run under Node.
+and `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, which copy C
+memory, have no export, so a program that calls one does not run under Node.
 
 The `nish:term` functions are written as imports from `nish/runtime` too, and
 they resolve. Under Node, `isTerminal` and `terminalSize` answer, and
@@ -1106,8 +1106,9 @@ leaves the IR unchanged.
   (`readable`, `writable` and their `Within` forms), which exits when the
   system's poller fails
   ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).
-  The standard library is not yet panic-free, so a call to `Map`,
-  `Set`, `split` or a `JSON` read is refused too, for now
+  `Map`, `Set`, `split` and most JSON reads pass, but the standard library is
+  not yet panic-free: a call such as `base64urlEncode` from
+  `nish/crypto/base64url` is refused too, for now
   ([The no-panic scope](../../reference/language/semantics-decisions.md#the-no-panic-scope)).
   Its count of panic sites only falls, and a `panic` it keeps on purpose
   means the call broke a contract the function's doc states, such as an

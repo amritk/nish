@@ -33370,6 +33370,18 @@ const DECLARED = [
     changelog: "coercion",
     why: "a case new in this change: its classes carry `coerce` in their typed-JSON options, which the reference does not have",
   },
+  // #2794 (WP99 S3): the new cases that import `readCBytes` and `writeCBytes`.
+  ...[
+    "tests/cases/ffi_bytes.ts",
+    "tests/cases/ffi_bytes_span.ts",
+    "tests/cases/panics_ffi_read_c_bytes_count.ts",
+    "docs/cookbook/decl-ffi-bytes.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "readCBytes and writeCBytes",
+    why: "a case new in this change: it imports `readCBytes` or `writeCBytes` from `nish:unsafe`, which the reference does not export",
+  })),
   // WP49 S7: an awaitAll member bumps its 16-byte lane block in the caller's arena and asks for a region only when it first waits.
   {
     program: "tests/cases/async_await_all_arrays.ts",
@@ -33583,6 +33595,73 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP77 S1: programs that import `nish/credential`, which the reference does not have.
+  ...[
+    "bench/std-credential.ts",
+    "tests/link/std_credential/main.ts",
+    "tests/link/std_credential_strict/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "and its file backend",
+    why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
+  })),
+  // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
+  ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "Unicode collation",
+    why: "a program new in this change: it imports nish/collate, which the reference refuses as no module of its standard library",
+  })),
+  // WP61 coerce conversions (#3512): std/json-typed.ts reads a coerced integer exactly through nish/json-number.
+  ...[
+    "examples/merge-patch.ts",
+    "docs/cookbook/json-kind-union.ts",
+    "docs/cookbook/json-presence.ts",
+    "docs/cookbook/json-typed.ts",
+    "docs/cookbook/json-union.ts",
+    "bench/http-app-carrier.ts",
+    "bench/http1-server.ts",
+    "bench/json-api/main.ts",
+    "bench/json-compare/main.ts",
+    "bench/json-feed.ts",
+    "bench/par-json-lines.ts",
+    "bench/std-json-typed.ts",
+    "bench/wasm-host-json/main.ts",
+    "tests/link/cls_field_init_json/main.ts",
+    "tests/link/compact_json/main.ts",
+    "tests/link/json_encode_keys/main.ts",
+    "tests/link/json_enum_string/main.ts",
+    "tests/link/json_kind_union/main.ts",
+    "tests/link/json_merge_patch/main.ts",
+    "tests/link/json_optional_default/main.ts",
+    "tests/link/json_presence/main.ts",
+    "tests/link/json_ref/main.ts",
+    "tests/link/json_rest/main.ts",
+    "tests/link/json_tagged_union/main.ts",
+    "tests/link/json_zero_cost/main.ts",
+    "tests/link/par_json_decode/main.ts",
+    "tests/link/par_json_lines/main.ts",
+    "tests/link/schema_decode/main.ts",
+    "tests/link/schema_discriminator/main.ts",
+    "tests/link/schema_refs/main.ts",
+    "tests/link/schema_unions/main.ts",
+    "tests/link/std_json_typed/main.ts",
+    "tests/link/std_json_typed_long/main.ts",
+    "tests/link/std_json_writer/main.ts",
+    "tests/link/thread_task_json_decode/main.ts",
+  ].map((program) => ({
+    program,
+    file: "json-number.ll",
+    changelog: "out-of-range numbers take their default",
+    why: "std/json-typed.ts imports jsonNumberCanonical from nish/json-number so JsonCoerceDecoder reads a coerced integer exactly from its text, so every program that links nish/json-typed also writes json-number.ll; the strict decoder never calls it and its IR does not move",
+  })),
+  ...["tests/link/json_coerce_differential/main.ts", "tests/link/json_coerce_stops/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "out-of-range numbers take their default",
+    why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export",
+  })),
   // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
   ...[
     ["bench/std-release.ts", "std-release.h"],
@@ -33611,6 +33690,13 @@ const DECLARED = [
     changelog: "encode URL components, query pairs and form bodies",
     why: "a case new in this change: the reference's nish/net/url has no encoders and no FormWriter, so it refuses the program",
   },
+  // WP74 S3 (#2073): the bench and two cases of nish/net/sse, which no released nish has.
+  ...["bench/std-net-sse.ts", "tests/link/net_sse/main.ts", "tests/link/net_sse_fetch/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "server-sent events with nish/net/sse",
+    why: "the program is new with this change and imports nish/net/sse, which the seed does not ship, so the reference refuses it",
+  })),
   // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
   ...byFinding("zero-based lines and UTF-16 columns")(
     "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
@@ -33620,6 +33706,19 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // WP68 S3 (#1895): the reference's nish/bytes predates the last-pair tail of `putDecimalI32`.
+  {
+    program: "tests/link/wp68_decimal_heads/main.ts",
+    file: "bytes.ll",
+    changelog: "write lengths and Postgres integers two digits a step",
+    why: "a case new in this change that imports nish/bytes: the reference ships an older std/bytes.ts, without the exports and strings added since, so the whole-module copy differs",
+  },
+  {
+    program: "tests/link/wp68_decimal_heads/main.ts",
+    file: "main.h",
+    changelog: "write lengths and Postgres integers two digits a step",
+    why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
+  },
 ]
 
 /**

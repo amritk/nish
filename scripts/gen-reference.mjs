@@ -1419,7 +1419,7 @@ const AREAS = [
     about: "Strings, regular expressions, JSON and YAML",
     key: "/text-area/..",
     icon: "text-aa",
-    names: ["text", "regex", "json*", "yaml*"],
+    names: ["text", "regex", "json*", "yaml*", "collate"],
   },
   {
     title: "Terminal and CLI",
@@ -1445,10 +1445,10 @@ const AREAS = [
   },
   {
     title: "Data",
-    about: "SQLite and compression",
+    about: "SQLite, compression and stored credentials",
     key: "/data/..",
     icon: "database",
-    names: ["sqlite", "compress"],
+    names: ["sqlite", "compress", "credential"],
   },
   {
     title: "Networking",

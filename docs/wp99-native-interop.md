@@ -58,7 +58,7 @@ it moved that number.
 | Buffers | `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (and `readonly`) followed by a `u64` count; `CountedBy<T,"n">` | `src/checker/declarations.ts:130` |
 | Pointers | `CPtr`, and `CPtr \| null` narrowed before use | `src/checker/types.ts:90` |
 | Structs | a `declare class` laid out as C lays it out, passed by pointer; array fields `Record<integer<0,Hi>,T>`; opaque field-less classes | `src/checker/structs.ts:219`, `:1376`, `:562` |
-| Reading C memory | `readCString`, `readStruct`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:932` |
+| Reading and writing C memory | `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:1100` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
 | Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/tools/c-import/c-import.ts:2603` |
 | Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
@@ -283,10 +283,14 @@ other.
 
 - `readCBytes(p: CPtr, n: i32): u8[]` copies `n` bytes out of C memory, and
   `writeCBytes(p: CPtr, src: readonly u8[]): void` copies them in (the `C`
-  keeps them apart from `nish:io`'s `writeBytes`; the count's type is S3's
-  open decision). Both are in
-  `nish:unsafe` and charge `ffi`. Today the only ways to read C memory are a
-  C string or a whole struct (`readCString`, `readStruct`). Together they
+  keeps them apart from `nish:io`'s `writeBytes`). Both are in
+  `nish:unsafe` and carry `unsafe`; the `CPtr` came from a `declare function`,
+  so `--deny ffi` refuses a program that uses either. The count is an `i32`
+  checked as `new Array`'s length is, so a negative one is the only panic and
+  a guard proves it away (decided on
+  [#2794](https://github.com/amritk/nish/issues/2794)). Before S3 the only
+  ways to read C memory were a C string or a whole struct (`readCString`,
+  `readStruct`). Together they
   replace the common hand-written C shim that copies a buffer result.
 - Buffer parameters gain `i8[]`, `i16[]`, `i64[]`, `u64[]` and `f64[]`.
   `T[] | null` passes `NULL` with a count of 0. `readonly string[]` crosses

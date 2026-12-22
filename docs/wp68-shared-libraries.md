@@ -896,3 +896,103 @@ checksums agree. One result bears on S3. In two runs with the 0.74.0 seed,
 `http1PutDecimal`: by 17–18% on non-negative values, and by 3–4% on status
 codes, where the noise band is as wide. Two runs in a shared container are a
 warning, not a baseline, so S3 times the two before it moves that caller.
+
+## 13. Result: S3, the decimal writer
+
+The last three decimal writers are gone. `http1PutDecimal`,
+`http1ClientPutDecimal` and `pgPutDecimal` are now `nish/bytes`
+`putDecimalI32` and `putDecimalI64`, which write two digits a step from one
+table. No writer was added and no public API changed.
+
+The callers map the writer's -1 (the number does not fit, nothing written) to
+their own answer. The two HTTP heads return `HTTP1_NO_ROOM`; they count the
+head's size before they write it, so no input reaches that return. Postgres's
+`putDecimal` grows its output buffer and writes again.
+
+The digit counts stay where they are. `http1DecimalDigits`, `http1ClientDigits`
+and `httpDecimalDigits` (`std/net/http-compress.ts`) size a buffer before
+anything is written, and `pgDecimalLength` sizes the growth. `nish/bytes`
+exports no count, and exporting one would be a new public function.
+
+The shared writer changed too: its last one or two digits no longer go through
+a `% 100` that was there only to prove a table index.
+
+### The writer alone
+
+`bench/wp68-decimal.ts`, 11 interleaved rounds under `taskset -c 2` on an
+Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), median ns a value with the
+min-max spread. The removed copies, and the shared writer as it was, are the
+bench's own transcriptions from `9f95a1da`; `putDecimalI32` and
+`putDecimalI64` are the shipped functions, at the commit that adds this
+section. Each band is a byte-identical twin's distance from the row's old copy.
+
+```
+build/nish bench/wp68-decimal.ts --link build/wp68-decimal --profile speed --allow-panics
+taskset -c 2 build/wp68-decimal
+```
+
+| Input | Old copy | Shared writer before | Shared writer now | Now against the old copy | Band |
+| --- | --- | --- | --- | ---: | ---: |
+| `i32`, 1 to 10 digits | `http1PutDecimal` 17.6 (16.74-19.76) | 21.48 (20.8-22.33) | 21.18 (20.09-22.6) | **1.203x, slower** | 2.0% |
+| `i32`, 100 to 599 | `http1PutDecimal` 5.09 (4.71-6.43) | 6.33 (5.97-7.31) | 4.93 (4.46-5.94) | 0.967x | 0.1% |
+| `i64`, signed, 1 to 19 digits | `pgPutDecimal` 40.14 (38.77-44.68) | 39.79 (38.58-42.42) | 32.48 (31.56-34.68) | 0.809x | 4.2% |
+| `i64`, not negative, 1 to 19 digits | `http1ClientPutDecimal` 34.18 (33.55-38.84) | not timed | 27.95 (27.62-31.24) | 0.818x | 0.5% |
+
+The first row is slower than the copy it replaces, by about 3.6 ns a number,
+and why is not established. Under callgrind (`--branch-sim=yes`) that input
+costs `http1PutDecimal` 118.63 instructions, 11.96 conditional branches and
+2.084 simulated mispredicts a value, and `putDecimalI32` 97.26, 17.74 and
+1.847: more branches, but fewer instructions and mispredicts. The input draws
+each length at random. `http1PutDecimal`'s one caller writes one
+`Content-Length` a response, so the gate is that caller's bench.
+
+### The callers
+
+Each caller's bench, against `std/` at `9f95a1da` with the same compiler, on
+the same machine and CPU. A positive percentage means the base is slower.
+
+**Postgres** (`bench/pg-decode`, `params`, 12 rounds) is faster:
+1.8% on 1 key, 5.6% on 20 and 5.4% on 100, with bands of 0.3% to 0.8%. The
+tables are in [its README](../bench/pg-decode/README.md#result-putdecimal-on-nishbytes).
+
+**HTTP/1 server** (`bench/http1-request/run.mjs --base 9f95a1da`, 16 rounds)
+does the same work, and no gain is claimed. Instructions an iteration
+(`--instructions`) are equal within 0.25% in all 14 cases, while the times
+scatter both ways:
+
+| Case | nish ns (spread) | base ns (spread) | base vs nish | Bands, nish / base | nish instr | base instr |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| browser | 536.3 (521.3-648.2) | 538.7 (526.7-597.9) | +0.4% | ±0.3% / ±0.2% | 8,188 | 8,184 |
+| api | 517.7 (476.4-838.3) | 532.5 (489.4-802.8) | +2.9% | ±0.9% / ±4.1% | 6,833 | 6,830 |
+| short | 398.1 (195.0-469.0) | 333.9 (193.7-463.1) | -16.1% | ±2.5% / ±10.9% | 2,994 | 3,001 |
+| get | 399.4 (351.8-565.5) | 415.9 (361.5-555.1) | +4.1% | ±4.4% / ±4.2% | 5,241 | 5,240 |
+| fields0 | 214.7 (194.6-357.3) | 210.0 (193.9-463.7) | -2.2% | ±0.6% / ±2.3% | 3,013 | 3,020 |
+| fields4 | 364.5 (308.9-643.8) | 370.1 (312.4-643.1) | +1.5% | ±0.3% / ±5.6% | 4,562 | 4,565 |
+| fields10 | 498.8 (485.6-697.1) | 499.7 (486.5-624.2) | +0.2% | ±1.0% / ±2.3% | 6,966 | 6,963 |
+| pipelined | 1023.1 (968.2-1257.6) | 989.0 (953.0-1313.5) | -3.3% | ±2.6% / ±2.4% | 14,521 | 14,522 |
+| split | 568.5 (547.5-709.7) | 574.4 (550.7-883.5) | +1.0% | ±1.1% / ±1.4% | 8,530 | 8,522 |
+| json1k | 1415.8 (1347.3-2101.9) | 1394.4 (1341.2-1893.1) | -1.5% | ±0.9% / ±0.7% | 19,938 | 19,942 |
+| json4k | 4176.2 (3939.7-5228.6) | 4135.5 (4029.6-4635.0) | -1.0% | ±1.8% / ±0.5% | 67,677 | 67,678 |
+| json16k | 15841.6 (15183.9-18459.5) | 16647.6 (15098.5-28934.4) | +5.1% | ±3.0% / ±3.7% | 266,602 | 266,610 |
+| json40k | 39042.6 (36763.4-44202.8) | 39643.0 (37138.8-42926.7) | +1.5% | ±0.2% / ±3.0% | 664,207 | 664,073 |
+| varied | 966.1 (886.5-1256.2) | 901.2 (850.5-1106.9) | -6.7% | ±0.5% / ±2.4% | 11,738 | 11,725 |
+
+Six medians are slower than the base's: `short`, `fields0`, `pipelined`,
+`json1k`, `json4k` and `varied`. Four of them were run again, 32 rounds:
+
+| Case | nish ns (spread) | base ns (spread) | base vs nish | Bands, nish / base |
+| --- | --- | --- | ---: | --- |
+| short | 206.1 (193.0-353.3) | 203.9 (191.3-428.8) | -1.0% | ±0.6% / ±0.2% |
+| fields0 | 224.1 (195.2-497.0) | 220.0 (193.2-353.2) | -1.9% | ±2.9% / ±1.7% |
+| json1k | 1466.7 (1346.8-2826.2) | 1515.5 (1305.8-2695.0) | +3.3% | ±13.9% / ±6.3% |
+| varied | 1066.4 (877.3-1997.4) | 1098.2 (861.5-2068.1) | +3.0% | ±0.4% / ±1.4% |
+
+`varied` turned round, `fields0` and `json1k` stay inside a band, and `short`
+fell from 16.1% to 1.0%, still past its bands of 0.6% and 0.2%. The counts show
+no more work in it: 2,994 instructions against 3,001, and 21.96 simulated
+mispredicts against 24.04. `varied` has 105.3 simulated mispredicts against
+96.6. `json4k` is inside its nish band. `pipelined`, 3.3% against bands of 2.6%
+and 2.4%, was not run again: 14,521 instructions against 14,522.
+
+**HTTP/1 client.** No bench runs `http1WriteRequestHead`, so its caller's cost
+is not measured; the fourth row of the first table is its writer alone.

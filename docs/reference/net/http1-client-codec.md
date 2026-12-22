@@ -288,8 +288,8 @@ early and let the rest be read as a field or a second request); `names` and
 here; a `Connection` that lists `upgrade`, which only
 `http1UpgradeRequestHead` may write; and a `bodyLength` below -2.
 
-Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Either way
-`out` is untouched.
+Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Both are
+decided before the first byte is written.
 
 ```ts
 const http1WriteRequestHead: (
