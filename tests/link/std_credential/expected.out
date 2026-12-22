@@ -23,10 +23,11 @@ PASS  deleting it neither
 PASS  delete
 PASS  then get
 PASS  then the file
+PASS  then the index
 PASS  the others stay
 PASS  no call left a lock
 PASS  a service of its own
-credential: what is stored is what is read: 28 passed, 0 failed, 0 skipped
+credential: what is stored is what is read: 29 passed, 0 failed, 0 skipped
 PASS  no account name
 PASS  an account name one byte too long
 PASS  the longest account name
@@ -58,8 +59,9 @@ PASS  a backend there is not
 credential: where a store is: 17 passed, 0 failed, 0 skipped
 PASS  link made
 PASS  a link to a private directory
-PASS  breakLock there
 PASS  nothing is written through it
+PASS  breakLock there
+PASS  removes no lock
 PASS  mode 750
 PASS  mode 750: why
 PASS  mode 750: the secret is as it was
@@ -75,7 +77,7 @@ PASS  mode 720: the secret is as it was
 PASS  a plain file
 PASS  a base that is a plain file
 PASS  another user's
-credential: a directory others can reach: 19 passed, 0 failed, 0 skipped
+credential: a directory others can reach: 20 passed, 0 failed, 0 skipped
 PASS  an account that is a link
 PASS  why
 PASS  its target is as it was
@@ -87,6 +89,8 @@ PASS  an account of mode 640
 PASS  an account of mode 604
 PASS  an account of mode 620
 PASS  an account that is a directory
+PASS  an account that is a pipe: set
+PASS  an account that is a pipe: get
 PASS  an index that is a link
 PASS  its target is as it was
 PASS  an index others can read
@@ -96,7 +100,7 @@ PASS  reading needs no lock
 PASS  breakLock removes the link
 PASS  and not its target
 PASS  a lock that is a directory
-credential: a file others can reach: 20 passed, 0 failed, 0 skipped
+credential: a file others can reach: 22 passed, 0 failed, 0 skipped
 PASS  empty
 PASS  the last byte gone
 PASS  the count line gone

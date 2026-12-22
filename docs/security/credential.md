@@ -126,7 +126,29 @@ run with its guard taken out of the module, and failed.
 
 ## Guards no test reaches
 
-@@UNTESTED@@
+Each line here is a guard whose removal left every check passing, or a race that
+no check stages. They were checked by reading only.
+
+- **A file that shrinks while it is read** (`readWhole`): fewer bytes than the
+  file's size is `CRED_E_STORE`, not a shorter secret.
+- **The temporary file is new** (`replaceFile`): the exclusive create refuses a
+  name that is taken. The name holds a 128-bit random token, so no test can take
+  it first.
+- **A failed rename** (`replaceFile`): it is an error, and the temporary file is
+  removed. `inspect` has already refused the targets a test could make fail.
+- **A failed unlink of a secret** (`remove`): it is `CRED_E_STORE`. A directory
+  that allows no unlink allows no lock either, so the call ends earlier.
+- **No random bytes** (`lock`): the call is `CRED_E_STORE`.
+- **The lock's time is out of range** (`lockAge`, `MAX_MTIME`): the age is 0, as
+  it is for any time in the future.
+- **A failure to lock after `breakLock` removed the lock**: the call gives that
+  failure back.
+- **The wipe of what was read or built** (`secureZero` in `readWhole` and
+  `store`): nothing reads the memory back afterwards.
+- **Races between two calls**: a file removed between the check in `get` and its
+  open; a writer that takes the lock between the unlink in `breakLock` and its own
+  lock; a lock that changes hands between the read in `unlock` and its unlink.
+- **The macOS location** (`baseDirectory`): the checks run on Linux only.
 
 ## Notes
 

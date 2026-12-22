@@ -212,6 +212,9 @@ const run = (argv: string[]): boolean => {
   return spawnSync(bounded) === 0
 }
 
+/** A wait between two tries, so that a loop which never succeeds stays small. */
+const pause = (): boolean => run(["sleep", "0.002"])
+
 const chmod = (mode: string, path: string): boolean => run(["chmod", mode, path])
 const link = (target: string, path: string): boolean => run(["ln", "-s", target, path])
 
@@ -285,6 +288,7 @@ const roundTrip = (): i32 => {
   t.eqStr("delete", codeName(store.delete("alice")), "OK")
   t.eqStr("then get", take(store, "alice"), "NOT_FOUND")
   t.eqStr("then the file", modeOf(`${dir}/${hex("alice")}`), "errno 2")
+  t.eqStr("then the index", textOf(`${dir}/credentials.index`), `nish-credential 1\nfile ${hex("empty")}\nfile ${hex("../é/x\n")}\nend 2\n`)
   t.eqStr("the others stay", store.accounts().join("|"), "empty|../é/x\n")
   t.eqBool("no call left a lock", there(`${dir}/credentials.lock`), false)
   t.eqStr("a service of its own", take(new CredentialStore("other", CRED_BACKEND_FILE), "empty"), "NOT_FOUND")
@@ -342,8 +346,10 @@ const unsafeDirectory = (): i32 => {
   t.eqBool("link made", link(target, configured("linked")), true)
   const linked = new CredentialStore("linked", CRED_BACKEND_FILE)
   t.eqStr("a link to a private directory", everyCall(linked, "alice"), REFUSED)
-  t.eqStr("breakLock there", codeName(linked.breakLock()), "STORE")
   t.eqStr("nothing is written through it", names(target), "")
+  createFileSync(`${target}/credentials.lock`, "", 0o600).isOk()
+  t.eqStr("breakLock there", codeName(linked.breakLock()), "STORE")
+  t.eqStr("removes no lock", names(target), "credentials.lock")
   for (const mode of ["750", "705", "701", "720"]) {
     const store: CredentialStore = seeded(`open${mode}`)
     const dir: string = configured(`open${mode}`)
@@ -401,6 +407,12 @@ const unsafeFiles = (): i32 => {
   mkdirSyncMode(path, 0o700).isOk()
   t.eqStr("an account that is a directory", everyCall(store, "alice"), refusedFile)
   run(["rmdir", path])
+  // Storing comes first: a store that took the pipe for a file would replace
+  // it, where reading it would wait for a writer.
+  run(["mkfifo", "-m", "600", path])
+  t.eqStr("an account that is a pipe: set", putText(store, "alice", "new"), "STORE")
+  t.eqStr("an account that is a pipe: get", take(store, "alice"), "STORE")
+  unlinkSync(path).isOk()
   putText(store, "alice", "old")
 
   const index: string = `${dir}/credentials.index`
@@ -506,13 +518,13 @@ const frozenWriter = (lock: string, service: string): i32 => {
   // A writer keeps what each pass allocates, so a loop starts a new one before
   // that grows. The loop ends when a writer is refused or killed.
   const loop: string = `while "$0" churn ${service}; do :; done`
-  const pid: i32 = spawn(["timeout", "--foreground", "60", "sh", "-c", loop, selfPath()])
+  const pid: i32 = spawn(["timeout", "--foreground", "20", "sh", "-c", loop, selfPath()])
   if (pid <= 0) {
     return -1
   }
   // The writer is a grandchild, so it names itself here.
   const named: string = `${SCRATCH}/${service}.pid`
-  const deadline: i64 = monotonicNanos() + toI64(30) * SECOND
+  const deadline: i64 = monotonicNanos() + toI64(15) * SECOND
   while (monotonicNanos() < deadline) {
     const writer: string = textOf(named)
     if (writer.endsWith("\n")) {
@@ -521,6 +533,8 @@ const frozenWriter = (lock: string, service: string): i32 => {
         return pid
       }
       run(["sh", "-c", `kill -CONT ${writer}`])
+    } else {
+      pause()
     }
   }
   return -1
@@ -681,6 +695,7 @@ const add = (writer: string): i32 => {
   for (let j: i32 = 0; j < EACH; j = j + 1) {
     let answer: string = "LOCKED"
     while (answer === "LOCKED" && monotonicNanos() < deadline) {
+      pause()
       answer = putText(store, `w${writer}-${j}`, `secret ${writer} ${j}`)
     }
     if (answer !== "OK") {

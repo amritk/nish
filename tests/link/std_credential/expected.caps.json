@@ -18,45 +18,45 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write", "process.spawn"],
               "witnesses": {
                 "clock": [
-                  { "function": "main", "at": "main.ts:725:14", "calls": "add" },
-                  { "function": "add", "at": "main.ts:680:25", "calls": "monotonicNanos" }
+                  { "function": "main", "at": "main.ts:740:14", "calls": "add" },
+                  { "function": "add", "at": "main.ts:694:25", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
-                  { "function": "main", "at": "main.ts:734:19", "calls": "everyCall" },
+                  { "function": "main", "at": "main.ts:749:19", "calls": "everyCall" },
                   { "function": "everyCall", "at": "main.ts:137:36", "calls": "CredentialStore.delete" },
                   { "function": "CredentialStore.delete", "at": "std/credential.ts:520:27", "calls": "CredentialStore.lock" },
                   { "function": "CredentialStore.lock", "at": "std/credential.ts:743:9", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "main", "at": "main.ts:719:12", "calls": "suite" },
-                  { "function": "suite", "at": "main.ts:713:46", "calls": "unsafeDirectory" },
-                  { "function": "unsafeDirectory", "at": "main.ts:365:7", "calls": "geteuid" }
+                  { "function": "main", "at": "main.ts:734:12", "calls": "suite" },
+                  { "function": "suite", "at": "main.ts:728:46", "calls": "unsafeDirectory" },
+                  { "function": "unsafeDirectory", "at": "main.ts:371:7", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "main", "at": "main.ts:728:14", "calls": "churn" },
-                  { "function": "churn", "at": "main.ts:697:16", "calls": "realpathSync" }
+                  { "function": "main", "at": "main.ts:743:14", "calls": "churn" },
+                  { "function": "churn", "at": "main.ts:712:16", "calls": "realpathSync" }
                 ],
                 "fs.write": [
-                  { "function": "main", "at": "main.ts:745:3", "calls": "mkdirSync" }
+                  { "function": "main", "at": "main.ts:760:3", "calls": "mkdirSync" }
                 ],
                 "process.spawn": [
-                  { "function": "main", "at": "main.ts:751:16", "calls": "spawnSync" }
+                  { "function": "main", "at": "main.ts:766:16", "calls": "spawnSync" }
                 ]
               },
               "panics": [
-                { "kind": "index", "at": "main.ts:718:19", "proven": false },
-                { "kind": "call", "at": "main.ts:719:12", "callee": "suite", "via": "index" },
-                { "kind": "index", "at": "main.ts:722:26", "proven": false },
-                { "kind": "index", "at": "main.ts:723:26", "proven": false },
-                { "kind": "call", "at": "main.ts:725:14", "callee": "add", "via": "overflow" },
-                { "kind": "call", "at": "main.ts:728:14", "callee": "churn", "via": "slice" },
-                { "kind": "index", "at": "main.ts:732:31", "proven": false },
-                { "kind": "oom", "at": "main.ts:737:46", "allowed": true },
-                { "kind": "oom", "at": "main.ts:741:19", "allowed": true },
-                { "kind": "oom", "at": "main.ts:751:26", "allowed": true },
-                { "kind": "oom", "at": "main.ts:751:52", "allowed": true },
-                { "kind": "oom", "at": "main.ts:751:84", "allowed": true },
-                { "kind": "call", "at": "main.ts:751:103", "callee": "selfPath", "via": "index" }
+                { "kind": "index", "at": "main.ts:733:19", "proven": false },
+                { "kind": "call", "at": "main.ts:734:12", "callee": "suite", "via": "index" },
+                { "kind": "index", "at": "main.ts:737:26", "proven": false },
+                { "kind": "index", "at": "main.ts:738:26", "proven": false },
+                { "kind": "call", "at": "main.ts:740:14", "callee": "add", "via": "overflow" },
+                { "kind": "call", "at": "main.ts:743:14", "callee": "churn", "via": "slice" },
+                { "kind": "index", "at": "main.ts:747:31", "proven": false },
+                { "kind": "oom", "at": "main.ts:752:46", "allowed": true },
+                { "kind": "oom", "at": "main.ts:756:19", "allowed": true },
+                { "kind": "oom", "at": "main.ts:766:26", "allowed": true },
+                { "kind": "oom", "at": "main.ts:766:52", "allowed": true },
+                { "kind": "oom", "at": "main.ts:766:84", "allowed": true },
+                { "kind": "call", "at": "main.ts:766:103", "callee": "selfPath", "via": "index" }
               ]
             }
           ]
