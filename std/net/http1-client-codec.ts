@@ -425,8 +425,8 @@ const http1ClientPutField = (out: u8[], at: i32, names: string[], values: string
  * here; a `Connection` that lists `upgrade`, which only
  * `http1UpgradeRequestHead` may write; and a `bodyLength` below -2.
  *
- * Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Either way
- * `out` is untouched.
+ * Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Both are
+ * decided before the first byte is written.
  *
  * @param out The buffer the head is written into; nothing outside the head's bytes changes.
  * @param at The index in `out` the request line starts at; a negative one answers `HTTP1_NO_ROOM`.
@@ -484,7 +484,7 @@ const http1ClientPutHead = (
   }
   if (bodyLength >= toI64(0)) {
     end = http1PutText(out, end, "Content-Length: ")
-    // `http1ClientRequestNeed` counted the digits, so they fit; a -1 would be that count short.
+    // `http1ClientRequestNeed` counted the digits, so they fit: this return is unreachable, and would leave a partial head.
     const digitsEnd: i32 = putDecimalI64(out, end, bodyLength)
     if (digitsEnd < 0) {
       return HTTP1_NO_ROOM
