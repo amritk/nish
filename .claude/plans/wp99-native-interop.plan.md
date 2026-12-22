@@ -559,9 +559,9 @@ A fixed-arity declaration of a name c-import saw as variadic, or that `src/capab
 
 ## WP99 S8 — C global variables through declare const and declare let
 
-**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/declarations.ts`, `src/checker/symbols.ts`, `src/checker/program.ts`, `src/checker/assignment.ts`, `src/codegen/emit.ts`, `src/features/module-storage/**`, `src/capabilities/**`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `src/syntax/**`, `src/analysis/**`, `src/emit-ts/**`
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/declarations.ts`, `src/checker/symbols.ts`, `src/checker/program.ts`, `src/checker/assignment.ts`, `src/checker/checker.ts`, `src/checker/statements.ts`, `src/checker/expressions.ts`, `src/checker/context.ts`, `src/checker/constants.ts`, `src/driver/compilation.ts`, `src/contracts/**`, `src/portability/**`, `src/codegen/emit.ts`, `src/features/module-storage/**`, `src/capabilities/**`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `src/syntax/**`, `src/analysis/**`, `src/emit-ts/**`
 
-**Merges after:** S1, S3; outside this plan: #3597 (it edits `src/syntax/parser.ts` and `src/checker/program.ts`)
+**Merges after:** S1, S3, S14 (both edit `src/driver/compilation.ts`); outside this plan: none (#3597 merged)
 
 `declare const name: T` lowers to a load of `@name`, and `declare let` to a load and a store. `T` is any foreign scalar, a `CPtr`, or a `declare class` read by `readStruct`. Both charge `ffi`. These are refused, each with a negative:
 
