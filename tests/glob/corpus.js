@@ -46,6 +46,18 @@ export const PATTERNS = [
   ..."[]a] [a-] []] [!]] [a/b] [é] ??? *[ab] src/*.d.ts src/**/*.{ts,js} api/v{1..3}/*.yaml api/v{1,2}/o.yaml".split(
     " "
   ),
+  // Braces after a negation: what it looks ahead to is one spelling of them.
+  ..."a!(b){,b} a!(b){,c}{,b} {a,b}!(a){,a} b{!(a),b}{,a} 1!(2){1..12} 1!(0){0..3} !(a){.js,/b} !(foo){,bar}".split(
+    " "
+  ),
+  ..."!(!(a){,a}){,b} a!(b){,b}/{b,c} !(a){01..12} !(a|a!(b)){,b} !(a!({b,c}){,b}){,c} [ab]!(a|b){,{a,b}}".split(
+    " "
+  ),
+  // The same where the negation does not come first: a first `!` of minimatch's
+  // is the pattern's own.
+  ..."a!(a){.js,/b} a!(oo){,bar} b!(){01..12} a!(|a!(b)){,b} *!(a){,b}/{b,c} a{!(b),c}{,b}/b {a,b!(a)}{,b,/b}".split(
+    " "
+  ),
   // Each of these once made the compile loop or stop.
   ..."*(?…) *(?) *(?+[) *(?|a) **(?a) ***(?a)b *(?({+}+(".split(" "),
   "a b",

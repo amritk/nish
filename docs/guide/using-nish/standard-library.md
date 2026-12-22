@@ -690,8 +690,10 @@ out, wherever it stands in the list. Each file comes once, in the order of the
 patterns and then of the walk, which reads each directory in the byte order of
 its names; sort the answer for another order. The walk follows links to
 directories and does not loop on one that leads back to a directory above it. It
-stops with an error after 1,000,000 directories; `globExpandWithin` takes
-another limit.
+stops with an error after 1,000,000 directories, which can take about a minute
+where links make many paths to one directory; `globExpandWithin` takes another
+limit. A directory that cannot be read, or a `root` that is a file, is an error
+too.
 
 Expanding needs the `fs.read` [capability](../../reference/language/builtins.md#capabilities), and matching needs
 none. `root` is where relative patterns start and not a fence: a pattern may lead

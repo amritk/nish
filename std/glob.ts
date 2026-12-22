@@ -45,12 +45,14 @@
  * A pattern compiles to a table of states, and a match walks the path once from
  * its end to its start, keeping one bit per state: at most
  * `GLOB_MAX_STATES * (GLOB_MAX_DEPTH + 1)` steps per character whatever the
- * pattern, and nothing is ever tried twice. The two bit sets are allocated when
- * the pattern compiles, so `matches` allocates nothing. Braces are
- * alternatives in that table and a `{1..100000}` is one state that reads a
- * number, so neither is ever multiplied out. The one exception is a minimatch
- * brace set inside `[...]` or an extglob's parentheses, whose words are spelled
- * out under the same cap. A pattern past a cap is refused by the compile.
+ * pattern, of which one that reads a number looks at up to 30 characters. The
+ * two bit sets are allocated when the pattern compiles, so `matches` allocates
+ * nothing. Braces are alternatives in that table and a `{1..100000}` is one
+ * state that reads a number, so neither is ever multiplied out. The two
+ * exceptions are minimatch's: a brace set inside `[...]` or an extglob's
+ * parentheses, and one that follows a `!(...)` in the same segment, whose words
+ * are spelled out under the same cap. A pattern past a cap is refused by the
+ * compile.
  *
  * A `Glob` keeps the state of the match it is running, so one `Glob` serves one
  * thread at a time.
@@ -59,7 +61,8 @@
 /**
  * The most states a pattern may compile to, and the most characters it may
  * hold. A match costs at most this many steps for each character of the path,
- * times one more than the depth of the pattern's nested loops.
+ * times one more than the depth of the pattern's nested loops, and a step that
+ * reads a number looks at up to 30 characters.
  */
 export const GLOB_MAX_STATES: i32 = 10000
 
@@ -212,7 +215,7 @@ const putSlot = (a: i32[], i: i32, v: i32): void => {
 }
 
 /** `i + by`, for an index into a text no longer than `GLOB_FAR` and a `by` under 256. */
-const advance = (i: i32, by: i32): i32 => (i < GLOB_FAR ? i + (by & 0xff) : GLOB_FAR)
+const advance = (i: i32, by: i32): i32 => (i < GLOB_FAR ? i + (by & 0xffff) : GLOB_FAR)
 
 /** `a - b` of two lengths or indices; 0 for a pair that is not one. */
 const difference = (a: i32, b: i32): i32 => (a >= 0 && b >= 0 ? a - b : 0)
@@ -623,53 +626,6 @@ const pushGroup = (items: GlobItem[], kind: i32, alts: GlobItem[][]): void => {
   items.push(item)
 }
 
-/** The ranges of the POSIX class `name`, as class text, or "" for no such class. */
-const posixRanges = (name: string): string => {
-  if (name === "alnum") {
-    return "a-zA-Z0-9"
-  }
-  if (name === "alpha") {
-    return "a-zA-Z"
-  }
-  if (name === "ascii") {
-    return "\x00-\x7f"
-  }
-  if (name === "blank") {
-    return " \t"
-  }
-  if (name === "cntrl") {
-    return "\x00-\x1f\x7f"
-  }
-  if (name === "digit") {
-    return "0-9"
-  }
-  if (name === "graph") {
-    return "!-~"
-  }
-  if (name === "lower") {
-    return "a-z"
-  }
-  if (name === "print") {
-    return " -~"
-  }
-  if (name === "punct") {
-    return "!-\\/:-@[-`{-~"
-  }
-  if (name === "space") {
-    return " \t\r\n\v\f"
-  }
-  if (name === "upper") {
-    return "A-Z"
-  }
-  if (name === "word") {
-    return "A-Za-z0-9_"
-  }
-  if (name === "xdigit") {
-    return "A-Fa-f0-9"
-  }
-  return ""
-}
-
 // What a fast-glob pattern character follows, which decides what `*`, `.`, `?`
 // and `+` mean.
 const AFTER_START: i32 = 0
@@ -794,6 +750,62 @@ class GlobFast {
     }
   }
 
+  /** Whether `word` is what `units[from..to)` spells. */
+  spells(word: string, from: i32, to: i32): boolean {
+    let same: boolean = toI32(word.length) === difference(to, from)
+    for (let i: i32 = 0; i < toI32(word.length); i += 1) {
+      same = same && this.at(advance(from, i)) === byteAt(word, i)
+    }
+    return same
+  }
+
+  /** The ranges of the POSIX class that `units[from..to)` names, "" for none. */
+  posixRanges(from: i32, to: i32): string {
+    if (this.spells("alnum", from, to)) {
+      return "a-zA-Z0-9"
+    }
+    if (this.spells("alpha", from, to)) {
+      return "a-zA-Z"
+    }
+    if (this.spells("ascii", from, to)) {
+      return "\x00-\x7f"
+    }
+    if (this.spells("blank", from, to)) {
+      return " \t"
+    }
+    if (this.spells("cntrl", from, to)) {
+      return "\x00-\x1f\x7f"
+    }
+    if (this.spells("digit", from, to)) {
+      return "0-9"
+    }
+    if (this.spells("graph", from, to)) {
+      return "!-~"
+    }
+    if (this.spells("lower", from, to)) {
+      return "a-z"
+    }
+    if (this.spells("print", from, to)) {
+      return " -~"
+    }
+    if (this.spells("punct", from, to)) {
+      return "!-\\/:-@[-`{-~"
+    }
+    if (this.spells("space", from, to)) {
+      return " \t\r\n\v\f"
+    }
+    if (this.spells("upper", from, to)) {
+      return "A-Z"
+    }
+    if (this.spells("word", from, to)) {
+      return "A-Za-z0-9_"
+    }
+    if (this.spells("xdigit", from, to)) {
+      return "A-Fa-f0-9"
+    }
+    return ""
+  }
+
   /**
    * The class that opens at `i` and ends before `end`. One written with nothing
    * but plain characters also stands for its own text: `[abc]` matches `b` and
@@ -819,13 +831,10 @@ class GlobFast {
         this.at(e) === CHAR_COLON &&
         this.at(advance(e, 1)) === CHAR_BRACKET_CLOSE
       ) {
-        const name: string[] = []
-        let l: i32 = advance(k, 2)
-        while (l < e) {
-          name.push(String.fromCharCode(this.at(l)))
-          l += 1
+        const ranges: string = this.posixRanges(advance(k, 2), e)
+        for (let l: i32 = 0; l < toI32(ranges.length); l += 1) {
+          body.push(byteAt(ranges, l))
         }
-        appendAll(body, codesOf(posixRanges(name.join(""))))
         plain = false
         k = advance(e, 2)
       } else {
@@ -1493,6 +1502,12 @@ class GlobMini {
   /** The node after this one, or how many ways a fork has. */
   next: i32[]
   targets: i32[]
+  /** For each node, whether more than one word leads on from it to a slash. */
+  forked: boolean[]
+  /** For each node, the last search that met it, and its place in that one. */
+  met: i32[]
+  place: i32[]
+  searches: i32
   /** For each node and role 0, 1 once it is asked for, or its state plus 2. */
   built: i32[]
   /** What `spell` found: the text of each closed word, and the node after it. */
@@ -1509,6 +1524,10 @@ class GlobMini {
     this.value = []
     this.next = []
     this.targets = []
+    this.forked = []
+    this.met = []
+    this.place = []
+    this.searches = 0
     this.built = []
     this.words = []
     this.after = []
@@ -1526,7 +1545,18 @@ class GlobMini {
     this.kind.push(kind)
     this.value.push(value)
     this.next.push(next)
+    this.forked.push(
+      kind === NODE_FORK ||
+        kind === NODE_NUMBER ||
+        (kind === NODE_CHAR && value !== CHAR_SLASH && this.isForked(next))
+    )
+    this.met.push(0)
+    this.place.push(0)
     return n
+  }
+
+  isForked(node: i32): boolean {
+    return node >= 0 && node < this.forked.length && this.forked[node]
   }
 
   unit(i: i32): i32 {
@@ -1571,14 +1601,165 @@ class GlobMini {
     return shut
   }
 
+  /**
+   * The nodes of `units[from..to)`, leading into `next`. What a `!(...)` may
+   * not match depends on the one word that follows it, so after a `!` that may
+   * open a group the words of the segment go apart.
+   */
   text(from: i32, to: i32, next: i32): i32 {
     let at: i32 = next
     let i: i32 = to
     while (i > from) {
       i = difference(i, 1)
-      at = this.node(NODE_CHAR, this.unit(i) & CODE_MASK, at)
+      const c: i32 = this.unit(i) & CODE_MASK
+      if (c === CHAR_BANG && this.opens(at)) {
+        at = this.apart(at)
+      }
+      at = this.node(NODE_CHAR, c, at)
     }
     return at
+  }
+
+  /** Marks `node` as met in this search; false when it was already. */
+  meet(node: i32): boolean {
+    if (slotOf(this.met, node, 0) === this.searches) {
+      return false
+    }
+    putSlot(this.met, node, this.searches)
+    return true
+  }
+
+  /** Whether the character at `node` is a `(` in some word. */
+  opens(node: i32): boolean {
+    this.searches = advance(this.searches, 1)
+    this.meet(node)
+    // A fork's ways were all made before it, so going down meets each once.
+    let left: i32 = 1
+    let at: i32 = node
+    while (at >= 0 && left > 0) {
+      if (slotOf(this.met, at, 0) === this.searches) {
+        left -= 1
+        const value: i32 = slotOf(this.value, at, 0)
+        if (slotOf(this.kind, at, 0) === NODE_CHAR && value === CHAR_OPEN) {
+          return true
+        }
+        if (slotOf(this.kind, at, 0) === NODE_FORK) {
+          for (let i: i32 = 0; i < slotOf(this.next, at, 0); i = advance(i, 1)) {
+            left = advance(left, this.meet(slotOf(this.targets, advance(value, i & 0xffff), 0)) ? 1 : 0)
+          }
+        }
+      }
+      at -= 1
+    }
+    return false
+  }
+
+  /** `node` again, as a fork of one unforked way per word up to a slash. */
+  apart(node: i32): i32 {
+    if (!this.isForked(node)) {
+      return node
+    }
+    // The forked nodes that `node` leads to, each before those it leads to.
+    this.searches = advance(this.searches, 1)
+    this.meet(node)
+    const order: i32[] = []
+    let left: i32 = 1
+    let at: i32 = node
+    while (at >= 0 && left > 0) {
+      if (slotOf(this.met, at, 0) === this.searches) {
+        left -= 1
+        order.push(at)
+        const value: i32 = slotOf(this.value, at, 0)
+        const next: i32 = slotOf(this.next, at, 0)
+        if (slotOf(this.kind, at, 0) !== NODE_FORK) {
+          left = advance(left, this.isForked(next) && this.meet(next) ? 1 : 0)
+        } else {
+          for (let i: i32 = 0; i < next; i = advance(i, 1)) {
+            const way: i32 = slotOf(this.targets, advance(value, i & 0xffff), 0)
+            left = advance(left, this.isForked(way) && this.meet(way) ? 1 : 0)
+          }
+        }
+      }
+      at -= 1
+    }
+    const lists: i32[][] = []
+    while (order.length > 0 && this.table.error === "") {
+      at = order[order.length - 1]
+      dropCode(order)
+      putSlot(this.place, at, toI32(lists.length))
+      lists.push(this.waysOf(at, lists))
+    }
+    return this.fork(this.waysFrom(node, lists))
+  }
+
+  /** The unforked ways from `node`, one that `apart` has been through. */
+  waysFrom(node: i32, lists: i32[][]): i32[] {
+    const k: i32 = slotOf(this.place, node, 0)
+    return this.isForked(node) && k >= 0 && k < lists.length ? lists[k] : [node]
+  }
+
+  /** The unforked ways from the forked `node`, those after it being known. */
+  waysOf(node: i32, lists: i32[][]): i32[] {
+    const kind: i32 = slotOf(this.kind, node, 0)
+    const value: i32 = slotOf(this.value, node, 0)
+    const next: i32 = slotOf(this.next, node, 0)
+    const ways: i32[] = []
+    if (kind === NODE_FORK) {
+      this.searches = advance(this.searches, 1)
+      for (let i: i32 = 0; i < next; i = advance(i, 1)) {
+        const way: i32 = slotOf(this.targets, advance(value, i), 0)
+        const k: i32 = slotOf(this.place, way, 0)
+        if (!this.isForked(way)) {
+          if (this.meet(way)) {
+            ways.push(way)
+          }
+        } else if (k >= 0 && k < lists.length) {
+          for (const further of lists[k]) {
+            if (this.meet(further)) {
+              ways.push(further)
+            }
+          }
+        }
+      }
+      return ways
+    }
+    const after: i32[] = this.waysFrom(next, lists)
+    if (kind === NODE_CHAR) {
+      for (const way of after) {
+        ways.push(this.node(NODE_CHAR, value, way))
+      }
+      return ways
+    }
+    const { ranges }: GlobTable = this.table
+    const range: i32 = (value & 0xffff) * 4
+    const last: u64 = longOf(ranges, range + 1)
+    const step: u64 = longOf(ranges, range + 2)
+    const width: i32 = toI32(longOf(ranges, range + 3) & toU64(0xff))
+    let number: u64 = longOf(ranges, range)
+    while (this.table.error === "") {
+      for (const way of after) {
+        ways.push(this.digits(number, width, way))
+      }
+      if ((number < last ? last - number : number - last) < step) {
+        break
+      }
+      number = number < last ? number + step : number - step
+    }
+    return ways
+  }
+
+  /** The nodes of a number of a range, its bias still on, before `next`. */
+  digits(biased: u64, width: i32, next: i32): i32 {
+    const minus: boolean = biased < GLOB_BIAS
+    let rest: u64 = minus ? GLOB_BIAS - biased : biased - GLOB_BIAS
+    let at: i32 = next
+    let left: i32 = minus ? difference(width, 1) : width
+    do {
+      at = this.node(NODE_CHAR, 0x30 + toI32(rest % toU64(10)), at)
+      rest = rest / toU64(10)
+      left = difference(left, 1)
+    } while (rest > toU64(0) || left > 0)
+    return minus ? this.node(NODE_CHAR, CHAR_DASH, at) : at
   }
 
   /** For each `{` of `units[from..to)` its `}`, or -1, by index from `from`. */
@@ -1920,7 +2101,7 @@ class GlobMini {
     if (role >= ROLE_AHEAD) {
       const over: boolean = kind === NODE_END || value === CHAR_SLASH
       if (role < ROLE_AHEAD_WAIT) {
-        if (over && kind !== NODE_NUMBER) {
+        if (over) {
           return role === ROLE_AHEAD ? STATE_TRUE : table.state(OP_SEGEND, 0, 0)
         }
         return this.start(node, ROLE_AHEAD, false)
@@ -2293,7 +2474,8 @@ export class Glob {
    * leave out the directories where nothing does.
    *
    * @param prefix - a directory, with its trailing slash
-   * @returns false only when no path that starts with `prefix` matches
+   * @returns false only when no path that starts with `prefix` matches, of those
+   *   a walk makes: without an empty segment, and without a slash at the end
    */
   viable(prefix: string): boolean {
     // `baseRoot` is `matchBase`, which looks for the last segment anywhere.
@@ -2645,6 +2827,12 @@ export const minimatchCompile = (pattern: string, matchBase: boolean): Result<Gl
 /** The errno of a path that is not there, and of one that is not a directory. */
 const ENOENT: i32 = 2
 const ENOTDIR: i32 = 20
+/** The errno of links that lead round to themselves. */
+const ELOOP: i32 = 40
+
+/** `text.substring(from, to)`, for the bounds of a part of it. */
+const partOf = (text: string, from: i32, to: i32): string =>
+  from >= 0 && from <= to && to <= toI32(text.length) ? text.substring(from, to) : ""
 
 /**
  * `path` as an absolute path without `.`, `..` or an empty segment, read
@@ -2658,7 +2846,7 @@ const resolved = (root: string, path: string): string => {
   while (from <= toI32(text.length)) {
     const found: i32 = text.indexOf("/", from)
     const to: i32 = found < 0 ? toI32(text.length) : found
-    const name: string = text.substring(from, to)
+    const name: string = partOf(text, from, to)
     if (name === "..") {
       if (names.length > 0) {
         names.pop()
@@ -2759,7 +2947,7 @@ const tidied = (pattern: string): string => {
   while (from < toI32(pattern.length)) {
     const found: i32 = pattern.indexOf("//", from)
     const to: i32 = found < 0 ? toI32(pattern.length) : advance(found, 1)
-    parts.push(pattern.substring(from, to))
+    parts.push(partOf(pattern, from, to))
     from = to
     while (byteAt(pattern, from) === CHAR_SLASH) {
       from = advance(from, 1)
@@ -2839,9 +3027,19 @@ class GlobWalk {
       return
     }
     // A link to nothing is an entry of its directory and not a file.
-    if (realpathSync(full).isOk()) {
+    const real = realpathSync(full)
+    if (real.isOk()) {
       this.seen.add(full)
       this.found.push(full)
+    } else {
+      this.failed(full, real.error)
+    }
+  }
+
+  /** Ends the walk where `full` could not be looked at, unless it is not there. */
+  private failed(full: string, errno: i32): void {
+    if (errno !== ENOENT && errno !== ENOTDIR && errno !== ELOOP) {
+      this.error = `glob: cannot read ${full}: errno ${errno}`
     }
   }
 
@@ -2872,6 +3070,12 @@ class GlobWalk {
       if (!isDirectorySync(below)) {
         if (glob.matches(path)) {
           this.keep(path, below)
+        } else if (glob.viable(`${path}/`)) {
+          // Not a directory, or one that may hold a match and cannot be seen.
+          const real = realpathSync(below)
+          if (real.isErr()) {
+            this.failed(below, real.error)
+          }
         }
       } else if (glob.viable(`${path}/`) && !this.negatives.some((no) => no.deep && no.glob.matches(path))) {
         this.descend(glob, path, below, frame)
@@ -2882,7 +3086,9 @@ class GlobWalk {
   /** Walks a directory under `frame`, unless it is a link back up to it. */
   private descend(glob: Glob, dir: string, full: string, frame: GlobFrame): void {
     const real = realpathSync(full)
-    if (real.isOk() && !frame.holds(real.value)) {
+    if (real.isErr()) {
+      this.failed(full, real.error)
+    } else if (!frame.holds(real.value)) {
       this.walk(glob, dir, full, new GlobFrame(real.value, frame))
     }
   }
@@ -2890,11 +3096,15 @@ class GlobWalk {
   /** Adds what `pattern`, which has no `!` in front, stands for. */
   expand(pattern: string, glob: Glob): void {
     const full: string = resolved(this.root, pattern)
-    if (realpathSync(full).isOk() && !isDirectorySync(full)) {
+    const literal = realpathSync(full)
+    if (literal.isOk() && !isDirectorySync(full)) {
       this.keep(pattern, full)
       return
     }
     if (!isDynamic(pattern)) {
+      if (literal.isErr()) {
+        this.failed(full, literal.error)
+      }
       return
     }
     const base: string = staticBase(pattern)
@@ -2902,6 +3112,8 @@ class GlobWalk {
     const real = realpathSync(start)
     if (real.isOk()) {
       this.walk(glob, base, start, new GlobFrame(real.value, null))
+    } else {
+      this.failed(start, real.error)
     }
   }
 }
@@ -2926,8 +3138,9 @@ class GlobWalk {
  *   out of `root`
  * @param root - the directory they are relative to; it is resolved first
  * @returns the absolute path of each file, once, or why the expansion failed: a
- *   pattern was refused, a directory could not be read, or more than
- *   `GLOB_MAX_DIRECTORIES` were reached
+ *   pattern was refused, `root` is not a directory, a directory could not be
+ *   read or what it holds not looked at, or more than `GLOB_MAX_DIRECTORIES`
+ *   were reached
  */
 export const globExpand = (patterns: string[], root: string): Result<string[], string> =>
   globExpandWithin(patterns, root, GLOB_MAX_DIRECTORIES)
@@ -2950,6 +3163,9 @@ export const globExpandWithin = (
   const real = realpathSync(root)
   if (real.isErr()) {
     return Err(`glob: cannot read the directory ${root}: errno ${real.error}`)
+  }
+  if (!isDirectorySync(real.value)) {
+    return Err(`glob: cannot read the directory ${root}: errno ${ENOTDIR}`)
   }
   const walk: GlobWalk = new GlobWalk(real.value, maxDirectories)
   const texts: string[] = []

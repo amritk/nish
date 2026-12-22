@@ -4,20 +4,25 @@
  * The bytes up to the first 0x00 are the pattern, and the rest is the path. The
  * pattern is compiled in fast-glob's dialect and in minimatch's, with and
  * without `matchBase`. One that compiles is run over the path twice, since a
- * match reuses the state sets of the one before, and `viable` must say yes to
- * every directory on the way to a path that matches: a walk leaves out the
- * others. No file is read. A refusal is an error result; a panic, or answers
+ * match reuses the state sets of the one before. A walk reads only directories
+ * `viable` says yes to, so it must say yes to each one above a path that
+ * matches and that a walk can spell: names with one slash between them. No file
+ * is read. A refusal is an error result; a panic, or answers
  * that disagree, is a crash.
  */
 import { Glob, globCompile, minimatchCompile } from "nish/glob"
 
 const SLASH: i32 = 47
 
+/** Whether a walk can spell `path`: no slash follows another or ends it. */
+const isWalked = (path: string): boolean => path.indexOf("//") < 0 && !path.endsWith("/")
+
 const exercise = (glob: Glob, path: string): void => {
   const found: boolean = glob.matches(path)
+  const due: boolean = found && isWalked(path)
   let k: i32 = 0
   while (k < toI32(path.length)) {
-    if (path.charCodeAt(k) === SLASH && !glob.viable(path.substring(0, k + 1)) && found) {
+    if (path.charCodeAt(k) === SLASH && !glob.viable(path.substring(0, k + 1)) && due) {
       panic(`glob: a walk would not enter byte ${k} of a path that matches`)
     }
     k += 1

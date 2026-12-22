@@ -41,8 +41,8 @@ export const KNOWN_MATCHES = [
   },
   {
     dialects: ["minimatch", "matchBase"],
-    why: "upstream closes the inner negation without the `$` the outer one needs, so it reads `!(!(a))` as not starting with an a; here it is `a`, as its inner pattern says",
-    patterns: ["!(!(a))"],
+    why: "upstream closes a negation inside parentheses without the `$` that ends it, so the `(!(a))` of `!(!(a))` leaves out everything that starts with an a there; here it leaves out just `a`",
+    patterns: ["!(!(a))", "!(!(a){,a}){,b}", "!(a!({b,c}){,b}){,c}"],
   },
 ]
 

@@ -56,7 +56,7 @@ asked for.
 | --- | --- | --- | --- |
 | `GLOB_MAX_STATES`, on the pattern's length | 10,000 bytes | the compile's input | "glob: the ${dialect} dialect ${wanted === "" ? "compiles" : "refuses"} ${what}" |
 | `GLOB_MAX_STATES`, on states and on nodes | 10,000 | memory, and the steps of a match for each character | the same |
-| `GLOB_MAX_STATES`, on the words a minimatch brace set spells inside `[...]` or an extglob | 10,000 | the one place braces are multiplied out | the same |
+| `GLOB_MAX_STATES`, on the words a minimatch brace set spells inside `[...]`, inside an extglob, or after a negation in its segment | 10,000 | the three places braces are multiplied out | the same |
 | `GLOB_MAX_DEPTH` | 32 | recursion in the compile, and the passes of a match | the same |
 | `GLOB_MAX_DIRECTORIES`, or `globExpandWithin`'s argument | 1,000,000 | directories one expansion reads | "glob: an expansion reads as many directories as its cap and refuses one more" |
 | `GlobFrame.holds` | | a directory is not entered again below itself | "glob: a walk over a symlink cycle ends, and still follows a link that is not one" |
@@ -65,7 +65,8 @@ asked for.
 
 **One match is linear in the path, whatever the pattern.** `Glob` walks the
 path once and keeps one bit for each state, so a character costs at most
-`GLOB_MAX_STATES * (GLOB_MAX_DEPTH + 1)` steps. A brace set is alternatives in
+`GLOB_MAX_STATES * (GLOB_MAX_DEPTH + 1)` steps, and up to 30 characters more are
+read for each state that is a number. A brace set is alternatives in
 the table and `{1..100000}` is one state that reads a number. Pinned by:
 "glob: twenty-two braces in a row, and three patterns that backtrack, are
 compiled and matched inside ten seconds, in the ${dialect} dialect".
@@ -86,7 +87,9 @@ check proved unless its row in `tests/std-panics.json` says otherwise, and
 
 **A directory that cannot be read is an error, never an empty directory**, so
 an expansion does not silently leave files out. Pinned by: "glob: a directory
-that may not be read is an error, not an empty one".
+that may not be read is an error, not an empty one", "glob: ${pattern} is an
+error where the mode of "in" is ${mode.toString(8)}, not an empty answer" and
+"glob: a root that is a file is an error".
 
 ## Paths outside the root
 
@@ -102,6 +105,11 @@ segment, and checks `realpathSync` of each file against its own root.
   empty. The `ENOTDIR` half is reached by "glob: a pattern under a file, or
   under nothing, finds no files"; the `ENOENT` half needs a race, and no test
   makes one.
+- The value of `GLOB_MAX_DIRECTORIES`: the check of the cap passes its own to
+  `globExpandWithin`. A few links that point at one another make a tree of far
+  more paths than directories, and a walk of one that reaches a million takes
+  about a minute. A program that expands in a tree it does not trust passes a
+  smaller limit.
 
 ## Tests
 
@@ -112,4 +120,4 @@ segment, and checks `realpathSync` of each file against its own root.
 - `tests/link/std_glob` and `tests/link/std_glob_caps`.
 - The fuzz target `glob` (`tests/fuzz/targets/glob.ts`): three compiles of one
   pattern, a second match that must agree with the first, and `viable` for each
-  directory above a match. Its seeds hold GLOB-1's and GLOB-2's patterns.
+  directory above a match that a walk can spell. Its seeds hold GLOB-1's and GLOB-2's patterns.

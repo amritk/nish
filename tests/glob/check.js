@@ -191,9 +191,39 @@ const checkLimits = ({ check, run, dir }, root) => {
     denied.failed
   )
 
+  // The same where the walk would start under it, and for a directory that may
+  // be listed and whose entries may not be looked at.
+  const sealed = path.join(dir, "sealed")
+  fs.mkdirSync(path.join(sealed, "in", "sub"), { recursive: true, mode: 0o755 })
+  fs.writeFileSync(path.join(sealed, "in", "f.ts"), "")
+  for (const [mode, pattern, wanted] of [
+    [0, "in/sub/**", "in/sub"],
+    [0, "in/f.ts", "in/f.ts"],
+    [0o444, "in/**", "in/f.ts"],
+    [0o444, "in/sub/*", "in/sub"],
+    [0o444, "in/*/g.ts", "in/f.ts"],
+  ]) {
+    fs.chmodSync(path.join(sealed, "in"), mode)
+    const shut = expand((args) => run(args, asNobody), sealed, [pattern])
+    fs.chmodSync(path.join(sealed, "in"), 0o755)
+    check(
+      `glob: ${pattern} is an error where the mode of "in" is ${mode.toString(8)}, not an empty answer`,
+      shut.ran.status === 1 &&
+        shut.ran.stderr === `glob: cannot read ${path.join(sealed, wanted)}: errno 13\n`,
+      shut.failed
+    )
+  }
+  const plain = path.join(sealed, "in", "f.ts")
+  const inFile = expand(run, plain, ["*"])
+  check(
+    "glob: a root that is a file is an error",
+    inFile.ran.status === 1 && inFile.ran.stderr === `glob: cannot read the directory ${plain}: errno 20\n`,
+    inFile.failed
+  )
+
   // Without the guard the walk follows the links until the kernel answers
   // ELOOP, about forty deep, and with two links in a directory that is 2^40
-  // paths: the deadline ends it.
+  // paths: the cap of a thousand directories ends it, with an error.
   const cyclic = path.join(dir, "cycle")
   fs.mkdirSync(path.join(cyclic, "a", "b"), { recursive: true })
   fs.writeFileSync(path.join(cyclic, "a", "b", "f.ts"), "")
@@ -235,6 +265,11 @@ const REFUSED = [
   ["minimatch", "a range whose number is too long to compare", `{1..${"9".repeat(18)}}`, TOO_LARGE],
   ["minimatch", "a range padded past the width", `{${"0".repeat(40)}1..2}`, TOO_LARGE],
   ["minimatch", "closing braces that must be read again", `{a${"}".repeat(1001)},b}`, TOO_LARGE],
+  // What follows a negation up to the next slash is spelled out, and no more.
+  ["minimatch", "a negation before braces of too many words", `x!(a)${"{a,b}".repeat(22)}`, TOO_LARGE],
+  ["minimatch", "a negation before a long range", "x!(a){1..100000}", TOO_LARGE],
+  ["minimatch", "a long range in the segment before a negation", "{1..100000}/x!(a)", ""],
+  ["minimatch", "a long range in the segment after a negation", "x!(a)/{1..100000}", ""],
   ["minimatch", "a range inside a class", "[{1..3}]", "glob: a number range inside [...] is not supported"],
   ["fast", "braces nested past the depth", nested("{a,", 33, "b", "}"), TOO_DEEP],
   ["fast", "braces nested to the depth", nested("{a,", 32, "b", "}"), ""],
@@ -256,6 +291,20 @@ const checkCompile = ({ check, run, dir }) => {
       `glob: the ${dialect} dialect ${wanted === "" ? "compiles" : "refuses"} ${what}`,
       ran.status === 0 && (wanted === "" ? /^[01]$/.test(got) : got === wanted),
       `exit ${ran.status} ${ran.signal ?? ""}\n${got}\n${ran.stderr}`
+    )
+  }
+
+  // More ways out of one state than a byte counts, with the words that match
+  // at the end.
+  const words = `{${Array.from({ length: 300 }, (_, i) => `x${i}`).join(",")},b}`
+  for (const pattern of [`@(${words})`, `a!(c)${words}`, `a${words}`]) {
+    fs.writeFileSync(patternFile, `${pattern}\n`)
+    fs.writeFileSync(pathFile, "b\nab\nax299\nx299\nx300\n")
+    const ran = run(["match", "minimatch", patternFile, pathFile])
+    check(
+      `glob: the minimatch dialect reads all 301 words of ${pattern.replace(words, "{...}")}`,
+      ran.status === 0 && ran.stdout === (pattern.startsWith("@") ? "10010\n" : "01100\n"),
+      `exit ${ran.status} ${ran.signal ?? ""}\n${ran.stdout}${ran.stderr}`
     )
   }
 
