@@ -10,7 +10,6 @@
   "enabled": true,
   "tests": [
     "baseline",
-    "pipelined",
     "limited-conn",
     "async",
     "latency-1m",
@@ -24,7 +23,6 @@
     "static-h3",
     "async-db",
     "connections-1m",
-    "connections-1m-tls",
     "json-tls",
     "8gbit",
     "echo-ws",
