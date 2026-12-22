@@ -3633,6 +3633,7 @@ import PortabilityWalk from "./portability" -> struct PortabilityWalk
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import intBits from "../checker/types" -> function @intBits
 import isInteger from "../checker/types" -> function @isInteger
+import isNarrowSigned from "../checker/types" -> function @isNarrowSigned
 import isUnsigned from "../checker/types" -> function @isUnsigned
 import T_I16 from "../checker/types" -> const T_I16
 import T_I32 from "../checker/types" -> const T_I32
@@ -3657,7 +3658,7 @@ function numberFindings(walk: PortabilityWalk, node: Node, out: PortabilityFindi
 function binaryFindings(walk: PortabilityWalk, node: Node, out: PortabilityFinding[]): void -> @binaryFindings
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: TypeTable.baseOf clearsSignBit divisionReview isConverted isInteger nish_array_grow nish_panic_index nish_str_eq operatorFinding wrapFinding
+  calls: TypeTable.baseOf clearsSignBit divisionReview isConverted isInteger isNarrowSigned nish_array_grow nish_panic_index nish_str_eq operatorFinding wrapFinding
   pointer walk: size=56 writesThrough=false captured=false passedTo=isConverted#0 operatorFinding#0 divisionReview#0 clearsSignBit#0 operatorFinding#0 wrapFinding#0
   pointer node: size=40 writesThrough=true captured=true passedTo=isConverted#1 operatorFinding#1 divisionReview#1 operatorFinding#1 wrapFinding#1
   pointer out: size=0 writesThrough=true captured=false passedTo=wrapFinding#2
@@ -3670,8 +3671,10 @@ function binaryFindings(walk: PortabilityWalk, node: Node, out: PortabilityFindi
   local -1:13 finding: PortabilityFinding (const)
   callee -1:23 operatorFinding -> @operatorFinding
   callee +0:24 divisionReview -> @divisionReview
-  callee +8:7 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +9:8 clearsSignBit -> @clearsSignBit
+  local +9:11 type: i32 (const)
+  callee +9:18 TypeTable.baseOf -> @TypeTable.baseOf
+  callee +10:9 isNarrowSigned -> @isNarrowSigned
+  callee +10:53 clearsSignBit -> @clearsSignBit
   callee +11:16 operatorFinding -> @operatorFinding
   callee +16:5 wrapFinding -> @wrapFinding
 function conversionTo(type: i32): string -> @conversionTo
