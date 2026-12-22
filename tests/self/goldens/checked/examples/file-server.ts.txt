@@ -8631,13 +8631,13 @@ function websocketOfferedProtocols(p: Http1Parser): string[] | null -> @nish.web
   local +8:11 offers: boolean (const)
   callee +8:29 websocketSpanIs -> @nish.websocketSpanIs
   callee +11:7 websocketListInto -> @nish.websocketListInto
-  local +14:12 k: i32 (let)
+  local +14:14 x: string (const)
   callee +15:10 http1IsToken -> @nish.http1IsToken
 function websocketOriginAllowed(p: Http1Parser, allowed: string[]): boolean -> @nish.websocketOriginAllowed [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.websocketSpanFolds nish.websocketSpanIs
   pointer p: size=232 writesThrough=false captured=false
-  pointer allowed: size=0 writesThrough=true captured=false
+  pointer allowed: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 head: u8[] (const)
   local +1:9 spans: i32[] (const)
@@ -8645,7 +8645,7 @@ function websocketOriginAllowed(p: Http1Parser, allowed: string[]): boolean -> @
   local +5:7 s: i32 (let)
   local +6:12 i: i32 (let)
   callee +7:9 websocketSpanIs -> @nish.websocketSpanIs
-  local +18:12 k: i32 (let)
+  local +18:14 x: string (const)
   callee +19:9 websocketSpanFolds -> @nish.websocketSpanFolds
 function websocketSpanFolds(bytes: u8[], a: i32, b: i32, text: string): boolean -> @nish.websocketSpanFolds
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -8777,7 +8777,7 @@ function websocketCheckResponse(response: Http1ResponseParser, key: string, offe
   callee +55:12 new WsHandshake -> @nish.WsHandshake.constructor
   callee +57:25 http1IsToken -> @nish.http1IsToken
   callee +58:12 new WsHandshake -> @nish.WsHandshake.constructor
-  local +60:12 i: i32 (let)
+  local +60:14 x: string (const)
   callee +62:14 new WsHandshake -> @nish.WsHandshake.constructor
   callee +65:10 new WsHandshake -> @nish.WsHandshake.constructor
 module std/crypto/base64url.ts [package nish]
@@ -8824,7 +8824,7 @@ function base64urlEncode(data: u8[]): string -> @nish.base64urlEncode [exported]
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +4:7 bits: u32 (let)
-  local +5:12 k: i32 (let)
+  local +5:14 x: u8 (const)
   callee +12:38 base64urlCharOf -> @nish.base64urlCharOf
   callee +18:36 base64urlCharOf -> @nish.base64urlCharOf
 function base64urlDecode(text: string): u8[] | null -> @nish.base64urlDecode [exported]
@@ -26136,12 +26136,12 @@ function TlsTcpServer.signP256(this: TlsTcpServer, slot: i32, key: Secret<u8[]>)
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.signKey -> @nish.TlsTcpServer.signKey
 function TlsTcpServer.enableTickets(this: TlsTcpServer): void -> @nish.TlsTcpServer.enableTickets [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsServer.enableTickets
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +1:14 k: i32 (let)
+  local +1:16 x: TlsRecordServer (const)
   callee +2:7 TlsServer.enableTickets -> @nish.TlsServer.enableTickets
 function TlsTcpServer.resume(this: TlsTcpServer, slot: i32, current: Secret<u8[]>, currentInfo: TlsTicketKeyInfo, previous: Secret<u8[]>, previousInfo: TlsTicketKeyInfo, strikes: TlsTicketStrikes, now: i64): i32 -> @nish.TlsTcpServer.resume [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -37804,9 +37804,8 @@ function x509DerOidContents(subids: i32[]): u8[] -> @nish.x509DerOidContents
   pointer subids: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: u8[] (const)
-  local +1:12 i: i32 (let)
-  local +2:11 arc: i32 (const)
-  local +3:9 shift: i32 (let)
+  local +1:14 arc: i32 (const)
+  local +2:9 shift: i32 (let)
 function x509OidEcdsaSha256(): u8[] -> @nish.x509OidEcdsaSha256
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.x509DerOidContents
@@ -38052,7 +38051,7 @@ function x509DerTlv(tag: i32, contents: u8[]): u8[] -> @nish.x509DerTlv
   local +0:9 n: i32 (const)
   local +1:9 out: u8[] (const)
   local +5:9 count: i32 (let)
-  local +25:12 k: i32 (let)
+  local +25:14 content: u8 (const)
 function x509DerConcat(parts: u8[][]): u8[] -> @nish.x509DerConcat
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -38060,7 +38059,7 @@ function x509DerConcat(parts: u8[][]): u8[] -> @nish.x509DerConcat
   stackSites=0 stackLocals=0
   local +0:9 out: u8[] (const)
   local +1:14 part: u8[] (const)
-  local +2:14 k: i32 (let)
+  local +2:16 x: u8 (const)
 function x509DerWrap(tag: i32, parts: u8[][]): u8[] -> @nish.x509DerWrap
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: tag
@@ -38075,7 +38074,7 @@ function x509DerUnsignedInteger(magnitude: u8[]): u8[] -> @nish.x509DerUnsignedI
   pointer magnitude: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 contents: u8[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 x: u8 (const)
   local +2:11 octet: i32 (const)
   callee +14:10 x509DerTlv -> @nish.x509DerTlv
 function x509DerBitString(octets: u8[]): u8[] -> @nish.x509DerBitString
@@ -38084,7 +38083,7 @@ function x509DerBitString(octets: u8[]): u8[] -> @nish.x509DerBitString
   pointer octets: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 contents: u8[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 octet: u8 (const)
   callee +4:10 x509DerTlv -> @nish.x509DerTlv
 function x509PushDigits(out: u8[], value: i32, wide: boolean): void -> @nish.x509PushDigits
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -38503,11 +38502,11 @@ function x509ReadExtKeyUsage(der: u8[], start: i32, end: i32, out: X509Certifica
   callee -1:9 x509DerContentsAre -> @nish.x509DerContentsAre
   callee +1:16 x509DerContentsAre -> @nish.x509DerContentsAre
 function x509MaskContiguous(mask: u8[]): boolean -> @nish.x509MaskContiguous
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer mask: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 zeroSeen: boolean (let)
-  local +1:12 k: i32 (let)
+  local +1:14 x: u8 (const)
   local +2:11 octet: i32 (const)
   local +3:14 b: i32 (let)
   local +4:13 one: boolean (const)
@@ -38816,7 +38815,7 @@ function x509MintExtensions(): u8[] -> @nish.x509MintExtensions
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function x509MintSelfSigned(priv: Secret<u8[]>, commonName: string, notBeforeMs: i64, days: i32, serial: u8[]): u8[] | null -> @nish.x509MintSelfSigned [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256PublicKey
   escaping: commonName
   calls: nish.p256PublicKey nish.p256SignSha256 nish.x509Bytes nish.x509DerBitString nish.x509DerSlice nish.x509DerTimeAt nish.x509DerTlv nish.x509DerUnsignedInteger nish.x509DerWrap nish.x509IsUtf8Name nish.x509MintExtensions nish.x509OidCommonName nish.x509OidEcPublicKey nish.x509OidEcdsaSha256 nish.x509OidPrime256v1
@@ -38834,7 +38833,7 @@ function x509MintSelfSigned(priv: Secret<u8[]>, commonName: string, notBeforeMs:
   local +20:9 serialDer: u8[] (const)
   callee +20:27 x509DerUnsignedInteger -> @nish.x509DerUnsignedInteger
   local +22:7 nonzero: i32 (let)
-  local +23:12 k: i32 (let)
+  local +23:14 x: u8 (const)
   local +29:9 pub: u8[] | null (const)
   callee +29:28 p256PublicKey -> @nish.p256PublicKey
   local +34:9 algorithm: u8[] (const)

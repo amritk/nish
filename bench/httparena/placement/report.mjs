@@ -4,11 +4,13 @@
 //
 //   node bench/httparena/placement/report.mjs [--group plain|tls] [--results <dir>]
 //   node bench/httparena/placement/report.mjs --check [--group ...] [--complete] [--verify <file>]
-//     --results <dir>  another directory of samples, such as a smoke run's
+//     --results <dir>  another directory of samples, such as a smoke run's or
+//                      a local build's under results/local. One that holds a
+//                      local build beside any other build is refused
 //     --check          prints no table: checks the arithmetic and the refusals
 //                      over fixtures/, that meta.json, the host file and the
 //                      groups name the same profiles, and that no profile
-//                      mixes machines
+//                      mixes machines, there and in results/local
 //     --complete       also fails unless every profile has five good samples
 //                      of each side that lists it, or a reason in the group's
 //                      GAPS.md, and every reason there is still needed
@@ -23,9 +25,9 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { GROUPS, readPins, resultsDir } from "./board.mjs"
-import { checkHarness } from "./check.mjs"
-import { outdated, render, shortfalls } from "./render.mjs"
+import { GROUPS, localDir, localRelease, readPins, releasesIn, resultsDir } from "./board.mjs"
+import { checkHarness, localProblems, report } from "./check.mjs"
+import { outdated, shortfalls } from "./render.mjs"
 import { sectionProblem } from "./section.mjs"
 
 const stop = (message) => {
@@ -53,6 +55,7 @@ while (argv.length > 0) {
   } else if (
     ["--group", "--results", "--verify"].includes(option) &&
     argv.length > 0 &&
+    argv[0] !== "" &&
     !argv[0].startsWith("--")
   ) {
     options[option.slice(2)] = argv.shift()
@@ -70,13 +73,19 @@ if (options.verify !== null && !fs.existsSync(options.verify)) {
 const dir = options.results === null ? resultsDir : path.resolve(options.results)
 const groups = options.group === null ? Object.keys(GROUPS) : [options.group]
 const problems = options.check || options.updateFixtures ? await checkHarness(options.updateFixtures) : []
-const { refusals, text } = render(dir, groups)
+const { refusals, text } = report(dir, groups)
 problems.push(...refusals)
+if (options.check && options.results === null) {
+  problems.push(...localProblems(localDir, groups))
+}
 if (options.complete) {
   problems.push(...groups.flatMap((group) => shortfalls(dir, group)))
 }
 if (options.complete || options.verify !== null) {
-  problems.push(...groups.flatMap((group) => outdated(dir, group, readPins())))
+  // A local build is of its own commit, not of the release nish.dockerfile names.
+  const pins = readPins()
+  const release = localRelease(releasesIn(dir)) ?? pins.release
+  problems.push(...groups.flatMap((group) => outdated(dir, group, { ...pins, release })))
 }
 if (options.verify !== null) {
   const problem = sectionProblem(fs.readFileSync(options.verify, "utf8"), text)
