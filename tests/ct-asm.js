@@ -726,13 +726,17 @@ export class Taint {
         joinByte(at, { ...x, secret: x.secret || other.unwrittenSecret(at), loaded: true, from: null })
       } else if (x !== y) {
         const same = x.from === y.from && x.width === y.width
-        joinByte(at, {
+        const joined = {
           secret: x.secret || y.secret,
           loaded: x.loaded || y.loaded,
           stack: place(x.stack, y.stack),
           from: same ? x.from : null,
           width: same ? x.width : null,
-        })
+        }
+        // A pushed register's low byte is public after the join as it is in
+        // `lowIn` above: when both sides say so, or hold nothing else.
+        const low = [x, y].every((byte) => byte.low === true || isPlain(byte)) && !isPlain(joined)
+        joinByte(at, { ...joined, low })
       }
     }
     for (const [at, y] of other.bytes.unlike(this.bytes)) {
@@ -1746,6 +1750,10 @@ const stepX86 = (t, mnemonic, operands) => {
   if (zeroIdiom) {
     // A byte cleared, or lanes under a mask, leaves the rest as it was.
     result = merge ? { ...old } : { secret: false, loaded: false, stack: undefined }
+  } else if (/^sbb[lq]$/.test(mnemonic) && !dest.memory && ops[0].text === dest.text) {
+    // A register less itself less the carry is 0 or -1, whatever it held: how
+    // clang spreads a carry into a mask without a `cmov`.
+    result = { secret: t.flagsSecret(mnemonic), loaded: false, stack: undefined }
   } else if (lea) {
     const place = t.addressOf(ops[0])
     result.stack = place.stack ? place.at : undefined
@@ -3480,6 +3488,45 @@ const MODULE_CORNERS = [
     [...BOOLEAN, "pushq %rax", "movb %dl, (%rsp,%rsi)", "popq %rcx", "testb %cl, %cl", ...ON_FLAGS],
     { secret: ["s"] },
   ],
+  // Pushed on two paths, it is public after them only if both pushed it so.
+  ...[
+    [null, []],
+    [null, ["xorl %eax, %eax"]],
+    ["branch", ["movq 16(%rdi), %rax", "movl (%rax), %eax"]],
+  ].map(([kind, lines]) => [
+    kind,
+    `${ARRAY}, i64 %c`,
+    [
+      ...BOOLEAN,
+      "testq %rsi, %rsi",
+      "je .L1",
+      "pushq %rax",
+      "jmp .L2",
+      ".L1:",
+      ...lines,
+      "pushq %rax",
+      ".L2:",
+      "popq %rcx",
+      "testb %cl, %cl",
+      ...ON_FLAGS,
+    ],
+  ]),
+  // A register less itself keeps the carry and nothing it held, a secret or an address.
+  [null, ARRAY, [...BOOLEAN.slice(0, 3), "sbbl %eax, %eax", "testl %eax, %eax", ...ON_FLAGS]],
+  ["branch", ARRAY, [...BOOLEAN.slice(0, 3), "sbbl %ecx, %eax", "testl %eax, %eax", ...ON_FLAGS]],
+  [
+    "branch",
+    ARRAY,
+    [...BOOLEAN.slice(0, 2), "cmpl $1, %eax", "sbbl %ecx, %ecx", "testl %ecx, %ecx", ...ON_FLAGS],
+  ],
+  ...[
+    [null, "%eax"],
+    ["escape", "%ecx"],
+  ].map(([kind, less]) => [
+    kind,
+    ARRAY,
+    ["leaq -16(%rsp), %rax", "cmpq $1, (%rdi)", `sbbl ${less}, %eax`, "movl %eax, -4(%rsp)", "retq"],
+  ]),
   // It is public only if it is on every path here, and in every round.
   [
     "branch",
