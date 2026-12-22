@@ -68501,4 +68501,23 @@ if (selects("httparena")) {
   )
 }
 
+// ---- wp68_be_load: getU32BE under Node ---------------------------------------
+//
+// `getU32BE` shifts its top byte in, which `<<` gives a sign under Node; its
+// `>>> 0` takes that back. The native half is `link/wp68_be_load`, whose
+// expected.out opens with these lines.
+if (!only || "wp68_be_load".includes(only)) {
+  const dir = path.join(root, "tests", "link", "wp68_be_load")
+  const want = fs
+    .readFileSync(path.join(dir, "expected.out"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("be "))
+  const run = runUnderPrelude(path.join(dir, "loads.ts"), [], "loads", { timeout: 60000 })
+  check(
+    "wp68_be_load: getU32BE under Node prints what it prints natively, bit 31 set or clear",
+    run.status === 0 && want.length === 12 && run.stdout === `${want.join("\n")}\n`,
+    shown(run)
+  )
+}
+
 summarise()

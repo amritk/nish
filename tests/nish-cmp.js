@@ -1333,6 +1333,9 @@ const putDecimal = byFinding(PUT_DECIMAL)
 /** The release-note words of the stage that adds the f32 accessors to nish/bytes. */
 const BYTES_F32 = "f32 accessors in nish/bytes"
 const bytesF32 = byFinding(BYTES_F32)
+/** The release-note words of the WP68 stage that puts getU32BE in the shift form and moves copies onto it. */
+const BE_LOAD = "big-endian u32 with shifts in nish/bytes"
+const beLoad = byFinding(BE_LOAD)
 
 /** The changelog line of the change that lets a parallel body or a task own what its objects allocate. */
 const OWNED_MEMORY = "a parallel body own memory it stores into an object of its own"
@@ -31567,6 +31570,41 @@ const DECLARED = [
     changelog: HKDF_ASCII_LABEL,
     why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
   },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "bench/brotli/main.ts": ["zlib.ll"],
+      "bench/serve-plain/main.ts": ["zlib.ll"],
+      "examples/game-net-chat/main.ts": ["zlib.ll"],
+      "tests/link/net_grpc_buffer/main.ts": ["zlib.ll"],
+      "tests/link/net_http1_commit_window/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_many_bursts/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["zlib.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["zlib.ll"],
+      "tests/link/net_http_compressor_direct/main.ts": ["zlib.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_stream_freed/main.ts": ["zlib.ll"],
+      "tests/link/net_proto_getsum/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_deadline_default/main.ts": ["zlib.ll"],
+      "tests/link/std_compress_stream_sweep/main.ts": ["zlib.ll"],
+      "tests/link/std_http_compress_window/main.ts": ["zlib.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["zlib.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["zlib.ll"],
+      "tests/link/wp68_be_load/main.ts": ["zlib.ll"]
+    }
+  ),
+  ...beLoad(
+    "the case is new with this change, and its bytes.ll defines getU32BE with shifts where the seed's std/ multiplies the top byte",
+    {
+      "tests/link/wp68_be_load/main.ts": ["bytes.ll"]
+    }
+  ),
   ...putDecimal(
     "nish/bytes gains putDecimalI32, putDecimalI64, their helpers and the 200-byte digit-pair table, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings after the table",
     {
@@ -34047,6 +34085,29 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP65 S2 (#1630): nish/array gains withCapacity and grow, which the 0.74.0 seed's std/ does not export.
+  ...["tests/cases/arr_grow.ts", "tests/cases/arr_grow_bool.ts", "tests/cases/arr_with_capacity.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  })),
+  // WP65 S2 (#1630): `new Array<T>(n)` skips its memset when a counted loop stores every slot before any read.
+  ...[
+    ["tests/cases/arr_nofill.ts", "arr_nofill.ll"],
+    ["tests/cases/mem_loop_scope_chunk.ts", "mem_loop_scope_chunk.ll"],
+    ["tests/cases/net_udp_batch_gso.ts", "net_udp_batch_gso.ll"],
+    ["docs/cookbook/arr-bounds-returned.ts", "arr-bounds-returned.ll"],
+    ["docs/cookbook/arr-nofill.ts", "arr-nofill.ll"],
+    ["bench/getbyte.ts", "getbyte.ll"],
+    ["bench/gfx-arena/main.ts", "arena-draw.ll"],
+    ["bench/gfx-arena/main.ts", "hud.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  })),
   // WP61's zero-cost restore (#3511): JsonDecoder goes back to its pre-S1 layout, so every program the 0.74.0 seed compiled through the wider decoder moves.
   ...[
     ["tests/link/schema_discriminator/main.ts", "main.ll"],
@@ -34208,6 +34269,19 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP65 S2 (#1630): the array-fill bench and the withCapacity string case, added in review.
+  {
+    program: "bench/array-fill/main.ts",
+    file: "main.ll",
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  },
+  {
+    program: "tests/link/arr_with_capacity_string/main.ts",
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  },
   // WP92 S2: programs that import nish/signals, which the reference's standard library does not have.
   ...[
     "tests/cases/signals_api/main.ts",
