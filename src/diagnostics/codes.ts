@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1107
+export const RULE_COUNT: i32 = 1108
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -585,12 +585,12 @@ const diagnosticRules = (): string[] => [
   "NL2824",
   "` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself",
   "NL2522",
+  "` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers",
+  "NL2915",
   "` read through a property path: a test of the tag narrows a variable, not a path, so copy the union into a local first and test that",
   "NL2558",
   "Only a top-level function or an arrow may be `async`: a method, a field or a constructor cannot, because a task never keeps a `this`",
   "NL1063",
-  "` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers",
-  "NL2915",
   "` cannot be handed a `Secret`: a builtin reaches the outside world or reads the bytes, and a `Secret` is read only through `expose`",
   "NL2432",
   "` names no program: a grant's program is found on `PATH`, or as a path from the root package's directory, when the program is built",

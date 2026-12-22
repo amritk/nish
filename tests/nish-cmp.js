@@ -33690,6 +33690,7 @@ const DECLARED = [
     "tests/cases/mem_builder_api.ts",
     "tests/cases/mem_builder_await.ts",
     "tests/cases/mem_builder_pass_scope.ts",
+    "tests/cases/mem_builder_recursion.ts",
     "tests/cases/mem_builder_region.ts",
     "tests/cases/mem_builder_scopes.ts",
     "tests/cases/mem_builder_template.ts",
