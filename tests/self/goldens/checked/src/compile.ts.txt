@@ -3699,15 +3699,6 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
-function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.24.structDefinitions$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow structDefinitions$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  callee +3:14 (info) => ... -> @structDefinitions$arrow0
 function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): ProtoField[] -> @nish.filter$$ProtoField$fn.31.ProtoEmitter.emitMessage$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ProtoEmitter.emitMessage$arrow0 nish_array_grow
