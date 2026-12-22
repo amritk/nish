@@ -33309,6 +33309,13 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP70 S6: the module and the programs over it are new.
+  ...["bench/std-glob.ts", "tests/link/std_glob/main.ts", "tests/link/std_glob_caps/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "fast-glob's and minimatch's dialects",
+    why: "a program new in this change: it imports nish/glob, which the reference does not have",
+  })),
 ]
 
 /**

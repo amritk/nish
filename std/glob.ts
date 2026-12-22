@@ -201,7 +201,7 @@ const holdsNot = (item: GlobItem): boolean =>
   item.kind === ITEM_NOT || item.alts.some((alt: GlobItem[]): boolean => alt.some(holdsNot))
 
 /** `a[i]`, or `missing` outside the array. */
-const slotOf = (a: i32[], i: i32, missing: i32): i32 => {
+const slotOf = (a: readonly i32[], i: i32, missing: i32): i32 => {
   if (i < 0 || i >= toI32(a.length)) {
     return missing
   }
@@ -518,7 +518,7 @@ class GlobTable {
     const id: i32 = toI32(this.classes.length) / 3
     this.classes.push(first)
     this.classes.push((toI32(this.spans.length) - first) / 2)
-    this.classes.push((negated ? 1 : 0) + (slash ? 2 : 0))
+    this.classes.push(toI32((negated ? 1 : 0) + (slash ? 2 : 0)))
     return id
   }
 
@@ -844,8 +844,10 @@ class GlobFast {
       const e: i32 = this.posixEnd(k)
       if (e > 0) {
         const ranges: string = this.posixRanges(advance(k, 2), e)
-        for (let l: i32 = 0; l < toI32(ranges.length); l += 1) {
+        let l: i32 = 0
+        while (l < toI32(ranges.length)) {
           body.push(byteAt(ranges, l))
+          l = advance(l, 1)
         }
         plain = false
         k = advance(e, 2)
@@ -1562,13 +1564,13 @@ class GlobMini {
         kind === NODE_NUMBER ||
         (kind === NODE_CHAR && value !== CHAR_SLASH && this.isForked(next))
     )
-    this.met.push(0)
-    this.place.push(0)
+    this.met.push(toI32(0))
+    this.place.push(toI32(0))
     return n
   }
 
   isForked(node: i32): boolean {
-    return node >= 0 && node < this.forked.length && this.forked[node]
+    return node >= 0 && node < toI32(this.forked.length) && this.forked[node]
   }
 
   unit(i: i32): i32 {
@@ -1707,7 +1709,7 @@ class GlobMini {
   /** The unforked ways from `node`, one that `apart` has been through. */
   waysFrom(node: i32, lists: i32[][]): i32[] {
     const k: i32 = slotOf(this.place, node, 0)
-    return this.isForked(node) && k >= 0 && k < lists.length ? lists[k] : [node]
+    return this.isForked(node) && k >= 0 && k < toI32(lists.length) ? lists[k] : [node]
   }
 
   /** The unforked ways from the forked `node`, those after it being known. */
@@ -1725,10 +1727,11 @@ class GlobMini {
           if (this.meet(way)) {
             ways.push(way)
           }
-        } else if (k >= 0 && k < lists.length) {
-          for (const further of lists[k]) {
-            if (this.meet(further)) {
-              ways.push(further)
+        } else if (k >= 0 && k < toI32(lists.length)) {
+          const further: i32[] = lists[k]
+          for (let l: i32 = 0; l < toI32(further.length); l = advance(l, 1)) {
+            if (this.meet(slotOf(further, l, 0))) {
+              ways.push(slotOf(further, l, 0))
             }
           }
         }
@@ -1737,8 +1740,8 @@ class GlobMini {
     }
     const after: i32[] = this.waysFrom(next, lists)
     if (kind === NODE_CHAR) {
-      for (const way of after) {
-        ways.push(this.node(NODE_CHAR, value, way))
+      for (let i: i32 = 0; i < toI32(after.length); i = advance(i, 1)) {
+        ways.push(this.node(NODE_CHAR, value, slotOf(after, i, 0)))
       }
       return ways
     }
@@ -1749,8 +1752,8 @@ class GlobMini {
     const width: i32 = toI32(longOf(ranges, range + 3) & toU64(0xff))
     let number: u64 = longOf(ranges, range)
     while (this.table.error === "") {
-      for (const way of after) {
-        ways.push(this.digits(number, width, way))
+      for (let i: i32 = 0; i < toI32(after.length); i = advance(i, 1)) {
+        ways.push(this.digits(number, width, slotOf(after, i, 0)))
       }
       if ((number < last ? last - number : number - last) < step) {
         break
@@ -2154,7 +2157,7 @@ class GlobMini {
     if (slotOf(this.kind, node, 0) === NODE_NUMBER) {
       return table.state(OP_RANGE, this.ref(next, mid), value)
     }
-    const wait: i32 = WAITING.indexOf(value)
+    const wait: i32 = toI32(WAITING.indexOf(value))
     if (wait >= 0) {
       if (mid === ROLE_AHEAD) {
         return this.ref(next, advance(ROLE_AHEAD_WAIT, wait))
@@ -2172,7 +2175,7 @@ class GlobMini {
     const kind: i32 = slotOf(this.kind, node, 0)
     const value: i32 = slotOf(this.value, node, 0)
     const next: i32 = slotOf(this.next, node, 0)
-    const type: i32 = wait >= 0 && wait < WAITING.length ? WAITING[wait] : CHAR_BACKSLASH
+    const type: i32 = slotOf(WAITING, wait, CHAR_BACKSLASH)
     if (type === CHAR_BACKSLASH) {
       return kind === NODE_CHAR && value !== CHAR_SLASH
         ? table.state(OP_CHAR, this.ref(next, mid), value)
@@ -2646,7 +2649,7 @@ export class Glob {
           v = (slotOf(cur, a, 0) | slotOf(cur, b, 0)) & 1
           break
         case OP_ANDNOT:
-          v = slotOf(cur, a, 0) & 1 & (partial ? 1 : 1 - (slotOf(cur, b, 0) & 1))
+          v = slotOf(cur, a, 0) & 1 & (partial ? 1 : (slotOf(cur, b, 0) & 1) ^ 1)
           break
         case OP_LOOP:
           v = (slotOf(cur, a, 0) & 1) | (slotOf(this.mark, q, -1) === p ? 1 : 0)
@@ -2846,7 +2849,7 @@ const resolved = (root: string, path: string): string => {
   const names: string[] = []
   let from: i32 = 0
   while (from <= toI32(text.length)) {
-    const found: i32 = text.indexOf("/", from)
+    const found: i32 = toI32(text.indexOf("/", from))
     const to: i32 = found < 0 ? toI32(text.length) : found
     const name: string = partOf(text, from, to)
     if (name === "..") {
@@ -2902,8 +2905,8 @@ const isDynamic = (text: string): boolean => {
     }
     before = c
   }
-  const open: i32 = text.indexOf("{")
-  const close: i32 = open < 0 ? -1 : text.indexOf("}", open)
+  const open: i32 = toI32(text.indexOf("{"))
+  const close: i32 = open < 0 ? -1 : toI32(text.indexOf("}", open))
   if (close < 0) {
     return false
   }
@@ -2947,7 +2950,7 @@ const tidied = (pattern: string): string => {
   const parts: string[] = []
   let from: i32 = 0
   while (from < toI32(pattern.length)) {
-    const found: i32 = pattern.indexOf("//", from)
+    const found: i32 = toI32(pattern.indexOf("//", from))
     const to: i32 = found < 0 ? toI32(pattern.length) : advance(found, 1)
     parts.push(partOf(pattern, from, to))
     from = to
