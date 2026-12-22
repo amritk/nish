@@ -1,0 +1,1 @@
+main.ts:5:39: error: `Shape` cannot be `T` in `<T extends Shape>`: `Shape` declares methods, and a call through `T` runs a class's method, so `T` is a class that declares `implements Shape`
