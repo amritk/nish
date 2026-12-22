@@ -13034,6 +13034,8 @@ const WP91_S1 = "compress, src/ and examples, and one check for every file"
 const wp91s1 = byFinding(WP91_S1)
 /** The changelog words of WP90 S1, the multipart/form-data reader. */
 const MULTIPART_BODIES = "multipart/form-data bodies"
+/** The changelog words of WP74 S2, the multipart/form-data writer. The change's commit subject carries these words verbatim. */
+const MULTIPART_WRITER = "write multipart/form-data bodies"
 /** The changelog words of examples-strict S2 (#2296): a caller's proof discharges a std callee's leading contract guard. */
 const CALLER_CONTRACT = "a caller's proof discharges a std callee's contract panic"
 
@@ -30104,6 +30106,49 @@ const DECLARED = [
     changelog: MULTIPART_BODIES,
     why: "the case is new with this change and imports nish/net/multipart, which the seed does not ship, so the reference refuses it",
   },
+  {
+    program: "tests/link/net_multipart/main.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the case is new with this change and imports `MultipartWriter` from nish/net/multipart, which the seed does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/net_multipart_random/main.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the case is new with this change and imports nish/net/multipart-random, which the seed does not ship, so the reference refuses it",
+  },
+  {
+    program: "bench/std-net-multipart-random.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the bench is new with this change and imports nish/net/multipart-random, which the seed does not ship, so the reference refuses it",
+  },
+  ...[
+    "bench/std-net-multipart.ts",
+    "tests/link/net_multipart_read/main.ts",
+    "tests/link/web_frameworks_entry/main.ts",
+  ].map((program) => ({
+    program,
+    file: "multipart.ll",
+    changelog: MULTIPART_WRITER,
+    why: "std/net/multipart.ts gains `MultipartWriter` and the functions it calls, so the module the program links grows",
+  })),
+  ...["bench/std-net-multipart.ts", "tests/link/net_multipart_read/main.ts"].map((program) => ({
+    program,
+    file: "bytes.ll",
+    changelog: MULTIPART_WRITER,
+    why: "the writer imports nish/bytes, which the reader alone did not, so the program links one more module",
+  })),
+  ...[
+    ["bench/std-net-multipart.ts", "std-net-multipart.h"],
+    ["tests/link/net_multipart_read/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: MULTIPART_WRITER,
+    why: "std/net/multipart.ts gains the `MultipartWriter` and `MultipartPart` classes, so the header declares both",
+  })),
   {
     program: "tests/cases/deny_panics_caller.ts",
     file: "exit",
