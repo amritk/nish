@@ -657,10 +657,12 @@ Read from the code, not yet under a failing check (open findings):
   `GetActiveProcessorCount` and does not read the process's affinity mask,
   so a process confined to fewer CPUs is told the machine's count, where
   Linux answers the affinity set. Nothing pins either.
-- **Index panics.** On every platform the index and slice panics format with
-  `snprintf` into a 128-byte buffer (`NISH_RANGE_MAX`). Their messages are at
-  most three 64-bit numbers and under 40 bytes of words, so they fit, but no
-  check prints one at its widest.
+- **Index panics.** In `runtime.c`, which native and `wasm32-wasi` builds
+  link, the index and slice panics format with `snprintf` into a 128-byte
+  buffer (`NISH_RANGE_MAX`). Their messages are at most three 64-bit numbers
+  and under 40 bytes of words, so they fit, but no check prints one at its
+  widest. The freestanding wasm runtime (`runtime-wasm.c`) formats neither: it
+  traps, and under `wasm-host` hands the page the numbers first.
 
 ## Files, processes and the console on Windows (WP79 S3)
 

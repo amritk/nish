@@ -73,9 +73,10 @@ same as for any C host:
   ```
 
 On Linux a shared library must find every C function it calls when it is
-linked. A `declare function` that only the host would define fails the build
-with `undefined symbol`: put it in a C library and name that with
-`--link-lib`, or build `--lib static`, where the host's own link supplies it.
+linked. A `declare function` that only the host would define fails the build:
+the linker names it as an `undefined symbol` (lld) or an `undefined reference`
+(GNU ld). Put it in a C library and name that with `--link-lib`, or build
+`--lib static`, where the host's own link supplies it.
 
 Either way the library shows the host only the functions `stats.h` declares
 and the `nish_` entry points `nish.h` declares. Everything else, the standard
