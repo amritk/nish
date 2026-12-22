@@ -4158,7 +4158,9 @@ class FactCollector {
     this.collectClassFacts(node)
     this.collectResultFacts(node)
     this.collectArrayFacts(node)
-    this.collectCGlobalFacts(node)
+    if (program.cGlobalList.length > 0) {
+      this.collectCGlobalFacts(node)
+    }
     this.collectDivisionFacts(node)
     this.collectOverflowFacts(node)
     this.collectRangeFacts(node)
@@ -4720,13 +4722,10 @@ class FactCollector {
   /**
    * A C extern variable (WP99 S8). The variable is C's as a `declare function`'s
    * body is, so naming it is `ffi`, whether the name is read, written, or only
-   * the address of a struct.
+   * the address of a struct. Asked only of a module that declares or imports one.
    */
   collectCGlobalFacts(node: Node): void {
     const program = this.unit.program
-    if (program.cGlobalList.length === 0) {
-      return // the module declares and imports none
-    }
     const info = program.cGlobalAt(node.id)
     if (info !== null) {
       this.facts.readsMemory = true
