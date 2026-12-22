@@ -3699,25 +3699,15 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
-function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.20.headerSymbols$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: headerSymbols$arrow0 nish_array_grow
-  pointer xs: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: ExternalFunction[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  local +3:11 x: ExternalFunction (const)
-  callee +4:9 (fn) => ... -> @headerSymbols$arrow0
-function map<ExternalFunction, string, (fn) => ...>(xs: readonly ExternalFunction[], f: void): string[] -> @nish.map$$ExternalFunction$str$fn.20.headerSymbols$arrow1 [exported instance]
+function map<StructInfo, string, (info) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.24.structDefinitions$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: headerSymbols$arrow1 nish_array_grow
+  calls: nish_array_grow structDefinitions$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (fn) => ... -> @headerSymbols$arrow1
+  callee +3:14 (info) => ... -> @structDefinitions$arrow0
 function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): ProtoField[] -> @nish.filter$$ProtoField$fn.31.ProtoEmitter.emitMessage$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ProtoEmitter.emitMessage$arrow0 nish_array_grow

@@ -136,9 +136,10 @@ const structDefinitions = (compilation: Compilation): string[] => {
   lines.push("/* Classes and interfaces: the field layout of the compiled objects (natural")
   lines.push(" * alignment; a class that `implements` an interface lists its fields first).")
   lines.push(" * Objects live in the arena; a `T | null` parameter or field may be NULL. */")
-  for (const info of structs) {
-    lines.push(`struct ${cStructName(info.symbol)};`)
-  }
+  pushAll(
+    lines,
+    structs.map((info) => `struct ${cStructName(info.symbol)};`)
+  )
   let i = 0
   while (i < structs.length) {
     const info = structs[i]
@@ -293,8 +294,15 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
  * The symbols of the functions `generateHeader` declares, for the export list
  * of a `--lib` library: what the header cannot spell, a host cannot call.
  */
-export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] =>
-  fns.filter((fn) => cPrototype(compilation.table, fn).length > 0).map((fn) => fn.sig.name)
+export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
+  const symbols: string[] = []
+  for (const fn of fns) {
+    if (cPrototype(compilation.table, fn).length > 0) {
+      symbols.push(fn.sig.name)
+    }
+  }
+  return symbols
+}
 
 export const generateHeader = (
   compilation: Compilation,
