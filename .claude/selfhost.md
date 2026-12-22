@@ -236,9 +236,11 @@ to an RT-9 primitive in `runtime/runtime-host.c`.
   rows, or a row for a name the checker no longer accepts — before any program
   calls it.
 - **`runtime/nish.h`** and a runtime unit, when the builtin needs a new runtime
-  function, inside that unit's `.text*` ceiling in `tests/runtime-budgets.js`,
-  or with the ceiling raised by the measured bytes and the reason beside the
-  number.
+  function, inside that unit's `.text*` ceiling in `tests/runtime-budgets.js`.
+  When it does not fit, a separate area gets a unit of its own; only an
+  addition to the unit's own area raises the ceiling, with a measurement
+  ([`architecture.md`](architecture.md) → "The runtime has a budget per
+  translation unit").
 - **`runtime/shim.mjs`** (the Node twin, answering what the C answers),
   **`runtime/nish.mjs`** (its `provide` line), and **`runtime/nish.d.ts`** (the
   ambient declaration `npm run check` reads).

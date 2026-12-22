@@ -30,9 +30,9 @@ commands a user would.
 - Node built-ins are imported as `node:fs`, `node:path`, `node:child_process`.
   There is no `.env` loading. To find where the tree reads environment
   variables:
-  `git grep -nE '[eE]nv\.[A-Z]|[gG]etenv\(|envName\(|envIsSet\(|envSays(No|Yes)\(|\$\{[A-Z][A-Z0-9_]*:?-' -- src std runtime scripts bin tests bench`.
-  It misses a file that reads them through a wrapper of its own, such as
-  `bench/http1-e2e/round.mjs`.
+  `git grep -nE '[eE]nv\.[A-Z]|process\.env\[|os\.environ|env::var\(|[gG]etenv\(|envName\(|envIsSet\(|envSays(No|Yes)\(|\$\{[A-Z][A-Z0-9_]*:?-' -- src std runtime scripts bin tests bench`.
+  Where a file wraps the read, as `bench/http1-e2e/round.mjs` does, it shows the
+  wrapper and not the names passed to it.
   Without `NISH_BOOTSTRAP` (the seed), `npm test` skips nish-cmp and the stage1
   fuzz. A cloud session's start hook exports it as `build/seed/bin/nish`;
   elsewhere, set it to run an undegraded suite. A new variable is a CLI design
