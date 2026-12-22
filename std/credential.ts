@@ -320,16 +320,15 @@ const sweep = (dir: string): void => {
 /** The hex names in an index, or null when it is not one `indexText` wrote. */
 const parseIndex = (text: string): string[] | null => {
   const lines: string[] = split(text, "\n")
+  if (lines.length === 0 || lines[0] !== INDEX_HEADER) {
+    return null
+  }
   const names: string[] = []
   const seen = new Set<string>()
   let ended: boolean = false
-  for (let i: i32 = 0; i < toI32(lines.length); i = i + 1) {
+  for (let i: i32 = 1; i < toI32(lines.length); i = i + 1) {
     const line: string = lines[i]
-    if (i === 0) {
-      if (line !== INDEX_HEADER) {
-        return null
-      }
-    } else if (ended) {
+    if (ended) {
       // Only the empty piece after the last newline may follow the count line.
       return line === "" && i === toI32(lines.length) - 1 ? names : null
     } else if (line === `end ${names.length}`) {
@@ -429,7 +428,6 @@ export class CredentialStore {
     const named: boolean = validService(service)
     this.base = base
     this.dir = `${base}/${service}`
-    this.usable = named && base !== "" && backend === CRED_BACKEND_FILE
     this.lastCode = CRED_OK
     this.lastDetail = ""
     if (!named) {
@@ -442,6 +440,7 @@ export class CredentialStore {
       this.lastCode = CRED_E_STORE
       this.lastDetail = "this build has no such backend"
     }
+    this.usable = this.lastCode === CRED_OK
   }
 
   /**
@@ -461,7 +460,7 @@ export class CredentialStore {
     const name: string = hexOf(bytesOf(account))
     const path: string = `${this.dir}/${name}`
     if (toI32(names.indexOf(name)) < 0) {
-      this.finish(CRED_E_NOT_FOUND, "no secret for that account")
+      this.refuse(PATH_MISSING, path)
       return null
     }
     const state: i32 = inspect(path, KIND_FILE)
@@ -500,7 +499,6 @@ export class CredentialStore {
     if (token === "") {
       return this.lastCode
     }
-    sweep(this.dir)
     this.store(hexOf(bytesOf(account)), value, token)
     this.unlock(token)
     return this.lastCode
@@ -517,13 +515,12 @@ export class CredentialStore {
       return this.lastCode
     }
     if (inspect(this.dir, KIND_DIRECTORY) === PATH_MISSING) {
-      return this.finish(CRED_E_NOT_FOUND, "no secret for that account")
+      return this.refuse(PATH_MISSING, this.dir)
     }
     const token: string = this.lock()
     if (token === "") {
       return this.lastCode
     }
-    sweep(this.dir)
     this.remove(hexOf(bytesOf(account)), token)
     this.unlock(token)
     return this.lastCode
@@ -579,7 +576,6 @@ export class CredentialStore {
     }
     const token: string = this.lock()
     if (token !== "") {
-      sweep(this.dir)
       this.unlock(token)
     } else if (this.lastCode !== CRED_E_LOCKED) {
       return this.lastCode
@@ -614,14 +610,12 @@ export class CredentialStore {
   }
 
   /** The answer for an account file that `inspect` did not pass, or that would not read. */
-  private refuse(state: i32, path: string): void {
+  private refuse(state: i32, path: string): i32 {
     if (state === PATH_MISSING) {
-      this.finish(CRED_E_NOT_FOUND, "no secret for that account")
-    } else if (state === PATH_REFUSED) {
-      this.finish(CRED_E_STORE, `${path} is not a file only this user can reach`)
-    } else {
-      this.finish(CRED_E_STORE, `${path} could not be read`)
+      return this.finish(CRED_E_NOT_FOUND, "no secret for that account")
     }
+    const why: string = state === PATH_REFUSED ? "is not a file only this user can reach" : "could not be read"
+    return this.finish(CRED_E_STORE, `${path} ${why}`)
   }
 
   /** Whether the store and the account name can be used; no file is touched. */
@@ -654,7 +648,7 @@ export class CredentialStore {
       return none
     }
     if (state === PATH_REFUSED) {
-      this.finish(CRED_E_STORE, `${path} is not a file only this user can reach`)
+      this.refuse(PATH_REFUSED, path)
       return null
     }
     const text: string | null = readText(path, MAX_INDEX)
@@ -688,7 +682,7 @@ export class CredentialStore {
     }
     const path: string = `${this.dir}/${name}`
     if (inspect(path, KIND_FILE) === PATH_REFUSED) {
-      return this.finish(CRED_E_STORE, `${path} is not a file only this user can reach`)
+      return this.refuse(PATH_REFUSED, path)
     }
     if (toI32(names.indexOf(name)) < 0) {
       names.push(name)
@@ -711,31 +705,26 @@ export class CredentialStore {
     const path: string = `${this.dir}/${name}`
     const state: i32 = inspect(path, KIND_FILE)
     if (state === PATH_REFUSED) {
-      return this.finish(CRED_E_STORE, `${path} is not a file only this user can reach`)
+      return this.refuse(PATH_REFUSED, path)
     }
     if (state === PATH_PRIVATE && unlinkSync(path).isErr()) {
       return this.finish(CRED_E_STORE, `${path} could not be removed`)
     }
-    if (toI32(names.indexOf(name)) >= 0) {
-      // A loop, because `filter` has an index site that a caller compiled
-      // under `--number-mode f64` cannot prove, and this module may not panic.
-      const kept: string[] = []
-      for (const other of names) {
-        if (other === name) {
-          continue
-        }
+    // A loop, because `filter` has an index site that a caller compiled
+    // under `--number-mode f64` cannot prove, and this module may not panic.
+    const kept: string[] = []
+    for (const other of names) {
+      if (other !== name) {
         kept.push(other)
       }
-      if (!this.writeNames(kept, token)) {
-        return this.lastCode
-      }
     }
-    return state === PATH_PRIVATE
-      ? this.finish(CRED_OK, "")
-      : this.finish(CRED_E_NOT_FOUND, "no secret for that account")
+    if (kept.length !== names.length && !this.writeNames(kept, token)) {
+      return this.lastCode
+    }
+    return state === PATH_PRIVATE ? this.finish(CRED_OK, "") : this.refuse(PATH_MISSING, path)
   }
 
-  /** Takes the lock: the token it is stamped with, or "" with the code set. */
+  /** Takes the lock and removes what a killed writer left: the token it is stamped with, or "" with the code set. */
   private lock(): string {
     const state: i32 = inspect(this.dir, KIND_DIRECTORY)
     if (state !== PATH_PRIVATE) {
@@ -753,12 +742,13 @@ export class CredentialStore {
     const path: string = `${this.dir}/${LOCK_NAME}`
     const made = createFileSync(path, `${token} ${wallClockNanos() / NANOS_PER_SECOND}`, 0o600)
     if (made.isOk()) {
+      sweep(this.dir)
       return token
     }
     if (made.error !== 17) {
       this.finish(CRED_E_STORE, `${path} could not be made`)
     } else if (inspect(path, KIND_FILE) === PATH_REFUSED) {
-      this.finish(CRED_E_STORE, `${path} is not a file only this user can reach`)
+      this.refuse(PATH_REFUSED, path)
     } else {
       this.finish(CRED_E_LOCKED, `the lock has been held for ${lockAge(path)} s`)
     }

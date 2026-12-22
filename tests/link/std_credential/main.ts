@@ -22,7 +22,7 @@ import {
   writeFileSync,
 } from "nish:fs"
 import { expose, Secret, secret, wipe } from "nish:secret"
-import { kill, monotonicNanos, spawn, spawnSync, spawnSyncTo, waitPid, wallClockNanos } from "nish:process"
+import { monotonicNanos, spawn, spawnSync, spawnSyncTo, waitPid, wallClockNanos } from "nish:process"
 import {
   CRED_BACKEND_FILE,
   CRED_E_ACCOUNT,
@@ -62,7 +62,7 @@ const codeName = (code: i32): string => {
   return code === CRED_E_ACCOUNT ? "ACCOUNT" : `${code}`
 }
 
-const copyOut = (bytes: u8[]): u8[] => {
+const copyOut = (bytes: readonly u8[]): u8[] => {
   const out: u8[] = []
   for (const b of bytes) {
     out.push(b)
@@ -97,11 +97,7 @@ const show = (bytes: readonly u8[]): string => {
 
 /** `set` from bytes, by the name of its code. */
 const put = (store: CredentialStore, account: string, bytes: readonly u8[]): string => {
-  const copy: u8[] = []
-  for (const b of bytes) {
-    copy.push(b)
-  }
-  const value: Secret<u8[]> = secret(copy)
+  const value: Secret<u8[]> = secret(copyOut(bytes))
   const code: i32 = store.set(account, value)
   wipe(value)
   return codeName(code)
@@ -109,25 +105,26 @@ const put = (store: CredentialStore, account: string, bytes: readonly u8[]): str
 
 const putText = (store: CredentialStore, account: string, text: string): string => put(store, account, textBytes(text))
 
-/** `get`: the bytes it answered, or its code. */
-const take = (store: CredentialStore, account: string): string => {
+/** `get`: a plain copy of what it answered. */
+const plain = (store: CredentialStore, account: string): u8[] | null => {
   const got: Secret<u8[]> | null = store.get(account)
   if (got === null) {
-    return codeName(store.code())
+    return null
   }
-  const bytes: u8[] = expose(got, copyOut)
+  const bytes: u8[] = expose(got, (held: u8[]): u8[] => copyOut(held))
   wipe(got)
-  return show(bytes)
+  return bytes
+}
+
+/** `get`: the bytes it answered, or its code. */
+const take = (store: CredentialStore, account: string): string => {
+  const bytes: u8[] | null = plain(store, account)
+  return bytes === null ? codeName(store.code()) : show(bytes)
 }
 
 const takeText = (store: CredentialStore, account: string): string => {
-  const got: Secret<u8[]> | null = store.get(account)
-  if (got === null) {
-    return codeName(store.code())
-  }
-  const bytes: u8[] = expose(got, copyOut)
-  wipe(got)
-  return String.fromBytes(bytes, 0, bytes.length)
+  const bytes: u8[] | null = plain(store, account)
+  return bytes === null ? codeName(store.code()) : String.fromBytes(bytes, 0, bytes.length)
 }
 
 /** What all four calls answer, for a store none of them may use. */
@@ -443,6 +440,16 @@ const unsafeFiles = (): i32 => {
 /** The index line of the `i`th of up to 9000 accounts, each with the longest name there is. */
 const longest = (i: i32): string => `file ${hex(`${1000 + i}`)}${repeated("61", CRED_MAX_ACCOUNT - 4)}`
 
+/** A whole, well formed index of `count` such accounts. */
+const indexListing = (count: i32): string => {
+  const lines: string[] = ["nish-credential 1"]
+  for (let i: i32 = 0; i < count; i = i + 1) {
+    lines.push(longest(i))
+  }
+  lines.push(`end ${count}\n`)
+  return lines.join("\n")
+}
+
 const damage = (): i32 => {
   const t = new Suite("credential: a damaged index")
   const store: CredentialStore = seeded("damage")
@@ -483,20 +490,10 @@ const damage = (): i32 => {
   }
   t.eqI32("random bytes, 50 times", refused, 50)
   // Whole and well formed, and over the largest index there is.
-  const lines: string[] = ["nish-credential 1"]
-  for (let i: i32 = 0; i < 5200; i = i + 1) {
-    lines.push(longest(i))
-  }
-  lines.push(`end ${lines.length - 1}\n`)
-  writeFileSync(index, lines.join("\n")).isOk()
+  writeFileSync(index, indexListing(5200)).isOk()
   t.eqStr("an index over 1 MiB", everyCall(store, "alice"), REFUSED)
   // As many names as fit, so that adding another passes the cap.
-  const full: string[] = ["nish-credential 1"]
-  for (let i: i32 = 0; i < 5090; i = i + 1) {
-    full.push(longest(i))
-  }
-  full.push(`end ${full.length - 1}\n`)
-  writeFileSync(index, full.join("\n")).isOk()
+  writeFileSync(index, indexListing(5090)).isOk()
   t.eqStr("no room for another name", `${putText(store, repeated("b", CRED_MAX_ACCOUNT), "new")} ${store.detail()}`, "STORE the store is full")
   writeFileSync(index, good).isOk()
   t.eqStr("the index put back", takeText(store, "alice"), "old")
@@ -754,13 +751,9 @@ export const main = (): i32 => {
       console.log(take(store, process.argv[3]))
     } else if (role === "every") {
       console.log(everyCall(store, "alice"))
-    } else if (role === "large") {
-      const answer: string = put(store, "alice", filled(CRED_MAX_SECRET))
-      console.log(answer === "OK" ? answer : `${answer} ${store.detail()}`)
-    } else if (putText(store, "a", "x") === "OK") {
-      console.log("OK")
     } else {
-      console.log(`${codeName(store.code())} ${store.detail()}`)
+      const answer: string = role === "large" ? put(store, "alice", filled(CRED_MAX_SECRET)) : putText(store, "a", "x")
+      console.log(answer === "OK" ? answer : `${answer} ${store.detail()}`)
     }
     return 0
   }
