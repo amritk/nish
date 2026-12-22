@@ -23,13 +23,14 @@
  *
  * **A setter compares.** Setting the value a property has marks nothing, and a
  * binding calls the same setter, so a signal that did not change what is shown
- * asks for no frame. `nish/ui/dirty` has the rule for what each change marks.
+ * asks for no frame. `bindText` is the exception: it marks each time it runs.
+ * `nish/ui/dirty` has the rule for what each change marks.
  *
  * **A binding is an effect** in the scope that is current when the bind setter
- * runs, and ends with that scope. The property then keeps its last value.
- * Setting a value by hand does not end a binding: the next change of what it
- * follows sets the property again. Binding a property a second time does end the
- * first binding.
+ * runs. It ends with that scope or, when an effect made it, as soon as that
+ * effect runs again. The property then keeps its last value. Setting a value by
+ * hand does not end a binding: the next change of what it follows sets the
+ * property again. Binding a property a second time does end the first binding.
  *
  * **A setter never fails and never stops the program.** One that was refused
  * changes nothing, answers the node so that the chain goes on, and leaves the
@@ -43,9 +44,9 @@ import { Dirty, Mark } from "./dirty"
 export enum UiError {
   /** Nothing was refused. */
   None = 0,
-  /** The `Ref` was disposed, or is on another graph than the node's `Ui`. */
+  /** The `Ref` was disposed, its graph was closed, or it is on another graph than the node's `Ui`. */
   DeadRef = 1,
-  /** The binding could not be made: a computed was running, or the graph is closed. */
+  /** The binding could not be made, because a computed was running. */
   NoBinding = 2,
   /** The child has a parent already, holds this node, or belongs to another `Ui`. */
   BadChild = 3,
@@ -480,8 +481,9 @@ export class UiNode {
 
   /**
    * As `text`, from a `Text` or a `computedStr`. The node copies the bytes, so
-   * it still shows them after the text is disposed. Each run marks the node: a
-   * text that did not change runs nothing.
+   * it still shows them after the text is disposed. It does not compare them:
+   * each edit of a `Text` marks the node, and so does a batch whose edits undo
+   * each other.
    *
    * @param r - what to follow.
    * @returns the node.
@@ -634,7 +636,10 @@ const putBool = (b: Binding<boolean>): void => {
 
 const putText = (b: Binding<TextBuf>): void => {
   b.ran = true
-  b.node.showBytes(b.ref.get())
+  // The bytes of a disposed `computedStr` are another's as soon as one is made.
+  if (b.ref.live()) {
+    b.node.showBytes(b.ref.get())
+  }
 }
 
 /** One tree's state. `makeUi` makes it. */

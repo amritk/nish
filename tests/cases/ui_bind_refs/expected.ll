@@ -2,6 +2,7 @@
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Scope = type { %struct.Rt*, i32, i32 }
 %struct.Text = type { %struct.Ref$$TextBuf* }
+%struct.TextBuf = type { %struct.nish_array*, i32, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
 %struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.Ui* }
 %struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
@@ -13,7 +14,6 @@
 %struct.Cells$$Cx$f64 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
 %struct.Cells$$Cx$bool = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
 %struct.Ref$$TextBuf = type { %struct.Rt*, i32, i32, %struct.TextBuf* }
-%struct.TextBuf = type { %struct.nish_array*, i32, i1 }
 %struct.Ref$f64 = type { %struct.Rt*, i32, i32, double }
 %struct.Ref$bool = type { %struct.Rt*, i32, i32, i1 }
 %struct.Effect = type { %struct.Rt*, i32, i32 }
@@ -99,35 +99,40 @@
 @.str.42 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"until what it follows changes\00" }, align 8
 @.str.43 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"disposing the signal marks nothing\00" }, align 8
 @.str.44 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"and the value stays\00" }, align 8
-@.str.45 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"one\00" }, align 8
-@.str.46 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c"setting by hand the text a binding shows marks nothing\00" }, align 8
-@.str.47 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"two\00" }, align 8
-@.str.48 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"another one is shown\00" }, align 8
-@.str.49 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"and marks\00" }, align 8
-@.str.50 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"n:layout\00" }, align 8
-@.str.51 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"three\00" }, align 8
-@.str.52 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"until the text changes\00" }, align 8
-@.str.53 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"theirs\00" }, align 8
-@.str.54 = private unnamed_addr constant { i64, [57 x i8] } { i64 56, [57 x i8] c"a ref of another graph is refused, and the chain goes on\00" }, align 8
-@.str.55 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"and sets nothing\00" }, align 8
-@.str.56 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"so is one of an f64\00" }, align 8
-@.str.57 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"of a boolean\00" }, align 8
-@.str.58 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"mine\00" }, align 8
-@.str.59 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"and of a text\00" }, align 8
-@.str.60 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a disposed ref is refused\00" }, align 8
-@.str.61 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"the first reason is the one kept\00" }, align 8
-@.str.62 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"and no refusal leaves a graph node\00" }, align 8
-@.str.63 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"the binding there was goes on\00" }, align 8
-@.str.64 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"the computed answers\00" }, align 8
-@.str.65 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"and the binding made in it is refused\00" }, align 8
-@.str.66 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"while the one before goes on\00" }, align 8
-@.str.67 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c"a closed graph binds nothing, and constants still work\00" }, align 8
-@.str.68 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"kept\00" }, align 8
-@.str.69 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"disposing the scope\00" }, align 8
-@.str.70 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"new\00" }, align 8
-@.str.71 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"ends its bindings\00" }, align 8
-@.str.72 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"and the last values stay\00" }, align 8
-@.str.73 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"ui_bind_refs\00" }, align 8
+@.str.45 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"a third binding ends the second\00" }, align 8
+@.str.46 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"one\00" }, align 8
+@.str.47 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c"setting by hand the text a binding shows marks nothing\00" }, align 8
+@.str.48 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"two\00" }, align 8
+@.str.49 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"another one is shown\00" }, align 8
+@.str.50 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"and marks\00" }, align 8
+@.str.51 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"n:layout\00" }, align 8
+@.str.52 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"three\00" }, align 8
+@.str.53 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"until the text changes\00" }, align 8
+@.str.54 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"theirs\00" }, align 8
+@.str.55 = private unnamed_addr constant { i64, [57 x i8] } { i64 56, [57 x i8] c"a ref of another graph is refused, and the chain goes on\00" }, align 8
+@.str.56 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"and sets nothing\00" }, align 8
+@.str.57 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"so is one of an f64\00" }, align 8
+@.str.58 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"of a boolean\00" }, align 8
+@.str.59 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"mine\00" }, align 8
+@.str.60 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"and of a text\00" }, align 8
+@.str.61 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a disposed ref is refused\00" }, align 8
+@.str.62 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"the first reason is the one kept\00" }, align 8
+@.str.63 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"and no refusal leaves a graph node\00" }, align 8
+@.str.64 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"the binding there was goes on\00" }, align 8
+@.str.65 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"the computed answers\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [38 x i8] } { i64 37, [38 x i8] c"and the binding made in it is refused\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"while the one before goes on\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"seven\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"other\00" }, align 8
+@.str.70 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"a computed text is shown\00" }, align 8
+@.str.71 = private unnamed_addr constant { i64, [59 x i8] } { i64 58, [59 x i8] c"and stays when it is disposed in the batch that changes it\00" }, align 8
+@.str.72 = private unnamed_addr constant { i64, [55 x i8] } { i64 54, [55 x i8] c"a closed graph binds nothing, and constants still work\00" }, align 8
+@.str.73 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"kept\00" }, align 8
+@.str.74 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"disposing the scope\00" }, align 8
+@.str.75 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"new\00" }, align 8
+@.str.76 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"ends its bindings\00" }, align 8
+@.str.77 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"and the last values stay\00" }, align 8
+@.str.78 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"ui_bind_refs\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @nish.Rt.constructor(%struct.Rt* noundef nonnull noalias align 8 dereferenceable(288) nocapture) #0
@@ -189,6 +194,25 @@ declare noundef zeroext i1 @nish.Text.splice(%struct.Text* noundef nonnull reado
 declare noundef zeroext i1 @nish.Text.set(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.Text.get(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
 declare noundef zeroext i1 @nish.Text.dispose(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
+declare void @nish.TextBuf.constructor(%struct.TextBuf* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #1
+declare void @nish.TextBuf.clear(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #1
+declare noundef zeroext i1 @nish.TextBuf.take(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef zeroext i1 @nish.TextBuf.edited(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #2
+declare void @nish.TextBuf.ensure(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.TextBuf.fits(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
+declare void @nish.TextBuf.poke(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i8 noundef) #1
+declare void @nish.TextBuf.write(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.TextBuf.put(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i8 noundef) #0
+declare void @nish.TextBuf.str(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.TextBuf.i32(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
+declare void @nish.TextBuf.f64(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, double noundef) #0
+declare void @nish.TextBuf.text(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef i8 @nish.TextBuf.byte(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #2
+declare void @nish.TextBuf.shift(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.TextBuf.isEdge(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #2
+declare noundef zeroext i1 @nish.TextBuf.splice(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 i8* @nish.TextBuf.toStr(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.TextBuf.moveOut(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #1
 declare void @nish.Suite.constructor(%struct.Suite* noundef nonnull noalias align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #1
 declare noundef zeroext i1 @nish.Suite.pass(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
 declare noundef zeroext i1 @nish.Suite.fail(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture) #0
@@ -295,25 +319,6 @@ declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.Ref$$
 declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.Ref$$TextBuf.peek(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$TextBuf.en$Stale* @nish.Ref$$TextBuf.read(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare noundef zeroext i1 @nish.Ref$$TextBuf.dispose(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
-declare void @nish.TextBuf.constructor(%struct.TextBuf* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #1
-declare void @nish.TextBuf.clear(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #1
-declare noundef zeroext i1 @nish.TextBuf.take(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare noundef zeroext i1 @nish.TextBuf.edited(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #2
-declare void @nish.TextBuf.ensure(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.TextBuf.fits(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
-declare void @nish.TextBuf.poke(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i8 noundef) #1
-declare void @nish.TextBuf.write(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.TextBuf.put(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i8 noundef) #0
-declare void @nish.TextBuf.str(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.TextBuf.i32(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
-declare void @nish.TextBuf.f64(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, double noundef) #0
-declare void @nish.TextBuf.text(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare noundef i8 @nish.TextBuf.byte(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #2
-declare void @nish.TextBuf.shift(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.TextBuf.isEdge(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #2
-declare noundef zeroext i1 @nish.TextBuf.splice(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 i8* @nish.TextBuf.toStr(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.TextBuf.moveOut(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #1
 declare void @nish.Ref$f64.constructor(%struct.Ref$f64* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, double noundef) #1
 declare noundef zeroext i1 @nish.Ref$f64.live(%struct.Ref$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
 declare noundef double @nish.Ref$f64.get(%struct.Ref$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
@@ -951,6 +956,43 @@ land.end.1:
   ret void
 }
 
+define internal void @thrice(%struct.Rt* noundef nonnull align 8 dereferenceable(288) %rt) #0 {
+entry:
+  %first.addr = alloca %struct.Signal$i32*, align 8
+  %second.addr = alloca %struct.Signal$i32*, align 8
+  %third.addr = alloca %struct.Signal$i32*, align 8
+  %n.addr = alloca %struct.UiNode*, align 8
+  %0 = call %struct.Signal$i32* @nish.signal$i32(%struct.Rt* %rt, i32 1)
+  store %struct.Signal$i32* %0, %struct.Signal$i32** %first.addr, align 8
+  %1 = call %struct.Signal$i32* @nish.signal$i32(%struct.Rt* %rt, i32 2)
+  store %struct.Signal$i32* %1, %struct.Signal$i32** %second.addr, align 8
+  %2 = call %struct.Signal$i32* @nish.signal$i32(%struct.Rt* %rt, i32 3)
+  store %struct.Signal$i32* %2, %struct.Signal$i32** %third.addr, align 8
+  %3 = call %struct.Ui* @nish.makeUi(%struct.Rt* %rt)
+  %4 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %3)
+  %5 = load %struct.Signal$i32*, %struct.Signal$i32** %first.addr, align 8
+  %6 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %5, i32 0, i32 0
+  %7 = load %struct.Ref$i32*, %struct.Ref$i32** %6, align 8, !tbaa !15
+  %8 = call %struct.UiNode* @nish.UiNode.bindGap(%struct.UiNode* %4, %struct.Ref$i32* %7)
+  %9 = load %struct.Signal$i32*, %struct.Signal$i32** %second.addr, align 8
+  %10 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %9, i32 0, i32 0
+  %11 = load %struct.Ref$i32*, %struct.Ref$i32** %10, align 8, !tbaa !15
+  %12 = call %struct.UiNode* @nish.UiNode.bindGap(%struct.UiNode* %8, %struct.Ref$i32* %11)
+  %13 = load %struct.Signal$i32*, %struct.Signal$i32** %third.addr, align 8
+  %14 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %13, i32 0, i32 0
+  %15 = load %struct.Ref$i32*, %struct.Ref$i32** %14, align 8, !tbaa !15
+  %16 = call %struct.UiNode* @nish.UiNode.bindGap(%struct.UiNode* %12, %struct.Ref$i32* %15)
+  store %struct.UiNode* %16, %struct.UiNode** %n.addr, align 8
+  %17 = load %struct.Signal$i32*, %struct.Signal$i32** %second.addr, align 8
+  %18 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %17, i32 20)
+  %19 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
+  %20 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %19, i32 0, i32 11
+  %21 = load i32, i32* %20, align 4, !tbaa !35
+  %22 = icmp eq i32 %21, 3
+  call void @expect(i8* bitcast ({ i64, [32 x i8] }* @.str.45 to i8*), i1 %22)
+  ret void
+}
+
 define internal void @byHand(%struct.Rt* noundef nonnull align 8 dereferenceable(288) %rt) #0 {
 entry:
   %ui.addr = alloca %struct.Ui*, align 8
@@ -964,7 +1006,7 @@ entry:
   %1 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   call void @Named.constructor(%struct.Named* %Named.obj, %struct.Ui* %1)
   store %struct.Named* %Named.obj, %struct.Named** %tree.addr, align 8
-  call void @nish.Text.constructor(%struct.Text* %Text.obj, %struct.Rt* %rt, i8* bitcast ({ i64, [4 x i8] }* @.str.45 to i8*))
+  call void @nish.Text.constructor(%struct.Text* %Text.obj, %struct.Rt* %rt, i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*))
   store %struct.Text* %Text.obj, %struct.Text** %words.addr, align 8
   %2 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %3 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
@@ -978,35 +1020,35 @@ entry:
   %10 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %11 = call i8* @Named.frame(%struct.Named* %10)
   %12 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
-  %13 = call %struct.UiNode* @nish.UiNode.text(%struct.UiNode* %12, i8* bitcast ({ i64, [4 x i8] }* @.str.45 to i8*))
+  %13 = call %struct.UiNode* @nish.UiNode.text(%struct.UiNode* %12, i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*))
   %14 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %15 = call i64 @nish_arena_mark()
   %16 = call i8* @Named.marked(%struct.Named* %14)
   %17 = call i8* @nish_arena_keep(i64 %15, i8* %16)
-  call void @same(i8* bitcast ({ i64, [55 x i8] }* @.str.46 to i8*), i8* %17, i8* bitcast ({ i64, [1 x i8] }* @.str.16 to i8*))
+  call void @same(i8* bitcast ({ i64, [55 x i8] }* @.str.47 to i8*), i8* %17, i8* bitcast ({ i64, [1 x i8] }* @.str.16 to i8*))
   %18 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
-  %19 = call %struct.UiNode* @nish.UiNode.text(%struct.UiNode* %18, i8* bitcast ({ i64, [4 x i8] }* @.str.47 to i8*))
+  %19 = call %struct.UiNode* @nish.UiNode.text(%struct.UiNode* %18, i8* bitcast ({ i64, [4 x i8] }* @.str.48 to i8*))
   %20 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %21 = call i64 @nish_arena_mark()
   %22 = call i8* @nish.UiNode.shown(%struct.UiNode* %20)
   %23 = call i8* @nish_arena_keep(i64 %21, i8* %22)
-  %24 = call zeroext i1 @nish_str_eq(i8* %23, i8* bitcast ({ i64, [4 x i8] }* @.str.47 to i8*))
-  call void @expect(i8* bitcast ({ i64, [21 x i8] }* @.str.48 to i8*), i1 %24)
+  %24 = call zeroext i1 @nish_str_eq(i8* %23, i8* bitcast ({ i64, [4 x i8] }* @.str.48 to i8*))
+  call void @expect(i8* bitcast ({ i64, [21 x i8] }* @.str.49 to i8*), i1 %24)
   %25 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %26 = call i64 @nish_arena_mark()
   %27 = call i8* @Named.marked(%struct.Named* %25)
   %28 = call i8* @nish_arena_keep(i64 %26, i8* %27)
-  call void @same(i8* bitcast ({ i64, [10 x i8] }* @.str.49 to i8*), i8* %28, i8* bitcast ({ i64, [9 x i8] }* @.str.50 to i8*))
+  call void @same(i8* bitcast ({ i64, [10 x i8] }* @.str.50 to i8*), i8* %28, i8* bitcast ({ i64, [9 x i8] }* @.str.51 to i8*))
   %29 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %30 = call i8* @Named.frame(%struct.Named* %29)
   %31 = load %struct.Text*, %struct.Text** %words.addr, align 8
-  %32 = call i1 @nish.Text.set(%struct.Text* %31, i8* bitcast ({ i64, [6 x i8] }* @.str.51 to i8*))
+  %32 = call i1 @nish.Text.set(%struct.Text* %31, i8* bitcast ({ i64, [6 x i8] }* @.str.52 to i8*))
   %33 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %34 = call i64 @nish_arena_mark()
   %35 = call i8* @nish.UiNode.shown(%struct.UiNode* %33)
   %36 = call i8* @nish_arena_keep(i64 %34, i8* %35)
-  %37 = call zeroext i1 @nish_str_eq(i8* %36, i8* bitcast ({ i64, [6 x i8] }* @.str.51 to i8*))
-  call void @expect(i8* bitcast ({ i64, [23 x i8] }* @.str.52 to i8*), i1 %37)
+  %37 = call zeroext i1 @nish_str_eq(i8* %36, i8* bitcast ({ i64, [6 x i8] }* @.str.52 to i8*))
+  call void @expect(i8* bitcast ({ i64, [23 x i8] }* @.str.53 to i8*), i1 %37)
   ret void
 }
 
@@ -1082,7 +1124,7 @@ entry:
   %28 = call %struct.Signal$bool* @nish.signal$bool(%struct.Rt* %27, i1 true)
   store %struct.Signal$bool* %28, %struct.Signal$bool** %on.addr, align 8
   %29 = load %struct.Rt*, %struct.Rt** %foreign.addr, align 8
-  call void @nish.Text.constructor(%struct.Text* %Text.obj, %struct.Rt* %29, i8* bitcast ({ i64, [7 x i8] }* @.str.53 to i8*))
+  call void @nish.Text.constructor(%struct.Text* %Text.obj, %struct.Rt* %29, i8* bitcast ({ i64, [7 x i8] }* @.str.54 to i8*))
   store %struct.Text* %Text.obj, %struct.Text** %words.addr, align 8
   %30 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %31 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %30)
@@ -1107,12 +1149,12 @@ land.rhs:
 
 land.end:
   %45 = phi i1 [ false, %entry ], [ %44, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [57 x i8] }* @.str.54 to i8*), i1 %45)
+  call void @expect(i8* bitcast ({ i64, [57 x i8] }* @.str.55 to i8*), i1 %45)
   %46 = load %struct.UiNode*, %struct.UiNode** %theirs.addr, align 8
   %47 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %46, i32 0, i32 11
   %48 = load i32, i32* %47, align 4, !tbaa !35
   %49 = icmp eq i32 %48, 0
-  call void @expect(i8* bitcast ({ i64, [17 x i8] }* @.str.55 to i8*), i1 %49)
+  call void @expect(i8* bitcast ({ i64, [17 x i8] }* @.str.56 to i8*), i1 %49)
   %50 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %51 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %50)
   %52 = load %struct.Signal$f64*, %struct.Signal$f64** %half.addr, align 8
@@ -1135,7 +1177,7 @@ land.rhs.1:
 
 land.end.1:
   %64 = phi i1 [ false, %land.end ], [ %63, %land.rhs.1 ]
-  call void @expect(i8* bitcast ({ i64, [20 x i8] }* @.str.56 to i8*), i1 %64)
+  call void @expect(i8* bitcast ({ i64, [20 x i8] }* @.str.57 to i8*), i1 %64)
   %65 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %66 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %65)
   %67 = load %struct.Signal$bool*, %struct.Signal$bool** %on.addr, align 8
@@ -1158,9 +1200,9 @@ land.rhs.2:
 
 land.end.2:
   %79 = phi i1 [ false, %land.end.1 ], [ %78, %land.rhs.2 ]
-  call void @expect(i8* bitcast ({ i64, [13 x i8] }* @.str.57 to i8*), i1 %79)
+  call void @expect(i8* bitcast ({ i64, [13 x i8] }* @.str.58 to i8*), i1 %79)
   %80 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
-  %81 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %80, i8* bitcast ({ i64, [5 x i8] }* @.str.58 to i8*))
+  %81 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %80, i8* bitcast ({ i64, [5 x i8] }* @.str.59 to i8*))
   %82 = load %struct.Text*, %struct.Text** %words.addr, align 8
   %83 = getelementptr inbounds %struct.Text, %struct.Text* %82, i32 0, i32 0
   %84 = load %struct.Ref$$TextBuf*, %struct.Ref$$TextBuf** %83, align 8, !tbaa !21
@@ -1177,12 +1219,12 @@ land.rhs.3:
   %91 = call i64 @nish_arena_mark()
   %92 = call i8* @nish.UiNode.shown(%struct.UiNode* %90)
   %93 = call i8* @nish_arena_keep(i64 %91, i8* %92)
-  %94 = call zeroext i1 @nish_str_eq(i8* %93, i8* bitcast ({ i64, [5 x i8] }* @.str.58 to i8*))
+  %94 = call zeroext i1 @nish_str_eq(i8* %93, i8* bitcast ({ i64, [5 x i8] }* @.str.59 to i8*))
   br label %land.end.3
 
 land.end.3:
   %95 = phi i1 [ false, %land.end.2 ], [ %94, %land.rhs.3 ]
-  call void @expect(i8* bitcast ({ i64, [14 x i8] }* @.str.59 to i8*), i1 %95)
+  call void @expect(i8* bitcast ({ i64, [14 x i8] }* @.str.60 to i8*), i1 %95)
   %96 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %97 = load %struct.Signal$i32*, %struct.Signal$i32** %gone.addr, align 8
   %98 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %97, i32 0, i32 0
@@ -1203,7 +1245,7 @@ land.rhs.4:
 
 land.end.4:
   %109 = phi i1 [ false, %land.end.3 ], [ %108, %land.rhs.4 ]
-  call void @expect(i8* bitcast ({ i64, [26 x i8] }* @.str.60 to i8*), i1 %109)
+  call void @expect(i8* bitcast ({ i64, [26 x i8] }* @.str.61 to i8*), i1 %109)
   %110 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %111 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %112 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %110, %struct.UiNode* %111)
@@ -1211,7 +1253,7 @@ land.end.4:
   %114 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %113, i32 0, i32 10
   %115 = load i32, i32* %114, align 4, !tbaa !36
   %116 = icmp eq i32 %115, 1
-  call void @expect(i8* bitcast ({ i64, [33 x i8] }* @.str.61 to i8*), i1 %116)
+  call void @expect(i8* bitcast ({ i64, [33 x i8] }* @.str.62 to i8*), i1 %116)
   %117 = getelementptr inbounds %struct.Rt, %struct.Rt* %rt, i32 0, i32 0
   %118 = load %struct.nish_array*, %struct.nish_array** %117, align 8, !tbaa !43
   %119 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %118, i64 0, i32 0
@@ -1219,14 +1261,14 @@ land.end.4:
   %121 = trunc i64 %120 to i32
   %122 = load i32, i32* %nodes.addr, align 4
   %123 = icmp eq i32 %121, %122
-  call void @expect(i8* bitcast ({ i64, [35 x i8] }* @.str.62 to i8*), i1 %123)
+  call void @expect(i8* bitcast ({ i64, [35 x i8] }* @.str.63 to i8*), i1 %123)
   %124 = load %struct.Signal$i32*, %struct.Signal$i32** %gap.addr, align 8
   %125 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %124, i32 11)
   %126 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %127 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %126, i32 0, i32 11
   %128 = load i32, i32* %127, align 4, !tbaa !35
   %129 = icmp eq i32 %128, 11
-  call void @expect(i8* bitcast ({ i64, [30 x i8] }* @.str.63 to i8*), i1 %129)
+  call void @expect(i8* bitcast ({ i64, [30 x i8] }* @.str.64 to i8*), i1 %129)
   ret void
 }
 
@@ -1323,7 +1365,7 @@ entry:
   %25 = call %struct.Ref$i32* @nish.Store$$Cx.computedI32(%struct.Store$$Cx* %23, %struct.Cx* %24, i32 1)
   %26 = call i32 @nish.Ref$i32.get(%struct.Ref$i32* %25)
   %27 = icmp eq i32 %26, 7
-  call void @expect(i8* bitcast ({ i64, [21 x i8] }* @.str.64 to i8*), i1 %27)
+  call void @expect(i8* bitcast ({ i64, [21 x i8] }* @.str.65 to i8*), i1 %27)
   %28 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %29 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %28, i32 0, i32 10
   %30 = load i32, i32* %29, align 4, !tbaa !36
@@ -1339,14 +1381,95 @@ land.rhs:
 
 land.end:
   %36 = phi i1 [ false, %entry ], [ %35, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [38 x i8] }* @.str.65 to i8*), i1 %36)
+  call void @expect(i8* bitcast ({ i64, [38 x i8] }* @.str.66 to i8*), i1 %36)
   %37 = load %struct.Signal$i32*, %struct.Signal$i32** %before.addr, align 8
   %38 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %37, i32 6)
   %39 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %40 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %39, i32 0, i32 11
   %41 = load i32, i32* %40, align 4, !tbaa !35
   %42 = icmp eq i32 %41, 6
-  call void @expect(i8* bitcast ({ i64, [29 x i8] }* @.str.66 to i8*), i1 %42)
+  call void @expect(i8* bitcast ({ i64, [29 x i8] }* @.str.67 to i8*), i1 %42)
+  ret void
+}
+
+define hidden void @say(%struct.Cx* noundef nonnull readonly align 8 dereferenceable(24) nocapture %c, %struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture %out) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 1
+  %1 = load %struct.Signal$i32*, %struct.Signal$i32** %0, align 8, !tbaa !41
+  %2 = call i32 @nish.Signal$i32.get(%struct.Signal$i32* %1)
+  %3 = icmp eq i32 %2, 7
+  br i1 %3, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %4 = phi i8* [ bitcast ({ i64, [6 x i8] }* @.str.68 to i8*), %cond.true ], [ bitcast ({ i64, [6 x i8] }* @.str.69 to i8*), %cond.false ]
+  call void @nish.TextBuf.str(%struct.TextBuf* %out, i8* %4)
+  ret void
+}
+
+define internal void @swapped(%struct.Rt* noundef nonnull align 8 dereferenceable(288) %rt) #0 {
+entry:
+  %c.addr = alloca %struct.Cx*, align 8
+  %store.addr = alloca %struct.Store$$Cx*, align 8
+  %words.addr = alloca %struct.Ref$$TextBuf*, align 8
+  %n.addr = alloca %struct.UiNode*, align 8
+  %0 = call i8* @nish_alloc_struct(i64 24)
+  %1 = bitcast i8* %0 to %struct.Cx*
+  %2 = call %struct.Ui* @nish.makeUi(%struct.Rt* %rt)
+  %3 = call %struct.Signal$i32* @nish.signal$i32(%struct.Rt* %rt, i32 7)
+  call void @Cx.constructor(%struct.Cx* %1, %struct.Ui* %2, %struct.Signal$i32* %3)
+  store %struct.Cx* %1, %struct.Cx** %c.addr, align 8
+  %4 = call i8* @nish_alloc_struct(i64 96)
+  %5 = bitcast i8* %4 to %struct.Store$$Cx*
+  %6 = call i32 @nish.Rt.addStore(%struct.Rt* %rt, i32 1)
+  call void @nish.Store$$Cx.constructor(%struct.Store$$Cx* %5, %struct.Rt* %rt, i32 %6)
+  store %struct.Store$$Cx* %5, %struct.Store$$Cx** %store.addr, align 8
+  %7 = load %struct.Store$$Cx*, %struct.Store$$Cx** %store.addr, align 8
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_STORE, i64 0, i32 2
+  %9 = load i8*, i8** %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %10 = bitcast i8* %9 to %struct.Store$$Cx**
+  %11 = getelementptr inbounds %struct.Store$$Cx*, %struct.Store$$Cx** %10, i64 0
+  store %struct.Store$$Cx* %7, %struct.Store$$Cx** %11, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %12 = load %struct.Store$$Cx*, %struct.Store$$Cx** %store.addr, align 8
+  %13 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %14 = call %struct.Ref$$TextBuf* @nish.Store$$Cx.computedStr(%struct.Store$$Cx* %12, %struct.Cx* %13, i32 1)
+  store %struct.Ref$$TextBuf* %14, %struct.Ref$$TextBuf** %words.addr, align 8
+  %15 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %16 = getelementptr inbounds %struct.Cx, %struct.Cx* %15, i32 0, i32 0
+  %17 = load %struct.Ui*, %struct.Ui** %16, align 8, !tbaa !40
+  %18 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %17, i8* bitcast ({ i64, [1 x i8] }* @.str.16 to i8*))
+  %19 = load %struct.Ref$$TextBuf*, %struct.Ref$$TextBuf** %words.addr, align 8
+  %20 = call %struct.UiNode* @nish.UiNode.bindText(%struct.UiNode* %18, %struct.Ref$$TextBuf* %19)
+  store %struct.UiNode* %20, %struct.UiNode** %n.addr, align 8
+  %21 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
+  %22 = call i64 @nish_arena_mark()
+  %23 = call i8* @nish.UiNode.shown(%struct.UiNode* %21)
+  %24 = call i8* @nish_arena_keep(i64 %22, i8* %23)
+  %25 = call zeroext i1 @nish_str_eq(i8* %24, i8* bitcast ({ i64, [6 x i8] }* @.str.68 to i8*))
+  call void @expect(i8* bitcast ({ i64, [25 x i8] }* @.str.70 to i8*), i1 %25)
+  call void @nish.Rt.begin(%struct.Rt* %rt)
+  %26 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %27 = getelementptr inbounds %struct.Cx, %struct.Cx* %26, i32 0, i32 1
+  %28 = load %struct.Signal$i32*, %struct.Signal$i32** %27, align 8, !tbaa !41
+  %29 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %28, i32 8)
+  %30 = load %struct.Ref$$TextBuf*, %struct.Ref$$TextBuf** %words.addr, align 8
+  %31 = call %struct.TextBuf* @nish.Ref$$TextBuf.peek(%struct.Ref$$TextBuf* %30)
+  %32 = load %struct.Ref$$TextBuf*, %struct.Ref$$TextBuf** %words.addr, align 8
+  %33 = call i1 @nish.Ref$$TextBuf.dispose(%struct.Ref$$TextBuf* %32)
+  %34 = load %struct.Store$$Cx*, %struct.Store$$Cx** %store.addr, align 8
+  %35 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %36 = call %struct.Ref$$TextBuf* @nish.Store$$Cx.computedStr(%struct.Store$$Cx* %34, %struct.Cx* %35, i32 1)
+  call void @nish.Rt.end(%struct.Rt* %rt)
+  %37 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
+  %38 = call i64 @nish_arena_mark()
+  %39 = call i8* @nish.UiNode.shown(%struct.UiNode* %37)
+  %40 = call i8* @nish_arena_keep(i64 %38, i8* %39)
+  call void @same(i8* bitcast ({ i64, [59 x i8] }* @.str.71 to i8*), i8* %40, i8* bitcast ({ i64, [6 x i8] }* @.str.68 to i8*))
   ret void
 }
 
@@ -1388,7 +1511,7 @@ land.rhs:
 
 land.end:
   %23 = phi i1 [ false, %entry ], [ %22, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [55 x i8] }* @.str.67 to i8*), i1 %23)
+  call void @expect(i8* bitcast ({ i64, [55 x i8] }* @.str.72 to i8*), i1 %23)
   ret void
 }
 
@@ -1410,7 +1533,7 @@ entry:
   store %struct.Named* %Named.obj, %struct.Named** %tree.addr, align 8
   %2 = call %struct.Signal$i32* @nish.signal$i32(%struct.Rt* %rt, i32 8)
   store %struct.Signal$i32* %2, %struct.Signal$i32** %gap.addr, align 8
-  call void @nish.Text.constructor(%struct.Text* %Text.obj, %struct.Rt* %rt, i8* bitcast ({ i64, [5 x i8] }* @.str.68 to i8*))
+  call void @nish.Text.constructor(%struct.Text* %Text.obj, %struct.Rt* %rt, i8* bitcast ({ i64, [5 x i8] }* @.str.73 to i8*))
   store %struct.Text* %Text.obj, %struct.Text** %words.addr, align 8
   %3 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %4 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
@@ -1436,16 +1559,16 @@ entry:
   %21 = call i8* @Named.frame(%struct.Named* %20)
   %22 = load %struct.Scope*, %struct.Scope** %scope.addr, align 8
   %23 = call i1 @nish.Scope.dispose(%struct.Scope* %22)
-  call void @expect(i8* bitcast ({ i64, [20 x i8] }* @.str.69 to i8*), i1 %23)
+  call void @expect(i8* bitcast ({ i64, [20 x i8] }* @.str.74 to i8*), i1 %23)
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %gap.addr, align 8
   %25 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %24, i32 40)
   %26 = load %struct.Text*, %struct.Text** %words.addr, align 8
-  %27 = call i1 @nish.Text.set(%struct.Text* %26, i8* bitcast ({ i64, [4 x i8] }* @.str.70 to i8*))
+  %27 = call i1 @nish.Text.set(%struct.Text* %26, i8* bitcast ({ i64, [4 x i8] }* @.str.75 to i8*))
   %28 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %29 = call i64 @nish_arena_mark()
   %30 = call i8* @Named.marked(%struct.Named* %28)
   %31 = call i8* @nish_arena_keep(i64 %29, i8* %30)
-  call void @same(i8* bitcast ({ i64, [18 x i8] }* @.str.71 to i8*), i8* %31, i8* bitcast ({ i64, [1 x i8] }* @.str.16 to i8*))
+  call void @same(i8* bitcast ({ i64, [18 x i8] }* @.str.76 to i8*), i8* %31, i8* bitcast ({ i64, [1 x i8] }* @.str.16 to i8*))
   %32 = load %struct.UiNode*, %struct.UiNode** %n.addr, align 8
   %33 = getelementptr inbounds %struct.UiNode, %struct.UiNode* %32, i32 0, i32 11
   %34 = load i32, i32* %33, align 4, !tbaa !35
@@ -1457,12 +1580,12 @@ land.rhs:
   %37 = call i64 @nish_arena_mark()
   %38 = call i8* @nish.UiNode.shown(%struct.UiNode* %36)
   %39 = call i8* @nish_arena_keep(i64 %37, i8* %38)
-  %40 = call zeroext i1 @nish_str_eq(i8* %39, i8* bitcast ({ i64, [5 x i8] }* @.str.68 to i8*))
+  %40 = call zeroext i1 @nish_str_eq(i8* %39, i8* bitcast ({ i64, [5 x i8] }* @.str.73 to i8*))
   br label %land.end
 
 land.end:
   %41 = phi i1 [ false, %entry ], [ %40, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [25 x i8] }* @.str.72 to i8*), i1 %41)
+  call void @expect(i8* bitcast ({ i64, [25 x i8] }* @.str.77 to i8*), i1 %41)
   ret void
 }
 
@@ -1471,7 +1594,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %0 = call i8* @nish_alloc_struct(i64 32)
   %1 = bitcast i8* %0 to %struct.Suite*
-  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [13 x i8] }* @.str.73 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [13 x i8] }* @.str.78 to i8*))
   store %struct.Suite* %1, %struct.Suite** %t.addr, align 8
   %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_SUITE, i64 0, i32 2
@@ -1490,26 +1613,34 @@ entry:
   %11 = call i8* @nish_alloc_struct(i64 288)
   %12 = bitcast i8* %11 to %struct.Rt*
   call void @nish.Rt.constructor(%struct.Rt* %12)
-  call void @byHand(%struct.Rt* %12)
+  call void @thrice(%struct.Rt* %12)
   %13 = call i8* @nish_alloc_struct(i64 288)
   %14 = bitcast i8* %13 to %struct.Rt*
   call void @nish.Rt.constructor(%struct.Rt* %14)
-  call void @refused(%struct.Rt* %14)
+  call void @byHand(%struct.Rt* %14)
   %15 = call i8* @nish_alloc_struct(i64 288)
   %16 = bitcast i8* %15 to %struct.Rt*
   call void @nish.Rt.constructor(%struct.Rt* %16)
-  call void @busy(%struct.Rt* %16)
+  call void @refused(%struct.Rt* %16)
   %17 = call i8* @nish_alloc_struct(i64 288)
   %18 = bitcast i8* %17 to %struct.Rt*
   call void @nish.Rt.constructor(%struct.Rt* %18)
-  call void @closed(%struct.Rt* %18)
+  call void @busy(%struct.Rt* %18)
   %19 = call i8* @nish_alloc_struct(i64 288)
   %20 = bitcast i8* %19 to %struct.Rt*
   call void @nish.Rt.constructor(%struct.Rt* %20)
-  call void @scoped(%struct.Rt* %20)
-  %21 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %22 = call i32 @nish.Suite.done(%struct.Suite* %21)
-  ret i32 %22
+  call void @swapped(%struct.Rt* %20)
+  %21 = call i8* @nish_alloc_struct(i64 288)
+  %22 = bitcast i8* %21 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %22)
+  call void @closed(%struct.Rt* %22)
+  %23 = call i8* @nish_alloc_struct(i64 288)
+  %24 = bitcast i8* %23 to %struct.Rt*
+  call void @nish.Rt.constructor(%struct.Rt* %24)
+  call void @scoped(%struct.Rt* %24)
+  %25 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %26 = call i32 @nish.Suite.done(%struct.Suite* %25)
+  ret i32 %26
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {

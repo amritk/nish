@@ -107,8 +107,9 @@ Count: 1, 2 laid out
 ## What a change touches
 
 A setter compares first, and so does a binding, because it calls the same
-setter: a value that is the same marks nothing. A change marks by what it can
-move:
+setter: a value that is the same marks nothing. `bindText` is the exception. It
+does not compare, and marks the node each time it runs. A change marks by what
+it can move:
 
 | You change | The next frame redoes |
 | --- | --- |
@@ -160,14 +161,18 @@ a frame, please
 The bar and the fixed box around it were laid out, and the page was not.
 
 `requestRedraw` runs in the middle of a write, so have it ask for a frame, not
-draw one. Then call `ui.dirty.frame()` once for each frame. Afterwards `laidOut`
-and `painted` hold the nodes it visited.
+draw one, and have it read no signal: the binding that is running would follow
+that signal too. Set it before you make the first node. A change made earlier has
+already asked, so the hook is not called again until the next frame.
+
+Call `ui.dirty.frame()` once for each frame. Afterwards `laidOut` and `painted`
+hold the nodes it visited.
 
 ## Ending a binding
 
 A binding belongs to the [`Scope`](signals.md#freeing-what-you-made) that is
 entered when the bind setter runs, or to the effect that is running. When that is
-disposed the binding ends, and the property keeps the last value it had:
+disposed, or the effect runs again, the binding ends, and the property keeps the last value it had:
 
 <!-- nish:ok -->
 ```ts
@@ -201,8 +206,8 @@ the node as usual, and the node keeps the first reason in `error`:
 
 | What happened | `error` |
 | --- | --- |
-| the `Ref` was disposed, or belongs to another `Rt` | `UiError.DeadRef` |
-| a bind setter ran inside a computed, or after `rt.close()` | `UiError.NoBinding` |
+| the `Ref` was disposed, belongs to another `Rt`, or `rt.close()` ran | `UiError.DeadRef` |
+| a bind setter ran inside a computed | `UiError.NoBinding` |
 | the child has a parent already, holds this node, or is from another `Ui` | `UiError.BadChild` |
 
 A number outside its range is brought into it: a negative gap, padding, flex or

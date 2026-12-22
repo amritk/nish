@@ -1,6 +1,6 @@
 // nish/ui/node: each bind setter, a second binding of one property, a value set by hand
 // over a binding, and the refs a node refuses.
-import { Rt, Scope, Signal, signal, Store, Text } from 'nish/signals'
+import { Rt, Scope, Signal, signal, Store, Text, TextBuf } from 'nish/signals'
 import { Suite } from 'nish/testing'
 import { makeUi, Ui, UiError, UiNode } from 'nish/ui/node'
 import { Named } from '../ui_bind_setters/named'
@@ -101,6 +101,15 @@ const again = (rt: Rt): void => {
   expect('and the value stays', n.gapPx === 21)
 }
 
+const thrice = (rt: Rt): void => {
+  const first = signal(rt, toI32(1))
+  const second = signal(rt, toI32(2))
+  const third = signal(rt, toI32(3))
+  const n = makeUi(rt).row().bindGap(first.ref).bindGap(second.ref).bindGap(third.ref)
+  second.set(20)
+  expect('a third binding ends the second', n.gapPx === 3)
+}
+
 const byHand = (rt: Rt): void => {
   const ui = makeUi(rt)
   const tree = new Named(ui)
@@ -191,6 +200,27 @@ const busy = (rt: Rt): void => {
   expect('while the one before goes on', n.gapPx === 6)
 }
 
+const say = (c: Cx, out: TextBuf): void => {
+  out.str(c.on.get() === 7 ? 'seven' : 'other')
+}
+
+// The batch runs the binding after its text is gone and another has its slot.
+const swapped = (rt: Rt): void => {
+  const c = new Cx(makeUi(rt), signal(rt, toI32(7)))
+  const store = new Store<Cx>(rt, rt.addStore(update))
+  STORE[0] = store
+  const words = store.computedStr(c, say)
+  const n = c.ui.text('').bindText(words)
+  expect('a computed text is shown', n.shown() === 'seven')
+  rt.begin()
+  c.on.set(8)
+  words.peek()
+  words.dispose()
+  store.computedStr(c, say)
+  rt.end()
+  same('and stays when it is disposed in the batch that changes it', n.shown(), 'seven')
+}
+
 const closed = (rt: Rt): void => {
   const ui = makeUi(rt)
   const gap = signal(rt, toI32(4))
@@ -223,9 +253,11 @@ export const main = (): i32 => {
   SUITE[0] = t
   each(new Rt())
   again(new Rt())
+  thrice(new Rt())
   byHand(new Rt())
   refused(new Rt())
   busy(new Rt())
+  swapped(new Rt())
   closed(new Rt())
   scoped(new Rt())
   return t.done()

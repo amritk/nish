@@ -64,16 +64,25 @@ const walks = (rt: Rt): void => {
   same('with one the box is not fixed', tree.marked(), 'label:layout row:layout box:layout page:layout')
   tree.frame()
   box.flex(0)
+  same('losing it marks around the box too', tree.marked(), 'box:layout page:layout')
   tree.frame()
 
   label.text('d')
   box.height(-1)
   same('a marked box that stops being fixed marks on', tree.marked(), 'label:layout row:layout box:layout page:layout')
   same('and is laid out once', tree.frame(), 'layout page box row label, paint')
-  box.height(0)
+  label.text('dd')
+  same('a width alone is not fixed', tree.marked(), 'label:layout row:layout box:layout page:layout')
+  tree.frame()
+  box.height(0).width(-1)
+  tree.frame()
+  label.text('ddd')
+  same('nor is a height alone', tree.marked(), 'label:layout row:layout box:layout page:layout')
+  tree.frame()
+  box.width(0)
   tree.frame()
   label.text('e')
-  same('a height of 0 is fixed', tree.marked(), 'label:layout row:layout box:layout')
+  same('a width and a height of 0 are fixed', tree.marked(), 'label:layout row:layout box:layout')
   tree.frame()
 
   label.text('f')
@@ -85,6 +94,22 @@ const walks = (rt: Rt): void => {
   label.text('h')
   other.gap(1)
   same('two trees are two starts', tree.frame(), 'layout box other row label, paint')
+}
+
+// Two fixed boxes, one in the other, where only what is inside the inner one and what
+// is around the outer one changed.
+const nested = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const label = tree.as('label', ui.text('a'))
+  const inner = tree.as('inner', ui.row()).width(10).height(10).child(label)
+  const outer = tree.as('outer', ui.row()).width(20).height(20).child(inner)
+  const page = tree.as('page', ui.column()).child(outer)
+  tree.frame()
+  label.text('b')
+  page.gap(3)
+  same('a box between two marked parts is left alone', tree.marked(), 'label:layout inner:layout page:layout')
+  same('and each part is laid out once', tree.frame(), 'layout inner page label, paint')
 }
 
 const kinds = (rt: Rt): void => {
@@ -109,6 +134,11 @@ const kinds = (rt: Rt): void => {
   same('a widget can ask for paint', tree.frame(), 'layout, paint b')
   ui.dirty.content(b)
   same('or for layout', tree.frame(), 'layout page b, paint')
+
+  b.color(5).color(6).background(7)
+  expect('a node is queued for paint once', toI32(ui.dirty.paintDirty.length) === 1)
+  same('and painted once', tree.frame(), 'layout, paint b')
+  expect('and the queue is empty after', toI32(ui.dirty.paintDirty.length) === 0)
 }
 
 const redraws = (rt: Rt): void => {
@@ -119,6 +149,7 @@ const redraws = (rt: Rt): void => {
   const gap = signal(rt, toI32(8))
   const ink = signal(rt, toI32(1))
   tree.as('row', ui.row().bindGap(gap.ref).bindColor(ink.ref))
+  const other = tree.as('other', ui.row())
   expect('without a hook a mark still waits', ui.dirty.waiting && c.asked === 0)
   tree.frame()
   ui.dirty.requestRedraw = count
@@ -128,7 +159,8 @@ const redraws = (rt: Rt): void => {
   gap.set(20)
   gap.set(24)
   ink.set(2)
-  expect('three writes ask for one', c.asked === 1)
+  other.color(1).gap(1)
+  expect('any number of writes to any node ask for one', c.asked === 1)
   tree.frame()
   expect('a frame asks for none', c.asked === 1 && !ui.dirty.waiting)
   ink.set(3)
@@ -150,6 +182,7 @@ export const main = (): i32 => {
   const t = new Suite('ui_bind_dirty')
   SUITE[0] = t
   walks(new Rt())
+  nested(new Rt())
   kinds(new Rt())
   redraws(new Rt())
   deep(new Rt())

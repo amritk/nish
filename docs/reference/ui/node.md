@@ -63,17 +63,18 @@ A node of the tree.
 
 Setting the value a property has marks nothing, and a
 binding calls the same setter, so a signal that did not change what is shown
-asks for no frame. `nish/ui/dirty` has the rule for what each change marks.
+asks for no frame. `bindText` is the exception: it marks each time it runs.
+`nish/ui/dirty` has the rule for what each change marks.
 
 </scalar-detail>
 
 <scalar-detail title="A binding is an effect">
 
 **A binding is an effect** in the scope that is current when the bind setter
-runs, and ends with that scope. The property then keeps its last value.
-Setting a value by hand does not end a binding: the next change of what it
-follows sets the property again. Binding a property a second time does end the
-first binding.
+runs. It ends with that scope or, when an effect made it, as soon as that
+effect runs again. The property then keeps its last value. Setting a value by
+hand does not end a binding: the next change of what it follows sets the
+property again. Binding a property a second time does end the first binding.
 
 </scalar-detail>
 
@@ -167,7 +168,7 @@ class UiNode
 | `bindOpacity(r: Ref<f64>): UiNode` | As `opacity`, from a signal or a computed. |
 | `bindPadding(r: Ref<i32>): UiNode` | As `padding`, from a signal or a computed. |
 | `bindPressed(r: Ref<boolean>): UiNode` | As `pressed`, from a signal or a computed. |
-| `bindText(r: Ref<TextBuf>): UiNode` | As `text`, from a `Text` or a `computedStr`. The node copies the bytes, so it still shows them after the text is disposed. Each run marks the node: a text that did not change runs nothing. |
+| `bindText(r: Ref<TextBuf>): UiNode` | As `text`, from a `Text` or a `computedStr`. The node copies the bytes, so it still shows them after the text is disposed. It does not compare them: each edit of a `Text` marks the node, and so does a batch whose edits undo each other. |
 | `bindWidth(r: Ref<i32>): UiNode` | As `width`, from a signal or a computed. |
 | `checked(v: boolean): UiNode` | Sets whether the node looks checked. |
 | `child(n: UiNode): UiNode` | Adds a node after the children there are. |

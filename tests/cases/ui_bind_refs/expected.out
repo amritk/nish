@@ -18,6 +18,7 @@ PASS  a value set by hand holds
 PASS  until what it follows changes
 PASS  disposing the signal marks nothing
 PASS  and the value stays
+PASS  a third binding ends the second
 PASS  setting by hand the text a binding shows marks nothing
 PASS  another one is shown
 PASS  and marks
@@ -34,8 +35,10 @@ PASS  the binding there was goes on
 PASS  the computed answers
 PASS  and the binding made in it is refused
 PASS  while the one before goes on
+PASS  a computed text is shown
+PASS  and stays when it is disposed in the batch that changes it
 PASS  a closed graph binds nothing, and constants still work
 PASS  disposing the scope
 PASS  ends its bindings
 PASS  and the last values stay
-ui_bind_refs: 40 passed, 0 failed, 0 skipped
+ui_bind_refs: 43 passed, 0 failed, 0 skipped

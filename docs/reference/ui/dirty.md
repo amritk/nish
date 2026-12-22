@@ -34,7 +34,7 @@ export const main = (): i32 => {
   gap.set(12)   // draw a frame
   gap.set(16)   // already asked for
   ui.dirty.frame()
-  return row.gapPx - 16
+  return row.gapPx === 16 ? 0 : 1
 }
 ```
 
@@ -79,11 +79,11 @@ class Dirty
 
 | Member | |
 | --- | --- |
-| `readonly laidOut: UiNode[]` | The nodes the last frame laid out, each before the marked nodes inside it. |
+| `readonly laidOut: UiNode[]` | The nodes the last frame laid out, each after its parent when that is one of them. |
 | `readonly layoutDirty: UiNode[]` | Where each walk stopped: a fixed box, or the top of a tree. A frame starts its layout from the ones whose parent is not marked. |
 | `readonly paintDirty: UiNode[]` | The nodes marked for paint. One marked for layout since then is still here, and a frame skips it. |
 | `readonly painted: UiNode[]` | The nodes the last frame painted without laying them out. |
-| `requestRedraw: Redraw` | Called at the first mark after a frame. It does nothing until a runner sets it. |
+| `requestRedraw: Redraw` | Called at the first mark after a frame. It does nothing until a runner sets it. Set it before the first node is made, or draw a frame after: a mark that was made before is not told to it. |
 | `waiting: boolean` | Whether something was marked since the last frame, and so a redraw was asked for. |
 | `content(n: UiNode): void` | Marks a node whose content changed, and its ancestors up to the nearest fixed box. |
 | `frame(): void` | Lays out and paints what is marked, and clears the marks. The runner calls it once for each frame it draws. |
@@ -94,8 +94,9 @@ class Dirty
 
 ### Redraw
 
-What `Dirty.requestRedraw` holds. It is called while setters and effects run,
-so it should ask for a frame and not draw one.
+What `Dirty.requestRedraw` holds. It is called in the middle of a setter, so
+it should ask for a frame and not draw one. It should also read no signal: a
+binding may be what runs the setter, and would then follow that signal too.
 
 ```ts
 type Redraw = { (dirty: Dirty): void }
