@@ -3815,10 +3815,10 @@ function Dirty.layout(this: Dirty): void -> @nish.Dirty.layout [exported method]
   callee -4:5 empty -> @nish.empty
   local -3:16 n: UiNode (const)
   local -2:13 above: UiNode | null (const)
-  local +3:9 i: i32 (let)
-  local +5:18 c: UiNode (const)
-  local +12:16 n: UiNode (const)
-  callee +15:5 empty -> @nish.empty
+  local +3:16 n: UiNode (const)
+  local +6:9 i: i32 (let)
+  local +8:18 c: UiNode (const)
+  callee +16:5 empty -> @nish.empty
 function Dirty.repaint(this: Dirty): void -> @nish.Dirty.repaint [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -4271,9 +4271,8 @@ function UiNode.showBytes(this: UiNode, t: TextBuf): void -> @nish.UiNode.showBy
   pointer this: size=120 writesThrough=true captured=true passedTo=nish.Dirty.content#1
   pointer t: size=16 writesThrough=false captured=false passedTo=nish.TextBuf.take#1
   stackSites=0 stackLocals=0
-  local -2:11 room: TextBuf | null (const)
   local -1:11 to: TextBuf (const)
-  callee -1:32 new TextBuf -> @nish.TextBuf.constructor
+  callee -1:29 new TextBuf -> @nish.TextBuf.constructor
   callee +1:5 TextBuf.take -> @nish.TextBuf.take
   callee +3:5 Dirty.content -> @nish.Dirty.content
 function UiNode.isFixed(this: UiNode): boolean -> @nish.UiNode.isFixed [exported method]
@@ -4408,7 +4407,7 @@ function Ui.make(this: Ui, isRow: boolean): UiNode -> @nish.Ui.make [exported me
   local +0:11 n: UiNode (const)
   callee +0:15 new UiNode -> @nish.UiNode.constructor
   callee +1:5 Dirty.content -> @nish.Dirty.content
-function uiOf(rt: Rt): Ui | null -> @nish.uiOf
+function onGraph(rt: Rt): Ui | null -> @nish.onGraph
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer rt: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4417,50 +4416,50 @@ function updateI32s(rt: Rt, n: i32): boolean -> @nish.updateI32s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Store$$Binding$i32.update
   escaping: n
-  calls: nish.Store$$Binding$i32.update nish.uiOf
-  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.uiOf#0
+  calls: nish.Store$$Binding$i32.update nish.onGraph
+  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
   stackSites=0 stackLocals=0
   local +0:9 ui: Ui | null (const)
-  callee +0:14 uiOf -> @nish.uiOf
+  callee +0:14 onGraph -> @nish.onGraph
   callee +1:25 Store<Binding<i32>>.update -> @nish.Store$$Binding$i32.update
 function updateF64s(rt: Rt, n: i32): boolean -> @nish.updateF64s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Store$$Binding$f64.update
   escaping: n
-  calls: nish.Store$$Binding$f64.update nish.uiOf
-  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.uiOf#0
+  calls: nish.Store$$Binding$f64.update nish.onGraph
+  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
   stackSites=0 stackLocals=0
   local +0:9 ui: Ui | null (const)
-  callee +0:14 uiOf -> @nish.uiOf
+  callee +0:14 onGraph -> @nish.onGraph
   callee +1:25 Store<Binding<f64>>.update -> @nish.Store$$Binding$f64.update
 function updateBools(rt: Rt, n: i32): boolean -> @nish.updateBools
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Store$$Binding$bool.update
   escaping: n
-  calls: nish.Store$$Binding$bool.update nish.uiOf
-  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.uiOf#0
+  calls: nish.Store$$Binding$bool.update nish.onGraph
+  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
   stackSites=0 stackLocals=0
   local +0:9 ui: Ui | null (const)
-  callee +0:14 uiOf -> @nish.uiOf
+  callee +0:14 onGraph -> @nish.onGraph
   callee +1:25 Store<Binding<boolean>>.update -> @nish.Store$$Binding$bool.update
 function updateTexts(rt: Rt, n: i32): boolean -> @nish.updateTexts
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Store$$Binding$$TextBuf.update
   escaping: n
-  calls: nish.Store$$Binding$$TextBuf.update nish.uiOf
-  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.uiOf#0
+  calls: nish.Store$$Binding$$TextBuf.update nish.onGraph
+  pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
   stackSites=0 stackLocals=0
   local +0:9 ui: Ui | null (const)
-  callee +0:14 uiOf -> @nish.uiOf
+  callee +0:14 onGraph -> @nish.onGraph
   callee +1:25 Store<Binding<TextBuf>>.update -> @nish.Store$$Binding$$TextBuf.update
 function makeUi(rt: Rt): Ui -> @nish.makeUi [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:3
-  calls: nish.Ui.constructor nish.uiOf nish_alloc_struct
-  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.uiOf#0 nish.Ui.constructor#1
+  calls: nish.Ui.constructor nish.onGraph nish_alloc_struct
+  pointer rt: size=288 writesThrough=true captured=true passedTo=nish.onGraph#0 nish.Ui.constructor#1
   stackSites=0 stackLocals=0
   local -5:9 made: Ui | null (const)
-  callee -5:16 uiOf -> @nish.uiOf
+  callee -5:16 onGraph -> @nish.onGraph
   local -1:9 ui: Ui (const)
   callee -1:14 new Ui -> @nish.Ui.constructor
 import Rt from "nish/signals" -> struct Rt

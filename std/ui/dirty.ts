@@ -64,7 +64,9 @@ export enum Mark {
  */
 export type Redraw = (dirty: Dirty) => void
 
-const headless = (_dirty: Dirty): void => {}
+const headless = (_dirty: Dirty): void => {
+  // No window, so no frame to ask for.
+}
 
 // Keeps the capacity: a fresh array each frame would grow the arena.
 const empty = (xs: UiNode[]): void => {

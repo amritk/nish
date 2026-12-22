@@ -267,7 +267,12 @@ export class UiNode {
    * @returns the node.
    */
   opacity(v: f64): UiNode {
-    const to = v >= FULL ? FULL : v > NONE ? v : NONE
+    let to = NONE
+    if (v >= FULL) {
+      to = FULL
+    } else if (v > NONE) {
+      to = v
+    }
     if (to !== this.alpha) {
       this.alpha = to
       this.ui.dirty.paint(this)
