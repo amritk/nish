@@ -1,12 +1,8 @@
-// The big-endian loads that read through `nish/bytes`'s `getU32BE` (WP68 S4),
-// each at a value whose top bit is set and at the last offset its array holds:
-// SHA-1's message words, zlib's Adler-32, HTTP/2's error codes and setting
-// values, and WebSocket's mask key.
-import { SHA1_SIZE, Sha1, sha1 } from "nish/crypto/sha1";
+// `nish/bytes`'s `getU32BE` (WP68 S4), and zlib's Adler-32 trailer, which reads
+// through it, at a value whose top bit is set and at the last offset its array
+// holds.
 import { DEFLATE_ERR_TRUNCATED } from "nish/compress/deflate";
 import { ZLIB_ERR_ADLER, ZlibCompressor, ZlibDecompressor } from "nish/compress/zlib";
-import { H2_SETTING_SIZE, Http2Frame, http2ParseFrame, http2ReadHeader, http2SettingValue } from "nish/net/http2-frame";
-import { WS_OP_BINARY, websocketWriteFrame } from "nish/net/websocket";
 import { loads } from "./loads";
 
 /** `b` in lowercase hex. */
@@ -22,14 +18,6 @@ const hex = (b: u8[]): string => {
 
 export const main = (): i32 => {
   loads();
-
-  // One whole block of 0xff, so its last word ends where the array does.
-  const block: u8[] = new Array<u8>(64);
-  block.fill(255);
-  console.log(`sha1 ${hex(sha1(block))}`);
-  // `digestInto` reads the block from `block` itself, `sha1` from a copy.
-  const digest: u8[] = new Array<u8>(SHA1_SIZE);
-  console.log(`sha1 in place ${new Sha1().digestInto(block, 0, 64, digest, 0)} ${hex(digest)}`);
 
   // 0xff bytes whose Adler-32 has its top bit set.
   const data: u8[] = new Array<u8>(20);
@@ -57,20 +45,5 @@ export const main = (): i32 => {
     }
     console.log(`zlib trailer byte -${k} changed ${z.decompress(bad, 0, end, back, 0, 20) === ZLIB_ERR_ADLER}`);
   }
-
-  // RST_STREAM on stream 1, its error code the frame's last four bytes.
-  const frame: Http2Frame = new Http2Frame();
-  const rst: u8[] = [0, 0, 4, 3, 0, 0, 0, 0, 1, 255, 1, 2, 3];
-  console.log(`h2 rst ${http2ReadHeader(frame, rst, 0, 13)} ${http2ParseFrame(frame, rst, 0, 16384)} code ${frame.errorCode}`);
-  // SETTINGS with one setting, whose value ends the array.
-  const settings: u8[] = [0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 4, 128, 0, 0, 1];
-  console.log(`h2 settings ${http2ReadHeader(frame, settings, 0, 15)} ${http2ParseFrame(frame, settings, 0, 16384)} size ${H2_SETTING_SIZE}`);
-  console.log(`h2 value ${http2SettingValue(frame, settings, 0)}`);
-
-  // Zero bytes masked, so the payload is the key itself, a byte at a time.
-  const zeros: u8[] = new Array<u8>(6);
-  const key: u8[] = [255, 1, 2, 131];
-  const sent: u8[] = new Array<u8>(12);
-  console.log(`ws ${websocketWriteFrame(sent, 0, true, WS_OP_BINARY, zeros, 0, 6, key)} ${hex(sent)}`);
   return 0;
 };

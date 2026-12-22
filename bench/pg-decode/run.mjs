@@ -23,8 +23,9 @@
 //                        so the setup (startup, stream building) cancels
 //     --case <label>     run only the cases whose label starts with <label>
 //     --loads            build be-load.ts instead of main.ts, and run its
-//                        cases: `nish/bytes` `getU32BE`'s callers outside
-//                        Postgres (SHA-1, zlib, WebSocket, HTTP/2)
+//                        cases: the big-endian loads outside Postgres that
+//                        were tried on `nish/bytes` `getU32BE` (zlib, which
+//                        uses it, WebSocket and HTTP/2, which do not)
 //
 // The build is main.ts by the compiler with `--profile speed`, into
 // build/bench/pg-decode/. Each case calibrates one iteration count on the
@@ -74,7 +75,6 @@ const CASES = [
 ]
 /** be-load.ts's cases, which `--loads` runs: no `bytes`, since it has no such kernel. */
 const LOAD_CASES = [
-  { label: "sha1 (60 B)", kernel: "sha1", size: 60, known: "000c5540" },
   { label: "zlib (60 B)", kernel: "zlib", size: 60, known: "710b7423" },
   { label: "ws (60 B)", kernel: "ws", size: 60, known: "8f0ba35d" },
   { label: "h2 (13 B)", kernel: "h2", size: 13, known: "06a2831f" },

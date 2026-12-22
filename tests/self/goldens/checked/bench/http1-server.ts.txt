@@ -12554,7 +12554,7 @@ function Http1Connection.nextFrame(this: Http1Connection): i32 -> @nish.Http1Con
   callee +18:9 Http1Connection.sendClose -> @nish.Http1Connection.sendClose
   callee +23:9 Http1Connection.sendClose -> @nish.Http1Connection.sendClose
 function Http1Connection.sendPong(this: Http1Connection): boolean -> @nish.Http1Connection.sendPong [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1Connection.room nish.websocketWriteFrame
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
@@ -12852,7 +12852,7 @@ function Http1Connection.acceptStorage(this: Http1Connection): WsAcceptKey -> @n
   local -1:11 fresh: WsAcceptKey (const)
   callee -1:32 new WsAcceptKey -> @nish.WsAcceptKey.constructor
 function Http1Connection.sendFrame(this: Http1Connection, fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32 -> @nish.Http1Connection.sendFrame [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: fin len off opcode
   calls: nish.Http1Connection.bodyRoom nish.websocketFrameSize nish.websocketWriteFrame
@@ -17195,7 +17195,6 @@ import base64StdPadEncode from "nish/crypto/base64url" -> function @nish.base64S
 import base64StdPadEncodeInto from "nish/crypto/base64url" -> function @nish.base64StdPadEncodeInto
 import SHA1_SIZE from "nish/crypto/sha1" -> const SHA1_SIZE
 import Sha1 from "nish/crypto/sha1" -> struct Sha1
-import getU32BE from "nish/bytes" -> function @nish.getU32BE
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import HTTP1_NO_ROOM from "nish/net/http1-codec" -> const HTTP1_NO_ROOM
 import HTTP1_REFUSED from "nish/net/http1-codec" -> const HTTP1_REFUSED
@@ -17417,18 +17416,17 @@ function websocketFail(d: WsDecoder, code: i32, reason: string): i32 -> @nish.we
   pointer d: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function websocketUnmaskInto(buf: u8[], from: i32, len: i32, masked: boolean, maskAt: i32, phase: i32, to: u8[], at: i32): boolean -> @nish.websocketUnmaskInto
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at from len maskAt
-  calls: nish.getU32BE nish.tryCopyBytes
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2 nish.getU32BE#0
+  calls: nish.tryCopyBytes
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   pointer to: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
-  callee -19:12 tryCopyBytes -> @nish.tryCopyBytes
-  local -17:9 bufLength: i32 (const)
-  local -16:9 toLength: i32 (const)
-  local -7:7 key: u32 (let)
-  callee -7:18 getU32BE -> @nish.getU32BE
+  callee -23:12 tryCopyBytes -> @nish.tryCopyBytes
+  local -21:9 bufLength: i32 (const)
+  local -20:9 toLength: i32 (const)
+  local -11:7 key: u32 (let)
   local -6:12 r: i32 (let)
   local -3:7 s: i32 (let)
   local -2:7 t: i32 (let)
@@ -17552,7 +17550,7 @@ function websocketHeaderLength(len: i32, masked: boolean): i32 -> @nish.websocke
   stackSites=0 stackLocals=0
   local +0:7 key: i32 (let)
 function websocketWriteFrame(out: u8[], at: i32, fin: boolean, opcode: i32, payload: u8[], off: i32, len: i32, mask: u8[] | null): i32 -> @nish.websocketWriteFrame [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off opcode
   calls: nish.tryCopyBytes nish.websocketAdd nish.websocketHeaderLength nish.websocketIsKnownOpcode nish.websocketUnmaskInto
@@ -17578,7 +17576,7 @@ function websocketWriteFrame(out: u8[], at: i32, fin: boolean, opcode: i32, payl
   callee +37:8 websocketUnmaskInto -> @nish.websocketUnmaskInto
   callee +42:10 websocketAdd -> @nish.websocketAdd
 function websocketFrame(fin: boolean, opcode: i32, payload: u8[], off: i32, len: i32, mask: u8[] | null): u8[] | null -> @nish.websocketFrame [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.websocketWriteFrame
   escaping: fin len off opcode
   calls: nish.websocketBytes nish.websocketFrameSize nish.websocketWriteFrame
@@ -18094,7 +18092,6 @@ function base64StdPadDecode(text: string): u8[] | null -> @nish.base64StdPadDeco
   callee +33:20 base64StdPadSextetOf -> @nish.base64StdPadSextetOf
   callee +39:11 base64Put -> @nish.base64Put
 module std/crypto/sha1.ts [package nish]
-import getU32BE from "nish/bytes" -> function @nish.getU32BE
 const SHA1_SIZE: i32 = 20 [exported]
 const SHA1_BLOCK: i32 = 64 [exported]
 struct Sha1 (class) size=24 align=8 exported
@@ -18107,17 +18104,17 @@ function sha1Rotl(x: u32, n: u32): u32 -> @nish.sha1Rotl
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function sha1Compress(h: u32[], w: u32[], src: u8[], at: i32): void -> @nish.sha1Compress
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at
-  calls: nish.getU32BE nish.sha1Rotl
+  calls: nish.sha1Rotl
   pointer h: size=0 writesThrough=true captured=false
   pointer w: size=0 writesThrough=true captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.getU32BE#0
+  pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local -3:11 n: i32 (const)
   local -2:9 p: i32 (let)
   local -1:14 t: i32 (let)
-  callee +0:14 getU32BE -> @nish.getU32BE
   local +3:14 t: i32 (let)
   callee +4:14 sha1Rotl -> @nish.sha1Rotl
   local +7:9 a: u32 (let)
@@ -18137,7 +18134,7 @@ function sha1Begin(h: u32[]): void -> @nish.sha1Begin
   pointer h: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function sha1Finish(h: u32[], w: u32[], last: u8[], tail: i32, bits: u64, out: u8[], at: i32): void -> @nish.sha1Finish
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at tail
   calls: nish.sha1Compress
@@ -18162,7 +18159,7 @@ function Sha1.constructor(this: Sha1): void -> @nish.Sha1.constructor [exported 
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Sha1.digestInto(this: Sha1, data: u8[], start: i32, length: i32, out: u8[], at: i32): boolean -> @nish.Sha1.digestInto [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at length start
   calls: nish.sha1Begin nish.sha1Compress nish.sha1Finish
@@ -18182,7 +18179,7 @@ function Sha1.digestInto(this: Sha1, data: u8[], start: i32, length: i32, out: u
   local -2:11 room: i32 (const)
   callee +4:5 sha1Finish -> @nish.sha1Finish
 function sha1(data: u8[]): u8[] -> @nish.sha1 [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Sha1.constructor nish.sha1Begin nish.sha1Compress nish.sha1Finish
   pointer data: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1

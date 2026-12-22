@@ -50,12 +50,12 @@ iterations less the count at 10, over 100, so setup cancels. The header
 stamps the CPU model, its flags and the build flags.
 
 `--loads` builds `be-load.ts` instead, with the same options and columns. It
-times the callers of `nish/bytes` `getU32BE` that are not Postgres's, each
-through the shipped function:
+times the big-endian loads outside Postgres that were tried on `nish/bytes`
+`getU32BE`, each through the shipped function. Only zlib's reads through it; the
+other two were slower there and keep their own load:
 
 | kernel | what one operation is | loads |
 | --- | --- | --- |
-| `sha1 <n>` | `Sha1.digestInto` over `<n>` bytes; a WebSocket accept key is 60 | 16 a block |
 | `zlib <n>` | `ZlibDecompressor.decompress` back to `<n>` bytes | 1, the Adler-32 trailer |
 | `ws <n>` | `websocketWriteFrame` of a masked `<n>`-byte frame | 1, the mask key |
 | `h2 <n>` | `http2ReadHeader` and `http2ParseFrame` of one 13-byte WINDOW_UPDATE | 1, the increment |
@@ -66,7 +66,7 @@ through the shipped function:
 instead of multiplying it. The `rows` cases read it for each array's header
 words and element lengths, and they gain nothing: every row is inside its band
 or level with it, and the instruction counts are within one of each other. The
-tables, for these cases and for the callers outside Postgres (`--loads`), are in
+tables, for these cases and for the loads outside Postgres (`--loads`), are in
 [WP68's results](../../docs/wp68-shared-libraries.md#14-result-s4-the-big-endian-load).
 
 ## Result: `putDecimal` on `nish/bytes`

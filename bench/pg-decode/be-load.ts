@@ -1,10 +1,11 @@
-// The callers of `nish/bytes` `getU32BE` outside Postgres (WP68 S4), one
-// kernel each; ./main.ts's `rows` times the Postgres ones. The runner is
+// The big-endian loads outside Postgres that WP68 S4 timed on `nish/bytes`
+// `getU32BE`, one kernel each; ./main.ts's `rows` times the Postgres ones. Only
+// zlib's reads through it: the other two were slower there and kept their own
+// load, and their kernels stay so that a second try can be timed. The runner is
 // `bench/pg-decode/run.mjs --loads`, and the contract is main.ts's:
 //
 //   be-load <kernel> <size> <iterations>
 //
-//   sha1 <n>    `Sha1.digestInto` over n bytes: 16 loads a block
 //   zlib <n>    `ZlibDecompressor.decompress` back to n bytes: one load, the
 //               Adler-32 trailer
 //   ws <n>      `websocketWriteFrame` of a masked n-byte frame: one load, the
@@ -16,7 +17,6 @@
 // iteration but for zlib's, and folds what it answered into the checksum.
 import { Args, foldStart, now, parseArgs, report } from "../crypto/lib/gen"
 import { ZlibCompressor, ZlibDecompressor } from "nish/compress/zlib"
-import { SHA1_SIZE, Sha1 } from "nish/crypto/sha1"
 import { Http2Frame, http2ParseFrame, http2ReadHeader } from "nish/net/http2-frame"
 import { WS_OP_BINARY, websocketWriteFrame } from "nish/net/websocket"
 
@@ -28,19 +28,6 @@ const message = (n: i32): u8[] => {
   const msg: u8[] = new Array<u8>(n)
   msg.fill(200)
   return msg
-}
-
-const sha1 = (size: i32, iterations: i32): u32 => {
-  const msg = message(size)
-  const h = new Sha1()
-  const digest: u8[] = new Array<u8>(SHA1_SIZE)
-  let sum = foldStart()
-  for (let i: i32 = 0; i < iterations; i++) {
-    msg[0] = toU8(i & 255)
-    h.digestInto(msg, 0, size, digest, 0)
-    sum = mix(sum, toU32(digest[0]))
-  }
-  return sum
 }
 
 const zlib = (size: i32, iterations: i32): u32 => {
@@ -95,9 +82,7 @@ export const main = (): i32 => {
   }
   const t0 = now()
   let sum: u32 = 0
-  if (a.kernel === "sha1") {
-    sum = sha1(size, a.iterations)
-  } else if (a.kernel === "zlib") {
+  if (a.kernel === "zlib") {
     sum = zlib(size, a.iterations)
   } else if (a.kernel === "ws") {
     sum = ws(size, a.iterations)

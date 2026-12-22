@@ -1001,14 +1001,17 @@ is not measured; the fourth row of the first table is its writer alone.
 
 `nish/bytes` `getU32BE` is now the shift form: its top byte is shifted in
 instead of multiplied in. No new function was added, and no public API
-changed. Three inline copies and the body of `http2FrameU32` now call it.
+changed. One inline copy, zlib's, now calls it. Three more were tried and kept
+their own load.
 
 It answers the same under Node for a value with bit 31 set, because it ends in
 `>>> 0`. `tests/link/wp68_be_load` prints the same twelve values natively and
 under Node, and the Node side fails without the `>>> 0`.
 
 The survey (`node bench/wp68-survey.mjs be-load`) goes from 31 sites and 181
-lines at `7b5228dc` to 28 sites and 122 lines.
+lines at `7b5228dc` to 31 sites and 187 lines: zlib's one-line copy is gone,
+and `getU32BE` itself, seven lines, now matches the pattern the survey looks
+for. That is one copy fewer.
 
 ### Why `getU32BE` was slower
 
@@ -1050,36 +1053,50 @@ Instructions an operation:
 | rows 20 | 21,879 | 21,879 |
 | rows 100 | 100,551 | 100,550 |
 
-### The moved callers
+### The moved caller
 
-The same machine and columns, 18 interleaved rounds under `taskset -c 2`
-(the script rounds 15 up to a whole number of column orders). No caller is
-slower than its band. No gain is claimed: only `ws` is past its band, by less
-than two nanoseconds.
+The same machine and columns, 30 interleaved rounds under `taskset -c 2`.
+`ws` and `h2` run the same code on both sides here, so their rows show what
+the binary's layout alone does.
 
 ```bash
-taskset -c 2 node bench/pg-decode/run.mjs --loads --base 7b5228dc --rounds 15
+taskset -c 2 node bench/pg-decode/run.mjs --loads --base 7b5228dc --rounds 30
 node bench/pg-decode/run.mjs --loads --base 7b5228dc --callgrind
 ```
 
-| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
-| --- | --- | --- | --- | --- |
-| sha1 (60 B) | 695.7 (650.3-897.3) | 732.0 (625.6-877.8) | +5.2% | ±9.1% |
-| zlib (60 B) | 115.4 (112.5-134.4) | 116.1 (113.2-135.2) | +0.6% | ±0.7% |
-| ws (60 B) | 57.6 (54.8-76.7) | 59.2 (55.0-81.1) | +2.9% | ±2.2% |
-| h2 (13 B) | 8.3 (6.9-11.6) | 8.4 (7.0-12.0) | +0.8% | ±1.9% |
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band | instructions, nish / base |
+| --- | --- | --- | --- | --- | --- |
+| zlib (60 B) | 114.4 (112.7-162.4) | 114.9 (113.2-164.7) | +0.5% | ±0.1% | 1,855 / 1,871 |
+| ws (60 B), unchanged | 56.5 (55.2-85.5) | 55.2 (54.1-77.4) | -2.3% | ±0.4% | 1,020 / 1,020 |
+| h2 (13 B), unchanged | 7.8 (7.2-13.8) | 7.8 (7.2-13.9) | +0.5% | ±1.4% | 174 / 174 |
 
-Instructions an operation:
+`zlib` is not slower, which is what the move needed. No gain is claimed for
+it: `ws` moves further than that on layout alone.
 
-| case | nish | base | base vs nish |
-| --- | --- | --- | --- |
-| sha1 (60 B) | 6,499 | 6,369 | -2.0% |
-| zlib (60 B) | 1,854 | 1,866 | +0.6% |
-| ws (60 B) | 1,020 | 1,010 | -1.0% |
-| h2 (13 B) | 160 | 160 | 0.0% |
+### Tried and kept local
 
-SHA-1 runs 2.0% more instructions: its schedule loop now tests `getU32BE`'s
-window once a word, and LLVM does not fold that test away.
+The rule for this stage was that a caller slower than its band does not move.
+These runs were made on the branch with the named loads calling `getU32BE`, so
+`main` reruns them only after making that edit again; `--loads` keeps the `ws`
+and `h2` kernels for it.
+
+| Loads moved | Rounds | case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band | instructions, nish / base |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| sha1, zlib, ws, h2 | 18 | sha1 (60 B) | 695.7 (650.3-897.3) | 732.0 (625.6-877.8) | +5.2% | ±9.1% | 6,499 / 6,369 |
+| | | ws (60 B) | 57.6 (54.8-76.7) | 59.2 (55.0-81.1) | +2.9% | ±2.2% | 1,020 / 1,010 |
+| | | h2 (13 B) | 8.3 (6.9-11.6) | 8.4 (7.0-12.0) | +0.8% | ±1.9% | 160 / 160 |
+| zlib, ws, h2 | 18 | ws (60 B) | 55.0 (54.4-63.7) | 54.7 (54.0-62.0) | -0.6% | ±0.6% | 1,026 / 1,020 |
+| | | h2 (13 B) | 7.3 (7.3-7.9) | 7.2 (7.2-7.8) | -1.3% | ±0.0% | 176 / 174 |
+| zlib, ws | 30 | ws (60 B) | 57.5 (55.8-81.0) | 56.7 (54.1-80.5) | -1.4% | ±0.9% | not counted |
+
+`h2` and `ws` were each slower than their band in one run and not in another,
+and `ws`'s times are no larger than what layout does to it. The instruction
+counts decided it: moving `ws` added work in both builds counted, and moving
+`h2` added it in one and saved none in the other. `--profile speed` leaves
+`getU32BE` a function of its own there, so the caller pays a call where its own
+load is one `bswap`, and Nish has no way to ask for the inlining. SHA-1 ran
+2.0% more instructions, because its schedule loop then tests `getU32BE`'s
+window once a word.
 
 ### What moved, and why its input is public
 
@@ -1087,15 +1104,14 @@ No load of secret input moved, so no `tests/ct-asm.js` spec changes.
 
 | Load | What it reads |
 | --- | --- |
-| `std/crypto/sha1.ts` `sha1Compress`, the message schedule | The WebSocket accept key: the key the client sends in its handshake, then RFC 6455's fixed GUID. `std/net/websocket.ts` is the one `std/` module that imports `Sha1`. Recorded in [`docs/security/README.md`](security/README.md) |
 | `std/compress/zlib.ts` `ZlibDecompressor.decompress` | The stream's Adler-32 trailer |
-| `std/net/websocket.ts` `websocketUnmaskInto` | A frame's mask key, which the frame carries in clear beside the payload it masks (RFC 6455 §5.3) |
-| `std/net/http2-frame.ts` `http2FrameU32` | A frame's error code, window increment, setting value or stream identifier |
 
 ### What kept its own form
 
 | Load | Why |
 | --- | --- |
+| `std/crypto/sha1.ts` `sha1Compress`, the message schedule | Its input is public: the key a WebSocket client sends in its handshake, then RFC 6455's fixed GUID ([`docs/security/README.md`](security/README.md)). It stays because no `std/crypto` module may link `nish/bytes`' scan kernels (BYTES-2 in [`docs/security/bytes.md`](security/bytes.md)), and it ran more instructions when moved |
+| `std/net/http2-frame.ts` `http2FrameU32`, `std/net/websocket.ts` `websocketUnmaskInto` (the mask key) | Public input. Kept for speed; see "Tried and kept local" |
 | `std/crypto/aes.ts` `aesLoad32`, `bcrypt.ts` `bcryptSaltWords`, `p256.ts` (8 loads), `chacha20poly1305.ts` `poly1305Le64`, `sha3.ts`, `sha512.ts` | Not S4's to move: they read key material or a hash's message, which may be secret. The last three are also 64-bit loads |
 | `std/net/tls.ts` (`ageAdd`) | The ticket's `ticket_age_add`, which a server sends only encrypted; treated as secret |
 | `std/net/grpc.ts` (the message prefix), `std/net/dns-message.ts` (the TTL), `std/net/websocket.ts` (the 64-bit length) | They read at `at + 1`, `fixed + 4` and `at + 6`. The guard above each does not prove `getU32BE`'s window at a derived offset, so a move needs a second test whose failing return no input reaches |
