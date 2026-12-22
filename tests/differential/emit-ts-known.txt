@@ -87,6 +87,8 @@ cases/region_child_local_map refused  # refused: NL4015 under --emit-ts
 cases/region_child_map refused  # refused: NL4015 under --emit-ts
 cases/region_child_plain refused  # refused: NL4015 under --emit-ts
 cases/region_copied_churn refused  # refused: NL4015 under --emit-ts
+cases/region_file_io refused  # refused: NL4015 under --emit-ts
+cases/region_per_target refused  # refused: NL4015 under --emit-ts
 cases/rng_entry_bitwise_panic range  # differ: exit 1 vs 0
 cases/rng_entry_panic range  # differ: exit 1 vs 0
 cases/rng_entry_panic_f64 range  # differ: exit 1 vs 0

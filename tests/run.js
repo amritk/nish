@@ -84,7 +84,7 @@ import {
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
-import { ctAtLevel, ctTargetName, runtimeChecks } from "./ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, runtimeChecks } from "./ct-asm-runtime.js"
 import { missingTools as ctMemcheckMissing, runCtMemcheck } from "./ct-memcheck.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
@@ -53611,6 +53611,11 @@ if (selects("ci-scope", "ci.yml")) {
     ["bench/http1-e2e/report.mjs", ".readdirSync(root)", "its own results directory"],
     ["bench/wp28-s2/run.mjs", "readdirSync(root, { recursive: true }).filter(isSource)", "an unpacked package"],
     ["scripts/rebuild-compare.sh", 'cd "$got" && find . -type f', "a release archive's contents"],
+    [
+      "bench/httparena/placement/setup.sh",
+      'cd "$context" && find . -type f',
+      "a Docker build context in the HttpArena clone",
+    ],
     ["tests/differential/lib.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/emit-ts.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/soundness.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
@@ -59409,6 +59414,31 @@ if (!only || "std_text_index_of_any".includes(only)) {
       rootIr.includes("call i32 @indexOfAnyFrom(") &&
       !rootIr.includes("nish_str_index_of_any"),
     asRoot.status === 0 ? rootIr : asRoot.stderr
+  )
+}
+
+// `YamlLineIndex`'s `line0` and UTF-16 columns under the Node prelude. The link
+// loop runs both programs natively against their expected.out; the first names
+// each offset by the text before it, so Node prints the same bytes. The second
+// asks at every offset, a byte natively and a unit under Node, so Node's
+// answers are its own: each unit of a pair has its column.
+if (!only || "std_yaml_lines_native".includes(only)) {
+  const out = fs.readFileSync(path.join(linkDir, "std_yaml_lines", "expected.out"), "utf8")
+  const run = runUnderPrelude(path.join(linkDir, "std_yaml_lines", "main.ts"), [], "main", { timeout: 60000 })
+  check(
+    "link/std_yaml_lines: under the Node prelude it exits 0 and prints expected.out",
+    run.status === 0 && run.stdout === out,
+    `--- native (expected.out)\n${out}--- node\n${shown(run)}`
+  )
+  const units = runUnderPrelude(path.join(linkDir, "std_yaml_lines_native", "main.ts"), [], "main", { timeout: 60000 })
+  const columns = ["0: line0 0, utf16Column0 0, utf16Column 1"]
+  for (let unit = 0; unit < 5; unit++) {
+    columns.push(`${unit + 1}: line0 1, utf16Column0 ${unit}, utf16Column ${unit + 1}`)
+  }
+  check(
+    "link/std_yaml_lines_native: under the Node prelude every unit, each half of a pair included, is its own column",
+    units.status === 0 && units.stdout === `${columns.join("\n")}\n`,
+    shown(units)
   )
 }
 
@@ -66672,6 +66702,137 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   }
 }
 
+// ---- The Nish runner's deal ----------------------------------------------------------
+// The runner section near the top of this file built `build/nish-runner` in
+// this shard; these read the deal it makes from `tests/runner-costs.json`
+// through `--list`, which runs nothing, and the `TIME` lines that table is
+// measured from.
+if (dealtHere("nishRunner")) {
+  const runnerExe = path.join(buildDir, "nish-runner")
+  const list = (...args) =>
+    String(spawnSync(runnerExe, ["--list", ...args], { cwd: root, encoding: "utf8", timeout: 60000 }).stdout)
+      .split("\n")
+      .filter((line) => line.length > 0)
+  const dealt = spawnSync(
+    process.execPath,
+    [path.join("scripts", "shard-costs.mjs"), "--check-runner", runnerExe, "6", "4"],
+    { cwd: root, encoding: "utf8", timeout: 120000 }
+  )
+  const carried = /items carry ([\d., ]+) s,/.exec(String(dealt.stdout))
+  const loads = carried ? carried[1].split(", ").map(Number) : []
+  check(
+    "the Nish runner deals its cases and link programs by cost: six slices cover the corpus once and carry the same seconds to within 2",
+    dealt.status === 0 && loads.length === 6 && Math.max(...loads) - Math.min(...loads) <= 2,
+    String(dealt.stdout) + String(dealt.stderr)
+  )
+  // The two cases write one file under `build/test`, so two processes must
+  // never hold one each. They cost much the same, so a deal that took them for
+  // two items would put one in each half.
+  const halves = [list("io_nish_import", "--shard", "1/2"), list("io_nish_import", "--shard", "2/2")]
+  check(
+    "the Nish runner deals `io_nish_import` and `io_nish_import_global`, which share a file, to one process",
+    halves.some((half) => half.includes("case io_nish_import") && half.includes("case io_nish_import_global")),
+    halves.map((half) => half.join(", ")).join(" | ")
+  )
+  const timed = spawnSync(runnerExe, ["pop", "--compiler", path.relative(root, NISH), "--jobs", "1"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 300000,
+  })
+  const cases = list("pop").filter((line) => line.startsWith("case "))
+  const untimed = cases.filter((line) => !new RegExp(`^TIME  case/${line.slice(5)} \\d+ ms$`, "m").test(timed.stdout))
+  check(
+    "the Nish runner prints a `TIME  case/<name> <ms> ms` line for each golden case it runs",
+    cases.length > 0 && untimed.length === 0,
+    `${cases.length} cases, without a line: ${untimed.join(", ")}`
+  )
+}
+
+// --- WP92 S1: the signals design note's sketches hold under the compiler under test ---
+// `docs/wp92-signals.md` rests on seven programs, on four ways to keep a string
+// computed's text, on what a read costs and on the spellings the compiler
+// refuses. Each program checks itself and exits 1 on a wrong answer, so it must
+// link, exit 0 and print no `FAIL`; each refused spelling must still give the
+// code the note quotes. The programs are named one by one so that knip sees them
+// used, and the directory is read so that one added without a line here fails.
+if (!only || "wp92-signals".includes(only)) {
+  const { fileURLToPath } = await import("node:url")
+  const { refusals } = await import("../docs/wp92-signals/refused.mjs")
+  const { OPTIONS } = await import("../docs/wp92-signals/text-memory/run.mjs")
+  const { MODES } = await import("../docs/wp92-signals/read-cost/run.mjs")
+  // Each with how many lines it prints, so a sketch that returns early fails.
+  const sketches = [
+    [import.meta.resolve("../docs/wp92-signals/bindings.ts"), 12],
+    [import.meta.resolve("../docs/wp92-signals/graph.ts"), 75],
+    [import.meta.resolve("../docs/wp92-signals/hud.ts"), 4],
+    [import.meta.resolve("../docs/wp92-signals/input.ts"), 10],
+    [import.meta.resolve("../docs/wp92-signals/list.ts"), 11],
+    [import.meta.resolve("../docs/wp92-signals/theme.ts"), 5],
+    [import.meta.resolve("../docs/wp92-signals/todo.ts"), 5],
+  ].map(([url, lines]) => ({ file: fileURLToPath(url), flags: [], prints: "ok  ", lines }))
+  const memory = [
+    import.meta.resolve("../docs/wp92-signals/text-memory/kept.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/arena.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/writer.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/region.ts"),
+  ].map((url) => {
+    const file = fileURLToPath(url)
+    const option = OPTIONS.find(({ name }) => name === path.basename(file, ".ts"))
+    return { file, flags: option?.flags ?? [], prints: "changed 1000\n" }
+  })
+  const readCost = {
+    file: fileURLToPath(import.meta.resolve("../docs/wp92-signals/read-cost/read.ts")),
+    flags: [],
+    prints: "read ",
+  }
+  const programs = [...sketches, ...memory, readCost]
+  const at = path.join(root, "docs", "wp92-signals")
+  const onDisk = [at, path.join(at, "text-memory"), path.join(at, "read-cost")].flatMap((dir) =>
+    fs
+      .readdirSync(dir)
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => path.join(dir, name))
+  )
+  check(
+    "wp92-signals: every program in docs/wp92-signals/, its text-memory/ and its read-cost/ is run here",
+    onDisk.length === programs.length && onDisk.every((file) => programs.some((p) => p.file === file)),
+    onDisk.join("\n")
+  )
+  const dir = path.join(buildDir, "wp92-signals")
+  fs.mkdirSync(dir, { recursive: true })
+  for (const { file, flags, prints, lines } of programs) {
+    const name = path.relative(at, file)
+    const exe = path.join(dir, path.basename(file, ".ts"))
+    const built = spawnNish([file, "-o", `${exe}-ll/`, "--link", exe, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      `wp92-signals: ${name} links${flags.length > 0 ? ` with ${flags.join(" ")}` : ""}, exits 0 and finds nothing wrong`,
+      ran.status === 0 &&
+        ran.stdout.includes(prints) &&
+        !ran.stdout.includes("FAIL") &&
+        (lines === undefined || ran.stdout.split(prints).length - 1 === lines),
+      shown(ran)
+    )
+  }
+  // The read-cost table compares three ways to do the same reads, so they must
+  // answer the same sum.
+  const sums = MODES.map(({ mode }) =>
+    spawnSync(path.join(dir, "read"), [mode, "10"], { encoding: "utf8", timeout: 60000 })
+  )
+  check(
+    "wp92-signals: read-cost's three ways to read answer the same sum",
+    sums.length === 3 && sums.every((r) => r.status === 0 && r.stdout === sums[0].stdout && r.stdout.startsWith("read ")),
+    sums.map(shown).join("\n")
+  )
+  for (const { name, want, code, message } of refusals(NISH)) {
+    check(`wp92-signals: refused with ${want}: ${name}`, code === want, `${code}: ${message}`)
+  }
+}
+
 // --- WP60 S1: `<T extends I>` moves no IR ---
 // A method call through `T extends Counter`, where `Counter` is an interface
 // that declares `bump`, binds `T` to the class at each call site just as a
@@ -66684,6 +66845,181 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
     golden("gen_constraint_iface_method") === golden("gen_constraint_iface_method_class"),
     "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
   )
+}
+
+// The std/crypto modules themselves, not copies of them (CT-23 in
+// docs/security/ct-verification.md): each is compiled by the compiler under test
+// and every function it defines is read, or named with why it is not
+// (`MODULE_UNITS` in tests/ct-asm-runtime.js).
+if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("ct_asm: no clang to compile the std/crypto modules to assembly")
+  } else {
+    for (const r of await moduleReadings(root, NISH)) {
+      const allowed = r.verdict === undefined ? "" : `, but for one branch, there for ${r.verdict}`
+      const promises = {
+        covers: "each is read, reached by one that is, or named with why not",
+        read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+        mutant: `refused with ${r.what} written into the module`,
+      }
+      check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)
+    }
+  }
+}
+
+// --- bench/techempower/lock-stress.sh: what fails it ---
+// The script proves an absence, so every way it can pass without having looked
+// is a check here. Stand-ins for Postgres, wrk, psql, the compiler and the
+// entries give it each outcome, in a tree of its own.
+if (!only || "tfb_lock_stress".includes(only)) {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-lock-stress-"))
+  const bin = path.join(tree, "bin")
+  fs.mkdirSync(path.join(tree, "bench", "techempower"), { recursive: true })
+  fs.mkdirSync(path.join(tree, "scripts"))
+  fs.mkdirSync(bin)
+  const script = path.join("bench", "techempower", "lock-stress.sh")
+  for (const file of [script, path.join("scripts", "nish-compiler.sh")]) {
+    fs.copyFileSync(path.join(root, file), path.join(tree, file))
+  }
+  const standIns = {
+    // Not root, whatever the runner is: no runuser and no chown.
+    id: "echo 1000",
+    nproc: 'echo "$FAKE_CPUS"',
+    initdb: 'mkdir -p "$2"',
+    pg_ctl: '[ "$3" != -l ] || : >"$4"',
+    postgres: "echo postgres 0 16",
+    // $2 is the cluster's directory. The provoked deadlock fails one session of two.
+    psql: 'case $(cat) in *"id = 2;"*pg_sleep*) for _ in $(seq "$FAKE_PROVOKED"); do echo "40P01:ERROR:  deadlock detected" >>"$2/log"; done ;; esac',
+    wrk: 'echo "  $FAKE_REQUESTS requests in 1.00s"; [ -z "$FAKE_WRK" ] || echo "$FAKE_WRK"; exit "$FAKE_WRK_EXIT"',
+    nish: '[ "$1" != --help ] || exit 0\n[ "$1" != "$FAKE_BUILD" ] || exit 1\n[ -z "$FAKE_BUILD" ] || { sleep 0.5; echo done >late; }\ncp bin/entry "$3"',
+    entry: `say() { for _ in $(seq "$1"); do echo "$2"; done; }
+name=\${0##*/}
+trap '[ "$name" = db-entry ] || say "$((\${8} - FAKE_SILENT))" "async-db-503 busy=0 sql_40P01=$FAKE_COUNTED" | tr -d "$FAKE_DROP"; exit "$FAKE_EXIT"' TERM
+[ -z "$FAKE_DEAF" ] || exit 1
+say "$FAKE_CONNECTIONS" "00000:LOG:  connection authorized: user=nish_tfb" >>build/tfb/lock-pg/log
+say "$FAKE_DEADLOCKS" "40P01:ERROR:  deadlock detected" >>build/tfb/lock-pg/log
+echo listening
+while :; do sleep 0.05; done`,
+  }
+  for (const [name, body] of Object.entries(standIns)) {
+    fs.writeFileSync(path.join(bin, name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 })
+  }
+  const stress = (fakes, args, stdio = "pipe") =>
+    spawnSync("bash", [script, "--duration", "1", ...args], {
+      cwd: tree,
+      encoding: "utf8",
+      stdio,
+      timeout: 60000,
+      env: {
+        ...process.env,
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        PG_BIN: bin,
+        NISH: path.join(bin, "nish"),
+        FAKE_CPUS: "2",
+        FAKE_PROVOKED: "1",
+        FAKE_REQUESTS: "100",
+        FAKE_WRK: "",
+        FAKE_WRK_EXIT: "0",
+        FAKE_BUILD: "",
+        FAKE_SILENT: "0",
+        FAKE_COUNTED: "0",
+        FAKE_DROP: "\\r",
+        FAKE_EXIT: "0",
+        FAKE_DEAF: "",
+        FAKE_CONNECTIONS: "2",
+        FAKE_DEADLOCKS: "0",
+        ...fakes,
+      },
+    })
+  const db = ["--only", "db-entry"]
+  const twin = ["--only", "async-db"]
+  const line = "2xx=100 non2xx=0 socket_errors=0 log_40P01=0"
+  const cases = [
+    ["passes when both entries answered and neither deadlocked", {}, [], 0, `db-entry: ${line} entry_40P01=- lock_waits=0 connections=2\nasync-db: ${line} entry_40P01=0 lock_waits=0 connections=2\n`],
+    ["fails on a deadlock in the log", { FAKE_DEADLOCKS: "1" }, db, 1, "log_40P01=1 "],
+    ["fails on a deadlock an entry counted", { FAKE_COUNTED: "1" }, twin, 1, "entry_40P01=2 "],
+    ["counts both workers whose counters share a line", { FAKE_COUNTED: "1", FAKE_DROP: "\\n" }, twin, 1, "entry_40P01=2 "],
+    ["fails on an answer that is not 2xx", { FAKE_WRK: "  Non-2xx or 3xx responses: 7" }, db, 1, "2xx=93 non2xx=7 "],
+    ["fails when nothing was answered", { FAKE_REQUESTS: "0" }, db, 1, "2xx=0 non2xx=0 "],
+    ["fails on a socket error", { FAKE_WRK: "  Socket errors: connect 0, read 3, write 0, timeout 1" }, db, 1, "socket_errors=4 "],
+    ["fails when wrk fails", { FAKE_WRK_EXIT: "1" }, db, 1, "100 requests in"],
+    ["fails below two connections", { FAKE_CONNECTIONS: "1" }, db, 1, "connections=1\n"],
+    ["fails when a worker printed no counters", { FAKE_SILENT: "1" }, twin, 1, "1 of async-db's 2 workers printed a sql_40P01 counter"],
+    ["fails when an entry does not exit 0", { FAKE_EXIT: "3" }, db, 1, "db-entry exited 3, not 0"],
+    ["fails when an entry never listens", { FAKE_DEAF: "1" }, db, 1, "db-entry never said it was listening"],
+    ["fails when its count misses the provoked deadlock", { FAKE_PROVOKED: "0" }, db, 1, "the log shows 0 deadlocks for the one provoked"],
+    ["refuses one CPU", { FAKE_CPUS: "1" }, db, 1, "one CPU gives one worker"],
+    ["runs at most 16 workers", { FAKE_CPUS: "40" }, twin, 0, ", 16 workers;"],
+    ["exits 2 on an unknown argument", {}, ["--what"], 2, "unknown argument --what"],
+    ["exits 2 on a duration that is not a number", {}, ["--duration", "1s"], 2, "--duration takes a positive whole number, not '1s'"],
+    ["exits 2 on an unknown entry", {}, ["--only", "db"], 2, "--only takes db-entry or async-db, not 'db'"],
+  ]
+  for (const [what, fakes, args, status, text] of cases) {
+    const ran = stress(fakes, args)
+    check(
+      `tfb_lock_stress: ${what}`,
+      ran.status === status && `${ran.stdout}${ran.stderr}`.includes(text),
+      `exit ${ran.status}, not ${status} with ${JSON.stringify(text)}\n${ran.stdout}${ran.stderr}`
+    )
+  }
+  // No pipes: a compiler left running holds them open, and spawnSync would wait for it.
+  const broken = stress({ FAKE_BUILD: "bench/techempower/db-main.ts" }, [], "ignore")
+  check(
+    "tfb_lock_stress: a failed build fails it once the other build has ended",
+    broken.status === 1 && fs.existsSync(path.join(tree, "late")),
+    `exit ${broken.status}`
+  )
+  fs.rmSync(tree, { recursive: true, force: true })
+}
+
+// --- net_relay and net_relay_f64 share no scratch directory ---
+// The link pool runs the two at once, and both rewrite a certificate and a key
+// while a watcher polls them. When they named one directory each read the
+// other's half-written files (#1689). Run apart, each in an empty directory of
+// its own, so this fails on the path itself and not on the timing.
+if (!only || "net_relay_f64".includes(only)) {
+  for (const name of ["net_relay", "net_relay_f64"]) {
+    const argsFile = path.join(linkDir, name, "args")
+    const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+    const dir = path.join(buildDir, "link", `${name}.scratch`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    const work = path.join(dir, "work")
+    fs.mkdirSync(path.join(work, "build"), { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(linkDir, name, "main.ts"), "-o", dir + path.sep, "--link", exe, ...args],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+    if (!check(`${name}: links for the scratch directory checks`, built.status === 0, shown(built))) {
+      continue
+    }
+    const clean = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const made = fs.readdirSync(path.join(work, "build"))
+    check(
+      `${name}: writes under build/${name} and nowhere else in build/`,
+      clean.status === 0 && made.length === 1 && made[0] === name,
+      clean.death ?? `build/ holds ${made.join(", ")}\n${shown(clean)}`
+    )
+    if (name !== "net_relay") {
+      continue
+    }
+    // A directory where the chain belongs fails the identity checks, which
+    // must then say what the loader answered and what both paths hold.
+    const chain = path.join(work, "build", name, "chain.pem")
+    fs.rmSync(chain, { force: true })
+    fs.mkdirSync(chain, { recursive: true })
+    const broken = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const failure = broken.stdout.split(/^(?=PASS|FAIL)/m).find((part) => part.startsWith("FAIL  a PEM pair on disk is loaded"))
+    check(
+      "net_relay: a failing identity check prints the loader's error and both files",
+      broken.status === 1 &&
+        failure !== undefined &&
+        failure.includes(`error "could not load build/${name}/chain.pem`) &&
+        /^build\/net_relay\/chain\.pem: .*, unreadable \(error \d+\)$/m.test(failure) &&
+        /^build\/net_relay\/key\.pem: [\d.]+, \d+ bytes:\n-----BEGIN PRIVATE KEY-----$/m.test(failure),
+      broken.death ?? failure ?? shown(broken)
+    )
+  }
 }
 
 summarise()
