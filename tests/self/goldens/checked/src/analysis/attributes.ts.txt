@@ -6767,7 +6767,7 @@ function needsStance(program: CheckedProgram, sig: FunctionSig): boolean -> @nee
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isAtomicMethod isChannelSend isDitToggle isLockMethod isMapRoute isRegionEntry isRegionIntrinsic isShmWindowIntrinsic isSpawnEntry jsonRouteOf secretRoleOf
   pointer program: size=1008 writesThrough=false captured=false passedTo=isRegionIntrinsic#0 isShmWindowIntrinsic#0 isDitToggle#0
-  pointer sig: size=336 writesThrough=false captured=false passedTo=jsonRouteOf#0 isChannelSend#0 isAtomicMethod#0 isRegionIntrinsic#1 isShmWindowIntrinsic#1 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 secretRoleOf#0 isLockMethod#0 isDitToggle#1
+  pointer sig: size=336 writesThrough=false captured=false passedTo=jsonRouteOf#0 isChannelSend#0 isAtomicMethod#0 isRegionIntrinsic#1 isShmWindowIntrinsic#1 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 secretRoleOf#0 isDitToggle#1 isLockMethod#0
   stackSites=0 stackLocals=0
   callee +0:3 jsonRouteOf -> @jsonRouteOf
   callee +1:3 isChannelSend -> @isChannelSend
@@ -6778,8 +6778,8 @@ function needsStance(program: CheckedProgram, sig: FunctionSig): boolean -> @nee
   callee +6:3 isSpawnEntry -> @isSpawnEntry
   callee +7:3 isMapRoute -> @isMapRoute
   callee +8:3 secretRoleOf -> @secretRoleOf
-  callee +9:3 isLockMethod -> @isLockMethod
-  callee +10:3 isDitToggle -> @isDitToggle
+  callee +9:3 isDitToggle -> @isDitToggle
+  callee +10:3 isLockMethod -> @isLockMethod
 function assumeUnknownStance(facts: FunctionFacts): void -> @assumeUnknownStance
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

@@ -872,6 +872,14 @@ export const aesKey = (key: u8[]): AesKey | null => {
  * @returns `true` if `out` now holds the key; `false` if it was left as it was.
  */
 export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
+  const entered: boolean = ditEnter()
+  const made: boolean = aesKeyBody(key, out)
+  ditLeave(entered)
+  return made
+}
+
+/** `aesKeyInto`, for it to run with data-independent timing on. */
+const aesKeyBody = (key: u8[], out: AesKey): boolean => {
   const length: i32 = toI32(key.length)
   if (length !== 16 && length !== 32) {
     return false
@@ -883,7 +891,6 @@ export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
   if (toI32(roundKeys.length) !== words || toI32(hash.length) !== 2) {
     return false
   }
-  const entered: boolean = ditEnter()
   aesScheduleInto(key, rounds, roundKeys)
   out.rounds = rounds
   const h: u8[] = new Array<u8>(AES_BLOCK)
@@ -894,7 +901,6 @@ export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
     hash[1] = aesLoad64(h, 8, 16)
   }
   wipe(h)
-  ditLeave(entered)
   return true
 }
 

@@ -18304,7 +18304,6 @@ struct RsaSignScratch (class) size=16 align=8 exported
   method hashInto -> @nish.RsaSignScratch.hashInto
   method hashBody -> @nish.RsaSignScratch.hashBody
   method saltInto -> @nish.RsaSignScratch.saltInto
-  method saltBody -> @nish.RsaSignScratch.saltBody
 function RsaSignSpan.constructor(this: RsaSignSpan, start: i32, end: i32): void -> @nish.RsaSignSpan.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: end start
@@ -18517,28 +18516,16 @@ function RsaSignScratch.hashBody(this: RsaSignScratch, data: u8[], off: i32, len
   callee +6:7 Sha256.update -> @nish.Sha256.update
   callee +8:12 Sha256.digestInto -> @nish.Sha256.digestInto
 function RsaSignScratch.saltInto(this: RsaSignScratch, d: u8[], mHash: u8[], salt: u8[]): boolean -> @nish.RsaSignScratch.saltInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.RsaSignScratch.saltBody
-  calls: nish.RsaSignScratch.saltBody nish.ditEnter nish.ditLeave
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.RsaSignScratch.saltBody#0
-  pointer d: size=0 writesThrough=false captured=false passedTo=nish.RsaSignScratch.saltBody#1
-  pointer mHash: size=0 writesThrough=false captured=false passedTo=nish.RsaSignScratch.saltBody#2
-  pointer salt: size=0 writesThrough=true captured=false passedTo=nish.RsaSignScratch.saltBody#3
-  stackSites=0 stackLocals=0
-  local +0:11 entered: boolean (const)
-  callee +0:30 ditEnter -> @nish.ditEnter
-  local +1:11 out: boolean (const)
-  callee +1:26 RsaSignScratch.saltBody -> @nish.RsaSignScratch.saltBody
-  callee +2:5 ditLeave -> @nish.ditLeave
-function RsaSignScratch.saltBody(this: RsaSignScratch, d: u8[], mHash: u8[], salt: u8[]): boolean -> @nish.RsaSignScratch.saltBody [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Sha256.digestInto nish.Sha256.update nish.hmacCopySha256 nish.wipe$arr.u32 nish.wipe$arr.u8
+  calls: nish.Sha256.digestInto nish.Sha256.update nish.ditEnter nish.ditLeave nish.hmacCopySha256 nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer this: size=16 writesThrough=false captured=false
   pointer d: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1
   pointer mHash: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1
   pointer salt: size=0 writesThrough=true captured=false passedTo=nish.Sha256.digestInto#1
   stackSites=1 stackLocals=1
+  local -13:11 entered: boolean (const)
+  callee -13:30 ditEnter -> @nish.ditEnter
   local -12:11 label: u8[] (const)
   callee -8:5 hmacCopySha256 -> @nish.hmacCopySha256
   callee -7:5 Sha256.update -> @nish.Sha256.update
@@ -18549,6 +18536,7 @@ function RsaSignScratch.saltBody(this: RsaSignScratch, d: u8[], mHash: u8[], sal
   callee -3:5 wipe<u32[]> -> @nish.wipe$arr.u32
   callee -2:5 wipe<u8[]> -> @nish.wipe$arr.u8
   callee -1:5 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +2:5 ditLeave -> @nish.ditLeave
 function rsaSignPssSha256Salted(priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[] | null -> @nish.rsaSignPssSha256Salted [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.signSaltedBody
@@ -25768,26 +25756,35 @@ function aesKey(key: u8[]): AesKey | null -> @nish.aesKey [exported]
   callee +8:28 new AesKey -> @nish.AesKey.constructor
   callee +9:8 aesKeyInto -> @nish.aesKeyInto
 function aesKeyInto(key: u8[], out: AesKey): boolean -> @nish.aesKeyInto [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.aesKeyBody
+  calls: nish.aesKeyBody nish.ditEnter nish.ditLeave
+  pointer key: size=0 writesThrough=false captured=false passedTo=nish.aesKeyBody#0
+  pointer out: size=24 writesThrough=true captured=false passedTo=nish.aesKeyBody#1
+  stackSites=0 stackLocals=0
+  local +0:9 entered: boolean (const)
+  callee +0:28 ditEnter -> @nish.ditEnter
+  local +1:9 made: boolean (const)
+  callee +1:25 aesKeyBody -> @nish.aesKeyBody
+  callee +2:3 ditLeave -> @nish.ditLeave
+function aesKeyBody(key: u8[], out: AesKey): boolean -> @nish.aesKeyBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.aesEncryptOne nish.aesLoad64 nish.aesScheduleInto nish.ditEnter nish.ditLeave nish.wipe$arr.u8 nish_arena_mark nish_arena_release
+  calls: nish.aesEncryptOne nish.aesLoad64 nish.aesScheduleInto nish.wipe$arr.u8 nish_arena_mark nish_arena_release
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.aesScheduleInto#0
   pointer out: size=24 writesThrough=true captured=false passedTo=nish.aesEncryptOne#0
   stackSites=0 stackLocals=0
-  local -13:9 length: i32 (const)
-  local -9:9 rounds: i32 (const)
-  local -8:9 roundKeys: u64[] (const)
-  local -7:9 hash: u64[] (const)
-  local -6:9 words: i32 (const)
-  local -2:9 entered: boolean (const)
-  callee -2:28 ditEnter -> @nish.ditEnter
+  local -12:9 length: i32 (const)
+  local -8:9 rounds: i32 (const)
+  local -7:9 roundKeys: u64[] (const)
+  local -6:9 hash: u64[] (const)
+  local -5:9 words: i32 (const)
   callee -1:3 aesScheduleInto -> @nish.aesScheduleInto
   local +1:9 h: u8[] (const)
   callee +2:3 aesEncryptOne -> @nish.aesEncryptOne
   callee +5:15 aesLoad64 -> @nish.aesLoad64
   callee +6:15 aesLoad64 -> @nish.aesLoad64
   callee +8:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +9:3 ditLeave -> @nish.ditLeave
 function aesEncryptBlock(key: AesKey, block: u8[]): u8[] | null -> @nish.aesEncryptBlock [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.aesEncryptOne nish.aesKeyUsable nish.ditEnter nish.ditLeave

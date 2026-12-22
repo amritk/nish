@@ -5602,8 +5602,8 @@ const needsStance = (program: CheckedProgram, sig: FunctionSig): boolean =>
   isSpawnEntry(sig) ||
   isMapRoute(sig) ||
   secretRoleOf(sig) === SECRET_WIPE ||
-  isLockMethod(sig) ||
-  isDitToggle(program, sig)
+  isDitToggle(program, sig) ||
+  isLockMethod(sig)
 
 /**
  * What an instance that `needsStance` and stated none is taken to do: the

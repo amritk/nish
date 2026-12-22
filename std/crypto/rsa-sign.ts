@@ -535,17 +535,10 @@ export class RsaSignScratch {
    * @returns Whether the salt was written.
    */
   saltInto(d: u8[], mHash: u8[], salt: u8[]): boolean {
-    const entered: boolean = ditEnter()
-    const out: boolean = this.saltBody(d, mHash, salt)
-    ditLeave(entered)
-    return out
-  }
-
-  /** `saltInto`, for it to run with data-independent timing on. */
-  private saltBody(d: u8[], mHash: u8[], salt: u8[]): boolean {
     if (toI32(mHash.length) !== 32 || toI32(salt.length) !== 32) {
       return false
     }
+    const entered: boolean = ditEnter()
     const label: u8[] = [
       110, 105, 115, 104, 32, 114, 115, 97, 45, 112, 115, 115, 45, 115, 104, 97, 50, 53, 54, 32, 115, 97, 108,
       116,
@@ -560,6 +553,7 @@ export class RsaSignScratch {
     wipe(this.work.schedule)
     this.work.fill = 0
     this.work.total = 0
+    ditLeave(entered)
     return ok
   }
 }
