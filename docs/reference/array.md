@@ -14,6 +14,7 @@ import {
   findIndexIndexed,
   forEach,
   forEachIndexed,
+  grow,
   map,
   mapIndexed,
   slice,
@@ -21,6 +22,7 @@ import {
   sliceFrom,
   some,
   someIndexed,
+  withCapacity,
 } from "nish/array";
 ```
 
@@ -87,6 +89,12 @@ Calls `f` with each element of `xs` and its index, in order: what `xs.forEach(f)
 
 </scalar-card>
 
+<scalar-card title="grow" icon="phosphor/regular/function" href="#grow">
+
+`xs` with its length raised to at least `n`: the old elements keep their places and each new slot holds the zero value of `T`, so no slot reads memory a program never wrote.
+
+</scalar-card>
+
 <scalar-card title="map" icon="phosphor/regular/function" href="#map">
 
 The elements of `xs`, each passed through `f`, in a new array of the same length: what `xs.map(f)` compiles to when `f` takes one parameter.
@@ -126,6 +134,12 @@ Whether `pred` answers `true` for at least one element of `xs`, stopping at the 
 <scalar-card title="some​Indexed" icon="phosphor/regular/function" href="#someindexed">
 
 Whether `pred` answers `true` for at least one element of `xs`, given each element and its index: what `xs.some(pred)` compiles to when `pred` takes two parameters.
+
+</scalar-card>
+
+<scalar-card title="with​Capacity" icon="phosphor/regular/function" href="#withcapacity">
+
+A copy of `xs` with room for at least `_n` elements: pushing until the length reaches `_n` never moves the storage.
 
 </scalar-card>
 
@@ -399,6 +413,37 @@ called once per element, in order, with the element and its index.
 
 </scalar-field>
 
+### grow
+
+`xs` with its length raised to at least `n`: the old elements keep their
+places and each new slot holds the zero value of `T`, so no slot reads
+memory a program never wrote. The new slots are filled once and the old
+ones copied at most once, where pushing one zero at a time would copy them
+at every doubling. A `T` that `new Array<T>(n)` refuses is refused here
+for the same reason: it has no zero to fill with.
+
+```ts
+const grow: <T>(xs: T[], n: i32) => T[]
+```
+
+<scalar-field name="xs" type="T[]" required>
+
+the array grown, in place.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+the length wanted; at or below `xs.length` nothing changes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="T[]">
+
+`xs`.
+
+</scalar-field>
+
 ### map
 
 The elements of `xs`, each passed through `f`, in a new array of the same
@@ -606,5 +651,37 @@ called in order, with the element and its index, until it answers `true`.
 <scalar-field name="returns" type="boolean">
 
 `true` when some element satisfies `pred`.
+
+</scalar-field>
+
+### withCapacity
+
+A copy of `xs` with room for at least `_n` elements: pushing until the
+length reaches `_n` never moves the storage. `withCapacity([] as i32[], n)`
+is an empty array with room for `n`. Nothing past the copied elements is
+filled, because no slot past the length can be read. The room is the
+compiler's (`src/codegen/arrays.ts`, `isWithCapacityInstance`): under Node,
+where a program cannot see capacity, this is `xs.slice()`.
+
+```ts
+const withCapacity: <T>(xs: readonly T[], n: i32) => T[]
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the elements copied; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+the number of elements reserved; at or below `xs.length` this is a plain copy. The
+  name is unused in the source because only the compiled storage reads it.
+
+</scalar-field>
+
+<scalar-field name="returns" type="T[]">
+
+a new array with the same elements.
 
 </scalar-field>

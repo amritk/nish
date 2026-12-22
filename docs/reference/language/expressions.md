@@ -325,6 +325,14 @@ divide with overflow` is simply unreachable on an unsigned type.
   `i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
   literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
   `tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](../../security/codegen.md), CG-1 and CG-2).
+  The fill is left out where nothing can read it: for a number or boolean `T`,
+  when the declaration `const a = new Array<T>(n)` is followed at once by
+  `for (let i = 0; i < n; i++) a[i] = e` (`i < a.length`, `++i` and
+  `i += 1` too, the body one store), and `e` names `a` nowhere and assigns
+  nothing (`src/analysis/fill-dead.ts`; `tests/cases/arr_nofill`, with each refused
+  shape in `arr_nofill_kept`). A pointer or record `T` keeps its fill.
+  `withCapacity(xs, n)` and `grow(xs, n)` in `nish/array` fill nothing and
+  only the new slots ([std/array](../array.md); `tests/cases/arr_with_capacity`, `arr_grow`).
 - `new Int32Array(n)`, `new Float64Array(n)`, `new BigInt64Array(n)`: the
   same as `new Array<i32>(n)`, `new Array<f64>(n)`, `new Array<i64>(n)`, with
   the same lowering (`tests/cases/arr_typed_views`), and no `push` or `pop`

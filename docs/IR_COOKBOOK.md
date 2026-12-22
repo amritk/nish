@@ -24908,7 +24908,6 @@ const span = (): i32 => {
 @.str.0 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"array length out of range\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
-declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
@@ -24961,7 +24960,6 @@ len.ok:
   store i64 %0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   %6 = mul i64 %0, 4
   %7 = call i8* @nish_alloc_struct(i64 %6)
-  call void @llvm.memset.p0i8.i64(i8* align 8 %7, i8 0, i64 %6, i1 false), !alias.scope !4, !noalias !3
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
   store i8* %7, i8** %8, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   store %struct.nish_array* %3, %struct.nish_array** %arr.addr, align 8
@@ -27832,6 +27830,302 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !17 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
 <!-- cookbook:end arr-new -->
+
+### A fill the next loop overwrites
+
+`squares` has no `llvm.memset`: the statement after its `new Array<i32>(n)` is
+a counted loop that stores every slot, from `0` up to `n` by one, with a value
+that never reads `a`, so the zero fill would be stored over before anything
+could read it (`src/analysis/fill-dead.ts`). `firstRead` reads a slot first
+and keeps its fill. A pointer element, a short bound, a step other than one, a
+second statement in the body or a closure declared before the loop keep it too
+(`tests/cases/arr_nofill_kept`).
+
+<!-- cookbook:begin arr-nofill -->
+```ts
+const squares = (n: i32): i32[] => {
+  const a = new Array<i32>(n)
+  for (let i = 0; i < n; i++) {
+    a[i] = i * i
+  }
+  return a
+}
+
+const firstRead = (n: i32): i32[] => {
+  const a = new Array<i32>(n)
+  const first = a.length > 0 ? a[0] : 0
+  for (let i = 0; i < n; i++) {
+    a[i] = first + i
+  }
+  return a
+}
+```
+
+```llvm
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"array length out of range\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+declare void @nish_panic_index(i64 noundef, i64 noundef) #2
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #3
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @squares(i32 noundef %n) #0 {
+entry:
+  %a.addr = alloca %struct.nish_array*, align 8
+  %i.addr = alloca i32, align 4
+  %0 = sext i32 %n to i64
+  %1 = icmp ule i64 %0, 2147483647
+  br i1 %1, label %len.ok, label %len.fail
+
+len.fail:
+  call void @nish_panic(i8* bitcast ({ i64, [26 x i8] }* @.str.0 to i8*))
+  unreachable
+
+len.ok:
+  %2 = call i8* @nish_alloc_struct(i64 24)
+  %3 = bitcast i8* %2 to %struct.nish_array*
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
+  store i64 %0, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 1
+  store i64 %0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %6 = mul i64 %0, 4
+  %7 = call i8* @nish_alloc_struct(i64 %6)
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
+  store i8* %7, i8** %8, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store %struct.nish_array* %3, %struct.nish_array** %a.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  %9 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 0
+  %11 = load i64, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 2
+  %13 = load i8*, i8** %12, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  br label %for.cond
+
+for.cond:
+  %14 = load i32, i32* %i.addr, align 4
+  %15 = icmp slt i32 %14, %n
+  br i1 %15, label %for.body, label %for.end
+
+for.body:
+  %16 = load i32, i32* %i.addr, align 4
+  %17 = sext i32 %16 to i64
+  %18 = load i32, i32* %i.addr, align 4
+  %19 = load i32, i32* %i.addr, align 4
+  %20 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %18, i32 %19)
+  %21 = extractvalue { i32, i1 } %20, 0
+  %22 = extractvalue { i32, i1 } %20, 1
+  br i1 %22, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  %23 = icmp ult i64 %17, %11
+  br i1 %23, label %bounds.ok, label %bounds.fail
+
+bounds.fail:
+  call void @nish_panic_index(i64 %17, i64 %11)
+  unreachable
+
+bounds.ok:
+  %24 = bitcast i8* %13 to i32*
+  %25 = getelementptr inbounds i32, i32* %24, i64 %17
+  store i32 %21, i32* %25, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  br label %for.inc
+
+for.inc:
+  %26 = load i32, i32* %i.addr, align 4
+  %27 = add nsw i32 %26, 1
+  store i32 %27, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %28 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
+  ret %struct.nish_array* %28
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 2)
+  unreachable
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @firstRead(i32 noundef %n) #0 {
+entry:
+  %a.addr = alloca %struct.nish_array*, align 8
+  %first.addr = alloca i32, align 4
+  %i.addr = alloca i32, align 4
+  %0 = sext i32 %n to i64
+  %1 = icmp ule i64 %0, 2147483647
+  br i1 %1, label %len.ok, label %len.fail
+
+len.fail:
+  call void @nish_panic(i8* bitcast ({ i64, [26 x i8] }* @.str.0 to i8*))
+  unreachable
+
+len.ok:
+  %2 = call i8* @nish_alloc_struct(i64 24)
+  %3 = bitcast i8* %2 to %struct.nish_array*
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
+  store i64 %0, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 1
+  store i64 %0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %6 = mul i64 %0, 4
+  %7 = call i8* @nish_alloc_struct(i64 %6)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %7, i8 0, i64 %6, i1 false), !alias.scope !4, !noalias !3
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
+  store i8* %7, i8** %8, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store %struct.nish_array* %3, %struct.nish_array** %a.addr, align 8
+  %9 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 0
+  %11 = load i64, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %12 = trunc i64 %11 to i32
+  %13 = icmp sgt i32 %12, 0
+  br i1 %13, label %cond.true, label %cond.false
+
+cond.true:
+  %14 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 2
+  %16 = load i8*, i8** %15, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %17 = bitcast i8* %16 to i32*
+  %18 = getelementptr inbounds i32, i32* %17, i64 0
+  %19 = load i32, i32* %18, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %20 = phi i32 [ %19, %cond.true ], [ 0, %cond.false ]
+  store i32 %20, i32* %first.addr, align 4
+  store i32 0, i32* %i.addr, align 4
+  %21 = load i32, i32* %i.addr, align 4
+  %22 = sub i32 %n, 1
+  %23 = load i32, i32* %first.addr, align 4
+  %24 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %23, i32 %21)
+  %25 = extractvalue { i32, i1 } %24, 0
+  %26 = extractvalue { i32, i1 } %24, 1
+  %27 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %23, i32 %22)
+  %28 = extractvalue { i32, i1 } %27, 0
+  %29 = extractvalue { i32, i1 } %27, 1
+  %30 = or i1 %26, %29
+  %31 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
+  %32 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 0
+  %33 = load i64, i64* %32, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 2
+  %35 = load i8*, i8** %34, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  br label %for.cond
+
+for.cond:
+  %36 = load i32, i32* %i.addr, align 4
+  %37 = icmp slt i32 %36, %n
+  br i1 %37, label %for.body, label %for.end
+
+for.body:
+  %38 = load i32, i32* %i.addr, align 4
+  %39 = sext i32 %38 to i64
+  %40 = load i32, i32* %first.addr, align 4
+  %41 = load i32, i32* %i.addr, align 4
+  br i1 %30, label %add.checked, label %add.nsw
+
+add.nsw:
+  %42 = add nsw i32 %40, %41
+  br label %add.join
+
+add.checked:
+  %43 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %40, i32 %41)
+  %44 = extractvalue { i32, i1 } %43, 0
+  %45 = extractvalue { i32, i1 } %43, 1
+  br i1 %45, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  br label %add.join
+
+add.join:
+  %46 = phi i32 [ %42, %add.nsw ], [ %44, %ovf.ok ]
+  %47 = icmp ult i64 %39, %33
+  br i1 %47, label %bounds.ok, label %bounds.fail
+
+bounds.fail:
+  call void @nish_panic_index(i64 %39, i64 %33)
+  unreachable
+
+bounds.ok:
+  %48 = bitcast i8* %35 to i32*
+  %49 = getelementptr inbounds i32, i32* %48, i64 %39
+  store i32 %46, i32* %49, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  br label %for.inc
+
+for.inc:
+  %50 = load i32, i32* %i.addr, align 4
+  %51 = add nsw i32 %50, 1
+  store i32 %51, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %52 = load %struct.nish_array*, %struct.nish_array** %a.addr, align 8
+  ret %struct.nish_array* %52
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!15, !16, !17, !18, !19}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !7, i64 8}
+!12 = !{!9, !8, i64 16}
+!13 = !{!"element i32", !6, i64 0}
+!14 = !{!13, !13, i64 0}
+!15 = !{i32 8, !"cf-protection-branch", i32 1}
+!16 = !{i32 8, !"cf-protection-return", i32 1}
+!17 = !{i32 8, !"branch-target-enforcement", i32 1}
+!18 = !{i32 8, !"sign-return-address", i32 1}
+!19 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end arr-nofill -->
 
 ### `readonly T[]`
 

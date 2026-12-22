@@ -59,6 +59,7 @@ import { emitSliceCheck, emitStringWalk, guardKeep } from "./strings"
 import { NUMBER_MODE_I32 } from "../checker/context"
 import { internalErrorFor } from "../support/ice"
 import { IRBlock, paramValue } from "./ir"
+import { fillIsOverwritten } from "../analysis/fill-dead"
 import { isArrayModule } from "../checker/std-modules"
 import {
   BYTES_WALK_COPY,
@@ -86,6 +87,7 @@ import {
   intBits,
   isFloat,
   isInteger,
+  isNumeric,
   isUnsigned,
   T_BOOL,
   T_F64,
@@ -1455,7 +1457,11 @@ const storeData = (emitter: Emitter, arr: string, data: string): void => {
  * read, so the source says `[]` and the copy loop after it, and only the
  * number of times a later `push` moves the storage changes.
  */
-const isWithCapacityInstance = (instance: Instantiation | null): boolean => {
+const isWithCapacityInstance = (instance: Instantiation | null): boolean =>
+  isArrayInstance(instance, "withCapacity")
+
+/** Whether `instance` is an instance of `std/array.ts`'s top-level function `name`. */
+const isArrayInstance = (instance: Instantiation | null, name: string): boolean => {
   if (instance === null) {
     return false
   }
@@ -1463,9 +1469,54 @@ const isWithCapacityInstance = (instance: Instantiation | null): boolean => {
   return (
     template !== null &&
     template.owner === null &&
-    template.sourceName === "withCapacity" &&
+    template.sourceName === name &&
     isArrayModule(template.home.program.packageName, template.home.program.source.path)
   )
+}
+
+/**
+ * `grow`'s `new Array<T>(k)`, where `k` is `n - xs.length` and above 0: the
+ * `k` zeroed slots go straight onto the end of `xs` and the array the source
+ * names is empty, so its copy loop runs no times. A `xs` too short for
+ * `len + k` moves once to a block of exactly that many slots, its `len`
+ * elements copied once, where the copy loop's pushes would double the block
+ * and copy them at every step. Only the new slots are filled. `k` is above 0
+ * and `len + k` is `n`, an `i32`, so neither the sum nor the byte counts
+ * overflow.
+ */
+const emitGrowInPlace = (emitter: Emitter, expr: Node, elem: i32, size: i32, k: string): string => {
+  const fn = emitter.fn
+  const xs = paramValue("xs")
+  const len = loadLength(emitter, xs)
+  const need = fn.emitValue(`add nsw i64 ${len}, ${k}`)
+  const cap = loadHeaderField(emitter, xs, 1, "i64")
+  const short = fn.emitValue(`icmp ult i64 ${cap}, ${need}`)
+  const move = fn.newBlock("grow.move")
+  const fill = fn.newBlock("grow.fill")
+  fn.emit(`br i1 ${short}, label %${move.label}, label %${fill.label}`)
+
+  fn.placeBlock(move)
+  const total = size === 1 ? need : fn.emitValue(`mul nuw nsw i64 ${need}, ${size}`)
+  const moved = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${total})`)
+  const kept = size === 1 ? len : fn.emitValue(`mul nuw nsw i64 ${len}, ${size}`)
+  const old = loadHeaderField(emitter, xs, 2, "i8*")
+  emitter.declare(
+    `declare void @${MEMCPY}(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)`
+  )
+  fn.emit(`call void @${MEMCPY}(i8* ${moved}, i8* ${old}, i64 ${kept}, i1 false)${elementAccess(emitter)}`)
+  storeHeaderField(emitter, xs, 2, moved, "i8*")
+  storeHeaderField(emitter, xs, 1, need, "i64")
+  fn.emit(`br label %${fill.label}`)
+
+  fn.placeBlock(fill)
+  const tail = elementBytes(emitter, xs, elem, len)
+  const bytes = size === 1 ? k : fn.emitValue(`mul nuw nsw i64 ${k}, ${size}`)
+  emitter.declare(`declare void @${MEMSET}(i8* nocapture writeonly, i8, i64, i1 immarg)`)
+  fn.emit(`call void @${MEMSET}(i8* ${tail}, i8 0, i64 ${bytes}, i1 false)${elementAccess(emitter)}`)
+  storeHeaderField(emitter, xs, 0, need, "i64")
+  const arr = emitHeader(emitter, "0", expr)
+  storeData(emitter, arr, "null")
+  return arr
 }
 
 /**
@@ -1643,6 +1694,12 @@ const emitNewArrayLength = (emitter: Emitter, expr: Node, size: i32): string => 
   return fn.emitValue(`fptosi double ${value} to i64`)
 }
 
+/** Whether the zero fill of `expr` is stored over before any read: number and boolean elements only. */
+const fillIsDead = (emitter: Emitter, expr: Node, elem: i32): boolean => {
+  const sig = emitter.currentSig
+  return sig !== null && (isNumeric(elem) || elem === T_BOOL) && fillIsOverwritten(sig.decl, expr)
+}
+
 /**
  * `new Array<T>(n)`: `n` zeroed elements, after the check
  * `newArrayLengthChecked` asks for, a negative `i32` `n` included
@@ -1654,6 +1711,9 @@ export const emitNewArray = (emitter: Emitter, expr: Node): string => {
   const elem = emitter.table.refOf(emitter.typeOf(expr))
   const size = elementSize(emitter, elem)
   const n = emitNewArrayLength(emitter, expr, size)
+  if (!emitter.isStackSite(expr) && isArrayInstance(emitter.program.activeInstance, "grow")) {
+    return emitGrowInPlace(emitter, expr, elem, size, n)
+  }
   const arr = emitHeader(emitter, n, expr)
   const bytes = size === 1 ? n : emitter.fn.emitValue(`mul i64 ${n}, ${size}`)
   // The slot's type spells the length out, so it has to come from the literal
@@ -1670,8 +1730,11 @@ export const emitNewArray = (emitter: Emitter, expr: Node): string => {
     ? emitLineData(emitter, bytes)
     : emitData(emitter, expr, elem, count, bytes)
   // `sortWith`'s scratch is copied over whole before it is read, and no
-  // optimizer pass drops a fill the copy loop then overwrites.
-  if (!isSortInstance(emitter.program.activeInstance)) {
+  // optimizer pass drops a fill the copy loop then overwrites. A counted loop
+  // right after the declaration that stores every slot does the same
+  // (`fillIsOverwritten`); an element that is a pointer or a struct keeps its
+  // fill, so no slot ever holds a stale reference.
+  if (!isSortInstance(emitter.program.activeInstance) && !fillIsDead(emitter, expr, elem)) {
     emitter.declare(`declare void @${MEMSET}(i8* nocapture writeonly, i8, i64, i1 immarg)`)
     const dataArg = emitter.opts.optimizeAttributes ? `i8* align 8 ${data}` : `i8* ${data}`
     // The zero fill is element traffic like any other store, and saying so keeps

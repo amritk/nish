@@ -33299,6 +33299,29 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP65 S2 (#1630): nish/array gains withCapacity and grow, which the 0.74.0 seed's std/ does not export.
+  ...["tests/cases/arr_grow.ts", "tests/cases/arr_with_capacity.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  })),
+  // WP65 S2 (#1630): `new Array<T>(n)` skips its memset when a counted loop stores every slot before any read.
+  ...[
+    ["tests/cases/arr_nofill.ts", "arr_nofill.ll"],
+    ["tests/cases/mem_loop_scope_chunk.ts", "mem_loop_scope_chunk.ll"],
+    ["tests/cases/net_udp_batch_gso.ts", "net_udp_batch_gso.ll"],
+    ["docs/cookbook/arr-bounds-returned.ts", "arr-bounds-returned.ll"],
+    ["docs/cookbook/arr-nofill.ts", "arr-nofill.ll"],
+    ["bench/getbyte.ts", "getbyte.ll"],
+    ["bench/gfx-arena/main.ts", "arena-draw.ll"],
+    ["bench/gfx-arena/main.ts", "hud.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  })),
 ]
 
 /**
