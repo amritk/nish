@@ -120,6 +120,24 @@
           "capabilities": [],
           "functions": [
             {
+              "name": "compareBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/bytes.ts:1397:12", "allowed": true },
+                { "kind": "oom", "at": "std/bytes.ts:1400:12", "allowed": true },
+                { "kind": "oom", "at": "std/bytes.ts:1400:16", "allowed": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1402:28", "proven": true },
+                { "kind": "oom", "at": "std/bytes.ts:1403:12", "allowed": true },
+                { "kind": "oom", "at": "std/bytes.ts:1404:7", "allowed": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1404:36", "proven": true },
+                { "kind": "oom", "at": "std/bytes.ts:1407:10", "allowed": true },
+                { "kind": "oom", "at": "std/bytes.ts:1407:14", "allowed": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1407:43", "proven": true }
+              ]
+            },
+            {
               "name": "copyBytes",
               "exported": true,
               "capabilities": [],
@@ -129,6 +147,13 @@
                 { "kind": "overflow", "at": "std/bytes.ts:697:84", "proven": true },
                 { "kind": "panic", "at": "std/bytes.ts:698:5", "proven": true }
               ]
+            },
+            {
+              "name": "equalBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
             },
             {
               "name": "getF32BE",

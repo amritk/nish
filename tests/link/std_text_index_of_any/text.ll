@@ -2808,7 +2808,7 @@ while.end:
   ret i32 -1
 }
 
-define internal noundef zeroext i1 @nish.textUnitsAreBytes() #2 {
+define noundef zeroext i1 @nish.textUnitsAreBytes() #2 {
 entry:
   %0 = bitcast i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*) to i64*
   %1 = load i64, i64* %0, align 8

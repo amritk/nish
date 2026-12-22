@@ -5,12 +5,13 @@
 // one of `--cert` and `--key` without the other refused, a key that is not
 // the certificate's refused, and a renewal picked up, a half-written or
 // crossed one kept away, and a missing file read as "unchanged".
-import { mkdirSync, writeFileSync } from "nish:fs";
+import { mkdirSync, readFileSync, statMtimeSync, writeFileSync } from "nish:fs";
 import { Secret, wipe } from "nish:secret";
 import { Suite } from "nish/testing";
 import {
   MILLIS_PER_DAY,
   RelayIdentity,
+  RelaySource,
   RelayWatch,
   SELF_SIGNED_DAYS,
   relayCertOutBody,
@@ -40,6 +41,34 @@ const put = (t: Suite, path: string, text: string): void => {
   if (writeFileSync(path, text).isErr()) {
     t.ok(`${path} is written`, false);
   }
+};
+
+/**
+ * One file as a failure detail shows it: its modification time, its length and
+ * its text. The files here hold the public fixtures of `crypto_x509`, so a key
+ * among them is no secret.
+ */
+const onDisk = (path: string): string => {
+  const at = statMtimeSync(path);
+  const when: string = at.isOk() ? `${at.value}` : `no mtime (error ${at.error})`;
+  const text = readFileSync(path);
+  if (text.isErr()) {
+    return `${path}: ${when}, unreadable (error ${text.error})`;
+  }
+  return `${path}: ${when}, ${toI32(text.value.length)} bytes:\n${text.value}`;
+};
+
+/**
+ * `t.ok` for a check of the PEM pair `source` names. A failure prints the error
+ * the loader gave and both files as they are just after it, because "expected
+ * true" cannot tell a wrong parse from another process writing the same files.
+ */
+const pairOk = (t: Suite, source: RelaySource, name: string, condition: boolean, error: string): void => {
+  if (condition) {
+    t.pass(name);
+    return;
+  }
+  t.fail(name, `error "${error}"\n${onDisk(source.cert)}\n${onDisk(source.key)}`);
 };
 
 /** The option checks. */
@@ -100,15 +129,15 @@ const identityChecks = (t: Suite, dir: string): void => {
   const source = relaySourceFrom(cert, keyFile);
   const loaded = new RelayIdentity();
   const pem: Secret<u8[]> | null = relayLoadPem(source, loaded);
-  t.ok("a PEM pair on disk is loaded, and deliberately not pinned", pem !== null && toI32(loaded.chain.length) === n32(1) && !loaded.pinned && relayCertOutBody(loaded) === '{"trusted":true}');
+  pairOk(t, source, "a PEM pair on disk is loaded, and deliberately not pinned", pem !== null && toI32(loaded.chain.length) === n32(1) && !loaded.pinned && relayCertOutBody(loaded) === '{"trusted":true}', loaded.error);
   if (pem !== null) {
     wipe(pem);
   }
   const watch = new RelayWatch(source);
-  t.ok("and it is watchable", watch.mark() && !watch.changed());
+  pairOk(t, source, "and it is watchable", watch.mark() && !watch.changed(), loaded.error);
   const quiet = new RelayIdentity();
   const unchanged: Secret<u8[]> | null = relayRenew(watch, quiet);
-  t.ok("an unchanged pair is no renewal", unchanged === null && quiet.error.length === 0);
+  pairOk(t, source, "an unchanged pair is no renewal", unchanged === null && quiet.error.length === 0, quiet.error);
   if (unchanged !== null) {
     wipe(unchanged);
   }
@@ -117,19 +146,22 @@ const identityChecks = (t: Suite, dir: string): void => {
   put(t, cert, "");
   const half = new RelayIdentity();
   const halfKey: Secret<u8[]> | null = relayRenew(watch, half);
-  t.ok("a chain still being written is an error rather than an empty identity", halfKey === null && half.error === `${cert} holds no certificate; it is empty or still being written`);
+  pairOk(t, source, "a chain still being written is an error rather than an empty identity", halfKey === null && half.error === `${cert} holds no certificate; it is empty or still being written`, half.error);
   if (halfKey !== null) {
     wipe(halfKey);
   }
-  t.ok("and it is not marked seen, so the next poll looks again", watch.changed());
+  pairOk(t, source, "and it is not marked seen, so the next poll looks again", watch.changed(), half.error);
 
   // A certificate the key does not belong to: an operator who copied one file before the other.
   put(t, cert, LEAF_PEM);
   const crossed = new RelayIdentity();
   const crossedKey: Secret<u8[]> | null = relayRenew(watch, crossed);
-  t.ok(
+  pairOk(
+    t,
+    source,
     "a renewal whose key is not the certificate's is refused, and the identity serving is kept",
-    crossedKey === null && crossed.error === `could not load ${cert} and ${keyFile}: the key is not the one the certificate names` && watch.changed()
+    crossedKey === null && crossed.error === `could not load ${cert} and ${keyFile}: the key is not the one the certificate names` && watch.changed(),
+    crossed.error
   );
   if (crossedKey !== null) {
     wipe(crossedKey);
@@ -138,7 +170,7 @@ const identityChecks = (t: Suite, dir: string): void => {
   put(t, cert, `${CA_PEM}${LEAF_PEM}`);
   const renewed = new RelayIdentity();
   const next: Secret<u8[]> | null = relayRenew(watch, renewed);
-  t.ok("the finished pair is the renewal: a chain of two", next !== null && toI32(renewed.chain.length) === n32(2) && !watch.changed());
+  pairOk(t, source, "the finished pair is the renewal: a chain of two", next !== null && toI32(renewed.chain.length) === n32(2) && !watch.changed(), renewed.error);
   if (next !== null) {
     wipe(next);
   }
@@ -146,7 +178,7 @@ const identityChecks = (t: Suite, dir: string): void => {
   put(t, keyFile, "not a key");
   const badKey = new RelayIdentity();
   const bad: Secret<u8[]> | null = relayRenew(watch, badKey);
-  t.ok("a key file with no P-256 key is an error", bad === null && badKey.error === `could not load ${cert} and ${keyFile}: ${keyFile} holds no P-256 private key`);
+  pairOk(t, source, "a key file with no P-256 key is an error", bad === null && badKey.error === `could not load ${cert} and ${keyFile}: ${keyFile} holds no P-256 private key`, badKey.error);
   if (bad !== null) {
     wipe(bad);
   }
@@ -156,7 +188,7 @@ const identityChecks = (t: Suite, dir: string): void => {
   put(t, keyFile, CA_PKCS8_PEM);
   const atStart = new RelayIdentity();
   const startKey: Secret<u8[]> | null = relayLoadPem(source, atStart);
-  t.ok("at start-up a key that is not the certificate's is refused", startKey === null && atStart.error.endsWith("the key is not the one the certificate names"));
+  pairOk(t, source, "at start-up a key that is not the certificate's is refused", startKey === null && atStart.error.endsWith("the key is not the one the certificate names"), atStart.error);
   if (startKey !== null) {
     wipe(startKey);
   }
@@ -164,12 +196,12 @@ const identityChecks = (t: Suite, dir: string): void => {
   const gone = relaySourceFrom(`${dir}/none.pem`, `${dir}/none.key`);
   const missing = new RelayIdentity();
   const nothing: Secret<u8[]> | null = relayLoadPem(gone, missing);
-  t.ok("files that are not there are an error rather than a panic", nothing === null && missing.error.startsWith(`could not load ${dir}/none.pem`));
+  pairOk(t, gone, "files that are not there are an error rather than a panic", nothing === null && missing.error.startsWith(`could not load ${dir}/none.pem`), missing.error);
   if (nothing !== null) {
     wipe(nothing);
   }
   const goneWatch = new RelayWatch(gone);
-  t.ok("and the watcher reads them as nothing having changed", !goneWatch.mark() && !goneWatch.changed());
+  pairOk(t, gone, "and the watcher reads them as nothing having changed", !goneWatch.mark() && !goneWatch.changed(), missing.error);
 };
 
 /**
