@@ -1,0 +1,20 @@
+valid {"tags":["a"],"pair":[1,2],"flags":[],"maybe":null,"rows":[{"id":1}]}
+# tags
+valid {"tags":["a","b","c"],"pair":[1,2],"flags":[],"maybe":null,"rows":[{"id":1}]}
+minItems 8 {"tags":[],"pair":[1,2],"flags":[],"maybe":null,"rows":[{"id":1}]}
+maxItems 8 {"tags":["a","b","c","d"],"pair":[1,2],"flags":[],"maybe":null,"rows":[{"id":1}]}
+uniqueItems 8 {"tags":["a","b","a"],"pair":[1,2],"flags":[],"maybe":null,"rows":[{"id":1}]}
+uniqueItems 8 {"tags":["a","\u0061"],"pair":[1,2],"flags":[],"maybe":null,"rows":[{"id":1}]}
+# pair
+valid {"tags":["a"],"pair":[3,3],"flags":[],"maybe":null,"rows":[{"id":1}]}
+minItems 21 {"tags":["a"],"pair":[1],"flags":[],"maybe":null,"rows":[{"id":1}]}
+maxItems 21 {"tags":["a"],"pair":[1,2,3],"flags":[],"maybe":null,"rows":[{"id":1}]}
+# flags
+valid {"tags":["a"],"pair":[1,2],"flags":[true,false],"maybe":null,"rows":[{"id":1}]}
+uniqueItems 35 {"tags":["a"],"pair":[1,2],"flags":[true,false,true],"maybe":null,"rows":[{"id":1}]}
+# maybe
+valid {"tags":["a"],"pair":[1,2],"flags":[],"maybe":["x"],"rows":[{"id":1}]}
+minItems 46 {"tags":["a"],"pair":[1,2],"flags":[],"maybe":[],"rows":[{"id":1}]}
+# rows
+valid {"tags":["a"],"pair":[1,2],"flags":[],"maybe":null,"rows":[]}
+maxItems 58 {"tags":["a"],"pair":[1,2],"flags":[],"maybe":null,"rows":[{"id":1},{"id":2},{"id":3}]}
