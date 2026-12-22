@@ -108,42 +108,56 @@ the same `console.log` is not an oracle test.
 ### What a handler looks like
 
 ```typescript
-import { Router, RouterLimits } from "nish/net/router"
-import { Request, Response, serve, ServeLimits } from "nish/net/serve"
-import { fetch } from "nish/net/fetch"
+import { Request, Response, refuse, serve, ServeLimits } from "nish/net/serve"
+import { RouterLimits, routerChecked } from "nish/net/router"
+import { sleep } from "nish:async"
 
 const HOME: i32 = 0
 const USER: i32 = 1
 
 const user = async (req: Request): Promise<Response> => {
-  const res = await fetch(`http://users.internal/v1/${req.param("id")}`)
-  if (res.isErr()) { return Response.status(502) }
-  const body = res.value.text()
-  return Response.json(200, body)
+  const id = req.tryParamNumber(0)
+  if (id.isErr()) { return new Response(400).text(id.error) }
+  await sleep(5) // stands in for a wait on a socket: other requests run meanwhile
+  return new Response(200).json(`{"id":${id.value}}`)
 }
 
 const handle = async (req: Request): Promise<Response> => {
   switch (req.route) {
-    case HOME: return Response.text(200, "Hello, World!")
+    case HOME: return new Response(200).text("Hello, World!")
     case USER: return await user(req)
-    default: return Response.refuse(req) // 404, or 405 with its Allow
+    default: return refuse(req) // 404, or 405 with its Allow
   }
 }
 
 export const main = async (): Promise<i32> => {
-  const router = new Router(new RouterLimits())
+  const table = routerChecked(new RouterLimits())
+  if (table.isErr()) {
+    console.error(table.error)
+    return 1
+  }
+  const router = table.value
   router.add("GET", "/")          // HOME
   router.add("GET", "/users/:id") // USER
   return await serve(8080, router, new ServeLimits(), handle)
 }
 ```
 
+This is the entry as built: it compiles with `--allow-panics`, which the
+panic sites `nish/net/serve` still keeps ask for. `user` cannot
+`await fetch(...)` yet. `nish/net/fetch` and `nish/net/handler`, which
+`nish/net/serve` is built on, each declare a class `HttpRequest`, so a program
+that imports both is refused (NL3028). A server calls another service through
+`nish/net/upstream`, on an explicit loop (§7), and an async handler awaits
+the Postgres pool in `nish/net/postgres-async`.
+
 `serve` takes `handle` as a function-typed parameter, so `serve` is
 instantiated with `handle` as its callee
-([LANGUAGE.md](LANGUAGE.md#function-parameters)). There is still no function
-value and no indirect call. The route table is the `switch`, as in
-`nish/net/router` today: a handler cannot be stored in the router, because a
-function is never a value.
+([LANGUAGE.md](LANGUAGE.md#function-parameters)): no function value and no
+indirect call. The route table is the `switch`, as in `nish/net/router`
+today. A handler cannot be stored in the router: a function can be a value
+([LANGUAGE.md](LANGUAGE.md#function-references)), but an `async` one cannot
+(NL2727), because its call is a promise.
 
 ## 3. The lowering: a state machine per task, sized at compile time
 
@@ -865,7 +879,7 @@ it reuses, so `Arena.used()` stays flat over thousands of warm calls
 | Today | Proposed | For |
 | --- | --- | --- |
 | `nish/net/http-client`: `httpFetch`, `HttpClient` | `nish/net/fetch`: `fetchSync`, `FetchSyncClient` | a program that wants to block, without `async`; `Sync` as in Node's `readFileSync` |
-| — | `nish/net/fetch`: `fetch` | `async` programs, CLI and server alike; non-blocking under the executor |
+| — | `nish/net/fetch`: `fetch` | `async` programs, but not yet one that imports `nish/net/serve` (NL3028, §2); non-blocking under the executor |
 | — | `nish/net/upstream`: `Upstream` | the explicit-loop server (§7) |
 | `nish/net/http1`, `nish/net/http1-client` | `nish/net/http1-codec`, `nish/net/http1-client-codec` | anyone building a carrier; sans-IO |
 

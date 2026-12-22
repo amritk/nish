@@ -219,7 +219,8 @@ A library author in C, C++ or Rust should be able to do all of these.
 - **A refusal stays a refusal until it is safe.** A stage that widens the
   boundary keeps a negative case for each shape it still refuses. When a
   refused program starts to compile, the stage adds `file: "exit"` entries to
-  `tests/nish-cmp.js` (CLAUDE.md).
+  `tests/nish-cmp.js`
+  ([selfhost.md, "The goldens"](../.claude/selfhost.md#the-goldens)).
 - **Every crossing stays checked.** A NUL in a string panics (`ffi-nul`). A
   buffer's count comes from its length. A handle is used after close only if
   the type system allows it, and it does not. A new crossing adds its panic
