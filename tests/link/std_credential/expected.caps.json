@@ -888,6 +888,13 @@
               ]
             },
             {
+              "name": "textUnitsAreBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
               "name": "toFixed",
               "exported": true,
               "capabilities": [],

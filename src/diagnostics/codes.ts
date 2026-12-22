@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1095
+export const RULE_COUNT: i32 = 1100
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -527,6 +527,8 @@ const diagnosticRules = (): string[] => [
   "NL2691",
   "` is a buffer window with no `at: u32, n: u32` after it: a window is the buffer followed by the first element the page may touch and how many",
   "NL2682",
+  "` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write ",
+  "NL2908",
   ": an opaque `declare class` is a C pointer, so like a `CPtr` it may only appear in a `declare function` signature or on a local bound to one",
   "NL2805",
   "` cannot hold a function reference in an arm: an arm is not a place a reference's set is built from, so hold it in a class field or an array",
@@ -825,6 +827,8 @@ const diagnosticRules = (): string[] => [
   "NL2672",
   "`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone",
   "NL2869",
+  " (each method the interface declares must be one of the class's, taking and returning the same types)",
+  "NL2905",
   ", and a handle starts as `0`, the handle that names nothing: every other one is given out by the page",
   "NL2670",
   "; a function name must be unique across the program, and an instantiation is named after its template",
@@ -1059,6 +1063,8 @@ const diagnosticRules = (): string[] => [
   "NL2728",
   "`export default` / `export =` are not supported; use a named `export function`",
   "NL2129",
+  "(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters",
+  "NL2904",
   "` is not available: index it, and keep a count beside it for the slots in use",
   "NL2688",
   "`: test a `CPtr | null` field through a `const` first, as in `const p = this.",
@@ -1576,6 +1582,8 @@ const diagnosticRules = (): string[] => [
   "NL2091",
   "` takes no type argument (it is `new Array<",
   "NL2106",
+  "`, which names no class: write `<T extends ",
+  "NL2907",
   "`implements` must name a declared interface",
   "NL2137",
   "`switch` has more than one `default` clause",
@@ -1646,6 +1654,8 @@ const diagnosticRules = (): string[] => [
   "NL2851",
   "` can never match: the discriminant is `",
   "NL2532",
+  "` declares methods, and a call through `",
+  "NL2906",
   "`for...of` declares exactly one variable",
   "NL2134",
   "`indexOf` expects 1 or 2 arguments, got ",

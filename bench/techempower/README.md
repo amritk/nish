@@ -82,7 +82,7 @@ docker run --rm -p 8080:8080 nish-tfb
 
 ```bash
 bash bench/http-twins/build.sh       # the twins, into build/http-twins/
-bash bench/techempower/run.sh        # 3 interleaved rounds of 10 s
+bash bench/techempower/run.sh        # 5 interleaved rounds of 10 s
 bash bench/techempower/run.sh --quick
 bash bench/techempower/run.sh --cores-compare   # one process against one worker a core
 bash bench/techempower/run.sh --browser-head --only plaintext   # and --only json
@@ -101,8 +101,18 @@ rest. Under that pin every contestant is one process: the entry is given no
 worker count, and its default of one worker a CPU it may run on is then one, so
 it serves in the process it started in, as the async twin always does. Each
 server's peak RSS is recorded beside its figures, and the report says, per
-concurrency, whether the async twin is inside the band: WP49 stage 6's gate. Its header says the rest of the method. `--browser-head` swaps
-TFB's three request headers for a browser's 759-byte head, sends one request at
+concurrency, whether the async twin is inside the band: WP49 stage 6's gate.
+`wrk` counts non-2xx answers without saying what caused them, so the async
+database entry counts its own 503s by cause and prints one `async-db-503` line
+per worker when SIGINT or SIGTERM stops it: `busy` is `serve`'s own answer when
+too many handlers are in flight, `seat_*` a pool that gave no connection,
+`sql_*` a Postgres error by SQLSTATE (`sql_none` a connection lost, or an answer
+that could not be read), and the rest are the entry's own reasons. `seat_cancelled`,
+`sleep_cancelled` and `query_cancelled` are requests whose client hung up while
+they waited, as `wrk` does to those in flight when it stops: nobody received
+those answers, and `wrk` does not count them. Each is documented on
+`TfbFailures` in `async-db-server.ts`. `run.sh` puts the line in its notes beside
+`wrk`'s count. Its header says the rest of the method. `--browser-head` swaps TFB's three request headers for a browser's 759-byte head, sends one request at
 a time on `/plaintext` too, and times only the entry, its copy, `uws` and
 `go-fasthttp` at 256 connections: the browser-shaped table of
 [the HTTP/1 codec baseline](../../docs/BENCHMARKS.md#http1-codec-baseline). The recorded figures are in
@@ -206,9 +216,14 @@ request, it is answered 503.
   `select id, randomnumber from world where id = $1`, many of them in flight
   on a connection at once.
 - **An update is one statement.** A request's ids are sorted and made
-  distinct, which keeps concurrent updates from deadlocking. Rows sharing an id
-  share its new number. The update is
-  `update world ... from (select unnest($1::int8[]), unnest($2::int8[]))`.
+  distinct, and rows sharing an id share its new number. The update is
+  `update world ... from (select unnest($1::int8[]), unnest($2::int8[]))`. SQL
+  does not promise the order it locks rows in, but every plan Postgres 16 was
+  seen to choose for it takes them in the order of the ids, so two updates
+  never wait on each other in opposite orders:
+  [the plans and the stress](../../docs/BENCHMARKS.md#techempower-the-lock-order-of-updates).
+  `bash bench/techempower/lock-stress.sh` runs the stress again, and exits 1
+  when Postgres reports a deadlock under either entry.
 - **Cached queries are read from memory.** Each worker reads World once at
   start-up into an array and answers from it. No response is cached.
 - **Each worker allocates about 55 MB at start-up.** It holds 1,024 request

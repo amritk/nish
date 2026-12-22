@@ -2008,12 +2008,22 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
   }
 }
 
+/**
+ * The entry point a `coerce` class is decoded through. It is a `JSON_DECODE`
+ * route whose receiver is `JsonCoerceDecoder`, which holds the repair state so
+ * that `JsonDecoder`, and a strict class's decode, carry none of it.
+ */
+const JSON_DECODE_COERCE: string = "jsonDecodeCoerce"
+
+/** The class `jsonDecodeCoerce` decodes through: it wraps a `JsonDecoder` as its field `d`. */
+export const JSON_COERCE_DECODER: string = "JsonCoerceDecoder"
+
 /** The `JSON_*` role of an instantiation of `template`. */
 export const jsonRouteRole = (template: TemplateInfo): i32 => {
   if (template.owner !== null || !template.home.program.isJsonTyped()) {
     return JSON_NONE
   }
-  if (template.sourceName === "jsonDecode") {
+  if (template.sourceName === "jsonDecode" || template.sourceName === JSON_DECODE_COERCE) {
     return JSON_DECODE
   }
   if (template.sourceName === "jsonDecodeUnion") {
@@ -2756,7 +2766,10 @@ export const jsonRefusal = (
  * Why a decode reaching `classes` cannot coerce, or `""`: every class it
  * reaches is a `coerce` class or none is, since a class's decode either
  * repairs what it reads or refuses it, and `jsonDecodeUnion` does not coerce
- * in this version. `JsonNumber` and `JsonRaw` are read whole and take no part.
+ * in this version. A `coerce` class is decoded through `jsonDecodeCoerce`
+ * alone, and that decodes nothing else, so the repair state lives in
+ * `JsonCoerceDecoder` and a strict decode's `JsonDecoder` holds none of it.
+ * `JsonNumber` and `JsonRaw` are read whole and take no part.
  */
 const jsonCoerceRefusal = (name: string, role: i32, classes: StructInfo[]): string => {
   let coerced: StructInfo | null = null
@@ -2771,14 +2784,17 @@ const jsonCoerceRefusal = (name: string, role: i32, classes: StructInfo[]): stri
       strict = info
     }
   }
-  if (coerced === null) {
-    return ""
-  }
   let detail = ""
-  if (role === JSON_DECODE_UNION) {
+  if (coerced === null && name === JSON_DECODE_COERCE && strict !== null) {
+    detail = `\`${strict.name}\`, which is not a \`coerce\` class, through \`JsonCoerceDecoder\``
+  } else if (coerced === null) {
+    return ""
+  } else if (role === JSON_DECODE_UNION) {
     detail = `\`${coerced.name}\`, a \`coerce\` class, with \`jsonDecodeUnion\`, which does not coerce in this version`
   } else if (strict !== null) {
     detail = `\`${coerced.name}\`, a \`coerce\` class, and \`${strict.name}\`, which is not one`
+  } else if (name !== JSON_DECODE_COERCE) {
+    detail = `\`${coerced.name}\`, a \`coerce\` class, through \`JsonDecoder\`, which does not coerce: it is decoded with \`jsonDecodeCoerce(c, out)\``
   } else {
     return ""
   }
@@ -3082,6 +3098,19 @@ const jsonAddChecks = (
   }
 }
 
+/** The `JsonDecoder` that `receiver` wraps as its field `d`, when it is `JsonCoerceDecoder`. */
+const jsonWrappedDecoder = (
+  program: CheckedProgram,
+  table: TypeTable,
+  receiver: StructInfo
+): StructInfo | null => {
+  if (receiver.name !== JSON_COERCE_DECODER) {
+    return null
+  }
+  const field = receiver.field("d")
+  return field === null ? null : program.struct(table.nameOf(field.type))
+}
+
 /**
  * Everything the code written for `sig` calls, besides its own functions and
  * the runtime's: the receiver's methods (`JsonDecoder`'s or `JsonWriter`'s)
@@ -3107,9 +3136,15 @@ export const jsonRouteCallees = (
   }
   const union = table.isUnion(table.stripNull(instance.typeArgs[0]))
   const names = jsonRouteNames(program, table, instance.jsonRoute, roots, union)
+  // `JsonCoerceDecoder` reads through the `JsonDecoder` it wraps: a method
+  // it does not have is that decoder's.
+  const inner = jsonWrappedDecoder(program, table, receiver)
   let i = 0
   while (i < names.size()) {
-    const method = receiver.method(names.at(i))
+    let method = receiver.method(names.at(i))
+    if (method === null && inner !== null) {
+      method = inner.method(names.at(i))
+    }
     if (method !== null) {
       out.push(method)
     }
