@@ -456,9 +456,15 @@ that figure and the stage does not bisect it.
   exactly as the base has them. This does not make
   `KeyDecoder.merged` different from the copy loops S3 rewrote elsewhere
   (`examples/relay/grant.ts:155`, `:200`); its push is also the file's one
-  `loop-push` row. `termNamesKey` reads only `batch[k]` and returns early. It
-  has S3's shape and was not rewritten, so it keeps its `index-loop` row for
-  the stage that next changes `std/term.ts`.
+  `loop-push` row. `termNamesKey` reads only `batch[k]` and returns early,
+  so it has S3's shape. Its for-of drops the `const e = batch[k]` line,
+  which moves every line after `:2585` up one. That stales the
+  `std/term.ts:2940`–`:2995` citations in `docs/security/term.md` (the
+  `termDecodeEvents` row), a file outside this stage's scope. It keeps its
+  `index-loop` row for a stage that can move that record with it. A
+  reviewer measured the rewrite alone at −6 bytes of `game.wasm`, with
+  `.text` unchanged in std_term, std-term-frame, std-term-rate, term-io and
+  gfx-raytrace.
 - **Named comparators:** `bench/const-table.ts:30`, `:37`, `:57`
   (`tableA`, `tableB`, `chain`), `bench/scan.ts:34` (`scanJson`) and
   `bench/simd-s3a/depth-checked.ts:23`. Each is a scalar baseline another
@@ -504,8 +510,13 @@ the base twice, and std-net-multipart-random's base read 108,158,864 and
 108,157,946 (918 apart) and json-fields' read 122,219,358 and 122,219,344
 (14 apart); neither row names itself `NONDETERMINISTIC`. On both, the
 branch's figure is at or below the lower base run. CPU: Intel(R) Xeon(R)
-Processor @ 2.10GHz. This table lists only the rows that moved; every other
-row held on all four figures.
+Processor @ 2.10GHz. For a row `NONDETERMINISTIC` names (Storage,
+gfx-raytrace and the crypto rows, each with an instruction band of 120),
+no-regress prints as `base` the lower base run plus that band, not a run it
+measured; the figures below for those rows are against the measured base
+runs, so the script's printed −120 on Storage and eleven crypto rows is no
+change. This table lists only the rows that moved and those printed rows;
+every other row held on all four figures.
 
 | Row | Instructions | `.text` bytes | Peak heap | Total heap |
 | --- | ---: | ---: | ---: | ---: |
@@ -513,12 +524,12 @@ row held on all four figures.
 | std-cli-args | 77,817,127 → 77,510,461 (−306,666) | 57,602 → 57,586 (−16) | 0 | 0 |
 | std-term-rate | 178,958,039 → 178,718,638 (−239,401) | 12,660 → 12,596 (−64) | 0 | 0 |
 | pg-carrier | 82,226,383 → 82,196,381 (−30,002) | 635,346 → 635,314 (−32) | 0 | 0 |
-| crypto-jwt-verify | 269,418,400 → 269,416,536 (−1,864) | 0 | 0 | 0 |
+| crypto-jwt-verify | 269,418,280 → 269,416,536 (−1,744, lower base run; band 120) | 0 | 0 | 0 |
 | std-net-multipart-random | 108,158,864 → 108,157,346 (−1,518, base band 918) | 0 | 0 | 0 |
-| crypto-x509-parse | 68,510,178 → 68,509,968 (−210) | 0 | 0 | 0 |
-| crypto-tls13 | 75,245,933 → 75,245,777 (−156) | 0 | 0 | 0 |
-| Storage and 11 crypto rows | −120 each | 0 | 0 | 0 |
-| gfx-raytrace | 26,844,415 → 26,844,304 (−111, band 7) | 0 | 0 | 0 |
+| crypto-x509-parse | 68,510,058 → 68,509,968 (−90, lower base run; band 120) | 0 | 0 | 0 |
+| crypto-tls13 | 75,245,813 → 75,245,777 (−36, lower base run; band 120) | 0 | 0 | 0 |
+| Storage and 11 crypto rows | 0 against the lower base run (printed −120; band 120) | 0 | 0 | 0 |
+| gfx-raytrace | 26,844,295 / 26,844,302 → 26,844,304 (+9 / +2, inside its band of 120; A-vs-A spread 44) | 0 | 0 | 0 |
 | json-fields | 122,219,358 → 122,219,344 (−14, base band 14) | 0 | 0 | 0 |
 
 The branch changes no file the json-fields bench reaches

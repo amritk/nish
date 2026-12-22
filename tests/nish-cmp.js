@@ -33493,7 +33493,6 @@ const DECLARED = [
   })),
   // WP95 S3 (#2480): an index loop that only read `xs[i]` is a for-of, which lowers to a `forof.idx` i64 counter and an element slot where the loop kept an i32 `i`.
   ...[
-    ["bench/gfx-arena/main.ts", "std_gfx_input.ll"],
     ["bench/gfx-arena/main.ts", "touch.ll"],
     ["bench/std-release.ts", "outbound.ll"],
     ["bench/std-term-rate.ts", "term-rate.ll"],
@@ -33505,8 +33504,6 @@ const DECLARED = [
   })),
   // WP95 S3 (#2480): the modules that only declare a function a rewritten for-of module defines see its attribute group renumber.
   ...[
-    ["bench/gfx-arena/main.ts", "arena-run.ll"],
-    ["bench/gfx-arena/main.ts", "harness.ll"],
     ["bench/std-term-rate.ts", "std-term-rate.ll"],
     ["tests/link/cli_args_mistake_sites/main.ts", "main.ll"],
     ["tests/link/cli_args_misuse_argument_handle/main.ts", "main.ll"],
@@ -33524,7 +33521,7 @@ const DECLARED = [
     program,
     file,
     changelog: "for-of in place of index loops that only read the element",
-    why: "a function of std/gfx, std/term-rate.ts, std/cli-args.ts or std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group and the groups after it renumber",
+    why: "a function of std/term-rate.ts, std/cli-args.ts or std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group and the groups after it renumber",
   })),
   // WP95 S3 (#2480): std/net/outbound.ts's rewritten loop, in the second corpus program that reaches it.
   {
