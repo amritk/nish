@@ -167,6 +167,31 @@ stages:
       - id: s12-reproduce
         content: "Done: ECC-9 in docs/security/crypto-ecc.md records the cause. bench/chacha20.ts needs the C kernel that bench/chacha20.mjs links in (bench/chacha20/kernel.c through scripts/build.sh), which the sweep's plain --link does not pass — see CI S12 — find why bench/chacha20.ts stops at the link in the ECC-9 sweep"
         status: done
+  - id: s13-split-fixed-shards
+    title: CI S13 — split the fixed work inside single shards
+    goal: "No single dealt piece of tests/run.js holds a shard up: the sqlite-link and cross_link sections are dealt on their own, and what shard 1 always runs is cut to what cannot be dealt, with the shard count still nine."
+    verification: node tests/run.js ci-scope && node tests/run.js link-results && npm run lint
+    status: pending
+    issue: 3683
+    todos:
+      - id: s13-decide
+        content: "Done: the owner chose \"Split both, keep nine\" on #3683. Split the sqliteLink section and shard 1's fixed work, with no extra runners — see CI S13 — split the fixed work inside single shards"
+        status: completed
+      - id: s13-sqlite-link
+        content: "Make sqlite-link and cross_link dealt groups of their own, and leave only the windows section pinned to shard 3. Keep the key sqliteLink on whichever group stays pinned, so the .github/workflows/ci.yml comment that names it stays true and ci.yml needs no edit — see CI S13 — split the fixed work inside single shards"
+        status: pending
+      - id: s13-shard-one
+        content: "Name from CI job logs which of shard 1's undealt sections and LINK_READ_LATER programs cost the most of shardOne, and move the costly ones into dealt groups, each with the link programs whose output it reads. A dealt group writes only under a directory of its own — see CI S13 — split the fixed work inside single shards"
+        status: pending
+      - id: s13-costs
+        content: "Give every new group a recognizer in scripts/shard-costs.mjs and a cost in tests/shard-costs.json taken from CI job logs, and lower the costs of the groups that shrank — see CI S13 — split the fixed work inside single shards"
+        status: pending
+      - id: s13-guard
+        content: "Land a check that fails when a section is in no shard or in two, for the new groups and for what is left in shard 1, and see it fail once with a group dropped and once with a group repeated — see CI S13 — split the fixed work inside single shards"
+        status: pending
+      - id: s13-docs
+        content: "Update the shards text in docs/wp10-ci.md: the new groups, the projected cost of each shard before and after, and that nine shards are still expected to miss 11 minutes — see CI S13 — split the fixed work inside single shards"
+        status: pending
 ---
 
 # CI and test-suite health — flakes, gaps and the critical path
@@ -266,6 +291,19 @@ Merges after S4: both touch `docs/security/runtime.md`, where a line shift in `r
 ## CI S12 — find why bench/chacha20.ts stops at the link in the ECC-9 sweep
 
 **Done.** The WP48 S3 rule run (tracker #1776) swept 1098 programs and 1097 built. ECC-9 in `docs/security/crypto-ecc.md` already records why `bench/chacha20.ts` did not: it needs the C kernel that `bench/chacha20.mjs` links in (`bench/chacha20/kernel.c`, through `scripts/build.sh`), and the sweep's plain `--link` does not pass it. Nothing in the compact rule or the toolchain is at fault. #2002 can close with that pointer.
+
+## CI S13 — split the fixed work inside single shards
+
+**Owns:** `tests/run.js`, `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/shard-costs.mjs`, `scripts/ci-test-summary.mjs`, `tests/link-results.js`, `tests/nish/run.ts`, `docs/wp10-ci.md`
+
+Follow-up #3683, after CI S2 (#3662). The owner's choice is "Split both, keep nine": the longest shard gets shorter and probably stays above 11 minutes. The 11-minute target stays with #1466. The PR does not claim it.
+
+- `sqliteLink` costs 587 s as one piece because three sections share one pin: sqlite-link, cross_link and windows. Only windows needs the pin, for the shard where `ci.yml` installs mingw-w64 and Wine.
+- `shardOne` costs 503 s: everything after the stop in `tests/run.js` that is not dealt, plus the `LINK_READ_LATER` programs.
+- Out of scope: a tenth shard, `.github/`, `CLAUDE.md`, `AGENTS.md`, and any change to what a check asserts. A split that needs one of these is reported in the PR body, not made.
+- Other open PRs edit `tests/run.js`, so wrap or move whole blocks unchanged, and do not reindent or rewrite what is inside them.
+- This changes the structure of the suite, so `CLAUDE.md` asks for one full local `npm test`. Its check count, and the nine CI shards' counts added up, are compared with `main`'s and stated in the PR body.
+- Depends on CI S11 for merge order only: both edit `tests/run.js`, and S11 lands first.
 
 ## Acceptance criteria
 
