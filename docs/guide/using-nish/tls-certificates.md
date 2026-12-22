@@ -151,13 +151,6 @@ certificate's signature verifies under another's key.
 - **Revocation.** Neither CRLs nor OCSP are read, so a certificate revoked
   before it expires is still accepted, unless you
   [distrust its key](#distrusting-a-key) yourself.
-- **Whether name constraints are critical.** A name constraints extension
-  binds whether it is marked critical or not. Every other extension marked
-  against the profile refuses the chain: a critical authority key
-  identifier or, on the server's certificate, extended key usage; basic
-  constraints not critical on an issuer; a policy constraints not critical;
-  or a subject alternative name whose marking does not follow whether the
-  subject is empty.
 - **Certificate policies** are not processed.
 - **The common name** is never read as a hostname.
 
@@ -177,6 +170,13 @@ a malformed authorityInfoAccess, a serial number of zero or of
 more than 20 octets, or a DNS name with an underscore, which some private CAs
 still issue. The checks follow the x509-limbo test suite, and the cases where
 they differ are listed in the security record.
+
+An extension marked against the profile refuses the chain too: a critical
+authority key identifier or, on the server's certificate, extended key usage;
+basic constraints not critical on an issuer; a name constraints or a policy
+constraints not critical; or a subject alternative name whose marking does not
+follow whether the subject is empty. A private CA's name constraints must
+therefore be marked critical.
 
 The security record,
 [crypto-pki.md](../../security/crypto-pki.md#path-validation-nishcryptopki),

@@ -50,12 +50,12 @@
  * a root: one that reached a root beats any that did not, a longer one a
  * shorter, and the first found a later one of the same length.
  *
- * An extension marked against RFC 5280 §4.2 refuses the chain, but for a
- * non-critical nameConstraints, which binds as a critical one does.
- * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies,
- * RFC 5280 §7.1's Name folding and that nameConstraints are not checked;
- * each is a finding of docs/security/crypto-pki.md. Nothing here is secret —
- * certificates, names and public keys — so nothing is wiped.
+ * An extension marked against RFC 5280 §4.2 refuses the chain.
+ *
+ * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies and
+ * RFC 5280 §7.1's Name folding are not checked; each is a finding of
+ * docs/security/crypto-pki.md. Nothing here is secret — certificates, names
+ * and public keys — so nothing is wiped.
  *
  * Written for this module from RFC 5280 (§4.2 and §6.1), RFC 6125 (§6.4),
  * RFC 4291 §2.2 and RFC 3986 §3.2.2 (address literals), RFC 5758, RFC 8017
@@ -1020,9 +1020,11 @@ const pkiKeyIdsCode = (cand: X509Certificate, root: boolean): i32 => {
 /**
  * Whether the extensions RFC 5280 fixes the criticality of on every
  * certificate are marked as it has them: authorityKeyIdentifier not critical
- * (§4.2.1.1), policyConstraints critical (§4.2.1.11).
+ * (§4.2.1.1), nameConstraints critical (§4.2.1.10), policyConstraints
+ * critical (§4.2.1.11).
  */
-const pkiCriticalitySound = (c: X509Certificate): boolean => !c.akiCritical && (!c.pcPresent || c.pcCritical)
+const pkiCriticalitySound = (c: X509Certificate): boolean =>
+  !c.akiCritical && (!c.ncPresent || c.ncCritical) && (!c.pcPresent || c.pcCritical)
 
 /**
  * The checks of the issuer `cand` added above the path, a root of the store
