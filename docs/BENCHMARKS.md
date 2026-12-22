@@ -8051,3 +8051,138 @@ earlier copy of the index.
 One 10.00 MB file costs `today.ts` 70.25 MB over the 0-file run, 7.0× the
 file. Wall time is listed for scale and no gate reads it: its bands reach
 256 ms.
+
+## TechEmpower: the lock order of `/updates`
+
+`/updates` writes its rows with one statement (`TFB_UPDATE_SQL` in
+`bench/techempower/db-server.ts`), and each statement ends with its own `Sync`,
+so it is a transaction of its own. The entries sort its ids. That keeps two
+updates from deadlocking only if Postgres also locks the rows in that order,
+which SQL does not promise. An `UPDATE` locks each row as its plan yields it,
+so the plan decides the order.
+
+### The plans
+
+`EXPLAIN (ANALYZE, BUFFERS)` of the statement, prepared as the entries prepare
+it, in Postgres 16.16 on TFB's `world` table with 10,000 rows, after
+`vacuum analyze`. The ids are distinct, random and ascending. Each count was run
+with `plan_cache_mode` forced to a custom and to a generic plan, the two kinds
+a prepared statement can get. Which kind the entries got was not recorded.
+
+| ids | custom plan | generic plan |
+| ---: | --- | --- |
+| 1 | nested loop, `v` outside | nested loop, `v` outside |
+| 20 | nested loop, `v` outside | nested loop, `v` outside |
+| 500 | hash join, `v` probes a one-batch hash of `world` | nested loop, `v` outside |
+
+`v` is the unnested arrays, so it yields the ids in array order, ascending. A
+nested loop with `v` outside keeps that order, and so does a hash join that
+probes with `v` in one batch: all six runs lock in ascending id order. The same
+six plans were chosen before the table was first analyzed. The three custom
+plans, for 1, 20 and 500 ids:
+
+```
+Update on world  (cost=0.29..8.34 rows=0 width=0) (actual time=0.129..0.130 rows=0 loops=1)
+  Buffers: shared hit=17
+  ->  Nested Loop  (cost=0.29..8.34 rows=1 width=50) (actual time=0.061..0.064 rows=1 loops=1)
+        Buffers: shared hit=6
+        ->  Subquery Scan on v  (cost=0.00..0.04 rows=1 width=56) (actual time=0.026..0.028 rows=1 loops=1)
+              ->  ProjectSet  (cost=0.00..0.03 rows=1 width=16) (actual time=0.006..0.007 rows=1 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Index Scan using world_pkey on world  (cost=0.29..8.30 rows=1 width=10) (actual time=0.032..0.032 rows=1 loops=1)
+              Index Cond: (id = v.id)
+              Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.700 ms
+Execution Time: 0.218 ms
+```
+
+```
+Update on world  (cost=0.29..134.42 rows=0 width=0) (actual time=0.325..0.326 rows=0 loops=1)
+  Buffers: shared hit=201
+  ->  Nested Loop  (cost=0.29..134.42 rows=20 width=50) (actual time=0.057..0.210 rows=20 loops=1)
+        Buffers: shared hit=63
+        ->  Subquery Scan on v  (cost=0.00..0.32 rows=20 width=56) (actual time=0.025..0.035 rows=20 loops=1)
+              ->  ProjectSet  (cost=0.00..0.12 rows=20 width=16) (actual time=0.006..0.010 rows=20 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Index Scan using world_pkey on world  (cost=0.29..6.70 rows=1 width=10) (actual time=0.008..0.008 rows=1 loops=20)
+              Index Cond: (id = v.id)
+              Buffers: shared hit=63
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.634 ms
+Execution Time: 0.409 ms
+```
+
+```
+Update on world  (cost=270.00..280.08 rows=0 width=0) (actual time=4.431..4.433 rows=0 loops=1)
+  Buffers: shared hit=3116 dirtied=2 written=2
+  ->  Hash Join  (cost=270.00..280.08 rows=500 width=50) (actual time=2.558..2.873 rows=500 loops=1)
+        Hash Cond: (v.id = world.id)
+        Buffers: shared hit=53
+        ->  Subquery Scan on v  (cost=0.00..7.52 rows=500 width=56) (actual time=0.024..0.202 rows=500 loops=1)
+              ->  ProjectSet  (cost=0.00..2.52 rows=500 width=16) (actual time=0.004..0.066 rows=500 loops=1)
+                    ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
+        ->  Hash  (cost=145.00..145.00 rows=10000 width=10) (actual time=2.445..2.446 rows=10000 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 558kB
+              Buffers: shared hit=45
+              ->  Seq Scan on world  (cost=0.00..145.00 rows=10000 width=10) (actual time=0.005..1.066 rows=10000 loops=1)
+                    Buffers: shared hit=45
+Planning:
+  Buffers: shared hit=229
+Planning Time: 0.774 ms
+Execution Time: 4.540 ms
+```
+
+### The stress
+
+`bash bench/techempower/lock-stress.sh` runs `/updates?queries=20` at 256
+connections for 60 s against each entry in turn, on a Postgres with
+`log_lock_waits` on and `deadlock_timeout` at its default of one second. It
+counts SQLSTATE 40P01 in the server's log, and in the async entry's own
+counters. Before it runs an entry it provokes one deadlock with two `psql`
+sessions and stops unless the log shows exactly one. One run on an Intel(R)
+Xeon(R) Processor @ 2.30GHz with four CPUs, nothing pinned but the entries' own
+workers, with `lock-stress.sh` as the commit that added this section has it.
+That commit changed no code of either entry, only a comment, so the code they
+ran is that of `b4820e77`:
+
+```
+/updates?queries=20, 256 connections, 60 s an entry, 4 workers; Postgres 16.16
+db-entry: 2xx=920518 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=4
+async-db: 2xx=1058776 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=0 lock_waits=0 connections=16
+```
+
+Neither entry deadlocked, and no lock wait reached a second. The counts of
+answers show how much ran, not which entry is faster: this is one run with no
+noise band.
+
+To check that the stress can fail, the statement was given a random order, for
+10 s an entry. Both entries deadlocked, and the script exited 1:
+
+```sql
+from (select * from (select unnest($1::int8[]) as id, unnest($2::int8[]) as r) as q order by random()) as v
+```
+
+```
+db-entry: 2xx=47687 non2xx=7 socket_errors=0 log_40P01=7 entry_40P01=- lock_waits=9 connections=4
+async-db: 2xx=14370 non2xx=12 socket_errors=0 log_40P01=12 entry_40P01=12 lock_waits=16 connections=16
+```
+
+The number of workers matters to that check. With one worker, `db-main.ts`
+opens a second Postgres connection only past 1,024 statements in flight, so 256
+clients reach one connection, whose transactions run in turn. The same random
+order for 10 s, with the script edited to run one worker, gave no deadlock:
+
+```
+db-entry: 2xx=50286 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=1
+```
+
+The script therefore runs one worker a CPU, up to 16, and fails when an entry
+opened fewer than two connections. `node tests/run.js tfb_lock_stress` checks
+that and its other causes of failure with stand-ins for the servers.
+
+So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
+20 ids. For 500 the evidence is the plan alone, and a hash join that built its
+hash from `v`, or needed more than one batch, would not keep the order.
