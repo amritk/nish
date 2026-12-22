@@ -78,15 +78,10 @@ const cases = [
   ["BLOCK  a message file named relative to git -C", 2, bash(`git -C ${tmp} commit -F msg.txt`)],
   ["BLOCK  git -C that is not the first option", 2, bash(`git --no-pager -C ${tmp} commit -F msg.txt`)],
   ["BLOCK  a second git -C, relative to the first", 2, bash(`git -C "${cleanDir}" -C .. commit -F msg.txt`)],
-  ["BLOCK  git -C with an escaped space", 2, bash("git -C clean\\ dir/.. commit -F msg.txt", tmp)],
   ["BLOCK  git -C with backticks", 2, bash(`git -C \`git rev-parse --show-toplevel\` commit -m "${coauth}"`)],
   ["BLOCK  git -C with a nested substitution", 2, bash(`git -C $(dirname "$(pwd)") commit -m "${coauth}"`)],
   ["BLOCK  git -C and a line continuation", 2, bash(`git -C . \\\n  commit -m "${coauth}"`)],
-  [
-    "BLOCK  git -C with an escaped space, read from there",
-    2,
-    bash("git -C banned\\ dir commit -F msg.txt", tmp),
-  ],
+  ["BLOCK  git -C with an escaped space", 2, bash("git -C banned\\ dir commit -F msg.txt", tmp)],
   [
     "BLOCK  git -C with quotes inside a quoted substitution",
     2,

@@ -42,20 +42,23 @@ import fs from "node:fs"
 import path from "node:path"
 import { bannedIn, restoreNewlines } from "./attribution-patterns.mjs"
 
-/** `$(...)`, with room for one more inside it. A third level is not followed. */
-const SUBSTITUTION = /\$\((?:[^()]|\([^()]*\))*\)/.source
+/**
+ * A `$`: a variable's, or a whole `$(...)` with room for one more inside it. A
+ * third level is not followed.
+ */
+const DOLLAR = /\$(?:\((?:[^()]|\([^()]*\))*\)|(?!\())/.source
 
 /** One shell word. Its quoted parts and its substitutions may hold spaces. */
-const WORD = `(?:"(?:\\\\.|${SUBSTITUTION}|\\$(?!\\()|[^"\\\\$])*"|'[^']*'|\`[^\`]*\`|${SUBSTITUTION}|\\$(?!\\()|\\\\.|[^\\s"'\`\\\\$;|&])+`
+const WORD = String.raw`(?:"(?:\\.|${DOLLAR}|[^"\\$])*"|'[^']*'|\x60[^\x60]*\x60|${DOLLAR}|\\.|[^\s"'\x60\\$;|&])+`
 
 /** What separates two words of one command: a newline does only when escaped. */
-const GAP = "(?:[ \\t]|\\\\\\r?\\n)+"
+const GAP = /(?:[ \t]|\\\r?\n)+/.source
 
 /** The global options that take their value as the next word. */
-const TAKES_A_VALUE = "(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|super-prefix|attr-source))"
+const TAKES_A_VALUE = /(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|super-prefix|attr-source))/.source
 
 /** The global options that make git print something and ignore the subcommand. */
-const ONLY_PRINTS = "(?:-[hv]|--(?:help|version|(?:html|man|info|exec)-path|list-cmds=\\S*))"
+const ONLY_PRINTS = /(?:-[hv]|--(?:help|version|(?:html|man|info|exec)-path|list-cmds=\S*))/.source
 
 /**
  * The options git accepts before the subcommand. An option that takes a value
@@ -70,7 +73,7 @@ const GLOBAL_OPTIONS = `(?:(?:${TAKES_A_VALUE}${GAP}${WORD}|(?!(?:${TAKES_A_VALU
  * a subcommand that writes one and do not.
  */
 const WRITES_A_MESSAGE = new RegExp(
-  `\\bgit(?:${GAP}(${GLOBAL_OPTIONS})|\\s+)(?:commit(?!-graph)|tag|merge(?!-)|notes|rebase|revert)\\b|\\bgh\\s+(?:pr|issue|release|api)\\b`,
+  String.raw`\bgit(?:${GAP}(${GLOBAL_OPTIONS})|\s+)(?:commit(?!-graph)|tag|merge(?!-)|notes|rebase|revert)\b|\bgh\s+(?:pr|issue|release|api)\b`,
   "g"
 )
 
