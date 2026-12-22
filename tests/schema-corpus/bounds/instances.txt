@@ -1,0 +1,33 @@
+valid {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+# port
+valid {"port":1,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+valid {"port":65535,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+minimum 8 {"port":0,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+maximum 8 {"port":65536,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+# low
+valid {"port":80,"low":6,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+minimum 17 {"port":80,"low":4,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+# strict
+valid {"port":80,"low":5,"strict":99,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+exclusiveMinimum 28 {"port":80,"low":5,"strict":0,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+exclusiveMaximum 28 {"port":80,"low":5,"strict":100,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+# down
+valid {"port":80,"low":5,"strict":1,"down":-2147483648,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+maximum 37 {"port":80,"low":5,"strict":1,"down":0,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":null}
+# ratio
+valid {"port":80,"low":5,"strict":1,"down":-1,"ratio":0,"open":0.25,"wide":5000000000,"maybe":null}
+valid {"port":80,"low":5,"strict":1,"down":-1,"ratio":1,"open":0.25,"wide":5000000000,"maybe":null}
+valid {"port":80,"low":5,"strict":1,"down":-1,"ratio":1e-300,"open":0.25,"wide":5000000000,"maybe":null}
+minimum 48 {"port":80,"low":5,"strict":1,"down":-1,"ratio":-0.001,"open":0.25,"wide":5000000000,"maybe":null}
+maximum 48 {"port":80,"low":5,"strict":1,"down":-1,"ratio":1.0000000000000002,"open":0.25,"wide":5000000000,"maybe":null}
+# open
+valid {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":5e-324,"wide":5000000000,"maybe":null}
+exclusiveMinimum 59 {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0,"wide":5000000000,"maybe":null}
+exclusiveMaximum 59 {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.5,"wide":5000000000,"maybe":null}
+# wide
+valid {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":1099511627776,"maybe":null}
+minimum 71 {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":0,"maybe":null}
+maximum 71 {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":1099511627777,"maybe":null}
+# maybe
+valid {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":2}
+minimum 90 {"port":80,"low":5,"strict":1,"down":-1,"ratio":0.5,"open":0.25,"wide":5000000000,"maybe":1}

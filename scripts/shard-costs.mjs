@@ -351,6 +351,7 @@ const RECOGNIZERS = {
   gfx: /^gfx: /,
   hostSocket: /^host-socket: /,
   netReadSplit: /^net_read_split: /,
+  jsonCoerceCorpus: /^json-coerce-corpus: /,
 }
 /**
  * The check after the golden cases' own: a section before the link programs

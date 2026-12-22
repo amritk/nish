@@ -709,6 +709,14 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   does not see a check a named helper makes between the split and the stop, nor
   a shard condition read through another name for `SHARD`.
 
+  `json-coerce-corpus` was another: pinned to shard 3 after that point, it ran
+  in no shard of a sharded run. It is dealt now (`jsonCoerceCorpus`). None of
+  the five runs above has it, so it has no entry in the table and the deal
+  charges it the default 1 s, where its corpus pass alone took 20 s in a
+  4-core cloud container. The projection leaves it out, and the next refit
+  needs runs from after this change: `scripts/shard-costs.mjs` refuses a run in
+  which no shard ran a dealt section.
+
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
   3,955 programs in a 4-core, 15 GB container (Intel Xeon at 2.30 GHz, both
