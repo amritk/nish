@@ -660,10 +660,7 @@ const libraryProblem = (link: string, profile: string, opts: Options, pgo: boole
   if (link.length === 0) {
     return "--lib needs --link <file>, the library it writes"
   }
-  if (profile === "napi") {
-    return "--lib takes the debug, speed and size profiles, not napi, which writes an addon Node loads"
-  }
-  if (profile === "wasi" || profile.startsWith("wasm") || opts.target.startsWith("wasm")) {
+  if (profile === "wasi" || opts.target.startsWith("wasm")) {
     return "--lib writes a native library; a wasm module already is one a host loads"
   }
   if (opts.target === WINDOWS_TRIPLE) {
