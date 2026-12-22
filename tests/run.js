@@ -67661,6 +67661,131 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- WP92 S2: std/signals ---
+// Each `tests/cases/signals_*/` is one program, a directory because it imports
+// `nish/signals` and `nish/testing`, and the cases runner writes one module.
+// `args` in the directory is extra flags, as under tests/link. The entry's IR is
+// pinned as `expected.ll`; every module it brings in is given to llvm-as.
+if (!only || "signals".includes(only) || only.startsWith("signals_")) {
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => name.startsWith("signals_") && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  const assembles = (label, dir) => {
+    if (!HAS_LLVM_AS) {
+      skip(`${label}: llvm-as is not installed`)
+      return
+    }
+    const refused = fs
+      .readdirSync(dir)
+      .filter((file) => file.endsWith(".ll"))
+      .map((file) => ({
+        file,
+        run: spawnSync("llvm-as", [path.join(dir, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+      }))
+      .filter(({ run }) => run.status !== 0)
+    check(
+      `${label}: llvm-as accepts every module`,
+      refused.length === 0,
+      refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
+    )
+  }
+  check("signals: there is a program to run", programs.length > 0 || (!"signals_".includes(only) && "signals_handle_kind".includes(only)), `none under ${casesDir} matches ${only}`)
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const argsFile = path.join(at, "args")
+    const flags = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/) : []
+    const out = path.join(buildDir, "signals", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const exe = path.join(out, "run")
+    const built = spawnNish([path.join(at, "main.ts"), "-o", `${out}/ll/`, "--link", exe, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    check(`${name}: compiles and links`, built.status === 0, shown(built))
+    if (built.status !== 0) {
+      continue
+    }
+    assembles(name, path.join(out, "ll"))
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "ll", "main.ll"), "utf8")))
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "ll", "main.ll")}`
+    )
+    const wanted = path.join(at, "expected.out")
+    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    if (process.env.UPDATE_GOLDENS && ran.status === 0) {
+      fs.writeFileSync(wanted, ran.stdout)
+    }
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+      shown(ran)
+    )
+    // `signals_api` is the case that calls the most of the module, so it is built
+    // again in f64 mode, where a bare literal and a `.length` are both f64.
+    if (name === "signals_api") {
+      const wide = path.join(out, "run-f64")
+      const builtWide = spawnNish(
+        [path.join(at, "main.ts"), "-o", `${out}/ll-f64/`, "--link", wide, "--number-mode", "f64", ...flags],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      check(`${name}: compiles and links under --number-mode f64`, builtWide.status === 0, shown(builtWide))
+      if (builtWide.status === 0) {
+        assembles(`${name} under --number-mode f64`, path.join(out, "ll-f64"))
+      }
+      const ranWide = spawnSync(wide, [], { encoding: "utf8", timeout: 120000 })
+      check(
+        `${name}: prints the same under --number-mode f64`,
+        ranWide.status === 0 && ranWide.stdout === ran.stdout,
+        shown(ranWide)
+      )
+    }
+  }
+  // A handle knows the type of its value: where one kind is wanted, another is a
+  // compile error, never a wrong read. The text is inline because a top-level
+  // tests/cases/*.ts is a program nish accepts unless it is named `reject_*`.
+  // The right kind compiles, so the refusal is for the kind and nothing else.
+  if (!only || "signals_handle_kind".includes(only)) {
+    const dir = path.join(buildDir, "signals", "signals_handle_kind")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const compileKind = (file, first) => {
+      const source = path.join(dir, file)
+      fs.writeFileSync(
+        source,
+        [
+          "import { Ref, Rt, signal } from 'nish/signals'",
+          "const twice = (r: Ref<i32>): i32 => (r.get() < 1000 ? 2 : 0)",
+          "export const main = (): i32 => {",
+          "  const rt = new Rt()",
+          `  const open = signal(rt, ${first})`,
+          "  return twice(open.ref)",
+          "}",
+          "",
+        ].join("\n")
+      )
+      return spawnNish([source, "-o", `${dir}/ll/`], { cwd: root, encoding: "utf8", timeout: 300000 })
+    }
+    const right = compileKind("right.ts", "toI32(1)")
+    check("signals_handle_kind: a handle of the kind wanted compiles", right.status === 0, shown(right))
+    const wrong = compileKind("wrong.ts", "true")
+    check(
+      "signals_handle_kind: a handle of another kind is refused",
+      wrong.status === 1 &&
+        wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
+      shown(wrong)
+    )
+  }
+}
+
 // --- nish/net/sse: only the constructor and lastEventId allocate ---
 // std/net/sse.ts says a parser reads a stream of any length in the memory its
 // constructor took. This reads the module's IR as tests/link/net_sse compiles
