@@ -670,9 +670,9 @@ function takesValue(arg: string): boolean -> @takesValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
-function missingPath(arg: string, value: string): boolean -> @missingPath
+function lacksValue(value: string): boolean -> @lacksValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_at nish_str_eq
+  calls: nish_str_at
   stackSites=0 stackLocals=0
 function usageError(args: CImportArgs, message: string): CImportArgs -> @usageError
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=88
@@ -684,7 +684,7 @@ function usageError(args: CImportArgs, message: string): CImportArgs -> @usageEr
 function parseArgs(argv: string[]): CImportArgs -> @parseArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
   sharedWrite: via nish_print
-  calls: CImportArgs.constructor missingPath nish_alloc_struct nish_panic_overflow nish_print nish_str_at nish_str_concat nish_str_eq takeFlag takesValue usageError
+  calls: CImportArgs.constructor lacksValue nish_alloc_struct nish_panic_overflow nish_print nish_str_at nish_str_concat nish_str_eq takeFlag takesValue usageError
   pointer argv: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: CImportArgs (const)
@@ -693,7 +693,7 @@ function parseArgs(argv: string[]): CImportArgs -> @parseArgs
   local +3:11 arg: string (const)
   local +4:11 value: string (const)
   callee +26:9 takesValue -> @takesValue
-  callee +27:35 missingPath -> @missingPath
+  callee +27:11 lacksValue -> @lacksValue
   callee +28:16 usageError -> @usageError
   local +30:13 why: string (const)
   callee +30:19 takeFlag -> @takeFlag

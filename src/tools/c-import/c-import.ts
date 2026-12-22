@@ -1045,11 +1045,10 @@ const takesValue = (arg: string): boolean =>
   arg === "--max-ast-bytes"
 
 /**
- * Whether `value` cannot be a path `arg` takes: nothing, or the next flag
- * because the value was left out. A directory named `-x` is `./-x`.
+ * Whether a flag's `value` was left out: nothing, or the next flag in its
+ * place. A path that starts with `-` is written `./-x`.
  */
-const missingPath = (arg: string, value: string): boolean =>
-  (arg === "-I" || arg === "--include") && (value.length === 0 || value.startsWith("-"))
+const lacksValue = (value: string): boolean => value.length === 0 || value.startsWith("-")
 
 /** A usage error: the message and the usage line, status 2. */
 const usageError = (args: CImportArgs, message: string): CImportArgs => {
@@ -1088,7 +1087,7 @@ const parseArgs = (argv: string[]): CImportArgs => {
       return args
     }
     if (takesValue(arg)) {
-      if (i + 1 >= argv.length || missingPath(arg, value)) {
+      if (lacksValue(value)) {
         return usageError(args, `${arg} needs a value`)
       }
       const why = takeFlag(args, arg, value)

@@ -90,7 +90,8 @@ absolute path of a file or directory that exists (`takeSource`), and `-D`'s
 starts with a C identifier that ends the value or is followed by `=`
 (`takeFlag`). `--std`'s is joined to its flag (`-std=<value>`) and holds only
 digits, lower-case letters and `:` (`isStdName`); a name of that shape that
-clang does not know is refused by clang, with exit 1. The probe and clang's two output streams are files in a
+clang does not know is refused by clang, with exit 1 (`c-import: "--std zzz"
+is refused`). The probe and clang's two output streams are files in a
 directory `scratchBeside` makes beside the module with mode 0700; `mkdir`
 refuses a name already taken, so a symbolic link planted there is never
 followed, and the directory is removed before the command exits. clang runs

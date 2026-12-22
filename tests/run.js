@@ -62822,9 +62822,10 @@ export const main = (): i32 => {
         ? spawnSync("bash", [path.join(root, "scripts", "build.sh"), tripLl, path.join(root, "runtime", "runtime.c"), tripC, "-o", tripExe], {
             cwd: root,
             encoding: "utf8",
+            timeout: 120_000,
           })
         : tripCompiled
-    const tripRan = tripBuilt.status === 0 ? spawnSync(tripExe, { encoding: "utf8" }) : tripBuilt
+    const tripRan = tripBuilt.status === 0 ? spawnSync(tripExe, { encoding: "utf8", timeout: 60_000 }) : tripBuilt
     check(
       "c-import: the trip.h module links with its C source and runs each spelling",
       tripRan.status === 0 && tripRan.stdout === "id 42\nh 0 11 30 total 99 tag 5\nsum 256\n",
@@ -62895,9 +62896,10 @@ export const main = (): i32 => {
         ? spawnSync("bash", [path.join(root, "scripts", "build.sh"), outLl, path.join(root, "runtime", "runtime.c"), outC, "-o", outExe], {
             cwd: root,
             encoding: "utf8",
+            timeout: 120_000,
           })
         : outCompiled
-    const outRan = outBuilt.status === 0 ? spawnSync(outExe, { encoding: "utf8" }) : outBuilt
+    const outRan = outBuilt.status === 0 ? spawnSync(outExe, { encoding: "utf8", timeout: 60_000 }) : outBuilt
     check(
       "c-import: an out-class count module links with its C source and reads the count C wrote",
       outRan.status === 0 && outRan.stdout === "u8 1 got 3 7 9 0\nu32 2 got 5 20 24 0\n",
@@ -62982,7 +62984,7 @@ export const main = (): i32 => {
     const sqliteAst = spawnSync(
       "clang",
       ["-Xclang", "-ast-dump=json", "-fsyntax-only", "-x", "c", "--", path.join(root, "runtime", "sqlite", "sqlite3.h")],
-      { encoding: "utf8", maxBuffer: 1 << 30 }
+      { encoding: "utf8", maxBuffer: 1 << 30, timeout: 120_000 }
     )
     const declared = new Set()
     if (sqliteAst.status === 0) {
@@ -63009,19 +63011,24 @@ export const main = (): i32 => {
     fs.mkdirSync(path.join(flagDir, "inc"), { recursive: true })
     const flagRefusals = [
       [["-D", "8=1"], 2, "c-import: -D 8=1 does not start with a macro name"],
-      [["-D", ""], 2, "c-import: -D  does not start with a macro name"],
+      [["-D", ""], 2, "c-import: -D needs a value"],
       [["-D", "A=\"b\""], 2, 'c-import: -D A="b" holds a quote, a backslash'],
       [["-D", "A=1\n-include"], 2, "c-import: -D A=1\n-include holds a quote, a backslash"],
       [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C standard"],
-      [["--std", ""], 2, "c-import: --std  is not the name of a C standard"],
+      [["--std", ""], 2, "c-import: --std needs a value"],
+      // The shape of a standard's name, but none clang knows.
+      [["--std", "zzz"], 1, "c-import: clang refused "],
       [["--max-ast-bytes", "0"], 2, "c-import: --max-ast-bytes 0 is not a byte count from 1 to 1073741824"],
       [["--max-ast-bytes", "1073741825"], 2, "c-import: --max-ast-bytes 1073741825 is not a byte count"],
       [["--max-ast-bytes", "16M"], 2, "c-import: --max-ast-bytes 16M is not a byte count"],
       [["-I", ""], 2, "c-import: -I needs a value"],
       [["--include", ""], 2, "c-import: --include needs a value"],
-      // The value left out: the `-o` that follows is not a path to read.
-      [["-I"], 2, "c-import: -I needs a value"],
-      [["--include"], 2, "c-import: --include needs a value"],
+      // The value left out: the `-o` that follows is the next flag, not the value.
+      ...["-I", "-D", "--std", "--include", "--max-ast-bytes", "--target", "--overrides", "-o"].map((flag) => [
+        [flag],
+        2,
+        `c-import: ${flag} needs a value`,
+      ]),
       [["-I", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
       [["--include", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
       [["-I", "fl*/ags"], 1, "c-import: a path holds a quote, a backslash, a comment delimiter"],
@@ -63238,9 +63245,9 @@ export const main = (): i32 => {
     )
     const plain = path.join(flagDir, "plain.h")
     fs.writeFileSync(plain, "")
-    const dumpRun = (text) => {
+    const dumpRun = (text, ...flags) => {
       fs.writeFileSync(fakeDump, text)
-      const run = cImport([plain, "-o", out], { CC: fakeCc })
+      const run = cImport([plain, ...flags, "-o", out], { CC: fakeCc })
       const wrote = fs.existsSync(out)
       fs.rmSync(out, { force: true })
       return { run, wrote }
@@ -63265,6 +63272,14 @@ export const main = (): i32 => {
         shown(run)
       )
     }
+    // The limit holds between a backslash and the byte it escapes: this dump
+    // ends one byte past the seven allowed, so its size is what is refused.
+    const escapeDump = dumpRun('{"inner":[{"a":"\\n', "--max-ast-bytes", "7")
+    check(
+      "c-import: an escape in the AST dump does not carry a declaration past --max-ast-bytes",
+      escapeDump.run.status === 1 && escapeDump.run.stderr.includes("wrote more than 7 bytes") && !escapeDump.wrote,
+      shown(escapeDump.run)
+    )
     const quotedDump = dumpRun('{ "a": "\\"[", "b": {"inner": []}, "inner": [ {"a": "\\"}]"} , {} ] }\n')
     check(
       "c-import: a bracket or a quote inside a string of the AST dump does not end a declaration",
