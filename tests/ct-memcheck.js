@@ -140,11 +140,15 @@ const EXPECTED = [
   "p256Sign published 64 of 64 secret",
   "p256SignSha256Into published 64 of 64 secret",
   ...["aes128", "aes256"].flatMap((aes) => [
+    `${aes} nonce held 12 of 12 secret`,
+    `${aes} plaintext held 300 of 300 secret`,
     `${aes} seal published 316 of 316 secret`,
     `${aes} open held 300 of 300 secret`,
     `${aes} open forged null`,
     `${aes} header mask held 5 of 5 secret`,
   ]),
+  "chacha20poly1305 nonce held 12 of 12 secret",
+  "chacha20poly1305 plaintext held 1000 of 1000 secret",
   "chacha20poly1305 seal published 1016 of 1016 secret",
   "chacha20poly1305 open held 1000 of 1000 secret",
   "chacha20poly1305 open forged null",
@@ -315,9 +319,9 @@ export const runCtMemcheck = ({ nish, workDir, check, note }) => {
   }
 
   const wanted = [...EXPECTED, ...Array.from({ length: sites }, (_, i) => `site ${i} secret`)]
-  for (const [name, env] of [
-    ["this CPU's kernels", {}],
-    ["the software kernels", SOFT],
+  for (const [name, env, ran] of [
+    ["this CPU's kernels", {}, /^kernels /],
+    ["the software kernels", SOFT, /^kernels aes=0 chacha20=0 sha256=0$/],
   ]) {
     const r = memcheck("std", env)
     const printed = (r.stdout ?? "").trimEnd().split("\n")
@@ -331,8 +335,7 @@ export const runCtMemcheck = ({ nish, workDir, check, note }) => {
     const lines = printed.filter((l) => l !== kernels)
     check(
       `ct_memcheck: every secret on ${process.arch} reached its output and its declassified branch, with ${name}`,
-      lines.join("\n") === wanted.join("\n") &&
-        (env !== SOFT || kernels === "kernels aes=0 chacha20=0 sha256=0"),
+      lines.join("\n") === wanted.join("\n") && ran.test(kernels),
       `${kernels}\nwanted:\n${wanted.join("\n")}\nprinted:\n${lines.join("\n")}`
     )
   }

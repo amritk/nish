@@ -7,6 +7,7 @@
 // `published` opens a public value (a public key, a signature, a ciphertext). `held`
 // opens nothing: a shared secret, a header mask or a plaintext stays undefined, and the
 // line says how many of its bytes are, so a mark that stopped reaching the output fails.
+// A nonce and a plaintext are held before the seal: the key alone makes the output secret.
 
 import { Secret, expose, secret, wipe } from "nish:secret";
 import { aesGcmOpen, aesGcmSeal, aesHeaderMask, aesKey } from "nish/crypto/aes";
@@ -119,7 +120,10 @@ const runAes = (size: i32): void => {
   }
   const iv: u8[] = marked(12, 8);
   const aad: u8[] = bytes(13, 2);
-  const sealed: u8[] | null = aesGcmSeal(key, iv, aad, marked(300, 4));
+  const plain: u8[] = marked(300, 4);
+  held(`aes${size * 8} nonce`, iv);
+  held(`aes${size * 8} plaintext`, plain);
+  const sealed: u8[] | null = aesGcmSeal(key, iv, aad, plain);
   published(`aes${size * 8} seal`, sealed);
   if (sealed !== null) {
     held(`aes${size * 8} open`, aesGcmOpen(key, iv, aad, sealed));
@@ -133,7 +137,10 @@ const runChacha = (): void => {
   const key: u8[] = marked(32, 3);
   const nonce: u8[] = marked(12, 8);
   const aad: u8[] = bytes(13, 2);
-  const sealed: u8[] | null = chacha20Poly1305Seal(key, nonce, aad, marked(1000, 4));
+  const plain: u8[] = marked(1000, 4);
+  held("chacha20poly1305 nonce", nonce);
+  held("chacha20poly1305 plaintext", plain);
+  const sealed: u8[] | null = chacha20Poly1305Seal(key, nonce, aad, plain);
   published("chacha20poly1305 seal", sealed);
   if (sealed !== null) {
     held("chacha20poly1305 open", chacha20Poly1305Open(key, nonce, aad, sealed));
