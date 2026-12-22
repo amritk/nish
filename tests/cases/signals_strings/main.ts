@@ -74,6 +74,11 @@ const writeLabel = (c: Row, out: TextBuf): void => {
   out.text(c.title.get())
 }
 
+const writeShare = (c: Row, out: TextBuf): void => {
+  const n: f64 = toF64(c.count.get())
+  out.f64(n / 3)
+}
+
 const see = (c: Row): void => {
   const l = c.label
   if (l !== null) {
@@ -107,5 +112,14 @@ export const main = (): i32 => {
   }
   t.ok('a text edited a million times stays inside 1 MiB', peakKb() - middle < BOUND_KB)
   t.eqI32('and its effect saw every edit', row.runs, UPDATES + UPDATES + 4)
+  const last = peakKb()
+  const share = app.rows.computedStr(row, writeShare)
+  let digits: i32 = 0
+  for (let i: i32 = 0; i < UPDATES; i++) {
+    row.count.set(i)
+    digits = share.get().length
+  }
+  t.ok('an f64 written a million times stays inside 1 MiB', peakKb() - last < BOUND_KB)
+  t.ok('and wrote its digits', digits === 6 && share.get().toStr() === '333333')
   return t.done()
 }

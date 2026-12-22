@@ -8,4 +8,8 @@ PASS  each step having run once for it
 PASS  disposing the effect lets the whole chain go
 PASS  and a write then runs none of it
 PASS  until the end is read again
-signals_depth: 10 passed, 0 failed, 0 skipped
+PASS  a write to a signal a whole chain reads reaches its far end
+PASS  and its effect ran once more
+PASS  and so did each computed
+PASS  a write that changes no value below it stops at the computeds
+signals_depth: 14 passed, 0 failed, 0 skipped

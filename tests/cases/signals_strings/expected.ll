@@ -38,6 +38,9 @@
 @.str.10 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"jam\00" }, align 8
 @.str.11 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"a text edited a million times stays inside 1 MiB\00" }, align 8
 @.str.12 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and its effect saw every edit\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [50 x i8] } { i64 49, [50 x i8] c"an f64 written a million times stays inside 1 MiB\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and wrote its digits\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"333333\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
@@ -191,16 +194,19 @@ declare noundef zeroext i1 @nish.Handler.fire(%struct.Handler* noundef nonnull r
 declare noundef zeroext i1 @nish.Handler.dispose(%struct.Handler* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
+declare zeroext i1 @nish_str_eq(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #6
 declare noundef i32 @nish_file_open(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_file_read_at(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef, i64 noundef, i64 noundef) #0
-declare void @nish_panic_index(i64 noundef, i64 noundef) #6
-declare extern_weak void @nish_panic_overflow(i32 noundef) #6
+declare void @nish_panic_index(i64 noundef, i64 noundef) #7
+declare extern_weak void @nish_panic_overflow(i32 noundef) #7
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #1
 declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #1
 declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #1
 declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #1
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #7 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #8 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -633,6 +639,20 @@ entry:
   ret void
 }
 
+define hidden void @writeShare(%struct.Row* noundef nonnull readonly align 8 dereferenceable(32) nocapture %c, %struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture %out) #0 {
+entry:
+  %n.addr = alloca double, align 8
+  %0 = getelementptr inbounds %struct.Row, %struct.Row* %c, i32 0, i32 1
+  %1 = load %struct.Signal$i32*, %struct.Signal$i32** %0, align 8, !tbaa !22
+  %2 = call i32 @nish.Signal$i32.get(%struct.Signal$i32* %1)
+  %3 = sitofp i32 %2 to double
+  store double %3, double* %n.addr, align 8
+  %4 = load double, double* %n.addr, align 8
+  %5 = fdiv double %4, 0x4008000000000000
+  call void @nish.TextBuf.f64(%struct.TextBuf* %out, double %5)
+  ret void
+}
+
 define hidden void @see(%struct.Row* noundef nonnull align 8 dereferenceable(32) nocapture %c) #0 {
 entry:
   %l.addr = alloca %struct.Ref$$TextBuf*, align 8
@@ -672,6 +692,10 @@ entry:
   %i.addr = alloca i32, align 4
   %middle.addr = alloca i64, align 8
   %i.addr.1 = alloca i32, align 4
+  %last.addr = alloca i64, align 8
+  %share.addr = alloca %struct.Ref$$TextBuf*, align 8
+  %digits.addr = alloca i32, align 4
+  %i.addr.2 = alloca i32, align 4
   call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [16 x i8] }* @.str.4 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = call i8* @nish_alloc_struct(i64 288)
@@ -847,9 +871,74 @@ ovf.ok.1:
   %108 = add nsw i32 1000000, 1000000
   %109 = add nsw i32 %108, 4
   %110 = call i1 @nish.Suite.eqI32(%struct.Suite* %104, i8* bitcast ({ i64, [30 x i8] }* @.str.12 to i8*), i32 %107, i32 %109)
-  %111 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %112 = call i32 @nish.Suite.done(%struct.Suite* %111)
-  ret i32 %112
+  %111 = call i64 @peakKb()
+  store i64 %111, i64* %last.addr, align 8
+  %112 = load %struct.App*, %struct.App** %app.addr, align 8
+  %113 = getelementptr inbounds %struct.App, %struct.App* %112, i32 0, i32 0
+  %114 = load %struct.Store$$Row*, %struct.Store$$Row** %113, align 8, !tbaa !24
+  %115 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %116 = call %struct.Ref$$TextBuf* @nish.Store$$Row.computedStr(%struct.Store$$Row* %114, %struct.Row* %115, i32 2)
+  store %struct.Ref$$TextBuf* %116, %struct.Ref$$TextBuf** %share.addr, align 8
+  store i32 0, i32* %digits.addr, align 4
+  store i32 0, i32* %i.addr.2, align 4
+  br label %for.cond.2
+
+for.cond.2:
+  %117 = load i32, i32* %i.addr.2, align 4
+  %118 = icmp slt i32 %117, 1000000
+  br i1 %118, label %for.body.2, label %for.end.2
+
+for.body.2:
+  %119 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %120 = getelementptr inbounds %struct.Row, %struct.Row* %119, i32 0, i32 1
+  %121 = load %struct.Signal$i32*, %struct.Signal$i32** %120, align 8, !tbaa !22
+  %122 = load i32, i32* %i.addr.2, align 4
+  %123 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %121, i32 %122)
+  %124 = load %struct.Ref$$TextBuf*, %struct.Ref$$TextBuf** %share.addr, align 8
+  %125 = call %struct.TextBuf* @nish.Ref$$TextBuf.get(%struct.Ref$$TextBuf* %124)
+  %126 = getelementptr inbounds %struct.TextBuf, %struct.TextBuf* %125, i32 0, i32 1
+  %127 = load i32, i32* %126, align 4, !tbaa !29
+  store i32 %127, i32* %digits.addr, align 4
+  br label %for.inc.2
+
+for.inc.2:
+  %128 = load i32, i32* %i.addr.2, align 4
+  %129 = add nsw i32 %128, 1
+  store i32 %129, i32* %i.addr.2, align 4
+  br label %for.cond.2
+
+for.end.2:
+  %130 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %131 = call i64 @peakKb()
+  %132 = load i64, i64* %last.addr, align 8
+  %133 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %131, i64 %132)
+  %134 = extractvalue { i64, i1 } %133, 0
+  %135 = extractvalue { i64, i1 } %133, 1
+  br i1 %135, label %ovf.fail, label %ovf.ok.2
+
+ovf.ok.2:
+  %136 = icmp slt i64 %134, 1024
+  %137 = call i1 @nish.Suite.ok(%struct.Suite* %130, i8* bitcast ({ i64, [50 x i8] }* @.str.13 to i8*), i1 %136)
+  %138 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %139 = load i32, i32* %digits.addr, align 4
+  %140 = icmp eq i32 %139, 6
+  br i1 %140, label %land.rhs, label %land.end
+
+land.rhs:
+  %141 = load %struct.Ref$$TextBuf*, %struct.Ref$$TextBuf** %share.addr, align 8
+  %142 = call %struct.TextBuf* @nish.Ref$$TextBuf.get(%struct.Ref$$TextBuf* %141)
+  %143 = call i64 @nish_arena_mark()
+  %144 = call i8* @nish.TextBuf.toStr(%struct.TextBuf* %142)
+  %145 = call i8* @nish_arena_keep(i64 %143, i8* %144)
+  %146 = call zeroext i1 @nish_str_eq(i8* %145, i8* bitcast ({ i64, [7 x i8] }* @.str.15 to i8*))
+  br label %land.end
+
+land.end:
+  %147 = phi i1 [ false, %ovf.ok.2 ], [ %146, %land.rhs ]
+  %148 = call i1 @nish.Suite.ok(%struct.Suite* %138, i8* bitcast ({ i64, [21 x i8] }* @.str.14 to i8*), i1 %147)
+  %149 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %150 = call i32 @nish.Suite.done(%struct.Suite* %149)
+  ret i32 %150
 
 ovf.fail:
   call void @nish_panic_overflow(i32 1)
@@ -869,8 +958,9 @@ attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #3 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
 attributes #4 = { nounwind readonly "probe-stack"="inline-asm" }
 attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #6 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #6 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
+attributes #7 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!30, !31, !32, !33, !34}
 !0 = !{!"nish array"}

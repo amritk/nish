@@ -50,10 +50,11 @@
 @.str.21 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"and what is made after it can be freed\00" }, align 8
 @.str.22 = private unnamed_addr constant { i64, [62 x i8] } { i64 61, [62 x i8] c"an effect in a freed slot waits its own turn, after its owner\00" }, align 8
 @.str.23 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"a first result of -0 keeps its sign\00" }, align 8
-@.str.24 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"two graphs start\00" }, align 8
-@.str.25 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"a read of a graph inside its own running effect is that effect's\00" }, align 8
-@.str.26 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"a computed is refused a write on its own graph only\00" }, align 8
-@.str.27 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"signals_regress\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"a first -0 is kept in a place that was used before\00" }, align 8
+@.str.25 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"two graphs start\00" }, align 8
+@.str.26 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"a read of a graph inside its own running effect is that effect's\00" }, align 8
+@.str.27 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"a computed is refused a write on its own graph only\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"signals_regress\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @nish.Effect.constructor(%struct.Effect* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #1
@@ -1118,6 +1119,48 @@ entry:
   ret void
 }
 
+define hidden noundef double @one(%struct.Cx* noundef nonnull readonly align 8 dereferenceable(112) nocapture %_c) #2 {
+entry:
+  ret double 0x3FF0000000000000
+}
+
+define hidden noundef double @negativeZero(%struct.Cx* noundef nonnull readonly align 8 dereferenceable(112) nocapture %_c) #2 {
+entry:
+  %0 = fneg double 0x0000000000000000
+  ret double %0
+}
+
+define internal void @reusedCell() #0 {
+entry:
+  %c.addr = alloca %struct.Cx*, align 8
+  %a.addr = alloca %struct.Ref$f64*, align 8
+  %b.addr = alloca %struct.Ref$f64*, align 8
+  %0 = call %struct.Cx* @first()
+  store %struct.Cx* %0, %struct.Cx** %c.addr, align 8
+  %1 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %2 = getelementptr inbounds %struct.Cx, %struct.Cx* %1, i32 0, i32 1
+  %3 = load %struct.Store$$Cx*, %struct.Store$$Cx** %2, align 8, !tbaa !27
+  %4 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %5 = call %struct.Ref$f64* @nish.Store$$Cx.computedF64(%struct.Store$$Cx* %3, %struct.Cx* %4, i32 2)
+  store %struct.Ref$f64* %5, %struct.Ref$f64** %a.addr, align 8
+  %6 = load %struct.Ref$f64*, %struct.Ref$f64** %a.addr, align 8
+  %7 = call double @nish.Ref$f64.get(%struct.Ref$f64* %6)
+  %8 = load %struct.Ref$f64*, %struct.Ref$f64** %a.addr, align 8
+  %9 = call i1 @nish.Ref$f64.dispose(%struct.Ref$f64* %8)
+  %10 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %11 = getelementptr inbounds %struct.Cx, %struct.Cx* %10, i32 0, i32 1
+  %12 = load %struct.Store$$Cx*, %struct.Store$$Cx** %11, align 8, !tbaa !27
+  %13 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
+  %14 = call %struct.Ref$f64* @nish.Store$$Cx.computedF64(%struct.Store$$Cx* %12, %struct.Cx* %13, i32 3)
+  store %struct.Ref$f64* %14, %struct.Ref$f64** %b.addr, align 8
+  %15 = load %struct.Ref$f64*, %struct.Ref$f64** %b.addr, align 8
+  %16 = call double @nish.Ref$f64.get(%struct.Ref$f64* %15)
+  %17 = fdiv double 0x3FF0000000000000, %16
+  %18 = fcmp olt double %17, 0x0000000000000000
+  call void @expect(i8* bitcast ({ i64, [51 x i8] }* @.str.24 to i8*), i1 %18)
+  ret void
+}
+
 define hidden noundef i32 @plain(%struct.Cx* noundef nonnull readonly align 8 dereferenceable(112) nocapture %c) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Cx, %struct.Cx* %c, i32 0, i32 3
@@ -1261,7 +1304,7 @@ entry:
   %26 = getelementptr inbounds %struct.Cx, %struct.Cx* %25, i32 0, i32 12
   %27 = load i32, i32* %26, align 4, !tbaa !23
   %28 = icmp eq i32 %27, 1
-  call void @expect(i8* bitcast ({ i64, [17 x i8] }* @.str.24 to i8*), i1 %28)
+  call void @expect(i8* bitcast ({ i64, [17 x i8] }* @.str.25 to i8*), i1 %28)
   %29 = load %struct.Cx*, %struct.Cx** %o.addr, align 8
   %30 = getelementptr inbounds %struct.Cx, %struct.Cx* %29, i32 0, i32 3
   %31 = load %struct.Signal$i32*, %struct.Signal$i32** %30, align 8, !tbaa !29
@@ -1270,7 +1313,7 @@ entry:
   %34 = getelementptr inbounds %struct.Cx, %struct.Cx* %33, i32 0, i32 12
   %35 = load i32, i32* %34, align 4, !tbaa !23
   %36 = icmp eq i32 %35, 2
-  call void @expect(i8* bitcast ({ i64, [65 x i8] }* @.str.25 to i8*), i1 %36)
+  call void @expect(i8* bitcast ({ i64, [65 x i8] }* @.str.26 to i8*), i1 %36)
   %37 = load %struct.Cx*, %struct.Cx** %c.addr, align 8
   %38 = getelementptr inbounds %struct.Cx, %struct.Cx* %37, i32 0, i32 1
   %39 = load %struct.Store$$Cx*, %struct.Store$$Cx** %38, align 8, !tbaa !27
@@ -1294,7 +1337,7 @@ land.rhs:
 
 land.end:
   %52 = phi i1 [ false, %entry ], [ %51, %land.rhs ]
-  call void @expect(i8* bitcast ({ i64, [52 x i8] }* @.str.26 to i8*), i1 %52)
+  call void @expect(i8* bitcast ({ i64, [52 x i8] }* @.str.27 to i8*), i1 %52)
   ret void
 }
 
@@ -1303,7 +1346,7 @@ entry:
   %t.addr = alloca %struct.Suite*, align 8
   %0 = call i8* @nish_alloc_struct(i64 32)
   %1 = bitcast i8* %0 to %struct.Suite*
-  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [16 x i8] }* @.str.27 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %1, i8* bitcast ({ i64, [16 x i8] }* @.str.28 to i8*))
   store %struct.Suite* %1, %struct.Suite** %t.addr, align 8
   %2 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_SUITE, i64 0, i32 2
@@ -1317,6 +1360,7 @@ entry:
   call void @ownScope()
   call void @reusedPlace()
   call void @zero()
+  call void @reusedCell()
   call void @twoGraphs()
   %7 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %8 = call i32 @nish.Suite.done(%struct.Suite* %7)

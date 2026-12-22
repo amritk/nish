@@ -56,9 +56,11 @@
  * `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`,
  * `isReadThisRun` (upstream's `isValidLink`) and the flags they read are ported
  * from its `createReactiveSystem`, over flat columns where upstream has objects.
- * `purge` (its `purgeDeps`), `notify`, `runEffect` (its `run`), `flush` and
- * `Store.update` (its `updateComputed`) follow its `esm/index.mjs`. The free
- * lists, owner tree, scopes, handles and text buffers are written here.
+ * `purge` (its `purgeDeps`), `notify`, `unwatched`, `runEffect` (its `run`),
+ * `flush`, `begin` and `end` (its `startBatch` and `endBatch`), the signal
+ * branch of `refresh` (its `updateSignal`) and `Store.update` (its
+ * `updateComputed`) follow its `esm/index.mjs`. The free lists, owner tree,
+ * scopes, handles and text buffers are written here.
  */
 
 // A node's state, as upstream's `ReactiveFlags`. CHECK is set while the node
@@ -650,8 +652,16 @@ export class Rt {
     return this.updaters[s](this, n)
   }
 
-  /** Re-runs a computed. An unchanged value stops here: nothing below it is marked. */
+  /**
+   * Re-runs a computed. An unchanged value stops here: nothing below it is
+   * marked. A signal's value is stored already, so it is only marked as read.
+   */
   private refresh(n: i32): boolean {
+    if (at(this.kind, n) === SIGNAL) {
+      put(this.flags, n, MUTABLE)
+      this.shallowPropagate(at(this.subs, n))
+      return true
+    }
     const outer = this.active
     put(this.depsTail, n, 0)
     put(this.flags, n, MUTABLE | CHECK)
@@ -837,8 +847,11 @@ export class Rt {
   changed(n: i32): void {
     const subs = at(this.subs, n)
     if (subs !== 0) {
+      // Dirty rather than its readers: the walk that asks finds it at the end of
+      // its own way down. Marked here, each reader in a chain would be computed
+      // from inside the one above it.
+      put(this.flags, n, MUTABLE | DIRTY)
       this.propagate(subs, this.runDepth > 0)
-      this.shallowPropagate(subs)
       this.flush()
     }
   }
@@ -1135,13 +1148,19 @@ const stringOf = (bytes: u8[], n: i32): string => {
 
 /**
  * Writes a number's digits into `out` and answers how many there are. The
- * digits are a string, which this function's own scope gives back as it
- * returns, so a text rewritten for ever does not grow the heap.
+ * digits are a string, which this function's own arena scope gives back as it
+ * returns, so a text rewritten for ever does not grow the heap. They are
+ * copied here and not by `TextBuf.write`: the compiler takes that call to keep
+ * the string, and a function that may keep one gets no scope.
  */
 const putDigits = (out: TextBuf, v: f64): i32 => {
   const digits: string = `${v}`
-  out.write(out.length, digits)
-  return toI32(digits.length)
+  const n: i32 = toI32(digits.length)
+  // Digits, a sign, a point and the letters of `NaN`, `Infinity` and `e` are one byte each.
+  for (let i: i32 = 0; i < n && i < LIMIT; i = i + 1) {
+    out.poke(plus(out.length, i), toU8(digits.charCodeAt(i)))
+  }
+  return n
 }
 
 /**
@@ -1242,8 +1261,12 @@ export class TextBuf {
     return true
   }
 
-  // Writes one byte, and records whether it differs from the one there.
-  private poke(i: i32, c: u8): void {
+  /**
+   * Writes one byte, and records whether it differs from the one there.
+   *
+   * @internal
+   */
+  poke(i: i32, c: u8): void {
     if (i >= 0 && i < toI32(this.bytes.length) && this.bytes[i] !== c) {
       this.bytes[i] = c
       this.same = false
@@ -1517,7 +1540,7 @@ export class Ref<T> {
    * The current value. The computed or effect that is running runs again when it changes.
    *
    * @returns the value: after dispose, the last one, and nothing is recorded. A
-   *   disposed text reads as empty once another is made in its place.
+   *   disposed `computedStr` reads as empty once another is made in its place.
    */
   get(): T {
     this.rt.track(this.node, this.gen)
@@ -1856,9 +1879,12 @@ class Cells<C, T> {
  * Each is computed when first read, and again when read after something it read
  * changed. The first read of a chain of computeds runs one inside the other,
  * each through the code of the one that reads it, so its depth is bounded by the
- * native stack: a chain of 10,000 is tested, and needs a stack of 2 MiB. So does
- * the first read after the chain lost its last reader. Any other read, a write
- * and a `dispose` take the same stack at any depth.
+ * native stack: a chain of 10,000 is tested, and needs a stack of 2 MiB, or 4
+ * under `nish run`. So does the first read after the chain lost its last reader.
+ * Any other read, a write and a `dispose` take the same stack at any depth where
+ * each computed reads the one before it first. One that reads a signal the
+ * others read too, and then the one before it, runs inside the next again when
+ * that signal is written.
  */
 export class Store<C> {
   private readonly rt: Rt

@@ -241,6 +241,20 @@ const zero = (): void => {
   expect('a first result of -0 keeps its sign', 1.0 / m.get() < 0.0)
 }
 
+const one = (_c: Cx): f64 => 1
+const negativeZero = (_c: Cx): f64 => -0.0
+
+// A computed in a freed place has no last value to be equal to: a first `-0`
+// is kept although the place's cell holds the 0 it was made with.
+const reusedCell = (): void => {
+  const c = first()
+  const a = c.store.computedF64(c, one)
+  a.get()
+  a.dispose()
+  const b = c.store.computedF64(c, negativeZero)
+  expect('a first -0 is kept in a place that was used before', 1.0 / b.get() < 0.0)
+}
+
 const plain = (c: Cx): i32 => c.b.get()
 
 const readsOther = (c: Cx): void => {
@@ -296,6 +310,7 @@ export const main = (): i32 => {
   ownScope()
   reusedPlace()
   zero()
+  reusedCell()
   twoGraphs()
   return t.done()
 }

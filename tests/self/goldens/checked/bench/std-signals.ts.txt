@@ -661,8 +661,12 @@ function Rt.refresh(this: Rt, n: i32): boolean -> @nish.Rt.refresh [exported met
   sharedWrite: +0:5
   escaping: n
   calls: nish.Rt.callStore nish.Rt.purge nish.Rt.shallowPropagate nish.at nish.put
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.callStore#0 nish.Rt.purge#0 nish.Rt.shallowPropagate#0
+  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.shallowPropagate#0 nish.Rt.callStore#0 nish.Rt.purge#0 nish.Rt.shallowPropagate#0
   stackSites=0 stackLocals=0
+  callee -8:9 at -> @nish.at
+  callee -7:7 put -> @nish.put
+  callee -6:7 Rt.shallowPropagate -> @nish.Rt.shallowPropagate
+  callee -6:29 at -> @nish.at
   local -3:11 outer: i32 (const)
   callee -2:5 put -> @nish.put
   callee -1:5 put -> @nish.put
@@ -807,16 +811,16 @@ function Rt.settle(this: Rt, n: i32): void -> @nish.Rt.settle [exported method]
   callee +7:26 at -> @nish.at
 function Rt.changed(this: Rt, n: i32): void -> @nish.Rt.changed [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Rt.propagate
+  sharedWrite: via nish.put
   escaping: n
-  calls: nish.Rt.flush nish.Rt.propagate nish.Rt.shallowPropagate nish.at
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.propagate#0 nish.Rt.shallowPropagate#0 nish.Rt.flush#0
+  calls: nish.Rt.flush nish.Rt.propagate nish.at nish.put
+  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.propagate#0 nish.Rt.flush#0
   stackSites=0 stackLocals=0
   local +0:11 subs: i32 (const)
   callee +0:18 at -> @nish.at
-  callee +2:7 Rt.propagate -> @nish.Rt.propagate
-  callee +3:7 Rt.shallowPropagate -> @nish.Rt.shallowPropagate
-  callee +4:7 Rt.flush -> @nish.Rt.flush
+  callee +5:7 put -> @nish.put
+  callee +6:7 Rt.propagate -> @nish.Rt.propagate
+  callee +7:7 Rt.flush -> @nish.Rt.flush
 function Rt.invalidate(this: Rt, n: i32): void -> @nish.Rt.invalidate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.put
@@ -1005,13 +1009,16 @@ function stringOf(bytes: u8[], n: i32): string -> @nish.stringOf
   local +9:9 cp: i32 (let)
   local +17:13 v: i32 (const)
 function putDigits(out: TextBuf, v: f64): i32 -> @nish.putDigits
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TextBuf.write
-  calls: nish.TextBuf.write nish_str_from_f64
-  pointer out: size=16 writesThrough=true captured=false passedTo=nish.TextBuf.write#0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.TextBuf.poke
+  calls: nish.TextBuf.poke nish.plus nish_arena_mark nish_arena_release nish_str_from_f64
+  pointer out: size=16 writesThrough=true captured=false passedTo=nish.TextBuf.poke#0
   stackSites=0 stackLocals=0
   local +0:9 digits: string (const)
-  callee +1:3 TextBuf.write -> @nish.TextBuf.write
+  local +1:9 n: i32 (const)
+  local +3:12 i: i32 (let)
+  callee +4:5 TextBuf.poke -> @nish.TextBuf.poke
+  callee +4:14 plus -> @nish.plus
 function TextBuf.constructor(this: TextBuf): void -> @nish.TextBuf.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false

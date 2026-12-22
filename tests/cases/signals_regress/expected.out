@@ -13,7 +13,8 @@ PASS  an effect may free itself, then enter and free the scope that held it
 PASS  and what is made after it can be freed
 PASS  an effect in a freed slot waits its own turn, after its owner
 PASS  a first result of -0 keeps its sign
+PASS  a first -0 is kept in a place that was used before
 PASS  two graphs start
 PASS  a read of a graph inside its own running effect is that effect's
 PASS  a computed is refused a write on its own graph only
-signals_regress: 18 passed, 0 failed, 0 skipped
+signals_regress: 19 passed, 0 failed, 0 skipped

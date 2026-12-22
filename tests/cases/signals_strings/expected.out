@@ -4,4 +4,6 @@ PASS  and its effect saw every one
 PASS  and its last text
 PASS  a text edited a million times stays inside 1 MiB
 PASS  and its effect saw every edit
-signals_strings: 6 passed, 0 failed, 0 skipped
+PASS  an f64 written a million times stays inside 1 MiB
+PASS  and wrote its digits
+signals_strings: 8 passed, 0 failed, 0 skipped

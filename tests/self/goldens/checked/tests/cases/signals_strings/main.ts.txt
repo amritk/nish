@@ -661,8 +661,12 @@ function Rt.refresh(this: Rt, n: i32): boolean -> @nish.Rt.refresh [exported met
   sharedWrite: +0:5
   escaping: n
   calls: nish.Rt.callStore nish.Rt.purge nish.Rt.shallowPropagate nish.at nish.put
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.callStore#0 nish.Rt.purge#0 nish.Rt.shallowPropagate#0
+  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.shallowPropagate#0 nish.Rt.callStore#0 nish.Rt.purge#0 nish.Rt.shallowPropagate#0
   stackSites=0 stackLocals=0
+  callee -8:9 at -> @nish.at
+  callee -7:7 put -> @nish.put
+  callee -6:7 Rt.shallowPropagate -> @nish.Rt.shallowPropagate
+  callee -6:29 at -> @nish.at
   local -3:11 outer: i32 (const)
   callee -2:5 put -> @nish.put
   callee -1:5 put -> @nish.put
@@ -807,16 +811,16 @@ function Rt.settle(this: Rt, n: i32): void -> @nish.Rt.settle [exported method]
   callee +7:26 at -> @nish.at
 function Rt.changed(this: Rt, n: i32): void -> @nish.Rt.changed [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Rt.propagate
+  sharedWrite: via nish.put
   escaping: n
-  calls: nish.Rt.flush nish.Rt.propagate nish.Rt.shallowPropagate nish.at
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.propagate#0 nish.Rt.shallowPropagate#0 nish.Rt.flush#0
+  calls: nish.Rt.flush nish.Rt.propagate nish.at nish.put
+  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Rt.propagate#0 nish.Rt.flush#0
   stackSites=0 stackLocals=0
   local +0:11 subs: i32 (const)
   callee +0:18 at -> @nish.at
-  callee +2:7 Rt.propagate -> @nish.Rt.propagate
-  callee +3:7 Rt.shallowPropagate -> @nish.Rt.shallowPropagate
-  callee +4:7 Rt.flush -> @nish.Rt.flush
+  callee +5:7 put -> @nish.put
+  callee +6:7 Rt.propagate -> @nish.Rt.propagate
+  callee +7:7 Rt.flush -> @nish.Rt.flush
 function Rt.invalidate(this: Rt, n: i32): void -> @nish.Rt.invalidate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.put
@@ -1005,13 +1009,16 @@ function stringOf(bytes: u8[], n: i32): string -> @nish.stringOf
   local +9:9 cp: i32 (let)
   local +17:13 v: i32 (const)
 function putDigits(out: TextBuf, v: f64): i32 -> @nish.putDigits
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TextBuf.write
-  calls: nish.TextBuf.write nish_str_from_f64
-  pointer out: size=16 writesThrough=true captured=false passedTo=nish.TextBuf.write#0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.TextBuf.poke
+  calls: nish.TextBuf.poke nish.plus nish_arena_mark nish_arena_release nish_str_from_f64
+  pointer out: size=16 writesThrough=true captured=false passedTo=nish.TextBuf.poke#0
   stackSites=0 stackLocals=0
   local +0:9 digits: string (const)
-  callee +1:3 TextBuf.write -> @nish.TextBuf.write
+  local +1:9 n: i32 (const)
+  local +3:12 i: i32 (let)
+  callee +4:5 TextBuf.poke -> @nish.TextBuf.poke
+  callee +4:14 plus -> @nish.plus
 function TextBuf.constructor(this: TextBuf): void -> @nish.TextBuf.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
@@ -2005,11 +2012,13 @@ function $ref.1.fr1.$Row.bool.3($t: i32, $a0: Row): boolean -> @$ref.1.fr1.$Row.
 function $ref.1.fr2.$Row.$TextBuf.void.4($t: i32, $a0: Row, $a1: TextBuf): void -> @$ref.1.fr2.$Row.$TextBuf.void.4
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via writeLabel
-  calls: writeLabel
-  pointer $a0: size=32 writesThrough=false captured=false passedTo=writeLabel#0
-  pointer $a1: size=16 writesThrough=true captured=false passedTo=writeLabel#1
+  escaping: $t
+  calls: writeLabel writeShare
+  pointer $a0: size=32 writesThrough=false captured=false passedTo=writeLabel#0 writeShare#0
+  pointer $a1: size=16 writesThrough=true captured=false passedTo=writeLabel#1 writeShare#1
   stackSites=0 stackLocals=0
   callee +0:1 writeLabel -> @writeLabel
+  callee +0:1 writeShare -> @writeShare
 function $ref.1.fr1.$Row.void.5($t: i32, $a0: Row): void -> @$ref.1.fr1.$Row.void.5
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via see
@@ -2281,6 +2290,16 @@ function writeLabel(c: Row, out: TextBuf): void -> @writeLabel
   callee +1:3 TextBuf.str -> @nish.TextBuf.str
   callee +2:3 TextBuf.text -> @nish.TextBuf.text
   callee +2:12 Text.get -> @nish.Text.get
+function writeShare(c: Row, out: TextBuf): void -> @writeShare
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Signal$i32.get
+  calls: nish.Signal$i32.get nish.TextBuf.f64
+  pointer c: size=32 writesThrough=false captured=false
+  pointer out: size=16 writesThrough=true captured=false passedTo=nish.TextBuf.f64#0
+  stackSites=0 stackLocals=0
+  local +0:9 n: f64 (const)
+  callee +0:24 Signal<i32>.get -> @nish.Signal$i32.get
+  callee +1:3 TextBuf.f64 -> @nish.TextBuf.f64
 function see(c: Row): void -> @see
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2293,7 +2312,7 @@ function see(c: Row): void -> @see
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: App.constructor Row.constructor nish.Rt.constructor nish.Signal$i32.set nish.Store$$Row.computedStr nish.Store$$Row.effect nish.Suite.constructor nish.Suite.done nish.Suite.eqI32 nish.Suite.ok nish.Text.set nish_alloc_struct nish_file_open nish_panic_overflow peakKb
+  calls: App.constructor Row.constructor nish.Ref$$TextBuf.get nish.Rt.constructor nish.Signal$i32.set nish.Store$$Row.computedStr nish.Store$$Row.effect nish.Suite.constructor nish.Suite.done nish.Suite.eqI32 nish.Suite.ok nish.Text.set nish.TextBuf.toStr nish_alloc_struct nish_file_open nish_panic_overflow nish_str_eq peakKb
   stackSites=1 stackLocals=1
   local -3:9 t: Suite (const)
   callee -3:13 new Suite -> @nish.Suite.constructor
@@ -2323,4 +2342,17 @@ function main(): i32 -> @nish_main [exported entry]
   callee +19:3 Suite.ok -> @nish.Suite.ok
   callee +19:60 peakKb -> @peakKb
   callee +20:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +21:10 Suite.done -> @nish.Suite.done
+  local +21:9 last: i64 (const)
+  callee +21:16 peakKb -> @peakKb
+  local +22:9 share: Ref<TextBuf> (const)
+  callee +22:17 Store<Row>.computedStr -> @nish.Store$$Row.computedStr
+  local +23:7 digits: i32 (let)
+  local +24:12 i: i32 (let)
+  callee +25:5 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +26:14 Ref<TextBuf>.get -> @nish.Ref$$TextBuf.get
+  callee +28:3 Suite.ok -> @nish.Suite.ok
+  callee +28:61 peakKb -> @peakKb
+  callee +29:3 Suite.ok -> @nish.Suite.ok
+  callee +29:48 TextBuf.toStr -> @nish.TextBuf.toStr
+  callee +29:48 Ref<TextBuf>.get -> @nish.Ref$$TextBuf.get
+  callee +30:10 Suite.done -> @nish.Suite.done

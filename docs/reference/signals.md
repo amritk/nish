@@ -159,9 +159,11 @@ Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICE
 `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`,
 `isReadThisRun` (upstream's `isValidLink`) and the flags they read are ported
 from its `createReactiveSystem`, over flat columns where upstream has objects.
-`purge` (its `purgeDeps`), `notify`, `runEffect` (its `run`), `flush` and
-`Store.update` (its `updateComputed`) follow its `esm/index.mjs`. The free
-lists, owner tree, scopes, handles and text buffers are written here.
+`purge` (its `purgeDeps`), `notify`, `unwatched`, `runEffect` (its `run`),
+`flush`, `begin` and `end` (its `startBatch` and `endBatch`), the signal
+branch of `refresh` (its `updateSignal`) and `Store.update` (its
+`updateComputed`) follow its `esm/index.mjs`. The free lists, owner tree,
+scopes, handles and text buffers are written here.
 
 ## Functions
 
@@ -296,9 +298,12 @@ A computed only reads: inside one, writing, making and disposing are refused.
 Each is computed when first read, and again when read after something it read
 changed. The first read of a chain of computeds runs one inside the other,
 each through the code of the one that reads it, so its depth is bounded by the
-native stack: a chain of 10,000 is tested, and needs a stack of 2 MiB. So does
-the first read after the chain lost its last reader. Any other read, a write
-and a `dispose` take the same stack at any depth.
+native stack: a chain of 10,000 is tested, and needs a stack of 2 MiB, or 4
+under `nish run`. So does the first read after the chain lost its last reader.
+Any other read, a write and a `dispose` take the same stack at any depth where
+each computed reads the one before it first. One that reads a signal the
+others read too, and then the one before it, runs inside the next again when
+that signal is written.
 
 ```ts
 class Store<C>

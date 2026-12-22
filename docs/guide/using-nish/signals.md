@@ -276,8 +276,11 @@ export const main = (): i32 => {
 };
 ```
 
-A freed place is used again by the next thing of its kind, so a list whose rows
-come and go does not grow. A scope made inside another belongs to it, and what
+A freed place in the graph is used again by the next thing of its kind, so a list
+whose rows come and go does not grow the graph. The handles themselves, and the
+contexts you make, are ordinary objects, which stay until the arena they were
+made in is freed: about 40 MB for a million rounds of a scope, a computed and an
+effect. A scope made inside another belongs to it, and what
 an effect makes, with no scope entered there, is freed when the effect runs
 again. A handler owns nothing: what it makes belongs to the scope or the effect
 that is current when it fires. For one your program fires from outside both, that
@@ -315,7 +318,7 @@ an `Err` from `read()`, and changes nothing:
 | What happened | The answer |
 | --- | --- |
 | `set`, `splice`, `fire` or `dispose` on something already disposed | `false` |
-| `get` or `peek` on something disposed | its last value, and no dependency. Text reads as empty once its place is used again |
+| `get` or `peek` on something disposed | its last value, and no dependency. A `computedStr` reads as empty once its place is used again |
 | `read` on something disposed | `Err` holding `Stale.Disposed` |
 | `set`, `dispose`, `fire` or `rt.close()` inside a computed | `false`: a computed only reads |
 | a signal, computed or effect made inside a computed, or after `rt.close()` | a handle that is disposed from the start |
@@ -332,7 +335,8 @@ never reaches the new one.
 
 - **A computed that reads itself** gets the last value it had rather than
   looping. Do not let computeds read each other in a circle: a later read of one
-  of them may never return.
+  of them may never return, and nor may a write to a signal the circle reads
+  while an effect follows it.
 - **A batch does not look back.** A signal set to something else and then set
   back inside one batch still runs its effects, once. An effect made inside a
   batch runs at once, as it does anywhere else.
@@ -344,8 +348,11 @@ never reaches the new one.
 - **A long chain needs stack.** Computeds that read each other are worked out
   one inside the other the first time, and again the first time after the last
   thing that read the chain is disposed. A chain of 10,000 is tested, and needs a
-  native stack of 2 MiB; Linux gives a program 8 MiB unless you change it. Once
-  a chain is worked out, writing to it needs no more stack than a short one.
+  native stack of 2 MiB, or 4 under `nish run`; Linux gives a program 8 MiB
+  unless you change it. Once a chain is worked out, a write needs no more stack
+  than in a short one, as long as each computed reads the one before it first.
+  If each reads a shared signal before that, a write to the shared signal works
+  the chain out one inside the other again.
 - **One thread.** A graph and its handles belong to the thread that made them.
 - **The licence travels with your program.** The graph is ported from
   [alien-signals](https://github.com/stackblitz/alien-signals), under the MIT

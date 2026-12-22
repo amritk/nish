@@ -66998,7 +66998,7 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
       refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
     )
   }
-  check("signals: there is a program to run", programs.length > 0 || "signals_handle_kind".includes(only), `none under ${casesDir} matches ${only}`)
+  check("signals: there is a program to run", programs.length > 0 || (!"signals_".includes(only) && "signals_handle_kind".includes(only)), `none under ${casesDir} matches ${only}`)
   for (const name of programs) {
     const at = path.join(casesDir, name)
     const argsFile = path.join(at, "args")

@@ -1,9 +1,13 @@
 // std/signals: how deep a chain of computeds goes. Its `Store` states 10,000,
-// and this is the check of that figure.
+// and this is the check of that figure. It also states that a write takes no
+// more stack at any depth where each computed reads the one before it first,
+// even a write to a signal that all of them read: that chain is five times as
+// deep, and once ran out of an 8 MiB stack.
 import { Ref, Rt, Signal, signal, Store } from 'nish/signals'
 import { Suite } from 'nish/testing'
 
 const DEPTH: i32 = 10000
+const SHARED_DEPTH: i32 = 50000
 
 class Step {
   up: Ref<i32>
@@ -39,6 +43,76 @@ const next = (c: Step): i32 => {
 const see = (c: Step): void => {
   c.up.get()
   c.runs = bump(c.runs)
+}
+
+class Pair {
+  up: Ref<i32>
+  shared: Ref<i32>
+  runs: i32 = 0
+
+  constructor(up: Ref<i32>, shared: Ref<i32>) {
+    this.up = up
+    this.shared = shared
+  }
+}
+
+class PairApp {
+  pairs: Store<Pair>
+
+  constructor(rt: Rt) {
+    this.pairs = new Store<Pair>(rt, rt.addStore(updatePair))
+  }
+}
+
+const PAIR_APP = new Array<PairApp | null>(1)
+
+const updatePair = (_rt: Rt, n: i32): boolean => {
+  const app = PAIR_APP[0]
+  return app === null ? false : app.pairs.update(n)
+}
+
+/** The one before, plus 1 when the shared signal is odd. */
+const nextPair = (c: Pair): i32 => {
+  c.runs = bump(c.runs)
+  const v = c.up.get()
+  return (c.shared.get() & 1) === 0 ? v : bump(v)
+}
+
+const seePair = (c: Pair): void => {
+  c.up.get()
+  c.runs = bump(c.runs)
+}
+
+// Every computed reads one shared signal after the computed before it. Each is
+// read as it is made, so the first reads are not one inside the other.
+const sharedSignal = (t: Suite): void => {
+  const rt = new Rt()
+  const app = new PairApp(rt)
+  PAIR_APP[0] = app
+  const root: Signal<i32> = signal(rt, 0)
+  const shared: Signal<i32> = signal(rt, 0)
+  const pairs: Pair[] = []
+  let end: Ref<i32> = root.ref
+  for (let i: i32 = 0; i < SHARED_DEPTH; i++) {
+    const c = new Pair(end, shared.ref)
+    pairs.push(c)
+    end = app.pairs.computedI32(c, nextPair)
+    end.get()
+  }
+  const last = new Pair(end, shared.ref)
+  app.pairs.effect(last, seePair)
+  shared.set(1)
+  t.eqI32('a write to a signal a whole chain reads reaches its far end', end.get(), SHARED_DEPTH)
+  t.eqI32('and its effect ran once more', last.runs, 2)
+  let twice: i32 = 0
+  for (const c of pairs) {
+    if (c.runs === 2) {
+      twice = bump(twice)
+    }
+  }
+  t.eqI32('and so did each computed', twice, SHARED_DEPTH)
+  shared.set(3)
+  t.eqI32('a write that changes no value below it stops at the computeds', last.runs, 2)
 }
 
 /** How many steps ran `want` times. */
@@ -80,5 +154,6 @@ export const main = (): i32 => {
   root.set(3)
   t.eqI32('and a write then runs none of it', ran(steps, 3), DEPTH)
   t.eqI32('until the end is read again', end.get(), DEPTH + 3)
+  sharedSignal(t)
   return t.done()
 }
