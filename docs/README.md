@@ -405,7 +405,11 @@ checked.
   one level so the section's is the page's title. A section too long to read
   as one page is listed in `scripts/language-pages.mjs`, and each of its `###`
   subsections becomes `language/<section>/<slug>.md`, or `language/<slug>.md`
-  for one listed beside its section, as the memory model is. Every link into the spec
+  for one listed beside its section, as the memory model is. Such a page starts
+  for a reader who knows nothing of the topic: one sentence that says what it
+  is, which is also its card on the section's page, then a small program that
+  compiles and what it prints, then a table of the common cases, and the exact
+  rules last, under headings. Every link into the spec
   is rewritten to the page that holds its heading, and a heading whose ID on
   the page differs from its ID in the whole file gets an `<a id>` with the
   old one, so no anchor breaks.

@@ -90,7 +90,7 @@ No `import` is needed; builtins are resolved by name.
 
 <scalar-card title="Semantics decisions" icon="phosphor/regular/book-open" href="language/semantics-decisions.md">
 
-Signed integer overflow is a checked panic; `wrappingAdd`, `wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.
+Nish looks like TypeScript, and most code means what you expect.
 
 </scalar-card>
 

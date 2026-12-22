@@ -2,9 +2,57 @@
 
 # Retention as an error
 
-A program that runs for a long time, a server above all, cannot afford memory
-that stays allocated after nothing can reach it: in a command-line tool it is
-returned when `main` does, and in a server it grows until the process is
+`--deny-retention` stops the build when your program would hold on to memory it no
+longer needs.
+
+Nish gives memory back when a function or a loop's pass ends. Sometimes it cannot,
+and memory nobody needs any more stays in use. In a short program you will never
+notice. A server runs for weeks, and the same small leak can fill the machine.
+
+This loop makes a new string on every pass and throws the last one away:
+
+```ts
+export const main = (): i32 => {
+  let last = "";
+  for (let i = 0; i < 1000; i++) {
+    last = `item ${i}`;
+  }
+  console.log(last);
+  return 0;
+};
+```
+
+A normal build warns about it and carries on. With `--deny-retention` the build
+stops:
+
+```sh
+nish app.ts --deny-retention -o app.ll
+```
+
+```log
+app.ts:4:5: error: `--deny-retention` refuses this NL9016 finding, because the arena memory it describes stays allocated after nothing in the program can reach it any more […]
+```
+
+The fix is to keep a number while looping, and build the string once:
+
+```ts
+export const main = (): i32 => {
+  let last = 0;
+  for (let i = 0; i < 1000; i++) {
+    last = i;
+  }
+  console.log(`item ${last}`);
+  return 0;
+};
+```
+
+Use the flag in the build of any program that runs for a long time. The [Memory
+model](../memory-model.md) explains when memory is given back.
+
+## The six warnings it turns into errors
+
+Memory that stays allocated after nothing can reach it is returned when `main`
+does in a command-line tool, and in a server it grows until the process is
 killed. Six performance warnings are exactly that finding, and
 **`--deny-retention`** makes each of them an error (NL2462) in the program's own
 modules:
@@ -18,27 +66,40 @@ modules:
 | NL9018, a pass of an unbounded loop that keeps what it allocates | the temporary each pass built, for as long as the loop runs |
 | NL9019, a function that keeps memory on every call | what each call a loop makes keeps |
 
-- **The error keeps the warning.** Its text is the warning's, after the code of
-  the rule that found it, so it names the same rewrite:
-  `` `--deny-retention` refuses this NL9016 finding, because the arena memory it describes stays allocated after nothing in the program can reach it any more: `last` is given a new allocation on every pass of this loop … ``
-  (`tests/cases/reject_deny_retention_pass_drop`, `reject_deny_retention_drop`,
-  `reject_deny_retention_loop`, `reject_deny_retention_concat`,
-  `reject_deny_retention_unbounded_pass`, `reject_deny_retention_kept`, and for
-  a `Result` assigned over another, `reject_deny_retention_result_drop` and
-  `reject_deny_retention_result_reassign`). The warning it
-  restates is not printed as well, and `--no-warn-performance` does not
-  silence the error.
-- **The program's own modules only.** A module of the root package is held to
-  it; a dependency's warnings stay warnings, as its panic sites stay outside
-  the [no-panic scope](the-no-panic-scope.md), because the program's author
-  cannot change that code (`tests/link/deny_retention_dependency`).
-- **What it does not promise.** The five warnings are conservative in the
-  direction of silence: each fires only where the compiler can name the memory
-  and the rewrite, so a program it accepts can still retain memory in a shape
-  no rule recognises ([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md), "Left out"). Nor does it
-  cover memory a program keeps on purpose: an array it pushes onto for its
-  whole run is reachable, and so not retention.
-- `--deny-retention` changes no byte of the IR: a program it accepts is the one
-  the build compiles without it (`tests/cases/deny_retention_clean`). `nish run`
-  and `--fix` accept it; with `--emit-ast`, which stops before the checker, it
-  is a usage error (exit 2).
+## What the error says
+
+**The error keeps the warning.** Its text is the warning's, after the code of
+the rule that found it, so it names the same rewrite:
+`` `--deny-retention` refuses this NL9016 finding, because the arena memory it describes stays allocated after nothing in the program can reach it any more: `last` is given a new allocation on every pass of this loop … ``
+(`tests/cases/reject_deny_retention_pass_drop`, `reject_deny_retention_drop`,
+`reject_deny_retention_loop`, `reject_deny_retention_concat`,
+`reject_deny_retention_unbounded_pass`, `reject_deny_retention_kept`, and for
+a `Result` assigned over another, `reject_deny_retention_result_drop` and
+`reject_deny_retention_result_reassign`). The warning it
+restates is not printed as well, and `--no-warn-performance` does not
+silence the error.
+
+## Only your own code
+
+**The program's own modules only.** A module of the root package is held to
+it; a dependency's warnings stay warnings, as its panic sites stay outside
+the [no-panic scope](the-no-panic-scope.md), because the program's author
+cannot change that code (`tests/link/deny_retention_dependency`).
+
+## What it does not promise
+
+**What it does not promise.** The six warnings are conservative in the
+direction of silence: each fires only where the compiler can name the memory
+and the rewrite, so a program it accepts can still retain memory in a shape
+no rule recognises ([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md), "Left out"). Nor does it
+cover memory a program keeps on purpose: an array it pushes onto for its
+whole run is reachable, and so not retention.
+
+<a id="effect-on-the-build-1" style="scroll-margin-top: 65px"></a>
+
+## Effect on the build
+
+`--deny-retention` changes no byte of the IR: a program it accepts is the one
+the build compiles without it (`tests/cases/deny_retention_clean`). `nish run`
+and `--fix` accept it; with `--emit-ast`, which stops before the checker, it
+is a usage error (exit 2).

@@ -2,6 +2,48 @@
 
 # The no-panic scope
 
+The **no-panic scope** is the set of files the compiler refuses to build while they
+could still panic.
+
+A **panic** is a program stopping because something went wrong, such as an index
+past the end of an array. By default Nish does not compile code of yours that
+could panic. You add a check, and the compiler sees that the problem cannot
+happen. [Panic sites](panic-sites.md) shows how to write those checks.
+
+At first, the scope is every file in your package.
+
+## Turning it off, then on again
+
+While you are trying something out, `--allow-panics` lifts the rule. The program
+then compiles, and stops if something does go wrong:
+
+```sh
+nish run --allow-panics app.ts
+```
+
+```text
+index out of range: 7 >= 3
+```
+
+In an older project you may want to bring files in one at a time. Build with
+`--allow-panics`, and list the finished files in `package.json`:
+
+```json
+{ "nish": { "noPanic": ["src/parser.ts"] } }
+```
+
+Now `src/parser.ts` must be free of panics, and the other files may still have
+them. When every file is listed, drop the flag.
+
+| You build with | Files held to the rule |
+| --- | --- |
+| no flag | every file in your package |
+| `--allow-panics` | only the files in `noPanic` |
+
+The rest of this page is the exact rule.
+
+## Which files are held to it
+
 **Every module of the program's own package is required to have no panic
 site left, by default.** `--allow-panics` relaxes that: under it, the scope is
 only the modules the root package's `package.json` — the one nearest above the
@@ -14,7 +56,7 @@ entry file — lists, by their path relative to that file:
 A listed module stays in the scope under `--allow-panics`; with the flag and
 no list, nothing is in it. `--deny-panics` spells the default out, and of the
 two flags the last one on the line wins. In a
-module of the scope, every site of a kind above that is not proven is an
+module of the scope, every site of a kind [Panic sites](panic-sites.md) lists that is not proven is an
 error, NL2457, which names the kind and, where a proof the checker makes would
 remove the check, the guard that gives it — the same sentence the performance
 warnings use for an index (NL9007) and a range entry (NL9013), so one way of
@@ -23,12 +65,25 @@ writing each is taught (`tests/cases/reject_deny_panics_<kind>`, one per kind;
 `nish_panic_` call and no panic tail). Where a refused site sits in a loop, the
 performance warning about the same check is not printed beside the error.
 
-**A call out of the scope is refused at the call** (NL2458): the standard
-library and a dependency are not in the scope — their author, not this one,
-proves them — but a call from the scope into one of their functions that may
-panic names the callee and the site it reaches (`reject_deny_panics_call`,
-`tests/link/no_panic_transitive`). A call into a function that is itself in
-the scope is not refused again: its own sites are.
+## Calling other code
+
+- **A call out of the scope is refused at the call** (NL2458): the standard
+  library and a dependency are not in the scope — their author, not this one,
+  proves them — but a call from the scope into one of their functions that may
+  panic names the callee and the site it reaches (`reject_deny_panics_call`,
+  `tests/link/no_panic_transitive`). A call into a function that is itself in
+  the scope is not refused again: its own sites are.
+- **The standard library is not yet wholly panic-free.** `Map`, `Set`,
+  `std/array`, `std/sort`, `std/json` and most of `std/text` and `std/regex`
+  keep no panic site, so a module in the scope calls them freely. A call that
+  reaches one of the sites left — the typed `JSON` decoder (`std/json-typed`),
+  `JsonDocument.stringify` and `textOf`, `toFixed`, and the `std/net`,
+  `std/threads` and `std/crypto` modules among them — is NL2458, and such a
+  program builds with `--allow-panics` until that code is proven.
+
+<a id="settings-in-packagejson" style="scroll-margin-top: 65px"></a>
+
+## Settings in `package.json`
 
 **Under `--allow-panics`, a module the list does not name keeps its
 checks**: the same unproven index is refused in a listed module and compiles
@@ -42,22 +97,27 @@ reported in `package.json` where the entry is written: a typo would
 otherwise leave the module it meant outside the scope without a word
 (`tests/link/no_panic_unknown_entry`).
 
-**The root package's `"nish"` field is one object, written once, whose
-keys are `noPanic`, `capabilities`, `host`, `compat`, `netRings` and `link`, each written once**, and anything
-else is an error (NL3036) where `package.json` writes it (`link`, the C
-libraries and sources a package links, has rules of its own: a bad shape is
-NL3059, a bad entry NL3060 and a dependency's entry the root does not grant
-NL3061, [`docs/security/package-link.md`](../../../security/package-link.md)): a second `"nish"`
-even when neither holds a policy (`caps_policy_manifest_repeated_nish_no_panic`),
-a `"nish"` that is not an object (`caps_policy_manifest_nish_not_object`), a
-key it does not know, a misspelt `capabilites` included
-(`caps_policy_manifest_nish_unknown_key`), a `noPanic` that is not an array
-(`caps_policy_manifest_no_panic_not_array`), and a manifest that mentions
-`nish` or carries a `\u` escape and stops being JSON
-(`caps_policy_manifest_broken_json`). Each would otherwise leave part of
-what the package says about itself unread. A key is decoded as `JSON.parse`
-decodes it, so `"ni\u0073h"` is `"nish"`; an escape outside ASCII decodes
-to a byte no name contains, so it never matches one.
+**The root package's `"nish"` field is one object, written once, whose keys
+are `noPanic`, `capabilities`, `host`, `compat`, `netRings` and `link`, each
+written once**, and anything else is an error (NL3036) where `package.json`
+writes it (`link`, the C libraries and sources a package links, has rules of
+its own: a bad shape is NL3059, a bad entry NL3060 and a dependency's entry
+the root does not grant NL3061,
+[`docs/security/package-link.md`](../../../security/package-link.md)): a second
+`"nish"` even when neither holds a policy
+(`caps_policy_manifest_repeated_nish_no_panic`), a `"nish"` that is not an
+object (`caps_policy_manifest_nish_not_object`), a key it does not know, a
+misspelt `capabilites` included (`caps_policy_manifest_nish_unknown_key`), a
+`noPanic` that is not an array (`caps_policy_manifest_no_panic_not_array`),
+and a manifest that mentions `nish` or carries a `\u` escape and stops being
+JSON (`caps_policy_manifest_broken_json`).
+
+Each would otherwise leave part of what the package says about itself unread.
+A key is decoded as `JSON.parse` decodes it, so `"ni\u0073h"` is `"nish"`; an
+escape outside ASCII decodes to a byte no name contains, so it never matches
+one.
+
+## Opting out at one place
 
 **A `nish:unsafe` import is the opt-in.** `uncheckedGet` and `uncheckedSet`
 are reached only through `import { … } from "nish:unsafe"` at the top of the
@@ -78,18 +138,25 @@ author rules it out for any fixed program, so the scope allows it as a
 `tests/link/misuse_denied`). A panic input can reach stays proven or
 becomes a `Result`.
 
+## Arithmetic that may not fit
+
 **Signed overflow is refused where it is not proven.** Every signed `+`, `-`,
-`*`, unary `-`, `++`, `--` and `op=` the bounds walk has not proven to fit is
-an `overflow` site, refused like an index or a divisor, with a hint to bound
-its operands, compute in `u32`/`u64` (the width's unsigned type), or write
-the operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`,
-`wrappingSub(x, y)`, `wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an
-`op=`, `wrappingSub(0, x)` for a negation and `x = wrappingAdd(x, 1)` or
-`x = wrappingSub(x, 1)` for `++` and `--`. A proven one is accepted, and so is
-every `wrapping*` call, which is defined to wrap and is not a site
-(`tests/cases/reject_deny_panics_overflow`, `tests/cases/reject_deny_panics_overflow_ops`, `tests/cases/deny_panics_overflow_proven`,
+`*`, unary `-`, `++`, `--` and `op=` the bounds walk has not proven to fit is an
+`overflow` site, refused like an index or a divisor, with a hint to bound its
+operands, compute in `u32`/`u64` (the width's unsigned type), or write the
+operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`, `wrappingSub(x, y)`,
+`wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an `op=`, `wrappingSub(0, x)`
+for a negation and `x = wrappingAdd(x, 1)` or `x = wrappingSub(x, 1)` for `++`
+and `--`.
+
+A proven one is accepted, and so is every `wrapping*` call, which is defined to
+wrap and is not a site (`tests/cases/reject_deny_panics_overflow`,
+`tests/cases/reject_deny_panics_overflow_ops`,
+`tests/cases/deny_panics_overflow_proven`,
 `tests/cases/deny_panics_overflow_wrapping_add`,
 `tests/link/no_panic_overflow`).
+
+## What is not covered
 
 **What the scope does not cover.** Out of memory is listed but never
 refused: every allocation can fail and no guard prevents it. Stack overflow
@@ -98,6 +165,8 @@ So a module in the scope cannot *panic* except by running out of memory or
 through a `misuse` call, its own or a dependency's, and that is the whole claim. Nor can it reach undefined behaviour through a
 check the compiler left out, except where a `nish:unsafe` import says so.
 
+## Effect on the build
+
 The scope changes no byte of the IR: a program the default accepts is the
 one `--allow-panics` compiles. `--emit-ast`, which stops before the checker,
 holds nothing to the scope, and an explicit `--deny-panics` beside it is a
@@ -105,11 +174,3 @@ usage error (exit 2). `nish run`, `--emit-ts` and `--compat` hold the
 scope as a plain compile does: each refuses a program that may panic with
 the same errors, exit 1, and runs or writes nothing; `--allow-panics`
 relaxes them the same way.
-
-**The standard library is not yet wholly panic-free.** `Map`, `Set`,
-`std/array`, `std/sort`, `std/json` and most of `std/text` and `std/regex`
-keep no panic site, so a module in the scope calls them freely. A call that
-reaches one of the sites left — the typed `JSON` decoder (`std/json-typed`),
-`JsonDocument.stringify` and `textOf`, `toFixed`, and the `std/net`,
-`std/threads` and `std/crypto` modules among them — is NL2458, and such a
-program builds with `--allow-panics` until that code is proven.

@@ -2,17 +2,110 @@
 
 # Panic sites
 
+A **panic site** is a place where your program could stop because something went
+wrong.
+
+A running program can read past the end of an array, or
+divide by zero. Nish does not carry on with a wrong value: the program prints a
+message and stops. That is called a **panic**.
+
+Here is a function that can panic:
+
+```ts
+export const pick = (xs: i32[], i: i32): i32 => {
+  return xs[i];
+};
+
+export const main = (): i32 => {
+  const scores = [90, 72, 85];
+  console.log(pick(scores, 7));
+  return 0;
+};
+```
+
+There is no score number 7. If this ran, it would print
+`index out of range: 7 >= 3` and stop.
+
+`xs[i]` is the panic site. By default the
+compiler finds it before you run anything, and refuses to compile it (the message
+is shortened here):
+
+```log
+app.ts:2:10: error: `index` may panic here, […]
+  `i` is not proven to be in range for `xs` here:
+  guard it with a test that reaches the access —
+  `if (i >= 0 && i < xs.length)` proves both ends […]
+  2 |   return xs[i];
+    |          ^~~~~
+```
+
+## Fixing one
+
+The message says what to write. Test the index first, and decide what should
+happen when it is wrong:
+
+```ts
+export const pick = (xs: i32[], i: i32): i32 => {
+  if (i >= 0 && i < xs.length) {
+    return xs[i];
+  }
+  return 0;
+};
+```
+
+Inside the `if`, the compiler can see that `i` is in range. The site is now
+**proven**: it can never fail, so the program compiles, and it does not check the
+index a second time.
+
+The other common ones work the same way:
+
+| Could go wrong | A test the compiler understands |
+| --- | --- |
+| `xs[i]` | `if (i >= 0 && i < xs.length)` |
+| `xs.pop()` | `if (xs.length > 0)` |
+| `a / b` | `if (b > 0)` |
+| `s.slice(a, b)` | `if (a >= 0 && a <= b && b <= s.length)` |
+| `i + 1` | `if (i < n)`, for any `i32` `n` |
+
+A loop such as `for (let i = 0; i < xs.length; i++)` already contains the test, so
+`xs[i]` inside it needs nothing more.
+
+## Listing them all
+
+To see every site in a program, write a report. `--allow-panics` lets the program
+compile while it still has some:
+
+```sh
+nish app.ts --allow-panics --emit-panics panics.json -o app.ll
+```
+
+For the first version of `pick`, the report has this line:
+
+```json
+{"name":"pick","symbol":"pick","module":"app.ts","line":1,"panics":[{"kind":"index","line":2,"column":10,"proven":false}]}
+```
+
+With the test in place, the same line says `"proven":true`.
+
+That is all most programs need. What follows is the full reference: every kind of
+site, and exactly what proves each one away. [The no-panic
+scope](the-no-panic-scope.md) says which files are held to this rule.
+
+## The exact definition
+
 A compiled program can stop with exit 1 in more places than the `panic` calls
 its author wrote: a bounds check the checker could not prove away, an integer
-division, a value entering a range, `r.expect`, an allocation that runs out
-of memory. Each such place is a **panic site**, and
-`--emit-panics <file.json>` lists them all, per function, after the checker's
-whole-program proofs have run. A site is listed exactly where the emitter
-writes a check that can fail or calls into the runtime where it exits; it is
-`"proven": true` where a proof table lets the emitter leave the check out, and
-a function whose sites are all proven (or `oom`) has no panic path in its IR
-— `npm test` holds every golden in `tests/cases/` and `tests/link/` to that
-(`tests/panics-oracle.js`).
+division, a value entering a range, `r.expect`, an allocation that runs out of
+memory. Each such place is a **panic site**, and `--emit-panics <file.json>`
+lists them all, per function, after the checker's whole-program proofs have run.
+
+A site is listed exactly where the emitter writes a check that can fail or calls
+into the runtime where it exits; it is `"proven": true` where a proof table lets
+the emitter leave the check out, and a function whose sites are all proven (or
+`oom`) has no panic path in its IR — `npm test` holds every golden in
+`tests/cases/` and `tests/link/` to that (`tests/panics-oracle.js`).
+
+## Every kind of panic site
 
 Every kind the report can name, and whether the default rule allows it: an
 allowed site is listed with `"allowed": true`, never makes a function one that
@@ -49,64 +142,76 @@ checker disagree):
 | `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
 | `oom` | yes | every allocation can fail and no guard in the source prevents it |
 
-The kinds:
+## Each kind in detail
+
+### `index`: an index outside the array
 
 **`index`**: `a[i]`, read or written, and `s.charCodeAt(i)`: `i` outside
 `[0, length)`; a `nish:simd` load or store whose lanes `i` to `i + N - 1`
 are not all in `[0, length)`; and the second check of a compound store
 `a[i] += f()` whose right side may resize the array
 
-*What proves it away:* the bounds proof of [Element
-access](../expressions.md#element-access): a dominating guard, a loop bounded by the length,
-or every call site proving the argument (`tests/cases/panics_index`). A
-down-counting loop keeps its variable's upper bound: in
+*What proves it away:* the bounds proof of [Element access](../expressions.md#element-access):
+a dominating guard, a loop bounded by the length, or every call site proving
+the argument (`tests/cases/panics_index`). A down-counting loop keeps its
+variable's upper bound: in
 `while (end > 0 && t.charCodeAt(end - 1) === 32) end--`, with `end` starting
 at `t.length`, `end - 1` stays below the length, but only while nothing else
 writes `end` and nothing reassigns `t` (`tests/cases/deny_panics_trim_end`,
-`reject_deny_panics_downcount_write`, `reject_deny_panics_downcount_reassign`).
+`reject_deny_panics_downcount_write`,
+`reject_deny_panics_downcount_reassign`).
+
 A `while` loop is bounded the way a `for` loop is: any one `i < X` (or
-`i <= X`) test in a chain of `&&` bounds it, the tightest of them if
-several do, when `i` has a floor on entry, steps up by at least one on
-every pass (a body statement no `continue` can skip, or both arms of an
-`if`), and is written nowhere else but upward. `X` gives a bound when it
-is a literal or a local the loop does not write whose upper bound is known
-(`tests/cases/arr_bounds_while_conj`); any other `i32`, such as an array's
-length, allows up to 2^31 - 1 passes. A loop that writes its bound, skips
-the step with `continue`, steps in one arm only, or lowers or reassigns
-`i` is not bounded (`arr_bounds_while_bound_moves`,
+`i <= X`) test in a chain of `&&` bounds it, the tightest of them if several
+do, when `i` has a floor on entry, steps up by at least one on every pass (a
+body statement no `continue` can skip, or both arms of an `if`), and is
+written nowhere else but upward.
+
+`X` gives a bound when it is a literal or a local the loop does not write
+whose upper bound is known (`tests/cases/arr_bounds_while_conj`); any other
+`i32`, such as an array's length, allows up to 2^31 - 1 passes. A loop that
+writes its bound, skips the step with `continue`, steps in one arm only, or
+lowers or reassigns `i` is not bounded (`arr_bounds_while_bound_moves`,
 `arr_bounds_while_continue`, `arr_bounds_while_then_step`,
-`arr_bounds_counter_lowered`, `arr_bounds_counter_reset`). A call to a
-`private` method, or to a function its module does not export, passes on
-the facts every one of its returns leaves: an integer parameter's floor and
-upper bound, and a parameter's length (`this.buf.length`) against a
+`arr_bounds_counter_lowered`, `arr_bounds_counter_reset`).
+
+A call to a `private` method, or to a function its module does not export,
+passes on the facts every one of its returns leaves: an integer parameter's
+floor and upper bound, and a parameter's length (`this.buf.length`) against a
 constant or an index parameter, and for a `boolean` method the facts of a
-`true` answer apart from those of a `false` one. They hold at the call
-site until a later write or an opaque call drops them
+`true` answer apart from those of a `false` one.
+
+They hold at the call site until a later write or an opaque call drops them
 (`tests/cases/arr_bounds_exit_fact`, `arr_bounds_exit_fact_exported`,
 `arr_bounds_exit_fact_recursive`); one return that breaks a fact drops it
-(`arr_bounds_exit_fact_broken`), and a public method, an exported
-function, a call through a reference or a function from another module
-passes nothing on (`arr_bounds_exit_fact_public`,
-`arr_bounds_exit_fact_refs`, `tests/link/range_exit_export`).
-Nothing removes the second check of a compound store, which is made after
-the call however the first was proved (`tests/cases/panics_index_recheck`).
-An index into [module storage](../declarations.md#module-storage) is proven the same ways,
-from the length it was made with, which never changes: a constant below it,
-a loop below the storage's `.length` or below that constant, or a guard on
-either (`tests/cases/deny_panics_storage_index`); a guard that lets the
-index reach the length is refused (`tests/link/storage_index_unbounded`).
-A `nish:simd` access is proven exactly where its check is left out (the
-guard on its last lane under
-[`loadI32x4`](../builtins.md#nishsimd-sixteen-byte-vectors)), so a program held
-to no panic may call a guarded load or store in a dependency outside its
-no-panic scope (`tests/link/simd_deny_panics_guarded`), and a call that
-reaches an unguarded one is refused with NL2458
+(`arr_bounds_exit_fact_broken`), and a public method, an exported function, a
+call through a reference or a function from another module passes nothing on
+(`arr_bounds_exit_fact_public`, `arr_bounds_exit_fact_refs`,
+`tests/link/range_exit_export`).
+
+Nothing removes the second check of a compound store, which is made after the
+call however the first was proved (`tests/cases/panics_index_recheck`). An
+index into [module storage](../declarations.md#module-storage) is proven the same ways, from the
+length it was made with, which never changes: a constant below it, a loop
+below the storage's `.length` or below that constant, or a guard on either
+(`tests/cases/deny_panics_storage_index`); a guard that lets the index reach
+the length is refused (`tests/link/storage_index_unbounded`).
+
+A `nish:simd` access is proven exactly where its check is left out (the guard
+on its last lane under [`loadI32x4`](../builtins.md#nishsimd-sixteen-byte-vectors)), so a
+program held to no panic may call a guarded load or store in a dependency
+outside its no-panic scope (`tests/link/simd_deny_panics_guarded`), and a call
+that reaches an unguarded one is refused with NL2458
 (`tests/link/simd_deny_panics_unguarded`)
+
+### `pop`: `pop` on an empty array
 
 **`pop`**: `a.pop()` on an empty array
 
 - *What proves it away:* a dominating `if (a.length > 0)`, the length fact the
   bounds proof already keeps (`tests/cases/panics_pop`)
+
+### `slice`: a slice outside its string or array
 
 **`slice`**: `s.slice(a, b)`, an array's `xs.slice(a, b)`, `dst.set(src, at)`,
 `String.fromBytes(bytes, start, end)` and the buffer range of `netRead`,
@@ -118,31 +223,35 @@ argument leaves: `0 <= start <= end <= length` for a `slice` and for
 `String.fromBytes`, read from a guard such as
 `if (start >= 0 && start <= end && end <= bytes.length)`, from literals the
 length is known to reach (`if (2 <= bytes.length)` proves
-`String.fromBytes(bytes, 0, 2)`), and from `start <= end` between two
-locals, which a guard, a copy (`const from = i`) or an offset
-(`const j = i + 1`) records, an increment of the larger keeps, and an
-increment of the smaller or a decrement of the larger drops; from another
-string's or array's length a guard keeps within the receiver's
-(`if (p.length <= s.length)` proves `s.slice(p.length)`), which a rebind of
-either drops and, with an array on either side, any call
-(`tests/link/bounds_length_guard`, `bounds_length_guard_refused`);
-`dst.set(src)` or `dst.set(src, 0)` under `src.length <= dst.length`, and
-no other offset yet; and a buffer window
-`[off, off + len)` whose `off` is 0 and `len` within the buffer, whose
-`len` is a literal `off` reaches that far below the length, or whose `len`
-is `end - off` for an `end` the range `[off, end)` holds as a `slice`'s
-does (`0 <= off <= end <= buf.length`, the rest of the buffer
-`buf.length - off` among them). When `end` is a local of the same integer
-type that the guard keeps at or above `off >= 0`, it also proves
-`end - off` does not overflow, since that lies in `[0, end]`; an `end` of
-`buf.length`, `off + c` or `toI32(buf.length)` leaves the subtraction its
-overflow check. A bound held in a field is copied into a local the guard
-tests (`const end = this.end`), and a write to that local after the guard
-drops what it proved. Every bound is a literal, a constant, a local, a `.length`, or a sum or difference of them, and no later
-argument assigns or calls anything but a builtin integer conversion, since
-the check reads the length after every argument has run. A proven check is left out of the IR, but for an
-array's `slice`, whose check `std/array.ts` still makes and its caller does
-not follow ([Callback methods and `slice`](../builtins.md#callback-methods-and-slice)).
+`String.fromBytes(bytes, 0, 2)`), and from `start <= end` between two locals,
+which a guard, a copy (`const from = i`) or an offset (`const j = i + 1`)
+records, an increment of the larger keeps, and an increment of the smaller or
+a decrement of the larger drops; from another string's or array's length a
+guard keeps within the receiver's (`if (p.length <= s.length)` proves
+`s.slice(p.length)`), which a rebind of either drops and, with an array on
+either side, any call (`tests/link/bounds_length_guard`,
+`bounds_length_guard_refused`); `dst.set(src)` or `dst.set(src, 0)` under
+`src.length <= dst.length`, and no other offset yet; and a buffer window
+`[off, off + len)` whose `off` is 0 and `len` within the buffer, whose `len`
+is a literal `off` reaches that far below the length, or whose `len` is
+`end - off` for an `end` the range `[off, end)` holds as a `slice`'s does
+(`0 <= off <= end <= buf.length`, the rest of the buffer `buf.length - off`
+among them).
+
+When `end` is a local of the same integer type that the guard keeps at or
+above `off >= 0`, it also proves `end - off` does not overflow, since that
+lies in `[0, end]`; an `end` of `buf.length`, `off + c` or `toI32(buf.length)`
+leaves the subtraction its overflow check. A bound held in a field is copied
+into a local the guard tests (`const end = this.end`), and a write to that
+local after the guard drops what it proved.
+
+Every bound is a literal, a constant, a local, a `.length`, or a sum or
+difference of them, and no later argument assigns or calls anything but a
+builtin integer conversion, since the check reads the length after every
+argument has run. A proven check is left out of the IR, but for an array's
+`slice`, whose check `std/array.ts` still makes and its caller does not follow
+([Callback methods and `slice`](../builtins.md#callback-methods-and-slice)).
+
 `substring` clamps instead, and is not a site (`tests/cases/panics_slice`,
 `deny_panics_ranges`, `str_from_bytes_oob`, `io_write_bytes_bounds`,
 `net_write2_bounds`; `reject_deny_panics_from_bytes`,
@@ -153,9 +262,8 @@ not follow ([Callback methods and `slice`](../builtins.md#callback-methods-and-s
 `reject_deny_panics_range_rebound`, `reject_deny_panics_window_shrink`,
 `reject_deny_panics_window_unordered`,
 `reject_deny_panics_window_negative_start`,
-`reject_deny_panics_window_past_end` and
-`reject_deny_panics_window_rewritten` stay refused;
-`deny_panics_window` builds)
+`reject_deny_panics_window_past_end` and `reject_deny_panics_window_rewritten`
+stay refused; `deny_panics_window` builds)
 
 A `len` that is a local proves its window when a guard that exits refuses
 `len > buf.length - off` (or `toI32(buf.length) - off`) with `len >= 0`
@@ -163,6 +271,8 @@ and `0 <= off <= buf.length` known, on the same buffer, offset and
 length: `off + len <= buf.length` holds until a store to any of the
 three, or a call or `await` while the buffer is an array
 (`tests/cases/net_window_guarded_len`).
+
+### `divide`: division by zero
 
 **`divide`**: integer `/`, `%`, `/=` and `%=`: a zero divisor, or `MIN / -1`
 when signed
@@ -183,33 +293,39 @@ one, or the other arm of an equality test against a named zero,
 `reject_deny_panics_const_let`, `reject_deny_panics_const_call` and
 `reject_deny_panics_const_overflowing_conversion` stay refused)
 
+### `overflow`: a number that does not fit
+
 **`overflow`**: a signed `i32`/`i64` `+`, `-`, `*`, unary `-`, `++`, `--` or
 `op=` whose result does not fit: `attempt to add with overflow` and its
 siblings
 
 *What proves it away:* the overflow proof of [Semantics
-decisions](../semantics-decisions.md): an operation the bounds walk proves fits
-is `nsw` with no check (`tests/cases/panics_overflow_proven`). The proof
-reads `x & C` as `[0, C]`, `x >>> k` as `[0, 2^(bits - k) - 1]` (`C` and
-`k` may be named constants, read from 0 to 2^31 - 2), `toI32` of
-a `u32` whose range fits as that range, and the builtins with a documented
-range: `s.charCodeAt(i)` as `[0, 255]` (it answers a byte) and
-`Math.clz32(x)`, `Math.ctz32(x)` and `Math.popcount32(x)` as `[0, 32]` and
-`Math.clz64(x)`, `Math.ctz64(x)` and `Math.popcount64(x)` as `[0, 64]`
-(`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
-`deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
-one is checked (`tests/cases/panics_overflow`). In a loop whose passes are
-bounded (see `index` above: the top of `X`, plus one for `<=`, less `i`'s
-floor on entry), a local the body moves by fixed steps stays within its
-entry range widened by the passes times its raises in one pass above and
-its lowerings in one pass below; each end is kept while it stays in
-`[0, 2^31 - 2]`, and an upper end there lets `count + 1` after the loop
-fit. `i < limit` with an `i32` `limit` and `i` from 1 allows 2^31 - 2
-passes, so a counter raised once a pass from 0 is proven
-(`tests/cases/arr_bounds_counter_per_pass`) and one raised twice a pass is
-not (`arr_bounds_counter_twice`). A `nish:unsafe`
-`wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not
-a site
+decisions](../semantics-decisions.md): an operation the bounds walk proves fits is
+`nsw` with no check (`tests/cases/panics_overflow_proven`). The proof reads
+`x & C` as `[0, C]`, `x >>> k` as `[0, 2^(bits - k) - 1]` (`C` and `k` may be
+named constants, read from 0 to 2^31 - 2), `toI32` of a `u32` whose range fits
+as that range, and the builtins with a documented range: `s.charCodeAt(i)` as
+`[0, 255]` (it answers a byte) and `Math.clz32(x)`, `Math.ctz32(x)` and
+`Math.popcount32(x)` as `[0, 32]` and `Math.clz64(x)`, `Math.ctz64(x)` and
+`Math.popcount64(x)` as `[0, 64]` (`tests/cases/math_bitcount64`,
+`tests/cases/deny_panics_mask`, `deny_panics_i32_mask_const`,
+`deny_panics_charcode`); every other one is checked
+(`tests/cases/panics_overflow`).
+
+In a loop whose passes are bounded (see `index` above: the top of `X`, plus
+one for `<=`, less `i`'s floor on entry), a local the body moves by fixed
+steps stays within its entry range widened by the passes times its raises in
+one pass above and its lowerings in one pass below; each end is kept while it
+stays in `[0, 2^31 - 2]`, and an upper end there lets `count + 1` after the
+loop fit.
+
+`i < limit` with an `i32` `limit` and `i` from 1 allows 2^31 - 2 passes, so a
+counter raised once a pass from 0 is proven
+(`tests/cases/arr_bounds_counter_per_pass`) and one raised twice a pass is not
+(`arr_bounds_counter_twice`). A `nish:unsafe` `wrappingAdd`, `wrappingSub` or
+`wrappingMul` is checked nowhere and is not a site
+
+### `range`: a value outside its declared range
 
 **`range`**: a value entering `integer<Lo, Hi>`, the store of `+=` or `++`
 into a ranged place, and an exported function's check of a ranged parameter on
@@ -220,23 +336,28 @@ entry
   dominating guard such as `if (n >= 0 && n <= 9)`, or every call site proving
   the argument (`tests/cases/panics_range`)
 
+### `array-length`: an array length that is not valid
+
 **`array-length`**: `new Array<T>(n)` whose length type could make a bad
 header or a negative byte count (an `i64`, a float, an `i32` or a ranged
 integer, a `u32` under `--number-mode i32`)
 
 *What proves it away:* a narrower unsigned length, or a literal or named
-integer constant (as for `divide`) from 0 to 2^31 - 1 inclusive, one more
-than a named divisor or `&`/`>>>` operand is read up to, which is not checked
-and not a site (`tests/cases/panics_array_length`, `deny_panics_const_names`;
-a negative constant stays refused, `reject_deny_panics_const_negative_length`).
-An `i32` length is checked only for being negative, since no `i32` passes
-the limit, so the bounds walk proves it where the `new` runs once the
-length is known non-negative: a local of a range from 0 such as
-`integer<0, N>` (the call reads a ranged value as its base `i32`, so it is a
-site, proven as it stands), a guard such as `if (n >= 0)`, or a literal, a
-`.length` or a sum of them; the site is listed as proven and the IR has no
-check (`deny_panics_ranges`; `reject_deny_panics_array_length_unguarded`
-and `reject_deny_panics_array_length`, an `i64`, stay refused)
+integer constant (as for `divide`) from 0 to 2^31 - 1 inclusive, one more than
+a named divisor or `&`/`>>>` operand is read up to, which is not checked and
+not a site (`tests/cases/panics_array_length`, `deny_panics_const_names`; a
+negative constant stays refused, `reject_deny_panics_const_negative_length`).
+
+An `i32` length is checked only for being negative, since no `i32` passes the
+limit, so the bounds walk proves it where the `new` runs once the length is
+known non-negative: a local of a range from 0 such as `integer<0, N>` (the
+call reads a ranged value as its base `i32`, so it is a site, proven as it
+stands), a guard such as `if (n >= 0)`, or a literal, a `.length` or a sum of
+them; the site is listed as proven and the IR has no check
+(`deny_panics_ranges`; `reject_deny_panics_array_length_unguarded` and
+`reject_deny_panics_array_length`, an `i64`, stay refused)
+
+### `panic`: your own `panic` call
 
 **`panic`**: `panic(message)`
 
@@ -245,6 +366,8 @@ and `reject_deny_panics_array_length`, an `i64`, stay refused)
   (`tests/cases/deny_panics_caller`); anywhere else, nothing: a path the
   program never takes is still a site, and a guard one call leaves open
   stays the callee's (`tests/link/panic_caller_unproven`)
+
+### `expect`: `expect` on a failure
 
 **`expect`**: `r.expect(message)` on an `Err`
 
@@ -263,36 +386,43 @@ answers through `s.join()` (#2592), so the call that makes the scope is no
 site, and `--deny-panics` takes it (`tests/link/panics_thread_stack`,
 `tests/link/deny_panics_thread_stack`).
 
-**`map-seed`**: the `hashKey(key)` call in `probeTable` in
-`std/collections.ts`, listed once per `probeTable` instantiation whose key the
-process's secret hashes: a `string`, an integer, a `boolean` or an enum. An
-`f64`, `f32` or class key hashes without it, so `probeTable<f64>` has no site.
-There are two secrets, each 128 bits and filled from `getentropy` by a
-constructor the compiled module registers to run before `main`: the string
-key, `nish_hash_key`, which the runtime defines, and the integer key,
-`nish_int_hash_key`, which the module defines itself; a module fills only the
-one its key types need. When the entropy source fails, the constructor
-panics with `Map: the system's entropy source failed`: a native build writes
-it and a newline to stderr and exits with status 1 (the `--profile wasm`
-runtime hands it to the page's panic import, and a freestanding `wasm32`
-build traps), before `main` and before any of the program's code runs. The
-exit happens whether or not the program ever reaches the call: the
+### `map-seed`: a map with no random seed
+
+**`map-seed`**: the `hashKey(key)` call in `probeTable` in `std/collections.ts`,
+listed once per `probeTable` instantiation whose key the process's secret
+hashes: a `string`, an integer, a `boolean` or an enum. An `f64`, `f32` or class
+key hashes without it, so `probeTable<f64>` has no site. There are two secrets,
+each 128 bits and filled from `getentropy` by a constructor the compiled module
+registers to run before `main`: the string key, `nish_hash_key`, which the
+runtime defines, and the integer key, `nish_int_hash_key`, which the module
+defines itself; a module fills only the one its key types need.
+
+When the entropy source fails, the constructor panics with
+`Map: the system's entropy source failed`: a native build writes it and a
+newline to stderr and exits with status 1 (the `--profile wasm` runtime hands it
+to the page's panic import, and a freestanding `wasm32` build traps), before
+`main` and before any of the program's code runs.
+
+The exit happens whether or not the program ever reaches the call: the
 constructor has no source position of its own, so the report attributes it to
 the call that needs the key. Every seeded key type shares that one call, so
 `tests/std-panics.json` counts it once
 
-*What proves it away:* nothing, and nothing needs to: the program fails
-closed at startup, before any of its code runs, so no caller has an error to
-answer. It is listed with `"allowed": true` and, like `oom`, never makes a
-function one that may panic; `tests/std-panics.json` still counts the
-standard library's (`tests/link/panics_map_seed`). The exit is the rule,
-not a stopgap (#2594): there is no weaker source to fall back to, and a
-table whose key is not secret would let a peer pick colliding keys, so a
-program whose key cannot be filled does not start. `tests/run.js` refuses
-every `getrandom` with a seccomp filter and reads exit status 1, the
-message and an empty stdout from a `Map<string, i32>`, a `Map<i32, i32>`
-and a `Set<string>` program ("map_seed: Map<string, i32> with getrandom
-refused exits 1 before main ...")
+*What proves it away:* nothing, and nothing needs to: the program fails closed
+at startup, before any of its code runs, so no caller has an error to answer.
+It is listed with `"allowed": true` and, like `oom`, never makes a function
+one that may panic; `tests/std-panics.json` still counts the standard
+library's (`tests/link/panics_map_seed`).
+
+The exit is the rule, not a stopgap (#2594): there is no weaker source to fall
+back to, and a table whose key is not secret would let a peer pick colliding
+keys, so a program whose key cannot be filled does not start. `tests/run.js`
+refuses every `getrandom` with a seccomp filter and reads exit status 1, the
+message and an empty stdout from a `Map<string, i32>`, a `Map<i32, i32>` and a
+`Set<string>` program ("map_seed: Map<string, i32> with getrandom refused
+exits 1 before main ...")
+
+### `parallel-length`: a result array that is too short
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
@@ -304,6 +434,8 @@ its `src`
   The check itself stays in `std/threads.ts`; a call no longer reaches it, so
   the site at the call is the only one the caller answers for
 
+### `spawn-slot`: a task with nowhere to put its answer
+
 **`spawn-slot`**: a four-argument `s.spawn(entry, arg, dst, at)` whose `at` is
 not a slot of `dst`, which `spawn` checks before it takes the task
 
@@ -313,198 +445,220 @@ not a slot of `dst`, which `spawn` checks before it takes the task
   check itself stays in `std/threads.ts`; a call no longer reaches it, so the
   site at the call is the only one the caller answers for
 
+### `window`: a window outside its buffer
+
 **`window`**: a call to a *window guard* whose `[off, off + len)` is not inside
 its `buf`, or to a method, free function or arrow `const` that hands its own
-window to one first. A guard is
-a free function returning `void` whose body is exactly
-`const size: i32 = toI32(buf.length)` and then
+window to one first. A guard is a free function returning `void` whose body is
+exactly `const size: i32 = toI32(buf.length)` and then
 `if (off < 0 || len < 0 || off > size || len > size - off) { panic(m) }`, with
 `buf` an array parameter and `off` and `len` `i32` ones; a forwarder's first
-statement is the guard's call on its own parameters, each window parameter
-named once and the others string literals or parameters, except that `len`
-may be a non-negative integer literal
-(`tests/link/window_contract_free_function`,
-`window_contract_arrow_literal`). A forwarder is a method, or a free
-non-generic function or arrow `const` that is no guard itself. Any other
-shape, the tests reordered (`tests/link/window_contract_not_a_guard`) or a
-statement before the call, is no contract, and its check is followed as any
-call's is
+statement is the guard's call on its own parameters, each window parameter named
+once and the others string literals or parameters, except that `len` may be a
+non-negative integer literal (`tests/link/window_contract_free_function`,
+`window_contract_arrow_literal`).
+
+A forwarder is a method, or a free non-generic function or arrow `const` that is
+no guard itself. Any other shape, the tests reordered
+(`tests/link/window_contract_not_a_guard`) or a statement before the call, is no
+contract, and its check is followed as any call's is
 
 *What proves it away:* what proves `buf.slice(off, off + len)` at the call:
 `off` and `len` literals or the whole `buf.length` behind a length test, or
 `end - off` behind `off >= 0 && off <= end && end <= buf.length`
-(`tests/link/window_contract_proven`, `window_contract_unproven`). A
-forwarder that passes a literal `len` leaves only `off` to its caller:
+(`tests/link/window_contract_proven`, `window_contract_unproven`). A forwarder
+that passes a literal `len` leaves only `off` to its caller:
 `off >= 0 && off + 4 <= buf.length` proves a count of 4
 (`window_contract_arrow_literal`, `window_contract_literal_unproven`); an
 assignment between the test and the call undoes it
-(`window_contract_guard_then_mutate`). A forwarder's own call is proven,
-because each of its callers holds the window
+(`window_contract_guard_then_mutate`).
+
+A forwarder's own call is proven, because each of its callers holds the window
 (`window_contract_late_forward` is a method that writes first and forwards
-nothing). After a guard's call returns, an index inside the window it
-checked is proven: `buf[off]` to `buf[off + 3]` after a count of 4, and
-neither `buf[off + 4]` nor `buf[off - 1]`; after any other count, `off`
-is known to be at least 0, and `off` and `len` at most `buf.length`; an
-assignment to `off` after the call undoes both
-(`window_contract_guard_facts`). A forwarder's call records nothing, since
-its body may change `buf` after its guard returns. A guard or forwarder
-passed as a value is judged in each instance it is passed into, whose call
-is to it (`window_contract_unnamed`); one a function is handed through a
-value parameter is never proven by that function's callers, whatever they
-pass (`window_contract_value_forward`). A forwarder a host can call is
-refused under `--deny-panics` as a guard is
-(`window_contract_host_called`, `window_contract_host_forward`). A call is judged in any function, one with
-nothing else to prove included. A window read from an object's fields is
-never proven (`window_kept_field`), and neither is one a statement or a
-later argument between the test and the call shortens or rebinds
-(`window_kept_pop`, `window_kept_alias_call`, `window_kept_later_argument`,
-`window_kept_rebound`; `window_kept_control` is each with nothing between).
+nothing). After a guard's call returns, an index inside the window it checked
+is proven: `buf[off]` to `buf[off + 3]` after a count of 4, and neither
+`buf[off + 4]` nor `buf[off - 1]`; after any other count, `off` is known to be
+at least 0, and `off` and `len` at most `buf.length`; an assignment to `off`
+after the call undoes both (`window_contract_guard_facts`).
+
+A forwarder's call records nothing, since its body may change `buf` after its
+guard returns. A guard or forwarder passed as a value is judged in each
+instance it is passed into, whose call is to it (`window_contract_unnamed`);
+one a function is handed through a value parameter is never proven by that
+function's callers, whatever they pass (`window_contract_value_forward`).
+
+A forwarder a host can call is refused under `--deny-panics` as a guard is
+(`window_contract_host_called`, `window_contract_host_forward`). A call is
+judged in any function, one with nothing else to prove included. A window read
+from an object's fields is never proven (`window_kept_field`), and neither is
+one a statement or a later argument between the test and the call shortens or
+rebinds (`window_kept_pop`, `window_kept_alias_call`,
+`window_kept_later_argument`, `window_kept_rebound`; `window_kept_control` is
+each with nothing between).
+
 A builtin `toI32`, `toI64`, `toU32` or `toU64` argument does neither:
 `setU32LE(b, 0, toU32(v))` behind `b.length >= 4` is proven
 (`std_bytes_write_window_proved`; `std_bytes_write_window_unproven` keeps
-offset 1 refused). The guard's `panic` stays listed
-at its own line; a call no longer reaches it, so the site at the call is the
-only one the caller answers for.
+offset 1 refused). The guard's `panic` stays listed at its own line; a call no
+longer reaches it, so the site at the call is the only one the caller answers
+for.
+
+### `fault`: settings that a function rejects
 
 **`fault`**: a call to a *fault guard* whose fault function finds a fault in
-what the call passes, or to a constructor, method or free function whose
-first statement hands one a parameter of its own that it never assigns
+what the call passes, or to a constructor, method or free function whose first
+statement hands one a parameter of its own that it never assigns
 (`tests/link/fault_contract_route_arity`, `route1(method, pattern)` checking
-`pattern`). A guard is a free,
-non-generic function of one parameter `p` returning `void` whose body is
-exactly `const fault: string = F(p)` and then
+`pattern`). A guard is a free, non-generic function of one parameter `p`
+returning `void` whose body is exactly `const fault: string = F(p)` and then
 `if (fault.length > 0) { panic(fault) }`, with `F` a free function returning
-`string` that reads only its parameters: it names only them, its own locals
-and module `const`s with a literal value, makes no object and calls only
-conversions, `charCodeAt` on a `string` parameter and other such functions. A forwarding method's or
-constructor's defaults are literals, and a constructor's class starts every
-field at a literal. Any other shape, or an `F` that reads anything else
-(`tests/link/fault_contract_impure`), is no contract, and its check is
-followed as any call's is
+`string` that reads only its parameters: it names only them, its own locals and
+module `const`s with a literal value, makes no object and calls only
+conversions, `charCodeAt` on a `string` parameter and other such functions.
+
+A forwarding method's or constructor's defaults are literals, and a
+constructor's class starts every field at a literal. Any other shape, or an `F`
+that reads anything else (`tests/link/fault_contract_impure`), is no contract,
+and its check is followed as any call's is
 
 *What proves it away:* the caller runs the same `F` on the same value just
 before the call and leaves on a fault:
 `const fault = F(limits); if (fault.length > 0) { return … }`
 (`tests/link/fault_contract_proven`, `fault_contract_unproven`), in a block
-around the call with no loop or closure between
-(`fault_contract_loop`). The value is a parameter or a `const` declared
-once and assigned nowhere (`fault_contract_reassigned`), the call passes
-that value (`fault_contract_other_value`), the test runs the guard's own
-`F` (`fault_contract_other_fault`), the fault branch ends in `return`,
-`throw` or `panic` (`fault_contract_falls_through`), and nothing from the
-test to the call assigns a field or element, makes an object, or calls
-anything but a `nish:` function on primitive names or literals
-(`fault_contract_field_write`, `fault_contract_call_between`), except an
-`if` with no `else` whose test is that quiet and whose branch never falls
-through: only its test runs on the way to the call
-(`fault_contract_early_exit`; `fault_contract_late_exit`, whose branch
-falls through, stays unproven). The call's other arguments are names or
-literals. The guard's `panic` stays listed at its own line;
-a call no longer reaches it. `std/net/handler.ts` checks its limits through
-one (`handlerCheckLimits`), so `openHttpHandler`, which tests
-`handlerLimitsFault` first and leaves on a fault (a failed `pollCreate`
-returns between), proves the limit check of the handler it makes
+around the call with no loop or closure between (`fault_contract_loop`). The
+value is a parameter or a `const` declared once and assigned nowhere
+(`fault_contract_reassigned`), the call passes that value
+(`fault_contract_other_value`), the test runs the guard's own `F`
+(`fault_contract_other_fault`), the fault branch ends in `return`, `throw` or
+`panic` (`fault_contract_falls_through`), and nothing from the test to the
+call assigns a field or element, makes an object, or calls anything but a
+`nish:` function on primitive names or literals (`fault_contract_field_write`,
+`fault_contract_call_between`), except an `if` with no `else` whose test is
+that quiet and whose branch never falls through: only its test runs on the way
+to the call (`fault_contract_early_exit`; `fault_contract_late_exit`, whose
+branch falls through, stays unproven).
+
+The call's other arguments are names or literals. The guard's `panic` stays
+listed at its own line; a call no longer reaches it. `std/net/handler.ts`
+checks its limits through one (`handlerCheckLimits`), so `openHttpHandler`,
+which tests `handlerLimitsFault` first and leaves on a fault (a failed
+`pollCreate` returns between), proves the limit check of the handler it makes
 
 *What else proves it away:* the checked argument is a literal, a number, a
-string, a boolean or an object literal of those, written at the call or
-bound to a `const` local or module `const` that nothing assigns, and the
-compiler runs `F` on it and gets `""` (`tests/link/fault_contract_literal_proven`;
-a literal it faults on is refused with NL2829, `contract_violation_fault`,
-and `fault_contract_literal_fault` reads its count from an array and stays
-unproven). A `const` of an
-object type counts only when every field of its interface is `readonly`
-(`fault_contract_literal_object`; `fault_contract_literal_mutable` stays
-unproven). The run follows Nish's own semantics on `i32`, `i64`, `boolean`
-and `string` values, string `.length` and `.charCodeAt(i)` and template
-text included (a compound assignment reads its target before its right
-side runs, `fault_contract_literal_order`), and answers *unknown*, which
+string, a boolean or an object literal of those, written at the call or bound
+to a `const` local or module `const` that nothing assigns, and the compiler
+runs `F` on it and gets `""` (`tests/link/fault_contract_literal_proven`; a
+literal it faults on is refused with NL2829, `contract_violation_fault`, and
+`fault_contract_literal_fault` reads its count from an array and stays
+unproven).
+
+A `const` of an object type counts only when every field of its interface is
+`readonly` (`fault_contract_literal_object`; `fault_contract_literal_mutable`
+stays unproven). The run follows Nish's own semantics on `i32`, `i64`,
+`boolean` and `string` values, string `.length` and `.charCodeAt(i)` and
+template text included (a compound assignment reads its target before its
+right side runs, `fault_contract_literal_order`), and answers *unknown*, which
 proves nothing, on an overflow (`fault_contract_literal_overflow`, and
 `fault_contract_literal_wide` for an `i64` past what the run computes
-exactly), a division by zero (`fault_contract_literal_divide`), a shift
-past the width (`fault_contract_literal_shift`), a `charCodeAt`, `toI32`
-(`fault_contract_literal_narrow`) or `toI64` out of range, a call more
-than 32 deep, past 100 000 steps (`fault_contract_literal_budget`), or once
-its templates and `+`s have built more than 1 048 576 UTF-16 code units
-of string (`fault_contract_literal_grow`). Under `--number-mode f64`, where a
-`.length` or a `charCodeAt` is an `f64`, the run never divides, shifts or
-prints one, so those answer unknown there (`fault_contract_literal_f64`).
-`F`'s calls to other functions and its
-module `const`s are read only when the call is in `F`'s own module; from
-another module those answer unknown, so there an `F` that reads only its
-parameter and its own locals is the one a literal proves
+exactly), a division by zero (`fault_contract_literal_divide`), a shift past
+the width (`fault_contract_literal_shift`), a `charCodeAt`, `toI32`
+(`fault_contract_literal_narrow`) or `toI64` out of range, a call more than 32
+deep, past 100 000 steps (`fault_contract_literal_budget`), or once its
+templates and `+`s have built more than 1 048 576 UTF-16 code units of string
+(`fault_contract_literal_grow`).
+
+Under `--number-mode f64`, where a `.length` or a `charCodeAt` is an `f64`,
+the run never divides, shifts or prints one, so those answer unknown there
+(`fault_contract_literal_f64`). `F`'s calls to other functions and its module
+`const`s are read only when the call is in `F`'s own module; from another
+module those answer unknown, so there an `F` that reads only its parameter and
+its own locals is the one a literal proves
+
+### `contract`: an argument that a function rejects
 
 **`contract`**: a call to a function or method whose first statements are
 `if (test) { panic(m) }`, each test an `||` of comparisons on its own
-parameters, with arguments that make one of them true. The comparisons read
-are `p < 0`, `p > toI32(b.length)`, `p >= toI32(b.length)`,
-`p > toI32(b.length) - q`, `toI64(q) + toI64(p) > toI64(b.length)` (the
-same window, its sum widened) and `p < q` (or `q > p`, with
-`p > toI32(b.length)` held too), `p` and `q` `i32` parameters and `b` an
-array or string one, `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
-no larger than `2147483647`, and `p < C`, `p > C`, `p <= C`, `p >= C`,
-`p === C` and `p !== C`, either side first (`C > p` is `p < C`), for `C` a
-decimal literal no larger than `2147483647`, `toI32` of one, or a module
-`const` of type `i32` the checker folds; only the module `const` can be
-negative, since `-1` is a negation and not a literal. A run may name a length first,
-`const n: i32 = toI32(b.length)`, and read `n` for `toI32(b.length)` after
-it, or a product, `const a: i64 = toI64(p) * toI64(q)`, and read `a > C`;
-each name is new, never a parameter's. The run stops at the first statement
-that is not one of these; what follows is the function's own. A
-constructor holds one as a function does. A run may end in a **forward**: a
-call, alone or as a `const`'s value, into another function's contract whose
-arguments are the holder's own parameters of the same type or literals, so
-that contract's comparisons become the holder's own. A task, a generator, a
-function with a default or rest parameter, and a window or fault guard hold
-no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
-site of its own, which no contract proof stands in for: a run that tests
-`q < 0` first proves it (`tests/link/caller_contract_shapes`), and without
-that test a caller's `q = -2147483647` leaves it, and the `panic`, the
-callee's (`caller_contract_rest_overflow`)
+parameters, with arguments that make one of them true. The comparisons read are
+`p < 0`, `p > toI32(b.length)`, `p >= toI32(b.length)`,
+`p > toI32(b.length) - q`, `toI64(q) + toI64(p) > toI64(b.length)` (the same
+window, its sum widened) and `p < q` (or `q > p`, with `p > toI32(b.length)`
+held too), `p` and `q` `i32` parameters and `b` an array or string one,
+`toI64(p) * toI64(q) > toI64(C)` for a decimal `C` no larger than `2147483647`,
+and `p < C`, `p > C`, `p <= C`, `p >= C`, `p === C` and `p !== C`, either side
+first (`C > p` is `p < C`), for `C` a decimal literal no larger than
+`2147483647`, `toI32` of one, or a module `const` of type `i32` the checker
+folds; only the module `const` can be negative, since `-1` is a negation and not
+a literal.
 
-*What proves it away:* the caller's own proof that each comparison is
-false for the arguments it passes: literals into a buffer whose length a
-literal fixes, `toI32(b.length)` itself, or a range behind
+A run may name a length first, `const n: i32 = toI32(b.length)`, and read `n`
+for `toI32(b.length)` after it, or a product,
+`const a: i64 = toI64(p) * toI64(q)`, and read `a > C`; each name is new, never
+a parameter's. The run stops at the first statement that is not one of these;
+what follows is the function's own. A constructor holds one as a function does.
+
+A run may end in a **forward**: a call, alone or as a `const`'s value, into
+another function's contract whose arguments are the holder's own parameters of
+the same type or literals, so that contract's comparisons become the holder's
+own. A task, a generator, a function with a default or rest parameter, and a
+window or fault guard hold no such contract.
+
+In `p > toI32(b.length) - q` the subtraction is an `overflow` site of its own,
+which no contract proof stands in for: a run that tests `q < 0` first proves it
+(`tests/link/caller_contract_shapes`), and without that test a caller's
+`q = -2147483647` leaves it, and the `panic`, the callee's
+(`caller_contract_rest_overflow`)
+
+*What proves it away:* the caller's own proof that each comparison is false
+for the arguments it passes: literals into a buffer whose length a literal
+fixes, `toI32(b.length)` itself, or a range behind
 `start >= 0 && start <= end && end <= b.length`
-(`tests/link/caller_contract_proven`, `tests/cases/deny_panics_caller`),
-or, for the product, two constants whose product fits, as in
-`new Grid(640, 480)` and `new Grid(0, 0)`
-(`tests/link/caller_contract_forward`, and `caller_contract_forward_import`
-with `area` in another module of the package, the contract read where it
-is defined), or factors the caller's own
-`if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(C)) { return … }`
-bounds before the call, `C` at most the callee's cap
-(`caller_contract_method_guard`; without that guard,
-`caller_contract_method_guard_unproven`), or, for a comparison with a
-constant, the argument's range on the other side of it: a literal, a
-module constant (`scale(FACTOR)` into `p < 0` reads `FACTOR`'s value,
-`tests/link/caller_contract_const_module`), a value a dominating guard
-bounds, or a cast whose type bounds it (`tests/link/caller_contract_const_proven`;
-`deflate(n)` into `level > 9`, `n` a parameter nothing bounds, leaves
-the `panic` the callee's even beside a proven `deflate(6)`,
-`caller_contract_const_unproven`). `p === C` is false
-where the range leaves `C` out or, for `C` 0 or -1, where a guard like
-`if (by === 0) { return … }` kept `p` off it, and `p !== C` only where `p`
-is `C` itself (`tests/link/caller_contract_const_eq`). The callee's `panic` is held only
-when every call into it is proven and it is not exported to a host
-(`caller_contract_exported`), passed as a value or dispatched
+(`tests/link/caller_contract_proven`, `tests/cases/deny_panics_caller`), or,
+for the product, two constants whose product fits, as in `new Grid(640, 480)`
+and `new Grid(0, 0)` (`tests/link/caller_contract_forward`, and
+`caller_contract_forward_import` with `area` in another module of the package,
+the contract read where it is defined), or factors the caller's own
+`if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(C)) { return … }` bounds
+before the call, `C` at most the callee's cap (`caller_contract_method_guard`;
+without that guard, `caller_contract_method_guard_unproven`), or, for a
+comparison with a constant, the argument's range on the other side of it: a
+literal, a module constant (`scale(FACTOR)` into `p < 0` reads `FACTOR`'s
+value, `tests/link/caller_contract_const_module`), a value a dominating guard
+bounds, or a cast whose type bounds it
+(`tests/link/caller_contract_const_proven`; `deflate(n)` into `level > 9`, `n`
+a parameter nothing bounds, leaves the `panic` the callee's even beside a
+proven `deflate(6)`, `caller_contract_const_unproven`).
+
+`p === C` is false where the range leaves `C` out or, for `C` 0 or -1, where a
+guard like `if (by === 0) { return … }` kept `p` off it, and `p !== C` only
+where `p` is `C` itself (`tests/link/caller_contract_const_eq`). The callee's
+`panic` is held only when every call into it is proven and it is not exported
+to a host (`caller_contract_exported`), passed as a value or dispatched
 (`caller_contract_value`, `caller_contract_value_std`): then it is listed
-proven at its own line and a call answers for it only through its
-`contract` site. A forward's own call is proven exactly when its holder's
-`panic`s would be held, so a forward a host may call holds nothing
+proven at its own line and a call answers for it only through its `contract`
+site.
+
+A forward's own call is proven exactly when its holder's `panic`s would be
+held, so a forward a host may call holds nothing
 (`caller_contract_exported_forward`). One call nothing proves leaves the
 `panic` the callee's, and every call reaches it as any call does
-(`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`,
-and `caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its
-caller chooses). No call into one hides outside a function: a module
-constant's or a field's initializer is no proven call
-(`caller_contract_initializer`, `caller_contract_field`, and
-`caller_contract_field_new`, a field's `new` of a contract constructor), and a root cannot re-export a `std/` function
-(`caller_contract_reexport`). A root program's call into `std/`
-that proves the guard builds under `--deny-panics` (the `tests/run.js`
-checks "caller contract: …" on `routerDecode`). In `std/`'s own
-counts the contract's unproven `panic` is its callers' obligation: it is
-listed in `obligations` in `tests/std-panics.json`, not in `kept`
-(see [Panics the standard library keeps](panics-the-standard-library-keeps.md))
+(`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`, and
+`caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its caller
+chooses).
+
+No call into one hides outside a function: a module constant's or a field's
+initializer is no proven call (`caller_contract_initializer`,
+`caller_contract_field`, and `caller_contract_field_new`, a field's `new` of a
+contract constructor), and a root cannot re-export a `std/` function
+(`caller_contract_reexport`). A root program's call into `std/` that proves
+the guard builds under `--deny-panics` (the `tests/run.js` checks "caller
+contract: …" on `routerDecode`).
+
+In `std/`'s own counts the contract's unproven `panic` is its callers'
+obligation: it is listed in `obligations` in `tests/std-panics.json`, not in
+`kept` (see [Panics the standard library
+keeps](panics-the-standard-library-keeps.md))
+
+### `ffi-nul`: a NUL byte in a string for C
 
 **`ffi-nul`**: a `string` argument to a [`declare function`](../declarations.md#calling-c) that
 holds a NUL byte, which C would read as the end of the string:
@@ -518,6 +672,8 @@ holds a NUL byte, which C would read as the end of the string:
   `ffi_nul_wrong_needle`, `_wrong_bound`, `_wrong_direction`, `_reassigned`);
   every other string is checked, and `string | null` checks only the string
   (`tests/cases/panics_ffi_nul`)
+
+### `ffi-null`: a NULL from C
 
 **`ffi-null`**: a `string` result of a [`declare function`](../declarations.md#calling-c) that
 is `NULL`:
@@ -534,6 +690,8 @@ or the pointer of a
   (`tests/cases/panics_ffi_read_struct_null`,
   `tests/cases/panics_ffi_read_cstring_null`)
 
+### `ffi-length`: a count larger than its buffer
+
 **`ffi-length`**: a call to a
 [`declare function`](../declarations.md#a-typed-array-parameter-a-buffer-and-its-count) whose count is
 larger than a `u8[]` buffer of its run:
@@ -547,6 +705,8 @@ compared unsigned, so a count that wrapped below zero fails too
   (`tests/cases/panics_ffi_length`, `panics_ffi_length_wrapped`,
   `panics_ffi_length_shrink`).
 
+### `ffi-callback`: a callback C calls at the wrong time
+
 **`ffi-callback`**: a call to a `declare function` that passes a
 [top-level function as a callback](../declarations.md#a-c-callback-a-top-level-function-c-calls-back):
 its C entry ends the program when C calls it on another thread, or after
@@ -556,6 +716,8 @@ the call that registered it returned
   the program, so every such call is a site (`tests/link/c_callback_after`'s
   `expected.panics`)
 
+### `region`: a region handle that is not valid
+
 **`region`**: a call to `nish:region`'s `region`, `regionWith`, `enter`,
 `enterWith` or `free`: a handle that is 0, freed, another thread's or entered
 already, a `free` of an entered region, or more live regions than the table
@@ -564,10 +726,14 @@ holds
 - *What proves it away:* nothing: the handle is a number the checker does not
   follow, so every call checks it (`tests/cases/reject_deny_panics_region`)
 
+### `call`: a call that reaches a panic
+
 **`call`**: a call into a function that has a site that can panic, directly or
 through further calls
 
 - *What proves it away:* the callee having none (`tests/cases/panics_call`)
+
+### `unchecked`: an access you asked not to check
 
 **`unchecked`**: `uncheckedGet` and `uncheckedSet` from `nish:unsafe`: no
 check at all, so nothing panics, but an index out of range is undefined
@@ -580,6 +746,8 @@ each is an `ffi-null` site above)
   that word, so it is listed with `"allowed": true` and, like `oom`, never
   makes a function one that may panic (`tests/cases/deny_panics_unsafe`)
 
+### `misuse`: a panic only a wrong program reaches
+
 **`misuse`**: a call to `misuse` from `nish:panic`
 ([`nish:panic`](../builtins.md#nishpanic-a-panic-for-misuse)): a panic its author states
 only a wrong program reaches
@@ -591,26 +759,31 @@ only a wrong program reaches
   as `misuse`, with no `"allowed"`, and is refused as a `panic` would be
   (`tests/cases/misuse_denied`)
 
+### `oom`: out of memory
+
 **`oom`**: an arena allocation: the out-of-memory exit
 
-*What proves it away:* nothing, and nothing needs to: it is listed with
-`"allowed": true` and never makes a function one that may panic
-(`tests/cases/panics_oom`)
+- *What proves it away:* nothing, and nothing needs to: it is listed with
+  `"allowed": true` and never makes a function one that may panic
+  (`tests/cases/panics_oom`)
+
+## How the report is built
 
 **A `call` names its callee and the kind it reaches** (`"via"`), and is
 decided over the whole program, the standard library and dependencies
 included. The kind is the one the callee reaches first at run time, its own
 checks and its calls taken together: an operation checks its operands once
 they are evaluated, so `pick(xs, i) + 1`, `1 + pick(xs, i)`,
-`x += pick(xs, i)` and `100 / pick(xs, i)` reach `pick`'s `index` before
-their own `overflow` or `divide`, while `pick(xs, i - 1)` reaches its
-argument's `overflow` before the call (`tests/cases/panics_overflow_via`).
+`x += pick(xs, i)` and `100 / pick(xs, i)` reach `pick`'s `index` before their
+own `overflow` or `divide`, while `pick(xs, i - 1)` reaches its argument's
+`overflow` before the call (`tests/cases/panics_overflow_via`).
+
 In a cycle of calls made before any check, the cycle's first function in
 declaration order with a site of its own or a call out of the cycle passes
-over its calls back into it, and the rest of the cycle reaches what it
-reaches (`tests/cases/panics_call_cycle`). The list itself stays in source
-order, by where each site starts. A generic function's sites are its instantiations', each under its
-own symbol and decided over its own side tables
+over its calls back into it, and the rest of the cycle reaches what it reaches
+(`tests/cases/panics_call_cycle`). The list itself stays in source order, by
+where each site starts. A generic function's sites are its instantiations',
+each under its own symbol and decided over its own side tables
 (`tests/cases/panics_generic`).
 
 **Two ways a program can stop are not sites**, because no proof the checker
@@ -624,17 +797,19 @@ function`, whose body is C the compiler does not see.
 
 **The file is a contract**, like `--json`: one `{"functions":[...]}` object,
 one function per line in module and declaration order, each
-`{"name","symbol","module","line","panics"}`, where `symbol` is the
-function's LLVM name; per site `{"kind","line","column"}` and then
-`"proven"` for a check, `"obligation": true` for the unproven `panic` of a
-caller contract, window guard or fault guard (its callers must prove it; see
-[Panics the standard library keeps](panics-the-standard-library-keeps.md)),
-`"callee","via"` for `call` and `"allowed": true` for a kind the default
-rule allows (the table above: `oom`, `unchecked`, `map-seed`, and `misuse`
-when not under `--deny-misuse`). Lines and
-columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
-is on stderr, like the IR's. It is written once the program is checked: a
-program that does not compile writes none, and `--emit-checked` writes it
-beside its dump. `--emit-ast`, which stops before the check, refuses it with
-a usage error (exit 2) rather than leaving the file unwritten, and so do
-`nish run`, which keeps its build to itself, and `--fix`, which writes no IR.
+`{"name","symbol","module","line","panics"}`, where `symbol` is the function's
+LLVM name; per site `{"kind","line","column"}` and then `"proven"` for a
+check, `"obligation": true` for the unproven `panic` of a caller contract,
+window guard or fault guard (its callers must prove it; see [Panics the
+standard library keeps](panics-the-standard-library-keeps.md)), `"callee","via"`
+for `call` and `"allowed": true` for a kind the default rule allows (the table
+above: `oom`, `unchecked`, `map-seed`, and `misuse` when not under
+`--deny-misuse`).
+
+Lines and columns are 1-based, in the units a diagnostic uses. The
+`wrote <file>` line is on stderr, like the IR's. It is written once the
+program is checked: a program that does not compile writes none, and
+`--emit-checked` writes it beside its dump. `--emit-ast`, which stops before
+the check, refuses it with a usage error (exit 2) rather than leaving the file
+unwritten, and so do `nish run`, which keeps its build to itself, and `--fix`,
+which writes no IR.

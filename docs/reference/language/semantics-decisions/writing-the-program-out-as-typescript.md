@@ -2,31 +2,91 @@
 
 # Writing the program out as TypeScript
 
-**`--emit-ts <dir>` writes the checked program back out as TypeScript**
-that Node runs with its type stripping ([wp33](https://github.com/amritk/nish/blob/main/docs/wp33-round-trip.md) §3),
-one file per module, and emits no IR (`src/emit-ts/emit-ts.ts`). Each module of the
-root package keeps its path relative to the directory they all share; each
-standard-library module the program reaches is written under `nish/` beside
-them (`std/pair.ts` as `nish/pair.ts`); a dependency package's module is not
-written. Last comes `entry.ts`, which imports `nish/runtime/node`, calls
-`main` and exits with what it answered. Imports are rewritten to match: a
-`nish:` specifier becomes `nish/runtime`, the one package the output names,
-`nish:secret` included (its `std/secret.ts` is not written: the runtime's
-`wipe` answers it, a zero-fill that cannot reach a copy the engine made, so
-erasure is the native build's alone: `docs/security/secret.md`, SECRET-6),
-save `nish:async`, which becomes `nish/runtime/async.mjs` because
-`nish:process` has a `spawn` of its own in `nish/runtime`; a `nish/x` or relative one becomes the relative path, with its `.ts`; and an
-imported name that is only a type (an interface, a generic interface, an
-alias) is written `type X`, because Node's type stripping does not know
-which names are types. A module that needs none of that and none of the rows
-below is written byte for byte (`tests/emit-ts/identity/`; the layout is
-`tests/emit-ts/layout/`); one row that touches an otherwise untouched module
-is the `: string` on an unannotated `const` bound to a string literal.
+`--emit-ts` writes a copy of your program as TypeScript that gives Nish's answers
+when Node runs it. The two languages are close, but not the same: `7 / 2` is `3`
+in Nish and `3.5` in Node.
+
+```ts
+export const main = (): i32 => {
+  const a = 7;
+  const b = 2;
+  console.log(a / b);
+  return 0;
+};
+```
+
+```sh
+nish app.ts --emit-ts out
+```
+
+The new `out/app.ts` calls a helper for the division, and is otherwise the code you
+wrote:
+
+```ts
+import { idiv } from "nish/runtime"
+import type { i32 } from "nish/runtime"
+export const main = (): i32 => {
+  const a = 7;
+  const b = 2;
+  console.log(idiv(a, b));
+  return 0;
+};
+```
+
+`out/entry.ts` is the file to run: it calls `main` for you. You also get a warning
+at each place where plain TypeScript would have answered differently.
+
+Use it to run your code where only JavaScript runs, or to move a project out of
+Nish. To run your files under Node as they are, read [Running under
+Node](../../../RUN_UNDER_NODE.md) instead.
+
+## What is written
+
+**`--emit-ts <dir>` writes the checked program back out as TypeScript** that
+Node runs with its type stripping ([wp33](https://github.com/amritk/nish/blob/main/docs/wp33-round-trip.md) §3), one file per
+module, and emits no IR (`src/emit-ts/emit-ts.ts`). Each module of the root
+package keeps its path relative to the directory they all share; each
+standard-library module the program reaches is written under `nish/` beside them
+(`std/pair.ts` as `nish/pair.ts`); a dependency package's module is not written.
+
+Last comes `entry.ts`, which imports `nish/runtime/node`, calls `main` and exits
+with what it answered. Imports are rewritten to match: a `nish:` specifier
+becomes `nish/runtime`, the one package the output names, `nish:secret` included
+(its `std/secret.ts` is not written: the runtime's `wipe` answers it, a
+zero-fill that cannot reach a copy the engine made, so erasure is the native
+build's alone: `docs/security/secret.md`, SECRET-6), save `nish:async`, which
+becomes `nish/runtime/async.mjs` because `nish:process` has a `spawn` of its own
+in `nish/runtime`; a `nish/x` or relative one becomes the relative path, with
+its `.ts`; and an imported name that is only a type (an interface, a generic
+interface, an alias) is written `type X`, because Node's type stripping does not
+know which names are types.
+
+A module that needs none of that and none of the rows below is written byte for
+byte (`tests/emit-ts/identity/`; the layout is `tests/emit-ts/layout/`); one row
+that touches an otherwise untouched module is the `: string` on an unannotated
+`const` bound to a string literal.
+
+## Warnings come with it
 
 **The flag turns `--warn-portability` on**: those warnings name the sites
 where the TypeScript reading answers differently.
 
-**Seven kinds of module are refused, and then nothing is written** (exit 1):
+## Programs it refuses
+
+Some code has no faithful translation. The compiler then says so and writes nothing:
+
+| Code | What the module does |
+| --- | --- |
+| NL4010 | declares C functions |
+| NL4011 | uses `nish:net` or reads signals |
+| NL4012 | has an `x op= e` whose target would be evaluated twice |
+| NL4013 | has a generic whose instances need different TypeScript |
+| NL4014 | has an unused generic that only a call could settle |
+| NL4015 | imports `nish:region` |
+
+In detail:
+
+**Some modules are refused, and then nothing is written** (exit 1):
 one that declares C functions, whose bodies are not in the program
 (NL4010, `tests/cases/reject_emit_ts_ffi`), and one that imports `nish:net`
 or calls a `nish:net` function, `signalFd` or `readSignal`, imported or by
@@ -37,38 +97,46 @@ that wraps, a checked i32 operation, an integer `/`) whose target's index
 holds a call, a step or an element read, which would then run twice
 (NL4012, `reject_emit_ts_compound`). An index of names, their fields
 (`seen.length`), literals and their arithmetic is repeated, and `pts[i + 1].n += 10` is translated.
-The fourth is a generic whose instances would be written as different
+
+The next is a generic whose instances would be written as different
 TypeScript, which is written once for them all: an element held inline in
 one instance and by reference in another (`P` and `P | null`), or element
 types with different zeros in `new Array<T>(n)` (`i32` and `i64`) (NL4013,
 `reject_emit_ts_instances`). Write a function per element type.
+
 A generic no instance reaches (a function, a method, or the methods and
-constructor of a class no type argument list names) has no types and no
-native body. Where no type would change its text it is written as it is,
-through the rewrites that need no type (`a[i]` is still checked); where a
-type would (a 64-bit integer, which is a `bigint` there, `f32`, a builtin
-call, arithmetic whose width wraps, a string's `.length` or methods, a
-`Result`'s), it is written with a body that throws. Such a stub in the
-program's own modules is a portability warning naming it at its
-declaration (NL8012, `tests/emit-ts/records/generic-uncalled.ts`); the
-standard library's (`insertAt` of `nish/collections`) are written without
-one. The fifth refusal is such a generic in the program's own modules whose
-body copies an element into an array slot, in a module that holds records
-inline, or fills `new Array<T>(n)` with `T`'s zero, which only an instance
-would decide, whatever else in it needs a type, a 64-bit integer or a
-builtin call included (NL4014, `tests/emit-ts/refused/uncalled-zero.ts`,
-`uncalled-copy.ts`, `uncalled-ctor-zero.ts`, `uncalled-field-zero.ts`,
-`uncalled-wide-zero.ts`); in the standard library the same body is a stub,
-without a warning, and the program is written. A body that every instance
-would write alike is not refused: `new Array<T>(0)`, whose length is the
-literal `0`, has no slot to fill, and a pushed or stored literal that is no
-record (a number, a string, a boolean or `null`) is stored as it is
-whatever `T` is (`tests/emit-ts/records/uncalled-empty.ts`); what else in
-the body needs a type still makes it a stub. The sixth is a module that
-imports `nish:region`, whose regions the runtime the output imports
-(`nish/runtime`) does not answer yet, though a program run under Node as it
-is written does (NL4015, `reject_emit_ts_region`); keep it native.
+constructor of a class no type argument list names) has no types and no native
+body. Where no type would change its text it is written as it is, through the
+rewrites that need no type (`a[i]` is still checked); where a type would (a
+64-bit integer, which is a `bigint` there, `f32`, a builtin call, arithmetic
+whose width wraps, a string's `.length` or methods, a `Result`'s), it is written
+with a body that throws.
+
+Such a stub in the program's own modules is a portability warning naming it at
+its declaration (NL8012, `tests/emit-ts/records/generic-uncalled.ts`); the
+standard library's (`insertAt` of `nish/collections`) are written without one.
+The next refusal is such a generic in the program's own modules whose body
+copies an element into an array slot, in a module that holds records inline, or
+fills `new Array<T>(n)` with `T`'s zero, which only an instance would decide,
+whatever else in it needs a type, a 64-bit integer or a builtin call included
+(NL4014, `tests/emit-ts/refused/uncalled-zero.ts`, `uncalled-copy.ts`,
+`uncalled-ctor-zero.ts`, `uncalled-field-zero.ts`, `uncalled-wide-zero.ts`); in
+the standard library the same body is a stub, without a warning, and the program
+is written.
+
+A body that every instance would write alike is not refused: `new Array<T>(0)`,
+whose length is the literal `0`, has no slot to fill, and a pushed or stored
+literal that is no record (a number, a string, a boolean or `null`) is stored as
+it is whatever `T` is (`tests/emit-ts/records/uncalled-empty.ts`); what else in
+the body needs a type still makes it a stub.
+
+The last is a module that imports `nish:region`, whose regions the runtime the
+output imports (`nish/runtime`) does not answer yet, though a program run under
+Node as it is written does (NL4015, `reject_emit_ts_region`); keep it native.
+
 Every refusal in the program is reported before it exits.
+
+## Flags it cannot be combined with
 
 **It answers in place of the other outputs.** `--link`, `--emit-ast`,
 `--emit-checked` and the `--emit-header`/`--emit-dts`/`--emit-napi`/

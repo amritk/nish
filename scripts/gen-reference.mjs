@@ -1780,11 +1780,15 @@ const renderLanguage = (link) => {
   const out = new Map()
   for (const part of parts) {
     let inFence = false
+    // A split section's own page has none of its `###` headings, so its `####`
+    // ones follow the page's title and go up one level more.
+    const split = parts.some((p) => p.section === part)
+    const raise = (line) => line.slice(part.level - 1 + (split && line.startsWith("####") ? 1 : 0))
     const body = lines.slice(part.from, part.to).map((line) => {
       if (/^\s*(```|~~~)/.test(line)) {
         inFence = !inFence
       }
-      return !inFence && part.slug !== null && /^#{2,6}\s/.test(line) ? line.slice(part.level - 1) : line
+      return !inFence && part.slug !== null && /^#{2,6}\s/.test(line) ? raise(line) : line
     })
     // Each heading's IDs on this page, beside the one the whole spec gave it.
     const local = headings(body.join("\n"))

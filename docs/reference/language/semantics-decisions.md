@@ -2,6 +2,55 @@
 
 # Semantics decisions
 
+Nish looks like TypeScript, and most code means what you expect. In a few places
+it answers differently from JavaScript. This page lists those places and says
+why each one is the way it is.
+
+Start with a small program:
+
+```ts
+export const main = (): i32 => {
+  console.log(7 / 2);
+  console.log("héllo".length);
+  return 0;
+};
+```
+
+JavaScript prints `3.5` and `5`. Nish prints:
+
+```text
+3
+6
+```
+
+`7` and `2` are whole numbers here, so dividing them gives a whole number. And a
+string is stored as bytes, so its length counts bytes: `é` takes two.
+
+## The differences at a glance
+
+| What you write | In JavaScript | In Nish |
+| --- | --- | --- |
+| `7 / 2` with two integers | `3.5` | `3` |
+| `n / 0` with integers | `Infinity` | stops, with a message |
+| an `i32` past 2147483647 | keeps counting, as a double | stops, with a message |
+| `xs[9]` on a short array | `undefined` | stops, with a message |
+| `"héllo".length` | `5` | `6` |
+| `"a" + 1` | `"a1"` | an error; write `` `a${1}` `` |
+| `throw` | raises an exception | not in the language; return a `Result` |
+
+One idea explains most of the table: Nish does not make up an answer. Where
+JavaScript hands back a value that hides the mistake, Nish stops, or refuses to
+compile the program.
+
+By default the compiler goes further. In your own package it refuses code that
+*might* stop this way, until you add a check it can see. [Panic
+sites](semantics-decisions/panic-sites.md) shows how that works.
+
+The rest of this page takes one topic at a time and gives the exact rule. Skip to
+the one you need.
+
+## Integers that do not fit
+
 **Signed integer overflow is a checked panic; `wrappingAdd`,
 `wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.** Every user-level `i32`/`i64` `add`/`sub`/
 `mul` — the binary operators, unary minus, `op=` on locals, fields and
@@ -54,68 +103,35 @@ counter in a field. Such a loop is not vectorised, and a sum the optimiser
 used to re-associate keeps its order (`docs/BENCHMARKS.md` has the cost
 measured).
 
-A program that overflows a signed integer **on purpose** — a hash, an LCG,
-a wrap-around counter — says so at the operation. Write the arithmetic in
-`u32` or `u64`, which are defined to wrap and never checked (the
-conversions back are free), or write it as a `wrappingAdd`, `wrappingSub`
-or `wrappingMul` call from
-[`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping), the
-plain instruction with no check, like Rust's `wrapping_add`
+A program that overflows a signed integer **on purpose** — a hash, an LCG, a
+wrap-around counter — says so at the operation. Write the arithmetic in `u32` or
+`u64`, which are defined to wrap and never checked (the conversions back are
+free), or write it as a `wrappingAdd`, `wrappingSub` or `wrappingMul` call from
+[`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping), the plain
+instruction with no check, like Rust's `wrapping_add`
 (`tests/cases/unsafe_wrapping`; `tests/cases/opt_nsw` for the default).
-There is no flag that changes the rule for a whole program: `--nsw`, which
-made overflow undefined, and `--wrapping`, which made every operator wrap,
-are both refused with exit 2 and a line naming the `wrapping*` functions
+
+There is no flag that changes the rule for a whole program: `--nsw`, which made
+overflow undefined, and `--wrapping`, which made every operator wrap, are both
+refused with exit 2 and a line naming the `wrapping*` functions
 (`tests/nish/cli.ts`).
 
-**Unsigned integers never carry a no-wrap flag**, in either mode. `u8`,
-`u16`, `u32` and `u64` are *defined* to wrap, so `(255: u8) + 1` is `0`
-(`tests/cases/u_arith_wrap`): `nuw` would be a claim the language does not
-make, and `nsw` on a value that has merely passed 2^31 would poison an
-ordinary result. Write the deliberately-overflowing arithmetic in an unsigned
-type and it needs no flag at all.
+- **Unsigned integers never carry a no-wrap flag**, in either mode. `u8`,
+  `u16`, `u32` and `u64` are *defined* to wrap, so `(255: u8) + 1` is `0`
+  (`tests/cases/u_arith_wrap`): `nuw` would be a claim the language does not
+  make, and `nsw` on a value that has merely passed 2^31 would poison an
+  ordinary result. Write the deliberately-overflowing arithmetic in an unsigned
+  type and it needs no flag at all.
+- **What is never flagged or checked**, whatever the mode: division and
+  remainder (which have [checks of their own](expressions.md#checked-integer-division)),
+  shifts, `Math.abs(-2147483648)`, which still answers itself because
+  `llvm.abs` is emitted with its poison flag off, the conversions, which
+  `trunc` and therefore wrap by definition, and every piece of the compiler's
+  own index, length and allocator arithmetic (`tests/cases/opt_nsw` pins
+  exactly which operations are proven, which are checked, and which are
+  neither).
 
-**What is never flagged or checked**, whatever the mode: division and
-remainder (which have [checks of their own](expressions.md#checked-integer-division)),
-shifts, `Math.abs(-2147483648)`, which still answers itself because
-`llvm.abs` is emitted with its poison flag off, the conversions, which
-`trunc` and therefore wrap by definition, and every piece of the compiler's
-own index, length and allocator arithmetic (`tests/cases/opt_nsw` pins
-exactly which operations are proven, which are checked, and which are
-neither).
-
-**`f32` is a distinct type, not a rounding mode.** It never mixes with
-`f64` and is never what `number` means; every `f32` result is a real 32-bit
-float, so `0.1 + 0.1` is `0.20000000298023224` there and
-`0.2` in `f64` ([`f32`](types.md#f32), `tests/differential/corpus/f32_round`).
-
-**Shift counts are masked**, never undefined. `a << b` uses `b & 31` on a
-32-bit type and `b & 63` on a 64-bit one, so `x << 33` is `x << 1` and
-`x << -1` is `x << 31`, exactly as in JavaScript, rather than the poison
-LLVM produces for a shift at or beyond the operand's width. The narrow
-unsigned widths mask to their own width (`b & 7` on a `u8`, `b & 15` on a
-`u16`): JavaScript has no `u8` to be compatible with, and masking to the
-width is the rule the other types already follow. A constant count is masked
-at compile time and emits no `and` at all; a variable one costs one
-instruction, which is the price of a language whose premise is that if it
-compiles, the behaviour is known (`tests/cases/bit_shifts`,
-`bit_shift_const`, `bit_shift_fill`, `bit_shift_narrow`;
-`tests/differential/corpus/bit_shifts`).
-
-**`>>>` on `i32` keeps the signed reading**, and this is a deliberate
-divergence. `lshr` fills with zeros and the result is read back as the
-signed `i32` it is, so `-1 >>> 0` is `-1` here and `4294967295` in
-JavaScript, which promotes the unsigned 32-bit value into a double. It is
-the same honest choice the language already makes when integer arithmetic
-wraps instead of promoting, and it is the wart `u32` exists to avoid: on an
-unsigned type `>>` and `>>>` are both `lshr` and both read back unsigned.
-`i64` has no divergence to report, because JavaScript has no `>>>` for
-BigInt at all (`tests/cases/bit_shift_fill`, `u_shift_logical`; the
-differential rewrite adds `| 0` around an `i32` `>>>` so Node and the
-native binary agree, [wp13-differential.md](https://github.com/amritk/nish/blob/main/docs/wp13-differential.md)).
-
-**Bitwise operators cannot fail.** They have no divisor check and no panic
-path, unlike `/` and `%`, so a function whose arithmetic is all bitwise
-keeps `readnone` and `willreturn` (`tests/cases/bit_attributes`).
+## Division, shifts and bits
 
 **Integer division is checked**: `sdiv`/`srem` truncating toward zero
 (`-7 / 2` is `-3`, `-7 % 2` is `-1`; `tests/cases/cf_collatz`,
@@ -125,11 +141,63 @@ zero divisor (`attempt to divide by zero`) or `MIN / -1`
 `0` (`tests/cases/div_checked`, `div_zero_panic`, `div_overflow_panic`;
 [Checked integer division](expressions.md#checked-integer-division)).
 
-**`Math.pow`** follows ECMAScript where C99 `pow` differs
-(`pow(x, NaN)`, `pow(±1, ±Infinity)` are `NaN`; see the `Math` table).
+**Shift counts are masked**, never undefined. `a << b` uses `b & 31` on a
+32-bit type and `b & 63` on a 64-bit one, so `x << 33` is `x << 1` and
+`x << -1` is `x << 31`, exactly as in JavaScript, rather than the poison LLVM
+produces for a shift at or beyond the operand's width. The narrow unsigned
+widths mask to their own width (`b & 7` on a `u8`, `b & 15` on a `u16`):
+JavaScript has no `u8` to be compatible with, and masking to the width is the
+rule the other types already follow.
 
-**`f64`** follows IEEE-754: `x / 0` is `Infinity`, `x !== x` detects NaN
-(`fcmp une`), `%` is `frem` (`tests/cases/f64_mode`, `conversions`).
+A constant count is masked at compile time and emits no `and` at all; a
+variable one costs one instruction, which is the price of a language whose
+premise is that if it compiles, the behaviour is known
+(`tests/cases/bit_shifts`, `bit_shift_const`, `bit_shift_fill`,
+`bit_shift_narrow`; `tests/differential/corpus/bit_shifts`).
+
+**`>>>` on `i32` keeps the signed reading**, and this is a deliberate
+divergence. `lshr` fills with zeros and the result is read back as the signed
+`i32` it is, so `-1 >>> 0` is `-1` here and `4294967295` in JavaScript, which
+promotes the unsigned 32-bit value into a double. It is the same honest choice
+the language already makes when integer arithmetic wraps instead of promoting,
+and it is the wart `u32` exists to avoid: on an unsigned type `>>` and `>>>`
+are both `lshr` and both read back unsigned.
+
+`i64` has no divergence to report, because JavaScript has no `>>>` for BigInt
+at all (`tests/cases/bit_shift_fill`, `u_shift_logical`; the differential
+rewrite adds `| 0` around an `i32` `>>>` so Node and the native binary agree,
+[wp13-differential.md](https://github.com/amritk/nish/blob/main/docs/wp13-differential.md)).
+
+**Bitwise operators cannot fail.** They have no divisor check and no panic
+path, unlike `/` and `%`, so a function whose arithmetic is all bitwise
+keeps `readnone` and `willreturn` (`tests/cases/bit_attributes`).
+
+## Floats, conversions and `Math`
+
+- **`f64`** follows IEEE-754: `x / 0` is `Infinity`, `x !== x` detects NaN
+  (`fcmp une`), `%` is `frem` (`tests/cases/f64_mode`, `conversions`).
+- **`f32` is a distinct type, not a rounding mode.** It never mixes with
+  `f64` and is never what `number` means; every `f32` result is a real 32-bit
+  float, so `0.1 + 0.1` is `0.20000000298023224` there and
+  `0.2` in `f64` ([`f32`](types.md#f32), `tests/differential/corpus/f32_round`).
+- **`toI32`/`toI64` from `f64` saturate** (NaN -> 0, `toI32(5e10)` ->
+  `2147483647`) like a Rust `as` cast, not JavaScript's modulo-2^32
+  `ToInt32`. Integer-to-integer conversions wrap (`toI32(5000000000)` ->
+  `705032704`) (`tests/cases/conversions`).
+- **`Math.pow`** follows ECMAScript where C99 `pow` differs
+  (`pow(x, NaN)`, `pow(±1, ±Infinity)` are `NaN`; see the `Math` table).
+- **`Math.round`** rounds half toward +infinity like JavaScript, and
+  `Math.round(-0.3)` is `-0` in both. **`Math.min`/`Math.max`** on a float
+  answer NaN when either operand is NaN and order `-0` below `+0`, as
+  JavaScript does (`tests/cases/math_minmax_nan`, `math_round_negzero`).
+  Both take exactly two arguments, and so does `Math.hypot`.
+- **Number formatting** matches `String(x)` in JavaScript (see `console`).
+  For an `f64` that means the *fewest* digits that read back as the same
+  double, which is not the same as the correctly-rounded string of that length:
+  `7.120236347223045e-307` prints those sixteen digits and not the seventeen a
+  round-and-check search settles for (`tests/cases/f64_shortest_digits`).
+
+## Strings
 
 **Strings** are immutable UTF-8 byte sequences; `.length` is the byte
 length (`"héllo".length` is `6`, not JavaScript's `5`); `===` compares
@@ -137,112 +205,107 @@ content; there is no implicit conversion (`"a" + 1` is an error; write
 `` `a${1}` ``); no ordering (`<`) is defined (`tests/cases/str_length`,
 `str_eq`, `reject_str_plus_number`, `reject_str_lt_str`).
 
-**Number formatting** matches `String(x)` in JavaScript (see `console`).
-For an `f64` that means the *fewest* digits that read back as the same
-double, which is not the same as the correctly-rounded string of that length:
-`7.120236347223045e-307` prints those sixteen digits and not the seventeen a
-round-and-check search settles for (`tests/cases/f64_shortest_digits`).
+## Arrays and objects
 
-**`Math.round`** rounds half toward +infinity like JavaScript, and
-`Math.round(-0.3)` is `-0` in both. **`Math.min`/`Math.max`** on a float
-answer NaN when either operand is NaN and order `-0` below `+0`, as
-JavaScript does (`tests/cases/math_minmax_nan`, `math_round_negzero`).
-Both take exactly two arguments, and so does `Math.hypot`.
-
-**`toI32`/`toI64` from `f64` saturate** (NaN -> 0, `toI32(5e10)` ->
-`2147483647`) like a Rust `as` cast, not JavaScript's modulo-2^32
-`ToInt32`. Integer-to-integer conversions wrap (`toI32(5000000000)` ->
-`705032704`) (`tests/cases/conversions`).
-
-**A program can be run under Node** as the TypeScript it is, in f64 mode and
-within a stated overlap, with `runtime/nish.mjs` supplying the globals
-Node lacks and nothing rewritten
-([RUN_UNDER_NODE.md](../../RUN_UNDER_NODE.md)). Every decision on this page is a
-reason it is an overlap and not an equivalence.
-
-**No exceptions.** Functions are `nounwind`, there is no `throw` and no
-unwinding, and a failure a caller should handle is a `Result<T, E>`
-(`tests/cases/res_basic`); runtime failures (bounds check, integer
-division, file errors, out of memory) print a message to stderr and exit
-with status 1 (`tests/cases/arr_bounds_panic`:
-`index out of range: <i> >= <len>`; `str_slice_panic`:
-`slice out of range: [<start>, <end>) of length <len>`; `div_zero_panic`:
-`attempt to divide by zero`).
-
-**Bounds checks** on every `a[i]` read and write, unsigned, so `-1` fails
-(`tests/cases/arr_bounds_panic`), and the same unsigned compare guards
-`s.charCodeAt(i)` and the two ends of `s.slice(a, b)`
-(`tests/cases/str_slice_panic`). `uncheckedGet` and `uncheckedSet` from
-`nish:unsafe` remove the one at their own site (`tests/cases/unsafe_get_set`),
-and past one, out-of-range is undefined behaviour.
+**Arrays and objects are references**: `===` is identity; `const b = a;
+b.push(2)` is visible through `a` *(CLI only)*; assignment never copies.
 
 **`new Array<T>(n)` zero-fills** (`0` / `false`), no holes; pointer element
 types are rejected because a zeroed pointer would be null
 (`tests/cases/arr_new_zeroed`, `reject_arr_new_string`).
 
 **Typed-array names are aliases, not views.** `Int32Array` is `i32[]` with
-every array operation but `push` and `pop`, which a receiver spelled with
-the name refuses as TypeScript does
-([Typed-array names have no `push` or `pop`](builtins.md#typed-array-names-have-no-push-or-pop));
-there is no separate buffer type and no `subarray`. The alias names are exactly four — `Int32Array`,
+every array operation but `push` and `pop`, which a receiver spelled with the
+name refuses as TypeScript does ([Typed-array names have no `push` or
+`pop`](builtins.md#typed-array-names-have-no-push-or-pop)); there is no separate buffer
+type and no `subarray`. The alias names are exactly four — `Int32Array`,
 `Float32Array`, `Float64Array`, `BigInt64Array` — and an *unsigned* array has
 none: a program writes `u8[]`, and `Uint8Array` is not a type it can spell.
+
 That asymmetry is only a spelling. `u8[]`, `u16[]`, `u32[]` and `u64[]` cross
 a host boundary as the matching typed array
-([wp30-bytes-interop.md](https://github.com/amritk/nish/blob/main/docs/wp30-bytes-interop.md)), and an element of one needs
-**none** of the masking its scalar twin needs: a scalar `u32` result travels
-in an i32 value type and reaches JavaScript negative above 2^31 unless the
-loader restores it, while an element is a byte in `data` that `Uint32Array`
-reads unsigned. `boolean[]` still has no flat view at all, because an `i1`
-must be 0 or 1 and that is a per-element check rather than a reinterpretation.
-At a host boundary the name is the JS typed array that crosses
+([wp30-bytes-interop.md](https://github.com/amritk/nish/blob/main/docs/wp30-bytes-interop.md)), and an element of one needs **none**
+of the masking its scalar twin needs: a scalar `u32` result travels in an i32
+value type and reaches JavaScript negative above 2^31 unless the loader
+restores it, while an element is a byte in `data` that `Uint32Array` reads
+unsigned.
+
+`boolean[]` still has no flat view at all, because an `i1` must be 0 or 1 and
+that is a per-element check rather than a reinterpretation. At a host boundary
+the name is the JS typed array that crosses
 ([wp8-interop.md](https://github.com/amritk/nish/blob/main/docs/wp8-interop.md)).
 
-**Evaluation order** follows JavaScript: `x op= e` reads `x` before
-evaluating `e` (`tests/cases/cf_compound_assign`); `a[i] = v` evaluates
-`a`, `i`, `v`, then checks and stores; `a[i] op= v` evaluates `a`, `i`,
-checks, loads, evaluates `v`, stores (`tests/cases/arr_index_read_write`),
-and when `v` can push to or pop from `a` the store goes into `a` as `v`
-left it, its index checked again against the length then: `xs[0] +=
-grow(xs)` writes the block `grow` moved the elements to, and an index `v`
-shrank past panics (`tests/cases/cg_sec_compound_element_order`);
-`p.f op= v` reads the field before `v` (`tests/cases/cls_compound_field`);
-`ps[i].f = v` and `ps[i].f op= v`, into an array that stores its records
-inline, name the element before `v` and store into its slot as `v` left the
-array, or make no store when `v` shortened the array past `i`, since
-JavaScript's then lands in an object no array holds; `ps.pop().f = v` with a
-`v` that can push or pop makes no store for the same reason
-(`tests/cases/cg_sec_element_store_moves`). Where the push or pop is visible
-at the store, a call handed `ps` or a `ps.push(...)` in `v`, the store is
-refused (NL2848, `reject_element_store_moves`), as is an element of `ps`
-passed before an argument that pushes to it, `f(ps[0], grow(ps))`
-(NL2291, `reject_element_operand_order`);
-the target expression is evaluated **once** whichever `op=` it is, so
-`a[next()] |= 1` calls `next()` a single time and pays for a single bounds
-check (`tests/cases/arr_element_bitwise_assign`);
-array literal elements are evaluated before the allocation
-(`tests/cases/arr_literal`); `push`'s argument is evaluated before the
-length is read (`tests/cases/arr_push`).
+## When something goes wrong
 
-**Arrays and objects are references**: `===` is identity; `const b = a;
-b.push(2)` is visible through `a` *(CLI only)*; assignment never copies.
+- **Bounds checks** on every `a[i]` read and write, unsigned, so `-1` fails
+  (`tests/cases/arr_bounds_panic`), and the same unsigned compare guards
+  `s.charCodeAt(i)` and the two ends of `s.slice(a, b)`
+  (`tests/cases/str_slice_panic`). `uncheckedGet` and `uncheckedSet` from
+  `nish:unsafe` remove the one at their own site (`tests/cases/unsafe_get_set`),
+  and past one, out-of-range is undefined behaviour.
+- **No exceptions.** Functions are `nounwind`, there is no `throw` and no
+  unwinding, and a failure a caller should handle is a `Result<T, E>`
+  (`tests/cases/res_basic`); runtime failures (bounds check, integer
+  division, file errors, out of memory) print a message to stderr and exit
+  with status 1 (`tests/cases/arr_bounds_panic`:
+  `index out of range: <i> >= <len>`; `str_slice_panic`:
+  `slice out of range: [<start>, <end>) of length <len>`; `div_zero_panic`:
+  `attempt to divide by zero`).
 
-**Method dispatch is static.** `x.m()` calls the `m` declared by `x`'s
-type, decided at compile time. There is no vtable and no virtual dispatch,
-and since WP25 there is no inheritance either, so there is no override for
-one to disagree about: every method call in a program names one symbol
-(see [Classes](declarations.md#classes)).
+## Memory
 
 **Memory** is one global bump arena plus the stack, decided at compile
 time (see [Memory model](memory-model.md)); nothing is freed individually;
 `main`'s wrapper releases everything on exit. Objects, arrays, and strings
 are never null unless typed `T | null`.
 
-**Parameters are immutable** and used as SSA values; locals use
-`alloca`/`load`/`store` and are promoted by `mem2reg`.
+## The order things run in
 
-**Only an `export`ed function is an external C symbol**; the rest are
-`internal` unless `--no-strict-exports`.
+**Evaluation order** follows JavaScript: `x op= e` reads `x` before evaluating
+`e` (`tests/cases/cf_compound_assign`); `a[i] = v` evaluates `a`, `i`, `v`, then
+checks and stores; `a[i] op= v` evaluates `a`, `i`, checks, loads, evaluates
+`v`, stores (`tests/cases/arr_index_read_write`), and when `v` can push to or
+pop from `a` the store goes into `a` as `v` left it, its index checked again
+against the length then: `xs[0] += grow(xs)` writes the block `grow` moved the
+elements to, and an index `v` shrank past panics
+(`tests/cases/cg_sec_compound_element_order`); `p.f op= v` reads the field
+before `v` (`tests/cases/cls_compound_field`); `ps[i].f = v` and
+`ps[i].f op= v`, into an array that stores its records inline, name the element
+before `v` and store into its slot as `v` left the array, or make no store when
+`v` shortened the array past `i`, since JavaScript's then lands in an object no
+array holds; `ps.pop().f = v` with a `v` that can push or pop makes no store for
+the same reason (`tests/cases/cg_sec_element_store_moves`).
+
+Where the push or pop is visible at the store, a call handed `ps` or a
+`ps.push(...)` in `v`, the store is refused (NL2848,
+`reject_element_store_moves`), as is an element of `ps` passed before an
+argument that pushes to it, `f(ps[0], grow(ps))` (NL2291,
+`reject_element_operand_order`); the target expression is evaluated **once**
+whichever `op=` it is, so `a[next()] |= 1` calls `next()` a single time and pays
+for a single bounds check (`tests/cases/arr_element_bitwise_assign`); array
+literal elements are evaluated before the allocation
+(`tests/cases/arr_literal`); `push`'s argument is evaluated before the length is
+read (`tests/cases/arr_push`).
+
+## Functions and methods
+
+- **Method dispatch is static.** `x.m()` calls the `m` declared by `x`'s
+  type, decided at compile time. There is no vtable and no virtual dispatch,
+  and since WP25 there is no inheritance either, so there is no override for
+  one to disagree about: every method call in a program names one symbol
+  (see [Classes](declarations.md#classes)).
+- **Parameters are immutable** and used as SSA values; locals use
+  `alloca`/`load`/`store` and are promoted by `mem2reg`.
+- **Only an `export`ed function is an external C symbol**; the rest are
+  `internal` unless `--no-strict-exports`.
+
+## Running the same file under Node
+
+**A program can be run under Node** as the TypeScript it is, in f64 mode and
+within a stated overlap, with `runtime/nish.mjs` supplying the globals
+Node lacks and nothing rewritten
+([RUN_UNDER_NODE.md](../../RUN_UNDER_NODE.md)). Every decision on this page is a
+reason it is an overlap and not an equivalence.
 
 <a id="memory-model" style="scroll-margin-top: 65px"></a>
 <a id="target-overflow-and-linkage-flags" style="scroll-margin-top: 65px"></a>
@@ -272,85 +335,85 @@ Nish has no garbage collector, and outside a region you do not free memory by ha
 
 <scalar-card title="Target, overflow and linkage flags" icon="phosphor/regular/book-open" href="semantics-decisions/target-overflow-and-linkage-flags.md">
 
-`--target <triple>` / **`--target host`** writes `target datalayout` and `target triple` (the strings clang 18 emits for that triple) into every module: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-apple-darwin`, `aarch64-apple-darwin`, `wasm32-unknown-unknown`, `wasm32-wasi`, plus common aliases (`x86_64-linux`, `arm64-apple-darwin`, `wasm32`, ...); anything else, and `host` on an unsupported machine, is a usage error (exit 2) listing the supported triples (`tests/cases/opt_target_triple`).
+These flags say which machine a program is for, and a few details of how it is linked.
 
 </scalar-card>
 
 <scalar-card title="The CPU level" icon="phosphor/regular/book-open" href="semantics-decisions/the-cpu-level.md">
 
-`--cpu x86-64-v3` links the program for one CPU level above the baseline: the module, the runtime and, when the program calls it, SQLite (each `runtime/sqlite/*.c` unit) are all compiled, and linked, with `-march=x86-64-v3 -ffp-contract=off`, so the code generator may use AVX2, BMI2 and FMA.
+`--cpu` lets a program use the faster instructions that newer processors have.
 
 </scalar-card>
 
 <scalar-card title="Profile-guided builds" icon="phosphor/regular/book-open" href="semantics-decisions/profile-guided-builds.md">
 
-`--pgo-generate` links an instrumented binary: the module, every runtime unit and, when the program calls it, SQLite are compiled, and linked, with `-fprofile-generate`, so each run writes a raw profile (`LLVM_PROFILE_FILE` names it).
+A profile-guided build is one where the compiler has seen your program run.
 
 </scalar-card>
 
 <scalar-card title="The debug arena" icon="phosphor/regular/book-open" href="semantics-decisions/the-debug-arena.md">
 
-`--debug-arena` links the program against a runtime compiled with `-DNISH_ARENA_DEBUG` (`scripts/build.sh --debug-arena`).
+`--debug-arena` stops a program the moment it reads memory it had already given back.
 
 </scalar-card>
 
 <scalar-card title="Diagnostics and debugging flags" icon="phosphor/regular/book-open" href="semantics-decisions/diagnostics-and-debugging-flags.md">
 
-Errors are collected, not thrown on the first.
+A **diagnostic** is a message from the compiler about your code.
 
 </scalar-card>
 
 <scalar-card title="Writing the program out as TypeScript" icon="phosphor/regular/book-open" href="semantics-decisions/writing-the-program-out-as-typescript.md">
 
-`--emit-ts <dir>` writes the checked program back out as TypeScript that Node runs with its type stripping (wp33 §3), one file per module, and emits no IR (`src/emit-ts/emit-ts.ts`).
+`--emit-ts` writes a copy of your program as TypeScript that gives Nish's answers when Node runs it.
 
 </scalar-card>
 
 <scalar-card title="Panic sites" icon="phosphor/regular/book-open" href="semantics-decisions/panic-sites.md">
 
-A compiled program can stop with exit 1 in more places than the `panic` calls its author wrote: a bounds check the checker could not prove away, an integer division, a value entering a range, `r.expect`, an allocation that runs out of memory.
+A **panic site** is a place where your program could stop because something went wrong.
 
 </scalar-card>
 
 <scalar-card title="The no-panic scope" icon="phosphor/regular/book-open" href="semantics-decisions/the-no-panic-scope.md">
 
-Every module of the program's own package is required to have no panic site left, by default.
+The **no-panic scope** is the set of files the compiler refuses to build while they could still panic.
 
 </scalar-card>
 
 <scalar-card title="Contracts a call must meet" icon="phosphor/regular/book-open" href="semantics-decisions/contracts-a-call-must-meet.md">
 
-A call whose constant arguments break its callee's contract is an error, under every rule: in the no-panic scope or out of it, and with `--allow-panics` or `--deny-panics`.
+A **contract** is what a function needs from its caller, such as a number no larger than 9.
 
 </scalar-card>
 
 <scalar-card title="Panics the standard library keeps" icon="phosphor/regular/book-open" href="semantics-decisions/panics-the-standard-library-keeps.md">
 
-`std/` is not panic-free yet, and the number of its panic sites only falls.
+A few functions in the standard library can still stop your program.
 
 </scalar-card>
 
 <scalar-card title="The compatibility dialect" icon="phosphor/regular/book-open" href="semantics-decisions/the-compatibility-dialect.md">
 
-Nish has two dialects.
+The **compatibility dialect** lets you use some TypeScript features that Nish normally leaves out.
 
 </scalar-card>
 
 <scalar-card title="Retention as an error" icon="phosphor/regular/book-open" href="semantics-decisions/retention-as-an-error.md">
 
-A program that runs for a long time, a server above all, cannot afford memory that stays allocated after nothing can reach it: in a command-line tool it is returned when `main` does, and in a server it grows until the process is killed.
+`--deny-retention` stops the build when your program would hold on to memory it no longer needs.
 
 </scalar-card>
 
 <scalar-card title="Arena placement" icon="phosphor/regular/book-open" href="semantics-decisions/arena-placement.md">
 
-`--emit-arena <file.json>` writes where the memory of every allocation site goes: the decisions the memory model made, read back in the order the emitter applies them, so the file and the IR cannot disagree.
+`--emit-arena` writes down where the memory of every value goes.
 
 </scalar-card>
 
 <scalar-card title="Explaining kept memory" icon="phosphor/regular/book-open" href="semantics-decisions/explaining-kept-memory.md">
 
-`--explain-memory` answers, before the program is deployed, the question a memory budget turns on: which loops hand back what each pass allocated, and which do not.
+`--explain-memory` tells you, in sentences, which parts of your program hold on to memory, and why.
 
 </scalar-card>
 

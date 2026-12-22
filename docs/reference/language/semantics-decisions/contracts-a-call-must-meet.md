@@ -2,6 +2,45 @@
 
 # Contracts a call must meet
 
+A **contract** is what a function needs from its caller, such as a number no larger
+than 9. Many functions check it first, and panic if the
+caller got it wrong:
+
+```ts
+const setLevel = (level: i32): i32 => {
+  if (level > 9) {
+    panic("level must be 9 or less");
+  }
+  return level;
+};
+```
+
+Here the `if` is the contract. This call breaks it:
+
+```ts
+export const main = (): i32 => {
+  console.log(setLevel(12));
+  return 0;
+};
+```
+
+`12` is written right there, so the compiler can work out that this call would
+always panic. It tells you now rather than when the program runs:
+
+```log
+app.ts:9:15: error: this call breaks `setLevel`'s contract: `level > 9` holds for `level = 12`
+  9 |   console.log(setLevel(12));
+    |               ^~~~~~~~~~~~
+```
+
+To fix it, pass a value the function accepts. No flag turns this error off, because
+such a call can never work.
+
+If the value is not known until the program runs, this rule says nothing. The call
+is then an ordinary [panic site](panic-sites.md), and a test before it is enough.
+
+## The three kinds of contract
+
 **A call whose constant arguments break its callee's contract is an error,
 under every rule**: in the [no-panic scope](the-no-panic-scope.md) or out of
 it, and with `--allow-panics` or `--deny-panics`. Such a call panics
@@ -26,21 +65,28 @@ same three [Panic sites](panic-sites.md) proves at a call:
   `` `checkSlots` refuses this argument: `` and that message
   (`tests/link/contract_violation_fault`).
 
+## Calls that are fine
+
 A call the caller already settles is not an error: one a caller-side test
 proves, a window the caller's own guard forwards, or a fault guard whose `F`
 the caller runs first, leaving on a message
 (`tests/link/contract_violation_fault_settled`).
 
-**The rule reads the call, not whether it runs.** A call under a condition
-that is constant false, `if (false)` or `if (DEBUG)` with
+## Code that never runs
+
+**The rule reads the call, not whether it runs.** A call under a condition that
+is constant false, `if (false)` or `if (DEBUG)` with
 `const DEBUG: boolean = false`, never runs and is refused all the same
 (`tests/link/contract_violation_dead_branch`). To keep it, delete the call, or
 pass a value the checker does not fold, such as an array element
-(`take(counts[0])`): that call is a site that may panic, under
-[Panic sites](panic-sites.md) and the scope. A call in a generic function is
-one call however many types check it, and is reported once
-(`tests/link/contract_violation_generic`). This rule does not yet read a
-call in a class field's initializer (`b: Buf = new Buf(-1)`).
+(`take(counts[0])`): that call is a site that may panic, under [Panic
+sites](panic-sites.md) and the scope.
+
+A call in a generic function is one call however many types check it, and is
+reported once (`tests/link/contract_violation_generic`). This rule does not yet
+read a call in a class field's initializer (`b: Buf = new Buf(-1)`).
+
+## Values the compiler cannot see
 
 What the checker cannot evaluate is never an error: an argument that is not a
 constant leaves the site to [Panic sites](panic-sites.md) and the scope, as

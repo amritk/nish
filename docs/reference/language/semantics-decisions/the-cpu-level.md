@@ -2,17 +2,42 @@
 
 # The CPU level
 
-**`--cpu x86-64-v3`** links the program for one CPU level above the
-baseline: the module, the runtime and, when the program calls it, SQLite
-(each `runtime/sqlite/*.c` unit) are all compiled, and linked, with
-`-march=x86-64-v3 -ffp-contract=off`, so the code generator may use AVX2,
-BMI2 and FMA. It is the **one** level: `native`, `x86-64-v4`, `armv8.2-a`
-and every other value are a usage error (exit 2, one line), and so is the
-flag with `--profile wasi` or with a `--target` that is not x86-64. Without
-`--target` the host's triple is the one checked, so a host that is not
+`--cpu` lets a program use the faster instructions that newer processors have. Some
+work on several
+numbers at once, so a loop over an array can run faster.
+
+By default Nish uses only the instructions that every x86-64 processor has. The
+program then runs anywhere, and leaves that speed unused. If you know the program
+will run on newer machines, say so:
+
+```sh
+nish app.ts -o build/app.ir/ --link build/app --cpu x86-64-v3
+```
+
+`x86-64-v3` is the name of a level. Most Intel processors made since 2013 have it,
+and most AMD ones since 2015. It is the only level Nish accepts.
+
+**The catch:** on a processor below that level, the program stops with an
+"illegal instruction" error. Use the flag for servers you control, not for a
+download anyone may run.
+
+## What the flag does
+
+**`--cpu x86-64-v3`** links the program for one CPU level above the baseline:
+the module, the runtime and, when the program calls it, SQLite (each
+`runtime/sqlite/*.c` unit) are all compiled, and linked, with
+`-march=x86-64-v3 -ffp-contract=off`, so the code generator may use AVX2, BMI2
+and FMA. It is the **one** level: `native`, `x86-64-v4`, `armv8.2-a` and every
+other value are a usage error (exit 2, one line), and so is the flag with
+`--profile wasi` or with a `--target` that is not x86-64.
+
+Without `--target` the host's triple is the one checked, so a host that is not
 x86-64 refuses it the same way; an x86-64 `--target` on such a host is not
-refused, and fails at the link as a toolchain error. `scripts/build.sh --cpu
-x86-64-v3` is the same build, and refuses the `wasm` and `wasi` profiles.
+refused, and fails at the link as a toolchain error.
+`scripts/build.sh --cpu x86-64-v3` is the same build, and refuses the `wasm` and
+`wasi` profiles.
+
+## What stays the same
 
 **It changes the link and nothing else.** The IR is byte for byte the IR
 without it, so the flag changes no operation's meaning; and
@@ -23,6 +48,8 @@ caches key on it: a run or a link at the level never reuses the baseline's
 binary or runtime objects. `--emit-capabilities` adds a `"cpu"` key after
 `"entry"`; a baseline report has none.
 
+## Ship the baseline
+
 **A release binary stays baseline.** A binary linked with the flag stops
 with `SIGILL` on a CPU without AVX2, so it is for programs that run on
 machines whose CPU is known. The `nish` the project releases is built
@@ -31,13 +58,16 @@ without it. The constant-time check reads the runtime and the
 ([CT-16](../../../security/ct-verification.md)); a level it does not read is not
 offered (`tests/run.js`, the `cpu level` section).
 
-**`--cpu native` is refused for a measured reason.** Read under clang 18.1.3
-at `-march=znver2`, `znver3`, `znver4` and `sapphirerapids`, the
-`ct_asm_chacha20poly1305` fixture's ChaCha20 functions hold a branch the
-check refuses: clang keeps a loop counter or overflow flag in a stack slot
-there, and under `secret=contents` the check takes a stack slot's
-contents as secret. Whether a leak or the check's model, it does not pass,
-so a native build on such a CPU would ship assembly the check does not pass.
-The refusal says so (`--cpu native is refused: under clang 18 the
-constant-time check (CT-16) refuses ...`, exit 2). The reading is
-`node tests/ct-asm-runtime.js --fixtures <cpu>...`; CI does not repeat it.
+## Why `native` is refused
+
+**`--cpu native` is refused for a measured reason.** Read under clang 18.1.3 at
+`-march=znver2`, `znver3`, `znver4` and `sapphirerapids`, the
+`ct_asm_chacha20poly1305` fixture's ChaCha20 functions hold a branch the check
+refuses: clang keeps a loop counter or overflow flag in a stack slot there, and
+under `secret=contents` the check takes a stack slot's contents as secret.
+
+Whether a leak or the check's model, it does not pass, so a native build on such
+a CPU would ship assembly the check does not pass. The refusal says so
+(`--cpu native is refused: under clang 18 the constant-time check (CT-16) refuses ...`,
+exit 2). The reading is `node tests/ct-asm-runtime.js --fixtures <cpu>...`; CI
+does not repeat it.
