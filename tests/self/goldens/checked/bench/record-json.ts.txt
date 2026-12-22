@@ -49,13 +49,13 @@ function Out.byte(this: Out, c: i32): void -> @Out.byte [method]
   stackSites=0 stackLocals=0
   callee -1:9 Out.room -> @Out.room
 function Out.raw(this: Out, src: readonly u8[]): void -> @Out.raw [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Out.byte
   calls: Out.byte
   pointer this: size=16 writesThrough=true captured=false passedTo=Out.byte#0
   pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 k: i32 (let)
+  local +0:16 el: u8 (const)
   callee +1:7 Out.byte -> @Out.byte
 function Out.int(this: Out, v: i64): void -> @Out.int [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -73,14 +73,14 @@ function Out.int(this: Out, v: i64): void -> @Out.int [method]
   local +12:9 k: i32 (let)
   local +14:13 q: i64 (const)
 function Out.string(this: Out, src: readonly u8[]): void -> @Out.string [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Out.byte
   calls: Out.byte
   pointer this: size=16 writesThrough=true captured=false passedTo=Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0 Out.byte#0
   pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 Out.byte -> @Out.byte
-  local +1:14 k: i32 (let)
+  local +1:16 x: u8 (const)
   local +2:13 b: i32 (const)
   callee +4:9 Out.byte -> @Out.byte
   callee +5:9 Out.byte -> @Out.byte

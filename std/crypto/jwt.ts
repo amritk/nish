@@ -435,8 +435,8 @@ export const jwtRsaKeyParts = (alg: i32, n: u8[], e: u8[]): JwtKey | null => {
   jwtDerInteger(body, e)
   const der: u8[] = [toU8(0x30)]
   jwtDerLength(der, toI32(body.length))
-  for (let i: i32 = 0; i < toI32(body.length); i += 1) {
-    der.push(body[i])
+  for (const x of body) {
+    der.push(x)
   }
   return jwtRsaKey(alg, der)
 }
