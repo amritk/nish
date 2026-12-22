@@ -33507,7 +33507,6 @@ const DECLARED = [
   ...[
     ["bench/gfx-arena/main.ts", "arena-run.ll"],
     ["bench/gfx-arena/main.ts", "harness.ll"],
-    ["bench/gfx-arena/main.ts", "hud.ll"],
     ["bench/std-term-rate.ts", "std-term-rate.ll"],
     ["tests/link/cli_args_mistake_sites/main.ts", "main.ll"],
     ["tests/link/cli_args_misuse_argument_handle/main.ts", "main.ll"],
