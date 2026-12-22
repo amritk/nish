@@ -275,7 +275,7 @@ shown).
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
-| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits; `indexOfByte` for the first index of a byte, sixteen at a time |
+| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits; `indexOfByte` for the first index of a byte, and `equalBytes` and `compareBytes` for comparing two runs, sixteen bytes at a time |
 | [`nish/temporal`](dates-and-times.md) | `PlainDate`, `PlainTime`, `PlainDateTime`, `Instant` and `Duration`: JavaScript's `Temporal`, in the ISO calendar, natively and under Node |
 | [`nish/random`](#nishrandom) | `Rng`, a seeded generator of random numbers and dice (`nextInt`) that answers the same under Node |
 | [`nish/cli`](#nishcli) | `HelpMenu` and `styleFor`: a `--help` menu in the terminal theme's own colours, plain when piped; `nish/cli-flags`' `FlagTable` parses the flags, positionals and subcommand that menu lists |
@@ -1540,7 +1540,9 @@ A decode is strict by default: the first value of the wrong type fails it.
 `coerce: true` turns that around. A decode into the class always answers
 `JSON_DECODE_OK` and leaves a correct instance. A value that converts
 without loss is converted, and any other value is skipped and its field
-takes its default:
+takes its default. A `coerce` class is decoded with a `JsonCoerceDecoder`
+and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
+`JsonDecoder` carries none of it:
 
 | The field | What converts |
 | --- | --- |
@@ -1558,7 +1560,7 @@ breaks one of the class's `constraints`.
 <!-- nish:ok -->
 ```ts
 import { JsonLimits } from "nish/json-tokenizer";
-import { JsonDecoder, jsonDecode, jsonPointerAt } from "nish/json-typed";
+import { JsonCoerceDecoder, jsonDecodeCoerce, jsonPointerAt } from "nish/json-typed";
 
 class Order {
   static readonly json = { coerce: true };
@@ -1577,9 +1579,9 @@ const bytesOf = (text: string): u8[] => {
 
 export const main = (): i32 => {
   const body = bytesOf(`{"id":"42","paid":"yes","note":7}`);
-  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const d = new JsonCoerceDecoder(body, 0, toI32(body.length), new JsonLimits());
   const o = new Order();
-  jsonDecode(d, o); // JSON_DECODE_OK
+  jsonDecodeCoerce(d, o); // JSON_DECODE_OK
   console.log(`${o.id} ${o.paid} ${o.note}`); // 42 false 7
   for (let i: i32 = 0; i < d.repairCount && i < d.maxRepairs; i += 1) {
     const where = jsonPointerAt(body, 0, toI32(body.length), d.repairAt(i));
@@ -1610,7 +1612,9 @@ A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
 field is reset in place, an array gets no elements, and a union must be
 `| null`. Every class one decode reaches must be a `coerce` class, or none
-of them may be (NL2903). `jsonDecodeUnion` does not coerce in this version.
+of them may be (NL2903), and `jsonDecode` refuses a `coerce` class and
+`jsonDecodeCoerce` a class without the option (NL2903).
+`jsonDecodeUnion` does not coerce in this version.
 A `coerce` class gives no `unknown`, and the option itself is `true` or
 `false` (NL2901).
 
@@ -3558,6 +3562,54 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+### Comparing runs of bytes
+
+`equalBytes(a, aFrom, b, bFrom, count)` answers whether the `count` bytes of
+`a` from `aFrom` are the bytes of `b` from `bFrom`, and `compareBytes` with
+the same arguments orders them as C's `memcmp` does: -1, 0 or 1 by the first
+byte that differs, compared as unsigned numbers. Neither panics. A window
+that does not fit its array, or a negative `count`, makes `equalBytes`
+answer `false` and `compareBytes` answer an `Err` naming the window, so a
+`--deny-panics` program may call both. They compare sixteen bytes at a time.
+
+An array's `indexOf` takes one argument; to search from an offset, use
+`indexOfByte` above.
+
+A lexer that checks for keywords keeps each keyword as a
+[constant table](../../reference/language/declarations.md#constant-tables), a top-level
+`const` of type `readonly u8[]` written as an array literal. The compiler lays
+it out as read-only data, so nothing runs to build it, and it passes straight
+to a `readonly u8[]` parameter:
+
+<!-- nish:ok -->
+```ts
+import { compareBytes, equalBytes } from "nish/bytes";
+
+const LET: readonly u8[] = [108, 101, 116]; // "let"
+const LETTER: readonly u8[] = [108, 101, 116, 116, 101, 114]; // "letter"
+
+const isLet = (src: readonly u8[], at: i32): boolean => equalBytes(src, at, LET, 0, LET.length);
+
+export const main = (): i32 => {
+  const src: u8[] = [32, 108, 101, 116, 32]; // " let "
+  console.log(`${isLet(src, 1)}`); // true
+  console.log(`${isLet(src, 3)}`); // false: only two bytes are left
+  const order = compareBytes(LET, 0, LETTER, 0, 3);
+  if (order.ok) {
+    console.log(`${order.value}`); // 0: "let" is how "letter" starts
+  }
+  const past = compareBytes(LET, 0, LETTER, 4, 3);
+  if (!past.ok) {
+    console.log(past.error); // compareBytes: b[4, 7) lies outside an array of 6
+  }
+  return 0;
+};
+```
+
+Both take time that depends on where the first difference is, so they are for
+text, never for a secret. Compare a key or a tag with `timingSafeEqualAt`
+from `nish/crypto/ct`.
 
 ## `nish/sqlite`
 
