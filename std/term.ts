@@ -1867,7 +1867,8 @@ export class KeyState {
    */
   apply(events: TermEvent[], nowMs: f64): TermEvent[] {
     const out: TermEvent[] = this.releaseDue(nowMs, events)
-    for (const e of events) {
+    for (let k: i32 = 0; k < toI32(events.length); k++) {
+      const e: TermEvent = events[k]
       if (e.type === EVENT_FOCUS && !e.gained) {
         for (const h of this.held) {
           this.release(h, out)

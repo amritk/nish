@@ -5386,12 +5386,11 @@ function GfxInput.touch(this: GfxInput, index: i32): GfxTouch | null -> @nish.Gf
   pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function GfxInput.touchCount(this: GfxInput): i32 -> @nish.GfxInput.touchCount [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (let)
-  local +1:16 x: GfxTouch (const)
+  local +1:14 i: i32 (let)
 function gfxPushInput(type: i32, what: i32, code: i32, modifiers: i32, action: i32, x: i32, y: i32): boolean -> @nish.gfxPushInput [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ringPush
@@ -6766,7 +6765,7 @@ function KeyDecoder.merged(this: KeyDecoder, bytes: u8[], count: i32): u8[] -> @
   stackSites=0 stackLocals=0
   local +0:11 work: u8[] (const)
   local +1:11 pending: u8[] (const)
-  local +2:16 x: u8 (const)
+  local +2:14 k: i32 (let)
   local +5:14 k: i32 (let)
 function KeyDecoder.keep(this: KeyDecoder, work: u8[], used: i32, restart: boolean, nowMs: f64): void -> @nish.KeyDecoder.keep [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -6799,9 +6798,10 @@ function KeyState.apply(this: KeyState, events: TermEvent[], nowMs: f64): TermEv
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyState.releaseDue#0 nish.KeyState.release#0 nish.KeyState.press#0
   pointer events: size=0 writesThrough=false captured=false passedTo=nish.KeyState.releaseDue#2
   stackSites=0 stackLocals=0
-  local -8:11 out: TermEvent[] (const)
-  callee -8:30 KeyState.releaseDue -> @nish.KeyState.releaseDue
-  local -7:16 e: TermEvent (const)
+  local -9:11 out: TermEvent[] (const)
+  callee -9:30 KeyState.releaseDue -> @nish.KeyState.releaseDue
+  local -8:14 k: i32 (let)
+  local -7:13 e: TermEvent (const)
   local -5:20 h: TermHeldKey (const)
   callee -4:11 KeyState.release -> @nish.KeyState.release
   callee -2:62 termIsCtrlC -> @nish.termIsCtrlC
@@ -7723,20 +7723,21 @@ function GfxDrag.constructor(this: GfxDrag, slop: f64, longPressMs: f64): void -
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function GfxDrag.update(this: GfxDrag, input: GfxInput, stepMs: f64): void -> @nish.GfxDrag.update [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: stepMs
-  calls: nish.gfxTouchById nish_panic_overflow
+  calls: nish.gfxTouchById
   pointer this: size=72 writesThrough=true captured=false
   pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxTouchById#0
   stackSites=0 stackLocals=0
   local +4:9 count: i32 (let)
   local +5:9 first: GfxTouch | null (let)
-  local +6:16 c: GfxTouch (const)
-  local +19:11 t: GfxTouch | null (const)
-  callee +19:44 gfxTouchById -> @nish.gfxTouchById
-  local +49:11 ox: f64 (const)
-  local +50:11 oy: f64 (const)
+  local +6:14 i: i32 (let)
+  local +7:13 c: GfxTouch (const)
+  local +20:11 t: GfxTouch | null (const)
+  callee +20:44 gfxTouchById -> @nish.gfxTouchById
+  local +50:11 ox: f64 (const)
+  local +51:11 oy: f64 (const)
 module std/math.ts [package nish]
 function hiWord(x: f64): i32 -> @nish.hiWord
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false

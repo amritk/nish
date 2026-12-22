@@ -420,14 +420,15 @@ smaller than the base and every row above is at or below it. These eight
 sites hold the `index-loop` rows of `scripts/old-idioms.txt` that the code
 size keeps.
 
-Three more keep their old form because CI failed on the rewrite, on checks
-no-regress does not run:
+Four more keep their old form because a figure no-regress does not check
+rose on the rewrite: three failed CI, and one grew a built page:
 
 | Site | Function | Figure when rewritten |
 | --- | --- | --- |
 | `std/gfx/input.ts:348` | `GfxInput.touchCount` | a new `overflow` panic site at its `n++`: `std/gfx/input.ts` gained its first panic site (`std-panics`, open-world and `--link`), and `tests/gfx/bounds.ts`, built with no panics allowed, refused its calls |
 | `std/gfx/touch.ts:323` | `GfxDrag.update` | a new `overflow` panic site at its `count++`, failing the same `std-panics` checks for `std/gfx/touch.ts`; the two sites raised `closedWorld`'s count from 255 to 257 |
 | `examples/wasm-arena/sim.ts:327` | `foldAll` | `wasm-size`: `client.bytes.mjs` 6,687 gzip bytes against its 6,686 ceiling (+1) |
+| `std/term.ts:1870` | `KeyState.apply` | `docs/site/break/game.wasm`, built by `examples/break-web/build.mjs`, 110,192 → 110,195 bytes (+3); with this one site kept it is byte-for-byte the base's |
 
 With the `i32` index, the prover bounds the counter, which grows at most
 once a pass, by the index; the for-of's `i64` `forof.idx` gives it no `i32`
@@ -468,14 +469,14 @@ which must be; reverting either half of the change fails it.
 | Tree | Sites |
 | --- | ---: |
 | `src/` | 77 |
-| `std/` | 57 |
+| `std/` | 56 |
 | `examples/` | 17 |
 | `bench/` | 40 |
 
-The total is 191 of the 215 sites the rule finds on the base: 187 of S0's
-219 and the 4 it missed. The other 24 are the 8 kept for size, the 3 kept
-for a panic site or a size ceiling, the 2 NL2467 sites, the 6 left to S7 and
-the 5 named comparators. `scripts/old-idioms.txt` keeps those 24
+The total is 190 of the 215 sites the rule finds on the base: 186 of S0's
+219 and the 4 it missed. The other 25 are the 8 kept for size, the 4 kept
+for a panic site or a built size, the 2 NL2467 sites, the 6 left to S7 and
+the 5 named comparators. `scripts/old-idioms.txt` keeps those 25
 `index-loop` sites.
 
 ### No-regress

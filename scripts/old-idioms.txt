@@ -186,7 +186,7 @@ index-loop std/gfx/input.ts 1
 index-loop std/gfx/touch.ts 1
 index-loop std/net/hpack.ts 1
 index-loop std/net/quic.ts 1
-index-loop std/term.ts 2
+index-loop std/term.ts 3
 loop-push bench/crypto/handshake/main.ts 1
 loop-push bench/http-app-routes.ts 2
 loop-push bench/http1-conn/bytes.ts 1
