@@ -1434,9 +1434,9 @@ export const main = (): i32 => {
   parallel function. An answer needs a destination, a fresh `const` array.
   Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must write and
   test (NL2852).
-- **A guard is only `g.value.field`**, or `g.value` of a `Mutex<i32>`: never
-  bind, store or return `g` or an object in it (NL2466, NL2467), call no method
-  through it, and store only numbers, booleans, enums and strings. One lock at
+- **A guard is only `g.value`**, its fields and its elements: never bind, store
+  or return `g` or an object in it (NL2466, NL2467), call no method through it,
+  and store only numbers, booleans, enums and strings. One lock at
   a time, with no scope, parallel call or receive under it.
 - **An atomic** has `load`, `store`, `add`, `sub`, `min`, `max`, `exchange` and
   `compareExchange`, each update answering the old value. `AtomicI64` holds an
@@ -2411,7 +2411,8 @@ compared with a value (`k === null` narrows); read it only with `expose(s, f)` o
 top-level function or an arrow with a declared return type, which reaches no
 I/O, clock, entropy or C, keeps nothing of the value and returns no `Secret`. One your function makes is
 `wipe`d or returned **on every path** (NL2440), moved by `const j = k`, and
-never read after `wipe`; one you were passed is neither (NL2546). `secret(v)` takes only a value nothing else holds
+never read after `wipe`; never wipe (NL2548) or return (NL2546) a parameter.
+`secret(v)` takes only a value nothing else holds
 (NL2512): a fresh one, or a copy (`copy.set(raw)`). A class keeps one only in a
 `readonly` `Secret<T>` field, set in the constructor, never bound or returned
 (NL2544), and wiped by its own `wipe(): void`, which nothing checks you call:
@@ -2704,8 +2705,8 @@ export const writeOrder = (w: JsonWriter, o: Order): void => {
 - **Options** are that one literal, the only `static` a class may have. They
   include `rename`, `optional`, `unknown: "ignore"` or `"error"`, `rest`, `tag`, and
   `coerce: true`, read with `jsonDecodeCoerce(d, out)`, `d` a
-  `JsonCoerceDecoder` made the same way. That always answers OK: what it could
-  not read has its default, so test `d.repairCount`, not the answer.
+  `JsonCoerceDecoder` made the same way. That always answers OK, a broken
+  body included: test `d.reason`, 0 only if all was read and none repaired.
 - **A bare tagged union** is written by `jsonEncode` and decoded with
   `const u = jsonDecodeUnion(d, prev)`, never `jsonDecode` (NL2719).
 

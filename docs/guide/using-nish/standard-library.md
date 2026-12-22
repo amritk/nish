@@ -1622,9 +1622,12 @@ logged in the order the decode made it:
 The log keeps the first `maxRepairs` entries, 16 unless set, and
 `repairCount` counts them all, so a hostile body cannot grow it.
 `jsonPointerAt` turns an offset into a JSON Pointer only when it is asked,
-after the decode. `reason` and `errorAt` name the first repair, and
-`stopped` is the error that stopped the reading, such as a body cut short.
-Every field after that point takes its default.
+after the decode. `stopped` is the error that stopped the reading, such as a
+body cut short; every field after that point takes its default. A stop is not
+a repair, so `repairCount` can be 0 for a body that is not JSON at all.
+`reason` and `errorAt` name the first problem of either kind: test
+`d.reason === 0` to know that the whole body was read and nothing in it was
+repaired. An unknown key is skipped without setting any of them.
 
 A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
