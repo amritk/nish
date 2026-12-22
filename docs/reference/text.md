@@ -19,6 +19,7 @@ import {
   splitLimit,
   splitLines,
   splitWhitespace,
+  textUnitsAreBytes,
   toFixed,
   trim,
   trimEnd,
@@ -122,6 +123,12 @@ The lines of `text`, without their terminators.
 <scalar-card title="split​Whitespace" icon="phosphor/regular/function" href="#splitwhitespace">
 
 The runs of non-blank bytes in `text`, with every blank run as the separator.
+
+</scalar-card>
+
+<scalar-card title="text​Units​Are​Bytes" icon="phosphor/regular/function" href="#textunitsarebytes">
+
+Whether a string's units are UTF-8 bytes, as they are natively, rather than UTF-16 units, as they are under Node.
 
 </scalar-card>
 
@@ -708,6 +715,26 @@ The text to split; the blanks are space, tab, newline and
 
 A fresh array of the non-blank runs, in order; empty when `text` is
   all blank.
+
+</scalar-field>
+
+### textUnitsAreBytes
+
+Whether a string's units are UTF-8 bytes, as they are natively, rather than
+UTF-16 units, as they are under Node.
+
+`é` is two bytes and one UTF-16 unit, so its length says which host is
+running; the escape keeps a file saved with a combining accent from changing
+the answer. Natively the optimiser folds this call to `true` and drops the
+other host's walk. The name is long for the reason `isTextBlankByte`'s is.
+
+```ts
+const textUnitsAreBytes: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+`true` natively, where `text.length` counts bytes; `false` under Node.
 
 </scalar-field>
 

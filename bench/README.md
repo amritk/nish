@@ -3979,6 +3979,10 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+- `wasm-simd128.mjs`: the committed kernels as WASI modules with and without
+  `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
+  sides' sizes. It needs `WASI_SYSROOT`. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
 
 ## The interleaved verdict table
 

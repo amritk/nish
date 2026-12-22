@@ -216,9 +216,14 @@ request, it is answered 503.
   `select id, randomnumber from world where id = $1`, many of them in flight
   on a connection at once.
 - **An update is one statement.** A request's ids are sorted and made
-  distinct, which keeps concurrent updates from deadlocking. Rows sharing an id
-  share its new number. The update is
-  `update world ... from (select unnest($1::int8[]), unnest($2::int8[]))`.
+  distinct, and rows sharing an id share its new number. The update is
+  `update world ... from (select unnest($1::int8[]), unnest($2::int8[]))`. SQL
+  does not promise the order it locks rows in, but every plan Postgres 16 was
+  seen to choose for it takes them in the order of the ids, so two updates
+  never wait on each other in opposite orders:
+  [the plans and the stress](../../docs/BENCHMARKS.md#techempower-the-lock-order-of-updates).
+  `bash bench/techempower/lock-stress.sh` runs the stress again, and exits 1
+  when Postgres reports a deadlock under either entry.
 - **Cached queries are read from memory.** Each worker reads World once at
   start-up into an array and answers from it. No response is cached.
 - **Each worker allocates about 55 MB at start-up.** It holds 1,024 request
