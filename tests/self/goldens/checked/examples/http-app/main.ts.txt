@@ -28270,17 +28270,17 @@ function aesKey(key: u8[]): AesKey | null -> @nish.aesKey [exported]
   callee +9:8 aesKeyInto -> @nish.aesKeyInto
 function aesKeyInto(key: u8[], out: AesKey): boolean -> @nish.aesKeyInto [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.aesKeyBody
-  calls: nish.aesKeyBody nish.ditEnter nish.ditLeave
-  pointer key: size=0 writesThrough=false captured=false passedTo=nish.aesKeyBody#0
-  pointer out: size=24 writesThrough=true captured=false passedTo=nish.aesKeyBody#1
+  sharedWrite: via nish.expandKeyBody
+  calls: nish.ditEnter nish.ditLeave nish.expandKeyBody
+  pointer key: size=0 writesThrough=false captured=false passedTo=nish.expandKeyBody#0
+  pointer out: size=24 writesThrough=true captured=false passedTo=nish.expandKeyBody#1
   stackSites=0 stackLocals=0
   local +0:9 entered: boolean (const)
   callee +0:28 ditEnter -> @nish.ditEnter
   local +1:9 made: boolean (const)
-  callee +1:25 aesKeyBody -> @nish.aesKeyBody
+  callee +1:25 expandKeyBody -> @nish.expandKeyBody
   callee +2:3 ditLeave -> @nish.ditLeave
-function aesKeyBody(key: u8[], out: AesKey): boolean -> @nish.aesKeyBody
+function expandKeyBody(key: u8[], out: AesKey): boolean -> @nish.expandKeyBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.aesEncryptOne nish.aesLoad64 nish.aesScheduleInto nish.wipe$arr.u8 nish_arena_mark nish_arena_release

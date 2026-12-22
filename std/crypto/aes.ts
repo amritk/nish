@@ -873,13 +873,13 @@ export const aesKey = (key: u8[]): AesKey | null => {
  */
 export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
   const entered: boolean = ditEnter()
-  const made: boolean = aesKeyBody(key, out)
+  const made: boolean = expandKeyBody(key, out)
   ditLeave(entered)
   return made
 }
 
 /** `aesKeyInto`, for it to run with data-independent timing on. */
-const aesKeyBody = (key: u8[], out: AesKey): boolean => {
+const expandKeyBody = (key: u8[], out: AesKey): boolean => {
   const length: i32 = toI32(key.length)
   if (length !== 16 && length !== 32) {
     return false
