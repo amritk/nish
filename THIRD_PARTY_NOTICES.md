@@ -726,20 +726,19 @@ Trust's Legal Provisions Relating to IETF Documents
 
 RFC 7748, 8032 and 8439 are IRTF-stream documents, for which TLP §4's BSD
 grant may not apply (§8); their excerpts rely on §3.c.iii alone, as do those of
-RFC 4231 and 4648, which were published before the IETF Trust's Legal
+RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
-RFC 2046, 4231, 4648, 5802, 5869, 6234, 6979, 7578, 7677, 7748, 7914, 8017,
-8032, 8439 and 8446; please reproduce this note if possible.
+RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6979, 7578, 7677, 7748,
+7914, 8017, 8032, 8439, 8446, 9001 and 9636; please reproduce this note if
+possible.
 
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
 metadata of the RFC it names and, where it reproduces that RFC's abstract, an
-excerpt under the Legal Provisions above. RFC 3986 was published before those
-Provisions and carries The Internet Society's notice, as RFC 4231 and 4648 do,
-so its excerpt relies on §3.c.iii alone too.
+excerpt under the Legal Provisions above.
 
 ## Public-domain algorithms
 

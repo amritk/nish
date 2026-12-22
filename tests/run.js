@@ -51730,7 +51730,7 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
     unlistedCopies.join("\n")
   )
   // Without its row, each listed spec has to be one of the files found above.
-  const specRows = rows.map((r) => r.file).filter((file) => file.startsWith("specs/"))
+  const specRows = [...listedRows].filter((file) => file.startsWith("specs/"))
   const unseenSpecs = specRows.filter((file) => !noticed.includes(file))
   check(
     `third-party-licence: each of the ${specRows.length} copied specs would be reported without its row in ${noticesDoc}`,
@@ -51760,20 +51760,22 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
     const named = refcacheNamed(text)
     return refcache.filter((file) => !named.has(file))
   }
-  const unnamedRefcache = unnamedIn(readRel(noticesDoc))
+  const noticesText = readRel(noticesDoc)
+  const unnamedRefcache = unnamedIn(noticesText)
   check(
     `third-party-licence: ${noticesDoc} names each of the ${refcache.length} tracked .refcache files`,
     refcache.length > 0 && unnamedRefcache.length === 0,
     refcache.length === 0 ? "git lists no .refcache file" : unnamedRefcache.join("\n")
   )
   // RFC 3986 is in the list and RFC 3339 is named alone, so this takes one out of each form.
-  const withoutTwo = readRel(noticesDoc)
+  const withoutTwo = noticesText
     .replace(/(`\.refcache\/reference\.RFC\.\{[\d,]*)\b3986,/, "$1")
     .replaceAll("`.refcache/reference.RFC.3339.xml`", "")
+  const missedTwo = unnamedIn(withoutTwo)
   check(
     "third-party-licence: a tracked .refcache file taken out of the list, or out of the prose, is reported",
-    unnamedIn(withoutTwo).join() === ".refcache/reference.RFC.3339.xml,.refcache/reference.RFC.3986.xml",
-    unnamedIn(withoutTwo).join("\n")
+    missedTwo.join() === ".refcache/reference.RFC.3339.xml,.refcache/reference.RFC.3986.xml",
+    missedTwo.join("\n")
   )
 
   // A listed file that ships takes its licence text with it: in package.json's `files`,
