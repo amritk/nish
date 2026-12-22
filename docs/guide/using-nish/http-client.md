@@ -230,6 +230,7 @@ TypeScript uses `fetchSync`.
 | `useEnvProxy` | true | Whether the proxy variables are read |
 | `rootsPemPath` | null | A PEM file of the roots an https server must chain to, in place of the system's |
 | `distrustSpkiSha256` | null | Keys no certificate of an https server's chain may hold, each the SHA-256 of a subjectPublicKeyInfo |
+| `decodeContent` | false | Whether a gzip or deflate body is asked for and [decoded](#compressed-responses) |
 | `outbound` | null | The [outbound policy](#fetching-a-url-someone-else-chose) for URLs your program did not choose |
 | `dns` | null | The resolver settings a name is looked up with, a `DnsConfig` as `dnsParseResolvConf` fills it, in place of `/etc/resolv.conf`; `/etc/hosts` is read either way |
 
@@ -343,6 +344,52 @@ not use a fixed boundary for a file someone else chose: they could always make
 that upload fail.
 
 [Reading a file upload](http-server.md#reading-a-file-upload) is the other end.
+
+## Compressed responses
+
+A response is given to you as the server sent it. Set `decodeContent` and the
+client asks for `gzip, deflate` and decodes the answer as you read it, in
+`fetchSync`, `FetchSyncClient` and the async `fetch` alike:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+
+export const main = (): i32 => {
+  const options = new HttpOptions();
+  options.decodeContent = true;
+  options.maxBodyBytes = 4194304;
+  const res: HttpResponse | null = fetchSync(new HttpRequest("GET", "http://example.com/"), options);
+  if (res === null) {
+    console.error("the fetch failed");
+    return 1;
+  }
+  const body: u8[] | null = res.body.readAll(4194304);
+  if (body === null) {
+    console.error("the body failed or was larger than 4 MiB");
+    return 1;
+  }
+  console.log(`${body.length} bytes`);
+  return 0;
+};
+```
+
+- **`maxBodyBytes` caps the decoded size**, and so does an outbound policy's
+  body cap. A small response that unpacks to a huge one fails with
+  `HTTP_E_BODY_TOO_LARGE` when it passes the cap.
+- **A coding the client cannot decode fails** with `HTTP_E_CONTENT_CODING`:
+  Brotli, Zstandard, or two codings one on the other. A corrupt or cut-off
+  stream is `HTTP_E_PROTOCOL`. When you read in pieces, the bytes before the
+  fault have already been given to you: use them only once `read` answers 0.
+- **Where a decoding error arrives depends on the client.** `fetchSync` answers
+  with the response, and the first read of its body that meets the fault fails.
+  The async `fetch` reads the body before it answers, so the `fetch` itself
+  fails.
+- **The response's fields are left as they came**, so `Content-Encoding` is
+  still there and `Content-Length` counts the encoded bytes.
+- **Your own `Accept-Encoding` is sent instead** when the request has one. Send
+  `Accept-Encoding: identity` with a `Range` request: part of a compressed file
+  does not decode.
 
 ## Fetching a URL someone else chose
 

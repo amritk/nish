@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ConstFamily",
+  "description": "A const is the enum of its one value.",
+  "type": "object",
+  "required": ["version", "answer", "bare"],
+  "properties": {
+    "version": {"type": "string", "const": "v1"},
+    "answer": {"type": "integer", "const": 42},
+    "bare": {"const": "k"}
+  }
+}

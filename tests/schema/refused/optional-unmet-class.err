@@ -1,0 +1,1 @@
+schema: refused/optional-unmet-class.json: #/properties/a: an optional field of class `DocA`, whose field #/properties/a/properties/x has no valid initial value, has no typed-JSON form: a missing key would decode to it; list it in `required` or allow `null`

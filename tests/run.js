@@ -63381,7 +63381,9 @@ if (!only || "proto".includes(only)) {
 // runs against the compiler under test. Each golden module compiles under the
 // default panic rule, the link test's checked-in classes are current, and the
 // command line is held to its exit statuses: 0 written or current, 1 refused
-// or stale, 2 usage. These spawn `NISH` itself, not `spawnNish`: `schema` is
+// or stale, 2 usage. `tests/schema-corpus` decodes instances of each
+// validation keyword, and `tests/json-schema-suite/drive.js` the upstream
+// suite's. These spawn `NISH` itself, not `spawnNish`: `schema` is
 // no compile, and `-o out.ts` would otherwise get `--allow-panics`. The
 // classes' decode is `tests/link/schema_decode`.
 if (!only || "schema".includes(only)) {
@@ -63403,31 +63405,123 @@ if (!only || "schema".includes(only)) {
     shown(goldens)
   )
 
-  // The design note's §4 keyword table, pinned by what `nish schema` does with
-  // each keyword on a nested string schema: a keyword read in this stage is
-  // never refused as a keyword, and every other one is refused with its row's
-  // reason. The table is written out here, not read from the note, so moving a
-  // keyword between src/tools/schema/emit.ts's lists fails this check.
-  const keywordTable = {
-    read: [
-      "type", "properties", "required", "additionalProperties", "items", "title", "description",
-      "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
-      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor", "$ref", "oneOf",
-      "anyOf", "allOf", "discriminator", "nullable",
+  // The generated checks against documents: one compiled program per harness.
+  for (const [label, script] of [
+    [
+      "schema: each tests/schema-corpus family decodes its valid instances and refuses the others at their pinned offsets",
+      path.join(root, "tests", "schema-corpus", "corpus.js"),
     ],
+    [
+      "schema: the JSON Schema Test Suite's typed groups agree with upstream, and left-out.txt lists the rest",
+      path.join(root, "tests", "json-schema-suite", "drive.js"),
+    ],
+  ]) {
+    const run = spawnSync(process.execPath, [script, "--nish", NISH], { encoding: "utf8", timeout: 300_000 })
+    check(label, run.status === 0, shown(run))
+  }
+
+  // A class name is program-wide, so a schema may not take the name of a class
+  // the generated module or its decoding program brings in. The names are read
+  // from the imports of what a constrained class reaches, so a class added
+  // there fails here until the generator refuses it.
+  const stdJson = new Set()
+  const reach = (module) => {
+    if (stdJson.has(module)) {
+      return
+    }
+    stdJson.add(module)
+    const text = fs.readFileSync(path.join(root, "std", `${module}.ts`), "utf8")
+    for (const found of text.matchAll(/from "(?:nish\/|\.\/)([\w/-]+?)(?:\.js|\.ts)?"/g)) {
+      reach(found[1])
+    }
+  }
+  reach("json-constraints")
+  const stdClasses = [...stdJson].flatMap((module) =>
+    [
+      ...fs
+        .readFileSync(path.join(root, "std", `${module}.ts`), "utf8")
+        .matchAll(/^(?:export )?(?:abstract )?class (\w+)/gm),
+    ].map((found) => found[1])
+  )
+  const untaken = stdClasses.filter((name) => {
+    fs.writeFileSync(path.join(schemaDir, "taken.json"), JSON.stringify({ title: name, type: "object" }))
+    const run = schema(["taken.json", "-o", "taken.ts"])
+    return run.status !== 1 || !run.stderr.includes(`class \`${name}\` is a name a decoding program already has`)
+  })
+  check(
+    `schema: a class named like one of the ${stdClasses.length} a decoding program brings in is refused`,
+    stdClasses.includes("JsonDecoder") && stdClasses.includes("Regex") && untaken.length === 0,
+    `not refused: ${untaken.join(", ")}`
+  )
+
+  // The design note's §4 keyword table, pinned by what `nish schema` does with
+  // each keyword on a nested schema: a `read` keyword sits in a schema it is
+  // valid in, and the module is written; a `checked` one writes the text given
+  // here into the class's constraints; every other keyword is refused at its
+  // pointer with its row's reason. The table is written out here, not read
+  // from the note, so moving a keyword between src/tools/schema's lists fails
+  // this check.
+  const string = { type: "string" }
+  const list = { type: "array", items: string }
+  const record = { type: "object", additionalProperties: string }
+  const tagged = {
+    oneOf: [{ $ref: "#/$defs/Cat" }, { $ref: "#/$defs/Dog" }],
+    discriminator: { propertyName: "kind" },
+  }
+  const keywordTable = {
+    read: {
+      type: string,
+      properties: { type: "object", properties: { b: string } },
+      required: { type: "object", properties: { b: string }, required: ["b"] },
+      additionalProperties: record,
+      items: list,
+      title: { ...string, title: "T" },
+      description: { ...string, description: "d" },
+      examples: { ...string, examples: ["x"] },
+      example: { ...string, example: "x" },
+      deprecated: { ...string, deprecated: true },
+      readOnly: { ...string, readOnly: true },
+      writeOnly: { ...string, writeOnly: true },
+      default: { ...string, default: "x" },
+      $comment: { ...string, $comment: "c" },
+      externalDocs: { ...string, externalDocs: { url: "https://example.com" } },
+      xml: { ...string, xml: { name: "x" } },
+      contentEncoding: { ...string, contentEncoding: "base64" },
+      contentMediaType: { ...string, contentMediaType: "text/plain" },
+      "x-vendor": { ...string, "x-vendor": true },
+      $ref: { $ref: "#/$defs/Cat" },
+      oneOf: { oneOf: [string, { type: "null" }] },
+      anyOf: { anyOf: [string, { type: "null" }] },
+      allOf: { allOf: [{ type: "object", properties: { b: string } }, { type: "object", properties: { c: string } }] },
+      discriminator: tagged,
+      nullable: { ...string, nullable: true },
+    },
+    checked: {
+      minLength: [{ ...string, minLength: 2, default: "xx" }, "minLength: 2"],
+      maxLength: [{ ...string, maxLength: 2 }, "maxLength: 2"],
+      pattern: [{ ...string, pattern: "^x*$" }, 'pattern: "^x*$"'],
+      format: [{ ...string, format: "date", default: "2024-01-31" }, 'format: "date"'],
+      minimum: [{ type: "integer", minimum: -2 }, "minimum: -2"],
+      maximum: [{ type: "integer", maximum: 2 }, "maximum: 2"],
+      exclusiveMinimum: [{ type: "number", exclusiveMinimum: -2 }, "exclusiveMinimum: -2"],
+      exclusiveMaximum: [{ type: "number", exclusiveMaximum: 2 }, "exclusiveMaximum: 2"],
+      multipleOf: [{ type: "integer", multipleOf: 3 }, "multipleOf: 3"],
+      minItems: [{ ...list, minItems: 1 }, "minItems: 1"],
+      maxItems: [{ ...list, maxItems: 1 }, "maxItems: 1"],
+      uniqueItems: [{ ...list, uniqueItems: true }, "uniqueItems: true"],
+      enum: [{ type: "integer", enum: [1, 2] }, "enum: [1, 2]"],
+      const: [{ type: "integer", const: 1 }, "enum: [1]"],
+      minProperties: [{ ...record, minProperties: 1 }, "minProperties: 1"],
+      maxProperties: [{ ...record, maxProperties: 1 }, "maxProperties: 1"],
+    },
     root: ["$schema", "$id", "$defs", "definitions"],
     ref: ["$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef", "$recursiveAnchor", "$vocabulary"],
     noForm: [
       "not", "if", "then", "else", "propertyNames", "patternProperties", "dependentRequired",
       "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
-      "additionalItems", "contains", "contentSchema",
+      "additionalItems", "contains", "contentSchema", "minContains", "maxContains",
     ],
     xNish: ["x-nish"],
-    s4: [
-      "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
-      "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
-      "minProperties", "maxProperties", "minContains", "maxContains",
-    ],
     unknown: ["flavour"],
   }
   const keywordReasons = (key) => ({
@@ -63435,26 +63529,33 @@ if (!only || "schema".includes(only)) {
     ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
     noForm: `\`${key}\` has no typed-JSON form`,
     xNish: "`x-nish` is not read yet",
-    s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
   const keywordMisses = []
+  const branch = (kind) => ({ type: "object", properties: { kind: { type: "string", const: kind } }, required: ["kind"] })
+  const keywordRun = (nested) => {
+    fs.rmSync(path.join(schemaDir, "keyword.ts"), { force: true })
+    fs.writeFileSync(
+      path.join(schemaDir, "keyword.json"),
+      JSON.stringify({ type: "object", properties: { a: nested }, required: ["a"], $defs: { Cat: branch("cat"), Dog: branch("dog") } })
+    )
+    return schema(["keyword.json", "-o", "keyword.ts"])
+  }
   for (const [row, keys] of Object.entries(keywordTable)) {
-    for (const key of keys) {
-      const nested = { type: "string", [key]: true }
-      fs.writeFileSync(path.join(schemaDir, "keyword.json"), JSON.stringify({ type: "object", properties: { a: nested } }))
-      const run = schema(["keyword.json", "-o", "keyword.ts"])
+    for (const key of Array.isArray(keys) ? keys : Object.keys(keys)) {
+      const nested = row === "read" ? keys[key] : row === "checked" ? keys[key][0] : { type: "string", [key]: true }
+      const run = keywordRun(nested)
       const said = run.stderr ?? ""
-      const reasons = keywordReasons(key)
-      const ok =
-        row === "read"
-          ? Object.values(reasons).every((reason) => !said.includes(reason)) && (run.status === 0 || said.includes(`#/properties/a/${key}: `))
-          : run.status === 1 && said.includes(`#/properties/a/${key}: ${reasons[row]}`)
+      let ok = false
+      if (row === "read") ok = run.status === 0 && said === "" && key in nested
+      else if (row === "checked") {
+        ok = run.status === 0 && fs.readFileSync(path.join(schemaDir, "keyword.ts"), "utf8").includes(`constraints: {\n      a: { ${keys[key][1]} },\n`)
+      } else ok = run.status === 1 && said.includes(`#/properties/a/${key}: ${keywordReasons(key)[row]}`)
       if (!ok) keywordMisses.push(`${row} ${key}: exit ${run.status}: ${said.trim()}`)
     }
   }
   check(
-    "schema: each keyword of the design note's table is read, or refused with its row's reason",
+    "schema: each keyword of the design note's table is read, written as a constraint, or refused with its row's reason",
     keywordMisses.length === 0,
     keywordMisses.join("\n")
   )
@@ -63576,7 +63677,7 @@ if (!only || "schema".includes(only)) {
         'schema: in.json: warning: #/properties/a/default: a `string` field cannot hold 1; it starts at ""\n',
     shown(warnedCheck)
   )
-  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","minLength":1}}}')
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"integer","minLength":1}}}')
   const refused = schema(["in.json", "-o", "out.ts"])
   check(
     "schema: a refused schema exits 1, names the keyword's pointer and leaves the module already on disk as it was",
@@ -63632,6 +63733,8 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
     [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--coerce"], "--coerce lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
@@ -67200,6 +67303,138 @@ if (!only || "net_relay_f64".includes(only)) {
       broken.death ?? failure ?? shown(broken)
     )
   }
+}
+
+// `parseRanged`'s ranges are the ones a finding is placed by, and Spectral's
+// come from jsonc-parser: every value and key of `tests/json-ranges/` has to be
+// where jsonc-parser 2.2 put it, driven as `@stoplight/json` drives it, from
+// `parseRanged` and from `parseTextRanged`, natively and under Node.
+// `scripts/gen-json-ranges.mjs` recorded those, so nothing here installs a
+// parser.
+if (!only || "std_json_value_ranges".includes(only)) {
+  const at = (name) => pathToFileURL(path.join(root, "tests", "json-ranges", name)).href
+  const { documents } = await import(at("corpus.mjs"))
+  const { KNOWN_DIFFERENCES, documentArguments, rangeProblems, readFixture } = await import(at("compare.mjs"))
+  const fixture = path.join(root, "tests", "json-ranges", "ranges.json")
+  const recorded = readFixture(fs.existsSync(fixture) ? fs.readFileSync(fixture, "utf8") : "")
+  const entry = path.join(linkDir, "std_json_value_ranges", "reference.ts")
+  const outDir = path.join(buildDir, "link", "std_json_value_ranges_reference") + path.sep
+  fs.rmSync(outDir, { recursive: true, force: true })
+  const args = documentArguments(recorded)
+  /** Hold what `run` answers for the arguments of each of the two methods that record ranges. */
+  const held = (where, run) => {
+    for (const method of ["parseRanged", "parseTextRanged"]) {
+      const ran = run([method, ...args])
+      const problems = ran.status === 0 ? rangeProblems(documents, recorded, ran.stdout) : [shown(ran)]
+      check(
+        `link/std_json_value_ranges: every value and key range ${method} gives in tests/json-ranges is jsonc-parser's, or a known difference, ${where}`,
+        problems.length === 0,
+        problems.join("\n")
+      )
+    }
+  }
+  // `-e` has no script path, and `process.argv[0]` is one: the entry stands in.
+  held("under Node", (given) => runUnderPrelude(entry, [entry, ...given], "main", { timeout: 60_000 }))
+  if (HAS_CLANG) {
+    const app = path.join(outDir, "app")
+    const built = spawnNish([entry, "-o", outDir, "--link", app, ...linkProfile("std_json_value_ranges")], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300_000,
+    })
+    held("natively", (given) =>
+      built.status === 0 ? spawnSync(app, given, { encoding: "utf8", timeout: 60_000 }) : built
+    )
+  } else {
+    skip("skipped: link/std_json_value_ranges: no clang, so reference.ts is not built natively")
+  }
+  // The comparison has to be able to fail: each of these is one thing wrong
+  // with an otherwise right run, and the message that must name it.
+  const one = {
+    name: "one",
+    text: '{"é":[1]}',
+    ranges: [
+      ["", 0, 9],
+      ["/é", 5, 3, 1, 3],
+      ["/é/0", 6, 1],
+    ],
+  }
+  const right = "document 0\n$ 0 10\n$/kc3a9 6 9 1 5\n$/kc3a9/i0 7 8\n"
+  const compared = (output, { of = [one], recorded: against = of, known = [] } = {}) =>
+    rangeProblems(of, { documents: against }, output, known).join("\n")
+  // What `parseRanged` answers for a value one unit long, listed as known.
+  const long = { document: "one", pointer: "/é/0", range: "value", answer: "6..8" }
+  const stale = "ranges.json is not of corpus.mjs's documents: run node scripts/gen-json-ranges.mjs"
+  const unreadable = (text) =>
+    rangeProblems([one], readFixture(text), "document 0\n").join("\n").split("\n")[0]
+  const wrong = [
+    ["a right run", compared(right), ""],
+    [
+      "a key without its opening quote",
+      compared(right.replace(" 1 5", " 2 5")),
+      "one: key /é: Nish 2..4, jsonc-parser 1..4",
+    ],
+    [
+      "a value one unit long",
+      compared(right.replace(" 7 8", " 7 9")),
+      "one: value /é/0: Nish 6..8, jsonc-parser 6..7",
+    ],
+    [
+      "an offset inside a character",
+      compared(right.replace(" 1 5", " 3 5")),
+      "one: key /é: Nish byte 3, not at a character..4, jsonc-parser 1..4",
+    ],
+    [
+      "a value not printed",
+      compared(right.replace("$/kc3a9/i0 7 8\n", "")),
+      "one: value /é/0: Nish none, jsonc-parser 6..7",
+    ],
+    ["a value not recorded", compared(`${right}$/i0 7 8\n`), "one: value /0: Nish 6..7, jsonc-parser none"],
+    ["a refused document", compared("document -3\n"), "one: Nish answers -3"],
+    ["a document not printed", compared(""), "0 documents printed, 1 recorded\none: Nish answers nothing"],
+    [
+      "a document with no ranges",
+      compared("document 0\n", { recorded: [{ ...one, ranges: [] }] }),
+      "one: no range is recorded",
+    ],
+    ["an empty corpus and fixture", compared("", { of: [] }), stale],
+    ["a fixture of another corpus", compared("", { recorded: [] }), stale],
+    ["a fixture that is missing", unreadable(""), stale],
+    ["a fixture with no documents", unreadable("{}"), stale],
+    ["a fixture whose document has no list of ranges", unreadable('{"documents":[{"name":"one"}]}'), stale],
+    [
+      "a fixture with a range that is not a list",
+      unreadable('{"documents":[{"name":"one","text":"1","ranges":[null]}]}'),
+      stale,
+    ],
+    ["a line that is no range", compared(`${right}$ 7\n`), 'one: Nish prints "$ 7", which is no range'],
+    [
+      "a character of two units",
+      compared("document 0\n$ 0 6\n", { of: [{ name: "two", text: '"\u{1f600}"', ranges: [["", 0, 4]] }] }),
+      "",
+    ],
+    ["a known difference", compared(right.replace(" 7 8", " 7 9"), { known: [long] }), ""],
+    [
+      "another wrong range where a difference is known",
+      compared(right.replace(" 7 8", " 0 0"), { known: [long] }),
+      "one: value /é/0: Nish 0..0, jsonc-parser 6..7, and the known difference is 6..8",
+    ],
+    [
+      "no range where a difference is known",
+      compared(right.replace("$/kc3a9/i0 7 8\n", ""), { known: [long] }),
+      "one: value /é/0: Nish none, jsonc-parser 6..7, and the known difference is 6..8",
+    ],
+    [
+      "a known difference that is gone",
+      compared(right, { known: [long] }),
+      "one: value /é/0: a known difference that no longer differs",
+    ],
+  ].filter(([, got, want]) => got !== want)
+  check(
+    `link/std_json_value_ranges: the comparison with jsonc-parser reports a moved, missing, extra or refused range, an empty or unreadable fixture, a wrong answer at a known difference and a stale one of its ${KNOWN_DIFFERENCES.length} known differences`,
+    wrong.length === 0,
+    wrong.map(([what, got, want]) => `${what}\n  want ${want}\n  got  ${got}`).join("\n")
+  )
 }
 
 summarise()

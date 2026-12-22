@@ -1,0 +1,1 @@
+schema: refused/enum-not-array-untyped.json: #/properties/x/enum: `enum` is not an array

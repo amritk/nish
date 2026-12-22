@@ -73,7 +73,8 @@ A deadline kill does not take descendants with it: if the child is a shell
 that started a grandchild, the shell dies and the grandchild keeps running.
 To make the child the process that runs the work, put `exec` in the shell
 command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
-(`["slow-tool", "--flag"]`).
+(`["slow-tool", "--flag"]`). Either way the kill reaches only that process, so
+any processes it started itself can still be running after the deadline.
 
 ```ts
 const out: u8[] = []

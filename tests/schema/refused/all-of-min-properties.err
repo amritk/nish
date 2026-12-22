@@ -1,0 +1,1 @@
+schema: refused/all-of-min-properties.json: #/properties/a/minProperties: `minProperties` beside `allOf` has no typed-JSON form; put it in each branch
