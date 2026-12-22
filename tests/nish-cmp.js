@@ -34312,6 +34312,7 @@ const DECLARED = [
     "tests/cases/mem_builder_scopes.ts",
     "tests/cases/mem_builder_template.ts",
     "tests/link/builder_export_header/main.ts",
+    "tests/link/builder_export_hidden/main.ts",
   ].map((program) => ({
     program,
     file: "exit",
