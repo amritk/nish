@@ -29293,7 +29293,7 @@ entry:
   ret i32 %0
 }
 
-define internal void @Index.constructor(%struct.Index* noundef nonnull noalias align 8 dereferenceable(24) %this) #1 {
+define internal void @Index.constructor(%struct.Index* noundef nonnull noalias align 8 dereferenceable(24) nocapture %this) #1 {
 entry:
   %0 = call i32 @nextId()
   %1 = getelementptr inbounds %struct.Index, %struct.Index* %this, i32 0, i32 0

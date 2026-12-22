@@ -952,8 +952,8 @@ and their `.ll` goldens are byte-identical files.
     enum or one of its member types: `readonly kind: Kind = Kind.If` stores the
     integer before the constructor runs, as a numeric literal would
     (`enum_member_type_slots`). Another enum's member, a member the enum does
-    not declare, a member given to a number field and any other dotted
-    initializer are refused (`reject_enum_member_type_field_init_enum`,
+    not declare, a member given to a number field, and a value of the enum
+    given to a field of one member are refused (`reject_enum_member_type_field_init_enum`,
     `_field_init_level`, `_field_init_unknown`, `_field_init_i32`,
     `_field_init_dotted`).
   - **Typed JSON refuses a member-typed field** (`tests/cases/json_reject_enum_member`):
@@ -1736,7 +1736,7 @@ class Point {
 - **Fields** need a type annotation (`` Field `x` of class `Point` needs a type annotation ``,
   `tests/cases/reject_cls_field_no_type`). An initializer is one of
   (`tests/cases/cls_initializers`, `cls_field_init`, `cls_field_init_evaluated`,
-  `cls_field_init_new`):
+  `cls_field_init_new`, `cls_field_init_no_ctor`, `cls_field_init_shadow`):
   - a literal (a number, a negated number, a string, or a boolean) of the
     field's type, or `null`, or an enum member;
   - `[]` when the field's type is an array (`kind: i32[] = []`): a fresh,
@@ -1755,7 +1755,9 @@ class Point {
   or a local of the constructor, which the initializer runs before
   (`` reads `size`, which the constructor declares ``,
   `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
-  assign those in the constructor. A `new` of a handle class is
+  assign those in the constructor. A name an arrow in the initializer
+  declares itself is the arrow's, whatever the constructor calls its own
+  (`cls_field_init_shadow`). A `new` of a handle class is
   `initializers must be literals` *(CLI only)*
   (`reject_cls_field_init_handle`), a field of a C struct layout takes no
   initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,

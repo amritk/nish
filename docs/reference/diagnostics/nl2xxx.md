@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 900 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 903 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -366,7 +366,7 @@ The message of an error contains:
 …: initializers must be literals (assign other values in the constructor)
 ```
 
-[`nl2030_field_initializer_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2030_field_initializer_call.ts):
+[`nl2030_field_initializer_layout.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2030_field_initializer_layout.ts):
 
 ```ts
 // NL2030: A field initializer does not build a C struct layout; build it in the constructor.
@@ -16897,4 +16897,28 @@ export const main = (): i32 => {
 
 ```log
 `Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape`
+```
+
+## NL2909
+
+The message of an error contains:
+
+```log
+`, which the constructor declares (assign the field in the constructor)
+```
+
+## NL2910
+
+The message of an error contains:
+
+```log
+…reads `this`, whose fields are not all stored when it runs (assign the field in the constructor)
+```
+
+## NL2911
+
+The message of an error contains:
+
+```log
+… holds a secret, so its initializer must be a literal: assign it in the constructor
 ```

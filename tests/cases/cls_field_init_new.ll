@@ -53,7 +53,7 @@ entry:
   ret void
 }
 
-define void @Tree.constructor(%struct.Tree* noundef nonnull noalias align 8 dereferenceable(24) %this) #0 {
+define void @Tree.constructor(%struct.Tree* noundef nonnull noalias align 8 dereferenceable(24) nocapture %this) #0 {
 entry:
   %0 = call i8* @nish_alloc_struct(i64 4)
   %1 = bitcast i8* %0 to %struct.Leaf*
@@ -85,37 +85,36 @@ entry:
 define noundef i32 @nish_main() #1 {
 entry:
   %t.addr = alloca %struct.Tree*, align 8
+  %Tree.obj = alloca %struct.Tree, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call i8* @nish_alloc_struct(i64 24)
-  %1 = bitcast i8* %0 to %struct.Tree*
-  call void @Tree.constructor(%struct.Tree* %1)
-  store %struct.Tree* %1, %struct.Tree** %t.addr, align 8
-  %2 = load %struct.Tree*, %struct.Tree** %t.addr, align 8
-  %3 = getelementptr inbounds %struct.Tree, %struct.Tree* %2, i32 0, i32 0
-  %4 = load %struct.Leaf*, %struct.Leaf** %3, align 8, !tbaa !9
-  %5 = getelementptr inbounds %struct.Leaf, %struct.Leaf* %4, i32 0, i32 0
-  %6 = load i32, i32* %5, align 4, !tbaa !4
-  %7 = load %struct.Tree*, %struct.Tree** %t.addr, align 8
-  %8 = getelementptr inbounds %struct.Tree, %struct.Tree* %7, i32 0, i32 1
-  %9 = load %struct.Box$i32*, %struct.Box$i32** %8, align 8, !tbaa !10
-  %10 = getelementptr inbounds %struct.Box$i32, %struct.Box$i32* %9, i32 0, i32 0
-  %11 = load i32, i32* %10, align 4, !tbaa !6
-  %12 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %6, i32 %11)
-  %13 = extractvalue { i32, i1 } %12, 0
-  %14 = extractvalue { i32, i1 } %12, 1
-  br i1 %14, label %ovf.fail, label %ovf.ok
+  call void @Tree.constructor(%struct.Tree* %Tree.obj)
+  store %struct.Tree* %Tree.obj, %struct.Tree** %t.addr, align 8
+  %0 = load %struct.Tree*, %struct.Tree** %t.addr, align 8
+  %1 = getelementptr inbounds %struct.Tree, %struct.Tree* %0, i32 0, i32 0
+  %2 = load %struct.Leaf*, %struct.Leaf** %1, align 8, !tbaa !9
+  %3 = getelementptr inbounds %struct.Leaf, %struct.Leaf* %2, i32 0, i32 0
+  %4 = load i32, i32* %3, align 4, !tbaa !4
+  %5 = load %struct.Tree*, %struct.Tree** %t.addr, align 8
+  %6 = getelementptr inbounds %struct.Tree, %struct.Tree* %5, i32 0, i32 1
+  %7 = load %struct.Box$i32*, %struct.Box$i32** %6, align 8, !tbaa !10
+  %8 = getelementptr inbounds %struct.Box$i32, %struct.Box$i32* %7, i32 0, i32 0
+  %9 = load i32, i32* %8, align 4, !tbaa !6
+  %10 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %4, i32 %9)
+  %11 = extractvalue { i32, i1 } %10, 0
+  %12 = extractvalue { i32, i1 } %10, 1
+  br i1 %12, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %15 = call i8* @nish_str_from_i32(i32 %13)
-  call void @nish_print(i8* %15)
-  %16 = load %struct.Tree*, %struct.Tree** %t.addr, align 8
-  %17 = getelementptr inbounds %struct.Tree, %struct.Tree* %16, i32 0, i32 2
-  %18 = load %struct.nish_array*, %struct.nish_array** %17, align 8, !tbaa !24
-  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %18, i64 0, i32 0
-  %20 = load i64, i64* %19, align 8, !alias.scope !14, !noalias !15, !tbaa !19
-  %21 = trunc i64 %20 to i32
-  %22 = call i8* @nish_str_from_i32(i32 %21)
-  call void @nish_print(i8* %22)
+  %13 = call i8* @nish_str_from_i32(i32 %11)
+  call void @nish_print(i8* %13)
+  %14 = load %struct.Tree*, %struct.Tree** %t.addr, align 8
+  %15 = getelementptr inbounds %struct.Tree, %struct.Tree* %14, i32 0, i32 2
+  %16 = load %struct.nish_array*, %struct.nish_array** %15, align 8, !tbaa !24
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
+  %18 = load i64, i64* %17, align 8, !alias.scope !14, !noalias !15, !tbaa !19
+  %19 = trunc i64 %18 to i32
+  %20 = call i8* @nish_str_from_i32(i32 %19)
+  call void @nish_print(i8* %20)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
