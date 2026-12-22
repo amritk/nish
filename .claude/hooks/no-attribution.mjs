@@ -21,8 +21,7 @@
 //     directory too when a command in the call has no global options. Not
 //     read: a file joined to its option (`-Fmsg.txt`, `-aF msg.txt`), the
 //     `@file` of a `gh api -F body=@file`, a path that needs the shell to
-//     expand it, and a name with shell syntax straight after it, as in
-//     `(git commit -F msg.txt)`
+//     expand it, and a path only partly in quotes (`"my dir"/msg.txt`)
 //   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
 //     pull request, writes an issue, a comment or a review, pushes files or
 //     creates a repository. Every string in its input is scanned
@@ -83,8 +82,16 @@ const WRITES_A_MESSAGE = new RegExp(
 /** Each global option in turn, with the directory when it is a `-C`. */
 const OPTION = new RegExp(`-C${GAP}(${WORD})|${WORD}`, "g")
 
-/** `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. */
-const MESSAGE_FILE = /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|[^\s;|&]+)/g
+/**
+ * `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. An
+ * unquoted name ends where the shell ends it, so not with the `)` of
+ * `(git commit -F msg.txt)`.
+ */
+const MESSAGE_FILE =
+  /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|(?:\\.|[^\s;|&()<>\x60\\])+)/g
+
+/** A whole quoted string, or one escaped character. */
+const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'|\\./gs
 
 /** GitHub MCP tools whose input is prose that lands in a PR or an issue. */
 const GITHUB_PROSE =
@@ -112,17 +119,24 @@ const directoryOf = (options, cwd) =>
     cwd
   )
 
+/** Whether `text` closes a quote that was opened before it. */
+const leavesQuotes = (text) => /["']/.test(text.replace(QUOTED, ""))
+
 /**
- * The directories a message file may be read from: the one given by the last
- * match before it, and the working directory when any match has no global
- * options. A match can be prose, so in `gh pr create --title "git -C x commit"`
- * the `-C` does not hide the file in the working directory. It still does when
- * every match has options, as when a `git -C` commit names another in its text.
+ * The directories a message file may be read from. A match can be prose in an
+ * argument, so there can be up to three:
+ *   * the one given by the last match before the file
+ *   * the one given by the last match that is not in a quoted string the file
+ *     is outside of: `wt`, in `git -C wt commit -m "git -C sub commit" -F msg.txt`
+ *   * the working directory, when any match has no global options, so that in
+ *     `gh pr create --title "git -C x commit"` the `-C` does not hide the file
  */
-const directoriesOf = (writers, at, cwd) => {
-  const writer = writers.findLast(({ index }) => index < at)
-  const directory = directoryOf(writer?.[1] ?? "", cwd)
-  return writers.some(([, options]) => !options) ? new Set([directory, cwd]) : [directory]
+const directoriesOf = (command, writers, at, cwd) => {
+  const before = writers.filter(({ index }) => index < at)
+  const owner = before.findLast((writer) => !leavesQuotes(command.slice(writer.index + writer[0].length, at)))
+  const last = before.at(-1)
+  const directories = [last, owner ?? last].map((writer) => directoryOf(writer?.[1] ?? "", cwd))
+  return new Set(writers.some(([, options]) => !options) ? [...directories, cwd] : directories)
 }
 
 const readMessageFiles = (command, writers, cwd) => {
@@ -133,7 +147,7 @@ const readMessageFiles = (command, writers, cwd) => {
     if (file === "-") {
       continue // a message on stdin is already in the command
     }
-    for (const directory of directoriesOf(writers, match.index, cwd)) {
+    for (const directory of directoriesOf(command, writers, match.index, cwd)) {
       try {
         out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
       } catch {

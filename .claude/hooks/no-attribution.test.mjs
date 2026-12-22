@@ -117,6 +117,28 @@ const cases = [
     `bash -c "git -C 'banned dir' commit -F msg.txt"`,
     `sh -c "bash -c 'git commit -F msg.txt'"`,
   ].map((command) => [`BLOCK  a file name before a closing quote: ${command}`, 2, bash(command, tmp)]),
+  // Shell syntax straight after the file name is not part of the name.
+  ...[
+    "(git commit -F msg.txt)",
+    "x=$(git commit -F msg.txt)",
+    "x=`git commit -F msg.txt`",
+    "git commit -F msg.txt>log",
+    'sh -c "(git commit -F msg.txt)"',
+  ].map((command) => [`BLOCK  a file name before shell syntax: ${command}`, 2, bash(command, tmp)]),
+  ["BLOCK  a file name with an escaped space", 2, bash("git commit -F banned\\ dir/msg.txt", tmp)],
+  // An argument that names a git command does not take the file from the
+  // command the argument belongs to. `clean dir` holds a clean file of the same name.
+  ...[
+    `git -C "../banned dir" commit --trailer "Refs: git -C sub commit" -F msg.txt`,
+    `git -C "../banned dir" commit --trailer "Refs: git commit" -F msg.txt`,
+    `git -C "../banned dir" commit -m "a\\\nb" --trailer "Refs: git -C sub commit" -F msg.txt`,
+    `sh -c "git -C '../banned dir' commit --trailer 'Refs: git -C sub commit' -F msg.txt"`,
+  ].map((command) => [`BLOCK  an argument that names git: ${command}`, 2, bash(command, cleanDir)]),
+  [
+    "ALLOW  a clean file in git -C, a banned one here, and an argument that names git",
+    0,
+    bash('git -C "clean dir" commit --trailer "Refs: git -C sub commit" -F msg.txt', tmp),
+  ],
   [
     "ALLOW  a clean file in git -C, a banned one in the git -C of another commit",
     0,
