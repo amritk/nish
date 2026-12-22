@@ -31,6 +31,8 @@ fs.writeFileSync(messageFile, `chore: something\n\n${coauth}\n`)
 const cleanDir = path.join(tmp, "clean dir")
 fs.mkdirSync(cleanDir)
 fs.writeFileSync(path.join(cleanDir, "msg.txt"), "chore: something\n")
+fs.writeFileSync(path.join(cleanDir, "notes(1).txt"), "chore: something\n")
+fs.copyFileSync(messageFile, path.join(cleanDir, "notes"))
 const bannedDir = path.join(tmp, "banned dir")
 fs.mkdirSync(bannedDir)
 fs.copyFileSync(path.join(tmp, "msg.txt"), path.join(bannedDir, "msg.txt"))
@@ -126,7 +128,19 @@ const cases = [
     "git commit -F msg.txt>log",
     'sh -c "(git commit -F msg.txt)"',
   ].map((command) => [`BLOCK  a file name before shell syntax: ${command}`, 2, bash(command, tmp)]),
-  ["BLOCK  a file name with a quoted parenthesis", 2, bash(`git commit -F msg"(1)".txt`, tmp)],
+  // Shell syntax in a quoted part of the name is.
+  ...['msg"(1)".txt', "msg'(1)'.txt", '"msg(1).txt"'].flatMap((name) =>
+    [`git commit -F ${name}`, `(git commit -F ${name})`, `git commit -F ${name}>log`].map((command) => [
+      `BLOCK  a file name with a quoted parenthesis: ${command}`,
+      2,
+      bash(command, tmp),
+    ])
+  ),
+  [
+    "ALLOW  a clean file whose name starts like a banned one's",
+    0,
+    bash('git commit -F "notes(1).txt"', cleanDir),
+  ],
   ["BLOCK  a file name with an escaped space", 2, bash("git commit -F banned\\ dir/msg.txt", tmp)],
   // An argument that names a git command does not take the file from the
   // command the argument belongs to. `clean dir` holds a clean file of the same name.
