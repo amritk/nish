@@ -69,6 +69,12 @@ keeps what the child printed so far in `stdout` and `stderr`. A negative
 started that still holds its output keeps the run going until the deadline,
 so a child that leaves one behind answers -3 even when it exited 0.
 
+A deadline kill does not take descendants with it: if the child is a shell
+that started a grandchild, the shell dies and the grandchild keeps running.
+To make the child the process that runs the work, put `exec` in the shell
+command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
+(`["slow-tool", "--flag"]`).
+
 ```ts
 const out: u8[] = []
 const err: u8[] = []
@@ -271,7 +277,7 @@ shown).
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
-| [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
+| [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
@@ -2075,6 +2081,27 @@ an offset from 0 to the text's length (a range's `end` included), and an `Err`
 naming the offset for one outside the text, or for a column past the largest
 `i32`. The examples here read it with `unwrapOr(0)`, so a slip prints column
 0, which no place has.
+
+An editor protocol or a JavaScript tool counts differently: lines from 0, and
+columns in UTF-16 code units, where `😀` is two. `line0`, `utf16Column0` (from
+0) and `utf16Column` (from 1) answer those, the same natively and under Node.
+`line0` clamps as `line` does, and the two columns answer a `Result` as
+`column` does. Column 0 is a real place to `utf16Column0`, so read its `Err`
+rather than defaulting it to 0:
+
+```ts
+import { YamlLineIndex } from "nish/yaml-lines";
+
+export const main = (): i32 => {
+  const text = "name: 😀 x\n";
+  const lines = new YamlLineIndex(text);
+  const at = text.indexOf("x");
+  const column = lines.utf16Column0(at);
+  if (!column.ok) return 1;
+  console.log(`${lines.line0(at)}:${column.value}`); // 0:9
+  return 0;
+};
+```
 
 **Diagnostics.** `diagnosticCount`, `errorCount` and `warningCount` count
 them; each has a `YAML_ERR_*` code, named by `yamlErrorName` the way other

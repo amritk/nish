@@ -67,11 +67,14 @@
  * pointer to it. The pass runs once, in order, which is exact for
  * straight-line code; code with a conditional branch has already failed,
  * unless the fixture asks for `loops` (below). Memory other than the stack
- * is not followed byte by byte: a secret stored there makes every element read
- * from then on secret, since it could come back through another pointer. `tests/run.js` holds each of these corners to a hand-written leak the
- * check must refuse; the stack and call rules' own corners are at the foot of
- * this file and are checked when it loads; and `ct_asm_x25519` holds the call
- * rule to one leak in real compiler output.
+ * is not followed byte by byte, but in a module read whole
+ * (`moduleViolations`), where each object is a region of its own: a secret
+ * stored there makes every element read from then on secret, since it could
+ * come back through another pointer. `tests/run.js` holds each of these
+ * corners to a hand-written leak the check must refuse; the stack, call and
+ * region rules' own corners are at the foot of this file and are checked when
+ * it loads; and `ct_asm_x25519` holds the call rule to one leak in real
+ * compiler output.
  *
  * A fixture says which functions to read and what is secret in comments:
  *
@@ -215,6 +218,9 @@ export const ctSpecs = (source) => {
 /** The whole listing each body was read from, so that a call can find its callee's body. */
 const LISTINGS = new WeakMap()
 
+/** The bodies already read out of each listing: a loop settles by walking its calls again and again. */
+const BODIES = new WeakMap()
+
 /**
  * The instruction lines of `symbol` in the lines of an ELF `.s` for `target`, from its label to the
  * `.Lfunc_end` LLVM writes after it: no directives, labels or comments. `null`
@@ -224,11 +230,19 @@ const LISTINGS = new WeakMap()
  * the control flow between them.
  */
 export const functionBody = (lines, symbol, target, { labels = false } = {}) => {
+  const key = `${symbol} ${target.name} ${labels}`
+  const known = BODIES.get(lines) ?? new Map()
+  BODIES.set(lines, known)
+  if (known.has(key)) {
+    return known.get(key)
+  }
   const start = lines.findIndex((line) => line.startsWith(`${symbol}:`))
   if (start < 0) {
+    known.set(key, null)
     return null
   }
   const body = []
+  known.set(key, body)
   for (let i = start + 1; i < lines.length; i++) {
     if (/^\.Lfunc_end\d+:/.test(lines[i])) {
       break
@@ -398,16 +412,33 @@ const x86Width = (mnemonic, others) => {
   if (/^set[a-z]+$/.test(mnemonic)) {
     return [1, true]
   }
-  const register = others.find((op) => !op.memory && op.registers.length > 0)
+  // A scalar float turned into an integer is as wide in memory as the float,
+  // whatever register the integer goes to.
+  const converted = mnemonic.match(/^v?cvtt?s([sd])2u?si[lq]?$/)
+  if (converted !== null) {
+    return [converted[1] === "d" ? 8 : 4, true]
+  }
+  // The `%cl` of a shift is its count, and says nothing of how much it moves.
+  const counted = /^(sh[lr]d?|sa[lr]|ro[lr]|rc[lr])[bwlq]$/.test(mnemonic)
+  const register = others.find(
+    (op) => !op.memory && op.registers.length > 0 && !(counted && op.text === "%cl")
+  )
   if (register !== undefined) {
     const name = register.text.replace(/^\*/, "")
     if (/^%[xyz]mm/.test(name)) {
       const full = { x: 16, y: 32, z: 64 }[name[1]]
-      if (/^v?(movq|movsd|movlp[sd]|movhp[sd]|pextrq)$/.test(mnemonic)) {
+      if (/^v?(movq|movsd|movlp[sd]|movhp[sd]|p(?:ins|ext)rq|pbroadcastq)$/.test(mnemonic)) {
         return [8, true]
       }
-      if (/^v?(movd|movss|pextrd|extractps)$/.test(mnemonic)) {
+      if (/^v?(movd|movss|p(?:ins|ext)rd|pbroadcastd|(?:insert|extract)ps|broadcastss)$/.test(mnemonic)) {
         return [4, true]
+      }
+      const lane = mnemonic.match(/^v?p(?:(?:ins|ext)r|broadcast)([bw])$/)
+      if (lane !== null) {
+        return [lane[1] === "b" ? 1 : 2, true]
+      }
+      if (/^v(?:insert|extract|broadcast)[if]128$/.test(mnemonic)) {
+        return [16, true]
       }
       if (/^v?(mov[au]p[sd]|movdq[au]|movnt\w+)$/.test(mnemonic)) {
         return [full, true]
@@ -441,7 +472,7 @@ const armWidth = (mnemonic, op) => {
   if (/^(ld|st)\w*h$/.test(mnemonic)) {
     return [2, true]
   }
-  if (/^ldu?rsw$/.test(mnemonic)) {
+  if (/^(ldu?rsw|ldpsw)$/.test(mnemonic)) {
     return [4, true]
   }
   if (op.text.startsWith("{")) {
@@ -451,14 +482,19 @@ const armWidth = (mnemonic, op) => {
   return width === undefined ? [16, false] : [width, true]
 }
 
-/** How deep a chain of followed calls may go before the model stops and refuses. */
-const CALL_DEPTH = 8
+/**
+ * How deep a chain of followed calls may go before the model stops and refuses.
+ * Twice the deepest chain any reading follows, which is 12, in `x25519.ts`. A
+ * chain past it is refused, so a limit set too low fails a reading and one set
+ * too high costs only time.
+ */
+const CALL_DEPTH = 24
 
 /**
  * Taint state: per register, whether it is secret, whether it came out of
  * memory (a loaded pointer, whose element reads are secret under `contents`),
- * and which stack offset it holds, if it holds a stack address. `flags` is the condition register, as a register of
- * its own. `sp` is the stack pointer's offset from its value on entry, or
+ * and which stack offset it holds, if it holds a stack address. `flags` is
+ * the condition register, as a register of its own. `sp` is the stack pointer's offset from its value on entry, or
  * `null` once an instruction moves it by something this cannot follow.
  * Exported for tests/ct-asm-runtime.js, which runs the same steps over code
  * with loops and joins these states where control flow meets.
@@ -468,9 +504,13 @@ export class Taint {
     this.target = target
     this.secret = new Set()
     this.loaded = new Set()
+    // The registers that hold a secret or an address and whose low byte alone
+    // holds neither: x86-64's `movb $1, %al` over a secret %rax, which is how
+    // a boolean is returned.
+    this.lowPublic = new Set()
     this.stackAt = new Map()
     this.sp = 0
-    this.bytes = new Map()
+    this.bytes = new Bytes()
     this.unknownSecret = false
     this.contents = spec.contents
     this.listing = null
@@ -483,6 +523,14 @@ export class Taint {
     // follows, shared by every copy of the state: whether a loop was read.
     this.loopsRead = null
     this.mnemonic = ""
+    // Set by `moduleViolations`: every object memory is read as (see `Regions`).
+    this.regions = null
+    // The call sites followed to here and the instruction being stepped,
+    // which name an allocation's region.
+    this.path = ""
+    this.site = 0
+    // What the caller kept back from this callee (see `callInRegions`).
+    this.aside = null
     // `ctSpecs` has already refused a secret that names no parameter or one
     // past the registers, so every index here is a register.
     for (const index of spec.secretArgs) {
@@ -506,10 +554,6 @@ export class Taint {
     return this.stackAt.get(register)
   }
 
-  isStack(register) {
-    return this.stackOf(register) !== undefined
-  }
-
   /** What a register operand, or an immediate, holds. */
   valueOf(op) {
     const single = op.registers.length === 1 ? op.registers[0] : null
@@ -518,6 +562,14 @@ export class Taint {
       loaded: this.anyLoaded(op.registers),
       stack: single === null ? undefined : this.stackOf(single),
     }
+  }
+
+  /** `valueOf` for an operand an instruction only reads, which may name a public low byte. */
+  readOf(op) {
+    const value = this.valueOf(op)
+    return X86_LOW_BYTE.test(op.text) && this.lowPublic.has(op.registers[0])
+      ? { ...value, secret: false, stack: undefined }
+      : value
   }
 
   set(register, secret, loaded) {
@@ -532,6 +584,7 @@ export class Taint {
       this.sp = typeof value.stack === "number" ? value.stack : null
       return
     }
+    this.lowPublic.delete(register)
     if (value.secret) {
       this.secret.add(register)
     } else {
@@ -602,14 +655,19 @@ export class Taint {
     )
     c.secret = new Set(this.secret)
     c.loaded = new Set(this.loaded)
+    c.lowPublic = new Set(this.lowPublic)
     c.stackAt = new Map(this.stackAt)
     c.sp = this.sp
-    c.bytes = new Map([...this.bytes].map(([at, b]) => [at, { ...b }]))
+    c.bytes = this.bytes.clone()
     c.unknownSecret = this.unknownSecret
     c.listing = this.listing
     c.depth = this.depth
     c.loops = this.loops
     c.loopsRead = this.loopsRead
+    c.regions = this.regions === null ? null : this.regions.clone()
+    c.path = this.path
+    c.site = this.site
+    c.aside = this.aside
     return c
   }
 
@@ -617,67 +675,115 @@ export class Taint {
   adopt(other) {
     this.secret = new Set(other.secret)
     this.loaded = new Set(other.loaded)
+    this.lowPublic = new Set(other.lowPublic)
     this.stackAt = new Map(other.stackAt)
     this.sp = other.sp
-    this.bytes = new Map([...other.bytes].map(([at, b]) => [at, { ...b }]))
+    this.bytes = other.bytes.clone()
     this.unknownSecret = other.unknownSecret
     this.contents = other.contents
+    this.regions = other.regions === null ? null : other.regions.clone()
   }
 
   /**
-   * This state joined with `other`, where control flow meets: everything
+   * Joins `other` into this state, where control flow meets, and answers
+   * whether that changed it: everything
    * secret on either side is secret, and a stack place the sides do not agree
-   * on is one this cannot place. A stack byte only one side wrote holds, on
-   * the other, whatever the frame held, which is secret if anything unplaced
-   * was.
+   * on is one this cannot place. Under `regions` it is still in one of the
+   * regions either side names: a side that holds no address there adds none,
+   * and `contents`, always set there, answers for what it loads. A stack byte
+   * only one side wrote holds, on the other, whatever the frame held, which is
+   * secret if anything unplaced was.
    */
-  join(other) {
-    const j = this.clone()
-    const place = (a, b) => (a === b ? a : null)
-    for (const r of other.secret) {
-      j.secret.add(r)
+  joinIn(other) {
+    let changed = false
+    const place = (a, b) => (a === b ? a : this.around([a, b]))
+    const addAll = (mine, theirs) => {
+      for (const r of theirs) {
+        changed ||= !mine.has(r)
+        mine.add(r)
+      }
     }
-    for (const r of other.loaded) {
-      j.loaded.add(r)
+    const lowIn = (t, r) => t.lowPublic.has(r) || (!t.secret.has(r) && t.stackOf(r) === undefined)
+    for (const r of [...this.lowPublic, ...other.lowPublic]) {
+      if (lowIn(this, r) && lowIn(other, r)) {
+        this.lowPublic.add(r)
+      } else {
+        changed = this.lowPublic.delete(r) || changed
+      }
     }
+    addAll(this.secret, other.secret)
+    addAll(this.loaded, other.loaded)
     for (const r of new Set([...this.stackAt.keys(), ...other.stackAt.keys()])) {
-      j.stackAt.set(r, place(this.stackAt.get(r), other.stackAt.get(r)))
+      const old = this.stackAt.get(r)
+      const joined = place(old, other.stackAt.get(r))
+      changed ||= joined !== old
+      this.stackAt.set(r, joined)
     }
-    j.sp = place(this.sp, other.sp)
-    for (const at of new Set([...this.bytes.keys(), ...other.bytes.keys()])) {
-      const x = this.bytes.get(at)
+    const sp = this.sp === other.sp ? this.sp : null
+    changed ||= sp !== this.sp
+    this.sp = sp
+    const joinByte = (at, joined) => {
+      if (!sameByte(this.bytes.get(at), joined)) {
+        this.bytes.set(at, joined)
+        changed = true
+      }
+    }
+    const alone = (at, byte, unwritten) =>
+      joinByte(at, {
+        ...byte,
+        secret: byte.secret || unwritten.unwrittenSecret(at),
+        loaded: true,
+        from: null,
+      })
+    for (const [at, x] of this.bytes.unlike(other.bytes)) {
       const y = other.bytes.get(at)
-      if (x !== undefined && y !== undefined) {
+      if (y === undefined) {
+        alone(at, x, other)
+      } else if (x !== y) {
         const same = x.from === y.from && x.width === y.width
-        j.bytes.set(at, {
+        const joined = {
           secret: x.secret || y.secret,
           loaded: x.loaded || y.loaded,
           stack: place(x.stack, y.stack),
           from: same ? x.from : null,
           width: same ? x.width : null,
-        })
-      } else {
-        const one = x ?? y
-        const unwritten = x === undefined ? this : other
-        j.bytes.set(at, { ...one, secret: one.secret || unwritten.unknownSecret, loaded: true, from: null })
+        }
+        // A pushed register's low byte is public after the join as it is in
+        // `lowIn` above: when both sides say so, or hold nothing else.
+        const low = [x, y].every((byte) => byte.low === true || isPlain(byte)) && !isPlain(joined)
+        joinByte(at, { ...joined, low })
       }
     }
-    j.unknownSecret = this.unknownSecret || other.unknownSecret
-    j.contents = this.contents || other.contents
-    return j
+    for (const [at, y] of other.bytes.unlike(this.bytes)) {
+      if (!this.bytes.has(at)) {
+        alone(at, y, this)
+      }
+    }
+    for (const flag of ["unknownSecret", "contents"]) {
+      changed ||= other[flag] && !this[flag]
+      this[flag] ||= other[flag]
+    }
+    if (this.regions !== null) {
+      changed = this.regions.joinIn(other.regions) || changed
+    }
+    return changed
   }
 
-  /** The state as text, for telling whether a join changed anything. */
-  key() {
-    return JSON.stringify([
-      [...this.secret].sort(),
-      [...this.loaded].sort(),
-      [...this.stackAt].sort(),
-      this.sp,
-      [...this.bytes].sort((x, y) => x[0] - y[0]),
-      this.unknownSecret,
-      this.contents,
-    ])
+  /** Whether `other` holds exactly what this does, so a body read from one reads the same from the other. */
+  same(other) {
+    const { bytes, stackAt } = this
+    return (
+      this.sp === other.sp &&
+      this.unknownSecret === other.unknownSecret &&
+      this.contents === other.contents &&
+      sameSet(this.secret, other.secret) &&
+      sameSet(this.loaded, other.loaded) &&
+      sameSet(this.lowPublic, other.lowPublic) &&
+      [...stackAt.keys(), ...other.stackAt.keys()].every((r) => stackAt.get(r) === other.stackAt.get(r)) &&
+      [...bytes.unlike(other.bytes)].every(([at, b]) => sameByte(b, other.bytes.get(at))) &&
+      [...other.bytes.unlike(bytes)].every(([at]) => bytes.has(at)) &&
+      this.regions?.same(other.regions) !== false
+    )
   }
 
   /** The stack pointer moves by `delta`, or by an amount this cannot follow when `delta` is `null`. */
@@ -688,51 +794,116 @@ export class Taint {
   /** Where a memory operand points: `{ stack, at }`, `at` the stack offset or `null` when it cannot be placed. */
   addressOf(op) {
     const base = op.base === null ? undefined : this.stackOf(op.base)
+    const index = op.index === null ? undefined : this.stackOf(op.index)
     if (base !== undefined) {
       const exact = typeof base === "number" && op.index === null && op.disp !== null
-      return { stack: true, at: exact ? base + op.disp : null }
+      return { stack: true, at: exact ? base + op.disp : this.around([base, index]) }
     }
-    return { stack: op.index !== null && this.isStack(op.index), at: null }
+    return { stack: index !== undefined, at: this.around([index]) }
+  }
+
+  /**
+   * Where a value made from `places` points: `undefined` when none is an
+   * address, else in any of the regions those are in. That covers a chosen
+   * one and a sum alike: the difference of two addresses points nowhere until
+   * it is added to a third, and the sum then has the third's region too.
+   */
+  among(places) {
+    const addresses = places.filter((p) => p !== undefined)
+    return addresses.length === 0 ? undefined : this.around(addresses)
+  }
+
+  /**
+   * The regions `places` are in between them, as `~3` or `~3,5`, or `null` for
+   * any: also with no `regions`, where the frame is all there is.
+   */
+  around(places) {
+    if (this.regions === null) {
+      return null
+    }
+    const ids = new Set()
+    for (const p of places) {
+      if (p === null) {
+        return null
+      }
+      for (const id of p === undefined ? [] : regionsOf(p)) {
+        ids.add(id)
+      }
+    }
+    return ids.size === 0 ? null : `~${[...ids].sort((x, y) => x - y).join(",")}`
+  }
+
+  /** Whether a byte no store has reached is secret. */
+  unwrittenSecret(at) {
+    return this.regions === null ? this.unknownSecret : this.regions.secretAt(regionsOf(at))
+  }
+
+  /** The bytes written in the regions `at` may be in, or every one for `null`, as `[at, byte]`. */
+  bytesAround(at) {
+    return [...this.bytes.within(regionsOf(at))]
+  }
+
+  /** Notes that `width` bytes at `at` may be ones the caller kept back, so this read of the callee does not stand. */
+  touch(at, width) {
+    if (this.aside === null) {
+      return
+    }
+    const { ids, floor } = this.aside
+    const reached = regionsOf(at)
+    if (
+      reached === null ||
+      reached.some((id) => ids.has(id)) ||
+      (reached.includes(0) && (typeof at !== "number" || at + width > floor))
+    ) {
+      this.regions.shared.touched = true
+    }
   }
 
   /** What `width` bytes of the stack at `at` hold; exactly what was stored when one store wrote them all. */
   readStack(at, width) {
-    if (at === null) {
+    this.touch(at, width)
+    if (typeof at !== "number") {
       // A read this cannot place may be any slot, so it is secret if any is.
       // It is a stack address only if it is wide enough to be one: both
       // targets' addresses are eight bytes, and a narrower read through a
       // counted index, `keystream[w]` in an array built on the stack, is an
       // element, not the frame's own pointer beside it.
-      let secret = this.unknownSecret
+      let secret = this.unwrittenSecret(at)
       let stack = false
-      for (const b of this.bytes.values()) {
+      for (const [, b] of this.bytesAround(at)) {
         secret = secret || b.secret
         stack = stack || (width >= 8 && b.stack !== undefined)
       }
       return { secret, loaded: true, stack: stack ? null : undefined }
     }
     const first = this.bytes.get(at)
-    let whole = first !== undefined && first.from === at && first.width === width
+    let whole = first !== undefined && first.width === width
     let secret = false
     let loaded = false
-    let stack = false
+    const stacks = []
     for (let i = 0; i < width; i++) {
       const b = this.bytes.get(at + i)
       if (b === undefined) {
-        whole = false
-        secret = secret || this.unknownSecret
+        secret = secret || this.unwrittenSecret(at + i)
         loaded = true
         continue
       }
       whole = whole && b.from === at
       secret = secret || b.secret
       loaded = loaded || b.loaded
-      stack = stack || b.stack !== undefined
+      if (b.stack !== undefined) {
+        stacks.push(b.stack)
+      }
     }
     if (whole) {
-      return { secret: first.secret, loaded: first.loaded, stack: first.stack }
+      return { secret: first.secret, loaded: first.loaded, stack: first.stack, low: first.low }
     }
-    return { secret, loaded, stack: stack ? null : undefined }
+    if (stacks.length === 0) {
+      return { secret, loaded, stack: undefined }
+    }
+    // A vector that takes two addresses at once, as a copied object's fields,
+    // holds one or the other in each lane. A narrower read holds a piece of one.
+    return { secret, loaded, stack: width >= 8 ? this.around(stacks) : null }
   }
 
   /**
@@ -740,13 +911,21 @@ export class Taint {
    * or one this cannot place, only adds taint to what it may have written.
    */
   writeStack(at, width, value, exact) {
-    if (at === null) {
+    this.touch(at, width)
+    if (typeof at !== "number") {
       if (value.secret) {
         this.unknownSecret = true
-        for (const b of this.bytes.values()) {
-          b.secret = true
+        if (this.regions !== null) {
+          this.regions.taint(regionsOf(at))
+        }
+        for (const [b, byte] of this.bytesAround(at)) {
+          this.bytes.set(b, { ...byte, secret: true, low: false })
         }
       }
+      return
+    }
+    if (this.regions !== null && this.regions.isElements(regionOf(at))) {
+      // An argument's elements stay secret whatever is written over them.
       return
     }
     for (let i = 0; i < width; i++) {
@@ -756,12 +935,15 @@ export class Taint {
           ...value,
           from: at,
           width,
-          secret: value.secret || (!exact && this.unknownSecret),
+          secret: value.secret || (!exact && this.unwrittenSecret(at + i)),
         })
       } else {
-        old.secret = old.secret || value.secret
-        old.loaded = old.loaded || value.loaded
-        old.from = null
+        this.bytes.set(at + i, {
+          ...old,
+          secret: old.secret || value.secret,
+          loaded: old.loaded || value.loaded,
+          from: null,
+        })
       }
     }
   }
@@ -778,13 +960,22 @@ export class Taint {
   /**
    * A store through `op`. A stack address written anywhere but the stack is
    * refused, since the frame could then be written through memory this does
-   * not follow; a secret written anywhere but the stack makes every element
+   * not follow. A secret written anywhere but the stack makes every element
    * read from then on secret, since it could be read back through another
-   * pointer.
+   * pointer. With regions, everything a function is given or allocates is in
+   * one, so such a store is to a global, whose bytes this does not follow, and
+   * is refused.
    */
   storeTo(op, width, exact, value) {
     const place = this.addressOf(op)
     if (place.stack) {
+      if (
+        this.regions !== null &&
+        value.stack !== undefined &&
+        !(exact && this.keepsAddress(place.at, width))
+      ) {
+        return "escape"
+      }
       this.writeStack(place.at, width, value, exact)
       return null
     }
@@ -792,6 +983,9 @@ export class Taint {
       return "escape"
     }
     if (value.secret) {
+      if (this.regions !== null) {
+        return "escape"
+      }
       this.contents = true
     }
     return null
@@ -817,8 +1011,16 @@ export class Taint {
     if (this.loops && /^nish_panic_\w+$/.test(symbol)) {
       return "noreturn"
     }
+    const model = this.regions === null ? undefined : REGION_CALLS.get(symbol)
+    if (model !== undefined) {
+      const args = this.target.args.slice(0, model.args)
+      return this.anySecret(args) ? "call" : model.run(this, args)
+    }
     if (body === null || this.depth >= CALL_DEPTH) {
       return "call"
+    }
+    if (this.regions !== null) {
+      return this.callInRegions(symbol, body, tail)
     }
     const returnAddress = tail ? 0 : this.target.returnAddress
     this.moveSp(-returnAddress)
@@ -844,6 +1046,479 @@ export class Taint {
     this.moveSp(returnAddress)
     return null
   }
+
+  /** Whether any region `places` may be in holds an address. */
+  holdsAddress(places) {
+    return places.some(
+      (p) => p === null || regionsOf(p).some((id) => [...this.bytes.addressesIn(id)].length > 0)
+    )
+  }
+
+  /** Whether an address stored at `at` can be read back as itself: only at a known offset, and not among an argument's elements. */
+  keepsAddress(at, width) {
+    return typeof at === "number" && width >= 8 && !this.regions.isElements(regionOf(at))
+  }
+
+  /**
+   * `call` under `regions`. A callee settled once from one state at one site
+   * gives the same answer again, so the answer is kept: a caller's loop walks
+   * its calls until its own labels settle. The callee is read without the
+   * bytes its arguments do not reach (`aside`), which is most of a big
+   * caller's; if it may have touched one all the same (`touch`), that read is
+   * thrown away and it is read again with every byte.
+   */
+  callInRegions(symbol, body, tail) {
+    const returnAddress = tail ? 0 : this.target.returnAddress
+    const entry = this.clone()
+    entry.path = `${this.path}/${this.site}:${symbol}`
+    entry.moveSp(-returnAddress)
+    entry.depth = this.depth + 1
+    // Violations go to the walk of the callee, not to this copy of the caller's.
+    entry.found = []
+    const { shared } = this.regions
+    const outer = shared.touched
+    const kept = this.keepAside()
+    let answer = null
+    if (kept !== null) {
+      const framed = entry.clone()
+      framed.aside = kept.aside
+      framed.bytes = kept.rest
+      answer = settleOnce(framed, body)
+    }
+    const whole = answer === null || answer.touched
+    if (whole) {
+      answer = settleOnce(entry, body)
+    }
+    // A read of what this function's own caller kept back is its to answer for.
+    shared.touched = outer || (whole && answer.touched)
+    const { found, exit } = answer
+    for (const v of found) {
+      this.found.push({ kind: v.kind, line: `${symbol}: ${v.line}` })
+    }
+    if (exit === null) {
+      return "noreturn"
+    }
+    this.adopt(exit)
+    if (!whole) {
+      this.bytes.putBack(kept.bytes)
+    }
+    this.moveSp(returnAddress)
+    this.leaveCallee()
+    return null
+  }
+
+  /**
+   * What a call from here need not carry: `{ aside, bytes, rest }`, `bytes`
+   * those in the regions no argument reaches (`aside.ids`) and in the frame
+   * from `aside.floor` up, past the arguments passed on the stack, and `rest`
+   * the others. `null` when an argument may point anywhere, or the frame's own
+   * end is not known.
+   */
+  keepAside() {
+    if (this.sp === null) {
+      return null
+    }
+    const floor = this.sp + STACK_ARGUMENTS
+    const pending = this.target.args.map((r) => this.stackOf(r))
+    for (const [at, b] of this.bytes.within([0])) {
+      if (at < floor) {
+        pending.push(b.stack)
+      }
+    }
+    const reached = this.reachedFrom(pending)
+    if (reached === null) {
+      return null
+    }
+    const ids = new Set(this.aside?.ids)
+    for (const id of this.regions.known.keys()) {
+      if (id !== 0 && !reached.has(id)) {
+        ids.add(id)
+      }
+    }
+    const { bytes, rest } = this.bytes.split(ids, floor)
+    return { aside: { ids, floor, live: [...this.regions.known.keys()] }, bytes, rest }
+  }
+
+  /**
+   * What a call leaves behind, under `regions`: the registers the calling
+   * convention lets a callee change hold nothing the caller may read (secret,
+   * so a read of one is refused), and its frame and every allocation no
+   * address left reaches are gone.
+   */
+  leaveCallee() {
+    for (const r of this.target.clobbered) {
+      this.set(r, true, true)
+    }
+    if (this.sp !== null) {
+      this.bytes.dropFrameBelow(this.sp)
+    }
+    this.dropUnreached()
+  }
+
+  /** The regions `places` lead to, through every address held in one, or `null` for any. */
+  reachedFrom(places) {
+    const reached = new Set()
+    const pending = places.filter((p) => p !== undefined)
+    while (pending.length > 0) {
+      const ids = regionsOf(pending.pop())
+      if (ids === null) {
+        return null
+      }
+      for (const id of ids.filter((k) => !reached.has(k))) {
+        reached.add(id)
+        pending.push(...this.bytes.addressesIn(id))
+      }
+    }
+    return reached
+  }
+
+  /**
+   * Forgets every allocation no register, frame byte or reached region holds
+   * an address in. What was live when the caller kept bytes back stays: one of
+   * those may hold its address.
+   */
+  dropUnreached() {
+    const live = (this.aside?.live ?? []).map((id) => id * REGION_SPAN)
+    const reached = this.reachedFrom([0, ...live, ...this.stackAt.values()])
+    if (reached === null) {
+      return
+    }
+    this.regions.keepOnly(reached)
+    this.bytes.keepOnly(reached)
+  }
+}
+
+/** How much of a caller's frame a callee is given for arguments past the registers: four words. */
+const STACK_ARGUMENTS = 32
+
+/** The allocator's name where the object is zeroed whole before anything reads it. */
+const ZEROED = "nish_alloc_zeroed"
+
+/** `Bytes.addressesIn`'s answer for a region's map, until the map is written. */
+const HELD = new WeakMap()
+
+/**
+ * What a state knows of each byte: a map from address to record, kept region
+ * by region so that a copy costs the regions and not the bytes. A record is
+ * replaced, never changed, and a region's map is copied before its first
+ * write in a copy, so two states share whatever neither has written since.
+ */
+class Bytes {
+  constructor(parts = new Map()) {
+    this.parts = parts
+    this.owned = new Set()
+  }
+
+  clone() {
+    this.owned.clear()
+    return new Bytes(new Map(this.parts))
+  }
+
+  get(at) {
+    return this.parts.get(regionOf(at))?.get(at)
+  }
+
+  has(at) {
+    return this.get(at) !== undefined
+  }
+
+  set(at, byte) {
+    const id = regionOf(at)
+    if (!this.owned.has(id)) {
+      this.parts.set(id, new Map(this.parts.get(id)))
+      this.owned.add(id)
+    }
+    const part = this.parts.get(id)
+    part.set(at, byte)
+    HELD.delete(part)
+  }
+
+  /** The `[at, byte]` pairs in the regions `ids`, or in every one for `null`. */
+  *within(ids) {
+    for (const id of ids ?? [...this.parts.keys()]) {
+      yield* this.parts.get(id) ?? []
+    }
+  }
+
+  /** Every place an address stored in region `id` points. */
+  addressesIn(id) {
+    const part = this.parts.get(id)
+    if (part === undefined) {
+      return []
+    }
+    if (!HELD.has(part)) {
+      HELD.set(part, new Set([...part.values()].map((b) => b.stack).filter((p) => p !== undefined)))
+    }
+    return HELD.get(part)
+  }
+
+  /** The pairs in the regions that `other` does not share with this. */
+  unlike(other) {
+    return this.within([...this.parts.keys()].filter((id) => this.parts.get(id) !== other.parts.get(id)))
+  }
+
+  /** These bytes in two: `bytes`, in the regions `ids` or in the frame from `floor` up, and `rest`. */
+  split(ids, floor) {
+    const bytes = new Bytes()
+    const rest = new Bytes()
+    for (const [id, part] of this.parts) {
+      if (id !== 0) {
+        ;(ids.has(id) ? bytes : rest).parts.set(id, part)
+      }
+    }
+    for (const [at, b] of this.within([0])) {
+      ;(at >= floor ? bytes : rest).set(at, b)
+    }
+    // Both share the maps of the regions they took whole.
+    this.owned.clear()
+    return { bytes, rest }
+  }
+
+  /** Takes back what `split` set aside: regions this no longer has, and bytes of the frame. */
+  putBack(bytes) {
+    for (const [id, part] of bytes.parts) {
+      if (id !== 0) {
+        this.parts.set(id, part)
+        this.owned.delete(id)
+      }
+    }
+    for (const [at, b] of bytes.within([0])) {
+      this.set(at, b)
+    }
+  }
+
+  /** Forgets the frame below `sp`, which no live function owns. */
+  dropFrameBelow(sp) {
+    this.parts.set(0, new Map([...this.within([0])].filter(([at]) => at >= sp)))
+    this.owned.add(0)
+  }
+
+  keepOnly(ids) {
+    for (const id of [...this.parts.keys()]) {
+      if (!ids.has(id)) {
+        this.parts.delete(id)
+        this.owned.delete(id)
+      }
+    }
+  }
+}
+
+/** Whether two bytes' records say the same thing. */
+const sameByte = (x, y) =>
+  x === y ||
+  (x !== undefined &&
+    y !== undefined &&
+    x.secret === y.secret &&
+    x.loaded === y.loaded &&
+    x.stack === y.stack &&
+    (x.low ?? false) === (y.low ?? false) &&
+    x.from === y.from &&
+    x.width === y.width)
+
+/** Whether two sets hold the same members. */
+const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x))
+
+/** How far apart regions sit in `Taint`'s one map of bytes: further than any offset into one. */
+const REGION_SPAN = 2 ** 32
+
+/** The region an exact address is in. */
+const regionOf = (at) => Math.round(at / REGION_SPAN)
+
+/** The regions a place may be in, `null` when it may be any: one for an exact address, those a `~3,5` names. */
+const regionsOf = (place) => {
+  if (place === null) {
+    return null
+  }
+  return typeof place === "number" ? [regionOf(place)] : place.slice(1).split(",").map(Number)
+}
+
+/**
+ * The objects a function read by `moduleViolations` reaches: region 0 is the
+ * frame, and every argument, every object an argument points at and every
+ * allocation is another. A region's bytes are `Taint`'s own, `REGION_SPAN`
+ * apart; what is kept here is whether a byte no store has placed is secret.
+ * It is, in every region, until a fill says otherwise: a frame slot nobody
+ * wrote and memory the arena hands back hold whatever was there before.
+ */
+class Regions {
+  constructor(shared) {
+    this.shared = shared
+    this.known = new Map([[0, { secret: true, elements: false }]])
+  }
+
+  /** A copy. A region's record is replaced, never changed, so copies may share it. */
+  clone() {
+    const c = new Regions(this.shared)
+    c.known = new Map(this.known)
+    return c
+  }
+
+  /** Every region either side knows, secret where either says so; whether that changed this one. */
+  joinIn(other) {
+    let changed = false
+    for (const [id, theirs] of other.known) {
+      const mine = this.known.get(id)
+      if (mine === undefined || (theirs.secret && !mine.secret)) {
+        this.known.set(id, theirs)
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  same(other) {
+    const { known } = this
+    return (
+      known.size === other.known.size &&
+      [...known].every(([id, r]) => other.known.get(id)?.secret === r.secret)
+    )
+  }
+
+  /** The region `name` is, the same each time it is asked for, and whether it is already live. */
+  open(name, { elements = false, secret = true } = {}) {
+    const { ids } = this.shared
+    if (!ids.has(name)) {
+      ids.set(name, ids.size + 1)
+    }
+    const id = ids.get(name)
+    const live = this.known.has(id)
+    this.known.set(id, { secret, elements })
+    return { at: id * REGION_SPAN, live }
+  }
+
+  /** Whether an unwritten byte of any of the regions `ids` is secret; of any region at all, for `null`. */
+  secretAt(ids) {
+    return ids === null || ids.some((id) => this.known.get(id)?.secret !== false)
+  }
+
+  isElements(id) {
+    return this.known.get(id)?.elements === true
+  }
+
+  taint(ids) {
+    for (const [k, r] of this.known) {
+      if (ids === null || ids.includes(k)) {
+        this.known.set(k, { ...r, secret: true })
+      }
+    }
+  }
+
+  keepOnly(ids) {
+    for (const id of this.known.keys()) {
+      if (!ids.has(id)) {
+        this.known.delete(id)
+      }
+    }
+  }
+}
+
+/** An allocation's address: a region of its own, `secret` in the bytes no store has placed. */
+const allocate = (t, secret) => {
+  // What the call drops goes first: nothing holds the new object's address yet.
+  t.leaveCallee()
+  const { at, live } = t.regions.open(`${t.path}@${t.site}`, { secret })
+  t.setValue(t.target.result, { secret: false, loaded: false, stack: at })
+  // Two objects of one site alive at once would share one region's bytes.
+  return live ? "unmodelled" : null
+}
+
+/** Where a `nish_array` keeps its capacity and the address of its elements, after its length. */
+const ARRAY_CAPACITY = 8
+const ARRAY_DATA = 16
+
+/**
+ * The calls out of a module that `moduleViolations` reads by what they do.
+ * Each is refused when an argument is secret; `args` is how many it takes.
+ */
+const REGION_CALLS = new Map([
+  // Copies only bytes: an address among them, or one it may write over, would
+  // no longer be where this says it is.
+  [
+    "memcpy",
+    {
+      args: 3,
+      run: (t, [to, from]) => {
+        const at = t.stackOf(to)
+        const source = t.stackOf(from)
+        if (at === undefined || source === undefined || t.holdsAddress([at, source])) {
+          return "unmodelled"
+        }
+        const copied = t.readStack(t.around([source]), 1)
+        t.writeStack(t.around([at]), 1, { ...copied, stack: undefined }, false)
+        return returnPublic(t, at)
+      },
+    },
+  ],
+  // The elements move to a bigger block, one region per array however often it
+  // grows, and every byte there is secret from then on: what was copied, and
+  // whatever the block held before. An array that holds nothing yet has no
+  // block to copy. The old block is not followed: a grown array's elements are
+  // reached through its header, which now holds the new address.
+  [
+    "nish_array_grow",
+    {
+      args: 2,
+      run: (t, [array]) => {
+        const at = t.stackOf(array)
+        if (typeof at !== "number") {
+          return "unmodelled"
+        }
+        const old = t.readStack(at + ARRAY_DATA, 8)
+        if (old.secret || (old.stack !== undefined && t.holdsAddress([old.stack]))) {
+          return "unmodelled"
+        }
+        const plain = { secret: false, loaded: false, stack: undefined }
+        const { at: data } = t.regions.open(`elements@${at}`)
+        t.writeStack(t.around([data]), 1, { ...plain, secret: true }, false)
+        t.writeStack(at + ARRAY_DATA, 8, { ...plain, stack: data }, true)
+        t.writeStack(at + ARRAY_CAPACITY, 8, plain, true)
+        return returnPublic(t)
+      },
+    },
+  ],
+  ["nish_sha256_hw", { args: 0, run: (t) => returnPublic(t) }],
+  // The kernel's own listing is `tests/ct-asm-runtime.js`'s to read. It writes
+  // the hash state's elements and nothing else, and answers with which kernel
+  // ran.
+  [
+    "nish_sha256_compress",
+    {
+      args: 4,
+      run: (t, [state]) => {
+        const at = t.stackOf(state)
+        const data = typeof at === "number" ? t.readStack(at + ARRAY_DATA, 8).stack : undefined
+        if (data === undefined) {
+          return "unmodelled"
+        }
+        t.writeStack(t.around([data]), 1, { secret: true, loaded: true, stack: undefined }, false)
+        return returnPublic(t)
+      },
+    },
+  ],
+  // `moduleForReading` leaves the allocator undefined, so each allocation is a
+  // call, and gives the one whose whole object is zeroed next its own name.
+  ["nish_alloc_struct", { args: 1, run: (t) => allocate(t, true) }],
+  [ZEROED, { args: 1, run: (t) => allocate(t, false) }],
+  ["nish_arena_mark", { args: 0, run: (t) => returnPublic(t) }],
+  ["nish_arena_release", { args: 1, run: (t) => returnPublic(t) }],
+  // The byte and the length are public, so a fill adds no secret. How far it
+  // reaches is not read, so it clears none either.
+  [
+    "memset",
+    {
+      args: 3,
+      run: (t, [to]) => {
+        const at = t.stackOf(to)
+        return returnPublic(t, at)
+      },
+    },
+  ],
+])
+
+const returnPublic = (t, stack) => {
+  t.leaveCallee()
+  t.setValue(t.target.result, { secret: false, loaded: false, stack })
+  return null
 }
 
 /** `jmp` in every width AT&T spells it; unconditional, so read as a jump and never as a branch. */
@@ -874,8 +1549,16 @@ const X86_THREE_OVERWRITE =
   /^(imul|andn|rorx|sarx|shlx|shrx|pdep|pext|bextr|bzhi|pshuf|extractps|v(?!fn?m|pternlog|perm[it]2|pdp|pmadd52|psh[lr]dv))/
 /** An 8- or 16-bit register name: a write to one leaves the upper bits as they were. */
 const X86_PARTIAL = /^%(?:[abcd][lhx]|[sd]il?|[bs]pl?|r\d+[bw])$/
+/** The low byte of a register, as an operand spells it. */
+const X86_LOW_BYTE = /^%(?:[abcd]l|[sd]il|[bs]pl|r\d+b)$/
+/** Whether an operand holds neither a secret nor an address. */
+const isPlain = (value) => !value.secret && value.stack === undefined
 const X86_READS_FLAGS = /^(set|cmov|sbb|adc|adox|rcl|rcr)/
-const X86_ZERO_IDIOM = /^(v?p?xor|sub|v?xorp[sd]|v?psub[bwdq])/
+/**
+ * An operand combined with itself into zero whatever it held. A float subtract
+ * is not one: a NaN less itself is a NaN.
+ */
+const X86_ZERO_IDIOM = /^(xor[bwlq]?|sub[bwlq]?|v?pxor[dq]?|v?xorp[sd]|v?psub[bwdq])$/
 const X86_WIDE = /^(i?mul|i?div)[bwlq]?$/
 /** A divide or square root, whose latency follows its operands. */
 const X86_LATENCY = /^(i?div[bwlq]?|v?(div|sqrt)[ps][sd])$/
@@ -894,19 +1577,22 @@ const X86_MERGE_MASK = /\{%k\d\}(?!\s*\{z\})/
  * secret. These x86-64 instructions write every flag a conditional jump reads.
  */
 const X86_FLAGS_ASSIGN = /^(cmp|test|add|sub|and|or|xor|neg|adc|sbb)[bwlq]?$|^v?(ptest|u?comis[sd])$/
-/**
- * And these write none. `p...` is every SSE integer instruction (and `push`,
- * `pop`, `pdep`, `pext`), less `ptest`, `popcnt` and the string compares
- * (`pcmpistri` and its kin), which set CF, ZF, SF and OF from their operands. Anything in neither list
- * still only adds its taint. On aarch64 only a compare or an `s`-suffixed
- * instruction writes the flags, all four at once, so there every write sets them.
- */
 /** These write ZF, SF, OF and PF from their operand and leave CF alone. */
 const X86_FLAGS_KEEP_CF = /^(inc|dec)[bwlq]?$/
 /** A jump, set or move whose condition reads no CF: `je`, `jne`, `js`, `jl`, `jg`, `jo`, `jp` and their aliases. */
 const X86_NO_CF_CONDITION = /^(j|set|cmov)(n?[ezsop]|pe|po|n?[lg]e?)[bwlq]?$/
+/**
+ * And these write none. `p...` is every SSE integer instruction (and `push`,
+ * `pop`, `pdep`, `pext`), less `ptest`, `popcnt` and the string compares
+ * (`pcmpistri` and its kin), which set CF, ZF, SF and OF from their operands.
+ * The BMI2 shifts write none either; `andn`, `bzhi` and `bextr` do. `mulx`
+ * writes none and is not here: `stepX86` reads it whole before it asks.
+ * Anything in none of these lists still only adds its taint. On aarch64 only a
+ * compare or an `s`-suffixed instruction writes the flags, all four at once,
+ * so there every write sets them.
+ */
 const X86_FLAGS_KEEP =
-  /^(v?mov\w*|lea[wlq]?|bswap[lq]?|not[bwlq]?|set\w+|cmov\w+|cltq|cqto|cltd|cwtl|v?p(?!test|opcnt|cmp[ei]str)\w+|v?aes\w+|v?(shuf|unpck[hl]|xor|andn?|or|blend)p[sd]|v?insertps|v?extractps)$/
+  /^(v?mov\w*|lea[wlq]?|(?:rorx|sarx|shlx|shrx)[lq]|bswap[lq]?|not[bwlq]?|set\w+|cmov\w+|cltq|cqto|cltd|cwtl|v?p(?!test|opcnt|cmp[ei]str)\w+|v?aes\w+|v?(shuf|unpck[hl]|xor|andn?|or|blend)p[sd]|v?insertps|v?extractps)$/
 
 /** One x86-64 (AT&T) instruction: the violation it is, if any, and its effect on `t`. */
 const stepX86 = (t, mnemonic, operands) => {
@@ -930,9 +1616,14 @@ const stepX86 = (t, mnemonic, operands) => {
   if (mnemonic.startsWith("ret") || mnemonic.startsWith("nop") || mnemonic === "endbr64") {
     return null
   }
-  // A string instruction repeats over memory by a count in a register, which
-  // this does not follow.
-  if (/^rep|^(stos|movs|cmps|scas|lods)[bwlq]?$|^(push|pop)f[wlq]?$/.test(mnemonic)) {
+  // A string instruction repeats over memory by a count in a register, and
+  // `xlatb` loads by one no operand names: this follows neither. Nor does it
+  // follow `maskmov`'s store through `%rdi`, `leave`'s move of the stack
+  // pointer, or the x87 stack, whose instructions are the ones that start `f`.
+  if (
+    /^rep|^xlatb?$|^(stos|movs|cmps|scas|lods)[bwlq]?$|^(push|pop)f[wlq]?$/.test(mnemonic) ||
+    /^v?maskmov(dqu|q)$|^leave[wlq]?$|^f/.test(mnemonic)
+  ) {
     return "unmodelled"
   }
   // `lea` computes an address and touches no memory, so its operand is read as
@@ -956,13 +1647,21 @@ const stepX86 = (t, mnemonic, operands) => {
   if (/^push[wlq]?$/.test(mnemonic)) {
     const value = ops[0].memory ? t.loadFrom(ops[0], 8) : t.valueOf(ops[0])
     t.moveSp(-8)
-    t.writeStack(t.sp, 8, value, true)
+    const low = !ops[0].memory && t.lowPublic.has(ops[0].registers[0])
+    t.writeStack(t.sp, 8, { ...value, low }, true)
     return null
   }
   if (/^pop[wlq]?$/.test(mnemonic)) {
+    // Its memory operand is a store, which this reads only from a register.
+    if (ops[0].memory) {
+      return "unmodelled"
+    }
     const top = t.readStack(t.sp, 8)
     t.moveSp(8)
     t.setValue(ops[0].registers[0], top)
+    if (top.low) {
+      t.lowPublic.add(ops[0].registers[0])
+    }
     return null
   }
   if (/^xchg[bwlq]?$/.test(mnemonic) && ops.every((op) => !op.memory)) {
@@ -1011,14 +1710,19 @@ const stepX86 = (t, mnemonic, operands) => {
   )
   let secret = readsFlags && t.flagsSecret(mnemonic)
   let loaded = false
-  let stack = false
+  const places = []
+  const lowSources = []
   let copied = null
   for (const op of sources) {
-    const value = op.memory && !lea ? t.loadFrom(op, width) : t.valueOf(op)
+    const value = op.memory && !lea ? t.loadFrom(op, width) : t.readOf(op)
     secret = secret || value.secret
     loaded = loaded || value.loaded
-    stack = stack || value.stack !== undefined
+    places.push(value.stack)
     copied = value
+    if (!/^set/.test(mnemonic)) {
+      // A `setl %al` writes its one operand and reads only the flags.
+      lowSources.push(value)
+    }
   }
   // What the last operand held: read by a compare, and by an instruction that
   // modifies rather than overwrites it.
@@ -1028,7 +1732,7 @@ const stepX86 = (t, mnemonic, operands) => {
   }
   if (X86_COMPARE.test(mnemonic)) {
     // A compare reads both operands; `sources` stopped short of the last.
-    t.taintFlags(secret || old.secret)
+    t.taintFlags(secret || (dest.memory ? old : t.readOf(dest)).secret)
     return null
   }
   if (X86_WIDE.test(mnemonic) && ops.length === 1) {
@@ -1041,8 +1745,13 @@ const stepX86 = (t, mnemonic, operands) => {
   if (dest === null) {
     return null
   }
+  // `vpxor %xmm0, %xmm0, %xmm1` names its two equal sources before the
+  // register it zeroes.
   const zeroIdiom =
-    ops.length === 2 && !dest.memory && ops[0].text === ops[1].text && X86_ZERO_IDIOM.test(mnemonic)
+    (ops.length === 2 || ops.length === 3) &&
+    !dest.memory &&
+    ops[0].text === ops[1].text &&
+    X86_ZERO_IDIOM.test(mnemonic)
   const partial = !dest.memory && X86_PARTIAL.test(dest.text)
   const merge = partial || X86_MERGE.test(mnemonic) || X86_MERGE_MASK.test(dest.text)
   const overwrite =
@@ -1052,19 +1761,34 @@ const stepX86 = (t, mnemonic, operands) => {
     // A two-operand instruction reads its destination too: `andl %esi, %eax`.
     secret = secret || old.secret
     loaded = loaded || old.loaded
-    stack = stack || old.stack !== undefined
+    if (!dest.memory && !X86_OVERWRITE.test(mnemonic)) {
+      lowSources.push(t.readOf(dest))
+    }
+    if (ops.length > 1) {
+      // The one operand of an `incq` was `sources`' already, and is one address.
+      places.push(old.stack)
+    }
   }
   // Where the result points, if at the stack: a copy keeps the source's
   // offset, `lea` and an immediate `add` or `sub` move it, and anything else
   // computed from a stack address is one this cannot place.
-  let result = { secret, loaded, stack: stack ? null : undefined }
+  let result = { secret, loaded, stack: t.among(places) }
   if (zeroIdiom) {
-    result = { secret: false, loaded: false, stack: undefined }
+    // A byte cleared, or lanes under a mask, leaves the rest as it was.
+    result = merge ? { ...old } : { secret: false, loaded: false, stack: undefined }
+  } else if (/^sbb[lq]$/.test(mnemonic) && !dest.memory && ops[0].text === dest.text) {
+    // A register less itself less the carry is 0 or -1, whatever it held: how
+    // clang spreads a carry into a mask without a `cmov`.
+    result = { secret: t.flagsSecret(mnemonic), loaded: false, stack: undefined }
   } else if (lea) {
     const place = t.addressOf(ops[0])
     result.stack = place.stack ? place.at : undefined
   } else if (X86_COPY.test(mnemonic) && ops.length === 2 && !partial && copied !== null) {
     result = copied
+  } else if (/^(inc|dec)q$/.test(mnemonic) && typeof old.stack === "number") {
+    result.stack = old.stack + (mnemonic === "incq" ? 1 : -1)
+  } else if (/^(neg|not)[bwlq]?$/.test(mnemonic) && old.stack !== undefined) {
+    result.stack = null
   } else if (/^(add|sub)q$/.test(mnemonic) && sources[0].imm !== null && typeof old.stack === "number") {
     result.stack = old.stack + (mnemonic.startsWith("add") ? sources[0].imm : -sources[0].imm)
   }
@@ -1079,7 +1803,17 @@ const stepX86 = (t, mnemonic, operands) => {
     return t.storeTo(dest, width, exact && !merge, result) ?? latency
   }
   if (dest.registers.length > 0) {
+    // A whole register copied to another takes the low byte with it: a boolean
+    // a callee answers in %al goes through a saved register as `movl %eax, %ebp`.
+    const lowPlain =
+      X86_COPY.test(mnemonic) && !partial
+        ? !ops[0].memory && t.lowPublic.has(ops[0].registers[0])
+        : X86_LOW_BYTE.test(dest.text) &&
+          (zeroIdiom || (!(readsFlags && t.flagsSecret(mnemonic)) && lowSources.every(isPlain)))
     t.setValue(dest.registers[0], result)
+    if (lowPlain && (result.secret || result.stack !== undefined)) {
+      t.lowPublic.add(dest.registers[0])
+    }
   }
   return latency
 }
@@ -1100,12 +1834,47 @@ const ARM_READS_FLAGS = /^(cs\w+|cset\w*|cinc|cinv|cneg|adcs?|sbcs?|ngcs?|f?ccmp
 const ARM_LATENCY = /^([us]div|fdiv|fsqrt)$/
 const ARM_SETS_FLAGS = /^(adds|subs|ands|bics|negs|adcs|sbcs|ngcs)$/
 /**
- * Instructions that read their destination as well as write it. `aese` and
- * `aesd` XOR it with their key first; the SHA-256 four take the state or the
- * schedule words they advance from it.
+ * Instructions with a general-register destination that read it as well as
+ * write it: the bitfield moves, and the pointer authentication group.
  */
-const ARM_READ_MODIFY_WRITE =
-  /^(movk|bfi|bfxil|bfm|ins|mla|mls|f?mla|f?mls|sli|sri|bsl|bit|bif|tbx|aese|aesd|sha256h2?|sha256su[01])$/
+const ARM_READ_MODIFY_WRITE = /^(movk|bfi|bfc|bfxil|bfm|pac\w+|aut\w+|xpac\w+)$/
+/**
+ * Instructions that write the whole of a vector destination and read none of
+ * it. Every other one is read as keeping what the register held: the
+ * accumulating forms, the narrowing ones (`xtn2`) that write only the upper
+ * half, the inserting shifts and selects, and the AES, SHA, SM3 and SM4 rounds.
+ * A form missing here costs a false alarm; one wrongly here is a missed leak.
+ */
+const ARM_VECTOR_OVERWRITE = new RegExp(
+  `^(${[
+    "movi?|mvni?|fmov|dup|not|neg|abs|eor3|bcax|rax1|xar",
+    "add|sub|mul|pmul|addp|addv|[us]addlp|[us]addlv|[us](add|sub)[lw]2?|[us]mull2?|pmull2?",
+    "shl|[us]r?shr|[us]r?shl|[us]?shll2?|[us]xtl2?|xtn|r?shrn|r?(add|sub)hn",
+    "ext|tbl|zip[12]|uzp[12]|trn[12]|rev(16|32|64)|rbit|cnt|cl[sz]",
+    "cm(eq|ge|gt|hi|hs|le|lt|tst)|[us](max|min)[pv]?|[us]abd|[us]abdl2?|[us]r?hadd|[us]hsub|[us]q(add|sub)",
+    "fn?(add|sub|mul|madd|msub)|fdiv|fneg|fabs|fsqrt|fcsel|f(max|min)(nm)?|frint\\w|[us]cvtf|fcvt|fcvtz[us]",
+    "aesi?mc",
+  ].join("|")})$`
+)
+/** These overwrite a vector from two registers, and combine it with an immediate (`orr v0.4s, #1`) in place. */
+const ARM_VECTOR_LOGIC = /^(and|orr|eor|bic|orn)$/
+/** A single lane, as `v0.s[1]` or `{ v0.s }[1]`: writing one leaves the register's others as they were. */
+const ARM_LANE = /\[\d+\]$/
+
+/** Whether the aarch64 instruction leaves some of `ops[0]`, its destination, as it was or takes its result from it. */
+const armReadsDestination = (mnemonic, ops) => {
+  const [dest] = ops
+  if (ARM_LANE.test(dest.text)) {
+    return true
+  }
+  if (!dest.registers[0]?.startsWith("v")) {
+    return ARM_READ_MODIFY_WRITE.test(mnemonic)
+  }
+  if (ARM_VECTOR_LOGIC.test(mnemonic)) {
+    return !(ops[2]?.registers.length > 0)
+  }
+  return !ARM_VECTOR_OVERWRITE.test(mnemonic)
+}
 
 /** An aarch64 immediate operand with the `lsl #12` that may follow it, or `null`. */
 const armImmediate = (ops, i) => {
@@ -1160,7 +1929,7 @@ const stepArm = (t, mnemonic, operands) => {
       }
       const base = t.stackOf(mem.base)
       if (base !== undefined) {
-        t.stackAt.set(mem.base, typeof base === "number" && delta !== null ? base + delta : null)
+        t.stackAt.set(mem.base, typeof base === "number" && delta !== null ? base + delta : t.around([base]))
       }
     }
     let access = mem
@@ -1177,14 +1946,25 @@ const stepArm = (t, mnemonic, operands) => {
         violation = violation ?? t.storeTo(piece, width, exact, t.valueOf(op))
       } else {
         const value = t.loadFrom(piece, width)
+        const lane = ARM_LANE.test(op.text)
         for (const r of op.registers) {
-          t.setValue(r, value)
+          const kept = lane && t.secret.has(r)
+          t.setValue(r, {
+            ...value,
+            secret: value.secret || kept,
+            loaded: value.loaded || (lane && t.loaded.has(r)),
+          })
         }
       }
       offset += width
     }
     if (memoryAt < ops.length - 1) {
-      moveBase(ops[memoryAt + 1].imm)
+      const post = ops[memoryAt + 1]
+      moveBase(post.imm)
+      // `[x8], x9` leaves x8 as secret as the register it moved by.
+      if (t.anySecret(post.registers)) {
+        t.secret.add(mem.base)
+      }
     }
     return violation
   }
@@ -1206,16 +1986,14 @@ const stepArm = (t, mnemonic, operands) => {
   }
   const dest = ops[0]
   const sources = ops.slice(1).flatMap((op) => op.registers)
-  const laneInsert = /\[\d+\]$/.test(dest.text)
-  const readModifyWrite = laneInsert || ARM_READ_MODIFY_WRITE.test(mnemonic)
-  const sourceRegs = readModifyWrite ? [...sources, ...dest.registers] : sources
+  const sourceRegs = armReadsDestination(mnemonic, ops) ? [...sources, ...dest.registers] : sources
   const zeroIdiom = mnemonic === "eor" && ops.length === 3 && ops[1].text === ops[2].text
   const secret = !zeroIdiom && (flagSecret || t.anySecret(sourceRegs))
   const loaded = !zeroIdiom && t.anyLoaded(sourceRegs)
   // Where the result points, if at the stack, as on x86-64: `mov` copies, an
   // immediate `add` or `sub` moves, anything else loses the place.
-  const fromStack = sourceRegs.some((r) => t.isStack(r))
-  let stack = fromStack ? null : undefined
+  const sourcePlaces = sourceRegs.map((r) => t.stackOf(r))
+  let stack = t.among(sourcePlaces)
   const first = ops[1]?.registers.length === 1 ? t.stackOf(ops[1].registers[0]) : undefined
   if (mnemonic === "mov" && ops.length === 2 && ops[1].registers.length === 1) {
     stack = first
@@ -1237,6 +2015,9 @@ const stepArm = (t, mnemonic, operands) => {
   return secret && ARM_LATENCY.test(mnemonic) ? "latency" : null
 }
 
+/** The vector registers from `v<from>` up to, not including, `v<to>`. */
+const vectors = (from, to) => Array.from({ length: to - from }, (_, i) => `v${from + i}`)
+
 /**
  * The two targets, with the registers the first integer arguments arrive in
  * and how far a call moves the stack pointer to hold its return address.
@@ -1247,6 +2028,8 @@ export const CT_TARGETS = [
     triple: "x86_64-unknown-linux-gnu",
     args: ["di", "si", "d", "c", "r8", "r9"],
     returnAddress: 8,
+    result: "a",
+    clobbered: ["c", "d", "si", "di", "r8", "r9", "r10", "r11", "flags", "cf", ...vectors(0, 32)],
     comment: /#.*$/,
     step: stepX86,
   },
@@ -1256,6 +2039,15 @@ export const CT_TARGETS = [
     args: ["r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7"],
     // The return address goes to the link register, not the stack.
     returnAddress: 0,
+    result: "r0",
+    // The low halves of v8 to v15 are the caller's, so those keep their taint.
+    // Every write of the flags here writes them all, so `cf` follows `flags`.
+    clobbered: [
+      ...Array.from({ length: 18 }, (_, i) => `r${i + 1}`),
+      "flags",
+      ...vectors(0, 8),
+      ...vectors(16, 32),
+    ],
     // `#` starts an immediate here, not a comment.
     comment: /\/\/.*$/,
     step: stepArm,
@@ -1278,15 +2070,9 @@ const walk = (t, body) => {
   }
 }
 
-/**
- * Every violation in one function body: `{ kind, line }`, where `kind` is
- * `branch`, `call`, `load` (a load or store at a secret address), `latency` (a
- * divide or square root of a secret), `escape` (a stack address stored off the
- * stack) or `unmodelled` (an instruction this does not follow). An empty list
- * is a pass. Under a spec's `via=`, a violation found anywhere but inside that
- * callee is reported as `<kind> outside <callee>`, so that `expect=` is met
- * only by what following the call found.
- */
+/** A jump `control` has no local label for: a tail call, or a jump to code nothing here reads. */
+const TAIL_CALL = /^(jmp[wlq]?|b|br)$/
+
 /**
  * How an instruction moves control, if it does: `{ to, conditional, on }`,
  * where `to` is the local label it may go to and `on` the register a
@@ -1348,23 +2134,21 @@ const conditionSecret = (t, on, mnemonic) => {
  * body returns in (`null` if it never does). A forward branch, as a bounds
  * check's, is no loop. The back edges are also added to `entry.loopsRead`
  * when it is set, which every copy of a caller's state shares, so a callee's
- * loop counts for its caller. `entry` is not changed otherwise. Read with `preciseFlags`, or the first secret XOR
- * would make every later loop test secret.
+ * loop counts for its caller. `entry` is not changed otherwise. Read with
+ * `preciseFlags`, or the first secret XOR would make every later loop test
+ * secret.
  */
 export const settle = (entry, body) => {
   const target = entry.target
-  /** Each label's joined state, with its key kept beside it so a join is compared once. */
+  /** Each label's joined state. */
   const at = new Map()
   /** Joins `state` into what `label` holds; whether that changed it. */
   const reach = (label, state) => {
     const old = at.get(label)
-    const joined = old === undefined ? state.clone() : old.state.join(state)
-    joined.depth = state.depth
-    const key = joined.key()
-    if (old !== undefined && old.key === key) {
-      return false
+    if (old !== undefined) {
+      return old.joinIn(state)
     }
-    at.set(label, { state: joined, key })
+    at.set(label, state.clone())
     return true
   }
   /** Where each label sits, so a branch to one at or above it is a back edge. */
@@ -1381,7 +2165,11 @@ export const settle = (entry, body) => {
     let backEdges = 0
     let exit = null
     const leave = (state) => {
-      exit = exit === null ? state.clone() : exit.join(state)
+      if (exit === null) {
+        exit = state.clone()
+      } else {
+        exit.joinIn(state)
+      }
     }
     const resume = (state) => {
       const c = state.clone()
@@ -1395,7 +2183,7 @@ export const settle = (entry, body) => {
         if (t !== null) {
           changed = reach(label, t) || changed
         }
-        t = at.has(label) ? resume(at.get(label).state) : null
+        t = at.has(label) ? resume(at.get(label)) : null
         continue
       }
       if (t === null) {
@@ -1403,12 +2191,18 @@ export const settle = (entry, body) => {
       }
       const [mnemonic, operands] = parseInstruction(line)
       const flow = control(target, mnemonic, operands)
+      t.site = i
       if (flow === null) {
         const kind = target.step(t, mnemonic, operands)
         if (kind === "noreturn") {
           t = null
         } else if (kind !== null) {
           found.push({ kind, line })
+        }
+        // A tail call returns to this function's caller, not to the next line.
+        if (t !== null && TAIL_CALL.test(mnemonic)) {
+          leave(t)
+          t = null
         }
         continue
       }
@@ -1429,7 +2223,7 @@ export const settle = (entry, body) => {
         t = null
       }
     }
-    // Falling off the end, as after a tail call, leaves too.
+    // Falling off the end leaves too.
     if (t !== null) {
       leave(t)
     }
@@ -1456,12 +2250,43 @@ export const settle = (entry, body) => {
 }
 
 /**
+ * `settle`, once for each state a call site is read from: `{ found, exit,
+ * touched }`, `touched` whether the callee may have used a byte kept back
+ * from it (`Taint.touch`).
+ */
+const settleOnce = (entry, body) => {
+  const { shared } = entry.regions
+  const aside =
+    entry.aside === null ? "" : `${[...entry.aside.ids].sort((x, y) => x - y)};${entry.aside.floor}`
+  const site = `${entry.path} ${aside}`
+  if (!shared.memo.has(site)) {
+    shared.memo.set(site, [])
+  }
+  const reads = shared.memo.get(site)
+  let read = reads.find((r) => r.entry.same(entry))
+  if (read === undefined) {
+    shared.touched = false
+    const { found, exit } = settle(entry, body)
+    read = { entry, found, exit, touched: shared.touched }
+    reads.push(read)
+  }
+  return read
+}
+
+/**
  * Every violation in `body` under `spec`. A `loops` spec's body is read with
  * its labels (`settle`), callees too, and must reach a back edge, in its own
  * body or a callee's: one that reaches none read no loop (clang unrolled it,
  * leaving at most a forward bounds check), and a check that read none would
  * pass whatever the loop did. A `branches` spec is read the same way and need
  * reach none.
+ *
+ * Each is `{ kind, line }`, where `kind` is `branch`, `call`, `load` (a load or
+ * store at a secret address), `latency` (a divide or square root of a secret),
+ * `escape` (a stack address stored off the stack) or `unmodelled` (an instruction this does not follow). An empty list
+ * is a pass. Under a spec's `via=`, a violation found anywhere but inside that
+ * callee is reported as `<kind> outside <callee>`, so that `expect=` is met
+ * only by what following the call found.
  */
 export const ctViolations = (body, spec, target) => {
   const t = new Taint(spec.loops ? { ...spec, preciseFlags: true } : spec, target)
@@ -1836,6 +2661,49 @@ const STACK_CORNERS = [
  * the leak. Beside them, the shapes the fixes must still pass.
  */
 const AUDIT_CORNERS = [
+  // A lane insert reads its own lane from memory, not the sixteen bytes there.
+  ...[
+    ["vpinsrd $1, -20(%rsp), %xmm0, %xmm1", null],
+    ["vpinsrd $1, -16(%rsp), %xmm0, %xmm1", "load"],
+    ["pinsrd $1, -20(%rsp), %xmm1", null],
+    ["pinsrb $1, -17(%rsp), %xmm1", null],
+    ["pinsrw $1, -18(%rsp), %xmm1", null],
+    ["pinsrw $1, -16(%rsp), %xmm1", "load"],
+    ["vpinsrq $1, -24(%rsp), %xmm0, %xmm1", null],
+    ["vpinsrq $1, -20(%rsp), %xmm0, %xmm1", "load"],
+    ["vpbroadcastd -20(%rsp), %xmm1", null],
+    ["vbroadcastss -20(%rsp), %xmm1", null],
+    ["vinserti128 $1, -32(%rsp), %ymm0, %ymm1", null],
+    ["vinserti128 $1, -24(%rsp), %ymm0, %ymm1", "load"],
+  ].map(([insert, kind]) => [
+    "x86-64",
+    "a",
+    kind,
+    [
+      ...["-32(%rsp)", "-24(%rsp)"].map((slot) => `movq $0, ${slot}`),
+      "movq %rdi, -16(%rsp)",
+      insert,
+      "vmovd %xmm1, %eax",
+      "movl (%rdx,%rax,4), %eax",
+    ],
+  ]),
+  // A register combined with itself is zero, and only what was written is: the
+  // register named last, the byte an 8-bit form names, and not a float less
+  // itself, which a NaN survives.
+  ...[
+    ["vxorps %xmm0, %xmm0, %xmm0", "%xmm0", null],
+    ["vpxor %xmm0, %xmm0, %xmm1", "%xmm1", null],
+    ["vpxor %xmm0, %xmm0, %xmm1", "%xmm0", "load"],
+    ["vpxor %xmm1, %xmm0, %xmm0", "%xmm0", "load"],
+    ["subss %xmm0, %xmm0", "%xmm0", "load"],
+    ["vpxord %zmm1, %zmm1, %zmm0 {%k1}", "%xmm0", "load"],
+  ].map(([zero, read, kind]) => [
+    "x86-64",
+    "a",
+    kind,
+    ["vmovd %edi, %xmm0", zero, `vmovd ${read}, %eax`, "movl (%rdx,%rax,4), %eax"],
+  ]),
+  ["x86-64", "a", "load", ["movl %edi, %eax", "xorb %al, %al", "movl (%rdx,%rax,4), %eax"]],
   // A `notrack` or `lock` prefix hid the instruction behind it.
   ["x86-64", "a", "call", ["notrack jmpq *%rax"]],
   ["x86-64", "contents", "unmodelled", ["movq 16(%rdi), %rax", "lock xaddl %ecx, (%rax)"]],
@@ -2018,6 +2886,41 @@ const AUDIT_CORNERS = [
   ],
   // And a string compare on public operands, which leaves %ecx and the flags public.
   ["x86-64", "a", null, ["pcmpistri $0, %xmm1, %xmm2", "movl (%rsi,%rcx,4), %eax"], { preciseFlags: true }],
+  // A public byte moved over a secret register is a public low byte, which is
+  // what `testb` and `movzbl` read, and the rest of the register is not.
+  ...[
+    [null, "movb $1, %al", "testb %al, %al"],
+    ["load", "movb $1, %al", "testl %eax, %eax"],
+    ["load", "movb $1, %al", "testb %ah, %ah"],
+    ["load", "movb $1, %ah", "testb %al, %al"],
+    ["load", "movb %dil, %al", "testb %al, %al"],
+    ["load", "movb $1, %al", "addb %dil, %al", "testb %al, %al"],
+  ].map(([kind, ...ops]) => [
+    "x86-64",
+    "a",
+    kind,
+    ["movl %edi, %eax", ...ops, "sete %cl", "movzbl %cl, %ecx", "movl (%rsi,%rcx,4), %eax"],
+    { preciseFlags: true },
+  ]),
+  // A BMI2 shift or multiply of a secret between a public compare and the read of
+  // its flags leaves them public: znver2 on puts a `rorxl` there in ChaCha20's
+  // round loop. `bzhi`, `bextr` and `andn` beside them write flags from their operands.
+  ...[
+    [null, "rorxl $25, %edi, %eax"],
+    [null, "shlxl %ecx, %edi, %eax"],
+    [null, "shrxq %rcx, %rdi, %rax"],
+    [null, "sarxl %ecx, %edi, %eax"],
+    [null, "mulxq %rdi, %rax, %r8"],
+    ["load", "bzhil %ecx, %edi, %eax"],
+    ["load", "bextrl %ecx, %edi, %eax"],
+    ["load", "andnl %ecx, %edi, %eax"],
+  ].map(([kind, op]) => [
+    "x86-64",
+    "a",
+    kind,
+    ["cmpl $10, %ecx", op, "sete %r9b", "movzbl %r9b, %r9d", "movl (%rsi,%r9,4), %eax"],
+    { preciseFlags: true },
+  ]),
   // `dec` (a round counter's `decl; jne`) writes ZF, SF, OF and PF from its public
   // operand, so a flag read after it is public: but CF is still the secret add's.
   [
@@ -2048,7 +2951,139 @@ const AUDIT_CORNERS = [
     ],
     { preciseFlags: true },
   ],
+  // A rotate is as wide as what it rotates, not as the `%cl` that counts it.
+  ...["rorq %cl, -8(%rsp)", "shrdq %cl, %rdx, -8(%rsp)"].map((line) => [
+    "x86-64",
+    "a",
+    "load",
+    ["movl $0, -8(%rsp)", "movl %edi, -4(%rsp)", line, "movl -8(%rsp), %eax", "movl (%r8,%rax,4), %eax"],
+  ]),
+  // A conversion reads the width of the float, not of the integer it makes.
+  ...[
+    ["cvttsd2si -8(%rsp), %eax", "load"],
+    ["cvttss2si -8(%rsp), %rax", null],
+  ].map(([line, kind]) => [
+    "x86-64",
+    "a",
+    kind,
+    ["movl $0, -8(%rsp)", "movl %edi, -4(%rsp)", line, "movl (%r8,%rax,4), %eax"],
+  ]),
+  // `ldpsw` reads four bytes for each register, so the second is at #4.
+  [
+    "aarch64",
+    "a",
+    "load",
+    [
+      "sub sp, sp, #16",
+      "str wzr, [sp]",
+      "str w0, [sp, #4]",
+      "str xzr, [sp, #8]",
+      "ldpsw x1, x2, [sp]",
+      "ldr w3, [x4, x2, lsl #2]",
+    ],
+  ],
+  // An instruction that accumulates into its destination, or writes only the
+  // high half of it, keeps the secret already there.
+  ...[
+    "ssra v0.4s, v1.4s, #2",
+    "sqdmlal v0.4s, v1.4h, v2.4h",
+    "sqrdmlah v0.4s, v1.4s, v2.4s",
+    "usqadd v0.4s, v1.4s",
+    "suqadd v0.4s, v1.4s",
+    "usdot v0.4s, v1.16b, v2.16b",
+    "smmla v0.4s, v1.16b, v2.16b",
+    "bfdot v0.4s, v1.8h, v2.8h",
+    "bfmmla v0.4s, v1.8h, v2.8h",
+    "fmlal v0.4s, v1.4h, v2.4h",
+    "fcmla v0.4s, v1.4s, v2.4s, #90",
+    "fcvtn2 v0.4s, v1.2d",
+    "sha1c q0, s1, v2.4s",
+    "sha512h q0, q1, v2.2d",
+    "sm3partw1 v0.4s, v1.4s, v2.4s",
+    "sm4e v0.4s, v1.4s",
+    "aese v0.16b, v1.16b",
+    "bsl v0.16b, v1.16b, v2.16b",
+    "bit v0.16b, v1.16b, v2.16b",
+    "bif v0.16b, v1.16b, v2.16b",
+    "tbx v0.16b, { v1.16b }, v2.16b",
+    "sli v0.4s, v1.4s, #8",
+    "sri v0.4s, v1.4s, #8",
+    // An immediate is combined with the register in place, shifted or not.
+    "orr v0.4s, #1",
+    "bic v0.4s, #1, lsl #8",
+    // A lane loaded, or moved in, leaves the others.
+    "ld1 { v0.s }[1], [x5]",
+    "ld2 { v0.s, v1.s }[1], [x5]",
+    "ld1 { v0.d }[1], [x5], #8",
+    "mov v0.s[1], w5",
+    "ursra v0.4s, v1.4s, #2",
+    "umlal2 v0.2d, v1.4s, v2.4s",
+    "umlsl v0.2d, v1.2s, v2.2s",
+    "sdot v0.4s, v1.16b, v2.16b",
+    "uaba v0.4s, v1.4s, v2.4s",
+    "sabal2 v0.2d, v1.4s, v2.4s",
+    "uadalp v0.2d, v1.4s",
+    "xtn2 v0.4s, v1.2d",
+    "shrn2 v0.4s, v1.2d, #4",
+    "fmla v0.4s, v1.4s, v2.4s",
+    "fmls v0.4s, v1.4s, v2.4s",
+    "sha256su0 v0.4s, v1.4s",
+  ].map((line) => ["aarch64", "a", "load", ["fmov s0, w0", line, "fmov w2, s0", "ldr w3, [x4, x2]"]]),
+  // One that writes all of it from other registers, or from memory, does not.
+  ...[
+    "movi v0.2d, #0",
+    "dup v0.4s, w5",
+    "orr v0.16b, v1.16b, v2.16b",
+    "add v0.4s, v1.4s, v2.4s",
+    "umull2 v0.2d, v1.4s, v2.4s",
+    "xtn v0.2s, v1.2d",
+    "ushr v0.4s, v1.4s, #8",
+    "tbl v0.16b, { v1.16b }, v2.16b",
+    "cmeq v0.4s, v1.4s, v2.4s",
+    "aesmc v0.16b, v1.16b",
+    "ld1 { v0.4s }, [x5]",
+    "ld1r { v0.4s }, [x5]",
+  ].map((line) => ["aarch64", "a", null, ["fmov s0, w0", line, "fmov w2, s0", "ldr w3, [x4, x2]"]]),
+  // A general register that is written in part, or signed in place, keeps it too.
+  ...[
+    "bfc x2, #0, #4",
+    "bfi x2, x5, #0, #4",
+    "bfm x2, x5, #0, #3",
+    "bfxil x2, x5, #0, #4",
+    "movk x2, #1, lsl #16",
+    "pacia x2, x5",
+    "autia x2, x5",
+    "xpaci x2",
+  ].map((line) => ["aarch64", "a", "load", ["mov x2, x0", line, "ldr w3, [x4, x2]"]]),
+  // A lane loaded from the stack leaves a pointer beside it one that was loaded.
+  [
+    "aarch64",
+    "contents",
+    "load",
+    [
+      "sub sp, sp, #16",
+      "stp xzr, xzr, [sp]",
+      "ldr q0, [x0]",
+      "ld1 { v0.d }[1], [sp]",
+      "fmov x2, d0",
+      "ldr x3, [x2]",
+      "ldr w4, [x5, x3]",
+    ],
+  ],
+  // Arithmetic on the low byte of a register reads it as well as writes it.
+  [
+    "x86-64",
+    "a",
+    "load",
+    ["movl %edi, %eax", "addb $1, %al", "movzbl %al, %ecx", "movl (%rsi,%rcx,4), %eax"],
+  ],
+  // A post-index register moves the base, which is then as secret as it is.
+  ["aarch64", "a", "load", ["ld1 { v0.16b }, [x4], x0", "ldr w3, [x4]"]],
+  ["aarch64", "a", null, ["ld1 { v0.16b }, [x4], x1", "ldr w3, [x4]"]],
 ]
+
+/** The functions `link1` up to one past `CALL_DEPTH`: each calls the one before it, down to `link0`. */
+const CALL_CHAIN = Array.from({ length: CALL_DEPTH + 1 }, (_, i) => i + 1)
 
 /** A listing to follow calls through: the callees first, as LLVM lays them out. */
 const CALL_LISTING = `get:
@@ -2133,7 +3168,10 @@ leakElsewhere:
 	movl	(%rax,%rsi,4), %eax
 	jmp	put@PLT
 .Lfunc_end11:
-`
+link0:
+	retq
+.Lfunc_end12:
+${CALL_CHAIN.map((n) => `link${n}:\n\tcallq\tlink${n - 1}@PLT\n\tretq\n.Lfunc_end${n + 12}:\n`).join("")}`
 
 const CALL_SOURCE = `// ct-check: get secret=contents
 // ct-check: put secret=v,contents
@@ -2145,6 +3183,8 @@ const CALL_SOURCE = `// ct-check: get secret=contents
 // ct-check: above secret=contents
 // ct-check: spill secret=s
 // ct-check: deep secret=contents
+// ct-check: link${CALL_DEPTH} secret=contents
+// ct-check: link${CALL_DEPTH + 1} secret=contents
 // ct-check: leakVia secret=i,contents expect=load via=get
 // ct-check: leakElsewhere secret=i,contents expect=load via=put
 export const get = (a: i64[], i: i32): i64 => a[i]
@@ -2157,6 +3197,8 @@ export const under = (a: i64[], table: i64[]): i64 => 0
 export const above = (a: i64[]): i64 => 0
 export const spill = (a: i64[], s: i64): i64 => 0
 export const deep = (a: i64[]): i64 => 0
+export const link${CALL_DEPTH} = (a: i64[]): i64 => 0
+export const link${CALL_DEPTH + 1} = (a: i64[]): i64 => 0
 export const leakVia = (a: i64[], i: i32): i64 => get(a, i)
 export const leakElsewhere = (a: i32[], i: i32, v: i64): void => {}
 `
@@ -2174,13 +3216,20 @@ const CALL_CORNERS = [
   // The callee's stack starts below the return address the call pushed, so
   // its first stack slot above that is the caller's own.
   ["spill", "load"],
-  // A chain of calls deeper than CALL_DEPTH is refused, not followed for ever.
+  // A function that calls itself is refused, not followed for ever.
   ["deep", "call"],
+  // A chain of CALL_DEPTH calls is followed to its end, and one more is refused.
+  [`link${CALL_DEPTH}`, null],
+  [`link${CALL_DEPTH + 1}`, "call"],
   // Under `via=`, a leak inside the named callee keeps its kind, and one
   // anywhere else is renamed, so `expect=` cannot be met by inlined code.
   ["leakVia", "load"],
   ["leakElsewhere", "load outside put"],
 ]
+
+/** Whether a corner that must be refused as `kind`, or pass for `null`, was read any other way: `found` is what it read. */
+export const misread = (kind, found) =>
+  kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)
 
 const cornerMisses = () => {
   const missed = []
@@ -2188,7 +3237,7 @@ const cornerMisses = () => {
     const target = CT_TARGETS.find((t) => t.name === name)
     const [spec] = ctSpecs(`// ct-check: f secret=${secret}\nexport const f = (a: u32, b: u32): u32 => a\n`)
     const found = ctViolations(body, { ...spec, ...options }, target)
-    if (kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)) {
+    if (misread(kind, found)) {
       missed.push(`${name}, expected ${kind ?? "no violation"}: ${body.join("; ")}`)
     }
   }
@@ -2200,7 +3249,7 @@ const cornerMisses = () => {
       specs.find((sp) => sp.name === fn),
       CT_TARGETS[0]
     )
-    if (kind === null ? found.length > 0 : !found.some((v) => v.kind === kind)) {
+    if (misread(kind, found)) {
       missed.push(
         `${fn}, expected ${kind ?? "no violation"}: ${found.map((v) => `${v.kind}: ${v.line}`).join("; ")}`
       )
@@ -2260,5 +3309,973 @@ const missedSeeds = seedMisses()
 if (missedSeeds.length > 0) {
   throw new Error(
     `tests/cases/ct_asm_refused no longer seeds every rule tests/ct-asm.js enforces:\n${missedSeeds.join("\n")}`
+  )
+}
+
+/** The function `symbol` defines in `ir`, as its parameters: `[{ type, name }]`, or `null`. */
+const irParameters = (ir, symbol) => {
+  const quoted = symbol.replace(/[$.]/g, "\\$&")
+  const m = ir.match(new RegExp(`^define [^@\\n]*@"?${quoted}"?\\((.*)\\)[^()\\n]*\\{$`, "m"))
+  if (m === null) {
+    return null
+  }
+  return splitOperands(m[1]).map((p) => ({
+    type: p.split(" ")[0],
+    name: p.match(/%([\w.$]+)$/)?.[1] ?? "",
+  }))
+}
+
+/** Every `%struct.X` of `ir` as its field types. */
+const irStructs = (ir) =>
+  new Map(
+    [...ir.matchAll(/^(%[\w.$]+|%"[^"]+") = type \{ (.*) \}$/gm)].map((m) => [m[1], splitOperands(m[2])])
+  )
+
+const IR_WIDTHS = { i1: 1, i8: 1, i16: 2, i32: 4, i64: 8 }
+
+/** The bytes a value of `type` takes, which is also its alignment here. */
+const irWidth = (type) => {
+  const width = type.endsWith("*") ? 8 : IR_WIDTHS[type]
+  if (width === undefined) {
+    throw new Error(`ct-asm: no width for the IR type ${type}`)
+  }
+  return width
+}
+
+/**
+ * `ir` as `moduleViolations` reads it. Each function of the module becomes
+ * one external symbol nothing is inlined into, so every one can be read on
+ * its own and is followed at each call; the arena's inline fast path becomes
+ * a call, `nish_alloc_zeroed` where the next instruction zeroes as many bytes
+ * as were asked for. A stack array or object becomes an allocation too, so it
+ * is a region of its own rather than bytes among the frame's spilled pointers.
+ * No other instruction changes.
+ */
+export const moduleForReading = (ir) => {
+  const declared =
+    "declare noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef)\n" +
+    `declare noalias noundef nonnull align 8 i8* @${ZEROED}(i64 noundef)\n`
+  return ir
+    .replace(/^define internal [^\n]*@nish_alloc_struct\([\s\S]*?^\}\n/m, () => declared)
+    .replace(
+      /^(define) (?:internal |hidden )?([^\n]*?@[^\n]*\)) (#\d+)/gm,
+      (_, define, head, attributes) => `${define} ${head} noinline ${attributes}`
+    )
+    .replace(
+      /^( *)(%\S+) = alloca \[(\d+) x (i\d+)\], align \d+$/gm,
+      (_, indent, array, count, type) =>
+        `${indent}${array}.object = call i8* @nish_alloc_struct(i64 ${Number(count) * irWidth(type)})\n` +
+        `${indent}${array} = bitcast i8* ${array}.object to [${count} x ${type}]*`
+    )
+    .replace(
+      /^( *)(%\S+) = alloca (%struct\.[\w.$]+), align \d+$/gm,
+      (_, indent, object, type) =>
+        `${indent}${object}.object = call i8* @nish_alloc_struct(i64 ptrtoint (${type}* getelementptr (${type}, ${type}* null, i32 1) to i64))\n` +
+        `${indent}${object} = bitcast i8* ${object}.object to ${type}*`
+    )
+    .replace(
+      /(%\S+) = call i8\* @nish_alloc_struct\((i64 \S+)\)(\n\s*call void @llvm\.memset\.p0i8\.i64\(i8\* align 8 (%\S+), i8 0, (i64 \S+), i1 false\))/g,
+      (whole, object, size, fill, filled, length) =>
+        object === filled && size === length ? `${object} = call i8* @${ZEROED}(${size})${fill}` : whole
+    )
+}
+
+/**
+ * Sets up `t`'s memory for an argument of `type`: a pointer is the start of a
+ * region laid out as its struct is, an array's elements a region that is
+ * always secret, and every other field and length public.
+ */
+const argumentValue = (t, structs, type, name) => {
+  const plain = { secret: false, loaded: false, stack: undefined }
+  if (!type.endsWith("*")) {
+    return plain
+  }
+  const fields = structs.get(type.slice(0, -1))
+  if (fields === undefined) {
+    throw new Error(`ct-asm: no layout for the IR type ${type}`)
+  }
+  const { at } = t.regions.open(name)
+  let offset = 0
+  fields.forEach((field, i) => {
+    const width = irWidth(field)
+    offset = Math.ceil(offset / width) * width
+    const inner = `${name}.${i}`
+    const value =
+      field === "i8*"
+        ? { ...plain, stack: t.regions.open(inner, { elements: true }).at }
+        : argumentValue(t, structs, field, inner)
+    t.writeStack(at + offset, width, value, true)
+    offset += width
+  })
+  return { ...plain, stack: at }
+}
+
+/** Whether a function of `parameters` is given a secret: a scalar `secret` names, or an array, however deep. */
+const holdsSecret = (structs, parameters, secret) =>
+  parameters.some(
+    ({ type, name }) =>
+      secret.includes(name) ||
+      (type.endsWith("*") &&
+        structs
+          .get(type.slice(0, -1))
+          .some((field) => field === "i8*" || holdsSecret(structs, [{ type: field }], [])))
+  )
+
+/**
+ * Every violation in the module function `spec.name`, read from `listing`,
+ * the lines clang wrote for `moduleForReading(ir)`. Every element of every
+ * array it is given is secret, and so is every scalar `spec.secret` names.
+ * Lengths, the other scalars and which object a pointer is are public. Its
+ * own loops and those of every callee are settled (`settle`).
+ */
+export const moduleViolations = (listing, ir, spec, target) => {
+  const parameters = irParameters(ir, spec.name)
+  const body = functionBody(listing, spec.name, target, { labels: true })
+  if (parameters === null || body === null) {
+    return [{ kind: "missing", line: `${spec.name} is not in the module or its listing` }]
+  }
+  const t = new Taint({ contents: true, secretArgs: [], preciseFlags: true }, target)
+  t.regions = new Regions({ ids: new Map(), memo: new Map(), touched: false })
+  t.listing = listing
+  t.loops = true
+  t.loopsRead = { backEdges: 0 }
+  const structs = irStructs(ir)
+  const unnamed = (spec.secret ?? []).filter(
+    (s) => !parameters.some((p) => p.name === s && !p.type.endsWith("*"))
+  )
+  if (unnamed.length > 0) {
+    return [{ kind: "missing", line: `${spec.name} has no scalar parameter ${unnamed.join(", ")}` }]
+  }
+  // Any other type is passed in a register that is not in `target.args`, so the
+  // parameters after it are not where this puts them.
+  const unplaced = parameters.filter((p) => !p.type.endsWith("*") && !(p.type in IR_WIDTHS))
+  if (unplaced.length > 0) {
+    const listed = unplaced.map((p) => `${p.type} ${p.name}`).join(", ")
+    return [{ kind: "unmodelled", line: `${spec.name} takes ${listed}` }]
+  }
+  parameters.forEach(({ type, name }, i) => {
+    const value = argumentValue(t, structs, type, name)
+    value.secret = (spec.secret ?? []).includes(name)
+    if (i < target.args.length) {
+      t.setValue(target.args[i], value)
+    } else {
+      t.writeStack(target.returnAddress + (i - target.args.length) * 8, 8, value, true)
+    }
+  })
+  if (!holdsSecret(structs, parameters, spec.secret ?? [])) {
+    return [{ kind: "nosecret", line: `${spec.name} is given nothing secret, so it cannot fail` }]
+  }
+  const { found } = settle(t, body)
+  if (spec.loops && t.loopsRead.backEdges === 0) {
+    found.push({ kind: "noloop", line: `${spec.name} reaches no back edge, in it or a callee` })
+  }
+  return found
+}
+
+/** The types `MODULE_CORNERS`' parameters are pointers to. */
+const CORNER_STRUCTS = `%struct.nish_array = type { i64, i64, i8* }
+%struct.Two = type { i64, i64 }
+%struct.Holder = type { %struct.nish_array*, i64 }
+`
+
+const ARRAY = "%struct.nish_array* %a"
+const TWO = "%struct.Two* %p"
+/** Branches on the flags the line before set, and returns either way. */
+const ON_FLAGS = ["je .L9", ".L9:", "retq"]
+const callOf = (symbol) => `callq ${symbol}@PLT`
+/** `%rbx` is the header of an array with no elements yet, which `nish_array_grow` has then grown. */
+const GROWN = [
+  callOf(ZEROED),
+  "movq %rax, %rbx",
+  "movq %rbx, %rdi",
+  "movl $1, %esi",
+  callOf("nish_array_grow"),
+  "movq 16(%rbx), %rax",
+]
+/** `%rbx` is an array whose elements, at `%r12`, are zeroes. */
+const ZERO_ARRAY = [
+  "movl $24, %edi",
+  callOf(ZEROED),
+  "movq %rax, %rbx",
+  "movl $24, %edi",
+  callOf(ZEROED),
+  "movq %rax, %r12",
+  "movq %r12, 16(%rbx)",
+]
+const COMPRESS = [
+  "movq %rbx, %rdi",
+  "xorl %esi, %esi",
+  "xorl %edx, %edx",
+  "xorl %ecx, %ecx",
+  callOf("nish_sha256_compress"),
+]
+/** `%eax` holds a secret in every byte but the low one, which is whether the length is zero. */
+const BOOLEAN = ["movq 16(%rdi), %rax", "movl (%rax), %eax", "cmpq $0, (%rdi)", "sete %al"]
+
+/**
+ * Each register a call may change, zeroed before one and branched on after it:
+ * its value then is the callee's, so it is refused. One the callee has to give
+ * back is still the zero. The registers are written out here, not taken from
+ * `CT_TARGETS`, so that one missing there fails its row.
+ */
+const CLOBBER_CORNERS = [
+  ...["cx", "dx", "si", "di", "8", "9", "10", "11", "bx", "bp", "12", "13", "14", "15"].map((r) => [
+    /^(b.|1[2-5])$/.test(r) ? null : "branch",
+    "i64 %n",
+    [`movq $0, %r${r}`, callOf("nish_arena_mark"), `testq %r${r}, %r${r}`, ...ON_FLAGS],
+  ]),
+  ...Array.from({ length: 32 }, (_, i) => [
+    "branch",
+    "i64 %n",
+    [
+      `vpxord %xmm${i}, %xmm${i}, %xmm${i}`,
+      callOf("nish_arena_mark"),
+      `vmovd %xmm${i}, %ebx`,
+      "testl %ebx, %ebx",
+      ...ON_FLAGS,
+    ],
+  ]),
+  ["branch", "i64 %n", ["testq %rbx, %rbx", callOf("nish_arena_mark"), ...ON_FLAGS]],
+  // `inc` writes every flag but the carry, which is still the callee's.
+  [
+    "branch",
+    "i64 %n",
+    ["testq %rbx, %rbx", callOf("nish_arena_mark"), "incl %ebx", "jb .L9", ".L9:", "retq"],
+  ],
+  ...Array.from({ length: 28 }, (_, i) => [
+    i + 1 < 19 ? "branch" : null,
+    "i64 %n",
+    [`mov x${i + 1}, xzr`, "bl nish_arena_mark", `cbz x${i + 1}, .L9`, ".L9:", "ret"],
+    { target: "aarch64" },
+  ]),
+  ...Array.from({ length: 32 }, (_, i) => [
+    i < 8 || i > 15 ? "branch" : null,
+    "i64 %n",
+    [`movi v${i}.2d, #0`, "bl nish_arena_mark", `fmov x19, d${i}`, "cbz x19, .L9", ".L9:", "ret"],
+    { target: "aarch64" },
+  ]),
+  [
+    "branch",
+    "i64 %n",
+    ["cmp x19, #0", "bl nish_arena_mark", "b.eq .L9", ".L9:", "ret"],
+    { target: "aarch64" },
+  ],
+]
+
+/**
+ * What `moduleViolations` must make of a function of its own: `[kind or null,
+ * the IR parameters, the lines of `f`, options]`, where `options.g`,
+ * `h` and `k` are callees, `options.secret` the scalars called secret, and `options.target`
+ * one other than x86-64. Rows come in pairs where they can: the leak a rule
+ * must keep refusing beside the code it must let through.
+ */
+const MODULE_CORNERS = [
+  // What an argument holds: lengths and fields public, elements secret, however deep.
+  [null, ARRAY, ["cmpq $0, (%rdi)", ...ON_FLAGS]],
+  ["branch", ARRAY, ["movq 16(%rdi), %rax", "cmpb $0, (%rax)", ...ON_FLAGS]],
+  [null, "%struct.Holder* %h", ["movq (%rdi), %rax", "cmpq $0, (%rax)", ...ON_FLAGS]],
+  [
+    "branch",
+    "%struct.Holder* %h",
+    ["movq (%rdi), %rax", "movq 16(%rax), %rax", "cmpb $0, (%rax)", ...ON_FLAGS],
+  ],
+  [null, "i32 %s", ["testl %edi, %edi", ...ON_FLAGS]],
+  ["branch", "i32 %s", ["testl %edi, %edi", ...ON_FLAGS], { secret: ["s"] }],
+  ["missing", "i32 %s", ["retq"], { secret: ["t"] }],
+  ["missing", ARRAY, ["retq"], { secret: ["a"] }],
+  // A reading that is given no secret could not fail, whatever the function did.
+  ["nosecret", `i32 %s, ${TWO}`, ["testl %edi, %edi", ...ON_FLAGS]],
+  // The seventh argument is passed on the stack.
+  ...[null, "branch"].map((kind) => [
+    kind,
+    "i32 %b, i32 %c, i32 %d, i32 %e, i32 %f, i32 %g, i32 %s",
+    ["cmpl $0, 8(%rsp)", ...ON_FLAGS],
+    { secret: kind === null ? [] : ["s"] },
+  ]),
+  [
+    "load",
+    `${ARRAY}, i64 %s`,
+    ["ldr x8, [x0, #16]", "ldrb w8, [x8, x1]", "ret"],
+    { target: "aarch64", secret: ["s"] },
+  ],
+  [null, `${ARRAY}, i64 %s`, ["ldr x8, [x0, #16]", "ldrb w8, [x8, x1]", "ret"], { target: "aarch64" }],
+  [
+    "branch",
+    ARRAY,
+    ["ldr x8, [x0, #16]", "ldrb w8, [x8]", "cbz w8, .L9", ".L9:", "ret"],
+    { target: "aarch64" },
+  ],
+  // An address among an argument's elements could be read back as anything.
+  ["escape", `${ARRAY}, ${TWO}`, ["movq 16(%rdi), %rax", "movq %rsi, (%rax)", "retq"]],
+  // In any other object it is read back as itself.
+  [
+    null,
+    `${TWO}, %struct.Two* %q`,
+    ["movq %rsi, (%rdi)", "movq (%rdi), %rax", "cmpq $0, (%rax)", ...ON_FLAGS],
+  ],
+  // What the arena hands back holds what was there before, unless it is zeroed.
+  ["branch", "i64 %n", [callOf("nish_alloc_struct"), "cmpq $0, (%rax)", ...ON_FLAGS]],
+  [null, "i64 %n", [callOf(ZEROED), "cmpq $0, (%rax)", ...ON_FLAGS]],
+  // Two objects of one allocation site alive at once are one region, so refused.
+  ...["unmodelled", null].map((kind) => [
+    kind,
+    "i64 %n",
+    [
+      "subq $16, %rsp",
+      "movq %rdi, %rbx",
+      ".L1:",
+      "movl $24, %edi",
+      callOf(ZEROED),
+      ...(kind === null ? [] : ["movq %rax, 8(%rsp)"]),
+      "xorl %eax, %eax",
+      "decq %rbx",
+      "jne .L1",
+      "addq $16, %rsp",
+      "retq",
+    ],
+  ]),
+  // A store through one of two objects may be to either, and is to no third.
+  ...[
+    ["%rdi", "branch"],
+    ["%rsi", "branch"],
+    ["%rdx", null],
+  ].map(([read, kind]) => [
+    kind,
+    `${TWO}, %struct.Two* %q, %struct.Two* %r, i64 %c, i64 %s`,
+    [
+      "movq %rdi, %rax",
+      "testq %rcx, %rcx",
+      "cmoveq %rsi, %rax",
+      "movq %r8, (%rax)",
+      `cmpq $0, (${read})`,
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
+  ...[
+    ["x0", "branch"],
+    ["x1", "branch"],
+    ["x2", null],
+  ].map(([read, kind]) => [
+    kind,
+    `${TWO}, %struct.Two* %q, %struct.Two* %r, i64 %c, i64 %s`,
+    ["cmp x3, #0", "csel x8, x0, x1, eq", "str x4, [x8]", `ldr x9, [${read}]`, "cbz x9, .L9", ".L9:", "ret"],
+    { target: "aarch64", secret: ["s"] },
+  ]),
+  // An address on one path and none on the other is still that object's.
+  [
+    "branch",
+    `${TWO}, i64 %c, i64 %s`,
+    [
+      "xorl %eax, %eax",
+      "testq %rsi, %rsi",
+      "je .L1",
+      "movq %rdi, %rax",
+      ".L1:",
+      "movq %rdx, (%rax)",
+      "cmpq $0, (%rdi)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ],
+  // A pointer stepped by one is one byte on; one negated is nowhere.
+  ...[
+    ["incq %rax", null],
+    ["decq %rax", "branch"],
+  ].map(([step, kind]) => [
+    kind,
+    `${TWO}, i64 %s`,
+    ["movq %rsi, (%rdi)", "leaq 7(%rdi), %rax", step, "cmpb $0, (%rax)", ...ON_FLAGS],
+    { secret: ["s"] },
+  ]),
+  [
+    "branch",
+    `${TWO}, %struct.Two* %q`,
+    ["movq %rsi, %rax", "subq %rdi, %rax", "cmpq $0, (%rdi,%rax)", ...ON_FLAGS],
+  ],
+  // Two addresses copied at once are read back as either; a merging store of one is not followed.
+  ...[
+    ["%rsi", "branch"],
+    ["%rcx", null],
+  ].map(([read, kind]) => [
+    kind,
+    `${TWO}, %struct.Two* %q, i64 %s, %struct.Two* %r`,
+    [
+      "movq %rdi, -16(%rsp)",
+      "movq %rsi, -8(%rsp)",
+      "movups -16(%rsp), %xmm0",
+      "pextrq $1, %xmm0, %rax",
+      "movq %rdx, (%rax)",
+      `cmpq $0, (${read})`,
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
+  ["escape", TWO, ["vmovq %rdi, %xmm0", "vmovdqu64 %xmm0, -16(%rsp) {%k1}", "retq"]],
+  ["branch", TWO, ["negq %rdi", "cmpq $0, (%rdi)", ...ON_FLAGS]],
+  // A copy takes what the source held, and an address in either end is refused.
+  ...[
+    ["nop", null],
+    ["movq %r12, 8(%rsi)", "branch"],
+    ["movq %rsi, 8(%rsi)", "unmodelled"],
+    ["movq %rsi, 8(%rbx)", "unmodelled"],
+  ].map(([before, kind]) => [
+    kind,
+    `${TWO}, i64 %s`,
+    [
+      "movq %rdi, %rbx",
+      "movq %rsi, %r12",
+      callOf(ZEROED),
+      "movq %rax, %rsi",
+      before,
+      "movq %rbx, %rdi",
+      "movl $16, %edx",
+      callOf("memcpy"),
+      "cmpq $0, (%rbx)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
+  // A grown array: its elements are secret whatever they held, its capacity
+  // public, and a store since is read back.
+  ["branch", "i64 %n", [...GROWN, "cmpb $0, (%rax)", ...ON_FLAGS]],
+  [null, "i64 %n", [...GROWN, "cmpq $0, 8(%rbx)", ...ON_FLAGS]],
+  [null, "i64 %n", [...GROWN, "movb $0, (%rax)", "cmpb $0, (%rax)", ...ON_FLAGS]],
+  ["branch", "i64 %n", [...GROWN, "movb $0, (%rax)", ...GROWN.slice(2), "cmpb $0, (%rax)", ...ON_FLAGS]],
+  [
+    null,
+    "i64 %n",
+    [callOf("nish_alloc_struct"), "movq $0, 16(%rax)", ...GROWN.slice(1), "cmpq $0, 8(%rbx)", ...ON_FLAGS],
+  ],
+  // One whose elements hold an address, or whose header nobody wrote, is not followed.
+  ["unmodelled", "i64 %n", [...GROWN, "movq %rbx, (%rax)", ...GROWN.slice(2), "retq"]],
+  ["unmodelled", "i64 %n", [callOf("nish_alloc_struct"), ...GROWN.slice(1), "retq"]],
+  // The SHA-256 kernel writes the state's elements, and answers in public.
+  [null, "i64 %n", [callOf("nish_sha256_hw"), "testl %eax, %eax", ...ON_FLAGS]],
+  [null, "i64 %n", [...ZERO_ARRAY, "cmpq $0, (%r12)", ...ON_FLAGS]],
+  ["branch", "i64 %n", [...ZERO_ARRAY, ...COMPRESS, "cmpq $0, (%r12)", ...ON_FLAGS]],
+  [null, "i64 %n", [...ZERO_ARRAY, ...COMPRESS, "testl %eax, %eax", ...ON_FLAGS]],
+  ["unmodelled", TWO, ["movq %rdi, %rbx", ...COMPRESS, "retq"]],
+  // A boolean is the low byte of a register whose other bytes may be anything.
+  // It stays public through a whole copy, a spill and 8-bit logic, and reading
+  // more of the register than that byte does not.
+  [null, ARRAY, [...BOOLEAN, "testb %al, %al", ...ON_FLAGS]],
+  ["branch", ARRAY, [...BOOLEAN, "testl %eax, %eax", ...ON_FLAGS]],
+  [null, ARRAY, [...BOOLEAN, "movl %eax, %ecx", "testb %cl, %cl", ...ON_FLAGS]],
+  [null, ARRAY, [...BOOLEAN, "xorb $1, %al", "testb %al, %al", ...ON_FLAGS]],
+  [null, ARRAY, [...BOOLEAN, "pushq %rax", "popq %rcx", "testb %cl, %cl", ...ON_FLAGS]],
+  [null, ARRAY, [callOf("g"), "testb %al, %al", ...ON_FLAGS], { g: [...BOOLEAN, "retq"] }],
+  [
+    "branch",
+    `${ARRAY}, i32 %s`,
+    [...BOOLEAN, "andb %sil, %al", "testb %al, %al", ...ON_FLAGS],
+    { secret: ["s"] },
+  ],
+  ["branch", ARRAY, [...BOOLEAN.slice(0, 2), "testl %eax, %eax", "sete %al", "testb %al, %al", ...ON_FLAGS]],
+  [
+    "branch",
+    `${ARRAY}, i64 %i, i32 %s`,
+    [...BOOLEAN, "pushq %rax", "movb %dl, (%rsp,%rsi)", "popq %rcx", "testb %cl, %cl", ...ON_FLAGS],
+    { secret: ["s"] },
+  ],
+  // Pushed on two paths, it is public after them only if both pushed it so.
+  ...[
+    [null, []],
+    [null, ["xorl %eax, %eax"]],
+    ["branch", ["movq 16(%rdi), %rax", "movl (%rax), %eax"]],
+  ].map(([kind, lines]) => [
+    kind,
+    `${ARRAY}, i64 %c`,
+    [
+      ...BOOLEAN,
+      "testq %rsi, %rsi",
+      "je .L1",
+      "pushq %rax",
+      "jmp .L2",
+      ".L1:",
+      ...lines,
+      "pushq %rax",
+      ".L2:",
+      "popq %rcx",
+      "testb %cl, %cl",
+      ...ON_FLAGS,
+    ],
+  ]),
+  // A register less itself keeps the carry and nothing it held, a secret or an address.
+  [null, ARRAY, [...BOOLEAN.slice(0, 3), "sbbl %eax, %eax", "testl %eax, %eax", ...ON_FLAGS]],
+  ["branch", ARRAY, [...BOOLEAN.slice(0, 3), "sbbl %ecx, %eax", "testl %eax, %eax", ...ON_FLAGS]],
+  [
+    "branch",
+    ARRAY,
+    [...BOOLEAN.slice(0, 2), "cmpl $1, %eax", "sbbl %ecx, %ecx", "testl %ecx, %ecx", ...ON_FLAGS],
+  ],
+  ...[
+    [null, "%eax"],
+    ["escape", "%ecx"],
+  ].map(([kind, less]) => [
+    kind,
+    ARRAY,
+    ["leaq -16(%rsp), %rax", "cmpq $1, (%rdi)", `sbbl ${less}, %eax`, "movl %eax, -4(%rsp)", "retq"],
+  ]),
+  // It is public only if it is on every path here, and in every round.
+  [
+    "branch",
+    `${ARRAY}, i64 %c`,
+    [
+      "movq 16(%rdi), %rax",
+      "movl (%rax), %eax",
+      "testq %rsi, %rsi",
+      "je .L1",
+      "cmpq $0, (%rdi)",
+      "sete %al",
+      ".L1:",
+      "testb %al, %al",
+      ...ON_FLAGS,
+    ],
+  ],
+  [
+    "branch",
+    `${ARRAY}, i64 %n`,
+    [
+      "movq %rsi, %rbx",
+      "movq 16(%rdi), %r12",
+      "movq %rdi, %r13",
+      callOf("nish_arena_mark"),
+      "movl (%r12), %eax",
+      "cmpq $0, (%r13)",
+      "sete %al",
+      ".L1:",
+      callOf("g"),
+      "movl (%r12), %eax",
+      "cmpq $0, (%r13)",
+      "decq %rbx",
+      "jne .L1",
+      "retq",
+    ],
+    { g: ["testb %al, %al", ...ON_FLAGS] },
+  ],
+  // A call may change %rcx and not %rbx, and leaves nothing of its frame.
+  ["branch", "i64 %n", ["xorl %ecx, %ecx", callOf("nish_arena_mark"), "testl %ecx, %ecx", ...ON_FLAGS]],
+  [null, "i64 %n", ["xorl %ebx, %ebx", callOf("nish_arena_mark"), "testl %ebx, %ebx", ...ON_FLAGS]],
+  [
+    "branch",
+    "i64 %n",
+    [callOf("g"), "cmpq $0, -16(%rsp)", ...ON_FLAGS],
+    { g: ["movq $0, -8(%rsp)", "retq"] },
+  ],
+  ...CLOBBER_CORNERS,
+  // A callee's counted write from its own frame may reach its caller's.
+  [
+    "branch",
+    "i64 %n, i64 %s",
+    [
+      "subq $64, %rsp",
+      "movq $0, 48(%rsp)",
+      callOf("g"),
+      "cmpq $0, 48(%rsp)",
+      ...ON_FLAGS.slice(0, 2),
+      "addq $64, %rsp",
+      "retq",
+    ],
+    { secret: ["s"], g: ["leaq 56(%rsp), %rax", "movq %rsi, (%rax,%rdi,8)", "retq"] },
+  ],
+  // So may a callee's callee, past the frame between them.
+  [
+    "branch",
+    "i64 %s",
+    [
+      "subq $64, %rsp",
+      "movq $0, 56(%rsp)",
+      callOf("g"),
+      "cmpq $0, 56(%rsp)",
+      ...ON_FLAGS.slice(0, 2),
+      "addq $64, %rsp",
+      "retq",
+    ],
+    {
+      secret: ["s"],
+      g: ["subq $64, %rsp", callOf("h"), "addq $64, %rsp", "retq"],
+      h: ["movq %rdi, 136(%rsp)", "retq"],
+    },
+  ],
+  // And one that has reached there still has when its next call does not.
+  [
+    "branch",
+    "i64 %s",
+    [
+      "subq $64, %rsp",
+      "movq $0, 56(%rsp)",
+      callOf("g"),
+      "cmpq $0, 56(%rsp)",
+      ...ON_FLAGS.slice(0, 2),
+      "addq $64, %rsp",
+      "retq",
+    ],
+    {
+      secret: ["s"],
+      g: ["subq $64, %rsp", callOf("h"), callOf("k"), "addq $64, %rsp", "retq"],
+      h: ["movq %rdi, 136(%rsp)", "retq"],
+      k: ["retq"],
+    },
+  ],
+  // A callee that reaches into the caller's frame, past the arguments it was
+  // passed there, reads and writes what the caller has in it.
+  [
+    null,
+    "i64 %n",
+    ["subq $64, %rsp", "movq $0, 48(%rsp)", callOf("g"), "addq $64, %rsp", "retq"],
+    { g: ["cmpq $0, 56(%rsp)", ...ON_FLAGS] },
+  ],
+  [
+    "branch",
+    "i64 %s",
+    [
+      "subq $64, %rsp",
+      "movq $0, 48(%rsp)",
+      callOf("g"),
+      "cmpq $0, 48(%rsp)",
+      "je .L9",
+      ".L9:",
+      "addq $64, %rsp",
+      "retq",
+    ],
+    { secret: ["s"], g: ["movq %rdi, 56(%rsp)", "retq"] },
+  ],
+  // What the caller kept back is there again, where it was.
+  [null, "i64 %n", ["subq $64, %rsp", "movq $0, 48(%rsp)", callOf("g"), "cmpq $0, 48(%rsp)", ...ON_FLAGS]],
+  // One allocation in a callee is two objects from two calls.
+  [
+    null,
+    "i64 %n",
+    [callOf("g"), "movq %rax, %rbx", callOf("g"), "movq %rbx, (%rax)", "retq"],
+    { g: ["movl $24, %edi", callOf("nish_alloc_struct"), "retq"] },
+  ],
+  ["call", "i64 %s", [callOf("nish_alloc_struct"), "retq"], { secret: ["s"] }],
+  // A tail call and a panic both leave the function: what they were called
+  // with is not what the next label is reached with.
+  ...["jmp g@PLT", callOf("nish_panic_bounds")].map((leave) => [
+    null,
+    `${ARRAY}, i64 %n`,
+    [
+      "cmpq $0, (%rdi)",
+      "je .L1",
+      "movq 16(%rdi), %rsi",
+      "movq (%rsi), %rsi",
+      leave,
+      ".L1:",
+      "testq %rsi, %rsi",
+      ...ON_FLAGS,
+    ],
+    { g: ["retq"] },
+  ]),
+  ["branch", ARRAY, ["jmp g@PLT"], { g: ["movq 16(%rdi), %rax", "cmpb $0, (%rax)", ...ON_FLAGS] }],
+  ["noloop", "i64 %n", ["retq"], { loops: true }],
+  // A parameter this has no register for would shift every one after it.
+  ["unmodelled", "double %x, i64 %s", ["testq %rdi, %rdi", ...ON_FLAGS], { secret: ["s"] }],
+  // A global is in no region, so a secret written to one would read back public.
+  ...["movq %rdi, counter(%rip)", "movb %dil, counter(%rip)"].map((store) => [
+    "escape",
+    "i64 %s",
+    [store, "cmpq $0, counter(%rip)", ...ON_FLAGS],
+    { secret: ["s"] },
+  ]),
+  [
+    "escape",
+    "i64 %s",
+    ["adrp x8, counter", "str x0, [x8, :lo12:counter]", "ret"],
+    { target: "aarch64", secret: ["s"] },
+  ],
+  [null, "i64 %n", ["movq %rdi, counter(%rip)", "cmpq $0, counter(%rip)", ...ON_FLAGS]],
+  // `xlatb` loads through `%rbx` and `%al`, and names neither.
+  ["unmodelled", "i64 %s", ["leaq table(%rip), %rbx", "movl %edi, %eax", "xlatb", "retq"], { secret: ["s"] }],
+  // Stores of a secret through an address no operand names as a store's, and a
+  // frame taken down by a register no operand names.
+  ...[
+    ["pushq %rsi", "popq (%rdi)", "cmpq $0, (%rdi)"],
+    ["movq %rsi, %xmm0", "maskmovdqu %xmm1, %xmm0", "cmpq $0, (%rdi)"],
+    ["movq %rsi, -8(%rsp)", "fildll -8(%rsp)", "fistpll (%rdi)", "cmpq $0, (%rdi)"],
+    ["pushq %rbp", "movq %rsp, %rbp", "pushq %rsi", "leave", "cmpq $0, -16(%rsp)"],
+  ].map((lines) => ["unmodelled", "%struct.Two* %p, i64 %s", [...lines, ...ON_FLAGS], { secret: ["s"] }]),
+  // Reached at two depths, the frame is one this cannot place, and a push
+  // there may be over any of it.
+  [
+    "branch",
+    "i64 %s, i64 %n",
+    [
+      "movq %rsp, %rbp",
+      "pushq $0",
+      "testq %rsi, %rsi",
+      "je .L1",
+      "pushq $0",
+      ".L1:",
+      "popq %rcx",
+      "pushq %rdi",
+      "cmpq $0, -8(%rbp)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ],
+  // A callee is read without what its arguments cannot reach. One that stores
+  // there all the same, through a register no argument is passed in or through
+  // an address this cannot place, is read again with every byte. The first is
+  // aarch64's, where a store's address is asked for by nothing but the store.
+  ...[
+    ["branch", ["str x1, [x19]"]],
+    [null, ["str x1, [x0]"]],
+  ].map(([kind, store]) => [
+    kind,
+    `${TWO}, i64 %s`,
+    [
+      "mov x20, x0",
+      "mov x21, x1",
+      `bl ${ZEROED}`,
+      "mov x19, x0",
+      "str xzr, [x19]",
+      "mov x0, x20",
+      "mov x1, x21",
+      "bl g",
+      "ldr x8, [x19]",
+      "cbz x8, .L9",
+      ".L9:",
+      "ret",
+    ],
+    { target: "aarch64", g: [...store, "ret"], secret: ["s"] },
+  ]),
+  [
+    "branch",
+    `${TWO}, i64 %s`,
+    [
+      "movq %rdi, %r14",
+      "movq %rsi, %r15",
+      callOf(ZEROED),
+      "movq %rax, %rbx",
+      "movq $0, (%rbx)",
+      "movq %r14, %rdi",
+      "movq %r15, %rsi",
+      "callq g@PLT",
+      "cmpq $0, (%rbx)",
+      ...ON_FLAGS,
+    ],
+    { g: ["negq %rdi", "movq %rsi, (%rdi)", "retq"], secret: ["s"] },
+  ],
+  // An object written on one path only still holds what the arena left there on the other.
+  ...[
+    ["nish_alloc_struct", "branch"],
+    [ZEROED, null],
+  ].map(([allocator, kind]) => [
+    kind,
+    "i64 %n",
+    [
+      "movq %rdi, %rbx",
+      callOf(allocator),
+      "testq %rbx, %rbx",
+      "je .L1",
+      "movq $0, (%rax)",
+      ".L1:",
+      "cmpq $0, (%rax)",
+      ...ON_FLAGS,
+    ],
+  ]),
+  // An argument's elements stay secret after a public store over one.
+  ["branch", ARRAY, ["movq 16(%rdi), %rax", "movq $0, (%rax)", "cmpq $0, (%rax)", ...ON_FLAGS]],
+  // An address stored through one of two others is at neither for certain.
+  [
+    "escape",
+    `${TWO}, %struct.Two* %q, i64 %n`,
+    ["testq %rdx, %rdx", "cmoveq %rsi, %rdi", "movq %rsi, (%rdi)", "retq"],
+  ],
+  // Eight bytes a later store wrote half of are not what the first one stored.
+  [
+    "load",
+    `${TWO}, i32 %s`,
+    ["movq $0, -8(%rsp)", "movl %esi, -4(%rsp)", "movq -8(%rsp), %rax", "movq (%rdi,%rax,8), %rax", "retq"],
+    { secret: ["s"] },
+  ],
+  // Nor are the low four bytes of an address that address.
+  ["branch", TWO, ["movq %rdi, -8(%rsp)", "movl -8(%rsp), %eax", "cmpq $0, (%rax)", ...ON_FLAGS]],
+  // A store under a mask leaves what some of its lanes held, and adds its own.
+  ...[
+    ["movq %rsi, -64(%rsp)", "vpxor %xmm0, %xmm0, %xmm0"],
+    ["movq $0, -64(%rsp)", "vpbroadcastq %rsi, %zmm0"],
+  ].map((before) => [
+    "branch",
+    `${TWO}, i64 %s`,
+    [...before, "vmovdqu64 %zmm0, -64(%rsp) {%k1}", "cmpq $0, -64(%rsp)", ...ON_FLAGS],
+    { secret: ["s"] },
+  ]),
+  [
+    "branch",
+    "i64 %n",
+    [
+      callOf("nish_alloc_struct"),
+      "vpxor %xmm0, %xmm0, %xmm0",
+      "vmovdqu64 %zmm0, (%rax) {%k1}",
+      "cmpq $0, (%rax)",
+      ...ON_FLAGS,
+    ],
+  ],
+  // A secret written on one path only is one after the paths meet, whichever is read first.
+  ...[
+    ["je .L1", "movq %r14, (%rax)", ".L1:"],
+    ["je .L1", "jmp .L2", ".L1:", "movq %r14, (%rax)", ".L2:"],
+  ].map((paths) => [
+    "branch",
+    "i64 %n, i64 %s",
+    [
+      "movq %rdi, %rbx",
+      "movq %rsi, %r14",
+      callOf(ZEROED),
+      "testq %rbx, %rbx",
+      ...paths,
+      "cmpq $0, (%rax)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
+  // A read of more than a store wrote holds what it wrote.
+  [
+    "branch",
+    "i64 %n, i64 %s",
+    ["movq %rsi, %rbx", callOf(ZEROED), "movl %ebx, (%rax)", "cmpq $0, (%rax)", ...ON_FLAGS],
+    { secret: ["s"] },
+  ],
+  // A callee leaves what any of its returns does, a tail call among them.
+  ...[
+    ["movq %rsi, %rax", "retq", ".L51:", "xorl %eax, %eax", "retq"],
+    ["xorl %eax, %eax", "retq", ".L51:", "movq %rsi, %rax", "retq"],
+    ["jmp h@PLT", ".L51:", "xorl %eax, %eax", "retq"],
+    ["xorl %eax, %eax", "retq", ".L51:", "jmp h@PLT"],
+  ].map((returns) => [
+    "branch",
+    "i64 %n, i64 %s",
+    [callOf("g"), "testq %rax, %rax", ...ON_FLAGS],
+    { g: ["testq %rdi, %rdi", "je .L51", ...returns], h: ["movq %rsi, %rax", "retq"], secret: ["s"] },
+  ]),
+  // A callee's callee that stores to what the first caller kept back is read again by that caller too.
+  [
+    "branch",
+    `${TWO}, i64 %s`,
+    [
+      "movq %rdi, %r14",
+      "movq %rsi, %r15",
+      callOf(ZEROED),
+      "movq %rax, %rbx",
+      "movq $0, (%rbx)",
+      "movq %r14, %rdi",
+      "movq %r15, %rsi",
+      callOf("g"),
+      "cmpq $0, (%rbx)",
+      ...ON_FLAGS,
+    ],
+    { g: [callOf("h"), "retq"], h: ["negq %rdi", "movq %rsi, (%rdi)", "retq"], secret: ["s"] },
+  ],
+  // One call site a loop reaches with more taint is read again, whatever holds it.
+  ...[
+    // A byte of the frame, a register, an allocation's byte, and all of an allocation.
+    [["movq %rsp, %rdi"], ["movq %r14, (%rsp)"], ["cmpq $0, (%rdi)"]],
+    [["movq %r12, %rdi"], ["movq %r14, %r12"], ["testq %rdi, %rdi"]],
+    [["movq %r13, %rdi"], ["movq %r14, (%r13)"], ["cmpq $0, (%rdi)"]],
+    [["movq %r13, %rdi"], ["movq %r14, (%r13,%rbx,8)"], ["cmpq $0, 8(%rdi)"]],
+  ].map(([pass, taint, test]) => [
+    "branch",
+    "i64 %n, i64 %s",
+    [
+      "subq $16, %rsp",
+      "movq %rsi, %r14",
+      "movq %rdi, %rbx",
+      callOf(ZEROED),
+      "movq %rax, %r13",
+      "movq $0, (%r13)",
+      "movq $0, (%rsp)",
+      "xorl %r12d, %r12d",
+      ".L1:",
+      ...pass,
+      callOf("g"),
+      ...taint,
+      "decq %rbx",
+      "jne .L1",
+      "retq",
+    ],
+    { g: [...test, "je .L51", ".L51:", "retq"], secret: ["s"] },
+  ]),
+  // A base an access moves points where it was moved to: after the access, or
+  // before it, and anywhere in its object when a register moves it.
+  ...[
+    [null, ["str xzr, [sp, #8]", "str x0, [x1], #8", "ldr x8, [x1]"]],
+    ["branch", ["str x0, [sp, #8]", "str xzr, [x1], #8", "ldr x8, [x1]"]],
+    [null, ["str x0, [sp]", "str xzr, [x1, #8]!", "ldr x8, [x1]"]],
+    ["branch", ["str x0, [sp]", "str xzr, [x1, #8]!", "ldur x8, [x1, #-8]"]],
+    ["branch", ["str x0, [sp, #8]", "str xzr, [x1], x2", "ldr x8, [x1]"]],
+  ].map(([kind, moves]) => [
+    kind,
+    "i64 %s, i64 %q, i64 %n",
+    ["sub sp, sp, #32", "mov x1, sp", ...moves, "cbz x8, .L9", ".L9:", "ret"],
+    { target: "aarch64", secret: ["s"] },
+  ]),
+  // A copy to or from an address this does not follow is refused.
+  ...[`${TWO}, i64 %n`, `i64 %n, ${TWO}`].map((parameters) => [
+    "unmodelled",
+    parameters,
+    ["movl $16, %edx", callOf("memcpy"), "retq"],
+  ]),
+]
+
+/** One `alloca` of each kind and one allocation the next line zeroes, as the compiler writes them and as they are read. */
+const REWRITE_CORNER = [
+  `define internal void @f() #0 {
+  %a = alloca [4 x i64], align 8
+  %o = alloca %struct.Two, align 8
+  %z = call i8* @nish_alloc_struct(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %z, i8 0, i64 24, i1 false)
+  %y = call i8* @nish_alloc_struct(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %y, i8 0, i64 16, i1 false)
+}
+`,
+  `define void @f() noinline #0 {
+  %a.object = call i8* @nish_alloc_struct(i64 32)
+  %a = bitcast i8* %a.object to [4 x i64]*
+  %o.object = call i8* @nish_alloc_struct(i64 ptrtoint (%struct.Two* getelementptr (%struct.Two, %struct.Two* null, i32 1) to i64))
+  %o = bitcast i8* %o.object to %struct.Two*
+  %z = call i8* @nish_alloc_zeroed(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %z, i8 0, i64 24, i1 false)
+  %y = call i8* @nish_alloc_struct(i64 24)
+  call void @llvm.memset.p0i8.i64(i8* align 8 %y, i8 0, i64 16, i1 false)
+}
+`,
+]
+
+const moduleCornerMisses = () => {
+  const missed = []
+  for (const [kind, parameters, lines, options = {}] of MODULE_CORNERS) {
+    const target = CT_TARGETS.find((t) => t.name === (options.target ?? "x86-64"))
+    const listing = ["f:", ...lines, ".Lfunc_end0:", "g:", ...(options.g ?? ["retq"]), ".Lfunc_end1:"]
+    if (options.h !== undefined) {
+      listing.push("h:", ...options.h, ".Lfunc_end2:")
+    }
+    if (options.k !== undefined) {
+      listing.push("k:", ...options.k, ".Lfunc_end3:")
+    }
+    // Most rows are about public values. An array after the ones they name is the
+    // secret a reading has to be given, and no line of theirs reads it.
+    const given = kind === "nosecret" ? parameters : `${parameters}, %struct.nish_array* %unread`
+    const ir = `${CORNER_STRUCTS}define void @f(${given}) #0 {\n}\n`
+    const spec = { name: "f", secret: options.secret, loops: options.loops }
+    const found = moduleViolations(listing, ir, spec, target)
+    if (misread(kind, found)) {
+      missed.push(
+        `(${parameters}), expected ${kind ?? "no violation"}: ${lines.join("; ")}: found ${JSON.stringify(found)}`
+      )
+    }
+  }
+  if (moduleForReading(REWRITE_CORNER[0]) !== REWRITE_CORNER[1]) {
+    missed.push(`moduleForReading rewrote its corner as:\n${moduleForReading(REWRITE_CORNER[0])}`)
+  }
+  return missed
+}
+
+const missedModuleCorners = moduleCornerMisses()
+if (missedModuleCorners.length > 0) {
+  throw new Error(
+    `tests/ct-asm.js misreads the corners of how it reads a module:\n${missedModuleCorners.join("\n")}`
   )
 }
