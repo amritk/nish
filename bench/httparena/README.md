@@ -369,6 +369,10 @@ sample that the group's `GAPS.md` does not explain, and `--verify <file>`
 compares a file's generated section with the samples. The last two also fail
 on samples of another HttpArena commit or Nish release than this tree names.
 
+The committed samples are rendered in
+[docs/BENCHMARKS.md](../../docs/BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4),
+with what they say and how far the peers' order there matches the board's.
+
 `benchmark.sh` prunes Docker's unused volumes and dangling images and removes
 every `httparena-*` container when it starts and exits, so run it where that
 is safe. `run.mjs` refuses to start while another one runs on the machine.
