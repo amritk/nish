@@ -3711,6 +3711,14 @@ like, and every failure a `Result`. SQLite itself is compiled into your
 program, so there is nothing to install. It has a page of its own,
 [SQLite](sqlite.md).
 
+## `nish/signals`
+
+State that updates what depends on it: a `Signal` or `Text` you write, computed
+values and effects that a `Store` makes from it, handlers that write many
+signals as one step, and a `Scope` that frees everything made inside it. Only
+what a change reaches runs again. It has a page of its own,
+[Signals](signals.md).
+
 ## `nish/credential`
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with

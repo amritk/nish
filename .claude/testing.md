@@ -242,6 +242,12 @@ registry code is provoked". A changed diagnostic message is grepped across
 the whole repo (`expected.err`, `expected.json`, the pinned negative cases)
 before pushing.
 
+**A shortened rule is compiled before it lands.** An edit that shortens or
+restates a language or library rule in `docs/AI.md`, `docs/guide/` or
+`skills/` compiles one program per sentence it changes, the accepted form and
+the refused one, and names the diagnostic the compiler prints. A cut
+exception is named in the PR body with the page that still states it.
+
 **A new error path lands with the check that provokes it.** A `std/` change
 that adds an error code or a new failing return lands with a `tests/link`
 case or `tests/run.js` check that reaches it and fails when its guard is
