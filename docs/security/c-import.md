@@ -34,8 +34,10 @@ Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); one is open, accepted (CI-4, Low). Four more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4) and are not counted in
-the index row, and three of a C callback (CI-A5 to CI-A7) under
-[A Nish function C calls back](#a-nish-function-c-calls-back).
+the index row; three of a C callback (CI-A5 to CI-A7) are under
+[A Nish function C calls back](#a-nish-function-c-calls-back), and one of a C
+host (CI-A8) is under
+[A C host links a Nish library](#a-c-host-links-a-nish-library).
 
 A bound library may call back into the program (WP66 S6): in a native build
 a callback runs only on a thread that is inside a call registering that
@@ -56,7 +58,7 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
 | `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882) |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
-| `runtime/runtime.c` | `nish_set_panic_hook`, `nish_panic_tell`, `nish_say` and `nish_init` only; [`runtime.md`](runtime.md) owns the rest of the file |
+| `runtime/runtime.c` | `nish_set_panic_hook`, `nish_panic_tell`, `nish_say`, `nish_die_with`, `nish_panic`, `nish_panic_chain`, `nish_panic_claim` and `nish_init` only; [`runtime.md`](runtime.md) owns the rest of the file |
 | `scripts/build.sh` | the `--lib` branch and its export list only |
 
 Read but not owned: the spawn the CLI shares with `nish build` (recorded in
@@ -356,7 +358,8 @@ and shared, with and without `--threads`), so `<library>` is one of four.
 | --- | --- | --- |
 | The hook is given the panic's message and its length, and of an `expect` chain at most the first 1024 bytes. | `nish_panic_tell`, `nish_say` | `` interop-lib <library>: `expect` gives the hook the first 1024 bytes and stderr all of them `` |
 | A hook that panics is not entered a second time. | the exchange in `nish_panic_tell` | `interop-lib <library>: a hook that panics is not entered a second time` |
-| When the hook returns the process exits with 1, so no Nish code runs again over the arena the panic left. | `nish_die_with`, `nish_panic`, `nish_panic_chain` | `` interop-lib <library>: `panic` gives the hook its message, then exits 1 ``, and the same for a failed index |
+| When the hook returns the process exits with 1 and the panicking call never returns to the host. | `nish_die_with`, `nish_panic`, `nish_panic_chain` | `` interop-lib <library>: `panic` gives the hook its message, then exits 1 through the host's atexit handler ``, and `interop-lib <library>: a failed slice gives the hook its message, then exits 1` |
+| A failed check does not run the host's `atexit` handlers. `panic` and `expect` do, so a handler that calls the library runs Nish code over the arena the panic left; `nish.h` and the guide forbid it, and nothing checks it. | `nish_fatal_exit` | `interop-lib <library>: a failed index gives the hook its message, then exits 1 past the host's atexit handler` |
 | `nish_init` ends a host whose `NISH_LIB_ABI` is another. | `nish_init` | `interop-lib <library>: nish_init refuses a host with another NISH_LIB_ABI, through the hook` |
 | `nish_init` ends a host whose `NISH_THREADS` setting is another, which would read the arena at the wrong address. | `nish_init` | `interop-lib <library>: nish_init refuses a host whose NISH_THREADS differs, before any export runs` |
 | The library exports the functions its header declares and `nish_` names `nish.h` declares, and no others, so a dependency's function is not callable and does not clash with the host's. | the export list in `scripts/build.sh` | `` interop-lib <library>: exports the header's functions, nish_ names, and nothing else `` and `interop-lib <library>: every nish_ name it exports is one nish.h declares` |
@@ -364,6 +367,13 @@ and shared, with and without `--threads`), so `<library>` is one of four.
 Not tested: when two threads panic at once only the first to claim the panic
 reaches the hook. That is read from `nish_panic_claim`, whose order no test
 controls.
+
+Accepted limit:
+
+- **CI-A8 (Low). A host that never calls `nish_init` is not checked.** An
+  export does not test for it, since that would cost every call. Such a host
+  built with another `NISH_THREADS` setting corrupts memory as it did before
+  the check existed. The guide's page says to call it before any export.
 
 ## Accepted limits
 
@@ -391,11 +401,6 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   nullable that never is, binds a declaration that is wrong in the way a
   hand-written `declare function` can be. The file is as trusted as the
   header beside it; review it with the header.
-
-- **CI-A8 (Low). A host that never calls `nish_init` is not checked.** An
-  export does not test for it, since that would cost every call. Such a host
-  built with another `NISH_THREADS` setting corrupts memory as it did before
-  the check existed. The guide's page says to call it before any export.
 
 ## Findings
 

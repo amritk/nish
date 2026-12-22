@@ -314,8 +314,8 @@ extern void (*nish_fatal_hook)(void);
    a failed check. */
 __attribute__((noreturn)) void nish_oom(void);
 /* A host that links a Nish library (WP99 S14, `scripts/build.sh --lib`).
-   `nish_init(NISH_LIB_THREADS, NISH_LIB_ABI)` is its first call: the two macros
-   record how the *host* was compiled, the library knows how it was, and a
+   `nish_init(NISH_LIB_THREADS, NISH_LIB_ABI)` comes before any export and any
+   other name here but `nish_set_panic_hook`: the two macros record how the *host* was compiled, the library knows how it was, and a
    difference ends the process with a message that says which way to compile
    the host. NISH_LIB_ABI moves when a declaration in this header changes in a
    way a host already compiled against it would not survive. */
@@ -331,8 +331,10 @@ void nish_init(int32_t threads, int32_t abi);
    final newline, not NUL-terminated and valid only during the call. An
    `expect` that prints an error chain passes its first 1024 bytes. The process
    still ends when the hook returns, so a host logs or flushes here: it must
-   not call back into Nish code, `longjmp` out or throw. Null removes it.
-   Native only. */
+   not call back into Nish code, `longjmp` out or throw. `panic` and `expect`
+   end in `exit`, which runs the host's `atexit` handlers, and a failed check in
+   `_exit`, which does not; such a handler must not call back either. Null
+   removes the hook. Native only. */
 void nish_set_panic_hook(void (*hook)(const char *msg, size_t len));
 /* The threaded wasm runtime's heap and lock (runtime-wasm.c, WP89 §21): a
    freestanding module has no libc, so runtime-cross.c and runtime-parallel.c

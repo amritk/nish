@@ -123,10 +123,15 @@ error:
 - `expect` can print a long chain of causes. The hook gets the first 1024
   bytes of it; standard error has all of it.
 - It must not call back into the library, `longjmp` out of the hook, or throw
-  a C++ exception. The process ends as soon as it returns.
+  a C++ exception. The process still ends once it returns.
 - `nish_set_panic_hook(NULL)` removes it.
 
 Set the hook before `nish_init`, as above, and it reports a mismatch too.
+
+After the hook, `panic` and `expect` end the process with `exit(1)`, so the
+host's `atexit` handlers and C++ static destructors still run. They must not
+call the library. A failed check, such as an index out of range, ends it with
+`_exit(1)`, which skips them, so put what must always happen in the hook.
 
 To find what can panic, leave `--allow-panics` off: the compiler then refuses
 each site it cannot prove safe

@@ -62,7 +62,6 @@ int __main_argc_argv(int argc, char **argv) { return nish_c_main(argc, argv); }
 #include <fcntl.h>
 #include <io.h>
 #include <shellapi.h>
-#include <stdarg.h>
 #endif
 
 #define NISH_COLD __attribute__((noreturn, cold, noinline))
@@ -1308,7 +1307,7 @@ static const char *const nish_arith_panics[6] = {
 void nish_panic_overflow(uint32_t op) { nish_die(nish_arith_panics[op]); }
 void nish_panic_div(_Bool by_zero) { nish_panic_overflow(4 + by_zero); }
 
-/* A host's first call into a Nish library (WP99 S14): `threads` and `abi` are
+/* What a host calls before any export of a Nish library (WP99 S14): `threads` and `abi` are
    nish.h's `NISH_LIB_THREADS` and `NISH_LIB_ABI` as the host's compile saw
    them. A host built the other way round about threads reads `nish_arena`
    with the wrong storage class, and one built from another header may call an

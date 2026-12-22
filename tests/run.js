@@ -66650,14 +66650,17 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
 // The library is written here and its host is tests/interop/lib-output/host.c.
 // Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the
 // host's lines and the hook's) and its stderr (the runtime's message).
-if (!only || "interop-lib".includes(only)) {
+if (!HAS_CLANG && (!only || "interop-lib".includes(only))) {
+  skip("interop-lib: the libraries and their C host are built with clang, and clang is missing")
+} else if (!only || "interop-lib".includes(only)) {
   const limit = { encoding: "utf8", timeout: 60_000 }
   const work = path.join(buildDir, "interop-lib")
   fs.rmSync(work, { recursive: true, force: true })
   fs.mkdirSync(work, { recursive: true })
   const lib = path.join(work, "lib.ts")
   // `quad` answers; the others each end in a panic, one per path the runtime
-  // prints through: `panic`, a failed index, `expect`'s chain.
+  // prints through: `panic`, a failed index or slice, `expect`'s chain. The program's own
+  // `main` must stay out of the library, where it would clash with the host's.
   fs.writeFileSync(
     lib,
     `import { trimStart } from "nish/text";
@@ -66669,11 +66672,17 @@ export const trimmed = (s: string): string => trimStart(s);
 
 export const at = (xs: readonly number[], i: number): number => xs[i];
 
+export const part = (s: string, end: number): string => s.slice(1, end);
+
 export const boom = (message: string): void => panic(message);
 
 const load = (why: string): Result<number, string> => (why.length > 0 ? Err(why) : Ok(0));
 
 export const expected = (why: string): number => load(why).expect("load");
+
+export const main = (): void => {
+  console.log(quad(1));
+};
 `
   )
   fs.writeFileSync(
@@ -66689,9 +66698,9 @@ export const twice = (n: number): number => n + n;
     const out = path.join(work, dir)
     fs.mkdirSync(out, { recursive: true })
     const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
-    const line = [lib, "--allow-panics", "-o", `${out}/`]
+    const line = [lib, "-o", `${out}/`]
     line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
-    return { out, file, built: await spawnAsync(NISH, line, { cwd: root, timeout: 120_000 }) }
+    return { out, file, built: await spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, timeout: 120_000 }) }
   }
   const libraries = await Promise.all([
     buildLibrary("static", "static", ["--profile", "speed"]),
@@ -66707,16 +66716,19 @@ export const twice = (n: number): number => n + n;
     const linked = spawnSync("clang", line, limit)
     return linked.status === 0 ? (mode) => spawnSync(exe, mode ? [mode] : [], limit) : () => linked
   }
-  const nishH = fs.readFileSync(path.join(root, "runtime", "nish.h"), "utf8")
+  // Without its comments, which name runtime functions a host cannot call.
+  const nishH = fs.readFileSync(path.join(root, "runtime", "nish.h"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")
   const chained = `load: ${"a".repeat(2000)}`
-  // Per mode of host.c: its exit status, the lines after `12 nish`, and stderr.
+  // Per mode of host.c: its exit status, the lines after `12 nish`, and stderr. `atexit` is the
+  // host's own handler, which `exit` runs and `_exit` does not.
   const modes = [
-    ["", 0, "", "", "calls two exports and exits 0"],
-    ["boom", 1, "hook 4 [bang]\n", "bang\n", "`panic` gives the hook its message, then exits 1"],
-    ["index", 1, "hook 26 [index out of range: 7 >= 2]\n", "index out of range: 7 >= 2\n", "a failed index gives the hook its message, then exits 1"],
-    ["expect", 1, `hook 1024 [${chained.slice(0, 40)}]\n`, `${chained}\n`, "`expect` gives the hook the first 1024 bytes and stderr all of them"],
-    ["again", 1, "hook 4 [bang]\n", "bang\nagain\n", "a hook that panics is not entered a second time"],
-    ["unset", 1, "", "bang\n", "a null hook is no hook"]
+    ["", 0, "atexit\n", "", "calls two exports and exits 0"],
+    ["boom", 1, "hook 4 [bang]\natexit\n", "bang\n", "`panic` gives the hook its message, then exits 1 through the host's atexit handler"],
+    ["index", 1, "hook 26 [index out of range: 7 >= 2]\n", "index out of range: 7 >= 2\n", "a failed index gives the hook its message, then exits 1 past the host's atexit handler"],
+    ["slice", 1, "hook 38 [slice out of range: [1, 9) of length 4]\n", "slice out of range: [1, 9) of length 4\n", "a failed slice gives the hook its message, then exits 1"],
+    ["expect", 1, `hook 1024 [${chained.slice(0, 40)}]\natexit\n`, `${chained}\n`, "`expect` gives the hook the first 1024 bytes and stderr all of them"],
+    ["again", 1, "hook 4 [bang]\natexit\n", "bang\nagain\n", "a hook that panics is not entered a second time"],
+    ["unset", 1, "atexit\n", "bang\n", "a null hook is no hook"]
   ]
   for (const library of libraries) {
     const label = path.basename(library.out)
@@ -66755,7 +66767,7 @@ export const twice = (n: number): number => n + n;
     const own = names.filter((name) => !name.startsWith("nish_")).sort()
     check(
       `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
-      nm.status === 0 && own.join(" ") === "at boom expected quad trimmed twice",
+      nm.status === 0 && own.join(" ") === "at boom expected part quad trimmed twice",
       `${own.join(" ")}\n${nm.stderr}`
     )
     // Which runtime names: those nish.h spells, so none of the runtime's own.
@@ -66786,6 +66798,9 @@ export const twice = (n: number): number => n + n;
     [[lib, "--link", target, "--lib"], 2, "--lib needs `static` or `shared`"],
     [[lib, "--link", target, "--lib", "object"], 2, "object"],
     [[lib, "--link", target, "--lib", "static", "--profile", "wasi"], 2, "--lib writes a native library"],
+    [[lib, "--link", target, "--lib", "static", "--profile", "wasm"], 2, "--lib writes a native library"],
+    [[lib, "--link", target, "--lib", "static", "--profile", "wasm-host"], 2, "--lib writes a native library"],
+    [[lib, "--link", target, "--lib", "static", "--profile", "napi"], 2, "--lib takes the debug, speed and size profiles, not napi"],
     [[lib, "--link", target, "--lib", "static", "--target", "wasm32"], 2, "--lib writes a native library"],
     [[lib, "--link", target, "--lib", "static", "--target", "x86_64-w64-windows-gnu"], 2, "--lib does not write a library for x86_64-w64-windows-gnu yet"],
     [[lib, "--link", target, "--lib", "static", "--sandbox"], 2, "`--sandbox` cannot be used with --lib"],
@@ -66794,7 +66809,7 @@ export const twice = (n: number): number => n + n;
     [[none, "--link", target, "--lib", "static"], 1, "--lib: the program exports no function a C host can call"]
   ]
   for (const [args, status, message] of cli) {
-    const r = spawnSync(NISH, ["--allow-panics", ...args], { ...limit, cwd: refused })
+    const r = spawnNish(args, { ...limit, cwd: refused })
     check(`interop-lib: nish ${args.slice(1).map((a) => path.basename(a)).join(" ")} is refused (${message})`, r.status === status && r.stderr.includes(message) && !fs.existsSync(target), shown(r))
   }
   const irOf = (dir) => fs.readdirSync(path.join(work, dir)).filter((f) => f.endsWith(".ll")).map((f) => path.join(work, dir, f))
