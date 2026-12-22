@@ -98,7 +98,7 @@ npm run check               # ambient tsc --noEmit over src/, std/, tests/nish
 npm test                    # the full suite: goldens, llvm-as, native, runtime, differential; CI runs nine shards
 node tests/run.js <sub>     # only cases whose name contains <sub>
 npm run test:update         # write missing .ll goldens for new cases
-npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, then biome (formatting included)
+npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, then biome (formatting included); any error fails CI
 npm run lint:dead           # knip: unused files, exports and dependencies
 npm run smoke               # build and run every example with a main
 ```
@@ -415,9 +415,9 @@ what is blocking and what you need — and keep watching.
 - **Never emit an LLVM attribute you cannot cite a checker proof for.** Write
   the reason in `src/analysis/attributes.ts` beside the code.
 - **A struct layout change touches `src/codegen/runtime.ts` and `runtime.c` in the same
-  commit** and extends a layout test. The C runtime is a set of translation units, each
-  with a `.text` budget; [`tests/runtime-budgets.js`](./tests/runtime-budgets.js)
-  lists them. Keep each inside its own (`node tests/run.js budget`) and report
+  commit** and extends a layout test. The C runtime is a set of translation units;
+  [`tests/runtime-budgets.js`](./tests/runtime-budgets.js) lists each one that has
+  a size budget. Keep each inside its own (`node tests/run.js budget`) and report
   the size of whichever you changed in the PR. When an addition does not fit,
   split the unit when the addition is a separate area; otherwise raise its
   ceiling with a measurement. A new unit is named in each place

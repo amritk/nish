@@ -18,8 +18,8 @@ bodies) → emit.
 The seed works the way rustc's and Go's do: the previous release builds
 stage1, stage1 builds stage2, and stage3 must be byte-identical to stage2.
 `scripts/fetch-seed.sh` downloads the last release into `build/seed/`, and
-`NISH_BOOTSTRAP=<path>` names another. Read [`selfhost.md`](./selfhost.md) next: every
-change to the compiler is a change to `src/`.
+`NISH_BOOTSTRAP=<path>` names another. Read [`selfhost.md`](./selfhost.md)
+next: every change to the compiler is a change to `src/`.
 
 ## The seven things that are always true
 

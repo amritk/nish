@@ -13,16 +13,16 @@ only the guide your task touches; the rules there are authoritative:
 | add a construct | [`.claude/architecture.md`](.claude/architecture.md) |
 | copy or port code in | [`.claude/licensing.md`](.claude/licensing.md) |
 | work in `std/crypto`, `std/net` or `docs/security/` | [`docs/security/README.md`](docs/security/README.md) |
-| change what `src/` emits, accepts or refuses, or add or remove lines in a `std/*.ts` file | selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens): `DECLARED` entries in `tests/nish-cmp.js`, the pins a PR lists, the `std/` line pins |
+| change what `src/` emits, accepts or refuses, or change any `std/*.ts` file | selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens): `DECLARED` entries in `tests/nish-cmp.js`, the pins a PR lists, the `std/` line pins |
 | edit a walk in `src/emit-ts/` | selfhost.md → ["Soundness rules that review keeps missing"](.claude/selfhost.md#soundness-rules-that-review-keeps-missing) |
 | add a diagnostic code, an error path or a gfx check, or change a diagnostic message | testing.md → ["What every construct ships with"](.claude/testing.md#what-every-construct-ships-with) |
 | write that code allocates nothing | testing.md → ["The performance gate"](.claude/testing.md#the-performance-gate) |
 | write a check that starts a process, a server or a browser | testing.md → ["Checks that spawn a process"](.claude/testing.md#checks-that-spawn-a-process) |
 | declare a fuzz drop, or regenerate `emit-ts-known.txt` | testing.md → ["Fuzzing"](.claude/testing.md#fuzzing) |
-| quote a measurement or open a performance PR | [`.claude/evidence.md`](.claude/evidence.md#measurements) |
-| remove or prove a `std/` panic site, move an instruction count, or touch `bench/instructions-exempt.txt` | evidence.md → ["Instruction counts"](.claude/evidence.md#instruction-counts) |
-| write or change a security record or `docs/BENCHMARKS.md` | evidence.md → ["Security records"](.claude/evidence.md#security-records) |
-| add a `std/` declaration, or one in `runtime/nish.d.ts` | comments.md → ["Comments this repo relies on"](.claude/comments.md#comments-this-repo-relies-on) |
+| write a bench, quote or tabulate a measurement, or open a performance PR | [`.claude/evidence.md`](.claude/evidence.md#measurements) |
+| remove or prove a `std/` panic site, move an instruction count, add an import in `std/`, or touch `bench/instructions-exempt.txt` | evidence.md → ["Instruction counts"](.claude/evidence.md#instruction-counts) |
+| write or change a security record, `docs/BENCHMARKS.md` or a WP design note | evidence.md → ["Security records"](.claude/evidence.md#security-records) |
+| add, change or document a declaration in `std/` or `runtime/nish.d.ts` | comments.md → ["Comments this repo relies on"](.claude/comments.md#comments-this-repo-relies-on) |
 | give a `std/` module a native handle | architecture.md → ["A `std/` resource"](.claude/architecture.md#a-std-resource) |
 | write or change a `std/` module that implements an RFC, or its contract | architecture.md → ["A `std/` module that implements an RFC"](.claude/architecture.md#a-std-module-that-implements-an-rfc) |
 | write a *program* in Nish | [`docs/AI.md`](docs/AI.md), then [`docs/guide/`](docs/guide/index.md) |
@@ -104,12 +104,12 @@ before it is pushed (read the `wasi` skip line; it needs
 NL9007 warning, and that run's ratchet fails on it. A change to `runtime/*.c`
 runs `node tests/run.js c-symbols`, which fails on a new libc call until
 `src/capabilities/c-symbols.ts` reserves it (`.claude/selfhost.md` →
-["Changing the runtime"](.claude/selfhost.md#changing-the-runtime)). When
-one does not fit a unit's `.text` ceiling, split the unit when the addition is
-a separate area; otherwise raise its ceiling with a measurement: the ceiling in
-`tests/runtime-budgets.js` (`node tests/run.js budget`) and its row in
-`docs/wp7-runtime.md` move in the same PR, so a plan stage that edits a runtime
-file owns both.
+["Changing the runtime"](.claude/selfhost.md#changing-the-runtime)). Each
+unit's `.text` has a ceiling. When an addition does not fit, split the unit
+when the addition is a separate area; otherwise raise its ceiling with a
+measurement. The ceiling in `tests/runtime-budgets.js` (`node tests/run.js
+budget`) and its row in `docs/wp7-runtime.md` move in the same PR, so a plan
+stage that edits a runtime file owns both.
 
 A change to `runtime/sqlite/nish-sqlite.c` also runs the `tests/run.js` check
 "sqlite/nish-sqlite.c less sqlite3.c: .text* at -Oz fits the … byte budget"

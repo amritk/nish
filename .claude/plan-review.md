@@ -98,7 +98,8 @@ it might be fine.
   (blank the old form in place rather than deleting lines).
 - A stage that edits `std/` lists the line-move pins, nish-cmp `DECLARED`
   entries and `bench/instructions.json` rows it will move
-  ([`selfhost.md`](./selfhost.md#the-goldens) → "The goldens").
+  ([`selfhost.md`](./selfhost.md#the-goldens) → "The goldens",
+  [`evidence.md`](./evidence.md#instruction-counts) → "Instruction counts").
 - A stage that retires a negative test confirms the test is really retired
   (the form now compiles) and not just renamed.
 
