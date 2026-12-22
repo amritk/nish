@@ -1023,11 +1023,12 @@ misses it was not traced.
 They gain nothing. `getI32BE` is `getU32BE` and a conversion, and
 `std/net/postgres.ts` calls it for the array's header words and element
 lengths, which the `rows` cases read. In that program the old and the new
-build have 50 `bswap`s each and the same instruction counts.
+build have 50 `bswap`s each, and their instruction counts are within one of
+each other.
 
 Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved
-rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same compiler; `nish` is the
-commit that adds this section. The band is the median of a byte-identical copy
+rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same
+compiler; `nish` is the commit that adds this section. The band is the median of a byte-identical copy
 against `nish`'s, and a change inside it is noise.
 
 ```bash
