@@ -24,6 +24,12 @@
 //      the cache streamed whole on each; on HTTP/3, every type of item 1.
 //   6. Symbolic links, committed in `links/`: one to a file beside it is
 //      followed, one out of the root is not found with `refused` set.
+//   7. Symbolic links that appear while the server runs, made with `ln`: a
+//      file already in the cache that becomes a link out of the root is
+//      refused, and so is a directory above one; a `.br` that becomes one is
+//      not sent, also when the only way out is a linked directory; a `.br`
+//      linked within the root is; and a `.br` rewritten is served new. A
+//      `.br` beside a directory of its name is not sent either.
 import { Secret, secret, wipe } from "nish:secret"
 import { mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
@@ -564,6 +570,65 @@ const linkChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, limits: StaticL
   t.ok("a symbolic link out of the root is 404 and refused", statusOf(out) === "404" && rig.files.refused)
 }
 
+/** Puts a symbolic link to `target` at `path`, over whatever file or link is there: false when `ln` fails. */
+const link = (target: string, path: string): boolean => spawnSync(["ln", "-sfn", target, path]) === 0
+
+/** A link that appears under a running server is judged on the next request, whatever the cache holds. */
+const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
+  const port: i32 = rig.h2.h1Port
+  const limits = new StaticLimits()
+  limits.maxCachedBytes = 4096
+  rig.files = new StaticFiles(WWW, limits)
+  const br: string = "Accept-Encoding: br\r\n"
+
+  // A run before this one leaves its links behind, and a write would go through them.
+  unlinkSync(`${WWW}/swap.txt`).isOk()
+  unlinkSync(`${WWW}/swap.txt.br`).isOk()
+  unlinkSync(`${WWW}/moved`).isOk()
+  mkdirSync("build/link/net_static/away").isOk()
+  mkdirSync(`${WWW}/kept`).isOk()
+  mkdirSync(`${WWW}/kept/folder.txt`).isOk()
+  const ready: boolean =
+    put(`${WWW}/swap.txt`, "swap\n") &&
+    put(`${WWW}/swap.txt.br`, "BR-swap") &&
+    put(`${WWW}/kept/page.txt`, "page\n") &&
+    put(`${WWW}/kept/page.txt.br`, "BR-page") &&
+    put(`${WWW}/kept/folder.txt.br`, "BR-folder") &&
+    put("build/link/net_static/away/page.txt", "away\n") &&
+    put("build/link/net_static/away/back.txt.br", "BR-away") &&
+    link("../www/kept/page.txt", "build/link/net_static/away/back.txt") &&
+    link("kept", `${WWW}/moved`)
+  t.ok("swapped links: the fixtures are written", ready)
+
+  expect(t, "swapped links: swap.txt served, and cached", h1(rig, key, port, "GET", "/static/swap.txt", ""), "200", "swap\n", [])
+  expect(t, "swapped links: swap.txt.br served, and cached", h1(rig, key, port, "GET", "/static/swap.txt", br), "200", "BR-swap", ["content-encoding", "br"])
+  pause(20)
+  t.ok("changed file: swap.txt.br is rewritten at the same size", put(`${WWW}/swap.txt.br`, "BR-SWAP"))
+  expect(t, "changed file: a .br rewritten at the same size is served new", h1(rig, key, port, "GET", "/static/swap.txt", br), "200", "BR-SWAP", ["content-encoding", "br"])
+
+  t.ok("swapped links: swap.txt.br becomes a link out of the root", link("../outside.txt", `${WWW}/swap.txt.br`))
+  expect(t, "swapped links: a .br that leads out of the root is not sent, the file is", h1(rig, key, port, "GET", "/static/swap.txt", br), "200", "swap\n", ["content-encoding", ""])
+  t.ok("swapped links: swap.txt.br becomes a link within the root", link("kept/page.txt.br", `${WWW}/swap.txt.br`))
+  expect(t, "swapped links: a .br linked within the root is sent", h1(rig, key, port, "GET", "/static/swap.txt", br), "200", "BR-page", ["content-encoding", "br"])
+
+  t.ok("swapped links: swap.txt becomes a link out of the root", link("../outside.txt", `${WWW}/swap.txt`))
+  const swapped: string = h1(rig, key, port, "GET", "/static/swap.txt", "")
+  t.ok("swapped links: a cached file that becomes a link out of the root is 404 and refused", statusOf(swapped) === "404" && rig.files.refused && swapped.indexOf("outside") < 0)
+  const coded: string = h1(rig, key, port, "GET", "/static/swap.txt", br)
+  t.ok("swapped links: and so it is with br offered", statusOf(coded) === "404" && rig.files.refused)
+
+  expect(t, "swapped links: a file under a directory linked within the root, as br", h1(rig, key, port, "GET", "/static/moved/page.txt", br), "200", "BR-page", ["content-encoding", "br"])
+  t.ok("swapped links: that directory becomes a link out of the root", link("../away", `${WWW}/moved`))
+  const moved: string = h1(rig, key, port, "GET", "/static/moved/page.txt", br)
+  t.ok("swapped links: a cached file under a directory that leads out is 404 and refused", statusOf(moved) === "404" && rig.files.refused)
+  // `away/back.txt` leads back to `kept/page.txt`, so the file is within the
+  // root; the `.br` beside the name asked for is a plain file outside it.
+  expect(t, "swapped links: a .br outside the root, beside a link back into it, is not sent", h1(rig, key, port, "GET", "/static/moved/back.txt", br), "200", "page\n", ["content-encoding", ""])
+
+  const folder: string = h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
+  t.ok("a .br beside a directory of its name is not sent for it", statusOf(folder) === "404" && folder.indexOf("BR-folder") < 0)
+}
+
 /** Limits out of range leave the root empty, so nothing is served, rather than panicking. */
 const limitChecks = (t: Suite): void => {
   const none = new StaticLimits()
@@ -609,6 +674,7 @@ export const main = (): i32 => {
   h3Checks(t, rig, key, etag)
   handlerChecks(t, rig, key, etag)
   linkChecks(t, rig, key, limits)
+  swapChecks(t, rig, key)
   limitChecks(t)
   wipe(key)
   return t.done()

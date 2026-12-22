@@ -987,11 +987,8 @@ export class StaticFiles {
     // Each time is read before its file is opened: a file renamed over it in
     // between is then served once under the older time, and the next request
     // sees the newer one and reads it again, never the reverse.
-    let mtime: f64 = statMtimeSync(real).unwrapOr(toF64(0))
-    let fd: i32 = fileOpen(real).unwrapOr(toI32(-1))
-    if (fd < 0) {
-      return STATIC_NOT_FOUND
-    }
+    let mtime: f64 = 0
+    let fd: i32 = -1
     this.coding = STATIC_IDENTITY
     if (this.limits.precompressed && this.acceptStart >= 0) {
       this.staticAccept(head)
@@ -1005,7 +1002,6 @@ export class StaticFiles {
             const otherTime: f64 = statMtimeSync(sibling).unwrapOr(toF64(0))
             const other: i32 = fileOpen(sibling).unwrapOr(toI32(-1))
             if (other >= 0) {
-              fileClose(fd).isOk()
               fd = other
               mtime = otherTime
               this.coding = coding
@@ -1013,6 +1009,23 @@ export class StaticFiles {
           }
         }
       }
+    }
+    if (fd < 0) {
+      mtime = statMtimeSync(real).unwrapOr(toF64(0))
+      fd = fileOpen(real).unwrapOr(toI32(-1))
+      if (fd < 0) {
+        return STATIC_NOT_FOUND
+      }
+    } else {
+      // A sibling only stands in for a file that could be sent itself: one that
+      // is a directory, or that this process may not read, is still not found.
+      const own: i32 = fileOpen(real).unwrapOr(toI32(-1))
+      if (own < 0) {
+        fileClose(fd).isOk()
+        this.coding = STATIC_IDENTITY
+        return STATIC_NOT_FOUND
+      }
+      fileClose(own).isOk()
     }
     this.fd = fd
     this.size = fileSize(fd).unwrapOr(toI64(-1))

@@ -119,9 +119,26 @@ PASS  tryServeHandler: a second answer to the range is an Err
 PASS  tryServeHandler: a file that is not there, Ok(STATIC_NOT_FOUND) and refused
 PASS  a symbolic link to a file beside it is followed, 200
 PASS  a symbolic link out of the root is 404 and refused
+PASS  swapped links: the fixtures are written
+PASS  swapped links: swap.txt served, and cached
+PASS  swapped links: swap.txt.br served, and cached
+PASS  changed file: swap.txt.br is rewritten at the same size
+PASS  changed file: a .br rewritten at the same size is served new
+PASS  swapped links: swap.txt.br becomes a link out of the root
+PASS  swapped links: a .br that leads out of the root is not sent, the file is
+PASS  swapped links: swap.txt.br becomes a link within the root
+PASS  swapped links: a .br linked within the root is sent
+PASS  swapped links: swap.txt becomes a link out of the root
+PASS  swapped links: a cached file that becomes a link out of the root is 404 and refused
+PASS  swapped links: and so it is with br offered
+PASS  swapped links: a file under a directory linked within the root, as br
+PASS  swapped links: that directory becomes a link out of the root
+PASS  swapped links: a cached file under a directory that leads out is 404 and refused
+PASS  swapped links: a .br outside the root, beside a link back into it, is not sent
+PASS  a .br beside a directory of its name is not sent for it
 PASS  limits out of range: no entries, nothing served
 PASS  limits out of range: a path past 4096, nothing served
 PASS  limits out of range: a negative cache, nothing served
 PASS  limits out of range: a cache past 2^30, nothing served
 PASS  limits in range: the root resolves
-static files: 126 passed, 0 failed, 0 skipped
+static files: 143 passed, 0 failed, 0 skipped
