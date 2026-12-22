@@ -3853,63 +3853,44 @@ bytes — natively and under WASI, and expect the same lines from both.
 
 ## Arrays and strings as receivers
 
-The reference for each member, with its parameters and its answer, is its doc comment on `Array`, `ReadonlyArray` or `String` in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What each member takes and answers is on the globals page ([`Array`](../builtins.md#array), [`ReadonlyArray`](../builtins.md#readonlyarray), [`String`](../builtins.md#string) and [`StringConstructor`](../builtins.md#stringconstructor)); the rules are here.
 
-| Member | On | Gives |
-| --- | --- | --- |
-| `length` | arrays | `number` |
-| `push(v)` | arrays | `number` |
-| `pop()` | arrays | `T` |
-| `indexOf(v)` | arrays | `number` |
-| `join(sep?)` | arrays | `string` |
-| `set(src, offset?)` | arrays | `void` |
-| `fill(value, start?, end?)` | arrays | `void` |
-| `sort(cmp)` | arrays | `T[]` |
-| `map(f)` | arrays | `U[]` |
-| `filter(pred)` | arrays | `T[]` |
-| `some(pred)`, `every(pred)` | arrays | `boolean` |
-| `findIndex(pred)` | arrays | `number` |
-| `forEach(f)` | arrays | `void` |
-| `slice(start?, end?)` | arrays | `T[]` |
-| `length` | strings | `number` |
-| `charCodeAt(i)` | strings | `number` |
-| `substring(start, end?)` | strings | `string` |
-| `slice(start, end?)` | strings | `string` |
-| `indexOf(sub, from?)` | strings | `number` |
-| `startsWith(sub)`, `endsWith(sub)` | strings | `boolean` |
-| `String.fromCharCode(c)` | strings | `string` |
-| `String.fromBytes(bytes, start, end)` | strings | `string` |
+These are all of them; any other name is refused
+([Readonly arrays](#readonly-arrays)):
 
-**`a.length`** is a `number`; read-only.
+- on an array: `length`, `push`, `pop`, `indexOf`, `join`, `set`, `fill`,
+  `sort`, `map`, `filter`, `some`, `every`, `findIndex`, `forEach`, `slice`;
+- on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
+  `startsWith`, `endsWith`;
+- on `String`: `fromCharCode`, `fromBytes`.
+
+**`a.length`** is read-only.
 
 - *Tests:* `arr_length`, `reject_arr_length_assign`.
 
-**`a.push(v: T): number`** appends and returns the new length. An array
-never grows past 2^31 − 1 elements, in either number mode: the push that
-would fails as an allocation does, `nish: out of memory` and exit 1
-(`tests/link/cg_sec_push_limit`).
+**`a.push(v)`**: an array never grows past 2^31 − 1 elements, in either
+number mode: the push that would fails as an allocation does,
+`nish: out of memory` and exit 1 (`tests/link/cg_sec_push_limit`).
 
 - *Lowering:* grows capacity by doubling (4 from 0) through
   `nish_array_grow`.
 - *Tests:* `arr_push`; `reject_arr_push_type` (`Cannot push string onto i32[]`).
 
-**`a.pop(): T`** removes and returns the last element. An empty array
-**panics** and exits 1 (`index out of range: 0 >= 0`) — there is no
-`undefined` to return; behind a test that the array holds an element, such
-as `if (a.length > 0)`, the check is proven away (`panics_pop`). The
-capacity is untouched, so the next `push` reuses the storage.
+**`a.pop()`** on an empty array **panics** and exits 1
+(`index out of range: 0 >= 0`); behind a test that the array holds an
+element, such as `if (a.length > 0)`, the check is proven away
+(`panics_pop`). The capacity is untouched.
 
 - *Tests:* `arr_pop_index`; `reject_arr_pop_arity`.
 
-**`a.indexOf(v: T): number`** answers the first index whose element is
-`=== v`, or `-1`: strings by content, classes / interfaces / arrays by
-identity, floats with `fcmp oeq` (a `NaN` element is never found, as in
-JavaScript).
+**`a.indexOf(v)`** compares as `===` does: strings by content, classes,
+interfaces and arrays by identity, floats with `fcmp oeq`, so a `NaN` element
+is never found.
 
 - *Lowering:* a scan in the emitted code.
 - *Tests:* `arr_pop_index`; `reject_arr_index_of_type`.
 
-**`a.join(sep: string = ","): string`** is for **`string[]` only**
+**`a.join(sep)`** is for **`string[]` only**
 (`` `join` requires string[], got i32[] ``, `reject_arr_join_elem`). Element
 conversion would allocate per element, which is the quadratic shape `join`
 exists to replace ([wp14-selfhost.md](https://github.com/amritk/nish/blob/main/docs/wp14-selfhost.md) §3). Like a
@@ -3921,33 +3902,13 @@ allocated ([CG-3](../../security/codegen.md)).
   part.
 - *Tests:* `arr_join`, `cg_sec_join_limit`; `reject_arr_join_elem`.
 
-**`a.set(src: T[], offset: number = 0): void`** copies every element of
-`src` into `a` from `offset` on, with `TypedArray.prototype.set`'s meaning.
-**Arrays of numbers only**, of any width and ranged integers included, and
-`src` has `a`'s own element type. A statement. See
-[Bulk writes](#bulk-writes-set-and-fill).
+**`a.set(src, offset)`** and **`a.fill(value, start, end)`** take **arrays of
+numbers only** and are statements: [Bulk writes](#bulk-writes-set-and-fill)
+has their rules and their tests.
 
-- *Tests:* `bytes_set_disjoint`, `bytes_set_self`, `bytes_set_end`,
-  `bytes_set_oob`, `bytes_set_overlap`, `bytes_set_float_oob`,
-  `bytes_set_u64_oob`; `reject_bytes_set_string`, `reject_bytes_set_type`,
-  `reject_bytes_set_arity`, `reject_bytes_set_readonly`,
-  `reject_bytes_set_value`.
-
-**`a.fill(value: T, start: number = 0, end: number = a.length): void`**
-stores `value` into every slot of `[start, end)`, each end relative and
-clamped as `TypedArray.prototype.fill`'s are. **Arrays of numbers only**. A
-statement. See [Bulk writes](#bulk-writes-set-and-fill).
-
-- *Tests:* `bytes_fill`, `bytes_fill_zero`, `bytes_offset_float`,
-  `bytes_offset_u64`; `reject_bytes_fill_record`, `reject_bytes_fill_arity`,
-  `reject_bytes_fill_value`, `reject_bytes_fill_index`,
-  `reject_bytes_fill_value_position`, `reject_bytes_fill_readonly`.
-
-**`a.sort(cmp: (a: T, b: T) => number): T[]`** sorts `a` in place,
-**stably**, and answers `a` itself, as `Array.prototype.sort` does: the
-order is element for element Node's for any consistent comparator. `cmp`
-answers a negative number, zero or a positive number, and only "positive or
-not" is read, so `-0` and `NaN` count as zero.
+**`a.sort(cmp)`** sorts in place, **stably**, and answers `a` itself. Only
+"positive or not" is read of the comparator's answer, so `-0` and `NaN` count
+as zero.
 
 **The comparator is required**: `a.sort()` compares as strings in
 JavaScript and is refused
@@ -3955,14 +3916,9 @@ JavaScript and is refused
 a second argument is refused too (`` `sort` takes one comparator ``,
 NL2619). A `readonly T[]` is refused (`` Cannot `sort` through readonly ``),
 and so is `process.argv` (`` `process.argv` is read-only ``, as `push` is).
-`a - b` panics on `i32` elements a full range apart (`[2147483647, -1]`);
-`(a, b) => (a > b ? 1 : a < b ? -1 : 0)` cannot overflow.
-
 The comparator is a compile-time function argument
-([Function parameters](declarations.md#function-parameters)): a top-level function, or an
-arrow, which may read the `const` locals and parameters of the function it
-is written in; an arrow reading a `let` is refused
-(`reject_arr_sort_capture_let`). See [Sorting](#sorting-with-a-comparator).
+([Function parameters](declarations.md#function-parameters)). See
+[Sorting](#sorting-with-a-comparator).
 
 - *Lowering:* compiled to `std/sort.ts`'s `sortWith`, a merge sort over runs
   of 32 sorted by insertion, instantiated once per comparator with the
@@ -3973,14 +3929,13 @@ is written in; an arrow reading a `let` is refused
   `reject_arr_sort_readonly`, `reject_arr_sort_argv`,
   `reject_arr_sort_capture_let`.
 
-**`a.map(f: (x: T[, i: number]) => U): U[]`** answers a new array of
-`f(a[i])` (or `f(a[i], i)`) for each element, in order, as
-`Array.prototype.map` gives. The callback takes one or two parameters; a
-third, JavaScript's array argument, is refused
+**`a.map(f)`**: the callback takes one or two parameters; a third,
+JavaScript's array argument, is refused
 (`` The callback of `map` takes 3 parameters, and Nish passes at most two … ``,
 NL2698), and so is a second argument to `map` itself (JavaScript's
 `thisArg`). It is a compile-time function argument under the comparator's
-rule. See [Callback methods and `slice`](#callback-methods-and-slice).
+rule. See [Callback methods and `slice`](#callback-methods-and-slice), which
+holds for the callback methods below too.
 
 - *Lowering:* compiled to `std/array.ts`'s `map` or `mapIndexed`, called
   directly.
@@ -3988,31 +3943,18 @@ rule. See [Callback methods and `slice`](#callback-methods-and-slice).
   `reject_arr_map_third_param`, `reject_arr_map_this_arg`,
   `reject_arr_map_capture_let`.
 
-**`a.filter(pred: (x: T[, i: number]) => boolean): T[]`** answers a new
-array of the elements `pred` keeps, in order. `pred` answers `boolean`
-(`reject_arr_filter_not_boolean`); the callback rules are `map`'s.
-
-- *Tests:* `arr_filter`; `reject_arr_filter_not_boolean`.
-
-**`a.some(pred)`, `a.every(pred)`: `boolean`** answer whether some (every)
-element satisfies `pred`, stopping at the first that decides; an empty array
-answers `false` (`true`).
-
-- *Tests:* `arr_some_every`.
-
-**`a.findIndex(pred): number`** answers the first index `pred` accepts, or
-`-1`. There is **no `find`**: TypeScript types its answer `T | undefined`
-and Nish has no `undefined`, so `xs.find(f)` is refused and points here
+**`a.filter(pred)`, `a.some(pred)`, `a.every(pred)`, `a.findIndex(pred)`**:
+`pred` answers `boolean` (`reject_arr_filter_not_boolean`). There is **no
+`find`**
 (`` `find` is not supported: TypeScript types its answer `T | undefined` … ``,
 NL2697).
 
-- *Tests:* `arr_find_index`; `reject_arr_find`.
+- *Tests:* `arr_filter`, `arr_some_every`, `arr_find_index`;
+  `reject_arr_filter_not_boolean`, `reject_arr_find`.
 
-**`a.slice(start: number = 0, end: number = a.length): T[]`** answers a copy
-of `a[start..end)`, with `s.slice`'s rule: `0 <= start <= end <= a.length`,
+**`a.slice(start, end)`** has `s.slice`'s rule: `0 <= start <= end <= a.length`,
 or the program **panics** with
-`slice out of range: [start, end) of length len` and exits 1, where
-JavaScript counts a negative index from the end and clamps the rest. It
+`slice out of range: [start, end) of length len` and exits 1. It
 takes zero to two arguments (NL2699), each a `number`, where `s.slice` takes
 any integer type. It works on a `readonly T[]`, and the copy is a mutable
 `T[]`. The range check is a caller contract: `--emit-panics` lists it as the
@@ -4024,22 +3966,25 @@ too.
   `tests/link/std_array_slice_proven`, `std_array_slice_unproven`,
   `std_array_slice_from_unproven`.
 
-**`s.length`** is a `number`, the UTF-8 byte length.
+**`s.length`** is the UTF-8 **byte** length, and every string offset below is
+a byte offset like it: a lexer walks bytes, and a code-point index would need
+a decode per access (`codePointLength` in `nish/text` counts code points
+natively, and under Node for any string that is not built from bytes). Cutting
+a multi-byte character in half is therefore possible and produces bytes that
+are not a valid string (docs/wp13-differential.md notes what Node then does
+with them).
 
 - *Tests:* `str_length`.
 
-**`s.charCodeAt(i: number): number`** answers the **byte** at `i`,
-bounds-checked against `s.length` exactly as `a[i]` is — out of range
-panics and exits 1, where JavaScript answers `NaN`, which `number` cannot
-hold.
+**`s.charCodeAt(i)`** is bounds-checked against `s.length` exactly as `a[i]`
+is: out of range panics and exits 1, where JavaScript answers `NaN`, which
+`number` cannot hold.
 
 - *Lowering:* no call: a `load i8`.
 - *Tests:* `str_bytes`; `reject_str_char_code_arity`.
 
-**`s.substring(start: number[, end: number]): string`** answers the bytes
-of `[start, end)`, `end` defaulting to `s.length`. Both ends are clamped
-into `[0, s.length]` and then swapped into order, as in JavaScript, so
-`s.substring(5, 0)` is `s.substring(0, 5)` and a negative offset is `0`.
+**`s.substring(start, end)`** clamps both ends into `[0, s.length]` and then
+swaps them into order, as JavaScript does, so it never panics.
 
 - *Lowering:* one allocation and one `memcpy` (`nish_str_new`). The clamp is
   two `llvm.smin` / `llvm.smax` calls per bound and is **not** emitted for a
@@ -4057,14 +4002,9 @@ into `[0, s.length]` and then swapped into order, as in JavaScript, so
 - *Tests:* `str_bytes`, `perf_clamp_quiet`, `perf_clamp_order`,
   `perf_clamp_rebind`; `reject_str_substring_arity`.
 
-**`s.slice(start: number[, end: number]): string`** answers the same bytes,
-without the clamp: `start` and `end` must satisfy
+**`s.slice(start, end)`** does not clamp: `start` and `end` must satisfy
 `0 <= start <= end <= s.length` and anything else **panics** with
-`slice out of range: [start, end) of length len` and exits 1, where
-JavaScript would count a negative offset from the end and answer `""` for a
-reversed pair. `end` defaults to `s.length`, an empty range is `""`, and an
-in-range non-negative pair gives exactly what JavaScript's
-`String.prototype.slice` gives.
+`slice out of range: [start, end) of length len` and exits 1.
 
 - *Lowering:* two `icmp ule` against a cold panic block, one allocation and
   one `memcpy`. Measured 1.18x over `substring` on a lexer-shaped scan
@@ -4072,52 +4012,32 @@ in-range non-negative pair gives exactly what JavaScript's
 - *Tests:* `str_slice`, `str_slice_panic`; `reject_str_slice_arity`,
   `reject_str_slice_type`.
 
-**`s.indexOf(sub: string[, from: number]): number`** answers the first
-**byte** offset at or after `from` at which `sub` occurs, or `-1`; `from`
-defaults to `0`.
-
-`from` is clamped into `[0, s.length]` first, as in JavaScript: a negative
-start searches from `0`, and a start past the end finds nothing, except that
-the empty needle answers the clamped start, so `s.indexOf("")` is `0`,
-`s.indexOf("", 3)` is `3` and `s.indexOf("", 99)` is `s.length`. A float
-start converts as JavaScript's `ToIntegerOrInfinity` does — a fraction
-truncates and `NaN` is `0` — and an unsigned one is clamped from above only,
-so a `u64` past 2^63 is past the end.
-
-Under Node the program is the same call to `String.prototype.indexOf`,
-whose answers differ only where every offset does, on text that is not ASCII
-(NL8001, under "Portability warnings").
+**`s.indexOf(sub, from)`** clamps `from` into `[0, s.length]` first, as
+JavaScript does. A float start converts as `ToIntegerOrInfinity` does, and an
+unsigned one is clamped from above only, so a `u64` past 2^63 is past the end.
+Under Node the answers differ only where every offset does, on text that is
+not ASCII (NL8001, under "Portability warnings").
 
 - *Lowering:* one `nish_str_index_of` or `nish_str_index_of_from` call and no
   allocation: the search is the runtime's, so it is the libc's vectorised
   one rather than a probe per offset (WP15 §7c), and the clamp is a
   `llvm.smin` / `llvm.smax` pair in the caller, which a literal `0` does
-  without. A loop that walks every match,
-  `at = s.indexOf(sub, at + sub.length)`, therefore copies nothing.
+  without.
 - *Tests:* `str_search`, `str_index_of_from`, `str_index_of_from_port`;
   `reject_str_index_of_type`, `reject_str_index_of_arity`,
   `reject_str_index_of_from_type`.
 
-**`s.startsWith(sub: string): boolean`** answers whether `sub`'s bytes are a
-prefix.
+**`s.startsWith(sub)`, `s.endsWith(sub)`** compare bytes.
 
 - *Lowering:* `nish_str_at`.
 - *Tests:* `str_search`.
 
-**`s.endsWith(sub: string): boolean`** answers whether they are a suffix; a
-`sub` longer than `s` is `false`.
+**`String.fromCharCode(c)`** keeps the low byte, `c & 0xFF`, and nothing
+validates it as UTF-8.
 
 - *Tests:* `str_search`.
 
-**`String.fromCharCode(c: number): string`** answers the one-byte string of
-`c & 0xFF`, the inverse of `charCodeAt`. A value above 127 makes a byte that
-is not valid UTF-8 on its own; nothing validates it.
-
-- *Tests:* `str_search`.
-
-**`String.fromBytes(bytes: u8[], start: number, end: number): string`**
-answers the bytes of `bytes[start..end)` as one string, where a loop of
-`String.fromCharCode` and a `join` allocates once per byte. `bytes` is a
+**`String.fromBytes(bytes, start, end)`** takes a
 `u8[]` reached any way an array is (a local, a field, a call, a ternary, a
 literal), `readonly` or not, since the call only reads it; anything else,
 a wider element or a `u8[] | null` included, is
@@ -4129,9 +4049,8 @@ after all three arguments are evaluated, so an argument that grows or
 shrinks the array is checked against what it left; anything else **panics**
 with `slice out of range: [start, end) of length len` and exits 1.
 
-As with `fromCharCode`, nothing validates the bytes as UTF-8: a multi-byte
-character copied whole is that character, and a range that cuts one is bytes
-that are not a valid string. Natively the string's bytes are the array's, so
+As with `fromCharCode`, nothing validates the bytes as UTF-8. Natively the
+string's bytes are the array's, so
 `write` or `writeFileSync` sends any bytes back out unchanged
 ([File I/O](#file-io), `io_write_bytes`). Under Node, where
 `String.fromBytes` is the prelude's (`runtime/nish.mjs`), each byte is one
@@ -4151,16 +4070,8 @@ until the release that ships it (the rolling freeze).
   `reject_str_from_bytes_arity`, `reject_str_from_bytes_arena`,
   `reject_deny_panics_from_bytes`.
 
-Every offset above is a **byte** offset, like `s.length`: a lexer walks bytes,
-and a code-point index would need a decode per access (`codePointLength` in
-`nish/text` counts code points natively, and under Node for any string that is
-not built from bytes). Cutting a multi-byte
-character in half is therefore possible and produces bytes that are not a
-valid string (docs/wp13-differential.md notes what Node then does with them).
-
 A numeric literal argument to `push`, `indexOf` or `fill` takes the element
-type, so `wide.push(3)` on an `i64[]` is an `i64` three
-([Numeric literals](types.md#numeric-literals)).
+type ([Numeric literals](types.md#numeric-literals)).
 
 ### Sorting with a comparator
 
@@ -4297,10 +4208,9 @@ there, and an answer that holds records inline is copied with the runtime's
 
 ## Bulk writes: `set` and `fill`
 
-The reference for `set` and `fill`, with their parameters and their answers, is their doc comments on `Array` in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What the two take is on the globals page ([`Array`](../builtins.md#array)); the rules are here.
 
-A packet is copied, cleared and filled through `u8[]` without a loop per byte
-(WP34 N2). Both methods take their meaning from `TypedArray.prototype`, and both
+Both take their meaning from `TypedArray.prototype`, and both
 are admitted **on an array of numbers only** — `u8[]` above all, but any width,
 `f64[]` and a ranged `integer<Lo, Hi>[]` included — because an element there is
 a fixed-size value, so the lowering is one copy or one store of bytes. On any
@@ -4310,20 +4220,18 @@ are numbers (`u8[]`, `i32[]`, `f64[]`, ...), got string[] `` (NL2395,
 element is a pointer a byte copy would share, and a record is a struct stored
 whole.
 
-- **`a.set(src, offset)`** copies all of `src` into `a` starting at `offset`,
-  which defaults to `0`. `src` has `a`'s own element type — a `readonly` array
+- **`set`'s source has the receiver's own element type** — a `readonly` array
   may be the source, since it is only read — and anything else is
   `` `set` copies from an array of the receiver's element type, so it expects u8[], got i32[] ``
   (NL2396, `reject_bytes_set_type`), because a conversion per element is not a
   byte copy. One or two arguments (NL2397, `reject_bytes_set_arity`).
-- **The range written is checked.** `0 <= offset` and
+- **The range `set` writes is checked.** `0 <= offset` and
   `offset + src.length <= a.length`, or the program **panics** with
   `slice out of range: [offset, offset + src.length) of length a.length` and
   exits 1 — the same check and the same message as `s.slice`, since it asks
   the same question of a range (`bytes_set_oob`). A range that ends exactly at
   `a.length`, and an empty `src` at `a.length`, are in range
-  (`bytes_set_end`). JavaScript throws a `RangeError` for exactly these
-  offsets.
+  (`bytes_set_end`).
 - **An overlapping copy behaves as if `src` were read first**, which is
   `TypedArray.prototype.set`'s promise, so `set` lowers to `llvm.memmove`.
   Nish itself can overlap an array only with itself (`a.set(a)`), but a C host
@@ -4336,33 +4244,28 @@ whole.
   second name for either buffer would not be such a local
   (`bytes_set_disjoint`). A parameter, a field, a `let` and a self-copy are
   "not proven", which is the `memmove` and never wrong (`bytes_set_self`).
-- **`a.fill(value, start, end)`** stores `value` into every slot of
-  `[start, end)`. `value` is the element type (`` `fill` expects u8 (the element
+- **`fill` never panics on its range.** A negative end counts back from
+  `a.length`, and each is then clamped into `[0, a.length]` (`bytes_fill`).
+  `value` is the element type (`` `fill` expects u8 (the element
   type of u8[]), got string ``, `reject_bytes_fill_value`), and a ranged
-  element checks it once, before the fill. `start` defaults to `0` and `end` to
-  `a.length`; **a negative end counts back from `a.length`, and each is then
-  clamped into `[0, a.length]`**, so no range is out of range, a reversed range
-  fills nothing, and `fill` never panics (`bytes_fill`). One to three
+  element checks it once, before the fill. One to three
   arguments (NL2398, `reject_bytes_fill_arity`), each end a number
   (`reject_bytes_fill_index`).
 - **A float offset is converted as JavaScript's `ToIntegerOrInfinity`
   converts it**, for `set`'s offset and for both of `fill`'s ends: an `f64`
   (every `number` in f64 mode) or `f32` goes through `llvm.fptosi.sat`, never a
   bare `fptosi`, whose answer for NaN or an infinity is poison. **NaN is `0`,
-  a fraction truncates toward zero** (`2.7` is `2`, `-0.5` is `0`), and **an
+  a fraction truncates toward zero, and an
   infinity or a value past the `i64` range saturates** to the `i64` bound on
-  its side. `fill` then clamps that bound to an end of the array, so in f64
-  mode `a.fill(v, 0, 1 / 0)` fills all of it, as `Uint8Array.prototype.fill`
-  does (`bytes_offset_float`); `Infinity` itself is not a name in Nish. `set`
-  fails its range check with the saturated offset in the message —
-  `slice out of range: [9223372036854775807, -9223372036854775808) of length 4`
-  for `1e300` or an infinity, where the end has wrapped — and exits 1 where
+  its side. `fill` then clamps that bound to an end of the array
+  (`bytes_offset_float`); `Infinity` itself is not a name in Nish. `set`
+  fails its range check with the saturated offset in the message, where the
+  end has wrapped, and exits 1 where
   JavaScript throws a `RangeError` (`bytes_set_float_oob`,
   `bytes_set_float_panic`).
 - **An unsigned offset is never negative**, whatever its width. A `u64` of
   2^63 or more has the `i64` sign bit set, and `fill` still reads it as past
-  the end: as a start it fills nothing, and as an end it fills to the length
-  (`llvm.umin`, where a signed clamp would count it back from the end).
+  the end (`llvm.umin`, where a signed clamp would count it back from the end).
   `set`'s range check compares unsigned, so the same offset panics, printed
   signed as every range panic prints (`bytes_offset_u64`, `bytes_set_u64_oob`).
   An `i64` at `INT64_MIN` or `INT64_MAX` keeps the signed clamp above. The
@@ -4377,10 +4280,9 @@ whole.
   `bytes_fill_zero`.
 - **Both are statements**, as `console.log` is: `` `set` returns void and
   can only be used as a statement `` (`reject_bytes_set_value`,
-  `reject_bytes_fill_value_position`). `set` answers
-  `undefined` in JavaScript and `fill` answers the array the program already
-  holds, so refusing the value costs nothing and keeps the two readings the
-  same.
+  `reject_bytes_fill_value_position`). JavaScript's answers are `undefined`
+  and the array the program already holds, so refusing the value costs
+  nothing.
 - **Both write their receiver**, so a `readonly` array refuses them under their
   own names (`` Cannot `set` through readonly u8[] (declare it u8[] to write
   through it) ``, `reject_bytes_set_readonly`, `reject_bytes_fill_readonly`), a scope's region refuses them
@@ -4403,50 +4305,39 @@ a `main` runs under both and agrees byte for byte.
 
 ## Readonly arrays
 
-The reference for the members a `readonly T[]` has is their doc comments on `ReadonlyArray` in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What a `readonly T[]` has is on the globals page
+([`ReadonlyArray`](../builtins.md#readonlyarray)); the rules are here.
 
-`readonly T[]` — or `ReadonlyArray<T>`, the same type under the other spelling
-— is a `T[]` that may not be written through. It is the same header, the same
-pointer and the same LLVM type; the golden
-(`tests/cases/arr_readonly_param`) is the IR the mutable spelling emits,
-instruction for instruction, because the annotation is a promise to the checker
-and not a value.
+`readonly T[]`, or `ReadonlyArray<T>`, is a `T[]` that may not be written
+through. The annotation is a promise to the checker and not a value: the IR is
+the mutable spelling's, instruction for instruction
+(`tests/cases/arr_readonly_param`).
 
-- **Everything that reads still works**: `a.length`, `a[i]`, `for...of`,
-  `indexOf`, `join`, `map`, `filter`, `some`, `every`, `findIndex`,
-  `forEach`, `slice`, passing it on to another `readonly T[]`.
 - **Everything that writes is refused**: `a[i] = v` and `a[i] op= v` are
   `` Cannot assign to an element of readonly i32[] (declare it i32[] to write through it) ``
   (`reject_arr_readonly_store`), and `push` / `pop` are
   `` Cannot `push` through readonly i32[] (...) `` under their own names
-  (`reject_arr_readonly_push`, `reject_arr_readonly_pop`), and so are `set`
-  and `fill` (`reject_bytes_set_readonly`). `a.length = n` was
-  already refused for every array.
+  (`reject_arr_readonly_push`, `reject_arr_readonly_pop`), as are `set`
+  and `fill` (`reject_bytes_set_readonly`). `a.length = n` is refused for
+  every array.
 - **A `T[]` widens into a `readonly T[]`, and never back.** The conversion
-  emits nothing, because the two are the same pointer; the reverse is
+  emits nothing; the reverse is
   `` Argument 1 of `fill`: expected i32[], got readonly i32[] ``
-  (`reject_arr_readonly_widen`), since laundering the promise away one call
-  deeper would make it worth nothing.
+  (`reject_arr_readonly_widen`).
 - **It is shallow**, as TypeScript's is: the element of a `readonly T[][]` is a
   mutable `T[]`.
-- **It is a type, not a parameter modifier**, so it is legal wherever an array
-  type is — a class field, a return type, a `const`'s annotation — and the rule
-  travels with it (`arr_readonly_field`, `reject_arr_readonly_field`). That is
-  why the message says "declare it" rather than naming a parameter.
-- **`readonly` goes on an array type and nothing else.** TypeScript allows the
-  modifier on array and tuple types only (TS1354), so `readonly i32` is
+- **It is a type, not a parameter modifier**, legal wherever an array type is,
+  and the rule travels with it (`arr_readonly_field`,
+  `reject_arr_readonly_field`).
+- **`readonly` goes on an array type and nothing else**, as under TypeScript
+  (TS1354): `readonly i32` is
   `` `readonly` is only permitted on an array type, got i32 ``
-  (`reject_arr_readonly_scalar`) rather than a construct waiting to be
-  supported — a program that used it would not be TypeScript either.
+  (`reject_arr_readonly_scalar`).
 
-The reason to write one is the C ABI. `--emit-header` already spells an array
-parameter `const nish_array *` when the whole-program fixpoint proves nothing
-stores through it, which makes `const` a *consequence* that can quietly
-disappear when a callee three levels down starts writing. On a `readonly T[]`
-it is the signature keeping a promise instead, and the comment above the
-prototype shows the annotation that earned it
-(`tests/cases/arr_readonly_header`, checked in the WP8 block of
-`tests/run.js`):
+**`--emit-header` spells a `readonly T[]` parameter `const nish_array *`**, and
+the comment above the prototype shows the annotation. For a `T[]` it writes
+`const` only when the whole-program fixpoint proves nothing stores through it,
+which a callee can undo (`tests/cases/arr_readonly_header`):
 
 ```c
 /* sum(xs: readonly number[]): number -- xs: int32_t elements */
@@ -4455,19 +4346,13 @@ int32_t sum(const nish_array *xs);
 void fill(nish_array *xs, int32_t v);
 ```
 
-The fixpoint is not consulted for a `readonly T[]` at all, and that is
-deliberate rather than a shortcut. `writesThrough` is a conservative
-*may-write*: every escape sets it, on the grounds that an alias might be
-written through later, so a `readonly` parameter that is merely returned or
-stored in a field would land in the written set and lose the `const` its
-annotation promised (`tests/cases/arr_readonly_escape`). The checker is what
-makes the promise true — no store, no `push`, no `pop`, and no widening back to
-a mutable `T[]` — and it is exact where the fixpoint is not
-(`writtenArrayParams`, `src/interop/abi.ts`).
+The fixpoint is not consulted for a `readonly T[]`: it is a conservative
+*may-write*, which a parameter that is merely returned or stored in a field
+would fail (`tests/cases/arr_readonly_escape`), where the checker's rules above
+are exact (`writtenArrayParams`, `src/interop/abi.ts`).
 
-`process.argv` is read-only under a rule of its own rather than this type
-(`` `process.argv` is read-only ``), because it is a value and not an
-annotation.
+`process.argv` is read-only under a rule of its own rather than this type:
+`` `process.argv` is read-only ``.
 
 There are no other array or string methods (`shift`, `find`, `reduce`,
 `toUpperCase`, `charAt`, ...) and no
@@ -4481,7 +4366,7 @@ string-to-number parsing is the bare
 
 ## Typed-array names have no `push` or `pop`
 
-The reference for the four names is the doc comment on `Array` in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What the four names are is on the globals page ([`Array`](../builtins.md#array)); the rules are here.
 
 `Int32Array`, `Float32Array`, `Float64Array` and `BigInt64Array` are the same
 type as `i32[]`, `f32[]`, `f64[]` and `i64[]`, but in TypeScript a typed array
@@ -4495,10 +4380,8 @@ both (NL2415):
 
 (`tests/cases/reject_typed_push_i32`, `reject_typed_push_f32`,
 `reject_typed_push_f64`, `reject_typed_push_i64` and their `reject_typed_pop_*`
-twins). The rewrite is the one the message names: a binding that grows is
-declared `f64[]`, which is what it meant. Every other array operation is
-unchanged, and so is the type: `sameType` still holds, a `Float64Array` is an
-`f64[]` wherever one is expected, and no IR moves.
+twins). Every other array operation is unchanged, and so is the type: a
+`Float64Array` is an `f64[]` wherever one is expected, and no IR moves.
 
 The spelling is a fact about the program text, not a type. A receiver carries
 it when it is:
@@ -4542,8 +4425,7 @@ What does not carry it is a member of a generic **class** instantiated at
 one of the names: `new Box<Float64Array>(t).value` and a method of it that
 returns `T` still push natively where the same source throws a `TypeError`
 under Node, because a binding records one spelling and not one per type
-argument. Declare such a value `f64[]` where it is bound, which is what
-TypeScript needs to accept the push as well.
+argument. Declare such a value `f64[]` where it is bound.
 
 **A typed array that flows into a binding spelled `T[]` may be pushed there**:
 `const a: f64[] = t; a.push(v)`, or a `Float64Array` passed to a parameter
@@ -4554,22 +4436,19 @@ program `tsc` accepts reaches that push.
 
 ## `Arena`
 
-The reference for `Arena.used`, `Arena.mark` and `arena()`, with their answers and their capabilities, is their doc comments in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What `Arena.mark` and `Arena.used` answer is on the globals page
+([`Arena`](../builtins.md#arena-1)); the rules are here.
 
-Reading the arena the runtime allocates from
-([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md#3-explicit-control)). The automatic placement
-described under [Memory model](semantics-decisions.md#memory-model) frees what a program allocates;
-[`using a = arena()`](#using-a--arena) below frees a batch by hand, with the
-proof done by the compiler. These two read the arena's position, and the
-memory tests watch it through them. Both are available in both number modes.
-`Arena.release` and `Arena.reset`, which freed to a mark with no proof, were
-removed before 1.0: a call to either is an unknown builtin (NL2244, the
-`arena_removed` block of `tests/run.js`).
+These two read the position of the arena the runtime allocates from
+([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md#3-explicit-control)), which the automatic
+placement of the [Memory model](semantics-decisions.md#memory-model) and
+[`using a = arena()`](#using-a--arena) below free. `Arena.release` and
+`Arena.reset` were removed before 1.0: a call to either is an unknown builtin
+(NL2244, the `arena_removed` block of `tests/run.js`).
 
-| Signature | Semantics | Effect | Test |
-| --- | --- | --- | --- |
-| `Arena.mark(): i64` | the current bump address (`nish_arena_mark`; `0` while the arena is empty) | write | `mem_callee_scope_control`, `mem_reclaim_guards` |
-| `Arena.used(): i64` | bytes bumped in the current chunk (`nish_arena_used`); the number the memory tests watch | write | `mem_loop_scope_control`, `mem_scope_dynamic_array` |
+*Lowering:* a call of `nish_arena_mark` and of `nish_arena_used`, effect
+`write` both. *Tests:* `mem_callee_scope_control`, `mem_reclaim_guards`
+(`mark`), `mem_loop_scope_control`, `mem_scope_dynamic_array` (`used`).
 
 `mark` and `used` only read the arena, but they are recorded as writes so
 that a caller is never hoisted across an allocation, and a function that calls
@@ -4584,30 +4463,14 @@ is never moved under it by a scope it did not write.
 
 ### `using a = arena()`
 
-A block that declares `using a = arena()` takes the arena's mark where the
-declaration stands and releases to it on every exit of the block, and the
-compiler refuses the block if anything allocated after the declaration could
-still be reachable once it has released. It is the
+The global builtin is [`arena`](../builtins.md#arena). A block that
+declares `using a = arena()` takes the arena's mark where the declaration
+stands and releases to it on every exit of the block. It is the
 [per-pass scope](semantics-decisions.md#memory-model) of item 2 written by the program, held to the
 same rule with the block as the pass, and refused rather than quietly dropped
 when the rule fails.
 
-```typescript
-const tally = (rows: string[]): i32 => {
-  let total = 0;
-  for (const row of rows) {
-    using a = arena();                // the mark
-    const line = `${row}: ${row.length}`;
-    total = total + line.length;      // a number leaves the block; the string does not
-  }                                   // released here, and on every other exit
-  return total;
-};
-```
-
-- **`arena()` is a global builtin** declared in `runtime/nish.d.ts` as
-  `declare function arena(): Disposable`, so a program stays TypeScript; under
-  Node its disposal does nothing. It is only the initialiser of a `using`
-  declaration, which is a statement of a block (the
+- **`arena()` is only the initialiser of a `using` declaration**, which is a statement of a block (the
   [`using` placement rule](declarations.md#scoped-tasks-using-s--scope)); anywhere else it is
   `` `arena()` must be the initialiser of a `using` declaration, `using a = arena()`: the arena releases what was allocated after it when the block that declares it ends, and an `arena()` written anywhere else has no block to end ``
   (NL2416, `tests/cases/reject_using_arena_not_using`). The binding holds the
@@ -4683,53 +4546,29 @@ const tally = (rows: string[]): i32 => {
 
 ## `Map` and `Set`
 
-The reference for each member of `Map` and `Set`, with its parameters and its answer, is its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What each member of [`Map`](../builtins.md#map) and
+[`Set`](../builtins.md#set) takes and answers is on the globals page; the
+rules are here.
 
 The global `Map<K, V>` and `Set<T>` are JavaScript's: insertion-ordered, with
-keys compared by SameValueZero, so `-0` is `+0` and `NaN` is `NaN`. They need
-no import. They are generic classes written in Nish in
-[`std/collections.ts`](https://github.com/amritk/nish/blob/main/std/collections.ts), which a module loads by naming
-`Map` or `Set` in a type or after `new`, and the layout and every decision
-below are [wp32-map.md](https://github.com/amritk/nish/blob/main/docs/wp32-map.md)'s.
+keys compared by SameValueZero. They need no import. They are generic classes
+written in Nish in [`std/collections.ts`](https://github.com/amritk/nish/blob/main/std/collections.ts), which a
+module loads by naming `Map` or `Set` in a type or after `new`, and the layout
+and every decision below are [wp32-map.md](https://github.com/amritk/nish/blob/main/docs/wp32-map.md)'s.
 
-```typescript
-export const main = (): i32 => {
-  const seen = new Set<string>();
-  const counts: Map<string, i32> = new Map();
-  seen.add("a").add("b").add("a");
-  counts.set("a", 1).set("b", 2);
-  counts.delete("b");
-  return seen.size + counts.size;   // 3
-};
-```
-
-- **The members are JavaScript's, less what this version defers.** A `Map` has
-  `size`, `get`, `set`, `has`, `delete`, `clear` and `forEach`; a `Set` has
-  `size`, `add`, `has`, `delete`, `clear` and `forEach`. `set` and `add`
-  answer the receiver, so they chain, and `delete` answers whether the key was
-  there (`tests/cases/map_key_str`, `set_str`). `size` is a read-only
-  `number`: `` `size` of `Map<string, i32>` is read-only ``
-  (`reject_map_size_assign`).
-  `get` answers `V | undefined`, which has rules of its own, below.
-  `keys()` and `values()` are iterators, and an iterator is only ever the
-  iterable of a `for...of`, below. There is no `entries`, because a `[key, value]`
-  pair is a two-type tuple (`reject_map_entries`,
-  `reject_map_iter_entries_call`):
+- **The members are JavaScript's, less what this version defers**
+  (`tests/cases/map_key_str`, `set_str`). `size` cannot be assigned:
+  `` `size` of `Map<string, i32>` is read-only `` (`reject_map_size_assign`).
+  What `get` answers, and the iterators `keys()` and `values()`, have rules of
+  their own, below. There is no `entries`, because a `[key, value]` pair is a
+  two-type tuple (`reject_map_entries`, `reject_map_iter_entries_call`):
   `m.forEach((value, key) => ...)` visits each key with its value.
 - **`forEach` is the `for...of` walk with the callback inlined.**
-  `m.forEach(f)` on a `Map` calls `f` with each value, and with its key too
-  when `f` is written with two parameters, value first, as JavaScript does;
-  `s.forEach(f)` on a `Set` calls `f` with each element. The checker rewrites
-  the call to a template of `std/collections.ts` (`forEachEntry`,
-  `forEachValue`, `forEachElement`), whose body is the same walk as
-  `for...of` over the table, below: the same insertion order, an entry set
-  during the walk visited and one deleted before the walk reaches it not, and
-  `clear` ending it (`map_foreach`, `set_foreach`). It allocates nothing and
-  looks no key up, where `for (const k of m.keys())` with `m.get(k) ?? 0`
-  calls `Map.probe` and takes the nullish branch once per key, and rewinds
-  the arena on every pass: under `opt -O2`, 92 instructions against 112 for
-  a `Map` and 78 against 89 for a `Set`
-  ([IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#map-and-set-iteration)). JavaScript passes
+  The checker rewrites the call to a template of `std/collections.ts`
+  (`forEachEntry`, `forEachValue`, `forEachElement`), whose body is the
+  `for...of` walk below, with its order and its rules for a table that changes
+  during it (`map_foreach`, `set_foreach`). It allocates nothing and looks no
+  key up ([IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#map-and-set-iteration)). JavaScript passes
   a `Map`'s callback the map as a third argument, and a `Set`'s callback the
   element twice and the set third; Nish refuses a callback written with more
   than two parameters on a `Map` (NL2771, `reject_map_foreach_third_param`)
@@ -4761,13 +4600,12 @@ export const main = (): i32 => {
   `` `Point` cannot be the key type of `Map<Point, i32>`: a key is hashed and compared by value, or by identity for a class instance ``
   (`reject_map_key_interface`, `reject_map_key_array`, `reject_map_key_nullable`,
   `reject_map_key_result`, and for a `Set` element, `reject_set_key_interface`).
-  A float key is SameValueZero, and so is its hash: `-0` and `+0` are one key
-  and every `NaN` is one key, and `map_key_f64` prints under Node's own `Map`
-  what it prints compiled (`tests/differential/unmodified.js`). A `-0` key is
-  stored as `+0`, as JavaScript stores it, so a walk over `keys()` or a `Set`
-  yields `+0` whichever zero was inserted, by every insert path: `set`, `add`,
-  a fused update or guarded insert, and `getOrInsert` (`map_key_negzero`, which
-  Node runs unmodified too, and `map_key_f32_negzero` for an `f32` key).
+  A float key's hash is SameValueZero too: `-0` and `+0` are one key and every
+  `NaN` is one key (`map_key_f64`). A `-0` key is stored as `+0` by every
+  insert path: `set`, `add`, a fused update or guarded insert, and
+  `getOrInsert` (`map_key_negzero`, and `map_key_f32_negzero` for an `f32`
+  key). Node runs `map_key_f64` and `map_key_negzero` unmodified and prints the
+  same (`tests/differential/unmodified.js`).
 - **A value is anything but `void` and an interface**, whose record would be
   copied into the table rather than shared:
   `` `Point` cannot be the value type of `Map<string, Point>` ``
@@ -4796,10 +4634,8 @@ export const main = (): i32 => {
   instance its address, so a program keying a table by floats a peer chose
   converts them to a string or a scaled integer first (JSON-16).
 - **A pair of `i32`s is one `i64` key**, packed exactly for every pair:
-  `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. `toU32` takes `lo`
-  unsigned, so it stays in the low half, so nothing is added and nothing overflows; with `+` in
-  place of `|` the key leaves the `i64` range at `hi = -2^31` with a negative
-  `lo`. Every operand is an `i64` so the same line runs under Node, where an
+  `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. With `+` in place of `|` the
+  key can leave the `i64` range. Every operand is an `i64` so the same line runs under Node, where an
   `i64` is a `BigInt` (`tests/cases/map_key_composite`, both extremes
   included).
 - **Every `set`, `add`, `has` and `delete` is one probe.** A bucket holds eight
@@ -4853,37 +4689,22 @@ export const main = (): i32 => {
   hash of its own and no `get`, `set` or `has` in the loop of
   `map_fused_wordcount`'s golden
   ([IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#fused-lookups-one-probe-for-a-key-asked-about-twice)).
-- **`nish/map` adds `reserve(m, n)` and `getOrInsert(m, k, v)`**, the two
-  things a program asks of a table that JavaScript's `Map` has no call for
-  ([wp32-map.md](https://github.com/amritk/nish/blob/main/docs/wp32-map.md) §9.2). Their bodies in
-  [`std/map.ts`](https://github.com/amritk/nish/blob/main/std/map.ts) are what runs under Node — `reserve` does
-  nothing, and `getOrInsert` is a `get`, and a `set` of `v` when the key was
-  missing, answering the value either way — so a program that uses them runs
-  unmodified there (`examples/wordcount.ts`). Natively neither body is called:
-  every call is lowered in place, so `std/map.ts` writes no `.ll` of its own
-  and a one-file program importing it is still one module.
+- **`nish/map` adds `reserve(m, n)` and `getOrInsert(m, k, v)`**
+  ([reference](../map.md), [wp32-map.md](https://github.com/amritk/nish/blob/main/docs/wp32-map.md) §9.2), whose
+  bodies in [`std/map.ts`](https://github.com/amritk/nish/blob/main/std/map.ts) are what runs under Node, so a
+  program that uses them runs unmodified there (`examples/wordcount.ts`).
+  Natively neither body is called: every call is lowered in place, so
+  `std/map.ts` writes no `.ll` of its own and a one-file program importing it
+  is still one module.
 
-  ```typescript
-  import { getOrInsert, reserve } from "nish/map";
-
-  export const main = (): i32 => {
-    const first = new Map<string, i32>();
-    reserve(first, 64);                        // no rebuild until 64 entries
-    const a = getOrInsert(first, "a", 1);      // 1, inserted
-    const b = getOrInsert(first, "a", 2);      // 1, found: 2 is not stored
-    return a + b + first.size;                 // 3
-  };
-  ```
-
-  - **`getOrInsert` is one probe**: the value of the entry found, or `insertAt`
-    of `v` through the bucket the probe stopped at. `v` is evaluated either way,
-    as every argument is (`tests/cases/map_extras_get_or_insert`, whose loop
+  - **`getOrInsert` is one probe**, and `v` is evaluated either way (`tests/cases/map_extras_get_or_insert`, whose loop
     `tests/run.js` counts as one `probe` and no `getOrInsert` call).
   - **`reserve` is the table's `reserveSlots`**, which doubles the bucket table
     until `n` entries, dead ones included, fit under the three-quarters bound,
     and re-files the buckets from the stored hashes. It never shrinks a table,
-    a count that is not positive does nothing, and one past the 2^24 - 1 entry
-    cap is the cap (`map_extras_reserve`). It moves no entry, so like
+    a count that is not positive does nothing, and the bucket table grows to at
+    most 2^30 buckets, the largest power of two an array holds
+    (`map_extras_reserve`). It moves no entry, so like
     `getOrInsert` it may be called during a walk of the table
     (`map_extras_walk`), and both are lowered in each instantiation of a
     generic caller (`map_extras_generic`) and in each module that calls them
@@ -4918,23 +4739,8 @@ export const main = (): i32 => {
   and across loop arena scopes like any other object
   (`tests/cases/map_arena_callee`).
 - **`m.get(k)` answers `V | undefined`**, as it does under `tsc`: a *maybe*.
-  It is one probe, and a maybe is read in one of three ways, the three a
-  program that type-checks under `tsc --strict` has
+  It is one probe, and a maybe is read in one of three ways
   ([wp32-map.md](https://github.com/amritk/nish/blob/main/docs/wp32-map.md) §3):
-
-  ```typescript
-  export const main = (): i32 => {
-    const counts = new Map<string, i32>();
-    for (const w of ["a", "b", "a"]) {
-      counts.set(w, (counts.get(w) ?? 0) + 1);      // a default
-    }
-    const a = counts.get("a");                      // a `const`, tested
-    if (a !== undefined) {
-      console.log(`${a}`);                          // 2: `a` is an i32 here
-    }
-    return counts.get("z") === undefined ? 0 : 1;   // a test
-  };
-  ```
 
   - **Where a maybe may stand**: the initialiser of a `const`, unannotated or
     annotated with the maybe type; the left operand of `??`; and an operand of
@@ -5032,22 +4838,6 @@ export const main = (): i32 => {
   visited. A walk in a generic function or method is checked per
   instantiation like the rest of its body (`map_iter_generic`).
 
-  ```typescript
-  export const main = (): i32 => {
-    const ages = new Map<string, i32>();
-    ages.set("ada", 36).set("alan", 41).set("grace", 85);
-    ages.delete("alan");
-    let total: i32 = 0;
-    for (const name of ages.keys()) {
-      console.log(name);                  // ada, then grace
-    }
-    for (const age of ages.values()) {
-      total += age;
-    }
-    return total === 121 ? 0 : 1;
-  };
-  ```
-
   - **The table may change during the walk, with JavaScript's effect**, because
     the walk re-reads the entry count every pass and no entry moves while a
     loop walks the table. Each row is a golden whose output Node's own `Map`
@@ -5078,9 +4868,9 @@ export const main = (): i32 => {
     the walk, and a receiver reassigned mid-loop does not change the table the
     walk closes, which is the one it opened (`map_iter_exit_edges`). It costs two stores a loop and
     none an entry. A walk never counts as a bounded loop: a body that sets a
-    new key every pass never ends, as in JavaScript. An insert that would pass
-    the 2^24 - 1 entry cap while a loop walks the table panics rather than
-    compacting.
+    new key every pass never ends, as in JavaScript. An insert that
+    rebuilds the table while a loop walks it doubles it and moves no entry, and
+    the first rebuild after the walk compacts.
   - **The walk is four calls of the table's own code**: `walkOpen` where the
     loop is entered, `walkNext` for the first live entry and after each pass,
     `keyAt` or `valueAt` for the variable, and `walkClose` on each edge out,
@@ -5134,42 +4924,12 @@ export const main = (): i32 => {
 
 ## Typed JSON: `nish/json-typed`
 
-The reference for each export, with its parameters, its answer and the codes it records, is its doc comment in [`std/json-typed.ts`](https://github.com/amritk/nish/blob/main/std/json-typed.ts); the rules are here.
-
-`jsonDecode(d, out)` reads one JSON object into a class and `jsonEncode(w,
-value)` writes one back, and the code that does it is written by the compiler
-from the class's fields. They are generic functions in
-[`std/json-typed.ts`](https://github.com/amritk/nish/blob/main/std/json-typed.ts), and every call of one is lowered
-in place, in the module that makes it, so nothing is looked up by name at run
-time and no class carries anything it would not otherwise have.
-
-```typescript
-import { JsonWriter } from "nish/json";
-import { JsonLimits } from "nish/json-tokenizer";
-import { JsonDecoder, jsonDecode, jsonEncode } from "nish/json-typed";
-
-class Player {
-  name: string = "";
-  score: i32 = 0;
-}
-
-class Team {
-  players: Player[];
-  captain: Player | null = null;
-  constructor() {
-    this.players = [];
-  }
-}
-
-export const main = (): i32 => {
-  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
-  const t = new Team();
-  const code = jsonDecode(d, t);     // 0, or the first error's code
-  const w = new JsonWriter(out, 0);
-  jsonEncode(w, t);                  // {"players":[...],"captain":...}
-  return code;
-};
-```
+What each export takes, answers and records is on
+[its reference page](../json-typed.md), with an example; the rules are
+here. The compiler writes the code of `jsonDecode`, `jsonEncode` and their kin
+from the class's fields, and lowers every call in place, in the module that
+makes it, so nothing is looked up by name at run time and no class carries
+anything it would not otherwise have.
 
 - **The decoder is `JsonDecoder`**, a [`JsonTokenizer`](https://github.com/amritk/nish/blob/main/std/json-tokenizer.ts)
   over the input and a sticky error, and the encoder is the
@@ -5411,8 +5171,7 @@ export const main = (): i32 => {
   ```
 
   So `{}` leaves `hasEmail` false, and `{"email":null}` and `{"email":"a"}`
-  set it true, which `optional` alone cannot tell apart from a key given the
-  initializer. Any field may be recorded, of any kind the decoder takes and
+  set it true. Any field may be recorded, of any kind the decoder takes and
   optional or not (`tests/link/json_presence`). The presence field is off the
   wire: no key decodes into it, `jsonEncode` leaves it out, it takes no part
   in the key-uniqueness rule, and no option renames it, makes it optional or
@@ -5443,26 +5202,17 @@ export const main = (): i32 => {
 
   The decode stays one pass and stores the ref's text: it follows nothing,
   copies nothing and inlines nothing, because a ref may name a schema the
-  input has not reached yet. `jsonResolveRef(table, base, value, refOf)` then
-  follows the chain lazily: `refOf` reads a value's ref (`(s: Schema) =>
-  s.ref`), and each ref, percent-decoded as a URI fragment, must be `base`,
-  a `/` and one name, unescaped by the JSON Pointer rules (`~1` is `/`, `~0`
-  is `~`), which `table` must hold byte for byte. It answers the first value
-  with no ref, or a `Result` error: a ref that does not start with `#` is
-  `JSON_DECODE_REF_EXTERNAL` (nothing is ever fetched); one that is not
-  `base` and one name once decoded (a `%2F` is a `/` between names), or
-  holds a `%` without two hex digits, a NUL (raw or `%00`) or a bad `~`, is
-  `JSON_DECODE_REF_POINTER`; a name the table lacks is
-  `JSON_DECODE_REF_MISSING`; a chain that names an entry twice is
-  `JSON_DECODE_REF_CYCLE`; and one still a ref after `JSON_REF_MAX_HOPS` (32)
-  hops is `JSON_DECODE_REF_DEPTH`. The ref field encodes as `"$ref"`, `null`
+  input has not reached yet. [`jsonResolveRef`](../json-typed.md#jsonresolveref)
+  follows the chain afterwards, reads only the table it is given and fetches
+  nothing: a ref it refuses is a `Result` error with one of the five
+  `JSON_DECODE_REF_*` codes, and a chain ends after `JSON_REF_MAX_HOPS` (32)
+  hops. The ref field encodes as `"$ref"`, `null`
   where there is none. Only the key changes, so a class without `ref` compiles
   to the code it did before (`tests/link/json_ref`, an OpenAPI document with a
   loop and a ref to another file). Its misuses are NL2867, in the table above.
 - **`rest` keeps the keys a class does not declare.** Decoding refuses an
-  undeclared key (`JSON_DECODE_UNKNOWN_FIELD`), or skips it under
-  `ignoreUnknown`, so decoding and encoding an open-ended document (an
-  OpenAPI document's `info`, its vendor `x-*` keys) would lose them.
+  undeclared key (`JSON_DECODE_UNKNOWN`), or skips it under
+  `ignoreUnknown`.
   `rest: "extra"` names a field `extra: Map<string, JsonRaw>` that keeps them
   instead:
 
@@ -5551,13 +5301,9 @@ export const main = (): i32 => {
   `JsonCoerceDecoder`, which wraps a strict `JsonDecoder` and holds the
   repair state, so a class without the option pays for none of it
   (`tests/link/json_zero_cost` pins its decode body and the decoder's
-  layout). Each repair is logged on the coerce decoder, always:
-  `c.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
-  `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
-  `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
-  `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an
-  offset into the RFC 6901 pointer of the value there. The log keeps
-  `maxRepairs` entries (16 by default, at most `JSON_REPAIR_LOG_CAP`) and
+  layout). Each repair is logged on the coerce decoder, always, in
+  [the log its class describes](../json-typed.md#jsoncoercedecoder);
+  it keeps `maxRepairs` entries (16 by default, at most `JSON_REPAIR_LOG_CAP`) and
   counts the rest. Text that is not one JSON value, such as a body cut
   short, stops the reading where it breaks and still answers
   `JSON_DECODE_OK`: the fields not yet read keep their initializers, and
@@ -5583,31 +5329,22 @@ export const main = (): i32 => {
   `JSON_DECODE_TYPE`, and its length is bounded by `JsonLimits.maxNumberBytes`
   like any number's. Decoding into one reuses its bytes, so `Arena.used()`
   stays flat over decodes into one object. It reads its text as
-  `nish/json-value` reads a number: `text()`, `isI64()` and `i64()`,
-  `isU64()` and `u64()`, and `f64()`, the nearest double; `setText(t)` sets it
-  when `t` is one JSON number and answers whether it was. A new one holds
-  `0`. Its methods run under Node, and `tests/run.js` holds them to the
-  native lines (`readers.ts`).
+  `nish/json-value` reads a number, through
+  [its methods](../json-typed.md#jsonnumber), which run under Node:
+  `tests/run.js` holds them to the native lines (`readers.ts`).
 - **A `JsonRaw` is any value's text.** `JsonRaw`, from `nish/json-typed`,
-  holds one JSON value of any kind as the bytes it was written in, as Go's
-  `json.RawMessage` does: a field of it takes a string, a number, `true`,
-  `false`, `null`, an array or an object, and encodes it back byte for byte,
-  so a JSON Schema's `default`, `example`, `const` or `enum` keeps what the
-  document wrote (`tests/link/json_kind_union`, "default"). The decoder's
+  holds one JSON value of any kind as the bytes it was written in, and encodes
+  it back byte for byte (`tests/link/json_kind_union`, "default"). The decoder's
   tokenizer steps over the value before it is copied, so it is checked as the
   rest of the input is: malformed text is `JSON_TOK_ERR_SYNTAX`, a nesting
   deeper than `JsonLimits.maxDepth` counts from the top of the input is
   `JSON_TOK_ERR_DEPTH` and a string past `maxStringBytes` is
   `JSON_TOK_ERR_STRING_LIMIT` ("raw bad", "raw deep", "raw long"). The keys
   of an object inside it are matched to nothing, so a repeated key is kept as
-  written, not `JSON_DECODE_DUPLICATE` ("raw dup"): read the text with
-  `nish/json-value` to hold it to that rule. The copy carries no blank from
+  written, not `JSON_DECODE_DUPLICATE` ("raw dup"). The copy carries no blank from
   around the value. Decoding into one reuses its bytes, so it allocates only
   when a value is longer than any it held before, and a class with no
-  `JsonRaw` field is decoded as before. `text()` answers the value's text and
-  `setBytes(src, off, len)` sets it when those bytes are one JSON value, with
-  no blank around it, under the default `JsonLimits`, and answers whether
-  they were. A new one holds `null`.
+  `JsonRaw` field is decoded as before.
 - **A `Map<string, V>` is an object.** Decoding empties the map the field
   holds once the object opens, then reads each key as a new string and its
   value as a `V`, made fresh for the key (a zero, `""`, the enum's first member,
@@ -5703,10 +5440,7 @@ export const main = (): i32 => {
   `Map<string, Expr>` field decodes each value through that same function
   and encodes it through the other.
 - **An unwrapped union is picked by its value's
-  kind.** A JSON Schema writes `"type": "string"` and
-  `"type": ["string", "null"]` in one field, and `additionalProperties` as
-  `true` or as a schema: a value with no tag, told apart only by its JSON
-  kind. A variant of a tagged union that gives `unwrap`, a string literal
+  kind.** A variant of a tagged union that gives `unwrap`, a string literal
   naming the one field it has besides its tag, is read and written as that
   field's value alone, with no object and no tag around it, and a union of
   such variants is decoded by looking at the value's first token, with no
@@ -5794,7 +5528,9 @@ export const main = (): i32 => {
 
 ## Capabilities
 
-Each builtin's label is the `Capability:` line of its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+Each builtin's label is the `Capability:` line of its entry on
+[the globals page](../builtins.md) or its `nish:` module's page; the
+rules are here.
 
 Every builtin carries exactly one **capability** label, or a deliberate none,
 and the compiler works out which capabilities every function, module and
@@ -5877,7 +5613,9 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
 - A denied capability is refused when it is reached. Giving `--allow` or an
   `allow` list makes the policy an allowlist: a reached capability it does not
   list is refused, `exit` and `signal` included. The command line can only
-  narrow the manifest: denials union and allowlists intersect.
+  narrow the manifest: denials union and allowlists intersect
+  (`caps_policy_cli_cannot_widen`, `caps_policy_allow_intersect`,
+  `caps_policy_allow_narrowed`, `caps_policy_manifest_allow_cli_deny`).
 - What is judged is every function outside code can call: `main` alone in a
   closed `--link` build or under `nish run`, and in an open one (`-o` alone, a
   sidecar, a `declare function`, wasm) `main` and every exported function of
@@ -5887,9 +5625,7 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
   at the first call of the witness chain and naming every hop of it as
   `--emit-capabilities` writes them (`tests/wordings/nl2459_policy_deny`,
   `nl2459_policy_allowlist`; `tests/link/caps_policy_manifest`,
-  `caps_policy_two_denied`). The command line can only narrow
-  (`caps_policy_cli_cannot_widen`, `caps_policy_allow_intersect`,
-  `caps_policy_allow_narrowed`, `caps_policy_manifest_allow_cli_deny`).
+  `caps_policy_two_denied`).
 - `unsafe` can be denied — `--deny unsafe` refuses a program that reaches a
   `nish:unsafe` export anywhere in its closure
   (`tests/link/caps_policy_deny_unsafe`) — and never allowed: the import is
@@ -5952,7 +5688,8 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   calls it (`caps_dep_transitive`). One error per package and capability,
   spanned at the first call of the witness chain from the package's first
   function, in source order, that reaches it (`caps_dep_order`; one refused and
-  one granted program per capability, `caps_dep_net_refused` …
+  one granted program per capability, `caps_dep_net_refused`,
+  `caps_dep_fs_read_refused`, `caps_dep_fs_write_refused` …
   `caps_dep_unsafe_granted`).
 - The standard library is never refused, and what decides is where a module
   was resolved, not its package's name: a dependency that calls itself `nish`
@@ -5975,9 +5712,6 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   (`caps_dep_manifest_ungated`). `unsafe` may be granted, keys are decoded as
   JSON, and a grant to a package the program does not load is no error
   (`caps_dep_manifest_unsafe`, `_escaped_name`, `_unloaded`).
-- `fs.read` and `fs.write` are gated: a dependency that reads or writes a file
-  needs its grant like one that dials (`caps_dep_fs_read_refused`,
-  `caps_dep_fs_write_refused`).
 
 A grant entry may carry an **argument**, `capability=argument`, which narrows
 it: a directory for `fs.read` and `fs.write`, a program for `process.spawn`,
