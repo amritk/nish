@@ -205,9 +205,10 @@ const REFDEF = /^\s*\[[^\]]+\]:\s*(\S+)/
 const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
 // llms.txt links the same files by their raw URL, which is checked as the github.com one.
 const RAW_URL =
-  /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/)main\//
+  /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/(?:refs\/heads\/)?)main\//
 // One in running prose, which ends before trailing punctuation, as GitHub's autolink does.
-const BARE_REPO_URL = /https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
+const BARE_REPO_URL =
+  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
 
 // The site's pages, by absolute path, from scalar.config.json's routes.
 const scalarConfig = path.join(root, "scalar.config.json")
