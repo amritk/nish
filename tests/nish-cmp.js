@@ -33498,6 +33498,34 @@ const DECLARED = [
     changelog: "Unicode collation",
     why: "a program new in this change: it imports nish/collate, which the reference refuses as no module of its standard library",
   })),
+  // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
+  ...[
+    ["bench/std-release.ts", "std-release.h"],
+    ["tests/link/net_grpc_buffer/main.ts", "main.h"],
+    ["tests/link/net_http1_commit_window/main.ts", "main.h"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "main.h"],
+    ["tests/link/net_proto_getsum/main.ts", "main.h"],
+    ["tests/link/net_url_parse/main.ts", "main.h"],
+    ["tests/link/net_url_parse_f64/main.ts", "main.h"],
+    ["tests/link/net_websocket_malformed_strict/main.ts", "main.h"],
+    ["tests/link/std_postgres_cause/main.ts", "main.h"],
+    ["tests/link/std_url/main.ts", "main.h"],
+    ["tests/link/std_url_escape/main.ts", "main.h"],
+    ["tests/link/std_url_pairs/main.ts", "main.h"],
+    ["tests/link/std_url_space/main.ts", "main.h"],
+    ["tests/link/std_url_window/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "nish/net/url gains the class FormWriter, so a header generated for a program that imports the module declares its struct, and every line after it moves down",
+  })),
+  {
+    program: "tests/link/net_url_encode/main.ts",
+    file: "exit",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "a case new in this change: the reference's nish/net/url has no encoders and no FormWriter, so it refuses the program",
+  },
   // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
   ...byFinding("zero-based lines and UTF-16 columns")(
     "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
