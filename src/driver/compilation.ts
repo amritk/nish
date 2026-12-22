@@ -1242,10 +1242,10 @@ export class Compilation {
         failedDecl = imp.decl
         continue
       }
-      const found =
-        pageImport || stringImport
-          ? this.filelessModule(imp.specifier)
-          : this.resolveImport(unit, identity, dir, imp.specifier)
+      const fileless = pageImport || stringImport
+      const found = fileless
+        ? this.filelessModule(imp.specifier)
+        : this.resolveImport(unit, identity, dir, imp.specifier)
       if (found.error.length > 0) {
         // At the module specifier, where stage0 points
         // (`imp.node.moduleSpecifier` in stage0's `src/compilation.ts`).
@@ -1264,7 +1264,7 @@ export class Compilation {
       }
       const target = found.path
       let missing = false
-      if (!pageImport && !stringImport) {
+      if (!fileless) {
         // The file's text is read only to see that it is there; the pass drops it.
         using _a = arena()
         missing = readFileSync(target).isErr()

@@ -971,8 +971,13 @@ export class Emitter {
     if (!reclaimsReturnedString(callee, this.facts)) {
       return ""
     }
-    const facts = this.facts.get(callee.name)
-    this.reclaimBuilderDepth = facts !== null && facts.makesBuilders ? loadBuilderDepth(this) : ""
+    this.reclaimBuilderDepth = ""
+    if (this.current.makesBuilders) {
+      const facts = this.facts.get(callee.name)
+      if (facts !== null && facts.makesBuilders) {
+        this.reclaimBuilderDepth = loadBuilderDepth(this)
+      }
+    }
     return this.fn.emitValue(`call i64 ${this.useRuntime("nish_arena_mark")}()`)
   }
 
@@ -1080,9 +1085,7 @@ export class Emitter {
   emitScopeExit(): void {
     emitWalkExits(this) // WP32: a `return` leaves every walk around it
     emitHeldReleases(this) // WP29 P3, WP53 H1.2: after the value, which may read through a guard or a handle
-    if (this.current.builderScope) {
-      releaseBuildersTo(this, this.scopeBuilderDepth) // WP56
-    }
+    releaseBuildersTo(this, this.scopeBuilderDepth) // WP56
     if (this.current.arenaScope) {
       this.fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 %arena.mark)`)
       return
@@ -1725,10 +1728,11 @@ export class Emitter {
 
   emitBlock(block: Node): void {
     const scopes = this.openScopes.length
+    const tracks = this.current.makesBuilders
     for (const stmt of block.children) {
-      const opened = this.openScopes.length
+      const opened = tracks ? this.openScopes.length : 0
       this.emitStatement(stmt)
-      if (this.current.makesBuilders) {
+      if (tracks) {
         noteBlockBuilders(this, block, opened) // WP56
       }
     }
@@ -1774,7 +1778,8 @@ export class Emitter {
     this.readsArenaGlobal = true
     loop.markBuf = this.fn.emitValue(`load i8*, i8** ${this.arenaField(0)}, align 8`)
     loop.markOff = this.fn.emitValue(`load i64, i64* ${this.arenaField(1)}, align 8`)
-    loop.builderDepth = this.current.passMakesBuilders(body) ? loadBuilderDepth(this) : ""
+    const makes = this.current.makesBuilders && this.current.passMakesBuilders(body)
+    loop.builderDepth = makes ? loadBuilderDepth(this) : ""
     this.emitStatementKind(body)
     if (!this.fn.currentBlock().terminated()) {
       this.releasePass(loop)

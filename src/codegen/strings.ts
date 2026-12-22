@@ -23,7 +23,7 @@ import {
 import { isForeignTextShape, unwrapBoundsParens } from "../analysis/bounds"
 import { Emitter, LoopTarget } from "./emit"
 import { emitIndex, emitNumberFromI64, emitOffset, emitRangeCheck, loadData, loadLength } from "./arrays"
-import { emitFfiNullTest, emitPanicTail, panicTailCallees } from "./builtins"
+import { emitConversion, emitFfiNullTest, emitPanicTail, panicTailCallees } from "./builtins"
 import { loadField, structInfoOf } from "./classes"
 import { referenceTag } from "../features/fnrefs/emit"
 import { templateParts } from "./util"
@@ -158,14 +158,6 @@ export const boolText = (emitter: Emitter, value: string): string => {
   return emitter.fn.emitValue(`select i1 ${value}, i8* ${yes}, i8* ${no}`)
 }
 
-/**
- * `value`, a float of type `type`, as the double the f64 formatter takes.
- * `fpext` is exact, so an `f32`'s digits are JavaScript's for the float's
- * *value*, and the runtime needs no second formatter.
- */
-export const widenFloat = (emitter: Emitter, type: i32, value: string): string =>
-  type === T_F32 ? emitter.fn.emitValue(`fpext float ${value} to double`) : value
-
 /** Lower `expr` (string, number or boolean) and answer an `i8*` string value. */
 const emitToString = (emitter: Emitter, expr: Node): string => {
   const type = emitter.typeOf(expr)
@@ -183,8 +175,10 @@ const emitToString = (emitter: Emitter, expr: Node): string => {
     value = emitter.fn.emitValue(`zext ${ty} ${value} to i64`)
     ty = "i64"
   }
+  // `fpext` is exact, so an `f32`'s digits are JavaScript's for the float's
+  // *value*, and the runtime needs no second formatter.
   if (type === T_F32) {
-    value = widenFloat(emitter, type, value)
+    value = emitConversion(emitter, value, T_F32, T_F64)
     ty = "double"
   }
   return emitter.fn.emitValue(`call i8* ${emitter.useRuntime(callee)}(${ty} ${value})`)

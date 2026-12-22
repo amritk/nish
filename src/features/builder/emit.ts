@@ -6,11 +6,12 @@
 import { Node, NodeKind } from "../../syntax/nodes"
 import { makesBuildersIn } from "../../analysis/escape"
 import { FunctionSig } from "../../checker/program"
-import { isFloat, isUnsigned, T_BOOL } from "../../checker/types"
+import { isFloat, isUnsigned, T_BOOL, T_F64, T_I64, T_U64 } from "../../checker/types"
 import { loadData } from "../../codegen/arrays"
+import { emitConversion } from "../../codegen/builtins"
 import { Emitter } from "../../codegen/emit"
 import { paramValue } from "../../codegen/ir"
-import { boolText, loadStringLength, stringData, stringifyCallee, widenFloat } from "../../codegen/strings"
+import { boolText, loadStringLength, stringData, stringifyCallee } from "../../codegen/strings"
 import { templateParts } from "../../codegen/util"
 import {
   BUILDER_APPEND,
@@ -152,13 +153,12 @@ const appendPart = (emitter: Emitter, b: string, type: i32, value: string): void
     return
   }
   if (isFloat(type)) {
-    const wide = widenFloat(emitter, type, value)
+    const wide = emitConversion(emitter, value, type, T_F64)
     fn.emit(`call void ${emitter.useRuntime("nish_builder_append_f64")}(i8* ${b}, double ${wide})`)
     return
   }
-  const ty = emitter.llvm(type)
   const unsigned = isUnsigned(type)
-  const wide = ty === "i64" ? value : fn.emitValue(`${unsigned ? "zext" : "sext"} ${ty} ${value} to i64`)
+  const wide = emitConversion(emitter, value, type, unsigned ? T_U64 : T_I64)
   const callee = unsigned ? "nish_builder_append_u64" : "nish_builder_append_i64"
   fn.emit(`call void ${emitter.useRuntime(callee)}(i8* ${b}, i64 ${wide})`)
 }
