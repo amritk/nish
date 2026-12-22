@@ -1185,7 +1185,7 @@ const STD_COUNTED = [
   },
   {
     name: "std-signals",
-    what: "a 64-row list over nish/signals: writes, a moved selection, a batch, a text edit and a row remade a round",
+    what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
   },
   {
     name: "await-all-nowait",

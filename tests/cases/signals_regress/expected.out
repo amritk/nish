@@ -1,0 +1,19 @@
+PASS  a writer that asks for the length starts from an empty text
+PASS  and so does every later run
+PASS  a text that reads itself starts out empty
+PASS  and then reads its last value, not what it has written
+PASS  a text first read by another is written apart from it
+PASS  an inner effect that re-runs its owner goes on
+PASS  and what it makes after that ends with the owner
+PASS  a scope an effect made is entered from outside
+PASS  and once the re-run freed it there is nothing to leave
+PASS  what is made next is live
+PASS  and ends with the graph
+PASS  an effect may free itself, then enter and free the scope that held it
+PASS  and what is made after it can be freed
+PASS  an effect in a freed slot waits its own turn, after its owner
+PASS  a first result of -0 keeps its sign
+PASS  two graphs start
+PASS  a read of a graph inside its own running effect is that effect's
+PASS  a computed is refused a write on its own graph only
+signals_regress: 18 passed, 0 failed, 0 skipped

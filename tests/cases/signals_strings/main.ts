@@ -2,8 +2,9 @@
 // so a graph that stored a new string per update would grow without end: a text
 // and a string computed write into buffers they keep.
 //
-// The peak is `VmHWM`, which only Linux gives. Elsewhere `peakKb` answers -1 and
-// the two bounds hold trivially; the counts are checked everywhere.
+// The peak is `VmHWM`, which only Linux gives. Where there is no such file
+// `peakKb` answers -1 and the two bounds hold trivially; where there is one, the
+// case fails unless a peak was read from it. The counts are checked everywhere.
 import { Ref, Rt, Signal, signal, Store, Text, TextBuf } from 'nish/signals'
 import { Suite } from 'nish/testing'
 import { fileOpen, fileReadAt } from 'nish:fs'
@@ -92,6 +93,7 @@ export const main = (): i32 => {
   row.title.set('bread and butter')
   row.count.set(UPDATES)
   const before = peakKb()
+  t.ok('the peak is read wherever Linux gives it', before > 0 || !fileOpen('/proc/self/status').ok)
   row.count.set(0)
   for (let i: i32 = 0; i < UPDATES; i++) {
     row.count.set(i + 1)

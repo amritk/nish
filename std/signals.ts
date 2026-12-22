@@ -56,7 +56,9 @@
  * `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`,
  * `isReadThisRun` (upstream's `isValidLink`) and the flags they read are ported
  * from its `createReactiveSystem`, over flat columns where upstream has objects.
- * The free lists, owner tree, scopes, queue and handles are written here.
+ * `purge` (its `purgeDeps`), `notify`, `runEffect` (its `run`), `flush` and
+ * `Store.update` (its `updateComputed`) follow its `esm/index.mjs`. The free
+ * lists, owner tree, scopes, handles and text buffers are written here.
  */
 
 // A node's state, as upstream's `ReactiveFlags`. CHECK is set while the node
@@ -123,7 +125,10 @@ const setAt = <T>(a: T[], i: i32, v: T): void => {
   }
 }
 
-const reverse = (a: i32[], from: i32, to: i32): void => {
+// A place in the queue: a node, and above it the generation it had.
+const ticket = (n: i32, gen: i32): i64 => (toI64(gen) << 32) | toI64(n)
+
+const reverse = (a: i64[], from: i32, to: i32): void => {
   let i = from
   let j = to
   while (i >= 0 && j >= 0 && i < j && i < toI32(a.length) && j < toI32(a.length)) {
@@ -181,8 +186,9 @@ export class Rt {
   private claimed: boolean[] = []
   private updaters: Updater[] = []
 
-  // The effects due to run, from `queueHead` on.
-  private queue: i32[] = []
+  // The effects due to run, from `queueHead` on, each a `ticket`: by its turn
+  // the slot may be another's.
+  private queue: i64[] = []
   // One stack for every walk. `walkTop` is where a walk started from inside
   // another one's derivation may begin.
   private walk: i32[] = []
@@ -579,7 +585,7 @@ export class Rt {
     while (n !== 0 && (at(this.flags, n) & WATCHING) !== 0) {
       if ((at(this.flags, n) & CHECK) === 0) {
         put(this.flags, n, at(this.flags, n) & ~WATCHING)
-        setAt(this.queue, this.queueLength, n)
+        setAt(this.queue, this.queueLength, ticket(n, at(this.gen, n)))
         this.queueLength = up(this.queueLength)
       }
       n = at(this.owner, n)
@@ -630,7 +636,7 @@ export class Rt {
       }
     }
     this.walkTop = base
-    return dirty && at(this.flags, sub) !== 0
+    return dirty
   }
 
   // ---- running ----
@@ -673,13 +679,15 @@ export class Rt {
     const outerGen = at(this.gen, outer)
     const depth = this.runDepth
     setAt(this.resume, depth, this.current)
+    // Before the disposing: `forgetOwner` repairs `resume` only below `runDepth`,
+    // and the interrupted owner may be one of the nodes that go.
+    this.runDepth = up(depth)
     this.disposeOwned(n)
     put(this.depsTail, n, 0)
     put(this.flags, n, WATCHING | CHECK)
     this.active = n
     this.current = n
     this.run = this.run + 1
-    this.runDepth = up(depth)
     this.runBody(n, outer, outerGen)
     this.runDepth = depth
     this.current = at(this.resume, depth)
@@ -735,17 +743,22 @@ export class Rt {
     if (this.batchDepth !== 0) {
       return
     }
-    while (this.queueHead >= 0 && this.queueHead < this.queueLength) {
-      const n = at(this.queue, this.queueHead)
-      this.queueHead = up(this.queueHead)
+    while (this.queueHead < this.queueLength) {
+      const { queue, queueHead } = this
+      if (queueHead < 0 || queueHead >= toI32(queue.length)) {
+        break
+      }
+      const waiting = queue[queueHead]
+      const n = toI32((waiting << 32) >> 32)
+      this.queueHead = up(queueHead)
       const flags = at(this.flags, n)
-      if ((flags & WATCHING) !== 0) {
-        // The effect that waited here is gone, and another has its slot.
+      if (ticket(n, at(this.gen, n)) !== waiting) {
+        // The effect that waited here is gone. Another may have its slot, and
+        // that one has a place of its own in the queue if it is due.
       } else if ((flags & DIRTY) !== 0 || ((flags & PENDING) !== 0 && this.checkDirty(at(this.deps, n), n))) {
         this.runEffect(n)
       } else {
-        // Queued for an inner effect's sake, or freed since: only an effect
-        // reuses an effect's slot, so watching again is right for both.
+        // Queued for an inner effect's sake.
         put(this.flags, n, WATCHING)
       }
     }
@@ -910,7 +923,11 @@ export class Rt {
     ) {
       if (this.openScope[i] === n) {
         this.openScope[i] = 0
-        next = this.openFrom[i]
+        // A scope an effect goes back to can be entered from itself, and then
+        // its owner is still where to go.
+        if (this.openFrom[i] !== n) {
+          next = this.openFrom[i]
+        }
       } else if (this.openFrom[i] === n) {
         // Entered after `n`, so `next` is already what `n` itself goes back to.
         this.openFrom[i] = next
@@ -972,7 +989,6 @@ export class Rt {
       this.unlink(l)
       l = at(this.subs, n)
     }
-    put(this.flags, n, 0)
     if (this.active === n) {
       this.active = 0
     }
@@ -1124,7 +1140,7 @@ const stringOf = (bytes: u8[], n: i32): string => {
  */
 const putDigits = (out: TextBuf, v: f64): i32 => {
   const digits: string = `${v}`
-  out.write(out.at, digits)
+  out.write(out.length, digits)
   return toI32(digits.length)
 }
 
@@ -1140,19 +1156,13 @@ const putDigits = (out: TextBuf, v: f64): i32 => {
  * doubles, except in `f64`, whose digits are a string given back before it
  * returns. An append that would pass 1,000,000,000 bytes adds nothing.
  *
- * The runtime makes and fills one for each computed text and each `Text`. A
- * `new TextBuf()` of a program's own always reads as empty.
+ * The runtime makes one for each computed text and each `Text`, and one more in
+ * a store for each computed text that is being written at the same time.
  */
 export class TextBuf {
   private bytes: u8[]
   /** How many bytes the text has. */
   length: i32 = 0
-  /**
-   * Where the rewrite is.
-   *
-   * @internal
-   */
-  at: i32 = 0
   private same: boolean = true
 
   /** Makes an empty buffer. */
@@ -1161,28 +1171,41 @@ export class TextBuf {
   }
 
   /**
-   * Starts a rewrite.
+   * Empties the text and keeps its bytes' room.
    *
    * @internal
    */
-  begin(): void {
-    this.at = 0
-    this.same = true
+  clear(): void {
+    this.length = 0
   }
 
   /**
-   * Ends a rewrite, and answers whether the text differs from the one before.
+   * Becomes a copy of `next`, and answers whether that differs from the text
+   * before. Its room stays its own: trading buffers would have each text grow
+   * to the longest one's size.
    *
    * @internal
    */
-  end(): boolean {
-    const changed = !this.same || this.at !== this.length
-    this.length = this.at
-    return changed
+  take(next: TextBuf): boolean {
+    const n = next.length
+    const from = next.bytes
+    this.ensure(n)
+    const mine = this.bytes
+    let i: i32 = 0
+    while (i >= 0 && i < n && i < toI32(from.length) && i < toI32(mine.length) && mine[i] === from[i]) {
+      i = i + 1
+    }
+    this.same = i === n && n === this.length
+    while (i >= 0 && i < n && i < toI32(from.length) && i < toI32(mine.length)) {
+      mine[i] = from[i]
+      i = i + 1
+    }
+    this.length = n
+    return this.edited()
   }
 
   /**
-   * Whether the last `splice` changed anything.
+   * Whether the last `splice` or `take` changed anything.
    *
    * @internal
    */
@@ -1210,9 +1233,9 @@ export class TextBuf {
     }
   }
 
-  // Makes room for `n` more bytes of the rewrite. `false` when they would pass the limit.
+  // Makes room for `n` more bytes. `false` when they would pass the limit.
   private fits(n: i32): boolean {
-    const i = this.at
+    const i = this.length
     if (i < 0 || i > LIMIT || n < 0 || n > LIMIT || i + n > LIMIT) {
       return false
     }
@@ -1276,8 +1299,8 @@ export class TextBuf {
    */
   put(c: u8): void {
     if (this.fits(1)) {
-      this.poke(this.at, c)
-      this.at = up(this.at)
+      this.poke(this.length, c)
+      this.length = up(this.length)
     }
   }
 
@@ -1289,8 +1312,8 @@ export class TextBuf {
   str(s: string): void {
     const n = bytesIn(s)
     if (this.fits(n)) {
-      this.write(this.at, s)
-      this.at = plus(this.at, n)
+      this.write(this.length, s)
+      this.length = plus(this.length, n)
     }
   }
 
@@ -1326,9 +1349,9 @@ export class TextBuf {
    * @param v - the number.
    */
   f64(v: f64): void {
-    // The longest is 24 bytes: a sign, 17 digits, a point and an exponent such as `e-308`.
+    // The longest is 25 bytes, as `-0.0000012345678901234567` is.
     if (this.fits(32)) {
-      this.at = plus(this.at, putDigits(this, v))
+      this.length = plus(this.length, putDigits(this, v))
     }
   }
 
@@ -1340,11 +1363,11 @@ export class TextBuf {
   text(t: TextBuf): void {
     const n = t.length
     if (this.fits(n)) {
-      const from = this.at
+      const from = this.length
       for (let i: i32 = 0; i < n && i < LIMIT; i = i + 1) {
         this.poke(plus(from, i), t.byte(i))
       }
-      this.at = plus(from, n)
+      this.length = plus(from, n)
     }
   }
 
@@ -1494,7 +1517,8 @@ export class Ref<T> {
   /**
    * The current value. The computed or effect that is running runs again when it changes.
    *
-   * @returns the value: after dispose, the last one, and nothing is recorded.
+   * @returns the value: after dispose, the last one, and nothing is recorded. A
+   *   disposed text reads as empty once another is made in its place.
    */
   get(): T {
     this.rt.track(this.node, this.gen)
@@ -1504,7 +1528,7 @@ export class Ref<T> {
   /**
    * The current value, without following it.
    *
-   * @returns the value: after dispose, the last one.
+   * @returns the value: after dispose, the last one, as for `get`.
    */
   peek(): T {
     if (this.live()) {
@@ -1526,7 +1550,7 @@ export class Ref<T> {
   }
 
   /**
-   * Frees the node. Whatever read it keeps the last value.
+   * Frees the node. Whatever read it keeps the value it saw.
    *
    * @returns `false` when it was disposed before, or while a computed runs.
    */
@@ -1793,6 +1817,9 @@ class Cells<C, T> {
   ctx: C[] = []
   private fns: Derive<C, T>[] = []
   private refs: Ref<T>[] = []
+  // Whether the value is one the function gave. The first always counts as a
+  // change: `-0` equals the 0 a handle starts with, and is not the same number.
+  private ran: boolean[] = []
 
   make(rt: Rt, store: i32, kind: i32, c: C, f: Derive<C, T>, zero: T): Ref<T> {
     const n = rt.node(kind, store, toI32(this.ctx.length))
@@ -1802,6 +1829,7 @@ class Cells<C, T> {
       setAt(this.ctx, i, c)
       setAt(this.fns, i, f)
       setAt(this.refs, i, r)
+      setAt(this.ran, i, false)
     }
     return r
   }
@@ -1812,9 +1840,10 @@ class Cells<C, T> {
     }
     const r = this.refs[i]
     const v = this.fns[i](this.ctx[i])
-    if (r.value === v) {
+    if (r.value === v && i < toI32(this.ran.length) && this.ran[i]) {
       return false
     }
+    setAt(this.ran, i, true)
     r.value = v
     return true
   }
@@ -1841,6 +1870,11 @@ export class Store<C> {
   private textCtx: C[] = []
   private textFns: Write<C>[] = []
   private textRefs: Ref<TextBuf>[] = []
+  // Where a computed text is written before its own buffer takes it, so one
+  // that reads itself reads its last value. One for each text being written: a
+  // first read inside a writer runs another.
+  private drafts: TextBuf[] = []
+  private writing: i32 = 0
   private actCtx: C[] = []
   private actFns: Act<C>[] = []
 
@@ -2035,12 +2069,22 @@ export class Store<C> {
     ) {
       return false
     }
-    const t = this.textRefs[i].value
+    const r = this.textRefs[i]
     const c = this.textCtx[i]
     const write = this.textFns[i]
-    t.begin()
-    write(c, t)
-    return t.end()
+    const depth = this.writing
+    if (depth >= toI32(this.drafts.length)) {
+      this.drafts.push(new TextBuf())
+    }
+    if (depth < 0 || depth >= toI32(this.drafts.length)) {
+      return false
+    }
+    const out = this.drafts[depth]
+    out.clear()
+    this.writing = up(depth)
+    write(c, out)
+    this.writing = depth
+    return r.value.take(out)
   }
 
   /**
@@ -2050,6 +2094,9 @@ export class Store<C> {
    * @returns whether its value changed, for the bridge to answer.
    */
   update(n: i32): boolean {
+    if (this.rt.storeOf(n) !== this.id) {
+      return false
+    }
     const i = this.rt.slotOf(n)
     const kind = this.rt.kindOf(n)
     if (kind === COMPUTED_I32) {

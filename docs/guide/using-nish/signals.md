@@ -3,7 +3,7 @@
 `nish/signals` keeps values in step with each other. You write to a **signal**,
 and everything computed from it is brought up to date: a **computed** when it is
 next read, an **effect** right away. Only what depends on the signal runs, and
-nothing runs for a value that did not change.
+setting a signal to the value it has runs nothing.
 
 | You need | Reach for |
 | --- | --- |
@@ -197,8 +197,8 @@ with the computed and its new context.
 
 ## Several writes as one
 
-Between `rt.begin()` and `rt.end()` no effect runs. The last `end` runs each
-effect that became due, once, however many of its values changed:
+Between `rt.begin()` and `rt.end()` a write runs no effect. The last `end` runs
+each effect that became due, once, however many of its values changed:
 
 <!-- nish:ok -->
 ```ts size.ts
@@ -315,7 +315,7 @@ an `Err` from `read()`, and changes nothing:
 | What happened | The answer |
 | --- | --- |
 | `set`, `splice`, `fire` or `dispose` on something already disposed | `false` |
-| `get` or `peek` on something disposed | its last value, and no dependency |
+| `get` or `peek` on something disposed | its last value, and no dependency. Text reads as empty once its place is used again |
 | `read` on something disposed | `Err` holding `Stale.Disposed` |
 | `set`, `dispose`, `fire` or `rt.close()` inside a computed | `false`: a computed only reads |
 | a signal, computed or effect made inside a computed, or after `rt.close()` | a handle that is disposed from the start |
@@ -330,8 +330,17 @@ never reaches the new one.
 
 ## What to know
 
-- **A computed that reads itself**, directly or through others, gets the last
-  value it had rather than looping.
+- **A computed that reads itself** gets the last value it had rather than
+  looping. Do not let computeds read each other in a circle: a later read of one
+  of them may never return.
+- **A batch does not look back.** A signal set to something else and then set
+  back inside one batch still runs its effects, once. An effect made inside a
+  batch runs at once, as it does anywhere else.
+- **One `Rt` for things that depend on each other.** Each `Rt` knows only what
+  it is running itself. If an effect of one reads or writes the signals of
+  another, the first does not run again when those change. If the other was
+  itself in the middle of an effect, the read counts as that effect's. And a
+  computed is refused a write only to its own `Rt`: a write to another is done.
 - **A long chain needs stack.** Computeds that read each other are worked out
   one inside the other the first time, and again the first time after the last
   thing that read the chain is disposed. A chain of 10,000 is tested, and needs a

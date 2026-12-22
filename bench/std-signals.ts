@@ -1,9 +1,9 @@
 // The reactive runtime (std/signals.ts) under an instruction count: a list of
 // 64 rows, each with a count and a doubled count, a selected flag that every
 // row reads, a string label and an effect. A round writes one row's count,
-// moves the selection, edits a text, writes one value again unchanged, writes
-// eight rows in one batch and replaces one row by a disposed scope and a fresh
-// one. So a change to propagation, the cut-off, the dependency lists or the
+// moves the selection, writes one value again unchanged, writes eight rows in
+// one batch and replaces one row by a disposed scope and a fresh one. One round
+// in 16 also edits a text. So a change to propagation, the cut-off, the dependency lists or the
 // free lists shows here. It prints a sum over what the effects saw.
 import { Ref, Rt, Scope, Signal, Store, Text, TextBuf, signal } from "nish/signals"
 

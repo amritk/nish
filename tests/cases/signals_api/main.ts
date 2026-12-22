@@ -81,6 +81,40 @@ const seeX = (c: Cx): void => {
   c.runs = bump(c.runs)
 }
 
+/** One handle of each kind, and the context a computed tries to give it. */
+class Aim {
+  s: Store<Cx>
+  i: Ref<i32>
+  f: Ref<f64>
+  b: Ref<boolean>
+  t: Ref<TextBuf>
+  c: Cx
+
+  constructor(s: Store<Cx>, i: Ref<i32>, f: Ref<f64>, b: Ref<boolean>, t: Ref<TextBuf>, c: Cx) {
+    this.s = s
+    this.i = i
+    this.f = f
+    this.b = b
+    this.t = t
+    this.c = c
+  }
+}
+
+const AIM = new Array<Aim | null>(1)
+
+// How many it re-pointed, which is none: a computed only reads.
+const repoints = (_c: Cx): i32 => {
+  const w = AIM[0]
+  if (w === null) {
+    return -1
+  }
+  const i: i32 = w.s.setCtxI32(w.i, w.c) ? 1 : 0
+  const f: i32 = w.s.setCtxF64(w.f, w.c) ? 1 : 0
+  const b: i32 = w.s.setCtxBool(w.b, w.c) ? 1 : 0
+  const t: i32 = w.s.setCtxStr(w.t, w.c) ? 1 : 0
+  return i + f + b + t
+}
+
 const kinds = (rt: Rt, s: Store<Cx>, other: Store<Cx>): void => {
   const c = one(rt)
   const d = two(rt)
@@ -88,6 +122,11 @@ const kinds = (rt: Rt, s: Store<Cx>, other: Store<Cx>): void => {
   const f = s.computedF64(c, half)
   const b = s.computedBool(c, flip)
   const t = s.computedStr(c, quote)
+  // The other store's own first places, which a handle of `s` must not reach.
+  const oi = other.computedI32(d, low)
+  const of = other.computedF64(d, half)
+  const ob = other.computedBool(d, flip)
+  const ot = other.computedStr(d, quote)
   expect('a computed of each kind', i.get() === 1 && f.get() === 0.25 && !b.get() && t.get().toStr() === "'ada'")
   expect('setCtxI32 re-points one', s.setCtxI32(i, d) && i.get() === 2)
   expect('setCtxF64 re-points one', s.setCtxF64(f, d) && f.get() === 0.75)
@@ -97,8 +136,11 @@ const kinds = (rt: Rt, s: Store<Cx>, other: Store<Cx>): void => {
   expect('and the f64', !other.setCtxF64(f, c))
   expect('and the boolean', !other.setCtxBool(b, c))
   expect('and the text', !other.setCtxStr(t, c))
+  expect('and its own computeds keep their contexts', oi.get() === 2 && of.get() === 0.75 && ob.get() && ot.get().length === 7)
   expect('a signal has no context to change', !s.setCtxI32(c.a.ref, d) && !s.setCtxF64(c.x.ref, d))
   expect('nor has a signal of another kind', !s.setCtxBool(c.on.ref, d) && !s.setCtxStr(c.words.ref, d))
+  AIM[0] = new Aim(s, i, f, b, t, c)
+  expect('a computed may not re-point any', s.computedI32(c, repoints).get() === 0)
   expect('every refusal leaves the value', i.get() === 2 && f.get() === 0.75 && b.get() && t.get().length === 7)
   expect('each is disposed', i.dispose() && f.dispose() && b.dispose() && t.dispose())
   expect('and has no context after that', !s.setCtxI32(i, c) && !s.setCtxF64(f, c))

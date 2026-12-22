@@ -159,7 +159,9 @@ Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICE
 `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`,
 `isReadThisRun` (upstream's `isValidLink`) and the flags they read are ported
 from its `createReactiveSystem`, over flat columns where upstream has objects.
-The free lists, owner tree, scopes, queue and handles are written here.
+`purge` (its `purgeDeps`), `notify`, `runEffect` (its `run`), `flush` and
+`Store.update` (its `updateComputed`) follow its `esm/index.mjs`. The free
+lists, owner tree, scopes, handles and text buffers are written here.
 
 ## Functions
 
@@ -230,7 +232,7 @@ class Ref<T>
 | --- | --- |
 | `readonly node: i32` | The node's number there: 0 for one that could not be made. |
 | `readonly rt: Rt` | The graph it is on. |
-| `dispose(): boolean` | Frees the node. Whatever read it keeps the last value. |
+| `dispose(): boolean` | Frees the node. Whatever read it keeps the value it saw. |
 | `get(): T` | The current value. The computed or effect that is running runs again when it changes. |
 | `live(): boolean` | Whether the node is still there. |
 | `peek(): T` | The current value, without following it. |
@@ -348,8 +350,8 @@ Appending allocates only when the text outgrows its buffer, which then
 doubles, except in `f64`, whose digits are a string given back before it
 returns. An append that would pass 1,000,000,000 bytes adds nothing.
 
-The runtime makes and fills one for each computed text and each `Text`. A
-`new TextBuf()` of a program's own always reads as empty.
+The runtime makes one for each computed text and each `Text`, and one more in
+a store for each computed text that is being written at the same time.
 
 ```ts
 class TextBuf

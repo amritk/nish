@@ -1,6 +1,7 @@
+PASS  the peak is read wherever Linux gives it
 PASS  a string computed written a million times stays inside 1 MiB
 PASS  and its effect saw every one
 PASS  and its last text
 PASS  a text edited a million times stays inside 1 MiB
 PASS  and its effect saw every edit
-signals_strings: 5 passed, 0 failed, 0 skipped
+signals_strings: 6 passed, 0 failed, 0 skipped

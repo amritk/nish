@@ -2,15 +2,15 @@
 %struct.App = type { %struct.Store$$Row* }
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Text = type { %struct.Ref$$TextBuf* }
-%struct.TextBuf = type { %struct.nish_array*, i32, i32, i1 }
+%struct.TextBuf = type { %struct.nish_array*, i32, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
 %struct.Signal$i32 = type { %struct.Ref$i32* }
 %struct.Ref$i32 = type { %struct.Rt*, i32, i32, i32 }
 %struct.Ref$$TextBuf = type { %struct.Rt*, i32, i32, %struct.TextBuf* }
-%struct.Store$$Row = type { %struct.Rt*, i32, %struct.Cells$$Row$i32*, %struct.Cells$$Row$f64*, %struct.Cells$$Row$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
-%struct.Cells$$Row$i32 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
-%struct.Cells$$Row$f64 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
-%struct.Cells$$Row$bool = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
+%struct.Store$$Row = type { %struct.Rt*, i32, %struct.Cells$$Row$i32*, %struct.Cells$$Row$f64*, %struct.Cells$$Row$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
+%struct.Cells$$Row$i32 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
+%struct.Cells$$Row$f64 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
+%struct.Cells$$Row$bool = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
 %struct.Ref$f64 = type { %struct.Rt*, i32, i32, double }
 %struct.Ref$bool = type { %struct.Rt*, i32, i32, i1 }
 %struct.Effect = type { %struct.Rt*, i32, i32 }
@@ -31,12 +31,13 @@
 @.str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" of \00" }, align 8
 @.str.4 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"signals_strings\00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"bread and butter\00" }, align 8
-@.str.6 = private unnamed_addr constant { i64, [61 x i8] } { i64 60, [61 x i8] c"a string computed written a million times stays inside 1 MiB\00" }, align 8
-@.str.7 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and its effect saw every one\00" }, align 8
-@.str.8 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"and its last text\00" }, align 8
-@.str.9 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"jam\00" }, align 8
-@.str.10 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"a text edited a million times stays inside 1 MiB\00" }, align 8
-@.str.11 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and its effect saw every edit\00" }, align 8
+@.str.6 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"the peak is read wherever Linux gives it\00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [61 x i8] } { i64 60, [61 x i8] c"a string computed written a million times stays inside 1 MiB\00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"and its effect saw every one\00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"and its last text\00" }, align 8
+@.str.10 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"jam\00" }, align 8
+@.str.11 = private unnamed_addr constant { i64, [49 x i8] } { i64 48, [49 x i8] c"a text edited a million times stays inside 1 MiB\00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"and its effect saw every edit\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
@@ -93,27 +94,27 @@ declare noundef zeroext i1 @nish.Rt.close(%struct.Rt* noundef nonnull align 8 de
 declare void @nish.Text.constructor(%struct.Text* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.Text.splice(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.Text.set(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.TextBuf* @nish.Text.get(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.Text.get(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
 declare noundef zeroext i1 @nish.Text.dispose(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
-declare void @nish.TextBuf.constructor(%struct.TextBuf* noundef nonnull noalias align 8 dereferenceable(24) nocapture) #2
-declare void @nish.TextBuf.begin(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture) #2
-declare noundef zeroext i1 @nish.TextBuf.end(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture) #2
-declare noundef zeroext i1 @nish.TextBuf.edited(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #3
-declare void @nish.TextBuf.ensure(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.TextBuf.fits(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare void @nish.TextBuf.poke(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i8 noundef) #2
-declare void @nish.TextBuf.write(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.TextBuf.put(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i8 noundef) #0
-declare void @nish.TextBuf.str(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.TextBuf.i32(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare void @nish.TextBuf.f64(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, double noundef) #0
-declare void @nish.TextBuf.text(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
-declare noundef i8 @nish.TextBuf.byte(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #3
-declare void @nish.TextBuf.shift(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.TextBuf.isEdge(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #3
-declare noundef zeroext i1 @nish.TextBuf.splice(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 i8* @nish.TextBuf.toStr(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.TextBuf* @nish.TextBuf.moveOut(%struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture) #2
+declare void @nish.TextBuf.constructor(%struct.TextBuf* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #2
+declare void @nish.TextBuf.clear(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #2
+declare noundef zeroext i1 @nish.TextBuf.take(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef zeroext i1 @nish.TextBuf.edited(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #3
+declare void @nish.TextBuf.ensure(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.TextBuf.fits(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
+declare void @nish.TextBuf.poke(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i8 noundef) #2
+declare void @nish.TextBuf.write(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.TextBuf.put(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i8 noundef) #0
+declare void @nish.TextBuf.str(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.TextBuf.i32(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef) #0
+declare void @nish.TextBuf.f64(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, double noundef) #0
+declare void @nish.TextBuf.text(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef i8 @nish.TextBuf.byte(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #3
+declare void @nish.TextBuf.shift(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.TextBuf.isEdge(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #3
+declare noundef zeroext i1 @nish.TextBuf.splice(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 i8* @nish.TextBuf.toStr(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.TextBuf.moveOut(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #2
 declare void @nish.Suite.constructor(%struct.Suite* noundef nonnull noalias align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #2
 declare noundef zeroext i1 @nish.Suite.pass(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
 declare noundef zeroext i1 @nish.Suite.fail(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture) #0
@@ -141,36 +142,36 @@ declare noundef i32 @nish.Ref$i32.get(%struct.Ref$i32* noundef nonnull readonly 
 declare noundef i32 @nish.Ref$i32.peek(%struct.Ref$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare { i1, i32, i32 } @nish.Ref$i32.read(%struct.Ref$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare noundef zeroext i1 @nish.Ref$i32.dispose(%struct.Ref$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
-declare void @nish.Ref$$TextBuf.constructor(%struct.Ref$$TextBuf* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, %struct.TextBuf* noundef nonnull align 8 dereferenceable(24)) #2
+declare void @nish.Ref$$TextBuf.constructor(%struct.Ref$$TextBuf* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, %struct.TextBuf* noundef nonnull align 8 dereferenceable(16)) #2
 declare noundef zeroext i1 @nish.Ref$$TextBuf.live(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #3
-declare noundef nonnull align 8 dereferenceable(24) %struct.TextBuf* @nish.Ref$$TextBuf.get(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.TextBuf* @nish.Ref$$TextBuf.peek(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.Ref$$TextBuf.get(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.Ref$$TextBuf.peek(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$TextBuf.en$Stale* @nish.Ref$$TextBuf.read(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare noundef zeroext i1 @nish.Ref$$TextBuf.dispose(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
-declare void @nish.Store$$Row.constructor(%struct.Store$$Row* noundef nonnull noalias align 8 dereferenceable(80) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #2
-declare noundef i32 @nish.Store$$Row.node(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$i32* @nish.Store$$Row.computedI32(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Store$$Row.computedF64(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Store$$Row.computedBool(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$$TextBuf* @nish.Store$$Row.computedStr(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.TextBuf* @nish.Store$$Row.spareText(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.Store$$Row.act(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(16) %struct.Effect* @nish.Store$$Row.effect(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.Handler* @nish.Store$$Row.handler(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
-declare noundef zeroext i1 @nish.Store$$Row.mine(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef, i32 noundef) #3
-declare noundef zeroext i1 @nish.Store$$Row.repoint(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
-declare noundef zeroext i1 @nish.Store$$Row.setCtxI32(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Ref$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
-declare noundef zeroext i1 @nish.Store$$Row.setCtxF64(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Ref$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
-declare noundef zeroext i1 @nish.Store$$Row.setCtxBool(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Ref$bool* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
-declare noundef zeroext i1 @nish.Store$$Row.setCtxStr(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, %struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
-declare noundef zeroext i1 @nish.Store$$Row.updateText(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.Store$$Row.update(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$i32* @nish.Cells$$Row$i32.make(%struct.Cells$$Row$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef, i32 noundef) #2
-declare noundef zeroext i1 @nish.Cells$$Row$i32.update(%struct.Cells$$Row$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells$$Row$f64.make(%struct.Cells$$Row$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef, double noundef) #2
-declare noundef zeroext i1 @nish.Cells$$Row$f64.update(%struct.Cells$$Row$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cells$$Row$bool.make(%struct.Cells$$Row$bool* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef, i1 noundef zeroext) #2
-declare noundef zeroext i1 @nish.Cells$$Row$bool.update(%struct.Cells$$Row$bool* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #0
+declare void @nish.Store$$Row.constructor(%struct.Store$$Row* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #2
+declare noundef i32 @nish.Store$$Row.node(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$i32* @nish.Store$$Row.computedI32(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Store$$Row.computedF64(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Store$$Row.computedBool(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$$TextBuf* @nish.Store$$Row.computedStr(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.Store$$Row.spareText(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.Store$$Row.act(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(16) %struct.Effect* @nish.Store$$Row.effect(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.Handler* @nish.Store$$Row.handler(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef) #2
+declare noundef zeroext i1 @nish.Store$$Row.mine(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i32 noundef, i32 noundef, i32 noundef) #3
+declare noundef zeroext i1 @nish.Store$$Row.repoint(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
+declare noundef zeroext i1 @nish.Store$$Row.setCtxI32(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Ref$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
+declare noundef zeroext i1 @nish.Store$$Row.setCtxF64(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Ref$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
+declare noundef zeroext i1 @nish.Store$$Row.setCtxBool(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Ref$bool* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
+declare noundef zeroext i1 @nish.Store$$Row.setCtxStr(%struct.Store$$Row* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Row* noundef nonnull align 8 dereferenceable(32)) #0
+declare noundef zeroext i1 @nish.Store$$Row.updateText(%struct.Store$$Row* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.Store$$Row.update(%struct.Store$$Row* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$i32* @nish.Cells$$Row$i32.make(%struct.Cells$$Row$i32* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef, i32 noundef) #2
+declare noundef zeroext i1 @nish.Cells$$Row$i32.update(%struct.Cells$$Row$i32* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells$$Row$f64.make(%struct.Cells$$Row$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef, double noundef) #2
+declare noundef zeroext i1 @nish.Cells$$Row$f64.update(%struct.Cells$$Row$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cells$$Row$bool.make(%struct.Cells$$Row$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Row* noundef nonnull align 8 dereferenceable(32), i32 noundef, i1 noundef zeroext) #2
+declare noundef zeroext i1 @nish.Cells$$Row$bool.update(%struct.Cells$$Row$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare void @nish.Ref$f64.constructor(%struct.Ref$f64* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, double noundef) #2
 declare noundef zeroext i1 @nish.Ref$f64.live(%struct.Ref$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #3
 declare noundef double @nish.Ref$f64.get(%struct.Ref$f64* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
@@ -564,7 +565,7 @@ entry:
 
 define internal void @App.constructor(%struct.App* noundef nonnull noalias align 8 dereferenceable(8) nocapture %this, %struct.Rt* noundef nonnull align 8 dereferenceable(288) %rt) #0 {
 entry:
-  %0 = call i8* @nish_alloc_struct(i64 80)
+  %0 = call i8* @nish_alloc_struct(i64 96)
   %1 = bitcast i8* %0 to %struct.Store$$Row*
   %2 = call i32 @nish.Rt.addStore(%struct.Rt* %rt, i32 1)
   call void @nish.Store$$Row.constructor(%struct.Store$$Row* %1, %struct.Rt* %rt, i32 %2)
@@ -618,7 +619,7 @@ cond.end:
   ret i32 %2
 }
 
-define hidden void @writeLabel(%struct.Row* noundef nonnull readonly align 8 dereferenceable(32) nocapture %c, %struct.TextBuf* noundef nonnull align 8 dereferenceable(24) nocapture %out) #0 {
+define hidden void @writeLabel(%struct.Row* noundef nonnull readonly align 8 dereferenceable(32) nocapture %c, %struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture %out) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Row, %struct.Row* %c, i32 0, i32 1
   %1 = load %struct.Signal$i32*, %struct.Signal$i32** %0, align 8, !tbaa !22
@@ -716,74 +717,99 @@ entry:
   %32 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %31, i32 1000000)
   %33 = call i64 @peakKb()
   store i64 %33, i64* %before.addr, align 8
-  %34 = load %struct.Row*, %struct.Row** %row.addr, align 8
-  %35 = getelementptr inbounds %struct.Row, %struct.Row* %34, i32 0, i32 1
-  %36 = load %struct.Signal$i32*, %struct.Signal$i32** %35, align 8, !tbaa !22
-  %37 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %36, i32 0)
+  %34 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %35 = load i64, i64* %before.addr, align 8
+  %36 = icmp sgt i64 %35, 0
+  br i1 %36, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %37 = call i32 @nish_file_open(i8* bitcast ({ i64, [18 x i8] }* @.str.0 to i8*))
+  %38 = call i8* @nish_alloc_struct(i64 12)
+  %39 = bitcast i8* %38 to %struct.nish_result.i32.i32*
+  %40 = icmp sge i32 %37, 0
+  %41 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %39, i32 0, i32 0
+  store i1 %40, i1* %41, align 1
+  %42 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %39, i32 0, i32 1
+  store i32 %37, i32* %42, align 4
+  %43 = sub i32 0, %37
+  %44 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %39, i32 0, i32 2
+  store i32 %43, i32* %44, align 4
+  %45 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %39, i32 0, i32 0
+  %46 = load i1, i1* %45, align 1
+  %47 = xor i1 %46, true
+  br label %lor.end
+
+lor.end:
+  %48 = phi i1 [ true, %entry ], [ %47, %lor.rhs ]
+  %49 = call i1 @nish.Suite.ok(%struct.Suite* %34, i8* bitcast ({ i64, [41 x i8] }* @.str.6 to i8*), i1 %48)
+  %50 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %51 = getelementptr inbounds %struct.Row, %struct.Row* %50, i32 0, i32 1
+  %52 = load %struct.Signal$i32*, %struct.Signal$i32** %51, align 8, !tbaa !22
+  %53 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %52, i32 0)
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
 
 for.cond:
-  %38 = load i32, i32* %i.addr, align 4
-  %39 = icmp slt i32 %38, 1000000
-  br i1 %39, label %for.body, label %for.end
+  %54 = load i32, i32* %i.addr, align 4
+  %55 = icmp slt i32 %54, 1000000
+  br i1 %55, label %for.body, label %for.end
 
 for.body:
-  %40 = load %struct.Row*, %struct.Row** %row.addr, align 8
-  %41 = getelementptr inbounds %struct.Row, %struct.Row* %40, i32 0, i32 1
-  %42 = load %struct.Signal$i32*, %struct.Signal$i32** %41, align 8, !tbaa !22
-  %43 = load i32, i32* %i.addr, align 4
-  %44 = add nsw i32 %43, 1
-  %45 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %42, i32 %44)
+  %56 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %57 = getelementptr inbounds %struct.Row, %struct.Row* %56, i32 0, i32 1
+  %58 = load %struct.Signal$i32*, %struct.Signal$i32** %57, align 8, !tbaa !22
+  %59 = load i32, i32* %i.addr, align 4
+  %60 = add nsw i32 %59, 1
+  %61 = call i1 @nish.Signal$i32.set(%struct.Signal$i32* %58, i32 %60)
   br label %for.inc
 
 for.inc:
-  %46 = load i32, i32* %i.addr, align 4
-  %47 = add nsw i32 %46, 1
-  store i32 %47, i32* %i.addr, align 4
+  %62 = load i32, i32* %i.addr, align 4
+  %63 = add nsw i32 %62, 1
+  store i32 %63, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %48 = call i64 @peakKb()
-  store i64 %48, i64* %middle.addr, align 8
-  %49 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %50 = load i64, i64* %middle.addr, align 8
-  %51 = load i64, i64* %before.addr, align 8
-  %52 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %50, i64 %51)
-  %53 = extractvalue { i64, i1 } %52, 0
-  %54 = extractvalue { i64, i1 } %52, 1
-  br i1 %54, label %ovf.fail, label %ovf.ok
+  %64 = call i64 @peakKb()
+  store i64 %64, i64* %middle.addr, align 8
+  %65 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %66 = load i64, i64* %middle.addr, align 8
+  %67 = load i64, i64* %before.addr, align 8
+  %68 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %66, i64 %67)
+  %69 = extractvalue { i64, i1 } %68, 0
+  %70 = extractvalue { i64, i1 } %68, 1
+  br i1 %70, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %55 = icmp slt i64 %53, 1024
-  %56 = call i1 @nish.Suite.ok(%struct.Suite* %49, i8* bitcast ({ i64, [61 x i8] }* @.str.6 to i8*), i1 %55)
-  %57 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %58 = load %struct.Row*, %struct.Row** %row.addr, align 8
-  %59 = getelementptr inbounds %struct.Row, %struct.Row* %58, i32 0, i32 3
-  %60 = load i32, i32* %59, align 4, !tbaa !19
-  %61 = add nsw i32 1000000, 4
-  %62 = call i1 @nish.Suite.eqI32(%struct.Suite* %57, i8* bitcast ({ i64, [29 x i8] }* @.str.7 to i8*), i32 %60, i32 %61)
-  %63 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %64 = load %struct.Row*, %struct.Row** %row.addr, align 8
-  %65 = getelementptr inbounds %struct.Row, %struct.Row* %64, i32 0, i32 4
-  %66 = load i32, i32* %65, align 4, !tbaa !20
-  %67 = call i1 @nish.Suite.eqI32(%struct.Suite* %63, i8* bitcast ({ i64, [18 x i8] }* @.str.8 to i8*), i32 %66, i32 27)
+  %71 = icmp slt i64 %69, 1024
+  %72 = call i1 @nish.Suite.ok(%struct.Suite* %65, i8* bitcast ({ i64, [61 x i8] }* @.str.7 to i8*), i1 %71)
+  %73 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %74 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %75 = getelementptr inbounds %struct.Row, %struct.Row* %74, i32 0, i32 3
+  %76 = load i32, i32* %75, align 4, !tbaa !19
+  %77 = add nsw i32 1000000, 4
+  %78 = call i1 @nish.Suite.eqI32(%struct.Suite* %73, i8* bitcast ({ i64, [29 x i8] }* @.str.8 to i8*), i32 %76, i32 %77)
+  %79 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %80 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %81 = getelementptr inbounds %struct.Row, %struct.Row* %80, i32 0, i32 4
+  %82 = load i32, i32* %81, align 4, !tbaa !20
+  %83 = call i1 @nish.Suite.eqI32(%struct.Suite* %79, i8* bitcast ({ i64, [18 x i8] }* @.str.9 to i8*), i32 %82, i32 27)
   store i32 0, i32* %i.addr.1, align 4
   br label %for.cond.1
 
 for.cond.1:
-  %68 = load i32, i32* %i.addr.1, align 4
-  %69 = icmp slt i32 %68, 1000000
-  br i1 %69, label %for.body.1, label %for.end.1
+  %84 = load i32, i32* %i.addr.1, align 4
+  %85 = icmp slt i32 %84, 1000000
+  br i1 %85, label %for.body.1, label %for.end.1
 
 for.body.1:
-  %70 = load %struct.Row*, %struct.Row** %row.addr, align 8
-  %71 = getelementptr inbounds %struct.Row, %struct.Row* %70, i32 0, i32 0
-  %72 = load %struct.Text*, %struct.Text** %71, align 8, !tbaa !21
-  %73 = load i32, i32* %i.addr.1, align 4
-  %74 = and i32 %73, 1
-  %75 = icmp eq i32 %74, 0
-  br i1 %75, label %cond.true, label %cond.false
+  %86 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %87 = getelementptr inbounds %struct.Row, %struct.Row* %86, i32 0, i32 0
+  %88 = load %struct.Text*, %struct.Text** %87, align 8, !tbaa !21
+  %89 = load i32, i32* %i.addr.1, align 4
+  %90 = and i32 %89, 1
+  %91 = icmp eq i32 %90, 0
+  br i1 %91, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -792,38 +818,38 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %76 = phi i8* [ bitcast ({ i64, [4 x i8] }* @.str.9 to i8*), %cond.true ], [ bitcast ({ i64, [17 x i8] }* @.str.5 to i8*), %cond.false ]
-  %77 = call i1 @nish.Text.set(%struct.Text* %72, i8* %76)
+  %92 = phi i8* [ bitcast ({ i64, [4 x i8] }* @.str.10 to i8*), %cond.true ], [ bitcast ({ i64, [17 x i8] }* @.str.5 to i8*), %cond.false ]
+  %93 = call i1 @nish.Text.set(%struct.Text* %88, i8* %92)
   br label %for.inc.1
 
 for.inc.1:
-  %78 = load i32, i32* %i.addr.1, align 4
-  %79 = add nsw i32 %78, 1
-  store i32 %79, i32* %i.addr.1, align 4
+  %94 = load i32, i32* %i.addr.1, align 4
+  %95 = add nsw i32 %94, 1
+  store i32 %95, i32* %i.addr.1, align 4
   br label %for.cond.1
 
 for.end.1:
-  %80 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %81 = call i64 @peakKb()
-  %82 = load i64, i64* %middle.addr, align 8
-  %83 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %81, i64 %82)
-  %84 = extractvalue { i64, i1 } %83, 0
-  %85 = extractvalue { i64, i1 } %83, 1
-  br i1 %85, label %ovf.fail, label %ovf.ok.1
+  %96 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %97 = call i64 @peakKb()
+  %98 = load i64, i64* %middle.addr, align 8
+  %99 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %97, i64 %98)
+  %100 = extractvalue { i64, i1 } %99, 0
+  %101 = extractvalue { i64, i1 } %99, 1
+  br i1 %101, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %86 = icmp slt i64 %84, 1024
-  %87 = call i1 @nish.Suite.ok(%struct.Suite* %80, i8* bitcast ({ i64, [49 x i8] }* @.str.10 to i8*), i1 %86)
-  %88 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %89 = load %struct.Row*, %struct.Row** %row.addr, align 8
-  %90 = getelementptr inbounds %struct.Row, %struct.Row* %89, i32 0, i32 3
-  %91 = load i32, i32* %90, align 4, !tbaa !19
-  %92 = add nsw i32 1000000, 1000000
-  %93 = add nsw i32 %92, 4
-  %94 = call i1 @nish.Suite.eqI32(%struct.Suite* %88, i8* bitcast ({ i64, [30 x i8] }* @.str.11 to i8*), i32 %91, i32 %93)
-  %95 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %96 = call i32 @nish.Suite.done(%struct.Suite* %95)
-  ret i32 %96
+  %102 = icmp slt i64 %100, 1024
+  %103 = call i1 @nish.Suite.ok(%struct.Suite* %96, i8* bitcast ({ i64, [49 x i8] }* @.str.11 to i8*), i1 %102)
+  %104 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %105 = load %struct.Row*, %struct.Row** %row.addr, align 8
+  %106 = getelementptr inbounds %struct.Row, %struct.Row* %105, i32 0, i32 3
+  %107 = load i32, i32* %106, align 4, !tbaa !19
+  %108 = add nsw i32 1000000, 1000000
+  %109 = add nsw i32 %108, 4
+  %110 = call i1 @nish.Suite.eqI32(%struct.Suite* %104, i8* bitcast ({ i64, [30 x i8] }* @.str.12 to i8*), i32 %107, i32 %109)
+  %111 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
+  %112 = call i32 @nish.Suite.done(%struct.Suite* %111)
+  ret i32 %112
 
 ovf.fail:
   call void @nish_panic_overflow(i32 1)
@@ -875,7 +901,7 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !25 = !{!"element ptr", !6, i64 0}
 !26 = !{!25, !25, i64 0}
 !27 = !{!"i1", !6, i64 0}
-!28 = !{!"TextBuf", !15, i64 0, !16, i64 8, !16, i64 12, !27, i64 16}
+!28 = !{!"TextBuf", !15, i64 0, !16, i64 8, !27, i64 12}
 !29 = !{!28, !16, i64 8}
 !30 = !{i32 8, !"cf-protection-branch", i32 1}
 !31 = !{i32 8, !"cf-protection-return", i32 1}
