@@ -73,7 +73,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:1755`), which calls `wrongType` (`:1177`), which
+`integer` (`std/json-typed.ts:1730`), which calls `wrongType` (`:1177`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -509,10 +509,13 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:1497`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:1451`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
-   range: `RANGE` in strict mode.
+   range: `RANGE` in strict mode. For an `f64` field that is a number past
+   the double range, such as `1e999`: strict reads it as an infinity, which
+   `jsonEncode` cannot write back as a number, so coercion logs `RANGE`,
+   `DEFAULTED` (#3512).
 3. **A constraint fails** (§4).
 4. **`null` arrives** for a field that is not `| null`.
 5. **A key is missing.** For an `optional` field this is not a problem and is
@@ -1218,6 +1221,31 @@ above, each the smaller change:
   - one stop test per limit;
   - the tokenizer read-offset check after a stop;
   - the top-level union cases.
+
+  The coerce-conversions stage built all of these except the union cases,
+  which this version refuses:
+  - `tests/link/json_coerce_differential` decodes 3,000 seeded bodies, clean,
+    messy and mutated, with a strict class and its coerce twin. Every body
+    strict accepts decodes to the same `jsonEncode` text under coerce, with
+    `reason`, `stopped` and `repairCount` all clear. The one exception is an
+    infinite `f64`, which strict accepts and coerce defaults with one
+    `RANGE` repair (§5.3). Every body answers `OK`, and its re-encoding
+    decodes strictly. The bodies are built from one class rather than from
+    every strict test body, and no tokenizer step bound is counted.
+  - `tests/link/json_coerce_stops` has one stop per limit (depth, string,
+    number, total window, map keys) and a syntax error. Each body goes on
+    past its stop, and the case checks the read offset after it and the log
+    cap at `JSON_REPAIR_LOG_CAP`.
+- **Integer conversion reads the text whole (#3512).** An integer field
+  read from a fraction or an exponent goes through `whole()`, which decides
+  on the token's text, so `1e999` into an `i64` is `RANGE`, never a
+  saturated `f64` cast.
+- **Booleans read only `true`, `false`, `1` and `0` (#3514).** A number or
+  numeric string converts only when its text is exactly `1` or `0`.
+  `1.0`, `1e0`, `"1.0"` and `-0` take the default. That is narrower than
+  §5.2's "exact value is 0 or 1" row, and it is §9, question 5's list.
+  `"01"` and `" 1"` already defaulted before this stage, because the
+  numeric-string shape check refuses them.
 - **The coerce state left `JsonDecoder` (#3511).** S2 first put `reason`,
   `stopped`, the conversion tokenizer and the repair log on `JsonDecoder`,
   which grew it from 32 to 72 bytes and moved every strict class's

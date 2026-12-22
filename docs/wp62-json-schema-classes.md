@@ -440,7 +440,7 @@ decoder today:
 The new rule: a class's literal may say `unknown: "ignore"` or
 `unknown: "error"`. The generated key dispatch reads the option. Its no-match
 branch calls `unknownField` today (`src/features/json/emit.ts:1134`,
-`std/json-typed.ts:1476`):
+`std/json-typed.ts:1451`):
 
 - `"ignore"` steps over the value, as `ignoreUnknown` does;
 - `"error"` fails with `JSON_DECODE_UNKNOWN` at the key.
