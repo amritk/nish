@@ -168,8 +168,6 @@ consecutive-loads std/yaml.ts 10
 hand-builtin std/compress/deflate.ts 1
 hand-builtin std/json-tokenizer.ts 1
 hand-builtin std/math.ts 1
-hand-builtin std/net/http1-client-codec.ts 1
-hand-builtin std/net/http1-codec.ts 1
 hand-builtin std/temporal.ts 1
 index-loop bench/const-table.ts 3
 index-loop bench/scan.ts 1
@@ -407,8 +405,8 @@ stem-prefix std/net/hpack.ts 11
 stem-prefix std/net/http-compress.ts 10
 stem-prefix std/net/http-fields.ts 19
 stem-prefix std/net/http-server.ts 20
-stem-prefix std/net/http1-client-codec.ts 40
-stem-prefix std/net/http1-codec.ts 52
+stem-prefix std/net/http1-client-codec.ts 39
+stem-prefix std/net/http1-codec.ts 51
 stem-prefix std/net/http1-server.ts 20
 stem-prefix std/net/http2-frame.ts 11
 stem-prefix std/net/http2.ts 12

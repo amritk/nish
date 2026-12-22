@@ -470,7 +470,8 @@ function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDi
   local -8:7 k: i32 (let)
   local -6:11 pair: i32 (const)
   local -1:11 p: i32 (const)
-  local +5:9 p: i32 (const)
+  local +4:9 last: i32 (const)
+  local +8:11 p: i32 (const)
 function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer dst: size=0 writesThrough=false captured=false
@@ -6097,6 +6098,7 @@ function zlibDecompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit
   callee +0:3 ZlibDecompressor.decompress -> @nish.ZlibDecompressor.decompress
   callee +0:3 new ZlibDecompressor -> @nish.ZlibDecompressor.constructor
 module std/net/http1-codec.ts [package nish]
+import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import urlIsHostPort from "nish/net/url" -> function @nish.urlIsHostPort
 import and from "nish:simd" -> builtin and
@@ -7282,26 +7284,12 @@ function http1PutStatusLine(out: u8[], at: i32, limit: i32, status: i32): i32 ->
   local +7:9 end: i32 (const)
   callee +7:20 http1PutText -> @nish.http1PutText
   callee +14:10 http1Past -> @nish.http1Past
-function http1PutDecimal(out: u8[], at: i32, n: i32): i32 -> @nish.http1PutDecimal
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at n
-  calls: nish.http1DecimalDigits nish.http1Past
-  pointer out: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -6:9 digits: i32 (const)
-  callee -6:23 http1DecimalDigits -> @nish.http1DecimalDigits
-  local -5:9 end: i32 (const)
-  callee -5:20 http1Past -> @nish.http1Past
-  local -4:7 v: i32 (let)
-  local -2:12 k: i32 (let)
-  local -1:11 digit: i32 (const)
 function http1WriteResponseHead(out: u8[], at: i32, status: i32, reason: string, names: u8[][], values: u8[][], bodyLength: i32, connection: string, date: u8[]): i32 -> @nish.http1WriteResponseHead [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1PutStatusLine
   escaping: at bodyLength connection reason status
-  calls: nish.http1BytesAre nish.http1BytesAreFieldText nish.http1BytesAreToken nish.http1DecimalDigits nish.http1IsFieldText nish.http1Past nish.http1PutBytes nish.http1PutColonSpace nish.http1PutCrlf nish.http1PutDecimal nish.http1PutFixed nish.http1PutStatusLine nish.http1PutText
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutStatusLine#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutBytes#0 nish.http1PutColonSpace#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.http1PutDecimal#0 nish.http1PutCrlf#0 nish.http1PutText#0 nish.http1PutFixed#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutCrlf#0
+  calls: nish.http1BytesAre nish.http1BytesAreFieldText nish.http1BytesAreToken nish.http1DecimalDigits nish.http1IsFieldText nish.http1Past nish.http1PutBytes nish.http1PutColonSpace nish.http1PutCrlf nish.http1PutFixed nish.http1PutStatusLine nish.http1PutText nish.putDecimalI32
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutStatusLine#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutBytes#0 nish.http1PutColonSpace#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.http1PutBytes#0 nish.http1PutCrlf#0 nish.http1PutFixed#0 nish.putDecimalI32#0 nish.http1PutCrlf#0 nish.http1PutText#0 nish.http1PutFixed#0 nish.http1PutText#0 nish.http1PutCrlf#0 nish.http1PutCrlf#0
   pointer names: size=0 writesThrough=true captured=false
   pointer values: size=0 writesThrough=true captured=false
   pointer date: size=0 writesThrough=false captured=false passedTo=nish.http1BytesAreFieldText#0 nish.http1PutBytes#2
@@ -7338,13 +7326,14 @@ function http1WriteResponseHead(out: u8[], at: i32, status: i32, reason: string,
   callee +75:11 http1PutBytes -> @nish.http1PutBytes
   callee +76:11 http1PutCrlf -> @nish.http1PutCrlf
   callee +79:11 http1PutFixed -> @nish.http1PutFixed
-  callee +86:11 http1PutDecimal -> @nish.http1PutDecimal
-  callee +87:11 http1PutCrlf -> @nish.http1PutCrlf
-  callee +89:11 http1PutText -> @nish.http1PutText
-  callee +92:11 http1PutFixed -> @nish.http1PutFixed
-  callee +99:11 http1PutText -> @nish.http1PutText
-  callee +100:11 http1PutCrlf -> @nish.http1PutCrlf
-  callee +102:10 http1PutCrlf -> @nish.http1PutCrlf
+  local +87:11 digitsEnd: i32 (const)
+  callee +87:28 putDecimalI32 -> @nish.putDecimalI32
+  callee +91:11 http1PutCrlf -> @nish.http1PutCrlf
+  callee +93:11 http1PutText -> @nish.http1PutText
+  callee +96:11 http1PutFixed -> @nish.http1PutFixed
+  callee +103:11 http1PutText -> @nish.http1PutText
+  callee +104:11 http1PutCrlf -> @nish.http1PutCrlf
+  callee +106:10 http1PutCrlf -> @nish.http1PutCrlf
 module std/net/url.ts [package nish]
 const URL_DECODE_FORM: i32 = 1 [exported]
 const URL_DECODE_LENIENT: i32 = 2 [exported]
@@ -9078,6 +9067,7 @@ function sha1(data: u8[]): u8[] -> @nish.sha1 [exported]
   callee +17:7 sha1Finish -> @nish.sha1Finish
   callee +20:5 sha1Compress -> @nish.sha1Compress
 module std/net/http1-client-codec.ts [package nish]
+import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import HTTP1_BODY from "nish/net/http1-codec" -> const HTTP1_BODY
 import HTTP1_CLOSED from "nish/net/http1-codec" -> const HTTP1_CLOSED
@@ -9209,18 +9199,6 @@ function http1ClientWindowEnd(bytes: u8[], off: i32, len: i32): i32 -> @nish.htt
   local +1:9 room: i32 (const)
   local +5:9 gap: i32 (const)
   local +6:7 end: i32 (let)
-function http1ClientPutDecimal(out: u8[], at: i32, n: i64): i32 -> @nish.http1ClientPutDecimal
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at n
-  calls: nish.http1ClientDigits
-  pointer out: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -8:9 digits: i32 (const)
-  callee -8:23 http1ClientDigits -> @nish.http1ClientDigits
-  local -4:9 end: i32 (const)
-  local -3:7 v: i64 (let)
-  local -2:12 k: i32 (let)
 function http1ClientIsSchemeByte(c: i32): boolean -> @nish.http1ClientIsSchemeByte
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -9335,8 +9313,8 @@ function http1ClientPutHead(out: u8[], at: i32, method: string, target: string, 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1PutText
   escaping: at bodyLength method target upgrade
-  calls: nish.http1ClientPutDecimal nish.http1ClientPutField nish.http1PutText nish.http1SameWord
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1ClientPutField#0 nish.http1ClientPutField#0 nish.http1PutText#0 nish.http1ClientPutDecimal#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0
+  calls: nish.http1ClientPutField nish.http1PutText nish.http1SameWord nish.putDecimalI64
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1ClientPutField#0 nish.http1ClientPutField#0 nish.http1PutText#0 nish.putDecimalI64#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0 nish.http1PutText#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.http1ClientPutField#2 nish.http1ClientPutField#2
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.http1ClientPutField#3 nish.http1ClientPutField#3
   stackSites=0 stackLocals=0
@@ -9353,13 +9331,14 @@ function http1ClientPutHead(out: u8[], at: i32, method: string, target: string, 
   callee +11:10 http1SameWord -> @nish.http1SameWord
   callee +12:13 http1ClientPutField -> @nish.http1ClientPutField
   callee +16:11 http1PutText -> @nish.http1PutText
-  callee +17:11 http1ClientPutDecimal -> @nish.http1ClientPutDecimal
-  callee +18:11 http1PutText -> @nish.http1PutText
-  callee +20:11 http1PutText -> @nish.http1PutText
-  callee +23:11 http1PutText -> @nish.http1PutText
+  local +18:11 digitsEnd: i32 (const)
+  callee +18:28 putDecimalI64 -> @nish.putDecimalI64
+  callee +22:11 http1PutText -> @nish.http1PutText
   callee +24:11 http1PutText -> @nish.http1PutText
-  callee +25:11 http1PutText -> @nish.http1PutText
-  callee +27:10 http1PutText -> @nish.http1PutText
+  callee +27:11 http1PutText -> @nish.http1PutText
+  callee +28:11 http1PutText -> @nish.http1PutText
+  callee +29:11 http1PutText -> @nish.http1PutText
+  callee +31:10 http1PutText -> @nish.http1PutText
 function http1RequestHead(method: string, target: string, names: string[], values: string[], bodyLength: i64): u8[] | null -> @nish.http1RequestHead [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1ClientHeadArray

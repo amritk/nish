@@ -5,8 +5,8 @@
 // into one output, and the program prints a checksum of that output, which
 // must agree. Every round changes one value at a position that moves with the
 // round, so no round's input is another's. Only the writing is timed; the
-// checksum is read after the clock stops. The minimum of each side over the
-// rounds is printed:
+// checksum is read after the clock stops. Each side's median over the rounds
+// is printed, with its least and greatest and its ratio to the first side:
 //
 //   build/nish bench/wp68-decimal.ts --link build/wp68-decimal --profile speed --allow-panics
 //   taskset -c 2 build/wp68-decimal
@@ -14,7 +14,7 @@
 // The compiler must be one whose std/ has `putDecimalI32`; a seed from before
 // it refuses the import.
 //
-// Three inputs are timed, each with its own twin band and checksums:
+// Five inputs are timed, each with its own twin band and checksums:
 //
 // - "non-negative": `i32` values of every length from one digit to ten, what
 //   the `http1` writers take. Every copy that writes such a value is a side,
@@ -22,6 +22,8 @@
 //   `compress` is `http1A`'s write with `httpDecimalDigits`
 //   (std/net/http-compress.ts) as the count, the one thing that copy does.
 //   The lengths are drawn, so a side's branch on the length mispredicts.
+//   `putI64` is there because a client's Content-Length and a parameter are
+//   `i64` with a value this small.
 // - "status": the same sides over values of three digits only, 100 to 599,
 //   the length a response's status code always has.
 // - "signed": `i64` values of every length from one digit to nineteen, half of
@@ -29,6 +31,9 @@
 //   `JsonWriter.i64` take. `pgB` is `pgA` byte for byte, the noise band. The
 //   `http1` copies and the `i32` writers take no such value, so they are not
 //   sides here.
+// - "length": `i64` values of every length from one digit to nineteen, none
+//   negative: what `http1ClientPutDecimal` took. `clientB` is `client` byte
+//   for byte, the noise band.
 // - "u32 past i32": `u32` values from 2^31 to 2^32 - 1, the ones
 //   `JsonWriter.u32` cannot hand to an `i32` writer. `u32PrevB` is `u32Prev`
 //   byte for byte, the noise band.
@@ -40,17 +45,31 @@
 // the replacement removed. `putI32`, `putI64` and `u32Put` call the shipped
 // functions from `nish/bytes` with the arguments `JsonWriter.i32`, `.i64` and
 // `.u32` pass them: the writer's buffer, its cursor and the value.
+//
+// The `http1`, `client` and `pg` sides are copies too: of `http1PutDecimal`
+// (std/net/http1-codec.ts), `http1ClientPutDecimal`
+// (std/net/http1-client-codec.ts) and `pgPutDecimal` (std/net/postgres.ts) as
+// they were at 9f95a1da, the last commit that had them. S3 replaced the three
+// with `putDecimalI32` and `putDecimalI64`, which the three callers now pass
+// the same arguments these sides take, less the digit count.
 import { putDecimalI32, putDecimalI64 } from "nish/bytes"
 import { monotonicNanos } from "nish:process"
-import { least, report } from "./wp68-report"
 
-const ROUNDS: i32 = 9
+const ROUNDS: i32 = 11
 const COUNT: i32 = 1048576
 const MOVE: i32 = 5237
 /** Twenty bytes a value at most: a sign and nineteen digits. */
 const ROOM: i32 = COUNT * 20
 
-/** `http1DecimalDigits`, std/net/http1-codec.ts. */
+/** A copy of `http1Past`, std/net/http1-codec.ts: `at + n`, held inside `i32`. */
+const past = (at: i32, n: i32): i32 => {
+  const s: i64 = toI64(at) + toI64(n)
+  const hi: i64 = s > toI64(2147483647) ? toI64(2147483647) : s
+  const lo: i64 = hi < toI64(-2147483648) ? toI64(-2147483648) : hi
+  return toI32(lo)
+}
+
+/** A copy of `http1DecimalDigits`, std/net/http1-codec.ts. */
 const http1Digits = (n: i32): i32 => {
   if (n < 10) {
     return 1
@@ -63,49 +82,51 @@ const http1Digits = (n: i32): i32 => {
   }
   let digits: i32 = 4
   let v: i32 = n / 10000
-  while (v > 0) {
+  while (v > 0 && digits < 10) {
     v = v / 10
     digits += 1
   }
   return digits
 }
 
-/** `http1PutDecimal`, std/net/http1-codec.ts, verbatim but for its name: counted, then one digit a step from the last. */
+/** A copy of `http1PutDecimal` as it was at 9f95a1da: counted, then one digit a step from the last. */
 const http1A = (out: u8[], at: i32, n: i32): i32 => {
   const digits: i32 = http1Digits(n)
+  const end: i32 = past(at, digits)
   let v: i32 = n
-  for (let k: i32 = at + digits - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
+  for (let k: i32 = end; k > 0 && k > at && k <= toI32(out.length); k -= 1) {
     const digit: i32 = v % 10
-    out[k] = toU8(48 + digit)
+    out[k - 1] = toU8(48 + digit)
     v = v / 10
   }
-  return at + digits
+  return end
 }
 
 /** Its twin, for the noise band. */
 const http1B = (out: u8[], at: i32, n: i32): i32 => {
   const digits: i32 = http1Digits(n)
+  const end: i32 = past(at, digits)
   let v: i32 = n
-  for (let k: i32 = at + digits - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
+  for (let k: i32 = end; k > 0 && k > at && k <= toI32(out.length); k -= 1) {
     const digit: i32 = v % 10
-    out[k] = toU8(48 + digit)
+    out[k - 1] = toU8(48 + digit)
     v = v / 10
   }
-  return at + digits
+  return end
 }
 
-/** `pgDecimalLength`, std/net/postgres.ts: counted on the negative side, two digits a step. */
+/** A copy of `pgDecimalLength`, std/net/postgres.ts: counted on the negative side, two digits a step. */
 const pgLength = (value: i64): i32 => {
-  let n: i32 = value < 0 ? 2 : 1
+  let n: u32 = value < 0 ? 2 : 1
   let v: i64 = value < 0 ? value : -value
   while (v <= -100) {
     v = v / 100
     n += 2
   }
-  return v <= -10 ? n + 1 : n
+  return toI32(v <= -10 ? n + 1 : n)
 }
 
-/** `pgPutDecimal`, std/net/postgres.ts, verbatim but for its name and its panic returning -1: two digits a step from a `u64`. */
+/** A copy of `pgPutDecimal` as it was at 9f95a1da: two digits a step from a `u64`. */
 const pgPut = (out: u8[], at: i32, value: i64, n: i32): i32 => {
   if (!(at >= 0 && at < 2147483620 && n >= 1 && n <= 20 && at + n <= toI32(out.length))) {
     return -1
@@ -359,33 +380,52 @@ const u32PrevB = (buf: u8[], at: i32, v: u32): i32 => {
   return jsonPrev(buf, at, toI32((v - last) / ten), toI32(last))
 }
 
-/** `http1ClientDigits`, std/net/http1-client-codec.ts. */
+/** A copy of `http1ClientDigits`, std/net/http1-client-codec.ts. */
 const clientDigits = (n: i64): i32 => {
-  let digits: i32 = 1
+  let digits: u32 = 1
   let v: i64 = n
   while (v >= toI64(10)) {
     v = v / toI64(10)
-    digits += 1
+    digits = digits + toU32(1)
   }
-  return digits
+  return toI32(digits)
 }
 
-/** `http1ClientPutDecimal`, std/net/http1-client-codec.ts, verbatim but for its name: `i64`, one digit a step. */
+/** A copy of `http1ClientPutDecimal` as it was at 9f95a1da: `i64`, one digit a step. */
 const client = (out: u8[], at: i32, n: i64): i32 => {
   const digits: i32 = clientDigits(n)
+  if (digits < 1 || digits > 19 || at < 0 || at > 2147483628) {
+    return at
+  }
+  const end: i32 = at + digits
   let v: i64 = n
-  for (let k: i32 = at + digits - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
-    out[k] = toU8(toI32(v % toI64(10)) + 48)
+  for (let k: i32 = end - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
+    out[k] = toU8(toU32(toI32(v % toI64(10))) + toU32(48))
     v = v / toI64(10)
   }
-  return at + digits
+  return end
 }
 
-/** `httpDecimalDigits`, std/net/http-compress.ts: a count, one divide a digit. */
+/** Its twin, for the "length" input's noise band. */
+const clientB = (out: u8[], at: i32, n: i64): i32 => {
+  const digits: i32 = clientDigits(n)
+  if (digits < 1 || digits > 19 || at < 0 || at > 2147483628) {
+    return at
+  }
+  const end: i32 = at + digits
+  let v: i64 = n
+  for (let k: i32 = end - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
+    out[k] = toU8(toU32(toI32(v % toI64(10))) + toU32(48))
+    v = v / toI64(10)
+  }
+  return end
+}
+
+/** A copy of `httpDecimalDigits`, std/net/http-compress.ts, which writes nothing: a count, one divide a digit. */
 const compressDigits = (n: i32): i32 => {
   let digits: i32 = 1
   let rest: i32 = n
-  while (rest >= 10) {
+  while (rest >= 10 && digits < 10) {
     rest = rest / 10
     digits += 1
   }
@@ -395,13 +435,14 @@ const compressDigits = (n: i32): i32 => {
 /** `http1A`'s write with `compressDigits` as the count. */
 const compress = (out: u8[], at: i32, n: i32): i32 => {
   const digits: i32 = compressDigits(n)
+  const end: i32 = past(at, digits)
   let v: i32 = n
-  for (let k: i32 = at + digits - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
+  for (let k: i32 = end; k > 0 && k > at && k <= toI32(out.length); k -= 1) {
     const digit: i32 = v % 10
-    out[k] = toU8(48 + digit)
+    out[k - 1] = toU8(48 + digit)
     v = v / 10
   }
-  return at + digits
+  return end
 }
 
 /** The candidate for signed `i64`: `pgLength`'s count, then two digits a step in `u64` from `PAIRS`. */
@@ -430,6 +471,60 @@ const pairs64 = (out: u8[], at: i32, value: i64, n: i32): i32 => {
     out[at] = toU8(45)
   }
   return at + n
+}
+
+/** Sorts `times` ascending, in place, by insertion: a side has `ROUNDS` of them. */
+const sortTimes = (times: i64[]): void => {
+  for (let i: i32 = 1; i < toI32(times.length); i += 1) {
+    const t: i64 = times[i]
+    let k: i32 = i
+    while (k > 0 && times[k - 1] > t) {
+      times[k] = times[k - 1]
+      k -= 1
+    }
+    times[k] = t
+  }
+}
+
+/** `ns` for one value of the `COUNT` a round writes, to a hundredth. */
+const each = (ns: i64): f64 => Math.round((toF64(ns) / toF64(COUNT)) * 100.0) / 100.0
+
+/**
+ * Prints one line per side: its median round and that median's ratio to the
+ * first side's, in the form `bench/wp68-run.mjs` reads for its noise warnings,
+ * then the median, least and greatest in ns a value. Then whether every
+ * checksum equals the first: answers 0 when they do and 1 otherwise.
+ */
+const reportRounds = (names: string[], times: i64[][], sums: i64[]): i32 => {
+  let agree = true
+  let first: f64 = 0.0
+  for (let side = 0; side < names.length; side++) {
+    const t: i64[] = times[side]
+    sortTimes(t)
+    const mid: f64 = toF64(t[ROUNDS / 2])
+    if (side === 0) {
+      first = mid
+    }
+    const ratio: f64 = Math.round((mid / first) * 1000.0) / 1000.0
+    const spread: string = `${each(t[0])}-${each(t[ROUNDS - 1])}`
+    console.log(
+      `${names[side]}: ${mid / 1000.0} us, ${ratio}x of ${names[0]}, ${each(t[ROUNDS / 2])} ns a value (${spread}), checksum ${sums[side]}`
+    )
+    if (sums[side] !== sums[0]) {
+      agree = false
+    }
+  }
+  console.log(agree ? "checksums agree" : "checksums DIFFER")
+  return agree ? 0 : 1
+}
+
+/** One empty list of times for each of `count` sides. */
+const noTimes = (count: i32): i64[][] => {
+  const times: i64[][] = []
+  for (let side: i32 = 0; side < count; side += 1) {
+    times.push([])
+  }
+  return times
 }
 
 /** The bytes `out[0 .. end)` folded, each weighted by its place in an eight-byte cycle. */
@@ -507,6 +602,13 @@ const writeAll = (out: u8[], values: i32[], side: i32): i32 => {
   } else if (side === 8) {
     for (const v of values) {
       at = putDecimalI32(out, at, v)
+      if (at < 0) {
+        return -1
+      }
+    }
+  } else if (side === 9) {
+    for (const v of values) {
+      at = putDecimalI64(out, at, toI64(v))
       if (at < 0) {
         return -1
       }
@@ -598,10 +700,11 @@ const measureNarrow = (out: u8[], status: boolean): i32 => {
     "pairs",
     "jsonPrev",
     "putI32",
+    "putI64",
     "template",
   ]
-  const best: i64[] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
-  const sums: i64[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  const times: i64[][] = noTimes(11)
+  const sums: i64[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   for (let round = 0; round < ROUNDS; round++) {
     const at: i32 = (round * MOVE) % COUNT
     if (at < 0 || at >= values.length) {
@@ -609,16 +712,16 @@ const measureNarrow = (out: u8[], status: boolean): i32 => {
     }
     values[at] = status ? 100 + ((round * 37) % 500) : round * 1000003
     // Each round starts at a different side, so no side always runs first.
-    for (let k = 0; k < 10; k++) {
-      const side: i32 = (round + k) % 10
-      if (side < 0 || side >= best.length || side >= sums.length) {
+    for (let k = 0; k < 11; k++) {
+      const side: i32 = (round + k) % 11
+      if (side < 0 || side >= times.length || side >= sums.length) {
         return 1
       }
       let s: i64 = 0
       const t0 = monotonicNanos()
-      if (side < 9) {
+      if (side < 10) {
         const end: i32 = writeAll(out, values, side)
-        best[side] = least(best[side], monotonicNanos() - t0)
+        times[side].push(monotonicNanos() - t0)
         s = fold(out, end)
       } else {
         const parts: string[] = []
@@ -626,13 +729,13 @@ const measureNarrow = (out: u8[], status: boolean): i32 => {
           parts.push(`${v}`)
         }
         const joined = parts.join("")
-        best[side] = least(best[side], monotonicNanos() - t0)
+        times[side].push(monotonicNanos() - t0)
         s = foldText(joined)
       }
       sums[side] = (sums[side] * 31 + s) % 1000000007
     }
   }
-  return report(names, best, sums)
+  return reportRounds(names, times, sums)
 }
 
 /** The signed `i64` input, with zero and the `i64` minimum in it. */
@@ -658,7 +761,7 @@ const measureWide = (out: u8[]): i32 => {
   values[0] = -half - half
   values[1] = toI64(0)
   const names: string[] = ["pgA", "pgB", "json64", "pairs64", "json64Prev", "putI64"]
-  const best: i64[] = [-1, -1, -1, -1, -1, -1]
+  const times: i64[][] = noTimes(6)
   const sums: i64[] = [0, 0, 0, 0, 0, 0]
   for (let round = 0; round < ROUNDS; round++) {
     const at: i32 = 2 + ((round * MOVE) % (COUNT - 2))
@@ -668,17 +771,73 @@ const measureWide = (out: u8[]): i32 => {
     values[at] = toI64(round * 1000003) * toI64(round % 2 === 0 ? 1000000007 : -1000000007)
     for (let k = 0; k < 6; k++) {
       const side: i32 = (round + k) % 6
-      if (side < 0 || side >= best.length || side >= sums.length) {
+      if (side < 0 || side >= times.length || side >= sums.length) {
         return 1
       }
       const t0 = monotonicNanos()
       const end: i32 = writeWide(out, values, side)
-      best[side] = least(best[side], monotonicNanos() - t0)
+      times[side].push(monotonicNanos() - t0)
       const s: i64 = fold(out, end)
       sums[side] = (sums[side] * 31 + s) % 1000000007
     }
   }
-  return report(names, best, sums)
+  return reportRounds(names, times, sums)
+}
+
+/** As `writeAll`, for the non-negative `i64` values. */
+const writeLength = (out: u8[], values: i64[], side: i32): i32 => {
+  let at: i32 = 0
+  if (side === 0) {
+    for (const v of values) {
+      at = client(out, at, v)
+    }
+  } else if (side === 1) {
+    for (const v of values) {
+      at = clientB(out, at, v)
+    }
+  } else {
+    for (const v of values) {
+      at = putDecimalI64(out, at, v)
+      if (at < 0) {
+        return -1
+      }
+    }
+  }
+  return at
+}
+
+/** The non-negative `i64` input, with zero and the `i64` maximum in it. */
+const measureLength = (out: u8[]): i32 => {
+  console.log("length: i64 values of one to nineteen digits, none negative, with 0 and the i64 maximum")
+  const values: i64[] = []
+  let x: u32 = 2463534242
+  for (let i = 0; i < COUNT; i++) {
+    x ^= x << 13
+    x ^= x >> 17
+    x ^= x << 5
+    const hi: u32 = x
+    x ^= x << 13
+    x ^= x >> 17
+    x ^= x << 5
+    values.push(drawnWide(hi, x & 4294967294))
+  }
+  const half: i64 = toI64(1) << toI64(62)
+  values[0] = half - toI64(1) + half
+  values[1] = toI64(0)
+  const names: string[] = ["client", "clientB", "putI64"]
+  const times: i64[][] = noTimes(3)
+  const sums: i64[] = [0, 0, 0]
+  for (let round = 0; round < ROUNDS; round++) {
+    values[2 + ((round * MOVE) % (COUNT - 2))] = toI64(round * 1000003) * toI64(1000000007)
+    for (let k = 0; k < 3; k++) {
+      const side: i32 = (round + k) % 3
+      const t0 = monotonicNanos()
+      const end: i32 = writeLength(out, values, side)
+      times[side].push(monotonicNanos() - t0)
+      sums[side] = (sums[side] * 31 + fold(out, end)) % 1000000007
+    }
+  }
+  return reportRounds(names, times, sums)
 }
 
 /** As `writeAll`, for the `u32` values past `i32`'s range. */
@@ -722,7 +881,7 @@ const measureU32 = (out: u8[]): i32 => {
     values.push(top | x)
   }
   const names: string[] = ["u32Prev", "u32PrevB", "u32Put"]
-  const best: i64[] = [-1, -1, -1]
+  const times: i64[][] = noTimes(3)
   const sums: i64[] = [0, 0, 0]
   for (let round = 0; round < ROUNDS; round++) {
     const at: i32 = (round * MOVE) % COUNT
@@ -732,17 +891,17 @@ const measureU32 = (out: u8[]): i32 => {
     values[at] = top | toU32(round * 1000003)
     for (let k = 0; k < 3; k++) {
       const side: i32 = (round + k) % 3
-      if (side < 0 || side >= best.length || side >= sums.length) {
+      if (side < 0 || side >= times.length || side >= sums.length) {
         return 1
       }
       const t0 = monotonicNanos()
       const end: i32 = writeU32(out, values, side)
-      best[side] = least(best[side], monotonicNanos() - t0)
+      times[side].push(monotonicNanos() - t0)
       const s: i64 = fold(out, end)
       sums[side] = (sums[side] * 31 + s) % 1000000007
     }
   }
-  return report(names, best, sums)
+  return reportRounds(names, times, sums)
 }
 
 export const main = (): i32 => {
@@ -750,6 +909,7 @@ export const main = (): i32 => {
   const narrow = measureNarrow(out, false)
   const status = measureNarrow(out, true)
   const wide = measureWide(out)
-  const past = measureU32(out)
-  return narrow + status + wide + past
+  const lengths = measureLength(out)
+  const unsigned = measureU32(out)
+  return narrow + status + wide + lengths + unsigned
 }

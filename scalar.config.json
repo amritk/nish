@@ -2957,6 +2957,18 @@
                           ]
                         }
                       },
+                      "/sse": {
+                        "type": "page",
+                        "title": "sse",
+                        "filepath": "docs/reference/net/sse.md",
+                        "head": {
+                          "title": "sse · Nish",
+                          "meta": [{ "property": "og:title", "content": "sse" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/sse" }
+                          ]
+                        }
+                      },
                       "/static": {
                         "type": "page",
                         "title": "static",
