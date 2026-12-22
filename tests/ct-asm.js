@@ -784,24 +784,12 @@ export class Taint {
   }
 
   /**
-   * Where a value computed from `places` points: `undefined` for no address,
-   * the regions the one address may be in (`~3`), or `null` when it may be any.
-   * Two addresses in one computation are `null` whatever they are, since
-   * the difference of two addresses added to a third is an address in neither.
+   * Where a value made from `places` points: `undefined` when none is an
+   * address, else in any of the regions those are in. That covers a chosen
+   * one and a sum alike: the difference of two addresses points nowhere until
+   * it is added to a third, and the sum then has the third's region too.
    */
-  computed(places) {
-    const addresses = places.filter((p) => p !== undefined)
-    if (addresses.length === 0) {
-      return undefined
-    }
-    return addresses.length === 1 ? this.around(addresses) : null
-  }
-
-  /**
-   * Where a conditional move of one of `places` points: at one of them, never
-   * at a sum, so two addresses in known regions stay in those two.
-   */
-  chosen(places) {
+  among(places) {
     const addresses = places.filter((p) => p !== undefined)
     return addresses.length === 0 ? undefined : this.around(addresses)
   }
@@ -958,7 +946,11 @@ export class Taint {
   storeTo(op, width, exact, value) {
     const place = this.addressOf(op)
     if (place.stack) {
-      if (this.regions !== null && value.stack !== undefined && !this.keepsAddress(place.at, width)) {
+      if (
+        this.regions !== null &&
+        value.stack !== undefined &&
+        !(exact && this.keepsAddress(place.at, width))
+      ) {
         return "escape"
       }
       this.writeStack(place.at, width, value, exact)
@@ -1749,7 +1741,7 @@ const stepX86 = (t, mnemonic, operands) => {
   // Where the result points, if at the stack: a copy keeps the source's
   // offset, `lea` and an immediate `add` or `sub` move it, and anything else
   // computed from a stack address is one this cannot place.
-  let result = { secret, loaded, stack: mnemonic.startsWith("cmov") ? t.chosen(places) : t.computed(places) }
+  let result = { secret, loaded, stack: t.among(places) }
   if (zeroIdiom) {
     // A byte cleared, or lanes under a mask, leaves the rest as it was.
     result = merge ? { ...old } : { secret: false, loaded: false, stack: undefined }
@@ -1922,7 +1914,7 @@ const stepArm = (t, mnemonic, operands) => {
   // Where the result points, if at the stack, as on x86-64: `mov` copies, an
   // immediate `add` or `sub` moves, anything else loses the place.
   const sourcePlaces = sourceRegs.map((r) => t.stackOf(r))
-  let stack = mnemonic === "csel" ? t.chosen(sourcePlaces) : t.computed(sourcePlaces)
+  let stack = t.among(sourcePlaces)
   const first = ops[1]?.registers.length === 1 ? t.stackOf(ops[1].registers[0]) : undefined
   if (mnemonic === "mov" && ops.length === 2 && ops[1].registers.length === 1) {
     stack = first
@@ -3378,6 +3370,30 @@ const MODULE_CORNERS = [
     ["movq %rsi, (%rdi)", "leaq 7(%rdi), %rax", step, "cmpb $0, (%rax)", ...ON_FLAGS],
     { secret: ["s"] },
   ]),
+  [
+    "branch",
+    `${TWO}, %struct.Two* %q`,
+    ["movq %rsi, %rax", "subq %rdi, %rax", "cmpq $0, (%rdi,%rax)", ...ON_FLAGS],
+  ],
+  // Two addresses copied at once are read back as either; a merging store of one is not followed.
+  ...[
+    ["%rsi", "branch"],
+    ["%rcx", null],
+  ].map(([read, kind]) => [
+    kind,
+    `${TWO}, %struct.Two* %q, i64 %s, %struct.Two* %r`,
+    [
+      "movq %rdi, -16(%rsp)",
+      "movq %rsi, -8(%rsp)",
+      "movups -16(%rsp), %xmm0",
+      "pextrq $1, %xmm0, %rax",
+      "movq %rdx, (%rax)",
+      `cmpq $0, (${read})`,
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
+  ["escape", TWO, ["vmovq %rdi, %xmm0", "vmovdqu64 %xmm0, -16(%rsp) {%k1}", "retq"]],
   ["branch", TWO, ["negq %rdi", "cmpq $0, (%rdi)", ...ON_FLAGS]],
   // A copy takes what the source held, and an address in either end is refused.
   ...[
@@ -3408,6 +3424,11 @@ const MODULE_CORNERS = [
   [null, "i64 %n", [...GROWN, "cmpq $0, 8(%rbx)", ...ON_FLAGS]],
   [null, "i64 %n", [...GROWN, "movb $0, (%rax)", "cmpb $0, (%rax)", ...ON_FLAGS]],
   ["branch", "i64 %n", [...GROWN, "movb $0, (%rax)", ...GROWN.slice(2), "cmpb $0, (%rax)", ...ON_FLAGS]],
+  [
+    null,
+    "i64 %n",
+    [callOf("nish_alloc_struct"), "movq $0, 16(%rax)", ...GROWN.slice(1), "cmpq $0, 8(%rbx)", ...ON_FLAGS],
+  ],
   // One whose elements hold an address, or whose header nobody wrote, is not followed.
   ["unmodelled", "i64 %n", [...GROWN, "movq %rbx, (%rax)", ...GROWN.slice(2), "retq"]],
   ["unmodelled", "i64 %n", [callOf("nish_alloc_struct"), ...GROWN.slice(1), "retq"]],
@@ -3438,6 +3459,43 @@ const MODULE_CORNERS = [
     `${ARRAY}, i64 %i, i32 %s`,
     [...BOOLEAN, "pushq %rax", "movb %dl, (%rsp,%rsi)", "popq %rcx", "testb %cl, %cl", ...ON_FLAGS],
     { secret: ["s"] },
+  ],
+  // It is public only if it is on every path here, and in every round.
+  [
+    "branch",
+    `${ARRAY}, i64 %c`,
+    [
+      "movq 16(%rdi), %rax",
+      "movl (%rax), %eax",
+      "testq %rsi, %rsi",
+      "je .L1",
+      "cmpq $0, (%rdi)",
+      "sete %al",
+      ".L1:",
+      "testb %al, %al",
+      ...ON_FLAGS,
+    ],
+  ],
+  [
+    "branch",
+    `${ARRAY}, i64 %n`,
+    [
+      "movq %rsi, %rbx",
+      "movq 16(%rdi), %r12",
+      "movq %rdi, %r13",
+      callOf("nish_arena_mark"),
+      "movl (%r12), %eax",
+      "cmpq $0, (%r13)",
+      "sete %al",
+      ".L1:",
+      callOf("g"),
+      "movl (%r12), %eax",
+      "cmpq $0, (%r13)",
+      "decq %rbx",
+      "jne .L1",
+      "retq",
+    ],
+    { g: ["testb %al, %al", ...ON_FLAGS] },
   ],
   // A call may change %rcx and not %rbx, and leaves nothing of its frame.
   ["branch", "i64 %n", ["xorl %ecx, %ecx", callOf("nish_arena_mark"), "testl %ecx, %ecx", ...ON_FLAGS]],
@@ -3471,6 +3529,16 @@ const MODULE_CORNERS = [
     ],
     { secret: ["s"], g: ["movq %rdi, 56(%rsp)", "retq"] },
   ],
+  // What the caller kept back is there again, where it was.
+  [null, "i64 %n", ["subq $64, %rsp", "movq $0, 48(%rsp)", callOf("g"), "cmpq $0, 48(%rsp)", ...ON_FLAGS]],
+  // One allocation in a callee is two objects from two calls.
+  [
+    null,
+    "i64 %n",
+    [callOf("g"), "movq %rax, %rbx", callOf("g"), "movq %rbx, (%rax)", "retq"],
+    { g: ["movl $24, %edi", callOf("nish_alloc_struct"), "retq"] },
+  ],
+  ["call", "i64 %s", [callOf("nish_alloc_struct"), "retq"], { secret: ["s"] }],
   // A tail call and a panic both leave the function: what they were called
   // with is not what the next label is reached with.
   ...["jmp g@PLT", callOf("nish_panic_bounds")].map((leave) => [
