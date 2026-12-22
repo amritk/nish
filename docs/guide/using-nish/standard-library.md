@@ -69,6 +69,12 @@ keeps what the child printed so far in `stdout` and `stderr`. A negative
 started that still holds its output keeps the run going until the deadline,
 so a child that leaves one behind answers -3 even when it exited 0.
 
+A deadline kill does not take descendants with it: if the child is a shell
+that started a grandchild, the shell dies and the grandchild keeps running.
+To make the child the process that runs the work, put `exec` in the shell
+command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
+(`["slow-tool", "--flag"]`).
+
 ```ts
 const out: u8[] = []
 const err: u8[] = []
@@ -4180,7 +4186,10 @@ form with a file input sends, part by part from the bytes you hold, and
 boundary comes in. `multipartPartCount`, `multipartFieldData` and
 `multipartFieldFilename` read a small form in one call each. A part's
 `filename` is what the sender wrote, not a safe path; [Reading a file upload](http-server.md#reading-a-file-upload) shows
-both.
+both. Its `MultipartWriter` writes such a body for a client to send, and
+`nish/net/multipart-random` draws the boundary it needs; that module is native
+only, so a program that imports it does not build for WebAssembly.
+[Uploading a file](http-client.md#uploading-a-file) shows the two.
 
 `nish/net/handler` is a request and response layer over `Http1Server`: an
 `HttpHandler` accepts, reads and routes, and your loop takes whole requests
