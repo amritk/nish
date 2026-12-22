@@ -83,6 +83,7 @@ while (argv.length > 0) {
   } else if (
     ["--arena", "--group", "--profile", "--rounds", "--results"].includes(option) &&
     argv.length > 0 &&
+    argv[0] !== "" &&
     !argv[0].startsWith("--")
   ) {
     options[option.slice(2)] = argv.shift()
@@ -275,16 +276,19 @@ const call = (args, log, timeout) =>
     for (const signal of ENDINGS) {
       process.on(signal, interrupt)
     }
-    const finish = (code) => {
+    const finish = async (code) => {
       clearTimeout(soft)
       clearTimeout(hard)
+      fs.closeSync(file)
+      // The handlers stay until here, so a Ctrl-C does not cut the removal short.
+      if (expired || interrupted) {
+        await removeContainers()
+      }
+      if (interrupted) {
+        process.exit(130)
+      }
       for (const signal of ENDINGS) {
         process.off(signal, interrupt)
-      }
-      fs.closeSync(file)
-      if (interrupted) {
-        removeContainers().then(() => process.exit(130))
-        return
       }
       resolve({ code, expired })
     }
@@ -296,19 +300,25 @@ const call = (args, log, timeout) =>
  * Stops the server and the load generator of a call that was cut short, which
  * never reached benchmark.sh's own clean-up. httparena.patch names the load
  * generator, or it would run on under a name Docker made up. It is a --rm
- * container, so it may be going already, and rm then fails: what counts is that
- * none is left.
+ * container, so it may be going already, and rm then fails; and a Ctrl-C reaches
+ * docker too, so either command may be cut short. What counts is that none is left.
  */
 const removeContainers = async () => {
   for (let tries = 0; tries < 10; tries++) {
-    const ids = read("docker", ["ps", "-aq", "--filter", "name=httparena-"])
-    if (ids === "") {
-      return
+    const listed = spawnSync("docker", ["ps", "-aq", "--filter", "name=httparena-"], {
+      encoding: "utf8",
+      timeout: 60_000,
+    })
+    if (listed.status === 0) {
+      const ids = listed.stdout.trim()
+      if (ids === "") {
+        return
+      }
+      spawnSync("docker", ["rm", "-f", ...ids.split("\n")], { timeout: 60_000 })
     }
-    spawnSync("docker", ["rm", "-f", ...ids.split("\n")], { timeout: 60_000 })
     await sleep(500)
   }
-  stop("containers named httparena- are still running: remove them before the next run")
+  stop("containers named httparena- may still be running: remove them before the next run")
 }
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the logs hold terminal colours.
@@ -352,7 +362,6 @@ const measure = async (profile, side) => {
   const minutes = profile === "connections-1m" ? 30 : 15
   const { code, expired } = await call([side.framework, profile, "--save"], log, minutes * 60_000)
   if (expired) {
-    await removeContainers()
     return { ok: false, error: `no end after ${minutes} minutes` }
   }
   const files = fs.existsSync(saved)

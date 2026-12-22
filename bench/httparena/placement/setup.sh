@@ -25,7 +25,7 @@ ENTRY=$(dirname "$HERE")
 usage() { echo "usage: $0 [--local <nish checkout>] <directory>" >&2; exit 2; }
 LOCAL=
 if [ "${1:-}" = --local ]; then
-    [ $# -eq 3 ] || usage
+    [ $# -eq 3 ] && [ -n "$2" ] || usage
     LOCAL=$2
     shift 2
 fi
@@ -40,8 +40,9 @@ LOCAL_PARTS=(src std runtime scripts/build.sh)
 if [ -n "$LOCAL" ]; then
     LOCAL=$(cd "$LOCAL" && pwd)
     [ -x "$LOCAL/build/nish" ] || { echo "$LOCAL has no build/nish: run npm run build there" >&2; exit 2; }
-    if [ -n "$(find "$LOCAL/src" -type f -newer "$LOCAL/build/nish" -print -quit)" ]; then
-        echo "$LOCAL/build/nish is older than its src/: run npm run build there" >&2
+    # The compiler is built from all of them, and a deletion shows only on the directory.
+    if [ -n "$(find "${LOCAL_PARTS[@]/#/$LOCAL/}" -newer "$LOCAL/build/nish" -print -quit)" ]; then
+        echo "$LOCAL/build/nish is older than its sources (${LOCAL_PARTS[*]}): run npm run build there" >&2
         exit 2
     fi
     local_commit=$(git -C "$LOCAL" rev-parse HEAD)

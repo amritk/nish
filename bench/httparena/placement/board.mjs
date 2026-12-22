@@ -125,6 +125,7 @@ export const readSamples = (file) => {
 }
 
 const LOCAL = "local-"
+const DIRTY = "-dirty"
 
 /**
  * The release a sample is stamped with, from the image's `nish.placement.local`
@@ -141,8 +142,8 @@ export const releaseOf = (label, { local, smoke, release }) => {
       problem: `the Nish image holds the local build of ${label}: pass --local, or run setup.sh again`,
     }
   }
-  return label.endsWith("-dirty") && !smoke
-    ? { problem: `the Nish image was built from uncommitted changes to ${label.slice(0, -"-dirty".length)}` }
+  return label.endsWith(DIRTY) && !smoke
+    ? { problem: `the Nish image was built from uncommitted changes to ${label.slice(0, -DIRTY.length)}` }
     : { release: `${LOCAL}${label}` }
 }
 
@@ -179,9 +180,14 @@ export const buildProblem = (dir, releases) => {
   if (releases.length > 1) {
     return `${name} would mix a local build with another: ${releases.join(", ")}`
   }
-  return isCommitted(dir) && !within(localDir, dir)
-    ? `${name} is for released rows, and ${local} is a local build: its rows go under ${path.relative(here, localDir)}`
-    : null
+  if (!isCommitted(dir)) {
+    return null
+  }
+  if (local.endsWith(DIRTY)) {
+    return `${name} holds ${local}, a build of uncommitted changes, which nobody can build again`
+  }
+  const own = path.join(localDir, local.slice(LOCAL.length))
+  return dir === own ? null : `${name} is not where ${local} goes: that is ${path.relative(here, own)}`
 }
 
 // The commit is recorded and not compared: the release names the compiler and

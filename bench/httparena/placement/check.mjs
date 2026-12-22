@@ -208,7 +208,12 @@ const sectionChecks = () => {
 const sideChecks = () => {
   const setup = fs.readFileSync(path.join(here, "setup.sh"), "utf8")
   const built = /^SIDES=\(([^)]*)\)/m.exec(setup)?.[1].trim().split(/\s+/)
+  // grep reads a bare | as itself, where JavaScript takes it for an alternative.
+  const line = /^ +install_line='(.*)'$/m.exec(setup)?.[1].replaceAll("|", "\\|")
+  const install = new RegExp(line ?? "$^", "gm")
+  const dockerfile = fs.readFileSync(path.join(entryDir, "nish.dockerfile"), "utf8")
   return [
+    ...expect("the install lines setup.sh --local replaces", dockerfile.match(install)?.length, 1),
     ...expect("the frameworks setup.sh builds", built, [...new Set(SIDES.map((side) => side.framework))]),
     ...["unary-grpc", "unary-grpc-tls"].flatMap((profile) =>
       expect(
@@ -275,7 +280,14 @@ const buildChecks = () => {
     ),
     ...refused("released rows among the results", buildProblem(resultsDir, ["1", "2"]), false),
     ...refused("local rows among the results", buildProblem(resultsDir, ["local-a"]), true),
-    ...refused("local rows in a directory of their own", buildProblem(own, ["local-a"]), false),
+    ...refused("local rows in a directory of their own", buildProblem(own, [`local-${commit}`]), false),
+    ...refused("local rows in another build's directory", buildProblem(own, ["local-a"]), true),
+    ...refused("local rows in no build's directory", buildProblem(localDir, ["local-a"]), true),
+    ...refused(
+      "committed rows of uncommitted changes",
+      buildProblem(path.join(localDir, label), [`local-${label}`]),
+      true
+    ),
     ...refused("local rows outside the results", buildProblem(elsewhere, ["local-a"]), false),
     ...refused("released rows in a local directory", buildProblem(own, ["1"]), true),
     ...refused("a local directory with no rows", buildProblem(own, []), false),

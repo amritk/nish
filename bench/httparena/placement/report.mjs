@@ -55,6 +55,7 @@ while (argv.length > 0) {
   } else if (
     ["--group", "--results", "--verify"].includes(option) &&
     argv.length > 0 &&
+    argv[0] !== "" &&
     !argv[0].startsWith("--")
   ) {
     options[option.slice(2)] = argv.shift()
