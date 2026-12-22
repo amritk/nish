@@ -287,7 +287,8 @@ with an enumerator or a macro whose value the sign decides (`'\377'`,
 NL3073, rather than read a byte above 127 as another number. A module that binds
 none has no line and is not refused. A value the preprocessor chose
 (`#ifdef __CHAR_UNSIGNED__`, `CHAR_MIN`) leaves nothing in clang's tree to see,
-so it asks for no line. The other limits of the check are the data
+and neither does an expression inside a type, whose array length clang prints
+already folded (`int a['\377' < 0 ? 1 : 2]`), so neither asks for a line. The other limits of the check are the data
 model's above: it guards against a stale generated module, not a forged one.
 
 Tests: `tests/link/c_import_char_sign` (a module for an unsigned `char` in a

@@ -31,7 +31,18 @@ import { StringSet } from "../support/map"
 import { ParentTable } from "../syntax/parents"
 import { PortabilityFinding, PortabilityWalk } from "./portability"
 import { CheckedProgram } from "../checker/program"
-import { intBits, isInteger, isNarrowSigned, isUnsigned, T_I16, T_I32, T_I8, T_U16, T_U32, T_U8 } from "../checker/types"
+import {
+  intBits,
+  isInteger,
+  isNarrowSigned,
+  isUnsigned,
+  T_I16,
+  T_I32,
+  T_I8,
+  T_U16,
+  T_U32,
+  T_U8,
+} from "../checker/types"
 
 /**
  * The numbers rows, asked about one node at a time.

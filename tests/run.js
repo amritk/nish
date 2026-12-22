@@ -64218,6 +64218,7 @@ int main(void) { return run(); }
       ["reference", "#include \"lone-literal.h\"\nenum copy { COPY = LONE };\n"],
       ["pair", "enum pair { FIRST = '\\377', SECOND };\n"],
       ["next", "#include \"lone-pair.h\"\nenum next { NEXT = SECOND };\n"],
+      ["nested", "struct outer {\n  enum { INNER = '\\377' } mark;\n};\n#define LONE INNER\n"],
     ].map(([name, text]) => {
       const header = path.join(cImportDir, `lone-${name}.h`)
       const file = path.join(cImportDir, `lone-${name}.ts`)
@@ -64226,7 +64227,7 @@ int main(void) { return run(); }
       return { name, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
     })
     check(
-      "c-import: a character constant, a cast to char or its typedef, a macro, a copy of an enumerator and the one after it each record the sign alone",
+      "c-import: a character constant, a cast to char or its typedef, a macro, a copy of an enumerator, the one after it and one inside a struct each record the sign alone",
       lonely.every((l) => l.text.includes("\n// Plain char: signed\n")),
       lonely.map((l) => `${l.name}:\n${l.text}`).join("\n")
     )

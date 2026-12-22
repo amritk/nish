@@ -1509,6 +1509,8 @@ class Importer {
         }
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)
+      } else if (this.kindIs(child, "EnumDecl")) {
+        this.noteCharConsts(child)
       } else if (
         this.kindIs(child, "PackedAttr") ||
         this.kindIs(child, "AlignedAttr") ||
@@ -1545,7 +1547,7 @@ class Importer {
     let next: i64 = 0
     // Once one value cannot be read, the implicit ones after it count from it.
     let nextWhy = ""
-    let plainChar = false
+    this.noteCharConsts(node)
     this.trackRange(node)
     const children = this.inner(node)
     const n = this.count(children)
@@ -1558,7 +1560,6 @@ class Importer {
         let v = next
         let why = nextWhy
         if (this.hasInitializer(child)) {
-          plainChar = this.readsPlainChar(child)
           const value = this.constantValue(child)
           why = value.length > 0 ? "" : "an enumerator whose value the generator cannot read"
           v = value.length > 0 ? parseI64(value) : 0
@@ -1571,10 +1572,7 @@ class Importer {
         e.constLines.push(this.curLine)
         e.constWhys.push(why)
         e.constDocs.push(inHeader ? this.docOf(child) : "")
-        e.constChars.push(plainChar)
-        if (plainChar) {
-          this.charConsts.add(this.text(child, "name"))
-        }
+        e.constChars.push(this.charConsts.has(this.text(child, "name")))
         nextWhy = why
         // The implicit value after 2^63 - 1 is 2^63, which an i64 does not hold.
         const i64Max: i64 = parseI64("9223372036854775807")
@@ -1586,6 +1584,29 @@ class Importer {
         }
       }
       this.trackRest(child)
+    }
+  }
+
+  /**
+   * Adds each enumerator of enum declaration `node` whose value depends on the
+   * sign of a plain `char` to `charConsts`; one with no value of its own takes
+   * the answer of the one before it. An enum inside a struct is read for this
+   * alone: C sees its enumerators outside, so a macro may name one.
+   */
+  noteCharConsts(node: i32): void {
+    let plainChar = false
+    const children = this.inner(node)
+    const n = this.count(children)
+    for (let i = 0; i < n; i++) {
+      const child = this.doc.at(children, i)
+      if (this.kindIs(child, "EnumConstantDecl")) {
+        if (this.hasInitializer(child)) {
+          plainChar = this.readsPlainChar(child)
+        }
+        if (plainChar) {
+          this.charConsts.add(this.text(child, "name"))
+        }
+      }
     }
   }
 

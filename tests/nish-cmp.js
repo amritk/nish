@@ -33723,9 +33723,12 @@ const DECLARED = [
   ...[
     "docs/cookbook/expr-small-signed.ts",
     "tests/cases/ffi_small_signed.ts",
+    "tests/cases/ffi_small_signed_callback.ts",
     "tests/cases/i8_i16_arith.ts",
+    "tests/cases/i8_i16_const_fold.ts",
     "tests/cases/i8_i16_overflow.ts",
     "tests/cases/i8_i16_places.ts",
+    "tests/cases/port_num_ushr_small_signed.ts",
   ].map((program) => ({
     program,
     file: "exit",
