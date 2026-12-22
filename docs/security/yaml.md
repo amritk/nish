@@ -71,8 +71,11 @@ own refusals are tested in [json.md](json.md) ("The builders' limits").
 (`std/yaml-lines.ts:228`, reached from `byteColumn` and, under Node, from the
 UTF-16 columns) is untested too: the search answers the last line start at or
 before the offset, so no input reaches it, and the test is what lets
-`offset - start` be proved in range. So is the `Err` of a byte or UTF-16 column
-no `i32` holds (`:232`, `:253`), which needs a line of at least 2^30 bytes.
+`offset - start` be proved in range. So are the two `Err`s of a column no `i32`
+holds. The one `byteColumn` answers, and under Node `utf16Column` (`:232`),
+needs a line of 2^31 − 1 bytes, or units under Node. The one the UTF-16 columns
+answer natively (`:253`) needs a line of at least 2^30 bytes, and that few only
+when the bytes are not valid UTF-8: a byte from `0xF0` up counts two units.
 
 ## Properties verified
 

@@ -59377,7 +59377,7 @@ if (!only || "std_text_index_of_any".includes(only)) {
 // each offset by the text before it, so Node prints the same bytes. The second
 // asks at every offset, a byte natively and a unit under Node, so Node's
 // answers are its own: each unit of a pair has its column.
-if (!only || "std_yaml_lines".includes(only) || only.startsWith("std_yaml_lines")) {
+if (!only || "std_yaml_lines_native".includes(only)) {
   const out = fs.readFileSync(path.join(linkDir, "std_yaml_lines", "expected.out"), "utf8")
   const run = runUnderPrelude(path.join(linkDir, "std_yaml_lines", "main.ts"), [], "main", { timeout: 60000 })
   check(
@@ -66655,6 +66655,20 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
       )
     }
   }
+}
+
+// --- WP60 S1: `<T extends I>` moves no IR ---
+// A method call through `T extends Counter`, where `Counter` is an interface
+// that declares `bump`, binds `T` to the class at each call site just as a
+// constraint naming the class itself does: the two cases differ only in the
+// constraint and must lower to the same IR, byte for byte.
+if (!only || "gen_constraint_iface_method".includes(only)) {
+  const golden = (name) => fs.readFileSync(path.join(casesDir, `${name}.ll`), "utf8")
+  check(
+    "gen_constraint_iface_method: a call through `T extends <interface>` lowers to the same IR as through `T extends <class>`",
+    golden("gen_constraint_iface_method") === golden("gen_constraint_iface_method_class"),
+    "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
+  )
 }
 
 summarise()
