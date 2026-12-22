@@ -3742,12 +3742,13 @@ struct Operands (class) size=40 align=8 exported
   constructor -> @Operands.constructor
   method at -> @Operands.at
 function narrowAliases(names: StringSet): string -> @narrowAliases [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.has nish_str_concat
-  pointer names: size=8 writesThrough=false captured=false passedTo=StringSet.has#0 StringSet.has#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: StringSet.has
+  pointer names: size=8 writesThrough=false captured=false passedTo=StringSet.has#0 StringSet.has#0 StringSet.has#0
   stackSites=0 stackLocals=0
-  callee +0:4 StringSet.has -> @StringSet.has
-  callee +0:52 StringSet.has -> @StringSet.has
+  callee +0:7 StringSet.has -> @StringSet.has
+  callee +1:12 StringSet.has -> @StringSet.has
+  callee +3:10 StringSet.has -> @StringSet.has
 function addFailureType(types: StringSet, imp: ImportBinding): void -> @addFailureType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add

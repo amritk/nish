@@ -21,7 +21,7 @@ import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } fr
 import { StringSet } from "../../support/map"
 import { ROOT_PACKAGE } from "../../driver/packages"
 import { unwrapParens } from "../../codegen/util"
-import { charSignRefusal } from "../../tools/c-import/model"
+import { charSignMessage, otherCharSignAt, recordedEnd } from "../../tools/c-import/model"
 
 /** The refusal for a generic function named in a value position. */
 const genericReferenceMessage = (name: string): string =>
@@ -588,9 +588,10 @@ const refuseCharSign = (contexts: CheckContext[], mode: BuildMode): void => {
   }
   for (const ctx of contexts) {
     const source = ctx.program.source
-    const refusal = charSignRefusal(source.text, mode.charSign)
-    if (refusal !== null) {
-      ctx.sink.report(source, refusal.start, refusal.end, refusal.message)
+    const start = otherCharSignAt(source.text, mode.charSign)
+    if (start >= 0) {
+      const end = recordedEnd(source.text, start)
+      ctx.sink.report(source, start, end, charSignMessage(source.text.slice(start, end), mode.charSign))
     }
   }
 }

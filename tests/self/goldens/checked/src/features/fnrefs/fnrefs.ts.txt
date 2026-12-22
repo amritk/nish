@@ -3642,7 +3642,9 @@ import Node from "../../syntax/nodes" -> struct Node
 import StringSet from "../../support/map" -> struct StringSet
 import ROOT_PACKAGE from "../../driver/packages" -> const ROOT_PACKAGE
 import unwrapParens from "../../codegen/util" -> function @unwrapParens
-import charSignRefusal from "../../tools/c-import/model" -> function @charSignRefusal
+import charSignMessage from "../../tools/c-import/model" -> function @charSignMessage
+import otherCharSignAt from "../../tools/c-import/model" -> function @otherCharSignAt
+import recordedEnd from "../../tools/c-import/model" -> function @recordedEnd
 const CLOSURE_SLOTS: i32 = 4
 const WIDE_SET: i32 = 8 [exported]
 function genericReferenceMessage(name: string): string -> @genericReferenceMessage
@@ -4043,16 +4045,19 @@ function paramList(decl: Node): Node | null -> @paramList
   stackSites=0 stackLocals=0
 function refuseCharSign(contexts: CheckContext[], mode: BuildMode): void -> @refuseCharSign
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via charSignRefusal
-  calls: DiagnosticSink.report charSignRefusal
+  sharedWrite: via DiagnosticSink.report
+  calls: DiagnosticSink.report charSignMessage nish_panic_slice nish_str_new otherCharSignAt recordedEnd
   pointer contexts: size=0 writesThrough=false captured=false
   pointer mode: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 ctx: CheckContext (const)
   local +1:11 source: SourceFile (const)
-  local +2:11 refusal: DataModelRefusal | null (const)
-  callee +2:21 charSignRefusal -> @charSignRefusal
-  callee +4:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +2:11 start: i32 (const)
+  callee +2:19 otherCharSignAt -> @otherCharSignAt
+  local +4:13 end: i32 (const)
+  callee +4:19 recordedEnd -> @recordedEnd
+  callee +5:7 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +5:43 charSignMessage -> @charSignMessage
 function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -> @refuseHostReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseCharSign

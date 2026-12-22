@@ -116,9 +116,16 @@ const WIDTH_TYPES: string =
  */
 const NARROW_TYPES: string = " i8 i16 "
 
-/** The declarations of the `NARROW_TYPES` in `names`, or "" for none. */
-export const narrowAliases = (names: StringSet): string =>
-  (names.has("i8") ? "type i8 = number\n" : "") + (names.has("i16") ? "type i16 = number\n" : "")
+/**
+ * The declarations of the `NARROW_TYPES` in `names`, or "" for none. Each answer
+ * is a whole literal, so the driver's loop over the modules keeps no string.
+ */
+export const narrowAliases = (names: StringSet): string => {
+  if (names.has("i8")) {
+    return names.has("i16") ? "type i8 = number\ntype i16 = number\n" : "type i8 = number\n"
+  }
+  return names.has("i16") ? "type i16 = number\n" : ""
+}
 
 /**
  * What the output declares where the module spells the ambient `HostHandle`:

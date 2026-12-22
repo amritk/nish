@@ -1002,6 +1002,8 @@ class Importer {
   classNames: StringSet
   /** The functions that may claim their name in the module. */
   fnNames: StringSet
+  /** The enumerators whose value depends on the sign of a plain `char`, for a constant spelled with one. */
+  charConsts: StringSet
   /** The status `failure` exits with. */
   failureStatus: i32 = 1
   curLine: i32 = 0
@@ -1014,8 +1016,6 @@ class Importer {
   charUnsigned: boolean
   /** Whether `valueType` read a plain `char` since this was last cleared. */
   sawPlainChar: boolean = false
-  /** The enumerators whose value depends on that sign, for a constant spelled with one. */
-  charConsts: StringSet
   hasAllow: boolean = false
   /** Whether `decideNames` has run: every struct's name is settled before any `fits`. */
   namesDecided: boolean = false

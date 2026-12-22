@@ -49,9 +49,9 @@ it exits rather than unwinding through C, each pinned by a `tests/link` case.
 | --- | --- |
 | `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `unsafePath`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `parse`, `dumpAst`, `readHeader`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits |
-| `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `charSignRefusal` |
+| `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `otherCharSignAt`, `charSignMessage` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
-| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882); `refuseCharSign`, the call into `charSignRefusal` that raises NL3073 |
+| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
 | `src/checker/visibility.ts` | `charSignOfBuild`, the signedness the build's target gives a plain `char` |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
 
@@ -283,7 +283,7 @@ unsigned on AArch64 Linux, so a binding of one is right for one of the two only:
 in a field or behind an out pointer records it on its fourth line. So does one
 with an enumerator or a macro whose value the sign decides (`'\377'`,
 `(char)200`, or a constant spelled with one: `readsPlainChar`).
-`charSignRefusal` makes a build whose target disagrees refuse the module with
+`otherCharSignAt` makes a build whose target disagrees refuse the module with
 NL3073, rather than read a byte above 127 as another number. A module that binds
 none has no line and is not refused. A value the preprocessor chose
 (`#ifdef __CHAR_UNSIGNED__`, `CHAR_MIN`) leaves nothing in clang's tree to see,

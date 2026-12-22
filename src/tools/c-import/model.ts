@@ -40,27 +40,31 @@ export class DataModelRefusal {
 }
 
 /**
- * The span of what a generated module records after `line` in its header
- * comment, with no message yet, or null when the text is no such module or has
- * no such line.
+ * Where what a generated module records after `line` in its header comment
+ * starts, or -1 when the text is no such module or has no such line.
  */
-const recordedAt = (text: string, line: string): DataModelRefusal | null => {
+const recordedAt = (text: string, line: string): i32 => {
   if (!text.startsWith(C_IMPORT_MARKER)) {
-    return null
+    return -1
   }
   const at = text.indexOf(`\n${line}`)
-  if (at < 0) {
-    return null
-  }
-  const refusal = new DataModelRefusal()
-  refusal.start = at + 1 + line.length
-  let end = text.indexOf("\n", refusal.start)
+  return at < 0 ? -1 : at + 1 + line.length
+}
+
+/**
+ * Where the recorded value starting at `start` ends.
+ *
+ * @param text the module's source.
+ * @param start an offset `recordedAt` or `otherCharSignAt` gave.
+ * @returns the offset past the value's last character.
+ */
+export const recordedEnd = (text: string, start: i32): i32 => {
+  let end = text.indexOf("\n", start)
   if (end < 0) {
     end = text.length
   }
   // A module checked out with CRLF line ends records the same thing.
-  refusal.end = end > refusal.start && text.charCodeAt(end - 1) === 13 ? end - 1 : end
-  return refusal
+  return end > start && text.charCodeAt(end - 1) === 13 ? end - 1 : end
 }
 
 /**
@@ -75,39 +79,38 @@ const recordedAt = (text: string, line: string): DataModelRefusal | null => {
  * @returns the span of the recorded model and the message, or null.
  */
 export const dataModelRefusal = (text: string, wasm: boolean): DataModelRefusal | null => {
-  const refusal = recordedAt(text, DATA_MODEL_LINE)
-  if (refusal === null) {
+  const start = recordedAt(text, DATA_MODEL_LINE)
+  if (start < 0) {
     return null
   }
-  const recorded = text.slice(refusal.start, refusal.end)
+  const end = recordedEnd(text, start)
+  const recorded = text.slice(start, end)
   const model = wasm ? "ILP32" : "LP64"
   if (recorded === model) {
     return null
   }
+  const refusal = new DataModelRefusal()
+  refusal.start = start
+  refusal.end = end
   refusal.message = `this module was written by nish c-import for ${recorded}, and this build is ${model}: a C type's size differs between the two data models, so regenerate the module with \`nish c-import --target\` for this build`
   return refusal
 }
 
 /**
- * The refusal of a module `nish c-import` wrote for a target whose plain
- * `char` has the other signedness, or null when the text records none or the
- * two agree. Such a module declares a C `char` as an `i8` or a `u8`, so in a
- * build for the other kind of target a byte above 127 would arrive as another
- * number.
+ * Where a module `nish c-import` wrote for a target whose plain `char` has the
+ * other signedness records it, or -1 when the text records none or the two
+ * agree. Such a module declares a C `char` as an `i8` or a `u8`, so in a build
+ * for the other kind of target a byte above 127 would arrive as another number.
  *
  * @param text the module's source.
  * @param charSign `charSignOf` the build's target.
- * @returns the span of the recorded signedness and the message, or null.
+ * @returns the offset the recorded signedness starts at, or -1.
  */
-export const charSignRefusal = (text: string, charSign: string): DataModelRefusal | null => {
-  const refusal = recordedAt(text, CHAR_SIGN_LINE)
-  if (refusal === null) {
-    return null
-  }
-  const recorded = text.slice(refusal.start, refusal.end)
-  if (recorded === charSign) {
-    return null
-  }
-  refusal.message = `this module was written by nish c-import for a target whose plain \`char\` is ${recorded}, and this build's is ${charSign}: a C \`char\` above 127 is another number there, so regenerate the module with \`nish c-import --target\` for this build`
-  return refusal
+export const otherCharSignAt = (text: string, charSign: string): i32 => {
+  const start = recordedAt(text, CHAR_SIGN_LINE)
+  return start < 0 || text.slice(start, recordedEnd(text, start)) === charSign ? -1 : start
 }
+
+/** Why a build whose plain `char` is `charSign` refuses a module that records `recorded`. */
+export const charSignMessage = (recorded: string, charSign: string): string =>
+  `this module was written by nish c-import for a target whose plain \`char\` is ${recorded}, and this build's is ${charSign}: a C \`char\` above 127 is another number there, so regenerate the module with \`nish c-import --target\` for this build`
