@@ -2,7 +2,7 @@
 // each at a value whose top bit is set and at the last offset its array holds:
 // SHA-1's message words, zlib's Adler-32, HTTP/2's error codes and setting
 // values, and WebSocket's mask key.
-import { sha1 } from "nish/crypto/sha1";
+import { SHA1_SIZE, Sha1, sha1 } from "nish/crypto/sha1";
 import { DEFLATE_ERR_TRUNCATED } from "nish/compress/deflate";
 import { ZLIB_ERR_ADLER, ZlibCompressor, ZlibDecompressor } from "nish/compress/zlib";
 import { H2_SETTING_SIZE, Http2Frame, http2ParseFrame, http2ReadHeader, http2SettingValue } from "nish/net/http2-frame";
@@ -27,6 +27,9 @@ export const main = (): i32 => {
   const block: u8[] = new Array<u8>(64);
   block.fill(255);
   console.log(`sha1 ${hex(sha1(block))}`);
+  // `digestInto` reads the block from `block` itself, `sha1` from a copy.
+  const digest: u8[] = new Array<u8>(SHA1_SIZE);
+  console.log(`sha1 in place ${new Sha1().digestInto(block, 0, 64, digest, 0)} ${hex(digest)}`);
 
   // 0xff bytes whose Adler-32 has its top bit set.
   const data: u8[] = new Array<u8>(20);
@@ -43,6 +46,9 @@ export const main = (): i32 => {
   console.log(`zlib whole ${z.decompress(whole, 0, end, back, 0, 20)}`);
   const cut: i32 = z.decompress(whole.slice(0, end - 1), 0, end - 1, back, 0, 20);
   console.log(`zlib one byte short is truncated ${cut === DEFLATE_ERR_TRUNCATED}`);
+  // The same cut where the array goes on past the stream's end.
+  const short: i32 = z.decompress(whole, 0, end - 1, back, 0, 20);
+  console.log(`zlib range one byte short is truncated ${short === DEFLATE_ERR_TRUNCATED}`);
   // Each trailer byte is read, and in its own place.
   for (let k: i32 = 1; k <= 4; k += 1) {
     const bad: u8[] = whole.slice(0, end);

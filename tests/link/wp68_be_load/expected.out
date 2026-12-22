@@ -11,9 +11,11 @@ be 9 4294967295
 be 10 4294967295
 be 11 4294967295
 sha1 ffc6261e487efa8c7442069f71acfc4aa826993d
+sha1 in place true ffc6261e487efa8c7442069f71acfc4aa826993d
 zlib trailer d14213ed
 zlib whole 20
 zlib one byte short is truncated true
+zlib range one byte short is truncated true
 zlib trailer byte -1 changed true
 zlib trailer byte -2 changed true
 zlib trailer byte -3 changed true
