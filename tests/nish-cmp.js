@@ -34362,6 +34362,39 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP109 S3 (#3764): `HttpServer` keeps the connections it owes a send, so its struct and its slot's grow.
+  ...Object.entries({
+    "tests/link/net_http_server_flush/main.ts": [
+      "main.h",
+      "main.ll",
+      "net_http_server_ws_client.ll",
+      "net_http_server_ws_rig.ll",
+      "rig.ll",
+      "std_bytes.ll",
+    ],
+    "tests/link/net_websocket_batch/main.ts": [
+      "main.h",
+      "main.ll",
+      "net_http_server_flush_rig.ll",
+      "net_http_server_ws_client.ll",
+      "net_http_server_ws_rig.ll",
+      "std_bytes.ll",
+    ],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "send once per turn, not once per response",
+      why: "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers and whose modules lack exports added since",
+    }))
+  ),
+  // WP95 S3 (#2480): its rewritten std/net/tls-tcp.ts loop, in the two WP109 S3 programs that link nish/net/http2-tls.
+  ...["tests/link/net_http_server_flush/main.ts", "tests/link/net_websocket_batch/main.ts"].map((program) => ({
+    program,
+    file: "http2-tls.ll",
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+  })),
 ]
 
 /**
