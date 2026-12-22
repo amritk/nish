@@ -708,8 +708,8 @@ explicit entry at 4,096 is outside the instructions callgrind counts. Kernel
 and client time are where it could be, but this profile does not measure
 them, so the cause is not established.
 The async entry's peak RSS is 3.5 to 3.7 times the explicit one's
-(the task slots). Its cache cost was not measured, so it is not named as a
-cause.
+(the task slots). This run did not measure its cache cost; "Where the time
+goes" below does.
 
 **Where the 1,856 go**, from round 1 at 1,024: each frame's self
 instructions, grouped by function and divided by requests handled. Each
@@ -804,6 +804,138 @@ half the ~1,000 needed. The only cut whose size reaches the estimate is the
 task per request with its hand-off, and that is the `async` handler's API,
 so no cut inside the owner's rules closes the gap, and none was built. Rule 7 was not reached: no cut was made whose other cells
 could be measured. `plaintext` 1,024 stays outside in this run.
+
+### Where the time goes: CPU time and cache misses, async against explicit
+
+The profile above counts instructions. This one times them, on the three
+cells the last regate left furthest outside in each family: `/plaintext` at
+1,024 connections, `/json` at 256 and `/fortunes` at 256. Measured on
+2026-12-22 with `tfb-ab.sh --costs` on an Intel(R) Xeon(R) Processor @
+2.10GHz with 4 CPUs, both entries built by the compiler of `main` at
+`90cb86d7`. The server ran on CPU 0; `wrk -t 3` ran on CPUs 1-3 for the first
+two cells, and Postgres on CPU 1 with `wrk -t 2` on CPUs 2-3 for the third.
+Every figure is the median (min–max) of 5 interleaved rounds of 10 s, or of 5
+callgrind rounds of 5 s for the instructions and misses. To rerun it from
+`main`:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns 1024 --rounds 5 --seconds 10 \
+  --callgrind-rounds 5 --callgrind-seconds 5 --costs
+```
+
+with `--path /json --conns 256` for the second cell, and
+`--base-program db-main.ts --program async-db-main.ts --path /fortunes
+--conns 256` for the third.
+
+| cell | explicit req/s | explicit again | async req/s | band | async vs explicit | peak RSS KiB, explicit → async |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 1,024 | 1,252,180 (1,085,454–1,430,649) | 1,285,728 (918,869–1,746,567) | 976,109 (878,367–1,235,836) | 2.7% | −22.0% | 2,384 → 8,420 |
+| `/json` 256 | 200,571 (158,431–211,342) | 201,486 (186,604–207,773) | 192,192 (180,276–196,995) | 0.5% | −4.2% | 2,328 → 7,232 |
+| `/fortunes` 256 | 79,098 (65,828–88,325) | 75,082 (56,937–87,874) | 42,100 (41,323–42,862) | 5.1% | −46.8% | 69,512 → 25,516 |
+
+The server's CPU time, µs a request. User and kernel add up to one CPU, so
+the softirq column, the CPU's own count, is not on top of them:
+
+| cell | side | user | kernel | softirq |
+| --- | --- | ---: | ---: | ---: |
+| `/plaintext` 1,024 | explicit | 0.33 (0.30–0.38) | 0.46 (0.37–0.58) | 0.25 (0.18–0.38) |
+| | explicit again | 0.34 (0.28–0.49) | 0.43 (0.29–0.60) | 0.22 (0.12–0.37) |
+| | async | 0.62 (0.47–0.67) | 0.40 (0.34–0.46) | 0.16 (0.13–0.20) |
+| `/json` 256 | explicit | 0.91 (0.87–1.10) | 4.07 (3.82–5.21) | 2.22 (1.95–2.94) |
+| | explicit again | 0.94 (0.89–1.09) | 4.01 (3.86–4.25) | 2.11 (2.09–2.41) |
+| | async | 1.11 (1.03–1.21) | 4.10 (3.99–4.33) | 2.02 (1.87–2.04) |
+| `/fortunes` 256 | explicit | 5.57 (5.00–6.63) | 6.93 (6.05–8.48) | 4.04 (3.37–5.18) |
+| | explicit again | 5.54 (4.91–7.17) | 7.71 (6.36–10.39) | 4.38 (3.46–6.76) |
+| | async | 10.62 (10.53–11.06) | 12.99 (12.72–13.39) | 4.35 (4.19–4.78) |
+
+User-space instructions and simulated cache misses, a request handled (L1d
+48 KiB in 12 ways, L1i 32 KiB in 8, L2 2 MiB in 16, as this CPU has them; the
+model has no prefetcher and no kernel evicting lines, so it compares the two
+sides and does not count this CPU's own misses):
+
+| cell | side | instructions | I1 misses | D1 misses | L2 misses |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `/plaintext` 1,024 | explicit | 3,859 (3,855–3,862) | 3.33 (3.32–3.33) | 0.09 (0.09–0.10) | 0.03 (0.03–0.03) |
+| | async | 5,762 (5,760–5,768) | 32.61 (32.43–32.79) | 8.81 (8.78–8.89) | 1.10 (1.07–1.16) |
+| `/json` 256 | explicit | 6,192 (6,192–6,195) | 43.06 (43.06–43.06) | 0.01 (0.01–0.01) | 0.03 (0.02–0.03) |
+| | async | 8,329 (8,311–8,347) | 24.67 (24.60–24.74) | 47.24 (46.85–47.48) | 0.27 (0.27–0.31) |
+| `/fortunes` 256 | explicit | 49,320 (48,986–49,540) | 70.98 (70.11–72.14) | 89.47 (88.84–91.05) | 22.66 (22.64–22.87) |
+| | async | 76,449 (76,054–77,113) | 33.15 (28.99–36.55) | 317.98 (308.73–329.76) | 65.52 (59.55–70.02) |
+
+**The costs, ranked.** The measured gap is the difference of the medians
+above. Its split is an estimate: the extra instructions are priced at the
+explicit entry's own rate (its instructions over its user time), and what is
+left is the async entry running each instruction more slowly.
+
+| cell | rank | cost | µs a request |
+| --- | ---: | --- | ---: |
+| `/plaintext` 1,024 | 1 | 1,903 more instructions, at 11.7 a ns | 0.16 of the 0.29 more user time |
+| | 2 | a lower rate, 9.3 instructions a ns: the misses above, and about 0.9 more clock reads (0.025 at the 28.0 ns a read BENCHMARKS.md records) | 0.13 |
+| | — | kernel time | none: 0.06 less |
+| `/json` 256 | 1 | 2,137 more instructions, at 6.8 a ns | all of the 0.20 more user time (the estimate is 0.31) |
+| | — | kernel time | 0.03 more, inside the explicit pair's 0.06 |
+| `/fortunes` 256 | 1 | kernel time: about two descriptor waits a request | 6.06 |
+| | 2 | 27,129 more instructions, at 8.9 a ns | 3.06 of the 5.05 more user time |
+| | 3 | a lower rate, 7.2 instructions a ns: 229 more D1 and 43 more L2 misses | 1.99 |
+
+The rates are user time over user instructions, so a request's share of the
+kernel entry and exit is in them.
+
+**`/plaintext` and `/json`: all of the gap is user time.** The instructions
+are the ones the profile above lists. What it could not name is the rest:
+
+- *Clock reads.* Callgrind counts about 1.1 `clock_gettime` calls a
+  `/plaintext` request on the async side and 0.2 on the explicit one.
+  `Http1Server.flush` drops the `Date` that `serveOn` holds, so after the
+  first batched send of a turn every later answer reads the wall clock again.
+- *Data misses.* Of the async entry's 8.9 D1 misses a `/plaintext` request,
+  `nextRequest` takes 3.3 and `memcpy` 2.0; of the 47.2 on `/json`,
+  `nextRequest` takes 14.1, `serveOn`'s resume 5.8, `ServeConns.send` 4.8,
+  `attach` 4.7 and `driveOn` 3.9. A turn reads and parses every ready
+  connection before the first handler runs, so each connection's input, head
+  and slot have left L1 when its answer is written. The explicit entry holds
+  one connection's input at a time, which is also why its peak RSS is a third.
+- *Code misses.* On `/plaintext` the async entry's hot code is 360 cache lines
+  (22.5 KiB) and the explicit one's 192 (12 KiB). Both fit in L1i, but three
+  of its sets take nine of the async lines in eight ways, and those sets are
+  about 27 of its 33 I1 misses. That is where the linker put the functions,
+  not a property of `serve`: on `/json` the explicit entry has more I1
+  misses, 43 against 25.
+
+**`/fortunes`: more than half the gap is kernel time.** Counted with
+`strace -c -f` on the loaded server for 2 s a side, about 2,600 to 2,900 async
+requests and 7,200 explicit ones:
+
+| system call | async | explicit |
+| --- | ---: | ---: |
+| `epoll_wait` | 200 | 2,819 |
+| `epoll_ctl` | 10,805 | 257 |
+| `fcntl` (the wait's own descriptor) | 5,352 | 0 |
+| `close` | 5,198 | 1 |
+| `sendto` | 7,773 | 14,375 |
+| `recvfrom` | 5,794 | 14,637 |
+
+Each async request waits about twice, and each wait is an `fcntl`, two
+`epoll_ctl` and a `close` that the explicit loop, whose connections stay
+registered, does not make. The duplicate is
+[ASYNC-4](security/async.md)'s and a kept registration is ruled out by the
+owner's rule 3. At 64 connections on `/db`, where an answer is usually there
+before the wait begins, the async entry makes 1,330 `epoll_ctl` calls in about
+7,000 requests.
+
+Of the async entry's 76,054 instructions in the profiled round, the bench's
+own handler and `TfbFortunes.render` are 44,215, against 28,012 for the
+explicit entry's `TfbDb.turn` with its render inlined, and the frames of
+`std/net/postgres-async.ts` listed by callgrind's top (`pgAsyncWakeTurns`,
+`pgAsyncAnswer`, `pgAsyncSignal`, `pgAsyncSkippable`, `pgAsyncSeat`,
+`pgAsyncWakePool`) are 15,391. `serveOn`'s resume is 773. So most of the extra
+instructions are in the bench, which rule 2 keeps as it is, and in the client,
+and not in `serve`.
+
+The cuts this ranking led to, and what each measured, are in BENCHMARKS.md
+under "TechEmpower: three cuts for the async entries, each measured alone
+(WP49 stage 6)".
 
 ## 7. A non-blocking call from a handler today, without `async`
 
