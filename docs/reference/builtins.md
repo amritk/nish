@@ -1005,6 +1005,19 @@ innermost first. A `return g(n)` whose arguments are all numbers is a tail
 call with the release moved ahead of it, unless `g` reads the arena. A panic
 ends the process. Capability: none.
 
+<scalar-code-group>
+
+```ts example.ts
+let longest = 0;
+for (const row of rows) {
+  using a = arena(); // the mark
+  const line = `${row}: ${row.length}`;
+  longest = Math.max(longest, line.length); // a number leaves the block, the string does not
+} // released here, and on every other exit
+```
+
+</scalar-code-group>
+
 ```ts
 const arena: () => Disposable
 ```
@@ -4054,7 +4067,8 @@ The result of a `u8`, a `u16` or a ranged integer lies in the declared range
 of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
 `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
 Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
-number (i32, i64, or f64), got string ``. Capability: none.
+number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+Capability: none.
 
 ```ts
 const toI32: (x: number | boolean) => i32
@@ -5487,6 +5501,25 @@ is keyed only once its host calls `_initialize`. A pair of `i32`s is one
 call for. A module that declares or imports its own `Map` gets no implicit
 import.
 
+<scalar-code-group>
+
+```ts example.ts
+const counts = new Map<string, f64>(); // an `i32` count needs a guard: its `+` can overflow
+for (const w of ["a", "b", "a"]) {
+  counts.set(w, (counts.get(w) ?? 0) + 1); // a default
+}
+const a = counts.get("a"); // a `const`, tested
+if (a !== undefined) {
+  console.log(`${a}`); // 2: `a` is an f64 here
+}
+counts.delete("b");
+for (const w of counts.keys()) {
+  console.log(w); // a
+}
+```
+
+</scalar-code-group>
+
 ```ts
 interface Map<K, V>
 ```
@@ -5557,7 +5590,8 @@ A string is parsed with JavaScript's `Number(s)` rules: ASCII whitespace
 (` \t\n\v\f\r`, not the Unicode spaces JavaScript also trims) is trimmed
 on both sides, then the whole string must be one literal, so `Number("")`
 and `Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, and
-`Number("12px")`, `Number("1e")` and `Number("nan")` are `NaN`.
+`Number("12px")`, `Number("1e")`, `Number("nan")`, `Number("inf")` and
+`Number("Infinityx")` are `NaN`.
 `Number("0x1A")` is `26`, as in JavaScript, and a hex float such as `0x1p3`
 is also accepted, which JavaScript rejects; the `0b` and `0o` prefixes are
 `NaN`, which JavaScript reads. Under `--deterministic` a `0x` string reads
@@ -5683,6 +5717,17 @@ memory alone. Hashing, the entropy source and the walk's
 rules are `Map`'s. `add` and `has` are one probe each, and `if (!s.has(x)) {
 s.add(x); ... }` with the `add` first in the branch asks about the member
 once.
+
+<scalar-code-group>
+
+```ts example.ts
+const seen = new Set<string>();
+seen.add("a").add("b").add("a");
+seen.delete("b"); // true
+console.log(`${seen.size}`); // 1
+```
+
+</scalar-code-group>
 
 ```ts
 interface Set<T>
