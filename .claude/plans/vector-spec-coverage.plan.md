@@ -1,6 +1,6 @@
 ---
 name: vector spec coverage — the std RFC modules vector can spec now, and the rest once vector grows
-overview: Twenty-seven vector contracts hold std modules to their RFCs, and scripts/rfc-unspecified.txt still lists 242 citations. vector 0.8.1 is pinned (S0, #3037), and S1, S2 (#3038), S5 (#3040) and S8b (#3041) have landed. This plan specs the remaining plain-typed modules (S3, S4, S6), the class-typed ones (S8, S8a, S8c, S8d), the rows S9a–S9b add, the json-format and compress modules (S10a, S10b, S12), files the gaps that remain (S7), and leaves only S9 deferred. Every spec of a decoder that reads untrusted bytes (a QUIC varint, a JSON Pointer, an HPACK integer or Huffman string, a zlib or gzip stream, a JWS) holds its refusals as rows, not only its RFC examples.
+overview: Twenty-seven vector contracts hold std modules to their RFCs, and scripts/rfc-unspecified.txt still lists 242 citations. vector 0.8.1 is pinned (S0, #3037), and S1, S2 (#3038), S5 (#3040) and S8b (#3041) have landed. This plan specs the remaining plain-typed modules (S3, S4, S6), the class-typed ones (S8, S8a, S8c, S8d), the rows S9a–S9b add, the json-format and compress modules (S10a, S10b, S12), the TLS key schedule, HTTP-date, WebSocket UTF-8, RFC 9557 and base64url specs vector 0.8.1 can already write (S13–S17), files the gaps that remain (S7), and leaves only S9 deferred. Every spec of a decoder that reads untrusted bytes (a QUIC varint, a JSON Pointer, an HPACK integer or Huffman string, a zlib or gzip stream, a JWS, a WebSocket text frame, a base64url token) holds its refusals as rows, not only its RFC examples.
 priority: 300
 labels: [ready]
 issue: 2673
@@ -104,15 +104,15 @@ stages:
   - id: s7-upstream
     title: VSPEC S7 — file the remaining vector gaps in amritk/vector
     goal: "Each vector gap that still blocks a std RFC citation after 0.8.1 is one amritk/vector issue, and this plan names it where it blocks work."
-    verification: "node -e \"const t=require('fs').readFileSync('.claude/plans/vector-spec-coverage.plan.md','utf8'); const s=t.slice(t.indexOf('## VSPEC S7'), t.indexOf('## VSPEC S8')); const rows=s.split('\\n').filter(l=>/^\\| (?!Gap|---)/.test(l)); const bad=rows.filter(l=>!/amritk\\/vector#\\d+/.test(l)); if(!rows.length||bad.length){console.error(bad.join('\\n')||'no rows');process.exit(1)}\" && node docs/check-links.mjs"
+    verification: "node -e \"const t=require('fs').readFileSync('.claude/plans/vector-spec-coverage.plan.md','utf8'); const a=t.indexOf('\\n## VSPEC S7 '); const s=t.slice(a, t.indexOf('\\n## VSPEC S8 ', a)); const rows=s.split('\\n').filter(l=>/^\\| (?!Gap|---)/.test(l)); const bad=rows.filter(l=>!/amritk\\/vector#\\d+/.test(l)); if(!rows.length||bad.length){console.error(bad.join('\\n')||'no rows');process.exit(1)}\" && node docs/check-links.mjs"
     issue: 2680
     todos:
       - id: s7-file
         content: "File one amritk/vector issue per gap in the VSPEC S7 table, each with the nish export it blocks and the RFC text it would cite; skip a gap an open issue already holds and cite that one — see VSPEC S7"
-        status: pending
+        status: completed
       - id: s7-record
         content: "Write each issue number into the VSPEC S7 table and the VSPEC S9 section — see VSPEC S7"
-        status: pending
+        status: completed
   - id: s8-class-types
     title: VSPEC S8 — the class exports the existing specs leave out
     goal: "The HKDF, P-256 and RSA specs test their scratch and key classes through `/* make … */`, and the P-256 spec gains the derived-argument and 04-prefix rows."
@@ -209,6 +209,66 @@ stages:
       - id: s12-specs
         content: "Write specs/rfc1950-zlib.md, rfc1951-deflate.md and rfc1952-gzip.md for the one-shot compress and decompress exports (window in, out buffer and index or negative code back), with python zlib/gzip command rows, a negative-code row per corrupt-stream kind and for the output limit, and a decompress-of-compress property, generate each, and drop the three lines — see VSPEC S12"
         status: pending
+  - id: s13-tls-schedule
+    title: VSPEC S13 — RFC 8448 TLS 1.3 key schedule in std/net/tls/schedule
+    goal: "std/net/tls/schedule.ts's RFC 5869, RFC 8446 and RFC 8448 citations are covered by one spec whose rows are RFC 8448's Section 3 and Section 4 trace values."
+    verification: "bash scripts/fetch-vector.sh && for n in rfc8448-tls-schedule; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3673
+    todos:
+      - id: s13-spec
+        content: "Write specs/rfc8448-tls-schedule.md with a cited RFC 8448 Section 3 row for tlsEarlySecret, command rows carrying the trace's hex for tlsHandshakeSecret, tlsDeriveSecret, tlsMasterSecret, tlsTrafficKey, tlsTrafficIv and tlsFinishedVerifyData and for Section 4's tlsPskEarlySecret and tlsBinderKey, SHA-384 command rows and the tlsExpandLabel refusal rows — see VSPEC S13"
+        status: pending
+      - id: s13-generate
+        content: "Copy rfcs/rfc8448.txt, generate the contract and test, mutate it, and drop the three schedule.ts lines — see VSPEC S13"
+        status: pending
+  - id: s14-http-fields
+    title: VSPEC S14 — RFC 9110 HTTP-date and field validity in std/net/http-fields
+    goal: "std/net/http-fields.ts's RFC 9110 citation is covered by a spec of httpDateWrite (Section 5.6.7) and the field name and value checkers (Sections 5.1 and 5.5)."
+    verification: "bash scripts/fetch-vector.sh && for n in rfc9110-http-fields; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3674
+    todos:
+      - id: s14-spec
+        content: "Write specs/rfc9110-http-fields.md with httpDateWrite rows as an out 29 buffer (the Section 5.6.7 date, the epoch, the last second and the null refusals) and httpFieldNameValid and httpFieldValueValid rows for the token grammar and the CR, LF and NUL refusals — see VSPEC S14"
+        status: pending
+      - id: s14-generate
+        content: "Copy rfcs/rfc9110.txt, generate the contract and test, mutate it, and drop the http-fields.ts RFC9110 line — see VSPEC S14"
+        status: pending
+  - id: s15-websocket-utf8
+    title: VSPEC S15 — RFC 3629 websocketIsUtf8 in std/net/websocket
+    goal: "std/net/websocket.ts's RFC 3629 citation is covered by a spec of websocketIsUtf8 as a window, with RFC 3629's examples and every ill-formed sequence it names as rows."
+    verification: "bash scripts/fetch-vector.sh && for n in rfc3629-websocket-utf8; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3675
+    todos:
+      - id: s15-spec
+        content: "Write specs/rfc3629-websocket-utf8.md with websocketIsUtf8 window rows for the Section 7 examples, and false rows for an overlong form, a surrogate, a code point past U+10FFFF, a stray continuation byte and a sequence cut short, plus a python decode property — see VSPEC S15"
+        status: pending
+      - id: s15-generate
+        content: "Copy rfcs/rfc3629.txt, generate the contract and test, mutate it, and drop the websocket.ts RFC3629 line — see VSPEC S15"
+        status: pending
+  - id: s16-temporal-ixdtf
+    title: VSPEC S16 — RFC 9557 zoned date-times in std/temporal
+    goal: "std/temporal.ts's RFC 9557 citation is covered by a spec of zonedDateTimeFromOrNull whose rows are RFC 9557's examples (sections 1.2, 3.3 and 4.2), read back through a string projection, and which updates the RFC 3339 spec's pointer to it."
+    verification: "bash scripts/fetch-vector.sh && for n in rfc9557-temporal rfc3339-temporal; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3676
+    todos:
+      - id: s16-spec
+        content: "Write specs/rfc9557-temporal.md with zonedDateTimeFromOrNull rows for RFC 9557's examples projected to their string form, and name the null rows in Out of scope with the S7 nullable-class issue amritk/vector#286, and point specs/rfc3339-temporal.md's zonedDateTimeFromOrNull out-of-scope line at the new spec — see VSPEC S16"
+        status: pending
+      - id: s16-generate
+        content: "Copy rfcs/rfc9557.txt, generate the contract and test, mutate it, regenerate rfc3339-temporal's xml, contract and test, and drop the temporal.ts RFC9557 line — see VSPEC S16"
+        status: pending
+  - id: s17-base64url-jws
+    title: VSPEC S17 — RFC 7515 Appendix C base64url in std/crypto/base64url
+    goal: "std/crypto/base64url.ts's RFC 7515 citation is covered by a spec of base64urlEncode and base64urlDecode, with Appendix C's example and the unpadded encoding's refusals as rows."
+    verification: "bash scripts/fetch-vector.sh && for n in rfc7515-base64url; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3677
+    todos:
+      - id: s17-spec
+        content: "Write specs/rfc7515-base64url.md with Appendix C's bytes and text as encode and decode rows, null rows for padding, a plus sign, a slash and a one-character tail, and a decode-of-encode property — see VSPEC S17"
+        status: pending
+      - id: s17-generate
+        content: "Copy rfcs/rfc7515.txt and fetch its reference unless S8c has added them, generate the contract and test, mutate it, and drop the base64url.ts RFC7515 line — see VSPEC S17"
+        status: pending
   - id: s9-vector-forms
     title: VSPEC S9 — the specs that still wait on vector forms
     goal: "Once vector has each form S7 filed, hpackEncodeInteger, dnsBuildQuery and RFC 7396 merge patch get their specs."
@@ -217,13 +277,13 @@ stages:
     labels: [deferred]
     todos:
       - id: s9-hpack-encode
-        content: "Spec hpackEncodeInteger from RFC 7541 C.1 once vector has an appended-output form — see VSPEC S9"
+        content: "Spec hpackEncodeInteger from RFC 7541 C.1 once vector has an appended-output form (amritk/vector#277) — see VSPEC S9"
         status: pending
       - id: s9-dns
-        content: "Spec dnsBuildQuery from RFC 1035 once vector has an output buffer with no at parameter — see VSPEC S9"
+        content: "Spec dnsBuildQuery from RFC 1035 once vector has an output buffer with no at parameter (amritk/vector#278) — see VSPEC S9"
         status: pending
       - id: s9-merge-patch
-        content: "Spec RFC 7396 Appendix A merge patch once vector takes JSON values — see VSPEC S9"
+        content: "Spec RFC 7396 Appendix A merge patch once vector takes JSON values (amritk/vector#283) — see VSPEC S9"
         status: pending
 ---
 
@@ -243,7 +303,7 @@ The three `rfc9001-quic-*` contracts that landed from another plan cover `std/cr
 - **A class the spec cannot write stays out of scope, with the reason.** Where vector 0.8.x refuses a `make` or `project` the module needs, the stage records the export in `Out of scope:` with vector's refusal, and S7 files the gap. A stage never changes a `std/` signature to fit vector.
 - **Mutation.** Each new or changed contract runs `vector spec mutate` against a base without the spec's rows; a surviving mutant gets a row, or an `allowSurvivors` entry with its reason.
 
-**Shared (append-only):** `THIRD_PARTY_NOTICES.md` (one row per new RFC in the "IETF RFCs" table and one file in its list).
+**Shared (append-only):** `THIRD_PARTY_NOTICES.md` (one row per new RFC in the "IETF RFCs" table and one file in its list). `rfcs/rfc7515.txt` and `.refcache/reference.RFC.7515.xml` are shared by S8c and S17: whichever merges first adds them, and the other reuses them.
 
 **Generated (regenerated, never hand-merged):** `scripts/rfc-unspecified.txt` and the `PRE_RULE_LINES` / `PRE_RULE_SHA256` constants in `scripts/rfc-specs.mjs`, both rewritten by `node scripts/rfc-specs.mjs --update-baseline`; every stage drops its lines this way, and a conflict in either is resolved by merging the default branch and running it again. `specs/*.xml` (from `specs/*.md` by `scripts/build-spec.sh`), `contracts/*.json` (from `specs/*.xml` by `vector spec extract`) and `test/spec/*.ts` (by `vector spec emit`).
 
@@ -325,17 +385,22 @@ vector 0.8.0 and 0.8.1 closed the class-type, computed-argument, long-repeat, UT
 
 | Gap | Blocks | Issue |
 | --- | --- | --- |
-| An appended output buffer (`out: u8[]` grown in place, `void` or length result) | S9 hpackEncodeInteger, S8d's C.4 decoded strings (`hpackHuffmanDecode` appends to `out`), QPACK and frame writers | — |
-| An output buffer with no `at` parameter whose result is the length | S9 dnsBuildQuery | — |
-| A `string[]` result | jsonPointerParse, http-fields list parsers | — |
-| A projection that returns an array or a class, and several projections of one call | X.509 and PKI fields, DNS message records, frame parsers | — |
-| A property over a function that takes or returns a class | JWT, RSA and X.509 sign/verify round trips | — |
-| A vector that is a sequence of calls on one object | RFC 7541 C.3–C.6 dynamic tables, QPACK, RFC 8448 key schedule | — |
-| JSON values as arguments and results | RFC 7396 merge patch, RFC 8259 json-value and json-number | — |
-| An `(at, end)` window | quicVarintRead's own form (if S3 cannot call it at 0) | — |
-| A `forall` over `f64` or a word array | json-number properties | — |
-| A projected class result that may be null (a `null` row on a reader returning `T \| null`; vector 0.8.x answers "returns string, not null") | S8b std/temporal `*FromOrNull` refusals (#3041), and every reader that answers null | — |
-| A `make` whose argument is a `Secret<u8[]>` (if 0.8.x refuses it) | S6 HmacKey, S8c jwtHmacKey and jwtEd25519SigningKey | — |
+| An appended output buffer (`out: u8[]` grown in place, `void` or length result) | S9 hpackEncodeInteger, S8d's C.4 decoded strings (`hpackHuffmanDecode` appends to `out`), QPACK and frame writers | amritk/vector#277 |
+| An output buffer with no `at` parameter whose result is the length | S9 dnsBuildQuery | amritk/vector#278 |
+| A `string[]` result | jsonPointerParse, http-fields list parsers | amritk/vector#279 |
+| A projection that returns an array or a class, and several projections of one call | X.509 and PKI fields, DNS message records, frame parsers | amritk/vector#280 |
+| A property over a function that takes or returns a class | JWT, RSA and X.509 sign/verify round trips | amritk/vector#281 |
+| A vector that is a sequence of calls on one object | RFC 7541 C.3–C.6 dynamic tables, QPACK, RFC 8448 key schedule | amritk/vector#282 |
+| JSON values as arguments and results | RFC 7396 merge patch, RFC 8259 json-value and json-number | amritk/vector#283 |
+| An `(at, end)` window (vector's window is `(buf, off, len)`) | `quicVarintRead(bytes, at, end)` (`std/net/quic-packet.ts:569`) where S3 cannot call it at 0, `urlIsHostPort(bytes, a, b)` (`std/net/url.ts:1184`) | amritk/vector#284 |
+| A `forall` over `f64` or a word array | json-number properties | amritk/vector#285 |
+| A projected class result that may be null (a `null` row on a reader returning `T \| null`; vector 0.8.x answers "returns string, not null") | S8b std/temporal `*FromOrNull` refusals (#3041), and every reader that answers null | amritk/vector#286 |
+| A class argument or result beside a `Secret<u8[]>` or a `/* window */` (vector 0.8.1's emitter answers "a class argument or result beside a Secret or a window is not emitted yet", amritk/vector's `tests/spec/emit/class_test.ts`) | S6 HmacKey, S8c jwtHmacKey and jwtEd25519SigningKey, `hmacKeyedVerify`'s window | amritk/vector#287 |
+| An input buffer read at `(buf, off)` with a fixed length the function knows (no `len`) | `outboundAddressPublic(addr, off)` and `outboundAddressText(addr, off)` (`std/net/outbound.ts:164`, `:289`) with RFC 6052 §2.4's table | amritk/vector#288 |
+| A fixed-length in-place read of a second buffer, `(tag, tagAt)`, beside a window | `hmacKeyedVerify(key, data, off, len, tag, tagAt)` (`std/crypto/hmac.ts:1653`) | amritk/vector#289 |
+| An `out` write whose result is `boolean`, not the end offset | `hmacKeyedInto` (`hmac.ts:1618`), `p256SignSha256Into` (`p256.ts:5128`), the `tls*Into` forms S13 leaves out | amritk/vector#290 |
+| An exported constant as a row (`MLKEM768_EK_SIZE` is 1184) | the `*_SIZE` constants `specs/fips203-mlkem.md` and `specs/rfc6979-p256-ecdsa.md` list as out of scope | amritk/vector#291 |
+| A `u8[][]` argument | `httpFieldsCheckOutgoing(names, values)` (`std/net/http-fields.ts:423`), S14 | amritk/vector#292 |
 
 ## VSPEC S8 — the class exports the existing specs leave out
 
@@ -359,7 +424,7 @@ Done (#3041, issue #3028 closed), with one gap: vector 0.8.x refuses a `null` ro
 
 ## VSPEC S8c — RFC 7515 and RFC 8037 JWS examples in std/crypto/jwt
 
-**Owns:** `specs/rfc7515-jws-hs256.*`, `contracts/rfc7515-jws-hs256*.json`, `test/spec/rfc7515-jws-hs256.ts`, `specs/rfc8037-jws-ed25519.*`, `contracts/rfc8037-jws-ed25519*.json`, `test/spec/rfc8037-jws-ed25519.ts`, `rfcs/rfc7515.txt`, `.refcache/reference.RFC.7515.xml`, `rfcs/rfc8037.txt`, `.refcache/reference.RFC.8037.xml`
+**Owns:** `specs/rfc7515-jws-hs256.*`, `contracts/rfc7515-jws-hs256*.json`, `test/spec/rfc7515-jws-hs256.ts`, `specs/rfc8037-jws-ed25519.*`, `contracts/rfc8037-jws-ed25519*.json`, `test/spec/rfc8037-jws-ed25519.ts`, `rfcs/rfc8037.txt`, `.refcache/reference.RFC.8037.xml`
 
 [`std/crypto/jwt.ts`](../../std/crypto/jwt.ts): RFC 7515 Appendix A.1's HS256 JWS (the key from A.1.1, the signing input and the signature) and RFC 8037 Appendix A.4's Ed25519 signature over its JWS input, with the key built by a `/* make … */`. RFC 3629, 7518, 7519, 7797, 8259 and 8725 stay listed.
 
@@ -409,15 +474,88 @@ Hostname from RFC 1123 §2.1 (a label may start with a digit), IPv4 from RFC 267
 
 Compressed output is not unique, so a compress row's expected value comes from decompressing it (a property: decompress of compress is the input), and decompress rows come from python's `zlib.compress`, `zlib.compress(..., wbits=-15)` and `gzip.compress` with `mtime=0`. A stream is attacker input, so each spec holds its refusals as rows: a bad Adler-32 (`ZLIB_ERR_ADLER`), a bad header (`ZLIB_ERR_HEADER`, `GZIP_ERR_HEADER`), a bad CRC-32 (`GZIP_ERR_CRC`), a bad ISIZE (`GZIP_ERR_SIZE`), a truncated block (`DEFLATE_ERR_TRUNCATED`), block type 3 (`DEFLATE_ERR_BLOCK_TYPE`), a distance past the window (`DEFLATE_ERR_DISTANCE`), and a stream that inflates past `limit` (`DEFLATE_ERR_OUTPUT_LIMIT`: a python-compressed run of 65536 zeros decompressed with `limit` 1024), which is the decompression-bomb bound. A window outside its array panics (`zlib.ts:183`); that is the caller's argument, not the stream, and rows keep every window inside its array. Out of scope: the streaming classes, unless a `/* make … */` writes them.
 
+## VSPEC S13 — RFC 8448 TLS 1.3 key schedule in std/net/tls/schedule
+
+**Owns:** `specs/rfc8448-tls-schedule.*`, `contracts/rfc8448-tls-schedule*.json`, `test/spec/rfc8448-tls-schedule.ts`, `rfcs/rfc8448.txt`, `.refcache/reference.RFC.8448.xml`
+
+[`std/net/tls/schedule.ts`](../../std/net/tls/schedule.ts) cites RFC 5869, RFC 8446 and RFC 8448 (`scripts/rfc-unspecified.txt` lines for `tls/schedule.ts`). One spec whose main RFC is 8448 and whose `sources` also cite RFC 8446 §7.1 (the schedule and `HkdfLabel`) and RFC 5869 §2.2 covers all three, since `rfc-specs` credits every RFC a contract's sources name for its module.
+
+Rows are RFC 8448's Section 3 trace ("Simple 1-RTT Handshake"). Only `tlsEarlySecret(32)` can be a cited row: vector 0.8.1's fidelity gate refuses a cite for every multi-argument export here, because Sections 3 and 4 have no subsections and their labels repeat ("PRK (32 octets)" is printed 16 times), so it finds nothing that pairs `args[0]` with `args[1]` as one test case, and it reads `"c hs traffic"` as part of a longer value. Every other row is a `python3 -c` HKDF command row whose arguments are printed in the spec's own section, with the trace's hex as its inputs and expected output:
+
+| Export | Row |
+| --- | --- |
+| `tlsEarlySecret(32)` | the early secret `33ad0a1c…f92a` |
+| `tlsEmptyHash(32)` and `tlsEmptyHash(48)` | SHA-256 and SHA-384 of no bytes (`e3b0c442…b855`, `38b060a7…b95b`), by a `python3 -c` hashlib command row |
+| `tlsDeriveSecret(32, early, "derived", tlsEmptyHash(32))` and `tlsHandshakeSalt(32, early)` | both `6f2615a1…11ba` |
+| `tlsHandshakeSecret(32, early, ecdhe)` | the ECDHE input `8bd4054f…492d` and the handshake secret `1dc826e9…beac` |
+| `tlsDeriveSecret(32, hs, "c hs traffic", hash)` and `"s hs traffic"` | the ClientHello..ServerHello hash `860c06ed…cad8`, `b3eddb12…5a21` and `b67b7d69…ad38` |
+| `tlsMasterSecret(32, hs)` | `18df0684…2919` |
+| `tlsTrafficKey(TLS_AES_128_GCM_SHA256, s hs traffic)` and `tlsTrafficIv` | `3fce5160…03bc` and `5d313eb2…0b30` |
+| `tlsFinishedVerifyData(32, c hs traffic, hash)` | the client Finished verify_data `a8ec436d…ce61` over the ClientHello..server Finished hash `9608102a…df13`, both printed in the trace (the server Finished's transcript hash, ClientHello..CertificateVerify, is not printed) |
+| `tlsResumptionPsk(32, res_master, 00 00)` | Section 3's resumption master secret and NewSessionTicket nonce to the PSK Section 4 starts from, and `null` for a 256-byte nonce |
+| `tlsPskEarlySecret`, `tlsBinderKey` | the Section 4 resumption trace's PSK early secret and binder key |
+| `tlsExpandLabel(48, …)`, `tlsExtract(48, …)` | SHA-384 command rows, since RFC 8448 prints no TLS_AES_256_GCM_SHA384 trace |
+| `tlsExpandLabel` refusals | `null` for a length of -1, a length past 255 blocks, and a label too long for `HkdfLabel` (the doc comment at `schedule.ts:140`) |
+| `tlsTrafficKey` unknown suite | the empty answer for suite `0x1304` |
+| `tlsSuiteHashLength`, `tlsSuiteKeyLength` | 32 and 16 for `0x1301`, 48 and 32 for `0x1302`, 32 and 32 for `0x1303`, 0 and 0 for `0x1304` (RFC 8446 §B.4) |
+
+A `Secret<u8[]>` argument is written in the row as plain bytes, as `specs/fips203-mlkem.md` and `specs/rfc5869-hkdf-sha256.md` do, and a `Secret` result is compared exposed: vector's emitter wraps and wipes it. `TlsTranscript` (a class whose state is a sequence of `update` calls), the `*Into` forms over `HkdfScratch`, the `*Held` forms, `tlsBinderVerify` and `tlsTrafficKeysInto` stay out of scope with S7's reasons (a sequence of calls on one object; an out write answering `boolean`). Drops `tls/schedule.ts RFC5869`, `RFC8446` and `RFC8448`.
+
+## VSPEC S14 — RFC 9110 HTTP-date and field validity in std/net/http-fields
+
+**Owns:** `specs/rfc9110-http-fields.*`, `contracts/rfc9110-http-fields*.json`, `test/spec/rfc9110-http-fields.ts`, `rfcs/rfc9110.txt`, `.refcache/reference.RFC.9110.xml`
+
+[`std/net/http-fields.ts`](../../std/net/http-fields.ts):
+
+- `httpDateWrite(out, at, seconds): i32` (`:810`) as a `/* out 29 */` write: RFC 9110 §5.6.7's `Sun, 06 Nov 1994 08:49:37 GMT` (784111777 seconds), the epoch, and `HTTP_DATE_LAST_SECOND` (253402300799, `Fri, 31 Dec 9999 23:59:59 GMT`); and `null` rows for a negative second and for `HTTP_DATE_LAST_SECOND + 1`, the result declared `u8[] | null` because vector writes a negative `end` as `null`. A `python3 -c` `email.utils.formatdate(…, usegmt=True)` command row checks the printed form for a few more seconds.
+- `httpFieldNameValid(name): boolean` (`:191`) on §5.1's `token`: `true` for `content-type` and `x-a!#$%&'*+-.^_|~`, `false` for an empty name, an upper-case letter (the module holds names lowercase, which the spec says), a space, `:` and a byte past 0x7e.
+- `httpFieldValueValid(value): boolean` (`:202`) on §5.5: `true` for an empty value, inner spaces and obs-text bytes; `false` for NUL, CR, LF and a leading or trailing SP or HTAB.
+
+`httpFieldsCheckOutgoing(names: u8[][], values: u8[][])` (`:423`) stays out of scope: vector has no `u8[][]` argument (S7). RFC 3986, 7541, 8441, 9113, 9114 and 9204 stay listed. Drops `http-fields.ts RFC9110`.
+
+## VSPEC S15 — RFC 3629 websocketIsUtf8 in std/net/websocket
+
+**Owns:** `specs/rfc3629-websocket-utf8.*`, `contracts/rfc3629-websocket-utf8*.json`, `test/spec/rfc3629-websocket-utf8.ts`, `rfcs/rfc3629.txt`, `.refcache/reference.RFC.3629.xml`
+
+`websocketIsUtf8(buf, off, len): boolean` in [`std/net/websocket.ts`](../../std/net/websocket.ts) (`:328`) as a `/* window */`. A text frame's payload is attacker input, so most rows are refusals:
+
+- `true`: RFC 3629 §7's four examples (`41 e2 89 a2 ce 91 2e`, the Korean and Japanese words, and `ef bb bf f0 a3 8e b4`), the empty window, U+007F, U+0080, U+07FF, U+0800, U+FFFF, U+10000 and U+10FFFF.
+- `false`: the overlong `c0 80`, `c1 bf`, `e0 80 80` and `f0 80 80 80`; the surrogate `ed a0 80`; `f4 90 80 80` (past U+10FFFF); a stray `80`; `f5` to `ff`; and each multi-byte sequence cut one byte short at the window's end (§4's syntax).
+- A property: for random bytes, the answer equals `python3 -c` `bytes.decode("utf-8", "strict")` succeeding.
+
+RFC 9110 stays listed (`websocket.ts` cites it for the handshake). Drops `websocket.ts RFC3629`.
+
+## VSPEC S16 — RFC 9557 zoned date-times in std/temporal
+
+**Owns:** `specs/rfc9557-temporal.*`, `contracts/rfc9557-temporal*.json`, `test/spec/rfc9557-temporal.ts`, `rfcs/rfc9557.txt`, `.refcache/reference.RFC.9557.xml`, and the `zonedDateTimeFromOrNull` line of `specs/rfc3339-temporal.md` with that spec's regenerated xml, contract and test
+
+`zonedDateTimeFromOrNull(text): ZonedDateTime | null` in [`std/temporal.ts`](../../std/temporal.ts) (`:7055`), read back through `/* project .toString(): string */`, as S8b's [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md) does for the Plain types. Value rows are RFC 9557's examples that name one zone and one consistent instant: `1996-12-19T16:39:57-08:00[America/Los_Angeles]` (§4.2, Figure 5), and the offset zone `2022-07-08T00:14:07+08:45[+08:45]` (§1.2). §3.3's `2022-07-08T00:14:07Z[Europe/Paris]`, which RFC 9557 gives as `2022-07-08T02:14:07+02:00[Europe/Paris]`, cannot be cited: both strings sit only in a `|` aside, and vector reads each as part of a longer value; it is a `python3 -c` `zoneinfo` command row instead. The reader refuses the rest of RFC 9557's examples, so each is a `null` row: Figure 6's `[u-ca=hebrew]` (it keeps only `iso8601`, `!r.isoCalendar` at `temporal.ts:7066`), §3.3's elective `2022-07-08T00:14:07+01:00[Europe/Paris]` (the offset is not one Paris has then, so `temporalResolveRead` answers `TEMPORAL_NO_INSTANT`, `:7025`) and `2022-07-08T00:14:07+01:00[knort=blargel]` (no bracketed zone, `r.zoneEnd === 0` at `:7066`; the unknown key alone would be kept, `:2793`). A named-zone row reads the zoneinfo directory (`std/temporal-tzdata.ts`, `$TZDIR` or `/usr/share/zoneinfo`): if `node tests/run.js spec` runs where it is missing, the stage keeps the offset-zone rows and says so.
+
+With them go the refusals RFC 9557 requires: an offset that disagrees with a critical zone (`2022-07-08T00:14:07+01:00[!Europe/Paris]`), `Z[!u-ca=chinese][u-ca=japanese]`, `Z[u-ca=chinese][!u-ca=japanese]` and an unknown critical key `Z[!knort=blargel]`, all four of which §3.3 says a recipient MUST treat as erroneous. vector 0.8.x refuses a `null` row on a reader returning a class (S8b's gap, S7's nullable-class row), so all seven go in the spec's `Out of scope:` paragraph, naming that issue, until it ships. [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md)'s line 78 lists `zonedDateTimeFromOrNull` as out of scope because RFC 9557 is in `scripts/rfc-unspecified.txt`; this stage rewrites that line to point at `rfc9557-temporal` and regenerates that spec's xml, contract and test. Drops `temporal.ts RFC9557`.
+
+**Starts:** after this plan's S7 issues are filed (they are, in the PR that adds S16): its `Out of scope:` names the nullable-class issue amritk/vector#286.
+
+## VSPEC S17 — RFC 7515 Appendix C base64url in std/crypto/base64url
+
+**Owns:** `specs/rfc7515-base64url.*`, `contracts/rfc7515-base64url*.json`, `test/spec/rfc7515-base64url.ts`, and `rfcs/rfc7515.txt` with `.refcache/reference.RFC.7515.xml` when S8c has not merged first
+
+[`std/crypto/base64url.ts`](../../std/crypto/base64url.ts) cites RFC 7515 §2 for unpadded base64url (`:12`). [`specs/rfc4648-base64.md`](../../specs/rfc4648-base64.md) already covers the module under RFC 4648; this spec adds RFC 7515's profile of it:
+
+- `base64urlEncode(data): string` (`:124`): Appendix C's octets `[3, 236, 255, 224, 193]` to `A-z_4ME`, and §2's no-padding rule for one- and two-octet tails.
+- `base64urlDecode(text): u8[] | null` (`:166`): `A-z_4ME` back to the octets; `null` for `A-z_4ME=` (padding), a `+`, a `/`, a space and a one-character tail.
+- A property: `base64urlDecode(base64urlEncode(x))` is `x`.
+
+`rfcs/rfc7515.txt` is shared with S8c (see Shared, above): whichever stage merges first copies it and fetches its reference, so `spec check` has the RFC text either way. RFC 5802 and RFC 6455 stay listed. Drops `base64url.ts RFC7515`.
+
 ## VSPEC S9 — the specs that still wait on vector forms
 
 **Owns:** `specs/rfc7541-hpack-encode.*`, `contracts/rfc7541-hpack-encode*.json`, `test/spec/rfc7541-hpack-encode.ts`, `specs/rfc1035-dns-query.*`, `contracts/rfc1035-dns-query*.json`, `test/spec/rfc1035-dns-query.ts`, `specs/rfc7396-merge-patch.*`, `contracts/rfc7396-merge-patch*.json`, `test/spec/rfc7396-merge-patch.ts`, `rfcs/rfc1035.txt`, `.refcache/reference.RFC.1035.xml`, `rfcs/rfc7396.txt`, `.refcache/reference.RFC.7396.xml`
 
 Deferred. Each todo starts when the S7 issue it names ships, after a `.vector-version` bump:
 
-- `hpackEncodeInteger` from RFC 7541 C.1.1 to C.1.3: the appended-output form.
-- `dnsBuildQuery` from RFC 1035 §4.1's header and question layout: an output buffer with no `at`.
-- RFC 7396 Appendix A's merge-patch table: JSON values. [`std/json-typed.ts`](../../std/json-typed.ts) applies a merge patch through a patch class.
+- `hpackEncodeInteger` from RFC 7541 C.1.1 to C.1.3: the appended-output form (amritk/vector#277).
+- `dnsBuildQuery` from RFC 1035 §4.1's header and question layout: an output buffer with no `at` (amritk/vector#278).
+- RFC 7396 Appendix A's merge-patch table: JSON values (amritk/vector#283). [`std/json-typed.ts`](../../std/json-typed.ts) applies a merge patch through a patch class.
 
 ## Out of scope
 
@@ -452,11 +590,11 @@ node docs/check-links.mjs
 ## Acceptance criteria
 
 1. `.vector-version` reads `0.8.1`, and `vector spec extract --check` passes on every `specs/*.xml` that has a contract, `rfc9636-tzif` included.
-2. Each new spec (rfc1950-adler32, rfc1952-crc32, rfc9000-quic-varint, rfc6901-json-pointer, rfc3986-percent-decode, rfc9001-quic-initial, rfc3339-temporal, rfc7515-jws-hs256, rfc8037-jws-ed25519, rfc7541-hpack-decode) has a contract that passes `spec check --run-sources --nish-root .`, and its emitted test passes in `node tests/run.js spec` on merged `main`.
-3. `scripts/rfc-unspecified.txt` on merged `main` no longer lists: checksum.ts RFC1950 and RFC1952; quic-packet.ts RFC9000 and RFC9001; json-pointer.ts RFC6901; url.ts RFC3986; hmac.ts RFC2104 and RFC8018; temporal.ts RFC3339; jwt.ts RFC7515 and RFC8037; hpack.ts RFC7541 — and `node scripts/rfc-specs.mjs` passes.
+2. Each new spec (rfc1950-adler32, rfc1952-crc32, rfc9000-quic-varint, rfc6901-json-pointer, rfc3986-percent-decode, rfc9001-quic-initial, rfc3339-temporal, rfc7515-jws-hs256, rfc8037-jws-ed25519, rfc7541-hpack-decode, rfc8448-tls-schedule, rfc9110-http-fields, rfc3629-websocket-utf8, rfc9557-temporal, rfc7515-base64url) has a contract that passes `spec check --run-sources --nish-root .`, and its emitted test passes in `node tests/run.js spec` on merged `main`.
+3. `scripts/rfc-unspecified.txt` on merged `main` no longer lists: checksum.ts RFC1950 and RFC1952; quic-packet.ts RFC9000 and RFC9001; json-pointer.ts RFC6901; url.ts RFC3986; hmac.ts RFC2104 and RFC8018; temporal.ts RFC3339; jwt.ts RFC7515 and RFC8037; hpack.ts RFC7541; tls/schedule.ts RFC5869, RFC8446 and RFC8448; http-fields.ts RFC9110; websocket.ts RFC3629; temporal.ts RFC9557; base64url.ts RFC7515 — and `node scripts/rfc-specs.mjs` passes.
 4. The HMAC, HKDF, P-256 and RSA specs each test their class export, or name it in `Out of scope:` with the vector refusal that keeps it out and an amritk/vector issue for that form.
 5. The SHA-1 and SHA-256 specs hold test 3; the SCRAM spec extracts with no warning; the PBKDF2 spec uses §11's labels.
 6. Every row of the VSPEC S7 table names an amritk/vector issue, and S9's deferred todos name the issue each waits on.
 7. `scripts/rfc-unspecified.txt` no longer lists std/json-format.ts RFC1123, 2673, 3339, 3986, 3987, 4122, 4291, 5321, 5322 or 6570; std/compress/zlib.ts RFC1950, deflate.ts RFC1951 or gzip.ts RFC1952; or std/base64.ts RFC4648.
 8. Every new or changed contract was mutated with `vector spec mutate`, and each surviving mutant is killed by a row or listed in an `allowSurvivors` file with its reason.
-9. Each spec of a decoder that reads untrusted bytes (rfc9000-quic-varint, rfc6901-json-pointer, rfc7541-hpack-decode, rfc7515-jws-hs256, rfc8037-jws-ed25519, rfc1950-zlib, rfc1951-deflate, rfc1952-gzip) holds at least one row per refusal its stage section lists, each on the module's documented failure answer (`-1`, `false`, a negative code or an error code), and the emitted test passes with no panic. A refusal a 0.8.x form cannot write is named in the spec's `Out of scope:` paragraph and in S7's table.
+9. Each spec of a decoder that reads untrusted bytes (rfc9000-quic-varint, rfc6901-json-pointer, rfc7541-hpack-decode, rfc7515-jws-hs256, rfc8037-jws-ed25519, rfc1950-zlib, rfc1951-deflate, rfc1952-gzip, rfc3629-websocket-utf8, rfc7515-base64url) holds at least one row per refusal its stage section lists, each on the module's documented failure answer (`-1`, `false`, `null`, a negative code or an error code), and the emitted test passes with no panic. A refusal a 0.8.x form cannot write is named in the spec's `Out of scope:` paragraph and in S7's table.
