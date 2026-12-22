@@ -3620,6 +3620,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+import conversionTarget from "../checker/builtins" -> function @conversionTarget
 import isBuiltinFunction from "../checker/builtins" -> function @isBuiltinFunction
 import isFdBuiltin from "../checker/builtins" -> function @isFdBuiltin
 import isPathBuiltin from "../checker/builtins" -> function @isPathBuiltin
@@ -3682,14 +3683,7 @@ import T_BOOL from "../checker/types" -> const T_BOOL
 import T_F32 from "../checker/types" -> const T_F32
 import T_F64 from "../checker/types" -> const T_F64
 import T_I32 from "../checker/types" -> const T_I32
-import T_I64 from "../checker/types" -> const T_I64
 import T_STRING from "../checker/types" -> const T_STRING
-import T_I16 from "../checker/types" -> const T_I16
-import T_I8 from "../checker/types" -> const T_I8
-import T_U16 from "../checker/types" -> const T_U16
-import T_U32 from "../checker/types" -> const T_U32
-import T_U64 from "../checker/types" -> const T_U64
-import T_U8 from "../checker/types" -> const T_U8
 import TypeTable from "../checker/types" -> struct TypeTable
 const PARSE_RUNTIME: string = "nish_parse_number"
 const TWO_32: i64 = 4294967296
@@ -3750,10 +3744,6 @@ function emitConversion(emitter: Emitter, value: string, from: i32, to: i32): st
   callee +20:23 intBits -> @intBits
   callee +21:10 isUnsigned -> @isUnsigned
   callee +23:10 IRFunction.emitValue -> @IRFunction.emitValue
-function builtinConversionTarget(name: string): i32 -> @builtinConversionTarget
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  stackSites=0 stackLocals=0
 function f64UnaryIntrinsic(name: string): string -> @f64UnaryIntrinsic
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_eq
@@ -4438,14 +4428,14 @@ function emitIdentifierBuiltinCall(emitter: Emitter, expr: Node, name: string): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitSimdCall
   escaping: name
-  calls: Emitter.declareType Emitter.emitExpression Emitter.errnoSlot Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue builtinConversionTarget callIntrinsic emitCStringCopy emitConversion emitCtEq emitCtSelect emitFdBuiltin emitFfiNullTest emitMulHigh emitNetCall emitPanic emitParseCall emitPathBuiltin emitReadCBytes emitSimdCall emitStatusResult emitStreamWrite emitStructCopy emitUncheckedElement emitWrapping emitWriteCBytes emitWriteFileSync errnoStatus firstArgument internalErrorFor isFdBuiltin isNetExport isPathBuiltin isSimdExport isWasmBuild nish_exit nish_panic_index nish_str_concat nish_str_eq stringArgs structInfoOf
+  calls: Emitter.declareType Emitter.emitExpression Emitter.errnoSlot Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue callIntrinsic conversionTarget emitCStringCopy emitConversion emitCtEq emitCtSelect emitFdBuiltin emitFfiNullTest emitMulHigh emitNetCall emitPanic emitParseCall emitPathBuiltin emitReadCBytes emitSimdCall emitStatusResult emitStreamWrite emitStructCopy emitUncheckedElement emitWrapping emitWriteCBytes emitWriteFileSync errnoStatus firstArgument internalErrorFor isFdBuiltin isNetExport isPathBuiltin isSimdExport isWasmBuild nish_exit nish_panic_index nish_str_concat nish_str_eq stringArgs structInfoOf
   pointer emitter: size=456 writesThrough=true captured=false passedTo=emitSimdCall#0 emitConversion#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 emitCtSelect#0 emitCtEq#0 emitMulHigh#0 emitUncheckedElement#0 emitWrapping#0 emitWrapping#0 emitWrapping#0 Emitter.emitExpression#0 emitFfiNullTest#0 emitCStringCopy#0 Emitter.emitExpression#0 emitStructCopy#0 structInfoOf#0 Emitter.typeOf#0 Emitter.errnoSlot#0 emitReadCBytes#0 emitWriteCBytes#0 emitParseCall#0 Emitter.emitExpression#0 callIntrinsic#0 emitParseCall#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 emitParseCall#0 emitConversion#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 emitWriteFileSync#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0 errnoStatus#0 emitPathBuiltin#0 emitFdBuiltin#0 Emitter.declareType#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStreamWrite#0 emitStreamWrite#0 emitNetCall#0 emitPanic#0 emitNetCall#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 emitNetCall#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitSimdCall#1 firstArgument#0 firstArgument#0 firstArgument#0 firstArgument#0 firstArgument#0 emitCtSelect#1 emitCtEq#1 emitMulHigh#1 emitUncheckedElement#1 emitWrapping#1 emitWrapping#1 emitWrapping#1 firstArgument#0 firstArgument#0 Emitter.typeOf#1 emitReadCBytes#1 emitWriteCBytes#1 firstArgument#0 firstArgument#0 firstArgument#0 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 emitWriteFileSync#1 Emitter.typeOf#1 emitStatusResult#4 emitPathBuiltin#2 emitFdBuiltin#2 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 firstArgument#0 Emitter.typeOf#1 Emitter.typeOf#1 firstArgument#0 firstArgument#0 firstArgument#0 stringArgs#1 stringArgs#1 firstArgument#0 stringArgs#1 firstArgument#0 emitStreamWrite#1 emitStreamWrite#1 emitNetCall#1 emitPanic#1 emitNetCall#1 firstArgument#0 firstArgument#0 firstArgument#0 stringArgs#1 emitNetCall#1
   stackSites=0 stackLocals=0
   callee +0:7 isSimdExport -> @isSimdExport
   callee +1:12 emitSimdCall -> @emitSimdCall
   local +3:9 target: i32 (const)
-  callee +3:18 builtinConversionTarget -> @builtinConversionTarget
+  callee +3:18 conversionTarget -> @conversionTarget
   local +5:11 arg: Node (const)
   callee +5:17 firstArgument -> @firstArgument
   callee +6:12 emitConversion -> @emitConversion
@@ -4871,7 +4861,7 @@ function identifierBuiltinCalleesNamed(program: CheckedProgram, table: TypeTable
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via conversionIntrinsic
   escaping: name
-  calls: builtinConversionTarget conversionIntrinsic isBuiltinFunction isNetExport isSimdAccess isSimdExport netRangeBuffer netSymbol nish_array_grow nish_panic_index nish_str_eq panicTailCallees writeFileSyncRuntime
+  calls: conversionIntrinsic conversionTarget isBuiltinFunction isNetExport isSimdAccess isSimdExport netRangeBuffer netSymbol nish_array_grow nish_panic_index nish_str_eq panicTailCallees writeFileSyncRuntime
   pointer program: size=1008 writesThrough=false captured=false passedTo=writeFileSyncRuntime#0
   pointer table: size=184 writesThrough=false captured=false passedTo=conversionIntrinsic#0
   pointer call: size=40 writesThrough=false captured=false
@@ -4883,7 +4873,7 @@ function identifierBuiltinCalleesNamed(program: CheckedProgram, table: TypeTable
   local +25:9 args: Node (const)
   local +26:9 firstType: i32 (const)
   local +27:9 target: i32 (const)
-  callee +27:18 builtinConversionTarget -> @builtinConversionTarget
+  callee +27:18 conversionTarget -> @conversionTarget
   local +29:11 intrinsic: string (const)
   callee +29:40 conversionIntrinsic -> @conversionIntrinsic
   callee +55:14 writeFileSyncRuntime -> @writeFileSyncRuntime

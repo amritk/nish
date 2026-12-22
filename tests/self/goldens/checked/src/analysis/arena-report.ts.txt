@@ -3626,6 +3626,7 @@ import FactsTable from "./attributes" -> struct FactsTable
 import FunctionFacts from "./attributes" -> struct FunctionFacts
 import LoopScope from "./attributes" -> struct LoopScope
 import isBuiltinConversion from "./bounds" -> function @isBuiltinConversion
+import conversionTarget from "../checker/builtins" -> function @conversionTarget
 import builtinNameOf from "../codegen/util" -> function @builtinNameOf
 import dottedName from "../codegen/util" -> function @dottedName
 import isAssignmentOperator from "../codegen/util" -> function @isAssignmentOperator
@@ -3889,21 +3890,14 @@ function boundedPasses(unit: AnalysisUnit, facts: FactsTable, loop: Node): boole
   callee +4:45 readsOnly -> @readsOnly
   callee +7:10 comparesInChain -> @comparesInChain
 function isPureConversion(program: CheckedProgram, call: Node): boolean -> @isPureConversion
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isBuiltinConversion
-  pointer program: size=1008 writesThrough=false captured=false passedTo=isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0 isBuiltinConversion#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1 isBuiltinConversion#1
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: conversionTarget isBuiltinConversion nish_panic_index
+  pointer program: size=1008 writesThrough=false captured=false passedTo=isBuiltinConversion#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=isBuiltinConversion#1
   stackSites=0 stackLocals=0
-  callee +0:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +1:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +2:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +3:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +4:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +5:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +6:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +7:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +8:3 isBuiltinConversion -> @isBuiltinConversion
-  callee +9:3 isBuiltinConversion -> @isBuiltinConversion
+  local +0:9 name: string (const)
+  callee +1:10 conversionTarget -> @conversionTarget
+  callee +1:41 isBuiltinConversion -> @isBuiltinConversion
 function readsOnly(program: CheckedProgram, expr: Node): boolean -> @readsOnly
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isAssignmentOperator isPureConversion nish_panic_index nish_str_eq readsOnly

@@ -3742,14 +3742,13 @@ import sourceLocal from "./symbols" -> function @sourceLocal
 import intBits from "./types" -> function @intBits
 import isFloat from "./types" -> function @isFloat
 import isInteger from "./types" -> function @isInteger
+import isNarrowSigned from "./types" -> function @isNarrowSigned
 import isNumeric from "./types" -> function @isNumeric
 import isUnsigned from "./types" -> function @isUnsigned
 import T_BOOL from "./types" -> const T_BOOL
 import T_ERROR from "./types" -> const T_ERROR
 import T_F64 from "./types" -> const T_F64
-import T_I16 from "./types" -> const T_I16
 import T_I32 from "./types" -> const T_I32
-import T_I8 from "./types" -> const T_I8
 import T_I64 from "./types" -> const T_I64
 import T_STRING from "./types" -> const T_STRING
 import T_U64 from "./types" -> const T_U64
@@ -4303,7 +4302,7 @@ function checkNumericLiteral(ctx: CheckContext, expr: Node, want: i32, negated: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkRangedLiteral
   escaping: negated want
-  calls: CheckContext.errorType CheckContext.numberType TypeTable.isHostHandle TypeTable.isRanged TypeTable.typeName checkRangedLiteral fitsInI32 hasExponent intBits isFloat isFractional isNumeric isUnsigned llvm.fabs.f64 llvm.pow.f64 nish_str_concat nish_str_eq numericLiteralValue wideLiteralFits
+  calls: CheckContext.errorType CheckContext.numberType TypeTable.isHostHandle TypeTable.isRanged TypeTable.typeName checkRangedLiteral fitsInI32 hasExponent intBits isFloat isFractional isNarrowSigned isNumeric isUnsigned llvm.fabs.f64 llvm.pow.f64 nish_str_concat nish_str_eq numericLiteralValue wideLiteralFits
   pointer ctx: size=464 writesThrough=true captured=false passedTo=checkRangedLiteral#0 CheckContext.numberType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=checkRangedLiteral#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer at: size=40 writesThrough=false captured=false passedTo=checkRangedLiteral#4 CheckContext.errorType#1
@@ -4325,6 +4324,7 @@ function checkNumericLiteral(ctx: CheckContext, expr: Node, want: i32, negated: 
   callee +23:12 CheckContext.errorType -> @CheckContext.errorType
   local +25:9 wide: boolean (const)
   callee +26:17 isUnsigned -> @isUnsigned
+  callee +26:38 isNarrowSigned -> @isNarrowSigned
   local +29:9 spelled: string (const)
   callee +29:19 TypeTable.typeName -> @TypeTable.typeName
   callee +30:7 isUnsigned -> @isUnsigned
@@ -4339,6 +4339,7 @@ function checkNumericLiteral(ctx: CheckContext, expr: Node, want: i32, negated: 
   callee +55:27 numericLiteralValue -> @numericLiteralValue
   callee +55:75 intBits -> @intBits
   callee +56:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +61:5 isNarrowSigned -> @isNarrowSigned
   callee +62:5 numericLiteralValue -> @numericLiteralValue
   callee +62:53 intBits -> @intBits
   callee +64:12 CheckContext.errorType -> @CheckContext.errorType

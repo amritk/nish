@@ -3709,10 +3709,10 @@ function wasmType(table: TypeTable, t: i32, position: i32): string -> @wasmType 
   callee +5:7 TypeTable.isHostHandle -> @TypeTable.isHostHandle
   callee +6:12 TypeTable.typeName -> @TypeTable.typeName
   callee +8:11 TypeTable.kindOf -> @TypeTable.kindOf
-  local +43:13 view: TypedView | null (const)
-  callee +43:20 typedView -> @typedView
-  callee +49:14 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +49:39 wasmResultType -> @wasmResultType
+  local +41:13 view: TypedView | null (const)
+  callee +41:20 typedView -> @typedView
+  callee +47:14 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +47:39 wasmResultType -> @wasmResultType
 function wasmCrosses(table: TypeTable, t: i32, position: i32): boolean -> @wasmCrosses
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: position t

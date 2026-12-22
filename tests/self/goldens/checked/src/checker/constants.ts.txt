@@ -3642,8 +3642,6 @@ import T_F64 from "./types" -> const T_F64
 import T_I32 from "./types" -> const T_I32
 import T_I64 from "./types" -> const T_I64
 import T_STRING from "./types" -> const T_STRING
-import T_I16 from "./types" -> const T_I16
-import T_I8 from "./types" -> const T_I8
 import T_U16 from "./types" -> const T_U16
 import T_U32 from "./types" -> const T_U32
 import T_U64 from "./types" -> const T_U64
@@ -3654,11 +3652,11 @@ import isUnsigned from "./types" -> function @isUnsigned
 unsafe import 31:10 wrappingAdd from "nish:unsafe"
 unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
-unsafe call 236:17 wrappingAdd (node 1013)
-unsafe call 236:29 wrappingMul (node 1017)
-unsafe call 1188:42 wrappingAdd (node 5920)
-unsafe call 1190:42 wrappingSub (node 5940)
-unsafe call 1192:42 wrappingMul (node 5960)
+unsafe call 236:17 wrappingAdd (node 1001)
+unsafe call 236:29 wrappingMul (node 1005)
+unsafe call 1181:42 wrappingAdd (node 5879)
+unsafe call 1183:42 wrappingSub (node 5899)
+unsafe call 1185:42 wrappingMul (node 5919)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -3700,23 +3698,29 @@ function narrowSignedMax(type: i32): i64 -> @narrowSignedMax
   calls: intBits nish_panic_overflow
   stackSites=0 stackLocals=0
   callee +0:64 intBits -> @intBits
+function heldBits(type: i32, value: i64): i64 -> @heldBits
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type value
+  calls: intBits isUnsigned nish_panic_overflow
+  stackSites=0 stackLocals=0
+  local +0:9 bits: i32 (const)
+  callee +0:16 intBits -> @intBits
+  callee +4:7 isUnsigned -> @isUnsigned
+  local +7:9 spare: i64 (const)
 function intValue(type: i32, value: i64): ConstValue -> @intValue
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=32
   escaping: type value
-  calls: ConstValue.constructor intBits isNarrowSigned nish_alloc_struct nish_panic_overflow
+  calls: ConstValue.constructor heldBits nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 out: ConstValue (const)
   callee +0:15 new ConstValue -> @ConstValue.constructor
-  callee +4:48 intBits -> @intBits
-  callee +5:14 isNarrowSigned -> @isNarrowSigned
-  local +7:11 spare: i64 (const)
-  callee +7:30 intBits -> @intBits
+  callee +1:18 heldBits -> @heldBits
 function holdsItself(value: ConstValue): boolean -> @holdsItself
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: intValue nish_arena_mark nish_arena_release
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: heldBits
   pointer value: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:3 intValue -> @intValue
+  callee +0:53 heldBits -> @heldBits
 function floatValue(value: f64): ConstValue -> @floatValue
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=32
   escaping: value
@@ -3890,7 +3894,10 @@ function foldStorage(ctx: CheckContext, info: ConstInfo): void -> @foldStorage
   callee +9:3 acceptStorageLength -> @acceptStorageLength
 function isTableElement(elem: i32): boolean -> @isTableElement [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: elem
+  calls: isIntegerConstant
   stackSites=0 stackLocals=0
+  callee +0:22 isIntegerConstant -> @isIntegerConstant
 function unsignedMax(elem: i32): i64 -> @unsignedMax
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
@@ -3910,7 +3917,7 @@ function namesOtherType(info: ConstInfo, expr: Node, elem: i32): boolean -> @nam
 function foldTable(ctx: CheckContext, info: ConstInfo): void -> @foldTable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: TypeTable.typeName fold intValue namesOtherType nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 nish_str_from_i64 reject unsignedMax unwrapParens
+  calls: TypeTable.typeName fold heldBits namesOtherType nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 nish_str_from_i64 reject unsignedMax unwrapParens
   pointer ctx: size=464 writesThrough=true captured=false passedTo=fold#0 reject#0 reject#0
   pointer info: size=112 writesThrough=true captured=false passedTo=namesOtherType#0 fold#1 reject#1 reject#1
   stackSites=0 stackLocals=0
@@ -3934,7 +3941,7 @@ function foldTable(ctx: CheckContext, info: ConstInfo): void -> @foldTable
   callee +24:19 fold -> @fold
   local +42:13 v: i64 (const)
   local +43:13 fits: boolean (const)
-  callee +43:72 intValue -> @intValue
+  callee +43:72 heldBits -> @heldBits
   callee +45:9 reject -> @reject
   callee +58:5 reject -> @reject
   callee +62:105 TypeTable.typeName -> @TypeTable.typeName
@@ -4136,7 +4143,7 @@ function foldUnary(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   escaping: expected
-  calls: ConstValue.constructor TypeTable.typeName boolValue fitsWhereRead floatOf fold intValue isI64MinLiteral isIntegerConstant isNarrowSigned isUnsigned narrowConstant nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq outsideAsyncMessage reject subOverflows valueTypeName wrapSub
+  calls: ConstValue.constructor TypeTable.typeName boolValue fitsWhereRead floatOf fold intValue isI64MinLiteral isIntegerConstant isUnsigned narrowConstant nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq outsideAsyncMessage reject subOverflows valueTypeName wrapSub
   pointer ctx: size=464 writesThrough=true captured=false passedTo=reject#0 reject#0 fold#0 fitsWhereRead#0 narrowConstant#0 reject#0 valueTypeName#0
   pointer info: size=112 writesThrough=false captured=false passedTo=reject#1 reject#1 fold#1 fitsWhereRead#1 narrowConstant#1 reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 isI64MinLiteral#0 reject#2 narrowConstant#2 reject#2
@@ -4159,7 +4166,7 @@ function foldUnary(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
   callee +28:9 isUnsigned -> @isUnsigned
   callee +29:14 intValue -> @intValue
   callee +29:37 wrapSub -> @wrapSub
-  callee +31:61 isNarrowSigned -> @isNarrowSigned
+  callee +31:9 isIntegerConstant -> @isIntegerConstant
   callee +34:14 narrowConstant -> @narrowConstant
   callee +39:9 subOverflows -> @subOverflows
   callee +40:9 wrapSub -> @wrapSub
@@ -4301,13 +4308,13 @@ function narrowConstant(ctx: CheckContext, info: ConstInfo, expr: Node, type: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   escaping: type wide
-  calls: TypeTable.typeName intValue nish_str_concat reject
+  calls: TypeTable.typeName heldBits intValue nish_str_concat reject
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0
   pointer info: size=112 writesThrough=false captured=false passedTo=reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
   stackSites=0 stackLocals=0
   local +0:9 value: i64 (const)
-  callee +0:17 intValue -> @intValue
+  callee +0:17 heldBits -> @heldBits
   local +1:9 overflowed: boolean (const)
   local +3:11 spelled: string (const)
   callee +3:21 TypeTable.typeName -> @TypeTable.typeName

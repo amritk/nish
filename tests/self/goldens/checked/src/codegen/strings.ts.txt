@@ -3656,13 +3656,12 @@ import isWasmBuild from "../checker/visibility" -> function @isWasmBuild
 import foreignCountWidth from "../checker/structs" -> function @foreignCountWidth
 import isFloat from "../checker/types" -> function @isFloat
 import isForeignBuffer from "../checker/types" -> function @isForeignBuffer
+import isNarrowSigned from "../checker/types" -> function @isNarrowSigned
 import isUnsigned from "../checker/types" -> function @isUnsigned
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_F32 from "../checker/types" -> const T_F32
 import T_F64 from "../checker/types" -> const T_F64
-import T_I16 from "../checker/types" -> const T_I16
 import T_I32 from "../checker/types" -> const T_I32
-import T_I8 from "../checker/types" -> const T_I8
 import T_I64 from "../checker/types" -> const T_I64
 import T_STRING from "../checker/types" -> const T_STRING
 import T_U64 from "../checker/types" -> const T_U64
@@ -3730,14 +3729,15 @@ function emitEnumStringOf(emitter: Emitter, enumType: i32, ordinal: string): str
 function stringifyCallee(type: i32): string -> @stringifyCallee [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: isFloat isUnsigned
+  calls: isFloat isNarrowSigned isUnsigned
   stackSites=0 stackLocals=0
   callee +0:7 isUnsigned -> @isUnsigned
+  callee +3:7 isNarrowSigned -> @isNarrowSigned
   callee +9:7 isFloat -> @isFloat
 function emitToString(emitter: Emitter, expr: Node): string -> @emitToString
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf
-  calls: Emitter.emitExpression Emitter.llvm Emitter.stringConstant Emitter.typeOf Emitter.useRuntime IRFunction.emitValue isUnsigned nish_str_concat nish_str_eq stringifyCallee
+  calls: Emitter.emitExpression Emitter.llvm Emitter.stringConstant Emitter.typeOf Emitter.useRuntime IRFunction.emitValue isNarrowSigned isUnsigned nish_str_concat nish_str_eq stringifyCallee
   pointer emitter: size=456 writesThrough=true captured=false passedTo=Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.stringConstant#0 Emitter.stringConstant#0 Emitter.llvm#0 Emitter.useRuntime#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.typeOf#1 Emitter.emitExpression#1
   stackSites=0 stackLocals=0
@@ -3754,6 +3754,7 @@ function emitToString(emitter: Emitter, expr: Node): string -> @emitToString
   callee +11:12 Emitter.llvm -> @Emitter.llvm
   callee +13:7 isUnsigned -> @isUnsigned
   callee +14:13 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +18:7 isNarrowSigned -> @isNarrowSigned
   callee +19:13 IRFunction.emitValue -> @IRFunction.emitValue
   callee +26:13 IRFunction.emitValue -> @IRFunction.emitValue
   callee +29:10 IRFunction.emitValue -> @IRFunction.emitValue

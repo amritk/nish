@@ -3620,9 +3620,9 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+import abiExtension from "../../codegen/emit" -> function @abiExtension
 import Emitter from "../../codegen/emit" -> struct Emitter
 import foreignExtended from "../../codegen/emit" -> function @foreignExtended
-import isNarrowAbi from "../../codegen/emit" -> function @isNarrowAbi
 import emitPanicTail from "../../codegen/builtins" -> function @emitPanicTail
 import IRBlock from "../../codegen/ir" -> struct IRBlock
 import IRFunction from "../../codegen/ir" -> struct IRFunction
@@ -3633,7 +3633,6 @@ import CaptureSlot from "../parallel/parallel" -> struct CaptureSlot
 import capturesOf from "../parallel/parallel" -> function @capturesOf
 import FunctionSig from "../../checker/program" -> struct FunctionSig
 import ABI_HOST from "../../checker/types" -> const ABI_HOST
-import isNarrowSigned from "../../checker/types" -> function @isNarrowSigned
 import T_VOID from "../../checker/types" -> const T_VOID
 import isWasmBuild from "../../checker/visibility" -> function @isWasmBuild
 import Array.prototype.map from "nish/array" -> generic function map
@@ -3777,7 +3776,7 @@ function afterReturnMessage(sig: FunctionSig): string -> @afterReturnMessage
 function callbackEntry(emitter: Emitter, sig: FunctionSig): string -> @callbackEntry [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRModule.addGlobal
-  calls: Emitter.llvmAbi Emitter.stringConstant Emitter.useRuntime FunctionSig.resultAbi IRModule.addGlobal IRModule.addRawDefinition afterReturnMessage foreignExtended isNarrowAbi isNarrowSigned isWasmBuild nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 otherThreadMessage
+  calls: Emitter.llvmAbi Emitter.stringConstant Emitter.useRuntime FunctionSig.resultAbi IRModule.addGlobal IRModule.addRawDefinition abiExtension afterReturnMessage foreignExtended isWasmBuild nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 otherThreadMessage
   pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.useRuntime#0 Emitter.stringConstant#0 Emitter.stringConstant#0 Emitter.llvmAbi#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0 otherThreadMessage#0 afterReturnMessage#0
   stackSites=3 stackLocals=3
@@ -3795,24 +3794,23 @@ function callbackEntry(emitter: Emitter, sig: FunctionSig): string -> @callbackE
   callee +8:19 Emitter.llvmAbi -> @Emitter.llvmAbi
   local +11:11 host: string (const)
   callee +11:18 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +12:10 isNarrowAbi -> @isNarrowAbi
-  callee +14:16 isNarrowSigned -> @isNarrowSigned
-  local +21:9 result: string (const)
-  callee +21:18 Emitter.llvmAbi -> @Emitter.llvmAbi
-  local +22:9 panic: string (const)
-  callee +22:17 Emitter.useRuntime -> @Emitter.useRuntime
-  local +23:9 thread: string (const)
-  callee +23:18 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +23:41 otherThreadMessage -> @otherThreadMessage
-  local +24:9 after: string (const)
-  callee +24:17 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +24:40 afterReturnMessage -> @afterReturnMessage
-  local +25:9 call: string (const)
-  local +26:9 answer: string (const)
-  local +27:9 lines: string[] (const)
-  callee +28:35 foreignExtended -> @foreignExtended
-  callee +28:51 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +47:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +12:27 abiExtension -> @abiExtension
+  local +15:9 result: string (const)
+  callee +15:18 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +16:9 panic: string (const)
+  callee +16:17 Emitter.useRuntime -> @Emitter.useRuntime
+  local +17:9 thread: string (const)
+  callee +17:18 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +17:41 otherThreadMessage -> @otherThreadMessage
+  local +18:9 after: string (const)
+  callee +18:17 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +18:40 afterReturnMessage -> @afterReturnMessage
+  local +19:9 call: string (const)
+  local +20:9 answer: string (const)
+  local +21:9 lines: string[] (const)
+  callee +22:35 foreignExtended -> @foreignExtended
+  callee +22:51 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +41:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
 function countCallbacks(emitter: Emitter, sigs: FunctionSig[], delta: i32): void -> @countCallbacks [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue

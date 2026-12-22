@@ -95,7 +95,7 @@ struct CRecord (class) size=104 align=8
   field opaqueWhy: string index=17 offset=88 initialized
   field doc: string index=18 offset=96 initialized
   constructor -> @CRecord.constructor
-struct CEnum (class) size=72 align=8
+struct CEnum (class) size=64 align=8
   field name: string index=0 offset=0 initialized
   field underlying: string index=1 offset=8 initialized
   field inHeader: boolean index=2 offset=16 initialized
@@ -105,7 +105,6 @@ struct CEnum (class) size=72 align=8
   field constLines: i32[] index=6 offset=40
   field constWhys: string[] index=7 offset=48
   field constDocs: string[] index=8 offset=56
-  field constChars: boolean[] index=9 offset=64
   constructor -> @CEnum.constructor
 struct CFunc (class) size=56 align=8
   field name: string index=0 offset=0 initialized
@@ -215,6 +214,7 @@ struct Importer (class) size=288 align=8
   method readTypedef -> @Importer.readTypedef
   method readRecord -> @Importer.readRecord
   method readEnum -> @Importer.readEnum
+  method noteCharConsts -> @Importer.noteCharConsts
   method hasEnumerators -> @Importer.hasEnumerators
   method hasInitializer -> @Importer.hasInitializer
   method readsPlainChar -> @Importer.readsPlainChar
@@ -545,7 +545,7 @@ function CRecord.constructor(this: CRecord): void -> @CRecord.constructor [const
   stackSites=0 stackLocals=0
 function CEnum.constructor(this: CEnum): void -> @CEnum.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function CFunc.constructor(this: CFunc): void -> @CFunc.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -948,8 +948,8 @@ function Importer.readRecord(this: Importer, node: i32, inHeader: boolean): void
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: inHeader node
-  calls: CJson.at CRecord.constructor Importer.count Importer.docOf Importer.flag Importer.inner Importer.kindIs Importer.qualType Importer.readRecord Importer.text Importer.textIs StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer this: size=288 writesThrough=false captured=false passedTo=Importer.text#0 Importer.textIs#0 Importer.flag#0 Importer.text#0 Importer.text#0 Importer.docOf#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.text#0 Importer.qualType#0 Importer.flag#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.readRecord#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.text#0
+  calls: CJson.at CRecord.constructor Importer.count Importer.docOf Importer.flag Importer.inner Importer.kindIs Importer.noteCharConsts Importer.qualType Importer.readRecord Importer.text Importer.textIs StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
+  pointer this: size=288 writesThrough=false captured=false passedTo=Importer.text#0 Importer.textIs#0 Importer.flag#0 Importer.text#0 Importer.text#0 Importer.docOf#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.text#0 Importer.qualType#0 Importer.flag#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.readRecord#0 Importer.kindIs#0 Importer.noteCharConsts#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.text#0
   stackSites=0 stackLocals=0
   local -8:11 name: string (const)
   callee -8:18 Importer.text -> @Importer.text
@@ -994,16 +994,18 @@ function Importer.readRecord(this: Importer, node: i32, inHeader: boolean): void
   callee +53:27 Importer.kindIs -> @Importer.kindIs
   callee +56:18 Importer.kindIs -> @Importer.kindIs
   callee +57:9 Importer.readRecord -> @Importer.readRecord
-  callee +59:9 Importer.kindIs -> @Importer.kindIs
-  callee +60:9 Importer.kindIs -> @Importer.kindIs
+  callee +58:18 Importer.kindIs -> @Importer.kindIs
+  callee +59:9 Importer.noteCharConsts -> @Importer.noteCharConsts
   callee +61:9 Importer.kindIs -> @Importer.kindIs
-  callee +63:53 Importer.text -> @Importer.text
+  callee +62:9 Importer.kindIs -> @Importer.kindIs
+  callee +63:9 Importer.kindIs -> @Importer.kindIs
+  callee +65:53 Importer.text -> @Importer.text
 function Importer.readEnum(this: Importer, node: i32, inHeader: boolean): void -> @Importer.readEnum [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: inHeader node
-  calls: CEnum.constructor CJson.at Importer.constantValue Importer.count Importer.docOf Importer.hasEnumerators Importer.hasInitializer Importer.inner Importer.kindIs Importer.member Importer.readsPlainChar Importer.text Importer.trackLoc Importer.trackRange Importer.trackRest StringMap.get StringMap.set StringSet.add nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat parseI64
-  pointer this: size=288 writesThrough=true captured=false passedTo=Importer.text#0 Importer.hasEnumerators#0 Importer.text#0 Importer.trackRest#0 Importer.text#0 Importer.member#0 Importer.text#0 Importer.trackRange#0 Importer.inner#0 Importer.count#0 Importer.trackLoc#0 Importer.member#0 Importer.kindIs#0 Importer.kindIs#0 Importer.hasInitializer#0 Importer.readsPlainChar#0 Importer.constantValue#0 Importer.text#0 Importer.docOf#0 Importer.text#0 Importer.trackRest#0
+  calls: CEnum.constructor CJson.at Importer.constantValue Importer.count Importer.docOf Importer.hasEnumerators Importer.hasInitializer Importer.inner Importer.kindIs Importer.member Importer.noteCharConsts Importer.text Importer.trackLoc Importer.trackRange Importer.trackRest StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat parseI64
+  pointer this: size=288 writesThrough=true captured=false passedTo=Importer.text#0 Importer.hasEnumerators#0 Importer.text#0 Importer.trackRest#0 Importer.text#0 Importer.member#0 Importer.text#0 Importer.noteCharConsts#0 Importer.trackRange#0 Importer.inner#0 Importer.count#0 Importer.trackLoc#0 Importer.member#0 Importer.kindIs#0 Importer.kindIs#0 Importer.hasInitializer#0 Importer.constantValue#0 Importer.text#0 Importer.docOf#0 Importer.trackRest#0
   stackSites=0 stackLocals=0
   local -17:11 name: string (const)
   callee -17:18 Importer.text -> @Importer.text
@@ -1023,7 +1025,7 @@ function Importer.readEnum(this: Importer, node: i32, inHeader: boolean): void -
   callee +3:7 StringMap.set -> @StringMap.set
   local +5:9 next: i64 (let)
   local +7:9 nextWhy: string (let)
-  local +8:9 plainChar: boolean (let)
+  callee +8:5 Importer.noteCharConsts -> @Importer.noteCharConsts
   callee +9:5 Importer.trackRange -> @Importer.trackRange
   local +10:11 children: i32 (const)
   callee +10:22 Importer.inner -> @Importer.inner
@@ -1039,17 +1041,34 @@ function Importer.readEnum(this: Importer, node: i32, inHeader: boolean): void -
   local +18:13 v: i64 (let)
   local +19:13 why: string (let)
   callee +20:13 Importer.hasInitializer -> @Importer.hasInitializer
-  callee +21:23 Importer.readsPlainChar -> @Importer.readsPlainChar
-  local +22:17 value: string (const)
-  callee +22:25 Importer.constantValue -> @Importer.constantValue
-  callee +24:34 parseI64 -> @parseI64
-  callee +29:27 Importer.text -> @Importer.text
-  callee +33:37 Importer.docOf -> @Importer.docOf
-  callee +36:11 StringSet.add -> @StringSet.add
-  callee +36:31 Importer.text -> @Importer.text
-  local +40:15 i64Max: i64 (const)
-  callee +40:29 parseI64 -> @parseI64
-  callee +48:7 Importer.trackRest -> @Importer.trackRest
+  local +21:17 value: string (const)
+  callee +21:25 Importer.constantValue -> @Importer.constantValue
+  callee +23:34 parseI64 -> @parseI64
+  callee +28:27 Importer.text -> @Importer.text
+  callee +32:37 Importer.docOf -> @Importer.docOf
+  local +35:15 i64Max: i64 (const)
+  callee +35:29 parseI64 -> @parseI64
+  callee +43:7 Importer.trackRest -> @Importer.trackRest
+function Importer.noteCharConsts(this: Importer, node: i32): void -> @Importer.noteCharConsts [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StringSet.add
+  escaping: node
+  calls: CJson.at Importer.count Importer.hasInitializer Importer.inner Importer.kindIs Importer.readsPlainChar Importer.text StringSet.add
+  pointer this: size=288 writesThrough=false captured=false passedTo=Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.hasInitializer#0 Importer.readsPlainChar#0 Importer.text#0
+  stackSites=0 stackLocals=0
+  local +0:9 plainChar: boolean (let)
+  local +1:11 children: i32 (const)
+  callee +1:22 Importer.inner -> @Importer.inner
+  local +2:11 n: i32 (const)
+  callee +2:15 Importer.count -> @Importer.count
+  local +3:14 i: i32 (let)
+  local +4:13 child: i32 (const)
+  callee +4:21 CJson.at -> @CJson.at
+  callee +5:11 Importer.kindIs -> @Importer.kindIs
+  callee +6:13 Importer.hasInitializer -> @Importer.hasInitializer
+  callee +7:23 Importer.readsPlainChar -> @Importer.readsPlainChar
+  callee +10:11 StringSet.add -> @StringSet.add
+  callee +10:31 Importer.text -> @Importer.text
 function Importer.hasEnumerators(this: Importer, node: i32): boolean -> @Importer.hasEnumerators [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node
@@ -1262,7 +1281,7 @@ function Importer.enumScalar(this: Importer, e: CEnum): CType -> @Importer.enumS
   sharedWrite: via Importer.resolve
   calls: CType.constructor Importer.resolve nish_alloc_struct refusedType
   pointer this: size=288 writesThrough=false captured=false passedTo=Importer.resolve#0
-  pointer e: size=72 writesThrough=false captured=false
+  pointer e: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 t: CType (const)
   callee +0:15 new CType -> @CType.constructor
@@ -2059,7 +2078,7 @@ function Importer.enumConstType(this: Importer, e: CEnum): string -> @Importer.e
   sharedWrite: via Importer.enumScalar
   calls: Importer.enumScalar Importer.valueType nish_str_eq
   pointer this: size=288 writesThrough=true captured=false passedTo=Importer.enumScalar#0 Importer.valueType#0
-  pointer e: size=72 writesThrough=false captured=false passedTo=Importer.enumScalar#1
+  pointer e: size=64 writesThrough=false captured=false passedTo=Importer.enumScalar#1
   stackSites=0 stackLocals=0
   local +0:11 t: CType (const)
   callee +0:15 Importer.enumScalar -> @Importer.enumScalar
@@ -2235,57 +2254,59 @@ function Importer.emit(this: Importer, args: CImportArgs): string -> @Importer.e
   callee +89:20 new StringBuilder -> @StringBuilder.constructor
   local +90:14 i: i32 (let)
   local +91:13 e: CEnum (const)
-  local +93:13 j: i32 (let)
-  local +97:15 name: string (const)
-  local +99:15 type: string (const)
-  callee +99:22 Importer.enumConstType -> @Importer.enumConstType
-  local +100:13 why: string (let)
-  callee +101:34 isIdent -> @isIdent
-  callee +107:17 Importer.claimConst -> @Importer.claimConst
-  callee +108:37 Importer.enumScalar -> @Importer.enumScalar
-  callee +108:76 Importer.enumScalar -> @Importer.enumScalar
-  callee +111:23 reportLine -> @reportLine
-  callee +115:11 StringBuilder.add -> @StringBuilder.add
-  callee +116:16 Importer.docComment -> @Importer.docComment
-  callee +116:93 Importer.word -> @Importer.word
-  callee +116:123 Importer.word -> @Importer.word
-  callee +116:154 Importer.word -> @Importer.word
-  local +121:14 i: i32 (let)
-  local +122:13 m: CMacro (const)
-  local +123:13 why: string (const)
-  callee +123:46 Importer.claimConst -> @Importer.claimConst
-  callee +125:21 reportLine -> @reportLine
-  callee +128:9 StringBuilder.add -> @StringBuilder.add
-  callee +129:14 Importer.docComment -> @Importer.docComment
-  callee +129:30 Importer.docAbove -> @Importer.docAbove
-  callee +129:68 Importer.word -> @Importer.word
-  callee +129:109 Importer.word -> @Importer.word
-  callee +133:9 StringBuilder.add -> @StringBuilder.add
-  callee +134:14 Importer.docComment -> @Importer.docComment
-  callee +134:30 Importer.docAbove -> @Importer.docAbove
-  callee +134:68 Importer.word -> @Importer.word
-  callee +134:100 Importer.word -> @Importer.word
-  callee +134:133 Importer.word -> @Importer.word
-  callee +138:5 sortReport -> @sortReport
-  callee +139:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +140:7 StringBuilder.add -> @StringBuilder.add
-  callee +140:15 StringBuilder.toText -> @StringBuilder.toText
+  local +93:13 type: string (const)
+  callee +93:33 Importer.enumConstType -> @Importer.enumConstType
+  local +94:13 charTyped: boolean (const)
+  local +96:13 j: i32 (let)
+  local +100:15 name: string (const)
+  local +101:13 why: string (let)
+  callee +102:34 isIdent -> @isIdent
+  callee +108:17 Importer.claimConst -> @Importer.claimConst
+  callee +109:37 Importer.enumScalar -> @Importer.enumScalar
+  callee +109:76 Importer.enumScalar -> @Importer.enumScalar
+  callee +112:23 reportLine -> @reportLine
+  callee +115:49 StringSet.has -> @StringSet.has
+  callee +116:11 StringBuilder.add -> @StringBuilder.add
+  callee +117:16 Importer.docComment -> @Importer.docComment
+  callee +117:93 Importer.word -> @Importer.word
+  callee +117:123 Importer.word -> @Importer.word
+  callee +117:154 Importer.word -> @Importer.word
+  local +122:14 i: i32 (let)
+  local +123:13 m: CMacro (const)
+  local +124:13 why: string (const)
+  callee +124:46 Importer.claimConst -> @Importer.claimConst
+  callee +126:21 reportLine -> @reportLine
+  callee +129:9 StringBuilder.add -> @StringBuilder.add
+  callee +130:14 Importer.docComment -> @Importer.docComment
+  callee +130:30 Importer.docAbove -> @Importer.docAbove
+  callee +130:68 Importer.word -> @Importer.word
+  callee +130:109 Importer.word -> @Importer.word
+  callee +134:9 StringBuilder.add -> @StringBuilder.add
+  callee +135:14 Importer.docComment -> @Importer.docComment
+  callee +135:30 Importer.docAbove -> @Importer.docAbove
+  callee +135:68 Importer.word -> @Importer.word
+  callee +135:100 Importer.word -> @Importer.word
+  callee +135:133 Importer.word -> @Importer.word
+  callee +139:5 sortReport -> @sortReport
+  callee +140:10 StringBuilder.isEmpty -> @StringBuilder.isEmpty
   callee +141:7 StringBuilder.add -> @StringBuilder.add
-  callee +143:5 StringBuilder.add -> @StringBuilder.add
-  callee +143:13 StringBuilder.toText -> @StringBuilder.toText
-  callee +145:7 StringBuilder.add -> @StringBuilder.add
-  local +146:16 i: i32 (let)
-  local +147:15 line: string (const)
-  callee +147:22 Importer.word -> @Importer.word
-  callee +148:9 StringBuilder.add -> @StringBuilder.add
+  callee +141:15 StringBuilder.toText -> @StringBuilder.toText
+  callee +142:7 StringBuilder.add -> @StringBuilder.add
+  callee +144:5 StringBuilder.add -> @StringBuilder.add
+  callee +144:13 StringBuilder.toText -> @StringBuilder.toText
+  callee +146:7 StringBuilder.add -> @StringBuilder.add
+  local +147:16 i: i32 (let)
+  local +148:15 line: string (const)
+  callee +148:22 Importer.word -> @Importer.word
   callee +149:9 StringBuilder.add -> @StringBuilder.add
   callee +150:9 StringBuilder.add -> @StringBuilder.add
-  callee +152:7 StringBuilder.add -> @StringBuilder.add
-  callee +155:7 StringBuilder.add -> @StringBuilder.add
-  callee +155:36 charSignOf -> @charSignOf
-  callee +157:5 StringBuilder.add -> @StringBuilder.add
-  callee +157:14 StringBuilder.toText -> @StringBuilder.toText
-  callee +158:12 StringBuilder.toText -> @StringBuilder.toText
+  callee +151:9 StringBuilder.add -> @StringBuilder.add
+  callee +153:7 StringBuilder.add -> @StringBuilder.add
+  callee +156:7 StringBuilder.add -> @StringBuilder.add
+  callee +156:36 charSignOf -> @charSignOf
+  callee +158:5 StringBuilder.add -> @StringBuilder.add
+  callee +158:14 StringBuilder.toText -> @StringBuilder.toText
+  callee +159:12 StringBuilder.toText -> @StringBuilder.toText
 function cImport(argv: string[]): i32 -> @cImport [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via parseArgs

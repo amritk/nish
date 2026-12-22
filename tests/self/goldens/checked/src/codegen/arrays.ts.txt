@@ -3691,12 +3691,11 @@ import ARRAY_STRUCT from "../checker/types" -> const ARRAY_STRUCT
 import intBits from "../checker/types" -> function @intBits
 import isFloat from "../checker/types" -> function @isFloat
 import isInteger from "../checker/types" -> function @isInteger
+import isNarrowSigned from "../checker/types" -> function @isNarrowSigned
 import isUnsigned from "../checker/types" -> function @isUnsigned
 import T_BOOL from "../checker/types" -> const T_BOOL
 import T_F64 from "../checker/types" -> const T_F64
-import T_I16 from "../checker/types" -> const T_I16
 import T_I32 from "../checker/types" -> const T_I32
-import T_I8 from "../checker/types" -> const T_I8
 import T_I64 from "../checker/types" -> const T_I64
 import T_STRING from "../checker/types" -> const T_STRING
 import T_U32 from "../checker/types" -> const T_U32
@@ -4745,7 +4744,7 @@ function emitArrayLiteral(emitter: Emitter, expr: Node): string -> @emitArrayLit
 function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | null, numberMode: i32, table: TypeTable): boolean -> @newArrayLengthChecked [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: TypeTable.isRanged TypeTable.rangeLo intBits isFloat isInteger numericLiteralValue unwrapParens
+  calls: TypeTable.isRanged TypeTable.rangeLo intBits isFloat isInteger isNarrowSigned numericLiteralValue unwrapParens
   pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer constant: size=112 writesThrough=false captured=false
   pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.rangeLo#0
@@ -4758,6 +4757,7 @@ function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | nu
   callee +14:12 TypeTable.rangeLo -> @TypeTable.rangeLo
   callee +17:5 isFloat -> @isFloat
   callee +18:5 intBits -> @intBits
+  callee +19:5 isNarrowSigned -> @isNarrowSigned
 function newArrayLimit(emitter: Emitter, size: i32): i64 -> @newArrayLimit
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: allocRefusedBytes nish_panic_div
