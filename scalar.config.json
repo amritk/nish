@@ -401,6 +401,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/signals" }]
                 }
               },
+              "/ui": {
+                "type": "page",
+                "title": "Native UI",
+                "filepath": "docs/guide/using-nish/ui.md",
+                "head": {
+                  "title": "Native UI · Nish",
+                  "meta": [{ "property": "og:title", "content": "Native UI" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/ui" }]
+                }
+              },
               "/credentials": {
                 "type": "page",
                 "title": "Stored credentials",
@@ -2099,6 +2109,42 @@
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/synth" }
                           ]
+                        }
+                      },
+                      "/ui": {
+                        "type": "group",
+                        "title": "ui",
+                        "children": {
+                          "/dirty": {
+                            "type": "page",
+                            "title": "dirty",
+                            "filepath": "docs/reference/ui/dirty.md",
+                            "head": {
+                              "title": "dirty · Nish",
+                              "meta": [{ "property": "og:title", "content": "dirty" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/dirty"
+                                }
+                              ]
+                            }
+                          },
+                          "/node": {
+                            "type": "page",
+                            "title": "node",
+                            "filepath": "docs/reference/ui/node.md",
+                            "head": {
+                              "title": "node · Nish",
+                              "meta": [{ "property": "og:title", "content": "node" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/node"
+                                }
+                              ]
+                            }
+                          }
                         }
                       }
                     }

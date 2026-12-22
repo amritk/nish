@@ -19,8 +19,8 @@ needs.
 | to end the bindings of a part of the screen | [a `Scope`](#ending-a-binding) |
 
 Every declaration is in the library reference, under
-[`nish/ui/node`](../../reference/ui-node.md) and
-[`nish/ui/dirty`](../../reference/ui-dirty.md). The state comes from
+[`nish/ui/node`](../../reference/ui/node.md) and
+[`nish/ui/dirty`](../../reference/ui/dirty.md). The state comes from
 [`nish/signals`](signals.md), so read that page first.
 
 ## A tree that follows its state

@@ -50,8 +50,11 @@ import { UiNode } from "./node"
 
 /** What a node waits for. Laying a node out paints it too, so it never waits for both. */
 export enum Mark {
+  /** Nothing: the next frame leaves the node alone. */
   None = 0,
+  /** To be painted where it is. */
   Paint = 1,
+  /** To be laid out, and so painted. */
   Layout = 2,
 }
 
