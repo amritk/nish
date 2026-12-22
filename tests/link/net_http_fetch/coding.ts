@@ -220,11 +220,13 @@ export const codingClient = (port: string): i32 => {
   both(t, client, "/chunked-members", SHORT + SHORT, "two gzip members split into one-byte chunks are decoded");
   both(t, client, "/named", SHORT, "a gzip header with every optional field is read");
   both(t, client, "/chunked-named", SHORT, "and so is one split into one-byte chunks");
+  both(t, client, "/chunked-name", SHORT, "and one with a file name alone, split the same way");
   const long: u8[] = longBody();
   const longText: string = String.fromBytes(long, 0, toI32(long.length));
   both(t, client, "/long-gzip", longText, "a gzip body longer than the decoder's window is decoded");
   both(t, client, "/long-zlib", longText, "a zlib body longer than the decoder's window is decoded");
   both(t, client, "/long-raw", longText, "a raw deflate body longer than the decoder's window is decoded");
+  both(t, client, "/long-members", longText + SHORT, "a gzip member after one longer than the decoder's window is decoded");
   const once: HttpResponse | null = fetchSync(new HttpRequest("GET", `${t.base}/gzip`), decoding());
   const onceBody: u8[] | null = once !== null ? once.body.readAll(toI32(1000)) : null;
   t.check(onceBody !== null && String.fromBytes(onceBody, 0, toI32(onceBody.length)) === SHORT, "fetchSync decodes too");
@@ -270,10 +272,12 @@ export const codingClient = (port: string): i32 => {
   both(t, client, "/bad-header-crc", corrupt, "a gzip header with a wrong checksum is HTTP_E_PROTOCOL");
   both(t, client, "/reserved-flag", corrupt, "a gzip header with a reserved flag set is HTTP_E_PROTOCOL");
   both(t, client, "/other-method", corrupt, "a gzip header with another method is HTTP_E_PROTOCOL");
+  both(t, client, "/other-magic", corrupt, "a gzip member with only its first byte wrong is HTTP_E_PROTOCOL");
   both(t, client, "/cut-extra", corrupt, "a gzip header cut short in its extra field is HTTP_E_PROTOCOL");
   both(t, client, "/cut-name", corrupt, "a gzip header cut short in its file name is HTTP_E_PROTOCOL");
   both(t, client, "/long-name", corrupt, "a gzip header longer than the decoder's input is HTTP_E_PROTOCOL");
   both(t, client, "/reaching", corrupt, "a gzip member that copies from the one before it is HTTP_E_PROTOCOL");
+  both(t, client, "/long-reaching", corrupt, "and so is one that copies from a member longer than the decoder's window");
   both(t, client, "/trailing-gzip", corrupt, "bytes after a gzip member that open no other are HTTP_E_PROTOCOL");
   both(t, client, "/cut-member", corrupt, "a second gzip member cut short is HTTP_E_PROTOCOL");
   both(t, client, "/one-byte", corrupt, "a deflate body of one byte is HTTP_E_PROTOCOL");

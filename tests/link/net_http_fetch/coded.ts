@@ -231,6 +231,12 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   if (path === "/reaching") {
     return answer("gzip", reaching(plain), head);
   }
+  if (path === "/long-reaching") {
+    return answer("gzip", reaching(longBody()), head);
+  }
+  if (path === "/long-members") {
+    return answer("gzip", joined(packed("gzip", longBody()), packed("gzip", plain)), head);
+  }
   if (path === "/trailing-gzip") {
     return answer("gzip", joined(packed("gzip", plain), [1, 2, 3]), head);
   }
@@ -243,6 +249,9 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   if (path === "/chunked-named") {
     return chunked("gzip", named(plain, 0), 1);
   }
+  if (path === "/chunked-name") {
+    return chunked("gzip", headed(8, joined(bytesOf("name.txt"), [0]), plain), 1);
+  }
   if (path === "/bad-header-crc") {
     return answer("gzip", named(plain, 1), head);
   }
@@ -252,6 +261,11 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   if (path === "/other-method") {
     const member: u8[] = packed("gzip", plain);
     member[2] = 7;
+    return answer("gzip", member, head);
+  }
+  if (path === "/other-magic") {
+    const member: u8[] = packed("gzip", plain);
+    member[0] = 30;
     return answer("gzip", member, head);
   }
   if (path === "/cut-extra") {

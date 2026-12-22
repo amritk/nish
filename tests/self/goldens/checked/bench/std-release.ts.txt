@@ -263,7 +263,8 @@ function releaseCheckCached(base: string, current: string, cachePath: string, ma
 module std/net/fetch.ts [package nish]
 import base64EncodeIfFits from "nish/base64" -> function @nish.base64EncodeIfFits
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
-import adler32Update from "nish/compress/checksum" -> function @nish.adler32Update
+import adler32Range from "nish/compress/checksum" -> function @nish.adler32Range
+import Crc32 from "nish/compress/checksum" -> struct Crc32
 import DEFLATE_ERR_OUTPUT_LIMIT from "nish/compress/deflate" -> const DEFLATE_ERR_OUTPUT_LIMIT
 import DEFLATE_ERR_TRAILING from "nish/compress/deflate" -> const DEFLATE_ERR_TRAILING
 import DEFLATE_ERR_TRUNCATED from "nish/compress/deflate" -> const DEFLATE_ERR_TRUNCATED
@@ -273,8 +274,10 @@ import INFLATE_NEED_INPUT from "nish/compress/deflate" -> const INFLATE_NEED_INP
 import INFLATE_NEED_OUTPUT from "nish/compress/deflate" -> const INFLATE_NEED_OUTPUT
 import Inflater from "nish/compress/deflate" -> struct Inflater
 import GZIP_END from "nish/compress/gzip" -> const GZIP_END
+import GZIP_ERR_CRC from "nish/compress/gzip" -> const GZIP_ERR_CRC
+import GZIP_ERR_HEADER from "nish/compress/gzip" -> const GZIP_ERR_HEADER
+import GZIP_ERR_SIZE from "nish/compress/gzip" -> const GZIP_ERR_SIZE
 import GZIP_NEED_INPUT from "nish/compress/gzip" -> const GZIP_NEED_INPUT
-import GzipReader from "nish/compress/gzip" -> struct GzipReader
 import ZLIB_ERR_ADLER from "nish/compress/zlib" -> const ZLIB_ERR_ADLER
 import ZLIB_ERR_DICTIONARY from "nish/compress/zlib" -> const ZLIB_ERR_DICTIONARY
 import HTTP1_BODY from "nish/net/http1-codec" -> const HTTP1_BODY
@@ -385,7 +388,7 @@ import Failure.toLogJson from "nish/failure" -> generic function failureToLogJso
 import Failure.toPublic from "nish/failure" -> generic function failureToPublic
 import Failure.toPublicJson from "nish/failure" -> generic function failureToPublicJson
 unsafe import 157:10 wrappingAdd from "nish:unsafe"
-unsafe call 605:23 wrappingAdd (node 1431)
+unsafe call 605:23 wrappingAdd (node 1437)
 const HTTP_E_NONE: i32 = 0 [exported]
 const HTTP_E_URL: i32 = 1 [exported]
 const HTTP_E_DNS: i32 = 2 [exported]
@@ -534,20 +537,25 @@ struct FetchSyncClient (class) size=176 align=8 exported
   method failWait -> @nish.FetchSyncClient.failWait
   method refuse -> @nish.FetchSyncClient.refuse
   method fail -> @nish.FetchSyncClient.fail
-struct HttpClientInflater (class) size=72 align=8
+struct HttpClientInflater (class) size=88 align=8
   field inflater: Inflater index=0 offset=0 readonly
   field input: u8[] index=1 offset=8 readonly
   field output: u8[] index=2 offset=16 readonly
-  field limit: i64 index=3 offset=24 readonly
-  field left: i64 index=4 offset=32
-  field inStart: i32 index=5 offset=40 initialized
-  field inEnd: i32 index=6 offset=44 initialized
-  field readPos: i32 index=7 offset=48 initialized
-  field writePos: i32 index=8 offset=52 initialized
-  field phase: i32 index=9 offset=56 initialized
-  field adler: u32 index=10 offset=60 initialized
-  field more: boolean index=11 offset=64 initialized
-  field zlib: boolean index=12 offset=65 initialized
+  field crc: Crc32 | null index=3 offset=24 initialized
+  field limit: i64 index=4 offset=32 readonly
+  field left: i64 index=5 offset=40
+  field inStart: i32 index=6 offset=48 initialized
+  field inEnd: i32 index=7 offset=52 initialized
+  field readPos: i32 index=8 offset=56 initialized
+  field writePos: i32 index=9 offset=60 initialized
+  field histStart: i32 index=10 offset=64 initialized
+  field phase: i32 index=11 offset=68 initialized
+  field sum: u32 index=12 offset=72 initialized
+  field size: u32 index=13 offset=76 initialized
+  field more: boolean index=14 offset=80 initialized
+  field gzip: boolean index=15 offset=81 initialized
+  field member: boolean index=16 offset=82 initialized
+  field zlib: boolean index=17 offset=83 initialized
   constructor -> @nish.HttpClientInflater.constructor
   method start -> @nish.HttpClientInflater.start
   method room -> @nish.HttpClientInflater.room
@@ -555,20 +563,21 @@ struct HttpClientInflater (class) size=72 align=8
   method endInput -> @nish.HttpClientInflater.endInput
   method read -> @nish.HttpClientInflater.read
   method advance -> @nish.HttpClientInflater.advance
-  method header -> @nish.HttpClientInflater.header
+  method gzipHeader -> @nish.HttpClientInflater.gzipHeader
+  method zlibHeader -> @nish.HttpClientInflater.zlibHeader
   method stream -> @nish.HttpClientInflater.stream
-struct HttpClientDecoder (class) size=32 align=8
+struct HttpClientDecoder (class) size=24 align=8
   field limit: i64 index=0 offset=0 initialized
-  field gzip: GzipReader | null index=1 offset=8 initialized
-  field deflate: HttpClientInflater | null index=2 offset=16 initialized
-  field coding: i32 index=3 offset=24 initialized
-  field fed: boolean index=4 offset=28 initialized
-  field ended: boolean index=5 offset=29 initialized
+  field reader: HttpClientInflater | null index=1 offset=8 initialized
+  field coding: i32 index=2 offset=16 initialized
+  field fed: boolean index=3 offset=20 initialized
+  field ended: boolean index=4 offset=21 initialized
   method begin -> @nish.HttpClientDecoder.begin
   method room -> @nish.HttpClientDecoder.room
   method feed -> @nish.HttpClientDecoder.feed
   method endInput -> @nish.HttpClientDecoder.endInput
   method read -> @nish.HttpClientDecoder.read
+  method decodes -> @nish.HttpClientDecoder.decodes
 struct HttpClientFault (class) size=32 align=8 exported
   implements Error
   field name: string index=0 offset=0 readonly initialized
@@ -1383,32 +1392,102 @@ function httpClientDecodeText(code: i32, limit: i64): string -> @nish.httpClient
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32 nish_str_from_i64
   stackSites=0 stackLocals=0
-function httpClientBe32(buf: u8[], at: i32): i64 -> @nish.httpClientBe32
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: at
+function httpClientByteAt(buf: u8[], at: i64): i32 -> @nish.httpClientByteAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 i: i32 (const)
+function httpClientWord(buf: u8[], at: i32, little: boolean): i64 -> @nish.httpClientWord
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.httpClientByteAt
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpClientByteAt#0
   stackSites=0 stackLocals=0
   local +0:7 value: i64 (let)
   local +1:12 i: i32 (let)
+  local +2:11 step: i64 (const)
+  local +3:11 byte: i32 (const)
+  callee +3:23 httpClientByteAt -> @nish.httpClientByteAt
+function httpClientShort(buf: u8[], at: i32): i32 -> @nish.httpClientShort
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.httpClientByteAt
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpClientByteAt#0 nish.httpClientByteAt#0
+  stackSites=0 stackLocals=0
+  local +0:9 low: i32 (const)
+  callee +0:20 httpClientByteAt -> @nish.httpClientByteAt
+  local +1:9 high: i32 (const)
+  callee +1:21 httpClientByteAt -> @nish.httpClientByteAt
+function httpClientMix(buf: u8[], off: i32, end: i32, word: u32): void -> @nish.httpClientMix
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: off word
+  pointer buf: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:7 w: u32 (let)
+  local -1:12 p: i32 (let)
+function httpClientCrc(crc: Crc32, sum: u32, buf: u8[], off: i32, end: i32): u32 -> @nish.httpClientCrc
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.httpClientMix
+  escaping: end off sum
+  calls: nish.Crc32.ofRange nish.httpClientMix
+  pointer crc: size=16 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#0
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.httpClientMix#0 nish.Crc32.ofRange#1 nish.httpClientMix#0
+  stackSites=0 stackLocals=0
+  callee +0:3 httpClientMix -> @nish.httpClientMix
+  local +1:9 fresh: u32 (const)
+  callee +1:28 Crc32.ofRange -> @nish.Crc32.ofRange
+  callee +2:3 httpClientMix -> @nish.httpClientMix
+  local +3:9 len: i64 (const)
+function httpClientAdler(sum: u32, buf: u8[], off: i32, end: i32): u32 -> @nish.httpClientAdler
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end off
+  calls: nish.adler32Range
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Range#0
+  stackSites=0 stackLocals=0
+  local +0:9 fresh: u32 (const)
+  callee +0:28 adler32Range -> @nish.adler32Range
+  local +1:9 len: u32 (const)
+  local +2:9 before: u32 (const)
+  local +3:9 low: u32 (const)
+  local +4:9 high: u32 (const)
+function httpClientGzipHeader(crc: Crc32, buf: u8[], from: i32, end: i32): i32 -> @nish.httpClientGzipHeader
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.Crc32.ofRange nish.httpClientByteAt nish.httpClientShort
+  pointer crc: size=16 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#0
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpClientShort#0 nish.httpClientByteAt#0 nish.httpClientByteAt#0 nish.httpClientShort#0 nish.httpClientByteAt#0 nish.Crc32.ofRange#1 nish.httpClientShort#0
+  stackSites=0 stackLocals=0
+  local +0:9 have: i64 (const)
+  callee +3:20 httpClientShort -> @nish.httpClientShort
+  local +9:9 flags: i32 (const)
+  callee +9:22 httpClientByteAt -> @nish.httpClientByteAt
+  callee +10:7 httpClientByteAt -> @nish.httpClientByteAt
+  local +13:7 at: i32 (let)
+  callee +18:38 httpClientShort -> @nish.httpClientShort
+  local +21:12 field: i32 (let)
+  callee +23:26 httpClientByteAt -> @nish.httpClientByteAt
+  callee +33:10 Crc32.ofRange -> @nish.Crc32.ofRange
+  callee +33:57 httpClientShort -> @nish.httpClientShort
 function HttpClientInflater.constructor(this: HttpClientInflater, limit: i64): void -> @nish.HttpClientInflater.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: limit
   calls: nish.Inflater.constructor nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:21 new Inflater -> @nish.Inflater.constructor
-function HttpClientInflater.start(this: HttpClientInflater): void -> @nish.HttpClientInflater.start [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish.Inflater.reset
-  pointer this: size=72 writesThrough=true captured=false
+function HttpClientInflater.start(this: HttpClientInflater, gzip: boolean): void -> @nish.HttpClientInflater.start [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: gzip
+  calls: nish.Crc32.constructor nish.Inflater.reset nish_alloc_struct
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -1:5 Inflater.reset -> @nish.Inflater.reset
+  callee +0:18 new Crc32 -> @nish.Crc32.constructor
+  callee +2:5 Inflater.reset -> @nish.Inflater.reset
 function HttpClientInflater.room(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.room [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.tryCopyBytes
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:13 n: i32 (const)
   callee -3:12 tryCopyBytes -> @nish.tryCopyBytes
@@ -1417,7 +1496,7 @@ function HttpClientInflater.feed(this: HttpClientInflater, src: u8[], off: i32, 
   sharedWrite: +0:5
   escaping: len off
   calls: nish.HttpClientInflater.room nish.tryCopyBytes
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.HttpClientInflater.room#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientInflater.room#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
   local -5:11 room: i32 (const)
@@ -1427,14 +1506,14 @@ function HttpClientInflater.feed(this: HttpClientInflater, src: u8[], off: i32, 
 function HttpClientInflater.endInput(this: HttpClientInflater): void -> @nish.HttpClientInflater.endInput [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function HttpClientInflater.read(this: HttpClientInflater, out: u8[], at: i32, max: i32): i32 -> @nish.HttpClientInflater.read [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: at max
   calls: nish.HttpClientInflater.advance nish.tryCopyBytes
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.HttpClientInflater.advance#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientInflater.advance#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
   local -2:13 code: i32 (const)
@@ -1443,97 +1522,109 @@ function HttpClientInflater.read(this: HttpClientInflater, out: u8[], at: i32, m
   local +10:11 take: i32 (const)
   callee +11:10 tryCopyBytes -> @nish.tryCopyBytes
 function HttpClientInflater.advance(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.advance [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: nish.HttpClientInflater.header nish.HttpClientInflater.stream nish.httpClientBe32
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.HttpClientInflater.header#0 nish.HttpClientInflater.stream#0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.HttpClientInflater.gzipHeader nish.HttpClientInflater.stream nish.HttpClientInflater.zlibHeader nish.httpClientWord
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientInflater.gzipHeader#0 nish.HttpClientInflater.zlibHeader#0 nish.HttpClientInflater.stream#0
   stackSites=0 stackLocals=0
-  local -9:13 avail: i64 (const)
-  local -4:15 code: i32 (const)
-  callee -4:27 HttpClientInflater.header -> @nish.HttpClientInflater.header
-  local +2:15 code: i32 (const)
-  callee +2:27 HttpClientInflater.stream -> @nish.HttpClientInflater.stream
-  callee +11:13 httpClientBe32 -> @nish.httpClientBe32
-function HttpClientInflater.header(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.header [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  local -7:13 avail: i64 (const)
+  local +3:15 code: i32 (const)
+  callee +3:39 HttpClientInflater.gzipHeader -> @nish.HttpClientInflater.gzipHeader
+  callee +3:59 HttpClientInflater.zlibHeader -> @nish.HttpClientInflater.zlibHeader
+  local +9:15 code: i32 (const)
+  callee +9:27 HttpClientInflater.stream -> @nish.HttpClientInflater.stream
+  callee +18:13 httpClientWord -> @nish.httpClientWord
+  callee +24:15 httpClientWord -> @nish.httpClientWord
+function HttpClientInflater.gzipHeader(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.gzipHeader [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false
+  calls: nish.Inflater.reset nish.httpClientGzipHeader
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:11 input: u8[] (const)
+  local -9:11 crc: Crc32 | null (const)
+  local -8:11 next: i32 (const)
+  callee -8:56 httpClientGzipHeader -> @nish.httpClientGzipHeader
+  callee +1:5 Inflater.reset -> @nish.Inflater.reset
+function HttpClientInflater.zlibHeader(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.zlibHeader [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.httpClientByteAt
+  pointer this: size=88 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
   local -2:11 cmf: i32 (const)
+  callee -2:22 httpClientByteAt -> @nish.httpClientByteAt
   local -1:11 flg: i32 (const)
+  callee -1:22 httpClientByteAt -> @nish.httpClientByteAt
 function HttpClientInflater.stream(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.stream [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Inflater.inflate nish.adler32Update nish.tryCopyBytes
-  pointer this: size=72 writesThrough=true captured=false
+  calls: nish.Inflater.inflate nish.httpClientAdler nish.httpClientCrc nish.tryCopyBytes
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -7:9 from: i32 (let)
   local -4:13 shift: i32 (const)
   callee -3:12 tryCopyBytes -> @nish.tryCopyBytes
-  local +4:11 inf: Inflater (const)
-  local +5:11 code: i32 (const)
-  callee +5:23 Inflater.inflate -> @nish.Inflater.inflate
-  local +19:11 made: i64 (const)
-  local +20:11 left: i64 (const)
-  callee +26:20 adler32Update -> @nish.adler32Update
+  local +5:11 inf: Inflater (const)
+  local +6:11 code: i32 (const)
+  callee +6:23 Inflater.inflate -> @nish.Inflater.inflate
+  local +20:11 made: i64 (const)
+  local +21:11 left: i64 (const)
+  local +26:11 crc: Crc32 | null (const)
+  callee +28:18 httpClientCrc -> @nish.httpClientCrc
+  callee +31:18 httpClientAdler -> @nish.httpClientAdler
 function HttpClientDecoder.begin(this: HttpClientDecoder, coding: i32, cap: i64): void -> @nish.HttpClientDecoder.begin [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: cap coding
-  pointer this: size=32 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:11 limit: i64 (const)
 function HttpClientDecoder.room(this: HttpClientDecoder): i32 -> @nish.HttpClientDecoder.room [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GzipReader.inputRoom
-  calls: nish.GzipReader.inputRoom nish.HttpClientInflater.room
-  pointer this: size=32 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.HttpClientInflater.room
+  calls: nish.HttpClientDecoder.decodes nish.HttpClientInflater.room
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.HttpClientDecoder.decodes#0
   stackSites=0 stackLocals=0
-  local +0:13 gzip: GzipReader | null (const)
-  callee +1:56 GzipReader.inputRoom -> @nish.GzipReader.inputRoom
-  local +4:13 deflate: HttpClientInflater | null (const)
-  callee +5:59 HttpClientInflater.room -> @nish.HttpClientInflater.room
+  local +0:11 reader: HttpClientInflater | null (const)
+  callee +1:24 HttpClientDecoder.decodes -> @nish.HttpClientDecoder.decodes
+  callee +1:60 HttpClientInflater.room -> @nish.HttpClientInflater.room
 function HttpClientDecoder.feed(this: HttpClientDecoder, src: u8[], off: i32, len: i32): i32 -> @nish.HttpClientDecoder.feed [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: len off
-  calls: nish.GzipReader.constructor nish.GzipReader.feed nish.GzipReader.start nish.HttpClientInflater.constructor nish.HttpClientInflater.feed nish.HttpClientInflater.start nish_alloc_struct
-  pointer this: size=32 writesThrough=true captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.GzipReader.feed#1 nish.HttpClientInflater.feed#1
+  calls: nish.HttpClientDecoder.decodes nish.HttpClientInflater.constructor nish.HttpClientInflater.feed nish.HttpClientInflater.start nish_alloc_struct
+  pointer this: size=24 writesThrough=true captured=false passedTo=nish.HttpClientDecoder.decodes#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.HttpClientInflater.feed#1
   stackSites=0 stackLocals=0
   local -1:11 first: boolean (const)
-  local +2:13 gzip: GzipReader (const)
-  callee +2:45 new GzipReader -> @nish.GzipReader.constructor
-  callee +5:9 GzipReader.start -> @nish.GzipReader.start
-  callee +7:14 GzipReader.feed -> @nish.GzipReader.feed
-  local +10:13 deflate: HttpClientInflater (const)
-  callee +10:59 new HttpClientInflater -> @nish.HttpClientInflater.constructor
-  callee +13:9 HttpClientInflater.start -> @nish.HttpClientInflater.start
-  callee +15:14 HttpClientInflater.feed -> @nish.HttpClientInflater.feed
+  callee +1:10 HttpClientDecoder.decodes -> @nish.HttpClientDecoder.decodes
+  local +4:11 reader: HttpClientInflater (const)
+  callee +4:55 new HttpClientInflater -> @nish.HttpClientInflater.constructor
+  callee +7:7 HttpClientInflater.start -> @nish.HttpClientInflater.start
+  callee +9:12 HttpClientInflater.feed -> @nish.HttpClientInflater.feed
 function HttpClientDecoder.endInput(this: HttpClientDecoder): void -> @nish.HttpClientDecoder.endInput [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.GzipReader.endInput nish.HttpClientInflater.endInput
-  pointer this: size=32 writesThrough=true captured=false
+  calls: nish.HttpClientInflater.endInput
+  pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +1:11 gzip: GzipReader | null (const)
-  callee +3:7 GzipReader.endInput -> @nish.GzipReader.endInput
-  local +5:11 deflate: HttpClientInflater | null (const)
-  callee +7:7 HttpClientInflater.endInput -> @nish.HttpClientInflater.endInput
+  local +1:11 reader: HttpClientInflater | null (const)
+  callee +3:7 HttpClientInflater.endInput -> @nish.HttpClientInflater.endInput
 function HttpClientDecoder.read(this: HttpClientDecoder, out: u8[], at: i32, max: i32): i32 -> @nish.HttpClientDecoder.read [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GzipReader.read
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.HttpClientInflater.read
   escaping: at max
-  calls: nish.GzipReader.read nish.HttpClientInflater.read
-  pointer this: size=32 writesThrough=false captured=false
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.GzipReader.read#1 nish.HttpClientInflater.read#1
+  calls: nish.HttpClientDecoder.decodes nish.HttpClientInflater.read
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.HttpClientDecoder.decodes#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.HttpClientInflater.read#1
   stackSites=0 stackLocals=0
-  local +0:13 gzip: GzipReader | null (const)
-  callee +1:55 GzipReader.read -> @nish.GzipReader.read
-  local +4:13 deflate: HttpClientInflater | null (const)
-  callee +5:58 HttpClientInflater.read -> @nish.HttpClientInflater.read
+  local +0:11 reader: HttpClientInflater | null (const)
+  callee +1:12 HttpClientDecoder.decodes -> @nish.HttpClientDecoder.decodes
+  callee +1:48 HttpClientInflater.read -> @nish.HttpClientInflater.read
+function HttpClientDecoder.decodes(this: HttpClientDecoder): boolean -> @nish.HttpClientDecoder.decodes [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function httpClientNameIs(name: string, lower: string): boolean -> @nish.httpClientNameIs
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -2399,10 +2490,10 @@ function httpClientSendAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop)
   callee +16:19 httpClientPumpAsync -> @nish.httpClientPumpAsync
   callee +22:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
 function httpClientDecodeReady(decoder: HttpClientDecoder, out: u8[], chunk: u8[], fault: HttpClientFault): boolean -> @nish.httpClientDecodeReady
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.HttpClientDecoder.read nish.HttpClientFault.fail nish.httpClientDecodeCode nish.httpClientDecodeText nish_array_grow
-  pointer decoder: size=32 writesThrough=false captured=false passedTo=nish.HttpClientDecoder.read#0 nish.HttpClientDecoder.read#0
+  pointer decoder: size=24 writesThrough=false captured=false passedTo=nish.HttpClientDecoder.read#0 nish.HttpClientDecoder.read#0
   pointer out: size=0 writesThrough=true captured=false
   pointer chunk: size=0 writesThrough=true captured=false passedTo=nish.HttpClientDecoder.read#1 nish.HttpClientDecoder.read#1
   pointer fault: size=32 writesThrough=true captured=false passedTo=nish.HttpClientFault.fail#0
@@ -2415,20 +2506,22 @@ function httpClientDecodeReady(decoder: HttpClientDecoder, out: u8[], chunk: u8[
   callee +7:14 httpClientDecodeCode -> @nish.httpClientDecodeCode
   callee +7:39 httpClientDecodeText -> @nish.httpClientDecodeText
 function httpClientDecodeSpan(decoder: HttpClientDecoder, src: u8[], off: i32, len: i32, out: u8[], chunk: u8[], fault: HttpClientFault): boolean -> @nish.httpClientDecodeSpan
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpClientDecoder.feed
-  calls: nish.HttpClientDecoder.feed nish.HttpClientFault.fail nish.httpClientDecodeReady nish_panic_overflow
-  pointer decoder: size=32 writesThrough=true captured=false passedTo=nish.HttpClientDecoder.feed#0 nish.httpClientDecodeReady#0
+  escaping: len off
+  calls: nish.HttpClientDecoder.feed nish.HttpClientFault.fail nish.httpClientDecodeReady
+  pointer decoder: size=24 writesThrough=true captured=false passedTo=nish.HttpClientDecoder.feed#0 nish.httpClientDecodeReady#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.HttpClientDecoder.feed#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.httpClientDecodeReady#1
   pointer chunk: size=0 writesThrough=true captured=false passedTo=nish.httpClientDecodeReady#2
   pointer fault: size=32 writesThrough=true captured=false passedTo=nish.HttpClientFault.fail#0 nish.httpClientDecodeReady#3
   stackSites=0 stackLocals=0
-  local +0:7 done: i64 (let)
+  local +0:7 at: i32 (let)
+  local +1:7 left: i32 (let)
   local +3:11 took: i32 (const)
   callee +3:23 HttpClientDecoder.feed -> @nish.HttpClientDecoder.feed
   callee +6:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
-  callee +10:10 httpClientDecodeReady -> @nish.httpClientDecodeReady
+  callee +12:10 httpClientDecodeReady -> @nish.httpClientDecodeReady
 function httpClientDecoderFor(options: HttpOptions, res: FetchResponse): HttpClientDecoder | null -> @nish.httpClientDecoderFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpClientDecoder.begin nish.httpClientBodyCap nish.httpClientCoding nish_alloc_struct
@@ -2444,11 +2537,11 @@ function httpClientDecoderFor(options: HttpOptions, res: FetchResponse): HttpCli
 function httpClientBodyAsync(conn: HttpClientConn, res: FetchResponse, limit: i64, decoder: HttpClientDecoder | null): i32 -> @nish.httpClientBodyAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.HttpClientDecoder.endInput nish.HttpClientFault.fail nish.httpClientDecodeReady nish.httpClientDecodeSpan nish.httpClientPumpAsync nish.tryCopyBytes nish_array_grow nish_panic nish_str_concat nish_str_from_i64
+  calls: nish.HttpClientDecoder.endInput nish.HttpClientFault.fail nish.httpClientDecodeReady nish.httpClientDecodeSpan nish.httpClientPumpAsync nish.tryCopyBytes nish_array_grow nish_str_concat nish_str_from_i64
   pointer conn: size=104 writesThrough=true captured=false passedTo=nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0
   pointer res: size=48 writesThrough=true captured=false
-  pointer decoder: size=32 writesThrough=true captured=false passedTo=nish.httpClientDecodeSpan#0 nish.HttpClientDecoder.endInput#0 nish.httpClientDecodeReady#0
-  stackSites=0 stackLocals=0
+  pointer decoder: size=24 writesThrough=true captured=false passedTo=nish.httpClientDecodeSpan#0 nish.HttpClientDecoder.endInput#0 nish.httpClientDecodeReady#0
+  stackSites=1 stackLocals=0
   local -51:9 chunk: u8[] (const)
   local -50:9 buf: u8[] (const)
   local -49:7 len: i32 (let)

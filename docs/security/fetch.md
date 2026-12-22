@@ -267,7 +267,9 @@ async case checks only that it is flat after).
   Every member of a gzip body is decoded, and the optional fields of a member's
   header are read past (`every member of a gzip body is decoded`, `two gzip
   members split into one-byte chunks are decoded`, `a gzip header with every
-  optional field is read`, `and so is one split into one-byte chunks`).
+  optional field is read`, `and so is one split into one-byte chunks`, `and one
+  with a file name alone, split the same way`, `a gzip member after one longer
+  than the decoder's window is decoded`).
   `identity is given as it was sent`, and so is `a body with no
   Content-Encoding`. The response's fields are not rewritten (`the response's
   fields are left as they were sent`), so `Content-Length` counts the encoded
@@ -290,10 +292,11 @@ async case checks only that it is flat after).
   HTTP_E_PROTOCOL`. After a gzip member only another member may come (`bytes
   after a gzip member that open no other are HTTP_E_PROTOCOL`), and it may not
   copy from the one before (`a gzip member that copies from the one before it is
-  HTTP_E_PROTOCOL`). A gzip header is refused for a wrong checksum, a reserved
-  flag, a method other than DEFLATE, and an end inside its extra field or file
-  name (`a gzip header with a wrong checksum is HTTP_E_PROTOCOL` and the four
-  lines after it), and for being longer than the decoder's 16 KiB of input (`a
+  HTTP_E_PROTOCOL`, `and so is one that copies from a member longer than the
+  decoder's window`). A gzip header is refused for a wrong checksum, a reserved
+  flag, a method other than DEFLATE, a wrong first byte, and an end inside its
+  extra field or file name (`a gzip header with a wrong checksum is
+  HTTP_E_PROTOCOL` and the five lines after it), and for being longer than the decoder's 16 KiB of input (`a
   gzip header longer than the decoder's input is HTTP_E_PROTOCOL`), so a name
   with no end is not read for ever. Bytes `read` answered before
   the fault was reached have already gone to the program, as with any body
