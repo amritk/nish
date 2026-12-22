@@ -68007,7 +68007,9 @@ if (selects("builder_runtime")) {
 export const main = (): i32 => {
   const b = builder()
   const bytes = new Array<u8>(3)
-  b.appendBytes(bytes, ${start}, ${end})
+  // Read from an array: a literal range that breaks the contract is refused when it compiles.
+  const at: i32[] = [${start}, ${end}]
+  b.appendBytes(bytes, at[0], at[1])
   console.log("appended")
   return 0
 }

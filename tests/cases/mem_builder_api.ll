@@ -17,6 +17,9 @@
 @.str.10 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"[\00" }, align 8
 @.str.11 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"]\00" }, align 8
 @.str.12 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"plain\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"slice out of range: [\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c", \00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c") of length \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 @nish_builders = external global %struct.nish_builders, align 8
 
@@ -38,7 +41,7 @@ declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull
 declare zeroext i1 @nish_str_at(i8* noundef nonnull readonly align 8 nocapture, i64 noundef, i8* noundef nonnull readonly align 8 nocapture) #3
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
-declare void @nish_panic_slice(i64 noundef, i64 noundef, i64 noundef) #4
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #4
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
 entry:
@@ -307,7 +310,47 @@ entry:
 
 define internal void @nish.Builder.appendBytes(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %this, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %bytes, i32 noundef %start, i32 noundef %end) #0 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = icmp slt i32 %start, 0
+  br i1 %0, label %lor.end.1, label %lor.rhs.1
+
+lor.rhs.1:
+  %1 = icmp slt i32 %end, %start
+  br label %lor.end.1
+
+lor.end.1:
+  %2 = phi i1 [ true, %entry ], [ %1, %lor.rhs.1 ]
+  br i1 %2, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
+  %4 = load i64, i64* %3, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %5 = trunc i64 %4 to i32
+  %6 = icmp sgt i32 %end, %5
+  br label %lor.end
+
+lor.end:
+  %7 = phi i1 [ true, %lor.end.1 ], [ %6, %lor.rhs ]
+  br i1 %7, label %if.then, label %if.end
+
+if.then:
+  %8 = call i8* @nish_str_from_i32(i32 %start)
+  %9 = call i8* @nish_str_concat(i8* bitcast ({ i64, [22 x i8] }* @.str.13 to i8*), i8* %8)
+  %10 = call i8* @nish_str_concat(i8* %9, i8* bitcast ({ i64, [3 x i8] }* @.str.14 to i8*))
+  %11 = call i8* @nish_str_from_i32(i32 %end)
+  %12 = call i8* @nish_str_concat(i8* %10, i8* %11)
+  %13 = call i8* @nish_str_concat(i8* %12, i8* bitcast ({ i64, [13 x i8] }* @.str.15 to i8*))
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
+  %15 = load i64, i64* %14, align 8, !alias.scope !10, !noalias !11, !tbaa !15
+  %16 = trunc i64 %15 to i32
+  %17 = call i8* @nish_str_from_i32(i32 %16)
+  %18 = call i8* @nish_str_concat(i8* %13, i8* %17)
+  call void @nish_panic(i8* %18)
+  unreachable
+
+if.end:
   call void @nish.appendRange(%struct.Builder* %this, %struct.nish_array* %bytes, i32 %start, i32 %end)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -360,23 +403,11 @@ entry:
   %0 = bitcast %struct.Builder* %b to i8*
   %1 = sext i32 %start to i64
   %2 = sext i32 %end to i64
-  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
-  %4 = load i64, i64* %3, align 8, !alias.scope !10, !noalias !11, !tbaa !15
-  %5 = icmp ule i64 %1, %2
-  %6 = icmp ule i64 %2, %4
-  %7 = and i1 %5, %6
-  br i1 %7, label %bytes.ok, label %bytes.fail
-
-bytes.fail:
-  call void @nish_panic_slice(i64 %1, i64 %2, i64 %4)
-  unreachable
-
-bytes.ok:
-  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 2
-  %9 = load i8*, i8** %8, align 8, !alias.scope !10, !noalias !11, !tbaa !17
-  %10 = getelementptr inbounds i8, i8* %9, i64 %1
-  %11 = sub i64 %2, %1
-  call void @nish_builder_append(i8* %0, i8* %10, i64 %11)
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 2
+  %4 = load i8*, i8** %3, align 8, !alias.scope !10, !noalias !11, !tbaa !17
+  %5 = getelementptr inbounds i8, i8* %4, i64 %1
+  %6 = sub i64 %2, %1
+  call void @nish_builder_append(i8* %0, i8* %5, i64 %6)
   ret void
 }
 

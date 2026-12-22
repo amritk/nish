@@ -1,9 +1,11 @@
 %struct.Builder = type { i64, i32, i32, i64 }
 %struct.nish_array = type { i64, i64, i8* }
+%frame.word = type { i32, i32, i8*, %frame.word.rest }
+%frame.word.rest = type { [0 x <2 x i64>], i64 }
 %frame.pageOf = type { i32, i32, i32, %frame.pageOf.rest }
-%frame.pageOf.rest = type { [0 x <2 x i64>], %struct.Builder*, i32, i8* }
+%frame.pageOf.rest = type { [2 x <2 x i64>], %struct.Builder*, i32, i8*, i8*, i64, i32, i64 }
 %frame.nish_main = type { i32, i32, %frame.nish_main.rest }
-%frame.nish_main.rest = type { [3 x <2 x i64>], %struct.Builder*, i32, i32, i32, i64 }
+%frame.nish_main.rest = type { [7 x <2 x i64>], %struct.Builder*, i32, i32, i32, i64 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 %struct.nish_builders = type { i8*, i32 }
 
@@ -23,6 +25,8 @@ declare void @nish_builder_append(i8* noundef nonnull align 8 nocapture, i8* nou
 declare void @nish_builder_append_i64(i8* noundef nonnull align 8 nocapture, i64 noundef) #0
 declare noalias noundef nonnull align 8 i8* @nish_builder_to_string(i8* noundef nonnull align 8 nocapture) #0
 declare void @nish_builders_release(i32 noundef) #2
+declare noundef i64 @nish_async_sleep(i32 noundef) #0
+declare noundef i32 @nish_async_poll(i64 noundef) #0
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
@@ -52,11 +56,50 @@ slow:
   ret i8* %grown
 }
 
-define internal noundef nonnull align 8 i8* @word(i32 noundef %i) #0 {
+define internal i1 @word.resume(i8* %async.raw) #0 {
+async.entry:
+  %async.frame = bitcast i8* %async.raw to %frame.word*
+  %async.state = getelementptr inbounds %frame.word, %frame.word* %async.frame, i32 0, i32 0
+  %i.at = getelementptr inbounds %frame.word, %frame.word* %async.frame, i32 0, i32 1
+  %i = load i32, i32* %i.at
+  %async.answer = getelementptr inbounds %frame.word, %frame.word* %async.frame, i32 0, i32 2
+  %async.rest = getelementptr inbounds %frame.word, %frame.word* %async.frame, i32 0, i32 3
+  %async.kids = bitcast %frame.word.rest* %async.rest to i8*
+  %async.wait = getelementptr inbounds %frame.word.rest, %frame.word.rest* %async.rest, i32 0, i32 1
+  %async.at = load i32, i32* %async.state
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %wait.poll ]
+
 entry:
-  %0 = call i8* @nish_str_from_i32(i32 %i)
-  %1 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.0 to i8*), i8* %0)
-  ret i8* %1
+  %0 = call i64 @nish_async_sleep(i32 1)
+  store i64 %0, i64* %async.wait
+  br label %wait.poll
+
+wait.poll:
+  %1 = load i64, i64* %async.wait
+  %2 = call i32 @nish_async_poll(i64 %1)
+  %3 = icmp slt i32 %2, 0
+  br i1 %3, label %wait.pending, label %wait.ready
+
+wait.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+wait.ready:
+  %4 = icmp ne i32 %2, 0
+  %5 = call i8* @nish_str_from_i32(i32 %i)
+  %6 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.0 to i8*), i8* %5)
+  store i8* %6, i8** %async.answer
+  store i32 -1, i32* %async.state
+  ret i1 true
+
+async.bad:
+  unreachable
+
+async.finished:
+  ret i1 true
+
+async.suspend:
+  ret i1 false
 }
 
 define internal i1 @pageOf.resume(i8* %async.raw) #0 {
@@ -71,12 +114,18 @@ async.entry:
   %page.addr = getelementptr inbounds %frame.pageOf.rest, %frame.pageOf.rest* %async.rest, i32 0, i32 1
   %i.addr = getelementptr inbounds %frame.pageOf.rest, %frame.pageOf.rest* %async.rest, i32 0, i32 2
   %text.addr = getelementptr inbounds %frame.pageOf.rest, %frame.pageOf.rest* %async.rest, i32 0, i32 3
+  %async.spill.0 = getelementptr inbounds %frame.pageOf.rest, %frame.pageOf.rest* %async.rest, i32 0, i32 4
+  %async.spill.1 = getelementptr inbounds %frame.pageOf.rest, %frame.pageOf.rest* %async.rest, i32 0, i32 5
+  %async.spill.2 = getelementptr inbounds %frame.pageOf.rest, %frame.pageOf.rest* %async.rest, i32 0, i32 6
+  %async.spill.3 = getelementptr inbounds %frame.pageOf.rest, %frame.pageOf.rest* %async.rest, i32 0, i32 7
   %async.at = load i32, i32* %async.state
-  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished ]
+  switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %await.poll ]
 
 entry:
   %arena.mark = call i64 @nish_arena_mark()
+  store i64 %arena.mark, i64* %async.spill.3
   %0 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  store i32 %0, i32* %async.spill.2
   %1 = call %struct.Builder* @nish.builder()
   store %struct.Builder* %1, %struct.Builder** %page.addr, align 8
   store i32 0, i32* %i.addr, align 4
@@ -90,64 +139,89 @@ for.cond:
 for.body:
   %4 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
   %5 = load i8*, i8** %4, align 8
+  store i8* %5, i8** %async.spill.0
   %6 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
   %7 = load i64, i64* %6, align 8
+  store i64 %7, i64* %async.spill.1
   %8 = load i32, i32* %i.addr, align 4
-  %9 = call i64 @nish_arena_mark()
-  %10 = call i8* @word(i32 %8)
-  %11 = call i8* @nish_arena_keep(i64 %9, i8* %10)
-  store i8* %11, i8** %text.addr, align 8
-  %12 = load %struct.Builder*, %struct.Builder** %page.addr, align 8
-  %13 = load i8*, i8** %text.addr, align 8
-  %14 = bitcast %struct.Builder* %12 to i8*
-  %15 = bitcast i8* %13 to i64*
-  %16 = load i64, i64* %15, align 8
-  %17 = getelementptr inbounds i8, i8* %13, i64 8
-  call void @nish_builder_append(i8* %14, i8* %17, i64 %16)
-  %18 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*) to i64*
-  %19 = load i64, i64* %18, align 8
-  %20 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*), i64 8
-  call void @nish_builder_append(i8* %14, i8* %20, i64 %19)
-  %21 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %22 = load i8*, i8** %21, align 8
-  %23 = icmp eq i8* %22, %5
-  br i1 %23, label %pass.rewind, label %pass.free
+  %9 = bitcast i8* %async.kids to { i32, i32, i8* }*
+  %10 = getelementptr inbounds { i32, i32, i8* }, { i32, i32, i8* }* %9, i32 0, i32 0
+  store i32 0, i32* %10
+  %11 = getelementptr inbounds { i32, i32, i8* }, { i32, i32, i8* }* %9, i32 0, i32 1
+  store i32 %8, i32* %11
+  br label %await.poll
+
+await.poll:
+  %12 = call i1 @word.resume(i8* %async.kids)
+  br i1 %12, label %await.ready, label %await.pending
+
+await.pending:
+  store i32 1, i32* %async.state
+  br label %async.suspend
+
+await.ready:
+  %13 = bitcast i8* %async.kids to { i32, i32, i8* }*
+  %14 = getelementptr inbounds { i32, i32, i8* }, { i32, i32, i8* }* %13, i32 0, i32 2
+  %15 = load i8*, i8** %14
+  store i8* %15, i8** %text.addr, align 8
+  %16 = load %struct.Builder*, %struct.Builder** %page.addr, align 8
+  %17 = load i8*, i8** %text.addr, align 8
+  %18 = bitcast %struct.Builder* %16 to i8*
+  %19 = bitcast i8* %17 to i64*
+  %20 = load i64, i64* %19, align 8
+  %21 = getelementptr inbounds i8, i8* %17, i64 8
+  call void @nish_builder_append(i8* %18, i8* %21, i64 %20)
+  %22 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*) to i64*
+  %23 = load i64, i64* %22, align 8
+  %24 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*), i64 8
+  call void @nish_builder_append(i8* %18, i8* %24, i64 %23)
+  %25 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %26 = load i8*, i8** %25, align 8
+  %async.reload.0 = load i8*, i8** %async.spill.0
+  %27 = icmp eq i8* %26, %async.reload.0
+  br i1 %27, label %pass.rewind, label %pass.free
 
 pass.rewind:
-  %24 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  store i64 %7, i64* %24, align 8
+  %28 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %async.reload.1 = load i64, i64* %async.spill.1
+  store i64 %async.reload.1, i64* %28, align 8
   br label %pass.done
 
 pass.free:
-  %25 = ptrtoint i8* %5 to i64
-  %26 = add i64 %25, %7
-  call void @nish_arena_release(i64 %26)
+  %async.reload.2 = load i8*, i8** %async.spill.0
+  %29 = ptrtoint i8* %async.reload.2 to i64
+  %async.reload.3 = load i64, i64* %async.spill.1
+  %30 = add i64 %29, %async.reload.3
+  call void @nish_arena_release(i64 %30)
   br label %pass.done
 
 pass.done:
   br label %for.inc
 
 for.inc:
-  %27 = load i32, i32* %i.addr, align 4
-  %28 = add nsw i32 %27, 1
-  store i32 %28, i32* %i.addr, align 4
+  %31 = load i32, i32* %i.addr, align 4
+  %32 = add nsw i32 %31, 1
+  store i32 %32, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %29 = load %struct.Builder*, %struct.Builder** %page.addr, align 8
-  %30 = getelementptr inbounds %struct.Builder, %struct.Builder* %29, i32 0, i32 1
-  %31 = load i32, i32* %30, align 4, !tbaa !5
-  %32 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
-  %33 = icmp ugt i32 %32, %0
-  br i1 %33, label %builders.free, label %builders.freed
+  %33 = load %struct.Builder*, %struct.Builder** %page.addr, align 8
+  %34 = getelementptr inbounds %struct.Builder, %struct.Builder* %33, i32 0, i32 1
+  %35 = load i32, i32* %34, align 4, !tbaa !5
+  %36 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %async.reload.4 = load i32, i32* %async.spill.2
+  %37 = icmp ugt i32 %36, %async.reload.4
+  br i1 %37, label %builders.free, label %builders.freed
 
 builders.free:
-  call void @nish_builders_release(i32 %0)
+  %async.reload.5 = load i32, i32* %async.spill.2
+  call void @nish_builders_release(i32 %async.reload.5)
   br label %builders.freed
 
 builders.freed:
-  call void @nish_arena_release(i64 %arena.mark)
-  store i32 %31, i32* %async.answer
+  %async.reload.6 = load i64, i64* %async.spill.3
+  call void @nish_arena_release(i64 %async.reload.6)
+  store i32 %35, i32* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true
 

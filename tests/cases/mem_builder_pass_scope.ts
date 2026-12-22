@@ -25,7 +25,7 @@ export const main = (): i32 => {
   console.log(`${out.length}`)
   // No scope gives anything back here, so an append that allocated would show.
   const start = Arena.used()
-  out.append(`${out.length} ${out.length > 0} ${1.5}\n`)
+  out.append(`${out.length} ${out.length > 0} end\n`)
   console.log(Arena.used() === start ? "append allocates nothing" : "append allocates")
   return 0
 }

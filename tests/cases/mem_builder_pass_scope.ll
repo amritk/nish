@@ -11,6 +11,9 @@
 @.str.5 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
 @.str.6 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"flat\00" }, align 8
 @.str.7 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"grows\00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c" end\0A\00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"append allocates nothing\00" }, align 8
+@.str.10 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"append allocates\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 @nish_builders = external global %struct.nish_builders, align 8
 
@@ -23,6 +26,7 @@ declare void @nish_builder_reserve(i8* noundef nonnull align 8 nocapture, i32 no
 declare void @nish_builder_append(i8* noundef nonnull align 8 nocapture, i8* noundef readonly nocapture, i64 noundef) #0
 declare void @nish_builder_append_i64(i8* noundef nonnull align 8 nocapture, i64 noundef) #0
 declare void @nish_builders_release(i32 noundef) #2
+declare noundef i64 @nish_arena_used() #2
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
@@ -147,6 +151,7 @@ entry:
   %out.addr = alloca %struct.Builder*, align 8
   %before.addr = alloca i64, align 8
   %after.addr = alloca i64, align 8
+  %start.addr = alloca i64, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
   %1 = call %struct.Builder* @nish.builder()
@@ -154,11 +159,11 @@ entry:
   %2 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
   %3 = shl i32 1, 25
   call void @nish.Builder.reserve(%struct.Builder* %2, i32 %3)
-  %4 = call i64 @nish_arena_mark()
+  %4 = call i64 @nish_arena_used()
   store i64 %4, i64* %before.addr, align 8
   %5 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
   call void @fill(%struct.Builder* %5)
-  %6 = call i64 @nish_arena_mark()
+  %6 = call i64 @nish_arena_used()
   store i64 %6, i64* %after.addr, align 8
   %7 = load i64, i64* %after.addr, align 8
   %8 = load i64, i64* %before.addr, align 8
@@ -179,9 +184,49 @@ cond.end:
   %13 = load i32, i32* %12, align 4, !tbaa !5
   %14 = call i8* @nish_str_from_i32(i32 %13)
   call void @nish_print(i8* %14)
-  %15 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
-  %16 = icmp ugt i32 %15, %0
-  br i1 %16, label %builders.free, label %builders.freed
+  %15 = call i64 @nish_arena_used()
+  store i64 %15, i64* %start.addr, align 8
+  %16 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  %17 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  %18 = getelementptr inbounds %struct.Builder, %struct.Builder* %17, i32 0, i32 1
+  %19 = load i32, i32* %18, align 4, !tbaa !5
+  %20 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  %21 = getelementptr inbounds %struct.Builder, %struct.Builder* %20, i32 0, i32 1
+  %22 = load i32, i32* %21, align 4, !tbaa !5
+  %23 = icmp sgt i32 %22, 0
+  %24 = bitcast %struct.Builder* %16 to i8*
+  %25 = sext i32 %19 to i64
+  call void @nish_builder_append_i64(i8* %24, i64 %25)
+  %26 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*) to i64*
+  %27 = load i64, i64* %26, align 8
+  %28 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*), i64 8
+  call void @nish_builder_append(i8* %24, i8* %28, i64 %27)
+  %29 = select i1 %23, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
+  %30 = bitcast i8* %29 to i64*
+  %31 = load i64, i64* %30, align 8
+  %32 = getelementptr inbounds i8, i8* %29, i64 8
+  call void @nish_builder_append(i8* %24, i8* %32, i64 %31)
+  %33 = bitcast i8* bitcast ({ i64, [6 x i8] }* @.str.8 to i8*) to i64*
+  %34 = load i64, i64* %33, align 8
+  %35 = getelementptr inbounds i8, i8* bitcast ({ i64, [6 x i8] }* @.str.8 to i8*), i64 8
+  call void @nish_builder_append(i8* %24, i8* %35, i64 %34)
+  %36 = call i64 @nish_arena_used()
+  %37 = load i64, i64* %start.addr, align 8
+  %38 = icmp eq i64 %36, %37
+  br i1 %38, label %cond.true.1, label %cond.false.1
+
+cond.true.1:
+  br label %cond.end.1
+
+cond.false.1:
+  br label %cond.end.1
+
+cond.end.1:
+  %39 = phi i8* [ bitcast ({ i64, [25 x i8] }* @.str.9 to i8*), %cond.true.1 ], [ bitcast ({ i64, [17 x i8] }* @.str.10 to i8*), %cond.false.1 ]
+  call void @nish_print(i8* %39)
+  %40 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %41 = icmp ugt i32 %40, %0
+  br i1 %41, label %builders.free, label %builders.freed
 
 builders.free:
   call void @nish_builders_release(i32 %0)
