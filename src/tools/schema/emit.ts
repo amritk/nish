@@ -213,6 +213,7 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "Int16Array",
   "Int32Array",
   "Int8Array",
+  "JsonCoerceDecoder",
   "JsonDecoder",
   "JsonLimits",
   "JsonMember",

@@ -33453,6 +33453,13 @@ const DECLARED = [
     changelog: "equalBytes and compareBytes",
     why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
   },
+  // WP61's zero-cost restore (#3511), in the modules schema_refs compiles once WP62 S4 (#1962) gives its classes constraints.
+  ...["json-constraints.ll", "order.ll"].map((file) => ({
+    program: "tests/link/schema_refs/main.ts",
+    file,
+    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
+    why: "std/json-typed.ts's JsonDecoder drops the reference's trailing failedKeyword, its reason/stopped/errorAt fields and its repair counters, so its struct type and the dereferenceable size of every decoder parameter shrink from 72 to 32 bytes in the constraint checks and the generated decoder, and the values and attributes after them renumber",
+  })),
 ]
 
 /**
