@@ -325,7 +325,8 @@ export const runtimeChecks = (root, march = "") => {
  * and so are the scalars `secret` names. `verdict` allows exactly one branch,
  * and no finding of another kind, and says which check's public answer it is
  * there for: the count is what is held, not which branch it is. `loops` asks
- * that a back edge is reached. `apart` are the functions no read reaches, with why not: a function in neither
+ * that a back edge is reached. A reading given nothing secret is refused.
+ * `apart` are the functions no read reaches, with why not: a function in neither
  * fails the `covers` check, so a new one cannot go unread. `mutants` are the
  * leaks each reading must refuse, `from` replaced by `to` in the module's own
  * source and `entry` read, so the leak is found through the calls that reach it.
@@ -364,7 +365,7 @@ const MODULE_UNITS = [
       { name: "aesHeaderMask", loops: true },
       { name: "aesBitslicedRound" },
       { name: "ghashMultiply", secret: ["hHi", "hLo"] },
-      { name: "aesGcmTagMask" },
+      { name: "aesGcmTagMask", secret: ["tagHi", "tagLo", "gotHi", "gotLo"] },
       { name: "aesGcmSeal", loops: true },
       { name: "aesGcmOpen", loops: true, verdict: "the tag check" },
     ],
@@ -412,11 +413,6 @@ const MODULE_UNITS = [
       { name: "p256WipeSignScratch" },
       { name: "p256FillBytes" },
       { name: "p256PointSized" },
-      { name: "p256WindowFits" },
-      { name: "p256Prime" },
-      { name: "p256FieldR2" },
-      { name: "p256ScalarR2" },
-      { name: "p256Generator" },
     ],
     apart: new Map([
       // Drivers that handle a secret: discipline, as the record says.
@@ -433,6 +429,11 @@ const MODULE_UNITS = [
       ["p256Ecdh", "calls `expose` over p256EcdhExposed$"],
       ["p256Sign", "calls `expose` over p256SignExposed$"],
       ["p256SignSha256", "hashes the public message and calls p256Sign"],
+      // Given nothing secret, so a reading of one could not fail.
+      ["p256Prime", "a constant"],
+      ["p256FieldR2", "a constant"],
+      ["p256Generator", "a constant"],
+      ["p256WindowFits", "compares public lengths"],
       // Verification: a point, a digest and a signature are public.
       ["p256DecodePoint", "public input"],
       ["p256Wnaf", "public input"],

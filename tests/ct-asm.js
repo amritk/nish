@@ -412,7 +412,17 @@ const x86Width = (mnemonic, others) => {
   if (/^set[a-z]+$/.test(mnemonic)) {
     return [1, true]
   }
-  const register = others.find((op) => !op.memory && op.registers.length > 0)
+  // A scalar float turned into an integer is as wide in memory as the float,
+  // whatever register the integer goes to.
+  const converted = mnemonic.match(/^v?cvtt?s([sd])2u?si[lq]?$/)
+  if (converted !== null) {
+    return [converted[1] === "d" ? 8 : 4, true]
+  }
+  // The `%cl` of a shift is its count, and says nothing of how much it moves.
+  const counted = /^(sh[lr]d?|sa[lr]|ro[lr]|rc[lr])[bwlq]$/.test(mnemonic)
+  const register = others.find(
+    (op) => !op.memory && op.registers.length > 0 && !(counted && op.text === "%cl")
+  )
   if (register !== undefined) {
     const name = register.text.replace(/^\*/, "")
     if (/^%[xyz]mm/.test(name)) {
@@ -462,7 +472,7 @@ const armWidth = (mnemonic, op) => {
   if (/^(ld|st)\w*h$/.test(mnemonic)) {
     return [2, true]
   }
-  if (/^ldu?rsw$/.test(mnemonic)) {
+  if (/^(ldu?rsw|ldpsw)$/.test(mnemonic)) {
     return [4, true]
   }
   if (op.text.startsWith("{")) {
@@ -472,7 +482,12 @@ const armWidth = (mnemonic, op) => {
   return width === undefined ? [16, false] : [width, true]
 }
 
-/** How deep a chain of followed calls may go before the model stops and refuses. */
+/**
+ * How deep a chain of followed calls may go before the model stops and refuses.
+ * Twice the deepest chain any reading follows, which is 12, in `x25519.ts`. A
+ * chain past it is refused, so a limit set too low fails a reading and one set
+ * too high costs only time.
+ */
 const CALL_DEPTH = 24
 
 /**
@@ -862,7 +877,7 @@ export class Taint {
       return { secret, loaded: true, stack: stack ? null : undefined }
     }
     const first = this.bytes.get(at)
-    let whole = first !== undefined && first.from === at && first.width === width
+    let whole = first !== undefined && first.width === width
     let secret = false
     let loaded = false
     const stacks = []
@@ -1571,13 +1586,14 @@ const X86_NO_CF_CONDITION = /^(j|set|cmov)(n?[ezsop]|pe|po|n?[lg]e?)[bwlq]?$/
  * And these write none. `p...` is every SSE integer instruction (and `push`,
  * `pop`, `pdep`, `pext`), less `ptest`, `popcnt` and the string compares
  * (`pcmpistri` and its kin), which set CF, ZF, SF and OF from their operands.
- * The BMI2 shifts and `mulx` write none either; `andn`, `bzhi` and `bextr` do.
+ * The BMI2 shifts write none either; `andn`, `bzhi` and `bextr` do. `mulx`
+ * writes none and is not here: `stepX86` reads it whole before it asks.
  * Anything in none of these lists still only adds its taint. On aarch64 only a
  * compare or an `s`-suffixed instruction writes the flags, all four at once,
  * so there every write sets them.
  */
 const X86_FLAGS_KEEP =
-  /^(v?mov\w*|lea[wlq]?|(?:rorx|sarx|shlx|shrx|mulx)[lq]|bswap[lq]?|not[bwlq]?|set\w+|cmov\w+|cltq|cqto|cltd|cwtl|v?p(?!test|opcnt|cmp[ei]str)\w+|v?aes\w+|v?(shuf|unpck[hl]|xor|andn?|or|blend)p[sd]|v?insertps|v?extractps)$/
+  /^(v?mov\w*|lea[wlq]?|(?:rorx|sarx|shlx|shrx)[lq]|bswap[lq]?|not[bwlq]?|set\w+|cmov\w+|cltq|cqto|cltd|cwtl|v?p(?!test|opcnt|cmp[ei]str)\w+|v?aes\w+|v?(shuf|unpck[hl]|xor|andn?|or|blend)p[sd]|v?insertps|v?extractps)$/
 
 /** One x86-64 (AT&T) instruction: the violation it is, if any, and its effect on `t`. */
 const stepX86 = (t, mnemonic, operands) => {
@@ -1735,8 +1751,6 @@ const stepX86 = (t, mnemonic, operands) => {
   const zeroIdiom =
     (ops.length === 2 || ops.length === 3) &&
     !dest.memory &&
-    !ops[0].memory &&
-    ops[0].imm === null &&
     ops[0].text === ops[1].text &&
     X86_ZERO_IDIOM.test(mnemonic)
   const partial = !dest.memory && X86_PARTIAL.test(dest.text)
@@ -1823,10 +1837,11 @@ const ARM_SETS_FLAGS = /^(adds|subs|ands|bics|negs|adcs|sbcs|ngcs)$/
 /**
  * Instructions that read their destination as well as write it. `aese` and
  * `aesd` XOR it with their key first; the SHA-256 four take the state or the
- * schedule words they advance from it.
+ * schedule words they advance from it. The rest are NEON's accumulating forms,
+ * and the narrowing ones (`xtn2`) that write the upper half and keep the lower.
  */
 const ARM_READ_MODIFY_WRITE =
-  /^(movk|bfi|bfxil|bfm|ins|mla|mls|f?mla|f?mls|sli|sri|bsl|bit|bif|tbx|aese|aesd|sha256h2?|sha256su[01])$/
+  /^(movk|bfi|bfc|bfxil|bfm|ins|f?ml[as]|sli|sri|bsl|bit|bif|tbx|aes[ed]|sha256h2?|sha256su[01]|[us]r?sra|[us]ml[as]l2?|[us]dot|[us]abal?2?|[us]adalp|\w+n2)$/
 
 /** An aarch64 immediate operand with the `lsl #12` that may follow it, or `null`. */
 const armImmediate = (ops, i) => {
@@ -1905,7 +1920,12 @@ const stepArm = (t, mnemonic, operands) => {
       offset += width
     }
     if (memoryAt < ops.length - 1) {
-      moveBase(ops[memoryAt + 1].imm)
+      const post = ops[memoryAt + 1]
+      moveBase(post.imm)
+      // `[x8], x9` leaves x8 as secret as the register it moved by.
+      if (t.anySecret(post.registers)) {
+        t.secret.add(mem.base)
+      }
     }
     return violation
   }
@@ -2894,7 +2914,62 @@ const AUDIT_CORNERS = [
     ],
     { preciseFlags: true },
   ],
+  // A rotate is as wide as what it rotates, not as the `%cl` that counts it.
+  ...["rorq %cl, -8(%rsp)", "shrdq %cl, %rdx, -8(%rsp)"].map((line) => [
+    "x86-64",
+    "a",
+    "load",
+    ["movl $0, -8(%rsp)", "movl %edi, -4(%rsp)", line, "movl -8(%rsp), %eax", "movl (%r8,%rax,4), %eax"],
+  ]),
+  // A conversion reads the width of the float, not of the integer it makes.
+  ...[
+    ["cvttsd2si -8(%rsp), %eax", "load"],
+    ["cvttss2si -8(%rsp), %rax", null],
+  ].map(([line, kind]) => [
+    "x86-64",
+    "a",
+    kind,
+    ["movl $0, -8(%rsp)", "movl %edi, -4(%rsp)", line, "movl (%r8,%rax,4), %eax"],
+  ]),
+  // `ldpsw` reads four bytes for each register, so the second is at #4.
+  [
+    "aarch64",
+    "a",
+    "load",
+    [
+      "sub sp, sp, #16",
+      "str wzr, [sp]",
+      "str w0, [sp, #4]",
+      "str xzr, [sp, #8]",
+      "ldpsw x1, x2, [sp]",
+      "ldr w3, [x4, x2, lsl #2]",
+    ],
+  ],
+  // An instruction that accumulates into its destination, or writes only the
+  // high half of it, keeps the secret already there.
+  ...[
+    "ssra v0.4s, v1.4s, #2",
+    "ursra v0.4s, v1.4s, #2",
+    "umlal2 v0.2d, v1.4s, v2.4s",
+    "umlsl v0.2d, v1.2s, v2.2s",
+    "sdot v0.4s, v1.16b, v2.16b",
+    "uaba v0.4s, v1.4s, v2.4s",
+    "sabal2 v0.2d, v1.4s, v2.4s",
+    "uadalp v0.2d, v1.4s",
+    "xtn2 v0.4s, v1.2d",
+    "shrn2 v0.4s, v1.2d, #4",
+    "fmla v0.4s, v1.4s, v2.4s",
+    "fmls v0.4s, v1.4s, v2.4s",
+    "sha256su0 v0.4s, v1.4s",
+  ].map((line) => ["aarch64", "a", "load", ["fmov s0, w0", line, "fmov w2, s0", "ldr w3, [x4, x2]"]]),
+  ["aarch64", "a", "load", ["mov w2, w0", "bfc w2, #0, #4", "ldr w3, [x4, x2]"]],
+  // A post-index register moves the base, which is then as secret as it is.
+  ["aarch64", "a", "load", ["ld1 { v0.16b }, [x4], x0", "ldr w3, [x4]"]],
+  ["aarch64", "a", null, ["ld1 { v0.16b }, [x4], x1", "ldr w3, [x4]"]],
 ]
+
+/** The functions `link1` up to one past `CALL_DEPTH`: each calls the one before it, down to `link0`. */
+const CALL_CHAIN = Array.from({ length: CALL_DEPTH + 1 }, (_, i) => i + 1)
 
 /** A listing to follow calls through: the callees first, as LLVM lays them out. */
 const CALL_LISTING = `get:
@@ -2979,7 +3054,10 @@ leakElsewhere:
 	movl	(%rax,%rsi,4), %eax
 	jmp	put@PLT
 .Lfunc_end11:
-`
+link0:
+	retq
+.Lfunc_end12:
+${CALL_CHAIN.map((n) => `link${n}:\n\tcallq\tlink${n - 1}@PLT\n\tretq\n.Lfunc_end${n + 12}:\n`).join("")}`
 
 const CALL_SOURCE = `// ct-check: get secret=contents
 // ct-check: put secret=v,contents
@@ -2991,6 +3069,8 @@ const CALL_SOURCE = `// ct-check: get secret=contents
 // ct-check: above secret=contents
 // ct-check: spill secret=s
 // ct-check: deep secret=contents
+// ct-check: link${CALL_DEPTH} secret=contents
+// ct-check: link${CALL_DEPTH + 1} secret=contents
 // ct-check: leakVia secret=i,contents expect=load via=get
 // ct-check: leakElsewhere secret=i,contents expect=load via=put
 export const get = (a: i64[], i: i32): i64 => a[i]
@@ -3003,6 +3083,8 @@ export const under = (a: i64[], table: i64[]): i64 => 0
 export const above = (a: i64[]): i64 => 0
 export const spill = (a: i64[], s: i64): i64 => 0
 export const deep = (a: i64[]): i64 => 0
+export const link${CALL_DEPTH} = (a: i64[]): i64 => 0
+export const link${CALL_DEPTH + 1} = (a: i64[]): i64 => 0
 export const leakVia = (a: i64[], i: i32): i64 => get(a, i)
 export const leakElsewhere = (a: i32[], i: i32, v: i64): void => {}
 `
@@ -3020,8 +3102,11 @@ const CALL_CORNERS = [
   // The callee's stack starts below the return address the call pushed, so
   // its first stack slot above that is the caller's own.
   ["spill", "load"],
-  // A chain of calls deeper than CALL_DEPTH is refused, not followed for ever.
+  // A function that calls itself is refused, not followed for ever.
   ["deep", "call"],
+  // A chain of CALL_DEPTH calls is followed to its end, and one more is refused.
+  [`link${CALL_DEPTH}`, null],
+  [`link${CALL_DEPTH + 1}`, "call"],
   // Under `via=`, a leak inside the named callee keeps its kind, and one
   // anywhere else is renamed, so `expect=` cannot be met by inlined code.
   ["leakVia", "load"],
@@ -3211,6 +3296,17 @@ const argumentValue = (t, structs, type, name) => {
   return { ...plain, stack: at }
 }
 
+/** Whether a function of `parameters` is given a secret: a scalar `secret` names, or an array, however deep. */
+const holdsSecret = (structs, parameters, secret) =>
+  parameters.some(
+    ({ type, name }) =>
+      secret.includes(name) ||
+      (type.endsWith("*") &&
+        structs
+          .get(type.slice(0, -1))
+          .some((field) => field === "i8*" || holdsSecret(structs, [{ type: field }], [])))
+  )
+
 /**
  * Every violation in the module function `spec.name`, read from `listing`,
  * the lines clang wrote for `moduleForReading(ir)`. Every element of every
@@ -3252,6 +3348,9 @@ export const moduleViolations = (listing, ir, spec, target) => {
       t.writeStack(target.returnAddress + (i - target.args.length) * 8, 8, value, true)
     }
   })
+  if (!holdsSecret(structs, parameters, spec.secret ?? [])) {
+    return [{ kind: "nosecret", line: `${spec.name} is given nothing secret, so it cannot fail` }]
+  }
   const { found } = settle(t, body)
   if (spec.loops && t.loopsRead.backEdges === 0) {
     found.push({ kind: "noloop", line: `${spec.name} reaches no back edge, in it or a callee` })
@@ -3320,6 +3419,8 @@ const MODULE_CORNERS = [
   ["branch", "i32 %s", ["testl %edi, %edi", ...ON_FLAGS], { secret: ["s"] }],
   ["missing", "i32 %s", ["retq"], { secret: ["t"] }],
   ["missing", ARRAY, ["retq"], { secret: ["a"] }],
+  // A reading that is given no secret could not fail, whatever the function did.
+  ["nosecret", `i32 %s, ${TWO}`, ["testl %edi, %edi", ...ON_FLAGS]],
   // The seventh argument is passed on the stack.
   ...[null, "branch"].map((kind) => [
     kind,
@@ -3695,6 +3796,100 @@ const MODULE_CORNERS = [
     ],
     { secret: ["s"] },
   ],
+  // A callee is read without what its arguments cannot reach. One that stores
+  // there all the same, through a register no argument is passed in or through
+  // an address this cannot place, is read again with every byte. The first is
+  // aarch64's, where a store's address is asked for by nothing but the store.
+  ...[
+    ["branch", ["str x1, [x19]"]],
+    [null, ["str x1, [x0]"]],
+  ].map(([kind, store]) => [
+    kind,
+    `${TWO}, i64 %s`,
+    [
+      "mov x20, x0",
+      "mov x21, x1",
+      `bl ${ZEROED}`,
+      "mov x19, x0",
+      "str xzr, [x19]",
+      "mov x0, x20",
+      "mov x1, x21",
+      "bl g",
+      "ldr x8, [x19]",
+      "cbz x8, .L9",
+      ".L9:",
+      "ret",
+    ],
+    { target: "aarch64", g: [...store, "ret"], secret: ["s"] },
+  ]),
+  [
+    "branch",
+    `${TWO}, i64 %s`,
+    [
+      "movq %rdi, %r14",
+      "movq %rsi, %r15",
+      callOf(ZEROED),
+      "movq %rax, %rbx",
+      "movq $0, (%rbx)",
+      "movq %r14, %rdi",
+      "movq %r15, %rsi",
+      "callq g@PLT",
+      "cmpq $0, (%rbx)",
+      ...ON_FLAGS,
+    ],
+    { g: ["negq %rdi", "movq %rsi, (%rdi)", "retq"], secret: ["s"] },
+  ],
+  // An object written on one path only still holds what the arena left there on the other.
+  ...[
+    ["nish_alloc_struct", "branch"],
+    [ZEROED, null],
+  ].map(([allocator, kind]) => [
+    kind,
+    "i64 %n",
+    [
+      "movq %rdi, %rbx",
+      callOf(allocator),
+      "testq %rbx, %rbx",
+      "je .L1",
+      "movq $0, (%rax)",
+      ".L1:",
+      "cmpq $0, (%rax)",
+      ...ON_FLAGS,
+    ],
+  ]),
+  // An argument's elements stay secret after a public store over one.
+  ["branch", ARRAY, ["movq 16(%rdi), %rax", "movq $0, (%rax)", "cmpq $0, (%rax)", ...ON_FLAGS]],
+  // An address stored through one of two others is at neither for certain.
+  [
+    "escape",
+    `${TWO}, %struct.Two* %q, i64 %n`,
+    ["testq %rdx, %rdx", "cmoveq %rsi, %rdi", "movq %rsi, (%rdi)", "retq"],
+  ],
+  // Eight bytes a later store wrote half of are not what the first one stored.
+  [
+    "load",
+    `${TWO}, i32 %s`,
+    [
+      "movq $0, -8(%rsp)",
+      "movl %esi, -4(%rsp)",
+      "movq -8(%rsp), %rax",
+      "movq (%rdi,%rax,8), %rax",
+      "retq",
+    ],
+    { secret: ["s"] },
+  ],
+  // Nor are the low four bytes of an address that address.
+  [
+    "branch",
+    TWO,
+    ["movq %rdi, -8(%rsp)", "movl -8(%rsp), %eax", "cmpq $0, (%rax)", ...ON_FLAGS],
+  ],
+  // A copy to or from an address this does not follow is refused.
+  ...[`${TWO}, i64 %n`, `i64 %n, ${TWO}`].map((parameters) => [
+    "unmodelled",
+    parameters,
+    ["movl $16, %edx", callOf("memcpy"), "retq"],
+  ]),
 ]
 
 /** One `alloca` of each kind and one allocation the next line zeroes, as the compiler writes them and as they are read. */
@@ -3726,7 +3921,10 @@ const moduleCornerMisses = () => {
   for (const [kind, parameters, lines, options = {}] of MODULE_CORNERS) {
     const target = CT_TARGETS.find((t) => t.name === (options.target ?? "x86-64"))
     const listing = ["f:", ...lines, ".Lfunc_end0:", "g:", ...(options.g ?? ["retq"]), ".Lfunc_end1:"]
-    const ir = `${CORNER_STRUCTS}define void @f(${parameters}) #0 {\n}\n`
+    // Most rows are about public values. An array after the ones they name is the
+    // secret a reading has to be given, and no line of theirs reads it.
+    const given = kind === "nosecret" ? parameters : `${parameters}, %struct.nish_array* %unread`
+    const ir = `${CORNER_STRUCTS}define void @f(${given}) #0 {\n}\n`
     const spec = { name: "f", secret: options.secret, loops: options.loops }
     const found = moduleViolations(listing, ir, spec, target)
     if (misread(kind, found)) {
