@@ -4582,6 +4582,8 @@ yours, sized with `percentEncodedLength`:
 | `URL_ENCODE_PATH_SEGMENT` | printable ASCII but `" # % / < > ? ^ { }` and the backquote | one segment of a path |
 | `URL_ENCODE_FORM` | `* - . _`, and a space becomes `+` | one form name or value |
 
+The first two sets encode a space, as `%20`.
+
 `percentEncode` allocates nothing, and answers the bytes it wrote or a negative
 `URL_*_ERR_*` code, having then written nothing.
 [Building a query or a form body](http-client.md#building-a-query-or-a-form-body)

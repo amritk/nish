@@ -1592,7 +1592,7 @@ const encodeKeeps = (b: i32, set: i32): boolean => {
     return true
   }
   if (set === URL_ENCODE_PATH_SEGMENT) {
-    // Printable ASCII but `"`, `#`, `%`, `/`, `<`, `>`, `?`, `^`, a backquote, `{` and `}`.
+    // Printable ASCII but the space (it goes as `%20`), `"`, `#`, `%`, `/`, `<`, `>`, `?`, `^`, a backquote, `{` and `}`.
     return (
       b > URL_SPACE &&
       b < 127 &&
