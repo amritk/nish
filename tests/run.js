@@ -63315,12 +63315,15 @@ export const main = (): i32 => {
       fs.symlinkSync(file, toFile)
       const toDir = path.join(flagDir, `dir-of-${name}`)
       fs.symlinkSync(path.join(flagDir, "inc"), toDir)
+      const hardLink = path.join(flagDir, "inc", `hard-${name}`)
+      fs.linkSync(file, hardLink)
       const spellings = [
         file,
         path.relative(fixtures, file),
         path.join(flagDir, "inc") + "/../inc/" + name,
         toFile,
         path.join(toDir, name),
+        hardLink,
       ]
       const overRuns = spellings.map((given) => {
         const run = cImport([outer, "--include", path.join(flagDir, "inc"), "-o", given])

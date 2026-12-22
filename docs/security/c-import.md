@@ -33,7 +33,8 @@ binding wrong (CI-A4). A module written for one data model is refused by a
 build for the other (NL3062).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
-Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); one is open, accepted (CI-4, Low). Four more
+Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
+and CI-10, both Low). Four more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4) and are not counted in
 the index row, and three of a C callback (CI-A5 to CI-A7) under
@@ -172,10 +173,11 @@ refused, and so is one that resolves to a file that is there and that an
 `--include` path is or holds, read by clang or not, unless it begins with the
 line `nish c-import` starts a module with (`losesHeader`): a module kept among
 the headers is written again. A header that is included and no `--include`
-covers is not looked for. Each of these compares resolved paths, not files, so
-an `-o` that is a hard link to the header, the overrides or a covered header
-has another path, passes, and the file both names share is overwritten: a gap,
-not closed, and no test pins it.
+covers is not looked for. Each of these compares resolved paths, not files. A
+hard link kept under an `--include` path is refused as any other file there
+is, but an `-o` outside every `--include` path that is a hard link to the
+header, the overrides or a covered header passes, and the file both names
+share is overwritten (CI-10, open).
 
 Tests: `c-import: a header whose path holds a quote is refused before clang runs`,
 `c-import: ${what} is refused before clang runs, and nothing is written` (an
@@ -184,8 +186,8 @@ a newline), `c-import: a header path with a space is quoted in the Regenerate li
 `c-import: -o naming the header itself is refused, and the header is kept`,
 `c-import: -o naming ${what} is refused, and the header is left as it was` (a
 header `--include` binds, and one it covers that clang never reads, each by its
-absolute path, a relative one, one with `..`, a symbolic link to it and a path
-through a linked directory),
+absolute path, a relative one, one with `..`, a symbolic link to it, a path
+through a linked directory and a hard link to it in the `--include` directory),
 `c-import: a module in an --include directory is written again`,
 `c-import: ${JSON.stringify(flags.join(" "))} is refused` (an `-I` and an
 `--include` path and a `-D` value with those bytes) and
@@ -441,3 +443,4 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-8 | Low | `src/tools/c-import/c-import.ts` (`readFunction`, `attrWhy`, `readDefine`) | Only a function's first declaration was read, so `int f(int); int f(int) __asm__("g");` bound `f` though the linker resolves it as `g`, and the same held for `alias` and `overloadable`; and a macro's name was cut at the first byte that is not an identifier byte, so `#define INT_MAX$X 0` in a header that includes `<limits.h>` was read as `INT_MAX` and exported a constant the header itself never defines. | **Fixed** in review: every redeclaration's attributes and type are read and refuse the function as the first's would, and a macro's name runs to a space, tab, `(` or the line's end and is listed when it is not an ASCII identifier. Before, `attrs.h` wrote `declare function late_label(x: i32): i32`, `late_alias` and `over`, and `hostile.h` wrote `export const INT_MAX: i32 = 2147483647`; after, `c-import: every tests/c-import header writes its golden module` lists each as not bound (`declared with an asm label or alias, so its symbol is not its name`, `declared overloadable, so clang mangles its symbol`, `INT_MAX$X: its name is not an ASCII identifier`). |
 | CI-9 | Low | `src/tools/c-import/c-import.ts` (`readTypedef`, `readEnum`, `readFunction`) | A typedef or function declared again kept only what its first declaration said, though clang puts an attribute on the declaration that spells it, and an enum declared again was read as a new one: `typedef T T __attribute__((aligned(16)));` after `typedef long long T;` left `T` unmarked, so a struct with a `T` field was bound as a `declare class` whose layout is not the C one; and `enum high;` after the definition replaced the enum with an empty one, so every parameter of type `enum high`, those declared before it included, was bound as `i32` though the enum is unsigned. | **Fixed** in review: an `aligned` on any declaration of a typedef marks it, an enum declaration with no enumerators names the enum already read, and a later `returns_nonnull` marks the function. Before, `layout.h` wrote `declare class la` and `declare function use_la(v: la): i32`, and `enums.h` wrote `take_high(h: i32)` and `take_high_again(h: i32)`; after, `c-import: every tests/c-import header writes its golden module` pins `struct la: field \`a\` is a typedef with its own \`aligned\` attribute`, `use_la(v: CPtr)` and both functions taking `u32`. The mark is not ordered: a struct declared before the `aligned` redeclaration, which clang lays out with the typedef's natural alignment, is listed as not bound too. That over-refusal is accepted, since it fails closed (the struct stays a `CPtr`). |
 | CI-4 | Low | `src/tools/c-import/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, so a header that puts escape bytes into an `#error` line writes them to the terminal. | **Open, accepted.** The same text running clang on the header prints; the module is not written. The text can include lines of any file the header `#include`s (see [Accepted limits](#accepted-limits)). |
+| CI-10 | Low | `src/tools/c-import/c-import.ts` (`cImport`, `losesHeader`) | `-o` is compared with the header, the overrides file and the `--include` paths by resolved path, not by file, so an `-o` that is a hard link to one of those files, kept where no `--include` path covers it, passes and the file both names share is overwritten. | **Open.** The command line has to name the link, and the same `-o` can already name any file no guard covers. Untested: no check runs `nish c-import` on such a link. |
