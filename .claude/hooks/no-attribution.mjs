@@ -21,7 +21,8 @@
 //     directory too when a command in the call has no global options. Not
 //     read: a file joined to its option (`-Fmsg.txt`, `-aF msg.txt`), the
 //     `@file` of a `gh api -F body=@file`, a path that needs the shell to
-//     expand it, and a path only partly in quotes (`"my dir"/msg.txt`)
+//     expand it, and a path only partly in quotes when the quotes come first
+//     or hold a space (`"my dir"/msg.txt`)
 //   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
 //     pull request, writes an issue, a comment or a review, pushes files or
 //     creates a repository. Every string in its input is scanned
@@ -82,13 +83,12 @@ const WRITES_A_MESSAGE = new RegExp(
 /** Each global option in turn, with the directory when it is a `-C`. */
 const OPTION = new RegExp(`-C${GAP}(${WORD})|${WORD}`, "g")
 
-/**
- * `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. An
- * unquoted name ends where the shell ends it, so not with the `)` of
- * `(git commit -F msg.txt)`.
- */
+/** `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. */
 const MESSAGE_FILE =
-  /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|(?:\\.|[^\s;|&()<>\x60\\])+)/g
+  /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|(?:\\.|[^\s;|&\\])+)/g
+
+/** The part of a name before shell syntax, as `msg.txt` in `(git commit -F msg.txt)`. */
+const BEFORE_SYNTAX = /^(?:\\.|[^()<>\x60\\])+/
 
 /** A whole quoted string, or one escaped character. */
 const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'|\\./gs
@@ -139,20 +139,31 @@ const directoriesOf = (command, writers, at, cwd) => {
   return new Set(writers.some(([, options]) => !options) ? [...directories, cwd] : directories)
 }
 
+/**
+ * The files a name may mean: all of it, as in `msg"(1)".txt`, or the part
+ * before shell syntax. A `-` is left out: a message on stdin is already in the
+ * command.
+ */
+const filesOf = (name) =>
+  new Set(
+    [name, name.match(BEFORE_SYNTAX)?.[0] ?? name]
+      // A quote left over closes the command around this one: `sh -c "... msg.txt"`.
+      .map((file) => unquote(file).replace(/^["']+|["']+$/g, ""))
+      .filter((file) => file !== "-")
+  )
+
 const readMessageFiles = (command, writers, cwd) => {
   const out = []
   for (const match of command.matchAll(MESSAGE_FILE)) {
-    // A quote left over closes the command around this one: `sh -c "... msg.txt"`.
-    const file = unquote(match[1]).replace(/^["']+|["']+$/g, "")
-    if (file === "-") {
-      continue // a message on stdin is already in the command
-    }
+    const files = filesOf(match[1])
     for (const directory of directoriesOf(command, writers, match.index, cwd)) {
-      try {
-        out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
-      } catch {
-        // Not a readable path (a flag value for something else, a file the
-        // command is about to write). Nothing to scan, and nothing to report.
+      for (const file of files) {
+        try {
+          out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
+        } catch {
+          // Not a readable path (a flag value for something else, a file the
+          // command is about to write). Nothing to scan, and nothing to report.
+        }
       }
     }
   }

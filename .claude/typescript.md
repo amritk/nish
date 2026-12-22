@@ -131,7 +131,7 @@ adds as house rules:
   `.mjs` file are both ESM, and `__dirname` is `import.meta.dirname`. The only
   CommonJS is the two manual smokes, `tests/game-page/smoke-manual.cjs` and
   `tests/page-frame/smoke-manual.cjs`. Four `.js` files are classic browser
-  scripts, with no `import` or `export`: `docs/site/page.js`,
+  scripts, with no `import` or `export` statement: `docs/site/page.js`,
   `docs/site/site.js`, and the service worker `coi-sw.js` in `demos/` and in
   `examples/gfx/demos/web/`.
 

@@ -34,6 +34,7 @@ fs.writeFileSync(path.join(cleanDir, "msg.txt"), "chore: something\n")
 const bannedDir = path.join(tmp, "banned dir")
 fs.mkdirSync(bannedDir)
 fs.copyFileSync(path.join(tmp, "msg.txt"), path.join(bannedDir, "msg.txt"))
+fs.copyFileSync(messageFile, path.join(tmp, "msg(1).txt"))
 
 const bash = (command, cwd = CWD) => ({ tool_name: "Bash", cwd, tool_input: { command } })
 const mcp = (toolName, toolInput) => ({ tool_name: toolName, cwd: CWD, tool_input: toolInput })
@@ -125,6 +126,7 @@ const cases = [
     "git commit -F msg.txt>log",
     'sh -c "(git commit -F msg.txt)"',
   ].map((command) => [`BLOCK  a file name before shell syntax: ${command}`, 2, bash(command, tmp)]),
+  ["BLOCK  a file name with a quoted parenthesis", 2, bash(`git commit -F msg"(1)".txt`, tmp)],
   ["BLOCK  a file name with an escaped space", 2, bash("git commit -F banned\\ dir/msg.txt", tmp)],
   // An argument that names a git command does not take the file from the
   // command the argument belongs to. `clean dir` holds a clean file of the same name.
