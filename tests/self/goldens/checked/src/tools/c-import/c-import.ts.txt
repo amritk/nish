@@ -97,7 +97,7 @@ struct CType (class) size=56 align=8
   field length: i32 index=14 offset=44 initialized
   field element: string index=15 offset=48 initialized
   constructor -> @CType.constructor
-struct CRecord (class) size=120 align=8
+struct CRecord (class) size=112 align=8
   field key: string index=0 offset=0 initialized
   field className: string index=1 offset=8 initialized
   field fieldNames: string[] index=2 offset=16
@@ -106,17 +106,17 @@ struct CRecord (class) size=120 align=8
   field why: string index=5 offset=40 initialized
   field layout: string index=6 offset=48 initialized
   field nameClash: string index=7 offset=56 initialized
-  field fit: i32 index=8 offset=64
-  field line: i64 index=9 offset=72 initialized
-  field isUnion: boolean index=10 offset=80 initialized
-  field complete: boolean index=11 offset=81 initialized
-  field inHeader: boolean index=12 offset=82 initialized
-  field typedefNamed: boolean index=13 offset=83 initialized
-  field declaredInHeader: boolean index=14 offset=84 initialized
-  field headerLine: i64 index=15 offset=88 initialized
-  field opaque: boolean index=16 offset=96 initialized
-  field opaqueWhy: string index=17 offset=104 initialized
-  field doc: string index=18 offset=112 initialized
+  field line: i64 index=8 offset=64 initialized
+  field headerLine: i64 index=9 offset=72 initialized
+  field opaqueWhy: string index=10 offset=80 initialized
+  field doc: string index=11 offset=88 initialized
+  field fit: i32 index=12 offset=96
+  field isUnion: boolean index=13 offset=100 initialized
+  field complete: boolean index=14 offset=101 initialized
+  field inHeader: boolean index=15 offset=102 initialized
+  field typedefNamed: boolean index=16 offset=103 initialized
+  field declaredInHeader: boolean index=17 offset=104 initialized
+  field opaque: boolean index=18 offset=105 initialized
   constructor -> @CRecord.constructor
 struct CEnum (class) size=64 align=8
   field name: string index=0 offset=0 initialized
@@ -607,7 +607,7 @@ function nonNullBuffer(element: string): string -> @nonNullBuffer
   stackSites=0 stackLocals=0
 function CRecord.constructor(this: CRecord): void -> @CRecord.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=120 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function CEnum.constructor(this: CEnum): void -> @CEnum.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -1155,7 +1155,7 @@ function Importer.recordDoc(this: Importer, r: CRecord): string -> @Importer.rec
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get
   pointer this: size=328 writesThrough=false captured=false
-  pointer r: size=120 writesThrough=false captured=false
+  pointer r: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 t: i32 (const)
   callee +0:15 StringMap.get -> @StringMap.get
@@ -1570,7 +1570,7 @@ function Importer.whyNotClass(this: Importer, r: CRecord): string -> @Importer.w
   sharedWrite: via Importer.fieldType
   calls: Importer.fieldType Importer.resolve isFieldReserved isIdent nish_panic_slice nish_str_at nish_str_concat nish_str_from_i32 nish_str_new
   pointer this: size=328 writesThrough=true captured=false passedTo=Importer.fieldType#0 Importer.resolve#0
-  pointer r: size=120 writesThrough=false captured=false
+  pointer r: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   local +1:13 field: string (const)

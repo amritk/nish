@@ -803,9 +803,15 @@ class CRecord {
   layout: string = ""
   /** Why its name cannot be a class in the module, or empty. */
   nameClash: string = ""
-  fit: i32
   /** Where it is declared, as `Importer.place` gives it, for the order of the report. */
   line: i64 = 0
+  /** Where its first declaration in the header's own file is, for the report. */
+  headerLine: i64 = 0
+  /** For an incomplete struct a bound declaration names: why it stays a `CPtr`, or empty. */
+  opaqueWhy: string = ""
+  /** The header's doc comment on a declaration of it, as `docText` gives it, or empty. */
+  doc: string = ""
+  fit: i32
   isUnion: boolean = false
   complete: boolean = false
   inHeader: boolean = false
@@ -813,14 +819,8 @@ class CRecord {
   typedefNamed: boolean = false
   /** Some declaration of it, complete or not, is in the header's own file. */
   declaredInHeader: boolean = false
-  /** Where its first declaration there is, for the report. */
-  headerLine: i64 = 0
   /** An incomplete struct the module writes as an opaque `declare class`. */
   opaque: boolean = false
-  /** For an incomplete struct a bound declaration names: why it stays a `CPtr`, or empty. */
-  opaqueWhy: string = ""
-  /** The header's doc comment on a declaration of it, as `docText` gives it, or empty. */
-  doc: string = ""
 
   constructor() {
     this.fieldNames = []
