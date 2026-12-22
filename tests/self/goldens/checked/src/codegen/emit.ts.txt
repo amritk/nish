@@ -43,6 +43,15 @@ function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (info) => ... -> @implementerHolds$arrow0
+function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: builderFindings$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (slot) => ... -> @builderFindings$arrow0
 function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lowerWideDispatcher$arrow0 nish_array_grow
@@ -4252,87 +4261,87 @@ function Emitter.emitFunction(this: Emitter, sig: FunctionSig): IRFunction -> @E
   local +3:11 params: IRParam[] (const)
   local +6:11 abi: i32 (const)
   callee +6:17 FunctionSig.resultAbi -> @FunctionSig.resultAbi
-  local +7:11 looped: boolean (const)
-  callee +7:20 emitsAsLoop -> @emitsAsLoop
-  local +8:9 i: i32 (let)
-  callee +12:11 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  local +16:13 name: string (const)
-  local +17:13 type: i32 (const)
-  local +18:11 attrs: string[] (let)
-  callee +19:40 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
-  callee +22:21 new IRParam -> @IRParam.constructor
-  callee +22:47 Emitter.llvm -> @Emitter.llvm
-  callee +27:17 paramAttributes -> @paramAttributes
-  callee +29:19 new IRParam -> @IRParam.constructor
-  callee +29:40 incomingName -> @incomingName
-  callee +29:67 Emitter.llvmAbi -> @Emitter.llvmAbi
-  local +34:11 capAttrs: string[][] (const)
-  callee +34:22 Emitter.captureParamAttributes -> @Emitter.captureParamAttributes
-  local +35:9 captured: i32 (let)
-  local +36:16 type: string (const)
-  callee +36:24 Emitter.captureParamTypes -> @Emitter.captureParamTypes
-  local +37:13 attrs: string[] (const)
-  callee +38:19 new IRParam -> @IRParam.constructor
-  callee +38:31 captureParamName -> @captureParamName
-  callee +41:15 new IRFunction -> @IRFunction.constructor
-  callee +41:48 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +46:9 Emitter.isLibraryCopy -> @Emitter.isLibraryCopy
-  callee +55:16 privateAbi -> @privateAbi
-  callee +59:29 returnAttributes -> @returnAttributes
-  callee +66:27 IRModule.attrGroupFor -> @IRModule.attrGroupFor
-  callee +66:52 functionAttributes -> @functionAttributes
-  local +98:11 debug: DebugInfo | null (const)
-  callee +100:7 DebugInfo.beginFunction -> @DebugInfo.beginFunction
-  callee +104:5 emitParamRangeChecks -> @emitParamRangeChecks
-  callee +108:7 IRFunction.emit -> @IRFunction.emit
-  callee +108:46 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +111:32 loadBuilderDepth -> @loadBuilderDepth
-  local +120:13 name: string (const)
-  callee +121:11 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
-  local +122:15 object: string (const)
-  callee +122:24 unpackReturnedResult -> @unpackReturnedResult
-  callee +125:11 paramValue -> @paramValue
-  callee +126:11 FunctionFacts.isStackParam -> @FunctionFacts.isStackParam
-  callee +136:7 emitConstructorPrologue -> @emitConstructorPrologue
-  local +138:11 body: Node (const)
-  callee +140:5 collectLoopSpans -> @collectLoopSpans
-  callee +144:7 openAccumulation -> @openAccumulation
-  callee +146:56 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
-  local +147:13 ty: string (const)
-  callee +147:18 Emitter.llvm -> @Emitter.llvm
-  callee +148:7 IRFunction.emit -> @IRFunction.emit
-  callee +148:23 paramValue -> @paramValue
-  callee +151:7 emitTagCheck -> @emitTagCheck
-  callee +154:7 emitEmptyDispatcher -> @emitEmptyDispatcher
-  callee +155:16 secretRoleOf -> @secretRoleOf
-  callee +156:7 emitWipeBody -> @emitWipeBody
-  callee +157:16 isRegionIntrinsic -> @isRegionIntrinsic
-  callee +158:7 emitRegionBody -> @emitRegionBody
-  callee +158:33 regionRoleIn -> @regionRoleIn
-  callee +159:16 isBuilderIntrinsic -> @isBuilderIntrinsic
-  callee +160:7 emitBuilderBody -> @emitBuilderBody
-  callee +160:34 builderRoleIn -> @builderRoleIn
-  callee +161:16 isShmWindowIntrinsic -> @isShmWindowIntrinsic
-  callee +162:7 emitShmWindowBody -> @emitShmWindowBody
-  callee +162:36 shmWindowRole -> @shmWindowRole
-  callee +163:16 isLockMethod -> @isLockMethod
-  callee +164:7 emitLockBody -> @emitLockBody
-  callee +165:16 isChannelSend -> @isChannelSend
-  callee +166:7 emitChannelSendBody -> @emitChannelSendBody
-  callee +167:16 isAtomicMethod -> @isAtomicMethod
-  callee +168:7 emitAtomicBody -> @emitAtomicBody
-  callee +170:7 Emitter.emitBlock -> @Emitter.emitBlock
-  callee +172:7 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +174:7 Emitter.emitReturnValue -> @Emitter.emitReturnValue
-  callee +178:7 lowerWideDispatcher -> @lowerWideDispatcher
-  local +180:11 acc: RecursionLoop | null (const)
-  callee +182:7 closeAccumulation -> @closeAccumulation
-  callee +185:10 IRBlock.terminated -> @IRBlock.terminated
-  callee +185:10 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +186:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
-  callee +187:7 IRFunction.emit -> @IRFunction.emit
-  callee +189:9 suspends -> @suspends
-  callee +190:7 transformAsync -> @transformAsync
+  local +10:11 looped: boolean (const)
+  callee +10:43 emitsAsLoop -> @emitsAsLoop
+  local +11:9 i: i32 (let)
+  callee +15:11 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  local +19:13 name: string (const)
+  local +20:13 type: i32 (const)
+  local +21:11 attrs: string[] (let)
+  callee +22:40 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
+  callee +25:21 new IRParam -> @IRParam.constructor
+  callee +25:47 Emitter.llvm -> @Emitter.llvm
+  callee +30:17 paramAttributes -> @paramAttributes
+  callee +32:19 new IRParam -> @IRParam.constructor
+  callee +32:40 incomingName -> @incomingName
+  callee +32:67 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +37:11 capAttrs: string[][] (const)
+  callee +37:22 Emitter.captureParamAttributes -> @Emitter.captureParamAttributes
+  local +38:9 captured: i32 (let)
+  local +39:16 type: string (const)
+  callee +39:24 Emitter.captureParamTypes -> @Emitter.captureParamTypes
+  local +40:13 attrs: string[] (const)
+  callee +41:19 new IRParam -> @IRParam.constructor
+  callee +41:31 captureParamName -> @captureParamName
+  callee +44:15 new IRFunction -> @IRFunction.constructor
+  callee +44:48 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +49:9 Emitter.isLibraryCopy -> @Emitter.isLibraryCopy
+  callee +58:16 privateAbi -> @privateAbi
+  callee +62:29 returnAttributes -> @returnAttributes
+  callee +69:27 IRModule.attrGroupFor -> @IRModule.attrGroupFor
+  callee +69:52 functionAttributes -> @functionAttributes
+  local +101:11 debug: DebugInfo | null (const)
+  callee +103:7 DebugInfo.beginFunction -> @DebugInfo.beginFunction
+  callee +107:5 emitParamRangeChecks -> @emitParamRangeChecks
+  callee +111:7 IRFunction.emit -> @IRFunction.emit
+  callee +111:46 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +114:32 loadBuilderDepth -> @loadBuilderDepth
+  local +123:13 name: string (const)
+  callee +124:11 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  local +125:15 object: string (const)
+  callee +125:24 unpackReturnedResult -> @unpackReturnedResult
+  callee +128:11 paramValue -> @paramValue
+  callee +129:11 FunctionFacts.isStackParam -> @FunctionFacts.isStackParam
+  callee +139:7 emitConstructorPrologue -> @emitConstructorPrologue
+  local +141:11 body: Node (const)
+  callee +143:5 collectLoopSpans -> @collectLoopSpans
+  callee +147:7 openAccumulation -> @openAccumulation
+  callee +149:56 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
+  local +150:13 ty: string (const)
+  callee +150:18 Emitter.llvm -> @Emitter.llvm
+  callee +151:7 IRFunction.emit -> @IRFunction.emit
+  callee +151:23 paramValue -> @paramValue
+  callee +154:7 emitTagCheck -> @emitTagCheck
+  callee +157:7 emitEmptyDispatcher -> @emitEmptyDispatcher
+  callee +158:16 secretRoleOf -> @secretRoleOf
+  callee +159:7 emitWipeBody -> @emitWipeBody
+  callee +160:16 isRegionIntrinsic -> @isRegionIntrinsic
+  callee +161:7 emitRegionBody -> @emitRegionBody
+  callee +161:33 regionRoleIn -> @regionRoleIn
+  callee +162:16 isBuilderIntrinsic -> @isBuilderIntrinsic
+  callee +163:7 emitBuilderBody -> @emitBuilderBody
+  callee +163:34 builderRoleIn -> @builderRoleIn
+  callee +164:16 isShmWindowIntrinsic -> @isShmWindowIntrinsic
+  callee +165:7 emitShmWindowBody -> @emitShmWindowBody
+  callee +165:36 shmWindowRole -> @shmWindowRole
+  callee +166:16 isLockMethod -> @isLockMethod
+  callee +167:7 emitLockBody -> @emitLockBody
+  callee +168:16 isChannelSend -> @isChannelSend
+  callee +169:7 emitChannelSendBody -> @emitChannelSendBody
+  callee +170:16 isAtomicMethod -> @isAtomicMethod
+  callee +171:7 emitAtomicBody -> @emitAtomicBody
+  callee +173:7 Emitter.emitBlock -> @Emitter.emitBlock
+  callee +175:7 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +177:7 Emitter.emitReturnValue -> @Emitter.emitReturnValue
+  callee +181:7 lowerWideDispatcher -> @lowerWideDispatcher
+  local +183:11 acc: RecursionLoop | null (const)
+  callee +185:7 closeAccumulation -> @closeAccumulation
+  callee +188:10 IRBlock.terminated -> @IRBlock.terminated
+  callee +188:10 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +189:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
+  callee +190:7 IRFunction.emit -> @IRFunction.emit
+  callee +192:9 suspends -> @suspends
+  callee +193:7 transformAsync -> @transformAsync
 function Emitter.isStackSite(this: Emitter, node: Node): boolean -> @Emitter.isStackSite [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionFacts.isStackSite

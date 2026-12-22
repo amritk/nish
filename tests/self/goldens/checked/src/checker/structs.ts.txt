@@ -43,6 +43,15 @@ function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (info) => ... -> @implementerHolds$arrow0
+function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: builderFindings$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (slot) => ... -> @builderFindings$arrow0
 function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitTemplateAppend$arrow0
@@ -3683,6 +3692,7 @@ import disposeElsewhereMessage from "../features/parallel/parallel" -> function 
 import isIteratorMethod from "../features/parallel/parallel" -> function @isIteratorMethod
 import isThreadsSource from "../features/parallel/parallel" -> function @isThreadsSource
 import markAtomicClass from "../features/parallel/parallel" -> function @markAtomicClass
+import builderNewMessage from "../features/builder/check" -> function @builderNewMessage
 import markBuilderClass from "../features/builder/check" -> function @markBuilderClass
 import CheckContext from "./context" -> struct CheckContext
 import COMPACT_SPECIFIER from "./nish-modules" -> const COMPACT_SPECIFIER
@@ -4186,23 +4196,26 @@ function resolveNewInitializers(ctx: CheckContext, owner: StructInfo): void -> @
 function resolveNewInitializer(ctx: CheckContext, owner: StructInfo, field: FieldInfo, init: Node): void -> @resolveNewInitializer
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CheckContext.error CheckedProgram.struct CheckedProgram.structTemplate FieldInfo.constructor FunctionSig.isCompileTime TypeTable.assignable TypeTable.isOpaque TypeTable.typeName checkLiteralInitializer fitArguments kindWord nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 spelled
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=spelled#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 fitArguments#0 CheckContext.error#0 checkLiteralInitializer#0 CheckContext.error#0
+  calls: CheckContext.error CheckedProgram.isBuilderLibrary CheckedProgram.struct CheckedProgram.structTemplate FieldInfo.constructor FunctionSig.isCompileTime TypeTable.assignable TypeTable.isOpaque TypeTable.typeName builderNewMessage checkLiteralInitializer fitArguments kindWord nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 spelled
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=spelled#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 fitArguments#0 CheckContext.error#0 checkLiteralInitializer#0 CheckContext.error#0
   pointer owner: size=224 writesThrough=false captured=false passedTo=kindWord#0 spelled#1
   pointer field: size=120 writesThrough=true captured=false
-  pointer init: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 fitArguments#1 CheckContext.error#1
+  pointer init: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 fitArguments#1 CheckContext.error#1
   stackSites=0 stackLocals=0
-  local -59:9 what: string (const)
-  callee -59:46 kindWord -> @kindWord
-  callee -59:67 spelled -> @spelled
-  local -58:9 notLiteral: string (const)
-  local -57:9 callee: Node (const)
-  local -56:9 name: string (const)
-  local -55:9 made: StructInfo | null (const)
-  callee -55:56 CheckedProgram.struct -> @CheckedProgram.struct
-  callee -52:5 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
-  callee -47:5 TypeTable.isOpaque -> @TypeTable.isOpaque
+  local -63:9 what: string (const)
+  callee -63:46 kindWord -> @kindWord
+  callee -63:67 spelled -> @spelled
+  local -62:9 notLiteral: string (const)
+  local -61:9 callee: Node (const)
+  local -60:9 name: string (const)
+  local -59:9 made: StructInfo | null (const)
+  callee -59:56 CheckedProgram.struct -> @CheckedProgram.struct
+  callee -56:5 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
+  callee -51:5 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee -49:5 CheckContext.error -> @CheckContext.error
+  callee -46:24 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
   callee -45:5 CheckContext.error -> @CheckContext.error
+  callee -45:21 builderNewMessage -> @builderNewMessage
   callee -42:8 TypeTable.assignable -> @TypeTable.assignable
   callee -41:5 CheckContext.error -> @CheckContext.error
   callee -39:21 TypeTable.typeName -> @TypeTable.typeName

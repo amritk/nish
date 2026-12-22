@@ -26,6 +26,15 @@ function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (info) => ... -> @implementerHolds$arrow0
+function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: builderFindings$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (slot) => ... -> @builderFindings$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -3680,9 +3689,11 @@ import StructInfo from "../../checker/program" -> struct StructInfo
 import TypeTable from "../../checker/types" -> struct TypeTable
 import Node from "../../syntax/nodes" -> struct Node
 import ParentTable from "../../syntax/parents" -> struct ParentTable
+import capturesOf from "../parallel/parallel" -> function @capturesOf
 import parallelBodyOf from "../parallel/parallel" -> function @parallelBodyOf
 import ScopeFinding from "../parallel/parallel" -> struct ScopeFinding
 import Array.prototype.some from "nish/array" -> generic function some
+import Array.prototype.map from "nish/array" -> generic function map
 const BUILDER_NONE: i32 = 0
 const BUILDER_OPEN: i32 = 1 [exported]
 const BUILDER_RESERVE: i32 = 2 [exported]
@@ -3887,9 +3898,9 @@ function sharedHolder(programs: CheckedProgram[], table: TypeTable, call: Parall
 function builderFindings(programs: CheckedProgram[], table: TypeTable, facts: FactsTable, program: CheckedProgram): ScopeFinding[] -> @builderFindings [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via firstHolder
-  calls: ScopeFinding.constructor builderCrossingMessage firstHolder nish_alloc_struct nish_array_grow nish_str_concat parallelBodyOf sharedHolder taskMakerMessage
-  pointer programs: size=0 writesThrough=false captured=false passedTo=firstHolder#0 sharedHolder#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=firstHolder#1 builderCrossingMessage#0 sharedHolder#1 builderCrossingMessage#0
+  calls: ScopeFinding.constructor builderCrossingMessage capturesOf firstHolder nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 nish_alloc_struct nish_array_grow nish_str_concat parallelBodyOf sharedHolder taskMakerMessage
+  pointer programs: size=0 writesThrough=false captured=false passedTo=firstHolder#0 firstHolder#0 sharedHolder#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=firstHolder#1 builderCrossingMessage#0 firstHolder#1 builderCrossingMessage#0 sharedHolder#1 builderCrossingMessage#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=taskMakerMessage#2 taskMakerMessage#2
   pointer program: size=1016 writesThrough=false captured=false
   stackSites=1 stackLocals=0
@@ -3903,19 +3914,27 @@ function builderFindings(programs: CheckedProgram[], table: TypeTable, facts: Fa
   local +8:13 what: string (const)
   callee +9:21 new ScopeFinding -> @ScopeFinding.constructor
   callee +9:49 builderCrossingMessage -> @builderCrossingMessage
-  local +12:14 call: ParallelCall (const)
-  local +13:11 maker: string (const)
-  callee +13:19 taskMakerMessage -> @taskMakerMessage
-  callee +15:21 new ScopeFinding -> @ScopeFinding.constructor
-  local +18:14 calls: ParallelCall[] (const)
-  local +19:16 call: ParallelCall (const)
-  local +20:13 fn: FunctionSig | null (const)
-  callee +20:18 parallelBodyOf -> @parallelBodyOf
-  local +24:13 type: i32 (const)
-  callee +24:20 sharedHolder -> @sharedHolder
-  local +26:15 what: string (const)
-  callee +27:23 new ScopeFinding -> @ScopeFinding.constructor
-  callee +27:51 builderCrossingMessage -> @builderCrossingMessage
+  local +11:11 captured: i32 (const)
+  callee +11:22 firstHolder -> @firstHolder
+  callee +14:7 map<CaptureSlot, i32, (slot) => ...> -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0
+  callee +14:7 capturesOf -> @capturesOf
+  callee +14:42 CaptureSlot.type -> @CaptureSlot.type
+  local +17:13 what: string (const)
+  callee +18:21 new ScopeFinding -> @ScopeFinding.constructor
+  callee +18:49 builderCrossingMessage -> @builderCrossingMessage
+  local +21:14 call: ParallelCall (const)
+  local +22:11 maker: string (const)
+  callee +22:19 taskMakerMessage -> @taskMakerMessage
+  callee +24:21 new ScopeFinding -> @ScopeFinding.constructor
+  local +27:14 calls: ParallelCall[] (const)
+  local +28:16 call: ParallelCall (const)
+  local +29:13 fn: FunctionSig | null (const)
+  callee +29:18 parallelBodyOf -> @parallelBodyOf
+  local +33:13 type: i32 (const)
+  callee +33:20 sharedHolder -> @sharedHolder
+  local +35:15 what: string (const)
+  callee +36:23 new ScopeFinding -> @ScopeFinding.constructor
+  callee +36:51 builderCrossingMessage -> @builderCrossingMessage
 function (variant) => ...(variant: i32, programs: CheckedProgram[], table: TypeTable, closures: boolean, seen: i32[]): boolean -> @holdsBuilderIn$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsBuilderIn
@@ -3948,3 +3967,9 @@ function (info) => ...(info: StructInfo, name: string, programs: CheckedProgram[
   pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#4
   stackSites=0 stackLocals=0
   callee +0:52 holdsBuilderIn -> @holdsBuilderIn
+function (slot) => ...(slot: CaptureSlot): i32 -> @builderFindings$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: CaptureSlot.type
+  pointer slot: size=16 writesThrough=false captured=false passedTo=CaptureSlot.type#0
+  stackSites=0 stackLocals=0
+  callee +0:42 CaptureSlot.type -> @CaptureSlot.type

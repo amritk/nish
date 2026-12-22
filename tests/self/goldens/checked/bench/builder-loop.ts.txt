@@ -99,8 +99,9 @@ function builder(): Builder -> @nish.builder [exported]
 import builder from "nish:string" -> function @nish.builder
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 10:10 wrappingAdd from "nish:unsafe"
-unsafe call 35:11 wrappingAdd (node 147)
-unsafe call 35:28 wrappingAdd (node 152)
+unsafe call 38:11 wrappingAdd (node 172)
+unsafe call 40:13 wrappingAdd (node 200)
+unsafe call 40:41 wrappingAdd (node 209)
 function interfaceBytes(id: i32, fields: i32): i32 -> @interfaceBytes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.Builder.append nish.builder nish_arena_mark nish_arena_release nish_builders_release
@@ -111,19 +112,22 @@ function interfaceBytes(id: i32, fields: i32): i32 -> @interfaceBytes
   local +2:12 k: i32 (let)
   callee +3:5 Builder.append -> @nish.Builder.append
   callee +5:3 Builder.append -> @nish.Builder.append
-function emptyPass(id: i32): i32 -> @emptyPass
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: id
-  calls: interfaceBytes
+function aliasBytes(id: i32): i32 -> @aliasBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.Builder.append nish.builder nish_arena_mark nish_arena_release nish_builders_release nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
-  callee +0:10 interfaceBytes -> @interfaceBytes
+  local +0:9 name: string (const)
+  local +4:9 out: Builder (const)
+  callee +4:15 builder -> @nish.builder
+  callee +5:3 Builder.append -> @nish.Builder.append
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: emptyPass interfaceBytes nish_arena_mark nish_arena_release nish_builders_release nish_print nish_str_concat nish_str_from_i32
+  calls: aliasBytes interfaceBytes nish_arena_mark nish_arena_release nish_builders_release nish_print nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:7 sum: i32 (let)
   local +2:12 i: i32 (let)
-  callee +3:40 interfaceBytes -> @interfaceBytes
-  callee +3:62 emptyPass -> @emptyPass
+  callee +3:28 interfaceBytes -> @interfaceBytes
+  local +4:14 k: i32 (let)
+  callee +5:30 aliasBytes -> @aliasBytes

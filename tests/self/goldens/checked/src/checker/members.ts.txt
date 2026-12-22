@@ -43,6 +43,15 @@ function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (info) => ... -> @implementerHolds$arrow0
+function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: builderFindings$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (slot) => ... -> @builderFindings$arrow0
 function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lowerWideDispatcher$arrow0 nish_array_grow
@@ -4399,25 +4408,25 @@ function checkSpreadSource(ctx: CheckContext, spread: Node, info: StructInfo, li
   callee +31:5 isCollectionStruct -> @isCollectionStruct
   callee +32:5 isThreadsStruct -> @isThreadsStruct
   callee +33:5 isBoundDate -> @isBoundDate
-  callee +34:5 TypeTable.secretInner -> @TypeTable.secretInner
-  local +36:11 target: string (const)
-  callee +36:20 TypeTable.typeName -> @TypeTable.typeName
-  local +37:11 spelled: string (const)
-  callee +37:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +38:5 CheckContext.error -> @CheckContext.error
-  local +48:7 embedded: FieldInfo | null (let)
-  local +50:16 field: FieldInfo (const)
-  local +58:11 head: string (const)
-  callee +58:33 TypeTable.typeName -> @TypeTable.typeName
-  callee +58:69 TypeTable.typeName -> @TypeTable.typeName
-  callee +59:5 CheckContext.error -> @CheckContext.error
-  local +69:7 bad: FieldInfo | null (let)
-  local +70:7 badInto: FieldInfo | null (let)
-  local +71:14 field: FieldInfo (const)
-  local +72:11 into: FieldInfo | null (const)
-  callee +72:18 StructInfo.field -> @StructInfo.field
-  callee +75:56 setByNameAfter -> @setByNameAfter
-  callee +84:3 reportSpreadField -> @reportSpreadField
+  callee +35:5 TypeTable.secretInner -> @TypeTable.secretInner
+  local +37:11 target: string (const)
+  callee +37:20 TypeTable.typeName -> @TypeTable.typeName
+  local +38:11 spelled: string (const)
+  callee +38:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +39:5 CheckContext.error -> @CheckContext.error
+  local +49:7 embedded: FieldInfo | null (let)
+  local +51:16 field: FieldInfo (const)
+  local +59:11 head: string (const)
+  callee +59:33 TypeTable.typeName -> @TypeTable.typeName
+  callee +59:69 TypeTable.typeName -> @TypeTable.typeName
+  callee +60:5 CheckContext.error -> @CheckContext.error
+  local +70:7 bad: FieldInfo | null (let)
+  local +71:7 badInto: FieldInfo | null (let)
+  local +72:14 field: FieldInfo (const)
+  local +73:11 into: FieldInfo | null (const)
+  callee +73:18 StructInfo.field -> @StructInfo.field
+  callee +76:56 setByNameAfter -> @setByNameAfter
+  callee +85:3 reportSpreadField -> @reportSpreadField
 function reportSpreadField(ctx: CheckContext, value: Node, source: StructInfo, info: StructInfo, got: i32, field: FieldInfo, into: FieldInfo | null): void -> @reportSpreadField
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
