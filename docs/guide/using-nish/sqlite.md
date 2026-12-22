@@ -424,92 +424,101 @@ export const main = (): i32 => {
 };
 ```
 
-- **Moves answer whether there is a row.** `first`, `last`, `next`,
-  `previous`, `seekRowid` (a table) and `seek` (an index) answer `Ok(true)` on
-  a row and `Ok(false)` when there is none.
-- **A seek to a neighbouring rowid is a step.** `seekRowid(r)` from the row
-  `r - 1` or `r + 1` moves one row, as `next` or `previous` does, so a walk
-  up or down the rowids reads a new page only at a leaf's edge. Any other
-  seek descends from the table's root.
-- **A seek compares a key prefix.** Build it with `keyReset` and then
-  `keyI64`, `keyText` or `keyTextBytes`, one per key column, in order.
-  `seek(SEEK_GE)`, `SEEK_GT`, `SEEK_LE` or `SEEK_LT` then lands on the first
-  entry at or past it, or the last at or before it.
-  A key gets no column affinity: `keyText("5")` on an `INTEGER` column sorts
-  after every number, so seek a number with `keyI64`.
-- **`countRange` counts an index's keys in one walk.** On an index whose
-  first column is `INTEGER` or `NUMERIC`, `countRange(lo, hi, out)` writes
-  how many entries have each key `lo`, `lo + 1`, ... `hi` into
-  `out[0..hi - lo]` and answers their total: on a full index, what
-  `SELECT count(*) ... WHERE col = k` answers for each key, and on a partial
-  index only the rows its `WHERE` admits. `lo > hi` or a span longer than
-  `out` is `Err(SQLITE_RANGE)`, a table cursor `Err(SQLITE_MISUSE)`, and
-  another first column `Err(SQLITE_MISMATCH)`; a refusal leaves `out`, the
-  seek key and the cursor's row as they were. A count that runs leaves the
-  cursor on no row, so seek again before reading.
-- **Reads take the stored value.** `columnI64` reads an integer.
-  `columnInto` copies text or blob bytes into a buffer, the way
-  `Statement.columnInto` does; for a number it answers
-  `Err(SQLITE_MISMATCH)`. `columnType` answers what the row stores. A row
-  written before `ALTER TABLE ADD COLUMN` added the column answers
-  `Err(SQLITE_SCHEMA)` there, not the column's default.
-- **`readRow` reads several columns in one call.**
-  Choose the columns once with `selectRow(cols)`; each `readRow(ints, spans,
-  text)` after it reads them from the current row. For column `cols[i]`,
-  `spans[3 * i]` is its type, `ints[i]` its integer for `INTEGER` and `REAL`
-  and 0 for text, blob and `NULL` (`readRow` does not turn the text `'42'`
-  into 42 the way `columnI64` does), and for text or blob, `spans[3 * i + 1]`
-  and `spans[3 * i + 2]` are the offset and length of its bytes in `text`.
-  It answers the bytes the row needs; when that is more than `text.length`
-  it writes nothing to `ints` or `spans`, so grow `text` and call again. A
-  refusal is the code `columnType` gives the first column it refuses, so a
-  column the cursor does not have is `Err(SQLITE_RANGE)` here, not from
-  `selectRow`; `readRow` before any `selectRow` is `Err(SQLITE_MISUSE)`.
-  A reopen forgets the choice, so choose again after one; `selectRow` reuses
-  its buffer and allocates only for a list longer than any chosen before.
-- **`record` copies a row's raw record; `withRecord` reads it in place.**
-  A program that decodes SQLite's record format itself reads the whole row
-  with `record(buf)`, which copies it into `buf` and answers its length (grow
-  `buf` and call again when that is more than `buf.length`). `withRecord(fn)`
-  calls `fn` with the same bytes where SQLite holds them and answers
-  `Ok(fn(view))`, copying nothing for a record on its page:
+**Moves answer whether there is a row.** `first`, `last`, `next`,
+`previous`, `seekRowid` (a table) and `seek` (an index) answer `Ok(true)` on
+a row and `Ok(false)` when there is none.
 
-  ```typescript
-  const firstByte = (record: readonly u8[]): i32 =>
-    record.length > 0 ? toI32(record[0]) : -1;
+**A seek to a neighbouring rowid is a step.** `seekRowid(r)` from the row
+`r - 1` or `r + 1` moves one row, as `next` or `previous` does, so a walk
+up or down the rowids reads a new page only at a leaf's edge. Any other
+seek descends from the table's root.
 
-  const head = cur.withRecord(firstByte); // Ok(the record's first byte)
-  ```
+**A seek compares a key prefix.** Build it with `keyReset` and then
+`keyI64`, `keyText` or `keyTextBytes`, one per key column, in order.
+`seek(SEEK_GE)`, `SEEK_GT`, `SEEK_LE` or `SEEK_LT` then lands on the first
+entry at or past it, or the last at or before it.
+A key gets no column affinity: `keyText("5")` on an `INTEGER` column sorts
+after every number, so seek a number with `keyI64`.
 
-  The view lasts only while `fn` runs. Every other SQLite call the thread
-  makes inside `fn` answers `Err(SQLITE_MISUSE)`, a nested `withRecord`
-  included, and the view is empty once `fn` returns. So `fn`, and anything
-  it hands the view to, may index it, read its `length`, loop over it and
-  copy bytes out with `slice` or `String.fromBytes`, but not keep it: binding
-  it to another name, storing it, returning it or capturing it in an arrow is
-  error NL2842. `fn` is an arrow written at the call or a top-level function
-  named there, as above; a function that takes its own reader and passes it
-  on to `withRecord` is refused at that call, since the check cannot see what
-  the reader will be. It answers what `record` does with no row, a closed
-  cursor or a moved row. Use it for rows of a kilobyte and more: it saves
-  about 77 instructions a row at 1 KB and about 250 at 2.8 KB, while on
-  small rows the call costs about what the copy saves, and a record too long
-  for its page (an overflow record) is copied either way, so `record` stays
-  the reader for those. When `fn` answers a number or a `boolean`, the call
-  allocates nothing; any other answer (a string, an array, an object) comes
-  back in an `Ok` that stays in your arena, one a call.
-- **Anything that could change what a cursor reads closes it.** That includes
-  `exec`, `commit`, `rollback`, stepping a statement that writes, and
-  `endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and
-  `columnI64` answer 0. Plain `SELECT` statements can run beside open
-  cursors, except one that reads a `pragma_*` function, which closes them.
-- **A read transaction does not forbid writes.** A write inside
-  `beginRead()` closes the open cursors, and `endRead()` commits it.
-- **Some objects cannot be read this way.** Views, virtual tables,
-  `WITHOUT ROWID` tables, generated columns, expression indexes, indexes with
-  a collation other than `BINARY`, columns whose name holds a comma or ends
-  in ` DESC`, and databases whose encoding is not UTF-8 are refused with
-  `SQLITE_SCHEMA`.
+**`countRange` counts an index's keys in one walk.** On an index whose
+first column is `INTEGER` or `NUMERIC`, `countRange(lo, hi, out)` writes
+how many entries have each key `lo`, `lo + 1`, ... `hi` into
+`out[0..hi - lo]` and answers their total: on a full index, what
+`SELECT count(*) ... WHERE col = k` answers for each key, and on a partial
+index only the rows its `WHERE` admits. `lo > hi` or a span longer than
+`out` is `Err(SQLITE_RANGE)`, a table cursor `Err(SQLITE_MISUSE)`, and
+another first column `Err(SQLITE_MISMATCH)`; a refusal leaves `out`, the
+seek key and the cursor's row as they were. A count that runs leaves the
+cursor on no row, so seek again before reading.
+
+**Reads take the stored value.** `columnI64` reads an integer.
+`columnInto` copies text or blob bytes into a buffer, the way
+`Statement.columnInto` does; for a number it answers
+`Err(SQLITE_MISMATCH)`. `columnType` answers what the row stores. A row
+written before `ALTER TABLE ADD COLUMN` added the column answers
+`Err(SQLITE_SCHEMA)` there, not the column's default.
+
+**`readRow` reads several columns in one call.**
+Choose the columns once with `selectRow(cols)`; each `readRow(ints, spans,
+text)` after it reads them from the current row. For column `cols[i]`,
+`spans[3 * i]` is its type, `ints[i]` its integer for `INTEGER` and `REAL`
+and 0 for text, blob and `NULL` (`readRow` does not turn the text `'42'`
+into 42 the way `columnI64` does), and for text or blob, `spans[3 * i + 1]`
+and `spans[3 * i + 2]` are the offset and length of its bytes in `text`.
+It answers the bytes the row needs; when that is more than `text.length`
+it writes nothing to `ints` or `spans`, so grow `text` and call again. A
+refusal is the code `columnType` gives the first column it refuses, so a
+column the cursor does not have is `Err(SQLITE_RANGE)` here, not from
+`selectRow`; `readRow` before any `selectRow` is `Err(SQLITE_MISUSE)`.
+A reopen forgets the choice, so choose again after one; `selectRow` reuses
+its buffer and allocates only for a list longer than any chosen before.
+
+**`record` copies a row's raw record; `withRecord` reads it in place.**
+A program that decodes SQLite's record format itself reads the whole row
+with `record(buf)`, which copies it into `buf` and answers its length (grow
+`buf` and call again when that is more than `buf.length`). `withRecord(fn)`
+calls `fn` with the same bytes where SQLite holds them and answers
+`Ok(fn(view))`, copying nothing for a record on its page:
+
+```typescript
+const firstByte = (record: readonly u8[]): i32 =>
+  record.length > 0 ? toI32(record[0]) : -1;
+
+const head = cur.withRecord(firstByte); // Ok(the record's first byte)
+```
+
+The view lasts only while `fn` runs. Every other SQLite call the thread
+makes inside `fn` answers `Err(SQLITE_MISUSE)`, a nested `withRecord`
+included, and the view is empty once `fn` returns. So `fn`, and anything
+it hands the view to, may index it, read its `length`, loop over it and
+copy bytes out with `slice` or `String.fromBytes`, but not keep it: binding
+it to another name, storing it, returning it or capturing it in an arrow is
+error NL2842. `fn` is an arrow written at the call or a top-level function
+named there, as above; a function that takes its own reader and passes it
+on to `withRecord` is refused at that call, since the check cannot see what
+the reader will be. It answers what `record` does with no row, a closed
+cursor or a moved row. Use it for rows of a kilobyte and more: it saves
+about 77 instructions a row at 1 KB and about 250 at 2.8 KB, while on
+small rows the call costs about what the copy saves, and a record too long
+for its page (an overflow record) is copied either way, so `record` stays
+the reader for those. When `fn` answers a number or a `boolean`, the call
+allocates nothing; any other answer (a string, an array, an object) comes
+back in an `Ok` that stays in your arena, one a call.
+
+**Anything that could change what a cursor reads closes it.** That includes
+`exec`, `commit`, `rollback`, stepping a statement that writes, and
+`endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and
+`columnI64` answer 0. Plain `SELECT` statements can run beside open
+cursors, except one that reads a `pragma_*` function, which closes them.
+
+**A read transaction does not forbid writes.** A write inside
+`beginRead()` closes the open cursors, and `endRead()` commits it.
+
+**Some objects cannot be read this way.** Views, virtual tables,
+`WITHOUT ROWID` tables, generated columns, expression indexes, indexes with
+a collation other than `BINARY`, columns whose name holds a comma or ends
+in ` DESC`, and databases whose encoding is not UTF-8 are refused with
+`SQLITE_SCHEMA`.
 
 ### Stepping and reading the rowid in one call
 

@@ -203,22 +203,24 @@ player switched away.
 `nish/gfx/touch` turns the step's touches into controls. Each is an object
 the game keeps and calls `update` on once a step, after `gfxReadInput`:
 
-- `new GfxStick(left, top, width, height, radius, deadZone)`, a floating
-  stick: a touch that lands in its region anchors the ring there. `x` and
-  `y` run from -1 to 1, 0 inside the dead zone (a fraction of the radius)
-  and 1 at the rim. The touch that took it keeps it until it lifts.
-- `new GfxPinch()`: while two fingers are down, `scale` is the change in
-  their spread since the last step (above 1 spreading) and `dx`, `dy` the
-  motion of their midpoint.
-- `new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
-  it has gone past `slop` pixels. `tapped` is true for one step when it
-  lifts inside the slop before `longPressMs`, and `longPressed` for one step
-  once it has stayed that long. A second finger ends the drag with no tap:
-  from then on `dx` and `dy` read 0 and `moved` keeps its value, and no
-  finger starts a new one until every finger has lifted, so a pinch never
-  ends in a tap. A finger that lifts in the same step another lands, with a
-  third resting, never takes the count to 0, so the drag stays ended. Its
-  `update` takes the step's milliseconds.
+`new GfxStick(left, top, width, height, radius, deadZone)`, a floating
+stick: a touch that lands in its region anchors the ring there. `x` and
+`y` run from -1 to 1, 0 inside the dead zone (a fraction of the radius)
+and 1 at the rim. The touch that took it keeps it until it lifts.
+
+`new GfxPinch()`: while two fingers are down, `scale` is the change in
+their spread since the last step (above 1 spreading) and `dx`, `dy` the
+motion of their midpoint.
+
+`new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
+it has gone past `slop` pixels. `tapped` is true for one step when it
+lifts inside the slop before `longPressMs`, and `longPressed` for one step
+once it has stayed that long. A second finger ends the drag with no tap:
+from then on `dx` and `dy` read 0 and `moved` keeps its value, and no
+finger starts a new one until every finger has lifted, so a pinch never
+ends in a tap. A finger that lifts in the same step another lands, with a
+third resting, never takes the count to 0, so the drag stays ended. Its
+`update` takes the step's milliseconds.
 
 ```ts
 import { GfxStick } from "nish/gfx/touch"

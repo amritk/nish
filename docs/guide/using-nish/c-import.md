@@ -102,41 +102,49 @@ field and a pointer to `_Bool` are not bound.
 
 The defaults for pointers are the safe ones:
 
-- A `const char *` parameter is a `string`, which is never null; a
-  `const char *` result is `string | null`. Where the C function accepts
-  `NULL`, say so with `"nullable": true` (below).
-- A pointer to a struct the header defines, and the command binds, is the
-  struct's class as a parameter, never null unless the overrides file says
-  `"nullable": true`. As a result it is a `CPtr | null`. A defined struct the
-  command does not bind (a bitfield, a union, a packed layout, an array it
-  cannot hold) stays a `CPtr` both ways.
-- A pointer to an opaque struct (below) is its class both ways: never null
-  as a parameter unless the overrides file says `"nullable": true`, and
-  nullable as a result (`counter | null`).
-- A struct the header only names is an opaque class of its own, so a
-  `counter` cannot be passed where a `chan` is wanted, and neither can a
-  `CPtr`. It stays a `CPtr` where a class cannot stand for it, and the
-  comment at the end of the module says which. For example: no bound
-  function returns it
-  (no value of the class could exist), a function takes a pointer to a
-  pointer to it (`counter **`, which only an `OutPtr` holds), a result is
-  `"owned"` (below), a struct's field points to it, or its name is taken by
-  another declaration (or is not a name Nish can write).
-- Any other `char *` result is a `CPtr | null`: the module cannot know
-  whether you must free it.
-- A `void *` or `unsigned char *` parameter is a `CPtr | null`, or a `CPtr`
-  when the header marks it `_Nonnull`.
-- A `const` pointer to a number (`const int64_t *`) is a `CPtr | null`, not an
-  out class: C reads it and does not write it. A pointer to a `const` pointer
-  (`char *const *`) is a `CPtr | null` for the same reason.
-- A non-`const` pointer to a number (`int64_t *`) or to a pointer is an out
-  class, such as `OutI64` or `OutPtr`, which C writes into. An array
-  parameter (`int64_t counts[4]`) is a pointer in C, so it is an out class
-  too.
-- Clang's `_Nonnull` and `_Nullable` on the outermost pointer of a parameter
-  or result set its nullability (a `_Nullable` parameter is `string | null`
-  or `CPtr | null`, with no override needed); on an inner pointer
-  (`const char * _Nonnull *`) they change nothing.
+A `const char *` parameter is a `string`, which is never null; a
+`const char *` result is `string | null`. Where the C function accepts
+`NULL`, say so with `"nullable": true` (below).
+
+A pointer to a struct the header defines, and the command binds, is the
+struct's class as a parameter, never null unless the overrides file says
+`"nullable": true`. As a result it is a `CPtr | null`. A defined struct the
+command does not bind (a bitfield, a union, a packed layout, an array it
+cannot hold) stays a `CPtr` both ways.
+
+A pointer to an opaque struct (below) is its class both ways: never null
+as a parameter unless the overrides file says `"nullable": true`, and
+nullable as a result (`counter | null`).
+
+A struct the header only names is an opaque class of its own, so a
+`counter` cannot be passed where a `chan` is wanted, and neither can a
+`CPtr`. It stays a `CPtr` where a class cannot stand for it, and the
+comment at the end of the module says which. For example: no bound
+function returns it
+(no value of the class could exist), a function takes a pointer to a
+pointer to it (`counter **`, which only an `OutPtr` holds), a result is
+`"owned"` (below), a struct's field points to it, or its name is taken by
+another declaration (or is not a name Nish can write).
+
+Any other `char *` result is a `CPtr | null`: the module cannot know
+whether you must free it.
+
+A `void *` or `unsigned char *` parameter is a `CPtr | null`, or a `CPtr`
+when the header marks it `_Nonnull`.
+
+A `const` pointer to a number (`const int64_t *`) is a `CPtr | null`, not an
+out class: C reads it and does not write it. A pointer to a `const` pointer
+(`char *const *`) is a `CPtr | null` for the same reason.
+
+A non-`const` pointer to a number (`int64_t *`) or to a pointer is an out
+class, such as `OutI64` or `OutPtr`, which C writes into. An array
+parameter (`int64_t counts[4]`) is a pointer in C, so it is an out class
+too.
+
+Clang's `_Nonnull` and `_Nullable` on the outermost pointer of a parameter
+or result set its nullability (a `_Nullable` parameter is `string | null`
+or `CPtr | null`, with no override needed); on an inner pointer
+(`const char * _Nonnull *`) they change nothing.
 
 A module that uses an out class or a struct declares it itself. A class name
 is unique across a program, so two generated modules that both declare
@@ -301,39 +309,45 @@ says so; pass it with `--overrides`:
 }
 ```
 
-- `header` is the header this file is for; a different header is refused.
-- `allow` lists the functions to bind, as globs (`*` matches any run of
-  characters, `?` any one character). Without it, every function in the header itself is bound;
-  with it, only the functions it names are, from whatever header declared
-  them, and every other function is listed as not bound. It does not select
-  structs, enums or macros: those still come from the header itself.
-- `functions` sets, per function:
-  - `"return": "nonnull"`, for a pointer result C never returns as `NULL`.
-    `"return": "nullable"` is always refused: a pointer result is already
-    nullable unless the header marks it `_Nonnull` or `returns_nonnull`, and
-    the overrides file cannot overrule the header;
-  - `"return": { "owned": "<free function>" }`, which records above the
-    declaration which function frees the result;
-  - per parameter, by name (an unnamed parameter is `arg0`, `arg1`, ... by
-    its position, as the module writes it): `"nullable": true` for a pointer the defaults
-    bind as never null (only `true` changes anything), and
-    `"buffer": "<length parameter>"`, which binds a `void *` or `char *` and
-    its length as a `u8[]` (a `readonly u8[]` when the header says
-    `const void *`, so `"readonly"` is never needed and is refused), and a
-    `uint16_t *`, `uint32_t *`, `int32_t *` or `float *` as a `u16[]`,
-    `u32[]`, `i32[]` or `f32[]` whose length counts elements. A
-    `size_t` length straight after the buffer on a 64-bit target keeps the
-    plain form, `(data: u8[], len: u64)`. Any other length -- a `uint32_t`,
-    `uint16_t` or `uint8_t`, one before the buffer, or a `uint32_t *` the
-    function writes, bound as an out class such as `OutU32` (`OutU8` for an
-    `unsigned char *`) -- is named on the buffer,
-    `(len: u16, data: CountedBy<readonly u8[], "len">)`, and the call checks
-    it against the buffer's length before C runs. The length must be one of
-    those unsigned widths, by value or through a pointer the function writes;
-    a signed one, the buffer itself, another buffer, or a name that is not a
-    parameter is refused. The command never guesses a length from a parameter's name, and
-    clang 18 drops the header's own `__counted_by` from a parameter, so the
-    overrides file is where a pairing is said.
+`header` is the header this file is for; a different header is refused.
+
+`allow` lists the functions to bind, as globs (`*` matches any run of
+characters, `?` any one character). Without it, every function in the header itself is bound;
+with it, only the functions it names are, from whatever header declared
+them, and every other function is listed as not bound. It does not select
+structs, enums or macros: those still come from the header itself.
+
+`functions` sets a function's return and its parameters, by function name.
+
+`"return": "nonnull"` is for a pointer result C never returns as `NULL`.
+`"return": "nullable"` is always refused: a pointer result is already
+nullable unless the header marks it `_Nonnull` or `returns_nonnull`, and
+the overrides file cannot overrule the header.
+
+`"return": { "owned": "<free function>" }` records above the
+declaration which function frees the result.
+
+A parameter is set by name (an unnamed one is `arg0`, `arg1`, ... by its
+position, as the module writes it). `"nullable": true` is for a pointer the
+defaults bind as never null; only `true` changes anything.
+
+`"buffer": "<length parameter>"` binds a `void *` or `char *` and
+its length as a `u8[]` (a `readonly u8[]` when the header says
+`const void *`, so `"readonly"` is never needed and is refused), and a
+`uint16_t *`, `uint32_t *`, `int32_t *` or `float *` as a `u16[]`,
+`u32[]`, `i32[]` or `f32[]` whose length counts elements. A
+`size_t` length straight after the buffer on a 64-bit target keeps the
+plain form, `(data: u8[], len: u64)`. Any other length -- a `uint32_t`,
+`uint16_t` or `uint8_t`, one before the buffer, or a `uint32_t *` the
+function writes, bound as an out class such as `OutU32` (`OutU8` for an
+`unsigned char *`) -- is named on the buffer,
+`(len: u16, data: CountedBy<readonly u8[], "len">)`, and the call checks
+it against the buffer's length before C runs. The length must be one of
+those unsigned widths, by value or through a pointer the function writes;
+a signed one, the buffer itself, another buffer, or a name that is not a
+parameter is refused. The command never guesses a length from a parameter's name, and
+clang 18 drops the header's own `__counted_by` from a parameter, so the
+overrides file is where a pairing is said.
 
 With this file, `wc_new` returns `counter` rather than `counter | null`, `wc_report` carries the comment
 `// The result is owned: free it with wc_free_report.`, and `wc_feed` takes

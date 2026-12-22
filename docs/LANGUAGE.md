@@ -15063,7 +15063,7 @@ These two read the position of the arena the runtime allocates from
 that a caller is never hoisted across an allocation, and a function that calls
 either — itself or through a callee — is never the callee of a tail call whose
 scope release moved ahead of it, so the position it reports is the one it would
-have reported before ([Memory model](#memory-model), item 2). A function that
+have reported before ([Tail calls](#tail-calls)). A function that
 calls `Arena.mark` in its own body (`managesArena`) never gets an automatic
 arena scope, for the function or for a loop's pass, so the position it reads
 is never moved under it by a scope it did not write.
@@ -15073,7 +15073,7 @@ is never moved under it by a scope it did not write.
 The global builtin is [`arena`](reference/builtins.md#arena). A block that
 declares `using a = arena()` takes the arena's mark where the declaration
 stands and releases to it on every exit of the block. It is the
-[per-pass scope](#memory-model) of item 2 written by the program, held to the
+[per-pass scope](#when-a-loops-pass-gets-a-scope) written by the program, held to the
 same rule with the block as the pass, and refused rather than quietly dropped
 when the rule fails.
 
@@ -16860,229 +16860,586 @@ entry:
 
 ### Memory model
 
-There is no garbage collector. Every object, array, and runtime string is
-placed by one of four mechanisms, all decided at compile time
-([wp6-memory.md](wp6-memory.md)); none changes what a program computes, only
-where its memory lives and when it is reused.
+Nish has no garbage collector, and outside a [region](#regions-nishregion) you
+do not free memory by hand. The compiler works out where every object, array
+and string lives, and when its memory can be used again, while it compiles your
+program.
 
-1. **Stack allocation.** A `new C(...)`, object literal, array literal, or
-   `new Array<T>(<non-negative integer literal>)` whose value provably does
-   not outlive its function becomes an `alloca` in the entry block
-   (`tests/cases/mem_stack_struct`, `mem_stack_array_literal`). "Provably"
-   means the value only ever flows into uses that consume it on the spot
-   (operands, conditions, field and element access, `.length`, `for...of`,
-   arguments to callees that do not capture the parameter, runtime
-   builtins) or into `const`-like locals that are never reassigned; it
-   stays in the arena when it is returned, stored into a field or element,
-   pushed, assigned to another variable (`let q = p` included), held by a
-   reassigned `let`, or passed to a callee that captures it
-   (`tests/cases/mem_stack_escape`). A site inside a loop gets one slot,
-   reused every iteration (`tests/cases/mem_stack_loop`). A `Result` is the
-   exception to "held by a reassigned `let`": an `Ok`/`Err`, or a call
-   returning a by-value `Result`, assigned to a `let` of the same function
-   goes where that `let` goes, so a `let r = Ok(n)` assigned again keeps its
-   function's arena scope. Outside a loop each such site is its own alloca;
-   inside one it is arena memory the scope gives back. A `let` assigned from
-   itself (`r = c ? r : Ok(0)`) keeps the arena answer
-   (`tests/cases/res_let_reassign`, whose 100000 calls leave `Arena.used()`
-   unchanged). Stack arrays are
-   capped at 4096 bytes of data; a later `push` moves the elements to the
-   arena and the header stays valid. The slot's type spells the length out,
-   and the length is read from the literal that made the site stackable in the
-   first place, so `--number-mode f64` — where the same literal reaches the
-   emitter as a converted register — allocates the same `[n x T]`
-   (`tests/cases/arr_stack_f64`). `--no-stack-alloc` turns this off.
-2. **Automatic arena scopes.** A function whose arena temporaries all die
-   with it (a dynamic `new Array<T>(n)`, `push` growth on its own array, a
-   string concatenation or template, a number printed by `console.log`, a
-   callee's returned allocation), that neither returns nor leaks an
-   allocation, and has no callee that leaks one, calls `nish_arena_mark` on
-   entry and `nish_arena_release` before every `ret` (`tests/cases/mem_scope_dynamic_array`,
-   `mem_scope_string_temp`: 100000 calls leave `Arena.used()` unchanged).
+This section starts with the idea and one small example of each part. The
+exact rules come [last](#the-full-rules), for when you need to know why the
+compiler decided what it did. For a gentler tour with whole programs, read
+[Memory](guide/language/memory.md) in the user guide.
 
-   **A loop's pass gets a scope of its own.** A loop whose body allocates,
-   itself or through a callee that leaves memory behind, reads the bump
-   position at the top of every pass and rewinds to it on every edge that
-   leaves the pass: the back-edge, `continue`, `break`, and a `return`, which
-   releases the outermost scope open. A `switch`'s `break` stays in the pass.
-   It needs nothing allocated during the pass to be reachable afterwards
-   except through a number, a `boolean` or an `enum`, which holds when every
-   one of these does:
+#### The stack and the arena
 
-   - no allocation of the pass is stored into memory — a field, an element,
-     an array or object literal, a capturing parameter — by the body or by
-     any callee (the escape analysis above);
-   - a local declared outside the body (a parameter, a `for` initialiser, the
-     variable of the `for...of` being scoped) of a type that can hold a
-     pointer is assigned only a value older than the pass: a literal, `this`,
-     another outer local, a field or element read, the `const` variable of a
-     nested `for...of` over such a value, a call to a function that allocates
-     nothing, or a choice between two of those. `s = s + x` and
-     every `+=` on a `string` are refused;
-   - `push` grows only an array the pass itself declared with a fresh literal
-     or `new Array`;
-   - a `return` in the body answers a scalar or a value older than the pass,
-     and `orReturn` is refused;
-   - the function does not call `Arena.mark` itself.
+A value lives in one of two places:
 
-   A string pushed onto an array that is only joined is not stored into
-   memory. When a function binds a `string[]` local to its own fresh literal
-   or `new Array` and then uses it only as `parts.push(...)`,
-   `parts.join(...)` and `parts.length`, what it pushes is reachable only
-   through `parts`. `join` copies every part into a new string, so the
-   pushed values die with the frame, and a loop that calls the function keeps
-   its scope (`tests/cases/mem_join_parts_scope`: 1000 calls leave
-   `Arena.used()` where one call left it). Any other use of `parts` keeps the
-   pushed value stored, because it could hand a part back out: an element
-   read (`mem_join_parts_readback`), a `for...of` (`mem_join_parts_forof`),
-   passing `parts` to a function (`mem_join_parts_passed`), another method on
-   it, such as `parts.pop()` (`mem_join_parts_method`), or a `parts` that
-   names another local's array (`mem_join_parts_alias`). Assigning or
-   returning `parts`, and an array the function did not build itself, count
-   the same way. The same holds for a `string` *parameter* the function
-   pushes onto such a `parts` directly (`parts.push(word)`, parentheses
-   seen through): `join` reads it before the call returns and nothing can
-   reach it afterwards, so the callee does not keep it, the parameter is
-   `nocapture`, and a loop that builds the argument in the same pass and
-   passes it keeps its scope (`tests/cases/mem_join_parts_same_pass`: 1000
-   passes leave `Arena.used()` where one pass left it). Every negative above
-   keeps the parameter kept as well (`mem_join_parts_same_pass_kept` reads a
-   part back into an object). The rule stops at the push: a parameter that
-   is first copied into a local (`let rest = text`), returned, or handed to
-   another user function still counts as kept, since a `string` passed on is
-   not followed into its callee. So `jsonField(line, ...)` and `replaceAll`
-   on a line built in the pass still have no scope, and passing them a
-   string older than the pass is what keeps it.
+- **The stack** holds values that are finished with when their function returns.
+  They cost nothing to free.
+- **The arena** holds everything else. It is one large block of memory with a
+  marker that says how much of it is used. Allocating moves the marker forward,
+  which takes a few instructions.
 
-   A value stored into an array that is returned with it is returned, not
-   stored. When a function binds a local `xs` to its own fresh literal or
-   `new Array` and uses it only as `xs[i] = v`, `xs.push(v)`, `xs.length`,
-   an element read that is only tested (`xs[i] === null`), and `return xs`
-   itself, what it stores is reachable only through `xs`, so it goes to the
-   caller with the array and the function lets nothing else out. Only a
-   string, or a `string | null`, is carried this way: an array or an object
-   holds pointers of its own, which no caller follows a level further down
-   (`mem_return_array_nested`). So a loop that calls it keeps its scope
-   (`tests/cases/mem_return_array_scope`: 1000 calls leave `Arena.used()`
-   where one call left it). Any other use of `xs` keeps
-   the stored value stored, because it could hand an element on: storing
-   `xs` into a field, passing it to a function, reading an element back and
-   keeping it, naming `xs` through another local, or returning it through a
-   choice (`mem_return_array_callee`). An arrow argument that reads `xs` as a
-   capture is a use too, since it may read `xs` when the call runs, after a
-   join could have released it (`mem_join_parts_captured`). Inside the function the value is in memory all the
-   same, so a loop whose pass stores into an `xs` declared outside it keeps
-   no pass scope, and a `using a = arena()` block that stores into an `xs`
-   declared before it is refused as any store into older memory is. Only a
-   store that stands as its own statement is carried: an assignment's value is
-   its right-hand side, so `h.f = (xs[0] = v)` keeps `v` stored.
+```ts
+export const main = (): i32 => {
+  // stack: neither value leaves `main`
+  const corner = new Point(3, 4);
+  const names = ["ada", "grace"];
+  for (const name of names) {
+    // arena: released after each pass
+    const line = `hello, ${name}`;
+    console.log(line);
+  }
+  console.log(corner.x > corner.y ? "wide" : "tall");
+  return 0;
+};
+```
 
-   The caller is what makes this sound. Such a call answers an array whose
-   elements are as new as the call, so the caller follows them as the call
-   itself, as it follows a `readdirSync` listing's: an element read out of
-   it and a `for...of` variable over it are that call's, and a function that
-   returns the array on answers such an array in turn. Passing the array to a function, `pop`, and every method but
-   `length`, `join`, `indexOf` and `push` count as storing it, because each
-   could hand an element back where the analysis does not follow
-   (`mem_return_array_caller`). The same rules close four ways a listing's
-   name used to outlive a scope that released it: returned through a
-   function and kept by a pass, passed to a function that answers it,
-   assigned to a local that is returned, and stored into a field
-   (`mem_return_array_readdir`).
+The arena never frees one value on its own. The compiler remembers where the
+marker was, lets some code run, then moves the marker back. Everything
+allocated in between is released at once:
 
-   An element of an array whose elements are inline is the address of a slot
-   in that array, so keeping one keeps the array: it is followed as the array
-   in every rule above, and in the function rule too
-   (`tests/cases/mem_loop_scope_interior`). A pointer-returning function gets
-   no function scope, so a pass scope is what reclaims its loop
-   (`tests/cases/mem_loop_scope`: `Arena.used()` moves as far after 4000
-   rounds as after one). `mem_loop_scope_control` covers every exit edge,
-   nested loops and a `switch`; `mem_loop_scope_forof` the `for...of` rules;
-   `mem_loop_scope_escape` a pass value kept in an outer local, pushed into
-   an outer array, stored into a field, stored by a callee, built up across
-   passes and returned, each read back after the arena is reused; and
-   `mem_loop_scope_threads` the same round trip under `--threads`, where the
-   arena, and so the scope, is per thread. A `for` loop's condition and
-   update run outside the bracket. Like the function scope it is invisible to
-   a program except through `Arena.used()`. A program that wants the same
-   bracket around a block of its own writes
-   [`using a = arena()`](#using-a--arena), which this rule checks and refuses
-   rather than declines.
+```text
+before a pass   [ used |              ]
+during a pass   [ used | hello, ada | ]
+after a pass    [ used |              ]
+```
 
-   **A function whose callees are what allocate gets a scope too.** One that
-   allocates nothing of its own, returns a number, a `boolean`, an `enum` or
-   nothing, and calls a function that leaves arena memory behind, brackets
-   itself the same way when nothing it or its callees allocate can outlive
-   the call except through the return value. That holds when no allocation
-   is stored into memory anywhere in the call (the escape analysis above), or
-   when nothing the function was handed can hold a pointer at all: every
-   parameter, `this` included, is a number, a `boolean`, an `enum`, a
-   `string`, or an object whose fields are all numbers, booleans and enums.
-   The one mutable global is [module storage](#module-storage), whose
-   elements are pointer-free, so memory older than the call that has a slot
-   a pointer fits in is reachable only through those parameters, and none
-   of it has one (`tests/cases/mem_callee_scope`, the Are We Fast Yet
-   `List` benchmark; `mem_callee_scope_tree`, its `Storage` benchmark, where
-   10000 runs leave `Arena.used()` where one left it). A callee that stores
-   what it allocates into `this` or a parameter, a function that returns a
-   pointer, and one that manages the arena itself get none
-   (`mem_callee_scope_escape`, `mem_callee_scope_return`,
-   `mem_callee_scope_control`), and neither does a function that reads an
-   allocation back out of what a callee returned and stores it
-   (`mem_callee_scope_nested`). A callee that already has a scope of its own
-   leaves nothing behind, so it earns its caller no second one.
+That stretch of code, from remembering the marker to moving it back, is called
+a **scope**. Most of this section is about which code gets one.
 
-   **A tail call is marked `tail`, and the release moves ahead of it.** A
-   `return g(...)` whose arguments are every one a scalar — a number, a
-   `boolean` or an `enum` — is the last thing its function does, and is
-   emitted as `tail call`. The marker says the callee cannot reach this
-   frame's stack slots, so the frame may be popped before the jump: the
-   recursion it may be part of then costs one frame however deep it goes, in
-   *every* build profile, `--profile debug` included, where no optimiser runs
-   at all (`tests/link/tail_call_depth_debug` recurses a million levels at
-   `-O0` and segfaults without the marker, and `tests/cases/cf_gcd` is a
-   golden small enough to read the marker out of). In a function with an
-   automatic scope the same proof also moves `nish_arena_release` ahead of the call, because
-   a release between the call and the `ret` is work after the call and would
-   leave it not last after all (`tests/cases/mem_scope_tail_call` pins that
-   order, and `tests/link/tail_call_depth` runs a million levels of it, which
-   segfaults without the move).
+The compiler adds a scope only where it can prove that nothing inside it is
+still reachable at the end, so a value you can still use is never released.
+Memory that no scope releases stays in the arena until `main` returns.
 
-   Refused when an argument is a `string`, an array, an object or a `Result`,
-   because that argument may be memory this frame owns; when the callee is a
-   method, whose receiver is an argument the argument list does not carry and
-   is a pointer by construction; when the callee reads the bump position
-   (`Arena.mark`, `Arena.used`), which a release moved ahead of it would make
-   answer a smaller number; and when the call is not the whole of the `return`
-   (`tests/cases/mem_scope_tail_call_guards`). Like the reclaim below it is
-   invisible to a program: it changes how much stack a recursion costs and
-   when memory is reused, never what a value holds. Turning the recursion into
-   an actual loop, rather than a jump back to the top of the frame, is then
-   the optimiser's job, which every build profile but `debug` runs
-   ([wp6-memory.md](wp6-memory.md) §2b).
+There are four mechanisms. The first three need nothing from you:
 
-3. **A reclaim at the call site.** A function that *returns* a string can have
-   no scope of its own — the string has to outlive it — so its caller takes the
-   mark instead: `nish_arena_mark` after the arguments, then
-   `nish_arena_keep(mark, s)`, which moves the returned string down onto the
-   mark and releases every temporary the callee bumped underneath it. Emitted
-   only when the callee returns a plain `string`, allocates, and never lets an allocation out of its
-   frame other than through its return value — so a callee that stores what it
-   built into an object its caller holds gets no bracket, and neither does one
-   returning an array, a struct or a `Result`, whose values name memory outside
-   themselves (`tests/cases/mem_reclaim_call`, `mem_reclaim_argument`,
-   `mem_reclaim_guards`). Independent of `--no-stack-alloc`
-   (`tests/cases/mem_reclaim_no_stack_alloc`), and invisible to a program: it
-   changes when memory is reused, never what it holds
-   ([wp6-memory.md](wp6-memory.md) §2a).
-4. **Explicit control** with the [`Arena`](#arena) builtins, and
-   `nish_reset_arena()` / `nish_arena_mark()` / `nish_arena_release()` for a C
-   or Node host ([wp8-interop.md](wp8-interop.md)).
+| Mechanism | Used for | Freed |
+| --- | --- | --- |
+| [1. Stack allocation](#1-stack-allocation) | a value that never leaves its function | when the function returns |
+| [2. Automatic arena scopes](#2-automatic-arena-scopes) | temporaries of a function or a loop's pass | when that function or pass ends |
+| [3. A reclaim at the call site](#3-a-reclaim-at-the-call-site) | the leftovers of a call that returns a string | right after the call |
+| [4. Explicit control](#4-explicit-control) | a block you mark yourself | when the block ends |
 
-Everything else is bumped from the arena by the inlined fast path, and the
-arena is released when `main` returns. Objects stored into fields or arrays
-never move to the stack, and a returned object is always arena memory owned
-by the caller.
+None of them changes what a program computes, only where its memory lives and
+when it is reused.
+
+#### 1. Stack allocation
+
+An object or array goes on the stack when the compiler can prove it never leaves
+the function that made it.
+
+```ts
+const larger = (x: i32, y: i32): i32 => {
+  // stack: only its fields are read
+  const p = new Point(x, y);
+  return p.x > p.y ? p.x : p.y;
+};
+```
+
+Handing the value to someone who may keep it sends it to the arena instead:
+
+```ts
+const origin = (): Point => {
+  // arena: returned
+  return new Point(0, 0);
+};
+
+const addCorner = (corners: Point[]): void => {
+  // arena: pushed
+  corners.push(new Point(1, 1));
+};
+```
+
+In a loop, the same stack slot is reused on every pass. The exact list of what
+keeps a value on the stack is in
+[What stays on the stack](#what-stays-on-the-stack).
+
+#### 2. Automatic arena scopes
+
+A function gets a scope when everything it allocated is finished with by the
+time it returns.
+
+```ts
+const greetingLength = (name: string): i32 => {
+  // released when the function returns
+  const line = `hello, ${name}`;
+  return line.length;
+};
+```
+
+A loop gets a scope for each pass, so it can run for as long as it likes in the
+same few bytes:
+
+```ts
+const longestGreeting = (names: string[]): i32 => {
+  let longest = 0;
+  for (const name of names) {
+    // released at the end of the pass
+    const line = `hello, ${name}`;
+    if (line.length > longest) {
+      // a number may leave the pass
+      longest = line.length;
+    }
+  }
+  return longest;
+};
+```
+
+A number, a `boolean` or an `enum` may leave the pass, because it is copied and
+points at nothing. A string, an array or an object may not. This loop saves the
+string itself, so it has no scope, and every string it builds stays allocated:
+
+```ts
+const longestKept = (names: string[]): string => {
+  let longest = "";
+  for (const name of names) {
+    const line = `hello, ${name}`;
+    if (line.length > longest.length) {
+      // `line` leaves the pass: no scope
+      longest = line;
+    }
+  }
+  return longest;
+};
+```
+
+The way out is to carry something that is not new. Here that is `name`, which
+was there before the loop, and the string is built once at the end:
+
+```ts
+const longestOnce = (names: string[]): string => {
+  let best = "";
+  for (const name of names) {
+    if (name.length > best.length) {
+      // `name` is older than the loop
+      best = name;
+    }
+  }
+  return `hello, ${best}`; // built once
+};
+```
+
+The exact conditions are in
+[When a function gets a scope](#when-a-function-gets-a-scope) and
+[When a loop's pass gets a scope](#when-a-loops-pass-gets-a-scope).
+
+#### 3. A reclaim at the call site
+
+A function that returns a string cannot release everything it allocated, because
+the string has to outlive it. So its caller tidies up: it keeps the returned
+string and releases whatever else the call left behind.
+
+```ts
+const tag = (name: string, n: i32): string => {
+  // garbage once `tag` returns
+  const id = `${name}:${n}`;
+  return `<${id}>`;
+};
+
+// keeps `<ada:1>`, releases `ada:1`
+const t = tag("ada", 1);
+```
+
+The exact conditions are in
+[When a call is reclaimed](#when-a-call-is-reclaimed).
+
+#### 4. Explicit control
+
+When you know a block's allocations are temporary, say so with
+[`using a = arena()`](#using-a--arena). Everything the block allocates after
+that line is released when the block ends, on every way out of it.
+
+```ts
+let longest = 0;
+for (const row of rows) {
+  using a = arena();
+  const line = `> ${row}`;
+  if (line.length > longest) {
+    longest = line.length;
+  }
+} // `line` is released here
+```
+
+The compiler checks the block. If something allocated inside could still be
+reachable afterwards, the program does not compile. An automatic scope that
+cannot be proven safe is just left out, with no error.
+
+The [`Arena`](#arena) builtins read how much of the arena is used. A C or Node
+host has `nish_reset_arena()`, `nish_arena_mark()` and `nish_arena_release()`
+([wp8-interop.md](wp8-interop.md)).
+
+#### Finding memory that is kept
+
+A program that runs and exits can ignore all of this. In one that runs for a
+long time, look for loops that keep what every pass allocates.
+[`--explain-memory`](#explaining-kept-memory) lists them, with the reason. For
+the loop in `longestKept` above, it prints:
+
+```log
+app.ts:3:3: memory: this loop keeps what each pass allocates until the memory of `longestKept`'s caller is released, because line 7 keeps what the pass allocated in `longest`, which is declared outside the loop
+```
+
+[`--deny-retention`](#retention-as-an-error) turns the common cases into errors,
+and [`--emit-arena`](#arena-placement) writes where every allocation in the
+program goes.
+
+#### The full rules
+
+The rest of this section is the exact behaviour, for reading when the compiler
+made a choice you did not expect. It uses a few more words:
+
+- the **bump position** is the arena's marker. A scope reads it with
+  `nish_arena_mark` and moves it back with `nish_arena_release`;
+- a value **escapes** when the compiler can no longer prove who holds it, for
+  instance because it was stored into a field;
+- a callee **captures** a parameter when it may keep it after the call.
+
+Apart from what `Arena.used()` and `Arena.mark()` answer, a program cannot
+observe any of this. The design record is [wp6-memory.md](wp6-memory.md). The
+tests named below are in `tests/cases/` unless a path says otherwise.
+
+##### What stays on the stack
+
+These become an `alloca` in the function's entry block when their value provably
+does not outlive the function: `new C(...)`, an object literal, an array literal,
+and `new Array<T>(n)` where `n` is a non-negative integer literal.
+
+**What keeps a value on the stack.** It is only ever bound to a `const`-like
+local that is never reassigned, or used in a way that consumes it on the spot:
+
+- an operand or a condition;
+- a field or element access, `.length`, or `for...of`;
+- an argument to a callee that does not capture the parameter, or to a runtime
+  builtin.
+
+**What sends it to the arena.** Any one of these is enough:
+
+- it is returned;
+- it is stored into a field or an element, or pushed;
+- it is assigned to another variable, `let q = p` included;
+- it is held by a `let` that is reassigned;
+- it is passed to a callee that captures it.
+
+An object stored into a field or an array therefore never moves to the stack,
+and a returned object is always arena memory that its caller owns.
+
+**In a loop**, a site gets one slot, reused on every pass.
+
+**A `Result` in a reassigned `let` is an exception.** An `Ok`, an `Err`, or a
+call returning a by-value `Result`, assigned to a `let` of the same function,
+goes where that `let` goes. The function below keeps its arena scope, and
+calling it 100,000 times leaves `Arena.used()` unchanged:
+
+```ts
+const pick = (n: i32): i32 => {
+  let r: Result<i32, string> = Ok(n);
+  if (n % 3 === 0 && r.isOk()) {
+    r = Err("three");
+  }
+  return r.unwrapOr(-1);
+};
+```
+
+Outside a loop each such site is its own `alloca`. Inside one it is arena
+memory that the scope gives back. A `let` assigned from itself,
+`r = c ? r : Ok(0)`, still goes to the arena.
+
+**Stack arrays are capped** at 4096 bytes of data. A later `push` moves the
+elements to the arena, and the header stays valid. The slot's type spells the
+length out, read from the literal that made the site stackable, so
+`--number-mode f64` allocates the same `[n x T]`.
+
+`--no-stack-alloc` turns stack allocation off.
+
+*Tests:* `mem_stack_struct`, `mem_stack_array_literal`, `mem_stack_escape`,
+`mem_stack_loop`, `res_let_reassign`, `arr_stack_f64`.
+
+##### When a function gets a scope
+
+A function whose arena temporaries all die with it calls `nish_arena_mark` on
+entry and `nish_arena_release` before every `ret`. It gets this scope when it
+neither returns nor leaks an allocation, and calls nothing that leaks one.
+
+A temporary here is any of these:
+
+- a dynamic `new Array<T>(n)`, or the growth of the function's own array by
+  `push`;
+- a string concatenation or template;
+- a number that `console.log` prints;
+- an allocation that a callee returned.
+
+*Tests:* `mem_scope_dynamic_array`, and `mem_scope_string_temp`, whose repeated
+calls leave `Arena.used()` unchanged.
+
+##### When a loop's pass gets a scope
+
+A loop gets a scope of its own when its body allocates, itself or through a
+callee that leaves memory behind, and nothing allocated during the pass is
+reachable afterwards except through a number, a `boolean` or an `enum`. It reads
+the bump position at the top of every pass and rewinds to it when the pass ends.
+
+The rewind is on every edge that leaves the pass: the back-edge, `continue`,
+`break`, and a `return`, which releases the outermost scope open. A `switch`'s
+`break` stays in the pass. A `for` loop's condition and update run outside the
+bracket.
+
+That is proven when every one of these holds:
+
+- **Nothing is stored.** Neither the body nor any callee stores an allocation of
+  the pass into memory: a field, an element, an array or object literal, or a
+  parameter that captures.
+- **Outer locals get only older values.** A local declared outside the body, of
+  a type that can hold a pointer, is assigned only a value older than the pass:
+  a literal, `this`, another outer local, a field or element read, the `const`
+  variable of a nested `for...of` over such a value, a call to a function that
+  allocates nothing, or a choice between two of those. A parameter, a `for`
+  initialiser and the variable of the `for...of` being scoped count as outer
+  locals. `s = s + x` and every `+=` on a `string` are refused.
+- **`push` grows only the pass's own arrays**, declared in the pass with a fresh
+  literal or `new Array`.
+- **A `return` in the body** answers a scalar or a value older than the pass.
+  `orReturn` is refused.
+- **The function does not call `Arena.mark`** itself.
+
+This is also the rule that checks a [`using a = arena()`](#using-a--arena)
+block.
+
+An element of an array whose elements are inline is the address of a slot in
+that array, so keeping the element keeps the array. The rules for passes and
+for functions both follow it as the array.
+
+A function that returns a pointer gets no scope of its own, so a pass scope is
+what reclaims its loops. Under `--threads` the arena is per thread, and so is
+the scope.
+
+*Tests:*
+
+- `mem_loop_scope`: `Arena.used()` moves as far after 4000 rounds as after one;
+- `mem_loop_scope_control`: every exit edge, nested loops and a `switch`;
+- `mem_loop_scope_forof`: the `for...of` rules;
+- `mem_loop_scope_escape`: each way a pass value is kept, read back after the
+  arena is reused;
+- `mem_loop_scope_interior`: inline elements;
+- `mem_loop_scope_threads`: the same round trip under `--threads`.
+
+##### Strings pushed onto an array that is joined
+
+A string pushed onto an array that is only joined is not stored into memory.
+`join` copies every part into a new string, so the parts die with the function,
+and a loop that calls it keeps its pass scope:
+
+```ts
+const quoteAll = (cells: string[]): string => {
+  const parts: string[] = [];
+  for (const cell of cells) {
+    // reachable only through `parts`
+    parts.push(`"${cell}"`);
+  }
+  // copies every part
+  return parts.join(",");
+};
+
+let widest = 0;
+for (const row of rows) {
+  // released at the end of the pass
+  const line = quoteAll(row);
+  if (line.length > widest) {
+    widest = line.length;
+  }
+}
+```
+
+The function binds `parts`, a `string[]` local, to its own fresh literal or
+`new Array`, and uses it only as `parts.push(...)`, `parts.join(...)` and
+`parts.length`. Any other use could hand a part back out, so it keeps the pushed
+values stored:
+
+| Use of `parts` | Test |
+| --- | --- |
+| an element read | `mem_join_parts_readback` |
+| a `for...of` | `mem_join_parts_forof` |
+| passed to a function | `mem_join_parts_passed` |
+| another method, such as `parts.pop()` | `mem_join_parts_method` |
+| a `parts` that names another local's array | `mem_join_parts_alias` |
+
+Assigning or returning `parts`, and an array the function did not build itself,
+count the same way.
+
+**A `string` parameter pushed directly**, `parts.push(word)`, parentheses seen
+through, is not kept either. `join` reads it before the call returns, so the
+parameter is `nocapture`, and a loop that builds the argument in the same pass
+and passes it keeps its scope.
+
+This stops at the push. A parameter that is first copied into a local
+(`let rest = text`), returned, or handed to another user function still counts
+as kept, since a `string` passed on is not followed into its callee. So
+`jsonField(line, ...)` and `replaceAll` on a line built in the pass leave the
+loop without a scope. Pass them a string older than the pass to keep it.
+
+*Tests:* `mem_join_parts_scope` and `mem_join_parts_same_pass`, where 1000 calls
+or passes leave `Arena.used()` where one left it;
+`mem_join_parts_same_pass_kept`, which reads a part back into an object.
+
+##### Strings returned in an array
+
+A string stored into an array that is returned with it is returned, not stored.
+It goes to the caller with the array, and the function lets nothing else out:
+
+```ts
+const bothWays = (a: string, b: string): string[] => {
+  const pair: string[] = [];
+  // goes to the caller with `pair`
+  pair.push(`${a}-${b}`);
+  pair.push(`${b}-${a}`);
+  return pair;
+};
+
+let longest = 0;
+for (const name of names) {
+  // released at the end of the pass
+  const pair = bothWays(name, "x");
+  if (pair.length > 0 && pair[0].length > longest) {
+    longest = pair[0].length;
+  }
+}
+```
+
+**In the function**, a local `xs` is bound to its own fresh literal or
+`new Array` and used only as `xs[i] = v`, `xs.push(v)`, `xs.length`, an element
+read that is only tested (`xs[i] === null`), and `return xs`. Anything else
+keeps the values stored:
+
+- storing `xs` into a field, or passing it to a function;
+- reading an element back and keeping it;
+- naming `xs` through another local, or returning it through a choice;
+- an arrow argument that captures `xs`, since it may read `xs` when the call
+  runs, after a join could have released it.
+
+Only a `string` or a `string | null` is carried this way. An array or an object
+holds pointers of its own, which no caller follows a level further down. Only a
+store that is its own statement is carried: an assignment's value is its
+right-hand side, so `h.f = (xs[0] = v)` keeps `v` stored.
+
+Inside the function the value is still in memory. A loop whose pass stores into
+an `xs` declared outside it gets no pass scope, and a `using a = arena()` block
+that stores into an `xs` declared before it is refused.
+
+**In the caller**, the elements are as new as the call, so the compiler follows
+them as the call itself, as it follows the listing `readdirSync` returns. That
+covers an element read out of the array, a `for...of` variable over it, and a
+function that returns the array on. Passing the array to a function, `pop`, and
+every method but `join`, `indexOf` and `push` count as storing it, because each
+could hand an element back where the analysis does not follow. Reading `length`
+does not.
+
+*Tests:* `mem_return_array_scope`, where 1000 calls leave `Arena.used()` where
+one left it; `mem_return_array_callee`, `mem_return_array_nested` and
+`mem_join_parts_captured` for the function; `mem_return_array_caller` and
+`mem_return_array_readdir` for the caller.
+
+##### A function whose callees allocate
+
+A function that allocates nothing itself, but calls one that leaves arena memory
+behind, brackets itself the same way:
+
+```ts
+const countEvens = (n: i32): i32 => {
+  // releases the array `evens` made
+  return evens(n).length;
+};
+```
+
+It must return a number, a `boolean`, an `enum` or nothing, and nothing it or
+its callees allocate may outlive the call except through the return value. That
+holds in either of two cases:
+
+- no allocation is stored into memory anywhere in the call;
+- nothing the function was handed can hold a pointer: every parameter, `this`
+  included, is a number, a `boolean`, an `enum`, a `string`, or an object whose
+  fields are all numbers, booleans and enums.
+
+The second case is sound because the one mutable global,
+[module storage](#module-storage), has pointer-free elements. Memory older than
+the call that a pointer fits in is therefore reachable only through the
+parameters, and none of it has room for one.
+
+These get no scope:
+
+| Function | Test |
+| --- | --- |
+| a callee stores what it allocates into `this` or a parameter | `mem_callee_scope_escape` |
+| it returns a pointer | `mem_callee_scope_return` |
+| it manages the arena itself | `mem_callee_scope_control` |
+| it reads an allocation back out of what a callee returned and stores it | `mem_callee_scope_nested` |
+
+A callee that already has a scope leaves nothing behind, so it earns its caller
+no second one.
+
+*Tests:* `mem_callee_scope`, the Are We Fast Yet `List` benchmark, and
+`mem_callee_scope_tree`, its `Storage` benchmark, where 10,000 runs leave
+`Arena.used()` where one left it.
+
+##### When a call is reclaimed
+
+The caller emits `nish_arena_mark` after the arguments, then
+`nish_arena_keep(mark, s)`, which moves the returned string down onto the mark
+and releases every temporary the callee bumped underneath it.
+
+It does so only when the callee returns a plain `string`, allocates, and lets no
+allocation out of its frame other than through its return value. A callee that
+stores what it built into an object its caller holds gets no bracket. Neither
+does one that returns an array, a struct or a `Result`, whose values name memory
+outside themselves.
+
+The reclaim is independent of `--no-stack-alloc`
+([wp6-memory.md](wp6-memory.md) §2a).
+
+*Tests:* `mem_reclaim_call`, `mem_reclaim_argument`, `mem_reclaim_guards`,
+`mem_reclaim_no_stack_alloc`.
+
+##### Tail calls
+
+A `return g(...)` whose arguments are all scalars (a number, a `boolean` or an
+`enum`) is emitted as `tail call`. In a function with an automatic scope, the
+release moves ahead of it:
+
+```ts
+const widestLabel = (n: i32, widest: i32): i32 => {
+  if (n <= 0) {
+    return widest;
+  }
+  // released before the call below
+  const label = `item ${n}`;
+  return widestLabel(n - 1, label.length > widest ? label.length : widest);
+};
+```
+
+The `tail` marker says the callee cannot reach this frame's stack slots, so the
+frame may be popped before the jump. A recursion then costs one frame however
+deep it goes, in every build profile, `--profile debug` included, where no
+optimiser runs. The release has to move because work between the call and the
+`ret` would leave the call not last after all.
+
+The call is not marked when:
+
+- an argument is a `string`, an array, an object or a `Result`, which may be
+  memory this frame owns;
+- the callee is a method, whose receiver is a pointer the argument list does not
+  show;
+- the callee reads the bump position (`Arena.mark`, `Arena.used`), which an
+  earlier release would make answer a smaller number;
+- the call is not the whole of the `return`.
+
+This changes how much stack a recursion costs and when memory is reused, never
+what a value holds. Turning the recursion into an actual loop is the optimiser's
+job, which every build profile but `debug` runs
+([wp6-memory.md](wp6-memory.md) §2b).
+
+*Tests:* `cf_gcd`, a golden small enough to read the marker out of;
+`mem_scope_tail_call`, for the order; `mem_scope_tail_call_guards`, for the
+refusals; `tests/link/tail_call_depth` and `tail_call_depth_debug`, which recurse
+a million levels and segfault without the move and without the marker.
 
 ### Target, overflow and linkage flags
 

@@ -849,28 +849,32 @@ document answers a negative `JSON_TOK_ERR_*` code instead; the code stays in
 answers it again. Nothing in the input can make it panic or read outside the
 window you gave it.
 
-- **Strings.** `stringInto(out, at)` copies the current key or string into
-  your array with its escapes decoded, and `keyEquals(name)` compares it
-  without copying. Strings must be valid UTF-8, and a `\u` escape of half a
-  surrogate pair on its own is refused, so what you copy out is always valid
-  UTF-8.
-- **Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
-  correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
-  `i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
-  no minus sign, that fits in a `u64`, up to `18446744073709551615`.
-  Those go by how the number is written, so `1.0` and `1e2` are not
-  integers to them. `isIntegral()` asks whether the value is whole however it
-  is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
-  not. That is JSON Schema's "integer". It reads the text, not a double, so it
-  holds at any size and any exponent.
-- **Skipping.** `skipValue()` steps over whatever value comes next, however
-  deeply it nests: use it for a field you do not want.
-- **Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
-  (1 MiB), in one number (256) and in the whole input (16 MiB). Each limit
-  has its own error code, and you can lower or raise each field before you
-  make the tokenizer.
-- **Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
-  both, and what to do with the second is your decision.
+**Strings.** `stringInto(out, at)` copies the current key or string into
+your array with its escapes decoded, and `keyEquals(name)` compares it
+without copying. Strings must be valid UTF-8, and a `\u` escape of half a
+surrogate pair on its own is refused, so what you copy out is always valid
+UTF-8.
+
+**Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
+correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
+`i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
+no minus sign, that fits in a `u64`, up to `18446744073709551615`.
+Those go by how the number is written, so `1.0` and `1e2` are not
+integers to them. `isIntegral()` asks whether the value is whole however it
+is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
+not. That is JSON Schema's "integer". It reads the text, not a double, so it
+holds at any size and any exponent.
+
+**Skipping.** `skipValue()` steps over whatever value comes next, however
+deeply it nests: use it for a field you do not want.
+
+**Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
+(1 MiB), in one number (256) and in the whole input (16 MiB). Each limit
+has its own error code, and you can lower or raise each field before you
+make the tokenizer.
+
+**Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
+both, and what to do with the second is your decision.
 
 Its security record is [docs/security/json.md](../../security/json.md).
 

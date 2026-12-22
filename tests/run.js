@@ -105,6 +105,7 @@ import {
   withoutOwnRoot,
 } from "./nish-cmp.js"
 import { rewrite as arrowify } from "../scripts/arrowify.mjs"
+import { longLists, MAX_ITEM_WORDS } from "../scripts/flat-lists.mjs"
 import {
   copyInto,
   diagnosticWords,
@@ -38280,6 +38281,12 @@ if (dealtHere("releaseChecks")) {
       )
     }
 
+    {
+      const suite = "scripts/flat-lists.test.mjs"
+      const r = spawnSync(process.execPath, [path.join(root, suite)], { cwd: root, encoding: "utf8" })
+      check(`docs: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
+    }
+
     for (const page of docPages) {
       const rel = path.relative(root, page).split(path.sep).join("/")
       const text = fs.readFileSync(page, "utf8")
@@ -38304,6 +38311,15 @@ if (dealtHere("releaseChecks")) {
         )
       } else if (!isStub(text) && rel !== "docs/guide/getting-started/installation.md") {
         check(`${rel} marks an example for compilation`, snippets.length > 0, "no fence under a <!-- nish: --> marker")
+      }
+      if (rel.startsWith("docs/guide/")) {
+        // A reference page is flattened as it is generated; a guide page is written flat.
+        const nested = longLists(text)
+        check(
+          `${rel}: no list item is over ${MAX_ITEM_WORDS} words`,
+          nested.length === 0,
+          `the list at line ${nested.join(", ")}: write its items as paragraphs, or under headings`
+        )
       }
       const prefix = rel.slice(0, -3).replace(/[/-]/g, "_")
       for (const program of programsOf(snippets)) {

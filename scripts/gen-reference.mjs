@@ -40,6 +40,9 @@
 // `x-mjst.markdown` keyword. The schema is the one place a field is described:
 // an editor reads the same descriptions the page prints.
 //
+// A list with an item too long to read as one on a phone is written as
+// paragraphs on every page (scripts/flat-lists.mjs).
+//
 // The routes go to scalar.config.json under /reference: /reference/language
 // for docs/LANGUAGE.md, the /reference/library group holding every library
 // page, the /reference/compiler group holding the two compiler pages, and the
@@ -55,6 +58,7 @@ import { generateMarkdownFiles } from "@amritk/generate-markdown"
 import { Application, ReflectionKind } from "typedoc"
 import ts from "typescript"
 import { parseCodesRegistry } from "./codes-registry.js"
+import { flattenLongLists } from "./flat-lists.mjs"
 import { printJson, withHeads } from "./route-head.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
@@ -2516,6 +2520,9 @@ const main = async () => {
     for (const [file, text] of renderSchema(s, link)) {
       want.set(file, text)
     }
+  }
+  for (const [file, text] of want) {
+    want.set(file, flattenLongLists(text, file))
   }
   const have = listFiles(outDir)
   const problems = []

@@ -159,6 +159,11 @@ who write programs in Nish. A page there follows these rules:
   written out together, each at its path, and the last is compiled with its
   marker, so only it may be `nish:err`; each other `.ts` fence must also
   compile alone.
+- **A list holds short items.** On a phone a list item is a narrow column
+  about six words wide, so no item is over 100 words. Longer items are
+  paragraphs, each opening with a bold lead, and steps that need numbers carry
+  them in their headings (`### 1. Link it`). `node tests/run.js guide` fails a
+  longer item.
 - **A shown error or log is fenced `log`.** What the compiler, a program or
   a tool prints as a diagnostic, a panic, a refusal, a status line or a log
   line goes in a ` ```log ` block, which the site highlights as a log. A
@@ -391,6 +396,9 @@ checked.
   card for the language specification, the builtins, each area of the
   standard library, the command line and the diagnostics, then lists every
   module, the standard library's grouped by area.
+- **Long lists.** A list with an item over 100 words is written as paragraphs
+  on every generated page (`scripts/flat-lists.mjs`), so a source may keep its
+  bullets. A numbered list that long fails the run: number the headings instead.
 - **The language specification.** `language.md` is the text of
   `docs/LANGUAGE.md` before its first `##` heading, with a card per
   section; each `##` section is `language/<slug>.md`, its headings raised

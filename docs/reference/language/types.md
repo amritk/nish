@@ -102,48 +102,55 @@ type `--emit-header` writes; a dash means the type cannot cross to C.
 
 Every other type is a pointer, 8 bytes and 8-aligned, to:
 
-- **`string`**, LLVM `i8*`: `{ i64 len, i8 data[len], i8 0 }`, 8-aligned and
-  NUL-terminated, so `data` is a C string, and `len` is the UTF-8 byte
-  length. Literals are module constants; every other string lives in the
-  arena. In C, a `const nish_str *` parameter and a `nish_str *` result.
-- **`T[]`**, LLVM `%struct.nish_array*`: a 24-byte header,
-  `{ i64 len, i64 cap, i8* data }`, where `data` holds `cap` elements of
-  `sizeof(T)`. In C, a `const nish_array *` parameter the function only
-  reads, and a `nish_array *` parameter it writes through or a `nish_array *`
-  result.
-- **`readonly T[]`**: the same array, a `const nish_array *` parameter in C.
-- **`Int32Array`, `Float32Array`, `Float64Array`, `BigInt64Array`**: the
-  arrays they name. They name the JS typed array a host passes
-  ([wp8-interop.md](https://github.com/amritk/nish/blob/main/docs/wp8-interop.md)). An unsigned array crosses to a host as
-  `Uint8Array`, `Uint16Array`, `Uint32Array` or `BigUint64Array`
-  ([wp30-bytes-interop.md](https://github.com/amritk/nish/blob/main/docs/wp30-bytes-interop.md)), but those four are
-  **not** spellings in the language: a program writes `u8[]`.
-- **`class C`, `interface I`**, LLVM `%struct.C*`:
-  `%struct.C = type { fields in declaration order }`, laid out as clang lays
-  out the same C struct, with no header and no vtable. An object is arena- or
-  stack-allocated ([Memory model](semantics-decisions.md#memory-model)). Not in C.
-- **`T | null`**: whatever `T` points to; `null` is the constant `null`. Not
-  in C.
-- **`A | B`**, LLVM `%union.tagged*`: `%union.tagged = type { i32 }`, the tag
-  every variant begins with. A variant converts by a `bitcast`, and only the
-  tag is read ([Discriminated unions](#discriminated-unions)). Not in C.
-- **`Result<T, E>`**, LLVM `%struct.nish_result.<T>.<E>*`:
-  `{ i1 ok, T value, E error }`, one struct per pair of payload types, laid
-  out as clang lays out the same C struct. It is **passed and returned** as
-  one `i64` when both payloads are scalars of at most 4 bytes, and as
-  `{ i1, i32, i32 }`, the tag and one slot per arm, between two non-exported
-  functions of one module. One whose payloads are both scalars but too wide
-  for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
-  `{ i1, i64, i64 }` between any two Nish functions, across modules and into
-  `std/` included, so it is never allocated in an arena; only a host boundary
-  keeps the pointer for it: a root-package export the build describes to a
-  host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
-  function under `--no-strict-exports`, and a foreign function. A `std/`
-  export is never described, so it passes the arms in those builds too, and a
-  plain native build's exports pass them as well: only the listing
-  `--emit-header` writes (or `--no-strict-exports`) is the C contract for a
-  wide `Result`. In C, a `nish_result_<T>_<E>_word` by value, and a
-  `struct nish_result_<T>_<E> *` otherwise.
+**`string`**, LLVM `i8*`: `{ i64 len, i8 data[len], i8 0 }`, 8-aligned and
+NUL-terminated, so `data` is a C string, and `len` is the UTF-8 byte
+length. Literals are module constants; every other string lives in the
+arena. In C, a `const nish_str *` parameter and a `nish_str *` result.
+
+**`T[]`**, LLVM `%struct.nish_array*`: a 24-byte header,
+`{ i64 len, i64 cap, i8* data }`, where `data` holds `cap` elements of
+`sizeof(T)`. In C, a `const nish_array *` parameter the function only
+reads, and a `nish_array *` parameter it writes through or a `nish_array *`
+result.
+
+**`readonly T[]`**: the same array, a `const nish_array *` parameter in C.
+
+**`Int32Array`, `Float32Array`, `Float64Array`, `BigInt64Array`**: the
+arrays they name. They name the JS typed array a host passes
+([wp8-interop.md](https://github.com/amritk/nish/blob/main/docs/wp8-interop.md)). An unsigned array crosses to a host as
+`Uint8Array`, `Uint16Array`, `Uint32Array` or `BigUint64Array`
+([wp30-bytes-interop.md](https://github.com/amritk/nish/blob/main/docs/wp30-bytes-interop.md)), but those four are
+**not** spellings in the language: a program writes `u8[]`.
+
+**`class C`, `interface I`**, LLVM `%struct.C*`:
+`%struct.C = type { fields in declaration order }`, laid out as clang lays
+out the same C struct, with no header and no vtable. An object is arena- or
+stack-allocated ([Memory model](semantics-decisions.md#memory-model)). Not in C.
+
+**`T | null`**: whatever `T` points to; `null` is the constant `null`. Not
+in C.
+
+**`A | B`**, LLVM `%union.tagged*`: `%union.tagged = type { i32 }`, the tag
+every variant begins with. A variant converts by a `bitcast`, and only the
+tag is read ([Discriminated unions](#discriminated-unions)). Not in C.
+
+**`Result<T, E>`**, LLVM `%struct.nish_result.<T>.<E>*`:
+`{ i1 ok, T value, E error }`, one struct per pair of payload types, laid
+out as clang lays out the same C struct. It is **passed and returned** as
+one `i64` when both payloads are scalars of at most 4 bytes, and as
+`{ i1, i32, i32 }`, the tag and one slot per arm, between two non-exported
+functions of one module. One whose payloads are both scalars but too wide
+for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
+`{ i1, i64, i64 }` between any two Nish functions, across modules and into
+`std/` included, so it is never allocated in an arena; only a host boundary
+keeps the pointer for it: a root-package export the build describes to a
+host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
+function under `--no-strict-exports`, and a foreign function. A `std/`
+export is never described, so it passes the arms in those builds too, and a
+plain native build's exports pass them as well: only the listing
+`--emit-header` writes (or `--no-strict-exports`) is the C contract for a
+wide `Result`. In C, a `nish_result_<T>_<E>_word` by value, and a
+`struct nish_result_<T>_<E> *` otherwise.
 
 A function type, `(x: T) => U`, written inline on a parameter of a
 top-level function is no value at all: it has no LLVM type and no parameter,
@@ -162,144 +169,153 @@ interned, and two types are the same type exactly when they are the same
 
 ## Type rules
 
-- **Accepted type syntax**: `number`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
-  `f32`, `f64`, `boolean`,
-  `string`, `void`, `T[]`, `Array<T>` (exactly one type argument:
-  `` `Array` needs exactly one type argument ``), `readonly T[]` and
-  `ReadonlyArray<T>` ([Readonly arrays](builtins.md#readonly-arrays)), `Int32Array`,
-  `Float32Array`, `Float64Array`, `BigInt64Array` (no type argument:
-  `` `Float64Array` takes no type argument (it is an alias of `f64[]`) ``,
-  `tests/cases/reject_arr_typed_view_type_annotation_arg`; a `Float64Array`
-  is an `f64[]` wherever one is expected and vice versa,
-  `tests/cases/arr_typed_views`, `reject_arr_typed_view_mismatch`), the name of
-  a `type` alias or an `enum` (numeric or string) declared or imported in the module
-  ([Type aliases](declarations.md#type-aliases), [Enums](declarations.md#enums)), one of that enum's
-  members as a type, `Kind.If` ([Enums](declarations.md#enums)), and the
-  name of a class or interface declared or imported in the module. Anything else is
-  `` Unsupported type `...` `` / `` Unsupported type reference `...` ``
-  (`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
-  `keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
-  number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
-  (NL2038), and it is refused in a generic declaration nothing instantiates too, because the
-  rule is a pass over the whole module rather than a step in resolving an
-  annotation (`reject_type_keyof`, `reject_type_keyof_template`). `keyof` is
-  the operator only before a type on its own line, so a class a program names
-  `keyof` is still a type everywhere else (`tests/parser/names-declarations.ts`).
-  `T | null` (or `null | T`) is accepted when `T` is a class, interface,
-  array, string or [function reference](declarations.md#function-references) type; a scalar is
-  `` `i32 | null` is not supported: only class, interface, array, and string types can be nullable (a scalar has no null value) ``
-  (`tests/cases/reject_nullable_scalar`). A type may be **parenthesised**, and
-  `(T | null)[]` is where it matters: `T | null[]` groups the other way and
-  means "a `T`, or an array of `null`". The parentheses only group — the type
-  inside them is the type — so `(A | B)[]` is held to the union rules as
-  `A | B` is (`tests/cases/cls_parenthesized_type`, `reject_paren_union_type`).
-  A union of tagged classes and interfaces is a
-  [discriminated union](#discriminated-unions).
-- **No implicit conversion.** `const y: f64 = x` with `x: number` in i32
-  mode is `Cannot initialize f64 variable ... with i32` *(CLI only)*;
-  `x + n` with `x: i64`, `n: number` is rejected
-  (`tests/cases/reject_i64_mixed`); convert explicitly with `toI32`,
-  `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
-  (`tests/cases/conversions`, `u_conv_roundtrip`, `f32_conversions`). Width and
-  signedness are part of the
-  type, so `f32 + f64` is
-  `` Operator `+` requires two operands of the same numeric type ... got f32 and f64 ``
-  (`tests/cases/reject_f32_mixed`) and, even when the LLVM type is shared, `u32 + i32` is
-  `` Operator `+` requires two operands of the same numeric type ... got u32 and i32 ``
-  (`tests/cases/reject_u_mixed_signedness`), and so is `u8 * u32`
-  (`tests/cases/reject_u_mixed_widths`).
-- **Field and element types** may be any type except `void`
-  (`Array elements cannot be void`, `... cannot have type void`).
-  Arrays of arrays (`tests/cases/arr_nested`), arrays of strings
-  (`tests/cases/arr_strings`), arrays of class instances and class fields
-  of array type work *(CLI only)*.
-- **`integer<Lo, Hi>` is a ranged integer** ([wp31-ranged-integers.md](https://github.com/amritk/nish/blob/main/docs/wp31-ranged-integers.md)):
-  an `i32` the compiler knows lies in `[Lo, Hi]`. It is an `i32` in the IR, in
-  memory and at the ABI, in both number modes, and `tsc` reads it as a
-  `number` alias (`runtime/nish.d.ts`). `integer<0, 0xFF>` and
-  `integer<0, 255>` are one type, spelled `integer<0, 255>` in a diagnostic and
-  mangled `rng.p0.p255` in a symbol (`rng.m128.p127` for `integer<-128, 127>`),
-  so `Box<integer<0, 255>>` is `%struct.Box$rng.p0.p255`
-  (`tests/cases/rng_param`, `rng_generic`).
-  - **The bounds** are two integer literals, a sign allowed, with
-    `Lo <= Hi` and both in `i32`. Each other spelling is refused:
-    `` `integer` needs exactly two bounds, e.g. `integer<0, 255>` ``
-    (`reject_rng_arity`, `reject_integer_use`);
-    ``A bound of `integer<Lo, Hi>` must be an integer literal, got `MAX` ``,
-    a constant or a type (`reject_rng_bound_not_literal`,
-    `reject_rng_bound_type`);
-    ``Non-integer literal `1.5` where a bound of `integer<Lo, Hi>` is expected``
-    (`reject_rng_bound_float`);
-    `` `integer<10, 0>` is an empty range `` (`reject_rng_empty`); and
-    ``Bound `4294967295` of `integer<Lo, Hi>` is outside i32``
-    (`reject_rng_bound_i32`, `reject_rng_bound_i32_negative`). A numeric
-    literal type is parsed wherever a type is and is legal only as one of
-    these bounds: `const x: 5` and `Box<3>` are
-    ``A literal type `5` is only allowed as a bound of `integer<Lo, Hi>` ``
-    (`reject_rng_literal_type`, `reject_rng_literal_type_argument`).
-  - **Entering a range is checked.** An annotated initialiser, an assignment
-    (`=`, the compound forms, `++` and `--`), an argument to a function, a
-    method or a constructor, a `return`, a field or object-literal field, an
-    array-literal element, an element store and `push` are *entries*. The
-    source must be an `i32` or another ranged type — a `u8` is not an
-    `integer<0, 255>` (`reject_rng_from_u8`), and under `--number-mode f64` a
-    `number` is an `f64` that enters through `toI32(x)` (`reject_rng_from_f64`).
-    A literal inside the range and a value of a range inside this one cost
-    nothing; a literal outside it is
-    ``Literal `12` is outside the range of integer<0, 9>``
-    (`reject_rng_literal_outside`, `reject_rng_literal_outside_negative`).
-    Anything else is compared once and the program panics outside the range,
-    printing `value out of range: expected integer<0, 255>` and exiting 1
-    (`rng_param`, `rng_entries`, `rng_bitwise`, `rng_entry_panic`,
-    `rng_entry_range_panic`, `rng_entry_push_panic`, `rng_entry_bitwise_panic`). The check is the type's
-    meaning, so `uncheckedGet` and `uncheckedSet` keep it, and a `wrapping*`
-    call changes only the arithmetic before it. Under Node nothing is checked, which
-    [RUN_UNDER_NODE.md](../../RUN_UNDER_NODE.md#what-stays-divergent) records.
-  - **An entry the compiler can prove is free** (WP31 §8). The bounds proof of
-    [Element access](expressions.md#element-access) judges each entry where the value is
-    computed, and writes no compare where it already places the value inside
-    the range. Two sources can be proven. A local is proven one end at a
-    time: the lower end when `Lo` is `-2147483648`, or `Lo <= 0` and the local
-    is known non-negative; the upper end when `Hi` is `2147483647`, or the
-    local is known below `Hi + 1` — by a loop condition, a guard that reaches
-    the entry, a literal it was bound to, or its own declared range. And
-    `toI32(x)` of a `u8`, a `u16` or a ranged value lands in `x`'s declared
-    range, so `const r: integer<0, 255> = toI32(b)` costs nothing for a `u8`
-    `b`. `for (let i = 0; i < 256; i++) { const b: integer<0, 255> = i }` is
-    the shape §7 recommends, and the loop condition proves it
-    (`tests/cases/perf_rng_quiet`); so is a call that hands a loop counter to a
-    ranged parameter, which leaves wp31 §12's `getByte` program with no check
-    at all (`perf_rng_getbyte`). A lower end above zero is never proven
-    from a guard, because the proof records no lower bound but zero, and the
-    sum a compound assignment or an increment stores back is never proven at
-    all; both keep their check. A check that survives inside a loop is a
-    performance warning ([Diagnostics](semantics-decisions.md#diagnostics-and-debugging-flags)), and a counter declared
-    with a range is the loop that warns and then panics
-    (`perf_rng_counter`).
-  - **Leaving a range is free.** Every operator reads a ranged value as `i32`,
-    so `r + 1` is an `i32`, `r < 9` compares two `i32`s and `toI64(r)` is a
-    `sext`; mixing one with an `i32` is never an error, and nothing computes a
-    range. The range survives where nothing is computed: a `const` without an
-    annotation keeps it and a `let` widens to `i32` (`rng_widen`); a read of a
-    ranged field, element or result keeps it; and a type argument keeps it, so
-    `identity(r)` is `identity<integer<0, 9>>` (`rng_generic`). A counter
-    declared with a range fails its last `i++`, which is why the range goes on
-    the value used rather than on the counter (`rng_entry_panic`).
-  - **Where a range may not go.** A `declare function` may not mention one,
-    because the C side never promised it (`reject_rng_declare_function`,
-    `reject_rng_declare_function_return`), and `new Array<integer<1, 9>>(n)` is
-    refused because its zero fill is outside the range
-    (`reject_rng_array_zero_fill`). Under `-g` a ranged type is a
-    `DW_TAG_typedef` of `int` named `integer<0, 255>` (`dbg_rng`).
-  - **The name.** `integer` is on the list of built-in type names, so
-    `type integer = …` and `enum integer` are refused the way `type string = …`
-    is (`reject_integer_alias`, `reject_integer_enum`). A class, interface or
-    function may not take it either, because `integer<0, 255>` would then mean
-    two things in the module that declared one:
-    `` `integer` is reserved for ranged integers (`integer<Lo, Hi>`) and cannot be declared as a class ``
-    (`reject_integer_class`, `reject_integer_interface`,
-    `reject_integer_function`). A module constant or a local called `integer`
-    is a value, not a type, and is still accepted.
+**Accepted type syntax**: `number`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+`f32`, `f64`, `boolean`,
+`string`, `void`, `T[]`, `Array<T>` (exactly one type argument:
+`` `Array` needs exactly one type argument ``), `readonly T[]` and
+`ReadonlyArray<T>` ([Readonly arrays](builtins.md#readonly-arrays)), `Int32Array`,
+`Float32Array`, `Float64Array`, `BigInt64Array` (no type argument:
+`` `Float64Array` takes no type argument (it is an alias of `f64[]`) ``,
+`tests/cases/reject_arr_typed_view_type_annotation_arg`; a `Float64Array`
+is an `f64[]` wherever one is expected and vice versa,
+`tests/cases/arr_typed_views`, `reject_arr_typed_view_mismatch`), the name of
+a `type` alias or an `enum` (numeric or string) declared or imported in the module
+([Type aliases](declarations.md#type-aliases), [Enums](declarations.md#enums)), one of that enum's
+members as a type, `Kind.If` ([Enums](declarations.md#enums)), and the
+name of a class or interface declared or imported in the module. Anything else is
+`` Unsupported type `...` `` / `` Unsupported type reference `...` ``
+(`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
+`keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
+number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
+(NL2038), and it is refused in a generic declaration nothing instantiates too, because the
+rule is a pass over the whole module rather than a step in resolving an
+annotation (`reject_type_keyof`, `reject_type_keyof_template`). `keyof` is
+the operator only before a type on its own line, so a class a program names
+`keyof` is still a type everywhere else (`tests/parser/names-declarations.ts`).
+`T | null` (or `null | T`) is accepted when `T` is a class, interface,
+array, string or [function reference](declarations.md#function-references) type; a scalar is
+`` `i32 | null` is not supported: only class, interface, array, and string types can be nullable (a scalar has no null value) ``
+(`tests/cases/reject_nullable_scalar`). A type may be **parenthesised**, and
+`(T | null)[]` is where it matters: `T | null[]` groups the other way and
+means "a `T`, or an array of `null`". The parentheses only group — the type
+inside them is the type — so `(A | B)[]` is held to the union rules as
+`A | B` is (`tests/cases/cls_parenthesized_type`, `reject_paren_union_type`).
+A union of tagged classes and interfaces is a
+[discriminated union](#discriminated-unions).
+
+**No implicit conversion.** `const y: f64 = x` with `x: number` in i32
+mode is `Cannot initialize f64 variable ... with i32` *(CLI only)*;
+`x + n` with `x: i64`, `n: number` is rejected
+(`tests/cases/reject_i64_mixed`); convert explicitly with `toI32`,
+`toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
+(`tests/cases/conversions`, `u_conv_roundtrip`, `f32_conversions`). Width and
+signedness are part of the
+type, so `f32 + f64` is
+`` Operator `+` requires two operands of the same numeric type ... got f32 and f64 ``
+(`tests/cases/reject_f32_mixed`) and, even when the LLVM type is shared, `u32 + i32` is
+`` Operator `+` requires two operands of the same numeric type ... got u32 and i32 ``
+(`tests/cases/reject_u_mixed_signedness`), and so is `u8 * u32`
+(`tests/cases/reject_u_mixed_widths`).
+
+**Field and element types** may be any type except `void`
+(`Array elements cannot be void`, `... cannot have type void`).
+Arrays of arrays (`tests/cases/arr_nested`), arrays of strings
+(`tests/cases/arr_strings`), arrays of class instances and class fields
+of array type work *(CLI only)*.
+
+**`integer<Lo, Hi>` is a ranged integer** ([wp31-ranged-integers.md](https://github.com/amritk/nish/blob/main/docs/wp31-ranged-integers.md)):
+an `i32` the compiler knows lies in `[Lo, Hi]`. It is an `i32` in the IR, in
+memory and at the ABI, in both number modes, and `tsc` reads it as a
+`number` alias (`runtime/nish.d.ts`). `integer<0, 0xFF>` and
+`integer<0, 255>` are one type, spelled `integer<0, 255>` in a diagnostic and
+mangled `rng.p0.p255` in a symbol (`rng.m128.p127` for `integer<-128, 127>`),
+so `Box<integer<0, 255>>` is `%struct.Box$rng.p0.p255`
+(`tests/cases/rng_param`, `rng_generic`).
+
+**The bounds** are two integer literals, a sign allowed, with
+`Lo <= Hi` and both in `i32`. Each other spelling is refused:
+`` `integer` needs exactly two bounds, e.g. `integer<0, 255>` ``
+(`reject_rng_arity`, `reject_integer_use`);
+``A bound of `integer<Lo, Hi>` must be an integer literal, got `MAX` ``,
+a constant or a type (`reject_rng_bound_not_literal`,
+`reject_rng_bound_type`);
+``Non-integer literal `1.5` where a bound of `integer<Lo, Hi>` is expected``
+(`reject_rng_bound_float`);
+`` `integer<10, 0>` is an empty range `` (`reject_rng_empty`); and
+``Bound `4294967295` of `integer<Lo, Hi>` is outside i32``
+(`reject_rng_bound_i32`, `reject_rng_bound_i32_negative`). A numeric
+literal type is parsed wherever a type is and is legal only as one of
+these bounds: `const x: 5` and `Box<3>` are
+``A literal type `5` is only allowed as a bound of `integer<Lo, Hi>` ``
+(`reject_rng_literal_type`, `reject_rng_literal_type_argument`).
+
+**Entering a range is checked.** An annotated initialiser, an assignment
+(`=`, the compound forms, `++` and `--`), an argument to a function, a
+method or a constructor, a `return`, a field or object-literal field, an
+array-literal element, an element store and `push` are *entries*. The
+source must be an `i32` or another ranged type — a `u8` is not an
+`integer<0, 255>` (`reject_rng_from_u8`), and under `--number-mode f64` a
+`number` is an `f64` that enters through `toI32(x)` (`reject_rng_from_f64`).
+A literal inside the range and a value of a range inside this one cost
+nothing; a literal outside it is
+``Literal `12` is outside the range of integer<0, 9>``
+(`reject_rng_literal_outside`, `reject_rng_literal_outside_negative`).
+Anything else is compared once and the program panics outside the range,
+printing `value out of range: expected integer<0, 255>` and exiting 1
+(`rng_param`, `rng_entries`, `rng_bitwise`, `rng_entry_panic`,
+`rng_entry_range_panic`, `rng_entry_push_panic`, `rng_entry_bitwise_panic`). The check is the type's
+meaning, so `uncheckedGet` and `uncheckedSet` keep it, and a `wrapping*`
+call changes only the arithmetic before it. Under Node nothing is checked, which
+[RUN_UNDER_NODE.md](../../RUN_UNDER_NODE.md#what-stays-divergent) records.
+
+**An entry the compiler can prove is free** (WP31 §8). The bounds proof of
+[Element access](expressions.md#element-access) judges each entry where the value is
+computed, and writes no compare where it already places the value inside
+the range. Two sources can be proven. A local is proven one end at a
+time: the lower end when `Lo` is `-2147483648`, or `Lo <= 0` and the local
+is known non-negative; the upper end when `Hi` is `2147483647`, or the
+local is known below `Hi + 1` — by a loop condition, a guard that reaches
+the entry, a literal it was bound to, or its own declared range. And
+`toI32(x)` of a `u8`, a `u16` or a ranged value lands in `x`'s declared
+range, so `const r: integer<0, 255> = toI32(b)` costs nothing for a `u8`
+`b`. `for (let i = 0; i < 256; i++) { const b: integer<0, 255> = i }` is
+the shape §7 recommends, and the loop condition proves it
+(`tests/cases/perf_rng_quiet`); so is a call that hands a loop counter to a
+ranged parameter, which leaves wp31 §12's `getByte` program with no check
+at all (`perf_rng_getbyte`). A lower end above zero is never proven
+from a guard, because the proof records no lower bound but zero, and the
+sum a compound assignment or an increment stores back is never proven at
+all; both keep their check. A check that survives inside a loop is a
+performance warning ([Diagnostics](semantics-decisions.md#diagnostics-and-debugging-flags)), and a counter declared
+with a range is the loop that warns and then panics
+(`perf_rng_counter`).
+
+**Leaving a range is free.** Every operator reads a ranged value as `i32`,
+so `r + 1` is an `i32`, `r < 9` compares two `i32`s and `toI64(r)` is a
+`sext`; mixing one with an `i32` is never an error, and nothing computes a
+range. The range survives where nothing is computed: a `const` without an
+annotation keeps it and a `let` widens to `i32` (`rng_widen`); a read of a
+ranged field, element or result keeps it; and a type argument keeps it, so
+`identity(r)` is `identity<integer<0, 9>>` (`rng_generic`). A counter
+declared with a range fails its last `i++`, which is why the range goes on
+the value used rather than on the counter (`rng_entry_panic`).
+
+**Where a range may not go.** A `declare function` may not mention one,
+because the C side never promised it (`reject_rng_declare_function`,
+`reject_rng_declare_function_return`), and `new Array<integer<1, 9>>(n)` is
+refused because its zero fill is outside the range
+(`reject_rng_array_zero_fill`). Under `-g` a ranged type is a
+`DW_TAG_typedef` of `int` named `integer<0, 255>` (`dbg_rng`).
+
+**The name.** `integer` is on the list of built-in type names, so
+`type integer = …` and `enum integer` are refused the way `type string = …`
+is (`reject_integer_alias`, `reject_integer_enum`). A class, interface or
+function may not take it either, because `integer<0, 255>` would then mean
+two things in the module that declared one:
+`` `integer` is reserved for ranged integers (`integer<Lo, Hi>`) and cannot be declared as a class ``
+(`reject_integer_class`, `reject_integer_interface`,
+`reject_integer_function`). A module constant or a local called `integer`
+is a value, not a type, and is still accepted.
 
 ## Numeric literals
 
@@ -574,123 +590,131 @@ value, so nothing is boxed; `null` takes its type from context. A
 `i32` tag, and `null` is tag 0, which names no function
 (`tests/cases/fnref_nullable`).
 
-- **Where `null` may appear**: an annotated initializer
-  (`let p: Node | null = null`), a field initializer (`next: Node | null = null`),
-  `return` in a function returning `T | null`, an argument, a field or
-  element store, an object literal property, `push`, and a ternary arm
-  (`c ? p : null` is `T | null`). A `T` is accepted wherever `T | null` is
-  expected; the reverse is `` `null` is not a Node; declare the type as `Node | null` ``
-  (`tests/cases/reject_null_to_nonnull`).
-- **`new Array<T | null>(n)`** is allowed: the zero fill *is* `null`
-  (`tests/cases/mem_nullable`).
-- **Comparison**: `p === null`, `p !== null`, `null === p` are pointer
-  compares (`icmp eq ... null`). Two nullable values cannot be compared with
-  each other (`` Cannot compare two `string | null` values; compare each with `null` ``,
-  `tests/cases/reject_null_compare_two`), and neither can a nullable and a
-  plain `T` *(CLI only)*: narrow first.
-- **Narrowing** (`src/checker/expressions.ts`): inside the region a condition
-  guards, a nullable *variable* (a local or parameter, never a property
-  path) reads as `T`:
+**Where `null` may appear**: an annotated initializer
+(`let p: Node | null = null`), a field initializer (`next: Node | null = null`),
+`return` in a function returning `T | null`, an argument, a field or
+element store, an object literal property, `push`, and a ternary arm
+(`c ? p : null` is `T | null`). A `T` is accepted wherever `T | null` is
+expected; the reverse is `` `null` is not a Node; declare the type as `Node | null` ``
+(`tests/cases/reject_null_to_nonnull`).
 
-  | Form | Where `p` is `T` |
-  | --- | --- |
-  | `if (p !== null) A else B` | in `A`; and after the `if` when `B` cannot fall through |
-  | `if (p === null) A else B` | in `B`; and after the `if` when `A` cannot fall through (`return`, `break`, `continue`, `process.exit`, `panic`) |
-  | `while (p !== null) A`, `for (...; p !== null; ...) A` | in `A`, on every iteration |
-  | `p !== null && e`, `p === null \|\| e` | in `e` |
-  | `p !== null ? a : b` | in `a` (and in `b` for `=== null`) |
-  | `!cond`, `(cond)`, `a && b`, `a \|\| b` | composed as expected |
+**`new Array<T | null>(n)`** is allowed: the zero fill *is* `null`
+(`tests/cases/mem_nullable`).
 
-  A narrowing ends at any assignment to the variable (`cur = cur.next` reads
-  the narrowed `cur` on the right and then drops it) and before a loop whose
-  body, condition, or update assigns the variable, because the second
-  iteration sees the assigned value (`tests/cases/reject_null_narrowing_assigned`;
-  `reject_null_narrowing_leaks` for a use after the guarded block). Inside an
-  `&&` or `||` chain the same holds operand by operand: an operand that
-  assigns the variable ends its narrowing for every operand after it and for
-  the region the chain guards, so `p !== null && g((p = null) === null) && p.v`
-  is refused, and a test after the assignment narrows again
-  (`tests/cases/reject_null_narrowing_assigned_in_chain`, `res_proof_consumers`).
-  Constants and parameters keep their narrowing for the whole region.
-  Property paths are not narrowed: `if (n.next !== null) n.next.v` is
-  rejected; copy into a local first *(CLI only)*.
-- **`undefined`** is not a value of `T | null`, but the same narrowing rules
-  hold for a `const` bound to `Map.get`, with `undefined` in place of `null`
-  (WP32, [`Map` and `Set`](builtins.md#map-and-set)).
-- **Access** to a field, method, element, or `.length` on an un-narrowed
-  nullable is `` Cannot read property `value` of `Node | null`; check for null first ``
-  (`tests/cases/reject_null_field_access`).
-- **A default**: `a ?? d` on a `T | null` answers `a` where it is not `null`
-  and `d` where it is, and runs `d` only then, as TypeScript does: `null` is
-  nullish, so no `undefined` is involved. Its type is `T` when `d` is a `T`,
-  as `tsc` types it, so the result needs no narrowing; a `d` that may itself
-  be `null` keeps the `T | null` (`nullish_nullable`,
-  `nullish_nullable_default_null`). `d` takes its context from `T`, so
-  `xs ?? []` and an object literal need no annotation; a bare `null`, or a
-  ternary that may answer one, is checked into `T | null`
-  (`nullish_nullable_default_context`). The left operand is read once, so a
-  property path works here although it never narrows: `cur = cur.next ?? cur`
-  (`nullish_nullable_field`). A default that cannot have an effect, a literal
-  or a name, is one `select`; any other is a branch to `nullish.default` and
-  a `phi`. A `new` in the default goes wherever the `??` goes, as a ternary's
-  arm does (`nullish_nullable_escapes`), and an arena block is held to both
-  operands (`reject_using_arena_nullish`). `d` must be a `T` or a `T | null`:
-  `` The right operand of `??` stands in for a missing value, so it must be `string`, the type of the value on its left; got `i32` ``
-  (`reject_nullish_nullable_default_type`). The left operand may not be an
-  element read, because past the end of the array Node reads `undefined` and
-  answers `d` while the bounds check panics:
-  `` `??` cannot default an element read: past the end of the array, JavaScript answers the default and Nish panics (test the index against `length`, or read the element into a `const` first) ``
-  (`reject_nullish_element`). A left operand that cannot be `null` (a scalar,
-  or a nullable already narrowed to `T`) keeps Phase 0's refusal,
-  `` Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead) ``
-  (`reject_nullish`, `reject_nullish_nullable`); the `nullish` feature of
-  [the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits it.
-- **An optional chain**: `a?.b?.c ?? d` reads each link only where the
-  receiver before its `?.` is not `null`, and answers `d` where one is, as
-  TypeScript does. A `?.` is allowed only in a chain whose value is the left
-  operand of a `??`, so `undefined`, which `a?.b` answers on its own, is never
-  a value: anywhere else, a `const`, an argument, a template hole, an
-  assignment target or behind a parenthesis that ends the chain, it is
-  `` `?.` is allowed only in a chain that ends in `??`, whose default stands in when a link is `null`: write `a?.b ?? d`, or narrow with `!== null` ``
-  (`reject_optional_chain`, `reject_optional_chain_paren`,
-  `reject_optional_chain_argument`, `reject_optional_chain_assign`,
-  `reject_optional_chain_template`); the `optional-chaining` feature of
-  [the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits a chain that
-  is a statement of its own. A link reads a field, a string's or an
-  array's `length`, or calls a method, and its receiver is read as `T`
-  (`optional_chain_field`, `optional_chain_order`,
-  `optional_chain_generic`, `tests/link/optional_chain_modules`). The chain's value is its last link's, typed with
-  the default as a `T | null` is above, so a number at the end works:
-  `o?.next?.id ?? -1` is an `i32`. Only a `?.` link skips a `null`: a plain
-  link after one reads what it is given, so `a?.next.value` with a nullable
-  `next` is `` Cannot read property `value` of `Node | null`; a link of a `?.` chain that may be `null` needs a `?.` of its own: `a?.next?.value` ``
-  (`reject_optional_chain_link_nullable`). `?.` on a receiver that cannot
-  be `null`, `this`, a narrowed local or a builtin namespace, is
-  `` `a` is never `null` here, so `?.` has nothing to skip: write `.` ``
-  (`reject_optional_chain_never_null`, `reject_optional_chain_narrowed`,
-  `reject_optional_chain_this`, `reject_optional_chain_namespace`). `?.[i]`
-  and `f?.()` stay refused: an element read inside a chain is
-  `` Optional chaining `?.` is forbidden in Nish (narrow with `!== null` instead) ``
-  (`reject_optional_chain_element_inner`, which `optional-chaining` admits),
-  one that ends the chain is
-  `` An element read cannot end a `?.` chain or be what a `?.` tests: past the end of the array JavaScript answers `undefined` and carries on, and the bounds check panics (test the index against `length`, or narrow the array with `!== null` and read the element into a `const`) ``
-  (NL1067, `reject_optional_chain_element`), and an optional call is
-  `` An optional call `f?.()` is not supported, with or without `--compat`: call `f()` directly, or narrow `f` with `!== null` first ``
-  (NL1068, `reject_optional_call`), in both dialects. A chain that ends in an element read is the
-  element-read refusal above (`reject_optional_chain_element_last`), and one
-  that ends in `get` is
-  `` `h?.counts.get("a")` ends a `?.` chain in `get`: give the map a default first, then default what `get` answers ``
-  (`reject_optional_chain_map_get`). Each `?.` lowers to an `icmp eq` against
-  `null` and a branch to `nullish.default`, which every link shares, and runs
-  nothing after a `null` link, an argument included. What a chain proves about
-  an index holds only where its links ran, so a read after the `??` keeps its
-  check (`optional_chain_bounds`). A call in a chain is held to every rule a
-  call is (`reject_optional_chain_lock`, `reject_optional_chain_channel`), and
-  a `Secret` either operand of the `??` makes is refused as one nobody owns
-  (`reject_optional_chain_secret`).
-- **Attributes**: a nullable parameter or return loses `nonnull` and
-  `dereferenceable`; `align 8`, `readonly` and `nocapture` follow the usual
-  rules ([ARCHITECTURE.md](https://github.com/amritk/nish/blob/main/docs/ARCHITECTURE.md#attribute-soundness-rules)).
+**Comparison**: `p === null`, `p !== null`, `null === p` are pointer
+compares (`icmp eq ... null`). Two nullable values cannot be compared with
+each other (`` Cannot compare two `string | null` values; compare each with `null` ``,
+`tests/cases/reject_null_compare_two`), and neither can a nullable and a
+plain `T` *(CLI only)*: narrow first.
+
+**Narrowing** (`src/checker/expressions.ts`): inside the region a condition
+guards, a nullable *variable* (a local or parameter, never a property
+path) reads as `T`:
+
+| Form | Where `p` is `T` |
+| --- | --- |
+| `if (p !== null) A else B` | in `A`; and after the `if` when `B` cannot fall through |
+| `if (p === null) A else B` | in `B`; and after the `if` when `A` cannot fall through (`return`, `break`, `continue`, `process.exit`, `panic`) |
+| `while (p !== null) A`, `for (...; p !== null; ...) A` | in `A`, on every iteration |
+| `p !== null && e`, `p === null \|\| e` | in `e` |
+| `p !== null ? a : b` | in `a` (and in `b` for `=== null`) |
+| `!cond`, `(cond)`, `a && b`, `a \|\| b` | composed as expected |
+
+A narrowing ends at any assignment to the variable (`cur = cur.next` reads
+the narrowed `cur` on the right and then drops it) and before a loop whose
+body, condition, or update assigns the variable, because the second
+iteration sees the assigned value (`tests/cases/reject_null_narrowing_assigned`;
+`reject_null_narrowing_leaks` for a use after the guarded block). Inside an
+`&&` or `||` chain the same holds operand by operand: an operand that
+assigns the variable ends its narrowing for every operand after it and for
+the region the chain guards, so `p !== null && g((p = null) === null) && p.v`
+is refused, and a test after the assignment narrows again
+(`tests/cases/reject_null_narrowing_assigned_in_chain`, `res_proof_consumers`).
+Constants and parameters keep their narrowing for the whole region.
+Property paths are not narrowed: `if (n.next !== null) n.next.v` is
+rejected; copy into a local first *(CLI only)*.
+
+**`undefined`** is not a value of `T | null`, but the same narrowing rules
+hold for a `const` bound to `Map.get`, with `undefined` in place of `null`
+(WP32, [`Map` and `Set`](builtins.md#map-and-set)).
+
+**Access** to a field, method, element, or `.length` on an un-narrowed
+nullable is `` Cannot read property `value` of `Node | null`; check for null first ``
+(`tests/cases/reject_null_field_access`).
+
+**A default**: `a ?? d` on a `T | null` answers `a` where it is not `null`
+and `d` where it is, and runs `d` only then, as TypeScript does: `null` is
+nullish, so no `undefined` is involved. Its type is `T` when `d` is a `T`,
+as `tsc` types it, so the result needs no narrowing; a `d` that may itself
+be `null` keeps the `T | null` (`nullish_nullable`,
+`nullish_nullable_default_null`). `d` takes its context from `T`, so
+`xs ?? []` and an object literal need no annotation; a bare `null`, or a
+ternary that may answer one, is checked into `T | null`
+(`nullish_nullable_default_context`). The left operand is read once, so a
+property path works here although it never narrows: `cur = cur.next ?? cur`
+(`nullish_nullable_field`). A default that cannot have an effect, a literal
+or a name, is one `select`; any other is a branch to `nullish.default` and
+a `phi`. A `new` in the default goes wherever the `??` goes, as a ternary's
+arm does (`nullish_nullable_escapes`), and an arena block is held to both
+operands (`reject_using_arena_nullish`). `d` must be a `T` or a `T | null`:
+`` The right operand of `??` stands in for a missing value, so it must be `string`, the type of the value on its left; got `i32` ``
+(`reject_nullish_nullable_default_type`). The left operand may not be an
+element read, because past the end of the array Node reads `undefined` and
+answers `d` while the bounds check panics:
+`` `??` cannot default an element read: past the end of the array, JavaScript answers the default and Nish panics (test the index against `length`, or read the element into a `const` first) ``
+(`reject_nullish_element`). A left operand that cannot be `null` (a scalar,
+or a nullable already narrowed to `T`) keeps Phase 0's refusal,
+`` Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead) ``
+(`reject_nullish`, `reject_nullish_nullable`); the `nullish` feature of
+[the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits it.
+
+**An optional chain**: `a?.b?.c ?? d` reads each link only where the
+receiver before its `?.` is not `null`, and answers `d` where one is, as
+TypeScript does. A `?.` is allowed only in a chain whose value is the left
+operand of a `??`, so `undefined`, which `a?.b` answers on its own, is never
+a value: anywhere else, a `const`, an argument, a template hole, an
+assignment target or behind a parenthesis that ends the chain, it is
+`` `?.` is allowed only in a chain that ends in `??`, whose default stands in when a link is `null`: write `a?.b ?? d`, or narrow with `!== null` ``
+(`reject_optional_chain`, `reject_optional_chain_paren`,
+`reject_optional_chain_argument`, `reject_optional_chain_assign`,
+`reject_optional_chain_template`); the `optional-chaining` feature of
+[the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits a chain that
+is a statement of its own. A link reads a field, a string's or an
+array's `length`, or calls a method, and its receiver is read as `T`
+(`optional_chain_field`, `optional_chain_order`,
+`optional_chain_generic`, `tests/link/optional_chain_modules`). The chain's value is its last link's, typed with
+the default as a `T | null` is above, so a number at the end works:
+`o?.next?.id ?? -1` is an `i32`. Only a `?.` link skips a `null`: a plain
+link after one reads what it is given, so `a?.next.value` with a nullable
+`next` is `` Cannot read property `value` of `Node | null`; a link of a `?.` chain that may be `null` needs a `?.` of its own: `a?.next?.value` ``
+(`reject_optional_chain_link_nullable`). `?.` on a receiver that cannot
+be `null`, `this`, a narrowed local or a builtin namespace, is
+`` `a` is never `null` here, so `?.` has nothing to skip: write `.` ``
+(`reject_optional_chain_never_null`, `reject_optional_chain_narrowed`,
+`reject_optional_chain_this`, `reject_optional_chain_namespace`). `?.[i]`
+and `f?.()` stay refused: an element read inside a chain is
+`` Optional chaining `?.` is forbidden in Nish (narrow with `!== null` instead) ``
+(`reject_optional_chain_element_inner`, which `optional-chaining` admits),
+one that ends the chain is
+`` An element read cannot end a `?.` chain or be what a `?.` tests: past the end of the array JavaScript answers `undefined` and carries on, and the bounds check panics (test the index against `length`, or narrow the array with `!== null` and read the element into a `const`) ``
+(NL1067, `reject_optional_chain_element`), and an optional call is
+`` An optional call `f?.()` is not supported, with or without `--compat`: call `f()` directly, or narrow `f` with `!== null` first ``
+(NL1068, `reject_optional_call`), in both dialects. A chain that ends in an element read is the
+element-read refusal above (`reject_optional_chain_element_last`), and one
+that ends in `get` is
+`` `h?.counts.get("a")` ends a `?.` chain in `get`: give the map a default first, then default what `get` answers ``
+(`reject_optional_chain_map_get`). Each `?.` lowers to an `icmp eq` against
+`null` and a branch to `nullish.default`, which every link shares, and runs
+nothing after a `null` link, an argument included. What a chain proves about
+an index holds only where its links ran, so a read after the `??` keeps its
+check (`optional_chain_bounds`). A call in a chain is held to every rule a
+call is (`reject_optional_chain_lock`, `reject_optional_chain_channel`), and
+a `Secret` either operand of the `??` makes is refused as one nobody owns
+(`reject_optional_chain_secret`).
+
+**Attributes**: a nullable parameter or return loses `nonnull` and
+`dereferenceable`; `align 8`, `readonly` and `nocapture` follow the usual
+rules ([ARCHITECTURE.md](https://github.com/amritk/nish/blob/main/docs/ARCHITECTURE.md#attribute-soundness-rules)).
 
 ## Discriminated unions
 
@@ -743,33 +767,37 @@ pointer is a union pointer by a `bitcast`, and reading the tag is a
 **What makes a variant.** Each rule is checked where the union is spelled,
 and each has its own code:
 
-- A variant is a class or an interface that is not generic, so
-  `type R = Ring<i32>` named in a union is
-  `` `Ring<i32>` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself ``
-  (NL2522, `reject_union_generic_variant`). A generic type spelled with its
-  arguments inside the union, `Circle | Ring<i32>`, and a member that is a
-  scalar, an enum or an alias of one get the general refusal,
-  `` Union types other than `T | null` are forbidden in Nish (values have one fixed layout) ``
-  (NL1053, `reject_union_inline_generic`, `reject_union_untagged_scalar`,
-  `reject_union_enum_alias_member`, `reject_union_scalar_alias_member`,
-  `reject_union_type`).
-- Its first field is of one enum member type: otherwise
-  `` `Point` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as `readonly kind: Kind.Circle = Kind.Circle` ``
-  (NL2523, `reject_union_untagged`, `reject_paren_union_type`). A first
-  field typed with its whole enum, `readonly kind: Kind = Kind.A`, holds a tag
-  but types it as every variant's, so the union could not tell its variants
-  apart by it; that is NL2559, which names the member to write:
-  `` `First` cannot be a union variant: its tag `kind` has the whole enum `Kind` as its type, which every variant shares, so give it the one member it holds instead: `readonly kind: Kind.A = Kind.A` ``
-  (`reject_union_tag_whole_enum`).
-- The tag is `readonly`: otherwise
-  `` `Circle` cannot be a union variant: its tag `kind` must be `readonly`, because the union tells its variants apart by it ``
-  (NL2535, `reject_union_mutable_tag`).
-- All the tags come from one enum (NL2524, `reject_union_mixed_enums`), the
-  tag field has one name in every variant (NL2525, `reject_union_tag_names`),
-  and no two variants share a tag (NL2526, `reject_union_duplicate_tag`).
-- A union names at least two different variants, after aliases and nested
-  unions are flattened: `Circle | Circle` is NL2527
-  (`reject_union_one_variant`).
+A variant is a class or an interface that is not generic, so
+`type R = Ring<i32>` named in a union is
+`` `Ring<i32>` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself ``
+(NL2522, `reject_union_generic_variant`). A generic type spelled with its
+arguments inside the union, `Circle | Ring<i32>`, and a member that is a
+scalar, an enum or an alias of one get the general refusal,
+`` Union types other than `T | null` are forbidden in Nish (values have one fixed layout) ``
+(NL1053, `reject_union_inline_generic`, `reject_union_untagged_scalar`,
+`reject_union_enum_alias_member`, `reject_union_scalar_alias_member`,
+`reject_union_type`).
+
+Its first field is of one enum member type: otherwise
+`` `Point` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as `readonly kind: Kind.Circle = Kind.Circle` ``
+(NL2523, `reject_union_untagged`, `reject_paren_union_type`). A first
+field typed with its whole enum, `readonly kind: Kind = Kind.A`, holds a tag
+but types it as every variant's, so the union could not tell its variants
+apart by it; that is NL2559, which names the member to write:
+`` `First` cannot be a union variant: its tag `kind` has the whole enum `Kind` as its type, which every variant shares, so give it the one member it holds instead: `readonly kind: Kind.A = Kind.A` ``
+(`reject_union_tag_whole_enum`).
+
+The tag is `readonly`: otherwise
+`` `Circle` cannot be a union variant: its tag `kind` must be `readonly`, because the union tells its variants apart by it ``
+(NL2535, `reject_union_mutable_tag`).
+
+All the tags come from one enum (NL2524, `reject_union_mixed_enums`), the
+tag field has one name in every variant (NL2525, `reject_union_tag_names`),
+and no two variants share a tag (NL2526, `reject_union_duplicate_tag`).
+
+A union names at least two different variants, after aliases and nested
+unions are flattened: `Circle | Circle` is NL2527
+(`reject_union_one_variant`).
 
 **Where a union goes.** A union is the type of a local, a parameter, a
 field, a return, an array element (`Shape[]`, `Shape[][]`, or the members
@@ -826,173 +854,182 @@ const area = (s: Shape): i32 => {
 };
 ```
 
-- The test narrows the branch it guards: the `then` and `else` of an `if`,
-  the arms of a ternary, the right side of `&&` (where it held) and of `||`
-  (where it failed), and the statements after an `if` whose branch always
-  leaves (`return`, `break`, `continue`, a `panic(...)`). `!==` narrows the other way
-  round, and the operands may be either way round, `Kind.Square === s.kind`.
-- Each `case Kind.X:` of a `switch (s.kind)` narrows `s` to its variant, and
-  `default` to the variants no `case` named. A `case` that a previous one falls
-  through into narrows nothing.
-- A null test composes with it: on `s: Shape | null`,
-  `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`. So does an
-  `undefined` test on a `const s = m.get(k)` of a `Map<K, Shape>`:
-  `s !== undefined && s.kind === Kind.Circle && s.r > 0`
-  (`tests/cases/map_get_narrow_tag`; `reject_map_get_untested_tag`).
-- Where an `||` held, either side may have made it hold, so the variable is
-  what either side proved: past `s.kind === Kind.Circle || s.kind ===
-  Kind.Square`, `s` is a `Circle | Square`, which has only its tag and whose
-  tag is not `Kind.Tri`. The same goes for the side of an `&&` where it
-  failed, for an enum variable, for any number of arms and for `===` mixed
-  with `!==`; an arm that tests something else leaves the variable as
-  declared (`tests/cases/union_narrowing_join`; `reject_union_narrow_or_if`,
-  `reject_union_narrow_or_ternary`, `reject_union_narrow_and_false`,
-  `reject_enum_narrow_or_if`, `reject_enum_narrow_or_ternary`,
-  `reject_enum_narrow_or_three`, `reject_enum_narrow_or_mixed`,
-  `reject_enum_narrow_and_false`).
-- The test may read the variable through an assignment, which answers the
-  value it stored: `(t = next()).kind === Kind.Square` narrows `t`, as
-  `(k = next()) === Kind.A` narrows an enum `k`
-  (`reject_union_narrow_test_assign`, `reject_union_narrow_or_assign`,
-  `reject_enum_narrow_assign`).
-- The variable is a parameter or a `let` or `const` local; a narrowed `const`
-  stays narrowed in a data-parallel arrow that reads it
-  (`tests/link/union_narrowing_capture`). An
-  assignment to it drops what the tests proved, as for a nullable
-  and a loop that assigns it drops it before its body
-  (`reject_union_narrow_dropped`, `reject_union_narrow_else_assign`,
-  `reject_union_narrow_loop_assign`).
-- What a test proved holds past the statement that made it as far as every
-  way out of it agrees, as in `tsc`. After an `if` with an `else`, the
-  variable is what the arms that fall through left it, joined; after an
-  `if` whose one arm falls through, what that arm left, so a chain of `else
-  if`s whose branches all return leaves the variant no test named and an arm
-  that assigns the variable leaves what it assigned
-  (`reject_union_narrow_else_if_chain`, `reject_union_narrow_arm_assign`,
-  `reject_nullable_arm_assign`). A block's early return narrows what follows
-  the block. An enum local that an `if`, a ternary, a loop or a `switch`
-  stores a member into holds, after it, what it held before or any member
-  stored (`reject_enum_held_if_join`, `reject_enum_held_else_join`,
-  `reject_enum_held_ternary`, `reject_enum_held_ternary_assign`,
-  `reject_enum_held_loop_join`, `reject_enum_held_switch_join`). The join
-  after an `if` covers every local and path either arm assigns, one first
-  assigned in the `else` included (`reject_union_narrow_path_if_join`,
-  `reject_union_narrow_path_if_test`), and every one a test inside either arm
-  narrowed, whether or not an arm assigns it: two arms that each leave when
-  `k === Kind.A` leave `k` not `Kind.A` past the `if`, joined with what held
-  before it (`tests/cases/union_narrowing_tested_join`;
-  `reject_enum_if_tested_join`, `reject_union_narrow_if_tested_join`,
-  `reject_union_narrow_path_tested_join`, `reject_union_narrow_nullable_tested_join`,
-  `reject_enum_else_if_tested_join`, `reject_enum_if_tested_outer`). A `switch` joins what each of its
-  exits leaves: every `break` out of it, the fall off its last clause and,
-  when no `default` covers every member, the case no clause matches
-  (`tests/link/correctness_dependency_switch`, since the root package may
-  not leave a member out, NL2872); a clause that returns is no exit
-  (`tests/cases/union_narrowing_switch_join`;
-  `reject_union_narrow_path_switch`, `reject_union_narrow_path_switch_late`,
-  `reject_enum_switch_join`, `reject_enum_switch_unmatched`), a variable only
-  its clauses' tests narrowed included (`reject_enum_switch_tested_join`,
-  `reject_enum_switch_tag_tested_join`). What held
-  before the `switch` holds again at the start of each clause and in the
-  case no label matches, whatever an earlier clause stored
-  (`reject_union_narrow_switch_kept`, `reject_enum_switch_kept`). A loop is
-  followed to a fixpoint, as `tsc` follows it: the head of a `while`, `for`
-  or `do` holds what reaches it before the loop, at the end of an iteration
-  and at a `continue` (through its update, for a `for`), joined until it no
-  longer changes; after a `while` or `for` comes the head with its condition
-  false, joined with every `break`,
-  after a `do` the end of the body and its `continue`s with the condition
-  false, and after a `for...of` the head and the `break`s. A loop inside the
-  body and a `switch` inside it are followed the same way, an `if` or a
-  `switch` narrowing its arms and clauses inside the loop as it does outside
-  one (`tests/cases/union_narrowing_loop_flow`,
-  `tests/cases/union_narrowing_loop_reads`; `reject_union_loop_while_join`,
-  `reject_union_loop_do_join`, `reject_union_loop_condition_reassigned`,
-  `reject_enum_loop_for_join`, `reject_enum_loop_do_join`,
-  `reject_enum_loop_top_of_body`, `reject_enum_loop_do_continue`,
-  `reject_enum_loop_break`, `reject_enum_loop_for_of`,
-  `reject_enum_loop_nested`, `reject_enum_loop_switch`,
-  `reject_enum_loop_switch_store`, `reject_enum_loop_switch_while`,
-  `reject_union_loop_switch`). A variable the loop only tests, never
-  writes, is followed too (`reject_enum_loop_tested_while`,
-  `reject_enum_loop_tested_do`, `reject_enum_loop_tested_break`,
-  `reject_enum_loop_tested_inner`, `reject_enum_loop_switch_tested`,
-  `reject_union_loop_tested_while`, `reject_union_loop_null_tested`). A
-  store holds what its value holds where the value is one of: a member; a
-  local of a member type, `const m: Kind.B`; a call of a function that
-  returns a member type; a field of a member type, or a call of a method
-  that returns one, read through `this`, a local or parameter or a field of
-  one, nullable or not; a `const` the loop declares once, read by its
-  initializer; another
-  enum variable; a union's tag; or a ternary of two of these, each arm read
-  on its side of the condition
-  (`reject_enum_loop_ternary_store`, `reject_enum_loop_copy_store`,
-  `reject_union_loop_tag_copy`, `reject_enum_loop_member_local`,
-  `reject_enum_loop_member_call`, `reject_enum_loop_field_store`,
-  `reject_enum_loop_method_store`, `reject_enum_loop_nullable_receiver`,
-  `reject_enum_loop_body_const`,
-  `reject_enum_loop_ternary_narrowed`, `reject_enum_loop_ternary_tracked`,
-  `reject_enum_loop_ternary_self`). A test against a member, a local of a
-  member type or such a call narrows as outside a loop, and so does a test
-  against another enum variable, by the members it holds there
-  (`reject_enum_loop_const_test`, `reject_union_loop_const_test`,
-  `reject_enum_loop_held_operand`, `reject_enum_loop_held_single`,
-  `reject_enum_loop_held_ternary`, `reject_union_loop_held_operand`;
-  `tests/cases/enum_loop_held_several`). A `for`
-  update runs after the body and before the next test, and is followed
-  there (`tests/cases/enum_loop_for_update`;
-  `reject_enum_loop_for_update_store`, `reject_enum_loop_for_update_cond`),
-  and is checked when the body is one refused statement, so both errors are
-  reported (`reject_for_update_after_body`). A store of any other value holds
-  the whole declared type. Where the loop holds a shape the fixpoint does not
-  follow, a local or path holds, after it and throughout it, every member
-  stored anywhere in it, which may be more than `tsc` knows ("Accepted here,
-  refused by `tsc`", below).
-- A tag compared with an enum variable narrows on the side where they are
-  equal: `s.kind === k`, with `k` holding `Kind.Circle | Kind.Square`, makes
-  `s` a `Circle | Square` there, and `j === k` leaves the enum `j` one of
-  `k`'s members. Where they differ, nothing is known, since `k` may hold
-  either, unless `k` holds one member, which is then left out
-  (`tests/cases/union_narrowing_arms`;
-  `reject_union_narrow_tag_variable`, `reject_enum_compare_variable`).
-- A tag tested through a path — a field `h.k`, `this.k`, a field of a field
-  `h.s.kind`, a literal index `xs[0].kind` — stays narrowed for the
-  comparisons after it, so a repeat test of a member already excluded is
-  NL2531, as `tsc`'s TS2367 is. A store to the path, to a prefix of it
-  (`h.s = t`, `xs[0] = t`) or to its root drops what it held, and the joins
-  above follow a path as they follow a variable; a call does not, as in
-  `tsc` (`tests/cases/union_narrowing_paths`;
-  `reject_union_narrow_path_field`, `reject_union_narrow_path_this`,
-  `reject_union_narrow_path_nested`, `reject_union_narrow_path_index`,
-  `reject_union_narrow_path_join`, `reject_union_narrow_path_loop`). An
-  index is part of the path when it names one element, as TypeScript 5.5
-  reads it: a number literal, a parameter, a `const` (`const i = 0` makes
-  `xs[i]` the path `xs[0]`, annotated or not, and so does `const j = i`
-  after an unannotated `const i = 0`, whose type is the literal `0`), a module
-  constant (`const IDX: i32 = 0` makes `xs[IDX]` the path `xs[0]` too, and
-  `const A: i32 = -1` and `const B: i32 = -1` make `xs[A]` and `xs[B]` one
-  path), or a `let` nothing in its block assigns, a closure's body included. A
-  `let` that is assigned or stepped (`i = 1`, `i++`), a parenthesised name or any
-  other expression keys no path, so `xs[i]` is not narrowed through it, and a
-  store through such an index (`xs[j] = t`) drops nothing, as in `tsc`
-  (`tests/cases/union_narrowing_index`, `union_narrowing_index_const`;
-  `reject_union_narrow_path_ident`, `reject_union_narrow_path_steady`,
-  `reject_union_narrow_path_const_index`,
-  `reject_union_narrow_path_index_store`,
-  `reject_union_narrow_path_const_chain`,
-  `reject_union_narrow_path_negative_index`,
-  `reject_union_narrow_path_negative_zero`,
-  `reject_union_narrow_path_module_index`,
-  `reject_union_narrow_path_module_literal`,
-  `reject_union_narrow_path_module_ident`,
-  `reject_union_narrow_path_module_negative`). The union read through the path is
-  not narrowed (below).
-- A union of two or more variants left still has only its tag
-  (`reject_union_narrow_none_if`, `reject_union_narrow_none_ternary`,
-  `reject_union_narrow_none_and`, `reject_union_narrow_none_or`,
-  `reject_union_narrow_none_fallthrough`), and a narrowed variant has only its
-  own fields (`reject_union_narrow_none_case`, `reject_union_narrow_none_null`,
-  `reject_union_narrow_none_reversed`).
+The test narrows the branch it guards: the `then` and `else` of an `if`,
+the arms of a ternary, the right side of `&&` (where it held) and of `||`
+(where it failed), and the statements after an `if` whose branch always
+leaves (`return`, `break`, `continue`, a `panic(...)`). `!==` narrows the other way
+round, and the operands may be either way round, `Kind.Square === s.kind`.
+
+Each `case Kind.X:` of a `switch (s.kind)` narrows `s` to its variant, and
+`default` to the variants no `case` named. A `case` that a previous one falls
+through into narrows nothing.
+
+A null test composes with it: on `s: Shape | null`,
+`s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`. So does an
+`undefined` test on a `const s = m.get(k)` of a `Map<K, Shape>`:
+`s !== undefined && s.kind === Kind.Circle && s.r > 0`
+(`tests/cases/map_get_narrow_tag`; `reject_map_get_untested_tag`).
+
+Where an `||` held, either side may have made it hold, so the variable is
+what either side proved: past `s.kind === Kind.Circle || s.kind ===
+Kind.Square`, `s` is a `Circle | Square`, which has only its tag and whose
+tag is not `Kind.Tri`. The same goes for the side of an `&&` where it
+failed, for an enum variable, for any number of arms and for `===` mixed
+with `!==`; an arm that tests something else leaves the variable as
+declared (`tests/cases/union_narrowing_join`; `reject_union_narrow_or_if`,
+`reject_union_narrow_or_ternary`, `reject_union_narrow_and_false`,
+`reject_enum_narrow_or_if`, `reject_enum_narrow_or_ternary`,
+`reject_enum_narrow_or_three`, `reject_enum_narrow_or_mixed`,
+`reject_enum_narrow_and_false`).
+
+The test may read the variable through an assignment, which answers the
+value it stored: `(t = next()).kind === Kind.Square` narrows `t`, as
+`(k = next()) === Kind.A` narrows an enum `k`
+(`reject_union_narrow_test_assign`, `reject_union_narrow_or_assign`,
+`reject_enum_narrow_assign`).
+
+The variable is a parameter or a `let` or `const` local; a narrowed `const`
+stays narrowed in a data-parallel arrow that reads it
+(`tests/link/union_narrowing_capture`). An
+assignment to it drops what the tests proved, as for a nullable
+and a loop that assigns it drops it before its body
+(`reject_union_narrow_dropped`, `reject_union_narrow_else_assign`,
+`reject_union_narrow_loop_assign`).
+
+What a test proved holds past the statement that made it as far as every
+way out of it agrees, as in `tsc`. After an `if` with an `else`, the
+variable is what the arms that fall through left it, joined; after an
+`if` whose one arm falls through, what that arm left, so a chain of `else
+if`s whose branches all return leaves the variant no test named and an arm
+that assigns the variable leaves what it assigned
+(`reject_union_narrow_else_if_chain`, `reject_union_narrow_arm_assign`,
+`reject_nullable_arm_assign`). A block's early return narrows what follows
+the block. An enum local that an `if`, a ternary, a loop or a `switch`
+stores a member into holds, after it, what it held before or any member
+stored (`reject_enum_held_if_join`, `reject_enum_held_else_join`,
+`reject_enum_held_ternary`, `reject_enum_held_ternary_assign`,
+`reject_enum_held_loop_join`, `reject_enum_held_switch_join`). The join
+after an `if` covers every local and path either arm assigns, one first
+assigned in the `else` included (`reject_union_narrow_path_if_join`,
+`reject_union_narrow_path_if_test`), and every one a test inside either arm
+narrowed, whether or not an arm assigns it: two arms that each leave when
+`k === Kind.A` leave `k` not `Kind.A` past the `if`, joined with what held
+before it (`tests/cases/union_narrowing_tested_join`;
+`reject_enum_if_tested_join`, `reject_union_narrow_if_tested_join`,
+`reject_union_narrow_path_tested_join`, `reject_union_narrow_nullable_tested_join`,
+`reject_enum_else_if_tested_join`, `reject_enum_if_tested_outer`). A `switch` joins what each of its
+exits leaves: every `break` out of it, the fall off its last clause and,
+when no `default` covers every member, the case no clause matches
+(`tests/link/correctness_dependency_switch`, since the root package may
+not leave a member out, NL2872); a clause that returns is no exit
+(`tests/cases/union_narrowing_switch_join`;
+`reject_union_narrow_path_switch`, `reject_union_narrow_path_switch_late`,
+`reject_enum_switch_join`, `reject_enum_switch_unmatched`), a variable only
+its clauses' tests narrowed included (`reject_enum_switch_tested_join`,
+`reject_enum_switch_tag_tested_join`). What held
+before the `switch` holds again at the start of each clause and in the
+case no label matches, whatever an earlier clause stored
+(`reject_union_narrow_switch_kept`, `reject_enum_switch_kept`). A loop is
+followed to a fixpoint, as `tsc` follows it: the head of a `while`, `for`
+or `do` holds what reaches it before the loop, at the end of an iteration
+and at a `continue` (through its update, for a `for`), joined until it no
+longer changes; after a `while` or `for` comes the head with its condition
+false, joined with every `break`,
+after a `do` the end of the body and its `continue`s with the condition
+false, and after a `for...of` the head and the `break`s. A loop inside the
+body and a `switch` inside it are followed the same way, an `if` or a
+`switch` narrowing its arms and clauses inside the loop as it does outside
+one (`tests/cases/union_narrowing_loop_flow`,
+`tests/cases/union_narrowing_loop_reads`; `reject_union_loop_while_join`,
+`reject_union_loop_do_join`, `reject_union_loop_condition_reassigned`,
+`reject_enum_loop_for_join`, `reject_enum_loop_do_join`,
+`reject_enum_loop_top_of_body`, `reject_enum_loop_do_continue`,
+`reject_enum_loop_break`, `reject_enum_loop_for_of`,
+`reject_enum_loop_nested`, `reject_enum_loop_switch`,
+`reject_enum_loop_switch_store`, `reject_enum_loop_switch_while`,
+`reject_union_loop_switch`). A variable the loop only tests, never
+writes, is followed too (`reject_enum_loop_tested_while`,
+`reject_enum_loop_tested_do`, `reject_enum_loop_tested_break`,
+`reject_enum_loop_tested_inner`, `reject_enum_loop_switch_tested`,
+`reject_union_loop_tested_while`, `reject_union_loop_null_tested`). A
+store holds what its value holds where the value is one of: a member; a
+local of a member type, `const m: Kind.B`; a call of a function that
+returns a member type; a field of a member type, or a call of a method
+that returns one, read through `this`, a local or parameter or a field of
+one, nullable or not; a `const` the loop declares once, read by its
+initializer; another
+enum variable; a union's tag; or a ternary of two of these, each arm read
+on its side of the condition
+(`reject_enum_loop_ternary_store`, `reject_enum_loop_copy_store`,
+`reject_union_loop_tag_copy`, `reject_enum_loop_member_local`,
+`reject_enum_loop_member_call`, `reject_enum_loop_field_store`,
+`reject_enum_loop_method_store`, `reject_enum_loop_nullable_receiver`,
+`reject_enum_loop_body_const`,
+`reject_enum_loop_ternary_narrowed`, `reject_enum_loop_ternary_tracked`,
+`reject_enum_loop_ternary_self`). A test against a member, a local of a
+member type or such a call narrows as outside a loop, and so does a test
+against another enum variable, by the members it holds there
+(`reject_enum_loop_const_test`, `reject_union_loop_const_test`,
+`reject_enum_loop_held_operand`, `reject_enum_loop_held_single`,
+`reject_enum_loop_held_ternary`, `reject_union_loop_held_operand`;
+`tests/cases/enum_loop_held_several`). A `for`
+update runs after the body and before the next test, and is followed
+there (`tests/cases/enum_loop_for_update`;
+`reject_enum_loop_for_update_store`, `reject_enum_loop_for_update_cond`),
+and is checked when the body is one refused statement, so both errors are
+reported (`reject_for_update_after_body`). A store of any other value holds
+the whole declared type. Where the loop holds a shape the fixpoint does not
+follow, a local or path holds, after it and throughout it, every member
+stored anywhere in it, which may be more than `tsc` knows ("Accepted here,
+refused by `tsc`", below).
+
+A tag compared with an enum variable narrows on the side where they are
+equal: `s.kind === k`, with `k` holding `Kind.Circle | Kind.Square`, makes
+`s` a `Circle | Square` there, and `j === k` leaves the enum `j` one of
+`k`'s members. Where they differ, nothing is known, since `k` may hold
+either, unless `k` holds one member, which is then left out
+(`tests/cases/union_narrowing_arms`;
+`reject_union_narrow_tag_variable`, `reject_enum_compare_variable`).
+
+A tag tested through a path — a field `h.k`, `this.k`, a field of a field
+`h.s.kind`, a literal index `xs[0].kind` — stays narrowed for the
+comparisons after it, so a repeat test of a member already excluded is
+NL2531, as `tsc`'s TS2367 is. A store to the path, to a prefix of it
+(`h.s = t`, `xs[0] = t`) or to its root drops what it held, and the joins
+above follow a path as they follow a variable; a call does not, as in
+`tsc` (`tests/cases/union_narrowing_paths`;
+`reject_union_narrow_path_field`, `reject_union_narrow_path_this`,
+`reject_union_narrow_path_nested`, `reject_union_narrow_path_index`,
+`reject_union_narrow_path_join`, `reject_union_narrow_path_loop`). An
+index is part of the path when it names one element, as TypeScript 5.5
+reads it: a number literal, a parameter, a `const` (`const i = 0` makes
+`xs[i]` the path `xs[0]`, annotated or not, and so does `const j = i`
+after an unannotated `const i = 0`, whose type is the literal `0`), a module
+constant (`const IDX: i32 = 0` makes `xs[IDX]` the path `xs[0]` too, and
+`const A: i32 = -1` and `const B: i32 = -1` make `xs[A]` and `xs[B]` one
+path), or a `let` nothing in its block assigns, a closure's body included. A
+`let` that is assigned or stepped (`i = 1`, `i++`), a parenthesised name or any
+other expression keys no path, so `xs[i]` is not narrowed through it, and a
+store through such an index (`xs[j] = t`) drops nothing, as in `tsc`
+(`tests/cases/union_narrowing_index`, `union_narrowing_index_const`;
+`reject_union_narrow_path_ident`, `reject_union_narrow_path_steady`,
+`reject_union_narrow_path_const_index`,
+`reject_union_narrow_path_index_store`,
+`reject_union_narrow_path_const_chain`,
+`reject_union_narrow_path_negative_index`,
+`reject_union_narrow_path_negative_zero`,
+`reject_union_narrow_path_module_index`,
+`reject_union_narrow_path_module_literal`,
+`reject_union_narrow_path_module_ident`,
+`reject_union_narrow_path_module_negative`). The union read through the path is
+not narrowed (below).
+
+A union of two or more variants left still has only its tag
+(`reject_union_narrow_none_if`, `reject_union_narrow_none_ternary`,
+`reject_union_narrow_none_and`, `reject_union_narrow_none_or`,
+`reject_union_narrow_none_fallthrough`), and a narrowed variant has only its
+own fields (`reject_union_narrow_none_case`, `reject_union_narrow_none_null`,
+`reject_union_narrow_none_reversed`).
 
 What a test excluded stays excluded, so a second test of a tag already ruled
 out is always false and NL2531, in an `if`, a ternary or an `&&`
@@ -1042,113 +1079,127 @@ boundary, so no other `i32` reaches it.
 **Stricter than TypeScript.** Each of these programs is accepted by
 `tsc --strict` and refused here; each refusal is pinned:
 
-- **No narrowing by assignment.** `tsc` narrows a union-typed slot to the
-  type of the value last stored in it, so after `let s: Shape = new Circle()`
-  it treats `s` as a `Circle`. This version does not track that, so a store
-  of a value that is only some of the variants into a union local, field,
-  element or nullable union is NL2534, and asks for the variant's own type or
-  a value of the whole union (`reject_union_narrow_const`,
-  `reject_union_narrow_assign`, `reject_union_narrow_field`,
-  `reject_union_narrow_element`, `reject_union_narrow_ternary`,
-  `reject_union_narrow_nullable`). A call that returns `Shape` is a value of
-  the whole union, and is stored freely. Passing and returning a variant
-  narrows nothing, and is accepted. A test of the tag does narrow (above).
-- **A union is a type argument, but not a key.** `Box<Shape>`, a generic
-  function or method whose type parameter binds to a union, `Result<Shape, E>`
-  / `Result<T, Shape>` and `nish/map`'s helpers on a `Map<K, Shape>` are
-  accepted (above), as in `tsc`. Three things stay refused, each under its own
-  rule: a union is not a `Map` or `Set` key, which is the key rule's refusal
-  (NL2353, `reject_union_map_key`, `reject_union_set`); a generic class is
-  not a variant (NL2522, `reject_union_generic_variant`); and a store of a
-  bare variant into a generic instance's union field, `b.value = new
-  Square()` on a `Box<Shape>`, is NL2534 as into any union field
-  (`reject_union_generic_field_store`). A union does not meet a constraint
-  (`<T extends HasKind>`, NL2328, `reject_union_generic_constraint`), and an instance
-  over a union is not key material for `nish:secret`
-  (NL2428, `reject_union_generic_secret`), nor a class typed JSON writes
-  (NL2486, `reject_union_generic_json`), nor something a C header or N-API bridge
-  spells (`reject_union_generic_export`, `reject_union_result_export`).
-- **No inferred unions.** A union is never inferred: an unannotated ternary
-  or array literal of two variants is the existing same-type refusal
-  (`reject_union_ternary_inferred`, `reject_union_array_inferred`; so is
-  one a generic call would bind `T` to, `first([new Square(), new Circle()])`,
-  `reject_union_generic_inferred`), an arrow
-  returning one needs its annotation (`reject_union_arrow_result`), and a
-  local initialised from the tag without an annotation, `const k = s.kind`
-  or the tag in a `for…of`, is NL2530, because `tsc` would infer the union
-  of the tags' member types, which this version does not have
-  (`reject_union_inferred_tag`, `reject_union_forof_tag`). So is the tag as
-  an element of an unannotated array literal, an arm of an unannotated
-  ternary, or the result of an arrow that binds a type parameter
-  (`reject_union_tag_array`, `reject_union_tag_ternary`,
-  `reject_union_tag_arrow`). An annotation as the enum, `const k: Kind =
-  s.kind`, is accepted, and the local holds the variants' members (above).
-  An enum variable narrowed to two or more members is the same: `const j = k`
-  after `if (k === Kind.A) return` is NL2530, since `tsc` would infer
-  `Kind.B | Kind.C` (`reject_enum_narrow_inferred_set`); annotate it as `Kind`.
-- **No narrowing of a union through a path.** `tsc` narrows a property
-  path, `h.s.kind === Kind.Circle` then `h.s.r`; this version narrows the
-  tag read through the path (above) but the union only in a variable, so a
-  read of a variant's member through the path is
-  `` `r` cannot be used on the union `Circle | Square | Tri` read through a property path: a test of the tag narrows a variable, not a path, so copy the union into a local first and test that ``
-  (NL2558, `reject_union_narrow_path`).
-- **A complete `switch` reads the union's tag.** `tsc` treats a `switch`
-  whose labels name every member of an enum as complete, and so ends a
-  function in it; this version does so for a union's tag only (above). A
-  plain enum, `switch (k)` for `k: Kind`, can arrive from C holding any
-  `i32`, so a `switch` on a plain `Kind` local or field is never complete
-  (`reject_union_switch_enum`), nor is one on the tag copied into an enum
-  local, `const k: Kind = s.kind`, or a `let` one reassigned on another path
-  (`reject_union_switch_tag_local`, `reject_union_switch_tag_local_reassigned`).
-  A narrowed path needs every tag of the whole union: `switch (h.s.kind)`
-  after `if (h.s.kind === Kind.A) return` is complete only with `Kind.A`
-  labelled too, since a call between the test and the `switch` could have
-  reassigned `h.s` (`reject_union_switch_path_narrowed`); a narrowed union
-  local, which nothing reassigns unseen, is complete with the labels of the
-  variants left to it (`tests/cases/union_switch_narrowed`). Nor is a `switch`
-  complete on an enum field assigned from
-  a tag, `b.k = s.kind`, which a call, an alias, a method or `this` can
-  overwrite with any member (`reject_union_switch_enum_field_call` and its
-  siblings): what decides is the subject's static type, a union's tag field,
-  never what a path was assigned or narrowed to hold. End such a function
-  after the `switch`, or give it a `default` (`tests/cases/union_switch_flow`).
-- **No `never`.** Where the tests have excluded every variant, `tsc` types the
-  variable `never` and accepts a read of it; this version has no such type, so
-  the read is
-  `` `s` has no variant left here: the tests before this read excluded every variant of its union, which TypeScript types `never` and this version has no type for ``
-  (NL2557, `reject_union_narrow_exhausted`).
-- **No narrowing through a stored condition.** `tsc` narrows `s` where a
-  `const` holding a test of its tag is true, `const round = s.kind ===
-  Kind.Circle; if (round) { s.r }`; this version narrows on the test
-  itself only, so `s.r` there reads the union (NL2528,
-  `reject_union_narrow_aliased`). Test the tag in the condition.
-- **No field shared by every variant.** `tsc` reads a field every variant
-  declares through the union; this version reads only the tag before a test
-  narrows it (NL2528, `reject_union_member_field`).
-- **A tag of one member.** `tsc` accepts a variant whose tag is typed with its
-  whole enum, `readonly kind: Kind = Kind.A`, which then discriminates
-  nothing; this version asks for the member type (NL2559,
-  `reject_union_tag_whole_enum`).
-- **No covariant arrays.** A `Circle[]` is not a `Shape[]`, since a push
-  through the wider type would put a `Square` among the circles; build the
-  array as a `Shape[]` (`reject_union_covariant_array`).
-- **No object literal of a union.** An object literal where a union is
-  wanted, `area({ kind: Kind.Tri, base: 2 })` for a `Circle | Tri`
-  parameter, has no one class to build (`reject_union_object_literal`):
-  build it into a local annotated as the interface, `const t: Tri = { ... }`,
-  and pass that.
-- **No `new Array<Shape>(n)`**, which would fill the array with a zero no
-  variant is (`reject_union_new_array`).
-- **No class for its interface variant.** A class that implements an
-  interface variant is not itself a variant, so `tsc` accepts a `Band
-  implements Ring` where `Circle | Ring` is wanted and this version does not
-  (`reject_union_implements_variant`): convert it to the interface first,
-  `const r: Ring = new Band()`.
-- **A readonly tag.** `tsc` accepts a variant whose tag can be reassigned;
-  this version asks for `readonly` (NL2535, `reject_union_mutable_tag`).
-- **No write through the union.** `tsc` accepts `s.x = 1` when every variant
-  has `x`; this version refuses every write through a union (NL2529,
-  `reject_union_assign_tag`).
+**No narrowing by assignment.** `tsc` narrows a union-typed slot to the
+type of the value last stored in it, so after `let s: Shape = new Circle()`
+it treats `s` as a `Circle`. This version does not track that, so a store
+of a value that is only some of the variants into a union local, field,
+element or nullable union is NL2534, and asks for the variant's own type or
+a value of the whole union (`reject_union_narrow_const`,
+`reject_union_narrow_assign`, `reject_union_narrow_field`,
+`reject_union_narrow_element`, `reject_union_narrow_ternary`,
+`reject_union_narrow_nullable`). A call that returns `Shape` is a value of
+the whole union, and is stored freely. Passing and returning a variant
+narrows nothing, and is accepted. A test of the tag does narrow (above).
+
+**A union is a type argument, but not a key.** `Box<Shape>`, a generic
+function or method whose type parameter binds to a union, `Result<Shape, E>`
+/ `Result<T, Shape>` and `nish/map`'s helpers on a `Map<K, Shape>` are
+accepted (above), as in `tsc`. Three things stay refused, each under its own
+rule: a union is not a `Map` or `Set` key, which is the key rule's refusal
+(NL2353, `reject_union_map_key`, `reject_union_set`); a generic class is
+not a variant (NL2522, `reject_union_generic_variant`); and a store of a
+bare variant into a generic instance's union field, `b.value = new
+Square()` on a `Box<Shape>`, is NL2534 as into any union field
+(`reject_union_generic_field_store`). A union does not meet a constraint
+(`<T extends HasKind>`, NL2328, `reject_union_generic_constraint`), and an instance
+over a union is not key material for `nish:secret`
+(NL2428, `reject_union_generic_secret`), nor a class typed JSON writes
+(NL2486, `reject_union_generic_json`), nor something a C header or N-API bridge
+spells (`reject_union_generic_export`, `reject_union_result_export`).
+
+**No inferred unions.** A union is never inferred: an unannotated ternary
+or array literal of two variants is the existing same-type refusal
+(`reject_union_ternary_inferred`, `reject_union_array_inferred`; so is
+one a generic call would bind `T` to, `first([new Square(), new Circle()])`,
+`reject_union_generic_inferred`), an arrow
+returning one needs its annotation (`reject_union_arrow_result`), and a
+local initialised from the tag without an annotation, `const k = s.kind`
+or the tag in a `for…of`, is NL2530, because `tsc` would infer the union
+of the tags' member types, which this version does not have
+(`reject_union_inferred_tag`, `reject_union_forof_tag`). So is the tag as
+an element of an unannotated array literal, an arm of an unannotated
+ternary, or the result of an arrow that binds a type parameter
+(`reject_union_tag_array`, `reject_union_tag_ternary`,
+`reject_union_tag_arrow`). An annotation as the enum, `const k: Kind =
+s.kind`, is accepted, and the local holds the variants' members (above).
+An enum variable narrowed to two or more members is the same: `const j = k`
+after `if (k === Kind.A) return` is NL2530, since `tsc` would infer
+`Kind.B | Kind.C` (`reject_enum_narrow_inferred_set`); annotate it as `Kind`.
+
+**No narrowing of a union through a path.** `tsc` narrows a property
+path, `h.s.kind === Kind.Circle` then `h.s.r`; this version narrows the
+tag read through the path (above) but the union only in a variable, so a
+read of a variant's member through the path is
+`` `r` cannot be used on the union `Circle | Square | Tri` read through a property path: a test of the tag narrows a variable, not a path, so copy the union into a local first and test that ``
+(NL2558, `reject_union_narrow_path`).
+
+**A complete `switch` reads the union's tag.** `tsc` treats a `switch`
+whose labels name every member of an enum as complete, and so ends a
+function in it; this version does so for a union's tag only (above). A
+plain enum, `switch (k)` for `k: Kind`, can arrive from C holding any
+`i32`, so a `switch` on a plain `Kind` local or field is never complete
+(`reject_union_switch_enum`), nor is one on the tag copied into an enum
+local, `const k: Kind = s.kind`, or a `let` one reassigned on another path
+(`reject_union_switch_tag_local`, `reject_union_switch_tag_local_reassigned`).
+A narrowed path needs every tag of the whole union: `switch (h.s.kind)`
+after `if (h.s.kind === Kind.A) return` is complete only with `Kind.A`
+labelled too, since a call between the test and the `switch` could have
+reassigned `h.s` (`reject_union_switch_path_narrowed`); a narrowed union
+local, which nothing reassigns unseen, is complete with the labels of the
+variants left to it (`tests/cases/union_switch_narrowed`). Nor is a `switch`
+complete on an enum field assigned from
+a tag, `b.k = s.kind`, which a call, an alias, a method or `this` can
+overwrite with any member (`reject_union_switch_enum_field_call` and its
+siblings): what decides is the subject's static type, a union's tag field,
+never what a path was assigned or narrowed to hold. End such a function
+after the `switch`, or give it a `default` (`tests/cases/union_switch_flow`).
+
+**No `never`.** Where the tests have excluded every variant, `tsc` types the
+variable `never` and accepts a read of it; this version has no such type, so
+the read is
+`` `s` has no variant left here: the tests before this read excluded every variant of its union, which TypeScript types `never` and this version has no type for ``
+(NL2557, `reject_union_narrow_exhausted`).
+
+**No narrowing through a stored condition.** `tsc` narrows `s` where a
+`const` holding a test of its tag is true, `const round = s.kind ===
+Kind.Circle; if (round) { s.r }`; this version narrows on the test
+itself only, so `s.r` there reads the union (NL2528,
+`reject_union_narrow_aliased`). Test the tag in the condition.
+
+**No field shared by every variant.** `tsc` reads a field every variant
+declares through the union; this version reads only the tag before a test
+narrows it (NL2528, `reject_union_member_field`).
+
+**A tag of one member.** `tsc` accepts a variant whose tag is typed with its
+whole enum, `readonly kind: Kind = Kind.A`, which then discriminates
+nothing; this version asks for the member type (NL2559,
+`reject_union_tag_whole_enum`).
+
+**No covariant arrays.** A `Circle[]` is not a `Shape[]`, since a push
+through the wider type would put a `Square` among the circles; build the
+array as a `Shape[]` (`reject_union_covariant_array`).
+
+**No object literal of a union.** An object literal where a union is
+wanted, `area({ kind: Kind.Tri, base: 2 })` for a `Circle | Tri`
+parameter, has no one class to build (`reject_union_object_literal`):
+build it into a local annotated as the interface, `const t: Tri = { ... }`,
+and pass that.
+
+**No `new Array<Shape>(n)`**, which would fill the array with a zero no
+variant is (`reject_union_new_array`).
+
+**No class for its interface variant.** A class that implements an
+interface variant is not itself a variant, so `tsc` accepts a `Band
+implements Ring` where `Circle | Ring` is wanted and this version does not
+(`reject_union_implements_variant`): convert it to the interface first,
+`const r: Ring = new Band()`.
+
+**A readonly tag.** `tsc` accepts a variant whose tag can be reassigned;
+this version asks for `readonly` (NL2535, `reject_union_mutable_tag`).
+
+**No write through the union.** `tsc` accepts `s.x = 1` when every variant
+has `x`; this version refuses every write through a union (NL2529,
+`reject_union_assign_tag`).
 
 A union is not a class either, so `new Shape()` names no constructor, as in
 `tsc` (`reject_union_new`). A value of any other type where a union is
@@ -1169,27 +1220,31 @@ comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
 stands, with the expected `tsc` error written at the comparison, so the case
 fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
-- **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
-  loop, not followed through it.
-- **A store inside an expression.** An assignment that is an argument,
-  `keep((j = Kind.C))`, an initializer, `const t = (j = Kind.C)`, or the
-  inner store of a chain, `k = j = Kind.C`, rather than a statement of its
-  own.
-- **A value the pass cannot read.** A store of a field or a method call
-  read through anything but `this`, a local or parameter the loop does not
-  declare, or a field of one — an element, `j = gs[0].b` or
-  `j = gs[0].pick()`, a call's result, `j = makeG().b`, a receiver the loop
-  declares, `const g = new G(); j = g.b` — holds the whole declared type,
-  though the field or method is typed with one member. So does a store of a
-  `let` the loop declares, or of a `const` it declares from a tracked
-  variable, as the swap `const t: Kind = a; a = b; b = t;` does.
-- **An arm that holds nothing.** A ternary arm that reads the stored
-  variable where the condition leaves it no member, the `k` of
-  `k = k === Kind.A ? Kind.B : k` while `k` holds only `Kind.A`, reads as
-  the whole type, as the checker reads a variable narrowed to `never`, so
-  the store holds every member from then on.
-- **A wide type.** A union of more than 29 variants or an enum of more than
-  29 members.
+**A path.** A tag or enum held by a field, `h.k`, is joined over the whole
+loop, not followed through it.
+
+**A store inside an expression.** An assignment that is an argument,
+`keep((j = Kind.C))`, an initializer, `const t = (j = Kind.C)`, or the
+inner store of a chain, `k = j = Kind.C`, rather than a statement of its
+own.
+
+**A value the pass cannot read.** A store of a field or a method call
+read through anything but `this`, a local or parameter the loop does not
+declare, or a field of one — an element, `j = gs[0].b` or
+`j = gs[0].pick()`, a call's result, `j = makeG().b`, a receiver the loop
+declares, `const g = new G(); j = g.b` — holds the whole declared type,
+though the field or method is typed with one member. So does a store of a
+`let` the loop declares, or of a `const` it declares from a tracked
+variable, as the swap `const t: Kind = a; a = b; b = t;` does.
+
+**An arm that holds nothing.** A ternary arm that reads the stored
+variable where the condition leaves it no member, the `k` of
+`k = k === Kind.A ? Kind.B : k` while `k` holds only `Kind.A`, reads as
+the whole type, as the checker reads a variable narrowed to `never`, so
+the store holds every member from then on.
+
+**A wide type.** A union of more than 29 variants or an enum of more than
+29 members.
 
 `try` is refused by Nish on its own, a destructuring pattern only ever
 declares fresh names rather than storing to a variable (a destructuring

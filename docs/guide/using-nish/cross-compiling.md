@@ -138,66 +138,73 @@ wine ./app.exe
 A Windows build carries the core runtime (memory, strings, `console` output,
 `process.exit`, the clock and randomness) and the operating system:
 
-- **Files and directories** take and give UTF-8 paths, with `/` or `\`
-  between components and a drive letter at the front (`C:/data`). A path past
-  the old 260-character limit works without any setting. A private mode (`0o600`,
-  `0o700`) gives the file an access list that only your user can read; the
-  other mode bits mean nothing on Windows. A symbolic link or junction as the
-  last component of a path a no-follow call opens fails with `ELOOP`, as on
-  Linux.
-- **The environment and the terminal** read the Windows environment and the
-  console: raw mode, the window size and key reads go through the Windows
-  console API.
-- **Child processes** (`spawnSync`, `spawn`, `spawnPiped` and the rest) start
-  the program directly, never through `cmd.exe`, with each argument quoted so
-  the child's C runtime reads back exactly the array you passed. A `.bat` or
-  `.cmd` file is refused (it would run under `cmd.exe`, which parses its
-  arguments again), and a name not found on `PATH` fails as it does on Linux.
-  The current directory is searched only when `PATH` names it. `kill` with signal
-  9 or 15 ends the child, which then exits with `128 + signal`, as a shell
-  reports it on Linux.
-- **The network** (`nish:net`, and `std/net` above it: `serve`, `fetch`,
-  TLS, Postgres) runs on Winsock, and a failure answers the same Linux error
-  number it does on Linux (`-111` for a refused connection, `-11` for one that
-  would block). TCP, UDP and Unix-domain stream sockets work, with these
-  differences:
-  - The `poll*` calls wait with `WSAPoll`. It looks at every socket in the
-    set on each wait, so a server's cost per wait grows with its open
-    connections, and its timeout is whole milliseconds, so `pollWaitBatchUs`
-    rounds up. A server that holds tens of thousands of connections belongs
-    on Linux.
-  - `udpSendBatch` and `udpRecvBatch` send and receive one datagram at a
-    time: the same results, without Linux's batching and segmentation
-    offload, which answer `-95` here as on macOS.
-  - `unixSocketPair` builds its pair from a listener on a fresh random path
-    in the temporary directory, which it deletes once the pair is connected.
-    Where Windows has no Unix sockets (before Windows 10 1803, and Wine), it
-    connects the pair over `127.0.0.1` instead.
-    A `@name` (abstract) Unix path, `SO_REUSEPORT` (flag 1 of
-    `tcpListenFlags`, and any flag of `udpBind`) and a `NET_UNIX_SEQPACKET`
-    pair answer `-95`.
-  - A descriptor that is not a socket answers `-9`, as a closed one does,
-    where Linux answers `-88`: on Windows every descriptor the network calls
-    take is a socket or a poll loop.
-  - `pollWait` may report a connection the program shut itself with
-    `netShutdown(fd, 2)` as writable only, where Linux also reports it
-    readable and hung up.
-- **`nish:async`**: tasks, timers and `await` on a socket run on the same
-  `WSAPoll` wait.
-- **Certificates and DNS**: with neither `SSL_CERT_FILE` nor `SSL_CERT_DIR`
-  set, `https` trusts the roots in Windows' own `ROOT` certificate store. The
-  resolver asks the nameservers Windows is configured with and reads the
-  `hosts` file under `%SystemRoot%\System32\drivers\etc`.
-- **Threads**: `--threads` and the data-parallel forms run on Windows
-  threads, through the winpthreads library linked into the `.exe`, so no DLL
-  ships beside it. A `scopeWithStack` task that overflows its stack does not
-  stop the program there as it does on Linux: under Wine it ends that thread
-  alone, and `join()` answers `Ok()` with the task's answer never stored. Give
-  such a scope a stack sized for its deepest task.
-- **SQLite** (`std/sqlite.ts`) uses SQLite's own Windows file layer. Its
-  `openDatabase` takes the VFS name `"unix"`, meaning SQLite's default, and
-  answers `SQLITE_MISUSE` for `"unix-excl"`, `"unix-dotfile"` and
-  `"unix-none"`, which only POSIX systems have.
+**Files and directories** take and give UTF-8 paths, with `/` or `\`
+between components and a drive letter at the front (`C:/data`). A path past
+the old 260-character limit works without any setting. A private mode (`0o600`,
+`0o700`) gives the file an access list that only your user can read; the
+other mode bits mean nothing on Windows. A symbolic link or junction as the
+last component of a path a no-follow call opens fails with `ELOOP`, as on
+Linux.
+
+**The environment and the terminal** read the Windows environment and the
+console: raw mode, the window size and key reads go through the Windows
+console API.
+
+**Child processes** (`spawnSync`, `spawn`, `spawnPiped` and the rest) start
+the program directly, never through `cmd.exe`, with each argument quoted so
+the child's C runtime reads back exactly the array you passed. A `.bat` or
+`.cmd` file is refused (it would run under `cmd.exe`, which parses its
+arguments again), and a name not found on `PATH` fails as it does on Linux.
+The current directory is searched only when `PATH` names it. `kill` with signal
+9 or 15 ends the child, which then exits with `128 + signal`, as a shell
+reports it on Linux.
+
+**The network** (`nish:net`, and `std/net` above it: `serve`, `fetch`,
+TLS, Postgres) runs on Winsock, and a failure answers the same Linux error
+number it does on Linux (`-111` for a refused connection, `-11` for one that
+would block). TCP, UDP and Unix-domain stream sockets work, with these
+differences:
+- The `poll*` calls wait with `WSAPoll`. It looks at every socket in the
+  set on each wait, so a server's cost per wait grows with its open
+  connections, and its timeout is whole milliseconds, so `pollWaitBatchUs`
+  rounds up. A server that holds tens of thousands of connections belongs
+  on Linux.
+- `udpSendBatch` and `udpRecvBatch` send and receive one datagram at a
+  time: the same results, without Linux's batching and segmentation
+  offload, which answer `-95` here as on macOS.
+- `unixSocketPair` builds its pair from a listener on a fresh random path
+  in the temporary directory, which it deletes once the pair is connected.
+  Where Windows has no Unix sockets (before Windows 10 1803, and Wine), it
+  connects the pair over `127.0.0.1` instead.
+  A `@name` (abstract) Unix path, `SO_REUSEPORT` (flag 1 of
+  `tcpListenFlags`, and any flag of `udpBind`) and a `NET_UNIX_SEQPACKET`
+  pair answer `-95`.
+- A descriptor that is not a socket answers `-9`, as a closed one does,
+  where Linux answers `-88`: on Windows every descriptor the network calls
+  take is a socket or a poll loop.
+- `pollWait` may report a connection the program shut itself with
+  `netShutdown(fd, 2)` as writable only, where Linux also reports it
+  readable and hung up.
+
+**`nish:async`**: tasks, timers and `await` on a socket run on the same
+`WSAPoll` wait.
+
+**Certificates and DNS**: with neither `SSL_CERT_FILE` nor `SSL_CERT_DIR`
+set, `https` trusts the roots in Windows' own `ROOT` certificate store. The
+resolver asks the nameservers Windows is configured with and reads the
+`hosts` file under `%SystemRoot%\System32\drivers\etc`.
+
+**Threads**: `--threads` and the data-parallel forms run on Windows
+threads, through the winpthreads library linked into the `.exe`, so no DLL
+ships beside it. A `scopeWithStack` task that overflows its stack does not
+stop the program there as it does on Linux: under Wine it ends that thread
+alone, and `join()` answers `Ok()` with the task's answer never stored. Give
+such a scope a stack sized for its deepest task.
+
+**SQLite** (`std/sqlite.ts`) uses SQLite's own Windows file layer. Its
+`openDatabase` takes the VFS name `"unix"`, meaning SQLite's default, and
+answers `SQLITE_MISUSE` for `"unix-excl"`, `"unix-dotfile"` and
+`"unix-none"`, which only POSIX systems have.
 
 A program that reaches anything else is refused when it compiles, with exit
 status 2 and the chain of calls that reaches it:

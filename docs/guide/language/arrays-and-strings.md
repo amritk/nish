@@ -143,21 +143,23 @@ The callback follows the comparator's rule above: a top-level function, or an
 arrow that reads only `const` locals and parameters. Each callback compiles to
 its own loop that calls it directly. Three things differ from JavaScript:
 
-- **There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
-  has no `undefined`. Use `findIndex` and index the array:
-  `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
-- **A callback takes at most two parameters.** JavaScript passes the array as
-  a third; read the array you called the method on instead.
-- **`slice` checks its range**, as string `slice` does:
-  `xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
-  says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
-  the compiler; a call nothing proves is refused by default, and under
-  `--allow-panics` a bad range stops the program. A negative
-  index does not count from the end, and an end past the length is not
-  clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
-  from `start` to the end. The range check is the caller's: `--emit-panics`
-  lists it at your call, so a call you proved shows no unproven
-  `std/array.ts` site, and one you did not shows its own.
+**There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
+has no `undefined`. Use `findIndex` and index the array:
+`const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
+
+**A callback takes at most two parameters.** JavaScript passes the array as
+a third; read the array you called the method on instead.
+
+**`slice` checks its range**, as string `slice` does:
+`xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
+says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
+the compiler; a call nothing proves is refused by default, and under
+`--allow-panics` a bad range stops the program. A negative
+index does not count from the end, and an end past the length is not
+clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
+from `start` to the end. The range check is the caller's: `--emit-panics`
+lists it at your call, so a call you proved shows no unproven
+`std/array.ts` site, and one you did not shows its own.
 
 `map`, `filter` and `slice` each build a new array, and `sort` reorders the
 whole array in place, so the compiler warns where that work is thrown away or

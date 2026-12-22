@@ -452,45 +452,53 @@ options are checked where the class is declared, whether or not any call
 decodes the class. There are nine, each a literal and none a default
 other than being absent:
 
-- `rename`, an object mapping a field to its key on the wire, a string
-  literal of any bytes. `{"user_id":7}` is decoded into `userId` and
-  `userId` is encoded as `"user_id"`; the field's own name is then a key
-  no field has. The key is dispatched like any other, escapes and
-  non-ASCII included. Without it a field's key is its name.
-- `optional`, an array of field names whose key may be missing. A missing
-  one sets the field to its default, on a fresh object and on one
-  decoded into again, so a reused object keeps nothing an earlier input
-  gave it, and allocates nothing to do it. An optional field's default is
-  its initializer, or, with none, what its constructor assigns it once and
-  unconditionally: `[]`, `new Map()`, or `new C()` with no arguments for a
-  class (`JsonNumber` included) whose constructor only assigns defaults.
-  Such a default is reset in place: the array or map is emptied and the
-  object's fields reset, so a reference kept to it from an earlier
-  decoding sees the reset. A key that is given is read like any other: once, and of
-  its field's type. Without it every field is required and a missing key is
-  `JSON_DECODE_MISSING`.
-- `presence`, described below. Without it nothing is recorded.
-- `tag`, a string literal: what a variant of a tagged union writes as its
-  tag, described below. Without it, or with `tag: ""`, the tag is the enum
-  member's name, or for a string enum the member's string.
-- `unwrap`, a string literal: the one field besides its tag that a variant
-  of a union is read and written as, alone, so that the union's decoder
-  picks the variant by the JSON kind of the value's first token. Every
-  variant of such a union is unwrapped, each a different kind.
-- `ref`, `true` or `false`: whether the class's `string | null` field
-  `ref` reads the object's `$ref` key, described below. Without it, or
-  with `ref: false`, `$ref` is a key like any other.
-- `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
-  keeps every key the class does not declare, described below. Without it
-  such a key is `JSON_DECODE_UNKNOWN`, or skipped under
-  `ignoreUnknown`.
-- `unknown`, `"ignore"` or `"error"`: what a key the class does not
-  declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
-  decoder's `ignoreUnknown` says. It is the class's alone: a nested class
-  follows its own. Without it the decoder decides.
-- `constraints`, an object mapping a field to an object of JSON Schema
-  validation keywords, described below. Without it a field is checked
-  for its type alone, by exactly the code a class without it has.
+`rename`, an object mapping a field to its key on the wire, a string
+literal of any bytes. `{"user_id":7}` is decoded into `userId` and
+`userId` is encoded as `"user_id"`; the field's own name is then a key
+no field has. The key is dispatched like any other, escapes and
+non-ASCII included. Without it a field's key is its name.
+
+`optional`, an array of field names whose key may be missing. A missing
+one sets the field to its default, on a fresh object and on one
+decoded into again, so a reused object keeps nothing an earlier input
+gave it, and allocates nothing to do it. An optional field's default is
+its initializer, or, with none, what its constructor assigns it once and
+unconditionally: `[]`, `new Map()`, or `new C()` with no arguments for a
+class (`JsonNumber` included) whose constructor only assigns defaults.
+Such a default is reset in place: the array or map is emptied and the
+object's fields reset, so a reference kept to it from an earlier
+decoding sees the reset. A key that is given is read like any other: once, and of
+its field's type. Without it every field is required and a missing key is
+`JSON_DECODE_MISSING`.
+
+`presence`, described below. Without it nothing is recorded.
+
+`tag`, a string literal: what a variant of a tagged union writes as its
+tag, described below. Without it, or with `tag: ""`, the tag is the enum
+member's name, or for a string enum the member's string.
+
+`unwrap`, a string literal: the one field besides its tag that a variant
+of a union is read and written as, alone, so that the union's decoder
+picks the variant by the JSON kind of the value's first token. Every
+variant of such a union is unwrapped, each a different kind.
+
+`ref`, `true` or `false`: whether the class's `string | null` field
+`ref` reads the object's `$ref` key, described below. Without it, or
+with `ref: false`, `$ref` is a key like any other.
+
+`rest`, a string literal: the class's `Map<string, JsonRaw>` field that
+keeps every key the class does not declare, described below. Without it
+such a key is `JSON_DECODE_UNKNOWN`, or skipped under
+`ignoreUnknown`.
+
+`unknown`, `"ignore"` or `"error"`: what a key the class does not
+declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
+decoder's `ignoreUnknown` says. It is the class's alone: a nested class
+follows its own. Without it the decoder decides.
+
+`constraints`, an object mapping a field to an object of JSON Schema
+validation keywords, described below. Without it a field is checked
+for its type alone, by exactly the code a class without it has.
 
 </scalar-detail>
 

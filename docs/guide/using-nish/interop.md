@@ -272,22 +272,23 @@ A program that draws into an `Int32Array` of 0xRRGGBB pixels, row by row,
 can show it on a `<canvas>` with `nish/page/frame`. Like `nish/page`, it is
 plain JavaScript with no imports and no build step. It has two exports:
 
-- **`createPresenter(canvas, options?)`** tries WebGPU, then WebGL 2, then
-  Canvas 2D, and keeps the first that works. Its `present(pixels, width,
-  height)` uploads the pixels and draws them scaled with nearest-neighbour
-  sampling, letterboxed in black to keep their aspect. Pass the module's own
-  view: the presenter reads it in place and copies nothing first. It keeps
-  its textures, buffers and descriptors from frame to frame, making them
-  again only when the framebuffer's size changes.
-- **`runFixedStep({ stepsPerSecond, step, render })`** calls `step` at a
-  fixed rate and `render(alpha, frameMs)` on every animation frame, so a
-  120 Hz or 240 Hz display gets that many renders even when the program
-  steps 60 times a second. `alpha` is how far the frame is between two
-  steps. A frame over a quarter second (a hidden tab, a debugger pause)
-  counts as a quarter second, and at most `maxStepsPerFrame` steps (8 by
-  default) run in one frame; the backlog past that is dropped. The loop's
-  `refreshHz` reads the display's rate from the fastest recent frames, its
-  `fps` counts renders a second, and `stop()` ends it.
+**`createPresenter(canvas, options?)`** tries WebGPU, then WebGL 2, then
+Canvas 2D, and keeps the first that works. Its `present(pixels, width,
+height)` uploads the pixels and draws them scaled with nearest-neighbour
+sampling, letterboxed in black to keep their aspect. Pass the module's own
+view: the presenter reads it in place and copies nothing first. It keeps
+its textures, buffers and descriptors from frame to frame, making them
+again only when the framebuffer's size changes.
+
+**`runFixedStep({ stepsPerSecond, step, render })`** calls `step` at a
+fixed rate and `render(alpha, frameMs)` on every animation frame, so a
+120 Hz or 240 Hz display gets that many renders even when the program
+steps 60 times a second. `alpha` is how far the frame is between two
+steps. A frame over a quarter second (a hidden tab, a debugger pause)
+counts as a quarter second, and at most `maxStepsPerFrame` steps (8 by
+default) run in one frame; the backlog past that is dropped. The loop's
+`refreshHz` reads the display's rate from the fastest recent frames, its
+`fps` counts renders a second, and `stop()` ends it.
 
 The program keeps the pixels in [module storage](#sharing-memory-with-the-page):
 
@@ -651,27 +652,29 @@ export const tick = (): void => {
 };
 ```
 
-- **Six element types lend**: `u8[]`, `u16[]`, `u32[]`, `i32[]`, `f32[]` and
-  `f64[]`, their `readonly` forms and their typed-array names (`Uint8Array`,
-  `Float32Array`, …). Any other array is refused (NL2681); so is a window
-  without `at: u32, n: u32` after it (NL2682), or with them of another type
-  (NL2683). Module storage and a local array both lend; a storage of records
-  does not.
-- **The module checks the window before the page runs.** A window the
-  compiler cannot prove in bounds is a compile error under the default; under
-  `--allow-panics`, one that reaches past the end of the array panics, naming
-  your parameters:
-  `` `scale`: argument 2 (at) plus argument 3 (n) reaches past the end of argument 1 (xs) ``.
-  `at + n` is added in 64 bits, so huge values cannot wrap around the check.
-  Lending `0, toU32(xs.length)` of a local array `xs` is proven in bounds
-  and costs no check. A window of module storage, such as `DATA` here,
-  always keeps the check, even `0, toU32(DATA.length)`, so lending one needs
-  `--allow-panics`: a window is proven from facts about locals, not about
-  storage, though an index into storage is proven like a local's.
-- **The page is handed a view of all of memory and an index**, so its
-  `xs[at]` is the program's `DATA[at]`. Read and write only `[at, at + n)`:
-  past it is the rest of the module's memory
-  ([security record](../../security/wasm-host.md)).
+**Six element types lend**: `u8[]`, `u16[]`, `u32[]`, `i32[]`, `f32[]` and
+`f64[]`, their `readonly` forms and their typed-array names (`Uint8Array`,
+`Float32Array`, …). Any other array is refused (NL2681); so is a window
+without `at: u32, n: u32` after it (NL2682), or with them of another type
+(NL2683). Module storage and a local array both lend; a storage of records
+does not.
+
+**The module checks the window before the page runs.** A window the
+compiler cannot prove in bounds is a compile error under the default; under
+`--allow-panics`, one that reaches past the end of the array panics, naming
+your parameters:
+`` `scale`: argument 2 (at) plus argument 3 (n) reaches past the end of argument 1 (xs) ``.
+`at + n` is added in 64 bits, so huge values cannot wrap around the check.
+Lending `0, toU32(xs.length)` of a local array `xs` is proven in bounds
+and costs no check. A window of module storage, such as `DATA` here,
+always keeps the check, even `0, toU32(DATA.length)`, so lending one needs
+`--allow-panics`: a window is proven from facts about locals, not about
+storage, though an index into storage is proven like a local's.
+
+**The page is handed a view of all of memory and an index**, so its
+`xs[at]` is the program's `DATA[at]`. Read and write only `[at, at + n)`:
+past it is the rest of the module's memory
+([security record](../../security/wasm-host.md)).
 
 ### Strings and the page
 
@@ -763,36 +766,41 @@ try {
 }
 ```
 
-- **`kind`** is one of `panic`, `index`, `slice`, `overflow`, `divide`,
-  `memory` and `exit` for a panic the program reports, `trap` for a bare
-  WebAssembly trap, `reentry` for a call back into a busy module left
-  uncaught, and `exception` for anything else a host function throws that
-  escapes the module.
-- **`onPanic`** is called with `{ message, kind, site }` before the
-  exception is thrown. Without one, the loader writes `nish: <message>` to
-  the console, as `reportPanic` from `nish/page` does.
-- **Where it happened.** `build.sh` writes `<out>.sites.json` beside the
-  module (`app.wasm.sites.json` for `-o app.wasm`), a list of `{ kind, at }` with `at` a `path:line:col`. Pass the
-  parsed list as `sites` and each message ends with ` at <path:line:col>`;
-  `site` is the index into that list, or -1.
-- **A panicked module is dead.** Its memory is left as it was, for a page
-  that wants to read it, but every later call throws `NishPanic` ("the
-  module is dead: …") before the module runs. Load the bytes again to start
-  over. An exception a host function throws that escapes the module kills it
-  the same way.
-- **A bad argument does not.** A number of the wrong type, a `Result` that is
-  not `{ ok: true, value }` or `{ ok: false, error }` with a payload of the
-  right type, or an array argument that is not the typed array it names (a
-  `Proxy` and a re-prototyped `DataView` included) throws a `TypeError`
-  before the module runs, and the module stays alive. A typed array whose
-  buffer is detached is not refused: it reads as length 0 and is passed as
-  an empty array. So does a
-  getter on a `Result` argument that throws: its own error reaches the
-  caller.
-- **One call at a time.** A host function that calls back into the module
-  while a call is still running gets `NishReentry`, and the inner call never
-  runs. Left uncaught, it kills the module too. `onPanic` runs once the
-  module is already dead, so a call it makes throws `NishPanic` instead.
+**`kind`** is one of `panic`, `index`, `slice`, `overflow`, `divide`,
+`memory` and `exit` for a panic the program reports, `trap` for a bare
+WebAssembly trap, `reentry` for a call back into a busy module left
+uncaught, and `exception` for anything else a host function throws that
+escapes the module.
+
+**`onPanic`** is called with `{ message, kind, site }` before the
+exception is thrown. Without one, the loader writes `nish: <message>` to
+the console, as `reportPanic` from `nish/page` does.
+
+**Where it happened.** `build.sh` writes `<out>.sites.json` beside the
+module (`app.wasm.sites.json` for `-o app.wasm`), a list of `{ kind, at }` with `at` a `path:line:col`. Pass the
+parsed list as `sites` and each message ends with ` at <path:line:col>`;
+`site` is the index into that list, or -1.
+
+**A panicked module is dead.** Its memory is left as it was, for a page
+that wants to read it, but every later call throws `NishPanic` ("the
+module is dead: …") before the module runs. Load the bytes again to start
+over. An exception a host function throws that escapes the module kills it
+the same way.
+
+**A bad argument does not.** A number of the wrong type, a `Result` that is
+not `{ ok: true, value }` or `{ ok: false, error }` with a payload of the
+right type, or an array argument that is not the typed array it names (a
+`Proxy` and a re-prototyped `DataView` included) throws a `TypeError`
+before the module runs, and the module stays alive. A typed array whose
+buffer is detached is not refused: it reads as length 0 and is passed as
+an empty array. So does a
+getter on a `Result` argument that throws: its own error reaches the
+caller.
+
+**One call at a time.** A host function that calls back into the module
+while a call is still running gets `NishReentry`, and the inner call never
+runs. Left uncaught, it kills the module too. `onPanic` runs once the
+module is already dead, so a call it makes throws `NishPanic` instead.
 
 ### `nish/page` and `nish/host/ring`
 
