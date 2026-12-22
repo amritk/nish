@@ -33732,6 +33732,12 @@ const DECLARED = [
     changelog: "c-import maps signed char, short, _Bool and plain char",
     why: "the program is new with this change and names i8 or i16, which the reference does not know, so the reference refuses it",
   })),
+  {
+    program: "tests/link/c_import_char_sign/main.ts",
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the module records that it was written for an unsigned plain `char`, which the reference does not read and the candidate refuses (NL3073)",
+  },
 ]
 
 /**
