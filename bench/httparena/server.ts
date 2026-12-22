@@ -473,8 +473,8 @@ export class ArenaServer {
   /** The longest the next `wait` may block: until the first held delay or database deadline is due, or -1. */
   waitMs(now: i64): i32 {
     let best: i64 = -1
-    for (let k: i32 = 0; k < toI32(this.held.length); k++) {
-      const left: i64 = this.held[k].due - now
+    for (const x of this.held) {
+      const left: i64 = x.due - now
       if (best < 0 || left < best) {
         best = left < 0 ? 0 : left
       }
@@ -789,8 +789,8 @@ export class ArenaServer {
       w.key("tags")
       w.beginArray()
       const tags: string[] = d.tags[k]
-      for (let t: i32 = 0; t < toI32(tags.length); t++) {
-        w.string(tags[t])
+      for (const tag of tags) {
+        w.string(tag)
       }
       w.endArray()
       w.key("rating")

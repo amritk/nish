@@ -359,13 +359,13 @@ function ArenaServer.listenH3(this: ArenaServer, fd: i32, quic: QuicServerConfig
   local -3:11 config: Http3Config (const)
   callee -1:5 HttpServer.listenHttp3 -> @nish.HttpServer.listenHttp3
 function ArenaServer.waitMs(this: ArenaServer, now: i64): i32 -> @ArenaServer.waitMs [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ArenaDb.waitMs
   calls: ArenaDb.waitMs nish_panic_overflow
   pointer this: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 best: i64 (let)
-  local +1:14 k: i32 (let)
+  local +1:16 x: ArenaHeld (const)
   local +2:13 left: i64 (const)
   local +7:9 ms: i32 (let)
   local +8:11 dbMs: i32 (const)
@@ -537,7 +537,7 @@ function ArenaServer.pump(this: ArenaServer, r: HttpServerRequest): void -> @Are
   callee +2:9 HttpServer.closeWebSocket -> @nish.HttpServer.closeWebSocket
   callee +7:9 HttpServer.received -> @nish.HttpServer.received
 function ArenaServer.json(this: ArenaServer, r: HttpServerRequest): void -> @ArenaServer.json [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: ArenaDataset.size ArenaServer.badRequest ArenaServer.queryDecimal nish.HttpCompressor.addFields nish.HttpCompressor.compressAnyway nish.HttpServer.end nish.HttpServer.send nish.HttpServer.start nish.HttpServer.write nish.HttpServerRequest.header nish.HttpServerRequest.paramDecimal nish.HttpServerRequest.valueEnd nish.HttpServerRequest.valueStart nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.complete nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.i64 nish.JsonWriter.key nish.JsonWriter.reset nish.JsonWriter.string nish.httpAcceptEncoding nish_panic_index nish_panic_overflow
   pointer this: size=200 writesThrough=true captured=false passedTo=ArenaServer.badRequest#0 ArenaServer.queryDecimal#0
@@ -573,7 +573,7 @@ function ArenaServer.json(this: ArenaServer, r: HttpServerRequest): void -> @Are
   callee -23:7 JsonWriter.key -> @nish.JsonWriter.key
   callee -22:7 JsonWriter.beginArray -> @nish.JsonWriter.beginArray
   local -21:13 tags: string[] (const)
-  local -20:16 t: i32 (let)
+  local -20:18 tag: string (const)
   callee -19:9 JsonWriter.string -> @nish.JsonWriter.string
   callee -17:7 JsonWriter.endArray -> @nish.JsonWriter.endArray
   callee -16:7 JsonWriter.key -> @nish.JsonWriter.key

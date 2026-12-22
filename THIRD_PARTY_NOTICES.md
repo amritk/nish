@@ -103,6 +103,74 @@ BearSSL's.
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.
 
+## What the playground ships
+
+The playground (`playground/`, built by `playground/build.mjs`) is a web page
+that is not part of the npm package. It serves this repository's compiler,
+`std/` and runtime, and the third-party code below, unchanged apart from
+bundling.
+
+| Shipped | From | Licence |
+| --- | --- | --- |
+| clang and wasm-ld (LLVM 22), and the resource headers beside them | [`@yowasp/clang`](https://github.com/YoWASP/clang) 22.0.0-git20695-13, its `gen/` directory | Apache-2.0 WITH LLVM-exception ([LLVM](https://github.com/llvm/llvm-project)) |
+| The JavaScript that loads them | the YoWASP wrapper in the same package | Apache-2.0, as its package README states ("the same as the (base) LLVM license"); its `package.json` says ISC |
+| The libc++, libc++abi and compiler-rt archives and the libc++ headers and module sources, in `llvm-resources.tar` | [LLVM](https://github.com/llvm/llvm-project), in the same package | Apache-2.0 WITH LLVM-exception |
+| compiler-rt's wasm32 builtins, copied from the WASI sysroot | [LLVM](https://github.com/llvm/llvm-project) | Apache-2.0 WITH LLVM-exception |
+| `crt1-command.o` and `libc.a`, copied from the WASI sysroot, and the headers and libraries in `llvm-resources.tar` | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; its parts keep their own: dlmalloc (CC0), emmalloc (MIT), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) |
+| the musl code in wasi-libc | [musl](https://musl.libc.org/), Copyright © 2005-2020 Rich Felker, et al. | MIT |
+| `@yowasp/runtime`, bundled into the YoWASP JavaScript | [YoWASP/runtime-js](https://github.com/YoWASP/runtime-js), Catherine (whitequark) | ISC |
+| `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT |
+| The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT |
+| The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT |
+
+The bundlers strip licence comments, so the notices of the MIT code in the
+page's bundle, and of `nanotar` in YoWASP's, are recorded here:
+
+- CodeMirror: Copyright (C) 2018-2021 by Marijn Haverbeke and others.
+- Lezer: Copyright (C) 2018 by Marijn Haverbeke and others.
+- `@marijn/find-cluster-break`, `crelt`, `style-mod` and `w3c-keyname`:
+  Copyright (C) Marijn Haverbeke (2024, 2020, 2018 and 2016).
+- xterm.js: Copyright (c) 2014-2024, The xterm.js authors; Copyright (c)
+  2014-2016, SourceLair Private Company; Copyright (c) 2012-2013, Christopher
+  Jeffrey; Copyright (c) Microsoft Corporation; Copyright (c) 2011 Fabrice
+  Bellard.
+- `@xterm/addon-fit`: Copyright (c) 2019, The xterm.js authors.
+- `nanotar`: Copyright (c) Pooya Parsa.
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+`@yowasp/runtime`, under the ISC licence:
+
+> Copyright (C) Catherine <whitequark@whitequark.org>
+>
+> Permission to use, copy, modify, and/or distribute this software for any
+> purpose with or without fee is hereby granted, provided that the above
+> copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+> WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+> ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
 ## Notices
 
 Each licence text below is followed by the notice every file under it carries.
@@ -605,6 +673,16 @@ design sketch ports. What `std/` ships is a port of its own, under
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
 ```
 
+### `playground/llvm/LICENSE-yowasp-clang.txt`
+
+[YoWASP/clang](https://github.com/YoWASP/clang)'s `build.sh`, under the Apache
+License, Version 2.0. The file under it is a build script for the playground's
+own clang and wasm-ld, and nothing it builds ships today.
+
+```notice
+Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 944dd7c774954180e621cc8e12984023a7f8bcbe), Licensed under the Apache License, Version 2.0; the licence text is in playground/llvm/LICENSE-yowasp-clang.txt.
+```
+
 ## Files
 
 | File | Derived from | Licence | Licence text |
@@ -686,6 +764,7 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), c
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 | `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
 | `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
+| `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
 
@@ -776,13 +855,14 @@ Trust's Legal Provisions Relating to IETF Documents
 
 RFC 7748, 8032 and 8439 are IRTF-stream documents, for which TLP §4's BSD
 grant may not apply (§8); their excerpts rely on §3.c.iii alone, as do those of
-RFC 4231 and 4648, which were published before the IETF Trust's Legal
+RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
-RFC 2046, 4231, 4648, 5802, 5869, 6234, 6979, 7578, 7677, 7748, 7914, 8017,
-8032, 8439 and 8446; please reproduce this note if possible.
+RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6979, 7578, 7677, 7748,
+7914, 8017, 8032, 8439, 8446, 9001 and 9636; please reproduce this note if
+possible.
 
-`.refcache/reference.RFC.{2046,2119,4231,4648,5802,5869,6234,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446}.xml` are the `<reference>`
+`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
@@ -844,3 +924,9 @@ marked.
 `contracts/rfc1950-adler32.json`, `contracts/rfc1952-crc32.json` and the tests
 vector emits from them quote short, unmodified sentences of these RFCs, each
 citing its RFC and section.
+
+`.refcache/reference.RFC.1950.xml` and `.refcache/reference.RFC.1952.xml` are
+their `<reference>` elements from the IETF BibXML Service, kept unedited as the
+others are; `specs/*.xml` embeds them. Each is bibliographic metadata and the
+RFC's abstract as that service gives it, which is an excerpt under the
+permission above.

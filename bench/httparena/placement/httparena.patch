@@ -1,3 +1,16 @@
+diff --git a/scripts/benchmark.sh b/scripts/benchmark.sh
+index 3ede61b..7c37d83 100755
+--- a/scripts/benchmark.sh
++++ b/scripts/benchmark.sh
+@@ -141,7 +141,7 @@ if [ "$LOADGEN_DOCKER" = "true" ]; then
+     info "load generators: docker mode"
+     GCANNON_MODE=docker
+     DOCKER_FLAGS=(
+-        --rm --init --network host
++        --rm --init --name httparena-loadgen --network host
+         --cpuset-cpus="$GCANNON_CPUS"
+         --security-opt seccomp=unconfined
+         --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576
 diff --git a/scripts/conn_hold.py b/scripts/conn_hold.py
 index 39e20ab..f9d456a 100644
 --- a/scripts/conn_hold.py
@@ -77,6 +90,49 @@ index cb12a09..f081d53 100644
          if [ -r "$p" ]; then printf '%s' "$p"; return 0; fi
      done
      return 1
+diff --git a/scripts/lib/tools/gcannon.sh b/scripts/lib/tools/gcannon.sh
+index 9f929a7..6cacfdf 100644
+--- a/scripts/lib/tools/gcannon.sh
++++ b/scripts/lib/tools/gcannon.sh
+@@ -232,7 +232,7 @@ gcannon_run() {
+         timeout "$limit" "${wrap[@]}" "${check[@]}" taskset -c "$GCANNON_CPUS" \
+             env LD_LIBRARY_PATH=/usr/lib "$GCANNON" "${args[@]}" 2>&1 || true
+     else
+-        timeout "$limit" "${wrap[@]}" "${check[@]}" docker run --rm --init --network host \
++        timeout "$limit" "${wrap[@]}" "${check[@]}" docker run --rm --init --name httparena-loadgen --network host \
+             --cpuset-cpus="$GCANNON_CPUS" \
+             --security-opt seccomp=unconfined \
+             --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 \
+@@ -256,7 +256,7 @@ _gcannon_hold_run() {
+     if [ "$GCANNON_MODE" = "native" ]; then
+         prefix=(taskset -c "$GCANNON_CPUS" env LD_LIBRARY_PATH=/usr/lib "$GCANNON")
+     else
+-        prefix=(docker run --rm --network host --cpuset-cpus="$GCANNON_CPUS"
++        prefix=(docker run --rm --name httparena-loadgen --network host --cpuset-cpus="$GCANNON_CPUS"
+                 --security-opt seccomp=unconfined
+                 --ulimit memlock=-1:-1 --ulimit nofile="$nofile:$nofile"
+                 -v "$REQUESTS_DIR:$REQUESTS_DIR:ro" "$GCANNON_IMAGE")
+@@ -448,6 +448,7 @@ gcannon_parse() {
+     # received-frame count; for everything else we take 2xx/3xx as before.
+     local duration_secs ok
+     duration_secs=$(echo "$output" | grep -oP '(?:requests|frames sent) in \K[\d.]+' | head -1)
++    [ -n "$duration_secs" ] && echo "duration=${duration_secs}s"
+     duration_secs=${duration_secs:-1}
+ 
+     case "$endpoint" in
+diff --git a/scripts/lib/tools/wrk.sh b/scripts/lib/tools/wrk.sh
+index 46e88ce..7a769ef 100644
+--- a/scripts/lib/tools/wrk.sh
++++ b/scripts/lib/tools/wrk.sh
+@@ -69,6 +69,8 @@ wrk_parse() {
+     # a percentile, as h2load_parse decides for h2load.
+     echo "p99_lat=$(echo "$output" | awk '$1 == "99%" {print $2; exit}')"
+ 
++    echo "duration=$(echo "$output" | grep -oP 'requests in \K[\d.]+\w+' | head -1)"
++
+     echo "reconnects=0"
+     echo "bandwidth=$(echo "$output" | grep -oP 'Transfer/sec:\s+\K\S+' | head -1 || echo 0)"
+ 
 diff --git a/frameworks/libuvcpp/Dockerfile b/frameworks/libuvcpp/Dockerfile
 index 0014355..2ad1255 100644
 --- a/frameworks/libuvcpp/Dockerfile
