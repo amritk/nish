@@ -26,6 +26,7 @@ import { emitIndex, emitNumberFromI64, emitOffset, emitRangeCheck, loadData, loa
 import { emitFfiNullTest, emitPanicTail, panicTailCallees } from "./builtins"
 import { loadField, structInfoOf } from "./classes"
 import { referenceTag } from "../features/fnrefs/emit"
+import { emitDynEquality } from "../features/dyn/emit"
 import { templateParts } from "./util"
 import { IRBlock, IRModule } from "./ir"
 import { INDEX_OF_ANY_KERNEL, REGEX_SCAN_KERNEL } from "../features/simd/kernels"
@@ -1141,6 +1142,9 @@ export const emitStrictEquality = (emitter: Emitter, expr: Node): string => {
   }
   // `T | null` compares against the literal `null` by pointer; the checker
   // allows nothing else.
+  if (emitter.table.isDyn(type)) {
+    return emitDynEquality(emitter, type, lhs, rhs, negate)
+  }
   let opcode = negate ? "icmp ne" : "icmp eq"
   if (emitter.table.fnRefWidth(type) > 0) {
     // WP93 S4: a closure is null when its tag is 0, and the checker lets a

@@ -52,6 +52,23 @@ export const emitDynTag = (emitter: Emitter, value: string, type: i32): string =
   emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${value}, 0`)
 
 /**
+ * `a === b` on two `Dyn<I>`: identity, so the pointers decide. Tags are dealt
+ * per interface, so equal pointers always carry equal tags (WP60 §2.2).
+ */
+export const emitDynEquality = (
+  emitter: Emitter,
+  type: i32,
+  lhs: string,
+  rhs: string,
+  negate: boolean
+): string => {
+  const left = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${lhs}, 1`)
+  const right = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${rhs}, 1`)
+  const ptr = emitter.llvm(emitter.table.dynInterface(type))
+  return emitter.fn.emitValue(`${negate ? "icmp ne" : "icmp eq"} ${ptr} ${left}, ${right}`)
+}
+
+/**
  * The debug profile's check on a `Dyn<I>` dispatcher's entry: its value's
  * tag is one of its members'. The speed profile emits nothing: every tag is
  * made by a conversion the checker recorded into the same member list.
