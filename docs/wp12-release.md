@@ -179,7 +179,8 @@ Releases ride a train; nothing is published from a developer machine.
    Opening the pull request needs **Settings > Actions > General > Workflow
    permissions > "Allow GitHub Actions to create and approve pull requests"**.
    Without it the branch is still pushed and the job warns with a link to open
-   the pull request by hand. The release train reads no repository secret.
+   the pull request by hand. Neither this workflow nor the `release` and `npm` jobs read a
+   repository secret; `playground`, beside `npm`, reads two.
 
    CI on the Release pull request needs no token and no approval. The job
    pushes `release/next` with the default `GITHUB_TOKEN`, whose `pull_request`
@@ -240,6 +241,14 @@ Releases ride a train; nothing is published from a developer machine.
    published as the server image's seed; a red `interop` after a good publish
    is re-run alone (or fixed in a patch release), not a reason to delete the
    release.
+   `playground` runs there too: it calls `playground.yml`, which builds
+   `playground/dist` from the tag and deploys it to playground.nishlang.com on
+   Cloudflare Pages. Nothing waits on it, and a red one leaves the last site up:
+   re-run it alone, or run the `playground` workflow by hand from `main` with
+   `deploy` ticked. Unlike `npm` it does need a token, a repository secret; until
+   the owner has done the one-time setup in
+   [`playground/README.md`](../playground/README.md#deploying) the job fails and
+   names the secret that is missing.
 
 If a release is wrong, delete the GitHub release and the tag, fix, and release
 a *new* patch version; never move a tag CI has already built. To preview the

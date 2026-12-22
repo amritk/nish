@@ -63,7 +63,9 @@ const cachedFetch = async (input, init) => {
     return response
   }
   return new Response(response.body.pipeThrough(new DecompressionStream("gzip")), {
-    headers: { "Content-Type": request.url.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" },
+    headers: {
+      "Content-Type": request.url.endsWith(".wasm") ? "application/wasm" : "application/octet-stream",
+    },
   })
 }
 globalThis.fetch = cachedFetch

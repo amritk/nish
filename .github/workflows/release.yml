@@ -39,7 +39,8 @@
 #
 # The `npm` job at the end publishes the packages the release attached, by
 # npm's trusted publishing; see it and docs/wp12-release.md. The `interop`
-# job beside it runs interop.yml with the compiler the release published.
+# job beside it runs interop.yml with the compiler the release published, and
+# the `playground` job deploys playground.nishlang.com (playground.yml).
 #
 # Two ways in, because one of them does not work unattended. A tag pushed by a
 # workflow using the default GITHUB_TOKEN raises no `push` event -- that is
@@ -83,7 +84,9 @@ on:
 # stopped shipping `dist/` in 0.6.0, so the tarball is the launcher and the
 # whitelisted data files, and every script the job runs imports only `node:`
 # modules and bin/packaging.js. The install was dropped rather than narrowed
-# (SC-30 in docs/security/supply-chain.md). Nor does any job restore an npm
+# (SC-30 in docs/security/supply-chain.md). playground.yml, which the
+# `playground` job calls, does run `npm ci --ignore-scripts`, under the
+# read-only token that job grants it (SC-36). Nor does any job restore an npm
 # or apt cache another run saved: a release build fetches what it installs
 # and verifies it itself.
 permissions:
@@ -797,6 +800,29 @@ jobs:
       seed: ${{ github.ref_name }}
       # The runner's crosstraffic measurement, which only a release runs.
       crosstraffic: true
+
+  # playground.nishlang.com, built from the tag and deployed to Cloudflare
+  # Pages (playground.yml). Called from here because `release` publishes with
+  # GITHUB_TOKEN, whose events start no workflow, so `on: release` would never
+  # run. It needs `release`, whose binaries seed the build. Beside `npm`, not
+  # in front of it: a deploy that fails leaves the last site up, and is fixed
+  # by re-running this job alone.
+  playground:
+    name: playground
+    needs: [release]
+    # A skipped `ci` upstream would skip this job too, without the status check.
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    # `attestations: read` for the seed's attestation, as for `interop`.
+    permissions:
+      contents: read
+      attestations: read
+    uses: ./.github/workflows/playground.yml
+    with:
+      deploy: true
+    # Each by name, never `inherit`: the called workflow sees these two only.
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # The registry half of the release: the N+1 packages `release` just attached,
   # published by npm's trusted publishing. Each package trusts this workflow

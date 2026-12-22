@@ -17,8 +17,10 @@ branch's own files, on top of `main` `afdb9bd3`.
 | `playground/build.mjs` | `--serve`, the local server the checks and a contributor use |
 | `web/wasi.mjs` | The `stdin` reader `WasiHost` takes, and `#stdinRead`, which fills a read of fd 0 from it |
 
-The pipeline itself (`playground/pipeline.mjs`) and the files the deployed
-site sends, its headers included, are S2's and S4's.
+The pipeline itself (`playground/pipeline.mjs`) is S2's. The deployed site's
+headers are `playground/_headers`, which `--serve` answers with too; how a
+release deploys the site, and the token that takes, is SC-36 in
+[supply-chain.md](supply-chain.md).
 
 ## Threat model
 
@@ -50,7 +52,7 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
   - each of `encodeShare`'s two caps (`encSrc`, `encHash`);
   - `runner?.terminate()` in `finish` (`noterm`);
   - the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`
-    headers in `--serve` (`nocoop`);
+    headers in `--serve`, which it now reads from `dist/_headers` (`nocoop`);
   - the serve mode's containment test, as `startsWith(base)` without the
     separator (`pfx`) and as `true` (`any`).
   Each mutant failed the check named for it under Properties. The Chromium
@@ -76,8 +78,9 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 | A link that inflates past 256 KiB is refused, and the inflate stops there | the running size test and `reader.cancel()` (`share.mjs:95`) | `${name}: a small share link that inflates past 256 KiB is refused` (`cap`) |
 | Bytes that are not UTF-8 are refused, not replaced | `TextDecoder` with `fatal: true` (`share.mjs:105`) | `${name}: a share link whose bytes are not UTF-8 is refused` (`fatal`) |
 | Stop ends a program that never returns within a second, and its worker closes | `finish` terminates the run worker (`main.mjs:364`) | `${name}: Chromium: Stop answers within a second for a program that never returns, and its worker closes` (`noterm`) |
-| The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers (`build.mjs:330`) | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`) |
-| `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:326`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
+| The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers of `playground/_headers`, which `headersOf` (`build.mjs:340`) gives every answer | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`); `${name}: the serve mode sends the headers dist/_headers gives a path` |
+| The deployed site is isolated the same way on every path, a missing one included, and no file is kept past a deploy without asking | the `/*` rule of `playground/_headers`, which Cloudflare Pages reads from `dist/` | `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`; `${name}: dist/_headers gives every path one Cache-Control, which revalidates` |
+| `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:347`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
 
 `${name}` is `playground`. The share link's round trip is pinned by
 `${name}: a share link carries a source with non-ASCII text back exactly` and

@@ -331,8 +331,7 @@ const TYPES = {
 /**
  * Serve `dir` as the deployed site is: with the headers its `_headers` gives
  * each path, COOP and COEP among them, so the page has SharedArrayBuffer for
- * stdin. Only files under
- * `dir` are answered; a path that leaves it is a 404.
+ * stdin. Only files under `dir` are answered; a path that leaves it is a 404.
  */
 const serve = async (dir) => {
   const { createServer } = await import("node:http")
