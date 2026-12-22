@@ -394,7 +394,7 @@ widened with `toI32`, an `integer<Lo, Hi>`, a value masked with `& c`. Arithmeti
 that is *meant* to wrap — a hash, a PRNG, a checksum — goes in `u32` or `u64`,
 which always wrap and are never checked; convert back with `toI32` (free), or
 call `wrappingAdd` / `wrappingSub` / `wrappingMul` at the site. Never cast an
-`i32` through `u32` and back just to make it wrap (`toI32(toU32(a) + toU32(b))`).
+`i32` through `u32` and back to make it wrap (`toI32(toU32(a) + toU32(b))`).
 
 <!-- nish:ok -->
 ```ts
@@ -1426,24 +1426,27 @@ export const main = (): i32 => {
 };
 ```
 
-- **Tasks run when the block ends.** From the first `spawn` to there, don't read
-  a destination or an atomic (NL2513), write memory a task reads, or take a
-  lock tasks share (NL2472). A `scope()` needs `using` (NL2388); a task follows
-  a parallel `f`'s rules but may lock and send, not open a scope or call a
-  parallel function. An answer's destination is a fresh `const` array that is
-  only indexed, measured with `.length`, used through its methods or given as a
-  destination: never pass, bind or return it (NL2394).
+- **Tasks run when the block ends.** From the first `spawn` to there, don't
+  read a destination (NL2394) or an atomic (NL2513), write memory a task reads,
+  or take a lock tasks share (NL2472). A `scope()` needs `using` (NL2388); a
+  task follows a parallel `f`'s rules but may lock and send, not open a scope
+  or call a parallel function. An answer's destination is a fresh `const` array
+  that is only indexed, walked with `for...of`, measured with `.length`, used
+  through its methods or given as a destination: never pass, bind or return it
+  (NL2394).
   Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must test
   (NL2852).
-- **A guard is only `g.value`**, its fields and elements. Never pass, bind,
-  store, return or `for...of` an object or array it reaches (`g.value`,
-  `g.value.xs`: NL2467); a number, boolean, enum or string field may be passed.
-  `g` itself is not bound, stored or returned (NL2466), only handed, once per
-  call, to a top-level, non-generic function named at the call whose parameter
-  is a `MutexGuard<T>`, like `bump`, never to a method or constructor (NL2536).
-  Call no array or class method through it (NL2469); a string's methods are
-  fine. Store only numbers, booleans, enums and strings. One lock at a time, with
-  no scope, parallel call or receive under it.
+- **A guard is only `g.value`**, its fields and elements. Only a number,
+  boolean, enum or `string` read through it may be passed, bound, stored or
+  returned. Anything else it reaches (`g.value`, `g.value.xs`) is only the base
+  of a further field or element, never walked with `for...of` (NL2467); read a
+  `string | null` through `?.`. Do not bind, store or return `g` itself
+  (NL2466). Hand it, once per call, only to a top-level, non-generic function
+  named at the call whose parameter is a `MutexGuard<T>`, like `bump`, never to
+  a method or constructor (NL2536). Call no array or class method through it
+  (NL2469); a string's methods are fine. Store only numbers, booleans, enums,
+  strings and `null`. One lock at a time, with no scope, parallel call or
+  receive under it.
 - **An atomic** has `load`, `store`, `add`, `sub`, `min`, `max`, `exchange` and
   `compareExchange`; updates answer the old value. `AtomicI64` holds an
   `i64`; many counters go in one `AtomicI32Array` or `AtomicI64Array`,
@@ -1937,10 +1940,10 @@ export const main = (): i32 => {
   string (no allocation). `Role` and `string` never convert either way:
   `r === "admin"` is NL2788, `const s: string = r` and `` `${r}` `` NL2789,
   `const r: Role = "admin"` NL2790.
-  Mixing string and numeric members is NL1043, a member without a value
-  NL1064, a template or computed value NL1065/NL1066, two members of one string
-  NL2786, a value that is not valid UTF-8 NL2787. A `Role | null` is NL2010. There is no
-  `Role.parse` yet: test `s === String(Role.Admin)` per member, or decode it
+  Mixing string and numeric members is NL1043, a member without a value NL1064,
+  a template or computed value NL1065/NL1066, two members of one string NL2786,
+  a value that is not valid UTF-8 NL2787. A `Role | null` is NL2010. There is
+  no `Role.parse` yet: test `s === String(Role.Admin)` per member, or decode it
   with typed JSON.
 
 <!-- nish:ok -->
@@ -2475,10 +2478,10 @@ a call), `signalFd()` once at the top of `main`, then `readSignal(fd)`: 15 or 2.
 status, `128 + signal` or `-1` when the child cannot start; `spawnPiped` also
 `-2` past 16 MiB of output, and `spawnPipedWithin` `-3` at the deadline.
 `waitPid` answers `[pid, status]`, or `[-errno, 0]`; with flag `1` it does not
-block, and `[0, 0]` means a child remains and none has exited. The
-rest fail with a **negative** number: test `pid > 0` before passing a pid on,
-since `-1` to `waitPid` means any child. In a task or a parallel body only `availableParallelism` and
-`totalMemory` may be called.
+block, and `[0, 0]` means a child remains and none has exited. The rest fail
+with a **negative** number: test `pid > 0` before passing a pid on, since `-1`
+to `waitPid` means any child. In a task or a parallel body only
+`availableParallelism` and `totalMemory` may be called.
 
 **Sockets** (`nish:net`, or globals). Each answers an `i32`: **a negative
 number is a failure, not an exception** (`-11` is "call again"), and every
@@ -2696,12 +2699,14 @@ export const writeOrder = (w: JsonWriter, o: Order): void => {
   `new JsonDecoder(bytes, 0, toI32(bytes.length), new JsonLimits())`
   (`JsonLimits` is in `nish/json-tokenizer`).
 - **Options** are that one literal, the only `static` a class may have. They
-  include `rename`, `optional` (a missing key gives the field its default, the
-  initializer), `unknown: "ignore"` or `"error"`, `rest`, `tag`, and
+  include `rename`, `optional` (a missing key gives the field its default: the
+  initializer or, without one, the `[]`, `new Map()` or `new C()` its
+  constructor assigns), `unknown: "ignore"` or `"error"`, `rest`, `tag`, and
   `coerce: true`, read with `jsonDecodeCoerce(d, out)`, `d` a
   `JsonCoerceDecoder` made the same way. That always answers OK, a broken body
   included: a field whose key is missing or whose value cannot be converted
-  gets its default. Test `d.reason`, 0 only if all was read and none repaired.
+  gets its default. Test `d.reason`: it is 0 only if all was read and nothing
+  repaired.
 - **A bare tagged union** is written by `jsonEncode` and decoded with
   `const u = jsonDecodeUnion(d, prev)`, never `jsonDecode` (NL2719).
 
@@ -2749,7 +2754,7 @@ above a loop whose body runs ``last = `item ${i}` `` keeps every pass's string
 The compiler warns (NL9016). Declare the value with `const` inside the loop
 when only the pass reads it, or keep numbers across passes and build the value
 once after the loop. Compile any long-running program (a server, a worker, a
-watcher) with `--deny-retention`, which makes this warning and the four like it
+watcher) with `--deny-retention`, which makes this warning and the five like it
 errors.
 
 **Build a request's temporaries in an arena block.** A pass of an unbounded
