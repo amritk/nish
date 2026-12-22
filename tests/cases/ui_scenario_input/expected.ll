@@ -72,10 +72,10 @@
 @.str.17 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"typing replaces the selection\00" }, align 8
 @.str.18 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"Aa\00" }, align 8
 @.str.19 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c" lovelace\00" }, align 8
-@.str.20 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"the box scrolls to the cursor\00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"a text that fits does not scroll\00" }, align 8
 @.str.21 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"a lovelace\00" }, align 8
 @.str.22 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"!\00" }, align 8
-@.str.23 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"once it is past the end\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"one more letter scrolls it to the cursor\00" }, align 8
 @.str.24 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"na\C3\AFve \E6\97\A5\E6\9C\AC\F0\9F\99\82\00" }, align 8
 @.str.25 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"the end of a text that is not ASCII\00" }, align 8
 @.str.26 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"backspace takes a character of four bytes\00" }, align 8
@@ -293,9 +293,9 @@ declare noundef zeroext i1 @nish.Handler.dispose(%struct.Handler* noundef nonnul
 declare void @Name.constructor(%struct.Name* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(120)) #3
 declare void @nish.Bound.constructor(%struct.Bound* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i32 noundef, %struct.Effect* noundef nonnull align 8 dereferenceable(16)) #3
 declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #3
-declare void @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(120)) #0
-declare void @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(120)) #0
-declare void @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(120)) #3
+declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(120)) #0
+declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(120)) #0
+declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(120)) #3
 declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture) #3
 declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(40) nocapture) #0
@@ -1144,7 +1144,7 @@ land.rhs.2:
 
 land.end.2:
   %118 = phi i1 [ false, %land.end.1 ], [ %117, %land.rhs.2 ]
-  call void @expect(i8* bitcast ({ i64, [30 x i8] }* @.str.20 to i8*), i1 %118)
+  call void @expect(i8* bitcast ({ i64, [33 x i8] }* @.str.20 to i8*), i1 %118)
   %119 = load %struct.TextInput*, %struct.TextInput** %t.addr, align 8
   call void @TextInput.type(%struct.TextInput* %119, i8* bitcast ({ i64, [2 x i8] }* @.str.22 to i8*))
   %120 = load %struct.TextInput*, %struct.TextInput** %t.addr, align 8
@@ -1152,7 +1152,7 @@ land.end.2:
   %122 = load %struct.Signal$i32*, %struct.Signal$i32** %121, align 8, !tbaa !24
   %123 = call i32 @nish.Signal$i32.peek(%struct.Signal$i32* %122)
   %124 = icmp eq i32 %123, 1
-  call void @expect(i8* bitcast ({ i64, [24 x i8] }* @.str.23 to i8*), i1 %124)
+  call void @expect(i8* bitcast ({ i64, [41 x i8] }* @.str.23 to i8*), i1 %124)
   %125 = load %struct.Text*, %struct.Text** %name.addr, align 8
   %126 = call i1 @nish.Text.set(%struct.Text* %125, i8* bitcast ({ i64, [18 x i8] }* @.str.24 to i8*))
   %127 = load %struct.TextInput*, %struct.TextInput** %t.addr, align 8

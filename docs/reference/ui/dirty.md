@@ -85,10 +85,10 @@ class Dirty
 | `readonly painted: UiNode[]` | The nodes the last frame painted without laying them out. |
 | `requestRedraw: Redraw` | Called at the first mark after a frame. It does nothing until a runner sets it. Set it before the first node is made, or draw a frame after: a mark that was made before is not told to it. |
 | `waiting: boolean` | Whether something was marked since the last frame, and so a redraw was asked for. |
-| `content(n: UiNode): void` | Marks a node whose content changed, and its ancestors up to the nearest fixed box. |
+| `content(n: UiNode): boolean` | Marks a node whose content changed, and its ancestors up to the nearest fixed box. |
 | `frame(): void` | Lays out and paints what is marked, and clears the marks. The runner calls it once for each frame it draws. |
-| `paint(n: UiNode): void` | Marks a node that looks different and is the same size. |
-| `size(n: UiNode): void` | Marks a node whose own size changed. That moves its siblings, so its parent is marked too, even when the node is a fixed box. |
+| `paint(n: UiNode): boolean` | Marks a node that looks different and is the same size. |
+| `size(n: UiNode): boolean` | Marks a node whose own size changed. That moves its siblings, so its parent is marked too, even when the node is a fixed box. |
 
 ## Types
 

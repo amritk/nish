@@ -3759,7 +3759,7 @@ function Dirty.constructor(this: Dirty): void -> @nish.Dirty.constructor [export
   calls: nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function Dirty.content(this: Dirty, n: UiNode): void -> @nish.Dirty.content [exported method]
+function Dirty.content(this: Dirty, n: UiNode): boolean -> @nish.Dirty.content [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
@@ -3771,17 +3771,17 @@ function Dirty.content(this: Dirty, n: UiNode): void -> @nish.Dirty.content [exp
   local +1:13 above: UiNode | null (const)
   callee +2:29 UiNode.isFixed -> @nish.UiNode.isFixed
   callee +4:9 Dirty.ask -> @nish.Dirty.ask
-function Dirty.size(this: Dirty, n: UiNode): void -> @nish.Dirty.size [exported method]
+function Dirty.size(this: Dirty, n: UiNode): boolean -> @nish.Dirty.size [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Dirty.content
   calls: nish.Dirty.content
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.Dirty.content#0 nish.Dirty.content#0
   pointer n: size=120 writesThrough=true captured=true passedTo=nish.Dirty.content#1
   stackSites=0 stackLocals=0
-  callee +0:5 Dirty.content -> @nish.Dirty.content
-  local +1:11 above: UiNode | null (const)
-  callee +3:7 Dirty.content -> @nish.Dirty.content
-function Dirty.paint(this: Dirty, n: UiNode): void -> @nish.Dirty.paint [exported method]
+  local +0:11 above: UiNode | null (const)
+  callee +1:12 Dirty.content -> @nish.Dirty.content
+  callee +1:50 Dirty.content -> @nish.Dirty.content
+function Dirty.paint(this: Dirty, n: UiNode): boolean -> @nish.Dirty.paint [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
@@ -3919,7 +3919,7 @@ struct Ui (class) size=56 align=8 exported
   field f64s: Store<Binding<f64>> index=3 offset=24 readonly
   field bools: Store<Binding<boolean>> index=4 offset=32 readonly
   field texts: Store<Binding<TextBuf>> index=5 offset=40 readonly
-  field before: Ui | null index=6 offset=48 readonly
+  field before: Ui | null index=6 offset=48
   constructor -> @nish.Ui.constructor
   method row -> @nish.Ui.row
   method column -> @nish.Ui.column
@@ -4409,13 +4409,16 @@ function Ui.make(this: Ui, isRow: boolean): UiNode -> @nish.Ui.make [exported me
   callee +0:15 new UiNode -> @nish.UiNode.constructor
   callee +1:5 Dirty.content -> @nish.Dirty.content
 function onGraph(rt: Rt): Ui | null -> @nish.onGraph
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   pointer rt: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:7 at: Ui | null (let)
+  local -8:9 first: Ui | null (const)
+  local -7:7 at: Ui | null (let)
+  local -6:7 passed: Ui | null (let)
 function updateI32s(rt: Rt, n: i32): boolean -> @nish.updateI32s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Store$$Binding$i32.update
+  sharedWrite: via nish.onGraph
   escaping: n
   calls: nish.Store$$Binding$i32.update nish.onGraph
   pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
@@ -4425,7 +4428,7 @@ function updateI32s(rt: Rt, n: i32): boolean -> @nish.updateI32s
   callee +1:25 Store<Binding<i32>>.update -> @nish.Store$$Binding$i32.update
 function updateF64s(rt: Rt, n: i32): boolean -> @nish.updateF64s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Store$$Binding$f64.update
+  sharedWrite: via nish.onGraph
   escaping: n
   calls: nish.Store$$Binding$f64.update nish.onGraph
   pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
@@ -4435,7 +4438,7 @@ function updateF64s(rt: Rt, n: i32): boolean -> @nish.updateF64s
   callee +1:25 Store<Binding<f64>>.update -> @nish.Store$$Binding$f64.update
 function updateBools(rt: Rt, n: i32): boolean -> @nish.updateBools
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Store$$Binding$bool.update
+  sharedWrite: via nish.onGraph
   escaping: n
   calls: nish.Store$$Binding$bool.update nish.onGraph
   pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
@@ -4445,7 +4448,7 @@ function updateBools(rt: Rt, n: i32): boolean -> @nish.updateBools
   callee +1:25 Store<Binding<boolean>>.update -> @nish.Store$$Binding$bool.update
 function updateTexts(rt: Rt, n: i32): boolean -> @nish.updateTexts
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Store$$Binding$$TextBuf.update
+  sharedWrite: via nish.onGraph
   escaping: n
   calls: nish.Store$$Binding$$TextBuf.update nish.onGraph
   pointer rt: size=288 writesThrough=false captured=false passedTo=nish.onGraph#0
