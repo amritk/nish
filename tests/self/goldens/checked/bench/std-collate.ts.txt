@@ -340,9 +340,9 @@ function sortMarks(out: i32[], from: i32): void -> @nish.sortMarks
   calls: nish.sortWith$i32$fn.21.nish.sortMarks$arrow0 nish_arena_mark nish_arena_release nish_array_grow
   pointer out: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=1
-  local -9:9 marks: i32[] (const)
-  local -8:12 i: i32 (let)
-  callee -4:3 sortWith<i32, (x, y) => ...> -> @nish.sortWith$i32$fn.21.nish.sortMarks$arrow0
+  local -14:9 marks: i32[] (const)
+  local -13:12 i: i32 (let)
+  callee -9:3 sortWith<i32, (x, y) => ...> -> @nish.sortWith$i32$fn.21.nish.sortMarks$arrow0
   local -3:7 at: i32 (let)
   local -2:14 mark: i32 (const)
 function decomposed(s: string): i32[] -> @nish.decomposed
