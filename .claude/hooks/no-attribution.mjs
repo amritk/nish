@@ -12,13 +12,16 @@
 // tool call instead.
 //
 // What it inspects, and nothing else:
-//   * a Bash command that writes a message into git or GitHub -- `git commit`,
-//     `git tag`, `git merge`, `git notes`, `git rebase`, or any `gh` command --
-//     including the file named by `-F` / `--file` / `--body-file` / `--template`
-//   * a GitHub MCP call that opens or comments on a pull request or issue,
-//     where the whole tool input is scanned
-// `Edit`, `Write` and every read-only command are untouched, so documenting
-// the rule (this file included) still works, as does `git log --grep`.
+//   * a Bash command that runs `git commit`, `tag`, `merge`, `notes`, `rebase`
+//     or `revert`, with or without global options such as `-C <dir>` before the
+//     subcommand, or `gh pr`, `issue`, `release` or `api`. The whole command is
+//     scanned, and so is the file named by `-F`, `-t`, `--file`, `--body-file`
+//     or `--template`. The `@file` of a `gh api -F body=@file` is not read
+//   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
+//     pull request, writes an issue, a comment or a review, pushes files or
+//     creates a repository. Every string in its input is scanned
+// `Edit`, `Write` and every other command are untouched, so documenting the
+// rule (this file included) still works, as does `git log --grep`.
 //
 // Exit 2 is what blocks a PreToolUse call; stderr is what the agent is told.
 // Anything unexpected -- unreadable stdin, a shape we do not recognise -- exits
@@ -36,15 +39,33 @@ import fs from "node:fs"
 import path from "node:path"
 import { bannedIn, restoreNewlines } from "./attribution-patterns.mjs"
 
+/** One shell word, whose quoted parts and `$(...)` may hold spaces. */
+const WORD = /(?:"(?:\\.|[^"\\])*"|'[^']*'|\$\([^)]*\)|\$(?!\()|\\.|[^\s"'\\$;|&])+/.source
+
+/** The global options that take their value as the next word. */
+const TAKES_A_VALUE = "(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|super-prefix|attr-source))"
+
+/**
+ * The options git accepts before the subcommand. An option that takes a value
+ * never matches without one: `git -C merge log` runs `log` in a directory
+ * called `merge`, and is not a merge.
+ */
+const GLOBAL_OPTIONS = `(?:(?:${TAKES_A_VALUE}\\s+${WORD}|(?!${TAKES_A_VALUE}\\s)-${WORD})\\s+)*`
+
 /** Bash commands that write a message someone else will read later. */
-const WRITES_A_MESSAGE = /\bgit\s+(commit|tag|merge|notes|rebase|revert)\b|\bgh\s+(pr|issue|release|api)\b/
+const WRITES_A_MESSAGE = new RegExp(
+  `\\bgit\\s+${GLOBAL_OPTIONS}(commit|tag|merge|notes|rebase|revert)\\b|\\bgh\\s+(pr|issue|release|api)\\b`
+)
+
+/** `git -C <dir>`, which makes git read `-F msg.txt` from <dir>. */
+const GIT_DIRECTORY = new RegExp(`\\bgit\\s+-C\\s+(${WORD})`, "g")
 
 /** `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. */
 const MESSAGE_FILE = /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|[^\s;|&]+)/g
 
 /** GitHub MCP tools whose input is prose that lands in a PR or an issue. */
 const GITHUB_PROSE =
-  /^mcp__github__(create_pull_request|update_pull_request|add_issue_comment|issue_write|add_comment_to_pending_review|add_reply_to_pull_request_comment|pull_request_review_write|create_or_update_file|push_files|create_repository)$/
+  /^mcp__github__(create_pull_request|update_pull_request|merge_pull_request|add_issue_comment|issue_write|add_comment_to_pending_review|add_reply_to_pull_request_comment|pull_request_review_write|create_or_update_file|push_files|create_repository)$/
 
 const readStdin = () => {
   try {
@@ -54,18 +75,26 @@ const readStdin = () => {
   }
 }
 
+const unquote = (word) => word.replace(/^["']|["']$/g, "")
+
 const readMessageFiles = (command, cwd) => {
   const out = []
+  const directories = [
+    cwd,
+    ...[...command.matchAll(GIT_DIRECTORY)].map(([, dir]) => path.resolve(cwd, unquote(dir))),
+  ]
   for (const match of command.matchAll(MESSAGE_FILE)) {
-    const file = match[1].replace(/^["']|["']$/g, "")
+    const file = unquote(match[1])
     if (file === "-") {
       continue // a message on stdin is already in the command
     }
-    try {
-      out.push(fs.readFileSync(path.resolve(cwd, file), "utf8"))
-    } catch {
-      // Not a readable path (a flag value for something else, a file the
-      // command is about to write). Nothing to scan, and nothing to report.
+    for (const directory of directories) {
+      try {
+        out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
+      } catch {
+        // Not a readable path (a flag value for something else, a file the
+        // command is about to write). Nothing to scan, and nothing to report.
+      }
     }
   }
   return out

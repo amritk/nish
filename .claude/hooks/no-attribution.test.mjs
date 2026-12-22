@@ -26,6 +26,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "no-attribution-test-"))
 const messageFile = path.join(tmp, "msg.txt")
 fs.writeFileSync(messageFile, `chore: something\n\n${coauth}\n`)
 
+// The near miss for the file above, in the `git -C <dir> commit -F` cases.
+fs.writeFileSync(path.join(tmp, "clean.txt"), "chore: something\n")
+
 const bash = (command) => ({ tool_name: "Bash", cwd: CWD, tool_input: { command } })
 const mcp = (toolName, toolInput) => ({ tool_name: toolName, cwd: CWD, tool_input: toolInput })
 
@@ -45,6 +48,48 @@ const cases = [
     2,
     mcp("mcp__github__add_issue_comment", { body: `Fixed in the last push.\n\n${session}` }),
   ],
+  [
+    "BLOCK  a squash message through the GitHub MCP",
+    2,
+    mcp("mcp__github__merge_pull_request", {
+      merge_method: "squash",
+      commit_message: `Does a thing.\n\n${coauth}`,
+    }),
+  ],
+  ["BLOCK  git -C <dir> commit", 2, bash(`git -C /srv/nish commit -m "fix: x\n\n${session}"`)],
+  ["BLOCK  git -C with a quoted path", 2, bash(`git -C "/srv/my nish" commit -m "fix: x\n\n${session}"`)],
+  [
+    "BLOCK  git -C with a command substitution",
+    2,
+    bash(`git -C $(git rev-parse --show-toplevel) commit -m "fix: x\n\n${session}"`),
+  ],
+  ["BLOCK  git -c key=value commit", 2, bash(`git -c user.name="A Person" commit -m "fix: x\n\n${session}"`)],
+  [
+    "BLOCK  several global options before the subcommand",
+    2,
+    bash(`git --no-pager --git-dir=.git --work-tree . -c a.b=c commit -m "fix: x\n\n${session}"`),
+  ],
+  ["BLOCK  a message file named relative to git -C", 2, bash(`git -C ${tmp} commit -F msg.txt`)],
+  ...["Opus", "Sonnet", "Haiku", "Fable"].map((family) => [
+    `BLOCK  the model name ${family} with a version`,
+    2,
+    bash(`git commit -m "docs: reviewed with ${family} ${"5"}"`),
+  ]),
+  [
+    "ALLOW  a clean squash message through the GitHub MCP",
+    0,
+    mcp("mcp__github__merge_pull_request", { merge_method: "squash", commit_message: "Does a thing." }),
+  ],
+  [
+    "ALLOW  a GitHub MCP call that only reads",
+    0,
+    mcp("mcp__github__search_pull_requests", { query: session }),
+  ],
+  ["ALLOW  git -C <dir> log", 0, bash(`git -C /srv/nish log --grep="${coauth}" commit`)],
+  ["ALLOW  git -C into a directory called commit", 0, bash(`git -C commit log --grep="${coauth}"`)],
+  ["ALLOW  git -c with a subcommand in its value", 0, bash(`git -c alias.x=commit log --grep="${coauth}"`)],
+  ["ALLOW  a clean message file relative to git -C", 0, bash(`git -C ${tmp} commit -F clean.txt`)],
+  ["ALLOW  the word fable with no version", 0, bash('git commit -m "docs: tell the fable in 3 acts"')],
   ["ALLOW  a clean commit", 0, bash('git commit -m "docs(readme): centred header\n\nRefs: README.md"')],
   [
     "ALLOW  a human co-author",
