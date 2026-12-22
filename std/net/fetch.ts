@@ -4124,8 +4124,9 @@ const httpClientDecodeSpan = (
   let left: i32 = len
   while (left > 0) {
     const took: i32 = decoder.feed(src, at, left)
-    if (took < 0 || took > left) {
-      // The parser lent a span its body does not hold: its fault, not the peer's.
+    if (took <= 0 || took > left) {
+      // The parser lent a span its body does not hold, or the decoder has no
+      // room for a byte of it: a fault here, not the peer's.
       fault.fail(HTTP_E_IO, "the body bytes lie outside the parser's buffer")
       return false
     }

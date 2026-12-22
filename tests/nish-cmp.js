@@ -15784,11 +15784,7 @@ const FETCH_CONTENT_CODING_DECLARED = [
     "tests/link/net_fetch_async_https/main.ts",
     "tests/link/net_fetch_async_https_flat/main.ts",
     "tests/link/net_fetch_async_overlap/main.ts",
-    "tests/link/net_fetch_async_policy/main.ts",
-    "tests/link/net_http_fetch_f64/main.ts",
     "tests/link/net_http_fetch_tls/main.ts",
-    "tests/link/net_outbound/main.ts",
-    "tests/link/net_outbound_f64/main.ts",
     "tests/link/std_fetch_cause/main.ts",
     "tests/link/std_release_deny_panics/main.ts",
     "tests/link/std_release_no_panics/main.ts",
@@ -15804,9 +15800,6 @@ const FETCH_CONTENT_CODING_DECLARED = [
     ["bench/std-release.ts", "std-release.d.ts std-release.mjs"],
     ["examples/http-get-json.ts", "http-get-json.d.ts http-get-json.mjs"],
     ["tests/link/net_fetch_async_deadline/main.ts", "main.d.ts main.mjs"],
-    ["tests/link/net_http_fetch_f64/main.ts", "main.d.ts main.mjs"],
-    ["tests/link/net_outbound/main.ts", "main.d.ts main.mjs"],
-    ["tests/link/net_outbound_f64/main.ts", "main.d.ts main.mjs"],
     ["tests/link/std_fetch_cause/main.ts", "main.d.ts main.mjs"],
   ].flatMap(([program, files]) =>
     files.split(" ").map((file) => ({

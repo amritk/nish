@@ -347,6 +347,15 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   if (path === "/bomb") {
     return answer("gzip", bomb, head);
   }
+  if (path === "/empty-members") {
+    // 2000 bytes as sent, none decoded. Chunked, so no Content-Length is refused at the head.
+    const member: u8[] = packed("gzip", []);
+    let run: u8[] = [];
+    while (run.length < 2000) {
+      run = joined(run, member);
+    }
+    return chunked("gzip", run, 100);
+  }
   if (path === "/zlib-bomb") {
     return answer("deflate", packed("zlib", new Array<u8>(4 * MIB)), head);
   }

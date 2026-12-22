@@ -196,6 +196,8 @@ PASS  a gzip body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
 PASS  a zlib body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
 PASS  two gzip members of exactly maxBodyBytes together are decoded
 PASS  two gzip members one byte past maxBodyBytes together are HTTP_E_BODY_TOO_LARGE
+PASS  a run of empty gzip members decodes to an empty body
+PASS  gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
 PASS  a coded body past readAll's limit stays refused
 PASS  a maxBodyBytes lowered between fetches holds for the next body
 PASS  a negative maxBodyBytes refuses a gzip body
@@ -207,4 +209,4 @@ PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARG
 PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after
 PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
 PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after
-content coding: 84 passed, 0 failed
+content coding: 86 passed, 0 failed

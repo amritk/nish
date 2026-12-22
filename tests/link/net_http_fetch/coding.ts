@@ -305,6 +305,11 @@ export const codingClient = (port: string): i32 => {
   both(t, new FetchSyncClient(members), "/members", SHORT + SHORT, "two gzip members of exactly maxBodyBytes together are decoded");
   members.maxBodyBytes = toI64(SHORT.length) * 2 - 1;
   both(t, new FetchSyncClient(members), "/members", tooLarge, "two gzip members one byte past maxBodyBytes together are HTTP_E_BODY_TOO_LARGE");
+  const sent: HttpOptions = decoding();
+  sent.maxBodyBytes = 4000;
+  both(t, new FetchSyncClient(sent), "/empty-members", "", "a run of empty gzip members decodes to an empty body");
+  sent.maxBodyBytes = 1000;
+  both(t, new FetchSyncClient(sent), "/empty-members", tooLarge, "gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE");
   // The decoder still holds output when readAll gives up.
   const refusedAll: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}/long-gzip`));
   const overrun: u8[] | null = refusedAll !== null ? refusedAll.body.readAll(toI32(10)) : null;

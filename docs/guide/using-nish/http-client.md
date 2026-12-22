@@ -312,6 +312,10 @@ export const main = (): i32 => {
   Brotli, Zstandard, or two codings one on the other. A corrupt or cut-off
   stream is `HTTP_E_PROTOCOL`. When you read in pieces, the bytes before the
   fault have already been given to you: use them only once `read` answers 0.
+- **Where a decoding error arrives depends on the client.** `fetchSync` answers
+  with the response, and the first read of its body that meets the fault fails.
+  The async `fetch` reads the body before it answers, so the `fetch` itself
+  fails.
 - **The response's fields are left as they came**, so `Content-Encoding` is
   still there and `Content-Length` counts the encoded bytes.
 - **Your own `Accept-Encoding` is sent instead** when the request has one. Send

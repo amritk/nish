@@ -225,6 +225,11 @@ export async function main(): Promise<i32> {
   const tooLarge: string = `error ${HTTP_E_BODY_TOO_LARGE}`
   await gives(tally, base, "/long-gzip", under, tooLarge, "a gzip body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE")
   await gives(tally, base, "/long-zlib", under, tooLarge, "a zlib body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE")
+  const sent: RequestInit = decoding()
+  sent.options.maxBodyBytes = 4000
+  await gives(tally, base, "/empty-members", sent, "", "a run of empty gzip members decodes to an empty body")
+  sent.options.maxBodyBytes = 1000
+  await gives(tally, base, "/empty-members", sent, tooLarge, "gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE")
   const capped: RequestInit = decoding()
   capped.options.maxBodyBytes = MIB
   await bombed(tally, `${base}/bomb`, capped, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat")
