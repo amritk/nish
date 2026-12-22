@@ -435,8 +435,9 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   `file_` wasi builds, fnref, diagnostics, performance, `mem_awfy` and
   `tests/fix`), WP14 self-hosting, crypto-bench, the
   sanitizer and fuzz replays, the Nish runner's `pop` run, WP9 bench, the
-  runtime cache, SQLite linking, the WP13 differential, and eleven `tail`
-  groups of the sections after the link programs) and the remaining link
+  runtime cache, the SQLite objects, `cross_link`, the windows section, the
+  WP13 differential, and the `tail` groups of the sections after the link
+  programs) and the remaining link
   programs are dealt by cost: `tests/shard-costs.json` holds the seconds
   each took in a CI shard, and `linkShard` in `tests/run.js` gives each,
   largest first, to the shard with the least so far, shard 1 starting from its
@@ -667,8 +668,44 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
 
   A refit evens the shards and shortens none of the work: 7,006 s nine ways is
   778 s a shard before setup, 13 minutes, so nine shards cannot reach 11. Nor
-  can shards alone go far below it, because `sqliteLink` is one pinned piece
-  of 587 s.
+  could shards alone go far below it then, because `sqliteLink` was one pinned
+  piece of 587 s.
+
+  Two pieces of fixed work were then split. `sqliteLink` held three sections
+  and only the windows one needs its shard, which installs Wine for it, so
+  that section keeps the key and the pin (191 s), and the SQLite objects
+  (`sqliteObjects`, 357 s) and `cross_link` (`crossLink`, 40 s) are dealt.
+  Five sections only shard 1 ran are `tail` groups: `faultEval` (145 s),
+  `hostSocket` (48 s, `host-socket` with `game-net-chat`), `gfx` (46 s),
+  `netReadSplit` (34 s) and `sqliteWalFull` (22 s). What is left to shard 1
+  is 382 s, the median in the same five logs. Its largest parts are the
+  playground (110 s), whose toolchain and Chromium the job installs in shard 1
+  only, `sandbox` (43 s) and `cpu-level` (27 s), whose
+  `PASS` lines the job's later steps grep, and the runtime objects (31 s),
+  which read the linked specimens.
+
+  The costs are the medians of runs 50941826168, 50901874405, 50892948655,
+  50860116681 and 50852382949. Each shard's projected seconds, before setup
+  and the sections every shard runs, with both deals priced from those
+  medians:
+
+  | Shard | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Before | 1,013 | 826 | 833 | 840 | 810 | 836 | 840 | 706 | 828 |
+  | After | 837 | 837 | 837 | 837 | 837 | 837 | 837 | 837 | 837 |
+
+  The old table priced its own deal at an even 833 s because it charged
+  `fault-eval`, which shard 1 ran, to `sanitizers`, another shard's group:
+  shard 1 was 180 s longer than the deal knew. The work is the same 7,533 s
+  either way, so 837 s, 14 minutes before setup, is as short as nine shards
+  get, and they are still expected to miss 11 minutes.
+
+  Two `wasm-memories` blocks and the runner's deal asked `dealtHere` after the
+  point where every shard but 1 stops, so they ran in no shard unless the deal
+  gave them to shard 1, and the even split of a grain-capped region asked
+  nothing before it, so it ran in all nine. Every shard was green throughout.
+  `dealProblems` in `tests/run.js` now reads the file's own top-level blocks
+  and fails `ci-scope` on a section that would run in no shard or in two.
 
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
