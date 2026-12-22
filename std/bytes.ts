@@ -46,12 +46,13 @@
  * expected to answer as they do natively**: there `<<` turns bit 31 into a
  * sign, so `getU32BE` ends in `>>> 0` and `getU32LE` multiplies its top byte
  * in, and the prelude's `toU8` and `toU32` saturate, so each byte written is
- * masked before its `toU8`. Natively the shift by 0 and the mask fold away.
+ * masked before its `toU8`. Natively the multiply folds into the shift, the
+ * mask into the truncation, and the `>>> 0` away.
+ *
  * The others do not yet answer there: the `i32` functions, and the `f32` ones
  * built on them, cross between signed and unsigned with `toI32` and `toU32`,
  * which the prelude saturates too (`setI32LE(b, 0, -2)` writes zeros), and the
- * 64-bit functions and `f64` meet its BigInt `u64` and `i64`, which `toU8`
- * refuses.
+ * 64-bit functions and `f64` meet its BigInt `u64` and `i64`, which `toU8` refuses.
  *
  * **The module also has the runs a parser walks and the copy it makes of
  * them.**
