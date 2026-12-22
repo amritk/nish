@@ -1431,7 +1431,7 @@ const AREAS = [
     about: "Strings, regular expressions, JSON and YAML",
     key: "/text-area/..",
     icon: "text-aa",
-    names: ["text", "regex", "json*", "yaml*"],
+    names: ["text", "regex", "json*", "yaml*", "collate"],
   },
   {
     title: "Terminal and CLI",

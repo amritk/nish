@@ -466,7 +466,8 @@ a browser game draws and plays through, `std-temporal-arith`, `std-temporal-form
 `std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
-`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
+`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-collate` for
+`nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
 from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
