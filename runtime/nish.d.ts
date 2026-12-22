@@ -635,7 +635,8 @@ declare var process: Process;
  * (` \t\n\v\f\r`, not the Unicode spaces JavaScript also trims) is trimmed
  * on both sides, then the whole string must be one literal, so `Number("")`
  * and `Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, and
- * `Number("12px")`, `Number("1e")` and `Number("nan")` are `NaN`.
+ * `Number("12px")`, `Number("1e")`, `Number("nan")`, `Number("inf")` and
+ * `Number("Infinityx")` are `NaN`.
  * `Number("0x1A")` is `26`, as in JavaScript, and a hex float such as `0x1p3`
  * is also accepted, which JavaScript rejects; the `0b` and `0o` prefixes are
  * `NaN`, which JavaScript reads. Under `--deterministic` a `0x` string reads
@@ -706,7 +707,8 @@ declare function parseFloat(s: string): f64;
  * of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
  * `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
  * Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
- * number (i32, i64, or f64), got string ``. Capability: none.
+ * number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+ * Capability: none.
  *
  * @param x the value to convert.
  * @returns `x` in 32 signed bits.

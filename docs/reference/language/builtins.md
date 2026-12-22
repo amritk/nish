@@ -137,20 +137,10 @@ import { write } from "nish:io";
 
 ## `console`
 
-The reference for each of these, with its parameters, its answer and its capability, is its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What each of these takes and answers is on [the globals page](../builtins.md) ([`console`](../builtins.md#console)) and in [`nish:io`](../nish-io.md); the rules are here. Every one has the effect write.
 
-| Function | Takes | Gives | Effect |
-| --- | --- | --- | --- |
-| `console.log` | `string \| number \| i64 \| f64 \| boolean` | `void` | write |
-| `console.error` | as `console.log` | `void` | write |
-| `write` | `string` | `void` | write |
-| `writeError` | `string` | `void` | write |
-| `writeBytes` | `readonly u8[], i32, i32` | `i32` | write |
-| `panic` | `string` | `void` | write |
-
-**`console.log(x: string | number | i64 | f64 | boolean): void`** writes `x`
-and a newline to stdout. It is allowed in statement position only, and takes
-exactly one argument.
+**`console.log`** is allowed in statement position only, and takes exactly
+one argument: a `string`, a number of any type or a `boolean`.
 
 - *Lowering:* one `write(2)`.
 - *Tests:* `str_console_log`, `i64_basic`; `reject_console_log_noargs`,
@@ -159,27 +149,19 @@ exactly one argument.
   (`` `console.log` accepts string, number, or boolean, got i32[] ``
   *(CLI only)*).
 
-**`console.error(x): void`** is the same, on **stderr**: the stream a
-compiler's diagnostics belong on (WP14 B2). It has identical rules and
-identical messages under its own name.
+**`console.error`** has identical rules and identical messages under its own
+name, on **stderr**: the stream a compiler's diagnostics belong on (WP14 B2).
 
 - *Tests:* `io_streams`; `reject_console_error_type`.
 
-**`write(s: string): void`** writes `s` to stdout with **no** trailing
-newline and no conversion (a `string` only). It is allowed in statement
-position.
+**`write`** and **`writeError`** take a `string` only, convert nothing and add
+no newline. Each is allowed in statement position.
 
 - *Tests:* `io_streams`.
 
-**`writeError(s: string): void`** is the same, on stderr.
-
-- *Tests:* `io_streams`.
-
-**`writeBytes(bytes: readonly u8[], off: i32, len: i32): i32`** writes the
-bytes of `bytes[off..off+len)` to stdout as they are. It answers `len`, or a
-**negative errno** if the stream refuses them, never a panic. A pipe whose
-reader has gone raises SIGPIPE natively, where Node answers `-32` EPIPE. A
-range outside `bytes` **panics** with
+**`writeBytes`** never panics on a stream that refuses the bytes: that is its
+negative errno. A pipe whose reader has gone raises SIGPIPE natively, where
+Node answers `-32` EPIPE. A range outside `bytes` **panics** with
 `slice out of range: [off, off+len) of length n` and exits 1 (a `slice`
 site), under Node too. It needs no capability, as for `write`. A `wasm32`
 build has no stdout to reach and refuses it.
@@ -188,44 +170,37 @@ build has no stdout to reach and refuses it.
   `reject_write_bytes_arity`, `reject_write_bytes_type` (NL2268),
   `reject_write_bytes_wasm`.
 
-**`panic(message: string): void`** writes `message` and a newline to stderr,
-then exits 1: the same ending an out-of-range index has. It is allowed in
-statement position, and it **terminates control flow** like `process.exit`,
-so a non-`void` function may end with it (WP14 D1, WP16).
+**`panic`** exits 1 after its message, the same ending an out-of-range index
+has. It is `never`: it is allowed in statement position only, and it
+**terminates control flow** like `process.exit`, so a non-`void` function may
+end with it (WP14 D1, WP16).
 
 - *Tests:* `io_streams`; `reject_panic_value`.
 
-Numbers print as JavaScript's `String(x)`: exact decimal for `i32`/`i64`,
-shortest round-trip digits for `f64` (`0.1`, `1e+21`, `1e-7`, `NaN`,
-`Infinity`, `-0` as `0`) (`tests/runtime-test.c`, `tests/cases/str_f64_mode`,
-`math_intrinsics`). Booleans print `true`/`false`.
-
-Reference: [`nish:io`](../nish-io.md).
+Numbers print as JavaScript's `String(x)`, and booleans as `true`/`false`
+(`tests/runtime-test.c`, `tests/cases/str_f64_mode`, `math_intrinsics`).
 
 ## `Math`
 
-The reference for each member of `Math`, with its parameters, its answer and its capability, is its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What each member of `Math` takes and answers is on [the globals page](../builtins.md#math); the rules are here.
 
-| Function | Takes | Gives | Effect |
-| --- | --- | --- | --- |
-| `Math.sqrt/floor/ceil/trunc/sin/cos/exp/log` | `f64` | `f64` | none |
-| `Math.tan` | `f64` | `f64` | none |
-| `Math.atan2`, `Math.hypot` | `f64, f64` | `f64` | none |
-| `Math.pow` | `f64, f64` | `f64` | none |
-| `Math.round` | `f64` | `f64` | none |
-| `Math.abs` | any numeric `T` | `T` | none |
-| `Math.min`, `Math.max` | `T, T` | `T` | none |
-| `Math.clz32` | `i32 \| u32` | `integer<0, 32>` | none |
-| `Math.ctz32`, `Math.popcount32` | `i32 \| u32` | `integer<0, 32>` | none |
-| `Math.clz64`, `Math.ctz64`, `Math.popcount64` | `i64 \| u64` | `integer<0, 64>` | none |
-| `Math.sign` | any numeric `T` | `T` | none |
-| `Math.imul` | two of `i32 \| u32` | `i32` | none |
-| `Math.random` | nothing | `f64` | write |
-| `Math.PI`, `Math.E` | — | `f64` | none |
+| Function | Operands | Effect |
+| --- | --- | --- |
+| `Math.sqrt/floor/ceil/trunc/sin/cos/exp/log/tan/round`, `Math.atan2`, `Math.hypot`, `Math.pow` | `f64` | none |
+| `Math.abs`, `Math.sign` | any numeric `T` | none |
+| `Math.min`, `Math.max` | two of one numeric `T` | none |
+| `Math.clz32`, `Math.ctz32`, `Math.popcount32` | `i32 \| u32` | none |
+| `Math.clz64`, `Math.ctz64`, `Math.popcount64` | `i64 \| u64` | none |
+| `Math.imul` | two of `i32 \| u32` | none |
+| `Math.random` | nothing | write |
+| `Math.PI`, `Math.E` | — | none |
 
-**`Math.sqrt/floor/ceil/trunc/sin/cos/exp/log(x: f64): f64`** take and
-answer an `f64`. `floor`, `ceil` and `trunc` have two paths on x86-64 (see
-*Lowering*), and the answers are the same bits on either path.
+The f64-only functions reject `i32`/`i64` arguments; `number` in i32 mode is
+an `i32`. A numeric literal argument is typed `f64` by context, in both modes.
+
+**`Math.sqrt`, `floor`, `ceil`, `trunc`, `sin`, `cos`, `exp`, `log`**:
+`floor`, `ceil` and `trunc` have two paths on x86-64, and the answers are the
+same bits on either path.
 
 - *Lowering:* LLVM intrinsics (`llvm.sqrt.f64`, ...), except `floor`,
   `ceil` and `trunc` in an x86-64 module that is not a wasm build: there
@@ -244,17 +219,14 @@ answer an `f64`. `floor`, `ceil` and `trunc` have two paths on x86-64 (see
   (`` `Math.sin` requires an f64 argument, got f32 ``); `reject_math_i32`
   (`` requires an f64 argument, got i32 (use --number-mode f64 or toF64(x)) ``).
 
-**`Math.tan(x: f64): f64`** is exact near every multiple of π/2 and within
-one ulp.
+**`Math.tan`** is exact near every multiple of π/2 and within one ulp.
 
 - *Lowering:* a call to `std/math.ts`'s `tanF64`, fdlibm's, copied into the
   module as `internal @nish.tanF64`, so no target calls libm.
 - *Tests:* `math_tan`, `math_std_edges`.
 
-**`Math.atan2(y: f64, x: f64): f64`, `Math.hypot(x: f64, y: f64): f64`**
-follow ECMAScript's special cases (`atan2(0, -0)` is π, `atan2(-0, -0)` is
-−π, `hypot(Infinity, NaN)` is `Infinity`). `Math.hypot` takes exactly two
-arguments, not JavaScript's any number.
+**`Math.atan2`, `Math.hypot`** follow ECMAScript's special cases.
+`Math.hypot` takes exactly two arguments, not JavaScript's any number.
 
 - *Lowering:* calls to `std/math.ts`'s `atan2F64` and `hypotF64`, copied in
   like `tan`.
@@ -263,10 +235,7 @@ arguments, not JavaScript's any number.
   `reject_math_hypot_arity`
   (`` `Math.hypot` expects exactly 2 arguments, got 3 ``).
 
-**`Math.pow(x: f64, y: f64): f64`** gives ECMAScript's answer where it and
-C99 differ: `pow(x, NaN)` and `pow(±1, ±Infinity)` are `NaN` (C gives `1`);
-`pow(x, ±0)` is `1`, `pow(NaN, 0)` is `1`, and every other special case
-agrees with C.
+**`Math.pow`** gives ECMAScript's answer where it and C99 differ.
 
 - *Lowering:* `llvm.pow.f64` plus a `select` for the cases where ECMAScript
   and C99 differ. On a page module it is a call to `std/math.ts`'s
@@ -276,26 +245,21 @@ agrees with C.
   `tests/differential/corpus/f64_pow_spec`; `reject_wasm_math_arity`
   (`` `Math.pow` expects exactly 2 arguments, got 1 ``).
 
-**`Math.round(x: f64): f64`** is JavaScript's round-half-up, and keeps `x`'s
-sign: `2.5` -> `3`, `-2.5` -> `-2`, `0.49999999999999994` -> `0`, and a
-value in `[-0.5, 0)` or `-0` itself -> `-0`, as in JavaScript; `NaN` ->
-`NaN`.
+**`Math.round`** is JavaScript's round-half-up, and keeps its operand's sign.
 
 - *Lowering:* `Math.floor`'s `floor` + compare + `select`, then
   `llvm.copysign.f64` puts `x`'s sign back.
 - *Tests:* `math_intrinsics`, `math_round_negzero`, `math_rounding`.
 
-**`Math.abs(x: T): T` for any numeric `T`** answers the magnitude, wrapping
-for `INT_MIN`. On an unsigned type the value is its own magnitude.
+**`Math.abs`** wraps for `INT_MIN`.
 
 - *Lowering:* `llvm.abs.*` (wrapping for `INT_MIN`) / `llvm.fabs.f32` /
   `llvm.fabs.f64`; on an unsigned type, no instruction at all.
 - *Tests:* `math_i32`, `math_intrinsics`; `i64`, `f32` and the unsigned
   widths *(CLI only)*.
 
-**`Math.min(a: T, b: T): T`, `Math.max(a: T, b: T): T`** take exactly two
-operands of one numeric type. On floats they give JavaScript's answer: a NaN
-operand gives NaN and `-0` is below `+0` (`Math.min(0, -0)` is `-0`).
+**`Math.min`, `Math.max`** take exactly two operands of one numeric type. On
+floats they give JavaScript's answer for a NaN and for `-0`.
 
 - *Lowering:* signed integers: `llvm.smin/smax`; unsigned: `llvm.umin/umax`.
   A native float build branches as clang compiles the C a programmer writes
@@ -309,44 +273,30 @@ operand gives NaN and `-0` is below `+0` (`Math.min(0, -0)` is `-0`).
   `math_minmax_nan`; `reject_math_min_arity`
   (`` `Math.min` expects exactly 2 arguments, got 1 ``).
 
-**`Math.clz32(x: i32 | u32): integer<0, 32>`** answers the leading zero bits
-of `x`'s 32 bits, JavaScript's answer (an `i32` and a `u32` are the bits
-ToUint32 gives), so `0` answers `32`. The answer is ranged
-(`integer<Lo, Hi>`, see [Types](types.md)), so `31 - Math.clz32(word & (0 - word))`,
-the index of a word's lowest set bit, needs no overflow check. Any other
-operand type is refused rather than converted.
+**`Math.clz32`, `Math.ctz32`, `Math.popcount32`** answer an `integer<0, 32>`
+and **`Math.clz64`, `Math.ctz64`, `Math.popcount64`** an `integer<0, 64>`
+(`integer<Lo, Hi>`, see [Types](types.md)), so subtracting an answer from `31`
+or `63` needs no overflow check. JavaScript has only `clz32`. Zero is defined:
+a leading or trailing count of it is the operand's width. Any other operand
+type, a 32-bit integer to a 64-bit member included, is refused rather than
+converted.
 
-- *Lowering:* `llvm.ctlz.i32` with `i1 false`.
-- *Tests:* `math_clz32`; `reject_math_clz32_type`
-  (`` `Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
-
-**`Math.ctz32(x: i32 | u32): integer<0, 32>`** answers the trailing zero
-bits of `x`'s 32 bits and **`Math.popcount32(x: i32 | u32): integer<0, 32>`**
-its set bits; **`Math.clz64`**, **`Math.ctz64`** and **`Math.popcount64`**
-take an `i64 | u64` and answer the leading zero, trailing zero and set bits
-of its 64 bits as an `integer<0, 64>`. JavaScript has none of the five. An
-`i64` counts its two's-complement bits, as a `u64` with the same bits does,
-so `Math.popcount64(toI64(-1))` is `64` and `Math.clz64` of a negative is
-`0`. Zero is defined: `Math.ctz32(0)` is `32`, and `Math.clz64(0)` and
-`Math.ctz64(0)` are `64`. The answers are ranged like `Math.clz32`'s, so
-`63 - Math.clz64(w)`, the index of a word's highest set bit, and
-`63 - Math.ctz64(w)` need no overflow check. Any other operand type, a
-32-bit integer to a 64-bit member included, is refused rather than
-converted, for `Math.clz32`'s reason.
-
-- *Lowering:* `llvm.cttz.i32` with `i1 false` and `llvm.ctpop.i32`;
-  `llvm.ctlz.i64` and `llvm.cttz.i64` with `i1 false` and `llvm.ctpop.i64`,
-  each followed by a `trunc` of the `i64` answer to `i32`. Under
-  `--emit-ts` the five are helpers in `runtime/core/numbers.mjs`, the 64-bit
-  three over a `BigInt` masked to 64 bits.
-- *Tests:* `math_bitcount32`, `math_bitcount64`; `reject_math_ctz64_type`
+- *Lowering:* `llvm.ctlz.i32` and `llvm.cttz.i32` with `i1 false` and
+  `llvm.ctpop.i32`; `llvm.ctlz.i64` and `llvm.cttz.i64` with `i1 false` and
+  `llvm.ctpop.i64`, each followed by a `trunc` of the `i64` answer to `i32`.
+  Under `--emit-ts` the five JavaScript lacks are helpers in
+  `runtime/core/numbers.mjs`, the 64-bit three over a `BigInt` masked to 64
+  bits.
+- *Tests:* `math_clz32`, `math_bitcount32`, `math_bitcount64`;
+  `reject_math_clz32_type`
+  (`` `Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``),
+  `reject_math_ctz64_type`
   (`` `Math.ctz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64) ``),
   `reject_math_popcount32_type`
   (`` `Math.popcount32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
 
-**`Math.sign(x: T): T` for any numeric `T`** answers `-1`, `0` or `1` in
-`x`'s own type (a ranged `x` answers its base type). A float `-0` and `NaN`
-come back as JavaScript gives them.
+**`Math.sign`** answers in its operand's own type; a ranged operand answers
+its base type.
 
 - *Lowering:* a float answers `llvm.copysign(1.0, x)` unless
   `fcmp ueq x, 0.0`, when it answers `x` itself; a signed integer is
@@ -354,29 +304,25 @@ come back as JavaScript gives them.
 - *Tests:* `math_sign`; `reject_math_sign_type`
   (`` `Math.sign` expects a number, got string ``).
 
-**`Math.imul(a: i32 | u32, b: i32 | u32): i32`** answers the low 32 bits of
-the product, read signed, with no overflow check, which is JavaScript's
-answer for any operands an `i32` or a `u32` holds
-(`Math.imul(0x7fffffff, 2)` is `-2`). Any other operand type is refused
-rather than converted, for `Math.clz32`'s reason.
+**`Math.imul`** has no overflow check. Any other operand type is refused
+rather than converted, as for `Math.clz32`.
 
 - *Lowering:* one wrapping `mul i32`.
 - *Tests:* `math_imul`; `reject_math_imul_f64`
   (`` `Math.imul` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
 
-**`Math.random(): f64`** answers 53 random bits in `[0, 1)`, seeded from
-time and pid.
+**`Math.random`** has two labels, which say different things. Its *effect* is
+write, because the generator's state is the runtime's and each call advances
+it, so a function that calls it is not `readnone`. Its *capability* is
+`entropy` ([Capabilities](#capabilities)), because the seed is taken from time
+and pid.
 
 - *Lowering:* xorshift64\* in the runtime (`nish_random`).
-- *Tests:* `math_random`.
+- *Tests:* `math_random`; `caps_entropy`.
 
-**`Math.PI: f64`, `Math.E: f64`** are constants, also in i32 mode.
+**`Math.PI`, `Math.E`** are `f64` constants, also in i32 mode.
 
 - *Tests:* `math_i32`, `math_intrinsics`.
-
-The f64-only functions reject `i32`/`i64` arguments; `number` in i32 mode is
-an `i32`, so write `Math.sqrt(toF64(n))` or use f64 mode. A numeric literal
-argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
 
 ## `Temporal`
 
@@ -461,144 +407,85 @@ each other class, answer `null` instead.
 
 ## Numeric conversions
 
-The reference for each conversion, with its parameter and its answer, is its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts), on [the globals page](../builtins.md) (`Number` under `NumberConstructor`); the rules are here.
+What each conversion answers, with its examples, is on [the globals page](../builtins.md#toi32) ([`Number`](../builtins.md#numberconstructor) under `NumberConstructor`); the rules are here.
 
 | Function | Takes | Gives |
 | --- | --- | --- |
-| `toI32` | any number | `i32` |
-| `toI64` | any number | `i64` |
-| `toU8`, `toU16`, `toU32`, `toU64` | any number | that unsigned type |
-| same width, other signedness | any integer | the other integer |
-| `toF32` | any number | `f32` |
-| `toF64` | any number | `f64` |
-| `f64ToBits` | `f64` | `i64` |
-| `f32ToBits` | `f32` | `i32` |
-| `bitsToF64` | `i64` | `f64` |
-| `bitsToF32` | `i32` | `f32` |
+| `toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
+| `f64ToBits`, `bitsToF64` | `f64`, `i64` | `i64`, `f64` |
+| `f32ToBits`, `bitsToF32` | `f32`, `i32` | `i32`, `f32` |
 | `Number` | `string \| i32 \| i64 \| f64 \| boolean` | `f64` |
-| `parseInt` | `string` | `i32` |
-| `parseFloat` | `string` | `f64` |
+| `parseInt`, `parseFloat` | `string` | `i32`, `f64` |
 
-**`toI32(x): i32`** at narrower or equal width wraps. A float source (`f32` or `f64`) saturates: NaN -> 0, and out of range clamps.
-On an `i32` it is the identity.
+**To an integer (`toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`).** An
+integer source wider than the target wraps: it keeps its low bits. One of the
+same width keeps every bit, whatever its signedness. A narrower one is
+extended by its **own** signedness, sign-extended when it is signed and
+zero-extended when it is unsigned, whatever the target's. A float source
+(`f32` or `f64`) saturates: NaN is 0, and out of range clamps to the target's
+range, so a negative float is 0 in an unsigned type.
 
-- *Lowering:* narrower or equal width: `trunc` (wraps); wider signed
-  source: `sext`, wider unsigned source: `zext`; a float source: saturating
-  `llvm.fptosi.sat.i32.<f32|f64>`; `i32`: identity.
-- *Tests:* `conversions`, `u_conv_roundtrip`; `reject_toi32_string`.
+- *Lowering:* a wider integer source: `trunc`; the same width: **no
+  instruction at all**, because signedness is not part of the LLVM type and
+  the bits do not move; a narrower signed source: `sext`, a narrower unsigned
+  one: `zext`; a float source: saturating `llvm.fptosi.sat` for a signed
+  target and `llvm.fptoui.sat` for an unsigned one.
+- *Tests:* `conversions`, `u_conv_roundtrip`, `u_conv_widths`, `u_conv_f64`,
+  `u_conv_same_width`; `reject_toi32_string`, `reject_u_conversion_arg`.
 
-**`toI64(x): i64`** saturates from an `f64`, and on an `i64` it is the
-identity.
+**To a float (`toF32`, `toF64`).** An `f64` rounds to the nearest `f32`, an
+`f32` widens exactly, and an integer converts by its own signedness.
 
-- *Lowering:* signed source: `sign-extend`; unsigned source: `zext`; `f64`:
-  saturating; `i64`: identity.
-- *Tests:* `conversions`, `u_conv_widths`.
+- *Lowering:* signed integers: `sitofp`; unsigned integers: `uitofp`; `f64`
+  to `f32`: `fptrunc`; `f32` to `f64`: `fpext`; the same type: identity.
+- *Tests:* `conversions`, `u_conv_f64`, `f32_conversions`, `f32_constant`.
 
-**`toU8`, `toU16`, `toU32`, `toU64`** widen a signed source by its sign, so
-`toU64(-1: i32)` is 2^64 - 1, as `-1i32 as u64` is in Rust. Narrowing
-truncates. A float source saturates, clamped to `0 .. 2^bits-1`, so a
-negative value is `0`.
-
-- *Lowering:* widening: `zext` from an unsigned source, `sext` from a signed
-  one; narrowing: `trunc`; a float source: saturating `llvm.fptoui.sat`,
-  whose clamp is `0 .. 2^bits-1`.
-- *Tests:* `u_conv_widths`, `u_conv_f64`, `u_conv_roundtrip`;
-  `reject_u_conversion_arg`.
-
-**any integer -> an integer of the same width and other signedness** keeps
-the bits as they are (`toU32(i)` on an `i32`, `toI64(q)` on a `u64`).
-
-- *Lowering:* **no instruction at all**: signedness is not part of the LLVM
-  type and the bits do not move.
-- *Tests:* `u_conv_same_width`.
-
-**`toF32(x): f32`** rounds an `f64` to nearest, and on an `f32` it is the
-identity.
-
-- *Lowering:* signed integers: `sitofp`; unsigned integers: `uitofp`; `f64`:
-  `fptrunc` (rounds to nearest); `f32`: identity.
-- *Tests:* `f32_conversions`, `f32_constant`.
-
-**`toF64(x): f64`** widens an `f32` exactly, and on an `f64` it is the
-identity.
-
-- *Lowering:* signed integers: `sitofp`; unsigned integers: `uitofp`; `f32`:
-  `fpext` (exact); `f64`: identity.
-- *Tests:* `conversions`, `u_conv_f64`, `f32_conversions`.
-
-**`f64ToBits(x: f64): i64`** reinterprets the 64 bits and never converts the
-value: `toI64(1.5)` is `1`, `f64ToBits(1.5)` is `0x3FF8000000000000`.
-Under [`--deterministic`](#--deterministic) a NaN gives
-`0x7FF8000000000000` (`quietBitsF64`).
+**`f64ToBits`, `f32ToBits`** reinterpret the bits and never convert the
+value. Under [`--deterministic`](#--deterministic) a NaN gives
+`0x7FF8000000000000` (`quietBitsF64`) or `0x7FC00000` (`quietBitsF32`).
 
 - *Lowering:* one `bitcast`, so a function that only reinterprets bits stays
-  `readnone`.
-- *Tests:* `conv_f64_bits`; `reject_f64tobits_type`,
-  `reject_f64tobits_arity`.
-
-**`f32ToBits(x: f32): i32`** is the same for an `f32`'s 32 bits, signed as an
-`i32`: `f32ToBits(1.5)` is `0x3FC00000`, and `f32ToBits(-0)` is
-`-2147483648`. Under [`--deterministic`](#--deterministic) a NaN gives
-`0x7FC00000` (`quietBitsF32`).
-
-- *Lowering:* one `bitcast float to i32`; under Node, `runtime/nish.mjs`
-  supplies it from a `DataView`.
-- *Tests:* `f32_to_bits`; `reject_f32_to_bits_f64`
+  `readnone`; under Node, `runtime/nish.mjs` supplies `f32ToBits` from a
+  `DataView`.
+- *Tests:* `conv_f64_bits`, `f32_to_bits`; `reject_f64tobits_type`,
+  `reject_f64tobits_arity`, `reject_f32_to_bits_f64`
   (`` `f32ToBits` expects an argument of type f32, got f64 ``).
 
-**`bitsToF64(b: i64): f64`** is the inverse. `bitsToF64(f64ToBits(x)) === x`
-for every `x` except `NaN`, which is not `===` to itself.
+**`bitsToF64`, `bitsToF32`** are their inverses. The result is the exact
+pattern, NaN payloads included: nothing canonicalises it, under
+[`--deterministic`](#--deterministic) too, where only a read of the bits back
+gives the quiet NaN.
 
-- *Tests:* `conv_f64_bits`; `reject_bitstof64_type`.
-
-**`bitsToF32(b: i32): f32`** is the inverse of `f32ToBits`: the `f32` those
-32 bits are, never a converted value. `bitsToF32(0x3FC00000)` is `1.5`,
-`bitsToF32(1)` is the smallest subnormal, and `bitsToF32(f32ToBits(x)) === x`
-for every `x` except `NaN`. The result is the exact pattern, NaN payloads
-included: nothing canonicalises it, under [`--deterministic`](#--deterministic)
-too, where only a read of the bits back through `f32ToBits` gives
-`0x7FC00000`.
-
-- *Lowering:* one `bitcast i32 to float`, so a function that only
-  reinterprets bits stays `readnone`. Under Node, `runtime/nish.mjs` supplies
-  it from a `DataView`; a JS number cannot carry an f32 NaN payload, so there
-  a NaN pattern gives some NaN.
-- *Tests:* `conv_f32_bits_inverse`; `reject_bitstof32_type`
+- *Lowering:* one `bitcast`, `readnone` as above. Under Node a JS number
+  cannot carry an f32 NaN payload, so there `bitsToF32` of a NaN pattern gives
+  some NaN.
+- *Tests:* `conv_f64_bits`, `conv_f32_bits_inverse`;
+  `reject_bitstof64_type`, `reject_bitstof32_type`
   (`` `bitsToF32` expects an argument of type i32, got f64 ``),
   `reject_bitstof32_i64`.
 
-**`Number(x: string | i32 | i64 | f64 | boolean): f64`** parses a string with
-JavaScript's `Number(s)` rules (below). A `boolean` converts with `true` as
-`1`, and an `f64` is the identity. A numeric literal argument is typed `f64`
-(`Number(2.5)` works in i32 mode). Under
-[`--deterministic`](#--deterministic) a string goes to `std/math.ts`'s
+**`Number`** parses a string with JavaScript's `Number(s)` rules, less the
+deviations below. A numeric literal argument is typed `f64`, in i32 mode too.
+Under [`--deterministic`](#--deterministic) a string goes to `std/math.ts`'s
 `numberExact` instead, which reads a `0x` integer the same on every target.
 
 - *Lowering:* `i32`/`i64`: `sitofp`; `boolean`: `uitofp`; `f64`: identity.
 - *Tests:* `parse_numbers`; `reject_number_array`
   (`` `Number` expects a string, number, or boolean, got i32[] ``).
 
-**`parseInt(s: string): i32`** reads base 10 only: ASCII whitespace, an
-optional sign, then digits; it stops at the first other character.
-**Deviations from JavaScript:** no `NaN` in an `i32`, so no digits give `0`
-(`parseInt("abc")`, `parseInt("")`); values beyond the `i32` range saturate
-exactly like `toI32` (`parseInt("99999999999")` is `2147483647`); a `0x`
-prefix is not hexadecimal (`parseInt("0x10")` is `0`). It is always `i32`,
+**`parseInt`** reads base 10 only. **Deviations from JavaScript:** no `NaN` in
+an `i32`, so no digits give `0`; values beyond the `i32` range saturate exactly
+like `toI32` of a float; a `0x` prefix is not hexadecimal. It is always `i32`,
 also under `--number-mode f64` (use `Number` there).
 
 - *Lowering:* `strtoll`.
 - *Tests:* `parse_numbers`; `reject_parseint_number`
   (`` `parseInt` expects a string, got i32 ``).
 
-**`parseFloat(s: string): f64`** reads ASCII whitespace, then the longest
-decimal literal (`[sign] digits [. digits] [e [sign] digits]`, `. digits`,
-or `[sign] Infinity`), correctly rounded. It answers `NaN` when there is none
-(`parseFloat("abc")`, `""`, `"."`); `parseFloat("3.14xyz")` is `3.14`,
-`"1e"` is `1`. **Deviation:** a `0x` prefix is read as hexadecimal like
-`strtod` (`parseFloat("0x1A")` is `26`; JavaScript stops at the `x` and
-gives `0`). Under [`--deterministic`](#--deterministic) a string goes to
-`std/math.ts`'s `parseFloatExact` instead, which reads a `0x` integer the
-same on every target.
+**`parseFloat`** reads the longest decimal literal, correctly rounded.
+**Deviation:** a `0x` prefix is read as hexadecimal, like `strtod`. Under
+[`--deterministic`](#--deterministic) a string goes to `std/math.ts`'s
+`parseFloatExact` instead, which reads a `0x` integer the same on every target.
 
 - *Lowering:* `strtod` natively; on `--target wasm32`, which has no C
   library, a freestanding reader in `runtime/runtime-text.c` that rounds
@@ -608,12 +495,9 @@ same on every target.
 
 The string parsers accept only ASCII whitespace (` \t\n\v\f\r`), not the
 Unicode spaces JavaScript also trims. `Number(s)` trims it on both sides and
-then requires the whole string to be one literal: `Number("")` and
-`Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, `Number("12px")`,
-`Number("1e")`, `Number("Infinityx")`, `Number("nan")` and `Number("inf")`
-are `NaN`, `Number("0x1A")` is `26` (as in JavaScript; hex floats such as
-`0x1p3` are also accepted by `strtod`, which JavaScript rejects), and the
-`0b`/`0o` prefixes are `NaN` (JavaScript reads them). All three lower to
+then requires the whole string to be one literal. It accepts a hex float such
+as `0x1p3`, which JavaScript rejects, and answers `NaN` for the `0b`/`0o`
+prefixes, which JavaScript reads. All three lower to
 `nish_parse_number(s, mode)` in the runtime (mode 0 `parseFloat`, 1 `Number`,
 2 `parseInt`, the last followed by `llvm.fptosi.sat.i32.f64`); their effect
 is write (`strtod`/`strtoll` may set `errno`), so a function that parses is
@@ -1858,57 +1742,26 @@ what a callee answers from outside). A number, a `boolean`, an `enum` and a
 
 ## `process`
 
-The reference for each member of `process`, with its parameters, its answer and its capability, is its doc comment in [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+What each member answers is on the generated pages: [`process`](../builtins.md#process) and [`nish:process`](../nish-process.md); the rules are here.
 
-| Member | Takes | Gives | Effect |
-| --- | --- | --- | --- |
-| `process.exit` | `i32` | `void` | write, `noreturn` |
-| `process.argv` | (property) | `string[]` | read |
-| `process.platform` | (property) | `string` | none |
-| `process.arch` | (property) | `string` | none |
+| Member | Type | Effect |
+| --- | --- | --- |
+| `process.exit(code: i32)` | `never` | write, `noreturn` |
+| `process.argv` | `string[]`, a property | read |
+| `process.platform` | `string`, a property | none |
+| `process.arch` | `string`, a property | none |
 
-**`process.exit(code: i32): void`** ends the program with `code`. The stdio
-buffers of linked C code are flushed; the arena is abandoned. It is used in
-statement position, and it is a terminator.
+**`process.exit`** is `never`: it is allowed in statement position only, and it
+is a terminator, as [`panic`](#console) is. The stdio buffers of linked C code
+are flushed; the arena is abandoned.
 
 - *Lowering:* `nish_exit` -> libc `exit(code)`.
 - *Tests:* `process_exit`, `reject_exit_unreachable`.
 
-**`process.argv: string[]`** is the command line. `process.argv[0]` is the
-program path (C's `argv[0]`, one index earlier than Node, whose `argv[0]` is
-the `node` binary and `argv[1]` the script), and the rest are the arguments
-as UTF-8 byte strings. It is read-only.
+**`process.argv`** is read-only. `process.argv[0]` is the program path, C's
+`argv[0]`, so an argument's index is one lower than under Node.
 
-- *Tests:* `argv_echo` (run with `argv_echo.argv`), `link/argv_import`;
-  `reject_argv_assign`, `reject_argv_push`
-  (`` `process.argv` is read-only ``).
-
-**`process.platform: string`** is the operating system the **program** is
-running on, spelled as Node spells it: `"linux"`, `"darwin"`, or
-`"unknown"` for anything this compiler has no target triple for (every WASI
-build included, and every `--target wasm32` build).
-
-- *Tests:* `io_host`; `reject_platform_assign`
-  (`` Cannot assign to `process.platform` ``).
-
-**`process.arch: string`** is the architecture, likewise: `"x64"`,
-`"arm64"`, or `"unknown"`.
-
-- *Tests:* `io_host`; `reject_arch_call`
-  (`` Unknown builtin `process.arch` ``).
-
-`process.platform` and `process.arch` are what `--target host` asks the
-machine (WP14 §7a): the pair maps to `x86_64`/`aarch64` plus
-`-unknown-linux-gnu`/`-apple-darwin`, and anything else means this compiler has
-no triple for the host and says so. Each is one call to the runtime, which
-answers the address of a string in its own constant data — settled when
-`runtime.c` was compiled, so a cross build reports the *target*, and nothing is
-allocated or loaded, which is why the declarations are `readnone` and a
-function built only from these stays pure. They carry no rule about the entry
-point, unlike `process.argv` below: there is nothing for a wrapper to build, so
-a wasm or N-API library may read them too. Neither can be assigned to.
-
-`process.argv` is an ordinary `string[]` value (`length`, `a[i]`, `for...of`,
+It is otherwise an ordinary `string[]` value (`length`, `a[i]`, `for...of`,
 passing it to functions, aliasing it with `const args = process.argv`) that
 the `@main` wrapper builds once with `nish_argv_init(argc, argv)` before the
 program runs; every module of the program may read it, and each read is one
@@ -1921,7 +1774,28 @@ use with `` `process.argv` requires a `main` entry point `` (`reject_argv_no_mai
 `tests/link/argv_no_main`). Under the `wasi` build profile the WASI host
 supplies the arguments (`examples/wasi-host.mjs`).
 
-Reference: [`nish:process`](../nish-process.md).
+- *Tests:* `argv_echo` (run with `argv_echo.argv`), `link/argv_import`;
+  `reject_argv_assign`, `reject_argv_push`
+  (`` `process.argv` is read-only ``).
+
+**`process.platform` and `process.arch`** describe the machine the **program**
+runs on, so a cross build reports the *target*. Each is `"unknown"` for
+anything this compiler has no target triple for, every WASI and every
+`--target wasm32` build included. Neither can be assigned to. Unlike
+`process.argv` they carry no rule about the entry point: a wasm or N-API
+library may read them too.
+
+They are what `--target host` asks the machine (WP14 §7a): the pair maps to
+`x86_64`/`aarch64` plus `-unknown-linux-gnu`/`-apple-darwin`, and anything
+else means this compiler has no triple for the host and says so.
+
+- *Lowering:* one call to the runtime, which answers the address of a string
+  in its own constant data, settled when `runtime.c` was compiled. Nothing is
+  allocated or loaded, so the declarations are `readnone` and a function built
+  only from these stays pure.
+- *Tests:* `io_host`; `reject_platform_assign`
+  (`` Cannot assign to `process.platform` ``), `reject_arch_call`
+  (`` Unknown builtin `process.arch` ``).
 
 ## File I/O
 
@@ -2824,25 +2698,27 @@ answers 1 afterwards. It is **Linux only**: -95 on Darwin and under Node.
 - *Tests:* `link/net_prefork_pin`; `reject_os_affinity_wasm`,
   `reject_os_affinity_task`.
 
-**Per thread.** Linux keeps both the nice value and the policy per thread: a
-call sets the calling thread's and every thread started after it. So both
+**Per thread.** Linux keeps the nice value, the policy and the CPU mask per thread: a
+call sets the calling thread's and every thread started after it. So all three
 belong at the top of `main`, before a `scope()` or a parallel loop starts the
 pool, and a task or a parallel body that calls one is refused as any shared
-write is (`reject_os_nice_task`). Neither ever crashes the program: a failure
-is only the answer.
+write is (`reject_os_nice_task`, `reject_os_affinity_task`). None ever crashes
+the program: a failure is only the answer.
 
-**Capabilities.** Both carry `process.spawn`, the label `kill` carries: neither
-reaches another process, but the priority is the one the program's children
-inherit, and a step down cannot always be taken back.
+**Capabilities.** All three carry `process.spawn`, the label `kill` carries:
+none reaches another process, but the scheduling is the one the program's
+children inherit, and a step down cannot always be taken back.
 
-**On wasm.** A `wasm32` target schedules nothing of the host's, so both are
-refused by the checker with the N3 rule's words (NL2404;
-`reject_os_nice_wasm`, `reject_os_idle_wasm`).
+**On wasm.** A `wasm32` target schedules nothing of the host's, so all three
+are refused by the checker with the N3 rule's words (NL2404;
+`reject_os_nice_wasm`, `reject_os_idle_wasm`, `reject_os_affinity_wasm`).
 
-**The TypeScript reading.** Both are **class C** under `runtime/nish.mjs`:
+**The TypeScript reading.** All three are **class C** under
+`runtime/nish.mjs`. `setNice` and `setIdlePriority` throw, naming themselves:
 Node has `os.setPriority` but no `SCHED_IDLE`, and a reading of one without
-the other would differ from the native build on the same host, so both throw,
-naming themselves.
+the other would differ from the native build on the same host.
+`setCpuAffinity` answers -95, as on Darwin: Node has no affinity call, and a
+program that pins where it can runs unpinned there.
 
 ## `nish:net`: addresses, non-blocking TCP and UDP, and the readiness loop
 
@@ -5936,8 +5812,8 @@ policy](#the-capability-policy); without one, the set is a report.
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
 | `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
 | `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`) |
-| `net` | every `nish:net` export (`caps_net`) |
-| `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
+| `net` | every `nish:net` function (`caps_net`); its `NET_*` constants are integers and need none |
+| `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |
 | `tty` | every `nish:term` export (`caps_tty`) |
 | `unsafe` | the eight `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the eight `nish:unsafe` exports carries `unsafe` at its call") |
