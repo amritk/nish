@@ -1260,8 +1260,8 @@ case "$profile" in
     # runtime-chacha20.c's and runtime-checksum.c's wasm32 builds answer 0 there,
     # so the Nish code runs, and
     # each is added only for such IR: every other module links the bytes it always did.
-    # runtime-chacha20.c also holds `nish_dit_enter`, which every std/crypto module
-    # that handles a secret calls (std/crypto/ct.ts), and does nothing on wasm32.
+    # runtime-chacha20.c also holds `nish_dit_enter`, which eleven std/crypto
+    # modules reach through std/crypto/ct.ts, and which does nothing on wasm32.
     # Each pair is a unit and a symbol that asks for it; chacha20 and checksum have
     # two, and the second pair sees the unit the first added, so it is added once.
     # A caller that names the unit itself is left alone, as `halves` leaves it:

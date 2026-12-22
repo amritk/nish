@@ -67209,7 +67209,9 @@ if (!only || "crypto_dit toggle".includes(only)) {
     return /^(?:(?:if \(\w+ === null\) \{\s*return null;?\s*\}\n)?return (?:\w+|secret\(\w+\)))?$/.test(rest) ? null : "work after leave"
   }
   const listed = (name) => DIT_PUBLIC.has(name) || DIT_MOVES.has(name) || DIT_PIECES.has(name)
-  // Not exported, and given only lengths, labels, counters and arrays to fill: read for that, and not searched.
+  // Not exported, and not searched: each was read, and does no arithmetic on a secret. Seven take lengths, labels,
+  // counters, a key for its sizes, or an array to fill; `hkdfSalt` answers the salt it is given, and `hkdfAppend`
+  // copies blocks of key material, inside its callers' pair.
   const DIT_PLAIN = new Set(
     `aesGcmLengthFits aesKeyUsable chacha20CounterFits hkdfAppend hkdfLabelAscii hkdfLabelOrNull hkdfPut
      hkdfSalt hmacWindowFits`.split(/\s+/)
@@ -67249,9 +67251,10 @@ if (!only || "crypto_dit toggle".includes(only)) {
    * one with neither is searched in turn. When `strict`, a call of a function that has
    * a pair is reported too, because the caller should have held the bit already: that
    * is every function but those of `DIT_HANDS`. A loop, a bitwise operator and an element
-   * read are work wherever they stand. No type is read, so a name stands for every
-   * method so called and for the constructor of a class, and `+`, `-` and a
-   * comparison, which every length test uses, are not reported.
+   * access are work wherever they stand. No type is read, so a name stands for every
+   * method so called and for the constructor of a class. No other operator (arithmetic,
+   * `*`, `/` and `%` included, comparison or logical) and no branch is reported, because
+   * the length tests use them: one of those on a secret would pass.
    */
   const outside = (functions, name, strict = !DIT_HANDS.has(name), seen = new Set()) => {
     if (seen.has(name)) {
@@ -67309,7 +67312,7 @@ if (!only || "crypto_dit toggle".includes(only)) {
     ...[...DIT_HANDS].filter((name) => !open.includes(name) || toggles(name) || outside(functions, name, true).length === 0),
   ]
   check(
-    "crypto_dit: no exported function or public method of std/crypto's eleven files works on a secret outside a ditEnter/ditLeave pair",
+    "crypto_dit: no exported function or public method of std/crypto's eleven files has a loop, bitwise operator, element access or unlisted call outside a ditEnter/ditLeave pair",
     uncovered.join("\n") === DIT_KNOWN.join("\n") && stale.length === 0 && open.length > 100,
     `outside a pair: ${uncovered.join("; ") || "none"}; listed and not there, or in a pair: ${stale.join(" ") || "none"}; ${open.length} read`
   )

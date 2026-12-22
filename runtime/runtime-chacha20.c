@@ -39,9 +39,9 @@
  * feature bits and `NISH_CHACHA20` (docs/security/ct-verification.md).
  *
  * Last in the file, and no part of the cipher, is PSTATE.DIT: `nish_dit_enter`
- * and `nish_dit_leave`, which all of std/crypto's secret-handling functions
- * call through std/crypto/ct.ts. They live here because this unit is already
- * linked beside those functions and garbage-collected by section, so a program
+ * and `nish_dit_leave`, which std/crypto's AEADs, HMAC, HKDF, key agreement and
+ * signing call through std/crypto/ct.ts. They live here because this unit is
+ * already linked beside them and garbage-collected by section, so a program
  * that calls neither links neither.
  *
  * Wiping: the working words, the per-call input block and the keystream
