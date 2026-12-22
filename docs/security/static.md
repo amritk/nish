@@ -9,7 +9,7 @@ test that pins each property. It is written with the code rather than after
 an audit, so that the audit of the HTTP application layer starts from
 evidence.
 
-Anchors are function names in `std/net/static.ts` at `4350b662`, the last
+Anchors are function names in `std/net/static.ts` at `99d8d1ef`, the last
 commit to change it on the head that merges this record.
 
 **Result.** A request path is served only when it decodes cleanly, has no
