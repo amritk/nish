@@ -835,8 +835,8 @@ const double = (n: i32): i64 => toI64(n) * 2;   // a concise body is that one `r
 - **A capture-free top-level function is a value** — a
   [function reference](#function-references): `const h: Op = double`, a field
   `op: Op`, an `Op[]`, a returned `Op`, where `type Op = (n: i32) => i64`. An
-  arrow written inside a function is one too, and carries the `const` locals
-  and parameters it reads: a [closure](#function-references).
+  arrow written inside a function that is not generic is one too, and carries
+  the `const` locals and parameters it reads: a [closure](#function-references).
 - **Parameters are immutable**: `p = 1`, `p++`, `p += 1` are all rejected. Copy
   into a `let` first.
 - A non-`void` function must return on every path.
@@ -1158,9 +1158,11 @@ export const main = (): i32 => {
 ### Function references
 
 A **top-level function**, or an **arrow written inside a function**, is a value
-of a function type written through an alias. It can sit in a local, a field, an array element or a
-return value, be passed for an alias-typed parameter, called and compared
-with `===` / `!==`:
+of a function type written through an alias. It can sit in a local, a field, an
+array element or a return value, be passed for an alias-typed parameter, called
+and, while no closure is stored as that type, compared with `===` / `!==`. In a
+generic function or a method of a generic class an arrow is no such value, even
+one that captures nothing (NL2876): name a top-level function there.
 
 <!-- nish:ok -->
 ```ts
@@ -1186,17 +1188,27 @@ export const main = (): i32 => {
 };
 ```
 
-- **A top-level function, an arrow, or a closure.** An arrow inside a
-  function that reads nothing of it is lifted to a top-level function and is
-  a reference; one that reads `const` locals or parameters is a closure that
-  carries them, except where the table above refuses it (NL2731). `===` or
-  `indexOf` where both sides may hold one arrow is refused (NL2875), since
-  JavaScript makes a new function each time an arrow runs. So are a
+<!-- nish:err NL2876 -->
+```ts
+type Op = (x: i32) => i32;
+const pick = <T>(value: T): i32 => {
+  const op: Op = (x: i32): i32 => x * 2;   // declare it at the top level and name it
+  return op(1);
+};
+export const main = (): i32 => pick("a");
+```
+
+- **A top-level function, an arrow, or a closure.** Outside generic code, an
+  arrow inside a function that reads nothing of it is lifted to a top-level
+  function and is a reference; one that reads `const` locals or parameters is a
+  closure that carries them, except where the table above refuses it (NL2731).
+  `===` or `indexOf` where both sides may hold one arrow is refused (NL2875),
+  since JavaScript makes a new function each time an arrow runs. So are a
   generic (NL2725), `async` (NL2727), `declare` (NL2728) or rest-parameter
   (NL2729) function, one with a function parameter (NL2726), and a method
-  (NL2732). A written function type has no rest, optional or defaulted
-  parameter either: `(x: i32, y?: i32) => i32` is NL2729. A guard helper,
-  a function taking a `MutexGuard`, is only ever called by name (NL2739).
+  (NL2732). A written function type has no rest, optional or defaulted parameter
+  either: `(x: i32, y?: i32) => i32` is NL2729. A guard helper, a function
+  taking a `MutexGuard`, is only ever called by name (NL2739).
 - **A closure copies what it reads**, when the arrow is evaluated. Making,
   returning or calling one allocates nothing, nor does storing it in a local, a
   stack array or a stack object's field (pinned by `closure_no_alloc`); a `Map`,
@@ -1204,13 +1216,15 @@ export const main = (): i32 => {
   reads at most four `const` locals or parameters (NL2886), each a number,
   `boolean`, string, array or object (NL2888; not a scope, lock, guard or
   channel, NL2892). It may not read a `let` (NL2889), assign what it captured
-  (NL2890) or read `this` (NL2891), so bind a `const` first. It is not compared
-  but with `null` (NL2887), sent on a `Channel` (NL2475), handed to C (NL2881)
-  or the host (NL2733), given to a task (NL2893), or called in a task or a
-  parallel body. An arrow at module level captures nothing, nor does an `async`
-  one that is stored, returned or alias-typed (NL2731). In a generic function or
-  a method of a generic class, an arrow captures only when it is given to an
-  array method or to a parameter whose function type is written out
+  (NL2890) or read `this` (NL2891), so bind a `const` first. Once one is stored
+  as a function type, no two values of that type are compared, named functions
+  included, only one with `null` (NL2887). A closure is not sent on a `Channel`
+  (NL2475), handed to C (NL2881) or the host (NL2733), given to a task (NL2893),
+  or called in a task or a parallel body. An arrow at module level captures
+  nothing, nor does an `async` one that is stored, returned or alias-typed
+  (NL2731). In a generic function or a method of a generic class, an arrow
+  captures only when it is given to an array method, to `Map` or `Set`
+  `forEach`, or to a parameter whose function type is written out
   ([Closures](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#closures)).
 
 <!-- nish:ok -->

@@ -115,7 +115,7 @@ export const main = (): i32 => {
 | `xs.reduce`, `.find` | a `for` loop, or `findIndex`; `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
 | `s.split()`, `s.trim()`, `s.toUpperCase()` | `split(s, sep)`, `trim(s)`, `asciiUpper(s)` from `nish/text` |
 | `String(n)`, `n.toString()` | `` `${n}` `` |
-| a closure over a `let` or `this` | bind it to a `const` first: an arrow that reads up to four `const` locals or parameters can be passed, stored in a variable or field, or returned; generic code may only pass it, to an array method or a parameter with its function type written out |
+| a closure over a `let` or `this` | bind it to a `const` first: an arrow that reads up to four `const` locals or parameters can be passed, stored in a variable or field, or returned; generic code may only pass it, to an array method, `Map` or `Set` `forEach`, or a parameter with its function type written out |
 | `class B extends A`, `static`, getters | repeat the fields and `implements` an interface; module `const`s and plain methods |
 | `A \| B` of anything but tagged variants | a discriminated union, a tag field first in each variant |
 | top-level `let` or statements beside a `main` or in an imported module | a module `const`, or a local inside `main` |
