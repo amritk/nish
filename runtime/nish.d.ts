@@ -6108,11 +6108,11 @@ declare const Arena: {
  * call with the release moved ahead of it, unless `g` reads the arena. A panic
  * ends the process. Capability: none.
  *
- *     let total = 0;
+ *     let longest = 0;
  *     for (const row of rows) {
  *       using a = arena(); // the mark
  *       const line = `${row}: ${row.length}`;
- *       total = total + line.length; // a number leaves the block, the string does not
+ *       longest = Math.max(longest, line.length); // a number leaves the block, the string does not
  *     } // released here, and on every other exit
  *
  * @returns the scope the `using` declaration disposes.
@@ -7021,13 +7021,13 @@ interface StringConstructor {
  * call for. A module that declares or imports its own `Map` gets no implicit
  * import.
  *
- *     const counts = new Map<string, i32>();
+ *     const counts = new Map<string, f64>(); // an `i32` count needs a guard: its `+` can overflow
  *     for (const w of ["a", "b", "a"]) {
  *       counts.set(w, (counts.get(w) ?? 0) + 1); // a default
  *     }
  *     const a = counts.get("a"); // a `const`, tested
  *     if (a !== undefined) {
- *       console.log(`${a}`); // 2: `a` is an i32 here
+ *       console.log(`${a}`); // 2: `a` is an f64 here
  *     }
  *     counts.delete("b");
  *     for (const w of counts.keys()) {
@@ -7100,7 +7100,7 @@ interface Map<K, V> {
  *     const seen = new Set<string>();
  *     seen.add("a").add("b").add("a");
  *     seen.delete("b"); // true
- *     seen.size; // 1
+ *     console.log(`${seen.size}`); // 1
  */
 interface Set<T> {
   /** The member count, read-only: assigning to it is refused. */

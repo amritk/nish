@@ -3101,6 +3101,73 @@ for S1, because S1's result says whether the byte half of S3 is needed at all.
 S6a and S6b are independent of each other and of S2 and S3, and either can go
 first; S6c waits for both, because its bar is a ratio against what they leave.
 
+#### S12: `Math.sign` on floats
+
+S12 changes no lowering. #1043 recorded `bench/math`'s `sign-float` 4 to 5%
+behind C (347 to 352 ms against 334), on a CPU it does not name and that was
+not retested here. At `67fab246`, this stage's base commit, on an
+Intel(R) Xeon(R) Processor @ 2.30GHz (family 6 model 167, KVM, 4 vCPUs), the
+same kernel is 15% ahead of C at the minimum, and no other lowering tried beats
+it outside the band. Twenty-five interleaved rounds pinned to CPU 2, user and
+system CPU time in ms; Nish is built with `--profile speed` and C with clang
+18.1.3 `-O3 -s`, as `bench/run.mjs` builds them:
+
+| `sign-float` | min | median | spread |
+| --- | ---: | ---: | --- |
+| Nish, base `67fab246` | 170.4 | 193.7 | 170.4 to 292.9 |
+| Nish, a copy of the base | 171.1 | 197.0 | 171.1 to 293.1 |
+| C `-O3` | 201.3 | 208.0 | 201.3 to 426.7 |
+| C `-O3`, a copy of it | 201.3 | 265.1 | 201.3 to 426.5 |
+| scale by 2^537 twice, then clamp to ±1 | 187.2 | 211.1 | 187.2 to 351.8 |
+| `fabs(x)` against the smallest subnormal | 190.5 | 242.4 | 190.5 to 382.8 |
+| C's two compares and two selects | 202.4 | 236.1 | 202.4 to 403.1 |
+| integer compare on the bits | 204.5 | 252.3 | 204.5 to 373.1 |
+
+The Nish row is the compiler at that base commit, not at this stage's own
+commit; the stage changes no compiler source. The band, one build against its
+copy, is 0.7 ms on the minimum and 3.3 ms on the median for Nish, and 0.0 ms
+and 57.1 ms for C. The machine is shared, and C's median band is wider than
+most of the gaps between medians, so only the minimums are compared here. The
+rows below C's copy are hand-edited IR of the same program, and each prints the
+checksum C prints (`sign-float 1439546821`).
+
+LLVM turns the lowering's compare and select into one branch round the
+`andpd`/`orpd` pair, and C's twin into two masks with no branch. Each side is
+the load and the sign; the rest of a pass, the checksum and the loop, is left
+out:
+
+```asm
+; Nish: 5 of a pass's 17 instructions     ; C: 13 of a pass's 25
+movsd   xmm3, [r12+rdx*8]                 movsd    xmm3, [rcx+rdi*8]
+ucomisd xmm2, xmm3   ; 0 or NaN?          movapd   xmm4, xmm3
+je      next         ; keep the operand   cmpltsd  xmm4, xmm0   ; x < 0
+andpd   xmm3, xmm0   ; its sign,          movapd   xmm5, xmm4
+orpd    xmm3, xmm1   ; on 1.0             andnpd   xmm5, xmm3
+                                          andpd    xmm4, xmm1
+                                          orpd     xmm4, xmm5
+                                          xorpd    xmm5, xmm5
+                                          cmpltsd  xmm5, xmm3   ; 0 < x
+                                          movapd   xmm3, xmm5
+                                          andnpd   xmm3, xmm4
+                                          andpd    xmm5, xmm2
+                                          orpd     xmm5, xmm3
+```
+
+Under cachegrind the whole run is 2,714,810,068 instructions for Nish and
+4,000,377,680 for C, over 160,000,000 passes. The price is the branch: the
+simulated predictor misses 1,882,048 times for Nish and 6,773 for C.
+The bench puts its special values at every sixteenth element, so the same
+kernels were also timed with them placed by the generator's low bits instead,
+25 rounds: Nish 171.1 (its copy 171.3), C 201.1, the clamp 184.0 at the
+minimum.
+
+A costlier branch on the CPU #1043 used would explain its gap, but that is a
+guess. If the gap shows again, the clamp is the branch-free form to try first,
+at 9.9% more here. That it answers what `Math.sign` does rests on one checksum,
+the bench's: its inputs hold `-0`, NaN and the infinities but no subnormal, and
+it hashes each answer rounded to an `f32`. Run `tests/cases/math_sign` against
+it before adopting it.
+
 ---
 
 ## 8. Decisions
