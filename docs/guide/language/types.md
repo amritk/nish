@@ -98,13 +98,13 @@ page.
 `i8` holds -128 to 127 and `i16` holds -32768 to 32767. Reach for them to store
 many small signed values, or to call C that takes them. They behave as `i32`
 does, one size down: arithmetic that overflows is an error, not a wrap. The
-compiler never proves that `i8` or `i16` arithmetic fits, so widen, compute,
-and convert back:
+compiler never proves that `i8` or `i16` arithmetic fits, so convert to a wider
+type, compute there, and convert back:
 
 <!-- nish:ok -->
 ```ts
 const scale = (sample: i16, percent: i32): i16 =>
-  toI16(toI64(sample) * toI64(percent) / toI64(100));
+  toI16(toF64(sample) * toF64(percent) / 100.0);
 
 export const main = (): i32 => {
   const samples: i16[] = [-300, 120, 32000];

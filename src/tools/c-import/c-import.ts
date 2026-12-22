@@ -815,6 +815,8 @@ class CEnum {
   constWhys: string[]
   /** The header's doc comment on each enumerator, as `docText` gives it, or empty. */
   constDocs: string[]
+  /** Whether the enumerator's value depends on the sign of a plain `char`. */
+  constChars: boolean[]
 
   constructor() {
     this.constNames = []
@@ -822,6 +824,7 @@ class CEnum {
     this.constLines = []
     this.constWhys = []
     this.constDocs = []
+    this.constChars = []
   }
 }
 
@@ -869,6 +872,8 @@ class CMacro {
   why: string = ""
   value: i64 = 0
   type: string = ""
+  /** Whether the value depends on the sign of a plain `char`. */
+  plainChar: boolean = false
   line: i32 = 0
 }
 
@@ -1012,6 +1017,8 @@ class Importer {
   charUnsigned: boolean
   /** Whether `valueType` read a plain `char` since this was last cleared. */
   sawPlainChar: boolean = false
+  /** The enumerators whose value depends on that sign, for a constant spelled with one. */
+  charConsts: StringSet
   hasAllow: boolean = false
   /** Whether `decideNames` has run: every struct's name is settled before any `fits`. */
   namesDecided: boolean = false
@@ -1044,6 +1051,7 @@ class Importer {
     this.usedOut = new StringSet()
     this.classNames = new StringSet()
     this.fnNames = new StringSet()
+    this.charConsts = new StringSet()
     this.pendingOut = []
     this.pendingLayout = false
     this.doc = new CJson()
@@ -1537,6 +1545,7 @@ class Importer {
     let next: i64 = 0
     // Once one value cannot be read, the implicit ones after it count from it.
     let nextWhy = ""
+    let plainChar = false
     this.trackRange(node)
     const children = this.inner(node)
     const n = this.count(children)
@@ -1549,6 +1558,7 @@ class Importer {
         let v = next
         let why = nextWhy
         if (this.hasInitializer(child)) {
+          plainChar = this.readsPlainChar(child)
           const value = this.constantValue(child)
           why = value.length > 0 ? "" : "an enumerator whose value the generator cannot read"
           v = value.length > 0 ? parseI64(value) : 0
@@ -1561,6 +1571,10 @@ class Importer {
         e.constLines.push(this.curLine)
         e.constWhys.push(why)
         e.constDocs.push(inHeader ? this.docOf(child) : "")
+        e.constChars.push(plainChar)
+        if (plainChar) {
+          this.charConsts.add(this.text(child, "name"))
+        }
         nextWhy = why
         // The implicit value after 2^63 - 1 is 2^63, which an i64 does not hold.
         const i64Max: i64 = parseI64("9223372036854775807")
@@ -1596,6 +1610,43 @@ class Importer {
     for (let i = 0; i < this.count(inner); i++) {
       const child = this.doc.at(inner, i)
       if (!this.kindEndsWith(child, "Attr") && !this.kindEndsWith(child, "Comment")) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Whether an expression under `node` depends on the sign of a plain `char`:
+   * a character constant above 127, a plain `char` conversion, or an
+   * enumerator that depends on it. A constant with a prefix (`L'\377'`) or a
+   * cast of a small value counts too, which asks for a line the module could do
+   * without, never the reverse.
+   */
+  readsPlainChar(node: i32): boolean {
+    if (this.kindIs(node, "CharacterLiteral")) {
+      // The value is clang's `unsigned`: '\377' is 4294967295 where `char` is
+      // signed. One from 256 up otherwise holds two characters or a wide one.
+      const value = parseI64(this.doc.numberText(this.member(node, "value")))
+      const signed: i64 = parseI64("4294967168")
+      return (value >= 128 && value < 256) || value >= signed
+    }
+    if (
+      this.kindIs(node, "DeclRefExpr") &&
+      this.charConsts.has(this.text(this.member(node, "referencedDecl"), "name"))
+    ) {
+      return true
+    }
+    const type = this.member(node, "type")
+    const desugared = this.text(type, "desugaredQualType")
+    const spelled = desugared.length > 0 ? desugared : this.text(type, "qualType")
+    if (spelled === "char" || spelled === "const char") {
+      return true
+    }
+    const children = this.inner(node)
+    const n = this.count(children)
+    for (let i = 0; i < n; i++) {
+      if (this.readsPlainChar(this.doc.at(children, i))) {
         return true
       }
     }
@@ -2511,6 +2562,7 @@ class Importer {
     }
     const values = new StringMap()
     const texts: string[] = []
+    const chars = new StringSet()
     const decls = this.inner(root)
     const n = this.count(decls)
     for (let i = 0; i < n; i++) {
@@ -2524,6 +2576,9 @@ class Importer {
           if (name.startsWith("__nish_")) {
             values.set(name, texts.length)
             texts.push(this.constantValue(child))
+            if (name.startsWith("__nish_v_") && this.readsPlainChar(child)) {
+              chars.add(name)
+            }
           }
         }
       }
@@ -2532,6 +2587,7 @@ class Importer {
       const m = this.macros[i]
       if (m.why.length === 0 && m.type !== "string") {
         this.typeMacro(m, values, texts)
+        m.plainChar = chars.has(`__nish_v_${m.name}`)
       }
     }
   }
@@ -3588,7 +3644,7 @@ class Importer {
           report.push(reportLine(name, why))
           reportLines.push(e.constLines[j])
         } else {
-          plainChar = plainChar || this.sawPlainChar
+          plainChar = plainChar || this.sawPlainChar || (j < e.constChars.length && e.constChars[j])
           consts.add(
             `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
           )
@@ -3606,6 +3662,7 @@ class Importer {
           `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: string = ${this.word(m.body, AS_STRING)}\n`
         )
       } else {
+        plainChar = plainChar || m.plainChar
         consts.add(
           `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: ${this.word(m.type, AS_IDENT)} = ${this.word(`${m.value}`, AS_INTEGER)}\n`
         )

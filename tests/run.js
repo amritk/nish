@@ -5434,6 +5434,22 @@ if (dealtHere("fnref")) {
       enumTag.test(gLl),
     gLl.split("\n").filter((l) => l.includes("Enumer") || l.includes("enumeration")).join("\n") || gLl.slice(0, 2000)
   )
+  // The small signed integers' own DWARF types (WP99 S2).
+  const narrowSrc = path.join(fnrefDir, "small_signed_g.ts")
+  fs.writeFileSync(
+    narrowSrc,
+    "const widen = (a: i8, b: i16): i32 => toI32(a) + toI32(b)\nexport const main = (): i32 => widen(toI8(1), toI16(2))\n"
+  )
+  const narrowOut = path.join(fnrefDir, "narrow-ir") + path.sep
+  const narrowIr = spawnNish([narrowSrc, "-g", "-o", narrowOut], { cwd: root, encoding: "utf8" })
+  const narrowLlPath = path.join(narrowOut, "small_signed_g.ll")
+  const narrowG = narrowIr.status === 0 && fs.existsSync(narrowLlPath) ? fs.readFileSync(narrowLlPath, "utf8") : shown(narrowIr)
+  check(
+    "-g: an i8 is a signed 8-bit DWARF integer and an i16 a 16-bit one",
+    narrowG.includes('!DIBasicType(name: "signed char", size: 8, encoding: DW_ATE_signed_char)') &&
+      narrowG.includes('!DIBasicType(name: "short", size: 16, encoding: DW_ATE_signed)'),
+    narrowG.split("\n").filter((l) => l.includes("DIBasicType")).join("\n") || narrowG.slice(0, 2000)
+  )
   // A nullable reference's tag 0 is `null`: its enumeration names it, so a
   // debugger prints `h = null` rather than `0`.
   const gnSrc = path.join(fnrefDir, "fnref_gn.ts")
@@ -64171,19 +64187,65 @@ int main(void) { return run(); }
         armText.includes("function chars_schar(c: i8): i8\n"),
       `${armRuns.map(shown).join("\n")}\n${armText}`
     )
+    // A header whose constants alone read a plain `char`: the enumerators and
+    // the macro record the sign, and their values follow it.
+    const constRuns = [
+      ["char-consts.h", "consts-x86.ts", "x86_64-unknown-linux-gnu"],
+      ["char-consts.h", "consts-arm.ts", arm[1]],
+      ["char-consts-plain.h", "consts-plain-arm.ts", arm[1]],
+    ].map(([header, name, target]) => {
+      const file = path.join(cImportDir, name)
+      const run = cImport([header, "--target", target, "-o", file])
+      return { file, run, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+    })
+    const constValues = (text) => [...text.matchAll(/^export const (\w+): \w+ = (-?\d+)$/gm)].map((m) => `${m[1]}=${m[2]}`).join(" ")
+    check(
+      "c-import: a constant that depends on whether plain char is signed records the sign, and one that does not records nothing",
+      constRuns[0].text.includes("\n// Plain char: signed\n") &&
+        constValues(constRuns[0].text) === "MARK_TOP=-1 MARK_NEXT=0 MARK_NARROW=-56 MARK_COPY=-1 MARK_BYTE=-128" &&
+        constRuns[1].text.includes("\n// Plain char: unsigned\n") &&
+        constValues(constRuns[1].text) === "MARK_TOP=255 MARK_NEXT=256 MARK_NARROW=200 MARK_COPY=255 MARK_BYTE=128" &&
+        constValues(constRuns[2].text) === "KEY_A=65 KEY_NEXT=66 KEY_PAIR=24930 KEY_FIXED=200 KEY_SIZE=1 KEY_ESC=27" &&
+        !constRuns[2].text.includes("// Plain char"),
+      constRuns.map((r) => r.text).join("\n")
+    )
+    // Each source of the dependence on its own, so no other one hides its loss.
+    const lonely = [
+      ["literal", "enum lone { LONE = '\\377' };\n"],
+      ["cast", "enum lone { LONE = (char)200 };\n"],
+      ["typedef", "typedef char letter;\nenum lone { LONE = (letter)200 };\n"],
+      ["macro", "#define LONE '\\377'\n"],
+      ["reference", "#include \"lone-literal.h\"\nenum copy { COPY = LONE };\n"],
+      ["pair", "enum pair { FIRST = '\\377', SECOND };\n"],
+      ["next", "#include \"lone-pair.h\"\nenum next { NEXT = SECOND };\n"],
+    ].map(([name, text]) => {
+      const header = path.join(cImportDir, `lone-${name}.h`)
+      const file = path.join(cImportDir, `lone-${name}.ts`)
+      fs.writeFileSync(header, text)
+      const run = cImport([header, "--target", "x86_64-unknown-linux-gnu", "-o", file])
+      return { name, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+    })
+    check(
+      "c-import: a character constant, a cast to char or its typedef, a macro, a copy of an enumerator and the one after it each record the sign alone",
+      lonely.every((l) => l.text.includes("\n// Plain char: signed\n")),
+      lonely.map((l) => `${l.name}:\n${l.text}`).join("\n")
+    )
     const buildFor = (file, target) =>
       spawnNish([file, "--target", target, "-o", path.join(cImportDir, "for.ll")], { encoding: "utf8" })
     const x86 = "x86_64-unknown-linux-gnu"
     const armOnArm = buildFor(armChars, arm[1])
     const armOnX86 = buildFor(armChars, x86)
     const shortOnX86 = buildFor(armShort, x86)
+    const constsOnX86 = buildFor(constRuns[1].file, x86)
     check(
       "c-import: the unsigned-char module builds for aarch64 Linux and is refused for x86-64, and one that binds no plain char builds for both",
       armOnArm.status === 0 &&
         armOnX86.status === 1 &&
         armOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed") &&
+        constsOnX86.status === 1 &&
+        constsOnX86.stderr.includes("a target whose plain `char` is unsigned") &&
         shortOnX86.status === 0,
-      [armOnArm, armOnX86, shortOnX86].map(shown).join("\n")
+      [armOnArm, armOnX86, constsOnX86, shortOnX86].map(shown).join("\n")
     )
 
     const out = path.join(cImportDir, "out.ts")

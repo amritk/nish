@@ -674,7 +674,7 @@ Applied, `n / 2` reads `toI32(n / 2)`, and the warning is gone. Apply a
 run's edits together, from the end of the file back, each placed in the
 original text: `a / b / c` gets two edits that both insert `toI32(` at one
 place, and applied that way they nest, `toI32(toI32(a / b) / c)`. Wrapping
-arithmetic (`NL8007`) and `>>>` on an `i32` (`NL8008`) get no `review`: no
+arithmetic (`NL8007`) and `>>>` on a signed type (`NL8008`) get no `review`: no
 spelling of them reads the same under Node without costing an instruction
 here. A division gets none either in a generic function; where an operand's
 type differs from the conversion's; for an `i64` or `u64`, which no

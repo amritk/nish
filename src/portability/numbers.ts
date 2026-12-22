@@ -1,6 +1,6 @@
 // The WP33 portability rows for numbers (docs/wp33-round-trip.md §3.1 and 3.5):
-// integer division (NL8006), wrapping arithmetic (NL8007), the i32 `>>>`
-// (NL8008) and 64-bit integers (NL8009).
+// integer division (NL8006), wrapping arithmetic (NL8007), `>>>` at a
+// signed type (NL8008) and 64-bit integers (NL8009).
 //
 // NL8010, libm's NaN and signed-zero rules, is retired: `Math.min` and
 // `Math.max` of a float test for NaN and pick a zero by its sign bit, and
@@ -31,7 +31,7 @@ import { StringSet } from "../support/map"
 import { ParentTable } from "../syntax/parents"
 import { PortabilityFinding, PortabilityWalk } from "./portability"
 import { CheckedProgram } from "../checker/program"
-import { intBits, isInteger, isUnsigned, T_I16, T_I32, T_I8, T_U16, T_U32, T_U8 } from "../checker/types"
+import { intBits, isInteger, isNarrowSigned, isUnsigned, T_I16, T_I32, T_I8, T_U16, T_U32, T_U8 } from "../checker/types"
 
 /**
  * The numbers rows, asked about one node at a time.
@@ -88,12 +88,12 @@ const binaryFindings = (walk: PortabilityWalk, node: Node, out: PortabilityFindi
     return
   }
   if (op === ">>>" || op === ">>>=") {
-    // The result, not the operand: an `i32` result is what reads back signed.
-    if (
-      walk.table.baseOf(walk.program.nodeTypes[node.id]) === T_I32 &&
-      !clearsSignBit(walk, node.children[1])
-    ) {
-      out.push(operatorFinding(walk, node, T_I32, "reads back signed here, and unsigned in TypeScript"))
+    // The result, not the operand: a signed result is what reads back signed. At
+    // `i8` and `i16` a constant count does not settle it, because TypeScript
+    // shifts the 32 bits the sign fills.
+    const type = walk.table.baseOf(walk.program.nodeTypes[node.id])
+    if (isNarrowSigned(type) || (type === T_I32 && !clearsSignBit(walk, node.children[1]))) {
+      out.push(operatorFinding(walk, node, type, "reads back signed here, and unsigned in TypeScript"))
     }
     return
   }

@@ -387,8 +387,11 @@ $ nish main.ts
 letters.ts:4:16: error: this module was written by nish c-import for a target whose plain `char` is unsigned, and this build's is signed: ...
 ```
 
-A `const char *` is a `string` on every target, and a header that uses `char`
-nowhere else writes no such line.
+An enumerator or a macro whose value depends on the sign, such as `'\377'` or
+`(char)200`, writes the line too. One the header picks with `#ifdef
+__CHAR_UNSIGNED__` or takes from `CHAR_MIN` does not, so regenerate that module
+for each target yourself. A `const char *` is a `string` on every target, and a
+header that uses `char` nowhere else writes no such line.
 
 ## Exit codes
 

@@ -280,10 +280,14 @@ whole message), `c-import: the data model is read through CRLF line ends`.
 A plain `char` is signed on x86-64, on Apple's arm64 and on wasm32, and
 unsigned on AArch64 Linux, so a binding of one is right for one of the two only:
 `charSignOf` reads the target, and a module that binds a plain `char` by value,
-in a field or behind an out pointer records it on its fourth line.
+in a field or behind an out pointer records it on its fourth line. So does one
+with an enumerator or a macro whose value the sign decides (`'\377'`,
+`(char)200`, or a constant spelled with one: `readsPlainChar`).
 `charSignRefusal` makes a build whose target disagrees refuse the module with
 NL3073, rather than read a byte above 127 as another number. A module that binds
-none has no line and is not refused. The limits of the check are the data
+none has no line and is not refused. A value the preprocessor chose
+(`#ifdef __CHAR_UNSIGNED__`, `CHAR_MIN`) leaves nothing in clang's tree to see,
+so it asks for no line. The other limits of the check are the data
 model's above: it guards against a stale generated module, not a forged one.
 
 Tests: `tests/link/c_import_char_sign` (a module for an unsigned `char` in a
