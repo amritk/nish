@@ -2,7 +2,12 @@
 # Prepare a directory for run.mjs: HttpArena at the recorded commit, the Nish
 # entry and the nish4 host file copied in, and every image built.
 #
-#   bench/httparena/placement/setup.sh <directory>
+#   bench/httparena/placement/setup.sh [--local <nish checkout>] <directory>
+#
+# --local puts that checkout's build/nish, std/ and runtime/ into the Nish image
+# in place of the installed release, so a change is measured before a release
+# ships it. The image is labelled with the checkout's commit, and run.mjs
+# measures it only when it is given --local too.
 #
 # This is the one place a small container is accommodated. It patches limits,
 # image builds, where two counters are read and, on a kernel without IPv6 or
@@ -17,8 +22,33 @@ SIDES=(nish rama libuvcpp genhttp-ioxide proa)
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ENTRY=$(dirname "$HERE")
-[ $# -eq 1 ] || { echo "usage: $0 <directory>" >&2; exit 2; }
+usage() { echo "usage: $0 [--local <nish checkout>] <directory>" >&2; exit 2; }
+LOCAL=
+if [ "${1:-}" = --local ]; then
+    [ $# -eq 3 ] && [ -n "$2" ] || usage
+    LOCAL=$2
+    shift 2
+fi
+[ $# -eq 1 ] || usage
+case "$1" in -*) usage ;; esac
 ARENA=$1
+
+# -- The local compiler --------------------------------------------------------
+# What a release's tarball holds that a build reads, so what the label's commit
+# has to describe.
+LOCAL_PARTS=(src std runtime scripts/build.sh)
+if [ -n "$LOCAL" ]; then
+    LOCAL=$(cd "$LOCAL" && pwd)
+    [ -x "$LOCAL/build/nish" ] || { echo "$LOCAL has no build/nish: run npm run build there" >&2; exit 2; }
+    # The compiler is built from all of them, and a deletion shows only on the directory.
+    if [ -n "$(find "${LOCAL_PARTS[@]/#/$LOCAL/}" -newer "$LOCAL/build/nish" -print -quit)" ]; then
+        echo "$LOCAL/build/nish is older than its sources (${LOCAL_PARTS[*]}): run npm run build there" >&2
+        exit 2
+    fi
+    local_commit=$(git -C "$LOCAL" rev-parse HEAD)
+    local_changes=$(git -C "$LOCAL" status --porcelain -- "${LOCAL_PARTS[@]}")
+    [ -z "$local_changes" ] || local_commit+=-dirty
+fi
 
 # -- The checkout --------------------------------------------------------------
 # A directory that is not this script's own checkout is refused, because the
@@ -50,6 +80,27 @@ mkdir -p "$ARENA/frameworks/nish"
 cp "$ENTRY"/{main.ts,server.ts,db.ts,meta.json} "$ARENA/frameworks/nish/"
 cp "$ENTRY/nish.dockerfile" "$ARENA/frameworks/nish/Dockerfile"
 cp "$HERE/host-nish4.sh" "$ARENA/scripts/lib/hosts/nish4.sh"
+
+# The local compiler goes in through a Dockerfile derived from the board's, whose
+# install line becomes a copy. The board's own stays as it is submitted. The
+# layout is a release's: the compiler finds std/ and runtime/ one level above
+# its own directory.
+nish_build=()
+if [ -n "$LOCAL" ]; then
+    context=$ARENA/frameworks/nish
+    mkdir -p "$context/nish-local/bin" "$context/nish-local/scripts"
+    cp "$LOCAL/build/nish" "$context/nish-local/bin/nish"
+    cp -r "$LOCAL/std" "$LOCAL/runtime" "$context/nish-local/"
+    cp "$LOCAL/scripts/build.sh" "$context/nish-local/scripts/build.sh"
+    install_line='^RUN curl .*/install\.sh | sh -s -- "\$NISH_VERSION"$'
+    if [ "$(grep -c "$install_line" "$context/Dockerfile")" != 1 ]; then
+        echo "nish.dockerfile no longer installs the release on one line, so --local cannot replace it" >&2
+        exit 1
+    fi
+    sed "s#$install_line#COPY nish-local/ /opt/nish/#" "$context/Dockerfile" > "$context/local.Dockerfile"
+    nish_build=(-f "$context/local.Dockerfile" --label "nish.placement.local=$local_commit")
+    echo "nish: the local build of $local_commit"
+fi
 
 # -- The patch -----------------------------------------------------------------
 # httparena.patch reuses a built image, finds a hybrid host's counters, and
@@ -175,7 +226,9 @@ build h2load-h3:local "$tools" -f "$tools/h2load-h3.Dockerfile"
 build wrk:local "$tools" -f "$tools/wrk.Dockerfile"
 build zrk:local "$tools" -f "$tools/zrk.Dockerfile"
 for side in "${SIDES[@]}"; do
-    build "httparena-$side" "$ARENA/frameworks/$side"
+    options=()
+    [ "$side" != nish ] || options=("${nish_build[@]}")
+    build "httparena-$side" "$ARENA/frameworks/$side" "${options[@]}"
 done
 touch "$READY"
 echo "ready: $ARENA"
