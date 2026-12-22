@@ -1242,7 +1242,7 @@ export class Http1Connection {
     // The parser is made first: the arena places each block after the last,
     // so its front fields sit on the lines just behind the connection's own.
     this.parser = new Http1Parser(config.maxTarget, config.maxHeaderBytes, config.maxHeaders, config.maxBody)
-    this.date = date === null ? new HttpDate() : date
+    this.date = date ?? new HttpDate()
     this.parser.keepText = false
     this.parser.maxChunk = config.chunkSize
     this.ws = null
@@ -1949,7 +1949,7 @@ export class Http1Connection {
     const payload: u8[] | null = websocketClosePayload(code, "")
     // A code that may not be sent (1005, for a close that had none) is
     // answered with an empty close.
-    const body: u8[] = payload === null ? this.noOutput : payload
+    const body: u8[] = payload ?? this.noOutput
     const n: i32 = payload === null ? H1_ZERO : toI32(body.length)
     const end: i32 = websocketWriteFrame(
       this.output,
@@ -3114,7 +3114,7 @@ export class Http1Server {
     const conn: Http1Connection | null = this.tryConnection(slot)
     // Null only for a free slot when no connection could be built: the
     // pool's caps are bad, which this constructor panics on.
-    return conn !== null ? conn : new Http1Connection(this.config, this.date)
+    return conn ?? new Http1Connection(this.config, this.date)
   }
 
   /**
@@ -3215,7 +3215,7 @@ export class Http1Server {
     }
     const taken: Http1Connection | null = k >= 0 && k < toI32(connections.length) ? connections[k] : null
     // No spare: a new one, at the end of `connections`.
-    const conn: Http1Connection | null = taken !== null ? taken : this.build()
+    const conn: Http1Connection | null = taken ?? this.build()
     if (conn === null) {
       // Bad caps: no connection, so the slot reads as closed.
       return null

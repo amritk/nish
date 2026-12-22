@@ -186,6 +186,13 @@
  *  buffer a take writes into may still grow, up to its `maxOutput`); when to
  *  take is the program's.
  *
+ * **Batching writes.** `PgBatcher` is for reads only, and this module has no
+ * counterpart that merges different requests' writes into one statement. A
+ * statement succeeds or fails as a whole, so one request's bad value or
+ * conflict would fail every request merged with it, and each would have to be
+ * run again alone to find whose it was. A program that can accept that merges
+ * its own writes, as an `update ... from unnest(...)` over array parameters.
+ *
  * **Batch timing.** `PgBatchClock` is one answer to when: given the time in
  * microseconds, `check(now, inFlight)` says a batch is due once
  * max(`minCount`, the moving average of recent batch sizes × `factor`) items
@@ -200,7 +207,17 @@
  * Written from PostgreSQL's "Frontend/Backend Protocol" chapter (version 18)
  * and RFC 5802 and RFC 7677; not ported from another implementation.
  */
-import { copyBytes, getF64BE, getI32BE, getI64BE, getU16BE, setI32BE, setI64BE, setU16BE } from "nish/bytes"
+import {
+  copyBytes,
+  getF64BE,
+  getI32BE,
+  getI64BE,
+  getU16BE,
+  putDecimalI64,
+  setI32BE,
+  setI64BE,
+  setU16BE,
+} from "nish/bytes"
 import { base64StdPadDecode, base64StdPadEncode } from "nish/crypto/base64url"
 import { timingSafeEqual } from "nish/crypto/ct"
 import {
@@ -570,50 +587,6 @@ const pgDecimalLength = (value: i64): i32 => {
     n += 2
   }
   return toI32(v <= -10 ? n + 1 : n)
-}
-
-/**
- * Writes `value` in decimal into `out[at, at + n)`, where `n` is
- * `pgDecimalLength(value)`, and answers `at + n`. The digits go once, into
- * their places, from the last, two a step from the magnitude as a `u64`
- * (which holds the most negative i64's, and whose `/` and `%` are never
- * checked). Answers -1, and writes nothing, unless the window is inside
- * `out`; each step's guard restates it in the shape that proves its two
- * stores.
- */
-const pgPutDecimal = (out: u8[], at: i32, value: i64, n: i32): i32 => {
-  if (!(at >= 0 && at < 2147483620 && n >= 1 && n <= 20 && at + n <= toI32(out.length))) {
-    return -1
-  }
-  const first: i32 = value < 0 ? at + 1 : at
-  // Negated as a `u64`: the magnitude of the least `i64` has no `i64`.
-  let m: u64 = value < 0 ? toU64(0) - toU64(value) : toU64(value)
-  // Where the last two digits start.
-  let j: i32 = at + n - 2
-  while (m >= 100 && j >= first && j >= 0 && j < 2147483640 && j + 2 <= toI32(out.length)) {
-    const pair: u32 = toU32(m % 100)
-    const tens: u32 = pair / 10
-    out[j] = toU8(48 + tens)
-    out[j + 1] = toU8(48 + pair - tens * 10)
-    m = m / 100
-    j -= 2
-  }
-  // One or two digits are left, ending at `j + 2`.
-  const pair: u32 = toU32(m)
-  if (pair >= 10 && j >= first && j >= 0 && j < 2147483640 && j + 2 <= toI32(out.length)) {
-    const tens: u32 = pair / 10
-    out[j] = toU8(48 + tens)
-    out[j + 1] = toU8(48 + pair - tens * 10)
-  } else {
-    const last: i32 = j + 1
-    if (last >= first && last >= 0 && last < toI32(out.length)) {
-      out[last] = toU8(48 + pair)
-    }
-  }
-  if (value < 0 && at < toI32(out.length)) {
-    out[at] = toU8(45)
-  }
-  return at + n
 }
 
 /** Whether `value` is an `int4`, -2^31..2^31-1. */
@@ -2951,10 +2924,12 @@ export class PgConnection {
 
   /** `value` in decimal, `pgDecimalLength(value)` bytes. */
   private putDecimal(value: i64): void {
-    const n: i32 = pgDecimalLength(value)
-    this.reserve(toI64(this.outEnd) + toI64(n))
-    // `reserve` made the room, so the window is inside `out` and the answer is not -1.
-    const end: i32 = pgPutDecimal(this.out, this.outEnd, value, n)
+    let end: i32 = putDecimalI64(this.out, this.outEnd, value)
+    if (end < 0) {
+      // Past the end of `out`, and nothing written: make the room, then write it.
+      this.reserve(toI64(this.outEnd) + toI64(pgDecimalLength(value)))
+      end = putDecimalI64(this.out, this.outEnd, value)
+    }
     if (end >= 0) {
       this.outEnd = end
     }
@@ -4295,7 +4270,7 @@ export class PgPool {
     if (this.config.tls !== PG_TLS_DISABLE && carried === null) {
       panic("nish/net/postgres: PgConfig.tls asks for TLS, which only PgCarrier speaks")
     }
-    s.conn = new PgConnection(carried !== null ? carried : this.config, this.password.bytes, nonce)
+    s.conn = new PgConnection(carried ?? this.config, this.password.bytes, nonce)
     s.state = PG_SLOT_STARTING
     s.queued = 0
     s.described = 0
@@ -4313,7 +4288,7 @@ export class PgPool {
    */
   connection(slot: i32): PgConnection {
     const s: PgPoolSlot | null = this.slotAt(slot)
-    const conn: PgConnection | null = s !== null ? s.conn : null
+    const conn: PgConnection | null = s?.conn ?? null
     if (conn === null) {
       panic("nish/net/postgres: PgPool.connection on a slot with no connection")
     }

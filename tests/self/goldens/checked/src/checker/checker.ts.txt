@@ -4798,7 +4798,7 @@ function Checker.bindStructImport(this: Checker, index: i32, struct: StructInfo)
   escaping: index struct
   calls: CheckContext.error CheckedProgram.addStruct StringMap.has StringSet.add nish_panic_index nish_str_concat nish_str_eq
   pointer this: size=40 writesThrough=false captured=false
-  pointer struct: size=216 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
+  pointer struct: size=224 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
   local -23:11 imp: ImportBinding (const)
   local -22:11 bound: StructInfo | null (const)
@@ -4902,14 +4902,14 @@ function declaredEnum(target: CheckedProgram | null, name: string): EnumInfo | n
   calls: CheckedProgram.ownEnum
   pointer target: size=1008 writesThrough=false captured=false passedTo=CheckedProgram.ownEnum#0
   stackSites=0 stackLocals=0
-  callee +0:28 CheckedProgram.ownEnum -> @CheckedProgram.ownEnum
+  callee +0:3 CheckedProgram.ownEnum -> @CheckedProgram.ownEnum
 function declaredAlias(target: CheckedProgram | null, name: string): AliasInfo | null -> @declaredAlias
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.ownAlias
   pointer target: size=1008 writesThrough=false captured=false passedTo=CheckedProgram.ownAlias#0
   stackSites=0 stackLocals=0
-  callee +0:28 CheckedProgram.ownAlias -> @CheckedProgram.ownAlias
+  callee +0:3 CheckedProgram.ownAlias -> @CheckedProgram.ownAlias
 function parameterSpelling(ctx: CheckContext, sig: FunctionSig, name: string): string -> @parameterSpelling [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via annotationSpelling

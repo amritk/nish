@@ -1008,7 +1008,7 @@ export const cAliasReason = (sig: FunctionSig): string => {
   const instance = sig.instance
   // WP18 G8: an instantiation of a generic method names the method it came
   // from, as written (`Holder.pick`), before anything about its receiver.
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (owner !== null && template !== null) {
     return `an instantiation of the generic method ${template.sourceName}`
   }

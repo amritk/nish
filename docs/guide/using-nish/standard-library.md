@@ -69,6 +69,13 @@ keeps what the child printed so far in `stdout` and `stderr`. A negative
 started that still holds its output keeps the run going until the deadline,
 so a child that leaves one behind answers -3 even when it exited 0.
 
+A deadline kill does not take descendants with it: if the child is a shell
+that started a grandchild, the shell dies and the grandchild keeps running.
+To make the child the process that runs the work, put `exec` in the shell
+command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
+(`["slow-tool", "--flag"]`). Either way the kill reaches only that process, so
+any processes it started itself can still be running after the deadline.
+
 ```ts
 const out: u8[] = []
 const err: u8[] = []
@@ -271,11 +278,11 @@ shown).
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
-| [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
+| [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
-| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits; `indexOfByte` for the first index of a byte, sixteen at a time |
+| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits; `indexOfByte` for the first index of a byte, and `equalBytes` and `compareBytes` for comparing two runs, sixteen bytes at a time |
 | [`nish/temporal`](dates-and-times.md) | `PlainDate`, `PlainTime`, `PlainDateTime`, `Instant` and `Duration`: JavaScript's `Temporal`, in the ISO calendar, natively and under Node |
 | [`nish/random`](#nishrandom) | `Rng`, a seeded generator of random numbers and dice (`nextInt`) that answers the same under Node |
 | [`nish/cli`](#nishcli) | `HelpMenu` and `styleFor`: a `--help` menu in the terminal theme's own colours, plain when piped; `nish/cli-flags`' `FlagTable` parses the flags, positionals and subcommand that menu lists |
@@ -295,7 +302,7 @@ shown).
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
 | [`nish/net/*`](#nishnet) | TLS 1.3, QUIC, HTTP/1.1, HTTP/2, HTTP/3, WebSocket (both sides of its handshake), an HTTP router, static files, form uploads, a PostgreSQL client |
 | [`nish/compress/*`](compression.md) | gzip, zlib and raw DEFLATE, both ways, into buffers you own or streamed; CRC-32 and Adler-32; `nish/net/http-compress` for `Accept-Encoding` and gzip responses |
-| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL |
+| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL; `percentEncode` and `FormWriter` to build a path, a query or a form body |
 | [`nish/net/dns-message`](#nishnetdns-message) | `dnsBuildQuery` and `dnsParseReply`: one DNS question as bytes, and the A or AAAA addresses a reply gives it, following its CNAME chain, with every count and pointer bounded |
 | [`nish/net/dns-config`](#nishnetdns-config) | `dnsParseResolvConf` and `dnsParseHosts`: `/etc/resolv.conf` and `/etc/hosts` read into fixed tables; `dnsHostsFind` and `dnsParseAddress` |
 | [`nish/net/dns-resolver`](#nishnetdns-resolver) | `DnsResolver`: a DNS stub resolver with no I/O of its own, which says what to send and reads what came back; it builds for `wasm32` |
@@ -1540,13 +1547,15 @@ A decode is strict by default: the first value of the wrong type fails it.
 `coerce: true` turns that around. A decode into the class always answers
 `JSON_DECODE_OK` and leaves a correct instance. A value that converts
 without loss is converted, and any other value is skipped and its field
-takes its default:
+takes its default. A `coerce` class is decoded with a `JsonCoerceDecoder`
+and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
+`JsonDecoder` carries none of it:
 
 | The field | What converts |
 | --- | --- |
-| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value is a whole number in the type's range; past 2^53 only digits with no fraction or exponent count |
-| `f64` | a string holding a JSON number |
-| `boolean` | `"true"` and `"false"`, and a number whose value is 0 or 1, or a string holding one |
+| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value, read exactly from its text, is a whole number in the type's range: `"7"`, `7.0` and `1.5e1` convert, `7.5` does not |
+| `f64` | a string holding a JSON number; a number past the double range, such as `1e999`, takes its default |
+| `boolean` | `"true"` and `"false"`, and `1` and `0` written just so, as a number or in a string: `1.0`, `1e0` and `-0` take the default |
 | `string` | a number, `true` or `false`, as the text it was written in |
 
 The number grammar is JSON's, so `" 1"`, `"0x10"` and `"1e"` stay strings
@@ -1558,7 +1567,7 @@ breaks one of the class's `constraints`.
 <!-- nish:ok -->
 ```ts
 import { JsonLimits } from "nish/json-tokenizer";
-import { JsonDecoder, jsonDecode, jsonPointerAt } from "nish/json-typed";
+import { JsonCoerceDecoder, jsonDecodeCoerce, jsonPointerAt } from "nish/json-typed";
 
 class Order {
   static readonly json = { coerce: true };
@@ -1577,9 +1586,9 @@ const bytesOf = (text: string): u8[] => {
 
 export const main = (): i32 => {
   const body = bytesOf(`{"id":"42","paid":"yes","note":7}`);
-  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const d = new JsonCoerceDecoder(body, 0, toI32(body.length), new JsonLimits());
   const o = new Order();
-  jsonDecode(d, o); // JSON_DECODE_OK
+  jsonDecodeCoerce(d, o); // JSON_DECODE_OK
   console.log(`${o.id} ${o.paid} ${o.note}`); // 42 false 7
   for (let i: i32 = 0; i < d.repairCount && i < d.maxRepairs; i += 1) {
     const where = jsonPointerAt(body, 0, toI32(body.length), d.repairAt(i));
@@ -1610,7 +1619,9 @@ A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
 field is reset in place, an array gets no elements, and a union must be
 `| null`. Every class one decode reaches must be a `coerce` class, or none
-of them may be (NL2903). `jsonDecodeUnion` does not coerce in this version.
+of them may be (NL2903), and `jsonDecode` refuses a `coerce` class and
+`jsonDecodeCoerce` a class without the option (NL2903).
+`jsonDecodeUnion` does not coerce in this version.
 A `coerce` class gives no `unknown`, and the option itself is `true` or
 `false` (NL2901).
 
@@ -2071,6 +2082,27 @@ an offset from 0 to the text's length (a range's `end` included), and an `Err`
 naming the offset for one outside the text, or for a column past the largest
 `i32`. The examples here read it with `unwrapOr(0)`, so a slip prints column
 0, which no place has.
+
+An editor protocol or a JavaScript tool counts differently: lines from 0, and
+columns in UTF-16 code units, where `😀` is two. `line0`, `utf16Column0` (from
+0) and `utf16Column` (from 1) answer those, the same natively and under Node.
+`line0` clamps as `line` does, and the two columns answer a `Result` as
+`column` does. Column 0 is a real place to `utf16Column0`, so read its `Err`
+rather than defaulting it to 0:
+
+```ts
+import { YamlLineIndex } from "nish/yaml-lines";
+
+export const main = (): i32 => {
+  const text = "name: 😀 x\n";
+  const lines = new YamlLineIndex(text);
+  const at = text.indexOf("x");
+  const column = lines.utf16Column0(at);
+  if (!column.ok) return 1;
+  console.log(`${lines.line0(at)}:${column.value}`); // 0:9
+  return 0;
+};
+```
 
 **Diagnostics.** `diagnosticCount`, `errorCount` and `warningCount` count
 them; each has a `YAML_ERR_*` code, named by `yamlErrorName` the way other
@@ -3559,6 +3591,54 @@ export const main = (): i32 => {
 };
 ```
 
+### Comparing runs of bytes
+
+`equalBytes(a, aFrom, b, bFrom, count)` answers whether the `count` bytes of
+`a` from `aFrom` are the bytes of `b` from `bFrom`, and `compareBytes` with
+the same arguments orders them as C's `memcmp` does: -1, 0 or 1 by the first
+byte that differs, compared as unsigned numbers. Neither panics. A window
+that does not fit its array, or a negative `count`, makes `equalBytes`
+answer `false` and `compareBytes` answer an `Err` naming the window, so a
+`--deny-panics` program may call both. They compare sixteen bytes at a time.
+
+An array's `indexOf` takes one argument; to search from an offset, use
+`indexOfByte` above.
+
+A lexer that checks for keywords keeps each keyword as a
+[constant table](../../reference/language/declarations.md#constant-tables), a top-level
+`const` of type `readonly u8[]` written as an array literal. The compiler lays
+it out as read-only data, so nothing runs to build it, and it passes straight
+to a `readonly u8[]` parameter:
+
+<!-- nish:ok -->
+```ts
+import { compareBytes, equalBytes } from "nish/bytes";
+
+const LET: readonly u8[] = [108, 101, 116]; // "let"
+const LETTER: readonly u8[] = [108, 101, 116, 116, 101, 114]; // "letter"
+
+const isLet = (src: readonly u8[], at: i32): boolean => equalBytes(src, at, LET, 0, LET.length);
+
+export const main = (): i32 => {
+  const src: u8[] = [32, 108, 101, 116, 32]; // " let "
+  console.log(`${isLet(src, 1)}`); // true
+  console.log(`${isLet(src, 3)}`); // false: only two bytes are left
+  const order = compareBytes(LET, 0, LETTER, 0, 3);
+  if (order.ok) {
+    console.log(`${order.value}`); // 0: "let" is how "letter" starts
+  }
+  const past = compareBytes(LET, 0, LETTER, 4, 3);
+  if (!past.ok) {
+    console.log(past.error); // compareBytes: b[4, 7) lies outside an array of 6
+  }
+  return 0;
+};
+```
+
+Both take time that depends on where the first difference is, so they are for
+text, never for a secret. Compare a key or a tag with `timingSafeEqualAt`
+from `nish/crypto/ct`.
+
 ## `nish/sqlite`
 
 A SQLite database in a file or in memory: `openDatabase` for a `Database`,
@@ -4107,7 +4187,10 @@ form with a file input sends, part by part from the bytes you hold, and
 boundary comes in. `multipartPartCount`, `multipartFieldData` and
 `multipartFieldFilename` read a small form in one call each. A part's
 `filename` is what the sender wrote, not a safe path; [Reading a file upload](http-server.md#reading-a-file-upload) shows
-both.
+both. Its `MultipartWriter` writes such a body for a client to send, and
+`nish/net/multipart-random` draws the boundary it needs; that module is native
+only, so a program that imports it does not build for WebAssembly.
+[Uploading a file](http-client.md#uploading-a-file) shows the two.
 
 `nish/net/handler` is a request and response layer over `Http1Server`: an
 `HttpHandler` accepts, reads and routes, and your loop takes whole requests
@@ -4519,6 +4602,23 @@ relative `g`. A non-ASCII host is refused, so pass an
 international name in its punycode `xn--` form. An IPv6 host is
 compared as written, so `[::1]` and `[0::1]` are different origins; check
 an address after you resolve the name, never the string, before you trust it.
+
+**To build a URL or a form body**, `FormWriter` joins name and value pairs as
+`URLSearchParams` does, and `percentEncode` encodes bytes into an array of
+yours, sized with `percentEncodedLength`:
+
+| Set | Keeps, beside letters and digits | Use it for |
+| --- | --- | --- |
+| `URL_ENCODE_COMPONENT` | `- _ . ! ~ * ' ( )`, as `encodeURIComponent` | one query key or value |
+| `URL_ENCODE_PATH_SEGMENT` | printable ASCII but `" # % / < > ? ^ { }` and the backquote | one segment of a path |
+| `URL_ENCODE_FORM` | `* - . _`, and a space becomes `+` | one form name or value |
+
+The first two sets encode a space, as `%20`.
+
+`percentEncode` allocates nothing, and answers the bytes it wrote or a negative
+`URL_*_ERR_*` code, having then written nothing.
+[Building a query or a form body](http-client.md#building-a-query-or-a-form-body)
+shows both.
 
 ## `nish/net/dns-message`
 

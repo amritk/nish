@@ -1577,7 +1577,7 @@ export const classifyUse = (unit: AnalysisUnit, table: TypeTable, ref: Node): Pa
       const read = program.nodeCallees[parent.id]
       if (read !== null && parent.children[1] === node) {
         const owner = read.owner
-        const open: FunctionSig | null = owner === null ? null : owner.method("walkOpen")
+        const open: FunctionSig | null = owner?.method("walkOpen") ?? null
         return open === null ? use(USE_ESCAPE) : argumentUse(open, 0)
       }
       // The loop variable of an inline-element array is each slot's address,
@@ -2812,7 +2812,7 @@ class FactCollector {
     }
     if (e.kind === NodeKind.Call) {
       const read = this.readBackPath(e, depth)
-      return read === null ? this.returnedPath(e, depth) : read
+      return read ?? this.returnedPath(e, depth)
     }
     if (e.kind === NodeKind.New && this.plainArguments(e)) {
       // A fresh object built only from numbers, `boolean`s and strings holds
@@ -3579,7 +3579,7 @@ class FactCollector {
       // A table call that keeps what it is handed stores it (`noteTableStores`), so only
       // its receiver is followed; a lookup keeps nothing, so its key is followed too.
       const callee = program.nodeCallees[call.id]
-      const owner: StructInfo | null = callee === null ? null : callee.owner
+      const owner: StructInfo | null = callee?.owner ?? null
       const collection = owner !== null && isCollectionStruct(owner)
       if (!collection && fusedCalleesOf(program, this.table, call) === null) {
         return true
@@ -3771,7 +3771,7 @@ class FactCollector {
       const first = this.facts.argEdges.length
       this.noteArgument(callee, receiver, 0)
       const recv: ArgEdge | null = first < this.facts.argEdges.length ? this.facts.argEdges[first] : null
-      const mark: DirtMark | null = recv === null ? null : recv.dirt
+      const mark: DirtMark | null = recv?.dirt ?? null
       if (recv !== null && mark !== null) {
         // An object of this call's own a method is called on holds what the
         // method stores into it, where it stores it (`COMPOSE_METHOD`). The
@@ -5158,7 +5158,7 @@ const collectStatedFacts = (
     isAtomicArrayMethod(sig) ||
     isWindowGuard(sig) ||
     isFaultGuard(sig)
-  const forwardGuard = sig.windowGuard !== null ? sig.windowGuard : sig.faultGuard
+  const forwardGuard = sig.windowGuard ?? sig.faultGuard
   facts.forwardGuard = forwardGuard === null ? "" : forwardGuard.name
   facts.freshThis = sig.role === ROLE_CONSTRUCTOR
   facts.returnDeref = structSize(program, table, opts, sig.returnType)
@@ -5342,7 +5342,7 @@ const collectStatedFacts = (
     // written first in the body would; the escape analysis already counted
     // the allocation (`analyzeEscapes`).
     const owner = sig.owner
-    const site: Node | null = owner !== null ? owner.allocatingInitializer() : null
+    const site: Node | null = owner?.allocatingInitializer() ?? null
     if (owner !== null && site !== null) {
       collector.noteInitializers(owner, site)
     }
@@ -7615,7 +7615,7 @@ const methodKeeps = (
   }
   for (const e of h.argEdges) {
     const t = e.target
-    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(e.index)
+    const tp: PointerParamFacts | null = t?.pointerParamAt(e.index) ?? null
     if (e.path.kind === ROOT_UNKNOWN) {
       // What `pollutePath` reads as a store into every parameter.
       if (e.owner === null && (tp === null || tp.polluted)) {
@@ -7738,7 +7738,7 @@ const ownWrites = (
       continue
     }
     const t = edge.target
-    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(edge.index)
+    const tp: PointerParamFacts | null = t?.pointerParamAt(edge.index) ?? null
     if (tp === null) {
       return WALK_WHOLE
     }
@@ -7806,7 +7806,7 @@ const writesRooted = (h: FunctionFacts | null, k: i32, depth: i32): boolean => {
       continue
     }
     const t = edge.target
-    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(edge.index)
+    const tp: PointerParamFacts | null = t?.pointerParamAt(edge.index) ?? null
     if (tp === null) {
       return true
     }
@@ -7897,7 +7897,7 @@ const leaksNow = (pp: PointerParamFacts, depth: i32): boolean => {
   let i = 0
   while (i < pp.leaksVia.length && i < pp.leaksViaAt.length) {
     const g: FunctionFacts | null = i < pp.leaksViaFacts.length ? pp.leaksViaFacts[i] : null
-    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(pp.leaksViaAt[i])
+    const target: PointerParamFacts | null = g?.pointerParamAt(pp.leaksViaAt[i]) ?? null
     if (target === null || leaksNow(target, depth + 1)) {
       return true
     }
@@ -8039,7 +8039,7 @@ const keepsArguments = (program: CheckedProgram, call: Node): boolean => {
 const walkTable = (iterable: Node): Node => {
   const e = unwrapParens(iterable)
   const receiver = methodReceiver(e)
-  return receiver === null ? e : receiver
+  return receiver ?? e
 }
 
 /** Whether `f` has an active `DirtMark` on its object `key`. */
@@ -8152,7 +8152,7 @@ const pastBelow = (f: FunctionFacts, edge: ArgEdge): i32 => {
   // Every write to or below a parameter marks it `writesReach`, or
   // `writesThrough` for an escape: a callee writes below the one it is handed
   // only when that one is marked.
-  const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(index)
+  const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
   if (g === null || !g.writesPastParams || g.writesElsewhere || target === null) {
     return PAST_NONE
   }
@@ -8192,7 +8192,7 @@ const keepsOwn = (f: FunctionFacts, edge: ArgEdge): boolean => {
     return false
   }
   const g = edge.target
-  const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(edge.index)
+  const target: PointerParamFacts | null = g?.pointerParamAt(edge.index) ?? null
   // A callee that may store memory not the caller's into what it is handed.
   const polluted = g === null || target === null || target.polluted
   let keeps = polluted
@@ -8277,7 +8277,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
     // A table's method writes its receiver only when it writes through its
     // `this` (parameter 0): `has` and a fused `get`'s `probe` read it.
     const g = edge.target
-    const self: PointerParamFacts | null = g === null ? null : g.pointerParamAt(0)
+    const self: PointerParamFacts | null = g?.pointerParamAt(0) ?? null
     const writes = g === null || (g.sharedWrite && (self === null || self.writesReach))
     if (writes && callWrites(f, edge, false)) {
       changed = true
@@ -8308,7 +8308,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
   for (const edge of f.argEdges) {
     // What the callee writes of the argument, the caller writes of what the argument reaches.
     const g = edge.target
-    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(edge.index)
+    const target: PointerParamFacts | null = g?.pointerParamAt(edge.index) ?? null
     const reached = g === null || (target !== null && target.writesReach && g.sharedWrite)
     if (reached && callWrites(f, edge, target === null || target.writesDeep)) {
       changed = true
@@ -8396,7 +8396,7 @@ const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
       return true
     }
     const g = edge.target
-    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(edge.index)
+    const target: PointerParamFacts | null = g?.pointerParamAt(edge.index) ?? null
     if (ownEdgeWrites(f, edge, target === null || target.writesDeep)) {
       return true
     }

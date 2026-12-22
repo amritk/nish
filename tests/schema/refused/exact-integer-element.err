@@ -1,0 +1,1 @@
+schema: refused/exact-integer-element.json: #/properties/a/items/type: --exact-numbers cannot check that an array's element is an integer: use `"type": "number"` or drop the flag

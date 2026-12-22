@@ -7228,7 +7228,7 @@ const payloadRange = (walk: BoundsWalk, state: State, arg: Node, type: i32): Int
     return valueRange(walk, state, e.children[1].children[0], type)
   }
   const passed: Interval | null = e.kind === NodeKind.Call ? calledPayload(walk, e, type) : null
-  return passed !== null ? passed : new Interval(typeMin(type), typeMax(type))
+  return passed ?? new Interval(typeMin(type), typeMax(type))
 }
 
 /**
@@ -8439,7 +8439,7 @@ export const widenEntryFacts = (now: EntryFacts, next: EntryFacts, moves: i32[])
     if (next.floor[k] !== now.floor[k] || next.maxIndex[k] !== now.maxIndex[k]) {
       moves[k] = moves[k] + 1
       if (moves[k] > WIDEN_AFTER && (next.floor[k] >= 0 || next.maxIndex[k] >= 0)) {
-        const copy: EntryFacts = widened !== null ? widened : copyEntryFacts(next)
+        const copy: EntryFacts = widened ?? copyEntryFacts(next)
         copy.floor[k] = -1
         copy.maxIndex[k] = -1
         widened = copy
@@ -8447,7 +8447,7 @@ export const widenEntryFacts = (now: EntryFacts, next: EntryFacts, moves: i32[])
     }
     k = k + 1
   }
-  return widened !== null ? widened : next
+  return widened ?? next
 }
 
 /** A copy of `facts` whose per-parameter floors and bounds can be changed alone. */
@@ -8542,7 +8542,7 @@ const noteCallSite = (walk: BoundsWalk, state: State, call: Node): void => {
     if (at < tables.settledEmpty.length) {
       settled = tables.settledEmpty[at]
     }
-    const facts = settled !== null ? settled : siteFacts(walk, state, call, callee)
+    const facts = settled ?? siteFacts(walk, state, call, callee)
     walk.sites.push(new RangeSite(call, callee, at, facts))
     if (walk.stopAfter >= 0 && walk.sites.length >= walk.stopAfter) {
       walk.done = true
