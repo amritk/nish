@@ -83,8 +83,11 @@ STATIC-13 to STATIC-15 are fixed.
 
 Recorded as decisions, not findings: a file of 2 GiB or more is a 404, since
 a carrier's body length is an `i32`; dotfiles are refused, `.well-known`
-among them, so a program that serves one routes it itself; and a multipart
-range is answered 200 whole, as RFC 9110 §14.2 allows.
+among them, so a program that serves one routes it itself; a multipart
+range is answered 200 whole, as RFC 9110 §14.2 allows; and with `precompressed`
+on, a request for a name that does not exist resolves up to three paths, its
+`.br`, its `.gz` and the file, when it offers both codings, and one when it
+offers neither.
 
 ## Properties verified
 

@@ -999,8 +999,8 @@ export class StaticFiles {
         }
       }
     }
-    // The file is resolved after its siblings, so that nothing comes between
-    // the check of its path and the open.
+    // The file is resolved after its siblings, so that no work on them comes
+    // between the check of its path and the open.
     const real: string = realpathSync(base).unwrapOr("")
     const inside: boolean = real.startsWith(this.under)
     if (fd >= 0) {

@@ -34441,8 +34441,12 @@ const DECLARED = [
     program: "bench/std-net-static.ts",
     file: "bytes.ll",
     changelog: "equalBytes and compareBytes",
-    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows; getU32BE there now reads its word with shifts",
   },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "bench/std-net-static.ts": ["zlib.ll"] }
+  ),
   {
     program: "bench/std-net-static.ts",
     file: "std-net-static.h",

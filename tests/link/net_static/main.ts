@@ -578,7 +578,7 @@ const link = (target: string, path: string): boolean => spawnSync(["ln", "-sfn",
 /** Requests of one kind asked in a row to see whether each leaves a descriptor open. */
 const LEAK_REQUESTS: i32 = 16
 
-/** The entries in /proc/self/fd, or -1 when it cannot be read. */
+/** The entries in /proc/self/fd, or -1 where there is none to read, as on macOS. */
 const descriptors = (): i32 => {
   const fds = readdirSync("/proc/self/fd")
   return fds.isErr() ? -1 : toI32(fds.value.length)
@@ -640,21 +640,22 @@ const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   expect(t, "swapped links: a .br outside the root, beside a link back into it, is not sent", h1(rig, key, port, "GET", "/static/moved/back.txt", br), "200", "page\n", ["content-encoding", ""])
 
   const folder: string = h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
-  t.ok("a .br beside a directory of its name is not sent for it", statusOf(folder) === "404" && folder.indexOf("BR-folder") < 0)
+  t.ok("a .br beside a directory of its name is not sent for it", statusOf(folder) === "404" && folder.indexOf("BR-folder") < 0 && rig.files.coding === 0)
 
   // A leak adds one descriptor a request: over a run, far more than a
-  // connection still being closed can account for.
+  // connection still being closed can account for. Where the open descriptors
+  // cannot be listed, these two checks have nothing to count and pass.
   const before: i32 = descriptors()
   for (let k: i32 = 0; k < LEAK_REQUESTS; k++) {
     h1(rig, key, port, "GET", "/static/kept/page.txt", br)
   }
   const afterCoded: i32 = descriptors()
-  t.ok("descriptors: none is left open by a .br that is sent", before > 0 && afterCoded > 0 && afterCoded < before + LEAK_REQUESTS / 2)
+  t.ok("descriptors: none is left open by a .br that is sent", before < 0 || (afterCoded > 0 && afterCoded < before + LEAK_REQUESTS / 2))
   for (let k: i32 = 0; k < LEAK_REQUESTS; k++) {
     h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
   }
   const afterFolder: i32 = descriptors()
-  t.ok("descriptors: none is left open by a .br that is not", afterFolder > 0 && afterFolder < afterCoded + LEAK_REQUESTS / 2)
+  t.ok("descriptors: none is left open by a .br that is not", before < 0 || (afterFolder > 0 && afterFolder < afterCoded + LEAK_REQUESTS / 2))
 }
 
 /** Limits out of range leave the root empty, so nothing is served, rather than panicking. */
