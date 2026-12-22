@@ -67042,11 +67042,15 @@ if (!only || "crypto_dit".includes(only)) {
     const ABSENT = "ct-timing: PSTATE.DIT: none to set (no HWCAP_DIT), so every reading is this core without it\n"
     const UNSUPPORTED =
       "ct-timing: PSTATE.DIT: none to set on this platform (PSTATE.DIT is set on aarch64 Linux only)\n"
+    // The readings decide between 0 and 1, and at this few samples the control may not differ, which is a 2.
+    const finished = ({ status, text }) =>
+      status === 0 || status === 1 || (status === 2 && /the control .* did not differ \(\|t\|/.test(text))
     const says = (name, ran, state, columns) => {
       const header = ran.text.split("\n").find((line) => line.startsWith("| fixture | function |")) ?? ""
       check(
         `crypto_dit: ${name}`,
-        ran.text.includes(state) &&
+        finished(ran) &&
+          ran.text.includes(state) &&
           header.endsWith(`| verdict |${columns}`) &&
           ran.text.includes("ct-timing: with DIT on: ") === columns.includes("DIT on"),
         `exit ${ran.status}\n${ran.text}`
@@ -67129,13 +67133,16 @@ if (!only || "crypto_dit toggle".includes(only)) {
      HkdfScratch.constructor HmacSha256Scratch.constructor HmacSha384Scratch.constructor
      P256SignScratch.constructor RsaSignScratch.constructor`.split(/\s+/)
   )
-  // Exported pieces of a cipher or a field, each called inside its caller's pair, and
-  // the moves and wipes that do no arithmetic on what they hold.
+  // Exported, and only copy or wipe what they hold: no arithmetic on it.
+  const DIT_MOVES = new Set(
+    `f25519Zero f25519Copy hmacCopySha256 hmacCopySha384 aesKeyWipe AesKey.constructor HkdfScratch.wipe
+     HmacSha256Scratch.wipe HmacSha384Scratch.wipe HmacKey.wipe`.split(/\s+/)
+  )
+  // Exported pieces of a cipher or a field, which rely on their caller's pair.
   const DIT_PIECES = new Set(
     `aesBitslicedRound ghashMultiply aesGcmTagMask chacha20QuarterRound f25519Add64 f25519Sub64 f25519Mul64
-     f25519Zero f25519Small f25519Copy f25519Carry f25519Add f25519Sub f25519Mul f25519Square f25519SquareTimes
-     f25519Pow250 f25519Invert f25519Swap f25519Decode f25519Encode hmacCopySha256 hmacCopySha384 aesKeyWipe
-     AesKey.constructor HkdfScratch.wipe HmacSha256Scratch.wipe HmacSha384Scratch.wipe HmacKey.wipe`.split(/\s+/)
+     f25519Small f25519Carry f25519Add f25519Sub f25519Mul f25519Square f25519SquareTimes f25519Pow250
+     f25519Invert f25519Swap f25519Decode f25519Encode`.split(/\s+/)
   )
   const functions = new Map()
   for (const file of DIT_FILES) {
@@ -67200,13 +67207,14 @@ if (!only || "crypto_dit toggle".includes(only)) {
     const rest = lines.slice(leave + 1).join("\n")
     return /^(?:(?:if \(\w+ === null\) \{\s*return null;?\s*\}\n)?return (?:\w+|secret\(\w+\)))?$/.test(rest) ? null : "work after leave"
   }
+  const listed = (name) => DIT_PUBLIC.has(name) || DIT_MOVES.has(name) || DIT_PIECES.has(name)
   const toggles = (name) => /\bditEnter\(/.test(functions.get(name)?.body.getText() ?? "")
   /** Whether `name` is inside a pair itself, or hands its work to a function that is. */
   const covered = (name, seen = new Set()) => {
     if (toggles(name)) {
       return true
     }
-    if (seen.has(name) || !functions.has(name) || DIT_PUBLIC.has(name) || DIT_PIECES.has(name)) {
+    if (seen.has(name) || !functions.has(name) || listed(name)) {
       return false
     }
     seen.add(name)
@@ -67214,13 +67222,28 @@ if (!only || "crypto_dit toggle".includes(only)) {
   }
   const TOGGLE = new Set(["ditEnter", "ditLeave"])
   const open = [...functions].filter(([name, { open }]) => open && !TOGGLE.has(name)).map(([name]) => name)
-  const listed = (name) => DIT_PUBLIC.has(name) || DIT_PIECES.has(name)
   const uncovered = open.filter((name) => !listed(name) && !covered(name))
-  const stale = [...DIT_PUBLIC, ...DIT_PIECES].filter((name) => !open.includes(name) || toggles(name))
+  const stale = [...DIT_PUBLIC, ...DIT_MOVES, ...DIT_PIECES].filter((name) => !open.includes(name) || toggles(name))
   check(
     "crypto_dit: every exported function and public method of std/crypto's eleven files that handles a secret runs in a ditEnter/ditLeave pair",
     uncovered.length === 0 && stale.length === 0 && open.length > 100,
     `outside a pair and in neither list: ${uncovered.join(" ") || "none"}; listed and not open, or in a pair: ${stale.join(" ") || "none"}; ${open.length} read`
+  )
+  /** The pieces `name` reaches with no pair on the way, each as the path to it. */
+  const bare = (name, seen = new Set()) => {
+    if (seen.has(name) || !functions.has(name) || toggles(name)) {
+      return []
+    }
+    seen.add(name)
+    return DIT_PIECES.has(name)
+      ? [name]
+      : namesIn(name, functions.get(name).body).flatMap((callee) => bare(callee, seen).map((rest) => `${name} > ${rest}`))
+  }
+  const reached = open.filter((name) => !listed(name)).flatMap((name) => bare(name))
+  check(
+    "crypto_dit: no exported function of std/crypto's eleven files reaches a piece of a cipher or field outside a pair",
+    reached.length === 0,
+    reached.join("; ")
   )
   const pairs = [...functions].filter(([name]) => toggles(name))
   const broken = pairs.flatMap(([name, { body }]) => pairProblem(body) === null ? [] : [`${name}: ${pairProblem(body)}`])

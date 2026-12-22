@@ -42,8 +42,8 @@
  * setting only the kernel can change. It says nothing about power or clock
  * frequency.
  *
- * `std/crypto`'s own functions that take a secret do this themselves; it is
- * exported for a caller with secret arithmetic of its own.
+ * `std/crypto`'s AEADs, MACs, KDFs, key agreement and signing do this themselves.
+ * Its hashes and the single pieces of a cipher or field leave it to their caller.
  *
  * @returns `true` when this call turned it on; `false` when it was on already,
  *   or this machine has none.

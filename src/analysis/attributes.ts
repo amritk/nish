@@ -5768,7 +5768,7 @@ const markLock = (facts: FunctionFacts): BodilessStance => {
  * and the emitter writes the real ones, a call that turns the thread's
  * PSTATE.DIT on and a call that puts it back (`src/features/simd/dit.ts`).
  * Facts read off the empty bodies would call both `readnone`, and LLVM would
- * drop the pair, merge two of them, or move the work out from between them. So
+ * drop the pair, merge two of them, or move reads of the caller's memory out. So
  * the instance says it writes, which its caller inherits. The bit is the
  * thread's own: the write is not a shared one, and a task may make it. The
  * runtime callee is not named, because `expose` refuses a function that reaches

@@ -147,7 +147,7 @@ counted. The known misses and false matches:
   counted. §4 benches it all the same.
 - **be-load**: the marker misses the multiply form (`std/bytes.ts`
   `getU32BE`, the bench's first side) and a load split across lines. It also
-  counts `std/crypto/chacha20poly1305.ts:401` `poly1305Le64`, a little-endian
+  counts `std/crypto/chacha20poly1305.ts:398` `poly1305Le64`, a little-endian
   64-bit load. Without it, be-load is 14 sites and 46 lines.
 - **Name matches that are not copies** inflate two counts. In utf8,
   `std/net/websocket.ts:164` `websocketUtf8Reset` resets a validator's state.
@@ -182,8 +182,8 @@ The sites, at `0eefa5e9`:
   - std/yaml.ts:1136, src/checker/constants.ts:168 (inline), src/emit-ts/strings.ts:152
   - added after `0eefa5e9`: src/tools/c-import/cjson.ts:33 (`jsonHexValue`, at `ce9bfd3a`)
 - **be-load**:
-  - std/compress/zlib.ts:183, std/crypto/aes.ts:568, std/crypto/bcrypt.ts:310
-  - std/crypto/chacha20poly1305.ts:401, std/crypto/p256.ts:4418, std/crypto/sha1.ts:51
+  - std/compress/zlib.ts:183, std/crypto/aes.ts:567, std/crypto/bcrypt.ts:310
+  - std/crypto/chacha20poly1305.ts:398, std/crypto/p256.ts:4407, std/crypto/sha1.ts:51
   - std/net/http1-server.ts:356, std/net/http2-frame.ts:260, std/net/postgres-async.ts:2210
   - std/net/postgres.ts:1749 and :1983, std/net/tls.ts:2403
   - std/net/tls/codec.ts:926, std/net/websocket.ts:432 and :566

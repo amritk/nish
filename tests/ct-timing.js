@@ -228,6 +228,13 @@ const fail = (message) => {
   process.exit(2)
 }
 
+// A child that hangs fails the run by name: a compile or a link, and one pass of a driver at any `--samples`.
+const BUILD_TIMEOUT_MS = 5 * 60 * 1000
+const DRIVER_TIMEOUT_MS = 60 * 60 * 1000
+/** How a child that failed ended: its exit status, or why it has none. */
+const ended = (child) =>
+  child.status === null ? `did not finish (${child.error?.code ?? child.signal})` : `exited ${child.status}`
+
 const args = process.argv.slice(2)
 let samples = SAMPLES
 // Never 0: dudect.c reads a seed of 0 as "keep the built-in one".
@@ -551,10 +558,11 @@ const measure = (name, exe, runSeed, { names = [], asNull = nullRun, dit = false
   const run = spawnSync(exe, [String(samples), String(runSeed), ...(asNull ? ["--null"] : []), ...names], {
     encoding: "utf8",
     maxBuffer: 1 << 24,
+    timeout: DRIVER_TIMEOUT_MS,
     env: { ...process.env, CT_DIT: dit ? "1" : "0" },
   })
   if (run.status !== 0) {
-    fail(`${name} exited ${run.status}:\n${run.stderr}`)
+    fail(`${name} ${ended(run)}:\n${run.stderr}`)
   }
   const state = /^ct-dit: (\w+)$/m.exec(run.stderr)?.[1]
   if (dit ? state !== "on" : !["off", "absent", "unsupported"].includes(state)) {
@@ -600,10 +608,11 @@ for (const file of fixtures) {
     {
       cwd: root,
       encoding: "utf8",
+      timeout: BUILD_TIMEOUT_MS,
     }
   )
   if (built.status !== 0) {
-    fail(`${name} does not compile:\n${built.stderr}`)
+    fail(`${name} does not compile (nish ${ended(built)}):\n${built.stderr}`)
   }
   // The driver brings the `main`, so a fixture's own becomes an ordinary function.
   fs.writeFileSync(
@@ -639,10 +648,10 @@ for (const file of fixtures) {
       "-o",
       exe,
     ],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: BUILD_TIMEOUT_MS }
   )
   if (cc.status !== 0) {
-    fail(`${name} does not link:\n${cc.stderr}`)
+    fail(`${name} does not link (clang ${ended(cc)}):\n${cc.stderr}`)
   }
   const controls = new Set(specs.filter((spec) => spec.expect !== null).map((spec) => spec.name))
   const domainControlNames = new Set(driver.controls)
