@@ -173,12 +173,12 @@
     {
       "file": "std/net/url.ts",
       "line": 704,
-      "reason": "the test on end at line 702 already refuses a three-octet sequence cut short, so a weaker bound here never decides"
+      "reason": "the test on end at line 690 already refuses a three-octet sequence cut short, so a weaker bound here never decides"
     },
     {
       "file": "std/net/url.ts",
       "line": 715,
-      "reason": "the test on end at line 702 already refuses a four-octet sequence cut short, so a weaker bound here never decides"
+      "reason": "the test on end at line 690 already refuses a four-octet sequence cut short, so a weaker bound here never decides"
     },
     {
       "file": "std/net/url.ts",

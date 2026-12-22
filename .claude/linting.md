@@ -83,10 +83,13 @@ match, so each block repeats the group that keeps `tests/`, `scripts/`,
 
 - An atom and a molecule are `@internal`: `docs/reference/` has no page for
   them, and a program outside this repository has no promise that they stay.
-- `src/` imports one by its relative path (`../../std/atoms/hex`), as it
-  imports the rest of `std/`. A `std/` module writes `nish/atoms/hex`. A molecule
-  writes `../atoms/hex`, because the seed compiles it as part of `src/` and
-  resolves `nish/` to the modules it shipped with.
+- A `std/` module writes `nish/atoms/hex`. A molecule writes `../atoms/hex`,
+  so that `src/` can come to import it relatively: the seed resolves `nish/` to
+  the modules it shipped with.
+- The rules let `src/` import either tier, but no file there does yet. A file
+  that both `src/` and a `std/` module reach gets its package from whichever
+  import comes first, so its self-host golden differs from one program to the
+  next (`docs/wp68-shared-libraries.md` §14).
 - `std/math.ts`, `failure.ts`, `sort.ts`, `array.ts`, `collections.ts`, `map.ts`,
   `secret.ts` and `region.ts` import neither tier: the compiler copies them
   into the module that uses them, and an import there would give every

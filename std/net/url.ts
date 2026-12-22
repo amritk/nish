@@ -246,18 +246,18 @@ const urlDecodeRun = (
   let i: i32 = off
   let w: i32 = at
   while (i >= 0 && i < end && i < n) {
-    const from: i32 = i
+    let next: i32 = i + 1
     let b: i32 = toI32(src[i])
     if (b === URL_PERCENT) {
       const e: i32 = urlEscapeAt(src, i, end)
       if (e >= 0) {
         if (e === 0 && !allowNul) {
-          return wantPos ? from : URL_DECODE_ERR_NUL
+          return wantPos ? i : URL_DECODE_ERR_NUL
         }
         b = e
-        // Stepped here so the next index never waits on the digits' loads; the test only proves the step fits.
+        // Set here so the next index never waits on the digits' loads; the test only proves the step fits.
         if (i < n - 2) {
-          i += 2
+          next = i + 3
         }
       } else if (!lenient) {
         return wantPos ? i : URL_DECODE_ERR_ESCAPE
@@ -266,11 +266,11 @@ const urlDecodeRun = (
       b = URL_SPACE
     }
     if (w >= size) {
-      return wantPos ? from : URL_DECODE_ERR_SPACE
+      return wantPos ? i : URL_DECODE_ERR_SPACE
     }
     out[w] = toU8(b)
     w += 1
-    i += 1
+    i = next
   }
   // `w` starts at `at` and only grows, so the difference cannot wrap.
   return wantPos ? -1 : w - at

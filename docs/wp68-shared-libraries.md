@@ -996,3 +996,110 @@ and 2.4%, was not run again: 14,521 instructions against 14,522.
 
 **HTTP/1 client.** No bench runs `http1WriteRequestHead`, so its caller's cost
 is not measured; the fourth row of the first table is its writer alone.
+
+## 14. Result: S2, the hex atom
+
+`std/atoms/hex.ts` is the first atom: a 256-entry table and two functions.
+`hexValue(byte: u8)` reads it directly, and `hexCodeValue(code: i32)` answers
+-1 for anything outside a byte first, for callers that hold a `charCodeAt` or a
+-1 for "no byte". `std/molecules/` exists with its README and no module yet.
+The survey's hex pattern now also finds the decoders it missed; with it, the
+tree goes from 24 sites (217 lines) at `7b5228dc` to 6 (52 lines).
+
+**On the atom:** `std/json.ts`, `std/json-tokenizer.ts`, `std/json-typed.ts`,
+`std/regex.ts`, `std/term-pixels.ts`, `std/yaml.ts`, `std/yaml-json.ts`,
+`std/net/dns-config.ts`, `std/net/http1-codec.ts` (`http1HexValue` keeps its
+name and signature), `std/net/router.ts` and `std/net/url.ts`.
+`tests/link/wp68_hex` compares both functions and `http1HexValue` with the old
+chain on every byte and on codes outside one. One copy answered differently:
+`std/term-pixels.ts`'s took any code for a digit, but its two callers pass
+constants holding lower-case hex only, where the answers are the same.
+
+**Not on the atom, with the reason:**
+
+| Copy | Why it stays |
+| --- | --- |
+| `src/syntax/lexer.ts` `hexValue` | The compiler cannot import the atom yet: the seed does not ship `nish/atoms/hex`, and a relative import gives the file two package identities, so its module dumps two ways. The other seven copies in `src/` now call this one. It can go once a release ships the atom. |
+| `std/math.ts` `hexDigit` | The compiler copies `std/math.ts` into its importer, so it may import no atom. |
+| `std/net/tls/codec.ts` `tlsHexNibble`, `std/crypto/pki.ts` `pkiHexDigit`, `std/crypto/jwt.ts` `jwtHexValue` | D6: a table lookup's cache line depends on the byte, so code that may see key material keeps its arithmetic. |
+| `std/json-format.ts` `jfIsHex` | A yes-or-no test, not a decoder. |
+
+**The tiers.** `biome.json` refuses an import that breaks §3's rule, in the
+`nish/` and the relative spelling. The `tiers` section of `tests/run.js` lints
+`tests/fixtures/tiers/` with the repository's own `biome.json` and expects an
+error on each line marked `// refused` and on no other. `docs/reference/` gets
+no page or route for an atom or a molecule, and the same section checks that.
+
+### The decoder alone
+
+`bench/wp68-hex.ts`, 9 interleaved rounds of 20 passes over 4 MiB, under
+`taskset -c 2` on an Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), median ns a
+digit with the min-max spread. "Chain" is the copy most files had, "lower"
+`std/math.ts`'s and "mask" `src/driver/manifest.ts`'s, all three the bench's own
+transcriptions; "atom" is the shipped `hexValue`, and `hexCodeValue` in the last
+row, at the commit that adds this section. The band is a byte-identical twin's
+distance from the chain.
+
+```
+build/nish bench/wp68-hex.ts --link build/wp68-hex --profile speed --allow-panics
+taskset -c 2 build/wp68-hex
+```
+
+| Input | Chain | Lower | Mask | Atom | Atom against the chain | Band |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| mixed bytes | 6.313 (6.239-7.692) | 3.972 (3.831-5.563) | 7.207 (7.05-8.835) | 0.833 (0.801-0.88) | 0.132x | 1.0% |
+| random hex | 5.159 (5.015-6.057) | 4.824 (4.589-5.757) | 5.269 (4.867-6.187) | 0.825 (0.79-1.618) | 0.16x | 1.3% |
+| digits only | 1.577 (0.805-1.634) | 1.64 (1.427-1.923) | 1.796 (1.35-2.282) | 1.621 (0.82-1.67) | **1.029x, slower** | 2.4% |
+| mixed `i32` codes | 6.19 (5.747-8.035) | 4.496 (4.103-5.714) | 7.897 (7.292-10.043) | 3.021 (2.739-3.893) | 0.488x | 8.9% |
+
+The first, second and last inputs draw each class at random, the worst case for
+a copy that branches on it, so those ratios are maxima. On digits only, every
+branch goes one way and the atom has nothing to win. Under callgrind
+(`--branch-sim=yes`) that input costs the chain 15.0 instructions and 3.0
+conditional branches a digit and the atom 14.9 and 2.0, with no simulated
+mispredicts on either, so the 2.9% is not extra work; its cause is not
+established. Both sides' rounds span a factor of two on that row.
+
+### The callers
+
+Each caller's bench against `std/` at `7b5228dc`, on the same machine and CPU.
+A negative percentage means this commit is faster.
+
+**HTTP/1 parse** (`bench/http1-parse/run.mjs --base <nish at 7b5228dc> --rounds
+16`), median ns a head. The chunked POST and the escaped GET are new, so that the
+chunk-size and percent-escape decoders are timed. The base compiler builds the
+same program against its own `std/`:
+
+| Head | Base ns (spread) | New ns (spread) | New vs base | Bands, base / new | Base instr | New instr |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| loadgen GET | 255.5 (248.9-487.4) | 259.8 (252.5-457.4) | +1.7% | ±0.2% / ±2.5% | 4,007 | 3,990 |
+| loadgen POST | 347.5 (326.0-625.9) | 348.9 (322.0-631.8) | +0.4% | ±4.7% / ±0.9% | 5,007 | 4,983 |
+| browser GET | 719.6 (661.5-1185.0) | 871.6 (649.7-1130.6) | +21.1% | ±3.9% / ±17.7% | 9,736 | 9,681 |
+| chunked POST | 660.8 (634.3-1164.9) | 659.0 (641.1-722.8) | -0.3% | ±0.3% / ±0.4% | 10,379 | 10,358 |
+| escaped GET | 549.4 (537.9-771.9) | 301.9 (295.6-321.0) | **-45.0%** | ±0.4% / ±0.1% | 5,771 | 5,115 |
+
+The browser GET calls no hex decoder and executes fewer instructions than the
+base. Its new side's own twin was 17.7% away in that run, so it was run again
+alone, 40 rounds: 1089.6 (660.3-1133.3) for the base and 1097.8 (667.2-1138.3)
+for the new side, +0.75% against bands of 0.1% and 0.3%, with the machine at half
+speed for most rounds. That is past the bands, and the counts show no more work.
+
+The escaped GET's gain is not the table's. `urlDecodeRun` in `std/net/url.ts`
+chose its next index from whether the escape decoded, which compiled to a step
+that waits for the digit's value; with the table alone, that wait covers a
+memory load and the head measured slower than the base (about 660 ns against
+548, seen while writing this, with no switch to rerun it). The step is now taken
+in the escape's own branch, and does not depend on the value.
+
+**JSON tokenizer** (`bench/json-tokenizer/measure.mjs --before <nish at
+7b5228dc>`, 16 rounds, a 242-byte body) does no more work, and no gain is claimed:
+median 694 ns a body (least 649) against 722 (least 674), 1.04x, with twins 1.5%
+and 3.8% away. Callgrind counts 10,854 instructions a body against 10,994.
+
+**The rest have no bench.** `std/json.ts`, `std/json-typed.ts`, `std/regex.ts`,
+`std/term-pixels.ts`, `std/yaml.ts`, `std/yaml-json.ts`, `std/net/dns-config.ts`
+and `std/net/router.ts` decode an escape's digits with the same function, and
+that cost is not measured.
+
+**Sizes.** `build/nish` goes from 7,881,408 to 7,881,968 bytes, and
+`bench/web-frameworks/nish/http-server` at `--profile speed` stays at 806,488.
