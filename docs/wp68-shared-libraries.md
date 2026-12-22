@@ -996,3 +996,58 @@ and 2.4%, was not run again: 14,521 instructions against 14,522.
 
 **HTTP/1 client.** No bench runs `http1WriteRequestHead`, so its caller's cost
 is not measured; the fourth row of the first table is its writer alone.
+
+## 14. Result: S4, the big-endian load
+
+`nish/bytes` `getU32BE` is now the shift form: its top byte is shifted in
+instead of multiplied in. No new function was added, and no public API
+changed. Three inline copies and the body of `http2FrameU32` now call it.
+
+It answers the same under Node for a value with bit 31 set, because it ends in
+`>>> 0`. `tests/link/wp68_be_load` prints the same twelve values natively and
+under Node, and the Node side fails without the `>>> 0`.
+
+The survey (`node bench/wp68-survey.mjs be-load`) goes from 31 sites and 181
+lines at `7b5228dc` to 28 sites and 122 lines.
+
+### Why `getU32BE` was slower
+
+§4.2 left this open. In `bench/wp68-be-load.ts`'s loop, LLVM turns each shift
+side (`shifts`, `wide`) into one 4-byte load and a `bswap`. Each multiply side
+(`bytesA`, `bytesB`) stays four byte loads, the top one shifted by 24, with the
+last OR done in 64 bits. That is what the linked binary shows; which LLVM pass
+misses it was not traced.
+
+### The Postgres callers
+
+They gain nothing. `getI32BE` is `getU32BE` and a conversion, and
+`std/net/postgres.ts` calls it for the array's header words and element
+lengths, which the `rows` cases read. In that program the old and the new
+build have 50 `bswap`s each and the same instruction counts.
+
+@@PG@@
+
+### The moved callers
+
+@@MV@@
+
+### What moved, and why its input is public
+
+No load of secret input moved, so no `tests/ct-asm.js` spec changes.
+
+| Load | What it reads |
+| --- | --- |
+| `std/crypto/sha1.ts` `sha1Compress`, the message schedule | The WebSocket accept key: the key the client sends in its handshake, then RFC 6455's fixed GUID. `std/net/websocket.ts` is the one `std/` module that imports `Sha1`. Recorded in [`docs/security/README.md`](security/README.md) |
+| `std/compress/zlib.ts` `ZlibDecompressor.decompress` | The stream's Adler-32 trailer |
+| `std/net/websocket.ts` `websocketUnmaskInto` | A frame's mask key, which the frame carries in clear beside the payload it masks (RFC 6455 §5.3) |
+| `std/net/http2-frame.ts` `http2FrameU32` | A frame's error code, window increment, setting value or stream identifier |
+
+### What kept its own form
+
+| Load | Why |
+| --- | --- |
+| `std/crypto/aes.ts` `aesLoad32`, `bcrypt.ts` `bcryptSaltWords`, `p256.ts` (8 loads), `chacha20poly1305.ts` `poly1305Le64`, `sha3.ts`, `sha512.ts` | Not S4's to move: they read key material or a hash's message, which may be secret. The last three are also 64-bit loads |
+| `std/net/tls.ts` (`ageAdd`) | The ticket's `ticket_age_add`, which a server sends only encrypted; treated as secret |
+| `std/net/grpc.ts` (the message prefix), `std/net/dns-message.ts` (the TTL), `std/net/websocket.ts` (the 64-bit length) | They read at `at + 1`, `fixed + 4` and `at + 6`. The guard above each does not prove `getU32BE`'s window at a derived offset, so a move needs a second test whose failing return no input reaches |
+| `std/net/http1-server.ts` | Its buffer is a `readonly u8[]`, and `getU32BE` takes a `u8[]` |
+| `std/net/postgres.ts` (4), `std/net/postgres-async.ts` (5) | Inline on purpose, already in the shift form. The rule was to move them only if `bench/pg-decode` accepted it, and it shows nothing to gain |
