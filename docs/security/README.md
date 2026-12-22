@@ -40,7 +40,7 @@ the record that found it. The notes below the table name each such finding.
 | Supply chain | [supply-chain.md](supply-chain.md) | `install.sh`, `bin/`, the install, seed and build scripts, `.github/workflows/`, `runtime/nish.mjs` and `shim.mjs`, `web/`, the agent-skill linker | 3 / 0 / 6 / 25 | 0 / 0 / 0 / 0 ⁶ |
 | HTTP/1.1 and WebSocket | [http1-codec.md](http1-codec.md) | `std/net/http1-codec.ts`, `std/net/http1-server.ts`, `std/net/websocket.ts` | 0 / 0 / 3 / 6 | 0 / 0 / 0 / 0 ⁷ |
 | HTTP/1.1 client | [http1-client-codec.md](http1-client-codec.md) | `std/net/http1-client-codec.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 1 |
-| Blocking HTTP client | [fetch.md](fetch.md) | `std/net/fetch.ts`, on Linux, macOS and Windows | 0 / 0 / 0 / 10 | 0 / 0 / 0 / 3 |
+| Blocking HTTP client | [fetch.md](fetch.md) | `std/net/fetch.ts`, on Linux, macOS and Windows | 0 / 0 / 1 / 10 | 0 / 0 / 0 / 3 |
 | Outbound policy | [outbound.md](outbound.md) | `std/net/outbound.ts` | 0 / 1 / 2 / 3 | 0 / 0 / 0 / 4 |
 | HTTP/2 | [http2.md](http2.md) | `std/net/http2.ts`, `std/net/http2-tls.ts`, `std/net/hpack.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 ⁷ |
 | HTTP/2 over cleartext (h2c) | [http2-cleartext.md](http2-cleartext.md) | `std/net/http2-cleartext.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 1 |
@@ -91,7 +91,8 @@ the record that found it. The notes below the table name each such finding.
 | ML-KEM-768 | [crypto-mlkem.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mlkem.md) | `std/crypto/mlkem.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ⁴⁰ |
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
-| **Total** ⁸ | | | **3 / 21 / 118 / 263** | **0 / 1 / 3 / 92** |
+| Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
+| **Total** ⁸ | | | **3 / 21 / 118 / 263** | **0 / 1 / 3 / 94** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -696,6 +697,10 @@ the record that found it. The notes below the table name each such finding.
     decapsulation and SampleNTT loops with no check pinning them, and MLKEM-7
     (Low), which arrays each wipe reaches, read from the code. MLKEM-1, -2
     and -3 are properties and are not counted. The Total moves open +4 Low.
+41. SSE-12 (Low), the 2^29 clamp on a limit, which a check would need 512 MiB
+    to reach, and SSE-13 (Low), the linear cost of `feed`, read from the code,
+    are open. SSE-1 to -7 are properties and SSE-8 to -11 are accepted, and
+    are not counted. The Total moves by this row: open +2 Low.
 
 ## Fuzzed
 
@@ -791,6 +796,8 @@ only.
 | TZ-2 | Low | `std/temporal-tzif-load.ts` (`tzifLoad`) | A zone file is read whole before `tzifParse` refuses one over 1 MiB, so an id naming a large file under the zoneinfo directory costs a read of all of it; the directory is the program's. Untested | — |
 | ERRR-1 | Low | `std/failure.ts` (`escapeControls`) | A backslash is kept, so a message holding the text `\x0a` renders as one that held a newline | — |
 | ERRR-2 | Low | `std/failure.ts` (`escapeControls`) | C1 controls in UTF-8 and the bidirectional overrides pass through a rendered line unescaped | — |
+| SSE-12 | Low | `std/net/sse.ts` (`clampLimit`) | The 2^29 clamp on a limit has no check: one would allocate 512 MiB on every run | — |
+| SSE-13 | Low | `std/net/sse.ts` (`feed`) | The linear cost over a stream is read from the code, with no check at two lengths | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in

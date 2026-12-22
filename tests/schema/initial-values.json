@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "InitialValues",
+  "description": "Every initial value is the first that the field's checks allow: const, default, enum, examples, then zero.",
+  "required": ["code", "when", "list", "table", "nested", "nap", "defaultList"],
+  "properties": {
+    "first": {"type": "string", "enum": ["b", "a"], "default": "a"},
+    "bad": {"type": "string", "enum": ["b", "a"], "default": "c"},
+    "small": {"type": "integer", "minimum": 5, "default": 3},
+    "sample": {"type": "string", "minLength": 3, "examples": ["ab", "abc", "abcd"]},
+    "padded": {"type": "string", "minLength": 3},
+    "up": {"type": "integer", "minimum": 7},
+    "down": {"type": "integer", "maximum": -7},
+    "step": {"type": "integer", "minimum": 7, "multipleOf": 5},
+    "under": {"type": "number", "exclusiveMaximum": 0},
+    "over": {"type": "number", "exclusiveMinimum": 0, "maximum": 0.25},
+    "stepped": {"type": "number", "minimum": 0.75, "multipleOf": 0.5},
+    "code": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "nap": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 0.25},
+    "when": {"type": "string", "format": "date"},
+    "list": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "table": {"type": "object", "additionalProperties": {"type": "string"}, "minProperties": 1},
+    "nested": {"$ref": "#/$defs/Inner"},
+    "given": {"type": "string", "pattern": "^[A-Z]{3}$", "default": "ABC"},
+    "defaultList": {"type": "array", "items": {"type": "string"}, "minItems": 1, "default": []}
+  },
+  "$defs": {
+    "Inner": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "format": "uuid"}}}
+  }
+}

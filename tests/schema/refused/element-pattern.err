@@ -1,0 +1,1 @@
+schema: refused/element-pattern.json: #/properties/a/items/pattern: `pattern` on an array's element has no typed-JSON form

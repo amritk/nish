@@ -5,6 +5,6 @@
   "properties": {
     "amount": { "type": "number", "description": "Every digit as written." },
     "count": { "type": "integer", "default": 7 },
-    "history": { "type": "array", "items": { "type": "integer" } }
+    "history": { "type": "array", "items": { "type": "number" } }
   }
 }
