@@ -2,7 +2,8 @@
 // times, as edits to std/crypto/sha256.ts's text rather than as copies of it,
 // so that each variant is the file it is run against with one thing changed.
 // run.mjs's --variant builds main.ts against one; each part below says what it
-// changes, and parts combine with `+` (`locals+maj+nested`).
+// changes, and parts combine with `+` (`oldmaj+oldsigma` is the body before the
+// two shipped rewrites).
 //
 // Every edit states how many places it must change and refuses a file where it
 // finds another number, so a reshaped sha256.ts is reported, not half-edited.
@@ -20,10 +21,10 @@ const edit = (text, re, to, want, what) => {
   return out
 }
 
-/** `sha256Compress`'s text: from its declaration to its panic, the span the body edits touch. */
+/** `sha256Compress`'s text: from its declaration to its closing brace, the span the body edits touch. */
 const compressSpan = (text) => {
   const from = text.indexOf("const sha256Compress = ")
-  const to = text.indexOf('panic("Sha256: a block outside its buffer")', from)
+  const to = text.indexOf("\n}\n", from)
   if (from < 0 || to < 0) {
     throw new Error("variant: sha256.ts has no sha256Compress of the shape this script edits")
   }
@@ -47,7 +48,7 @@ export const PARTS = {
       inCompress(text, (body) => {
         const withLocals = edit(
           body,
-          /^( {4})const base: integer<0, 2147483583> = at\n/m,
+          /^( +)const base: integer<0, 2147483583> = at\n/m,
           (_m, ind) =>
             `${ind}const base: integer<0, 2147483583> = at\n` +
             Array.from({ length: 16 }, (_, k) => `${ind}let w${k}: u32 = 0\n`).join(""),
@@ -65,7 +66,7 @@ export const PARTS = {
       inCompress(text, (body) => {
         const carried = edit(
           body,
-          /^( {4})let t1: u32 = 0\n/m,
+          /^( +)let t1: u32 = 0\n/m,
           (_, ind) => `${ind}let t1: u32 = 0\n${ind}let ab: u32 = 0\n${ind}let bc: u32 = b ^ c\n`,
           1,
           "maj"
@@ -80,25 +81,38 @@ export const PARTS = {
         )
       }),
   },
-  // Σ as three nested rotates: ROTR^6(ROTR^5(ROTR^14(x) ^ x) ^ x) is
+  // The shipped Maj is `y ^ ((x ^ y) & (y ^ z))` in the helper, whose carry LLVM's
+  // CSE finds. This puts back the form before it, so the two can be timed again.
+  oldmaj: {
+    what: "Maj as `(x & y) ^ (z & (x ^ y))`, the form before the shipped one",
+    apply: (text) =>
+      edit(
+        text,
+        /^const sha256Majority = .*$/m,
+        "const sha256Majority = (x: u32, y: u32, z: u32): u32 => (x & y) ^ (z & (x ^ y))",
+        1,
+        "oldmaj"
+      ),
+  },
+  // The shipped Σ is three nested rotates: ROTR^6(ROTR^5(ROTR^14(x) ^ x) ^ x) is
   // ROTR^25 ^ ROTR^11 ^ ROTR^6, two XORs and three rotates as before but one
-  // live copy of x fewer.
-  nested: {
-    what: "Σ0 and Σ1 as three nested rotates (`rotr(rotr(rotr(e, 14) ^ e, 5) ^ e, 6)`)",
+  // live copy of x fewer. This puts back the standard's own spelling.
+  oldsigma: {
+    what: "Σ0 and Σ1 as the XOR of three rotates of `x`, the form before the shipped one",
     apply: (text) => {
       const s0 = edit(
         text,
         /^const sha256BigSigma0 = .*$/m,
-        "const sha256BigSigma0 = (x: u32): u32 => sha256Rotr(sha256Rotr(sha256Rotr(x, 9) ^ x, 11) ^ x, 2)",
+        "const sha256BigSigma0 = (x: u32): u32 => sha256Rotr(x, 2) ^ sha256Rotr(x, 13) ^ sha256Rotr(x, 22)",
         1,
-        "nested"
+        "oldsigma"
       )
       return edit(
         s0,
         /^const sha256BigSigma1 = .*$/m,
-        "const sha256BigSigma1 = (x: u32): u32 => sha256Rotr(sha256Rotr(sha256Rotr(x, 14) ^ x, 5) ^ x, 6)",
+        "const sha256BigSigma1 = (x: u32): u32 => sha256Rotr(x, 6) ^ sha256Rotr(x, 11) ^ sha256Rotr(x, 25)",
         1,
-        "nested"
+        "oldsigma"
       )
     },
   },
@@ -120,6 +134,66 @@ export const PARTS = {
         1,
         "snested"
       )
+    },
+  },
+  // The schedule in the first 16 words of `w`, word t in `w[t mod 16]`: the
+  // same rolling window as `locals`, left where HMAC's wipe of `w` reaches it.
+  ring: {
+    what: "the schedule as a 16-word ring in `w[0..16)`",
+    apply: (text) =>
+      inCompress(text, (body) =>
+        edit(body, /\bw\[(\d+)\]/g, (_, t) => `w[${Number(t) % 16}]`, 16 * 2 + 48 * 6, "ring")
+      ),
+  },
+  // K_t from a module-level `readonly u32[]` and rounds 16 to 63 as three
+  // passes of sixteen, the shape of OpenSSL's scalar body. A pass is the
+  // sixteen rounds the file already writes out for 16 to 31 (the names are back
+  // where they started after eight), so it needs a schedule that repeats every
+  // sixteen words: `ring` or `locals`, before it in the spec. `maj` goes
+  // before it too, since it keeps one pass of what that edits.
+  ktable: {
+    what: "`K` as a module-level `readonly u32[]`, rounds 16 to 63 as a loop of sixteen",
+    apply: (text) => {
+      const constants = []
+      const looped = inCompress(text, (body) => {
+        const lines = body.split("\n")
+        const at = lines.flatMap((l, i) => (/^ +t1 = .* \+ 0x[0-9a-f]{8} \+ w/.test(l) ? [i] : []))
+        if (at.length !== 64) {
+          throw new Error(`variant ktable: ${at.length} rounds in sha256.ts, not 64`)
+        }
+        for (const i of at) {
+          constants.push(/0x[0-9a-f]{8}/.exec(lines[i])[0])
+        }
+        // A round from 16 on starts at the schedule line above its `t1`.
+        const from = at[16] - 1
+        const next = at[32] - 1
+        const last = lines.findIndex((l) => l.includes("// Step 4:"))
+        const pass = lines
+          .slice(from, next)
+          .filter((l) => !/^ *\/\//.test(l))
+          .map((l) => `  ${l}`)
+        const repeats = pass.join("\n").replace(/0x[0-9a-f]{8}/g, "K")
+        const third = lines
+          .slice(at[48] - 1, last)
+          .filter((l) => !/^ *\/\//.test(l))
+          .map((l) => `  ${l}`)
+        if (repeats !== third.join("\n").replace(/0x[0-9a-f]{8}/g, "K")) {
+          throw new Error(
+            "variant ktable: rounds 48 to 63 are not rounds 16 to 31 again; put `ring` or `locals` first"
+          )
+        }
+        let k = 0
+        const body16 = pass.map((l) => l.replace(/0x[0-9a-f]{8}/, () => `SHA256_K[t + ${k++}]`))
+        return [
+          ...lines.slice(0, from),
+          "      for (let t: i32 = 16; t < 49; t += 16) {",
+          ...body16,
+          "      }",
+          ...lines.slice(last),
+        ].join("\n")
+      })
+      const [start] = compressSpan(looped)
+      return `${looped.slice(0, start)}const SHA256_K: readonly u32[] = [${constants.join(", ")}]\n${looped.slice(start)}`
     },
   },
   // Not an edit: the build gets `--cpu x86-64-v3`, which allows `rorx`.
