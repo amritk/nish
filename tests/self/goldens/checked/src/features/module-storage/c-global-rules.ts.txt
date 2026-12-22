@@ -3658,13 +3658,28 @@ function refuseThreadedWrites(programs: CheckedProgram[], sink: DiagnosticSink):
   callee +5:11 StringSet.has -> @StringSet.has
   callee +8:7 StringSet.add -> @StringSet.add
   callee +9:7 DiagnosticSink.report -> @DiagnosticSink.report
+function refuseSecondType(table: TypeTable, info: CGlobalInfo, first: CGlobalInfo, sink: DiagnosticSink): void -> @refuseSecondType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via DiagnosticSink.report
+  calls: DiagnosticSink.report nish_panic_index nish_str_concat nish_str_eq typeText
+  pointer table: size=184 writesThrough=false captured=false passedTo=typeText#0 typeText#0
+  pointer info: size=40 writesThrough=false captured=false passedTo=typeText#1
+  pointer first: size=40 writesThrough=false captured=false passedTo=typeText#1
+  pointer sink: size=48 writesThrough=false captured=false passedTo=DiagnosticSink.report#0
+  stackSites=0 stackLocals=0
+  local +0:9 here: string (const)
+  callee +0:16 typeText -> @typeText
+  local +1:9 there: string (const)
+  callee +1:17 typeText -> @typeText
+  local +5:9 name: Node (const)
+  callee +6:3 DiagnosticSink.report -> @DiagnosticSink.report
 function refuseClashes(programs: CheckedProgram[], table: TypeTable, sink: DiagnosticSink): void -> @refuseClashes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
-  calls: DiagnosticSink.report FunctionSig.definedIn StringMap.constructor StringMap.get StringMap.set isCFunctionName nish_array_grow nish_panic_index nish_str_concat nish_str_eq typeText
+  calls: DiagnosticSink.report FunctionSig.definedIn StringMap.constructor StringMap.get StringMap.set isCFunctionName nish_array_grow nish_panic_index nish_str_concat refuseSecondType
   pointer programs: size=0 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=typeText#0 typeText#0 typeText#0 typeText#0
-  pointer sink: size=48 writesThrough=false captured=false passedTo=DiagnosticSink.report#0 DiagnosticSink.report#0 DiagnosticSink.report#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=refuseSecondType#0
+  pointer sink: size=48 writesThrough=false captured=false passedTo=DiagnosticSink.report#0 refuseSecondType#3 DiagnosticSink.report#0
   stackSites=2 stackLocals=2
   local +0:9 at: StringMap (const)
   callee +0:14 new StringMap -> @StringMap.constructor
@@ -3676,19 +3691,15 @@ function refuseClashes(programs: CheckedProgram[], table: TypeTable, sink: Diagn
   callee +9:9 DiagnosticSink.report -> @DiagnosticSink.report
   local +17:13 before: i32 (const)
   callee +17:22 StringMap.get -> @StringMap.get
-  callee +19:9 StringMap.set -> @StringMap.set
-  callee +21:18 typeText -> @typeText
-  callee +21:44 typeText -> @typeText
-  callee +22:9 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +26:57 typeText -> @typeText
-  callee +26:94 typeText -> @typeText
-  local +34:14 program: CheckedProgram (const)
-  local +35:16 sig: FunctionSig (const)
-  local +36:13 variable: i32 (const)
-  callee +36:24 StringMap.get -> @StringMap.get
-  callee +37:59 FunctionSig.definedIn -> @FunctionSig.definedIn
-  local +40:13 name: Node (const)
-  callee +41:7 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +19:9 refuseSecondType -> @refuseSecondType
+  callee +21:9 StringMap.set -> @StringMap.set
+  local +29:14 program: CheckedProgram (const)
+  local +30:16 sig: FunctionSig (const)
+  local +31:13 variable: i32 (const)
+  callee +31:24 StringMap.get -> @StringMap.get
+  callee +32:59 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local +35:13 name: Node (const)
+  callee +36:7 DiagnosticSink.report -> @DiagnosticSink.report
 function refuseCGlobals(programs: CheckedProgram[], table: TypeTable, threads: boolean, sink: DiagnosticSink): void -> @refuseCGlobals [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseThreadedWrites
