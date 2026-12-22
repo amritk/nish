@@ -33583,6 +33583,17 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP77 S1: programs that import `nish/credential`, which the reference does not have.
+  ...[
+    "bench/std-credential.ts",
+    "tests/link/std_credential/main.ts",
+    "tests/link/std_credential_strict/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "and its file backend",
+    why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
+  })),
   // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
   ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
     program,

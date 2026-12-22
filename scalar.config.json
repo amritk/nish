@@ -391,6 +391,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
                 }
               },
+              "/credentials": {
+                "type": "page",
+                "title": "Stored credentials",
+                "filepath": "docs/guide/using-nish/credentials.md",
+                "head": {
+                  "title": "Stored credentials · Using Nish · Nish",
+                  "meta": [{ "property": "og:title", "content": "Stored credentials · Using Nish" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/credentials" }]
+                }
+              },
               "/generating-files": {
                 "type": "page",
                 "title": "Generating many files",
@@ -2274,6 +2284,21 @@
                               ]
                             }
                           }
+                        }
+                      },
+                      "/credential": {
+                        "type": "page",
+                        "title": "credential",
+                        "filepath": "docs/reference/credential.md",
+                        "head": {
+                          "title": "credential · Nish",
+                          "meta": [{ "property": "og:title", "content": "credential" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/credential"
+                            }
+                          ]
                         }
                       },
                       "/sqlite": {
@@ -4508,6 +4533,16 @@
                       "title": "SQLite amalgamation · Nish",
                       "meta": [{ "property": "og:title", "content": "SQLite amalgamation" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/sqlite" }]
+                    }
+                  },
+                  "/credential": {
+                    "type": "page",
+                    "title": "Stored credentials",
+                    "filepath": "docs/security/credential.md",
+                    "head": {
+                      "title": "Stored credentials · Data and text · Nish",
+                      "meta": [{ "property": "og:title", "content": "Stored credentials · Data and text" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/credential" }]
                     }
                   }
                 }

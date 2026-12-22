@@ -1,0 +1,962 @@
+{
+  "version": 1,
+  "entry": "main.ts",
+  "deterministic": false,
+  "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write", "process.spawn"],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write", "process.spawn"],
+      "modules": [
+        {
+          "path": "main.ts",
+          "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write", "process.spawn"],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write", "process.spawn"],
+              "witnesses": {
+                "clock": [
+                  { "function": "main", "at": "main.ts:765:14", "calls": "add" },
+                  { "function": "add", "at": "main.ts:719:25", "calls": "monotonicNanos" }
+                ],
+                "entropy": [
+                  { "function": "main", "at": "main.ts:781:27", "calls": "CredentialStore.delete" },
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:526:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:746:9", "calls": "crypto.getRandomValues" }
+                ],
+                "env": [
+                  { "function": "main", "at": "main.ts:759:12", "calls": "suite" },
+                  { "function": "suite", "at": "main.ts:753:46", "calls": "unsafeDirectory" },
+                  { "function": "unsafeDirectory", "at": "main.ts:368:7", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "main", "at": "main.ts:768:14", "calls": "churn" },
+                  { "function": "churn", "at": "main.ts:737:16", "calls": "realpathSync" }
+                ],
+                "fs.write": [
+                  { "function": "main", "at": "main.ts:789:3", "calls": "mkdirSync" }
+                ],
+                "process.spawn": [
+                  { "function": "main", "at": "main.ts:795:16", "calls": "spawnSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "index", "at": "main.ts:758:19", "proven": false },
+                { "kind": "call", "at": "main.ts:759:12", "callee": "suite", "via": "index" },
+                { "kind": "index", "at": "main.ts:762:26", "proven": false },
+                { "kind": "index", "at": "main.ts:763:26", "proven": false },
+                { "kind": "call", "at": "main.ts:765:14", "callee": "add", "via": "overflow" },
+                { "kind": "call", "at": "main.ts:768:14", "callee": "churn", "via": "slice" },
+                { "kind": "index", "at": "main.ts:772:31", "proven": false },
+                { "kind": "index", "at": "main.ts:776:42", "proven": false },
+                { "kind": "oom", "at": "main.ts:785:46", "allowed": true },
+                { "kind": "oom", "at": "main.ts:795:26", "allowed": true },
+                { "kind": "oom", "at": "main.ts:795:52", "allowed": true },
+                { "kind": "oom", "at": "main.ts:795:84", "allowed": true },
+                { "kind": "call", "at": "main.ts:795:103", "callee": "selfPath", "via": "index" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nish",
+      "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
+      "modules": [
+        {
+          "path": "std/array.ts",
+          "capabilities": [],
+          "functions": []
+        },
+        {
+          "path": "std/collections.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "Set<string>.add",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.addOne",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:747:19", "proven": true },
+                { "kind": "overflow", "at": "std/collections.ts:751:19", "proven": true }
+              ]
+            },
+            {
+              "name": "Set<string>.clear",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/collections.ts:637:18", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:638:22", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:639:24", "allowed": true }
+              ]
+            },
+            {
+              "name": "Set<string>.delete",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.dropOne",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:759:19", "proven": true },
+                { "kind": "overflow", "at": "std/collections.ts:763:19", "proven": true }
+              ]
+            },
+            {
+              "name": "Set<string>.has",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.insertAt",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:732:20", "proven": true },
+                { "kind": "oom", "at": "std/collections.ts:733:5", "allowed": true },
+                { "kind": "oom", "at": "std/collections.ts:734:5", "allowed": true }
+              ]
+            },
+            {
+              "name": "Set<string>.keyAt",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/collections.ts:725:14", "proven": true }
+              ]
+            },
+            {
+              "name": "Set<string>.probe",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.rebuild",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/collections.ts:776:17", "proven": true }
+              ]
+            },
+            {
+              "name": "Set<string>.walkClose",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.walkKeys",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.walkNext",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Set<string>.walkOpen",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            }
+          ]
+        },
+        {
+          "path": "std/credential.ts",
+          "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
+          "functions": [
+            {
+              "name": "CredentialStore.accounts",
+              "exported": true,
+              "capabilities": ["env", "fs.read"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.accounts", "at": "std/credential.ts:554:11", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.accounts", "at": "std/credential.ts:554:11", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:541:27", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:553:28", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:555:9", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.breakLock",
+              "exported": true,
+              "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
+              "witnesses": {
+                "clock": [
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:584:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:752:51", "calls": "wallClockNanos" }
+                ],
+                "entropy": [
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:584:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:746:9", "calls": "crypto.getRandomValues" }
+                ],
+                "env": [
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:573:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:573:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ],
+                "fs.write": [
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:580:21", "calls": "unlinkSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:578:40", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:580:32", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:582:40", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.code",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "CredentialStore.constructor",
+              "exported": true,
+              "capabilities": ["env"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.constructor", "at": "std/credential.ts:429:26", "calls": "baseDirectory" },
+                  { "function": "baseDirectory", "at": "std/credential.ts:195:32", "calls": "getenv" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:432:16", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.delete",
+              "exported": true,
+              "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
+              "witnesses": {
+                "clock": [
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:526:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:752:51", "calls": "wallClockNanos" }
+                ],
+                "entropy": [
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:526:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:746:9", "calls": "crypto.getRandomValues" }
+                ],
+                "env": [
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:523:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:523:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ],
+                "fs.write": [
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:526:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:752:18", "calls": "createFileSync" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "CredentialStore.detail",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "CredentialStore.finish",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "CredentialStore.get",
+              "exported": true,
+              "capabilities": ["env", "fs.read"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.get", "at": "std/credential.ts:468:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.get", "at": "std/credential.ts:468:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:463:26", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.lock",
+              "exported": true,
+              "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
+              "witnesses": {
+                "clock": [
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:752:51", "calls": "wallClockNanos" }
+                ],
+                "entropy": [
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:746:9", "calls": "crypto.getRandomValues" }
+                ],
+                "env": [
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:738:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:738:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ],
+                "fs.write": [
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:752:18", "calls": "createFileSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:742:33", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:745:25", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:751:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:752:39", "allowed": true },
+                { "kind": "divide", "at": "std/credential.ts:752:51", "proven": true },
+                { "kind": "oom", "at": "std/credential.ts:758:33", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:762:34", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.readNames",
+              "exported": true,
+              "capabilities": ["env", "fs.read"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.readNames", "at": "std/credential.ts:645:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.readNames", "at": "std/credential.ts:645:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:644:28", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:650:33", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:653:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:665:33", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.ready",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:636:35", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.refuse",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:626:38", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.remove",
+              "exported": true,
+              "capabilities": ["env", "fs.read", "fs.write"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:714:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:714:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ],
+                "fs.write": [
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:718:35", "calls": "unlinkSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:713:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:719:40", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:728:7", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.set",
+              "exported": true,
+              "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
+              "witnesses": {
+                "clock": [
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:500:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:752:51", "calls": "wallClockNanos" }
+                ],
+                "entropy": [
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:500:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:746:9", "calls": "crypto.getRandomValues" }
+                ],
+                "env": [
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:500:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:738:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:500:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:738:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ],
+                "fs.write": [
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:498:5", "calls": "mkdirSyncMode" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:495:40", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.store",
+              "exported": true,
+              "capabilities": ["env", "fs.read", "fs.write"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:692:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:219:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:692:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:213:18", "calls": "lstatOwnerModeSync" }
+                ],
+                "fs.write": [
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:702:30", "calls": "replaceFile" },
+                  { "function": "replaceFile", "at": "std/credential.ts:276:7", "calls": "createFileSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:691:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:696:7", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:704:75", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.unlock",
+              "exported": true,
+              "capabilities": ["fs.read", "fs.write"],
+              "witnesses": {
+                "fs.read": [
+                  { "function": "CredentialStore.unlock", "at": "std/credential.ts:770:33", "calls": "readText" },
+                  { "function": "readText", "at": "std/credential.ts:261:29", "calls": "readWhole" },
+                  { "function": "readWhole", "at": "std/credential.ts:231:18", "calls": "fileOpen" }
+                ],
+                "fs.write": [
+                  { "function": "CredentialStore.unlock", "at": "std/credential.ts:772:7", "calls": "unlinkSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:769:26", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.writeNames",
+              "exported": true,
+              "capabilities": ["fs.write"],
+              "witnesses": {
+                "fs.write": [
+                  { "function": "CredentialStore.writeNames", "at": "std/credential.ts:678:10", "calls": "replaceFile" },
+                  { "function": "replaceFile", "at": "std/credential.ts:276:7", "calls": "createFileSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:672:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:679:33", "allowed": true }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "std/secret.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "Secret<u8[]>.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "expose<u8[], i32, (bytes) => ...>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "expose<u8[], u8[], (held) => ...>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "expose<u8[], u8[], plainCopy>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "secret<u8[]>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/secret.ts:40:51", "allowed": true }
+              ]
+            },
+            {
+              "name": "wipe<Secret<u8[]>>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            }
+          ]
+        },
+        {
+          "path": "std/testing.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "Suite.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:166:21", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.contains",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:359:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.containsAll",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:400:30", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:404:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.done",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:444:19", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:444:30", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:446:17", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqBool",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:242:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqF64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:292:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqI32",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:258:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqI64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:274:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.eqLines",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:429:50", "allowed": true },
+                { "kind": "index", "at": "std/testing.ts:429:54", "proven": true },
+                { "kind": "oom", "at": "std/testing.ts:430:45", "allowed": true },
+                { "kind": "index", "at": "std/testing.ts:430:49", "proven": true },
+                { "kind": "oom", "at": "std/testing.ts:431:28", "allowed": true },
+                { "kind": "overflow", "at": "std/testing.ts:431:36", "proven": true }
+              ]
+            },
+            {
+              "name": "Suite.eqStr",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:335:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.fail",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:193:5", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:194:17", "allowed": true },
+                { "kind": "oom", "at": "std/testing.ts:196:19", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.nearF64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:317:28", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.ok",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Suite.pass",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:178:17", "allowed": true }
+              ]
+            },
+            {
+              "name": "Suite.skip",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/testing.ts:211:17", "allowed": true }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "std/text.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "asciiLower",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "asciiUpper",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "codePointLength",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/text.ts:812:18", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:815:7", "proven": true },
+                { "kind": "index", "at": "std/text.ts:823:29", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:828:5", "proven": true }
+              ]
+            },
+            {
+              "name": "contains",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "firstDifference",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/text.ts:652:9", "proven": true },
+                { "kind": "index", "at": "std/text.ts:652:21", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:655:5", "proven": true }
+              ]
+            },
+            {
+              "name": "indexOfAny",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "padEnd",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/text.ts:1051:3", "allowed": true }
+              ]
+            },
+            {
+              "name": "padStart",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/text.ts:1036:3", "allowed": true }
+              ]
+            },
+            {
+              "name": "replaceAll",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/text.ts:617:7", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:618:14", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:620:5", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:620:16", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:625:14", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:627:12", "allowed": true }
+              ]
+            },
+            {
+              "name": "split",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/text.ts:296:27", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:309:7", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:309:49", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:313:7", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:313:18", "allowed": true }
+              ]
+            },
+            {
+              "name": "splitLimit",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/text.ts:346:12", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:353:27", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:366:7", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:366:49", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:370:7", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:370:18", "allowed": true }
+              ]
+            },
+            {
+              "name": "splitLines",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/text.ts:88:27", "allowed": true },
+                { "kind": "index", "at": "std/text.ts:104:9", "proven": true },
+                { "kind": "index", "at": "std/text.ts:104:31", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:105:9", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:106:9", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:109:42", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:116:18", "proven": true },
+                { "kind": "index", "at": "std/text.ts:117:29", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:120:55", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:121:30", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:122:27", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:122:27", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:127:13", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:127:24", "allowed": true },
+                { "kind": "overflow", "at": "std/text.ts:128:21", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:130:26", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:132:9", "proven": true },
+                { "kind": "index", "at": "std/text.ts:137:13", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:138:27", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:140:13", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:140:24", "allowed": true },
+                { "kind": "overflow", "at": "std/text.ts:141:21", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:144:9", "proven": true },
+                { "kind": "index", "at": "std/text.ts:155:15", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:158:9", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:158:20", "allowed": true },
+                { "kind": "overflow", "at": "std/text.ts:160:15", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:162:5", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:165:5", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:165:16", "allowed": true }
+              ]
+            },
+            {
+              "name": "splitWhitespace",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/text.ts:183:27", "allowed": true },
+                { "kind": "index", "at": "std/text.ts:187:31", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:191:9", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:191:20", "allowed": true },
+                { "kind": "overflow", "at": "std/text.ts:197:5", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:200:5", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:200:16", "allowed": true }
+              ]
+            },
+            {
+              "name": "textUnitsAreBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "toFixed",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/text.ts:482:21", "proven": true },
+                { "kind": "panic", "at": "std/text.ts:483:5", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:487:12", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:514:5", "allowed": true },
+                { "kind": "overflow", "at": "std/text.ts:515:5", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:519:5", "allowed": true },
+                { "kind": "index", "at": "std/text.ts:534:59", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:534:67", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:535:7", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:543:5", "allowed": true },
+                { "kind": "overflow", "at": "std/text.ts:549:17", "proven": true },
+                { "kind": "index", "at": "std/text.ts:550:66", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:551:5", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:555:5", "allowed": true },
+                { "kind": "index", "at": "std/text.ts:559:30", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:560:9", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:561:7", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:563:5", "allowed": true },
+                { "kind": "overflow", "at": "std/text.ts:563:21", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:564:5", "proven": true },
+                { "kind": "slice", "at": "std/text.ts:566:10", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:566:10", "allowed": true }
+              ]
+            },
+            {
+              "name": "trim",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "trimEnd",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/text.ts:232:43", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:232:59", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:233:5", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:235:10", "allowed": true }
+              ]
+            },
+            {
+              "name": "trimStart",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "index", "at": "std/text.ts:216:46", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:217:5", "proven": true },
+                { "kind": "oom", "at": "std/text.ts:219:10", "allowed": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
