@@ -109,21 +109,34 @@ const directoryOf = (options, cwd) =>
     cwd
   )
 
+/**
+ * The directories a message file may be read from: the one its command runs in,
+ * and the working directory when any command here has no option in front. A
+ * match can be prose (a `gh pr create --title` that names `git -C x commit`),
+ * so a `-C` alone never hides the file in the working directory.
+ */
+const directoriesOf = (writers, at, cwd) => {
+  // The option belongs to the last command that starts before it.
+  const writer = writers.findLast(({ index }) => index < at)
+  const directory = directoryOf(writer?.[1] ?? "", cwd)
+  return writers.some(([, options]) => !options) ? new Set([directory, cwd]) : [directory]
+}
+
 const readMessageFiles = (command, writers, cwd) => {
   const out = []
   for (const match of command.matchAll(MESSAGE_FILE)) {
-    const file = unquote(match[1])
+    // A quote left over closes the command around this one: `sh -c "... msg.txt"`.
+    const file = unquote(match[1]).replace(/^["']+|["']+$/g, "")
     if (file === "-") {
       continue // a message on stdin is already in the command
     }
-    // The option belongs to the last command that starts before it. `gh` has no
-    // global options, and reads from the working directory.
-    const writer = writers.findLast(({ index }) => index < match.index)
-    try {
-      out.push(fs.readFileSync(path.resolve(directoryOf(writer?.[1] ?? "", cwd), file), "utf8"))
-    } catch {
-      // Not a readable path (a flag value for something else, a file the
-      // command is about to write). Nothing to scan, and nothing to report.
+    for (const directory of directoriesOf(writers, match.index, cwd)) {
+      try {
+        out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
+      } catch {
+        // Not a readable path (a flag value for something else, a file the
+        // command is about to write). Nothing to scan, and nothing to report.
+      }
     }
   }
   return out
@@ -167,15 +180,15 @@ const subjects = (toolName, toolInput, cwd) => {
 }
 
 const main = () => {
-  let event
+  let found
   try {
-    event = JSON.parse(readStdin())
+    const event = JSON.parse(readStdin())
+    const cwd = typeof event?.cwd === "string" ? event.cwd : process.cwd()
+    found = bannedIn(subjects(event?.tool_name ?? "", event?.tool_input, cwd).map(restoreNewlines))
   } catch {
     return 0
   }
 
-  const cwd = typeof event?.cwd === "string" ? event.cwd : process.cwd()
-  const found = bannedIn(subjects(event?.tool_name ?? "", event?.tool_input, cwd).map(restoreNewlines))
   if (found.length === 0) {
     return 0
   }

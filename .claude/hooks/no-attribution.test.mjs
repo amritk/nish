@@ -99,6 +99,30 @@ const cases = [
     2,
     bash(`git -C ${tmp} commit -F msg.txt; git commit -m ok`, cleanDir),
   ],
+  // A title that names a `git -C` command is prose, not the command the file
+  // belongs to. `clean dir` holds a clean file of the same name.
+  ...[
+    'gh pr create --title "hooks: read git -C <dir> commit" --body-file msg.txt',
+    'gh pr create --title "fix: scan git -C sub commit" -F msg.txt',
+    'gh issue create -t "git -C sub tag is unscanned" --body-file msg.txt',
+    "gh pr create --title 'git -C clean\\ dir commit' -F msg.txt",
+    'git commit -m ok && echo "git -C sub commit" && git commit -F msg.txt',
+  ].map((command) => [`BLOCK  prose that names git -C: ${command}`, 2, bash(command, tmp)]),
+  // The file name is the last word inside the quotes of the outer command.
+  ...[
+    'bash -c "git commit -F msg.txt"',
+    "sh -c 'git commit -F msg.txt'",
+    'eval "git commit -F msg.txt"',
+    'bash -lc "git add -A && git commit -F msg.txt"',
+    `bash -c "git -C 'banned dir' commit -F msg.txt"`,
+    `sh -c "bash -c 'git commit -F msg.txt'"`,
+  ].map((command) => [`BLOCK  a file name before a closing quote: ${command}`, 2, bash(command, tmp)]),
+  [
+    "ALLOW  a clean file in git -C, a banned one in the git -C of another commit",
+    0,
+    bash('git -C "banned dir" commit -m ok; git -C "clean dir" commit -F msg.txt', tmp),
+  ],
+  ["ALLOW  an option too long to match, which fails open", 0, bash(`git -c ${"x".repeat(1e7)} commit`)],
   ...["Opus", "Sonnet", "Haiku", "Fable"].map((family) => [
     `BLOCK  the model name ${family} with a version`,
     2,
