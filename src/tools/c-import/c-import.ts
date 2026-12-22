@@ -980,7 +980,7 @@ const isStdName = (s: string): boolean => {
 
 /** `s` as a byte count from 1 to `AST_BYTES_MAX`, or -1 when it is not one. */
 const byteLimit = (s: string): i64 => {
-  if (s.length === 0 || s.length > 10) {
+  if (s.length === 0) {
     return -1
   }
   for (let i = 0; i < s.length; i++) {
@@ -1083,7 +1083,7 @@ const parseArgs = (argv: string[]): CImportArgs => {
         "  --include <path>    also bind what included headers at or under this path declare; may repeat"
       )
       console.log(
-        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations may take (default: 16777216)"
+        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216)"
       )
       console.log("  -o <file>           the module to write; it may not be the header itself")
       args.status = 0
@@ -1145,6 +1145,8 @@ class Importer {
   /** The real paths whose files are bound besides the header. */
   bindPaths: string[]
   maxAstBytes: i64 = 0
+  /** The bytes of text the files in `files` hold together. */
+  boundText: i64 = 0
   /** Per typedef, whether it carries its own `aligned` attribute. */
   typedefAligned: boolean[]
   tags: StringMap
@@ -1253,9 +1255,9 @@ class Importer {
   }
 
   /**
-   * The limit on a header's text and on what clang writes besides the dump: a
-   * `--max-ast-bytes` below its default must not cost a warning, a macro or a
-   * comment, so it only raises this.
+   * The limit on the bound headers' text together and on what clang writes
+   * besides the dump: a `--max-ast-bytes` below its default must not cost a
+   * warning, a macro or a comment, so it only raises this.
    */
   textCap(): i64 {
     return this.maxAstBytes > AST_BYTES_DEFAULT ? this.maxAstBytes : AST_BYTES_DEFAULT
@@ -1326,20 +1328,42 @@ class Importer {
     return ""
   }
 
-  /** Whether `path`, a real path, is a file the module binds. */
-  binds(path: string): boolean {
-    return this.files.some((file) => file.path === path)
+  /** Whether `path`, a real path, is an `--include` path or under one. */
+  covers(path: string): boolean {
+    return this.bindPaths.some(
+      (root) => path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`)
+    )
   }
 
-  /** Adds `path` to the bound files; its index. A file whose text cannot be read is a failure. */
+  /**
+   * Whether writing the module to `path`, a real path that is there, could lose
+   * a header: `--include` covers it, whether or not this header reaches it, and
+   * it does not start as a module does. A module kept among the headers is
+   * written again.
+   */
+  losesHeader(path: string): boolean {
+    if (!this.covers(path)) {
+      return false
+    }
+    const bytes = readCapped(path, this.textCap())
+    return bytes === null || !clangText(bytes).startsWith(C_IMPORT_MARKER)
+  }
+
+  /**
+   * Adds `path` to the bound files; its index. A file whose text cannot be
+   * read, or does not fit beside the others', is a failure. clang gives a file
+   * one name however it is included, so no file is added twice.
+   */
   bindFile(path: string): i32 {
     const cap = this.textCap()
-    const bytes = readCapped(path, cap)
+    const bytes = readCapped(path, cap - this.boundText)
     if (bytes === null) {
       this.fail(
-        `${path} cannot be read, or holds more than ${byteCount(cap)}; --max-ast-bytes raises the limit`,
+        `${path} cannot be read, or takes the bound headers past ${byteCount(cap)}; --max-ast-bytes raises the limit`,
         1
       )
+    } else {
+      this.boundText += toI64(bytes.length)
     }
     this.files.push(new BoundFile(path, bytes === null ? "" : clangText(bytes)))
     return toI32(this.files.length) - 1
@@ -1362,15 +1386,7 @@ class Importer {
   /** `boundFile` for a name not met before: by its real path, so a link out of a bound directory is not in it. */
   bindIncluded(name: string): i32 {
     const real = realPath(name)
-    if (real === null) {
-      return -1
-    }
-    for (const root of this.bindPaths) {
-      if (real === root || real.startsWith(root.endsWith("/") ? root : `${root}/`)) {
-        return this.bindFile(real)
-      }
-    }
-    return -1
+    return real !== null && this.covers(real) ? this.bindFile(real) : -1
   }
 
   /**
@@ -4031,6 +4047,12 @@ export const cImport = (argv: string[]): i32 => {
     console.error(`c-import: cannot read ${missing}`)
     return 1
   }
+  if (outAbs !== null && importer.losesHeader(outAbs)) {
+    console.error(
+      `c-import: -o ${args.out} is a file --include covers that c-import did not write, which the module would overwrite`
+    )
+    return 1
+  }
   const scratch = scratchBeside(args.out)
   if (scratch.length === 0) {
     console.error(`c-import: cannot create a scratch directory beside ${args.out}`)
@@ -4051,10 +4073,6 @@ export const cImport = (argv: string[]): i32 => {
   if (importer.failure.length > 0) {
     console.error(`c-import: ${importer.failure}`)
     return importer.failureStatus
-  }
-  if (outAbs !== null && importer.binds(outAbs)) {
-    console.error(`c-import: -o ${args.out} is a header --include binds, which the module would overwrite`)
-    return 1
   }
   const text = importer.emit(args)
   if (importer.refusedEmit) {

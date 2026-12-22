@@ -207,6 +207,13 @@ vendored headers' pins do not move. `survey/part.h`'s function still is not in
 passed 16 MiB. The limit now counts the declarations the module binds; the
 rest are read one at a time, for the types they name, and dropped.
 
+What the sections before this one say of c-import describes the compiler
+before S1: §1's bullet that it passes clang no `-I` or `-D` and binds only the
+named file, the `lzma.h`, `pcre2.h` and `openssl/evp.h` rows of S0's table, and
+the line that table cites for the cap, which is now `AST_BYTES_DEFAULT`. The
+flags are described in the
+[user guide](guide/using-nish/c-import.md).
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.

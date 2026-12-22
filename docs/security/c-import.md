@@ -48,7 +48,7 @@ it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `byteLimit`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `takeSource`, `binds`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `tooMuch`, `dumpAst`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal` |
@@ -120,10 +120,11 @@ Tests: `c-import: a CC that cannot run exits 3, the toolchain status`,
 
 The cap is 16 MiB, or what `--max-ast-bytes` says, from 1 byte to 1 GiB
 (`byteLimit`). The preprocessed text, clang's errors, each probe's AST and the
-text of each bound header are refused past it, or past 16 MiB when it is less
-(`textCap`), which `readCapped` checks from the file's size before it reads
-the file. The header's AST is not read whole: `AstStream` reads it 64 KiB
-at a time and holds one top-level declaration, which is refused past the cap;
+text of the bound headers together (`bindFile`) are refused past it, or past
+16 MiB when it is less (`textCap`), which `readCapped` checks from the file's
+size before it reads the file. The header's AST is not read whole: `AstStream`
+reads it 64 KiB at a time and holds one top-level declaration, bound or not,
+which is refused past the cap;
 the declarations of the bound files are refused once they add up to more than
 the cap (`readHeader`); and a dump of more than 16 times the cap is refused
 from its size, before any of it is read (`openDump`, `AST_DUMP_FACTOR`), so an
@@ -147,6 +148,8 @@ thousand enumerators), `c-import: a header whose AST is deeper than 64 levels is
 `c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound`,
 `c-import: a small --max-ast-bytes loses no warning, macro or comment`,
 `c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments`,
+`c-import: the text of the bound headers is held to 16 MiB together`,
+`c-import: declarations beside skipped system ones, and a brace, a bracket and a backslash in a string, are all read`,
 ``c-import: an AST dump of ${JSON.stringify(text)} is refused`` (ten malformed
 dumps), `c-import: a bracket or a quote inside a string of the AST dump does not end a declaration`,
 and `c-import: every tests/c-import header writes its golden module`
@@ -164,16 +167,21 @@ reader may paste into a shell, so `shellWord` puts a path holding anything
 outside `[0-9A-Za-z+,-./:=@_]` (a space, `$`, `;`) in single quotes, which the
 refusal of `'` keeps closed. The line repeats `-I`, `-D`, `--std`, `--include`
 and `--max-ast-bytes` through the same `shellWord`, and `-D` is held to the
-same bytes as a path. An output path that resolves to the header itself, or to
-a header `--include` covers, is refused, so the command cannot overwrite a
-header it binds.
+same bytes as a path. An output path that resolves to the header itself is
+refused, and so is one that resolves to a file that is there and that an
+`--include` path is or holds, read by clang or not, unless it begins with the
+line `nish c-import` starts a module with (`losesHeader`): a module kept among
+the headers is written again. A header that is included and no `--include`
+covers is not looked for.
 
 Tests: `c-import: a header whose path holds a quote is refused before clang runs`,
 `c-import: ${what} is refused before clang runs, and nothing is written` (an
 output name with a newline, an output name with U+2028, an overrides path with
 a newline), `c-import: a header path with a space is quoted in the Regenerate line`,
 `c-import: -o naming the header itself is refused, and the header is kept`,
-`c-import: -o naming a header --include binds is refused, and the header is left as it was`,
+`c-import: -o naming ${what} is refused, and the header is left as it was` (a
+header `--include` binds, and one it covers that clang never reads),
+`c-import: a module in an --include directory is written again`,
 `c-import: ${JSON.stringify(flags.join(" "))} is refused` (an `-I` and an
 `--include` path and a `-D` value with those bytes) and
 `c-import: the Regenerate line repeats every flag that says how the header is read`.

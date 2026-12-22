@@ -63013,6 +63013,7 @@ export const main = (): i32 => {
       [["-D", "8=1"], 2, "c-import: -D 8=1 does not start with a macro name"],
       [["-D", ""], 2, "c-import: -D needs a value"],
       [["-D", "A=\"b\""], 2, 'c-import: -D A="b" holds a quote, a backslash'],
+      [["-D", "A=\u00e9"], 2, "c-import: -D A=\u00e9 holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII"],
       [["-D", "A=1\n-include"], 2, "c-import: -D A=1\n-include holds a quote, a backslash"],
       [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C standard"],
       [["--std", ""], 2, "c-import: --std needs a value"],
@@ -63020,6 +63021,8 @@ export const main = (): i32 => {
       [["--std", "zzz"], 1, "c-import: clang refused "],
       [["--max-ast-bytes", "0"], 2, "c-import: --max-ast-bytes 0 is not a byte count from 1 to 1073741824"],
       [["--max-ast-bytes", "1073741825"], 2, "c-import: --max-ast-bytes 1073741825 is not a byte count"],
+      // 2^64 + 1, which wraps in 64 bits to the 1 that is allowed.
+      [["--max-ast-bytes", "18446744073709551617"], 2, "c-import: --max-ast-bytes 18446744073709551617 is not a byte count"],
       [["--max-ast-bytes", "16M"], 2, "c-import: --max-ast-bytes 16M is not a byte count"],
       [["-I", ""], 2, "c-import: -I needs a value"],
       [["--include", ""], 2, "c-import: --include needs a value"],
@@ -63101,18 +63104,36 @@ export const main = (): i32 => {
       `${shown(spyRun)}\n${ccRuns.join("\n")}`
     )
 
-    // `-o` may not name a header the run binds, whichever way it is spelled.
+    // `-o` may not name a header an `--include` path covers, whichever way it
+    // is spelled and whether or not clang reads it; a module there may be
+    // written again.
     const boundInc = path.join(flagDir, "inc", "bound.h")
     fs.writeFileSync(boundInc, "int bound_fn(void);\n")
+    const unread = path.join(flagDir, "inc", "unread.h")
+    fs.writeFileSync(unread, "int unread_fn(void);\n")
     const outer = path.join(flagDir, "outer.h")
     fs.writeFileSync(outer, '#include "inc/bound.h"\nint outer_fn(void);\n')
-    const overRun = cImport([outer, "--include", path.join(flagDir, "inc"), "-o", path.join(flagDir, "inc", "..", "inc", "bound.h")])
+    for (const [what, file] of [
+      ["a header --include binds", boundInc],
+      ["a header --include covers and clang does not read", unread],
+    ]) {
+      const before = fs.readFileSync(file, "utf8")
+      const given = path.join(flagDir, "inc") + "/../inc/" + path.basename(file)
+      const overRun = cImport([outer, "--include", path.join(flagDir, "inc"), "-o", given])
+      check(
+        `c-import: -o naming ${what} is refused, and the header is left as it was`,
+        overRun.status === 1 &&
+          overRun.stderr.includes("is a file --include covers that c-import did not write, which the module would overwrite") &&
+          fs.readFileSync(file, "utf8") === before,
+        shown(overRun)
+      )
+    }
+    const beside = path.join(flagDir, "inc", "outer.ts")
+    const besideRuns = [1, 2].map(() => cImport([outer, "--include", path.join(flagDir, "inc"), "-o", beside]))
     check(
-      "c-import: -o naming a header --include binds is refused, and the header is left as it was",
-      overRun.status === 1 &&
-        overRun.stderr.includes("is a header --include binds, which the module would overwrite") &&
-        fs.readFileSync(boundInc, "utf8") === "int bound_fn(void);\n",
-      shown(overRun)
+      "c-import: a module in an --include directory is written again",
+      besideRuns.every((run) => run.status === 0) && fs.readFileSync(beside, "utf8").includes("declare function bound_fn(): i32\n"),
+      besideRuns.map(shown).join("\n")
     )
 
     // A header is bound by its real path: a link out of the directory brings
@@ -63169,7 +63190,7 @@ export const main = (): i32 => {
     const raised = imported(few, "--include", inc, "--max-ast-bytes", "8000000")
     check(
       "c-import: a larger --max-ast-bytes binds them",
-      raised.run.status === 0 && raised.text.includes("declare function many_399(a: i32, b: i32): i32\n"),
+      raised.run.status === 0 && raised.text.match(/declare function many_\d+\(a: i32, b: i32\): i32\n/g)?.length === 400,
       shown(raised.run)
     )
     const allTooMuch = imported(few, "--max-ast-bytes", "10000")
@@ -63213,7 +63234,7 @@ export const main = (): i32 => {
     check(
       "c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments",
       longRefused.run.status === 1 &&
-        longRefused.run.stderr.includes("long.h cannot be read, or holds more than 16 MiB; --max-ast-bytes raises the limit"),
+        longRefused.run.stderr.includes("long.h cannot be read, or takes the bound headers past 16 MiB; --max-ast-bytes raises the limit"),
       shown(longRefused.run)
     )
     const longBound = imported(aroundLong, "--include", inc, "--max-ast-bytes", "33554432")
@@ -63221,6 +63242,40 @@ export const main = (): i32 => {
       "c-import: a larger --max-ast-bytes reads that header",
       longBound.run.status === 0 && longBound.text.includes("declare function long_fn(): i32\n"),
       shown(longBound.run)
+    )
+
+    // Two headers that each fit, and do not together.
+    const halves = path.join(flagDir, "halves.h")
+    for (const half of ["half-a", "half-b"]) {
+      fs.writeFileSync(path.join(inc, `${half}.h`), `/*${" ".repeat(9_000_000)}*/\nint ${half.replace("-", "_")}(void);\n`)
+    }
+    fs.writeFileSync(halves, '#include "inc/half-a.h"\n#include "inc/half-b.h"\n')
+    const both = imported(halves, "--include", inc)
+    const oneHalf = imported(halves, "--include", path.join(inc, "half-a.h"))
+    check(
+      "c-import: the text of the bound headers is held to 16 MiB together",
+      both.run.status === 1 &&
+        both.run.stderr.includes("half-b.h cannot be read, or takes the bound headers past 16 MiB;") &&
+        oneHalf.run.status === 0 &&
+        oneHalf.text.includes("declare function half_a(): i32\n"),
+      shown(both.run) + shown(oneHalf.run)
+    )
+    // System headers' declarations before, between and after the bound ones,
+    // and a string literal whose value would end the declaration if it were
+    // read as JSON's own punctuation.
+    const mixed = path.join(inc, "mixed.h")
+    fs.writeFileSync(
+      mixed,
+      '#include <stdint.h>\nint before_fn(uint32_t a);\nstatic const char *const mixed_text = "}]}]}]}]}]}]}]}]}]}]\\\\\\"";\n' +
+        "#include <stdlib.h>\nint after_fn(uint32_t a);\n#include <string.h>\n"
+    )
+    const mixedRun = imported(mixed)
+    check(
+      "c-import: declarations beside skipped system ones, and a brace, a bracket and a backslash in a string, are all read",
+      mixedRun.run.status === 0 &&
+        mixedRun.text.match(/declare function \w+\(.*/g)?.join() ===
+          "declare function before_fn(a: u32): i32,declare function after_fn(a: u32): i32",
+      shown(mixedRun.run) + mixedRun.text
     )
 
     // The dump is read a declaration at a time, so one that is not the shape

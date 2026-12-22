@@ -101,8 +101,10 @@ export class CJson {
   }
 
   /**
-   * Parses the first `end` bytes of `src`, a buffer whose later bytes are left
-   * from a longer value; the root's handle, or -1 as `parse` gives it.
+   * Parses the value that ends at `end` in `src`, a buffer whose later bytes
+   * are left from a longer value; the root's handle, or -1 as `parse` gives it.
+   * `end` is checked once the value is read and does not stop the reading: a
+   * value cut short there is read on into the later bytes, then refused.
    */
   parsePart(src: u8[], end: i32): i32 {
     this.clear()

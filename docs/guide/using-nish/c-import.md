@@ -369,10 +369,10 @@ your C compiler's command line would. Each may be given more than once, except
 | Flag | What it does |
 | --- | --- |
 | `-I <dir>` | adds a directory clang looks in for `#include` |
-| `-D <name>` or `-D <name>=<value>` | defines a macro before the header is read; not one with parameters, and the value holds no quote, backslash or comment |
+| `-D <name>` or `-D <name>=<value>` | defines a macro before the header is read; not one with parameters, and the value holds only printable ASCII, with no quote, backslash or comment |
 | `--std <name>` | the C standard to read it as, such as `c11` or `gnu17`; without it, clang's default |
 | `--include <path>` | also binds what the included headers under this path declare |
-| `--max-ast-bytes <n>` | the most the bound declarations may take in clang's output, in bytes (16777216, 16 MiB, unless you say) |
+| `--max-ast-bytes <n>` | the most the bound declarations together, or any one declaration, may take in clang's output, in bytes (16777216, 16 MiB, unless you say) |
 
 The value is its own argument: `-I include`, not `-Iinclude`. A relative path
 is read from the directory you run the command in; write one that begins with
@@ -414,9 +414,10 @@ c-import: clang wrote more than 16 MiB for /usr/include/big.h; --max-ast-bytes r
 
 The limit counts the declarations the module binds, so a small header that
 includes a large system header is not refused for it, until everything clang
-wrote passes 16 times the limit; the message then says so. A bound header whose
-own text is larger than the limit, and than 16 MiB, is refused too. Raise it with `--max-ast-bytes`, up to
-1073741824 (1 GiB).
+wrote passes 16 times the limit; the message then says so. Any one declaration
+past the limit is refused as well, bound or not, and so are bound headers whose
+text together is larger than the limit and than 16 MiB. Raise it with
+`--max-ast-bytes`, up to 1073741824 (1 GiB).
 
 ## Targets and the data model
 
@@ -445,7 +446,7 @@ data model if you build for both.
 | Code | Meaning |
 | --- | --- |
 | 0 | the module was written |
-| 1 | refused: the header or overrides file cannot be read, `-o` is the header itself, a header `--include` covers or the overrides file, an `-I` or `--include` path does not exist, clang wrote more than `--max-ast-bytes` allows, a scratch directory cannot be made beside the output, a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, clang rejected the header, or an override is wrong |
+| 1 | refused: the header or overrides file cannot be read, `-o` is the header itself, the overrides file or a file an `--include` path covers that `nish c-import` did not write, an `-I` or `--include` path does not exist, clang wrote more than `--max-ast-bytes` allows, a scratch directory cannot be made beside the output, a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, clang rejected the header, or an override is wrong |
 | 2 | usage: no header, no `-o`, an unknown flag or target, a flag with no value after it, or a value `-D`, `--std` or `--max-ast-bytes` does not take (a `--std` name only clang can refuse is exit 1) |
 | 3 | `clang` (or `CC`) cannot run |
 
