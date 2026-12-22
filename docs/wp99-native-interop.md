@@ -325,7 +325,9 @@ other.
   static type picks its C default promotion: `f32` is refused, and `string`
   is NUL-checked. The call is emitted against a `(ptr, ...)` function type,
   so LLVM's backend lays out the variadic part correctly on Apple arm64.
-  `va_list` stays refused.
+  `va_list` stays refused. Where the header says
+  `__attribute__((format(printf, m, n)))`, the format must be a literal and
+  each conversion must match its argument (S7).
 - **The hole S7 closes.** A fixed-arity `declare function` whose name is a
   known variadic is refused with a new diagnostic. Known variadics are the
   ones c-import saw and the libc ones `src/capabilities/c-symbols.ts` lists. This turns a
@@ -569,7 +571,9 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 ## 8. Stages
 
 Each stage is one pull request. The order is by dependency and by what it
-unlocks in §3's table.
+unlocks in §3's table. The stages are built in the order the plan lists them,
+which is not their number: S22 is first of the open ones, then S2, S5, S6, S7,
+S8, S9, S11, S12 and S13, then the rest (decided by the owner on 2026-12-22).
 
 | Stage | Unlocks | Depends on |
 | --- | --- | --- |
@@ -582,11 +586,11 @@ unlocks in §3's table.
 | S6 unions, bitfields, packed, aligned, anonymous | `yaml.h`, most system structs | S5 |
 | S7 variadic calls; refuse the fixed-arity hole | 29 variadics; closes Apple arm64 UB | S5 |
 | S8 C globals | 14 variables | — |
-| S9 c-import handle classes from header ownership, macro and inline wrappers | 191 macros; no bare owned `CPtr` | S1 |
+| S9 c-import handle classes from header ownership, callback parameters, macro and inline wrappers | 191 macros; no bare owned `CPtr`; #1997's callbacks from a header | S1, #1997 |
 | S10 stored callbacks, function-pointer fields, `CFn` | the 95 not covered by #1997 | #1997, S5 |
 | S11 `nish.link` plumbing | real library builds | S1 |
 | S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S9, S11 |
-| S13 C only through generated modules | no hand-written signature can drift | S12 |
+| S13 C only through generated modules | no hand-written signature can drift | S6, S7, S8, S9, S12 |
 | S14 `--lib static\|shared`, panic hook, thread check | Nish as a library | — |
 | S15 header coverage: enums, handles, structs, callbacks | complete C header | S14, S10 |
 | S16 `--emit-rust` and cargo | Rust hosts; Rust static libraries in Nish | S14, S15, S11 |
@@ -621,7 +625,11 @@ unlocks in §3's table.
   declaration of a known variadic, a breaking change on 0.x that moves the
   minor. It closes the hole until S13, after which every declaration comes
   from a header that says `...`. The rejected alternative was fixed-arity
-  instances listed in the overrides.
+  instances listed in the overrides. Reviewed on 2026-12-22 and kept in full,
+  as C globals with writes are (S8): no C function, variable or type a real
+  header declares is dropped for the language's sake, and S13 and S22 carry
+  the safety. What D11 does cost is directness: a buffer the header does not
+  size crosses by a copy or through a C function the package writes (S12).
 - **D5, panic at an export. Decided:** a host hook, then abort.
   `nish_set_panic_hook` receives the message and runs before
   `nish_panic_claim` aborts; the arena is never reused. The rejected
@@ -673,7 +681,8 @@ unlocks in §3's table.
   where the installed clang keeps them (clang 18.1 drops both on a
   parameter, with a warning); and `annotate("nish:…")`, which clang 18.1
   keeps on a parameter, field or function: `nish:count(n)`, `nish:size(n)`,
-  `nish:out`, `nish:string`, `nish:string(n)`, `nish:tag(field, VALUE)`. An
+  `nish:out`, `nish:string`, `nish:string(n)`, `nish:strings`,
+  `nish:keeps(ctx)`, `nish:tag(field, VALUE)`. An
   annotation counts in a header the library is built with: one on the
   system or `pkgConfig` include path, or a package header whose functions
   that package's own `nish.link.sources` define. One in a package header
@@ -688,7 +697,9 @@ unlocks in §3's table.
   the annotations. The rejected alternatives were trusting the overrides,
   as today, and a checked override behind a per-package grant. This does
   not make a C library safe: Nish still runs the library's code. It means
-  no one but the library's author is trusted about its memory.
+  no one but the library's author is trusted about its memory. Open in the
+  plan's S12: whether Nish also ships reviewed annotations for the common
+  libraries (libc, zlib, sqlite, OpenSSL), whose headers carry none.
 
 ## 10. Security
 
