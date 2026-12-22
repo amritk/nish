@@ -19955,6 +19955,13 @@ if (dealtHere("netStartup")) {
       starved: "null: could not mint a self-signed certificate: the operating system gave no randomness\n",
       what: "relayMintIdentity answers null with its no-randomness error",
     },
+    {
+      name: "net_multipart_random",
+      allowed: [16],
+      fed: "0 0 0 false\n",
+      starved: "1 1 1 true\n",
+      what: "multipartBoundary, multipartWriter and multipartFinish answer EPERM and the writer keeps its boundary",
+    },
   ]
   for (const p of starvedPrograms) {
     if (only && !p.name.includes(only) && !"entropy".includes(only)) {
@@ -55854,6 +55861,87 @@ if (!only || "crypto_x509_random_wasm".includes(only)) {
   )
 }
 
+// MP-19: `nish/net/multipart-random` draws from `crypto.getRandomValues`, which
+// wasm32 refuses (NL2404), and `nish/net/multipart` must never import it: the
+// first program reads and writes a form and compiles, and the second imports
+// the drawing module and does not.
+if (!only || "net_multipart".includes(only) || "net_multipart_random".includes(only)) {
+  const compileWasm = (dir, file) => {
+    const outDir = path.join(buildDir, `${dir}-wasm`) + path.sep
+    fs.rmSync(outDir, { recursive: true, force: true })
+    return spawnNish([path.join(linkDir, dir, file), "--target", "wasm32", "-o", outDir, "--allow-panics"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120_000,
+      killSignal: "SIGKILL",
+    })
+  }
+  const writes = compileWasm("net_multipart", "wasm.ts")
+  check("net_multipart: a wasm32 program that writes a form and reads it compiles", writes.status === 0, shown(writes))
+  const draws = compileWasm("net_multipart_random", "main.ts")
+  check(
+    "net_multipart_random: a wasm32 program that draws a boundary is refused with NL2404",
+    draws.status === 1 && draws.stderr.includes("`crypto.getRandomValues` reaches the operating system"),
+    shown(draws)
+  )
+}
+
+// The bodies `MultipartWriter` writes, read by the form parser of Node's own
+// `fetch` rather than by the reader that shares a module with the writer. Each
+// `form <Content-Type>|<hex>` line of the fixture's expected.out, which the
+// link loop holds the program to, is parsed with `Response.formData`.
+if (!only || "net_multipart".includes(only)) {
+  const forms = fs
+    .readFileSync(path.join(linkDir, "net_multipart", "expected.out"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("form "))
+    .map((line) => line.slice("form ".length))
+  const parse = String.raw`
+    const read = async (form) => {
+      const bar = form.lastIndexOf("|")
+      const headers = { "content-type": form.slice(0, bar) }
+      const parsed = await new Response(Buffer.from(form.slice(bar + 1), "hex"), { headers }).formData()
+      const parts = []
+      for (const [name, value] of parsed) {
+        parts.push(typeof value === "string"
+          ? [name, value]
+          : [name, value.name, value.type, Buffer.from(await value.arrayBuffer()).toString("hex")])
+      }
+      return parts
+    }
+    console.log(JSON.stringify(await Promise.all(JSON.parse(process.argv[1]).map(read))))
+  `
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", parse, JSON.stringify(forms)], {
+    encoding: "utf8",
+    timeout: 60_000,
+    killSignal: "SIGKILL",
+  })
+  const hex = (text) => Buffer.from(text).toString("hex")
+  const wanted = [
+    [
+      ["title", "Holiday"],
+      ["notes", "one\r\ntwo\r\n"],
+      ["empty", ""],
+      ["nothing", "nothing.txt", "text/plain", ""],
+      ["photo", "beach.jpg", "image/jpeg", Buffer.from(Array.from({ length: 300 }, (_, i) => i & 255)).toString("hex")],
+    ],
+    [
+      ['say "hi"\r\n', "1"],
+      ["na\u00efve", 'my "file"\n.txt', "application/octet-stream", hex("\u00e9")],
+    ],
+    [
+      ["a\\", "C:\\d\\", "text/plain", hex("1")],
+      ["b\\", "2"],
+    ],
+    [["near", "near", "text/plain", hex("--\r\n--Xy\r\n--XyY--\r\n\r\n--")]],
+  ]
+  check(
+    "net_multipart: Node's Response.formData reads every field and file back",
+    r.status === 0 && r.stdout.trim() === JSON.stringify(wanted),
+    `wanted ${JSON.stringify(wanted)}\n${shown(r)}`
+  )
+}
+
 // `nish/crypto/pki` reads no file, so a wasm32 build that imports it without
 // `nish/crypto/pki-roots` compiles: a TLS client there brings its own roots.
 if (!only || "crypto_pki".includes(only)) {
@@ -59297,6 +59385,80 @@ if (!only || "std_url".includes(only) || only.startsWith("std_url")) {
     )
   } else {
     skip("skipped: link/std_url: no clang, so fuzz.ts is not built natively")
+  }
+}
+
+// `nish/net/url`'s encoders and its form writer. The link loop runs `main.ts`
+// natively; here it runs under the Node prelude and prints the same bytes, and
+// four things `main.ts` cannot show are checked beside it: what the encoders
+// allocate, text that is no valid UTF-8 on each side, a body a server reads
+// back, and that the checked-in vectors are what Node writes today.
+if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode")) {
+  const dir = path.join(linkDir, "net_url_encode")
+  const timeout = 120_000
+  const underNode = runUnderPrelude(path.join(dir, "main.ts"), [], "main", { timeout })
+  check(
+    "link/net_url_encode: under the Node prelude it exits 0 and prints expected.out",
+    underNode.status === 0 && underNode.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(underNode)
+  )
+  const units = runUnderPrelude(path.join(dir, "units.ts"), [], "main", { timeout })
+  const unitsWant = new URLSearchParams([
+    ["half", "a\ud800b"],
+    ["other half", "\udc00"],
+    ["half then text", "\ud800\ue000"],
+    ["whole", "\ud83d\ude00"],
+  ])
+  check(
+    "link/net_url_encode: under the Node prelude FormWriter writes half a surrogate pair as URLSearchParams does",
+    units.status === 0 && units.stdout === `${unitsWant}\n`,
+    shown(units)
+  )
+  const generated = path.join(buildDir, "net_url_encode_vectors.ts")
+  const generator = spawnSync(process.execPath, [path.join(dir, "generate.mjs"), generated], { encoding: "utf8", timeout })
+  check(
+    "link/net_url_encode: vectors.ts is what generate.mjs writes",
+    generator.status === 0 && fs.readFileSync(generated, "utf8") === fs.readFileSync(path.join(dir, "vectors.ts"), "utf8"),
+    shown(generator)
+  )
+  if (HAS_CLANG) {
+    const native = (name) => {
+      const outDir = path.join(buildDir, `net_url_encode_${name}`) + path.sep
+      const exe = path.join(outDir, "app")
+      const entry = path.join(dir, `${name}.ts`)
+      const built = spawnNish([entry, "-o", outDir, "--link", exe, ...linkProfile("net_url_encode")], {
+        cwd: root,
+        encoding: "utf8",
+        timeout,
+      })
+      return built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout }) : built
+    }
+    const alloc = native("alloc")
+    const kept = /^finish kept ([1-9][0-9]*), one array of its length ([0-9]+)$/m.exec(alloc.stdout)
+    check(
+      "link/net_url_encode: 10,000 rounds of percentEncode and percentEncodedLength leave Arena.used() where it was",
+      alloc.status === 0 && /^rounds 10000 failures 0 encoders kept 0 checksum [1-9][0-9]*\n/.test(alloc.stdout),
+      shown(alloc)
+    )
+    check(
+      "link/net_url_encode: FormWriter.finish allocates its body once and nothing else",
+      alloc.status === 0 && kept !== null && kept[1] === kept[2],
+      shown(alloc)
+    )
+    const bytes = native("units")
+    check(
+      "link/net_url_encode: natively FormWriter writes the bytes of text that is no valid UTF-8 as they are",
+      bytes.status === 0 && bytes.stdout === "half=a%ED%A0%80b&other+half=%ED%B0%80&half+then+text=%ED%A0%80%EE%80%80&whole=%F0%9F%98%80\n",
+      shown(bytes)
+    )
+    const fetched = native("fetch")
+    check(
+      "link/net_url_encode: a form body sent with fetchSync gives its server the same pairs",
+      fetched.status === 0 && fetched.stdout === "the server read the same 7 pairs\n",
+      shown(fetched)
+    )
+  } else {
+    skip("skipped: link/net_url_encode: no clang, so alloc.ts, units.ts and fetch.ts are not built")
   }
 }
 
@@ -66662,6 +66824,52 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   }
 }
 
+// ---- The Nish runner's deal ----------------------------------------------------------
+// The runner section near the top of this file built `build/nish-runner` in
+// this shard; these read the deal it makes from `tests/runner-costs.json`
+// through `--list`, which runs nothing, and the `TIME` lines that table is
+// measured from.
+if (dealtHere("nishRunner")) {
+  const runnerExe = path.join(buildDir, "nish-runner")
+  const list = (...args) =>
+    String(spawnSync(runnerExe, ["--list", ...args], { cwd: root, encoding: "utf8", timeout: 60000 }).stdout)
+      .split("\n")
+      .filter((line) => line.length > 0)
+  const dealt = spawnSync(
+    process.execPath,
+    [path.join("scripts", "shard-costs.mjs"), "--check-runner", runnerExe, "6", "4"],
+    { cwd: root, encoding: "utf8", timeout: 120000 }
+  )
+  const carried = /items carry ([\d., ]+) s,/.exec(String(dealt.stdout))
+  const loads = carried ? carried[1].split(", ").map(Number) : []
+  check(
+    "the Nish runner deals its cases and link programs by cost: six slices cover the corpus once and carry the same seconds to within 2",
+    dealt.status === 0 && loads.length === 6 && Math.max(...loads) - Math.min(...loads) <= 2,
+    String(dealt.stdout) + String(dealt.stderr)
+  )
+  // The two cases write one file under `build/test`, so two processes must
+  // never hold one each. They cost much the same, so a deal that took them for
+  // two items would put one in each half.
+  const halves = [list("io_nish_import", "--shard", "1/2"), list("io_nish_import", "--shard", "2/2")]
+  check(
+    "the Nish runner deals `io_nish_import` and `io_nish_import_global`, which share a file, to one process",
+    halves.some((half) => half.includes("case io_nish_import") && half.includes("case io_nish_import_global")),
+    halves.map((half) => half.join(", ")).join(" | ")
+  )
+  const timed = spawnSync(runnerExe, ["pop", "--compiler", path.relative(root, NISH), "--jobs", "1"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 300000,
+  })
+  const cases = list("pop").filter((line) => line.startsWith("case "))
+  const untimed = cases.filter((line) => !new RegExp(`^TIME  case/${line.slice(5)} \\d+ ms$`, "m").test(timed.stdout))
+  check(
+    "the Nish runner prints a `TIME  case/<name> <ms> ms` line for each golden case it runs",
+    cases.length > 0 && untimed.length === 0,
+    `${cases.length} cases, without a line: ${untimed.join(", ")}`
+  )
+}
+
 // --- WP92 S1: the signals design note's sketches hold under the compiler under test ---
 // `docs/wp92-signals.md` rests on seven programs, on four ways to keep a string
 // computed's text, on what a read costs and on the spellings the compiler
@@ -66884,6 +67092,56 @@ while :; do sleep 0.05; done`,
     `exit ${broken.status}`
   )
   fs.rmSync(tree, { recursive: true, force: true })
+}
+
+// --- net_relay and net_relay_f64 share no scratch directory ---
+// The link pool runs the two at once, and both rewrite a certificate and a key
+// while a watcher polls them. When they named one directory each read the
+// other's half-written files (#1689). Run apart, each in an empty directory of
+// its own, so this fails on the path itself and not on the timing.
+if (!only || "net_relay_f64".includes(only)) {
+  for (const name of ["net_relay", "net_relay_f64"]) {
+    const argsFile = path.join(linkDir, name, "args")
+    const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+    const dir = path.join(buildDir, "link", `${name}.scratch`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    const work = path.join(dir, "work")
+    fs.mkdirSync(path.join(work, "build"), { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(linkDir, name, "main.ts"), "-o", dir + path.sep, "--link", exe, ...args],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+    if (!check(`${name}: links for the scratch directory checks`, built.status === 0, shown(built))) {
+      continue
+    }
+    const clean = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const made = fs.readdirSync(path.join(work, "build"))
+    check(
+      `${name}: writes under build/${name} and nowhere else in build/`,
+      clean.status === 0 && made.length === 1 && made[0] === name,
+      clean.death ?? `build/ holds ${made.join(", ")}\n${shown(clean)}`
+    )
+    if (name !== "net_relay") {
+      continue
+    }
+    // A directory where the chain belongs fails the identity checks, which
+    // must then say what the loader answered and what both paths hold.
+    const chain = path.join(work, "build", name, "chain.pem")
+    fs.rmSync(chain, { force: true })
+    fs.mkdirSync(chain, { recursive: true })
+    const broken = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const failure = broken.stdout.split(/^(?=PASS|FAIL)/m).find((part) => part.startsWith("FAIL  a PEM pair on disk is loaded"))
+    check(
+      "net_relay: a failing identity check prints the loader's error and both files",
+      broken.status === 1 &&
+        failure !== undefined &&
+        failure.includes(`error "could not load build/${name}/chain.pem`) &&
+        /^build\/net_relay\/chain\.pem: .*, unreadable \(error \d+\)$/m.test(failure) &&
+        /^build\/net_relay\/key\.pem: [\d.]+, \d+ bytes:\n-----BEGIN PRIVATE KEY-----$/m.test(failure),
+      broken.death ?? failure ?? shown(broken)
+    )
+  }
 }
 
 summarise()

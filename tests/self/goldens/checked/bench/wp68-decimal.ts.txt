@@ -844,7 +844,7 @@ function reportRounds(names: string[], times: i64[][], sums: i64[]): i32 -> @rep
   local +10:11 spread: string (const)
   callee +10:31 each -> @each
   callee +10:45 each -> @each
-  callee +12:26 each -> @each
+  callee +12:72 each -> @each
 function noTimes(count: i32): i64[][] -> @noTimes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow

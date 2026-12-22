@@ -2,9 +2,9 @@
   "$schema": "../build/vector/schemas/rfc-contract.json",
   "contract": "multipart-form-data",
   "source": {
-    "title": "Spec 0002: nish/net/multipart — reading multipart/form-data bodies",
+    "title": "Spec 0002: nish/net/multipart — reading and writing multipart/form-data bodies",
     "main": "multipart-form-data",
-    "sha256": "00f9d3ead39fa267b4442fcad82a879e53fd5e3669f32ea970396263eb03fdb3"
+    "sha256": "13d2e825deb094255b5215428b641d59a21248230e80f1b031e52da3b25c81a8"
   },
   "sources": [
     {
@@ -158,6 +158,75 @@
       "section": "5",
       "level": "MUST",
       "quote": "multipartPartCount MUST return -6 for a body of more than 64 parts."
+    },
+    {
+      "id": "R-WRITE-DISPOSITION",
+      "source": "rfc7578",
+      "section": "4.2",
+      "level": "MUST",
+      "quote": "Each part MUST contain a Content-Disposition header field [RFC2183] where the disposition type is \"form-data\"."
+    },
+    {
+      "id": "R-WRITE",
+      "section": "6.1",
+      "level": "MUST",
+      "quote": "multipartFileBody MUST return these octets and no others, every line ending a CRLF: two hyphens and the boundary; a Content-Disposition header line whose type is form-data and whose parameters are name and filename, both quoted; a Content-Type header line; an empty line; data, octet for octet, and a CRLF; and two hyphens, the boundary, two hyphens and a CRLF."
+    },
+    {
+      "id": "R-WRITE-OTHER",
+      "section": "6.1",
+      "level": "MUST NOT",
+      "quote": "RFC 7578 Section 4.8 bars other header fields, so a part MUST NOT be written with any but those two."
+    },
+    {
+      "id": "R-WRITE-TYPE",
+      "section": "6.1",
+      "level": "MUST",
+      "quote": "A contentType of no characters MUST be written as application/octet-stream, and any other that is not refused as it is given."
+    },
+    {
+      "id": "R-WRITE-ESCAPE",
+      "section": "6.2",
+      "level": "MUST",
+      "quote": "In name and filename, multipartFileBody MUST write a double quote as %22, a CR as %0D and an LF as %0A, as browsers do, and every other octet as it is, a percent sign included."
+    },
+    {
+      "id": "R-WRITE-STAR",
+      "source": "rfc7578",
+      "section": "4.2",
+      "level": "MUST NOT",
+      "quote": "NOTE: The encoding method described in [RFC5987], which would add a \"filename*\" parameter to the Content-Disposition header field, MUST NOT be used."
+    },
+    {
+      "id": "R-WRITE-TYPE-REFUSED",
+      "section": "6.3",
+      "level": "MUST",
+      "quote": "multipartFileBody MUST return null for a contentType that holds a CR or an LF, which would start a header line of its own."
+    },
+    {
+      "id": "R-COLLISION",
+      "source": "rfc7578",
+      "section": "4.1",
+      "level": "MUST NOT",
+      "quote": "As noted in Section 5.1 of [RFC2046], the boundary delimiter MUST NOT appear inside any of the encapsulated parts, and it is often necessary to enclose the \"boundary\" parameter values in quotes in the Content-Type header field."
+    },
+    {
+      "id": "R-COLLISION-ANYWHERE",
+      "section": "6.3",
+      "level": "MUST",
+      "quote": "multipartFileBody MUST return null when data holds two hyphens and the boundary anywhere, after a CRLF or not."
+    },
+    {
+      "id": "R-WRITE-BOUNDARY",
+      "section": "6.3",
+      "level": "MUST",
+      "quote": "multipartFileBody MUST return null, and multipartContentType the empty string, for a boundary that multipartPartCount refuses as Section 5 states."
+    },
+    {
+      "id": "R-CONTENT-TYPE",
+      "section": "6.4",
+      "level": "MUST",
+      "quote": "For any other boundary, multipartContentType MUST return multipart/form-data; boundary= and the boundary, in double quotes when it holds a space or one of (),/:=?, the bchars a bare parameter value cannot hold, and without them when it holds none."
     }
   ],
   "exclusions": [],
@@ -211,6 +280,42 @@
         }
       ],
       "returns": "string?"
+    },
+    {
+      "name": "multipartFileBody",
+      "params": [
+        {
+          "name": "boundary",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "filename",
+          "type": "string"
+        },
+        {
+          "name": "contentType",
+          "type": "string"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "multipartContentType",
+      "params": [
+        {
+          "name": "boundary",
+          "type": "string"
+        }
+      ],
+      "returns": "string"
     }
   ],
   "clauses": [
@@ -222,7 +327,7 @@
       "source": {
         "command": "python3 -c 'import email;m=email.message_from_bytes(b\"Content-Type: multipart/form-data; boundary=b\\r\\n\\r\\n\"+bytes.fromhex(\"2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a68690d0a2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266223b2066696c656e616d653d22782e747874220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a78780d0a2d2d622d2d\"));print(len(m.get_payload()))'"
       },
-      "section": "7",
+      "section": "8",
       "call": "multipartPartCount",
       "args": [
         {
@@ -244,7 +349,7 @@
       "source": {
         "command": "python3 -c 'import email;m=email.message_from_bytes(b\"Content-Type: multipart/form-data; boundary=b\\r\\n\\r\\n\"+bytes.fromhex(\"7072650d0a2d2d6220090d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a782d2d6220790d0a2d2d622d2d0d0a657069\"));print(len(m.get_payload()))'"
       },
-      "section": "7",
+      "section": "8",
       "call": "multipartPartCount",
       "args": [
         {
@@ -266,7 +371,7 @@
       "source": {
         "command": "python3 -c 'import email;m=email.message_from_bytes(b\"Content-Type: multipart/form-data; boundary=b\\r\\n\\r\\n\"+bytes.fromhex(\"2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a68690d0a2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266223b2066696c656e616d653d22782e747874220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a78780d0a2d2d622d2d\"));print(m.get_payload()[1].get_payload(decode=True).hex())'"
       },
-      "section": "7",
+      "section": "8",
       "call": "multipartFieldData",
       "args": [
         {
@@ -291,7 +396,7 @@
       "source": {
         "command": "python3 -c 'import email;m=email.message_from_bytes(b\"Content-Type: multipart/form-data; boundary=b\\r\\n\\r\\n\"+bytes.fromhex(\"2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a68690d0a0d0a2d2d622d2d\"));print(m.get_payload()[0].get_payload(decode=True).hex())'"
       },
-      "section": "7",
+      "section": "8",
       "call": "multipartFieldData",
       "args": [
         {
@@ -316,7 +421,7 @@
       "source": {
         "command": "python3 -c 'import email;m=email.message_from_bytes(b\"Content-Type: multipart/form-data; boundary=b\\r\\n\\r\\n\"+bytes.fromhex(\"2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2261220d0a0d0a780d0a2d2d62630d0a2d2d622d2d\"));print(m.get_payload()[0].get_payload(decode=True).hex())'"
       },
-      "section": "7",
+      "section": "8",
       "call": "multipartFieldData",
       "args": [
         {
@@ -331,6 +436,87 @@
       ],
       "expect": {
         "hex": "780d0a2d2d6263"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "W1",
+      "title": "a form of one text file",
+      "covers": ["R-WRITE", "R-WRITE-DISPOSITION"],
+      "source": {
+        "command": "python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep=\"\\r\\n\");m=E.Message(p);m[\"Content-Type\"]=\"multipart/form-data\";m.set_param(\"boundary\",\"b\");q=E.Message(p);q.add_header(\"Content-Disposition\",\"form-data\",name=\"f\",filename=\"x.txt\");q.add_header(\"Content-Type\",\"text/plain\");q.set_payload(\"hi\");m.attach(q);print(m.as_bytes().split(b\"\\r\\n\\r\\n\",1)[1].hex())'"
+      },
+      "section": "8",
+      "call": "multipartFileBody",
+      "args": [
+        {
+          "str": "b"
+        },
+        {
+          "str": "f"
+        },
+        {
+          "str": "x.txt"
+        },
+        {
+          "str": "text/plain"
+        },
+        {
+          "hex": "6869"
+        }
+      ],
+      "expect": {
+        "hex": "2d2d620d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266223b2066696c656e616d653d22782e747874220d0a436f6e74656e742d547970653a20746578742f706c61696e0d0a0d0a68690d0a2d2d622d2d0d0a"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "W2",
+      "title": "an empty file with a space in its name, under a boundary with a space",
+      "covers": ["R-WRITE", "R-WRITE-OTHER"],
+      "source": {
+        "command": "python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep=\"\\r\\n\");m=E.Message(p);m[\"Content-Type\"]=\"multipart/form-data\";m.set_param(\"boundary\",\"a b:c=d\");q=E.Message(p);q.add_header(\"Content-Disposition\",\"form-data\",name=\"up\",filename=\"a b.txt\");q.add_header(\"Content-Type\",\"application/octet-stream\");q.set_payload(\"\");m.attach(q);print(m.as_bytes().split(b\"\\r\\n\\r\\n\",1)[1].hex())'"
+      },
+      "section": "8",
+      "call": "multipartFileBody",
+      "args": [
+        {
+          "str": "a b:c=d"
+        },
+        {
+          "str": "up"
+        },
+        {
+          "str": "a b.txt"
+        },
+        {
+          "str": "application/octet-stream"
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "hex": "2d2d6120623a633d640d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d227570223b2066696c656e616d653d226120622e747874220d0a436f6e74656e742d547970653a206170706c69636174696f6e2f6f637465742d73747265616d0d0a0d0a0d0a2d2d6120623a633d642d2d0d0a"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T1",
+      "title": "a quoted boundary",
+      "covers": ["R-CONTENT-TYPE"],
+      "source": {
+        "command": "python3 -c 'import email.message as E,email.policy as P;p=P.compat32.clone(linesep=\"\\r\\n\");m=E.Message(p);m[\"Content-Type\"]=\"multipart/form-data\";m.set_param(\"boundary\",\"a b:c=d\");print(m[\"Content-Type\"])'"
+      },
+      "section": "8",
+      "call": "multipartContentType",
+      "args": [
+        {
+          "str": "a b:c=d"
+        }
+      ],
+      "expect": {
+        "str": "multipart/form-data; boundary=\"a b:c=d\""
       }
     },
     {
@@ -2605,6 +2791,1869 @@
         }
       },
       "samples": 16
+    },
+    {
+      "kind": "property",
+      "id": "P-WRITE",
+      "title": "a body is its delimiter, two header lines, the data and the close delimiter, and nothing else",
+      "covers": [
+        "R-WRITE",
+        "R-WRITE-DISPOSITION",
+        "R-WRITE-OTHER",
+        "R-WRITE-STAR"
+      ],
+      "forall": [
+        {
+          "name": "n",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": ["alpha", "digit"]
+        },
+        {
+          "name": "f",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": ["alpha", "digit"]
+        },
+        {
+          "name": "v",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "b",
+            "value": {
+              "call": "multipartFileBody",
+              "args": [
+                {
+                  "str": "Xq7Bound9z"
+                },
+                {
+                  "var": "n"
+                },
+                {
+                  "var": "f"
+                },
+                {
+                  "str": "text/plain"
+                },
+                {
+                  "var": "v"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "b"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                },
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "op": "strConcat",
+                                  "args": [
+                                    {
+                                      "op": "strConcat",
+                                      "args": [
+                                        {
+                                          "str": "--Xq7Bound9z\r\nContent-Disposition: form-data; name=\""
+                                        },
+                                        {
+                                          "var": "n"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "str": "\"; filename=\""
+                                    }
+                                  ]
+                                },
+                                {
+                                  "var": "f"
+                                }
+                              ]
+                            },
+                            {
+                              "str": "\"\r\nContent-Type: text/plain\r\n\r\n"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "var": "v"
+                        },
+                        {
+                          "ascii": "\r\n--Xq7Bound9z--\r\n"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 96
+    },
+    {
+      "kind": "property",
+      "id": "P-WRITE-READ",
+      "title": "what is written is read back, under any boundary of 1 to 70 letters and digits",
+      "covers": ["R-WRITE", "R-DATA", "R-COUNT"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 70,
+          "alphabet": ["alpha", "digit"]
+        },
+        {
+          "name": "v",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 1
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "w",
+            "value": {
+              "call": "multipartFileBody",
+              "args": [
+                {
+                  "var": "b"
+                },
+                {
+                  "str": "f"
+                },
+                {
+                  "str": "x.txt"
+                },
+                {
+                  "str": ""
+                },
+                {
+                  "var": "v"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "w"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "multipartPartCount",
+                  "args": [
+                    {
+                      "op": "unwrap",
+                      "args": [
+                        {
+                          "var": "w"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "b"
+                    }
+                  ]
+                },
+                {
+                  "int": 1
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "call": "multipartFieldData",
+                  "args": [
+                    {
+                      "op": "unwrap",
+                      "args": [
+                        {
+                          "var": "w"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "str": "f"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "multipartFieldData",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "w"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "str": "f"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "v"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 96
+    },
+    {
+      "kind": "property",
+      "id": "P-WRITE-TYPE",
+      "title": "no content type is application/octet-stream, and any other is written as given",
+      "covers": ["R-WRITE-TYPE"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 32,
+          "alphabet": ["a", "z", "0", "9", "/", "+", "-", ".", ";", "=", " "]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "none",
+            "value": {
+              "call": "multipartFileBody",
+              "args": [
+                {
+                  "str": "Xq7Bound9z"
+                },
+                {
+                  "str": "f"
+                },
+                {
+                  "str": "x"
+                },
+                {
+                  "str": ""
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "str": "hi"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "some",
+            "value": {
+              "call": "multipartFileBody",
+              "args": [
+                {
+                  "str": "Xq7Bound9z"
+                },
+                {
+                  "str": "f"
+                },
+                {
+                  "str": "x"
+                },
+                {
+                  "var": "t"
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "str": "hi"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "none"
+                }
+              ]
+            },
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "some"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "var": "none"
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "str": "--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"f\"; filename=\"x\"\r\nContent-Type: application/octet-stream\r\n\r\nhi\r\n--Xq7Bound9z--\r\n"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "var": "some"
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "str": "--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"f\"; filename=\"x\"\r\nContent-Type: "
+                            },
+                            {
+                              "var": "t"
+                            }
+                          ]
+                        },
+                        {
+                          "str": "\r\n\r\nhi\r\n--Xq7Bound9z--\r\n"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 64
+    },
+    {
+      "kind": "property",
+      "id": "P-WRITE-ESCAPE",
+      "title": "a quote, a CR and an LF are escaped in a name and a filename, and nothing around them is",
+      "covers": ["R-WRITE-ESCAPE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["a", "Z", "0", "9", "%", ";", "=", "\\", " "]
+        },
+        {
+          "name": "z",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["a", "Z", "0", "9", "%", ";", "=", "\\", " "]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "b",
+            "value": {
+              "call": "multipartFileBody",
+              "args": [
+                {
+                  "str": "Xq7Bound9z"
+                },
+                {
+                  "op": "strConcat",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "var": "a"
+                                },
+                                {
+                                  "str": "\""
+                                }
+                              ]
+                            },
+                            {
+                              "var": "z"
+                            }
+                          ]
+                        },
+                        {
+                          "str": "\r\n"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "a"
+                    }
+                  ]
+                },
+                {
+                  "op": "strConcat",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "var": "z"
+                                },
+                                {
+                                  "str": "\r\n"
+                                }
+                              ]
+                            },
+                            {
+                              "var": "a"
+                            }
+                          ]
+                        },
+                        {
+                          "str": "\""
+                        }
+                      ]
+                    },
+                    {
+                      "var": "z"
+                    }
+                  ]
+                },
+                {
+                  "str": "text/plain"
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "str": "hi"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "b"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "op": "strConcat",
+                                  "args": [
+                                    {
+                                      "op": "strConcat",
+                                      "args": [
+                                        {
+                                          "op": "strConcat",
+                                          "args": [
+                                            {
+                                              "op": "strConcat",
+                                              "args": [
+                                                {
+                                                  "op": "strConcat",
+                                                  "args": [
+                                                    {
+                                                      "op": "strConcat",
+                                                      "args": [
+                                                        {
+                                                          "op": "strConcat",
+                                                          "args": [
+                                                            {
+                                                              "op": "strConcat",
+                                                              "args": [
+                                                                {
+                                                                  "op": "strConcat",
+                                                                  "args": [
+                                                                    {
+                                                                      "str": "--Xq7Bound9z\r\nContent-Disposition: form-data; name=\""
+                                                                    },
+                                                                    {
+                                                                      "var": "a"
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "str": "%22"
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "var": "z"
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "str": "%0D%0A"
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "var": "a"
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "str": "\"; filename=\""
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "var": "z"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "str": "%0D%0A"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "var": "a"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "str": "%22"
+                                }
+                              ]
+                            },
+                            {
+                              "var": "z"
+                            }
+                          ]
+                        },
+                        {
+                          "str": "\"\r\nContent-Type: text/plain\r\n\r\nhi\r\n--Xq7Bound9z--\r\n"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 96
+    },
+    {
+      "kind": "property",
+      "id": "P-WRITE-TYPE-REFUSED",
+      "title": "a content type with a CR or an LF anywhere is null",
+      "covers": ["R-WRITE-TYPE-REFUSED"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": ["alpha"]
+        },
+        {
+          "name": "z",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": ["alpha"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "multipartFileBody",
+                "args": [
+                  {
+                    "str": "Xq7Bound9z"
+                  },
+                  {
+                    "str": "f"
+                  },
+                  {
+                    "str": "x"
+                  },
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "\r"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "str": "hi"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "multipartFileBody",
+                "args": [
+                  {
+                    "str": "Xq7Bound9z"
+                  },
+                  {
+                    "str": "f"
+                  },
+                  {
+                    "str": "x"
+                  },
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "\n"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "str": "hi"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 64
+    },
+    {
+      "kind": "property",
+      "id": "P-COLLISION",
+      "title": "data that holds the delimiter is null wherever it stands, and data without its last octet or its first dash is sent",
+      "covers": ["R-COLLISION", "R-COLLISION-ANYWHERE"],
+      "forall": [
+        {
+          "name": "v",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 32
+        },
+        {
+          "name": "w",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 32
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "multipartFileBody",
+                "args": [
+                  {
+                    "str": "Xq7Bound9z"
+                  },
+                  {
+                    "str": "f"
+                  },
+                  {
+                    "str": "x"
+                  },
+                  {
+                    "str": ""
+                  },
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "v"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "ascii": "--Xq7Bound9z"
+                          },
+                          {
+                            "var": "w"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "multipartFileBody",
+                "args": [
+                  {
+                    "str": "Xq7Bound9z"
+                  },
+                  {
+                    "str": "f"
+                  },
+                  {
+                    "str": "x"
+                  },
+                  {
+                    "str": ""
+                  },
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "v"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "ascii": "\r\n--Xq7Bound9z"
+                          },
+                          {
+                            "var": "w"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "notNull",
+            "args": [
+              {
+                "call": "multipartFileBody",
+                "args": [
+                  {
+                    "str": "Xq7Bound9z"
+                  },
+                  {
+                    "str": "f"
+                  },
+                  {
+                    "str": "x"
+                  },
+                  {
+                    "str": ""
+                  },
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "v"
+                      },
+                      {
+                        "ascii": "--Xq7Bound9"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "notNull",
+            "args": [
+              {
+                "call": "multipartFileBody",
+                "args": [
+                  {
+                    "str": "Xq7Bound9z"
+                  },
+                  {
+                    "str": "f"
+                  },
+                  {
+                    "str": "x"
+                  },
+                  {
+                    "str": ""
+                  },
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "v"
+                      },
+                      {
+                        "ascii": "x-Xq7Bound9z"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 96
+    },
+    {
+      "kind": "property",
+      "id": "P-WRITE-BOUNDARY",
+      "title": "an empty boundary, one past 70 octets, one with a semicolon at either end and one ending in a space are refused",
+      "covers": ["R-WRITE-BOUNDARY"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 90,
+          "alphabet": ["alpha", "digit"]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "sent",
+            "value": {
+              "op": "notNull",
+              "args": [
+                {
+                  "call": "multipartFileBody",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "str": "f"
+                    },
+                    {
+                      "str": "x"
+                    },
+                    {
+                      "str": ""
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "str": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "implies",
+              "args": [
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "op": "strLen",
+                      "args": [
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 70
+                    }
+                  ]
+                },
+                {
+                  "var": "sent"
+                }
+              ]
+            },
+            {
+              "op": "implies",
+              "args": [
+                {
+                  "op": ">",
+                  "args": [
+                    {
+                      "op": "strLen",
+                      "args": [
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 70
+                    }
+                  ]
+                },
+                {
+                  "op": "and",
+                  "args": [
+                    {
+                      "op": "not",
+                      "args": [
+                        {
+                          "var": "sent"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "==",
+                      "args": [
+                        {
+                          "call": "multipartContentType",
+                          "args": [
+                            {
+                              "var": "b"
+                            }
+                          ]
+                        },
+                        {
+                          "str": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "multipartFileBody",
+                  "args": [
+                    {
+                      "str": ""
+                    },
+                    {
+                      "str": "f"
+                    },
+                    {
+                      "str": "x"
+                    },
+                    {
+                      "str": ""
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "str": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "multipartContentType",
+                  "args": [
+                    {
+                      "str": ""
+                    }
+                  ]
+                },
+                {
+                  "str": ""
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "multipartFileBody",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "str": ";"
+                        }
+                      ]
+                    },
+                    {
+                      "str": "f"
+                    },
+                    {
+                      "str": "x"
+                    },
+                    {
+                      "str": ""
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "str": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "multipartContentType",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "str": ";"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "str": ""
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "multipartFileBody",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "str": " "
+                        }
+                      ]
+                    },
+                    {
+                      "str": "f"
+                    },
+                    {
+                      "str": "x"
+                    },
+                    {
+                      "str": ""
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "str": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "multipartContentType",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "str": " "
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "str": ""
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "multipartFileBody",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": ";"
+                        },
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    },
+                    {
+                      "str": "f"
+                    },
+                    {
+                      "str": "x"
+                    },
+                    {
+                      "str": ""
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "str": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "multipartContentType",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": ";"
+                        },
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "str": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 64
+    },
+    {
+      "kind": "property",
+      "id": "P-CONTENT-TYPE",
+      "title": "a boundary of token characters stands bare, and one with any other bchar is quoted",
+      "covers": ["R-CONTENT-TYPE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 30,
+          "alphabet": ["a", "Z", "0", "9", "'", "+", "_", "-", "."]
+        },
+        {
+          "name": "z",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 30,
+          "alphabet": ["a", "Z", "0", "9", "'", "+", "_", "-", "."]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "multipart/form-data; boundary="
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": " "
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "multipart/form-data; boundary=\""
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": " "
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "("
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "multipart/form-data; boundary=\""
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "("
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": ")"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "multipart/form-data; boundary=\""
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  },
+                  {
+                    "str": ")\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": ","
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "multipart/form-data; boundary=\","
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "/"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "multipart/form-data; boundary=\""
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "/"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": ":"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "multipart/form-data; boundary=\""
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": ":"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "="
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "multipart/form-data; boundary=\""
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "="
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "\""
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "multipartContentType",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "str": "?"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "multipart/form-data; boundary=\""
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "?"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "z"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "\""
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 96
     }
   ],
   "outOfScope": [
@@ -2613,8 +4662,54 @@
       "reason": "a class that vector does not call; the three functions of this spec read every part through it."
     },
     {
+      "name": "MultipartWriter",
+      "reason": "a class that vector does not call; multipartFileBody writes a form of one file through it, and tests/link/net_multipart checks forms of several parts, text fields and the code of each refusal."
+    },
+    {
       "name": "MultipartLimits",
       "reason": "a class of three limits; this spec reads with its defaults, 64 parts, 16 header lines and 8192 octets of them."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/multipart.ts",
+      "line": 620,
+      "reason": "Out of the contract's reach: no function of this contract answers a writer's error code: multipartFileBody answers null for all of them. tests/link/net_multipart pins the value."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 623,
+      "reason": "Out of the contract's reach: no function of this contract answers a writer's error code: multipartFileBody answers null for all of them. tests/link/net_multipart pins the value."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 626,
+      "reason": "Out of the contract's reach: no function of this contract answers a writer's error code: multipartFileBody answers null for all of them. tests/link/net_multipart pins the value."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 683,
+      "reason": "Equivalent: at n there is no octet left to compare, so k stays 0, and the delimiter is never empty."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 748,
+      "reason": "Equivalent: without this break control falls into default, which only breaks."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 750,
+      "reason": "Equivalent: it is the last statement of the switch."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 844,
+      "reason": "The limit is an array's and not RFC 7578's, and no row can hold a body that reaches it. The -2 mutant is equivalent for every body, because only the sign is read. The 0 mutant is not equivalent: tests/link/net_multipart kills it with a body of 2^31 octets. The >= mutant is not equivalent either: it refuses a body of exactly 2^31 - 1 octets, and docs/security/multipart.md records that maximum as untested."
+    },
+    {
+      "file": "std/net/multipart.ts",
+      "line": 845,
+      "reason": "Equivalent at <= 0 and < 1: total is -1 or at least the seven octets of the shortest close delimiter, never 0. The < -1 mutant differs only for a body past 2^31 - 1 octets, which tests/link/net_multipart checks."
     }
   ]
 }
