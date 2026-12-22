@@ -24,7 +24,7 @@ export const BANNED = [
   ],
   // Deliberately not a bare `claude-<digit>`: a path like /tmp/claude-0/x is
   // not a model name, and a hook that cries wolf gets turned off.
-  ["a model name", /\b(claude[- ](opus|sonnet|haiku|fable|code)\b|(opus|sonnet|haiku) [0-9])/i],
+  ["a model name", /\b(claude[- ](opus|sonnet|haiku|fable|code)\b|(opus|sonnet|haiku|fable) [0-9])/i],
 ]
 
 /**
