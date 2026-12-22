@@ -12090,8 +12090,8 @@ if (dealtHere("selfHosting")) {
   // `scripts/bootstrap.sh` reads -- and it runs. Budget about three minutes
   // for it when it does: it is the whole corpus twice.
   // The gate's own comparison logic, driven here because the gate itself
-  // skips on any machine with no seed -- which is most of them, and is the
-  // shape `.claude/selfhost.md` warns about: a guard nothing exercises. It is
+  // skips on any machine with no seed -- which is most of them -- so nothing
+  // else would exercise it. It is
   // the one piece of that tool that can make two DIFFERING files look equal,
   // so it is the piece worth a stand-in (`reject-oracle.js`'s `selfCheck` and
   // `scripts/verify-binaries.sh` are the precedent).
@@ -37534,7 +37534,7 @@ if (dealtHere("releaseChecks")) {
   // ---- docs/AI.md and docs/guide: the examples compile ------------------------------------
   // `docs/AI.md` is the language written for a model that has to produce a program
   // that compiles on the first try, so its examples are the part that matters: an
-  // agent copies them. A digest hand-written beside a 2,300-line reference is also
+  // agent copies them. A digest hand-written beside a 20,000-line reference is also
   // exactly the kind of document that rots, and a stale example is worse than no
   // example -- it teaches a rule the compiler no longer has.
   //
@@ -52010,7 +52010,7 @@ if (!only || "spec".includes(only)) {
 }
 
 // ---- rfc-specs: every RFC std/ cites has a vector spec of its module, or a list line ----
-// CLAUDE.md, "Definition of done": a module that implements an RFC lands spec-first.
+// `.claude/architecture.md`: a module that implements an RFC lands spec-first.
 // `npm run lint` runs the live check too; the rows below are what it refuses. The
 // `spec` filter reaches this section as well as `rfc-specs`.
 if (!only || "rfc-specs".includes(only)) {
