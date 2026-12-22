@@ -115,12 +115,13 @@ in the `h2Holds` family.
 
 <scalar-detail title="One send for a turn's answers">
 
-An HTTP/1.1, HTTP/2 or WebSocket answer
-is sent at once when nothing more is coming for its connection this turn or
-its output is more than half full. Otherwise the connection goes on
-`unsent`, and the next `wait` sends every one listed before it blocks, so
-the answers of one turn share a write (`docs/security/http-server.md`,
-"Output held for the turn").
+An HTTP/1.1 or HTTP/2 answer is sent as
+it ends when its connection is owed nothing more, and any output is sent
+once it is more than half full. Otherwise the connection goes on `unsent`,
+and the next `wait` sends every one listed before it blocks, so the answers
+of one turn share a write. What `start` and `write` give a response that
+has not ended waits in the same way, and so does a WebSocket frame
+(`docs/security/http-server.md`, "Output held for the turn").
 
 </scalar-detail>
 
@@ -200,7 +201,7 @@ class HttpServer
 | `refuse(r: HttpServerRequest): i32` | Answers a request the router refused, by its `route`: 405 with an `Allow` field naming the methods the path has, and 404 for anything else. |
 | `send(r: HttpServerRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32` | Answers `r` with `status`, a `Content-Type` of `contentType` and the body `body[off .. off + len)`, in one call. |
 | `sendFields(r: HttpServerRequest, status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32): i32` | Answers `r` with `status`, the fields `names[k]`: `values[k]` and the body `body[off .. off + len)`, in one call. |
-| `sendFrame(r: HttpServerRequest, fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32` | Sends one frame on WebSocket `r`, unmasked as a server's are: a whole text or binary message, a fragment of one (`fin` false, then continuations), a ping or a pong. The payload is copied once, into the connection's output. On `H1_AGAIN`, `r` comes out of `take` again with `writable` set once there is room. Panics on another server's request. |
+| `sendFrame(r: HttpServerRequest, fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32` | Sends one frame on WebSocket `r`, unmasked as a server's are: a whole text or binary message, a fragment of one (`fin` false, then continuations), a ping or a pong. The payload is copied once, into the connection's output. A small frame leaves with the next `wait`, or with `received` when that lets go of a message. On `H1_AGAIN`, `r` comes out of `take` again with `writable` set once there is room. Panics on another server's request. |
 | `sendJson(r: HttpServerRequest, status: i32): i32` | Answers `r` with `status` and the value `json`'s writer holds, as `application/json`. A value the writer refused or did not finish is answered as a 500 problem instead. Panics when no value was begun with `json`. |
 | `start(r: HttpServerRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32` | Starts `r`'s response: `status` (200 to 599), the fields `names[k]`: `values[k]`, and a body of `bodyLength` bytes or `HTTP1_CHUNKED` for one of unknown length; then `write` the body and `end`. On HTTP/2 and HTTP/3 the field names must be lowercase, and a `content-length` is added for a known length the fields do not give; on HTTP/1.1 and HTTP/2 the Alt-Svc field is added when an HTTP/3 listener is set and the fields have none. Panics on another server's request, a request not taken or already answered, a status outside the range, a body length below `HTTP1_CHUNKED`, or fields the carrier refuses. |
 | `streamBody(route: RouteHandle): boolean` | Marks `route` as taking its request body in pieces on the HTTP/2 listeners: such a request comes out of `take` at its head, with `streaming` set, and again whenever a piece, the end of the body or a reset arrives. The program reads `body` up to `bodyLength`, hands bytes back with `consume`, and only then does the peer get window to send more. HTTP/1.1 and HTTP/3 requests to `route` keep the whole body, up to `maxBody`. A handle another router made, or one for a route the server's router does not hold, marks nothing and answers false. |
@@ -209,7 +210,7 @@ class HttpServer
 | `wait(timeoutMs: i32): i32` | One turn of the loop for a server with no TLS or QUIC listener: as `waitSigned`, with no key. It serves cleartext HTTP/1.1 and h2c (`listenH2c`). Panics when an HTTP/1.1 or HTTP/2 over TLS or an HTTP/3 listener is configured, since a handshake there needs the key. |
 | `waitSigned(timeoutMs: i32, key: Secret<u8[]>): i32` | One turn of the loop: waits up to `timeoutMs` (-1 for no limit) for a socket to be ready, accepts, reads and writes what is, signs each TLS and QUIC handshake with `key`, closes what is past its timeouts, and answers how many whole requests are waiting for `take`. |
 | `watch(fd: i32, id: i32): void` | Adds `fd` to the descriptors `wait` and `waitSigned` block on, as `id`: `fired(id)` then says whether it was readable in the last turn. For a program's own descriptors, such as `signalFd()` for a graceful stop. Panics on an id outside 0 to `HANDLER_MAX_WATCHED - 1`. |
-| `write(r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room for is copied and sent as room comes, so `buf` is the caller's again on return. Body bytes of a HEAD, 204 or 304 response are dropped. Panics on another server's request, when the response is not started, on a window outside `buf`, or on more bytes than the declared length leaves. |
+| `write(r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room for is copied and sent as room comes, so `buf` is the caller's again on return. On HTTP/1.1 and HTTP/2 a small write may leave with the next `wait`: call `wait(0)` first when the program will be busy before then. Body bytes of a HEAD, 204 or 304 response are dropped. Panics on another server's request, when the response is not started, on a window outside `buf`, or on more bytes than the declared length leaves. |
 
 ### HttpServerLimits
 

@@ -113,6 +113,35 @@ const alone = (t: Suite): void => {
   f.conn.close()
 }
 
+/** A response begun and not ended, alone on its connection: its chunk leaves with the next wait, and its end at once. */
+const streamed = (t: Suite): void => {
+  const rig = new FlushRig(4, 65536)
+  const c = new Conn(rig.port)
+  t.ok("h1 stream: the request is held", c.say(gets(1)) && rig.hold(1))
+  const r: HttpServerRequest = rig.first()
+  rig.h.start(r, 200, [], [], 4)
+  rig.h.write(r, rig.value, 0, 2)
+  t.eqI32("h1 stream: a chunk of an answer not ended waits", c.now(), 0)
+  rig.step(0)
+  t.ok("h1 stream: and leaves with the next wait", c.comes("\r\n\r\nxx", 1))
+  rig.h.write(r, rig.value, 0, 2)
+  rig.h.end(r)
+  t.ok("h1 stream: the rest leaves as it ends", c.comes("xxxx", 1))
+  c.close()
+
+  const f: Frames = h2cHeld(t, "h2c stream", rig, 1)
+  const q: HttpServerRequest = rig.first()
+  rig.h.start(q, 200, [], [], 4)
+  rig.h.write(q, rig.value, 0, 2)
+  t.eqI32("h2c stream: a chunk of an answer not ended waits", f.now("DATA 1 2"), 0)
+  rig.step(0)
+  t.ok("h2c stream: and leaves with the next wait", f.comes("DATA 1 2", 1))
+  rig.h.write(q, rig.value, 0, 2)
+  rig.h.end(q)
+  t.ok("h2c stream: the rest leaves as it ends", f.comes(END, 1))
+  f.conn.close()
+}
+
 /** Output past half full goes at once, and nothing is dropped for what is held in front of it. */
 const full = (t: Suite): void => {
   const rig = new FlushRig(4, 4096)
@@ -261,6 +290,7 @@ export const main = (): i32 => {
   bursts(t)
   parked(t)
   alone(t)
+  streamed(t)
   full(t)
   closing(t)
   crowded(t)

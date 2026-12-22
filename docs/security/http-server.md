@@ -287,21 +287,25 @@ through this path. The checks are in `link/net_http_server_flush`,
 `tests/run.js`, which counts the server's `send`, `sendmsg` and `epoll_ctl`
 calls on Linux.
 
-- **When it is kept.** Only while something more is coming for the same
-  connection. On HTTP/1.1 that is another request already read, or a
-  WebSocket message the program holds; on HTTP/2 it is another stream the
-  façade still holds. A lone answer leaves in the call that made it: "h1
-  alone: its answer leaves with no turn", "h2c alone: its answer leaves with
-  no turn", and "alone: its echo leaves with no turn". A WebSocket frame sent
-  while no message is held is the exception. It waits for the next `wait`
-  ("push: a frame no message asked for waits").
+- **When it is kept.** While the program still owes the same connection
+  something. On HTTP/1.1 that is another request already read, the rest of a
+  response it has started, or a WebSocket message it holds; on HTTP/2 it is
+  any stream the façade still holds, the one being answered included. A lone
+  answer leaves in the call that ends it: "h1 alone: its answer leaves with
+  no turn", "h2c alone: its answer leaves with no turn", and "alone: its echo
+  leaves with no turn". So the head and body bytes of a response that has not
+  ended wait for the next `wait`, even with nothing else on the connection
+  ("h1 stream: a chunk of an answer not ended waits", "h2c stream: a chunk of
+  an answer not ended waits"). So does a WebSocket frame sent while no message
+  is held ("push: a frame no message asked for waits").
 - **For how long.** Until the last answer owed is made ("h2c burst: the 16th
   answer sends them all, with no turn between"), or the start of the next
   `wait`, before it blocks, whether or not the rest were answered: "h2c
   parked: and leave with the next wait", "h1 parked: and leaves with the next
-  wait", "push: and leaves with the next wait". No byte from the peer is
-  needed. A program that stops calling `wait` with requests unanswered keeps
-  what it made for them; the guide says to call `wait(0)` first.
+  wait", "h1 stream: and leaves with the next wait", "h2c stream: and leaves
+  with the next wait", "push: and leaves with the next wait". No byte from the
+  peer is needed. A program that stops calling `wait` keeps what it made and
+  has not sent; the guide says to call `wait(0)` first.
 - **How much.** A connection's output is the buffer it already had, of
   `outputSize` bytes, and once that is more than half full the call that
   filled it sends: "h2c full: an answer past half the output leaves at once"
@@ -314,10 +318,13 @@ calls on Linux.
   behind kept output has that output sent first and is tried again: "h1 full:
   a head that does not fit behind it is sent", "h2c full: a head that does
   not fit behind it is sent" and "full: one that does not fit behind it is
-  taken". A connection the server closes sends what it kept first ("h1 close:
-  the two answers held before it arrive", "close: the frame held before a close
-  leaves with it"), and so does an HTTP/2 connection that resets a stream
-  ("h2c reset: both answers arrive"). A drain sends it with
+  taken". An HTTP/1.1 connection the server closes sends what it kept first
+  ("h1 close: the two answers held before it arrive", "close: the frame held
+  before a close leaves with it"), and so does an HTTP/2 connection that resets
+  a stream ("h2c reset: both answers arrive"): kept output is at most half the
+  buffer, so the reset fits behind it. The server closes an HTTP/2 connection
+  with output unsent when the reset does not fit, which takes a socket that
+  already refused bytes; no check reaches that branch. A drain sends it with
   the next `wait`: "h1 drain: an answer held when the drain began arrives" and
   "h2c drain: the two answers held when it began arrive".
 - **Poll changes.** `h2Settle` changes a connection's registration only when

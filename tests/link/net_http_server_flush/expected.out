@@ -16,6 +16,14 @@ PASS  h1 alone: the request is held
 PASS  h1 alone: its answer leaves with no turn
 PASS  h2c alone: the client's 1 streams are held
 PASS  h2c alone: its answer leaves with no turn
+PASS  h1 stream: the request is held
+PASS  h1 stream: a chunk of an answer not ended waits
+PASS  h1 stream: and leaves with the next wait
+PASS  h1 stream: the rest leaves as it ends
+PASS  h2c stream: the client's 1 streams are held
+PASS  h2c stream: a chunk of an answer not ended waits
+PASS  h2c stream: and leaves with the next wait
+PASS  h2c stream: the rest leaves as it ends
 PASS  h2c full: the client's 3 streams are held
 PASS  h2c full: an answer past half the output leaves at once
 PASS  h2c full: a small one after it waits
@@ -49,4 +57,4 @@ PASS  h2c reused: first, 16 MB is taken
 PASS  h2c reused: the second connection's request is held
 PASS  h2c reused: second, 16 MB is taken
 PASS  h2c reused: all of it arrives on the second
-net_http_server_flush: 51 passed, 0 failed, 0 skipped
+net_http_server_flush: 59 passed, 0 failed, 0 skipped

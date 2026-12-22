@@ -301,10 +301,12 @@ client has several requests waiting, on one HTTP/2 connection or pipelined on
 HTTP/1.1, the server keeps small answers until the last of them is made, or
 until the output is more than half full, and sends them with one write. What
 is still kept leaves at the start of the next `server.wait`, before it sleeps.
-An answer with nothing else to wait for leaves at once. So a loop that calls
-`wait` needs to do nothing. A program that stops calling `wait` while it still
-holds requests should call `server.wait(0)` once first, or an answer it made
-earlier in that turn can stay unsent.
+An answer with nothing else to wait for leaves as it ends. Until then, what
+`server.start` and `server.write` gave it can wait for the next `server.wait`
+too. So a loop that calls `wait` needs to do nothing. Before a long
+computation, or before it stops calling `wait`, a program should call
+`server.wait(0)` once, or an answer, a streamed chunk or a WebSocket frame it
+made earlier in that turn can stay unsent until it does.
 
 ### Trailers on HTTP/2
 
@@ -437,9 +439,10 @@ three things holds:
 
 `server.sendFrame(r, fin, opcode, buf, off, len)` sends one frame; its payload
 is copied once, into the connection's output. Pings are answered by the
-connection and never reach you. A frame sent before `server.received(r)`
-can wait for it, so that an echo of several messages goes out in one write;
-any frame still waiting leaves with the next `server.wait`.
+connection and never reach you. A small frame does not leave at
+once: one sent before `server.received(r)` can go with it, so that an echo of
+several messages is one write, and any other, such as a push no message asked
+for, leaves with the next `server.wait`.
 
 <!-- allow-panics: calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->

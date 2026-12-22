@@ -48,12 +48,13 @@
  * HTTP/2 path below names a slot of either and the carrier is looked up once,
  * in the `h2Holds` family.
  *
- * **One send for a turn's answers.** An HTTP/1.1, HTTP/2 or WebSocket answer
- * is sent at once when nothing more is coming for its connection this turn or
- * its output is more than half full. Otherwise the connection goes on
- * `unsent`, and the next `wait` sends every one listed before it blocks, so
- * the answers of one turn share a write (`docs/security/http-server.md`,
- * "Output held for the turn").
+ * **One send for a turn's answers.** An HTTP/1.1 or HTTP/2 answer is sent as
+ * it ends when its connection is owed nothing more, and any output is sent
+ * once it is more than half full. Otherwise the connection goes on `unsent`,
+ * and the next `wait` sends every one listed before it blocks, so the answers
+ * of one turn share a write. What `start` and `write` give a response that
+ * has not ended waits in the same way, and so does a WebSocket frame
+ * (`docs/security/http-server.md`, "Output held for the turn").
  */
 
 import { copyBytes, tryCopyBytes } from "nish/bytes"
@@ -2436,7 +2437,10 @@ export class HttpServer {
     this.settle(s, after ?? conn)
   }
 
-  /** Whether the program still owes slot `s` something this turn: a queued answer, the rest of one, or a held message. */
+  /**
+   * Whether the program still owes slot `s` something this turn: a queued
+   * answer, the rest of one it has started, or a held message.
+   */
   private moreComing(s: HttpServerH1Slot): boolean {
     const r: HttpServerRequest | null = s.current
     return (
@@ -3752,7 +3756,9 @@ export class HttpServer {
   /**
    * Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room
    * for is copied and sent as room comes, so `buf` is the caller's again on
-   * return. Body bytes of a HEAD, 204 or 304 response are dropped. Panics
+   * return. On HTTP/1.1 and HTTP/2 a small write may leave with the next
+   * `wait`: call `wait(0)` first when the program will be busy before then.
+   * Body bytes of a HEAD, 204 or 304 response are dropped. Panics
    * on another server's request, when the response is not started, on a window outside `buf`, or on more
    * bytes than the declared length leaves.
    * @param r a request whose response `start` began
@@ -4246,7 +4252,8 @@ export class HttpServer {
    * Sends one frame on WebSocket `r`, unmasked as a server's are: a whole
    * text or binary message, a fragment of one (`fin` false, then
    * continuations), a ping or a pong. The payload is copied once, into the
-   * connection's output. On `H1_AGAIN`, `r` comes out of `take` again with
+   * connection's output. A small frame leaves with the next `wait`, or with
+   * `received` when that lets go of a message. On `H1_AGAIN`, `r` comes out of `take` again with
    * `writable` set once there is room. Panics on another server's request.
    * @param r a request `acceptWebSocket` upgraded and `closeWebSocket` has not handed back
    * @param fin true when this frame ends its message; false for a fragment that continuations follow
@@ -5109,8 +5116,9 @@ export class HttpServer {
   }
 
   /**
-   * `h2Settle`, left for the turn's flush while `slot` has a stream open,
-   * its output is at most half full and `unsent` has room.
+   * `h2Settle`, left for the turn's flush while `slot` has a stream open (the
+   * one being answered counts until its answer ends), its output is at most
+   * half full and `unsent` has room.
    */
   private h2Later(slot: i32): void {
     const conn: Http2Connection | null = this.h2Holds(slot) ? this.h2Conn(slot) : null
