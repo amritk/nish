@@ -505,6 +505,7 @@ import {
   JsonLimits,
   JsonTokenizer,
 } from "nish/json-tokenizer"
+import { jsonNumberCanonical } from "nish/json-number"
 
 /** Nothing has failed. */
 export const JSON_DECODE_OK: i32 = 0
@@ -1038,32 +1039,6 @@ const jsonNumericShape = (src: u8[], from: i32, end: i32): i32 => {
     return fits ? JSON_NUMERIC_DIGITS : JSON_NUMERIC_OTHER
   }
   return state === 5 || state === 8 ? JSON_NUMERIC_OTHER : JSON_NUMERIC_NONE
-}
-
-/**
- * The magnitude of a number `jsonNumericShape` called `JSON_NUMERIC_DIGITS`:
- * its digits after any `-`, which that shape says fit a `u64`.
- *
- * @param src The bytes.
- * @param from Where the number starts.
- * @param end Where it ends.
- * @returns The magnitude.
- */
-const jsonNumericDigits = (src: u8[], from: i32, end: i32): u64 => {
-  const ten: u64 = toU64(10)
-  const most: u64 = ~toU64(0)
-  let v: u64 = toU64(0)
-  for (let i: i32 = from; i >= 0 && i < end && i < toI32(src.length); i += 1) {
-    const b: u8 = src[i]
-    if (jsonIsDigit(b)) {
-      const d: u64 = toU64(b - 48)
-      if (v > (most - d) / ten) {
-        return most
-      }
-      v = v * ten + d
-    }
-  }
-  return v
 }
 
 /**
@@ -2470,6 +2445,10 @@ export class JsonCoerceDecoder {
   private logged: i32 = 0
   /** The offset of the first repair. */
   private firstAt: i32 = -1
+  /** The sign `whole` read. */
+  private wholeNegative: boolean = false
+  /** The magnitude `whole` read. */
+  private wholeMagnitude: u64 = 0
 
   /**
    * A decoder over `src[off, off + len)`, with no error, no repair and no
@@ -2661,23 +2640,79 @@ export class JsonCoerceDecoder {
   }
 
   /**
-   * The value of the current number token, for `coerce`'s reads. It parses
-   * the token's text rather than calling the tokenizer's `numberF64`, so the
-   * strict `f64` read stays that function's one caller and keeps it inlined.
+   * Whether the number written in `src[from, end)` is a whole number whose
+   * magnitude is at most `negMost` when it is negative and `posMost`
+   * otherwise, decided on its text by `nish/json-number` and never through an
+   * `f64`, as §5.2 of `docs/wp61-json-typed-checks.md` reads an integer
+   * written with a fraction or an exponent: `1.0`, `1e2` and
+   * `12345678901234567890.0` are read exactly, and `1.5` and `1e400` are not
+   * whole or too large. Where it answers true, `wholeNegative` and
+   * `wholeMagnitude` hold the value; `-0` is zero.
    *
-   * @returns The nearest `f64`.
+   * @param from Where the number's text starts.
+   * @param end Where it ends.
+   * @param negMost The largest magnitude a negative value may have.
+   * @param posMost The largest magnitude a positive value may have.
+   * @returns Whether the value is whole and fits.
    */
-  private tokenF64(): f64 {
-    const tok: JsonTokenizer = this.d.tok
-    return jsonNumericF64(tok.src, tok.tokStart, tok.tokEnd)
+  private whole(from: i32, end: i32, negMost: u64, posMost: u64): boolean {
+    const src: u8[] = this.d.tok.src
+    if (from < 0 || end <= from || end > toI32(src.length)) {
+      return false
+    }
+    // `nish/json-number`'s canonical text is the significant digits, `e` and
+    // the exponent of the last digit; that digit is nonzero, so the value is
+    // whole exactly when that exponent is not negative.
+    const canon: string = jsonNumberCanonical(String.fromBytes(src, from, end))
+    const n: i32 = toI32(canon.length)
+    this.wholeNegative = false
+    this.wholeMagnitude = toU64(0)
+    if (canon === "0") {
+      return true
+    }
+    let i: i32 = 0
+    if (n > 0 && toI32(canon.charCodeAt(0)) === 45) {
+      this.wholeNegative = true
+      i = 1
+    }
+    const most: u64 = this.wholeNegative ? negMost : posMost
+    const ten: u64 = toU64(10)
+    let v: u64 = toU64(0)
+    while (i < n && toI32(canon.charCodeAt(i)) !== 101) {
+      const d: u64 = toU64(toI32(canon.charCodeAt(i)) - 48)
+      if (d > most || v > (most - d) / ten) {
+        return false
+      }
+      v = v * ten + d
+      i += 1
+    }
+    // Past the `e`: a `-` is a fraction, and a `u64` holds at most 20 digits,
+    // so an exponent of 20 or more is refused before it is summed.
+    i += 1
+    if (i >= n || toI32(canon.charCodeAt(i)) === 45 || n - i > 2) {
+      return false
+    }
+    let e: i32 = 0
+    while (i < n) {
+      e = e * 10 + (toI32(canon.charCodeAt(i)) - 48)
+      i += 1
+    }
+    for (let k: i32 = 0; k < e; k += 1) {
+      if (v > most / ten) {
+        return false
+      }
+      v = v * ten
+    }
+    this.wholeMagnitude = v
+    return true
   }
 
   /**
    * The rest of `integer`, for a value that is not an integer token, kept out
    * of it so the read of a plain integer stays small enough to inline. Without
    * `coerce` it is the strict error. With it, an integral number however it
-   * is written, or a string that is one, is read; the value must fit 2^53
-   * when it is not spelt as an integer, so nothing is rounded.
+   * is written, or a string that is one, is read exactly from its text by
+   * `whole`, so `1.0e18` is 10^18 and nothing is rounded through an `f64`.
    *
    * @param k The token kind `take` answered.
    * @param lo The least value accepted when `bounded`.
@@ -2695,57 +2730,32 @@ export class JsonCoerceDecoder {
     const tok: JsonTokenizer = this.d.tok
     const at: i32 = tok.tokStart
     let code: i32 = JSON_DECODE_RANGE
-    let v: i64 = toI64(0)
-    let f: f64 = 0
-    let exact: boolean = false
+    let from: i32 = at
+    let end: i32 = tok.tokEnd
     if (tok.kind === JSON_TOK_STRING) {
-      const shape: i32 = this.stringShape()
-      if (shape === JSON_NUMERIC_NONE) {
+      if (this.stringShape() === JSON_NUMERIC_NONE) {
         this.d.fail(JSON_DECODE_TYPE, at)
         return toI64(0)
       }
       code = JSON_DECODE_TYPE
-      if (shape === JSON_NUMERIC_DIGITS) {
-        const src: u8[] = tok.src
-        const from: i32 = this.stringFrom()
-        const u: u64 = jsonNumericDigits(src, from, this.stringEnd())
-        const negative: boolean = from >= 0 && from < toI32(src.length) && src[from] === 45
-        // Summed against the bound for its sign, 2^63 for a negative number
-        // and 2^63 - 1 for a positive one, as the tokenizer's own scan is.
-        const one: u64 = toU64(1)
-        const top: u64 = one << toU64(63)
-        if (u > (negative ? top : top - one)) {
-          this.d.fail(JSON_DECODE_RANGE, at)
-          return toI64(0)
-        }
-        // `~(u - 1)` is `-u` for `u` at least 1, 2^63 included.
-        v = toI64(0)
-        if (!negative) {
-          v = toI64(u)
-        } else if (u !== toU64(0)) {
-          v = ~toI64(u - one)
-        }
-        exact = true
-      } else {
-        f = this.stringF64()
-      }
-    } else if (tok.isInteger()) {
-      v = tok.numberI64()
-      exact = true
-    } else if (tok.isIntegral()) {
-      f = this.tokenF64()
-    } else {
+      from = this.stringFrom()
+      end = this.stringEnd()
+    }
+    // Summed against the bound for its sign, 2^63 for a negative number and
+    // 2^63 - 1 for a positive one, as the tokenizer's own scan is.
+    const one: u64 = toU64(1)
+    const top: u64 = one << toU64(63)
+    if (!this.whole(from, end, top, top - one)) {
       this.d.fail(JSON_DECODE_RANGE, at)
       return toI64(0)
     }
-    if (!exact) {
-      // Past 2^53 an `f64` no longer tells one integer from the next, so
-      // the value is refused rather than rounded; inside it, a fraction is.
-      if (!(f >= -9007199254740992 && f <= 9007199254740992) || toF64(toI64(f)) !== f) {
-        this.d.fail(JSON_DECODE_RANGE, at)
-        return toI64(0)
-      }
-      v = toI64(f)
+    const u: u64 = this.wholeMagnitude
+    // `~(u - 1)` is `-u` for `u` at least 1, 2^63 included.
+    let v: i64 = toI64(0)
+    if (!this.wholeNegative) {
+      v = toI64(u)
+    } else if (u !== toU64(0)) {
+      v = ~toI64(u - one)
     }
     if (bounded && (v < lo || v > hi)) {
       this.d.fail(JSON_DECODE_RANGE, at)
@@ -2765,75 +2775,53 @@ export class JsonCoerceDecoder {
     const tok: JsonTokenizer = this.d.tok
     const at: i32 = tok.tokStart
     let code: i32 = JSON_DECODE_RANGE
-    let f: f64 = 0
+    let from: i32 = at
+    let end: i32 = tok.tokEnd
     if (tok.kind === JSON_TOK_STRING) {
-      const shape: i32 = this.stringShape()
-      if (shape === JSON_NUMERIC_NONE) {
+      if (this.stringShape() === JSON_NUMERIC_NONE) {
         this.d.fail(JSON_DECODE_TYPE, at)
         return toU64(0)
       }
       code = JSON_DECODE_TYPE
-      if (shape === JSON_NUMERIC_DIGITS) {
-        const src: u8[] = tok.src
-        const from: i32 = this.stringFrom()
-        const u: u64 = jsonNumericDigits(src, from, this.stringEnd())
-        const negative: boolean = from >= 0 && from < toI32(src.length) && src[from] === 45
-        if (negative && u !== toU64(0)) {
-          this.d.fail(JSON_DECODE_RANGE, at)
-          return toU64(0)
-        }
-        this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
-        return u
-      }
-      f = this.stringF64()
-    } else if (tok.isIntegral()) {
-      f = this.tokenF64()
-    } else {
-      this.d.fail(JSON_DECODE_RANGE, at)
-      return toU64(0)
+      from = this.stringFrom()
+      end = this.stringEnd()
     }
-    if (!(f >= 0 && f <= 9007199254740992) || toF64(toU64(f)) !== f) {
+    // No negative value but zero: `-0` and `-0.0` are read, `-1` is not.
+    if (!this.whole(from, end, toU64(0), ~toU64(0))) {
       this.d.fail(JSON_DECODE_RANGE, at)
       return toU64(0)
     }
     this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
-    return toU64(f)
+    return this.wholeMagnitude
   }
 
   /**
-   * `coerce`'s boolean read: `"true"` and `"false"`, and `0` or `1` however
-   * written, as a number or a string.
+   * `coerce`'s boolean read: the strings `"true"`, `"false"`, `"1"` and
+   * `"0"`, and the numbers `1` and `0` spelt just so. `1.0`, `1e0`, `01` and
+   * `" 1"` are not booleans however their value reads (#3514).
    *
    * @param k The current token's kind.
    * @returns `1` or `0`, logged as converted; `-1` for anything else.
    */
   private coerceBoolean(k: i32): i32 {
-    const at: i32 = this.d.tok.tokStart
     const t: JsonTokenizer = this.d.tok
-    let f: f64 = 0
+    let b: i32 = -1
     if (k === JSON_TOK_STRING) {
-      if (t.keyEquals("true")) {
-        this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
-        return 1
+      if (t.keyEquals("true") || t.keyEquals("1")) {
+        b = 1
+      } else if (t.keyEquals("false") || t.keyEquals("0")) {
+        b = 0
       }
-      if (t.keyEquals("false")) {
-        this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
-        return 0
-      }
-      if (this.stringShape() === JSON_NUMERIC_NONE) {
-        return -1
-      }
-      f = this.stringF64()
-    } else if (k !== JSON_TOK_NUMBER || !t.isIntegral()) {
-      return -1
-    } else {
-      f = this.tokenF64()
+    } else if (k === JSON_TOK_NUMBER && t.tokEnd - t.tokStart === 1) {
+      const src: u8[] = t.src
+      const i: i32 = t.tokStart
+      const c: i32 = i >= 0 && i < toI32(src.length) ? toI32(src[i]) : 0
+      b = c === 49 ? 1 : c === 48 ? 0 : -1
     }
-    if (f === 0 || f === 1) {
-      this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
-      return f === 1 ? 1 : 0
+    if (b >= 0) {
+      this.repair(JSON_DECODE_TYPE, t.tokStart, 0, JSON_REPAIR_CONVERTED)
     }
-    return -1
+    return b
   }
 
   /**
@@ -2970,20 +2958,45 @@ export class JsonCoerceDecoder {
   }
 
   /**
-   * The next value as an `f64`: any number, the nearest double, and past the
-   * double range an infinity.
+   * `f`, or `0` with `JSON_DECODE_RANGE` at `at` when `f` is an infinity: a
+   * number past the double range is out of range under `coerce`, so the field
+   * takes its default as the log's `DEFAULTED` says, and `jsonEncode` never
+   * meets an infinity it would write as `null` (#3512, #3513).
    *
-   * @returns The value; `0` with `JSON_DECODE_TYPE` for a value that is not a number.
+   * @param f The value read.
+   * @param at Where its token starts.
+   * @returns `f` when finite, else `0`.
+   */
+  private finite(f: f64, at: i32): f64 {
+    // `f - f` is `NaN` for an infinity and `0` for every finite `f`.
+    if (f - f === 0) {
+      return f
+    }
+    this.d.fail(JSON_DECODE_RANGE, at)
+    return 0
+  }
+
+  /**
+   * The next value as an `f64`: any number, the nearest double; a number or
+   * numeric string past the double range is `JSON_DECODE_RANGE`, as `finite` says.
+   *
+   * @returns The value; `0` with `JSON_DECODE_TYPE` for a value that is not a number, and
+   *   `JSON_DECODE_RANGE` for one past the double range.
    */
   f64(): f64 {
     const k: i32 = this.d.take()
+    const at: i32 = this.d.tok.tokStart
     if (k === JSON_TOK_NUMBER) {
-      return this.d.tok.numberF64()
+      return this.finite(this.d.tok.numberF64(), at)
     }
     if (k === JSON_TOK_STRING) {
       if (this.stringShape() !== JSON_NUMERIC_NONE) {
-        this.repair(JSON_DECODE_TYPE, this.d.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
-        return this.stringF64()
+        const f: f64 = this.stringF64()
+        if (f - f !== 0) {
+          return this.finite(f, at)
+        }
+        this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
+        return f
       }
     }
     if (k >= 0) {
