@@ -14,7 +14,8 @@ and only to preprocess (`-E -dD`) or to check and dump the AST
 (`-fsyntax-only`), so nothing in the header is compiled to an object or run,
 and neither is the module: the command writes it and exits. What the command keeps of clang's
 output is capped (16 MiB unless `--max-ast-bytes` says otherwise, at most
-1 GiB), the whole AST dump at 16 times that, and each declaration's JSON at 64
+1 GiB), the header's whole AST dump at 16 times that, each macro probe's at 16
+times that or 256 MiB, whichever is more, and each declaration's JSON at 64
 levels deep and 4,194,304 values; past any of them the import is refused with
 exit 1 and nothing is written. Every path the
 command is given is refused when it holds a double or single quote, a
@@ -120,16 +121,20 @@ Tests: `c-import: a CC that cannot run exits 3, the toolchain status`,
 ### A header too large or too deep to read
 
 The cap is 16 MiB, or what `--max-ast-bytes` says, from 1 byte to 1 GiB
-(`byteLimit`). The preprocessed text, clang's errors, each probe's AST and the
+(`byteLimit`). The preprocessed text, clang's errors and the
 text of the bound headers together (`bindFile`) are refused past it, or past
 16 MiB when it is less (`textCap`), which `readCapped` checks from the file's
-size before it reads the file. The header's AST is not read whole: `AstStream`
+size before it reads the file. An AST is not read whole: `AstStream`
 reads it 64 KiB at a time and holds one top-level declaration, bound or not,
 which is refused past the cap;
 the declarations of the bound files are refused once they add up to more than
 the cap (`readHeader`); and a dump of more than 16 times the cap is refused
 from its size, before any of it is read (`openDump`, `AST_DUMP_FACTOR`), so an
-included header cannot make the command read without end. `parseItem` refuses
+included header cannot make the command read without end. Each macro probe's
+AST (`readProbe`) is read the same way with `textCap` in the cap's place: a
+declaration of it is refused past the cap or 16 MiB, whichever is more, and
+the whole dump past 16 times that, so 256 MiB unless the flag raises it.
+`parseItem` refuses
 a declaration whose JSON is more than 64 levels deep or of more than
 4,194,304 values (`CJson.parsePart`, `CJ_MAX_DEPTH` and `CJ_MAX_VALUES`), and
 `AstStream` a dump that is not one object whose last member is the list of
@@ -147,6 +152,9 @@ thousand enumerators), `c-import: a header whose AST is deeper than 64 levels is
 `c-import: the declarations --include binds are held to --max-ast-bytes together`,
 `c-import: clang's whole answer is held to 16 times --max-ast-bytes`,
 `c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound`,
+`c-import: a macro probe's AST of more than 16 MiB is read when no declaration of it is`,
+`c-import: a macro probe's AST is held to 256 MiB under a small --max-ast-bytes`,
+`c-import: one declaration of a macro probe's AST is held to 16 MiB under a small --max-ast-bytes`,
 `c-import: a small --max-ast-bytes loses no warning, macro or comment`,
 `c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments`,
 `c-import: the text of the bound headers is held to 16 MiB together`,
@@ -417,7 +425,9 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   clang as `nish build` waits for its toolchain; the user stops it.
 - **CI-A3 (Low). The cap applies after clang has written.** `readCapped` and
   `openDump` check the size of each stream's file before reading it, so the
-  command never reads more than the cap, or 16 times it for the header's AST,
+  command never reads more than the cap (or 16 MiB when that is more) of a
+  stream it reads whole, 16 times the cap of the header's AST, or 16 times the
+  cap (or 256 MiB when that is more) of a macro probe's,
   but clang has already written the whole stream to the
   scratch directory, which `scratchBeside` removes afterwards. A header that
   expands to gigabytes fills the disk beside `-o` for the length of the run.

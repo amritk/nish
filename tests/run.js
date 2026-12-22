@@ -64892,8 +64892,9 @@ export const main = (): i32 => {
     )
 
     // The flag moves only what the declarations may take. What else clang
-    // writes (its warnings, the preprocessed text, the macro probe's AST) and
-    // a bound header's own text keep 16 MiB under a smaller one.
+    // writes (its warnings, the preprocessed text, one declaration of the macro
+    // probe's AST) and a bound header's own text keep 16 MiB under a smaller
+    // one, and the probe's whole AST 16 times that.
     const warns = path.join(flagDir, "warns.h")
     fs.writeFileSync(
       warns,
@@ -65014,6 +65015,46 @@ export const main = (): i32 => {
       "c-import: a bracket or a quote inside a string of the AST dump does not end a declaration",
       quotedDump.run.status === 0 && quotedDump.wrote,
       shown(quotedDump.run)
+    )
+
+    // The macro probe's AST has limits of its own: 16 MiB a declaration and 16
+    // times that in all, or more when the flag is more. This compiler answers
+    // the header's runs with clang and the probe's dump with a command.
+    const probeHeader = path.join(flagDir, "probed.h")
+    fs.writeFileSync(probeHeader, "#define PROBED 7\n")
+    const probeCc = path.join(flagDir, "fake-probe.sh")
+    const probeRun = (answer) => {
+      fs.writeFileSync(
+        probeCc,
+        `#!/bin/sh\ncase "$*" in *ast-dump*probe.c) ${answer}; exit;; esac\nexec clang "$@"\n`,
+        { mode: 0o755 }
+      )
+      const run = cImport([probeHeader, "--max-ast-bytes", "10000", "-o", out], { CC: probeCc })
+      const text = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : ""
+      fs.rmSync(out, { force: true })
+      return { run, text }
+    }
+    const spaces = "head -c 17000000 /dev/zero | tr '\\0' ' '"
+    const wideProbe = probeRun(`${spaces}; clang "$@"`)
+    check(
+      "c-import: a macro probe's AST of more than 16 MiB is read when no declaration of it is",
+      wideProbe.run.status === 0 && wideProbe.text.includes("export const PROBED: i32 = 7\n"),
+      shown(wideProbe.run) + wideProbe.text
+    )
+    // One byte past 256 MiB, nearly all of it a hole the file never stores.
+    const hugeProbe = probeRun("dd if=/dev/zero bs=1 count=1 seek=268435456 2>/dev/null")
+    check(
+      "c-import: a macro probe's AST is held to 256 MiB under a small --max-ast-bytes",
+      hugeProbe.run.status === 1 &&
+        hugeProbe.run.stderr.includes("wrote more than 256 MiB (16 times the limit) for ") &&
+        hugeProbe.text === "",
+      shown(hugeProbe.run)
+    )
+    const bigProbe = probeRun(`printf '{"inner":[{"a":1'; ${spaces}; printf '}]}'`)
+    check(
+      "c-import: one declaration of a macro probe's AST is held to 16 MiB under a small --max-ast-bytes",
+      bigProbe.run.status === 1 && bigProbe.run.stderr.includes("wrote more than 16 MiB for ") && bigProbe.text === "",
+      shown(bigProbe.run)
     )
   }
 }

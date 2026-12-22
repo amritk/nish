@@ -567,9 +567,9 @@ const AST_BYTES_MAX: i64 = 1073741824
 const PLACE_LINES: i64 = 4294967296
 
 /**
- * How many times `--max-ast-bytes` a whole dump may hold. The declarations of
- * files the module does not bind are read past, not kept, so they get more
- * room than the bound ones, but not without end.
+ * How many times its limit on one declaration a whole dump may hold. The
+ * declarations of files the module does not bind are read past, not kept, so
+ * they get more room than the bound ones, but not without end.
  */
 const AST_DUMP_FACTOR: i64 = 16
 
@@ -1255,9 +1255,10 @@ class Importer {
   }
 
   /**
-   * The limit on the bound headers' text together and on what clang writes
-   * besides the dump: a `--max-ast-bytes` below its default must not cost a
-   * warning, a macro or a comment, so it only raises this.
+   * The limit on the bound headers' text together, on what clang writes
+   * besides a dump, and on one declaration of the macro probe's: a
+   * `--max-ast-bytes` below its default must not cost a warning, a macro or a
+   * comment, so it only raises this.
    */
   textCap(): i64 {
     return this.maxAstBytes > AST_BYTES_DEFAULT ? this.maxAstBytes : AST_BYTES_DEFAULT
