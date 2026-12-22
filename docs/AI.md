@@ -222,7 +222,8 @@ rejects. This table is the highest-value part of the page.
 | `[a, b] = [b, a]`, `const { x = 0 } = p`, `({ x }: Point) =>`, `(n?: i32)`, `(n = 1)`, `f(...xs)` | `Destructuring assignment is not supported` / `A default in a destructuring pattern is not supported` / `Destructured parameters are not supported` / `Optional parameters are not supported` / `` Parameter `n` has a default and no type annotation `` / `Spread arguments are not supported` | one name per binding; `n: i32 = 1` (a constant or an earlier parameter) for a default, `o: Opts | null = null` for an options argument; `...ns: i32[]` as the last parameter, or pass the array itself |
 | `const { a, b } = config` at module level | `Destructured constants are not supported` | one module `const` per name (a module constant is a compile-time value folded into each use, with nothing at run time for a pattern to read), or destructure inside a function |
 | `function f(): void;` (an overload), `export default function ()` | `Functions must have a body` / `Functions must be named` | one named function, with its body (overload signatures compile under [the compatibility dialect](guide/using-nish/compat.md)'s `overloads` feature) |
-| a method in an `interface` | `` Interface `I` cannot declare methods (interfaces describe layout only) `` | fields only; a top-level function over the interface |
+| `get x(): i32;`, `area?(): i32;`, `static` or a generic method in an `interface` | `` Interface `I` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, … `` | a plain signature, `area(): i32;` |
+| `s.area()` on a plain interface value `s: Shape` | `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time `` | `<T extends Shape>(s: T) => s.area()` |
 | `abstract class`, a `declare class` with methods, `constructor(public x: i32)`, `interface B extends A`, `[k: string]: T` | `Abstract classes are not supported` / `` `declare class Point` cannot have a method or accessor `` (a `declare class` is a C struct: fields only) / `Parameter properties … are not supported; declare the field and assign it` / ``Interface inheritance (`extends`) is not supported; list every field`` / `Index signatures are not supported …` | a plain class with its fields declared and assigned in the constructor; every field listed; a `Map` for a keyed table |
 | `{ m() { … } }`, `{ "a": 1 }`, `const C = class { }` | ``Unsupported object literal member: MethodDeclaration (only `key: value`)`` / `Object literal keys must be plain identifiers` / `Classes must be named` | fields with identifier keys, a top-level function over the interface, a named top-level class |
 | `const o = { ...base }` with no annotation; `{ ...maybe }` for a `T \| null`; `{ ...base }` copying a field the target lacks | ``An object literal with a spread needs a contextual class or interface type…`` / ``Spread of `T \| null` into `T` may spread `null`…`` / ``Spread of `Point3` into `Point` copies field `z`, which `Point` does not declare…`` | annotate the literal's type (`const p: Point = { ...base, x: 1 }`); narrow the source first; spread a value whose fields the target declares, or set the fields by name |
@@ -2128,8 +2129,10 @@ export const main = (): i32 => {
 - `===` / `!==` on two values of one class is pointer identity; `<` and friends
   are rejected.
 - **No inheritance.** `extends` and `super` are rejected in every spelling.
-- An **interface** is a struct with fields only — no methods, no `extends`, no
-  `new`.
+- An **interface** is a struct of fields that may also declare plain method
+  signatures, `area(): i32;` — no bodies, no `extends`, no `new`. Every
+  class that `implements` it defines each signature with the same types, and
+  a signature is called only through `<T extends I>`, never on a plain `I`.
 - **`class C implements I` requires `I`'s fields to be `C`'s first fields**, in
   order, with identical types; `C` may declare more after them. A `C` then
   converts to an `I` wherever one is expected. **This is the only widening in
@@ -2312,8 +2315,9 @@ literal in a property keeps the mode's default type (above), and `[]` has no
 element type at all in that position.
 
 A class with methods is made only by `new`: a literal typed as one would be a
-plain object under Node, without the methods (NL2556). A class with fields
-alone, and an interface, still take a literal.
+plain object under Node, without the methods (NL2556), and so is an
+interface that declares method signatures (NL2908). A class with fields
+alone, and an interface of fields alone, still take a literal.
 
 <!-- nish:err NL2556 -->
 ```ts
@@ -3333,9 +3337,10 @@ is a value that is not a class (NL2486). Decoding is strict: every field
 required, each key once, an unknown key an error unless `d.ignoreUnknown`, and
 every outcome a sticky negative code in `d.failed`, never a panic. A class
 that says `static readonly json = { coerce: true }` is decoded leniently
-instead: the decode answers OK, a lossless conversion is made and logged, and
+instead, with `jsonDecodeCoerce(c, out)` and a `JsonCoerceDecoder` `c`
+(`jsonDecode` refuses it, NL2903): the decode answers OK, a lossless conversion is made and logged, and
 a value that cannot convert, a missing key or a broken body leaves its fields
-their defaults, with `d.reason`, `d.errorAt`, `d.stopped` and the repair log
+their defaults, with `c.reason`, `c.errorAt`, `c.stopped` and the repair log
 saying what was repaired. An enum is
 read and written as a numeric one's number or a string one's string, and a
 value that is no member's is `JSON_DECODE_TYPE` (the field keeps its member) —

@@ -1,1 +1,1 @@
-Interface `Sized` cannot declare methods (interfaces describe layout only)
+Interface `Sized` cannot declare `size` that way: an interface method is a plain signature, `size(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters
