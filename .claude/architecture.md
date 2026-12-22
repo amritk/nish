@@ -62,22 +62,35 @@ Compilation                                                            src/drive
   `src/analysis/inline-arrays.ts`, the slot accesses in `src/features/parallel/emit.ts`,
   `src/checker/result.ts`, the Node defaults (`fillZero` in `src/emit-ts/records.ts`
   and `runtime/core/arrays.mjs`), and the bridges: `cType`, `cFieldType` and
-  `tsKeyword` in `src/interop/abi.ts`, and `wasmSkipReason`. #1068's
-  `nish:simd` vectors failed five times this way, one nesting at a time:
-  a heap overflow, unaligned payloads, a header `void *`, a hole under Node.
+  `tsKeyword` in `src/interop/abi.ts`, and `wasmSkipReason`. A
+  depth left out is a heap overflow, an unaligned payload, a header `void *`
+  or a hole under Node.
 - **The runtime has a budget per translation unit.** Every `.text*` section of
-  `clang -Oz -c <file>`, summed, for each of the runtime's translation units
-  (`tests/runtime-budgets.js` holds every one; these are the main ones):
+  `clang -Oz -c <file>`, summed, for each of the runtime's translation units.
+  `tests/runtime-budgets.js` holds every ceiling, and `docs/wp7-runtime.md`
+  the measurement behind each:
 
-  | Unit | What it holds | Today | Ceiling |
-  | --- | --- | --- | --- |
-  | `runtime/runtime.c` | the core every program touches, a closed set | 1,723 (1,938 with `-DNISH_THREADS=1`) | 1,723 (1,938) |
-  | `runtime/runtime-text.c` | strings and number formatting, freestanding so a wasm module links it too | 1,787 | 1,787 |
-  | `runtime/runtime-os.c` | the syscall wrappers: files, directories, processes, the environment | 1,530 | 1,536 |
-  | `runtime/runtime-parallel.c` | dividing a range of work across threads | 286 (905 threaded) | 320 (1,024) |
-  | `runtime/runtime-cross.c` | the copies of a task's, a map's, a channel's or a guard's strings and arrays across arenas, and a map element kept as its chunk rewinds | 1,170 (1,235 threaded) | 1,280 (1,280) |
-  | `runtime/runtime-host.c` | the wall clock, entropy, file times, signals | 764 | 768 |
-  | `runtime/runtime-net.c` | the sockets of `nish:net`: addresses, non-blocking TCP and UDP, the readiness loop | 2,303 | 2,304 |
+  | Unit | What it holds |
+  | --- | --- |
+  | `runtime/runtime.c` | the core every program touches, a closed set |
+  | `runtime/runtime-text.c` | strings and number formatting, freestanding so a wasm module links it too |
+  | `runtime/runtime-os.c` | the syscall wrappers: files, directories, processes, the environment |
+  | `runtime/runtime-parallel.c` | dividing a range of work across threads |
+  | `runtime/runtime-cross.c` | the copies of a task's, a map's, a channel's or a guard's strings and arrays across arenas, and a map element kept as its chunk rewinds |
+  | `runtime/runtime-region.c` | the arenas a program makes and frees one at a time |
+  | `runtime/runtime-async.c` | the executor `spawn` and `nish:async`'s waits park tasks on, only for a program whose IR declares one of its functions |
+  | `runtime/runtime-host.c` | the wall clock, entropy, file times, signals |
+  | `runtime/runtime-term.c` | stdin and the terminal of `nish:term` |
+  | `runtime/runtime-net.c` | the sockets of `nish:net`: addresses, non-blocking TCP and UDP, the readiness loop |
+  | `runtime/runtime-uring.c` | the io_uring rings under those sockets |
+  | `runtime/runtime-shm.c` | the shared-memory regions of `nish/sync/shm` |
+  | `runtime/runtime-sandbox.c` | the confinement `--sandbox` applies |
+  | `runtime/runtime-bytes.c` | the byte-class runs of `nish/bytes` |
+  | `runtime/runtime-simd.c` | the vector byte searches, and the SSE4.1 rounding of `Math.floor` and its kin |
+  | `runtime/runtime-aes.c`, `runtime-sha256.c`, `runtime-chacha20.c` | AES-GCM, SHA-256 and ChaCha20 on the CPU's own instructions |
+  | `runtime/runtime-checksum.c` | CRC-32 and Adler-32 on the CPU's own instructions |
+  | `runtime/runtime-wasm.c` | the wasm module's runtime, measured with threads on |
+  | `runtime/sqlite/nish-sqlite.c` | the shim over SQLite, measured less `sqlite3.c` |
 
   They are apart so that a new builtin in one area cannot move another's
   number; the source bytes of any of them are history rather than a limit.
@@ -86,24 +99,26 @@ Compilation                                                            src/drive
   report a size. Raising a ceiling takes a fresh measurement written into
   `docs/wp7-runtime.md` §"Runtime additions and budget"; the core's should come
   down over time, the others rise with their surface. **When an addition does
-  not fit, split it into a new unit with its own measured ceiling rather than
-  raising an existing one**, as `runtime-parallel.c` and `runtime-host.c` were.
-  `runtime/sqlite/` is outside this: it is SQLite's vendored amalgamation, never
-  edited, and `scripts/build.sh` compiles it only for a link whose IR declares
-  an `sqlite3_*` or `nishsqlite_*` function, so it has no ceiling
-  (`runtime/sqlite/README.md`).
+  not fit, split the unit when the addition is a separate area; otherwise
+  raise its ceiling with a measurement.** Of `runtime/sqlite/`, only
+  `sqlite3.c` is outside this: it is SQLite's vendored amalgamation, never
+  edited. `scripts/build.sh` compiles the folder only for a link whose IR
+  declares an `sqlite3_*` or `nishsqlite_*` function
+  (`runtime/sqlite/README.md`). `runtime/gfx/nish-gfx.c`, the shim over
+  wgpu-native and SDL3, has no ceiling either.
 - **A link line names the runtime through `scripts/build.sh`.** It compiles
   the other units beside any `runtime.c` it is handed, which is what keeps
   `nish --link`, the published package and every recipe in the documents
   correct with one file named. A direct `clang` line names them all.
-- **A new runtime unit is named in five places, in the same commit:** the list
+- **A new runtime unit is named in each of these, in the same commit:** the list
   in `scripts/build.sh` that pairs units with `runtime.c` (without it every
   `--link` fails on an undefined symbol), `RUNTIME_C` and the `npm pack` check
   in `tests/run.js`, the link line in `tests/nish/run.ts`, the `nish run` cache
-  key in `src/driver/run-cache.ts`, and a `*_TEXT_BUDGET` of its own in
-  `tests/runtime-budgets.js`. `package.json`'s `files` already ships all of `runtime/`. A
-  plan whose stage may split the runtime must give that stage
-  `scripts/build.sh` (WP34 N3, #312, needed it and had not been given it).
+  key in `src/driver/run-cache.ts`, the unit lists in `scripts/fuzz.sh` and
+  `tests/differential/soundness.js`, and a `*_TEXT_BUDGET` of its own in
+  `tests/runtime-budgets.js`. `package.json`'s `files` already ships all of
+  `runtime/`. A plan whose stage may split the runtime must give that stage
+  `scripts/build.sh`.
 - **The name lives in one file.** `src/driver/branding.ts` is the only source file
   that spells the project's name. Every string the
   compiler prints builds it from `LANGUAGE` / `CLI` there; prose is exempt, and
@@ -116,9 +131,15 @@ Compilation                                                            src/drive
 
 ## A `std/` resource
 
-A resource that must be released is a handle class closed with `using`
-(`CLAUDE.md` holds the standard; the rule is `docs/LANGUAGE.md` →
-[A handle class](../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr)).
+**A `std/` resource owns its native handle and closes with `using`.** With
+one owner it holds the object directly, a pointer natively and a `HostHandle`
+on `wasm32`, as a [handle class](../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr):
+one field load and the direct call, and no use after close, proved with no
+runtime check. It holds a table id only for an object that is shared, kept in a
+collection or owned by the JS side, as `std/sqlite.ts` does (a use after
+close answers `MISUSE`). A bare `close()` is not the standard for a new
+module.
+
 What an author meets:
 
 - It may own several fields: `CPtr`s, opaque `declare class`es, `HostHandle`s
@@ -134,11 +155,30 @@ What an author meets:
   owns a pointer, each in a `private` field: the pair's public members must
   match (NL3063).
 
+## A `std/` module that implements an RFC
+
+**A `std/` module that implements an RFC lands spec-first**, its vector spec
+before its code ([`contracts/README.md`](../contracts/README.md)), and a change to
+a module with a spec reruns vector's `check` and `mutate` on its contract.
+`node scripts/rfc-specs.mjs` (in `npm run lint`) fails on an RFC a `std/` file
+cites that no spec of that module covers (its contract, `specs/<n>.md`, and a
+`test/spec/<n>.ts` pinning the contract's hash) and no line of
+`scripts/rfc-unspecified.txt` lists. That list's lines
+from before the rule are pinned by `PRE_RULE_SHA256` and only go, with
+`--update-baseline`; a `cites:` line there, with its reason, is for an RFC the
+file cites and does not implement.
+
+A spec PR runs `vector spec mutate --base <a ref without the module's lines>`
+on every contract it adds or changes and puts each allowed survivor in
+`contracts/<n>.survivors.json` (never the generated contract), with a reason
+that holds for every RFC-valid input; a survivor a valid input kills gets a
+row instead.
+
 ## Where to read next
 
 | Question | Document |
 | --- | --- |
-| How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" (the ten-step checklist) |
+| How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" (the checklist) |
 | What does the language allow, exactly? | `docs/LANGUAGE.md` |
 | What IR does construct X compile to today? | `docs/IR_COOKBOOK.md` (regenerated by `docs/cookbook/regen.sh`) |
 | Which ABI guarantees do the tests pin? | `docs/ARCHITECTURE.md` → "ABI contracts and the tests that guard them" |
@@ -150,27 +190,43 @@ What an author meets:
 ## Repository layout
 
 ```
-src/                the compiler, in Nish, built by the last release (see selfhost.md)
-  compile.ts         CLI: flags, output planning, exit codes
-  compilation.ts     one program: load, check, emit, sidecars
-  lexer.ts parser.ts nodes.ts validator.ts types.ts diagnostics.ts codes.ts
-  checker.ts …       pass 1 signatures, pass 1b imports, pass 2 bodies; side tables in program.ts
-  emit*.ts …         attributes, escape analysis, target table, ir builder, runtime ABI
-  interop-*.ts       C header, wasm .d.ts and N-API shim generators
+src/                 the compiler, in Nish, built by the last release (see selfhost.md)
+  compile.ts         the `nish` command: flags, output planning, exit codes
+  driver/            loading modules, resolving imports, options, caches, --watch, upgrade
+  support/           string, map and path helpers, the internal-error report
+  syntax/            tokens, lexer, nodes, parser
+  diagnostics/       the sink, the registry of NLxxxx codes, --fix
+  checker/           Phase 0 validator, types, scopes, declarations, bodies; side tables in program.ts
+  analysis/          bounds proof, ranges, escape, attributes, panic sites
+  contracts/         the caller, window and fault contracts
+  capabilities/      what each builtin can reach, the lockfile, reserved C symbols
+  codegen/           the IR emitter, the runtime ABI table, targets, debug info
+  features/          one folder per language feature, check.ts beside emit.ts
+  emit-ts/           --emit-ts
+  portability/       --warn-portability
+  interop/           C header, .d.ts, wasm loader and N-API sidecars
+  tools/             c-import, proto and schema generators
+  dump/              --emit-checked, the test oracles' entry points
+  break/             nish break
 std/                 the standard library, in Nish
-runtime/             runtime.c (core), runtime-text.c (strings and number
-                     formatting), runtime-os.c (the syscall wrappers),
-                     runtime-parallel.c (threads), runtime-host.c (clock, entropy,
-                     file times, signals), runtime-net.c (sockets), nish.h,
-                     nish.d.ts (the builtins, for npm run check), runtime-wasm.c,
-                     shim.mjs (the Node twin)
+runtime/             the C units in the table above, nish.h, nish.d.ts (the builtins, for
+                     npm run check), and the JavaScript side: shim.mjs and core/ (the Node
+                     twin), page*.mjs (a wasm page), async.mjs, vite.mjs
 bin/                 the npm command, which hands over to the prebuilt native compiler
-scripts/             build.sh (clang/LTO profiles), bootstrap.sh, fetch-seed.sh,
-                     size-report.sh, smoke.sh, changelog-gen.mjs
+scripts/             build.sh (clang/LTO profiles), bootstrap.sh, fetch-seed.sh, smoke.sh,
+                     the lint checks and the gen-* generators
 tests/               run.js + cases/ (goldens), link/, ir/, layout/, differential/, self/,
                      wordings/, nish/, driver.c, runtime-test.c
-examples/            Nish inputs used by the README, smoke test and size report
+contracts/ specs/    the RFC contracts and vector specs, with the RFC texts in rfcs/ and
+                     the tests that pin them in test/spec/
+examples/ demos/     Nish programs: the README's, the smoke test's, the built gfx gallery
+playground/ web/     the pages that compile Nish in a browser
 bench/               Nish / C / Rust suite that writes docs/BENCHMARKS.md
-docs/                LANGUAGE, ARCHITECTURE, IR_COOKBOOK, FAQ, INSTALL, MASTER_PLAN, wp*.md design notes
+docs/                LANGUAGE, ARCHITECTURE, IR_COOKBOOK, FAQ, INSTALL, MASTER_PLAN, guide/,
+                     reference/ (generated), security/, wp*.md design notes
+schemas/ skills/     the JSON schemas, and the writing-nish skill the package ships
+changelog/           one JSON file per release
+tools/               gdb and lldb helpers
+biome-plugins/       the no-function-declaration lint rule
 .claude/             these guidelines
 ```
