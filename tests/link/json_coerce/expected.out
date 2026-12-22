@@ -76,6 +76,42 @@ PASS  edge: logged "n":"2147483648"
 PASS  edge: decodes "n":"-2147483648"
 PASS  edge: value "n":"-2147483648"
 PASS  edge: logged "n":"-2147483648"
+PASS  edge: decodes "w":"9007199254740993.0"
+PASS  edge: value "w":"9007199254740993.0"
+PASS  edge: logged "w":"9007199254740993.0"
+PASS  edge: decodes "w":9007199254740993.0
+PASS  edge: value "w":9007199254740993.0
+PASS  edge: logged "w":9007199254740993.0
+PASS  edge: decodes "w":"1.0e18"
+PASS  edge: value "w":"1.0e18"
+PASS  edge: logged "w":"1.0e18"
+PASS  edge: decodes "w":-92233720368547758.08e2
+PASS  edge: value "w":-92233720368547758.08e2
+PASS  edge: logged "w":-92233720368547758.08e2
+PASS  edge: decodes "w":92233720368547758.08e2
+PASS  edge: value "w":92233720368547758.08e2
+PASS  edge: logged "w":92233720368547758.08e2
+PASS  edge: decodes "w":"1.5"
+PASS  edge: value "w":"1.5"
+PASS  edge: logged "w":"1.5"
+PASS  edge: decodes "w":1e-400
+PASS  edge: value "w":1e-400
+PASS  edge: logged "w":1e-400
+PASS  edge: decodes "big":"18446744073709551615.0"
+PASS  edge: value "big":"18446744073709551615.0"
+PASS  edge: logged "big":"18446744073709551615.0"
+PASS  edge: decodes "big":1844674407370955161.6e1
+PASS  edge: value "big":1844674407370955161.6e1
+PASS  edge: logged "big":1844674407370955161.6e1
+PASS  edge: decodes "big":-0.0
+PASS  edge: value "big":-0.0
+PASS  edge: logged "big":-0.0
+PASS  edge: decodes "big":-1e0
+PASS  edge: value "big":-1e0
+PASS  edge: logged "big":-1e0
+PASS  edge: decodes "n":2.147483647e9
+PASS  edge: value "n":2.147483647e9
+PASS  edge: logged "n":2.147483647e9
 PASS  bool: decodes 1
 PASS  bool: value 1
 PASS  bool: converted 1
@@ -100,6 +136,91 @@ PASS  bool: decodes "true"
 PASS  bool: value "true"
 PASS  bool: converted "true"
 PASS  bool: at the value "true"
+PASS  not a bool: decodes "1.0"
+PASS  not a bool: takes the default "1.0"
+PASS  not a bool: defaulted "1.0"
+PASS  not a bool: as a type error "1.0"
+PASS  not a bool: decodes 1.0
+PASS  not a bool: takes the default 1.0
+PASS  not a bool: defaulted 1.0
+PASS  not a bool: as a type error 1.0
+PASS  not a bool: decodes "1e0"
+PASS  not a bool: takes the default "1e0"
+PASS  not a bool: defaulted "1e0"
+PASS  not a bool: as a type error "1e0"
+PASS  not a bool: decodes 1e0
+PASS  not a bool: takes the default 1e0
+PASS  not a bool: defaulted 1e0
+PASS  not a bool: as a type error 1e0
+PASS  not a bool: decodes "01"
+PASS  not a bool: takes the default "01"
+PASS  not a bool: defaulted "01"
+PASS  not a bool: as a type error "01"
+PASS  not a bool: decodes " 1"
+PASS  not a bool: takes the default " 1"
+PASS  not a bool: defaulted " 1"
+PASS  not a bool: as a type error " 1"
+PASS  not a bool: decodes "0.0"
+PASS  not a bool: takes the default "0.0"
+PASS  not a bool: defaulted "0.0"
+PASS  not a bool: as a type error "0.0"
+PASS  not a bool: decodes 0e0
+PASS  not a bool: takes the default 0e0
+PASS  not a bool: defaulted 0e0
+PASS  not a bool: as a type error 0e0
+PASS  not a bool: decodes -0
+PASS  not a bool: takes the default -0
+PASS  not a bool: defaulted -0
+PASS  not a bool: as a type error -0
+PASS  not a bool: decodes "-0"
+PASS  not a bool: takes the default "-0"
+PASS  not a bool: defaulted "-0"
+PASS  not a bool: as a type error "-0"
+PASS  not a bool: decodes 2
+PASS  not a bool: takes the default 2
+PASS  not a bool: defaulted 2
+PASS  not a bool: as a type error 2
+PASS  not a bool: decodes "yes"
+PASS  not a bool: takes the default "yes"
+PASS  not a bool: defaulted "yes"
+PASS  not a bool: as a type error "yes"
+PASS  huge: decodes 1e999
+PASS  huge: the initializer 1e999
+PASS  huge: defaulted 1e999
+PASS  huge: as out of range 1e999
+PASS  huge: decodes -1e999
+PASS  huge: the initializer -1e999
+PASS  huge: defaulted -1e999
+PASS  huge: as out of range -1e999
+PASS  huge: decodes "1e999"
+PASS  huge: the initializer "1e999"
+PASS  huge: defaulted "1e999"
+PASS  huge: as out of range "1e999"
+PASS  huge: decodes "-1e400"
+PASS  huge: the initializer "-1e400"
+PASS  huge: defaulted "-1e400"
+PASS  huge: as out of range "-1e400"
+PASS  huge: an underflow decodes
+PASS  huge: an underflow is zero, as strict reads it
+PASS  huge: an underflow is converted
+PASS  number text: decodes 1e400
+PASS  number text: holds 1e400
+PASS  number text: logged 1e400
+PASS  number text: decodes "1e400"
+PASS  number text: holds "1e400"
+PASS  number text: logged "1e400"
+PASS  number text: decodes "-0.10"
+PASS  number text: holds "-0.10"
+PASS  number text: logged "-0.10"
+PASS  number text: decodes 12345678901234567890123
+PASS  number text: holds 12345678901234567890123
+PASS  number text: logged 12345678901234567890123
+PASS  number text: decodes "x"
+PASS  number text: holds "x"
+PASS  number text: logged "x"
+PASS  number text: decodes true
+PASS  number text: holds true
+PASS  number text: logged true
 PASS  missing: decodes
 PASS  missing: reason
 PASS  missing: errorAt is the }
@@ -170,4 +291,4 @@ PASS  strict: an unknown key is an error
 PASS  reset: a clean input decodes
 PASS  reset: the log starts afresh
 PASS  reset: the reason is the new input's
-json_coerce: 172 passed, 0 failed, 0 skipped
+json_coerce: 293 passed, 0 failed, 0 skipped

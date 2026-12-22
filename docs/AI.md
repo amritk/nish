@@ -2,17 +2,17 @@
 
 This is the **whole language, stated as rules, for a model that has to write
 Nish and get it accepted on the first try**. It is a digest, not the authority:
-[`LANGUAGE.md`](LANGUAGE.md) is normative and settles every disagreement, and
-[`IR_COOKBOOK.md`](IR_COOKBOOK.md) shows the exact IR each construct lowers to.
-This page exists because LANGUAGE.md is 2,300 lines written to be *read*, and
-what an author needs is the rules in one pass with the traps first.
+[`LANGUAGE.md`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md) is normative and settles every disagreement, and
+[`IR_COOKBOOK.md`](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md) shows the exact IR each construct lowers to.
+This page exists because LANGUAGE.md is a long reference, and what an author
+needs is the rules in one pass with the traps first.
 
 > Its short form, published to agents by the docs site, is the
 > [`writing-nish` skill](../skills/writing-nish/SKILL.md): a change here to the
 > loop, the unlearn table or the checklist below moves it too.
 
 > Working **on the compiler** rather than **in the language**? That is a
-> different document: [`AGENTS.md`](../AGENTS.md) and [`.claude/`](../.claude/).
+> different document: [`AGENTS.md`](https://github.com/amritk/nish/blob/main/AGENTS.md) and [`.claude/`](https://github.com/amritk/nish/tree/main/.claude/).
 
 Nish is a strictly static subset of TypeScript compiled ahead of time to LLVM
 IR. Every Nish program is legal TypeScript *syntax* — it is parsed by the
@@ -128,7 +128,7 @@ matches the compiler.
 The two must print the same and exit the same, a panic included: `--emit-ts`
 keeps the overflow and bounds checks the native build makes, but not a ranged
 integer's range (`integer<0, 255>` is a plain `number`). Where they differ,
-the difference is a row of [the user guide's table](guide/using-nish/to-typescript.md),
+the difference is a row of [the user guide's table](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/to-typescript.md),
 or a bug in `nish` worth reporting. A program on `nish:net`, the signal
 descriptor or a C declaration (NL4010, NL4011), a compound assignment whose
 index would run twice (NL4012) or a generic whose element type decides its
@@ -175,7 +175,7 @@ everywhere, a template literal instead of `String(n)`.
   `const`s, `type` aliases, `enum`s (numeric or string), and `import`s. There is no
   top-level code, so there is no initialisation order to think about. The
   one exception is an entry module with no `main`: its top-level statements
-  run as `main` (`docs/LANGUAGE.md` → "Top-level code"). Declare every
+  run as `main` ([Top-level code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)). Declare every
   function above the first statement, and pass a function what it needs
   rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
@@ -198,7 +198,7 @@ rejects. This table is the highest-value part of the page.
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
 | `xs.reduce(f)`, `.shift` | `` Unknown method `reduce` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work, with a one- or two-parameter callback |
 | `xs.find(f)` | `` `find` is not supported: TypeScript types its answer `T \| undefined` … `` (NL2697) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
-| `s.toUpperCase()`, `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | index bytes with `charCodeAt` / `substring` |
+| `s.toUpperCase()`, `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `asciiUpper(s)`, `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
 | `x.toFixed(2)`, `s.split(sep, limit)` | `` Unknown method `toFixed` on f64 `` | `toFixed(x, 2)` and `splitLimit(s, sep, limit)` from `nish/text` |
 | `a?.b`, `a ?? b` | `?.` only in a chain that ends in `??`; `??` only on a `T \| null`, a chain or `m.get(k)` | `a?.b ?? d`, `a ?? d`, or `if (a !== null)` first |
 | `x as T`, `<T>x`, `x satisfies T` | `Unsupported expression in Phase 1: AsExpression` (to `any` or `unknown`: `` Type assertion to `any` is forbidden ``); `x!` is a syntax error | there are no casts; `implements` is the only widening |
@@ -221,7 +221,7 @@ rejects. This table is the highest-value part of the page.
 | `static` members, `get x()` / `set x(v)` | `` … `static` members are not supported `` / `` Getters and setters are not supported in class `C` (use a method) `` | module `const`s and plain methods |
 | `[a, b] = [b, a]`, `const { x = 0 } = p`, `({ x }: Point) =>`, `(n?: i32)`, `(n = 1)`, `f(...xs)` | `Destructuring assignment is not supported` / `A default in a destructuring pattern is not supported` / `Destructured parameters are not supported` / `Optional parameters are not supported` / `` Parameter `n` has a default and no type annotation `` / `Spread arguments are not supported` | one name per binding; `n: i32 = 1` (a constant or an earlier parameter) for a default, `o: Opts | null = null` for an options argument; `...ns: i32[]` as the last parameter, or pass the array itself |
 | `const { a, b } = config` at module level | `Destructured constants are not supported` | one module `const` per name (a module constant is a compile-time value folded into each use, with nothing at run time for a pattern to read), or destructure inside a function |
-| `function f(): void;` (an overload), `export default function ()` | `Functions must have a body` / `Functions must be named` | one named function, with its body (overload signatures compile under [the compatibility dialect](guide/using-nish/compat.md)'s `overloads` feature) |
+| `function f(): void;` (an overload), `export default function ()` | `Functions must have a body` / `Functions must be named` | one named function, with its body (overload signatures compile under [the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md)'s `overloads` feature) |
 | `get x(): i32;`, `area?(): i32;`, `static` or a generic method in an `interface` | `` Interface `I` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, … `` | a plain signature, `area(): i32;` |
 | `s.area()` on a plain interface value `s: Shape` | `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time `` | `<T extends Shape>(s: T) => s.area()` |
 | `abstract class`, a `declare class` with methods, `constructor(public x: i32)`, `interface B extends A`, `[k: string]: T` | `Abstract classes are not supported` / `` `declare class Point` cannot have a method or accessor `` (a `declare class` is a C struct: fields only) / `Parameter properties … are not supported; declare the field and assign it` / ``Interface inheritance (`extends`) is not supported; list every field`` / `Index signatures are not supported …` | a plain class with its fields declared and assigned in the constructor; every field listed; a `Map` for a keyed table |
@@ -244,9 +244,9 @@ rejects. This table is the highest-value part of the page.
 | `const c = xs.slice()` inside a loop that changes neither `c` nor `xs` | it compiles, with `NL9026`: `` `c` copies all of `xs` on every pass of this loop `` | read `xs` where it stands, or copy it once above the loop |
 | `xs.sort(cmp)` inside a loop | it compiles, with `NL9027`: `` `xs.sort` sorts all of `xs` again on every pass of this loop `` | sort once after the loop, or insert each element where a binary search puts it |
 | `m.get(a + ":" + b)` (or `` m.get(`${a}:${b}`) ``) inside a loop | it compiles, with `NL9028`: `` this `get` key is a string built on every pass of the loop `` | key the table by one number packed from the parts, or nest a `Map` per part |
-| `for (let i = 0; i < xs.length; i++) acc += xs[i]` with `xs` an `f64[]` or `f32[]` | it compiles, with an `NL9029` performance warning: the loop stays scalar because LLVM keeps a floating-point sum in source order | add 2 (`f64`) or 4 (`f32`) lanes at once with `nish:simd` (`add`, `loadF64x2`, `sum`) and add the elements left over one by one; the total can differ in its last bits ([SIMD](guide/language/simd.md#when-the-compiler-suggests-simd)) |
-| `for (let i = 0; i < xs.length; i++) if (xs[i] === c) return i` over `u8[]`, `u16[]`, `i32[]` or `u32[]` | it compiles, with an `NL9030` performance warning: LLVM does not vectorise a loop with an early exit | test a block at a time with `any(eq(loadU8x16(xs, i), splatU8x16(c)))` from `nish:simd`, then scan only the matching block and the elements left over ([SIMD](guide/language/simd.md#when-the-compiler-suggests-simd)) |
-| `new Date()` | `` `new Date()` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, ... `` | `Date.now()` for the wall clock, `monotonicNanos()` for elapsed time; there is no calendar |
+| `for (let i = 0; i < xs.length; i++) acc += xs[i]` with `xs` an `f64[]` or `f32[]` | it compiles, with an `NL9029` performance warning: the loop stays scalar because LLVM keeps a floating-point sum in source order | add 2 (`f64`) or 4 (`f32`) lanes at once with `nish:simd` (`add`, `loadF64x2`, `sum`) and add the elements left over one by one; the total can differ in its last bits ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
+| `for (let i = 0; i < xs.length; i++) if (xs[i] === c) return i` over `u8[]`, `u16[]`, `i32[]` or `u32[]` | it compiles, with an `NL9030` performance warning: LLVM does not vectorise a loop with an early exit | test a block at a time with `any(eq(loadU8x16(xs, i), splatU8x16(c)))` from `nish:simd`, then scan only the matching block and the elements left over ([SIMD](https://github.com/amritk/nish/blob/main/docs/guide/language/simd.md#when-the-compiler-suggests-simd)) |
+| `new Date()` | `` `new Date()` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, ... `` | `Date.now()` for the wall clock, `monotonicNanos()` for elapsed time; `nish/temporal` for a calendar date, a time zone or parsing one |
 | `JSON.parse`, `RegExp`, `/re/` literals, `Promise` | unknown / forbidden | none of these are built in: `regexCompile(pattern, flags)` from `nish/regex` for a pattern, `jsonDecode` from `nish/json-typed` for JSON; restructure around `Promise` |
 | `for (const [k, v] of m)`, `m.entries()`, `new Map(entries)` | each refused by name | `Map` and `Set` exist, with `size`, `get`, `set` / `add`, `has`, `delete`, `clear`, `forEach`, and `keys()` / `values()` in a `for...of` — see [Map and Set](#map-and-set) |
 | `let v = m.get(k)`, `f(m.get(k))`, `m.get(k) + 1` | `` `m.get(k)` is `i32 \| undefined` and cannot be held in a `let` `` (and one message per place) | `m.get(k) ?? 0`, or `const v = m.get(k); if (v !== undefined) { … }` |
@@ -275,7 +275,7 @@ if (xs.length !== 0) {
 Some mistakes have nothing wrong with their types. rustc warns about them and
 Clippy denies some. Nish refuses all of them, because each is a bug far more
 often than a choice
-([LANGUAGE.md](LANGUAGE.md#mistakes-every-type-accepts)). They are reported
+([LANGUAGE.md](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#mistakes-every-type-accepts)). They are reported
 only once the program has no other error, so they show up last.
 
 | You wrote | Code | Write instead |
@@ -541,8 +541,7 @@ The surface: `Ok(v)` / `Ok()`, `Err(e)`, `r.isOk()`, `r.isErr()`, `r.ok`,
 `r.value`, `r.error`, `r.orReturn()`, `r.unwrapOr(d)`, `r.expect(msg)`,
 `r.context(code, msg)`. There
 is deliberately no `unwrap()` — `expect` insists on a reason — and no
-`map`/`andThen`, whose callbacks are usually closures, which a function
-reference cannot hold.
+`map`/`andThen`: narrow with `isErr()`, or propagate with `orReturn()`.
 
 **Three rules, and they are the ones that catch you out:**
 
@@ -836,13 +835,13 @@ const double = (n: i32): i64 => toI64(n) * 2;   // a concise body is that one `r
 - **A capture-free top-level function is a value** — a
   [function reference](#function-references): `const h: Op = double`, a field
   `op: Op`, an `Op[]`, a returned `Op`, where `type Op = (n: i32) => i64`. An
-  arrow written inside a function is not one: declare it at the top level and
-  name it.
+  arrow written inside a function that is not generic is one too, and carries
+  the `const` locals and parameters it reads: a [closure](#function-references).
 - **Parameters are immutable**: `p = 1`, `p++`, `p += 1` are all rejected. Copy
   into a `let` first.
 - A non-`void` function must return on every path.
 - Rejected: generators, a method that is `async`, destructured and optional
-  (`x?: T`) parameters, overloads, nested function declarations ([the compatibility dialect](guide/using-nish/compat.md)
+  (`x?: T`) parameters, overloads, nested function declarations ([the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md)
   accepts `x?: T` read through `??`, a default that is not a constant and
   overload signatures). A default
   (`n: i32 = 1`) or a rest parameter (`...ns: i32[]`) is allowed on a
@@ -1126,11 +1125,12 @@ export const main = (): i32 => {
   argument of the direct call. It may not assign to one, read a `let`
   (`` The arrow reads `k`, a `let` of the function it is written in: ... bind the value to a `const` before the call ``),
   read `this` (bind `const self = this`), or read a function-typed parameter
-  of its function. An arrow inside another arrow, or given to a method, a
-  constructor, `expose` or `exposeWith`, captures nothing; the callbacks of
+  of its function. An arrow inside another arrow, or given to `expose` or
+  `exposeWith`, captures nothing; one given to an alias-typed parameter of a
+  method or a constructor is a [closure](#function-references). The callbacks of
   the array methods `sort`, `map`, `filter`, `some`, `every`, `findIndex` and
-  `forEach`, and of `Map` and `Set` `forEach`, are the exception, and capture
-  as an arrow argument does.
+  `forEach`, and of `Map` and `Set` `forEach`, capture as an arrow argument
+  does.
 - **The argument's type must match exactly**: `(x: i32) => i64` for a
   `(x: i32) => i32` parameter is refused. A generic function cannot be passed
   by name — write `(x) => identity(x)`.
@@ -1157,10 +1157,12 @@ export const main = (): i32 => {
 
 ### Function references
 
-A **capture-free top-level function** is a value of a function type written
-through an alias. It can sit in a local, a field, an array element or a
-return value, be passed for an alias-typed parameter, called and compared
-with `===` / `!==`:
+A **top-level function**, or an **arrow written inside a function**, is a value
+of a function type written through an alias. It can sit in a local, a field, an
+array element or a return value, be passed for an alias-typed parameter, called
+and, while no closure is stored as that type, compared with `===` / `!==`. In a
+generic function or a method of a generic class an arrow is no such value, even
+one that captures nothing (NL2876): name a top-level function there.
 
 <!-- nish:ok -->
 ```ts
@@ -1186,17 +1188,68 @@ export const main = (): i32 => {
 };
 ```
 
-- **A top-level function, an arrow, or a closure.** An arrow inside a
-  function that reads nothing of it is lifted to a top-level function and is
-  a reference; one that reads `const` locals or parameters is a closure that
-  carries them, except where the table above refuses it (NL2731). `===` or
-  `indexOf` where both sides may hold one arrow is refused (NL2875), since
-  JavaScript makes a new function each time an arrow runs. So are a
+<!-- nish:err NL2876 -->
+```ts
+type Op = (x: i32) => i32;
+const pick = <T>(value: T): i32 => {
+  const op: Op = (x: i32): i32 => x * 2;   // declare it at the top level and name it
+  return op(1);
+};
+export const main = (): i32 => pick("a");
+```
+
+- **A top-level function, an arrow, or a closure.** Outside generic code, an
+  arrow inside a function that reads nothing of it is lifted to a top-level
+  function and is a reference; one that reads `const` locals or parameters is a
+  closure that carries them, except where the table above refuses it (NL2731).
+  `===` or `indexOf` where both sides may hold one arrow is refused (NL2875),
+  since JavaScript makes a new function each time an arrow runs. So are a
   generic (NL2725), `async` (NL2727), `declare` (NL2728) or rest-parameter
   (NL2729) function, one with a function parameter (NL2726), and a method
-  (NL2732). A written function type has no rest, optional or defaulted
-  parameter either: `(x: i32, y?: i32) => i32` is NL2729. A guard helper,
-  a function taking a `MutexGuard`, is only ever called by name (NL2739).
+  (NL2732). A written function type has no rest, optional or defaulted parameter
+  either: `(x: i32, y?: i32) => i32` is NL2729. A guard helper, a function
+  taking a `MutexGuard`, is only ever called by name (NL2739).
+- **A closure copies what it reads**, when the arrow is evaluated. Making,
+  returning or calling one allocates nothing, nor does storing it in a local, a
+  stack array or a stack object's field (pinned by `closure_no_alloc`); a `Map`,
+  a heap object or a growing array that holds one allocates as for any value. It
+  reads at most four `const` locals or parameters (NL2886), each a number,
+  `boolean`, string, array or object (NL2888; not a scope, lock, guard or
+  channel, NL2892). It may not read a `let` (NL2889), assign what it captured
+  (NL2890) or read `this` (NL2891), so bind a `const` first. Once one is stored
+  as a function type, no two values of that type are compared, named functions
+  included, only one with `null` (NL2887). A closure is not sent on a `Channel`
+  (NL2475), handed to C (NL2881) or the host (NL2733), given to a task (NL2893),
+  or called in a task or a parallel body. An arrow at module level captures
+  nothing, nor does an `async` one that is stored, returned or alias-typed
+  (NL2731). In a generic function or a method of a generic class, an arrow
+  captures only when it is given to an array method, to `Map` or `Set`
+  `forEach`, or to a parameter whose function type is written out
+  ([Closures](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#closures)).
+
+<!-- nish:ok -->
+```ts
+type Test = (n: i32) => boolean;
+
+class Filter {
+  keep: Test;
+
+  constructor(keep: Test) {
+    this.keep = keep;
+  }
+}
+
+const atLeast = (min: i32): Test => (n: i32): boolean => n >= min;   // returned, with its own copy of `min`
+
+export const main = (): i32 => {
+  const limit = 10;
+  const small = new Filter((n: i32): boolean => n < limit);   // stored in a field
+  const adult = atLeast(18);
+  console.log(`${small.keep(4)} ${adult(4)}`);                 // true false
+  return 0;
+};
+```
+
 - **No empty value but `null`.** `new Array<Op>(n)` is refused (NL2730);
   `Op | null` is allowed and `new Array<Op | null>(n)` fills with `null`. A
   call needs a `!== null` test first (NL2758); read a nullable field into a
@@ -1417,8 +1470,8 @@ export const main = (): i32 => {
   you only index; never pass it on. Between the first `spawn` and the block's
   end, don't read a destination, and don't write memory a task could read (a
   store into an argument, a call that writes through its argument).
-- **`using` takes only `scope()`**, a `Mutex`'s `lock()` (below), or `arena()`
-  (under [Memory](#memory)), and `scope()` only comes from `using`
+- **`using` takes only `scope()`**, a `Mutex`'s `lock()` (below), `arena()`
+  (under [Memory](#memory)) or a handle class (a class that owns a `CPtr`), and `scope()` only comes from `using`
   (NL2388): `using s = scope()`.
   The scope is only ever the receiver of a `spawn` statement: never pass it,
   store it or return it.
@@ -1775,7 +1828,7 @@ export const main = (): i32 => {
   its result's type out.
 - **Every thread refusal ends with the code to write**, in your names where
   the compiler has them; the guide's
-  [refusal table](guide/using-nish/threads.md#refused-and-what-to-write-instead)
+  [refusal table](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/threads.md#refused-and-what-to-write-instead)
   pairs each code with an example that compiles.
 
 <!-- nish:err NL2506 -->
@@ -2112,7 +2165,7 @@ export const main = (): i32 => {
   type. Layout is declaration order, exactly as clang lays out the same C
   struct.
 - At most one constructor, no parameter properties, no overloads (outside
-  [the compatibility dialect](guide/using-nish/compat.md)). **Definite
+  [the compatibility dialect](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compat.md)). **Definite
   assignment** is checked syntactically: after the constructor returns every
   field holds a value, and reading `this.f` before every field is assigned is
   an error.
@@ -2363,9 +2416,14 @@ export const main = (): i32 => {
   ([Function references](#function-references)); built-in names may not be
   aliased.
 - A numeric `enum` is a **distinct type** represented as `i32`, and that is the
-  point: `Kind` and `i32` never convert in either direction. Members must be
-  numeric literals. `===` and `!==` are the **only** operators — no arithmetic,
-  no bitwise, so **bit flags stay `i32` module constants**.
+  point: `Kind` and `i32` never convert in either direction. A member is an
+  integer literal that fits `i32`, or has no value and is the one before it plus
+  one (the first is `0`); an enum has at least one member, no two of one name, and
+  a computed value or a mix with strings is refused (NL1043). `===` and `!==`
+  are the **only** operators — no `<`, no arithmetic, no bitwise, so **bit flags
+  stay `i32` module constants**. A `switch` takes an enum, with that enum's
+  members as its only labels, and a member is also a type: a field
+  `readonly kind: Kind.While = Kind.While` holds nothing else (NL2519).
 - A **string enum** gives every member a string literal (`Admin = "admin"`),
   and is just as distinct: it is stored as its member's `i32` ordinal, `===`,
   `!==` and `switch` compare ordinals, and `String(r)` is the only way to its
@@ -3633,8 +3691,6 @@ delimiter in a line. `bytes` is any set, and an ASCII one answers the same
 natively and under Node; `from` is clamped to `[0, text.length]`. Natively it reads 16 or 32
 bytes at a time, so prefer it to a `charCodeAt` loop over a long text — and
 never call it on secret data, because its time says where the match is.
-(No block: a program importing `nish/text` writes two `.ll` files;
-`tests/link/std_text_index_of_any` is its program.)
 
 **Format a number with fixed digits, or split with a limit** — there are no
 methods on a number and no optional parameters, so `x.toFixed(n)` is
@@ -3644,8 +3700,6 @@ rounds the exact binary value (`toFixed(1.005, 2)` is `"1.00"`) and panics
 outside 0 to 100 digits; `splitLimit` keeps the first `limit` pieces, a
 negative limit keeps all of them, and an empty separator splits into code
 points.
-(No block, as for `nish/text`; `tests/link/std_text_to_fixed` and
-`tests/link/std_text_split_limit` are its programs.)
 
 **Match a pattern** — there is no `RegExp` and no `/re/` literal:
 `regexCompile(pattern, flags)` from `nish/regex` answers a
@@ -3657,9 +3711,9 @@ every pattern. `test`, `exec(text, from, m)` into a reused `RegexMatch`,
 `find`, `findAll`, `count`, `replace`, `replaceAll` (`$&`, `$1`,
 `$<name>`) and `split`; offsets are UTF-8 bytes and `\w`, `\d`, `\b` and `i`
 are ASCII. A `Regex` keeps its scratch memory, so compile once outside the
-loop and use it from one thread. (No block, as for `nish/text`;
-`tests/link/std_regex` is its program, and the user guide's [standard-library
-page](guide/using-nish/standard-library.md#nishregex) its walk-through.)
+loop and use it from one thread.
+The user guide's [standard-library
+page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/standard-library.md#nishregex) walks through it.
 
 **Decode a URL or read a query** — there is no `decodeURIComponent` and no
 `URLSearchParams`: `nish/net/url` has both readings. `urlDecode(s, flags)` and
@@ -3672,9 +3726,8 @@ repairs, short of its U+FFFD for invalid UTF-8. `percentDecode` answers the
 length or a negative `URL_DECODE_ERR_*` code — test it before reading `out`,
 since a peer's `%zz` makes it negative and `urlQueryStart` answers -1 for no
 `?` — and `percentDecodeErrorAt` the offset an error is at; a query yields at
-most 100 pairs. (No block, as for `nish/text`; `tests/link/std_url` is its
-program, and the user guide's [standard-library
-page](guide/using-nish/standard-library.md#nishneturl) its walk-through.)
+most 100 pairs. The user guide's [standard-library
+page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/standard-library.md#nishneturl) walks through it.
 
 **Gzip a response, or read a gzipped body** — there is no `node:zlib` and no
 `CompressionStream`: `nish/compress/gzip` (and `zlib`, `deflate`) compress
@@ -3688,9 +3741,8 @@ it before reading `out`. `GzipWriter` and `GzipReader` stream. On HTTP/1.1,
 conn.acceptEncoding())` with an `HttpCompressor` from `nish/net/http-compress`
 negotiates, compresses when it pays (`minLength`, `minSavingPercent`,
 `segmentMode`; `enc.decision` says why not) and sets the fields. Do not compress a secret beside
-text the client chose (BREACH). (No block, as for `nish/text`;
-`tests/link/std_compress` is its program, and the user guide's
-[compression page](guide/using-nish/compression.md) its walk-through.)
+text the client chose (BREACH). The user guide's
+[compression page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compression.md) walks through it.
 
 **Pass a list to a PostgreSQL statement** — there is no driver that expands
 `IN (...)` and no `pg`'s array serialiser: in `nish/net/postgres`, write
@@ -3705,10 +3757,9 @@ the array open: end it and send the rest in the next statement. Every other
 `binaryArrayStart(23 or 20)`, `binaryArrayInt` / `binaryArrayNull`,
 `arrayEnd()` send it in binary, at a tenth of the client CPU; the element type
 must be the statement's (`int4[]` to an `int8[]` parameter is SQLSTATE
-`42804`), and an `int4` element out of range panics. (No block, as for
-`nish/text`; `tests/postgres/live` runs it against a server, and the user
-guide's [PostgreSQL page](guide/using-nish/postgres.md#array-parameters) its
-walk-through.)
+`42804`), and an `int4` element out of range panics. The user
+guide's [PostgreSQL page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/postgres.md#array-parameters)
+walks through it.
 
 **Read PostgreSQL ids, counts and times without parsing them** — there is no
 driver option for binary results: in `nish/net/postgres`, open the bind with
@@ -3719,10 +3770,9 @@ of that execution comes in binary. Read an `int2`/`int4`/`int8` with
 conn.colStart(c), conn.colLength(c), out, at)` (or its microseconds since 2000
 with `binaryInt(c)`, written out by `conn.binary.iso(micros, out, at)`), and a
 `text` column with `columnText(c)` as before. Cast anything else (`numeric`,
-`text[]`) to `text` in the SQL. (No block, as for `nish/text`;
-`tests/postgres/live`'s `binary` scenario runs it against a server, and the
-user guide's [PostgreSQL page](guide/using-nish/postgres.md#binary-results)
-its walk-through.)
+`text[]`) to `text` in the SQL. The
+user guide's [PostgreSQL page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/postgres.md#binary-results)
+walks through it.
 
 **Batch a server's keyed reads into one PostgreSQL query** — there is no
 DataLoader and no `setTimeout` to collect a tick's keys: in `nish/net/postgres`,
@@ -3740,10 +3790,9 @@ or `PG_LOST` to `fail(run)` (on a spent handle these do nothing and count in
 then one of `PG_BATCH_DONE`, `PG_BATCH_MISSING` or `PG_BATCH_FAILED` per
 request. `sorted = false` drops `q.ord` from the statement's `order by` (and
 its Sort node, with `orderBy` empty): rows route as they come, and every last
-event waits for `end`. The batcher reads no clock: when to take is the loop's choice, or a `PgBatchClock`'s (`PgBatchClockConfig`: `minCount`, `factor` × the moving average of batch sizes, `maxWaitUs`, the idle bypass `lightCount`; defaults are a fixed window), which `takeDue(conn, clock, nowUs, pool.inFlight())` consults after `clock.arrived(nowUs)` per add; `PgBatchTurns` wakes one collecting connection only when its batch is due. (No block;
-`tests/postgres/live`'s `batch` scenario runs it against a server, and the user
-guide's [PostgreSQL page](guide/using-nish/postgres.md#batching-keyed-reads)
-its walk-through.)
+event waits for `end`. The batcher reads no clock: when to take is the loop's choice, or a `PgBatchClock`'s (`PgBatchClockConfig`: `minCount`, `factor` × the moving average of batch sizes, `maxWaitUs`, the idle bypass `lightCount`; defaults are a fixed window), which `takeDue(conn, clock, nowUs, pool.inFlight())` consults after `clock.arrived(nowUs)` per add; `PgBatchTurns` wakes one collecting connection only when its batch is due. The user
+guide's [PostgreSQL page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/postgres.md#batching-keyed-reads)
+walks through it.
 
 **Serve HTTP from an `async` program** — there is no `app.get(path, cb)`:
 `serve(port, router, limits, handle)` from `nish/net/serve` runs the loop and
@@ -3757,13 +3806,14 @@ while others are answered. Add routes with `router.add(method, pattern)` and
 and `refuse(req)` for 404 and 405. `ServeLimits` caps connections, `inFlight`
 (503 past it), `headerBytes` (431), `bodyBytes` (413) and `responseBytes`
 (500), and `headTimeout` and `idleTimeout` close a slow or idle connection; pipelined answers keep request order. `--emit-ts` refuses it (NL4017).
-(No block, as for `nish/text`; `tests/link/net_serve` is its program, and the
-user guide's [async server page](guide/using-nish/async-server.md) its
-walk-through.)
+The user guide's [async server page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/async-server.md) walks
+through it.
 
-**Call another service from a route handler** — there is no `await fetch()`
-in a handler (an `async` task does not wait on a socket yet) and no event-loop
-callback: `nish/net/upstream`'s `Upstream(h,
+**Call another service from a route handler** — `await fetch(url)` from
+`nish/net/fetch` works in any `async` function of a program with no server in
+it ([HTTP client](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md)). It cannot share a program
+with `nish/net/serve` or `nish/net/handler` yet: both sides declare a class
+`HttpRequest`, which is NL3028. In a server, `nish/net/upstream`'s `Upstream(h,
 origin, limits)` is a pool of keep-alive connections to one `http:` origin on
 the `HttpHandler`'s own loop. `users.get(req, path)` returns at once — test it
 for `UPSTREAM_E_FULL`, which holds nothing — and keeps `req` held; after each
@@ -3773,9 +3823,8 @@ codec's `HTTP1_E_` refusal or an `UPSTREAM_E_` code such as `TIMEOUT`) and
 `release`s it once. The origin is looked up once at start-up; set
 `UpstreamLimits.outbound` when it comes from input. Each connection takes a
 handler watch id from `firstId` (8) up, so keep your own `h.watch` ids below
-it. (No block, as for `nish/text`; `tests/link/net_upstream` is its program,
-and the user guide's [calling-services page](guide/using-nish/calling-services.md)
-its walk-through.)
+it. The user guide's
+[calling-services page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md) walks through it.
 
 **Draw to the whole terminal** (a game, a dashboard) — there is no curses and
 no `process.stdout.on("resize")`: `runTerminal(options, state, update, render)`
@@ -3787,9 +3836,8 @@ or pixels on `frame.framebuffer` (sized by `options.framebufferWidth` and
 `framebufferHeight`) and never pick a backend: kitty graphics, Sixel, half
 blocks or ASCII is chosen from the probe and the measured link. It answers
 `Err` with one sentence on a pipe, so test the `Result`; it reaches `tty`.
-`NISH_TERM_GRAPHICS` and `NISH_TERM_FPS` override what it picked. (No block,
-as for `nish/text`; `examples/term-probe.ts` is its program, and the user
-guide's [terminal page](guide/using-nish/terminal.md) its walk-through.)
+`NISH_TERM_GRAPHICS` and `NISH_TERM_FPS` override what it picked. The
+user guide's [terminal page](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/terminal.md) walks through it.
 
 **Shared behaviour over several shapes** — there is no inheritance and no
 dispatch. Give each class the interface's fields **first**, `implements` it,
@@ -3824,9 +3872,11 @@ one default of a `T | null` parameter. `x?: T` is refused. A variable count
 of one type is a rest parameter, `(...ns: i32[])`, last in the list; a call
 never spreads (`f(...xs)`), it passes `xs` to an array parameter.
 
-**A calendar, regex, JSON, threads of your own** — not in the language (the
-wall clock is `Date.now()`, and that is all of `Date`). Say so rather than
-emitting code that cannot compile.
+**A calendar, a regular expression, JSON, threads** — not builtins, but
+standard-library modules: `nish/temporal` (`plainDateFrom(text)`,
+`nowInstant()`, `ZonedDateTime`), `nish/regex` (`regexCompile`),
+`nish/json-typed` (`jsonDecode` into a class, `jsonEncode` out of one) and
+[`nish/threads`](#data-parallelism-nishthreads).
 
 ### Proving it cannot panic
 
@@ -3843,7 +3893,7 @@ that to the modules the root `package.json` lists in
 names, and never reach for `--allow-panics`, a `nish:unsafe` import or a guard
 that proves nothing (one whose `else` branch returns a made-up value the
 caller cannot tell from a real one) to make an error go away. Each error names
-its fix, and there are five:
+its fix:
 
 - **Guard** what the checker cannot prove: `if (i >= 0 && i < xs.length)` before
   `xs[i]` (`if (toU32(i) < toU32(xs.length))` for a `u8`, `u16` or `u32` index,
@@ -3865,13 +3915,14 @@ its fix, and there are five:
   `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
 - **Swap `expect` for `orReturn` or `unwrapOr`**, which hand the error on or
   supply a value instead of stopping.
-- **Read the list**: `nish file.ts --allow-panics --emit-panics panics.json`
-  writes every site per function, proven or not, and the `"panics"` of
-  `--emit-capabilities` the same. Pass `--allow-panics` to get it: a build the
-  default refuses writes neither file. A tool that reads the list tells an
-  allowed site by its `"allowed": true`, not by its kind's name: the kinds
-  grow, and `misuse` is allowed in one build and not under `--deny-misuse`
-  ([the table of kinds](LANGUAGE.md#panic-sites)).
+
+To **read the list**, `nish file.ts --allow-panics --emit-panics panics.json`
+writes every site per function, proven or not, and the `"panics"` of
+`--emit-capabilities` the same. Pass `--allow-panics` to get it: a build the
+default refuses writes neither file. A tool that reads the list tells an
+allowed site by its `"allowed": true`, not by its kind's name: the kinds
+grow, and `misuse` is allowed in one build and not under `--deny-misuse`
+([the table of kinds](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#panic-sites)).
 
 <!-- nish:ok --deny-panics -->
 ```ts
@@ -3918,14 +3969,15 @@ A call into the standard library or a dependency that may panic is refused at
 the call (NL2458), because only its own author can prove it: call a function
 that cannot panic. The exception is a function whose first statements are
 `if (start < 0 || end > toI32(buf.length)) { panic(m) }`-style guards on its
-own parameters (a [`contract`](LANGUAGE.md#panic-sites) site): a call whose
+own parameters (a [`contract`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#panic-sites) site): a call whose
 arguments the caller proves in range passes, as with
 `routerDecode(t, 0, toI32(t.length), out)`, when every call to it in the
-program is proven. The standard library is not yet panic-free, so `split`
-and the `JSON` reads are refused in the scope for now (`Map` and `Set` are
-not: their one site, `map-seed`, is allowed);
-a program that needs them builds with `--allow-panics`, and says why where it
-is built.
+program is proven. `Map`, `Set`, `split`, `nish/regex` and `jsonDecode`
+pass, but for a `jsonDecode` into a class that bounds a `JsonNumber` field. The
+standard library is not yet panic-free: a call such as `base64urlEncode(data)`,
+`new Upstream(h, origin, limits)` or a `JsonNumber`'s `text()` is refused. A
+program that needs one builds with `--allow-panics`, and says why where it is
+built.
 `uncheckedGet` and `uncheckedSet` are not proofs, but
 they cannot panic, and their `nish:unsafe` import is the module's visible
 opt-in to an index out of range being undefined behaviour, so the scope allows
@@ -3955,7 +4007,7 @@ else, each written once; anything more is refused (NL3036) rather than skipped. 
 program whose `main` — or, in a library or a header build, any export —
 reaches more is refused (NL2459), spanned at the first call and naming the
 whole chain to the builtin; nothing changes in a program
-that keeps to it ([LANGUAGE.md](LANGUAGE.md#the-capability-policy)). Under an
+that keeps to it ([LANGUAGE.md](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#the-capability-policy)). Under an
 allowlist `exit` is a capability like the others, and `unsafe` can be denied
 but never allowed: importing `nish:unsafe` is the opt-in.
 
@@ -3974,7 +4026,7 @@ like a missing permission; a refused process or socket call ends the program
 with `SIGSYS` (status 159); a kernel that cannot apply it exits 126 before
 `main` unless built with `--sandbox=best-effort`. A darwin target, a library
 with no `main` and `--emit-napi` refuse the flag
-([LANGUAGE.md](LANGUAGE.md#the-sandbox)). Only under `--sandbox` may an
+([LANGUAGE.md](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#the-sandbox)). Only under `--sandbox` may an
 `--allow` list scope `fs.read` or `fs.write` to a directory
 (`--allow fs.read=/srv/data`): the directory must exist at build time, and
 the kernel grants the capability beneath it alone — except that a `main`
@@ -3998,14 +4050,14 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
 8. Is every local read, and does every statement do something? An unread
    local, `x = x`, `a === a` or a repeated `else if` is an error
    ([Lines that type-check and are still refused](#lines-that-type-check-and-are-still-refused)).
-9. Did you use `throw`, `try`, `any`, `undefined` or `??` (outside a `T | null`, a chain or `Map.get`), `?.` without a `??`, a cast, a
-   stored or returned closure, a generic alias of anything but a function
+9. Did you use `throw`, `try`, `any`, `undefined` or `??` (outside a `T | null`, a chain or `Map.get`), `?.` without a `??`, a cast,
+   a closure over a `let` or `this`, a generic alias of anything but a function
    type, or `extends`?
 10. Does it reach only what you meant it to? `nish file.ts --emit-capabilities
    caps.json` lists every capability each function can reach — files, processes,
    the network, the environment, the clock, entropy, signals, `exit`, C calls —
    with the call chain that reaches it, and `nish run --capabilities file.ts`
-   prints the one-line summary ([LANGUAGE.md](LANGUAGE.md#capabilities)).
+   prints the one-line summary ([LANGUAGE.md](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#capabilities)).
    A package that must not touch the network says so in `package.json`
    ([Holding it to its capabilities](#holding-it-to-its-capabilities)).
 11. Must it never panic? It is held to that by default: every index, division,
@@ -4013,12 +4065,6 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
    prove is an error
    naming the guard ([Proving it cannot panic](#proving-it-cannot-panic)); an
    `uncheckedGet` or `uncheckedSet` behind its `nish:unsafe` import is allowed.
-12. If you are adding to this repository: `npm run check` and the touched
-   `node tests/run.js` sections green locally, every CI `test` shard green
-   ([CLAUDE.md](../CLAUDE.md#definition-of-done)), and a new construct ships a
-   golden `.ll`, an `llvm-as` pass, a native round trip, a negative test, its
-   `LANGUAGE.md` rule and cookbook entry, and a conventional commit message,
-   which is its changelog entry.
 
 Every block under a `<!-- nish:ok -->` or `<!-- nish:err -->` comment on this page is compiled by
 `npm test`, so an example that has gone stale is a failing test rather than a

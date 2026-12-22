@@ -461,7 +461,7 @@ stem-prefix std/json-equal.ts 13
 stem-prefix std/json-number.ts 8
 stem-prefix std/json-pointer.ts 7
 stem-prefix std/json-tokenizer.ts 23
-stem-prefix std/json-typed.ts 5
+stem-prefix std/json-typed.ts 4
 stem-prefix std/json-value.ts 9
 stem-prefix std/json.ts 39
 stem-prefix std/net/buffer-pool.ts 1

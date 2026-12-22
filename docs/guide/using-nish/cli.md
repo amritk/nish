@@ -1103,8 +1103,9 @@ leaves the IR unchanged.
   (`readable`, `writable` and their `Within` forms), which exits when the
   system's poller fails
   ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).
-  The standard library is not yet panic-free, so a call to `Map`,
-  `Set`, `split` or a `JSON` read is refused too, for now
+  `Map`, `Set`, `split` and most JSON reads pass, but the standard library is
+  not yet panic-free: a call such as `base64urlEncode` from
+  `nish/crypto/base64url` is refused too, for now
   ([The no-panic scope](../../reference/language/semantics-decisions.md#the-no-panic-scope)).
   Its count of panic sites only falls, and a `panic` it keeps on purpose
   means the call broke a contract the function's doc states, such as an

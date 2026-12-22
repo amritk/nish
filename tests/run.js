@@ -12090,8 +12090,8 @@ if (dealtHere("selfHosting")) {
   // `scripts/bootstrap.sh` reads -- and it runs. Budget about three minutes
   // for it when it does: it is the whole corpus twice.
   // The gate's own comparison logic, driven here because the gate itself
-  // skips on any machine with no seed -- which is most of them, and is the
-  // shape `.claude/selfhost.md` warns about: a guard nothing exercises. It is
+  // skips on any machine with no seed -- which is most of them -- so nothing
+  // else would exercise it. It is
   // the one piece of that tool that can make two DIFFERING files look equal,
   // so it is the piece worth a stand-in (`reject-oracle.js`'s `selfCheck` and
   // `scripts/verify-binaries.sh` are the precedent).
@@ -29723,6 +29723,107 @@ if (dealtHere("simd")) {
     }
   }
 
+  // ---- WP38 S13: which of the two rounding paths ran --------------------------------------
+  // On x86-64 `Math.floor`, `ceil`, `trunc` and `round` run SSE4.1's `roundsd` when the
+  // CPU has it and libm's routine when it does not or under `NISH_SIMD=scalar`
+  // (runtime-simd.c, #943). Both print the same bytes, so section A's two runs of
+  // tests/cases/math_rounding cannot tell them apart. Here it is linked with libm's three
+  // routines wrapped by a counter that reports on exit: the default run must call none of
+  // them where /proc/cpuinfo names SSE4.1, and the scalar run must call each of them.
+  if (!only || "rounding path math_rounding".includes(only)) {
+    if (!HAS_CLANG) {
+      skip("rounding path: no clang to link math_rounding with libm's rounding counted")
+    } else if (process.platform !== "linux" || process.arch !== "x64") {
+      skip(
+        `rounding path: only x86-64 chooses a path, and its libm calls are counted with GNU ld's --wrap, and this host is ${process.platform} ${process.arch}`
+      )
+    } else {
+      const roundDir = path.join(buildDir, "rounding-path")
+      fs.rmSync(roundDir, { recursive: true, force: true })
+      fs.mkdirSync(roundDir, { recursive: true })
+      const routines = ["floor", "ceil", "trunc"]
+      const ll = path.join(roundDir, "math_rounding.ll")
+      const counter = path.join(roundDir, "count.c")
+      const exe = path.join(roundDir, "math_rounding.counted")
+      fs.writeFileSync(
+        counter,
+        [
+          "#include <stdio.h>",
+          ...routines.flatMap((f) => [
+            `static unsigned long ${f}_calls;`,
+            `double __real_${f}(double x);`,
+            `double __wrap_${f}(double x) {`,
+            `  ${f}_calls++;`,
+            `  return __real_${f}(x);`,
+            "}",
+          ]),
+          "__attribute__((destructor)) static void rounding_report(void) {",
+          `  fprintf(stderr, "libm calls: %lu %lu %lu\\n", ${routines.map((f) => `${f}_calls`).join(", ")});`,
+          "}",
+          "",
+        ].join("\n")
+      )
+      const compiled = spawnNish(["tests/cases/math_rounding.ts", "--number-mode", "f64", "-o", ll], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+      const linked =
+        compiled.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                "scripts/build.sh",
+                ll,
+                "runtime/runtime.c",
+                counter,
+                ...routines.map((f) => `-Wl,--wrap=${f}`),
+                "-o",
+                exe,
+                "--profile",
+                "debug",
+              ],
+              { cwd: root, encoding: "utf8", timeout: 300_000 }
+            )
+          : null
+      if (linked === null || linked.status !== 0) {
+        check(
+          "rounding path: math_rounding links with libm's floor, ceil and trunc counted",
+          false,
+          linked === null ? compiled.stderr : linked.stderr
+        )
+      } else {
+        const want = fs.readFileSync(path.join(root, "tests", "cases", "math_rounding.out"), "utf8")
+        const unset = { ...process.env }
+        delete unset.NISH_SIMD
+        const run = (env) => {
+          const r = spawnSync(exe, [], { cwd: root, encoding: "utf8", env, timeout: 60_000 })
+          const m = /^libm calls: (\d+) (\d+) (\d+)$/m.exec(r.stderr ?? "")
+          return {
+            calls: m === null ? null : m.slice(1).map(Number),
+            printed: r.status === 0 && r.stdout === want,
+            detail: `exit ${r.status}\n${r.stdout}${r.stderr}`,
+          }
+        }
+        const byDefault = run(unset)
+        const scalar = run({ ...unset, NISH_SIMD: "scalar" })
+        const hasSse41 = /^flags\s*:.*\bsse4_1\b/m.test(fs.readFileSync("/proc/cpuinfo", "utf8"))
+        check(
+          hasSse41
+            ? "rounding path: with NISH_SIMD unset math_rounding prints its .out and calls no libm rounding, on a CPU /proc/cpuinfo says has SSE4.1's roundsd"
+            : "rounding path: with NISH_SIMD unset math_rounding prints its .out and calls libm's floor, ceil and trunc, on a CPU /proc/cpuinfo names no SSE4.1 for",
+          byDefault.printed && byDefault.calls !== null && byDefault.calls.every((n) => (hasSse41 ? n === 0 : n > 0)),
+          byDefault.detail
+        )
+        check(
+          "rounding path: under NISH_SIMD=scalar math_rounding prints its .out and calls libm's floor, ceil and trunc",
+          scalar.printed && scalar.calls !== null && scalar.calls.every((n) => n > 0),
+          scalar.detail
+        )
+      }
+    }
+  }
+
   // ---- WP38: the CRC-32 kernel against the Nish walk, end to end ------------------------
   // The compiler lowers `Crc32.update`'s call of std/compress/checksum.ts's `crc32Walk` to
   // a branch on `nish_crc32_hw`: runtime-checksum.c's `nish_crc32_update` (PCLMULQDQ
@@ -37534,7 +37635,7 @@ if (dealtHere("releaseChecks")) {
   // ---- docs/AI.md and docs/guide: the examples compile ------------------------------------
   // `docs/AI.md` is the language written for a model that has to produce a program
   // that compiles on the first try, so its examples are the part that matters: an
-  // agent copies them. A digest hand-written beside a 2,300-line reference is also
+  // agent copies them. A digest hand-written beside a 20,000-line reference is also
   // exactly the kind of document that rots, and a stale example is worse than no
   // example -- it teaches a rule the compiler no longer has.
   //
@@ -52010,7 +52111,7 @@ if (!only || "spec".includes(only)) {
 }
 
 // ---- rfc-specs: every RFC std/ cites has a vector spec of its module, or a list line ----
-// CLAUDE.md, "Definition of done": a module that implements an RFC lands spec-first.
+// `.claude/architecture.md`: a module that implements an RFC lands spec-first.
 // `npm run lint` runs the live check too; the rows below are what it refuses. The
 // `spec` filter reaches this section as well as `rfc-specs`.
 if (!only || "rfc-specs".includes(only)) {
@@ -67243,6 +67344,39 @@ if (!only || "net_relay_f64".includes(only)) {
         /^build\/net_relay\/chain\.pem: .*, unreadable \(error \d+\)$/m.test(failure) &&
         /^build\/net_relay\/key\.pem: [\d.]+, \d+ bytes:\n-----BEGIN PRIVATE KEY-----$/m.test(failure),
       broken.death ?? failure ?? shown(broken)
+    )
+  }
+}
+
+// WP61: every body a strict tests/link JSON case accepts decodes to the same
+// value under a coerce twin of its class, with reason OK and no repair
+// (tests/json-coerce-corpus.js). The two negatives fail the run when a site
+// prints no coerce line or a coerce line prints the starting value, so a
+// harness that stopped comparing goes red here.
+if (SHARD === Math.min(3, SHARDS) && selects("json-coerce-corpus", "json_coerce")) {
+  const corpus = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "tests", "json-coerce-corpus.js"), NISH, ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 1_800_000,
+      maxBuffer: 1 << 26,
+    })
+  const all = corpus()
+  const lines = (all.stdout ?? "").split("\n").filter((l) => /^(not )?ok /.test(l))
+  check(
+    "json-coerce-corpus: every strict JSON case's bodies decode identically under coerce",
+    all.status === 0 && lines.length > 0 && lines.every((l) => l.startsWith("ok ")),
+    `exit ${all.status}${all.error ? ` (${all.error.message})` : ""}\n${all.stdout ?? ""}${all.stderr ?? ""}`
+  )
+  for (const [what, args] of [
+    ["a site that prints no coerce line", ["--drop", "main.ts:15", "json_zero_cost"]],
+    ["a coerce line that prints the starting value", ["--corrupt", "json_zero_cost"]],
+  ]) {
+    const bad = corpus(...args)
+    check(
+      `json-coerce-corpus: fails on ${what}`,
+      bad.status === 1 && /^not ok json_zero_cost: /m.test(bad.stdout ?? ""),
+      `exit ${bad.status}\n${bad.stdout ?? ""}${bad.stderr ?? ""}`
     )
   }
 }
