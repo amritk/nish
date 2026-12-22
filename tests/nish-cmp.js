@@ -15850,20 +15850,103 @@ const HEX_ATOM = "hex decoder from std/atoms/hex.ts"
 /**
  * WP68 S2: the hex decoders of std/ call std/atoms/hex.ts, so every program
  * that reaches one writes that module's IR, which the reference's std/ does
- * not have.
+ * not have. A program with another module named `hex` writes both under their
+ * paths.
  */
 const HEX_ATOM_DECLARED = [
-  {
-    file: "hex.ll",
+  ...["hex.ll", "std_atoms_hex.ll", "crypto_x509_hex.ll"].map((file) => ({
+    file,
     changelog: HEX_ATOM,
-    why: "std/atoms/hex.ts is a new module the json, yaml, regex, url, router and HTTP/1 modules import, so a program that reaches one of them writes its IR and the reference writes none",
-  },
-  {
-    program: "src/analysis/compact-rule.ts",
-    file: "compact-rule.mjs",
+    why: "std/atoms/hex.ts is a new module the json, yaml, regex, url, router and HTTP/1 modules import, so a program that reaches one of them writes its IR and the reference writes none, and tests/link/crypto_x509/hex.ts, where a program reaches it too, is written under its path instead of as hex.ll",
+  })),
+  // The atom's table is module storage, which numbers the storage after it one higher.
+  ...Object.entries({
+    "bench/serve-plain/main.ts": ["gzip.ll", "main.mjs"],
+    "src/analysis/compact-rule.ts": ["compact-rule.mjs"],
+    "src/checker/hygiene.ts": ["hygiene.mjs"],
+    "src/contracts/caller.ts": ["caller.mjs"],
+    "src/contracts/fault.ts": ["fault.mjs"],
+    "src/contracts/violation.ts": ["violation.mjs"],
+    "src/contracts/window.ts": ["window.mjs"],
+    "src/driver/upgrade.ts": ["upgrade.mjs"],
+    "src/emit-ts/failure.ts": ["failure.mjs"],
+    "src/features/accumulate/check.ts": ["check.mjs"],
+    "src/features/accumulate/emit.ts": ["emit.mjs"],
+    "src/features/compat/compat.ts": ["compat.mjs"],
+    "src/features/compat/date.ts": ["date.mjs", "fault-eval.ll"],
+    "src/features/compat/defaults.ts": ["defaults.mjs"],
+    "src/features/compat/overloads.ts": ["overloads.mjs"],
+    "src/features/failure/failure.ts": ["failure.mjs"],
+    "src/features/failure/seams.ts": ["seams.mjs"],
+    "src/features/fnrefs/emit.ts": ["emit.mjs"],
+    "src/features/fnrefs/fnrefs.ts": ["fnrefs.mjs"],
+    "src/features/fnrefs/places.ts": ["places.mjs"],
+    "src/features/module-storage/root.ts": ["root.mjs"],
+    "src/features/simd/hints.ts": ["hints.mjs"],
+    "src/tools/proto/cli.ts": ["cli.mjs"],
+    "src/tools/schema/cli.ts": ["cli.mjs", "fault-eval.ll"],
+    "tests/link/module_target_std_twin/main.ts": ["main.mjs"],
+    "tests/link/net_grpc_buffer/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_http1_commit_window/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["gzip.ll"],
+    "tests/link/net_http_server_stream_freed/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_proto_getsum/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_serve_deadline_default/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_serve_idle_record/main.ts": ["gzip.ll"],
+    "tests/link/net_serve_many_bursts/main.ts": ["gzip.ll"],
+    "tests/link/net_serve_rss_flat/main.ts": ["gzip.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: HEX_ATOM,
+      why: "std/atoms/hex.ts keeps its table in module storage, which numbers the storage symbols after it one higher",
+    })),
+  ),
+  // These modules import the atom in place of a decoder of their own.
+  ...Object.entries({
+    "dns-config.ll": [
+      "bench/std-net-dns-config.ts",
+      "bench/std-release.ts",
+    ],
+    "json-tokenizer.ll": [
+      "bench/std-json-constraints.ts",
+      "docs/cookbook/json-constraints.ts",
+      "src/tools/schema/constraints.ts",
+      "tests/link/json_constraints/main.ts",
+      "tests/link/json_zero_cost/main.ts",
+    ],
+    "regex.ll": [
+      "bench/std-json-constraints.ts",
+      "docs/cookbook/json-constraints.ts",
+      "src/tools/schema/constraints.ts",
+      "src/tools/schema/emit.ts",
+      "tests/link/json_constraints/main.ts",
+      "tests/link/schema_refs/main.ts",
+    ],
+  }).flatMap(([file, programs]) =>
+    programs.map((program) => ({
+      program,
+      file,
+      changelog: HEX_ATOM,
+      why: "the module declares and calls std/atoms/hex.ts's decoder in place of its own",
+    })),
+  ),
+  ...[
+    "bench/wp68-hex.ts",
+    "tests/link/std_regex/main.ts",
+    "tests/link/std_regex_f64/main.ts",
+    "tests/link/std_regex_unicode/main.ts",
+    "tests/link/wp68_hex/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
     changelog: HEX_ATOM,
-    why: "std/atoms/hex.ts keeps its table in module storage, which numbers the storage symbols after it one higher, so the loader reads FAULT_EVALS_FILE under its new number",
-  },
+    why: "the program reaches nish/atoms/hex, a module the reference's std/ does not have, so the reference refuses it",
+  })),
 ]
 
 const DECLARED = [
