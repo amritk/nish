@@ -216,7 +216,7 @@ stages:
     issue: 3673
     todos:
       - id: s13-spec
-        content: "Write specs/rfc8448-tls-schedule.md with RFC 8448 Section 3 rows for tlsEarlySecret, tlsHandshakeSecret, tlsDeriveSecret, tlsMasterSecret, tlsTrafficKey, tlsTrafficIv and tlsFinishedVerifyData, Section 4 rows for tlsPskEarlySecret and tlsBinderKey, SHA-384 command rows and the tlsExpandLabel refusal rows — see VSPEC S13"
+        content: "Write specs/rfc8448-tls-schedule.md with a cited RFC 8448 Section 3 row for tlsEarlySecret, command rows carrying the trace's hex for tlsHandshakeSecret, tlsDeriveSecret, tlsMasterSecret, tlsTrafficKey, tlsTrafficIv and tlsFinishedVerifyData and for Section 4's tlsPskEarlySecret and tlsBinderKey, SHA-384 command rows and the tlsExpandLabel refusal rows — see VSPEC S13"
         status: pending
       - id: s13-generate
         content: "Copy rfcs/rfc8448.txt, generate the contract and test, mutate it, and drop the three schedule.ts lines — see VSPEC S13"
@@ -228,7 +228,7 @@ stages:
     issue: 3674
     todos:
       - id: s14-spec
-        content: "Write specs/rfc9110-http-fields.md with httpDateWrite rows as an out 29 buffer (the Section 5.6.7 date, the epoch, the last second and the -1 refusals) and httpFieldNameValid and httpFieldValueValid rows for the token grammar and the CR, LF and NUL refusals — see VSPEC S14"
+        content: "Write specs/rfc9110-http-fields.md with httpDateWrite rows as an out 29 buffer (the Section 5.6.7 date, the epoch, the last second and the null refusals) and httpFieldNameValid and httpFieldValueValid rows for the token grammar and the CR, LF and NUL refusals — see VSPEC S14"
         status: pending
       - id: s14-generate
         content: "Copy rfcs/rfc9110.txt, generate the contract and test, mutate it, and drop the http-fields.ts RFC9110 line — see VSPEC S14"
@@ -480,7 +480,7 @@ Compressed output is not unique, so a compress row's expected value comes from d
 
 [`std/net/tls/schedule.ts`](../../std/net/tls/schedule.ts) cites RFC 5869, RFC 8446 and RFC 8448 (`scripts/rfc-unspecified.txt` lines for `tls/schedule.ts`). One spec whose main RFC is 8448 and whose `sources` also cite RFC 8446 §7.1 (the schedule and `HkdfLabel`) and RFC 5869 §2.2 covers all three, since `rfc-specs` credits every RFC a contract's sources name for its module.
 
-Rows are RFC 8448's Section 3 trace ("Simple 1-RTT Handshake"), each value copied from the trace and checked by a `python3 -c` HKDF command row where the trace prints only the output:
+Rows are RFC 8448's Section 3 trace ("Simple 1-RTT Handshake"). Only `tlsEarlySecret(32)` can be a cited row: vector 0.8.1's fidelity gate refuses a cite for every multi-argument export here, because Sections 3 and 4 have no subsections and their labels repeat ("PRK (32 octets)" is printed 16 times), so it finds nothing that pairs `args[0]` with `args[1]` as one test case, and it reads `"c hs traffic"` as part of a longer value. Every other row is a `python3 -c` HKDF command row whose arguments are printed in the spec's own section, with the trace's hex as its inputs and expected output:
 
 | Export | Row |
 | --- | --- |
@@ -491,7 +491,7 @@ Rows are RFC 8448's Section 3 trace ("Simple 1-RTT Handshake"), each value copie
 | `tlsDeriveSecret(32, hs, "c hs traffic", hash)` and `"s hs traffic"` | the ClientHello..ServerHello hash `860c06ed…cad8`, `b3eddb12…5a21` and `b67b7d69…ad38` |
 | `tlsMasterSecret(32, hs)` | `18df0684…2919` |
 | `tlsTrafficKey(TLS_AES_128_GCM_SHA256, s hs traffic)` and `tlsTrafficIv` | `3fce5160…03bc` and `5d313eb2…0b30` |
-| `tlsFinishedVerifyData(32, base, hash)` | the server Finished verify_data over its transcript hash |
+| `tlsFinishedVerifyData(32, c hs traffic, hash)` | the client Finished verify_data `a8ec436d…ce61` over the ClientHello..server Finished hash `9608102a…df13`, both printed in the trace (the server Finished's transcript hash, ClientHello..CertificateVerify, is not printed) |
 | `tlsResumptionPsk(32, res_master, 00 00)` | Section 3's resumption master secret and NewSessionTicket nonce to the PSK Section 4 starts from, and `null` for a 256-byte nonce |
 | `tlsPskEarlySecret`, `tlsBinderKey` | the Section 4 resumption trace's PSK early secret and binder key |
 | `tlsExpandLabel(48, …)`, `tlsExtract(48, …)` | SHA-384 command rows, since RFC 8448 prints no TLS_AES_256_GCM_SHA384 trace |
@@ -507,7 +507,7 @@ A `Secret<u8[]>` argument is written in the row as plain bytes, as `specs/fips20
 
 [`std/net/http-fields.ts`](../../std/net/http-fields.ts):
 
-- `httpDateWrite(out, at, seconds): i32` (`:810`) as a `/* out 29 */` write: RFC 9110 §5.6.7's `Sun, 06 Nov 1994 08:49:37 GMT` (784111777 seconds), the epoch, and `HTTP_DATE_LAST_SECOND` (253402300799, `Fri, 31 Dec 9999 23:59:59 GMT`); and `-1` for a negative second and for `HTTP_DATE_LAST_SECOND + 1`. A `python3 -c` `email.utils.formatdate(…, usegmt=True)` command row checks the printed form for a few more seconds.
+- `httpDateWrite(out, at, seconds): i32` (`:810`) as a `/* out 29 */` write: RFC 9110 §5.6.7's `Sun, 06 Nov 1994 08:49:37 GMT` (784111777 seconds), the epoch, and `HTTP_DATE_LAST_SECOND` (253402300799, `Fri, 31 Dec 9999 23:59:59 GMT`); and `null` rows for a negative second and for `HTTP_DATE_LAST_SECOND + 1`, the result declared `u8[] | null` because vector writes a negative `end` as `null`. A `python3 -c` `email.utils.formatdate(…, usegmt=True)` command row checks the printed form for a few more seconds.
 - `httpFieldNameValid(name): boolean` (`:191`) on §5.1's `token`: `true` for `content-type` and `x-a!#$%&'*+-.^_|~`, `false` for an empty name, an upper-case letter (the module holds names lowercase, which the spec says), a space, `:` and a byte past 0x7e.
 - `httpFieldValueValid(value): boolean` (`:202`) on §5.5: `true` for an empty value, inner spaces and obs-text bytes; `false` for NUL, CR, LF and a leading or trailing SP or HTAB.
 
@@ -529,7 +529,7 @@ RFC 9110 stays listed (`websocket.ts` cites it for the handshake). Drops `websoc
 
 **Owns:** `specs/rfc9557-temporal.*`, `contracts/rfc9557-temporal*.json`, `test/spec/rfc9557-temporal.ts`, `rfcs/rfc9557.txt`, `.refcache/reference.RFC.9557.xml`, and the `zonedDateTimeFromOrNull` line of `specs/rfc3339-temporal.md` with that spec's regenerated xml, contract and test
 
-`zonedDateTimeFromOrNull(text): ZonedDateTime | null` in [`std/temporal.ts`](../../std/temporal.ts) (`:7055`), read back through `/* project .toString(): string */`, as S8b's [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md) does for the Plain types. Value rows are RFC 9557's examples that name one zone and one consistent instant: `1996-12-19T16:39:57-08:00[America/Los_Angeles]` (§4.2, Figure 5), `2022-07-08T00:14:07Z[Europe/Paris]` (§3.3, which RFC 9557 gives as `2022-07-08T02:14:07+02:00[Europe/Paris]`) and the offset zone `2022-07-08T00:14:07+08:45[+08:45]` (§1.2). The reader refuses the rest of RFC 9557's examples, so each is a `null` row: Figure 6's `[u-ca=hebrew]` (it keeps only `iso8601`, `!r.isoCalendar` at `temporal.ts:7066`), §3.3's elective `2022-07-08T00:14:07+01:00[Europe/Paris]` (the offset is not one Paris has then, so `temporalResolveRead` answers `TEMPORAL_NO_INSTANT`, `:7025`) and `2022-07-08T00:14:07+01:00[knort=blargel]` (no bracketed zone, `r.zoneEnd === 0` at `:7066`; the unknown key alone would be kept, `:2793`). A named-zone row reads the zoneinfo directory (`std/temporal-tzdata.ts`, `$TZDIR` or `/usr/share/zoneinfo`): if `node tests/run.js spec` runs where it is missing, the stage keeps the offset-zone rows and says so.
+`zonedDateTimeFromOrNull(text): ZonedDateTime | null` in [`std/temporal.ts`](../../std/temporal.ts) (`:7055`), read back through `/* project .toString(): string */`, as S8b's [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md) does for the Plain types. Value rows are RFC 9557's examples that name one zone and one consistent instant: `1996-12-19T16:39:57-08:00[America/Los_Angeles]` (§4.2, Figure 5), and the offset zone `2022-07-08T00:14:07+08:45[+08:45]` (§1.2). §3.3's `2022-07-08T00:14:07Z[Europe/Paris]`, which RFC 9557 gives as `2022-07-08T02:14:07+02:00[Europe/Paris]`, cannot be cited: both strings sit only in a `|` aside, and vector reads each as part of a longer value; it is a `python3 -c` `zoneinfo` command row instead. The reader refuses the rest of RFC 9557's examples, so each is a `null` row: Figure 6's `[u-ca=hebrew]` (it keeps only `iso8601`, `!r.isoCalendar` at `temporal.ts:7066`), §3.3's elective `2022-07-08T00:14:07+01:00[Europe/Paris]` (the offset is not one Paris has then, so `temporalResolveRead` answers `TEMPORAL_NO_INSTANT`, `:7025`) and `2022-07-08T00:14:07+01:00[knort=blargel]` (no bracketed zone, `r.zoneEnd === 0` at `:7066`; the unknown key alone would be kept, `:2793`). A named-zone row reads the zoneinfo directory (`std/temporal-tzdata.ts`, `$TZDIR` or `/usr/share/zoneinfo`): if `node tests/run.js spec` runs where it is missing, the stage keeps the offset-zone rows and says so.
 
 With them go the refusals RFC 9557 requires: an offset that disagrees with a critical zone (`2022-07-08T00:14:07+01:00[!Europe/Paris]`), `Z[!u-ca=chinese][u-ca=japanese]`, `Z[u-ca=chinese][!u-ca=japanese]` and an unknown critical key `Z[!knort=blargel]`, all four of which §3.3 says a recipient MUST treat as erroneous. vector 0.8.x refuses a `null` row on a reader returning a class (S8b's gap, S7's nullable-class row), so all seven go in the spec's `Out of scope:` paragraph, naming that issue, until it ships. [`specs/rfc3339-temporal.md`](../../specs/rfc3339-temporal.md)'s line 78 lists `zonedDateTimeFromOrNull` as out of scope because RFC 9557 is in `scripts/rfc-unspecified.txt`; this stage rewrites that line to point at `rfc9557-temporal` and regenerates that spec's xml, contract and test. Drops `temporal.ts RFC9557`.
 
