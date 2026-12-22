@@ -33754,7 +33754,7 @@ const DECLARED = [
     changelog: "spread connections over every worker",
     why: "the program sets `PreforkConfig.steer`, which the seed's nish/net/prefork does not declare, so only the candidate compiles it",
   },
-  ...["bytes.ll", "prefork.ll", "main.h"].map((file) => ({
+  ...["bytes.ll", "prefork.ll", "server.ll", "main.h"].map((file) => ({
     program: "tests/link/net_prefork_spread/main.ts",
     file,
     changelog: "spread connections over every worker",
