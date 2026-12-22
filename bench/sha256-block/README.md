@@ -165,7 +165,9 @@ build below has an indexed stack operand, so the counts are the same either way.
 The base body is fully unrolled, with K as immediates: 10.8 KB of code, 576
 `rol` (no `ror`, no `rorx` at the baseline), 96 `shr`, 15 `bswap`, 64 stores
 of the schedule to the heap and a 0xf8-byte frame. Its only bounds checks are
-the guard's six branches at entry; no round has one.
+the guard's six branches at entry; no round has one. That is the body at
+96a38347: the shipped one's guard has four, and they are its only conditional
+jumps.
 
 Times are median ns a block on the 16 KiB message, `NISH_SHA256=soft`, pinned
 to one core with `taskset -c 3`. Runs A and B are 21 interleaved rounds of
@@ -252,8 +254,8 @@ The same run on the other cases, `min / median (spread)`:
 
 The HMAC row is inside its band.
 
-**At `--cpu x86-64-v3` the rewrite is a small loss.** The same machine and pin,
-`--cpu x86-64-v3 --avx2 --variant oldmaj+oldsigma`, `min / median (spread)`:
+**At `--cpu x86-64-v3` the rewrite is a small loss.** The same machine and pin
+(`taskset -c 3`), `--cpu x86-64-v3 --avx2 --variant oldmaj+oldsigma`, `min / median (spread)`:
 
 | Case | before | shipped | median, before to shipped | band | rounds |
 | --- | --- | --- | --- | --- | --- |
@@ -274,8 +276,34 @@ do not order the columns and the minima are the figure to read:
 | oldsigma (new Maj only) | 2767 | 143.7 | 169.6 | 23.9% |
 | **shipped** | 2769 | 149.4 | 155.8 | 26.6% |
 
-The body has no loop, so an instruction count is a per-call count: the shipped
-one runs 72 fewer and is still slower. The nested Σ is one chain of three
+Cachegrind (valgrind 3.22.0, `NISH_SHA256=soft`) on the same two builds gives, for
+one iteration of each case, the difference between a short and a long run over the
+iterations between them (20 and 120 for the 16 KiB block, for instance):
+
+```bash
+node bench/sha256-block/run.mjs --compiler build/nish --cpu x86-64-v3 --avx2 --variant oldmaj+oldsigma --validate
+for n in 20 120; do
+  NISH_SHA256=soft valgrind --tool=cachegrind --cache-sim=yes --cachegrind-out-file=/dev/null \
+    build/bench/sha256-block/sha256-block block 16384 $n   # variant-oldmaj+oldsigma/sha256-block for before
+done
+```
+
+| Case, before → shipped | Instructions | Data references | L1 data misses |
+| --- | --- | --- | --- |
+| block 16 KiB | 737,009 → 713,108 | 96,329 → 106,866 | 7.5 → 7.5 |
+| block 64 B | 6,179 → 5,993 | 958 → 1,040 | 7.1 → 7.1 |
+| hmac-sha256 64 B | 15,861 → 15,396 | 2,522 → 2,727 | 15.5 → 15.5 |
+| hs256 sign+verify | 51,545 → 50,987 | 12,815 → 13,061 | 22.4 → 22.5 |
+| pbkdf2 1000 | 6,949,051 → 6,762,864 | 1,180,375 → 1,262,456 | 22.8 → 22.6 |
+
+L1 instruction misses are 0.04 or fewer an iteration on both sides, but for
+hs256's 31. So the slower rows run fewer instructions and miss no more: neither
+more work nor more cache misses explains them. The 41 more data references a
+block are stack spills, 299 `rsp` loads and stores in the body against 257. They
+come with the new Maj, whose build alone has 299 as well and the lowest minimum
+of the four. The new Σ alone has 246 and the highest.
+
+What cachegrind does not count is latency. The nested Σ is one chain of three
 rotates and two XORs, five cycles deep, where three rotates of `x` side by side
 are three deep. On the default build the nesting pays for that by saving register
 copies, because `rol` overwrites its operand. At v3 `rorx` does not, so the
@@ -491,6 +519,12 @@ on the median (spread 30.1%, 26 rounds, in the 16 KiB run under "What shipped").
 hashing them one after another; the range is the smallest and largest `k` of any
 round.
 
+The third column is not the ratio of the medians beside it. It is the median of
+the rounds' own ratios, each an 8-lane call over the one-message time of the same
+round, so a change of clock speed between rounds cancels: 362.8 over 146.0 is
+2.48, where the rounds' median is 2.52. `k` itself is computed from the two
+medians, and its range from the rounds' ratios.
+
 | One-message body | median ns a block | 8-lane step, in its blocks | messages needed (range) |
 | --- | --- | --- | --- |
 | Nish soft | 182.7 | 1.99 | 2 (2–3) |
@@ -508,6 +542,12 @@ rounds, and more than 8 on the median against OpenSSL's.
 
 What this figure rests on:
 
+- **The 8-lane body was seen to run.** Under the `openssl avx2` mask, a gdb
+  breakpoint on each `sha256_multi_block*` symbol of the `multibuffer` binary
+  stops in `sha256_multi_block_avx2` on every one of the 8 calls of a
+  3-iteration run, and never in `sha256_multi_block_shaext`. Without the mask
+  all 8 stop in `_shaext`, two lanes at a time. That was a check by hand:
+  `run.mjs` sets the mask and requires AVX2, and does not look at the body.
 - **The CPU has SHA-NI.** No CPU without it was available, so the one-message
   bodies were forced with `NISH_SHA256` and `OPENSSL_ia32cap`. All of them and
   the 8-lane body ran on the same core in the same rounds. Skylake-SP and Cascade
@@ -525,9 +565,11 @@ What this figure rests on:
 - **The messages are equal in length.** With unequal ones, lanes go idle when the
   short messages finish.
 
-A server sees about 3 requests per epoll wake, which is the break-even itself:
-an 8-lane body there would be level with the AVX2 kernel at a typical wake, and
-would pay only on wakes with more. It is not built.
+A server sees about 3 requests per epoll wake, which is the smallest number that
+wins here. On the block function alone 8 lanes would then take 2.21 blocks' time
+where the AVX2 kernel takes 3. That is before the collecting and laying out that
+this figure leaves out, and only when the 3 messages are equal in length and
+hashed together. A wake with 2 loses on the median. It is not built.
 
 ## Rerunning on target B (Cascade Lake)
 

@@ -188,7 +188,8 @@ would need was measured with OpenSSL's 8-lane AVX2 body (`sha256_multi_block`)
 beside the bodies here, forced with `NISH_SHA256` because the CPU (Intel(R)
 Xeon(R) Processor @ 2.10GHz) has SHA-NI. A step of 8 lanes takes a median 362.8
 ns on 16 KiB messages (minimum 289.4, spread 30.1%, 26 interleaved rounds), which
-is 2.21 blocks of the AVX2 body and 1.99 of the Nish one. On a CPU without
+is 2.21 blocks of the AVX2 body and 1.99 of the Nish one, each the median of the
+rounds' own ratios. On a CPU without
 SHA-NI, 3 messages of equal length must therefore be ready to beat the AVX2 body
 (2 to 3 over the rounds), and 2 to 3 to beat the Nish body, before the cost of
 gathering them. Against the SHA-NI kernel the median is all 8 (7 to 10 over the
