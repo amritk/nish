@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 16 modules.
+Strings, regular expressions, JSON and YAML: 17 modules.
 
 </scalar-card>
 
@@ -56,13 +56,13 @@ Threads, locks, shared memory and queues between processes or a wasm page: 8 mod
 
 <scalar-card title="Data" icon="phosphor/regular/database" href="#data">
 
-SQLite and compression: 5 modules.
+SQLite, compression and stored credentials: 6 modules.
 
 </scalar-card>
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 62 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 63 modules.
 
 </scalar-card>
 
@@ -142,6 +142,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 
 | Module | |
 | --- | --- |
+| [`nish/collate`](collate.md) | The order people expect of words, for the strings `<` refuses. |
 | [`nish/json-constraints`](json-constraints.md) | The checks behind a class's `static json` `constraints`, which the decoder `jsonDecode` writes calls after each value it reads. |
 | [`nish/json-equal`](json-equal.md) | Whether two JSON values are equal by JSON Schema's rule, a canonical text and a hash that agree with it, and the first repeated element of an array, which is what `const`, `enum` and `uniqueItems` ask. |
 | [`nish/json-format`](json-format.md) | The string formats of JSON Schema draft 2020-12 (§7.3 of the validation vocabulary), each a predicate, and one dispatcher that answers valid, invalid or unknown for a format named in a schema. |
@@ -226,6 +227,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/compress/deflate`](compress/deflate.md) | DEFLATE (RFC 1951), both ways, in pure Nish: a compressor with levels and a decompressor that refuses malformed input with an error code. |
 | [`nish/compress/gzip`](compress/gzip.md) | The gzip file format (RFC 1952) around `nish/compress/deflate`: a ten-byte header, the DEFLATE stream, and a trailer of the CRC-32 and the length of the data mod 2^32. |
 | [`nish/compress/zlib`](compress/zlib.md) | The zlib format (RFC 1950) around `nish/compress/deflate`: a two-byte header, the DEFLATE stream and the Adler-32 of the data, big-endian. |
+| [`nish/credential`](credential.md) | A small store for the secrets a program keeps between runs: an API token, a refresh token, a password, each named by a service and an account. |
 | [`nish/sqlite`](sqlite.md) | `nish/sqlite` (the file `std/sqlite.ts`) — SQLite, the database in a file, from a Nish program. |
 
 ### Networking
@@ -278,6 +280,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/quic`](net/quic.md) | The server side of a QUIC version 1 connection (RFC 9000, RFC 9001, RFC 9221): the TLS 1.3 handshake carried in CRYPTO frames at three encryption levels, transport parameters both ways, acknowledgements per packet number space, the connection-ID table, streams both ways (`nish/net/quic-stream`) and DATAGRAM frames once the handshake is done. |
 | [`nish/net/router`](net/router.md) | A method and path router for HTTP servers, independent of the carrier: the same table answers an HTTP/1 request line and an HTTP/2 or HTTP/3 `:path`. |
 | [`nish/net/serve`](net/serve.md) | An HTTP/1.1 server for an `async` program: one task and one region per request, answers in request order. |
+| [`nish/net/sse`](net/sse.md) | Server-sent events: a `text/event-stream` body read event by event, as the WHATWG HTML standard's "Interpreting an event stream" says (https://html.spec.whatwg.org/multipage/server-sent-events.html). |
 | [`nish/net/static`](net/static.md) | Serves the files under one directory through `nish/net/http-server` (HTTP/1.1, HTTP/2 over TLS and cleartext, HTTP/3) or through `nish/net/handler` (HTTP/1.1), with a content type per extension, an ETag and a Last-Modified, a single byte range, and a path check that refuses to leave the directory. |
 | [`nish/net/tls-tcp`](net/tls-tcp.md) | TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `TlsRecordServer` driving a `TlsServer`, for a program that owns its readiness loop; and `TlsTcpClient`, one client connection that authenticates the server (`nish/net/tls/verify`) and is driven by the same kind of loop or, through `tlsConnect`, `readWait` and `writeAll`, by none (its own comment, below, says how). |
 | [`nish/net/tls`](net/tls.md) | The server side of a TLS 1.3 handshake (RFC 8446), from the client's first ClientHello to its Finished, carrier-agnostic and sans-IO. |

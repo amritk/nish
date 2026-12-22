@@ -357,13 +357,21 @@ round: it shows that the harness runs, and is not a result.
 
 `report.mjs` prints each side's median and spread, the A-vs-A band, and the
 rank and ratio of `nish` to the best side. The band is the largest gap between
-the two Nish sides in one round, as a share of `nish`'s score in that round. A
-gap inside the band is a tie. Every profile of a group gets a row: one with no
+the two Nish sides in one round: the larger score over the smaller, less 1, so
+it is the same whichever side is named first. A side is ahead when its median
+is over `nish * (1 + band)`, behind when it is under `nish / (1 + band)`, and
+tied otherwise. Two scores of 0 in a round are no gap. A round where only one
+Nish side scored 0 has no finite gap, so that profile gets no place, and its
+row says why. Every profile of a group gets a row: one with no
 samples reads "not measured", with the reasons `GAPS.md` gives below it.
 `--check` runs it over the committed fixtures, `--complete` fails on a missing
 sample that the group's `GAPS.md` does not explain, and `--verify <file>`
 compares a file's generated section with the samples. The last two also fail
 on samples of another HttpArena commit or Nish release than this tree names.
+
+The committed samples are rendered in
+[docs/BENCHMARKS.md](../../docs/BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4),
+with what they say and how far the peers' order there matches the board's.
 
 `benchmark.sh` prunes Docker's unused volumes and dangling images and removes
 every `httparena-*` container when it starts and exits, so run it where that
