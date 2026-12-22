@@ -13,10 +13,10 @@
  * OpenBSD's `bcrypt.c` built with `gcc -O2` and `clang -O2`, and all must print
  * the same hash.
  *
- * It prints the CPU and the CPUs it may run on, then CPU ms per hash: median
- * and spread, the fastest round, and each side over the module on fastest
- * rounds, on medians, and as the median and spread of the rounds' own ratios.
- * Above 1 the module is faster.
+ * It prints the CPU model and the CPU it is pinned to, then CPU ms per hash:
+ * median and spread, the fastest round, and each side over the module on
+ * medians and as the median and spread of the rounds' own ratios. Above 1 the
+ * module is faster.
  *
  * Usage: taskset -c 2 node bench/crypto/bcrypt/order.mjs [--compiler <nish>] [--hashes N] [--rounds N] [--cost N]
  * A missing C compiler, libxcrypt or network leaves its rows out with a note.
@@ -24,6 +24,7 @@
  */
 import fs from "node:fs"
 import path from "node:path"
+import { cpuModel, pinnedTo } from "../../headline/gate.mjs"
 import {
   argValue,
   band,
@@ -46,17 +47,14 @@ const dir = path.join(root, "build", "bench", "bcrypt", "order")
 fs.mkdirSync(dir, { recursive: true })
 
 const module = fs.readFileSync(path.join(root, "std", "crypto", "bcrypt.ts"), "utf8")
-let pinned = 0
-const plain = module.replace(/ctSelect\(0xffffffff, ([lr] \^ st\[n(?: \+ 1)?\]), 0\)/g, (_, held) => {
-  pinned++
-  return held
-})
+const held = /ctSelect\(0xffffffff, ([lr] \^ st\[n(?: \+ 1)?\]), 0\)/g
+const pinned = module.match(held)?.length ?? 0
 if (pinned !== 4) {
   console.error(`std/crypto/bcrypt.ts pins ${pinned} half-rounds, not 4: \`plain\` would not be what it says`)
   process.exit(1)
 }
 fs.writeFileSync(path.join(dir, "bcrypt_copy.ts"), module)
-fs.writeFileSync(path.join(dir, "bcrypt_plain.ts"), plain)
+fs.writeFileSync(path.join(dir, "bcrypt_plain.ts"), module.replace(held, "$1"))
 
 const programs = [
   ["Nish, the module", "module", "nish/crypto/bcrypt"],
@@ -80,18 +78,12 @@ if (outputs.size !== 1) {
   process.exit(1)
 }
 
-const proc = (file, line) =>
-  fs.existsSync(file) ? (fs.readFileSync(file, "utf8").match(line)?.[1] ?? "unknown") : "unknown"
-console.log(
-  `${proc("/proc/cpuinfo", /^model name\s*:\s*(.*)$/m)}, CPUs allowed: ${proc("/proc/self/status", /^Cpus_allowed_list:\s*(.*)$/m)}`
-)
+console.log(`${cpuModel()}${pinnedTo()}`)
 console.log(
   `CPU ms per cost-${cost} hash (${hashes} hashes a round, ${rounds} rounds: median and spread, then fastest)\n`
 )
-console.log(
-  "| Side | ms per hash | fastest | over the module, fastest | over the module, median | over the module, paired |"
-)
-console.log("| --- | ---: | ---: | ---: | ---: | ---: |")
+console.log("| Side | ms per hash | fastest | over the module, median | over the module, paired |")
+console.log("| --- | ---: | ---: | ---: | ---: |")
 const base = samples[0]
 programs.forEach((p, i) => {
   const xs = samples[i]
@@ -100,7 +92,7 @@ programs.forEach((p, i) => {
     3
   )
   console.log(
-    `| ${p.name} | ${band(xs)} | ${fastest(xs).toFixed(1)} | ${(fastest(xs) / fastest(base)).toFixed(3)} | ${(median(xs) / median(base)).toFixed(3)} | ${paired} |`
+    `| ${p.name} | ${band(xs)} | ${fastest(xs).toFixed(1)} | ${(median(xs) / median(base)).toFixed(3)} | ${paired} |`
   )
 })
 console.log(`\nhash: ${[...outputs][0]}`)

@@ -1414,14 +1414,14 @@ on the emitted `.ll` gives the pass-by-pass trace in one stream.
 
 ### The single path's gap to gcc, explained
 
-The run that shipped the module (#953) had the single path at 52.9 ms per
-cost-10 hash, against 48.6 for libxcrypt's `crypt_r` and 48.8 for OpenBSD's
-`bcrypt.c` built with `gcc -O2`: 8 to 9% behind both, and ahead of the same C
-built with `clang -O2` at 54.1. This record first put that down to how LLVM
-schedules the round. The cause is narrower: the order of one XOR, chosen by
-LLVM's IR passes. **The change that closes the gap is the pinned order above,
-`ctSelect(0xffffffff, x ^ P[n], 0) ^ F(y)`**, in `std/crypto/bcrypt.ts`. It
-needs nothing from `src/`, `opt` or `llc`.
+Issue #953 reported the single path at 52.9 ms per cost-10 hash, against 48.6
+for libxcrypt's `crypt_r` and 48.8 for OpenBSD's `bcrypt.c` built with
+`gcc -O2`: 8 to 9% behind both, and ahead of the same C built with `clang -O2`
+at 54.1. It put that down to how LLVM schedules the round. The cause is
+narrower: the order of one XOR, chosen by LLVM's IR passes. **The change that
+closes the gap is the pinned order above,
+`ctSelect(0xffffffff, x ^ P[n], 0) ^ F(y)`**, which `std/crypto/bcrypt.ts`
+already has. It needs nothing from `src/`, `opt` or `llc`.
 
 **The IR, side by side.** Both are LLVM 18.1.3 at `-O2`, and each excerpt is
 the end of one half-round: the last S-box word joins the sum, then `P` and the
@@ -1480,12 +1480,21 @@ The module is level with gcc's build and `crypt_r`, inside the band. `plain`
 trails the module, and so gcc, by 7.9%, the size of the gap #953 reported, and
 every one of its rounds was slower than the module's beside it.
 
-Two more runs of the script on the same machine and CPU agree on the paired
-medians: `plain` 1.067 (15 rounds) and 1.083 (25), gcc 0.997 and 1.000,
-`crypt_r` 0.995 and 1.005, `copy` 0.998 and 1.003, clang 1.105 and 1.110. The
-15-round run was the noisiest, and its plain medians put gcc 2.7% and
-`crypt_r` 3.4% ahead of the module (`copy` 0.7%). The second 25-round run may
-have shared the machine with compiles.
+Two more runs of the script on the same machine and CPU, over the module and
+paired by round, as median (spread):
+
+| Side | 15 rounds | 25 rounds |
+| --- | ---: | ---: |
+| Nish, `copy` (the A-vs-A band) | 0.998 (0.963–1.018) | 1.003 (0.971–1.073) |
+| Nish, `plain` | 1.067 (1.029–1.116) | 1.083 (1.036–1.281) |
+| libxcrypt `crypt_r`, `$2b$` | 0.995 (0.956–1.043) | 1.005 (0.951–1.208) |
+| OpenBSD `bcrypt.c`, `gcc -O2` | 0.997 (0.956–1.048) | 1.000 (0.908–1.178) |
+| OpenBSD `bcrypt.c`, `clang -O2` | 1.105 (1.063–1.165) | 1.110 (0.969–1.173) |
+
+They agree with the first. In the 15-round run the unpaired medians differ
+from the paired ones: they put gcc 2.7% and `crypt_r` 3.4% ahead of the module
+(51.3 ms, 48.4–52.4), and `copy` 0.7% ahead. The second 25-round run may have
+shared the machine with compiles.
 
 **It is latency, not work.** Under `valgrind --tool=cachegrind` the whole
 8-hash program, divided by 8, executes 246.8 million instructions per hash as
@@ -1506,12 +1515,23 @@ opt -O2 -S module-out/bcrypt.ll -o module.ll && llc -O2 --x86-asm-syntax=intel m
 C=openbsd-65a9769f7625
 clang -O2 -w -include $C/shim.h -I$C -S -emit-llvm $C/blowfish.c -o clang.ll
 llc -O2 --x86-asm-syntax=intel clang.ll -o clang.s
-valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null ./module
+irpath() { sed -n "/^define.*@$2(/,/^}/p" "$1" | tr -d , | awk '$3 == "load" { l[$1] }
+  $3 == "xor" { x[$1]; if (($5 in f && $6 in l) || ($6 in f && $5 in l)) p++ }
+  $3 == "add" && ($5 in x || $6 in x) { f[$1]; n++ } END { print n " half-rounds, " p + 0 " with P on the path" }'; }
+irpath clang.ll Blowfish_encipher
+irpath module.ll nish.bcryptBody
+../../../nish plain.ts -o plain-g-out/ --link plain-g -g
+dis plain-g bcryptBody | onpath 0xc48
+for p in module plain xcrypt openbsd-gcc openbsd-clang; do
+  valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null ./$p
+done
 ```
 
-`plain-out/bcrypt_plain.ll` is the plain side's IR, and `./plain`, `./xcrypt`,
-`./openbsd-gcc` and `./openbsd-clang` are the other programs counted. In
-`module.ll` the round is a loop of two half-rounds: `opt -O2` on one module
+`dis` and `onpath` are the functions defined in the section above. `irpath`
+counts the half-rounds whose `F(y)` is XORed with a word straight from memory:
+15 of 16 in `clang.ll`, where each of those loads reads a `P` word (`P[2]` to
+`P[16]`), and 0 of 2 in `module.ll`. Each `valgrind` count is for 8 hashes.
+In `module.ll` the round is a loop of two half-rounds: `opt -O2` on one module
 does not unroll it, where the shipped build does. The order is the same in both.
 
 ## WP67 S5: a parse error is built once, where it is found
