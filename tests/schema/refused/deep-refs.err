@@ -1,0 +1,1 @@
+schema: refused/deep-refs.json: #/properties/owner: an optional field of class `Owner`, which holds the union field #/$defs/Owner/properties/pet, has no typed-JSON form: a missing key resets the class, and no variant is the one to reset to; list it in `required` or allow `null`

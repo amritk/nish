@@ -63382,7 +63382,9 @@ if (!only || "proto".includes(only)) {
 // runs against the compiler under test. Each golden module compiles under the
 // default panic rule, the link test's checked-in classes are current, and the
 // command line is held to its exit statuses: 0 written or current, 1 refused
-// or stale, 2 usage. These spawn `NISH` itself, not `spawnNish`: `schema` is
+// or stale, 2 usage. `tests/schema-corpus` decodes instances of each
+// validation keyword, and `tests/json-schema-suite/drive.js` the upstream
+// suite's. These spawn `NISH` itself, not `spawnNish`: `schema` is
 // no compile, and `-o out.ts` would otherwise get `--allow-panics`. The
 // classes' decode is `tests/link/schema_decode`.
 if (!only || "schema".includes(only)) {
@@ -63404,31 +63406,123 @@ if (!only || "schema".includes(only)) {
     shown(goldens)
   )
 
-  // The design note's §4 keyword table, pinned by what `nish schema` does with
-  // each keyword on a nested string schema: a keyword read in this stage is
-  // never refused as a keyword, and every other one is refused with its row's
-  // reason. The table is written out here, not read from the note, so moving a
-  // keyword between src/tools/schema/emit.ts's lists fails this check.
-  const keywordTable = {
-    read: [
-      "type", "properties", "required", "additionalProperties", "items", "title", "description",
-      "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
-      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor", "$ref", "oneOf",
-      "anyOf", "allOf", "discriminator", "nullable",
+  // The generated checks against documents: one compiled program per harness.
+  for (const [label, script] of [
+    [
+      "schema: each tests/schema-corpus family decodes its valid instances and refuses the others at their pinned offsets",
+      path.join(root, "tests", "schema-corpus", "corpus.js"),
     ],
+    [
+      "schema: the JSON Schema Test Suite's typed groups agree with upstream, and left-out.txt lists the rest",
+      path.join(root, "tests", "json-schema-suite", "drive.js"),
+    ],
+  ]) {
+    const run = spawnSync(process.execPath, [script, "--nish", NISH], { encoding: "utf8", timeout: 300_000 })
+    check(label, run.status === 0, shown(run))
+  }
+
+  // A class name is program-wide, so a schema may not take the name of a class
+  // the generated module or its decoding program brings in. The names are read
+  // from the imports of what a constrained class reaches, so a class added
+  // there fails here until the generator refuses it.
+  const stdJson = new Set()
+  const reach = (module) => {
+    if (stdJson.has(module)) {
+      return
+    }
+    stdJson.add(module)
+    const text = fs.readFileSync(path.join(root, "std", `${module}.ts`), "utf8")
+    for (const found of text.matchAll(/from "(?:nish\/|\.\/)([\w/-]+?)(?:\.js|\.ts)?"/g)) {
+      reach(found[1])
+    }
+  }
+  reach("json-constraints")
+  const stdClasses = [...stdJson].flatMap((module) =>
+    [
+      ...fs
+        .readFileSync(path.join(root, "std", `${module}.ts`), "utf8")
+        .matchAll(/^(?:export )?(?:abstract )?class (\w+)/gm),
+    ].map((found) => found[1])
+  )
+  const untaken = stdClasses.filter((name) => {
+    fs.writeFileSync(path.join(schemaDir, "taken.json"), JSON.stringify({ title: name, type: "object" }))
+    const run = schema(["taken.json", "-o", "taken.ts"])
+    return run.status !== 1 || !run.stderr.includes(`class \`${name}\` is a name a decoding program already has`)
+  })
+  check(
+    `schema: a class named like one of the ${stdClasses.length} a decoding program brings in is refused`,
+    stdClasses.includes("JsonDecoder") && stdClasses.includes("Regex") && untaken.length === 0,
+    `not refused: ${untaken.join(", ")}`
+  )
+
+  // The design note's §4 keyword table, pinned by what `nish schema` does with
+  // each keyword on a nested schema: a `read` keyword sits in a schema it is
+  // valid in, and the module is written; a `checked` one writes the text given
+  // here into the class's constraints; every other keyword is refused at its
+  // pointer with its row's reason. The table is written out here, not read
+  // from the note, so moving a keyword between src/tools/schema's lists fails
+  // this check.
+  const string = { type: "string" }
+  const list = { type: "array", items: string }
+  const record = { type: "object", additionalProperties: string }
+  const tagged = {
+    oneOf: [{ $ref: "#/$defs/Cat" }, { $ref: "#/$defs/Dog" }],
+    discriminator: { propertyName: "kind" },
+  }
+  const keywordTable = {
+    read: {
+      type: string,
+      properties: { type: "object", properties: { b: string } },
+      required: { type: "object", properties: { b: string }, required: ["b"] },
+      additionalProperties: record,
+      items: list,
+      title: { ...string, title: "T" },
+      description: { ...string, description: "d" },
+      examples: { ...string, examples: ["x"] },
+      example: { ...string, example: "x" },
+      deprecated: { ...string, deprecated: true },
+      readOnly: { ...string, readOnly: true },
+      writeOnly: { ...string, writeOnly: true },
+      default: { ...string, default: "x" },
+      $comment: { ...string, $comment: "c" },
+      externalDocs: { ...string, externalDocs: { url: "https://example.com" } },
+      xml: { ...string, xml: { name: "x" } },
+      contentEncoding: { ...string, contentEncoding: "base64" },
+      contentMediaType: { ...string, contentMediaType: "text/plain" },
+      "x-vendor": { ...string, "x-vendor": true },
+      $ref: { $ref: "#/$defs/Cat" },
+      oneOf: { oneOf: [string, { type: "null" }] },
+      anyOf: { anyOf: [string, { type: "null" }] },
+      allOf: { allOf: [{ type: "object", properties: { b: string } }, { type: "object", properties: { c: string } }] },
+      discriminator: tagged,
+      nullable: { ...string, nullable: true },
+    },
+    checked: {
+      minLength: [{ ...string, minLength: 2, default: "xx" }, "minLength: 2"],
+      maxLength: [{ ...string, maxLength: 2 }, "maxLength: 2"],
+      pattern: [{ ...string, pattern: "^x*$" }, 'pattern: "^x*$"'],
+      format: [{ ...string, format: "date", default: "2024-01-31" }, 'format: "date"'],
+      minimum: [{ type: "integer", minimum: -2 }, "minimum: -2"],
+      maximum: [{ type: "integer", maximum: 2 }, "maximum: 2"],
+      exclusiveMinimum: [{ type: "number", exclusiveMinimum: -2 }, "exclusiveMinimum: -2"],
+      exclusiveMaximum: [{ type: "number", exclusiveMaximum: 2 }, "exclusiveMaximum: 2"],
+      multipleOf: [{ type: "integer", multipleOf: 3 }, "multipleOf: 3"],
+      minItems: [{ ...list, minItems: 1 }, "minItems: 1"],
+      maxItems: [{ ...list, maxItems: 1 }, "maxItems: 1"],
+      uniqueItems: [{ ...list, uniqueItems: true }, "uniqueItems: true"],
+      enum: [{ type: "integer", enum: [1, 2] }, "enum: [1, 2]"],
+      const: [{ type: "integer", const: 1 }, "enum: [1]"],
+      minProperties: [{ ...record, minProperties: 1 }, "minProperties: 1"],
+      maxProperties: [{ ...record, maxProperties: 1 }, "maxProperties: 1"],
+    },
     root: ["$schema", "$id", "$defs", "definitions"],
     ref: ["$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef", "$recursiveAnchor", "$vocabulary"],
     noForm: [
       "not", "if", "then", "else", "propertyNames", "patternProperties", "dependentRequired",
       "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
-      "additionalItems", "contains", "contentSchema",
+      "additionalItems", "contains", "contentSchema", "minContains", "maxContains",
     ],
     xNish: ["x-nish"],
-    s4: [
-      "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
-      "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
-      "minProperties", "maxProperties", "minContains", "maxContains",
-    ],
     unknown: ["flavour"],
   }
   const keywordReasons = (key) => ({
@@ -63436,26 +63530,33 @@ if (!only || "schema".includes(only)) {
     ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
     noForm: `\`${key}\` has no typed-JSON form`,
     xNish: "`x-nish` is not read yet",
-    s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
   const keywordMisses = []
+  const branch = (kind) => ({ type: "object", properties: { kind: { type: "string", const: kind } }, required: ["kind"] })
+  const keywordRun = (nested) => {
+    fs.rmSync(path.join(schemaDir, "keyword.ts"), { force: true })
+    fs.writeFileSync(
+      path.join(schemaDir, "keyword.json"),
+      JSON.stringify({ type: "object", properties: { a: nested }, required: ["a"], $defs: { Cat: branch("cat"), Dog: branch("dog") } })
+    )
+    return schema(["keyword.json", "-o", "keyword.ts"])
+  }
   for (const [row, keys] of Object.entries(keywordTable)) {
-    for (const key of keys) {
-      const nested = { type: "string", [key]: true }
-      fs.writeFileSync(path.join(schemaDir, "keyword.json"), JSON.stringify({ type: "object", properties: { a: nested } }))
-      const run = schema(["keyword.json", "-o", "keyword.ts"])
+    for (const key of Array.isArray(keys) ? keys : Object.keys(keys)) {
+      const nested = row === "read" ? keys[key] : row === "checked" ? keys[key][0] : { type: "string", [key]: true }
+      const run = keywordRun(nested)
       const said = run.stderr ?? ""
-      const reasons = keywordReasons(key)
-      const ok =
-        row === "read"
-          ? Object.values(reasons).every((reason) => !said.includes(reason)) && (run.status === 0 || said.includes(`#/properties/a/${key}: `))
-          : run.status === 1 && said.includes(`#/properties/a/${key}: ${reasons[row]}`)
+      let ok = false
+      if (row === "read") ok = run.status === 0 && said === "" && key in nested
+      else if (row === "checked") {
+        ok = run.status === 0 && fs.readFileSync(path.join(schemaDir, "keyword.ts"), "utf8").includes(`constraints: {\n      a: { ${keys[key][1]} },\n`)
+      } else ok = run.status === 1 && said.includes(`#/properties/a/${key}: ${keywordReasons(key)[row]}`)
       if (!ok) keywordMisses.push(`${row} ${key}: exit ${run.status}: ${said.trim()}`)
     }
   }
   check(
-    "schema: each keyword of the design note's table is read, or refused with its row's reason",
+    "schema: each keyword of the design note's table is read, written as a constraint, or refused with its row's reason",
     keywordMisses.length === 0,
     keywordMisses.join("\n")
   )
@@ -63577,7 +63678,7 @@ if (!only || "schema".includes(only)) {
         'schema: in.json: warning: #/properties/a/default: a `string` field cannot hold 1; it starts at ""\n',
     shown(warnedCheck)
   )
-  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","minLength":1}}}')
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"integer","minLength":1}}}')
   const refused = schema(["in.json", "-o", "out.ts"])
   check(
     "schema: a refused schema exits 1, names the keyword's pointer and leaves the module already on disk as it was",
@@ -63633,6 +63734,8 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
     [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--coerce"], "--coerce lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
@@ -67145,6 +67248,39 @@ if (!only || "net_relay_f64".includes(only)) {
   }
 }
 
+// WP61: every body a strict tests/link JSON case accepts decodes to the same
+// value under a coerce twin of its class, with reason OK and no repair
+// (tests/json-coerce-corpus.js). The two negatives fail the run when a site
+// prints no coerce line or a coerce line prints the starting value, so a
+// harness that stopped comparing goes red here.
+if (SHARD === Math.min(3, SHARDS) && selects("json-coerce-corpus", "json_coerce")) {
+  const corpus = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "tests", "json-coerce-corpus.js"), NISH, ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 1_800_000,
+      maxBuffer: 1 << 26,
+    })
+  const all = corpus()
+  const lines = (all.stdout ?? "").split("\n").filter((l) => /^(not )?ok /.test(l))
+  check(
+    "json-coerce-corpus: every strict JSON case's bodies decode identically under coerce",
+    all.status === 0 && lines.length > 0 && lines.every((l) => l.startsWith("ok ")),
+    `exit ${all.status}${all.error ? ` (${all.error.message})` : ""}\n${all.stdout ?? ""}${all.stderr ?? ""}`
+  )
+  for (const [what, args] of [
+    ["a site that prints no coerce line", ["--drop", "main.ts:15", "json_zero_cost"]],
+    ["a coerce line that prints the starting value", ["--corrupt", "json_zero_cost"]],
+  ]) {
+    const bad = corpus(...args)
+    check(
+      `json-coerce-corpus: fails on ${what}`,
+      bad.status === 1 && /^not ok json_zero_cost: /m.test(bad.stdout ?? ""),
+      `exit ${bad.status}\n${bad.stdout ?? ""}${bad.stderr ?? ""}`
+    )
+  }
+}
+
 // `parseRanged`'s ranges are the ones a finding is placed by, and Spectral's
 // come from jsonc-parser: every value and key of `tests/json-ranges/` has to be
 // where jsonc-parser 2.2 put it, driven as `@stoplight/json` drives it, from
@@ -67275,6 +67411,98 @@ if (!only || "std_json_value_ranges".includes(only)) {
     wrong.length === 0,
     wrong.map(([what, got, want]) => `${what}\n  want ${want}\n  got  ${got}`).join("\n")
   )
+}
+
+// Two processes printing to one pipe, as a prefork server's workers do. A
+// `console.log` line of at most `PIPE_BUF` bytes, newline included, is one
+// `write`, which the kernel never mixes with another process's (RT-11 in
+// docs/security/runtime.md). The helper starts the program twice, one printing
+// `a`s and one `b`s, reads slowly enough that the pipe stays full, and answers
+// 2 for a line that holds both or has the wrong length.
+if (selects("console_log_one_write")) {
+  const dir = path.join(buildDir, "console_log_one_write")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const source = path.join(dir, "writer.ts")
+  const writer = path.join(dir, "writer")
+  const helper = path.join(dir, "two-writers")
+  fs.writeFileSync(
+    source,
+    `export const main = (): i32 => {
+  const line: string = process.argv[1]
+  for (let i: i32 = 0; i < 20000; i++) console.log(line)
+  return 0
+}
+`
+  )
+  fs.writeFileSync(
+    `${helper}.c`,
+    `#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(int argc, char **argv) {
+  if (argc != 3) return 4;
+  static char text[4096], in[65536];
+  int fds[2], lines = 0, status;
+  size_t len = 0, want = (size_t)atoi(argv[2]);
+  char first = 0;
+  if (want == 0) want = (PIPE_BUF < 4096 ? PIPE_BUF : 4096) - 1;
+  if (want >= sizeof text || pipe(fds) != 0) return 4;
+  alarm(60);
+  for (int i = 0; i < 2; i++) {
+    pid_t child = fork();
+    if (child < 0) return 4;
+    if (child == 0) {
+      alarm(60);
+      memset(text, "ab"[i], want);
+      if (dup2(fds[1], 1) != 1) _exit(4);
+      close(fds[0]);
+      close(fds[1]);
+      execl(argv[1], argv[1], text, (char *)0);
+      _exit(4);
+    }
+  }
+  close(fds[1]);
+  for (ssize_t n; (n = read(fds[0], in, sizeof in)) > 0; usleep(100))
+    for (ssize_t i = 0; i < n; i++) {
+      if (in[i] == '\\n') {
+        if (len != want) return 2;
+        len = 0;
+        lines++;
+      } else {
+        if (len++ == 0) first = in[i];
+        if (in[i] != first) return 2;
+      }
+    }
+  for (int i = 0; i < 2; i++)
+    if (wait(&status) < 0 || status != 0) return 3;
+  return lines == 40000 && len == 0 ? 0 : 3;
+}
+`
+  )
+  const built = spawnNish([source, "--link", writer], { cwd: root, encoding: "utf8", timeout: 120000 })
+  const cc = spawnSync("clang", ["-std=gnu11", "-Wall", "-Werror", "-O2", `${helper}.c`, "-o", helper], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ready = built.status === 0 && cc.status === 0
+  for (const [what, length] of [
+    ["of 41 bytes", "40"],
+    ["as long as the pipe keeps whole", "0"],
+  ]) {
+    const ran = ready ? spawnSync(helper, [writer, length], { cwd: dir, timeout: 90000 }) : null
+    check(
+      `console_log_one_write: two processes' console.log lines ${what} never mix on one pipe`,
+      ran !== null && ran.status === 0,
+      ran === null
+        ? `${built.stdout}${built.stderr}${cc.stderr}`
+        : `the helper answered ${ran.status ?? ran.signal} (2: a mixed line, 3: a lost line or a failed writer, 4: no setup)`
+    )
+  }
 }
 
 summarise()

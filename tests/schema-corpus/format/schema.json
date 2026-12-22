@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Format",
+  "description": "Every format the decoder knows is checked by default.",
+  "type": "object",
+  "required": ["date-time", "date", "time", "duration", "email", "hostname", "ipv4", "ipv6", "uuid", "uri", "uri-reference", "iri", "iri-reference", "uri-template", "regex"],
+  "properties": {
+    "date-time": {"type": "string", "format": "date-time"},
+    "date": {"type": "string", "format": "date"},
+    "time": {"type": "string", "format": "time"},
+    "duration": {"type": "string", "format": "duration"},
+    "email": {"type": "string", "format": "email"},
+    "hostname": {"type": "string", "format": "hostname"},
+    "ipv4": {"type": "string", "format": "ipv4"},
+    "ipv6": {"type": "string", "format": "ipv6"},
+    "uuid": {"type": "string", "format": "uuid"},
+    "uri": {"type": "string", "format": "uri"},
+    "uri-reference": {"type": "string", "format": "uri-reference"},
+    "iri": {"type": "string", "format": "iri"},
+    "iri-reference": {"type": "string", "format": "iri-reference"},
+    "uri-template": {"type": "string", "format": "uri-template"},
+    "regex": {"type": "string", "format": "regex"}
+  }
+}

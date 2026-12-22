@@ -1,0 +1,1 @@
+schema: refused/multiple-of-zero.json: #/properties/a/multipleOf: `multipleOf` is not above 0
