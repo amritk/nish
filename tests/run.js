@@ -66647,14 +66647,41 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
 }
 
 // --- WP99 S14: a library a C host links, `--lib static|shared` ---
-// tests/interop/lib-output/ holds the library and its host. Each build is the
-// CLI's own, and a run is judged by the host's exit status, its stdout (the
+// The library is written here and its host is tests/interop/lib-output/host.c.
+// Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the
 // host's lines and the hook's) and its stderr (the runtime's message).
 if (!only || "interop-lib".includes(only)) {
   const limit = { encoding: "utf8", timeout: 60_000 }
-  const source = path.join(root, "tests", "interop", "lib-output")
   const work = path.join(buildDir, "interop-lib")
   fs.rmSync(work, { recursive: true, force: true })
+  fs.mkdirSync(work, { recursive: true })
+  const lib = path.join(work, "lib.ts")
+  // `quad` answers; the others each end in a panic, one per path the runtime
+  // prints through: `panic`, a failed index, `expect`'s chain.
+  fs.writeFileSync(
+    lib,
+    `import { trimStart } from "nish/text";
+import { twice } from "./twice";
+
+export const quad = (n: number): number => twice(twice(n));
+
+export const trimmed = (s: string): string => trimStart(s);
+
+export const at = (xs: readonly number[], i: number): number => xs[i];
+
+export const boom = (message: string): void => panic(message);
+
+const load = (why: string): Result<number, string> => (why.length > 0 ? Err(why) : Ok(0));
+
+export const expected = (why: string): number => load(why).expect("load");
+`
+  )
+  fs.writeFileSync(
+    path.join(work, "twice.ts"),
+    `// A module of lib.ts's own, so its export is one the header declares too.
+export const twice = (n: number): number => n + n;
+`
+  )
   const shown = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
   const sharedExt = IS_MACHO ? "dylib" : "so"
   // Compiles the library into its own directory, with its header beside it.
@@ -66662,7 +66689,7 @@ if (!only || "interop-lib".includes(only)) {
     const out = path.join(work, dir)
     fs.mkdirSync(out, { recursive: true })
     const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
-    const line = [path.join(source, "lib.ts"), "--allow-panics", "-o", `${out}/`]
+    const line = [lib, "--allow-panics", "-o", `${out}/`]
     line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
     return { out, file, built: await spawnAsync(NISH, line, { cwd: root, timeout: 120_000 }) }
   }
@@ -66676,7 +66703,7 @@ if (!only || "interop-lib".includes(only)) {
   const linkHost = ({ out, file }, threads) => {
     const exe = path.join(out, threads ? "host-threads" : "host")
     const line = ["-Wall", "-Wextra", "-Werror", ...(threads ? ["-DNISH_THREADS"] : []), "-I", out, "-I", path.join(root, "runtime")]
-    line.push(path.join(source, "host.c"), file, `-Wl,-rpath,${out}`, "-lm", "-pthread", "-o", exe)
+    line.push(path.join(root, "tests", "interop", "lib-output", "host.c"), file, `-Wl,-rpath,${out}`, "-lm", "-pthread", "-o", exe)
     const linked = spawnSync("clang", line, limit)
     return linked.status === 0 ? (mode) => spawnSync(exe, mode ? [mode] : [], limit) : () => linked
   }
@@ -66718,7 +66745,8 @@ if (!only || "interop-lib".includes(only)) {
     )
     // What the file exports: the header's functions, and names the runtime owns.
     const shared = label.startsWith("shared")
-    const nm = spawnSync("nm", [...(IS_MACHO ? ["-gU"] : ["-g", "--defined-only", ...(shared ? ["-D"] : [])]), library.file], limit)
+    const nmTool = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
+    const nm = spawnSync(nmTool, IS_MACHO ? ["-gU", library.file] : ["-g", "--defined-only", ...(shared ? ["-D"] : []), library.file], limit)
     const names = nm.stdout
       .split("\n")
       .map((l) => /^[0-9a-f]* ?[A-Zu] (\S+)$/.exec(l)?.[1] ?? "")
@@ -66751,7 +66779,6 @@ if (!only || "interop-lib".includes(only)) {
   const refused = path.join(work, "refused")
   fs.mkdirSync(refused, { recursive: true })
   const target = path.join(refused, "libno.a")
-  const lib = path.join(source, "lib.ts")
   const none = path.join(refused, "none.ts")
   fs.writeFileSync(none, "const id = (n: number): number => n;\nconsole.log(`${id(1)}`);\n")
   const cli = [

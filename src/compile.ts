@@ -1615,7 +1615,8 @@ const commandMain = (): number => {
   // and the checker only asks whether there is one.
   // A library is linked here and called from a host this build never sees, so
   // it is an open build (WP99 S14).
-  opts.link = runMode ? `${CLI} run` : opts.lib.length > 0 ? "" : link
+  const linkText = runMode ? `${CLI} run` : link
+  opts.link = opts.lib.length > 0 ? "" : linkText
   opts.profile = profile
   // WP24 A1: an asynchronous export allocates on a libuv worker while the JS
   // thread keeps going, so the arena has to be thread-local on both sides --
@@ -1932,8 +1933,7 @@ const commandMain = (): number => {
     opts.emitDts.length > 0 ||
     opts.emitNapi.length > 0 ||
     opts.emitNapiAsync.length > 0
-  const fns: ExternalFunction[] =
-    anySidecar || opts.lib.length > 0 ? externalFunctions(compilation) : []
+  const fns: ExternalFunction[] = anySidecar || opts.lib.length > 0 ? externalFunctions(compilation) : []
   if (anySidecar && !acceptsSidecars(compilation, fns, cDeclared(compilation, fns))) {
     report(compilation, json)
     return 1

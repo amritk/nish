@@ -293,15 +293,10 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
  * The symbols of the functions `generateHeader` declares, for the export list
  * of a `--lib` library: what the header cannot spell, a host cannot call.
  */
-export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
-  const names: string[] = []
-  for (const fn of fns) {
-    if (fn.sig.name !== "main" && cPrototype(compilation.table, fn).length > 0) {
-      names.push(fn.sig.name)
-    }
-  }
-  return names
-}
+export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] =>
+  fns
+    .filter((fn) => fn.sig.name !== "main" && cPrototype(compilation.table, fn).length > 0)
+    .map((fn) => fn.sig.name)
 
 export const generateHeader = (
   compilation: Compilation,
