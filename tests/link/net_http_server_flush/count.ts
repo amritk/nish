@@ -7,37 +7,23 @@
 import { HttpServerRequest } from "nish/net/http-server"
 import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { WS_OP_BINARY } from "nish/net/websocket"
-import { clientFrame } from "../net_http_server_ws/client"
 import { getOf, postOf, Wire } from "../net_http2/peer"
-import { ascii } from "../net_tls_record_common/bytes"
-import { Conn, FlushRig, Frames, Ws } from "./rig"
+import { batch, Conn, echo, FlushRig, Frames, pipelined, Ws } from "./rig"
 
 const ROUNDS: i32 = 8
 const BURST: i32 = 16
 /** One more than the server's list of held connections takes. */
 const SOCKETS: i32 = 1025
 
-/** Turns the server until it holds a request; whether it does. */
-const owed = (rig: FlushRig): boolean => {
-  for (let turn: i32 = 0; turn < 400 && toI32(rig.held.length) === 0; turn++) {
-    rig.step(5)
-  }
-  return toI32(rig.held.length) > 0
-}
-
 /** Pipelined GETs over HTTP/1.1. */
 const h1 = (rig: FlushRig): boolean => {
   const c = new Conn(rig.port)
-  const gets: string[] = []
-  for (let k: i32 = 0; k < BURST; k++) {
-    gets.push("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
-  }
-  const burst: u8[] = ascii(gets.join(""))
+  const burst: u8[] = pipelined(BURST)
   let whole: boolean = true
   for (let round: i32 = 1; round <= ROUNDS; round++) {
     whole = whole && c.say(burst)
     for (let k: i32 = 0; k < BURST && whole; k++) {
-      whole = owed(rig) && rig.answer(2) === 0
+      whole = rig.hold(1) && rig.answer(2) === 0
     }
     whole = whole && c.comes("HTTP/1.1 200", round * BURST)
   }
@@ -79,24 +65,12 @@ const h2c = (rig: FlushRig, upload: boolean): boolean => {
 /** Messages on one WebSocket, each echoed. */
 const ws = (rig: FlushRig): boolean => {
   const c = new Ws(rig)
-  const one: u8[] = clientFrame(true, WS_OP_BINARY, ascii("hello"), true)
-  const burst: u8[] = []
-  for (let k: i32 = 0; k < BURST; k++) {
-    for (const b of one) {
-      burst.push(b)
-    }
-  }
+  const burst: u8[] = batch(BURST, 5)
   let whole: boolean = c.open
   for (let round: i32 = 1; round <= ROUNDS; round++) {
     whole = whole && c.conn.say(burst)
     for (let k: i32 = 0; k < BURST && whole; k++) {
-      whole = owed(rig)
-      if (whole) {
-        const r: HttpServerRequest = rig.first()
-        whole = rig.h.sendFrame(r, true, r.opcode, r.messageData, r.messageStart, r.messageLength) === 0
-        rig.h.received(r)
-        rig.collect()
-      }
+      whole = rig.hold(1) && echo(rig, rig.first()) === 0
     }
     whole = whole && c.comes(round * BURST, 5)
   }

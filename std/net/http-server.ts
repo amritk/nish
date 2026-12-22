@@ -997,6 +997,9 @@ const httpServerNextGen = (gen: i32): i32 => (gen < 2147483647 ? gen + 1 : 0)
 /** Entry `at` of the per-slot table `xs`, or -1 outside it. */
 const httpServerAt = (xs: i32[], at: i32): i32 => (at >= 0 && at < toI32(xs.length) ? xs[at] : -1)
 
+/** Whether `held` unsent bytes are at most half of an output of `size`. */
+const httpServerRoomy = (held: i64, size: i32): boolean => held <= toI64(size) / toI64(2)
+
 /** Adds `by` to entry `at` of the per-slot count `xs` and gives the new count, or -1 outside the table or past i32. */
 const httpServerAdd = (xs: i32[], at: i32, by: i32): i32 => {
   if (at < 0 || at >= toI32(xs.length)) {
@@ -1247,6 +1250,12 @@ export class HttpServer {
   /** The readiness loop's descriptor, from `pollCreate`. */
   private loop: i32 = 0
   private h1Fd: i32 = -1
+  /**
+   * Whether the cleartext HTTP/1.1 listener takes h2c peers by preface
+   * (`listenHttp1`'s `h2c`): each of its slots then sniffs its first 24 bytes,
+   * into a `head` made by the slot's first accept and kept.
+   */
+  private h1Sniffs: boolean = false
   /** The HTTP/1.1 over TLS listener, -1 until `listenHttp1Tls`. */
   private h1TlsFd: i32 = -1
   /** Where `feedStarved` takes the next slot of `starved`; the slots before it are spent. */
@@ -1272,12 +1281,6 @@ export class HttpServer {
   /** Whether `json` gave out the writer for a value `sendJson` has not yet sent. */
   private jsonBegun: boolean = false
   private h3Readable: boolean = false
-  /**
-   * Whether the cleartext HTTP/1.1 listener takes h2c peers by preface
-   * (`listenHttp1`'s `h2c`): each of its slots then sniffs its first 24 bytes,
-   * into a `head` made by the slot's first accept and kept.
-   */
-  private h1Sniffs: boolean = false
 
   /**
    * A server routing through `router`, held to `limits`. It has no listener
@@ -2598,7 +2601,7 @@ export class HttpServer {
 
   /** Whether `conn`'s output holds at most half of slot `s`'s output size unsent, so a response head fits behind it. */
   private roomy(s: HttpServerH1Slot, conn: Http1Connection): boolean {
-    return toI64(conn.outputEnd) - toI64(conn.outputStart) <= toI64(s.outputSize) / toI64(2)
+    return httpServerRoomy(toI64(conn.outputEnd) - toI64(conn.outputStart), s.outputSize)
   }
 
   /** A head: a free request, the head copied into it, and its route. */
@@ -3249,7 +3252,8 @@ export class HttpServer {
   /**
    * Hands the first `n` bytes of `r`'s body back: what follows moves to the
    * front of `body` and `bodyLength` drops by `n`. For a `streaming` request
-   * the peer is credited `n` bytes of window, so it may send that much more.
+   * the peer is credited `n` bytes of window, so it may send that much more;
+   * on HTTP/2 the credit may leave with the next `wait`.
    * Panics when `r` is another server's, is not the program's, or `n` is
    * negative or past `bodyLength`.
    * @param r a request the program holds
@@ -3524,10 +3528,12 @@ export class HttpServer {
       }
       const length: i32 = noBody ? HTTP1_NO_BODY : bodyLength
       let sent: i32 = conn.respond(status, this.outNames, this.outValues, length)
-      const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
-      if (sent === H1_AGAIN && s !== null && (this.h1Flush(s) & H1_DONE) === 0) {
+      if (sent === H1_AGAIN) {
         // A head past half the output may only be waiting behind an answer held for the turn.
-        sent = conn.respond(status, this.outNames, this.outValues, length)
+        const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
+        if (s !== null && (this.h1Flush(s) & H1_DONE) === 0) {
+          sent = conn.respond(status, this.outNames, this.outValues, length)
+        }
       }
       if (sent === H1_AGAIN) {
         // The output still holds more of the response before this one than a
@@ -3756,11 +3762,11 @@ export class HttpServer {
   /**
    * Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room
    * for is copied and sent as room comes, so `buf` is the caller's again on
-   * return. On HTTP/1.1 and HTTP/2 a small write may leave with the next
-   * `wait`: call `wait(0)` first when the program will be busy before then.
-   * Body bytes of a HEAD, 204 or 304 response are dropped. Panics
-   * on another server's request, when the response is not started, on a window outside `buf`, or on more
-   * bytes than the declared length leaves.
+   * return. A small write may leave with the next `wait` or `waitSigned`:
+   * call it with 0 first when the program will be busy before then. Body
+   * bytes of a HEAD, 204 or 304 response are dropped. Panics on another
+   * server's request, when the response is not started, on a window outside
+   * `buf`, or on more bytes than the declared length leaves.
    * @param r a request whose response `start` began
    * @param buf the bytes to send from; the caller's again on return
    * @param off where in `buf` the body bytes start
@@ -4253,8 +4259,9 @@ export class HttpServer {
    * text or binary message, a fragment of one (`fin` false, then
    * continuations), a ping or a pong. The payload is copied once, into the
    * connection's output. A small frame leaves with the next `wait`, or with
-   * `received` when that lets go of a message. On `H1_AGAIN`, `r` comes out of `take` again with
-   * `writable` set once there is room. Panics on another server's request.
+   * `received` when that lets go of a message. On `H1_AGAIN`, `r` comes out of
+   * `take` again with `writable` set once there is room. Panics on another
+   * server's request.
    * @param r a request `acceptWebSocket` upgraded and `closeWebSocket` has not handed back
    * @param fin true when this frame ends its message; false for a fragment that continuations follow
    * @param opcode the frame's `WS_OP_` opcode: text, binary, continuation, ping or pong, never close
@@ -4280,13 +4287,13 @@ export class HttpServer {
       return H1_INVALID
     }
     r.writable = false
-    const conn: Http1Connection | null = this.h1ConnOf(r)
     const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
+    const conn: Http1Connection | null = s !== null ? this.h1Conn(s) : null
     if (!this.live(r) || conn === null || s === null) {
       return H1_CLOSED
     }
     const held: i64 = toI64(conn.outputEnd) - toI64(conn.outputStart)
-    if (s.listed && held > 0 && held + toI64(len) > toI64(s.outputSize) / toI64(2)) {
+    if (s.listed && held > 0 && !httpServerRoomy(held + toI64(len), s.outputSize)) {
       // Sent first, so a frame that fits an empty output is not refused for the frames held before it.
       this.h1Flush(s)
     }
@@ -5128,7 +5135,7 @@ export class HttpServer {
       slot >= 0 &&
       slot < toI32(listed.length) &&
       httpServerAt(this.h2Count, slot) > 0 &&
-      toI64(conn.outputEnd) - toI64(conn.outputStart) <= toI64(conn.output.length) / toI64(2)
+      httpServerRoomy(toI64(conn.outputEnd) - toI64(conn.outputStart), toI32(conn.output.length))
     ) {
       if (!listed[slot]) {
         listed[slot] = this.listUnsent(toI32(toI64(HTTP_SERVER_H2_BASE) + toI64(slot)))

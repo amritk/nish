@@ -297,7 +297,9 @@ calls on Linux.
   ended wait for the next `wait`, even with nothing else on the connection
   ("h1 stream: a chunk of an answer not ended waits", "h2c stream: a chunk of
   an answer not ended waits"). So does a WebSocket frame sent while no message
-  is held ("push: a frame no message asked for waits").
+  is held ("push: a frame no message asked for waits"), and the window credit
+  `consume` gives an HTTP/2 peer, whose request is held by definition: the
+  section's `upload` profile counts more sends when it does not.
 - **For how long.** Until the last answer owed is made ("h2c burst: the 16th
   answer sends them all, with no turn between"), or the start of the next
   `wait`, before it blocks, whether or not the rest were answered: "h2c
@@ -305,7 +307,8 @@ calls on Linux.
   wait", "h1 stream: and leaves with the next wait", "h2c stream: and leaves
   with the next wait", "push: and leaves with the next wait". No byte from the
   peer is needed. A program that stops calling `wait` keeps what it made and
-  has not sent; the guide says to call `wait(0)` first.
+  has not sent; the guide says to call `wait(0)` first,
+  or `waitSigned(0, key)` with a TLS or QUIC listener.
 - **How much.** A connection's output is the buffer it already had, of
   `outputSize` bytes, and once that is more than half full the call that
   filled it sends: "h2c full: an answer past half the output leaves at once"
@@ -315,18 +318,19 @@ calls on Linux.
   The section's `list` profile holds 1025 WebSockets to pin that the last one
   is still answered.
 - **What a kept answer may not cost.** A head or a frame that does not fit
-  behind kept output has that output sent first and is tried again: "h1 full:
-  a head that does not fit behind it is sent", "h2c full: a head that does
-  not fit behind it is sent" and "full: one that does not fit behind it is
-  taken". An HTTP/1.1 connection the server closes sends what it kept first
-  ("h1 close: the two answers held before it arrive", "close: the frame held
-  before a close leaves with it"), and so does an HTTP/2 connection that resets
-  a stream ("h2c reset: both answers arrive"): kept output is at most half the
-  buffer, so the reset fits behind it. The server closes an HTTP/2 connection
-  with output unsent when the reset does not fit, which takes a socket that
-  already refused bytes; no check reaches that branch. A drain sends it with
-  the next `wait`: "h1 drain: an answer held when the drain began arrives" and
-  "h2c drain: the two answers held when it began arrive".
+  behind kept output has that output sent first and is tried again: "h1 full: a
+  head that does not fit behind it is sent", "h2c full: a head that does not
+  fit behind it is sent" and "full: one that does not fit behind it is taken".
+  An HTTP/1.1 connection the server closes sends what it kept first ("h1 close:
+  the two answers held before it arrive", "close: the frame held before a close
+  leaves with it"), and so does an HTTP/2 connection that resets a stream ("h2c
+  reset: both answers arrive"): kept output is at most half the buffer, so the
+  reset fits behind it. The server closes an HTTP/2 connection with output
+  unsent when the reset does not fit, which takes a socket that already refused
+  bytes; no check reaches that branch. On HTTP/1.1 a drain leaves it for the
+  next `wait` ("h1 drain: an answer held when the drain began arrives"); on
+  HTTP/2 `drain` sends it with the GOAWAY ("h2c drain: the two answers held
+  when it began arrive").
 - **Poll changes.** `h2Settle` changes a connection's registration only when
   the events wanted differ from the last ones set, and `h2Opened` starts that
   record at what it registers. The section's `h2c` and `upload` profiles fail

@@ -296,17 +296,22 @@ is true once the client's side of the connection has ended, which includes a
 client that half-closed TCP after sending its request and may still read
 the answer; `send`'s result says whether it did.
 
-Answers made for one connection in the same turn leave together. When a
-client has several requests waiting, on one HTTP/2 connection or pipelined on
+Answers made for one connection in the same turn leave together. When a client
+has several requests waiting, on one HTTP/2 connection or pipelined on
 HTTP/1.1, the server keeps small answers until the last of them is made, or
-until the output is more than half full, and sends them with one write. What
-is still kept leaves at the start of the next `server.wait`, before it sleeps.
-An answer with nothing else to wait for leaves as it ends. Until then, what
-`server.start` and `server.write` gave it can wait for the next `server.wait`
-too. So a loop that calls `wait` needs to do nothing. Before a long
-computation, or before it stops calling `wait`, a program should call
-`server.wait(0)` once, or an answer, a streamed chunk or a WebSocket frame it
-made earlier in that turn can stay unsent until it does.
+until the output is more than half full, and sends them with one write. What is
+still kept leaves at the start of the next `server.wait` or
+`server.waitSigned`, before it sleeps. An HTTP/1.1 or HTTP/2 answer with
+nothing else to wait for leaves as it ends. Until then, what `server.start` and
+`server.write` gave it can wait for the next `server.wait` too, and on HTTP/2
+so can the window that `server.consume` gives back. Every HTTP/3 answer leaves
+with the next `server.waitSigned`.
+
+A loop that calls `wait` needs to do nothing. Before a long computation, or
+before it stops calling `wait`, a program should call `server.wait(0)` once
+(`server.waitSigned(0, key)` when it has a TLS or QUIC listener), or an answer,
+a streamed chunk or a WebSocket frame it made earlier in that turn can stay
+unsent until it does.
 
 ### Trailers on HTTP/2
 

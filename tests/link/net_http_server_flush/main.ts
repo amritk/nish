@@ -9,23 +9,12 @@ import { HttpServerRequest } from "nish/net/http-server"
 import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { Suite } from "nish/testing"
 import { getOf, Wire } from "../net_http2/peer"
-import { ascii } from "../net_tls_record_common/bytes"
-import { Conn, countOf, FlushRig, Frames } from "./rig"
+import { Conn, countOf, FlushRig, Frames, pipelined } from "./rig"
 
-const GET: string = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"
 /** The start of an HTTP/1.1 answer. */
 const OK: string = "HTTP/1.1 200"
 /** How a frame that ends its stream is rendered: DATA, or HEADERS with no body behind it. */
 const END: string = " end"
-
-/** `n` pipelined GETs. */
-const gets = (n: i32): u8[] => {
-  const all: string[] = []
-  for (let k: i32 = 0; k < n; k++) {
-    all.push(GET)
-  }
-  return ascii(all.join(""))
-}
 
 /** The client's preface and `n` GETs, on streams 1, 3, 5 and on. */
 const streams = (n: i32): u8[] => {
@@ -52,7 +41,7 @@ const h2cHeld = (t: Suite, name: string, rig: FlushRig, n: i32): Frames => {
 const bursts = (t: Suite): void => {
   const rig = new FlushRig(4, 65536)
   const c = new Conn(rig.port)
-  t.ok("h1 burst: the first of 16 pipelined requests is held", c.say(gets(16)) && rig.hold(1))
+  t.ok("h1 burst: the first of 16 pipelined requests is held", c.say(pipelined(16)) && rig.hold(1))
   for (let k: i32 = 0; k < 15; k++) {
     rig.answer(2)
   }
@@ -89,7 +78,7 @@ const parked = (t: Suite): void => {
   f.conn.close()
 
   const c = new Conn(rig.port)
-  t.ok("h1 parked: the first of 2 pipelined requests is held", c.say(gets(2)) && rig.hold(1))
+  t.ok("h1 parked: the first of 2 pipelined requests is held", c.say(pipelined(2)) && rig.hold(1))
   rig.answer(2)
   t.eqI32("h1 parked: its answer waits behind the second request", c.now(), 0)
   rig.step(0)
@@ -103,7 +92,7 @@ const parked = (t: Suite): void => {
 const alone = (t: Suite): void => {
   const rig = new FlushRig(4, 65536)
   const c = new Conn(rig.port)
-  t.ok("h1 alone: the request is held", c.say(gets(1)) && rig.hold(1))
+  t.ok("h1 alone: the request is held", c.say(pipelined(1)) && rig.hold(1))
   rig.answer(2)
   t.ok("h1 alone: its answer leaves with no turn", c.comes(OK, 1))
   c.close()
@@ -117,7 +106,7 @@ const alone = (t: Suite): void => {
 const streamed = (t: Suite): void => {
   const rig = new FlushRig(4, 65536)
   const c = new Conn(rig.port)
-  t.ok("h1 stream: the request is held", c.say(gets(1)) && rig.hold(1))
+  t.ok("h1 stream: the request is held", c.say(pipelined(1)) && rig.hold(1))
   const r: HttpServerRequest = rig.first()
   rig.h.start(r, 200, [], [], 4)
   rig.h.write(r, rig.value, 0, 2)
@@ -165,7 +154,7 @@ const full = (t: Suite): void => {
   many.conn.close()
 
   const c = new Conn(rig.port)
-  t.ok("h1 full: the first of 4 pipelined requests is held", c.say(gets(4)) && rig.hold(1))
+  t.ok("h1 full: the first of 4 pipelined requests is held", c.say(pipelined(4)) && rig.hold(1))
   rig.answer(2500)
   t.ok("h1 full: an answer past half the output leaves at once", c.comes(OK, 1))
   rig.answer(1000)
@@ -181,7 +170,7 @@ const full = (t: Suite): void => {
 const closing = (t: Suite): void => {
   const rig = new FlushRig(4, 4096)
   const c = new Conn(rig.port)
-  t.ok("h1 close: the first of 3 pipelined requests is held", c.say(gets(3)) && rig.hold(1))
+  t.ok("h1 close: the first of 3 pipelined requests is held", c.say(pipelined(3)) && rig.hold(1))
   rig.answer(2)
   rig.answer(2)
   t.eqI32("h1 close: the third ends the connection", rig.spoil(), HANDLER_DROPPED)
@@ -197,7 +186,7 @@ const closing = (t: Suite): void => {
   f.conn.close()
 
   const d = new Conn(rig.port)
-  t.ok("h1 drain: the first of 2 pipelined requests is held", d.say(gets(2)) && rig.hold(1))
+  t.ok("h1 drain: the first of 2 pipelined requests is held", d.say(pipelined(2)) && rig.hold(1))
   const g: Frames = h2cHeld(t, "h2c drain", rig, 3)
   // The h2c streams first: `held` has the HTTP/1.1 request in front.
   const h1: HttpServerRequest = rig.first()

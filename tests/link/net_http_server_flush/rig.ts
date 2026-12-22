@@ -19,7 +19,8 @@ import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-s
 import { Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import { Router, RouterLimits } from "nish/net/router"
-import { handshake } from "../net_http_server_ws/client"
+import { WS_OP_BINARY } from "nish/net/websocket"
+import { clientFrame, handshake } from "../net_http_server_ws/client"
 import { FrameLog, textAt } from "../net_http2/peer"
 import { ascii } from "../net_tls_record_common/bytes"
 
@@ -41,6 +42,30 @@ export const countOf = (text: string, part: string): i32 => {
     at = rest.indexOf(part)
   }
   return n
+}
+
+/** When a wait of `PATIENCE` ms that starts now ends. */
+const deadline = (): i64 => monotonicNanos() + toI64(PATIENCE) * toI64(1000000)
+
+/** `n` pipelined GETs. */
+export const pipelined = (n: i32): u8[] => {
+  const all: string[] = []
+  for (let k: i32 = 0; k < n; k++) {
+    all.push("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+  }
+  return ascii(all.join(""))
+}
+
+/** `n` binary messages of `size` bytes, as one run of bytes. */
+export const batch = (n: i32, size: i32): u8[] => {
+  const all: u8[] = []
+  const one: u8[] = clientFrame(true, WS_OP_BINARY, new Array<u8>(size), true)
+  for (let k: i32 = 0; k < n; k++) {
+    for (const b of one) {
+      all.push(b)
+    }
+  }
+  return all
 }
 
 /** The server, its HTTP/1.1 and h2c listeners, and the requests its program holds. */
@@ -145,6 +170,14 @@ export class FlushRig {
   }
 }
 
+/** Echoes the message `r` holds and hands it back; what `sendFrame` answered. */
+export const echo = (rig: FlushRig, r: HttpServerRequest): i32 => {
+  const sent: i32 = rig.h.sendFrame(r, true, r.opcode, r.messageData, r.messageStart, r.messageLength)
+  rig.h.received(r)
+  rig.collect()
+  return sent
+}
+
 /** A TCP client that reads only what is there, or waits for it on a loop of its own. */
 export class Conn {
   fd: i32
@@ -177,7 +210,7 @@ export class Conn {
   say(bytes: u8[]): boolean {
     const n: i32 = toI32(bytes.length)
     let sent: i32 = 0
-    const until: i64 = monotonicNanos() + toI64(PATIENCE) * toI64(1000000)
+    const until: i64 = deadline()
     while (sent < n && monotonicNanos() < until) {
       const w: i32 = netWrite(this.fd, bytes, sent, n - sent)
       if (w > 0) {
@@ -202,6 +235,15 @@ export class Conn {
     return toI32(this.got.length)
   }
 
+  /** Waits, without turning the server, until `n` bytes are read and not taken; how many are. */
+  bytes(n: i32): i32 {
+    const until: i64 = deadline()
+    while (this.now() < n && !this.closed && monotonicNanos() < until) {
+      this.idle()
+    }
+    return toI32(this.got.length)
+  }
+
   /** What has been read, as text. */
   seen(): string {
     return textAt(this.got, 0, toI32(this.got.length))
@@ -209,7 +251,7 @@ export class Conn {
 
   /** Waits, without turning the server, until `n` of `part` have come; whether they did. */
   comes(part: string, n: i32): boolean {
-    const until: i64 = monotonicNanos() + toI64(PATIENCE) * toI64(1000000)
+    const until: i64 = deadline()
     this.now()
     while (countOf(this.seen(), part) < n && !this.closed && monotonicNanos() < until) {
       this.idle()
@@ -249,12 +291,8 @@ export class Ws {
   comes(n: i32, size: i32): boolean {
     const head: i32 = size < 126 ? 2 : 4
     const want: i32 = n * (head + size)
-    const until: i64 = monotonicNanos() + toI64(PATIENCE) * toI64(1000000)
-    while (this.conn.now() < want && !this.conn.closed && monotonicNanos() < until) {
-      this.conn.idle()
-    }
+    let whole: boolean = this.conn.bytes(want) === want
     const got: u8[] = this.conn.got
-    let whole: boolean = toI32(got.length) === want
     for (let k: i32 = 0; k < toI32(got.length); k = k + head + size) {
       whole = whole && got[k] === toU8(130)
     }
@@ -286,7 +324,7 @@ export class Frames {
 
   /** Waits, without turning the server, until `n` frames hold `part`; whether they do. */
   comes(part: string, n: i32): boolean {
-    const until: i64 = monotonicNanos() + toI64(PATIENCE) * toI64(1000000)
+    const until: i64 = deadline()
     while (this.now(part) < n && !this.conn.closed && monotonicNanos() < until) {
       this.conn.idle()
     }

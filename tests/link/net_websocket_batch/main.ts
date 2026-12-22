@@ -4,31 +4,9 @@
 // does not fit behind the ones held is sent rather than refused. The rig is
 // `net_http_server_flush`'s, whose clients read without turning the server;
 // how many writes a batch takes is that directory's `count.ts`'s.
-import { HttpServerRequest } from "nish/net/http-server"
 import { Suite } from "nish/testing"
 import { WS_CLOSE_NORMAL, WS_OP_BINARY } from "nish/net/websocket"
-import { clientFrame } from "../net_http_server_ws/client"
-import { FlushRig, Ws } from "../net_http_server_flush/rig"
-
-/** `n` binary messages of `size` bytes, as one run of bytes. */
-const batch = (n: i32, size: i32): u8[] => {
-  const all: u8[] = []
-  const one: u8[] = clientFrame(true, WS_OP_BINARY, new Array<u8>(size), true)
-  for (let k: i32 = 0; k < n; k++) {
-    for (const b of one) {
-      all.push(b)
-    }
-  }
-  return all
-}
-
-/** Echoes the message `r` holds and hands it back; what `sendFrame` answered. */
-const echo = (rig: FlushRig, r: HttpServerRequest): i32 => {
-  const sent: i32 = rig.h.sendFrame(r, true, r.opcode, r.messageData, r.messageStart, r.messageLength)
-  rig.h.received(r)
-  rig.collect()
-  return sent
-}
+import { batch, echo, FlushRig, Ws } from "../net_http_server_flush/rig"
 
 /** Turns the server until it hands over `ws`'s next message; whether it did. */
 const message = (rig: FlushRig, ws: Ws): boolean => rig.hold(1) && rig.first() === ws.r && ws.r.message
@@ -73,21 +51,11 @@ const full = (t: Suite): void => {
   rig.h.sendFrame(ws.r, true, WS_OP_BINARY, rig.value, 0, 1500)
   t.eqI32("full: a frame under half the output waits", ws.conn.now(), 0)
   t.eqI32("full: one that does not fit behind it is taken", rig.h.sendFrame(ws.r, true, WS_OP_BINARY, rig.value, 0, 3000), 0)
-  let past: i32 = 0
-  while (ws.conn.now() < 4508 && past < 40) {
-    ws.conn.idle()
-    past = past + 1
-  }
-  t.eqI32("full: and both leave with no turn", ws.conn.now(), 4508)
+  t.eqI32("full: and both leave with no turn", ws.conn.bytes(4508), 4508)
   ws.conn.got = []
   rig.h.sendFrame(ws.r, true, WS_OP_BINARY, rig.value, 0, 5)
   rig.h.closeWebSocket(ws.r, WS_CLOSE_NORMAL)
-  past = 0
-  while (ws.conn.now() < 11 && past < 40) {
-    ws.conn.idle()
-    past = past + 1
-  }
-  t.eqI32("close: the frame held before a close leaves with it", ws.conn.now(), 11)
+  t.eqI32("close: the frame held before a close leaves with it", ws.conn.bytes(11), 11)
   ws.conn.close()
 }
 
