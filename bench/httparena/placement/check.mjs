@@ -53,13 +53,16 @@ const FIXTURES = [
   "mixed-machine",
   "no-reason",
   "no-rps",
+  "no-shared-round",
   "part-rounds",
   "scores",
   "short-rounds",
+  "swapped-sides",
   "tie",
   "torn",
   "unmeasured",
   "wrong-gaps",
+  "zero-rounds",
 ]
 
 const fixtureProblems = (update) =>

@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `baseline` | requests/s | 1,000 | 1,000 (nish) | 1.00 | 0.0% | 1 of 2, tied with rama (a side has 0 of 5 rounds) |
 | `limited-conn` | requests/s | none | none | none | none | not measured |
-| `json-comp` | requests/s x (smallest body / own body)^2 | 1,000,000 | 1,000,000 (nish) | 1.00 | 10.0% | 1 of 2 (a side has 0 of 5 rounds) |
+| `json-comp` | requests/s x (smallest body / own body)^2 | 1,000,000 | 1,000,000 (nish) | 1.00 | none | no place: in some round only one of the two Nish sides scored 0 (a side has 0 of 5 rounds) |
 | `latency-1m` | latency score of 100 | none | none | none | none | not measured |
 | `latency-10k` | latency score of 100 | none | none | none | none | not measured |
 | `async-db` | requests/s | none | none | none | none | not measured |
