@@ -34047,6 +34047,29 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP65 S2 (#1630): nish/array gains withCapacity and grow, which the 0.74.0 seed's std/ does not export.
+  ...["tests/cases/arr_grow.ts", "tests/cases/arr_grow_bool.ts", "tests/cases/arr_with_capacity.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  })),
+  // WP65 S2 (#1630): `new Array<T>(n)` skips its memset when a counted loop stores every slot before any read.
+  ...[
+    ["tests/cases/arr_nofill.ts", "arr_nofill.ll"],
+    ["tests/cases/mem_loop_scope_chunk.ts", "mem_loop_scope_chunk.ll"],
+    ["tests/cases/net_udp_batch_gso.ts", "net_udp_batch_gso.ll"],
+    ["docs/cookbook/arr-bounds-returned.ts", "arr-bounds-returned.ll"],
+    ["docs/cookbook/arr-nofill.ts", "arr-nofill.ll"],
+    ["bench/getbyte.ts", "getbyte.ll"],
+    ["bench/gfx-arena/main.ts", "arena-draw.ll"],
+    ["bench/gfx-arena/main.ts", "hud.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  })),
   // WP61's zero-cost restore (#3511): JsonDecoder goes back to its pre-S1 layout, so every program the 0.74.0 seed compiled through the wider decoder moves.
   ...[
     ["tests/link/schema_discriminator/main.ts", "main.ll"],
@@ -34208,6 +34231,19 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP65 S2 (#1630): the array-fill bench and the withCapacity string case, added in review.
+  {
+    program: "bench/array-fill/main.ts",
+    file: "main.ll",
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  },
+  {
+    program: "tests/link/arr_with_capacity_string/main.ts",
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  },
   // WP92 S2: programs that import nish/signals, which the reference's standard library does not have.
   ...[
     "tests/cases/signals_api/main.ts",
