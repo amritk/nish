@@ -1,0 +1,1 @@
+schema: refused/int-past-i64.json: #/properties/a/maximum: 9223372036854775808 is past the 2^63 - 1 a bound on a `u64` may be; --exact-numbers reads the field as a JsonNumber

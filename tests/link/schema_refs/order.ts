@@ -9,6 +9,9 @@ export class Order {
   static readonly json = {
     optional: ["shipping", "prices", "notes", "discount", "gift", "tags", "settings"],
     unknown: "ignore",
+    constraints: {
+      discount: { multipleOf: 1 },
+    },
   };
   id: string = "";
   billing: Address;
