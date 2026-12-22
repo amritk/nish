@@ -224,6 +224,9 @@ stages:
     status: pending
     issue: 3605
     todos:
+      - id: report-band
+        content: Make the A-vs-A band the same whichever Nish side is named first, with a fixture that fails on the old formula, before the table is written — see WP71 S4d
+        status: pending
       - id: report-table
         content: Put the generated placement table in docs/BENCHMARKS.md with its machine, commits, rounds and band — see WP71 S4d
         status: pending
@@ -414,13 +417,18 @@ Refined at pickup on 2026-12-10 against `main` @ 092c566c:
 
 ## WP71 S4d — the placement table, and what it says about entering
 
-**Owns:** `docs/BENCHMARKS.md`, `docs/wp71-httparena.md`, `bench/httparena/README.md`
+**Owns:** `docs/BENCHMARKS.md`, `docs/wp71-httparena.md`, `bench/httparena/README.md`, `bench/httparena/placement/render.mjs`, `bench/httparena/placement/report.mjs`, `bench/httparena/placement/check.mjs`, `bench/httparena/placement/fixtures/**`
 **Depends on:** S4b and S4c merged.
 
-1. The table `report.mjs` prints goes into `docs/BENCHMARKS.md` between `<!-- httparena-placement:begin -->` and `<!-- httparena-placement:end -->` (`bench/run.mjs` keeps only marked sections when it rewrites the file), under the rules for that file: machine, commits, rounds, medians, spreads, band. Absolute rates are not claimed as HttpArena rates.
-2. For each profile, compare the four peers' local order with their order in HttpArena's published results at the recorded commit. Where the two disagree, or where S4a scaled the profile, the row says the local placement is weak evidence.
-3. State plainly the profiles where Nish is slower than the best side by more than the band; each becomes a follow-up, not a fix here.
-4. The spec's status, S4 and D3 lines say what was decided on 2026-12-21 and link the table.
+1. **The band, first** (#3716, its band point only). `standing()` in `render.mjs` divides each round's gap by the `nish` side, so the band depends on which of two identical sides drew the slow round. Per round the gap becomes `larger / smaller - 1`, and the band is the largest gap. A side is ahead when its median is over `nish * (1 + band)`, behind when it is under `nish / (1 + band)`, and otherwise tied. A round where exactly one Nish side scored 0 has no finite gap, so the row gets no place and says why; the both-zero case is settled explicitly and tested. A fixture with the two sides exchanged gives the same band and fails on the old formula. Regenerate every `expected.txt` with `report.mjs --update-fixtures` and read the diff. The band's descriptions in `report.mjs`'s header and `bench/httparena/README.md` move with it.
+2. The table `report.mjs` prints goes into `docs/BENCHMARKS.md` between `<!-- httparena-placement:begin -->` and `<!-- httparena-placement:end -->` (`bench/run.mjs` keeps only marked sections when it rewrites the file), under the rules for that file: machine, commits, rounds, medians, spreads, band. `--verify` compares that section exactly, so everything written by hand goes in a second marked section, `httparena-placement-reading`. Absolute rates are not claimed as HttpArena rates.
+3. The reading names the commits the samples came from (entry `b61341c3be9647d1f73aaf5cbb0dfae1724deea2`, HttpArena `3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`, Nish 0.74.0) and says the table is the picture before the performance work that follows it.
+4. For each profile, compare the four peers' local order with their order in HttpArena's published results at the recorded commit (`site/data/results/<framework>.json` there, keyed `<profile>-<connections>`; say which connection count was compared). Where the two disagree, or where S4a scaled the profile, that profile's line says the local placement is weak evidence.
+5. State plainly which profiles are last (every peer ahead by more than the band), which are tied and with whom, and which cannot be ranked. A profile cannot be ranked when every peer is inside the band. Call out the profiles where one Nish side's rounds split into two rates (`baseline-h2c`, `json-h2c`, `unary-grpc`) even where a place comes out. The cause of the split is not this stage's.
+6. State the profiles where Nish is slower than the best side by more than the band; each is listed as a follow-up for the lead to file, not a fix here.
+7. The spec's status, S4 and D3 lines say what was decided on 2026-12-21 and link the table.
+
+Out of this stage: the server code, the split-round cause, and the other points in #3716.
 
 This stage opens no pull request to HttpArena and makes no recommendation the table does not support. The question itself is S4's.
 
