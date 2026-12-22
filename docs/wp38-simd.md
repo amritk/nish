@@ -2991,6 +2991,108 @@ and the `tests/run.js` check "reduce-recipe: after opt -O2 each recommended
 loop holds a vector and no panic call, and each form it replaces holds no
 vector" pins the x86-64 IR verdicts.
 
+**S15: `--cpu simd128` for the `wasi` profile, measured, not built (#2231).**
+`scripts/build.sh --cpu simd128` adds `-msimd128` to the program and to the
+runtime's C, but `nish build` refuses the level. wasm has no run-time feature
+detection, so a module built with it is refused whole by a host without it, and
+S15 asked S3's bar of it before offering it: at least 1.5x at the minimum on at
+least one kernel in both samples, no kernel slower beyond the band, and the
+size growth within the `wasm-size` budgets.
+
+`bench/wasm-simd128.mjs` compiles each program once and links its IR twice with
+`build.sh --profile wasi`, with and without the level, at the default `-Oz` the
+CLI links with. The third side is a byte-identical copy of the module without
+it. The compiler and the programs are `main`'s at `06466e28`; the bench is the
+commit that adds this section. The machine is an Intel(R) Xeon(R) Processor @
+2.80GHz, 4 CPUs, with Node 22.24.0 and LLVM 18, and every process was pinned
+to CPU 2. The command, run twice, was `WASI_SYSROOT=/usr taskset -c 2 node
+bench/wasm-simd128.mjs --runs 6`: 6 rotating rounds a sample after a warm-up.
+`index-of-any`, `index-of-byte`, `mat-vec-*` and `depth-*` are the committed
+bench programs, the `skip-*` rows call the shipped `nish/bytes` functions from
+a loop the bench wrote, over runs of 1024 bytes and of 12, and the `regex-*`
+rows are `bench/regex/main.ts`'s own time for a pass over 64 KB. Figures are
+ms, minimum / median / maximum, one sample on each side of the semicolon. "At
+the minimum" is the module without the level over the one with it, so above 1
+is a gain, and the band is the copy's largest move, at the minimum or the
+median:
+
+| Row | base | copy | simd128 | at the minimum | copy's band |
+| --- | --- | --- | --- | --- | --- |
+| index-of-any | 320.0 / 350.1 / 368.6; 321.0 / 363.0 / 386.7 | 313.8 / 335.2 / 361.4; 321.3 / 346.8 / 386.6 | 41.0 / 43.2 / 45.6; 37.7 / 39.4 / 43.7 | 7.80x; 8.52x | 4.2%; 4.4% |
+| index-of-byte | 138.1 / 138.6 / 139.0; 138.3 / 141.2 / 144.3 | 138.1 / 139.3 / 145.1; 139.4 / 140.8 / 145.2 | 66.5 / 67.2 / 69.2; 66.9 / 67.6 / 70.2 | 2.08x; 2.07x | 0.5%; 0.8% |
+| skip-blank-1024 | 54.7 / 55.3 / 61.3; 54.4 / 54.5 / 59.6 | 54.5 / 55.3 / 56.8; 54.1 / 54.5 / 62.8 | 12.3 / 12.5 / 13.3; 12.0 / 12.5 / 13.5 | 4.45x; 4.52x | 0.4%; 0.5% |
+| skip-blank-12 | 77.0 / 77.3 / 78.8; 77.1 / 77.7 / 78.5 | 77.9 / 78.4 / 79.8; 76.8 / 77.5 / 80.0 | 35.6 / 36.5 / 37.8; 35.3 / 36.1 / 37.1 | 2.16x; 2.18x | 1.3%; 0.5% |
+| skip-digits-1024 | 27.0 / 27.1 / 27.4; 27.0 / 27.1 / 27.5 | 27.0 / 27.1 / 27.3; 26.8 / 27.0 / 27.2 | 11.3 / 11.5 / 12.2; 11.2 / 11.3 / 13.0 | 2.39x; 2.40x | 0.1%; 0.7% |
+| skip-digits-12 | 55.7 / 56.2 / 58.6; 55.9 / 56.3 / 57.7 | 55.9 / 56.2 / 56.8; 55.8 / 56.4 / 57.9 | 34.1 / 34.4 / 35.2; 34.4 / 34.6 / 35.0 | 1.64x; 1.62x | 0.3%; 0.2% |
+| skip-json-text-1024 | 54.6 / 55.1 / 55.5; 54.7 / 55.2 / 64.9 | 55.0 / 55.1 / 56.5; 54.8 / 55.1 / 56.2 | 14.1 / 14.3 / 14.5; 13.8 / 14.2 / 14.3 | 3.87x; 3.95x | 0.6%; 0.2% |
+| skip-json-text-12 | 78.7 / 78.8 / 78.9; 77.9 / 78.6 / 79.2 | 78.5 / 79.0 / 80.0; 78.7 / 78.9 / 81.4 | 39.6 / 40.0 / 40.6; 39.0 / 39.9 / 40.7 | 1.99x; 1.99x | 0.3%; 1.0% |
+| skip-json-utf8-1024 | 67.3 / 67.9 / 68.4; 67.2 / 67.6 / 67.9 | 67.3 / 67.8 / 68.2; 67.2 / 67.5 / 67.8 | 49.9 / 49.9 / 52.7; 49.8 / 49.9 / 50.6 | 1.35x; 1.35x | 0.2%; 0.1% |
+| skip-json-utf8-12 | 94.3 / 94.7 / 96.7; 94.4 / 94.8 / 95.6 | 94.6 / 94.9 / 95.6; 94.3 / 95.1 / 95.5 | 91.1 / 91.6 / 94.3; 91.3 / 92.4 / 93.5 | 1.04x; 1.03x | 0.3%; 0.3% |
+| skip-json-plain-1024 | 44.8 / 45.1 / 46.8; 45.5 / 45.8 / 47.2 | 44.7 / 45.0 / 46.8; 45.3 / 45.6 / 46.4 | 8.478 / 8.548 / 8.796; 8.800 / 8.858 / 9.122 | 5.28x; 5.17x | 0.3%; 0.4% |
+| skip-json-plain-12 | 68.5 / 68.9 / 72.1; 69.1 / 69.6 / 69.9 | 68.8 / 69.5 / 70.0; 68.7 / 68.9 / 69.9 | 32.3 / 32.5 / 33.4; 32.8 / 33.1 / 34.1 | 2.12x; 2.11x | 0.9%; 0.9% |
+| regex-literal | 0.237 / 0.242 / 0.255; 0.234 / 0.246 / 0.254 | 0.237 / 0.252 / 0.256; 0.235 / 0.238 / 0.251 | 0.081 / 0.085 / 0.095; 0.078 / 0.087 / 0.095 | 2.94x; 2.99x | 4.1%; 3.3% |
+| regex-class | 0.301 / 0.308 / 0.320; 0.308 / 0.317 / 0.331 | 0.304 / 0.309 / 0.315; 0.303 / 0.316 / 0.336 | 0.151 / 0.160 / 0.176; 0.151 / 0.164 / 0.170 | 2.00x; 2.05x | 1.0%; 1.7% |
+| regex-alternation | 0.365 / 0.370 / 0.380; 0.369 / 0.376 / 0.392 | 0.360 / 0.375 / 0.380; 0.366 / 0.375 / 0.383 | 0.230 / 0.238 / 0.251; 0.232 / 0.247 / 0.257 | 1.59x; 1.59x | 1.3%; 0.8% |
+| regex-group | 0.434 / 0.447 / 0.454; 0.446 / 0.446 / 0.450 | 0.435 / 0.443 / 0.445; 0.433 / 0.437 / 0.445 | 0.432 / 0.443 / 0.456; 0.436 / 0.441 / 0.451 | 1.00x; 1.02x | 1.0%; 2.8% |
+| regex-exec | 1.302 / 1.312 / 1.339; 1.303 / 1.333 / 1.379 | 1.304 / 1.309 / 1.315; 1.296 / 1.304 / 1.334 | 1.308 / 1.318 / 1.351; 1.294 / 1.317 / 1.378 | 1.00x; 1.01x | 0.2%; 2.2% |
+| regex-icase-ascii | 0.297 / 0.301 / 0.311; 0.302 / 0.310 / 0.313 | 0.294 / 0.298 / 0.306; 0.295 / 0.298 / 0.313 | 0.144 / 0.156 / 0.163; 0.150 / 0.160 / 0.168 | 2.06x; 2.01x | 0.9%; 3.8% |
+| regex-property | 1.156 / 1.164 / 1.185; 1.155 / 1.169 / 1.189 | 1.154 / 1.162 / 1.181; 1.153 / 1.174 / 1.234 | 1.155 / 1.167 / 1.186; 1.151 / 1.180 / 1.197 | 1.00x; 1.00x | 0.2%; 0.4% |
+| mat-vec-checked | 1670.5 / 1689.3 / 1712.4; 1665.1 / 1679.6 / 1696.6 | 1665.3 / 1685.3 / 1716.8; 1667.8 / 1694.9 / 1706.7 | 1810.9 / 1827.1 / 1911.4; 1799.2 / 1814.9 / 1846.0 | 0.92x; 0.93x | 0.3%; 0.9% |
+| mat-vec-simd | 866.7 / 873.5 / 878.4; 858.1 / 873.9 / 886.5 | 859.6 / 868.4 / 888.1; 863.0 / 865.8 / 2275.7 | 673.3 / 683.3 / 706.6; 616.5 / 685.1 / 704.5 | 1.29x; 1.39x | 0.8%; 0.9% |
+| depth-s0-checked | 2313.4 / 2326.1 / 2339.9; 2322.3 / 2334.9 / 2365.6 | 2322.2 / 2338.0 / 2362.5; 2314.6 / 2333.3 / 2345.5 | 2122.6 / 2134.1 / 2149.7; 2121.6 / 2143.2 / 2171.0 | 1.09x; 1.09x | 0.5%; 0.3% |
+| depth-log-checked | 2357.8 / 2364.6 / 2390.1; 2356.4 / 2373.8 / 2389.1 | 2349.1 / 2367.1 / 2405.2; 2354.7 / 2361.4 / 2397.7 | 1984.5 / 1997.7 / 2009.4; 1984.3 / 2011.1 / 2043.0 | 1.19x; 1.19x | 0.4%; 0.5% |
+| depth-s0-simd | 2314.0 / 2341.1 / 2441.9; 2303.9 / 2313.9 / 2334.2 | 2323.3 / 2327.9 / 2440.0; 2302.6 / 2311.6 / 2322.7 | 1317.5 / 1332.3 / 1365.4; 1313.7 / 1324.4 / 1327.3 | 1.76x; 1.75x | 0.6%; 0.1% |
+| depth-log-simd | 1472.9 / 1501.2 / 1703.6; 1466.6 / 1474.2 / 1479.8 | 1475.7 / 1505.9 / 1551.6; 1469.5 / 1473.6 / 1489.5 | 484.0 / 491.5 / 619.9; 482.8 / 483.9 / 492.1 | 3.04x; 3.04x | 0.3%; 0.2% |
+
+**The speed clause is met with room to spare.** Sixteen of the 25 rows pass
+1.5x in both samples: `indexOfAny` at 7.80x and 8.52x, the `nish/bytes` runs of
+1024 bytes other than the two-byte text at 2.39x to 5.28x, the regex literal
+at 2.94x and 2.99x, and the `nish:simd` depth scans at 1.75x to 3.04x.
+
+**The "no kernel slower" clause is not.** `mat-vec-checked`, the scalar matrix
+kernel, is 8.4% and 8.1% slower at the minimum in the two samples, against a
+band of 0.3% and 0.9%. (`regex-exec` is 0.5% slower in the first sample against
+a band of 0.2%, and faster in the second.) The cause is V8's baseline
+tier, not the kernel. The wasm of the hot loop is the same on both sides but
+for the numbering of its locals; what the level adds is a `v128` local and one
+`v128.store` where the array's header took two `i64.store`s. The loop runs in a function
+called once, which V8 never moves out of baseline (Liftoff) code. Held to that
+tier (`node --no-wasm-tier-up`, three rounds, minimum) the module takes 1680.1
+ms, its copy 1678.1 and the simd128 one 1806.6, as in the table. The same
+command with `--no-liftoff`, which times optimized code alone, brings the time
+back, in one sample of 6 rounds:
+
+| `--no-liftoff` | base | copy | simd128 | at the minimum | copy's band |
+| --- | --- | --- | --- | --- | --- |
+| mat-vec-checked | 639.1 / 643.8 / 654.9 | 637.0 / 644.9 / 658.1 | 638.4 / 647.3 / 656.1 | 1.00x | 0.3% |
+
+That explains the miss and does not turn it into a pass: a program run under
+Node gets the baseline code. In that run fourteen rows still pass 1.5x, and two
+others are slower beyond their band, `regex-property` by 0.6% against 0.3% and
+`skip-json-utf8-12` by 0.1% against 0.1%; its times are not comparable with the
+first table's, since each also counts the optimizing compile.
+
+**The size clause is not met either, by 50 bytes.** The timed modules move
+between -541 and +776 bytes, at most 2.7%. Of the five programs
+`WASM_HOST_SIZE_BUDGETS` holds, linked under `--profile wasm-host` as the
+`wasm-size` test links them, four are the same size with the level and one
+passes its ceiling, which is today's size exactly. Bytes, raw / gzip -9 /
+brotli:
+
+| Budgeted module | without | with simd128 | ceiling |
+| --- | --- | --- | --- |
+| `examples/add.ts` | 122 / 127 / 126 | 122 / 127 / 126 | 122 / 127 / 126 |
+| `examples/arrays.ts` | 2249 / 1182 / 1077 | 2249 / 1182 / 1077 | 2249 / 1182 / 1077 |
+| `examples/results.ts` | 82 / 99 / 76 | 82 / 99 / 76 | 82 / 99 / 76 |
+| `examples/label.ts` | 13046 / 11786 / 11297 | 13046 / 11786 / 11297 | 13046 / 11786 / 11297 |
+| `examples/wasm-arena/client.ts` | 10995 / 5355 / 4956 | 11045 / 5399 / 4951 | 10995 / 5355 / 4956 |
+
+So `nish build` refuses `--cpu simd128` as before, and `scripts/build.sh --cpu
+simd128` stays the way to build such a module. Two of the bar's three clauses
+fail, one on a tiering effect and one on 50 bytes, beside gains of 1.6x to 8.5x
+on most of the byte kernels. Whether those gains are worth a different bar is the owner's
+question, not this stage's.
+
 S0 comes first, because every later bar is a ratio against it. S1 comes before
 S3 because it is cheaper, withdraws nothing, and is aimed at the gap that was
 measured. S2 is independent and can be taken at any point after S0. S3 waits

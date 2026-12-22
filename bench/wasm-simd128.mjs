@@ -11,7 +11,7 @@
 //     --opt speed      link with build.sh's `--opt speed` in place of its default
 //                      `-Oz`, the one `nish --profile wasi` links with
 //     --no-liftoff     run V8 without its baseline tier, so every row times optimized
-//                      code: a diagnosis of a row, never the verdict
+//                      code, and its compile: a diagnosis of a row, never the verdict
 //     --sizes          print the module sizes and time nothing
 //     --compiler <nish> the compiler (default build/nish)
 //
