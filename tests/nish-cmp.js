@@ -33446,6 +33446,24 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP92 S2: programs that import nish/signals, which the reference's standard library does not have.
+  ...[
+    "tests/cases/signals_api/main.ts",
+    "tests/cases/signals_depth/main.ts",
+    "tests/cases/signals_effects/main.ts",
+    "tests/cases/signals_graph/main.ts",
+    "tests/cases/signals_misuse/main.ts",
+    "tests/cases/signals_scopes/main.ts",
+    "tests/cases/signals_strings/main.ts",
+    "tests/cases/signals_text/main.ts",
+    "tests/cases/signals_upstream/main.ts",
+    "bench/std-signals.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "add std/signals",
+    why: "the program imports nish/signals, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
 ]
 
 /**

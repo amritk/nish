@@ -2015,13 +2015,14 @@ function $ref.1.fr1.$Cx.i32.1($t: i32, $a0: Cx): i32 -> @$ref.1.fr1.$Cx.i32.1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via parity
   escaping: $t
-  calls: branch meddler parity writer
-  pointer $a0: size=104 writesThrough=true captured=false passedTo=parity#0 branch#0 writer#0 meddler#0
+  calls: branch meddler own parity writer
+  pointer $a0: size=104 writesThrough=true captured=false passedTo=parity#0 branch#0 writer#0 meddler#0 own#0
   stackSites=0 stackLocals=0
   callee +0:1 parity -> @parity
   callee +0:1 branch -> @branch
   callee +0:1 writer -> @writer
   callee +0:1 meddler -> @meddler
+  callee +0:1 own -> @own
 function $ref.1.fr1.$Cx.f64.2($t: i32, $a0: Cx): f64 -> @$ref.1.fr1.$Cx.f64.2
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=104 writesThrough=false captured=false
@@ -2586,6 +2587,56 @@ function foreign(rt: Rt, s: Store<Cx>): void -> @foreign
   callee +10:64 Signal<i32>.set -> @nish.Signal$i32.set
   callee +11:3 expect -> @expect
   callee +11:45 Signal<i32>.set -> @nish.Signal$i32.set
+function unplaced(): void -> @unplaced
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Cx.constructor expect nish.Ref$i32.get nish.Rt.addStore nish.Rt.constructor nish.Signal$i32.set nish.Store$$Cx.computedI32 nish.Store$$Cx.constructor nish.Store$$Cx.effect nish_alloc_struct
+  stackSites=0 stackLocals=0
+  local +1:9 rt: Rt (const)
+  callee +1:14 new Rt -> @nish.Rt.constructor
+  local +2:9 s: Store<Cx> (const)
+  callee +2:13 new Store<Cx> -> @nish.Store$$Cx.constructor
+  callee +2:31 Rt.addStore -> @nish.Rt.addStore
+  local +3:9 c: Cx (const)
+  callee +3:13 new Cx -> @Cx.constructor
+  local +4:9 early: Ref<i32> (const)
+  callee +4:17 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+  callee +6:3 Store<Cx>.effect -> @nish.Store$$Cx.effect
+  callee +7:3 expect -> @expect
+  callee +7:67 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +8:3 expect -> @expect
+  callee +10:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +11:3 expect -> @expect
+  callee +11:56 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +12:3 expect -> @expect
+  callee +12:49 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +12:49 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+function own(c: Cx): i32 -> @own
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via refOf
+  calls: nish.Signal$i32.get plus refOf
+  pointer c: size=104 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:29 plus -> @plus
+  callee +0:34 refOf -> @refOf
+  callee +0:50 Signal<i32>.get -> @nish.Signal$i32.get
+function selfRead(rt: Rt, s: Store<Cx>): void -> @selfRead
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Cx.constructor
+  calls: Cx.constructor expect nish.Ref$i32.get nish.Signal$i32.set nish.Store$$Cx.computedI32 nish_alloc_struct
+  pointer rt: size=288 writesThrough=true captured=true passedTo=Cx.constructor#1
+  pointer s: size=80 writesThrough=false captured=false passedTo=nish.Store$$Cx.computedI32#0
+  stackSites=0 stackLocals=0
+  local +0:9 c: Cx (const)
+  callee +0:13 new Cx -> @Cx.constructor
+  local +1:9 r: Ref<i32> (const)
+  callee +1:13 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+  callee +3:3 expect -> @expect
+  callee +3:62 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +4:3 expect -> @expect
+  callee +4:39 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +4:53 Ref<i32>.get -> @nish.Ref$i32.get
+  callee +4:70 Ref<i32>.get -> @nish.Ref$i32.get
 function unregistered(rt: Rt): void -> @unregistered
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Cx.constructor
@@ -2607,7 +2658,7 @@ function unregistered(rt: Rt): void -> @unregistered
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: foreign inComputed madeDead nish.Rt.addStore nish.Rt.constructor nish.Store$$Cx.constructor nish.Suite.constructor nish.Suite.done nish_alloc_struct repointed slotReused stale unregistered
+  calls: foreign inComputed madeDead nish.Rt.addStore nish.Rt.constructor nish.Store$$Cx.constructor nish.Suite.constructor nish.Suite.done nish_alloc_struct repointed selfRead slotReused stale unplaced unregistered
   stackSites=0 stackLocals=0
   local -1:9 t: Suite (const)
   callee -1:13 new Suite -> @nish.Suite.constructor
@@ -2621,6 +2672,8 @@ function main(): i32 -> @nish_main [exported entry]
   callee +6:3 madeDead -> @madeDead
   callee +7:3 stale -> @stale
   callee +8:3 repointed -> @repointed
-  callee +9:3 foreign -> @foreign
-  callee +10:3 unregistered -> @unregistered
-  callee +11:10 Suite.done -> @nish.Suite.done
+  callee +9:3 unplaced -> @unplaced
+  callee +10:3 selfRead -> @selfRead
+  callee +11:3 foreign -> @foreign
+  callee +12:3 unregistered -> @unregistered
+  callee +13:10 Suite.done -> @nish.Suite.done
