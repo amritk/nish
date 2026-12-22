@@ -1359,6 +1359,64 @@ taskset -c 1-3 wrk -t 3 -c 64 -d 3s -H "Host: tfb-server" http://127.0.0.1:<port
 - **`db`, `queries`, `updates`, `fortunes`:** `PgAsyncPool` sends one query per connection at a time, where the explicit pool pipelines every request's queries down its 4 connections. A task that finds every connection claimed sleeps 1 ms doubling to 16 ms rather than being woken by a release. The non-2xx answers at 64 and 256 connections are claims that waited out `claimWaitMs`. That is read from the code, not from a trace.
 - **`cached-queries`** reads Postgres only to fill the cache, so it is the one database test near the band. The async database entry's peak RSS is lower (12–21 MiB against 65–66 MiB): the explicit entry reserves its carrier's query room up front.
 
+### The async entry's non-2xx answers by cause
+
+The first run above had ten rounds in which `wrk` counted non-2xx answers from the async entry, and `wrk` does not say why an answer failed. The entry now counts each 503 by cause and prints one `async-db-503` line when it is stopped, which `run.sh` puts in its notes. This section runs `bash bench/techempower/run.sh --only db --rounds 5` with those counters.
+
+**Outcome: this run had no non-2xx answer to attribute.** `wrk` counted 0 non-2xx answers and 0 socket errors in all 225 measurements, 75 of them the async entry's. Every counter of an answer a client could have received reads 0: `serve`'s own 503 for too many handlers in flight (`busy`), a pool with no seat to give (`seat_full`, `seat_none`), a Postgres error by SQLSTATE (`sql_40P01`, `sql_40001`, `sql_57014`, `sql_other`), a connection lost or an answer that could not be read (`sql_none`), and the entry's own reasons. What the entry did count is 3,218 requests whose client hung up before the answer: 1,690 while waiting for a query's answer (`query_cancelled`) and 1,528 while waiting for a connection (`seat_cancelled`). Nobody received those, so `wrk` does not count them.
+
+| | |
+| --- | --- |
+| Date | 2026-12-21 |
+| nish | `build/nish` built from `main` at `67fab2466` (nish 0.74.0). The bench code, counters included, is this section's commit: the squash commit of the pull request that adds it |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB |
+| Postgres | 16, the throwaway cluster `run.sh` starts in `build/tfb/pg` |
+| Pinning | `run.sh`'s own: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3; one worker and 4 Postgres connections each |
+| Command | `PG_BIN=/usr/lib/postgresql/16/bin bash bench/techempower/run.sh --only db --rounds 5` |
+
+The counts are the sum of 5 rounds. They cover each round's 1 s warm-up as well as its 10 s, so an entry with `c` connections can have at most `2c` requests open when `wrk` closes them, and no round counted more. "Every other cause" is the line's `total` less the two columns before it.
+
+| test | connections | `wrk`'s non-2xx | `seat_cancelled` | `query_cancelled` | every other cause | `total` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/db` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/db` | 256 | 0 | 0 | 0 | 0 | 0 |
+| `/queries?queries=20` | 16 | 0 | 0 | 2 | 0 | 2 |
+| `/queries?queries=20` | 64 | 0 | 0 | 115 | 0 | 115 |
+| `/queries?queries=20` | 256 | 0 | 384 | 487 | 0 | 871 |
+| `/updates?queries=20` | 16 | 0 | 0 | 58 | 0 | 58 |
+| `/updates?queries=20` | 64 | 0 | 3 | 343 | 0 | 346 |
+| `/updates?queries=20` | 256 | 0 | 1,030 | 557 | 0 | 1,587 |
+| `/fortunes` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/fortunes` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/fortunes` | 256 | 0 | 111 | 128 | 0 | 239 |
+| `/cached-queries?count=100` | 16 | 0 | 0 | 0 | 0 | 0 |
+| `/cached-queries?count=100` | 64 | 0 | 0 | 0 | 0 | 0 |
+| `/cached-queries?count=100` | 256 | 0 | 0 | 0 | 0 | 0 |
+| all | | 0 | 1,528 | 1,690 | 0 | 3,218 |
+
+What this does not settle is the first run's failures. That run had no counters, and the reason given for it above (claims that waited out `claimWaitMs`) is read from the code. `serve` and the Postgres pool have changed since, and [the next measurement](#techempower-the-async-entry-re-measured-after-the-serve-and-pool-fixes-wp49-stage-6) already marked no database cell of the async entry `*`. The failures did not appear here either, so neither that reason nor another is measured, and this run does not say which change ended them. If they do come back, the notes name the cause: a `wrk` count above the line's `total` would mean a cause that is not counted.
+
+The rates of the same run, in req/s, are the median (minimum–maximum) of 5 interleaved rounds of 10 s. The band is the gap between `db-entry` and its byte-identical copy, over `db-entry`, on medians. They are here to show what load the counts were taken under. They judge no gate: the rounds spread widely on this machine.
+
+| test | connections | `db-entry` | `db-entry-copy` | band | `async-db` | async against `db-entry` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` | 16 | 29,665 (25,354–69,499) | 28,660 (22,439–68,542) | 3.4% | 60,295 (48,873–68,572) | +103.3% |
+| `/db` | 64 | 97,993 (84,703–116,838) | 83,414 (31,663–108,722) | 14.9% | 105,647 (92,985–132,575) | +7.8% |
+| `/db` | 256 | 100,895 (85,288–119,117) | 104,160 (95,469–118,095) | 3.2% | 110,841 (84,123–127,391) | +9.9% |
+| `/queries?queries=20` | 16 | 25,002 (19,992–27,904) | 28,553 (23,653–32,607) | 14.2% | 24,543 (22,499–29,511) | −1.8% |
+| `/queries?queries=20` | 64 | 30,988 (24,264–35,409) | 32,821 (25,793–39,414) | 5.9% | 32,677 (25,682–35,163) | +5.5% |
+| `/queries?queries=20` | 256 | 34,447 (27,041–43,029) | 43,046 (35,980–45,159) | 25.0% | 31,127 (24,429–34,388) | −9.6% |
+| `/updates?queries=20` | 16 | 7,487 (5,730–7,980) | 6,646 (6,206–7,538) | 11.2% | 7,359 (6,008–7,728) | −1.7% |
+| `/updates?queries=20` | 64 | 6,031 (5,455–8,539) | 7,140 (5,294–7,544) | 18.4% | 7,580 (6,722–9,456) | +25.7% |
+| `/updates?queries=20` | 256 | 8,057 (5,861–10,134) | 7,753 (6,442–8,431) | 3.8% | 10,007 (8,816–11,268) | +24.2% |
+| `/fortunes` | 16 | 56,963 (55,083–59,488) | 57,068 (53,818–66,117) | 0.2% | 43,321 (37,340–44,703) | −23.9% |
+| `/fortunes` | 64 | 61,031 (57,686–78,257) | 68,185 (64,198–76,498) | 11.7% | 66,672 (57,160–73,903) | +9.2% |
+| `/fortunes` | 256 | 63,164 (62,323–68,207) | 56,834 (52,966–64,795) | 10.0% | 39,072 (34,560–44,510) | −38.1% |
+| `/cached-queries?count=100` | 16 | 58,641 (46,080–70,966) | 60,580 (44,704–68,767) | 3.3% | 68,796 (58,228–72,728) | +17.3% |
+| `/cached-queries?count=100` | 64 | 72,982 (63,878–80,365) | 76,416 (65,434–81,206) | 4.7% | 73,771 (69,413–86,760) | +1.1% |
+| `/cached-queries?count=100` | 256 | 49,397 (43,541–63,893) | 58,915 (47,744–65,695) | 19.3% | 77,700 (60,754–91,081) | +57.3% |
+
 ## TechEmpower: the async entry re-measured after the serve and pool fixes (WP49 stage 6)
 
 The same gate as [the first measurement](#techempower-the-async-entry-against-the-explicit-one-wp49-stage-6), which stays above as the before, run again on `main` once `serve` answered a pipelined burst in one write (#1378) and the async Postgres pool pipelined queries across tasks (#1379). The method, the pinning, the `*` rule and the caveats are the first measurement's: one 4-core VM shared by wrk, Postgres and the server, so a relative A/B and not a TechEmpower rank ([D6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#9-decisions)). The cells are req/s, median (minimum) of 3 interleaved rounds of 10 s, and the band is the gap between each pair of identical builds' medians in this run. `run.sh`'s inside rule is one-sided: a delta `d` is inside when `d >= −band`, so an async median above the entry's counts as inside whatever the band. That is how `/updates` is inside at 256 connections (+4.8% against a 2.5% band) and `/queries` at 16 (+3.0% against 3.0%): not slower by more than the noise, rather than level within it. One caveat of the first measurement no longer holds: the explicit entry no longer makes more `/updates` than the async one (the async entry is level or above it), so it no longer adds more of `world`'s dead tuples. Peak RSS is the server's `VmHWM`, the largest over every round and concurrency of the test.
