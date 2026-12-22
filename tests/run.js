@@ -67016,14 +67016,13 @@ if (!only || "playground-llvm".includes(only)) {
 // WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
 // takes a program from source to output with nish.wasm, YoWASP's clang and
 // wasm-ld, and web/wasi.mjs, and must print what `nish --profile wasi` builds
-// print under Node's WASI. Four parts:
+// print under Node's WASI. Three parts:
 //
 // - its clang and wasm-ld flags are the driver's: read from scripts/build.sh's
 //   wasi link line, so a change there that the playground does not follow
 //   fails here by name;
 // - `playground/build.mjs` writes the assets a page downloads, and `--check`
 //   finds them equal to a fresh build;
-// - those assets hold the licence text of everything third-party in them;
 // - a fixed sample of the differential corpus and every playground example
 //   run through the pipeline, in one child bounded by its timeout, and each
 //   prints the stdout and exit status the reference build prints. An example
@@ -67189,6 +67188,17 @@ if (!only || "playground".includes(only)) {
       const index = textAt(path.join(out, "licenses", "index.html")) ?? ""
       for (const file of served.filter((entry) => !index.includes(`href="./${entry}"`))) {
         problems.push(`licenses/index.html does not link ${file}`)
+      }
+      // The library ships every std/ module, and one listed as its own text
+      // carries the licence in its header.
+      const headed = [...listing.matchAll(/^\| `(std\/[^`]+\.ts)` \|.*\| `\1` \|$/gm)].map((m) => m[1])
+      if (headed.length === 0) {
+        problems.push('no std/ module under "## Files" is listed as its own text')
+      }
+      for (const file of headed) {
+        if (!fs.existsSync(path.join(out, file)) || !index.includes(`href="../${file}"`)) {
+          problems.push(`licenses/index.html does not link ${file}, or it is not in the build`)
+        }
       }
       if (!(textAt(path.join(out, "index.html")) ?? "").includes('href="./licenses/"')) {
         problems.push("index.html does not link ./licenses/")
