@@ -10,7 +10,6 @@
  * namespaces hosting companies lend out (`s3.amazonaws.com`, `github.io`), is
  * not here, so those answer false. docs/security/crypto-pki.md records both.
  */
-import { asciiLower } from "nish/text"
 
 // gen-public-suffix:begin (scripts/gen-public-suffix.mjs)
 // Data from the Public Suffix List (https://publicsuffix.org/), its ICANN section
@@ -44,16 +43,22 @@ const PUBLIC_SUFFIX_RULES: string =
  */
 export const isPublicSuffix = (domain: string): boolean => {
   const length: i32 = toI32(domain.length)
-  const name: string = asciiLower(domain.endsWith(".") ? domain.substring(0, length - 1) : domain)
+  const bare: string = domain.endsWith(".") ? domain.substring(0, length - 1) : domain
+  // Case is folded here rather than by `nish/text`, whose variable-time scans
+  // no `std/crypto` module may link (docs/security/bytes.md, BYTES-2).
+  const folded: string[] = []
   // The table's own punctuation (`|`, `=`, `,`, `*`, `!`) stops here, so no name can match across it.
-  for (let i: i32 = 0; i < toI32(name.length); i = i + 1) {
-    const c: i32 = toI32(name.charCodeAt(i))
+  for (let i: i32 = 0; i < toI32(bare.length); i = i + 1) {
+    const unit: i32 = toI32(bare.charCodeAt(i))
+    const c: i32 = unit >= 65 && unit <= 90 ? unit + 32 : unit
     const letter: boolean = c >= 97 && c <= 122
     const digit: boolean = c >= 48 && c <= 57
     if (!letter && !digit && c !== 45 && c !== 46 && c !== 95) {
       return false
     }
+    folded.push(String.fromCharCode(c))
   }
+  const name: string = folded.join("")
   const dot: i32 = toI32(name.indexOf("."))
   if (dot < 0) {
     return name.length > 0
