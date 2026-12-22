@@ -118,6 +118,12 @@ export class Options {
    * a build that is its own final link sees every call its exports receive.
    */
   link: string
+  /**
+   * `--lib`: `static` or `shared` when `--link` names a library, or the empty
+   * string. Then `link` above stays empty: a host this build never sees calls
+   * the exports, so the build is an open one, as an IR-only one is.
+   */
+  lib: string
   profile: string
   /**
    * The directory holding `scripts/`, `runtime/` and `std/`, as the driver
@@ -400,6 +406,7 @@ export class Options {
     this.emitNapiAsync = ""
     this.emitTs = ""
     this.link = ""
+    this.lib = ""
     this.profile = "speed"
     this.packageRoot = ""
     this.json = false
