@@ -4824,11 +4824,11 @@ function Emitter.emitBlock(this: Emitter, block: Node): void -> @Emitter.emitBlo
   local +1:16 stmt: Node (const)
   local +2:13 opened: i32 (const)
   callee +3:7 Emitter.emitStatement -> @Emitter.emitStatement
-  callee +4:7 noteBlockBuilders -> @noteBlockBuilders
-  callee +6:10 IRBlock.terminated -> @IRBlock.terminated
-  callee +6:10 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +7:7 releaseBlockBuilders -> @releaseBlockBuilders
-  callee +10:5 closeBlockScopes -> @closeBlockScopes
+  callee +5:9 noteBlockBuilders -> @noteBlockBuilders
+  callee +8:52 IRBlock.terminated -> @IRBlock.terminated
+  callee +8:52 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +9:7 releaseBlockBuilders -> @releaseBlockBuilders
+  callee +12:5 closeBlockScopes -> @closeBlockScopes
 function Emitter.emitStatement(this: Emitter, stmt: Node): void -> @Emitter.emitStatement [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

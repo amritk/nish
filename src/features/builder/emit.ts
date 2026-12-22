@@ -60,7 +60,8 @@ export const releaseBuildersTo = (emitter: Emitter, depth: string): void => {
 /**
  * After a statement of `block` that found `opened` scopes open: a `using a =
  * arena()` it added takes the builder stack's depth beside the arena mark, if
- * the block makes builders.
+ * the block makes builders. Called only in a function that makes builders:
+ * in any other the depths stay empty, which is what `emitBlock` tests.
  */
 export const noteBlockBuilders = (emitter: Emitter, block: Node, opened: i32): void => {
   const depths = emitter.openScopeBuilders
@@ -70,10 +71,7 @@ export const noteBlockBuilders = (emitter: Emitter, block: Node, opened: i32): v
   while (depths.length < emitter.openScopes.length) {
     const at = depths.length
     const arena = at >= opened && at < emitter.openScopeArenas.length && emitter.openScopeArenas[at]
-    const makes =
-      arena &&
-      emitter.current.makesBuilders &&
-      makesBuildersIn(emitter.program, emitter.table, emitter.facts, block)
+    const makes = arena && makesBuildersIn(emitter.program, emitter.table, emitter.facts, block)
     depths.push(makes ? loadBuilderDepth(emitter) : "")
   }
 }

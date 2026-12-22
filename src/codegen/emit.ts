@@ -1728,9 +1728,11 @@ export class Emitter {
     for (const stmt of block.children) {
       const opened = this.openScopes.length
       this.emitStatement(stmt)
-      noteBlockBuilders(this, block, opened) // WP56
+      if (this.current.makesBuilders) {
+        noteBlockBuilders(this, block, opened) // WP56
+      }
     }
-    if (!this.fn.currentBlock().terminated()) {
+    if (this.openScopeBuilders.length > scopes && !this.fn.currentBlock().terminated()) {
       releaseBlockBuilders(this, scopes)
     }
     // WP29 P2: a block that fell off its end joins the scopes it opened.
