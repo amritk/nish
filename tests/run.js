@@ -67919,7 +67919,13 @@ if (selects("tiers")) {
     )
   }
 
-  // The atoms and molecules are `@internal`, so the reference leaves them out.
+  // The atoms and molecules are `@internal`, so the reference leaves them out:
+  // the generator accepts the library with them in it, and wrote nothing for them.
+  const reference = spawnSync(process.execPath, ["scripts/gen-reference.mjs", "--check"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
   const internal = ["atoms", "molecules"].filter(
     (tier) =>
       fs.existsSync(path.join(root, "docs", "reference", tier)) ||
@@ -67927,8 +67933,8 @@ if (selects("tiers")) {
   )
   check(
     "tiers: docs/reference/ has no page or route for an atom or a molecule",
-    internal.length === 0,
-    `${internal.join(" and ")} have a page or a route`
+    reference.status === 0 && internal.length === 0,
+    `${internal.join(" and ")} have a page or a route\ngen-reference --check exited ${reference.status}: ${reference.stdout}${reference.stderr}`
   )
 }
 

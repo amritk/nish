@@ -1047,59 +1047,96 @@ taskset -c 2 build/wp68-hex
 
 | Input | Chain | Lower | Mask | Atom | Atom against the chain | Band |
 | --- | --- | --- | --- | --- | ---: | ---: |
-| mixed bytes | 6.313 (6.239-7.692) | 3.972 (3.831-5.563) | 7.207 (7.05-8.835) | 0.833 (0.801-0.88) | 0.132x | 1.0% |
-| random hex | 5.159 (5.015-6.057) | 4.824 (4.589-5.757) | 5.269 (4.867-6.187) | 0.825 (0.79-1.618) | 0.16x | 1.3% |
-| digits only | 1.577 (0.805-1.634) | 1.64 (1.427-1.923) | 1.796 (1.35-2.282) | 1.621 (0.82-1.67) | **1.029x, slower** | 2.4% |
-| mixed `i32` codes | 6.19 (5.747-8.035) | 4.496 (4.103-5.714) | 7.897 (7.292-10.043) | 3.021 (2.739-3.893) | 0.488x | 8.9% |
+| mixed bytes | 6.438 (6.367-7.874) | 4.109 (3.904-5.394) | 7.393 (7.141-9.419) | 0.737 (0.688-1.257) | 0.114x | 0.5% |
+| random hex | 6.385 (5.113-6.713) | 5.63 (4.696-6.529) | 6.405 (5.042-7.252) | 1.218 (0.718-1.365) | 0.191x | 2.9% |
+| digits only | 1.053 (0.826-1.291) | 1.435 (1.255-1.869) | 1.467 (1.355-1.656) | 0.875 (0.681-1.19) | 0.831x | 2.9% |
+| mixed `i32` codes | 7.868 (6.871-8.41) | 5.054 (4.51-5.595) | 9.391 (7.871-9.605) | 3.577 (2.828-3.658) | 0.455x | 9.1% |
 
 The first, second and last inputs draw each class at random, the worst case for
 a copy that branches on it, so those ratios are maxima. On digits only, every
-branch goes one way and the atom has nothing to win. Under callgrind
-(`--branch-sim=yes`) that input costs the chain 15.0 instructions and 3.0
-conditional branches a digit and the atom 14.9 and 2.0, with no simulated
-mispredicts on either, so the 2.9% is not extra work; its cause is not
-established. Both sides' rounds span a factor of two on that row.
+branch goes one way. Under callgrind (`--branch-sim=yes`, a scratch loop over
+the same two functions) that input costs the chain 15.0 instructions and 3.0
+conditional branches a digit and the atom 12.0 and 2.0. The atom sign-extends
+the table's byte, so 255 becomes -1 without a compare.
 
 ### The callers
 
 Each caller's bench against `std/` at `7b5228dc`, on the same machine and CPU.
 A negative percentage means this commit is faster.
 
-**HTTP/1 parse** (`bench/http1-parse/run.mjs --base <nish at 7b5228dc> --rounds
-16`), median ns a head. The chunked POST and the escaped GET are new, so that the
+**HTTP/1 parse** (`bench/http1-parse/run.mjs --base <nish at 7b5228dc>`),
+median ns a head. The chunked POST and the escaped GET are new, so that the
 chunk-size and percent-escape decoders are timed. The base compiler builds the
-same program against its own `std/`:
+same program against its own `std/`. The machine's clock moved by up to a factor
+of two between rounds, so three runs were kept, and the table gives in full the
+one whose twins agree best on every head (`--rounds 4`, which the script raises
+to 8):
 
 | Head | Base ns (spread) | New ns (spread) | New vs base | Bands, base / new | Base instr | New instr |
 | --- | --- | --- | ---: | --- | ---: | ---: |
-| loadgen GET | 255.5 (248.9-487.4) | 259.8 (252.5-457.4) | +1.7% | ±0.2% / ±2.5% | 4,007 | 3,990 |
-| loadgen POST | 347.5 (326.0-625.9) | 348.9 (322.0-631.8) | +0.4% | ±4.7% / ±0.9% | 5,007 | 4,983 |
-| browser GET | 719.6 (661.5-1185.0) | 871.6 (649.7-1130.6) | +21.1% | ±3.9% / ±17.7% | 9,736 | 9,681 |
-| chunked POST | 660.8 (634.3-1164.9) | 659.0 (641.1-722.8) | -0.3% | ±0.3% / ±0.4% | 10,379 | 10,358 |
-| escaped GET | 549.4 (537.9-771.9) | 301.9 (295.6-321.0) | **-45.0%** | ±0.4% / ±0.1% | 5,771 | 5,115 |
+| loadgen GET | 473.1 (272.0-483.2) | 459.3 (255.2-470.2) | -2.9% | 0.0% / 1.6% | 4,008 | 3,991 |
+| loadgen POST | 575.2 (377.0-665.4) | 573.8 (338.4-599.7) | -0.2% | 0.0% / 0.1% | 5,008 | 4,984 |
+| browser GET | 1121.3 (1101.1-1275.1) | 1122.8 (984.6-1136.9) | +0.1% | 0.4% / 0.4% | 9,736 | 9,681 |
+| chunked POST | 1339.6 (1313.1-1540.6) | 1328.0 (1321.3-1341.1) | -0.9% | 0.0% / 0.6% | 10,367 | 10,296 |
+| escaped GET | 824.1 (802.6-838.0) | 622.3 (616.2-640.6) | **-24.5%** | 0.3% / 0.1% | 5,772 | 4,607 |
 
-The browser GET calls no hex decoder and executes fewer instructions than the
-base. Its new side's own twin was 17.7% away in that run, so it was run again
-alone, 40 rounds: 1089.6 (660.3-1133.3) for the base and 1097.8 (667.2-1138.3)
-for the new side, +0.75% against bands of 0.1% and 0.3%, with the machine at half
-speed for most rounds. That is past the bands, and the counts show no more work.
+The other two, 16 rounds each, new against base with the base's and the new
+side's bands:
 
-The escaped GET's gain is not the table's. `urlDecodeRun` in `std/net/url.ts`
-chose its next index from whether the escape decoded, which compiled to a step
-that waits for the digit's value; with the table alone, that wait covers a
-memory load and the head measured slower than the base (about 660 ns against
-548, seen while writing this, with no switch to rerun it). The step is now taken
-in the escape's own branch, and does not depend on the value.
+| Head | Second run | Third run |
+| --- | --- | --- |
+| loadgen GET | +16.6% (8.5% / 14.9%) | -9.0% (3.9% / 4.4%) |
+| loadgen POST | -13.3% (24.8% / 10.3%) | -6.7% (0.0% / 9.5%) |
+| browser GET | +8.7% (7.3% / 1.5%) | -0.5% (1.3% / 0.9%) |
+| chunked POST | -1.1% (0.0% / 0.7%) | +39.4% (8.8% / 20.4%) |
+| escaped GET | -26.6% (0.0% / 1.0%) | -45.3% (7.5% / 15.3%) |
+
+Three cells there are slower than their bands: the loadgen GET and the browser
+GET in the second run and the chunked POST in the third. None repeats in another
+run, and callgrind counts fewer instructions and no more conditional branches on
+the new side of all three heads. Its simulated mispredicts move from 26.7 to 29.0,
+37.0 to 43.0 and 65.0 to 61.0 a head, on heads whose decoder is called only by
+the chunked POST. So added work does not account for the three cells. Only the
+escaped GET is faster in all three runs past its bands, and it is the only gain
+claimed.
+
+The escaped GET's gain needs two changes, and no switch separates them.
+`urlDecodeRun` in `std/net/url.ts` chose its next index from whether the escape
+decoded, which compiled to a step that waits for the digit's value; with the
+table alone, that wait covers a memory load and the head measured slower than
+the base (about 660 ns against 548, seen once while writing this). The step is
+now taken in the escape's own branch, and does not depend on the value. Together
+they take callgrind's simulated mispredicts from 106.5 a head to 45.8.
 
 **JSON tokenizer** (`bench/json-tokenizer/measure.mjs --before <nish at
-7b5228dc>`, 16 rounds, a 242-byte body) does no more work, and no gain is claimed:
-median 694 ns a body (least 649) against 722 (least 674), 1.04x, with twins 1.5%
-and 3.8% away. Callgrind counts 10,854 instructions a body against 10,994.
+7b5228dc>`, 16 rounds, a 242-byte body) is unchanged: median 738 ns a body
+(least 683) against 739 (least 676), with twins 3.3% and 0.9% away. Callgrind
+counts 10,848 instructions a body against 10,994.
 
-**The rest have no bench.** `std/json.ts`, `std/json-typed.ts`, `std/regex.ts`,
-`std/term-pixels.ts`, `std/yaml.ts`, `std/yaml-json.ts`, `std/net/dns-config.ts`
-and `std/net/router.ts` decode an escape's digits with the same function, and
-that cost is not measured.
+**The rest have an instruction count and no timing.** `bench/run.mjs
+--instructions` runs a program over each but `std/term-pixels.ts`, which no
+counted program reaches. Instructions a run, base and new compiler in one
+container:
+
+| Row | Base | New |
+| --- | ---: | ---: |
+| `std-json-equal` | 164,336,407 | 164,255,715 |
+| `std-json-lines` | 146,896,669 | 146,686,703 |
+| `std-json-typed` | 151,011,104 | 150,923,089 |
+| `std-yaml-parse` | 148,944,773 | 148,844,924 |
+| `std-yaml-json` | 168,771,957 | 168,765,310 |
+| `std-yaml-json-load` | 264,135,618 | 264,021,730 |
+| `std-net-dns-config` | 210,435,610 | 210,020,598 |
+| `std-regex` | 329,439,494 | 329,439,374 |
+| `std-router` | 148,408,977 | 148,321,465 |
+| `std-http1` | 112,974,458 | 112,974,432 |
+
+**For the next atom.** An array element passed straight as an argument
+(`hexValue(b[i])`) counts as a write through `b` in
+`src/analysis/attributes.ts`, so the function loses `readonly` on that buffer.
+`std/net/url.ts`, `std/net/router.ts` and `std/net/dns-config.ts` pass
+`toI32(b[i])` to `hexCodeValue` instead, which costs them no more instructions.
 
 **Sizes.** `build/nish` goes from 7,881,408 to 7,881,968 bytes, and
-`bench/web-frameworks/nish/http-server` at `--profile speed` stays at 806,488.
+`bench/web-frameworks/nish/http-server` at `--profile speed` goes from
+806,488 to 806,504.
