@@ -2140,7 +2140,8 @@ class HttpClientInflater {
   /** Takes a gzip member's header off the input: `INFLATE_DONE`, 0 when it is not all there yet, or a negative code. */
   private gzipHeader(): i32 {
     const crc: Crc32 | null = this.crc
-    const next: i32 = crc === null ? GZIP_ERR_HEADER : httpClientGzipHeader(crc, this.input, this.inStart, this.inEnd)
+    const next: i32 =
+      crc === null ? GZIP_ERR_HEADER : httpClientGzipHeader(crc, this.input, this.inStart, this.inEnd)
     if (next === DEFLATE_ERR_TRUNCATED && this.more) {
       // A header that fills the whole buffer can never be read.
       return this.inStart === 0 && toI64(this.inEnd) >= toI64(this.input.length) ? GZIP_ERR_HEADER : 0
