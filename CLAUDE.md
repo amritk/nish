@@ -19,7 +19,7 @@ only the guide your task touches; the rules there are authoritative:
 | write that code allocates nothing | testing.md → ["The performance gate"](.claude/testing.md#the-performance-gate) |
 | write a check that starts a process, a server or a browser | testing.md → ["Checks that spawn a process"](.claude/testing.md#checks-that-spawn-a-process) |
 | declare a fuzz drop, or regenerate `emit-ts-known.txt` | testing.md → ["Fuzzing"](.claude/testing.md#fuzzing) |
-| write a bench, quote or tabulate a measurement, or open a performance PR | [`.claude/evidence.md`](.claude/evidence.md#measurements) |
+| write a bench, quote or tabulate a measurement, settle a `docs/BENCHMARKS.md` follow-up, or open a performance PR | [`.claude/evidence.md`](.claude/evidence.md#measurements) |
 | remove or prove a `std/` panic site, move an instruction count, add an import in `std/`, or touch `bench/instructions-exempt.txt` | evidence.md → ["Instruction counts"](.claude/evidence.md#instruction-counts) |
 | write or change a security record, `docs/BENCHMARKS.md` or a WP design note | evidence.md → ["Security records"](.claude/evidence.md#security-records) |
 | add, change or document a declaration in `std/` or `runtime/nish.d.ts` | comments.md → ["Comments this repo relies on"](.claude/comments.md#comments-this-repo-relies-on) |
@@ -66,8 +66,8 @@ a `tests/link` case or `tests/run.js` check is cited for, land with a case that
 fails when that branch or change is reverted: run it once with the change
 reverted before citing it. **A sweep of "every site"** (a change that must reach
 every compile of a program, every call of a helper or every guide sentence about
-a behaviour) is proved the same way, by a check that fails on a missed site, not
-by a grep: multi-line calls, other variable names, the Nish-written harnesses in
+a behaviour) lands with a check that fails on a missed site, not with
+a grep: multi-line calls, other variable names, the Nish-written harnesses in
 `tests/nish/`, Dockerfiles and guide prose all count.
 
 A new construct ships with a golden `.ll`, an `llvm-as` pass, a native round
@@ -107,9 +107,10 @@ runs `node tests/run.js c-symbols`, which fails on a new libc call until
 ["Changing the runtime"](.claude/selfhost.md#changing-the-runtime)). Each
 unit's `.text` has a ceiling. When an addition does not fit, split the unit
 when the addition is a separate area; otherwise raise its ceiling with a
-measurement. The ceiling in `tests/runtime-budgets.js` (`node tests/run.js
-budget`) and its row in `docs/wp7-runtime.md` move in the same PR, so a plan
-stage that edits a runtime file owns both.
+measurement. An addition that grows a unit's `.text` moves its ceiling in
+`tests/runtime-budgets.js` (`node tests/run.js budget`) and its row in
+`docs/wp7-runtime.md` in the same PR, with the measurement, so a plan stage
+that edits a runtime file owns both.
 
 A change to `runtime/sqlite/nish-sqlite.c` also runs the `tests/run.js` check
 "sqlite/nish-sqlite.c less sqlite3.c: .text* at -Oz fits the … byte budget"
