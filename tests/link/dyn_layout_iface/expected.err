@@ -1,1 +1,1 @@
-main.ts:5:17: error: a `Dyn<Point>` needs an interface that declares a method: `Point` is not an interface
+main.ts:5:17: error: a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch

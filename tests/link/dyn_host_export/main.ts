@@ -1,4 +1,4 @@
-// a `Dyn<I>` parameter of an exported function: C cannot hold its tag.
+// A `Dyn<I>` parameter of a function a wasm32 host can call: the host cannot hold its tag.
 import { Dyn } from "nish:dyn"
 import { Shape, Square } from "./shape"
 

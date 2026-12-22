@@ -1,1 +1,1 @@
-main.ts:6:10: error: a `Dyn<Shape>` needs an interface that declares a method: `Shape` is not an interface
+main.ts:6:10: error: a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it
