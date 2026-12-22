@@ -113,6 +113,17 @@ in the `h2Holds` family.
 
 </scalar-detail>
 
+<scalar-detail title="One send for a turn's answers">
+
+An HTTP/1.1, HTTP/2 or WebSocket answer
+is sent at once when nothing more is coming for its connection this turn or
+its output is more than half full. Otherwise the connection goes on
+`unsent`, and the next `wait` sends every one listed before it blocks, so
+the answers of one turn share a write (`docs/security/http-server.md`,
+"Output held for the turn").
+
+</scalar-detail>
+
 ## Functions
 
 ### openHttpServer
