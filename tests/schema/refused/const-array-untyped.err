@@ -1,0 +1,1 @@
+schema: refused/const-array-untyped.json: #/properties/x: an array without `items` has no element type

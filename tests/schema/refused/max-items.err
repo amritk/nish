@@ -1,1 +1,1 @@
-schema: refused/max-items.json: #/properties/a/maxItems: `maxItems` is a validation keyword; validation lands in WP62 S4
+schema: refused/max-items.json: #/properties/a/maxItems: `maxItems` on a `string` schema has no typed-JSON form

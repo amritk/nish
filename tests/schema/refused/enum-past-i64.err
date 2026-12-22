@@ -1,0 +1,1 @@
+schema: refused/enum-past-i64.json: #/properties/a/enum/0: `enum` holds 9223372036854775808, which is past the 2^63 - 1 the constraint may be

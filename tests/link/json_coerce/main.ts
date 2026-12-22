@@ -23,6 +23,7 @@ import {
   JSON_REPAIR_DROPPED,
   JsonCoerceDecoder,
   JsonDecoder,
+  JsonNumber,
   jsonDecode,
   jsonDecodeCoerce,
   jsonPointerAt,
@@ -68,6 +69,16 @@ export class Ints {
   u: u32 = 2;
   big: u64 = 3;
   n: i32 = 4;
+}
+
+/** A number kept as its text, under `coerce`. */
+export class Text {
+  static readonly json = { coerce: true };
+  n: JsonNumber;
+
+  constructor() {
+    this.n = new JsonNumber();
+  }
 }
 
 /** `Loose` without `coerce`: the strict twin. */
@@ -185,6 +196,20 @@ export const main = (): i32 => {
     `"big":1e300`, "3", `${JSON_DECODE_RANGE}`,
     `"n":"2147483648"`, "4", `${JSON_DECODE_RANGE}`,
     `"n":"-2147483648"`, "-2147483648", `${JSON_REPAIR_CONVERTED}`,
+    // Read from the text, never through an f64 (§5.2): 2^53 + 1 and
+    // 2^64 - 1 written with a fraction or an exponent keep every digit.
+    `"w":"9007199254740993.0"`, "9007199254740993", `${JSON_REPAIR_CONVERTED}`,
+    `"w":9007199254740993.0`, "9007199254740993", `${JSON_REPAIR_CONVERTED}`,
+    `"w":"1.0e18"`, "1000000000000000000", `${JSON_REPAIR_CONVERTED}`,
+    `"w":-92233720368547758.08e2`, "-9223372036854775808", `${JSON_REPAIR_CONVERTED}`,
+    `"w":92233720368547758.08e2`, "1", `${JSON_DECODE_RANGE}`,
+    `"w":"1.5"`, "1", `${JSON_DECODE_RANGE}`,
+    `"w":1e-400`, "1", `${JSON_DECODE_RANGE}`,
+    `"big":"18446744073709551615.0"`, "18446744073709551615", `${JSON_REPAIR_CONVERTED}`,
+    `"big":1844674407370955161.6e1`, "3", `${JSON_DECODE_RANGE}`,
+    `"big":-0.0`, "0", `${JSON_REPAIR_CONVERTED}`,
+    `"big":-1e0`, "3", `${JSON_DECODE_RANGE}`,
+    `"n":2.147483647e9`, "2147483647", `${JSON_REPAIR_CONVERTED}`,
   ];
   for (let i: i32 = 0; i + 2 < toI32(edges.length); i += 3) {
     const ed = decoder("{" + edges[i] + "}");
@@ -215,6 +240,51 @@ export const main = (): i32 => {
     t.eqStr("bool: value " + bools[i], `${bo2.on}`, bools[i + 1]);
     t.eqI32("bool: converted " + bools[i], bdd.repairAction(0), JSON_REPAIR_CONVERTED);
     t.eqI32("bool: at the value " + bools[i], bdd.repairAt(0), 6);
+  }
+
+  // Only those four spellings: any other way of writing 1 or 0 is not a
+  // boolean, and the field keeps its default (#3514).
+  const notBools: string[] = [`"1.0"`, "1.0", `"1e0"`, "1e0", `"01"`, `" 1"`, `"0.0"`, "0e0", "-0", `"-0"`, "2", `"yes"`];
+  for (let i: i32 = 0; i < toI32(notBools.length); i += 1) {
+    const nd = decoder(`{"on":` + notBools[i] + "}");
+    const no = new Loose();
+    // Preset to true: the default `false` shows the value was not read as 1.
+    no.on = true;
+    t.eqI32("not a bool: decodes " + notBools[i], jsonDecodeCoerce(nd, no), JSON_DECODE_OK);
+    t.eqBool("not a bool: takes the default " + notBools[i], no.on, false);
+    t.eqI32("not a bool: defaulted " + notBools[i], nd.repairAction(0), JSON_REPAIR_DEFAULTED);
+    t.eqI32("not a bool: as a type error " + notBools[i], nd.repairCode(0), JSON_DECODE_TYPE);
+  }
+
+  // A number past the double range is out of range: the f64 field keeps its
+  // initializer, as the log's DEFAULTED says, and never holds an infinity (#3512).
+  const huge: string[] = ["1e999", "-1e999", `"1e999"`, `"-1e400"`];
+  for (let i: i32 = 0; i < toI32(huge.length); i += 1) {
+    const hd = decoder(`{"ratio":` + huge[i] + "}");
+    const ho = new Loose();
+    ho.ratio = 9.0;
+    t.eqI32("huge: decodes " + huge[i], jsonDecodeCoerce(hd, ho), JSON_DECODE_OK);
+    t.ok("huge: the initializer " + huge[i], ho.ratio === 0.5);
+    t.eqI32("huge: defaulted " + huge[i], hd.repairAction(0), JSON_REPAIR_DEFAULTED);
+    t.eqI32("huge: as out of range " + huge[i], hd.repairCode(0), JSON_DECODE_RANGE);
+  }
+  const small = decoder(`{"ratio":"1e-400"}`);
+  const smallo = new Loose();
+  t.eqI32("huge: an underflow decodes", jsonDecodeCoerce(small, smallo), JSON_DECODE_OK);
+  t.ok("huge: an underflow is zero, as strict reads it", smallo.ratio === 0.0);
+  t.eqI32("huge: an underflow is converted", small.repairAction(0), JSON_REPAIR_CONVERTED);
+
+  // A JsonNumber keeps a number's text exactly, a number in a string too,
+  // even one no f64 holds; a string that is not a number takes the default.
+  const texts: string[] = ["1e400", `"1e400"`, `"-0.10"`, "12345678901234567890123", `"x"`, "true"];
+  const textWant: string[] = ["1e400", "1e400", "-0.10", "12345678901234567890123", "0", "0"];
+  const textAct: i32[] = [0, JSON_REPAIR_CONVERTED, JSON_REPAIR_CONVERTED, 0, JSON_REPAIR_DEFAULTED, JSON_REPAIR_DEFAULTED];
+  for (let i: i32 = 0; i < toI32(texts.length) && i < toI32(textWant.length) && i < toI32(textAct.length); i += 1) {
+    const td = decoder(`{"n":` + texts[i] + "}");
+    const to = new Text();
+    t.eqI32("number text: decodes " + texts[i], jsonDecodeCoerce(td, to), JSON_DECODE_OK);
+    t.eqStr("number text: holds " + texts[i], to.n.text(), textWant[i]);
+    t.eqI32("number text: logged " + texts[i], td.repairAction(0), textAct[i]);
   }
 
   // A missing key is logged at the object's `}`; an array for a class is one

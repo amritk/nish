@@ -15767,8 +15767,86 @@ const JSON_CTOR_DEFAULTS_DECLARED = [
   },
 ]
 
+/** WP74 S4's release-note words, its commit's subject. */
+const FETCH_CONTENT_CODING = "decode gzip and deflate response bodies in the fetch clients"
+
+/**
+ * WP74 S4: nish/net/fetch imports the gzip, zlib and coding-token modules, so a
+ * program that imports it writes their IR, and gzip's module storage gives its
+ * wasm loader the panic guard.
+ */
+const FETCH_CONTENT_CODING_DECLARED = [
+  ...[
+    "bench/std-release.ts",
+    "examples/http-get-json.ts",
+    "tests/link/net_fetch_async/main.ts",
+    "tests/link/net_fetch_async_deadline/main.ts",
+    "tests/link/net_fetch_async_dns_slow/main.ts",
+    "tests/link/net_fetch_async_flat/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/net_fetch_async_overlap/main.ts",
+    "tests/link/net_fetch_async_policy/main.ts",
+    "tests/link/net_http_fetch_f64/main.ts",
+    "tests/link/net_http_fetch_tls/main.ts",
+    "tests/link/net_outbound/main.ts",
+    "tests/link/net_outbound_f64/main.ts",
+    "tests/link/std_fetch_cause/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+    "tests/link/std_release_no_panics/main.ts",
+  ].flatMap((program) =>
+    ["gzip.ll", "http-compress.ll", "zlib.ll"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_CONTENT_CODING,
+      why: "nish/net/fetch decodes a gzip or deflate response body, so the program reaches this module, which the reference's fetch does not import",
+    }))
+  ),
+  ...[
+    ["bench/std-release.ts", "std-release.d.ts std-release.mjs"],
+    ["examples/http-get-json.ts", "http-get-json.d.ts http-get-json.mjs"],
+    ["tests/link/net_fetch_async_deadline/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_http_fetch_f64/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_outbound/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_outbound_f64/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/std_fetch_cause/main.ts", "main.d.ts main.mjs"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: FETCH_CONTENT_CODING,
+      why: "nish/net/fetch now reaches nish/compress/gzip, which keeps two module-level work arrays, and the loader and typings of a program with module storage carry the panic guard",
+    }))
+  ),
+  ...["main.d.ts", "main.mjs"].map((file) => ({
+    program: "tests/link/net_fetch_async_dns_slow/main.ts",
+    file,
+    changelog: FETCH_CONTENT_CODING,
+    why: "nish/net/fetch now reaches nish/compress/gzip, whose two module-level work arrays join the storage the loader and typings already list",
+  })),
+  {
+    program: "bench/std-release.ts",
+    file: "std-release.h",
+    changelog: FETCH_CONTENT_CODING,
+    why: "the header declares the classes of the gzip, zlib and coding-token modules nish/net/fetch now imports, HttpOptions' decodeContent and the client's body decoder",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "main.ll",
+    changelog: FETCH_CONTENT_CODING,
+    why: "HttpOptions gains decodeContent, so %struct.HttpOptions and the frame of the function that holds one grow by a field",
+  },
+  {
+    program: "tests/link/net_fetch_async_coding/main.ts",
+    file: "exit",
+    changelog: FETCH_CONTENT_CODING,
+    why: "the program sets HttpOptions.decodeContent and reads HTTP_E_CONTENT_CODING, which the reference's nish/net/fetch does not have",
+  },
+]
+
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
+  ...FETCH_CONTENT_CODING_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
   // within one step presses its action. All but trails-draw.ts are wasm32
   // programs a default run reports as refused by both for their sidecars.
@@ -33394,6 +33472,20 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "a negative new in this change: it decodes a coerce class through the strict JsonDecoder, which the reference compiles and the candidate refuses with NL2903, because a coerced decode now goes through jsonDecodeCoerce and a JsonCoerceDecoder",
   },
+  // WP62 S4 (#1962): src/tools/schema/constraints.ts is a program new in this change that compiles nish/bytes whole.
+  {
+    program: "src/tools/schema/constraints.ts",
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
+  },
+  // WP61's zero-cost restore (#3511), in the modules schema_refs compiles once WP62 S4 (#1962) gives its classes constraints.
+  ...["json-constraints.ll", "order.ll"].map((file) => ({
+    program: "tests/link/schema_refs/main.ts",
+    file,
+    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
+    why: "std/json-typed.ts's JsonDecoder drops the reference's trailing failedKeyword, its reason/stopped/errorAt fields and its repair counters, so its struct type and the dereferenceable size of every decoder parameter shrink from 72 to 32 bytes in the constraint checks and the generated decoder, and the values and attributes after them renumber",
+  })),
   // WP65 S1 (#3599): std/bytes.ts gains equalBytes and compareBytes, in the programs that compile nish/bytes whole.
   ...[
     "tests/cases/wp95_put_decimal_new/main.ts",
@@ -33510,6 +33602,55 @@ const DECLARED = [
     file: "exit",
     changelog: "std/signals",
     why: "the program imports nish/signals, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // WP61 coerce conversions (#3512): std/json-typed.ts reads a coerced integer exactly through nish/json-number.
+  ...[
+    "examples/merge-patch.ts",
+    "docs/cookbook/json-kind-union.ts",
+    "docs/cookbook/json-presence.ts",
+    "docs/cookbook/json-typed.ts",
+    "docs/cookbook/json-union.ts",
+    "bench/http-app-carrier.ts",
+    "bench/http1-server.ts",
+    "bench/json-api/main.ts",
+    "bench/json-compare/main.ts",
+    "bench/json-feed.ts",
+    "bench/par-json-lines.ts",
+    "bench/std-json-typed.ts",
+    "bench/wasm-host-json/main.ts",
+    "tests/link/cls_field_init_json/main.ts",
+    "tests/link/compact_json/main.ts",
+    "tests/link/json_encode_keys/main.ts",
+    "tests/link/json_enum_string/main.ts",
+    "tests/link/json_kind_union/main.ts",
+    "tests/link/json_merge_patch/main.ts",
+    "tests/link/json_optional_default/main.ts",
+    "tests/link/json_presence/main.ts",
+    "tests/link/json_ref/main.ts",
+    "tests/link/json_rest/main.ts",
+    "tests/link/json_tagged_union/main.ts",
+    "tests/link/json_zero_cost/main.ts",
+    "tests/link/par_json_decode/main.ts",
+    "tests/link/par_json_lines/main.ts",
+    "tests/link/schema_decode/main.ts",
+    "tests/link/schema_discriminator/main.ts",
+    "tests/link/schema_refs/main.ts",
+    "tests/link/schema_unions/main.ts",
+    "tests/link/std_json_typed/main.ts",
+    "tests/link/std_json_typed_long/main.ts",
+    "tests/link/std_json_writer/main.ts",
+    "tests/link/thread_task_json_decode/main.ts",
+  ].map((program) => ({
+    program,
+    file: "json-number.ll",
+    changelog: "out-of-range numbers take their default",
+    why: "std/json-typed.ts imports jsonNumberCanonical from nish/json-number so JsonCoerceDecoder reads a coerced integer exactly from its text, so every program that links nish/json-typed also writes json-number.ll; the strict decoder never calls it and its IR does not move",
+  })),
+  ...["tests/link/json_coerce_differential/main.ts", "tests/link/json_coerce_stops/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "out-of-range numbers take their default",
+    why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export",
   })),
   // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
   ...[
