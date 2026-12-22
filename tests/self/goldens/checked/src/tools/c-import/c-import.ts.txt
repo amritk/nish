@@ -3694,27 +3694,27 @@ struct CType (class) size=56 align=8
   field length: i32 index=14 offset=44 initialized
   field element: string index=15 offset=48 initialized
   constructor -> @CType.constructor
-struct CRecord (class) size=112 align=8
+struct CRecord (class) size=104 align=8
   field key: string index=0 offset=0 initialized
   field className: string index=1 offset=8 initialized
   field fieldNames: string[] index=2 offset=16
   field fieldTypes: string[] index=3 offset=24
   field fieldBitfields: boolean[] index=4 offset=32
-  field volatileField: boolean index=5 offset=40 initialized
-  field why: string index=6 offset=48 initialized
-  field layout: string index=7 offset=56 initialized
-  field nameClash: string index=8 offset=64 initialized
-  field fit: i32 index=9 offset=72
-  field line: i32 index=10 offset=76 initialized
-  field isUnion: boolean index=11 offset=80 initialized
-  field complete: boolean index=12 offset=81 initialized
-  field inHeader: boolean index=13 offset=82 initialized
-  field typedefNamed: boolean index=14 offset=83 initialized
-  field declaredInHeader: boolean index=15 offset=84 initialized
-  field headerLine: i32 index=16 offset=88 initialized
-  field opaque: boolean index=17 offset=92 initialized
-  field opaqueWhy: string index=18 offset=96 initialized
-  field doc: string index=19 offset=104 initialized
+  field why: string index=5 offset=40 initialized
+  field layout: string index=6 offset=48 initialized
+  field nameClash: string index=7 offset=56 initialized
+  field fit: i32 index=8 offset=64
+  field line: i32 index=9 offset=68 initialized
+  field isUnion: boolean index=10 offset=72 initialized
+  field complete: boolean index=11 offset=73 initialized
+  field volatileField: boolean index=12 offset=74 initialized
+  field inHeader: boolean index=13 offset=75 initialized
+  field typedefNamed: boolean index=14 offset=76 initialized
+  field declaredInHeader: boolean index=15 offset=77 initialized
+  field headerLine: i32 index=16 offset=80 initialized
+  field opaque: boolean index=17 offset=84 initialized
+  field opaqueWhy: string index=18 offset=88 initialized
+  field doc: string index=19 offset=96 initialized
   constructor -> @CRecord.constructor
 struct CEnum (class) size=64 align=8
   field name: string index=0 offset=0 initialized
@@ -3846,6 +3846,7 @@ struct Importer (class) size=272 align=8
   method variableDecl -> @Importer.variableDecl
   method namesVariable -> @Importer.namesVariable
   method readTypedef -> @Importer.readTypedef
+  method volatileDecl -> @Importer.volatileDecl
   method readRecord -> @Importer.readRecord
   method readEnum -> @Importer.readEnum
   method hasEnumerators -> @Importer.hasEnumerators
@@ -4174,7 +4175,7 @@ function nonNullBuffer(element: string): string -> @nonNullBuffer
   stackSites=0 stackLocals=0
 function CRecord.constructor(this: CRecord): void -> @CRecord.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=112 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function CEnum.constructor(this: CEnum): void -> @CEnum.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -4530,7 +4531,7 @@ function Importer.recordDoc(this: Importer, r: CRecord): string -> @Importer.rec
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get
   pointer this: size=272 writesThrough=false captured=false
-  pointer r: size=112 writesThrough=false captured=false
+  pointer r: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 t: i32 (const)
   callee +0:15 StringMap.get -> @StringMap.get
@@ -4703,12 +4704,21 @@ function Importer.readTypedef(this: Importer, node: i32): void -> @Importer.read
   local +35:11 e: i32 (const)
   callee +35:15 StringMap.get -> @StringMap.get
   callee +37:7 StringMap.set -> @StringMap.set
+function Importer.volatileDecl(this: Importer, node: i32): boolean -> @Importer.volatileDecl [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: node
+  calls: Importer.desugaredType hasWord ownQualifiers
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.desugaredType#0
+  stackSites=0 stackLocals=0
+  callee +0:12 hasWord -> @hasWord
+  callee +0:20 ownQualifiers -> @ownQualifiers
+  callee +0:34 Importer.desugaredType -> @Importer.desugaredType
 function Importer.readRecord(this: Importer, node: i32, inHeader: boolean): void -> @Importer.readRecord [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: inHeader node
-  calls: CJson.at CRecord.constructor Importer.count Importer.desugaredType Importer.docOf Importer.flag Importer.inner Importer.kindIs Importer.qualType Importer.readRecord Importer.text Importer.textIs StringMap.get StringMap.set hasWord nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat ownQualifiers
-  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.text#0 Importer.textIs#0 Importer.flag#0 Importer.text#0 Importer.text#0 Importer.docOf#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.text#0 Importer.qualType#0 Importer.flag#0 Importer.desugaredType#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.readRecord#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.text#0
+  calls: CJson.at CRecord.constructor Importer.count Importer.docOf Importer.flag Importer.inner Importer.kindIs Importer.qualType Importer.readRecord Importer.text Importer.textIs Importer.volatileDecl StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
+  pointer this: size=272 writesThrough=false captured=false passedTo=Importer.text#0 Importer.textIs#0 Importer.flag#0 Importer.text#0 Importer.text#0 Importer.docOf#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.text#0 Importer.qualType#0 Importer.flag#0 Importer.volatileDecl#0 Importer.inner#0 Importer.count#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.readRecord#0 Importer.kindIs#0 Importer.kindIs#0 Importer.kindIs#0 Importer.text#0
   stackSites=0 stackLocals=0
   local -8:11 name: string (const)
   callee -8:18 Importer.text -> @Importer.text
@@ -4742,9 +4752,7 @@ function Importer.readRecord(this: Importer, node: i32, inHeader: boolean): void
   callee +46:27 Importer.text -> @Importer.text
   callee +47:27 Importer.qualType -> @Importer.qualType
   callee +48:31 Importer.flag -> @Importer.flag
-  callee +49:46 hasWord -> @hasWord
-  callee +49:54 ownQualifiers -> @ownQualifiers
-  callee +49:68 Importer.desugaredType -> @Importer.desugaredType
+  callee +49:46 Importer.volatileDecl -> @Importer.volatileDecl
   local +50:15 attrs: i32 (const)
   callee +50:23 Importer.inner -> @Importer.inner
   local +51:18 j: i32 (let)
@@ -5046,7 +5054,7 @@ function Importer.whyNotClass(this: Importer, r: CRecord): string -> @Importer.w
   sharedWrite: via Importer.fieldType
   calls: Importer.fieldType Importer.resolve isFieldReserved isIdent nish_panic_slice nish_str_at nish_str_concat nish_str_from_i32 nish_str_new
   pointer this: size=272 writesThrough=true captured=false passedTo=Importer.fieldType#0 Importer.resolve#0
-  pointer r: size=112 writesThrough=false captured=false
+  pointer r: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   local +1:13 field: string (const)

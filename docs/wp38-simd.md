@@ -3101,6 +3101,166 @@ for S1, because S1's result says whether the byte half of S3 is needed at all.
 S6a and S6b are independent of each other and of S2 and S3, and either can go
 first; S6c waits for both, because its bar is a ratio against what they leave.
 
+**S11: `checksum.ll` may move for every importer. Decided and measured.** S8's
+Adler-32 seam sits in `std/compress/checksum.ts`, so the `checksum.ll` that
+every importer of `nish/compress` writes changed, whether or not the program
+calls `adler32Update`. The owner ruled on it on 2026-12-21
+([#1494](https://github.com/amritk/nish/issues/1494)): the move stays accepted
+on condition that an importer's linked `.text` and wasm32 module size are
+quoted at both commits, and that the wasi row is read from a CI shard log on
+`main` built with a sysroot. If either size grows, the seam goes to a module
+of its own. The `speed`, `size` and wasm32 builds below did not grow. `debug`
+did, and the owner ruled on #1494 on 2026-12-22 that `debug` does not count. So
+the seam stays in `checksum.ts`, and a `debug` build of either importer below
+stays 3,584 bytes larger.
+
+The sizes are bytes at #1451's squash commit, `da11874f`, and at its parent,
+`98a8decd`, on x86-64 with LLVM 18. `bench/gzip/main.ts` and `bench/crc32.ts`
+never call `adler32Update`, so the condition is on them; `bench/adler32.ts`
+does, and is there for contrast.
+
+| Program | `speed` `.text`, before → after | `size` `.text`, before → after | `wasi` module, before → after |
+| --- | ---: | ---: | ---: |
+| `bench/gzip/main.ts` | 59,823 → 59,823 | 58,668 → 58,668 | 90,242 → 90,242 |
+| `bench/crc32.ts` | 58,623 → 58,623 | 55,875 → 55,875 | 87,652 → 87,652 |
+| `bench/adler32.ts` | 7,731 → 8,466 | 6,132 → 6,525 | 42,560 → 42,559 |
+
+Neither size grew for the two importers: each linked file has the same SHA-256
+at both commits, while the `checksum.ll` it was linked from differs. The
+commands, run in a checkout of each commit with `$program` and `$profile` set:
+
+```bash
+bash scripts/fetch-seed.sh 0.38.0
+NISH_BOOTSTRAP=$PWD/build/seed/bin/nish bash scripts/bootstrap.sh
+# add --profile wasi to this line, and WASI_SYSROOT=/usr to the next, for wasi
+build/nish "$program" -o out/ir/
+bash scripts/build.sh out/ir/*.ll runtime/runtime.c -o out/exe --profile "$profile"
+llvm-size-18 -A out/exe   # .text, native
+stat -c %s out/exe        # the wasm32 module
+sha256sum out/exe
+```
+
+The `debug` profile does grow, by 3,584 bytes of `.text` on both importers
+(258,258 → 261,842 and 258,882 → 262,466). It links without section GC, so it
+keeps every function. By function, and the same on both importers:
+
+| What `debug` gained | Bytes |
+| --- | ---: |
+| `adler32Update`, 716 bytes before the split, now `adler32Update` (114) and `adler32Walk` (676), 790 together | 74 |
+| the six `nish_adler32_*` functions of `runtime/runtime-checksum.c` | 3,440 |
+| padding between functions | 70 |
+
+The function sizes are a diff of this command's output at the two commits, on
+the `debug` executables the commands above build. The padding is what they leave
+of the 3,584:
+
+```bash
+llvm-nm-18 -S out/exe | awk '$3 ~ /^[tT]$/ {print $4, $2}' | sort   # sizes in hex
+```
+
+`debug` links the runtime's functions wherever the seam sits, so moving the seam
+would not win back the 3,440 bytes.
+
+`wasi` is the only wasm32 profile in the table. For the freestanding ones, this
+importer went from 17,912 to 17,911 bytes under `wasm` and from 4,156 to 4,155
+under `wasm-host`, at the same two commits. It takes the commands above with
+`--target wasm32-unknown-unknown` on the `build/nish` line and
+`runtime/runtime-wasm.c` in place of `runtime/runtime.c`:
+
+```ts
+import { crc32 } from "nish/compress/checksum"
+
+export const sum = (n: i32): u32 => {
+  const buf: u8[] = new Array<u8>(n)
+  for (let i: i32 = 0; i < n; i++) {
+    buf[i] = toU8(i & 255)
+  }
+  return crc32(buf, 0, n)
+}
+```
+
+The sizes above are from local builds. The wasi row the ruling asks for is the
+suite's pass or fail line for the Adler-32 kernel under `--profile wasi`, on
+`tests/link/std_compress_adler_paths`, and it carries no size. It is from
+`main` at `67fab246`,
+[job 157124503618](https://github.com/amritk/nish/actions/runs/50901874405/job/157124503618),
+`test (ubuntu-latest, shard 2/9)`, with `WASI_SYSROOT=/usr`:
+
+```
+2026-12-21T21:35:30.8209164Z PASS  adler32 kernel: --profile wasi compiles std_compress_adler_paths to IR and a .wasm that reference no nish_adler32_ symbol, and it prints its expected.out
+```
+
+That shard reports 8,090 passed, 0 failed and 10 skipped. The wasi row is not
+among the skips; the NEON path of Adler-32 is, because the runner cannot run an
+AArch64 binary.
+
+#### S12: `Math.sign` on floats
+
+S12 changes no lowering. #1043 recorded `bench/math`'s `sign-float` 4 to 5%
+behind C (347 to 352 ms against 334), on a CPU it does not name and that was
+not retested here. At `67fab246`, this stage's base commit, on an
+Intel(R) Xeon(R) Processor @ 2.30GHz (family 6 model 167, KVM, 4 vCPUs), the
+same kernel is 15% ahead of C at the minimum, and no other lowering tried beats
+it outside the band. Twenty-five interleaved rounds pinned to CPU 2, user and
+system CPU time in ms; Nish is built with `--profile speed` and C with clang
+18.1.3 `-O3 -s`, as `bench/run.mjs` builds them:
+
+| `sign-float` | min | median | spread |
+| --- | ---: | ---: | --- |
+| Nish, base `67fab246` | 170.4 | 193.7 | 170.4 to 292.9 |
+| Nish, a copy of the base | 171.1 | 197.0 | 171.1 to 293.1 |
+| C `-O3` | 201.3 | 208.0 | 201.3 to 426.7 |
+| C `-O3`, a copy of it | 201.3 | 265.1 | 201.3 to 426.5 |
+| scale by 2^537 twice, then clamp to ±1 | 187.2 | 211.1 | 187.2 to 351.8 |
+| `fabs(x)` against the smallest subnormal | 190.5 | 242.4 | 190.5 to 382.8 |
+| C's two compares and two selects | 202.4 | 236.1 | 202.4 to 403.1 |
+| integer compare on the bits | 204.5 | 252.3 | 204.5 to 373.1 |
+
+The Nish row is the compiler at that base commit, not at this stage's own
+commit; the stage changes no compiler source. The band, one build against its
+copy, is 0.7 ms on the minimum and 3.3 ms on the median for Nish, and 0.0 ms
+and 57.1 ms for C. The machine is shared, and C's median band is wider than
+most of the gaps between medians, so only the minimums are compared here. The
+rows below C's copy are hand-edited IR of the same program, and each prints the
+checksum C prints (`sign-float 1439546821`).
+
+LLVM turns the lowering's compare and select into one branch round the
+`andpd`/`orpd` pair, and C's twin into two masks with no branch. Each side is
+the load and the sign; the rest of a pass, the checksum and the loop, is left
+out:
+
+```asm
+; Nish: 5 of a pass's 17 instructions     ; C: 13 of a pass's 25
+movsd   xmm3, [r12+rdx*8]                 movsd    xmm3, [rcx+rdi*8]
+ucomisd xmm2, xmm3   ; 0 or NaN?          movapd   xmm4, xmm3
+je      next         ; keep the operand   cmpltsd  xmm4, xmm0   ; x < 0
+andpd   xmm3, xmm0   ; its sign,          movapd   xmm5, xmm4
+orpd    xmm3, xmm1   ; on 1.0             andnpd   xmm5, xmm3
+                                          andpd    xmm4, xmm1
+                                          orpd     xmm4, xmm5
+                                          xorpd    xmm5, xmm5
+                                          cmpltsd  xmm5, xmm3   ; 0 < x
+                                          movapd   xmm3, xmm5
+                                          andnpd   xmm3, xmm4
+                                          andpd    xmm5, xmm2
+                                          orpd     xmm5, xmm3
+```
+
+Under cachegrind the whole run is 2,714,810,068 instructions for Nish and
+4,000,377,680 for C, over 160,000,000 passes. The price is the branch: the
+simulated predictor misses 1,882,048 times for Nish and 6,773 for C.
+The bench puts its special values at every sixteenth element, so the same
+kernels were also timed with them placed by the generator's low bits instead,
+25 rounds: Nish 171.1 (its copy 171.3), C 201.1, the clamp 184.0 at the
+minimum.
+
+A costlier branch on the CPU #1043 used would explain its gap, but that is a
+guess. If the gap shows again, the clamp is the branch-free form to try first,
+at 9.9% more here. That it answers what `Math.sign` does rests on one checksum,
+the bench's: its inputs hold `-0`, NaN and the infinities but no subnormal, and
+it hashes each answer rounded to an `f32`. Run `tests/cases/math_sign` against
+it before adopting it.
+
 ---
 
 ## 8. Decisions

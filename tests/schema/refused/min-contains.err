@@ -1,0 +1,1 @@
+schema: refused/min-contains.json: #/properties/a/minContains: `minContains` has no typed-JSON form

@@ -1,0 +1,6 @@
+{
+  "type": "object",
+  "properties": {
+    "x": {"type": "integer", "multipleOf": 0.1234567890123456789}
+  }
+}
