@@ -11,6 +11,9 @@ lines.
 **Result.** One search (`test`, `exec`, `find`) is linear in the subject
 whatever the pattern, the DFA's memory is bounded, and the C kernel reads
 nothing outside its buffers. No pattern or subject panicked under fuzzing.
+The linear bound is what the audit found; the fuzz target's timeouts since
+have no established cause, so REGEX-9 leaves open whether some search is not
+linear.
 Iterating every match (`findAll`, `count`, `replaceAll`, `split`) is
 quadratic in the subject when a preferred alternative reads far ahead before
 a short one wins (REGEX-4, accepted, and now documented where linear time was
@@ -100,7 +103,7 @@ The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on 
 
 ## Properties verified
 
-**One search is linear in the subject, whatever the pattern.**
+**One search is linear in the subject, whatever the pattern**, as the audit found; REGEX-9 leaves open whether a fuzz timeout is a search that is not.
 
 - The DFA and the Pike VM follow every alternative at once.
 - `(a+)+$`, `(a|a)*c` and `(\b\w+\b\s*)+$` on 4 MB run in about 15 ms.
