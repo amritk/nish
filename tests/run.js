@@ -47703,6 +47703,17 @@ if (!only || "collate".includes(only) || only.startsWith("collate")) {
     shown(otherCldr)
   )
 
+  // `scripts/old-idioms.mjs` blanks a string's contents and takes time quadratic in
+  // a run of blanks, so the generator writes its tables in pieces.
+  const longestLine = Math.max(
+    ...fs.readFileSync(path.join(root, "std", "collate.ts"), "utf8").split("\n").map((line) => line.length)
+  )
+  check(
+    "collate: std/collate.ts writes no table as one long literal",
+    longestLine <= 2 * 1024,
+    `the longest line is ${longestLine} characters`
+  )
+
   if (!HAS_CLANG) {
     skip("clang not installed: the collate fixtures, the carried size and the .ll were not checked natively")
   } else {
