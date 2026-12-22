@@ -33328,12 +33328,12 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
-  // WP74 S3 (#2073): the two cases of nish/net/sse, which no released nish has.
-  ...["tests/link/net_sse/main.ts", "tests/link/net_sse_fetch/main.ts"].map((program) => ({
+  // WP74 S3 (#2073): the bench and two cases of nish/net/sse, which no released nish has.
+  ...["bench/std-net-sse.ts", "tests/link/net_sse/main.ts", "tests/link/net_sse_fetch/main.ts"].map((program) => ({
     program,
     file: "exit",
     changelog: "server-sent events with nish/net/sse",
-    why: "the case is new with this change and imports nish/net/sse, which the seed does not ship, so the reference refuses it",
+    why: "the program is new with this change and imports nish/net/sse, which the seed does not ship, so the reference refuses it",
   })),
 ]
 
