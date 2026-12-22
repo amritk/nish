@@ -528,7 +528,7 @@ stem-prefix std/term-io.ts 14
 stem-prefix std/term-probe.ts 6
 stem-prefix std/term.ts 49
 stem-prefix std/testing.ts 3
-stem-prefix std/text.ts 3
+stem-prefix std/text.ts 2
 stem-prefix std/yaml-json.ts 8
 stem-prefix std/yaml-lines.ts 2
 stem-prefix std/yaml-write.ts 10
