@@ -172,6 +172,7 @@ crosses to C, then the exact rules.
 | One of several kinds of record | `A \| B`, a [tagged union](#discriminated-unions) |
 | A value or an error | `Result<T, E>` |
 | A function the caller picks | `(x: T) => U` on a parameter |
+| Any class that implements an interface, picked at run time | `Dyn<I>`, from `nish:dyn` ([Dynamic dispatch](#dynamic-dispatch-dyni)) |
 | No value | `void`, as a return type |
 
 ### Coming from TypeScript
@@ -3705,8 +3706,9 @@ class Point {
   `super(...)`, `super.m()`, a bare `super` — is
   `` `super` is not supported: Nish has no inheritance ``
   (`reject_cls_super`). A class is never a subtype of another class, so
-  every method call in a program names exactly one symbol and there is
-  nothing for a vtable to decide. The widening `extends` used to provide is
+  a method call names exactly one symbol unless its receiver is a
+  [`Dyn<I>`](#dynamic-dispatch-dyni), whose call is a switch on a tag over
+  the classes the program converts to it, never a vtable. The widening `extends` used to provide is
   `implements`, below: repeat the fields you were going to inherit as the
   class's first fields and name an interface that declares them. Shared
   behaviour is a free function over that interface.
@@ -7625,9 +7627,10 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
   class at each instantiation, so `s.area()` is a direct call of
   `@Square.area` ([Generic functions](#generic-functions)). On a plain `Shape` value the call
   has no class to run and is refused:
-  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time ``
+  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them ``
   (NL2907; `tests/cases/reject_iface_method_on_plain`,
-  `tests/link/iface_method_call`). Its fields still read on a plain `Shape`.
+  `tests/link/iface_method_call`; `Dyn<Shape>` is
+  [below](#dynamic-dispatch-dyni)). Its fields still read on a plain `Shape`.
 - **A `Shape` with methods is made only by `new` of a class.** An object
   literal typed `Shape` would be a plain object under Node, with none of the
   methods:
@@ -7642,6 +7645,85 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
 - **`nish --emit-ts` prints a signature unchanged.** It is already
   TypeScript, so Node and `tsc` hold the implementing classes to it the same
   way.
+
+### Dynamic dispatch: `Dyn<I>`
+
+`Dyn<I>`, from `nish:dyn`, holds an instance of any class that implements the
+interface `I`, chosen at run time, and calls `I`'s methods on it. It is what
+a plain `I` cannot do (NL2907, above): the value carries which class it is.
+
+```ts
+import { Dyn } from "nish:dyn";
+
+const areaOf = (s: Dyn<Shape>): i32 => s.area();
+
+let s: Dyn<Shape> = new Square(3);
+if (wide) {
+  s = new Rect(2, 5);
+}
+areaOf(s);
+```
+
+- **A class instance converts where it is made or held.** A `Square` that
+  `implements Shape` is assignable to `Dyn<Shape>`; the value is the pair
+  `{ i32 tag, %struct.Shape* object }`, the tag being the class's place in
+  the program's list of `Shape`'s members, numbered from 1. A class that does
+  not declare `implements Shape` is
+  `` a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape` ``
+  (NL2911; `tests/cases/reject_dyn_not_implemented`,
+  `tests/link/dyn_not_implemented`).
+- **A call is one switch on the tag.** `s.area()` calls
+  `$dyn.<n>.Shape.area.<k>`, a dispatcher that switches on the tag with a
+  direct call of each member's `area` and the last member as its `default`
+  arm, so LLVM can inline each arm as it does a direct call
+  (`tests/cases/dyn_call`, `dyn_return`, `tests/link/dyn_imported_iface`).
+  The members are the classes the program converts to `Dyn<Shape>`, not
+  every class that implements it. A program that converts only `Square` has
+  a set of one: `Dyn<Shape>` is then `%struct.Square*` with no tag, and the
+  call is the direct call of `@Square.area`, byte for byte the IR of the
+  program that names `Square` (`dyn_set_of_one`, `dyn_set_of_one_direct`).
+  A set past eight members is warning NL9017, a choice at run time where a
+  direct call makes none (`tests/wordings/nl9017_dyn_wide_set`). Under
+  `--profile debug` each dispatcher first checks the tag is one of its set's
+  and panics with `` a `Dyn<Shape>` holds a class outside its place's set ``
+  otherwise; the speed profile emits no check (`tests/run.js`, "dyn_debug").
+- **`===` is identity**: two `Dyn<Shape>` values are equal when they hold
+  the same object; the tag follows from the object (`dyn_eq`).
+- **The arena sees every member.** An argument the dispatcher hands on is
+  kept wherever one member keeps it, so a loop that passes a fresh object to
+  a `Dyn` call stays on the stack only when no member of the set keeps it
+  (`dyn_escape_a`, `dyn_escape_c`); when one does, the call is NL2736, naming
+  the member that keeps it (`reject_dyn_escape_join`).
+- **`Dyn<I>` takes one interface that declares a method.** Any other
+  argument count is
+  `` `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>` ``
+  (NL2909, `tests/link/dyn_arity`), and an interface with no method is
+  `` a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch ``
+  (NL2910; `reject_dyn_layout_iface`, `tests/link/dyn_layout_iface`).
+- **Only a class instance becomes a `Dyn`.** A plain `Shape`, or a
+  `Dyn<Shape>` widened to another interface, names no class to tag:
+  `` a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made ``
+  (NL2912; `reject_dyn_from_plain`, `reject_dyn_widen`,
+  `tests/link/dyn_from_plain`).
+- **A `Dyn` lives in locals, parameters and returns.** A field, an array
+  element or a `Map` type argument of type `Dyn<I>` is
+  `` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it ``
+  (NL2913; `reject_dyn_stored_field`, `reject_dyn_stored_array`,
+  `reject_dyn_stored_map`, `tests/link/dyn_stored_field`).
+- **A `Dyn` does not cross C or the host.** Its tag is an index this
+  program's dispatchers read, so a host-visible function that takes or
+  returns one is
+  `` Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name ``
+  (NL2914; `reject_dyn_host_export`, `tests/link/dyn_host_export`), and a
+  `declare function` parameter refuses it as it does any other struct
+  (`reject_dyn_ffi`).
+- **Only methods are read through a `Dyn`.** A field, even one the
+  interface declares, is
+  `` a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead ``
+  (NL2915; `reject_dyn_field_declared`, `tests/link/dyn_field`).
+- **`nish --emit-ts` writes the import as `type Dyn<I> = I;`**, so under Node
+  a `Dyn<Shape>` is the object itself and the call is JavaScript's own
+  (`tests/emit-ts/imports/dyn`).
 
 ### Calling C
 
@@ -17166,11 +17248,13 @@ entry:
   length is read (`tests/cases/arr_push`).
 - **Arrays and objects are references**: `===` is identity; `const b = a;
   b.push(2)` is visible through `a` *(CLI only)*; assignment never copies.
-- **Method dispatch is static.** `x.m()` calls the `m` declared by `x`'s
-  type, decided at compile time. There is no vtable and no virtual dispatch,
-  and since WP25 there is no inheritance either, so there is no override for
-  one to disagree about: every method call in a program names one symbol
-  (see [Classes](#classes)).
+- **Method dispatch is static unless it is written `Dyn<I>`.** `x.m()`
+  calls the `m` declared by `x`'s type, decided at compile time. There is no
+  vtable, and since WP25 there is no inheritance either, so there is no
+  override for one to disagree about (see [Classes](#classes)). The one
+  choice at run time is a call on a [`Dyn<I>`](#dynamic-dispatch-dyni): a
+  `switch` on the value's tag with a direct call per class in its set, and
+  no switch at all when the set has one class.
 - **Memory** is one global bump arena plus the stack, decided at compile
   time (see [Memory model](#memory-model)); nothing is freed individually;
   `main`'s wrapper releases everything on exit. Objects, arrays, and strings

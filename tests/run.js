@@ -66662,4 +66662,70 @@ if (!only || "dyn_set_of_one".includes(only)) {
   )
 }
 
+// --- WP60 S2: `Dyn<I>` under the debug profile ---
+// Each `dyn_*` case links under `--profile debug`, whose dispatchers check the
+// tag on entry, and prints its `.out` all the same. dyn_call's debug IR then
+// has `areaOf`'s value retagged to 9, which no member of `Shape`'s set of
+// three holds: the debug binary must panic with the set message. The speed
+// golden has no check to reach.
+if (!only || "dyn_debug".includes(only)) {
+  const dynDir = path.join(buildDir, "dyn-debug")
+  fs.mkdirSync(dynDir, { recursive: true })
+  const cases = fs
+    .readdirSync(casesDir)
+    .filter((f) => /^dyn_.*\.ts$/.test(f))
+    .map((f) => f.slice(0, -3))
+  // A case with no `main` of its own links with the shared driver, as
+  // section A links it, and prints what its `test` returns.
+  for (const name of cases) {
+    const src = path.join(casesDir, `${name}.ts`)
+    const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8").trim()
+    const hasEntry = /\bexport\s+(?:(?:async\s+)?function\s+main\b|const\s+main\s*=)/.test(fs.readFileSync(src, "utf8"))
+    const ll = path.join(dynDir, `${name}.ll`)
+    const exe = path.join(dynDir, name)
+    const emitted = spawnNish([src, "--profile", "debug", "-o", ll], { cwd: root, encoding: "utf8" })
+    const built =
+      emitted.status === 0 ? linkNative(exe, ll, { driver: hasEntry ? null : DRIVER_C, libm: true }) : emitted
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    check(`${name}: --profile debug prints its .out`, ran.status === 0 && `${ran.stdout}`.trim() === want, shown(ran))
+  }
+
+  const ll = path.join(dynDir, "dyn_call.ll")
+  const emitted = spawnNish([path.join(casesDir, "dyn_call.ts"), "--profile", "debug", "-o", ll], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
+  const call = "call i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } %s)"
+  check(
+    "dyn_debug: the debug dispatcher checks its tag by a switch over the set",
+    ir.includes(call) && /switch i32 %\d+, label %dyn\.outside\d* \[ i32 1, label %dyn\.inside\d* i32 2, label %dyn\.inside\d* i32 3,/.test(ir),
+    emitted.stderr + ir.split("\n").filter((l) => l.includes("dyn")).join("\n")
+  )
+  const callLine = ir.split("\n").find((l) => l.includes(call))
+  if (callLine !== undefined) {
+    const forged = ir.replace(
+      callLine,
+      "  %forged = insertvalue { i32, %struct.Shape* } %s, i32 9, 0\n" +
+        callLine.replace("%struct.Shape* } %s)", "%struct.Shape* } %forged)")
+    )
+    const forgedLl = path.join(dynDir, "dyn_debug_forged.ll")
+    fs.writeFileSync(forgedLl, forged)
+    const exe = path.join(dynDir, "dyn_debug_forged")
+    const built = linkNative(exe, forgedLl, { driver: DRIVER_C, libm: true })
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      "dyn_debug: a forged tag outside the set panics under --profile debug",
+      built.status === 0 && ran.status !== 0 && `${ran.stderr}`.includes("holds a class outside its place's set"),
+      shown(ran)
+    )
+  }
+  const speed = fs.readFileSync(path.join(casesDir, "dyn_call.ll"), "utf8")
+  check(
+    "dyn_debug: the speed golden checks no tag",
+    !speed.includes("dyn.outside") && !speed.includes("outside its place's set"),
+    speed.split("\n").filter((l) => l.includes("$dyn")).join("\n")
+  )
+}
+
 summarise()

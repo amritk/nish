@@ -545,13 +545,13 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
       return T_ERROR
     }
     if (info.signature(access.text) !== null) {
-      // WP60: a plain `Shape` may hold any implementer, and S1 emits no table
-      // to find the one it holds; a call through `<T extends Shape>` is one
-      // class's direct call per instantiation.
+      // WP60: a plain `Shape` may hold any implementer, and nothing records
+      // which; `<T extends Shape>` is one class's direct call per
+      // instantiation, and a `Dyn<Shape>` carries the tag its call switches on.
       const iface = ctx.table.typeName(info.type)
       ctx.errorAtProperty(
         access,
-        `\`${access.text}\` is called on a \`${iface}\`, which names no class: write \`<T extends ${iface}>\` to call it on one class at a time`
+        `\`${access.text}\` is called on a \`${iface}\`, which names no class: write \`<T extends ${iface}>\` to call it on one class at a time, or \`Dyn<${iface}>\` for any of them`
       )
       return T_ERROR
     }
