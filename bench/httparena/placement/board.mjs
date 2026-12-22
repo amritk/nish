@@ -6,6 +6,8 @@ import path from "node:path"
 export const here = import.meta.dirname
 export const entryDir = path.resolve(here, "..")
 export const resultsDir = path.join(here, "results")
+/** Where the rows of a local build go, one directory a commit, beside the released rows and never among them. */
+export const localDir = path.join(resultsDir, "local")
 
 /** Good samples a side needs in every profile before its median is quoted. */
 export const ROUNDS = 5
@@ -120,6 +122,66 @@ export const readSamples = (file) => {
     broken: samples.length === lines.length ? null : samples.length + 1,
     torn: whole === text.length ? null : Buffer.byteLength(text.slice(0, whole)),
   }
+}
+
+const LOCAL = "local-"
+
+/**
+ * The release a sample is stamped with, from the image's `nish.placement.local`
+ * label (empty for the installed release), or why run.mjs must not measure it.
+ */
+export const releaseOf = (label, { local, smoke, release }) => {
+  if (label === "") {
+    return local
+      ? { problem: "the Nish image holds the installed release: run setup.sh --local" }
+      : { release }
+  }
+  if (!local) {
+    return {
+      problem: `the Nish image holds the local build of ${label}: pass --local, or run setup.sh again`,
+    }
+  }
+  return label.endsWith("-dirty") && !smoke
+    ? { problem: `the Nish image was built from uncommitted changes to ${label.slice(0, -"-dirty".length)}` }
+    : { release: `${LOCAL}${label}` }
+}
+
+const within = (parent, dir) => {
+  const relative = path.relative(parent, dir)
+  return relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative)
+}
+
+/** Whether a directory is the committed results, or in them. */
+export const isCommitted = (dir) => within(resultsDir, dir)
+
+/** Every release a directory's samples name, over all its profiles. */
+export const releasesIn = (dir) => {
+  const files = Object.entries(GROUPS).flatMap(([group, profiles]) =>
+    profiles.map((profile) => sampleFile(dir, group, profile))
+  )
+  return [
+    ...new Set(files.flatMap((file) => readSamples(file).samples.map((sample) => sample.identity.release))),
+  ]
+}
+
+/** The one local build a directory holds, or null when its rows are a release's. */
+export const localRelease = (releases) => releases.find((release) => release?.startsWith(LOCAL)) ?? null
+
+/** Why a directory must not hold the rows of these releases together, or null. */
+export const buildProblem = (dir, releases) => {
+  const local = localRelease(releases)
+  const name = path.relative(here, dir)
+  if (local === null) {
+    return releases.length > 0 && within(localDir, dir)
+      ? `${name} is for local builds, and holds a release's rows`
+      : null
+  }
+  if (releases.length > 1) {
+    return `${name} would mix a local build with another: ${releases.join(", ")}`
+  }
+  return isCommitted(dir) && !within(localDir, dir)
+    ? `${name} is for released rows, and ${local} is a local build: its rows go under ${path.relative(here, localDir)}`
+    : null
 }
 
 // The commit is recorded and not compared: the release names the compiler and

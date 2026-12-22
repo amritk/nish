@@ -68243,4 +68243,26 @@ int main(int argc, char **argv) {
   }
 }
 
+// -- httparena: the placement harness ------------------------------------------
+//
+// bench/httparena/placement/report.mjs --check reads the committed samples and
+// its own fixtures, and needs no Docker. Nothing else runs it (#3716).
+{
+  const report = path.join(root, "bench/httparena/placement/report.mjs")
+  const ran = (...args) =>
+    spawnSync(process.execPath, [report, ...args], { cwd: root, encoding: "utf8", timeout: 120000 })
+  const committed = ran("--check")
+  check(
+    "httparena: report.mjs --check passes on the committed results",
+    committed.status === 0,
+    `${committed.stdout}${committed.stderr}`
+  )
+  const mixed = ran("--check", "--results", "bench/httparena/placement/fixtures/mixed-builds")
+  check(
+    "httparena: report.mjs refuses a local build's rows beside a release's",
+    mixed.status === 1 && mixed.stderr.includes("would mix a local build with another"),
+    `exit ${mixed.status}\n${mixed.stdout}${mixed.stderr}`
+  )
+}
+
 summarise()

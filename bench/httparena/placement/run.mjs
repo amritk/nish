@@ -5,12 +5,16 @@
 //   bench/httparena/placement/setup.sh <directory>
 //   node bench/httparena/placement/run.mjs --arena <directory>
 //       [--group plain|tls] [--profile <name>] [--rounds 5]
-//       [--smoke] [--retry-failed] [--results <dir>]
+//       [--smoke] [--retry-failed] [--local] [--results <dir>]
 //     --rounds        repeats of each side; report.mjs quotes nothing under 5
 //     --smoke         one round, saved under build/bench/httparena/smoke: it
 //                     shows that everything runs and is no measurement, so
 //                     it is never saved among the results, and the next one
 //                     there starts afresh
+//     --local         the Nish image is setup.sh --local's: its rows name the
+//                     commit it was built from and are saved under
+//                     results/local/<commit>, never beside a release's. A
+//                     build of uncommitted changes takes --smoke only
 //     --retry-failed  takes a failed run again, beside the record of the first
 //
 // The sides take turns inside a round and each round starts one side later, so
@@ -20,7 +24,7 @@
 // its old samples set aside in a .dropped file, and a finished one is left as
 // it is. The exit status is 1 while a profile has a failed run no attempt made
 // good.
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
@@ -28,14 +32,19 @@ import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 
 import {
+  buildProblem,
   entryDir,
   GROUPS,
   here,
+  isCommitted,
+  localDir,
   mismatch,
   pendingRuns,
   ROUNDS,
   readPins,
   readSamples,
+  releaseOf,
+  releasesIn,
   resultsDir,
   SIDES,
   sampleFile,
@@ -59,6 +68,7 @@ const options = {
   rounds: null,
   results: null,
   smoke: false,
+  local: false,
   retry: false,
 }
 const argv = process.argv.slice(2)
@@ -66,6 +76,8 @@ while (argv.length > 0) {
   const option = argv.shift()
   if (option === "--smoke") {
     options.smoke = true
+  } else if (option === "--local") {
+    options.local = true
   } else if (option === "--retry-failed") {
     options.retry = true
   } else if (
@@ -99,11 +111,7 @@ if (runs.length === 0) {
   stop(`no profile ${options.profile}${options.group === null ? "" : ` in group ${options.group}`}`)
 }
 const arena = path.resolve(options.arena)
-let out = options.smoke ? smokeDir : resultsDir
-if (options.results !== null) {
-  out = path.resolve(options.results)
-}
-if (options.smoke && path.relative(resultsDir, out).split(path.sep)[0] !== "..") {
+if (options.smoke && options.results !== null && isCommitted(path.resolve(options.results))) {
   stop(`--smoke measures nothing, so it does not save under ${resultsDir}`)
 }
 if (!(await takeLock(LOCK))) {
@@ -178,6 +186,19 @@ const imageIds = (names) => read("docker", ["image", "inspect", "-f", "{{.Id}}",
 // Every image benchmark.sh takes a load generator or a database from. A
 // rebuilt one measures differently, so its samples do not join the old ones.
 const TOOLS = ["gcannon:latest", "h2load:1.69.0", "h2load-h3:local", "wrk:local", "zrk:local", "postgres:18"]
+const label = '{{index .Config.Labels "nish.placement.local"}}'
+const build = releaseOf(read("docker", ["image", "inspect", "-f", label, "httparena-nish"]), {
+  ...options,
+  release: readPins().release,
+})
+if (build.problem !== undefined) {
+  stop(build.problem)
+}
+let ownDir = options.smoke ? smokeDir : resultsDir
+if (options.local) {
+  ownDir = path.join(options.smoke ? `${smokeDir}-local` : localDir, build.release.slice("local-".length))
+}
+const out = options.results === null ? ownDir : path.resolve(options.results)
 const shared = {
   machine: fs.readFileSync(MACHINE_ID, "utf8").trim(),
   cpu: os.cpus()[0].model,
@@ -195,7 +216,7 @@ const shared = {
     "--",
     ...SHIPPED.map((name) => path.join(entryDir, name)),
   ]),
-  release: readPins().release,
+  release: build.release,
 }
 /** Another entry's files that setup.sh changed; ours are copied over its old ones. */
 const patchedFiles = (framework) =>
@@ -262,7 +283,8 @@ const call = (args, log, timeout) =>
       }
       fs.closeSync(file)
       if (interrupted) {
-        process.exit(130)
+        removeContainers().then(() => process.exit(130))
+        return
       }
       resolve({ code, expired })
     }
@@ -270,12 +292,23 @@ const call = (args, log, timeout) =>
     child.once("exit", finish)
   })
 
-/** A call that timed out never reached benchmark.sh's own clean-up. */
-const removeContainers = () => {
-  const ids = read("docker", ["ps", "-aq", "--filter", "name=httparena-"])
-  if (ids !== "") {
-    read("docker", ["rm", "-f", ...ids.split("\n")])
+/**
+ * Stops the server and the load generator of a call that was cut short, which
+ * never reached benchmark.sh's own clean-up. httparena.patch names the load
+ * generator, or it would run on under a name Docker made up. It is a --rm
+ * container, so it may be going already, and rm then fails: what counts is that
+ * none is left.
+ */
+const removeContainers = async () => {
+  for (let tries = 0; tries < 10; tries++) {
+    const ids = read("docker", ["ps", "-aq", "--filter", "name=httparena-"])
+    if (ids === "") {
+      return
+    }
+    spawnSync("docker", ["rm", "-f", ...ids.split("\n")], { timeout: 60_000 })
+    await sleep(500)
   }
+  stop("containers named httparena- are still running: remove them before the next run")
 }
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the logs hold terminal colours.
@@ -319,7 +352,7 @@ const measure = async (profile, side) => {
   const minutes = profile === "connections-1m" ? 30 : 15
   const { code, expired } = await call([side.framework, profile, "--save"], log, minutes * 60_000)
   if (expired) {
-    removeContainers()
+    await removeContainers()
     return { ok: false, error: `no end after ${minutes} minutes` }
   }
   const files = fs.existsSync(saved)
@@ -337,6 +370,10 @@ const measure = async (profile, side) => {
 
 // -- The rounds ----------------------------------------------------------------
 
+const mixed = buildProblem(out, [...new Set([...releasesIn(out), build.release])])
+if (mixed !== null) {
+  stop(mixed)
+}
 let failures = 0
 /** Says what a profile still lacks, which a failed run counted as taken hides. */
 const finished = (profile, samples, sides) => {
@@ -350,7 +387,7 @@ for (const { group, profile } of runs) {
   const file = sampleFile(out, group, profile)
   const sides = sidesOf(profile)
   // A smoke run asks whether everything runs now, which old samples would answer for it.
-  if (options.smoke && out === smokeDir) {
+  if (options.smoke && out === ownDir) {
     fs.rmSync(file, { force: true })
   }
   let { samples, torn, broken } = readSamples(file)
