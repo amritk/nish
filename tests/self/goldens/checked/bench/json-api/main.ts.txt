@@ -2347,36 +2347,35 @@ function JsonCoerceDecoder.logPut(this: JsonCoerceDecoder, i: i32, v: i32): void
   stackSites=0 stackLocals=0
   local -2:11 log: i32[] (const)
 function JsonCoerceDecoder.logGet(this: JsonCoerceDecoder, i: i32, field: i32, none: i32): i32 -> @nish.JsonCoerceDecoder.logGet [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: none
-  calls: nish_panic_overflow
   pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:13 j: i32 (const)
   local +1:13 log: i32[] (const)
 function JsonCoerceDecoder.repairAt(this: JsonCoerceDecoder, i: i32): i32 -> @nish.JsonCoerceDecoder.repairAt [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.JsonCoerceDecoder.logGet
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.logGet#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonCoerceDecoder.logGet -> @nish.JsonCoerceDecoder.logGet
 function JsonCoerceDecoder.repairCode(this: JsonCoerceDecoder, i: i32): i32 -> @nish.JsonCoerceDecoder.repairCode [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.JsonCoerceDecoder.logGet
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.logGet#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonCoerceDecoder.logGet -> @nish.JsonCoerceDecoder.logGet
 function JsonCoerceDecoder.repairKeyword(this: JsonCoerceDecoder, i: i32): i32 -> @nish.JsonCoerceDecoder.repairKeyword [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.JsonCoerceDecoder.logGet
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.logGet#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonCoerceDecoder.logGet -> @nish.JsonCoerceDecoder.logGet
 function JsonCoerceDecoder.repairAction(this: JsonCoerceDecoder, i: i32): i32 -> @nish.JsonCoerceDecoder.repairAction [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.JsonCoerceDecoder.logGet
   pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.logGet#0
@@ -2411,10 +2410,10 @@ function JsonCoerceDecoder.stringF64(this: JsonCoerceDecoder): f64 -> @nish.Json
   callee +1:36 JsonCoerceDecoder.stringFrom -> @nish.JsonCoerceDecoder.stringFrom
   callee +1:55 JsonCoerceDecoder.stringEnd -> @nish.JsonCoerceDecoder.stringEnd
 function JsonCoerceDecoder.whole(this: JsonCoerceDecoder, from: i32, end: i32, negMost: u64, posMost: u64): boolean -> @nish.JsonCoerceDecoder.whole [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: negMost posMost
-  calls: nish.jsonNumberCanonical nish_panic_index nish_panic_overflow nish_panic_slice nish_str_eq nish_str_new
+  calls: nish.jsonNumberCanonical nish_panic_slice nish_str_at nish_str_eq nish_str_new
   pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -9:11 src: u8[] (const)
@@ -2425,8 +2424,10 @@ function JsonCoerceDecoder.whole(this: JsonCoerceDecoder, from: i32, end: i32, n
   local +10:11 most: u64 (const)
   local +11:11 ten: u64 (const)
   local +12:9 v: u64 (let)
-  local +14:13 d: u64 (const)
-  local +27:9 e: i32 (let)
+  local +15:9 e: i32 (let)
+  local +16:14 j: i32 (let)
+  local +17:13 c: i32 (const)
+  local +19:15 d: u64 (const)
   local +32:14 k: i32 (let)
 function JsonCoerceDecoder.integerMiss(this: JsonCoerceDecoder, k: i32, lo: i64, hi: i64, bounded: boolean): i64 -> @nish.JsonCoerceDecoder.integerMiss [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -2471,9 +2472,9 @@ function JsonCoerceDecoder.coerceU64(this: JsonCoerceDecoder): u64 -> @nish.Json
   callee +16:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
   callee +19:5 JsonCoerceDecoder.repair -> @nish.JsonCoerceDecoder.repair
 function JsonCoerceDecoder.coerceBoolean(this: JsonCoerceDecoder, k: i32): i32 -> @nish.JsonCoerceDecoder.coerceBoolean [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.keyEquals
-  calls: nish.JsonCoerceDecoder.repair nish.JsonTokenizer.keyEquals nish_panic_overflow
+  calls: nish.JsonCoerceDecoder.repair nish.JsonTokenizer.keyEquals
   pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonCoerceDecoder.repair#0
   stackSites=0 stackLocals=0
   local +0:11 t: JsonTokenizer (const)
@@ -2484,6 +2485,7 @@ function JsonCoerceDecoder.coerceBoolean(this: JsonCoerceDecoder, k: i32): i32 -
   callee +5:42 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
   local +9:13 src: u8[] (const)
   local +9:20 i: i32 (const)
+  local +9:33 e: i32 (const)
   local +10:13 c: i32 (const)
   callee +14:7 JsonCoerceDecoder.repair -> @nish.JsonCoerceDecoder.repair
 function JsonCoerceDecoder.integer(this: JsonCoerceDecoder, lo: i64, hi: i64, bounded: boolean): i64 -> @nish.JsonCoerceDecoder.integer [exported method]
