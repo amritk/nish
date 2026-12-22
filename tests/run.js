@@ -67379,4 +67379,96 @@ if (!only || "std_json_value_ranges".includes(only)) {
   )
 }
 
+// Two processes printing to one pipe, as a prefork server's workers do. A
+// `console.log` line of at most `PIPE_BUF` bytes, newline included, is one
+// `write`, which the kernel never mixes with another process's (RT-11 in
+// docs/security/runtime.md). The helper starts the program twice, one printing
+// `a`s and one `b`s, reads slowly enough that the pipe stays full, and answers
+// 2 for a line that holds both or has the wrong length.
+if (selects("console_log_one_write")) {
+  const dir = path.join(buildDir, "console_log_one_write")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const source = path.join(dir, "writer.ts")
+  const writer = path.join(dir, "writer")
+  const helper = path.join(dir, "two-writers")
+  fs.writeFileSync(
+    source,
+    `export const main = (): i32 => {
+  const line: string = process.argv[1]
+  for (let i: i32 = 0; i < 20000; i++) console.log(line)
+  return 0
+}
+`
+  )
+  fs.writeFileSync(
+    `${helper}.c`,
+    `#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(int argc, char **argv) {
+  if (argc != 3) return 4;
+  static char text[4096], in[65536];
+  int fds[2], lines = 0, status;
+  size_t len = 0, want = (size_t)atoi(argv[2]);
+  char first = 0;
+  if (want == 0) want = (PIPE_BUF < 4096 ? PIPE_BUF : 4096) - 1;
+  if (want >= sizeof text || pipe(fds) != 0) return 4;
+  alarm(60);
+  for (int i = 0; i < 2; i++) {
+    pid_t child = fork();
+    if (child < 0) return 4;
+    if (child == 0) {
+      alarm(60);
+      memset(text, "ab"[i], want);
+      if (dup2(fds[1], 1) != 1) _exit(4);
+      close(fds[0]);
+      close(fds[1]);
+      execl(argv[1], argv[1], text, (char *)0);
+      _exit(4);
+    }
+  }
+  close(fds[1]);
+  for (ssize_t n; (n = read(fds[0], in, sizeof in)) > 0; usleep(100))
+    for (ssize_t i = 0; i < n; i++) {
+      if (in[i] == '\\n') {
+        if (len != want) return 2;
+        len = 0;
+        lines++;
+      } else {
+        if (len++ == 0) first = in[i];
+        if (in[i] != first) return 2;
+      }
+    }
+  for (int i = 0; i < 2; i++)
+    if (wait(&status) < 0 || status != 0) return 3;
+  return lines == 40000 && len == 0 ? 0 : 3;
+}
+`
+  )
+  const built = spawnNish([source, "--link", writer], { cwd: root, encoding: "utf8", timeout: 120000 })
+  const cc = spawnSync("clang", ["-std=gnu11", "-Wall", "-Werror", "-O2", `${helper}.c`, "-o", helper], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ready = built.status === 0 && cc.status === 0
+  for (const [what, length] of [
+    ["of 41 bytes", "40"],
+    ["as long as the pipe keeps whole", "0"],
+  ]) {
+    const ran = ready ? spawnSync(helper, [writer, length], { cwd: dir, timeout: 90000 }) : null
+    check(
+      `console_log_one_write: two processes' console.log lines ${what} never mix on one pipe`,
+      ran !== null && ran.status === 0,
+      ran === null
+        ? `${built.stdout}${built.stderr}${cc.stderr}`
+        : `the helper answered ${ran.status ?? ran.signal} (2: a mixed line, 3: a lost line or a failed writer, 4: no setup)`
+    )
+  }
+}
+
 summarise()
