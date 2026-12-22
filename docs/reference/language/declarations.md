@@ -1755,10 +1755,11 @@ class Point {
   or a local of the constructor, which the initializer runs before
   (`` reads `size`, which the constructor declares ``,
   `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
-  assign those in the constructor. A `new` of a handle or layout class is
+  assign those in the constructor. A `new` of a handle class is
   `initializers must be literals` *(CLI only)*
-  (`reject_cls_field_init_handle`, `reject_cls_field_init_evaluated_layout`),
-  a field of a C struct layout takes no initializer, and a field holding a
+  (`reject_cls_field_init_handle`), a field of a C struct layout takes no
+  initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,
+  `reject_cls_field_init_evaluated_layout`), and a field holding a
   `Secret` takes only a literal (`` holds a secret, so its initializer must be a literal ``,
   `reject_cls_field_init_secret`). A class kept in root storage still may
   not reach a `Map` (`reject_cls_field_init_root_map`), and module storage
@@ -1768,6 +1769,9 @@ class Point {
   (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`,
   `reject_cls_field_init_cycle_arg`),
   once per loop however many classes are on it (`tests/link/cls_field_init_cycle`).
+  Only a `new` written in an initializer is followed: one reached through a
+  call (`n = mk()`, where `mk` returns `new B()`) is not refused, and the
+  program recurses until its stack runs out, as any unbounded recursion does.
   An exported class with no constructor, and an exported generic class, has
   its literal initializers run in the module that builds it, so a class they
   construct is exported too (`` `Pin` is not exported, but this class's
