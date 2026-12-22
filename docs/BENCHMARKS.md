@@ -1146,7 +1146,7 @@ Noise band (medians): 1.2%, 0.5%, 2.4%, 1.7%, 1.9%, 2.6%. `entry-cores` against 
 | | |
 | --- | --- |
 | Date | 2026-11-10 |
-| nish | `build/nish` at `da6472d` (nish 0.37.0 sources), `--link --profile speed` |
+| nish | `build/nish` at `da6472d` (nish 0.37.0 sources), a branch commit `main` cannot reach, `--link --profile speed`; [the stage 6 regate](#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6) runs the same script on `main` |
 | CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores, 15 GiB |
 | OS | linux 6.18.44 (x64) |
 | Postgres | 16, a throwaway cluster in `build/tfb/pg`, `fsync=off`, TFB's `world` (10,000 rows) and `fortune` tables |
@@ -2874,12 +2874,12 @@ The async-db's peak RSS is 36.4 MiB before and 36.3 after on `/db`, against db-e
 
 ## TechEmpower: the gate after the in-place request read (WP49 stage 6)
 
-This re-runs the gate after design B (#1637, #2104): `lend` from `nish:async` lets a spawned task read its spawner's object in place, and `serveTask` in `std/net/serve.ts` now hands the handler `new Request(lend(st.reqs[k]))`, the connection's parsed request, instead of a copy of it. The [#1595 spike](https://github.com/amritk/nish/issues/1595) put that copy at about 370 instructions a request. The before is `main` at `56ce4256` (the branch's base), the after is the branch at `cf52d581` (#2104's work). Both were built and measured here, one after the other, with `bench/techempower/run.sh` and `profile.sh` unchanged (`git diff 56ce4256 cf52d581 -- bench` is empty).
+This re-runs the gate after design B (#1637, #2104): `lend` from `nish:async` lets a spawned task read its spawner's object in place, and `serveTask` in `std/net/serve.ts` now hands the handler `new Request(lend(st.reqs[k]))`, the connection's parsed request, instead of a copy of it. The [#1595 spike](https://github.com/amritk/nish/issues/1595) put that copy at about 370 instructions a request. The before is `main` at `56ce4256` (the branch's base), the after is the branch at `cf52d581` (#2104's work), a commit `main` cannot reach, because a squash merge drops it; [the stage 6 regate](#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6) runs the same script on `main`. Both were built and measured here, one after the other, with `bench/techempower/run.sh` and `profile.sh` unchanged (`git diff 56ce4256 cf52d581 -- bench` is empty).
 
 | | |
 | --- | --- |
 | Date | 2026-11-21 |
-| nish | before: `build/nish` built from `main` at `56ce42566e3ab452d70dc5a11492364246543a21`; after: from the branch at `cf52d581ad19faba3230bd170f5e50e452b76282`; each `npm run build` from the 0.42.0 seed, `--link --profile speed` |
+| nish | before: `build/nish` built from `main` at `56ce42566e3ab452d70dc5a11492364246543a21`; after: from the branch at `cf52d581ad19faba3230bd170f5e50e452b76282` (a commit `main` cannot reach); each `npm run build` from the 0.42.0 seed, `--link --profile speed` |
 | CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
 | OS | linux 6.18.44 (x64) |
 | Postgres | 16 (Ubuntu's package), a throwaway cluster in each tree's `build/tfb/pg` |
@@ -2927,7 +2927,7 @@ Peak RSS is unchanged: the async entry 8.8 MiB at `/plaintext` 16,384 connection
 | | `plaintext` explicit | `plaintext` async | gap | `json` explicit | `json` async | gap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | before (`56ce4256`) | 4,477 | 6,598 | 2,121 | 7,197 | 9,634 | 2,437 |
-| after (`cf52d581`) | 4,475 | 6,282 | 1,807 | 7,200 | 9,348 | 2,148 |
+| after (`cf52d581`, a commit `main` cannot reach) | 4,475 | 6,282 | 1,807 | 7,200 | 9,348 | 2,148 |
 | change | −2 | −316 (−4.8%) | −314 | +3 | −286 (−3.0%) | −289 |
 
 System calls a request (`strace -c`) are unchanged: 0.129 explicit and 0.135 async on `plaintext`, 2.027 and 2.109 on `json`, in both trees.
@@ -3219,7 +3219,7 @@ Fifteen cells moved by more than the after run's band: eleven toward the async s
 
 Peak RSS is unchanged between the runs: the async entry 40.1 MiB on `/plaintext` in both, the explicit entries 3.4; on `/json` 37.0 against 2.3; async-db 27.2 to 40.7 MiB on the database tests after, and 30.6 to 40.6 before, against db-entry's 67.9 to 68.5 in both.
 
-`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it; [the stage 6 regate](#techempower-the-gate-after-serves-depth-first-bursts-and-batched-sends-wp49-stage-6) records `profile.sh`'s counts.
+`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it; [the stage 6 regate](#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6) records `profile.sh`'s counts.
 
 ## TechEmpower: the gate after serve's depth-first bursts and batched sends (WP49 stage 6)
 
