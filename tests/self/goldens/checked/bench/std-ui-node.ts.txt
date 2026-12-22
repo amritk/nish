@@ -4049,7 +4049,7 @@ function UiNode.opacity(this: UiNode, v: f64): UiNode -> @nish.UiNode.opacity [e
   calls: nish.Dirty.paint
   pointer this: size=120 writesThrough=true captured=true passedTo=nish.Dirty.paint#1
   stackSites=0 stackLocals=0
-  local -2:11 to: f64 (const)
+  local -7:9 to: f64 (let)
   callee +1:7 Dirty.paint -> @nish.Dirty.paint
 function UiNode.checked(this: UiNode, v: boolean): UiNode -> @nish.UiNode.checked [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=120
