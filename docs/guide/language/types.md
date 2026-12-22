@@ -185,8 +185,17 @@ export const main = (): i32 => {
 
 `f64ToBits(x)` and `f32ToBits(x)` give a float's raw IEEE-754 bits, as an
 `i64` and an `i32`, and `bitsToF64(b)` and `bitsToF32(b)` turn them back:
-`bitsToF32(0x3FC00000)` is `1.5`. The whole list of builtins is in the
-reference's [Math table](../../reference/language/builtins.md).
+`bitsToF32(0x3FC00000)` is `1.5`.
+
+The whole list of builtins is in the reference's [Math table](../../reference/language/builtins.md).
+
+### Reading a number from a string
+
+`parseInt(s)` and `parseFloat(s)` read a number from the front of a string.
+`parseInt` is base 10 and always answers an `i32`, so it has no `NaN` to give:
+a string with no digits, `parseInt("abc")`, is `0`, and a number too large for
+an `i32` is the nearest one that fits. Check the text yourself when `0` and
+"not a number" must differ.
 
 ## Booleans
 
