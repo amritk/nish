@@ -18,6 +18,21 @@ const goodByRound = (samples, side) =>
 /** How many of the ROUNDS rounds a side has: a sixth round does not make up for the third. */
 const heldRounds = (byRound) => [...byRound.keys()].filter((round) => round <= ROUNDS).length
 
+/**
+ * How far apart one round put two runs of the same image. It divides by the
+ * smaller score, so it does not depend on which run is named first. Two runs
+ * that both scored 0 agree; when only one did, no finite gap covers them.
+ */
+const gapOf = (a, b) => (a === b ? 0 : Math.max(a, b) / Math.min(a, b) - 1)
+
+/** The largest gap over the rounds that have both Nish sides, or null without one. */
+const bandOf = (nish, again) => {
+  const gaps = [...(nish?.scores ?? [])]
+    .filter(([round]) => again?.scores.has(round))
+    .map(([round, score]) => gapOf(score, again.scores.get(round)))
+  return gaps.length === 0 ? null : Math.max(...gaps)
+}
+
 /** Everything one profile's table states, or null without a good sample. */
 const standing = (profile, samples) => {
   const kind = kindOf(profile)
@@ -38,11 +53,7 @@ const standing = (profile, samples) => {
 
   const nish = measured.find((side) => side.label === "nish")
   const again = measured.find((side) => side.label === AGAIN)
-  const pairs = [...(nish?.scores ?? [])].filter(([round, score]) => score > 0 && again?.scores.has(round))
-  const band =
-    pairs.length === 0
-      ? null
-      : Math.max(...pairs.map(([round, score]) => Math.abs(again.scores.get(round) / score - 1)))
+  const band = bandOf(nish, again)
   const others = measured.filter((side) => side.framework !== "nish")
   const ranked = measured.filter((side) => side.label !== AGAIN)
   const best = (ranked.length === 0 ? measured : ranked).reduce((a, b) => (b.median > a.median ? b : a))
@@ -54,8 +65,11 @@ const placeOf = ({ nish, others, band }) => {
   if (nish === undefined || band === null) {
     return "no place: no round has both Nish sides"
   }
+  if (band === Number.POSITIVE_INFINITY) {
+    return "no place: in some round only one of the two Nish sides scored 0"
+  }
   const ahead = others.filter((side) => side.median > nish.median * (1 + band))
-  const ties = others.filter((side) => !ahead.includes(side) && side.median >= nish.median * (1 - band))
+  const ties = others.filter((side) => !ahead.includes(side) && side.median >= nish.median / (1 + band))
   const tied = ties.length === 0 ? "" : `, tied with ${ties.map((side) => side.label).join(", ")}`
   return `${ahead.length + 1} of ${others.length + 1}${tied}`
 }
@@ -76,7 +90,7 @@ const summaryRow = (profile, found) => {
     nish === undefined ? "none" : kind.show(nish.median),
     `${kind.show(best.median)} (${nameOf(best)})`,
     nish === undefined || best.median === 0 ? "none" : (nish.median / best.median).toFixed(2),
-    band === null ? "none" : percent(band),
+    Number.isFinite(band) ? percent(band) : "none",
     `${placeOf(found)}${fewest < ROUNDS ? ` (a side has ${fewest} of ${ROUNDS} rounds)` : ""}`,
   ]
 }

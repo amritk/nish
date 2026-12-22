@@ -50,7 +50,8 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 75 programs executes
+//     --instructions    count the instructions each of the 95 programs, and the
+//                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -1032,6 +1033,37 @@ const FIXED_KEY = "fixed-key.so"
 const PINNED_THREADS = "1"
 
 /**
+ * The store bench/std-credential.ts reads, planted in `dir` as
+ * std/credential.ts lays one out, and the environment that names it. The
+ * program only reads: a write draws a random token, whose count would differ
+ * from run to run. The modes are set here because git keeps neither 0700 nor
+ * 0600, and the path is `/proc/self/cwd` so that the count holds no part of the
+ * checkout's.
+ */
+const credentialStore = (dir) => {
+  const store = path.join(dir, "credential-store")
+  fs.rmSync(store, { recursive: true, force: true })
+  fs.mkdirSync(store, { mode: 0o700 })
+  const write = (name, bytes) => fs.writeFileSync(path.join(store, name), bytes, { flag: "wx", mode: 0o600 })
+  const names = []
+  for (const [account, length] of [
+    ["alice@example.com", 40],
+    ["bob@example.com", 2048],
+    ["ci", 4096],
+    ["empty", 0],
+  ]) {
+    const name = Buffer.from(account).toString("hex")
+    names.push(name)
+    write(name, Buffer.alloc(length, `${account}:`))
+  }
+  write(
+    "credentials.index",
+    `nish-credential 1\n${names.map((name) => `file ${name}\n`).join("")}end ${names.length}\n`
+  )
+  return { XDG_CONFIG_HOME: "/proc/self/cwd" }
+}
+
+/**
  * The std/ modules whose panic sites the std-panics ratchet counts and a fix
  * would touch, each under a program of its own: `bench/<name>.ts`, built from
  * its `.args` and run at the `n` bench/instructions.json names, like the
@@ -1189,8 +1221,17 @@ const STD_COUNTED = [
     what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
   },
   {
+    name: "std-signals",
+    what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
+  },
+  {
+    name: "std-credential",
+    what: "CredentialStore over a store of four accounts: its accounts listed and each read into a Secret, one of them missing",
+    fixture: credentialStore,
   },
 ]
 
@@ -1272,7 +1313,7 @@ const underValgrind = async (
   exe,
   args,
   name,
-  { cwd = path.dirname(exe), outDir: at = cwd } = {}
+  { cwd = path.dirname(exe), outDir: at = cwd, env = {} } = {}
 ) => {
   const out = path.join(at, `${name}.${tool}`)
   const preload = path.relative(cwd, path.join(at, FIXED_KEY))
@@ -1289,6 +1330,7 @@ const underValgrind = async (
       ...PINNED_CHECKSUM,
       NISH_NUM_THREADS: PINNED_THREADS,
       LD_PRELOAD: `./${preload}`,
+      ...env,
     },
     encoding: "utf8",
   })
@@ -1334,7 +1376,7 @@ const textBytes = (exe) => {
  * binary on a host without libc's debug symbols. They are about 120 thousand
  * of a count in the hundreds of millions. What varies with the host is pinned
  * instead: the child's environment is `PINNED_LIBC`, `PINNED_SIMD`,
- * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY` and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
+ * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY`, what a row's `fixture` adds and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
@@ -1470,7 +1512,13 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
       args: [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"],
       what: `${b.name}/instructions`,
     })
-    jobs.push({ name: b.name, size: `n=${n}`, exe, args: [] })
+    jobs.push({
+      name: b.name,
+      size: `n=${n}`,
+      exe,
+      args: [],
+      at: b.fixture ? { env: b.fixture(dir) } : undefined,
+    })
   }
   const awfy = AWFY.filter((b) => wanted(b.name, "awfy"))
   if (awfy.length > 0) {

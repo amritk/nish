@@ -298,6 +298,7 @@ shown).
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
+| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
 | [`nish:secret`](#nishsecret) | `Secret<T>`: key material the compiler keeps from leaking, and wipes |
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
@@ -502,8 +503,9 @@ alreadyDoubled
 ```
 
 `indexOfAny(text, bytes, from)` finds the first byte at or after `from` that
-is one of up to 16 ASCII characters, and is compiled to a vectorised search;
-it is not constant-time, so it is never for secret data
+is one of the ASCII characters of `bytes`, or -1. A set of up to 16 is
+compiled to a vectorised search and a longer one to a plain loop. A `from`
+outside the string is clamped to it. The search is not constant-time, so it is never for secret data
 ([Byte search](../../reference/language/declarations.md#byte-search-indexofany-in-nishtext)).
 `firstDifference(left, right)` answers the index of the first line where two
 arrays of lines differ.
@@ -561,8 +563,9 @@ A `Regex` has `test`, `exec` (into a `RegexMatch` you reuse), `find`,
 template reads `$&`, `$1` to `$99`, `$<name>`, `` $` ``, `$'` and `$$`, as
 in JavaScript. `regexEscape(text)` makes a pattern that matches `text`
 exactly. The flags are `i`, `m`, `s` and `u`, which changes nothing, as
-every pattern is read the `u` way; there is no `g`, since `findAll` and
-`replaceAll` are the global forms.
+every pattern is read the `u` way: a stray `{` or `]` is an error, so escape
+it (`"\\{"`). There is no `g`, since `findAll` and `replaceAll` are the global
+forms. Compile a pattern once, outside the loop that uses it.
 
 `\p{…}` matches a Unicode property, and `\P{…}` everything outside it, with
 JavaScript's names from Unicode 16.0: a General_Category value (`\p{L}`,
@@ -878,10 +881,15 @@ Its security record is [docs/security/json.md](../../security/json.md).
 declare, and `jsonEncode(w, value)` writes one back. There is nothing to
 register and no schema to write: the compiler writes the code from the class's
 fields at each call. A field can be an `i32`, `u32`, `i64`, `u64`, `f64`,
-`boolean`, `string`, an `enum` of either kind, another class, an array of any of those,
+`boolean`, `string`, an `enum` of either kind, another class, a
+[discriminated union](../language/unions.md) of classes, an array of any of those,
 a `Map` with `string` keys whose values are any of those, or a `string`, a
-class, an array or a map with `| null`; a `JsonNumber`, which keeps a
-number's text exactly; and a `JsonRaw`, which keeps any value's text.
+class, a union, an array or a map with `| null`; a `JsonNumber`, which keeps a
+number's text exactly; and a `JsonRaw`, which keeps any value's text. Any other
+field type is refused at the call (NL2485), an `f32`, a `Set` and a `Map` whose
+keys are not strings among them, and so is a value that is neither a class
+nor such a union (NL2486). `jsonEncode` writes a union you hand it directly;
+reading one back takes `jsonDecodeUnion`, [below](#tagged-unions).
 
 <!-- nish:ok -->
 ```ts
@@ -946,12 +954,12 @@ decoder and one object per connection, call `d.reset(body, 0, length)` per
 request, and allocate nothing for a request that looks like the last. A class
 the decoder has to create — an array element past the end of the array, or a
 `| null` field that was `null` — is made with `new C()`, so its constructor
-takes no parameters. Encoding writes the fields in the order the class declares
-them, exactly as `JSON.stringify` would.
+takes no parameters (NL2488). Encoding writes the fields in the order the
+class declares them, exactly as `JSON.stringify` would.
 
 A `u64` keeps every digit up to 2^64 - 1, which a JavaScript number cannot,
-and a negative number is a range error for it. A numeric enum is read and
-written as its number, and a string enum as its member's string. A value that
+and a negative number is a range error for it, `JSON_DECODE_RANGE`. A numeric
+enum is read and written as its number, and a string enum as its member's string. A value that
 is not one of the enum's members is a type error, `JSON_DECODE_TYPE`, and the
 field keeps the member it held. That makes a string enum field the way to take
 one of a fixed set of strings from input: the decoder checks it for you, and
@@ -1004,8 +1012,8 @@ export const main = (): i32 => {
 };
 ```
 
-A field can't be `Role | null`, because an enum is never nullable, and a `Map`
-can't be keyed by an enum; an array of one, `Role[]`, is fine. A
+A field can't be `Role | null`, because an enum is never nullable (NL2010), and
+a `Map` can't be keyed by an enum (NL2485); an array of one, `Role[]`, is fine. A
 `Map<string, V>` is a JSON object whose keys you do not know in advance:
 decoding empties the map and fills it in the order the keys arrive, a key given
 twice is an error, and encoding writes the entries in the map's order.
@@ -1074,9 +1082,10 @@ or map is emptied, the object's fields go back to their own defaults), so a
 reference you kept to it sees the reset, and a class default needs a class
 that takes no constructor arguments. Every other key is still required.
 
-The literal is read by the compiler and is not a field. A name that is not one
-of the class's fields, two fields with the same key, or anything that is not
-written out as a literal, is a compile error.
+The literal is read by the compiler and is not a field, and it is the only
+`static` a class may have. Each mistake in it is a compile error of its own,
+reported where the class is declared. The reference
+lists them: [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
 
 A `JsonNumber` field keeps a number exactly as it was written, so a number
 wider than a `u64` or with more digits than an `f64` comes back byte for byte.
@@ -1289,12 +1298,14 @@ variant's object with its tag key first, and the tag's value is the name of its
 enum member, or the member's string when the tags come from a string enum
 (`Circle = "circle"` writes `"circle"`); a variant's `tag` option writes another string (`tag: ""` is
 the same as no `tag`), and `rename`
-renames the tag key. Every variant must use the same key and a different
-string, and the compiler tells you where they clash.
+renames the tag key. Every variant must use the same key (NL2721) and a
+different string (NL2720). A `tag` on a class no union holds does nothing, and
+a JSON call on that class alone refuses its enum-member field.
 
 `jsonDecode` fills the object you give it, but which variant a document holds
 is only known once its tag is read, so a union is decoded with
-`jsonDecodeUnion(d, prev)`. It answers the object it decoded into: `prev`
+`jsonDecodeUnion(d, prev)`, written with no type argument; `jsonDecode` refuses
+a union (NL2719). It answers the object it decoded into: `prev`
 itself when the tag matches, otherwise a new variant. On a failure it answers
 `prev`, with the code in `d.failed`. That holds only at the top: a union field,
 array element or `Map` value inside the document may already hold the new
@@ -1473,7 +1484,8 @@ A class refuses a key it does not declare, or skips it under `ignoreUnknown`.
 A class can decide for itself, whatever the decoder says: `unknown: "ignore"`
 in its `static readonly json` skips such a key and `unknown: "error"` refuses
 it with `JSON_DECODE_UNKNOWN`. The option holds for that class's own
-keys only; a class it nests keeps its own.
+keys only: a class it nests keeps its own, or follows the decoder if it has
+none.
 Documents such as OpenAPI's are open-ended (an `info` object, vendor `x-*`
 keys, keys from a newer version of the spec), and either way decoding then
 encoding loses them. The option `rest: "extra"` names a
@@ -1660,9 +1672,12 @@ logged in the order the decode made it:
 The log keeps the first `maxRepairs` entries, 16 unless set, and
 `repairCount` counts them all, so a hostile body cannot grow it.
 `jsonPointerAt` turns an offset into a JSON Pointer only when it is asked,
-after the decode. `reason` and `errorAt` name the first repair, and
-`stopped` is the error that stopped the reading, such as a body cut short.
-Every field after that point takes its default.
+after the decode. `stopped` is the error that stopped the reading, such as a
+body cut short; every field after that point takes its default. A stop is not
+a repair, so `repairCount` can be 0 for a body that is not JSON at all.
+`reason` and `errorAt` name the first problem of either kind: test
+`d.reason === 0` to know that the whole body was read and nothing in it was
+repaired. An unknown key is skipped without setting any of them.
 
 A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
@@ -3696,6 +3711,21 @@ like, and every failure a `Result`. SQLite itself is compiled into your
 program, so there is nothing to install. It has a page of its own,
 [SQLite](sqlite.md).
 
+## `nish/signals`
+
+State that updates what depends on it: a `Signal` or `Text` you write, computed
+values and effects that a `Store` makes from it, handlers that write many
+signals as one step, and a `Scope` that frees everything made inside it. Only
+what a change reaches runs again. It has a page of its own,
+[Signals](signals.md).
+
+## `nish/credential`
+
+A program's tokens and passwords, kept between runs: a `CredentialStore` with
+`get`, `set`, `delete` and `accounts`, each secret a `Secret` in a file only
+this user can read, and every failure a code. The files are not encrypted. It
+has a page of its own, [Stored credentials](credentials.md).
+
 ## `nish/threads`
 
 Running work on several threads: `parallelMapInto`, `parallelMap`,
@@ -3801,6 +3831,32 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+A `Secret` your function makes must be wiped or returned on every path out of
+it: each `return`, `break` and `orReturn()`. `const j = k` moves it, so `j` is
+then the one to wipe, and nothing may read a `Secret` after its `wipe`. A path
+that lets a key go unwiped is a compile error:
+
+<!-- nish:err NL2440 -->
+```ts
+import { Secret, expose, secret } from "nish:secret";
+
+const key = (): u8[] => [7, 1, 9];
+const width = (k: u8[]): i32 => toI32(k.length);
+
+export const main = (): i32 => {
+  const k: Secret<u8[]> = secret(key());
+  return expose(k, width); // `k` leaves unwiped
+};
+```
+
+The function `expose` calls may reach no I/O, clock, entropy or C, and no
+`panic` or exit whose message or status is computed (NL2448), so what it
+returns is all that leaves. Inside it, never branch on the key or index a table
+with it. `ctEq(a, b)` is all ones when two `u32`s or two `u64`s are equal and
+zero otherwise, `ctSelect(mask, a, b)` picks `a` or `b` by that mask, and
+neither ever becomes a branch: see
+[Constant time](../../reference/language/builtins.md#constant-time-ctselect-and-cteq).
 
 The rules are in [Secrets](../../reference/language/builtins.md#secrets-nishsecret).
 

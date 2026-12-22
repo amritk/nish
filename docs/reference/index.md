@@ -20,7 +20,7 @@ The globals and the 12 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 14 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 15 modules.
 
 </scalar-card>
 
@@ -56,7 +56,7 @@ Threads, locks, shared memory and queues between processes or a wasm page: 8 mod
 
 <scalar-card title="Data" icon="phosphor/regular/database" href="#data">
 
-SQLite and compression: 5 modules.
+SQLite, compression and stored credentials: 6 modules.
 
 </scalar-card>
 
@@ -108,7 +108,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish:secret`](nish-secret.md) | Key material as an opaque value that the checker keeps from leaving the program by any road but one, and that is zeroed, with a store no optimiser may remove, before the function that made it lets go of it. |
 | [`nish:simd`](nish-simd.md) | Sixteen-byte vectors of one lane type, and the lane-wise operations on them, each lowered to target-independent LLVM vector IR. |
 | [`nish:term`](nish-term.md) | Terminal input for a full-screen program: read a key the moment it is pressed, wait for one with a timeout that doubles as a frame clock, and ask the terminal whether it is one, how big it is, and to stop echoing. |
-| [`nish:unsafe`](nish-unsafe.md) | Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, and the errno a C call left. |
+| [`nish:unsafe`](nish-unsafe.md) | Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, bytes copied out of and into C memory, and the errno a C call left. |
 
 ## Standard library
 
@@ -123,6 +123,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/math`](math.md) | `Math.atan2`, `Math.tan` and `Math.hypot` on `f64`, and on a freestanding wasm build `Math.sin`, `Math.cos`, `Math.exp`, `Math.log`, `Math.pow` and the `%` of two `f64`s, in Nish rather than libm, so a program answers the same on every target and the optimiser sees the whole function. |
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
+| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
 | [`nish/temporal-tzdata-embedded`](temporal-tzdata-embedded.md) | Where `nish/temporal` finds an IANA time zone in a program built with `--embed-tzdata`: a copy of the tz database, compiled into the program, that reads neither the environment nor the file system, so the program builds for `wasm32` and under `--deterministic`. |
 | [`nish/temporal-tzdata`](temporal-tzdata.md) | Where `nish/temporal` finds an IANA time zone: the system's zoneinfo directory, `$TZDIR` or `/usr/share/zoneinfo`, read through `nish/temporal-tzif-load`. |
@@ -227,6 +228,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/compress/deflate`](compress/deflate.md) | DEFLATE (RFC 1951), both ways, in pure Nish: a compressor with levels and a decompressor that refuses malformed input with an error code. |
 | [`nish/compress/gzip`](compress/gzip.md) | The gzip file format (RFC 1952) around `nish/compress/deflate`: a ten-byte header, the DEFLATE stream, and a trailer of the CRC-32 and the length of the data mod 2^32. |
 | [`nish/compress/zlib`](compress/zlib.md) | The zlib format (RFC 1950) around `nish/compress/deflate`: a two-byte header, the DEFLATE stream and the Adler-32 of the data, big-endian. |
+| [`nish/credential`](credential.md) | A small store for the secrets a program keeps between runs: an API token, a refresh token, a password, each named by a service and an account. |
 | [`nish/sqlite`](sqlite.md) | `nish/sqlite` (the file `std/sqlite.ts`) — SQLite, the database in a file, from a Nish program. |
 
 ### Networking
