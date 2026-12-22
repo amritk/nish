@@ -254,6 +254,14 @@ export const firstHolder = (programs: CheckedProgram[], table: TypeTable, types:
   return -1
 }
 
+/** The first builder holder captured by a function given to the spawned task `sig`, or -1. */
+const capturedHolder = (programs: CheckedProgram[], table: TypeTable, sig: FunctionSig): i32 =>
+  firstHolder(
+    programs,
+    table,
+    capturesOf(sig).map((slot) => slot.type())
+  )
+
 /** The first builder holder the caller of the parallel or `scope()` call `call` shares with its body `fn`, or -1. */
 const sharedHolder = (
   programs: CheckedProgram[],
@@ -295,11 +303,7 @@ export const builderFindings = (
       const what = `An argument of the task \`${call.sig.sourceName}\``
       findings.push(new ScopeFinding(call.node, builderCrossingMessage(table, what, type)))
     }
-    const captured = firstHolder(
-      programs,
-      table,
-      capturesOf(call.sig).map((slot) => slot.type())
-    )
+    const captured = capturedHolder(programs, table, call.sig)
     if (captured >= 0) {
       const what = `A value captured by a function given to the task \`${call.sig.sourceName}\``
       findings.push(new ScopeFinding(call.node, builderCrossingMessage(table, what, captured)))
