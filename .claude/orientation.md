@@ -111,7 +111,11 @@ test skipped, such as a slow iterated vector, is a SKIP line too, and a run
 that passed no clause fails. The rest are run by hand: `build-spec`,
 `extract`, `check`, `frozen` and `mutate`, with the vector that
 `.vector-version` pins (`bash scripts/fetch-vector.sh`); `contracts/README.md`
-has the commands and the `vector-spec` skill is the walkthrough. Which modules
+has the commands and names vector's guide to writing a spec; the `vector-spec`
+skill, the walkthrough, is in `amritk/vector`, not here or in the `ai` plugin.
+What vector cannot express yet is listed in
+[#2680](https://github.com/amritk/nish/issues/2680), which files the requests
+upstream. Which modules
 must land this way is `node scripts/rfc-specs.mjs`'s, in `npm run lint`: an RFC
 a `std/` file cites needs a spec of that module (its contract, spec and pinned test)
 or a line in `scripts/rfc-unspecified.txt`, whose lines from before the rule
