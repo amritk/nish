@@ -33345,6 +33345,13 @@ const DECLARED = [
     changelog: "for-of in place of index loops that only read the element",
     why: "a function of std/gfx, std/term-rate.ts, std/cli-args.ts or std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group and the groups after it renumber",
   })),
+  // WP95 S3 (#2480): std/net/outbound.ts's rewritten loop, in the second corpus program that reaches it.
+  {
+    program: "tests/link/std_release_deny_panics/main.ts",
+    file: "outbound.ll",
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a loop of std/net/outbound.ts whose index only read `xs[i]` is now a for-of, which keeps an i64 `forof.idx` counter and the element in its own slot where the loop kept an i32 `i.addr`, so the function's allocas and blocks change and every value after it renumbers",
+  },
 ]
 
 /**
