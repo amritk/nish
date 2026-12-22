@@ -33,7 +33,7 @@ reason (YJ-6 to YJ-8).
 | --- | --- |
 | `std/yaml-json.ts` | `YamlJsonLoader`: `load`, `count`, `pushNode`, `pushParts`, `sizeOf`, `partSize`, `plus`, `build`, `tooMuchText`, `buildScalar`, `buildSeq`, `buildMap`, `buildOwnMap`, `storeScalar`, `storeKey`, `storeJsonNumber`, `quickCount`, `quickPart`, `firstNode`, `mergeShaped`, `keyRange`, `mergeInto`, `mergeMap`, `newMergeStamp`, `markMerged`, `addEntry`, `findEntry`, `isMergeKey`; `yamlJsonErrorName` |
 | `std/yaml.ts` | `YamlParser`: `checkMerge`, `aliasedSeqMerges`, `mergesMap` (the merge-value check only) |
-| `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of an escape and a hex integer, shared with the other parsers; the table is indexed by the byte, so no secret goes through it |
+| `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of an escape and a hex integer, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
 
 Out of scope: the rest of `std/yaml.ts` (the parser and its anchors) and
 `std/json-value.ts` (the document, covered by [json.md](json.md)).

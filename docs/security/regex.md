@@ -40,7 +40,7 @@ cap bounds the work as well as the memory.
 | File | Functions |
 | --- | --- |
 | `std/regex.ts` | `RegexParser` (`parseAlt`, `parseGroup`, `parseBraces`, `parseClass`, `parseClassAtom`, `addRange`, `finishClass`, `fail`; the property escapes `addProperty`, `countPropertyRanges`, `tableNumber`, `regexPropertyEntry`; the case folding `charNode`, `foldSeek`, `foldStepOf`, `foldRanges`, `rangesHave`, `regexFoldTarget`, `regexFixedAt`, `regexSpanAt`, `regexFoldsIn`; the word helpers under `i` `regexFoldWordBefore`, `regexFoldWordAt`, `regexContextMask`, `assertHolds`, `dAssert`; `storeRanges`, `mergeSort`); the compiler (`emit`, `compileNode`, `compileIteration`, `compileEmptyCheckedRepeat`, `compileMarked`); `regexSortPoints`, `regexScanFrom`; `Regex` (`build`, `findPrefilters`, `findInner`, `findScan`, `scanTo`, `dSkipTo`, `ctxBefore`, `ctxAt`, `dfaForward`, `dfaReverse`, `dfaInner`, `run`, `vm`, `test`, `exec`, `find`, `findAll`, `count`, `replace`, `replaceAll`, `replaceMatches`, `slotText`, `expand`, `split`); `regexCompile`, `regexEscape` |
-| `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a `\x` or `\u` escape, shared with the other parsers; the table is indexed by the byte, so no secret goes through it |
+| `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a `\x` or `\u` escape, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
 | `runtime/runtime-simd.c` | `nish_regex_scan`, `nish_scan_pick` (scalar, AVX2, NEON and WASM SIMD paths) |
 | `runtime/nish.h` | the `nish_regex_scan` contract |
 | `src/features/simd/kernels.ts` | the lowering of `regexScanFrom` to `nish_regex_scan` |

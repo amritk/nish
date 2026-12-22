@@ -1004,8 +1004,11 @@ is not measured; the fourth row of the first table is its writer alone.
 -1 for anything outside a byte first, for callers that hold a `charCodeAt` or a
 -1 for "no byte". `std/molecules/` exists with its README and no module yet.
 The survey's hex pattern now also finds the decoders it missed; with it, the
-tree goes from 24 sites (217 lines) at `7b5228dc` to 7 (58 lines), one of them
-added since.
+tree goes from 24 sites (217 lines) at `7b5228dc` to 7 (58 lines). One of the 7
+is the atom's own table. The other six are the decoders in the table below:
+`src/syntax/lexer.ts`, `std/math.ts`, `std/net/tls/codec.ts`,
+`std/crypto/pki.ts`, `std/crypto/jwt.ts` and `std/credential.ts`, the last added
+since that base. `jfIsHex`, also in that table, is a test and not a survey site.
 
 **On the atom:** `std/json.ts`, `std/json-tokenizer.ts`, `std/json-typed.ts`,
 `std/regex.ts`, `std/term-pixels.ts`, `std/yaml.ts`, `std/yaml-json.ts`,
@@ -1105,10 +1108,9 @@ claimed.
 The escaped GET's gain needs two changes, and no switch separates them.
 `urlDecodeRun` in `std/net/url.ts` chose its next index from whether the escape
 decoded, which compiled to a step that waits for the digit's value; with the
-table alone, that wait covers a memory load and the head measured slower than
-the base (about 660 ns against 548, seen once while writing this). The step is
-now taken in the escape's own branch, and does not depend on the value. Together
-they take callgrind's simulated mispredicts from 106.5 a head to 45.8.
+table alone, that wait covers a memory load. The step is now taken in the
+escape's own branch, and does not depend on the value. Together they take
+callgrind's simulated mispredicts from 106.5 a head to 45.8.
 
 **JSON tokenizer** (`bench/json-tokenizer/measure.mjs --before <nish at
 7b5228dc>`, 16 rounds, a 242-byte body) is unchanged: median 738 ns a body
