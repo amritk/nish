@@ -4186,7 +4186,10 @@ form with a file input sends, part by part from the bytes you hold, and
 boundary comes in. `multipartPartCount`, `multipartFieldData` and
 `multipartFieldFilename` read a small form in one call each. A part's
 `filename` is what the sender wrote, not a safe path; [Reading a file upload](http-server.md#reading-a-file-upload) shows
-both.
+both. Its `MultipartWriter` writes such a body for a client to send, and
+`nish/net/multipart-random` draws the boundary it needs; that module is native
+only, so a program that imports it does not build for WebAssembly.
+[Uploading a file](http-client.md#uploading-a-file) shows the two.
 
 `nish/net/handler` is a request and response layer over `Http1Server`: an
 `HttpHandler` accepts, reads and routes, and your loop takes whole requests

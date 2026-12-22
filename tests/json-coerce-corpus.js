@@ -286,7 +286,7 @@ const writeCopy = (name, dir, mode, cfg, opts) => {
   )
   const strictSites = cfg.strictSites ?? new Map()
   let sites = 0
-  for (const f of fs.readdirSync(dir).filter((name) => name.endsWith(".ts") && name !== "__capture.ts")) {
+  for (const f of fs.readdirSync(dir).filter((entry) => entry.endsWith(".ts") && entry !== "__capture.ts")) {
     const file = path.join(dir, f)
     const lines = fs.readFileSync(file, "utf8").split("\n")
     let n = 0
