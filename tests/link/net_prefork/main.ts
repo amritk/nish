@@ -552,7 +552,7 @@ const stubborn = (): void => {
   if (ack > 0) {
     tell(ack, "k");
   }
-  console.log(exited[0] === 0 ? exitsZero(sup, 10000) : exited[0] === sup && exited[1] === 0);
+  console.log(exited[0] === sup ? exited[1] === 0 : exitsZero(sup, 10000));
   netClose(loop);
   netClose(fd);
 };
