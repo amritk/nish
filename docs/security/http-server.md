@@ -12,7 +12,8 @@ rather than after an audit, so that the audit of the HTTP application layer
 starts from evidence.
 
 Anchors are function names in `std/net/http-server.ts` at the commit that
-adds `listenHttp1Tls`, the last to change it on the head that merges this record.
+holds answers for the turn, the last to change it on the head that merges this
+record.
 
 **Result.** The façade parses nothing itself. A request's bytes are read by
 its carrier: the HTTP/1.1 head and body framing by `nish/net/http1-server`
@@ -306,22 +307,24 @@ calls on Linux.
   filled it sends: "h2c full: an answer past half the output leaves at once"
   and "h1 full: an answer past half the output leaves at once". At most
   `HTTP_SERVER_MAX_UNSENT` (1024) connections are kept back in one turn, and
-  an answer on any other is sent as it is made, as every answer was before.
+  an answer on any other is sent as it is made.
   The section's `list` profile holds 1025 WebSockets to pin that the last one
   is still answered.
 - **What a kept answer may not cost.** A head or a frame that does not fit
   behind kept output has that output sent first and is tried again: "h1 full:
   a head that does not fit behind it is sent", "h2c full: a head that does
   not fit behind it is sent" and "full: one that does not fit behind it is
-  taken". A connection the server closes sends what it kept first: "h1 close:
-  the two answers held before it arrive", "h2c reset: both answers arrive" and
-  "close: the frame held before a close leaves with it". A drain sends it with
+  taken". A connection the server closes sends what it kept first ("h1 close:
+  the two answers held before it arrive", "close: the frame held before a close
+  leaves with it"), and so does an HTTP/2 connection that resets a stream
+  ("h2c reset: both answers arrive"). A drain sends it with
   the next `wait`: "h1 drain: an answer held when the drain began arrives" and
   "h2c drain: the two answers held when it began arrive".
 - **Poll changes.** `h2Settle` changes a connection's registration only when
-  the events wanted differ from the last ones set, and `h2Opened` resets that
-  record for each new connection, so a slot used again is armed for its own
-  socket ("h2c reused: all of it arrives on the second").
+  the events wanted differ from the last ones set, and `h2Opened` starts that
+  record at what it registers. The section's `h2c` and `upload` profiles fail
+  on one change when either is undone. A slot used again is armed for its own
+  socket: "h2c reused: all of it arrives on the second".
 
 ## Not pinned
 
