@@ -2520,8 +2520,8 @@ function httpClientDecodeSpan(decoder: HttpClientDecoder, src: u8[], off: i32, l
   local +1:7 left: i32 (let)
   local +3:11 took: i32 (const)
   callee +3:23 HttpClientDecoder.feed -> @nish.HttpClientDecoder.feed
-  callee +6:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
-  callee +12:10 httpClientDecodeReady -> @nish.httpClientDecodeReady
+  callee +7:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  callee +13:10 httpClientDecodeReady -> @nish.httpClientDecodeReady
 function httpClientDecoderFor(options: HttpOptions, res: FetchResponse): HttpClientDecoder | null -> @nish.httpClientDecoderFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpClientDecoder.begin nish.httpClientBodyCap nish.httpClientCoding nish_alloc_struct
