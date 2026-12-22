@@ -396,8 +396,8 @@
                 "title": "Stored credentials",
                 "filepath": "docs/guide/using-nish/credentials.md",
                 "head": {
-                  "title": "Stored credentials · Nish",
-                  "meta": [{ "property": "og:title", "content": "Stored credentials" }],
+                  "title": "Stored credentials · Using Nish · Nish",
+                  "meta": [{ "property": "og:title", "content": "Stored credentials · Using Nish" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/credentials" }]
                 }
               },

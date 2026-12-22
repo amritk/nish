@@ -1042,8 +1042,7 @@ const credentialStore = (dir) => {
   const store = path.join(dir, "credential-store")
   fs.rmSync(store, { recursive: true, force: true })
   fs.mkdirSync(store, { mode: 0o700 })
-  const write = (name, bytes) =>
-    fs.writeFileSync(path.join(store, name), bytes, { flag: "wx", mode: 0o600 })
+  const write = (name, bytes) => fs.writeFileSync(path.join(store, name), bytes, { flag: "wx", mode: 0o600 })
   const names = []
   for (const [account, length] of [
     ["alice@example.com", 40],
