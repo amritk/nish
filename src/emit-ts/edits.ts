@@ -1239,8 +1239,6 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     operands.changed.push(false)
     walk.list = node.kind === NodeKind.List ? node : null
     walk.listAt = i
-    // A pattern `for...of` wraps its body in a Block the source never
-    // braced; a statement hoisted into it would land outside the loop.
     const moved: Node | null =
       node.kind === NodeKind.Field && i === 2 && outerList !== null
         ? loweredInitializer(walk, node, outerList)
@@ -1251,6 +1249,8 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     } else if (node.kind === NodeKind.Block && isMovedInitializer(node, node.children[i])) {
       // Written by the field it initializes.
     } else if (node.kind === NodeKind.Block && walk.source.text.charCodeAt(node.start) === 123) {
+      // A pattern `for...of` wraps its body in a Block the source never
+      // braced; a statement hoisted into it would land outside the loop.
       statementText(walk, node.children[i], operands, i)
     } else {
       walk.hoistHere = here && hoistChild(node, i)
