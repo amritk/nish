@@ -787,7 +787,7 @@ function httpServerAt(xs: i32[], at: i32): i32 -> @nish.httpServerAt
   escaping: at
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function httpServerRoomy(held: i64, size: i32): boolean -> @nish.httpServerRoomy
+function underHalf(held: i64, size: i32): boolean -> @nish.underHalf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function httpServerAdd(xs: i32[], at: i32, by: i32): i32 -> @nish.httpServerAdd
@@ -1607,12 +1607,12 @@ function HttpServer.settle(this: HttpServer, s: HttpServerH1Slot, conn: Http1Con
   callee +17:7 HttpServer.h1Ready -> @nish.HttpServer.h1Ready
 function HttpServer.roomy(this: HttpServer, s: HttpServerH1Slot, conn: Http1Connection): boolean -> @nish.HttpServer.roomy [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.httpServerRoomy
+  calls: nish.underHalf
   pointer this: size=624 writesThrough=false captured=false
   pointer s: size=64 writesThrough=false captured=false
   pointer conn: size=312 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:12 httpServerRoomy -> @nish.httpServerRoomy
+  callee +0:12 underHalf -> @nish.underHalf
 function HttpServer.begin(this: HttpServer, s: HttpServerH1Slot, conn: Http1Connection): void -> @nish.HttpServer.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -2504,7 +2504,7 @@ function HttpServer.sendFrame(this: HttpServer, r: HttpServerRequest, fin: boole
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fin off opcode
-  calls: nish.Http1Connection.sendFrame nish.HttpServer.drive nish.HttpServer.h1Conn nish.HttpServer.h1Flush nish.HttpServer.h1Slot nish.HttpServer.holdOutput nish.HttpServer.live nish.HttpServer.ownSocket nish.httpServerRoomy
+  calls: nish.Http1Connection.sendFrame nish.HttpServer.drive nish.HttpServer.h1Conn nish.HttpServer.h1Flush nish.HttpServer.h1Slot nish.HttpServer.holdOutput nish.HttpServer.live nish.HttpServer.ownSocket nish.underHalf
   pointer this: size=624 writesThrough=true captured=false passedTo=nish.HttpServer.ownSocket#0 nish.HttpServer.h1Slot#0 nish.HttpServer.h1Conn#0 nish.HttpServer.live#0 nish.HttpServer.h1Flush#0 nish.HttpServer.holdOutput#0 nish.HttpServer.drive#0
   pointer r: size=224 writesThrough=true captured=false passedTo=nish.HttpServer.ownSocket#1 nish.HttpServer.live#1
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http1Connection.sendFrame#3
@@ -2518,7 +2518,7 @@ function HttpServer.sendFrame(this: HttpServer, r: HttpServerRequest, fin: boole
   callee +2:55 HttpServer.h1Conn -> @nish.HttpServer.h1Conn
   callee +3:10 HttpServer.live -> @nish.HttpServer.live
   local +6:11 held: i64 (const)
-  callee +7:34 httpServerRoomy -> @nish.httpServerRoomy
+  callee +7:34 underHalf -> @nish.underHalf
   callee +9:7 HttpServer.h1Flush -> @nish.HttpServer.h1Flush
   local +11:9 sent: i32 (let)
   callee +13:14 Http1Connection.sendFrame -> @nish.Http1Connection.sendFrame
@@ -3046,7 +3046,7 @@ function HttpServer.h2Later(this: HttpServer, slot: i32): void -> @nish.HttpServ
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: slot
-  calls: nish.HttpServer.h2Conn nish.HttpServer.h2Holds nish.HttpServer.h2Settle nish.HttpServer.listUnsent nish.httpServerAt nish.httpServerRoomy
+  calls: nish.HttpServer.h2Conn nish.HttpServer.h2Holds nish.HttpServer.h2Settle nish.HttpServer.listUnsent nish.httpServerAt nish.underHalf
   pointer this: size=624 writesThrough=true captured=false passedTo=nish.HttpServer.h2Holds#0 nish.HttpServer.h2Conn#0 nish.HttpServer.listUnsent#0 nish.HttpServer.h2Settle#0
   stackSites=0 stackLocals=0
   local -10:11 conn: Http2Connection | null (const)
@@ -3054,7 +3054,7 @@ function HttpServer.h2Later(this: HttpServer, slot: i32): void -> @nish.HttpServ
   callee -10:63 HttpServer.h2Conn -> @nish.HttpServer.h2Conn
   local -9:11 listed: boolean[] (const)
   callee -4:7 httpServerAt -> @nish.httpServerAt
-  callee -3:7 httpServerRoomy -> @nish.httpServerRoomy
+  callee -3:7 underHalf -> @nish.underHalf
   callee +0:24 HttpServer.listUnsent -> @nish.HttpServer.listUnsent
   callee +6:5 HttpServer.h2Settle -> @nish.HttpServer.h2Settle
 function HttpServer.h2PushAll(this: HttpServer, slot: i32): boolean -> @nish.HttpServer.h2PushAll [exported method]

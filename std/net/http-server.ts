@@ -998,7 +998,7 @@ const httpServerNextGen = (gen: i32): i32 => (gen < 2147483647 ? gen + 1 : 0)
 const httpServerAt = (xs: i32[], at: i32): i32 => (at >= 0 && at < toI32(xs.length) ? xs[at] : -1)
 
 /** Whether `held` unsent bytes are at most half of an output of `size`. */
-const httpServerRoomy = (held: i64, size: i32): boolean => held <= toI64(size) / toI64(2)
+const underHalf = (held: i64, size: i32): boolean => held <= toI64(size) / toI64(2)
 
 /** Adds `by` to entry `at` of the per-slot count `xs` and gives the new count, or -1 outside the table or past i32. */
 const httpServerAdd = (xs: i32[], at: i32, by: i32): i32 => {
@@ -2601,7 +2601,7 @@ export class HttpServer {
 
   /** Whether `conn`'s output holds at most half of slot `s`'s output size unsent, so a response head fits behind it. */
   private roomy(s: HttpServerH1Slot, conn: Http1Connection): boolean {
-    return httpServerRoomy(toI64(conn.outputEnd) - toI64(conn.outputStart), s.outputSize)
+    return underHalf(toI64(conn.outputEnd) - toI64(conn.outputStart), s.outputSize)
   }
 
   /** A head: a free request, the head copied into it, and its route. */
@@ -4293,7 +4293,7 @@ export class HttpServer {
       return H1_CLOSED
     }
     const held: i64 = toI64(conn.outputEnd) - toI64(conn.outputStart)
-    if (s.listed && held > 0 && !httpServerRoomy(held + toI64(len), s.outputSize)) {
+    if (s.listed && held > 0 && !underHalf(held + toI64(len), s.outputSize)) {
       // Sent first, so a frame that fits an empty output is not refused for the frames held before it.
       this.h1Flush(s)
     }
@@ -5135,7 +5135,7 @@ export class HttpServer {
       slot >= 0 &&
       slot < toI32(listed.length) &&
       httpServerAt(this.h2Count, slot) > 0 &&
-      httpServerRoomy(toI64(conn.outputEnd) - toI64(conn.outputStart), toI32(conn.output.length))
+      underHalf(toI64(conn.outputEnd) - toI64(conn.outputStart), toI32(conn.output.length))
     ) {
       if (!listed[slot]) {
         listed[slot] = this.listUnsent(toI32(toI64(HTTP_SERVER_H2_BASE) + toI64(slot)))
