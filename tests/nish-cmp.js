@@ -1333,6 +1333,9 @@ const putDecimal = byFinding(PUT_DECIMAL)
 /** The release-note words of the stage that adds the f32 accessors to nish/bytes. */
 const BYTES_F32 = "f32 accessors in nish/bytes"
 const bytesF32 = byFinding(BYTES_F32)
+/** The release-note words of the WP68 stage that puts getU32BE in the shift form and moves copies onto it. */
+const BE_LOAD = "big-endian u32 with shifts in nish/bytes"
+const beLoad = byFinding(BE_LOAD)
 
 /** The changelog line of the change that lets a parallel body or a task own what its objects allocate. */
 const OWNED_MEMORY = "a parallel body own memory it stores into an object of its own"
@@ -30954,6 +30957,41 @@ const DECLARED = [
     changelog: HKDF_ASCII_LABEL,
     why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
   },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "bench/brotli/main.ts": ["zlib.ll"],
+      "bench/serve-plain/main.ts": ["zlib.ll"],
+      "examples/game-net-chat/main.ts": ["zlib.ll"],
+      "tests/link/net_grpc_buffer/main.ts": ["zlib.ll"],
+      "tests/link/net_http1_commit_window/main.ts": ["zlib.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["zlib.ll"],
+      "tests/link/net_http_compressor_direct/main.ts": ["zlib.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_stream_freed/main.ts": ["zlib.ll"],
+      "tests/link/net_proto_getsum/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_deadline_default/main.ts": ["zlib.ll"],
+      "tests/link/std_compress_stream_sweep/main.ts": ["zlib.ll"],
+      "tests/link/std_http_compress_window/main.ts": ["zlib.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["zlib.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["zlib.ll"]
+    }
+  ),
+  ...beLoad(
+    "sha1.ts reads its message schedule with nish/bytes getU32BE, so these programs now link bytes.ll, which the seed"s std/ leaves out",
+    {
+      "tests/link/crypto_sha1/main.ts": ["bytes.ll"],
+      "tests/link/crypto_sha1_f64/main.ts": ["bytes.ll"],
+      "tests/link/crypto_sha1_long_f64/main.ts": ["bytes.ll"]
+    }
+  ),
+  ...beLoad(
+    "the case is new with this change, and its bytes.ll defines getU32BE with shifts where the seed"s std/ multiplies the top byte",
+    {
+      "tests/link/wp68_be_load/main.ts": ["bytes.ll"]
+    }
+  ),
   ...putDecimal(
     "nish/bytes gains putDecimalI32, putDecimalI64, their helpers and the 200-byte digit-pair table, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings after the table",
     {

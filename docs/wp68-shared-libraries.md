@@ -1025,11 +1025,60 @@ They gain nothing. `getI32BE` is `getU32BE` and a conversion, and
 lengths, which the `rows` cases read. In that program the old and the new
 build have 50 `bswap`s each and the same instruction counts.
 
-@@PG@@
+Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved
+rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same compiler; `nish` is the
+commit that adds this section. The band is the median of a byte-identical copy
+against `nish`'s, and a change inside it is noise.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --base 7b5228dc --case rows --rounds 12
+node bench/pg-decode/run.mjs --base 7b5228dc --case rows --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
+| --- | --- | --- | --- | --- |
+| rows 1 | 171.0 (152.6-258.3) | 174.6 (151.7-232.5) | +2.1% | ±7.7% |
+| rows 20 | 964.8 (907.0-1505.2) | 997.6 (917.4-1694.3) | +3.4% | ±7.6% |
+| rows 100 | 7328.8 (6104.2-7385.2) | 7334.2 (6734.5-7539.6) | +0.1% | ±0.1% |
+
+Instructions an operation:
+
+| case | nish | base |
+| --- | --- | --- |
+| rows 1 | 2,900 | 2,900 |
+| rows 20 | 21,879 | 21,879 |
+| rows 100 | 100,551 | 100,550 |
 
 ### The moved callers
 
-@@MV@@
+The same machine and columns, 18 interleaved rounds under `taskset -c 2`
+(the script rounds 15 up to a whole number of column orders). No caller is
+slower than its band. No gain is claimed: only `ws` is past its band, by less
+than two nanoseconds.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --loads --base 7b5228dc --rounds 15
+node bench/pg-decode/run.mjs --loads --base 7b5228dc --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
+| --- | --- | --- | --- | --- |
+| sha1 (60 B) | 695.7 (650.3-897.3) | 732.0 (625.6-877.8) | +5.2% | ±9.1% |
+| zlib (60 B) | 115.4 (112.5-134.4) | 116.1 (113.2-135.2) | +0.6% | ±0.7% |
+| ws (60 B) | 57.6 (54.8-76.7) | 59.2 (55.0-81.1) | +2.9% | ±2.2% |
+| h2 (13 B) | 8.3 (6.9-11.6) | 8.4 (7.0-12.0) | +0.8% | ±1.9% |
+
+Instructions an operation:
+
+| case | nish | base | base vs nish |
+| --- | --- | --- | --- |
+| sha1 (60 B) | 6,499 | 6,369 | -2.0% |
+| zlib (60 B) | 1,854 | 1,866 | +0.6% |
+| ws (60 B) | 1,020 | 1,010 | -1.0% |
+| h2 (13 B) | 160 | 160 | 0.0% |
+
+SHA-1 runs 2.0% more instructions: its schedule loop now tests `getU32BE`'s
+window once a word, and LLVM does not fold that test away.
 
 ### What moved, and why its input is public
 

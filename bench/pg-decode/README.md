@@ -60,6 +60,38 @@ through the shipped function:
 | `ws <n>` | `websocketWriteFrame` of a masked `<n>`-byte frame | 1, the mask key |
 | `h2 <n>` | `http2ReadHeader` and `http2ParseFrame` of one 13-byte WINDOW_UPDATE | 1, the increment |
 
+## Result: `getU32BE` in the shift form
+
+`nish/bytes` `getU32BE`, which `getI32BE` calls, now shifts its top byte in
+instead of multiplying it. The `rows` cases read it for each array's header
+words and element lengths, and they gain nothing: every row is inside its band
+or level with it, and the instruction counts are the same. The callers outside
+Postgres (`--loads`) are in
+[WP68's results](../../docs/wp68-shared-libraries.md#14-result-s4-the-big-endian-load).
+
+Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved
+rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same
+compiler; `nish` is the commit that adds this section.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --base 7b5228dc --case rows --rounds 12
+node bench/pg-decode/run.mjs --base 7b5228dc --case rows --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
+| --- | --- | --- | --- | --- |
+| rows 1 | 171.0 (152.6-258.3) | 174.6 (151.7-232.5) | +2.1% | ±7.7% |
+| rows 20 | 964.8 (907.0-1505.2) | 997.6 (917.4-1694.3) | +3.4% | ±7.6% |
+| rows 100 | 7328.8 (6104.2-7385.2) | 7334.2 (6734.5-7539.6) | +0.1% | ±0.1% |
+
+Instructions an operation, the copy column within one of the build in each:
+
+| case | nish | base |
+| --- | --- | --- |
+| rows 1 | 2,900 | 2,900 |
+| rows 20 | 21,879 | 21,879 |
+| rows 100 | 100,551 | 100,550 |
+
 ## Result: `putDecimal` on `nish/bytes`
 
 `putDecimal` now writes with `nish/bytes` `putDecimalI64`, and `pgPutDecimal`,
@@ -296,7 +328,7 @@ callgrind_annotate --tree=caller cg.rows      # call counts, by caller
 | --- | --- | --- | --- | --- |
 | 1 | `arrayElement` scans each key a byte at a time for `"` and `\` before it copies the key with `copyBytes`. It also writes the comma and both quotes through `putByte`, which reserves each time (`reserve` costs 2.36M, 8.5%, nearly all from these). A byte-class run for the scan (`nish/bytes`'s runtime kernels), and one reserve covering the comma, the quotes and the key | `std/net/postgres.ts` `arrayElement`, `putByte`, `reserve` | 8.95M in `arrayElement` itself (32.2% of `params 100`), about 450 instr an element of 8 to 64 bytes (20,000 elements), plus `reserve` | -40% of it: about -3.6M, -13% |
 | 2 | Taken since, by [`putDecimal` on `nish/bytes`](#result-putdecimal-on-nishbytes): `pgDecimalLength` runs only when the buffer must grow. What was left of `putDecimal` after its first cut was that count, dividing by 100 a step before the writer divided again | `std/net/postgres.ts` `pgDecimalLength` (inlined into `putDecimal`) | before that change: 293 instr a call (20,200 calls: 5.92M, 21.3% of `params 100`), down from 375. These count `putDecimal` with `pgDecimalLength` inlined; `pgDecimalLength` used to sit outside it, so the drop is not the 116 an integer the first cut measures over the whole run | taken |
-| 3 | The same fast path on `getU32BE`/`getI32BE`: 140,000 calls (7 a row) at about 25 instr each (3.53M), all from code inlined into `readRow`: the array's header words and its per-element lengths. The column-length read in `readRow` already has its own guard | `std/bytes.ts` `getU32BE` | 3.5M (14% of `rows 100`) | from about 25 to about 10 instr a call, so about 15 saved a call: -2.1M, about -8% of `rows 100` |
+| 3 | Tried since, and worth nothing: [`getU32BE` in the shift form](#result-getu32be-in-the-shift-form) leaves `rows 100` at the same instruction count. The estimate here was a fast path on `getU32BE`/`getI32BE`: 140,000 calls (7 a row) at about 25 instr each (3.53M), all from code inlined into `readRow`: the array's header words and its per-element lengths | `std/bytes.ts` `getU32BE` | 3.5M (14% of `rows 100`) | settled: 0, against an estimated -8% |
 | 4 | `PgConnection.readRow` together with the inlined column loop: each column re-reads its length and stores its window into per-column arrays. One bounds proof per message (checking the length words once against the message end) could drop the per-column checks | `std/net/postgres.ts` `readRow`, `reserveColumns` | 11.2M (45% of `rows 100`: 6.73M inlined plus 4.51M in `readRow` itself), about 560 instr a row (20,000 rows) | uncertain: -10 to -20% of it |
 | 5 | `binaryInt` re-checks the column's type, length and NULL on every read before it calls `getI64BE` | `std/net/postgres.ts` `binaryInt` | 37 instr a call (40,000 calls: 1.48M, 5.9%) | -0.6M, about -2% |
 
