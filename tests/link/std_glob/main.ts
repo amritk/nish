@@ -43,6 +43,12 @@ const mini = (t: Suite, pattern: string, matchBase: boolean, expected: string): 
   t.eqStr(`${name} ${pattern}`, c.isErr() ? c.error : matched(c.value, paths()), expected)
 }
 
+/** One row over paths of its own, for what the shared ones do not show. */
+const own = (t: Suite, dialect: string, pattern: string, candidates: string[], expected: string): void => {
+  const c = dialect === "fast" ? globCompile(pattern) : minimatchCompile(pattern, false)
+  t.eqStr(`${dialect} ${pattern} over its own paths`, c.isErr() ? c.error : matched(c.value, candidates), expected)
+}
+
 const viable = (t: Suite, pattern: string, prefix: string, expected: boolean): void => {
   const c = globCompile(pattern)
   t.eqBool(`viable ${pattern} under ${prefix}`, c.isOk() && c.value.viable(prefix), expected)
@@ -71,6 +77,23 @@ export const main = (): i32 => {
   mini(t, "v{1..10}", false, "v1 v2 v10")
   mini(t, "[{1..3}]", false, "glob: a number range inside [...] is not supported")
   mini(t, "#a.ts", false, "")
+
+  // Two characters whose UTF-16 units share a low byte, for the run under Node.
+  own(t, "fast", "š", ["š", "ṡ"], "š")
+  own(t, "minimatch", "[à-š]", ["ē", "ṡ"], "ē")
+
+  // Where a package writes a regular expression that means something else: the
+  // module header lists each. `tests/glob/check.js` has the ones that a run
+  // under Node answers otherwise.
+  own(t, "fast", "\\s", ["s", " "], "s")
+  own(t, "fast", "\\x41", ["x41", "A"], "x41")
+  own(t, "minimatch", "?)", ["b)", ")b"], "b)")
+  own(t, "minimatch", "?]", ["b]", "]b"], "b]")
+  own(t, "minimatch", "*[", ["b[", "[b"], "b[")
+  own(t, "minimatch", "[ab][", ["a[", "a"], "a[")
+  own(t, "minimatch", "[*", ["[", "[b"], "[ [b")
+  own(t, "minimatch", "\ta ", ["a"], "a")
+  own(t, "minimatch", "\u00a0a", ["a", "\u00a0a"], "\u00a0a")
 
   viable(t, "src/*/b.ts", "src/", true)
   viable(t, "src/*/b.ts", "src/lib/", true)

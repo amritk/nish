@@ -14,11 +14,18 @@ import { KNOWN_LISTS, KNOWN_MATCHES } from "./known.js"
 /** Long enough for a loaded runner, short enough that a hang is a failed check. */
 const DEADLINE = 60000
 
+/** Runs the built driver under the deadline. */
+const runner =
+  (driver) =>
+  (args, options = {}) =>
+    spawnSync(driver, args, { encoding: "utf8", timeout: DEADLINE, maxBuffer: 1 << 26, ...options })
+
 const read = (name) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, name), "utf8"))
 
 /**
  * Compares two answers per key and names every surprise: a difference that is
- * not known, and a known one that is gone.
+ * not known, a known one that is gone, and a known one whose answer here is not
+ * the one `known.json` recorded.
  */
 const surprises = (rows, known) => {
   const found = []
@@ -28,10 +35,14 @@ const surprises = (rows, known) => {
       found.push(`${key}\n    upstream: ${wanted}\n    nish/glob: ${got}`)
     } else if (same && known.has(key)) {
       found.push(`${key}: is listed as a difference in known.js, and no longer differs`)
+    } else if (!same && got !== known.get(key)) {
+      found.push(
+        `${key}: differs as known.js has it\n    known.json: ${known.get(key)}\n    nish/glob: ${got}`
+      )
     }
   }
   const keys = new Set(rows.map((row) => row.key))
-  for (const key of known) {
+  for (const key of known.keys()) {
     if (!keys.has(key)) {
       found.push(`${key}: is listed in known.js, and is not in the corpus`)
     }
@@ -47,14 +58,46 @@ const describe = (bits) =>
         .join(" ")
     : bits
 
-const checkMatches = ({ check, run, dir }) => {
-  const fixture = read("matches.json")
-  const patterns = allPatterns()
+/** The driver's rows of bits for the whole corpus, in one dialect. */
+const matchCorpus = (run, dir, dialect) => {
   const lines = (values) => values.map((value) => `${value}\n`).join("")
   const patternFile = path.join(dir, "patterns")
   const pathFile = path.join(dir, "paths")
-  fs.writeFileSync(patternFile, lines(patterns))
+  fs.writeFileSync(patternFile, lines(allPatterns()))
   fs.writeFileSync(pathFile, lines(PATHS))
+  const ran = run(["match", dialect, patternFile, pathFile])
+  return { ran, got: String(ran.stdout).split("\n") }
+}
+
+/** The driver's answer to a list of the corpus, on one line. */
+const expandRow = (run, root, list) => {
+  const { ran, files } = expand(run, root, list)
+  return ran.status === 0 ? String([...files].sort()) : `exit ${ran.status}: ${ran.stderr}`
+}
+
+const knownPatterns = (dialect) =>
+  KNOWN_MATCHES.filter((entry) => entry.dialects.includes(dialect)).flatMap((entry) => entry.patterns)
+
+/**
+ * What the driver answers for each entry of `known.js`, which
+ * `scripts/gen-glob-fixtures.mjs --known` records in `known.json`.
+ */
+export const knownAnswers = (driver, dir) => {
+  const run = runner(driver)
+  const patterns = allPatterns()
+  const matches = DIALECTS.map((dialect) => {
+    const { got } = matchCorpus(run, dir, dialect)
+    return [dialect, knownPatterns(dialect).map((key) => [key, describe(got[patterns.indexOf(key)] ?? "")])]
+  })
+  const root = buildTree(path.join(dir, "files"))
+  const lists = KNOWN_LISTS.flatMap((entry) => entry.lists)
+  return { ...Object.fromEntries(matches), lists: lists.map((list) => [list, expandRow(run, root, list)]) }
+}
+
+const checkMatches = ({ check, run, dir }) => {
+  const fixture = read("matches.json")
+  const recorded = read("known.json")
+  const patterns = allPatterns()
   for (const dialect of DIALECTS) {
     const rows = fixture[dialect]
     check(
@@ -64,11 +107,9 @@ const checkMatches = ({ check, run, dir }) => {
         rows.every(([pattern, bits], at) => pattern === patterns[at] && bits.length === PATHS.length),
       `${rows.length} rows for ${patterns.length} patterns: run node scripts/gen-glob-fixtures.mjs`
     )
-    const ran = run(["match", dialect, patternFile, pathFile])
-    const got = String(ran.stdout).split("\n")
-    const known = new Set(
-      KNOWN_MATCHES.filter((entry) => entry.dialects.includes(dialect)).flatMap((entry) => entry.patterns)
-    )
+    const { ran, got } = matchCorpus(run, dir, dialect)
+    const answered = new Map(recorded[dialect])
+    const known = new Map(knownPatterns(dialect).map((key) => [key, answered.get(key)]))
     const found = surprises(
       rows.map(([key, bits], at) => ({ key, wanted: describe(bits), got: describe(got[at] ?? "no answer") })),
       known
@@ -100,16 +141,15 @@ const checkTrees = ({ check, run, dir }) => {
     fixture.length > 0 && JSON.stringify(fixture.map((row) => row[0])) === JSON.stringify(LISTS),
     "run node scripts/gen-glob-fixtures.mjs"
   )
-  const known = new Set(KNOWN_LISTS.flatMap((entry) => entry.lists).map((list) => JSON.stringify(list)))
+  const answered = new Map(read("known.json").lists.map(([list, files]) => [JSON.stringify(list), files]))
+  const keys = KNOWN_LISTS.flatMap((entry) => entry.lists).map((list) => JSON.stringify(list))
+  const known = new Map(keys.map((key) => [key, answered.get(key)]))
   const found = surprises(
-    fixture.map(([list, wanted]) => {
-      const { ran, files } = expand(run, root, list)
-      return {
-        key: JSON.stringify(list),
-        wanted: String(wanted),
-        got: ran.status === 0 ? String([...files].sort()) : `exit ${ran.status}: ${ran.stderr}`,
-      }
-    }),
+    fixture.map(([list, wanted]) => ({
+      key: JSON.stringify(list),
+      wanted: String(wanted),
+      got: expandRow(run, root, list),
+    })),
     known
   )
   check(
@@ -191,6 +231,29 @@ const checkLimits = ({ check, run, dir }, root) => {
     denied.failed
   )
 
+  // A link that leads round to itself has no kind and no real path: it is
+  // left out like one that leads nowhere, by the walk, as a file and as a prefix.
+  const looped = path.join(dir, "looped")
+  fs.mkdirSync(looped)
+  fs.writeFileSync(path.join(looped, "a.ts"), "")
+  fs.symlinkSync("loop.ts", path.join(looped, "loop.ts"))
+  fs.symlinkSync("nowhere", path.join(looped, "gone.ts"))
+  const round = expand(run, looped, ["**", "loop.ts", "loop.ts/*", "gone.ts/*"])
+  check(
+    "glob: a link that leads nowhere or round to itself is left out, and is no error",
+    round.ran.status === 0 && round.files.join(" ") === "a.ts",
+    round.failed
+  )
+
+  const alias = path.join(dir, "alias")
+  fs.symlinkSync("looped", alias)
+  const linked = expand(run, alias, ["*.ts"])
+  check(
+    "glob: a root that is a link is answered under its real path",
+    linked.ran.status === 0 && linked.ran.stdout === `${path.join(looped, "a.ts")}\n`,
+    linked.failed
+  )
+
   // The same where the walk would start under it, and for a directory that may
   // be listed and whose entries may not be looked at.
   const sealed = path.join(dir, "sealed")
@@ -262,6 +325,14 @@ const REFUSED = [
     `@(${"{a,b}".repeat(18)}`,
     TOO_LARGE,
   ],
+  ["minimatch", "a class whose braces spell too many words", `[${"{a,b}".repeat(22)}]`, TOO_LARGE],
+  // Its 1,024 words fit in the states: only the count of what is spelled refuses it.
+  [
+    "minimatch",
+    "a class whose few words are longer together than the cap",
+    `[${"{a,b}".repeat(10)}${"c".repeat(20)}]`,
+    TOO_LARGE,
+  ],
   ["minimatch", "a range whose number is too long to compare", `{1..${"9".repeat(18)}}`, TOO_LARGE],
   ["minimatch", "a range padded past the width", `{${"0".repeat(40)}1..2}`, TOO_LARGE],
   ["minimatch", "closing braces that must be read again", `{a${"}".repeat(1001)},b}`, TOO_LARGE],
@@ -291,6 +362,18 @@ const checkCompile = ({ check, run, dir }) => {
       `glob: the ${dialect} dialect ${wanted === "" ? "compiles" : "refuses"} ${what}`,
       ran.status === 0 && (wanted === "" ? /^[01]$/.test(got) : got === wanted),
       `exit ${ran.status} ${ran.signal ?? ""}\n${got}\n${ran.stderr}`
+    )
+  }
+
+  // The packages match half of an emoji, and so does the module under Node.
+  for (const dialect of ["fast", "minimatch"]) {
+    fs.writeFileSync(patternFile, "?\n??\n[😀]\n")
+    fs.writeFileSync(pathFile, "é\n😀\n")
+    const ran = run(["match", dialect, patternFile, pathFile])
+    check(
+      `glob: ? and [...] match a whole emoji, in the ${dialect} dialect`,
+      ran.status === 0 && ran.stdout === "11\n00\n01\n",
+      `exit ${ran.status} ${ran.signal ?? ""}\n${ran.stdout}${ran.stderr}`
     )
   }
 
@@ -331,12 +414,34 @@ const checkCompile = ({ check, run, dir }) => {
       `exit ${ran.status} ${ran.signal ?? ""} after ${Math.round(took)} ms\n${ran.stdout}${ran.stderr}`
     )
   }
+
+  // Four times the path is four times the time, or a little less with what a
+  // process costs to start; a match quadratic in the path would take sixteen.
+  // The fastest of five runs is the one the machine disturbed least.
+  const fastest = (dialect, length) => {
+    fs.writeFileSync(pathFile, `${"a".repeat(length)}\n`)
+    let least = Number.POSITIVE_INFINITY
+    for (let i = 0; i < 5; i += 1) {
+      const began = performance.now()
+      const ran = run(["match", dialect, patternFile, pathFile])
+      least = ran.status === 0 ? Math.min(least, performance.now() - began) : Number.NaN
+    }
+    return least
+  }
+  for (const dialect of DIALECTS) {
+    const short = fastest(dialect, 50000)
+    const long = fastest(dialect, 200000)
+    check(
+      `glob: a path four times as long takes less than eight times as long to match, in the ${dialect} dialect`,
+      long < short * 8,
+      `${short.toFixed(1)} ms for 50000 characters, ${long.toFixed(1)} ms for 200000`
+    )
+  }
 }
 
-/** Every check of the section. `run` runs the built driver under a deadline. */
+/** Every check of the section, over the built driver. */
 export const checkGlob = ({ check, driver, dir }) => {
-  const run = (args, options = {}) =>
-    spawnSync(driver, args, { encoding: "utf8", timeout: DEADLINE, maxBuffer: 1 << 26, ...options })
+  const run = runner(driver)
   const suite = { check, run, dir }
   checkMatches(suite)
   checkCompile(suite)

@@ -52,12 +52,23 @@ asked for.
 
 ## Limits
 
-| Limit | Value | What it bounds | Check that fails without it |
+Each limit was removed on its own, and every check beside it failed. A name
+that holds ⟨dialect⟩ is one check for each of `fast` and `minimatch`; the others
+are quoted as they print.
+
+| Limit | Value | What it bounds | Checks that fail without it |
 | --- | --- | --- | --- |
-| `GLOB_MAX_STATES`, on the pattern's length | 10,000 bytes | the compile's input | "glob: the ${dialect} dialect ${wanted === "" ? "compiles" : "refuses"} ${what}" |
-| `GLOB_MAX_STATES`, on states and on nodes | 10,000 | memory, and the steps of a match for each character | the same |
-| `GLOB_MAX_STATES`, on the words a minimatch brace set spells inside `[...]`, inside an extglob, or after a negation in its segment | 10,000 | the three places braces are multiplied out | the same |
-| `GLOB_MAX_DEPTH` | 32 | recursion in the compile, and the passes of a match | the same |
+| `GLOB_MAX_STATES`, on the pattern's length | 10,000 bytes | the compile's input | "glob: the ⟨dialect⟩ dialect refuses more characters than the cap" |
+| `GLOB_MAX_STATES`, on states (`GlobTable.state`) | 10,000 | memory, and the steps of a match for each character | "glob: the fast dialect refuses more states than the cap" |
+| `GLOB_MAX_STATES`, on the nodes a minimatch pattern is read into (`GlobMini.node`) | 10,000 | memory of the compile | "glob: the minimatch dialect refuses letter ranges with more nodes than the cap"; for what follows a negation, "glob: the minimatch dialect refuses a negation before braces of too many words" and "glob: the minimatch dialect refuses a negation before a long range" |
+| `GLOB_MAX_STATES`, on the nodes read to spell out the braces inside a minimatch `[...]` (`spellOne`) | 10,000 | the time and memory of multiplying them out | "glob: the minimatch dialect refuses a class whose few words are longer together than the cap" |
+| `GLOB_MAX_STATES`, on the same inside a minimatch group | 10,000 | the same | "glob: the minimatch dialect refuses a group never closed whose braces spell too many words" |
+| `GLOB_MAX_DEPTH`, in `GlobFast.parse` | 32 | recursion in the compile, and the passes of a match | "glob: the fast dialect refuses braces nested past the depth", "glob: the fast dialect refuses negations nested past the depth" |
+| `GLOB_MAX_DEPTH`, on minimatch's braces (`GlobMini.expand`) | 32 | recursion in the compile | "glob: the minimatch dialect refuses braces nested past the depth" |
+| `GLOB_MAX_DEPTH`, on minimatch's groups (`GlobMini.parse`) | 32 | recursion in the compile, and the passes of a match | "glob: the minimatch dialect refuses negations nested past the depth" |
+| Closing braces read a second time | 1,000 | the rereads of a minimatch pattern whose braces do not pair | "glob: the minimatch dialect refuses closing braces that must be read again" |
+| `GLOB_LONGEST`, on the ends of a minimatch range | 10^17 - 1 | arithmetic on the ends, which would wrap | "glob: the minimatch dialect refuses a range whose number is too long to compare" |
+| `GLOB_NUMBER_WIDTH`, on a padded minimatch range | 30 characters | the digits a state reads | "glob: the minimatch dialect refuses a range padded past the width" |
 | `GLOB_MAX_DIRECTORIES`, or `globExpandWithin`'s argument | 1,000,000 | directories one expansion reads | "glob: an expansion reads as many directories as its cap and refuses one more" |
 | `GlobFrame.holds` | | a directory is not entered again below itself | "glob: a walk over a symlink cycle ends, and still follows a link that is not one" |
 
@@ -68,8 +79,12 @@ path once and keeps one bit for each state, so a character costs at most
 `GLOB_MAX_STATES * (GLOB_MAX_DEPTH + 1)` steps, and up to 30 characters more are
 read for each state that is a number. A brace set is alternatives in
 the table and `{1..100000}` is one state that reads a number. Pinned by:
-"glob: twenty-two braces in a row, and three patterns that backtrack, are
-compiled and matched inside ten seconds, in the ${dialect} dialect".
+"glob: a path four times as long takes less than eight times as long to match,
+in the ⟨dialect⟩ dialect", which fails when the match reads the path again for
+each character. "glob: twenty-two braces in a row, and three patterns that
+backtrack, are compiled and matched inside ten seconds, in the ⟨dialect⟩ dialect"
+bounds the same patterns' cost in the pattern. Both also run for minimatch with
+`matchBase`, where the name says `matchBase`.
 
 **`matches` and `viable` allocate nothing**, for any pattern and any path. The
 bit sets are made by the compile. Pinned by: "glob: a match calls no function
@@ -85,11 +100,24 @@ the compiler's own report.
 check proved unless its row in `tests/std-panics.json` says otherwise, and
 `std/glob.ts` has no row. Pinned by: `node tests/run.js std-panics`.
 
-**A directory that cannot be read is an error, never an empty directory**, so
-an expansion does not silently leave files out. Pinned by: "glob: a directory
-that may not be read is an error, not an empty one", "glob: ${pattern} is an
-error where the mode of "in" is ${mode.toString(8)}, not an empty answer" and
-"glob: a root that is a file is an error".
+**A directory that may not be read is an error, never an empty directory**, so
+an expansion does not silently leave files out. Pinned by:
+
+- "glob: a directory that may not be read is an error, not an empty one", for
+  the directory's own listing;
+- "glob: in/sub/** is an error where the mode of "in" is 0, not an empty
+  answer", the same for `in/f.ts` at mode 0, and for `in/**`, `in/sub/*` and
+  `in/*/g.ts` at mode 444, for what lies below it;
+- "glob: a root that is a file is an error" and "glob: a root that is not there
+  is an error".
+
+**A link that leads nowhere, or round to itself, is left out and is no error**:
+there is no file behind it to miss. Pinned by: "glob: a link that leads nowhere
+or round to itself is left out, and is no error".
+
+**Files are answered under the real path of `root`**, so a caller that compares
+answers with a root it wrote as a link resolves that root first. Pinned by:
+"glob: a root that is a link is answered under its real path".
 
 ## Paths outside the root
 
@@ -105,6 +133,10 @@ segment, and checks `realpathSync` of each file against its own root.
   empty. The `ENOTDIR` half is reached by "glob: a pattern under a file, or
   under nothing, finds no files"; the `ENOENT` half needs a race, and no test
   makes one.
+- `GlobWalk.failed` lets `ENOTDIR` pass, for a directory that turns into a file
+  between two reads of it. That needs a race too.
+- `Glob.matches` answers false for a path of 2^30 bytes or more, under a
+  negated pattern too. No test makes a path that long.
 - The value of `GLOB_MAX_DIRECTORIES`: the check of the cap passes its own to
   `globExpandWithin`. A few links that point at one another make a tree of far
   more paths than directories, and a walk of one that reaches a million takes
@@ -114,9 +146,12 @@ segment, and checks `realpathSync` of each file against its own root.
 ## Tests
 
 - `node tests/run.js glob` (`tests/glob/check.js`), which compares both
-  dialects with outputs of fast-glob 3.2.12 and minimatch 3.1 that
-  `scripts/gen-glob-fixtures.mjs` recorded. Every known difference is in
-  `tests/glob/known.js` with its reason.
+  dialects with outputs `scripts/gen-glob-fixtures.mjs` recorded. What
+  minimatch matches is minimatch 3.1's own answer. What fast-glob matches is the
+  answer of `micromatch.makeRe`, which fast-glob 3.2.12 compiles its patterns
+  with; fast-glob itself answered only for the trees. Every known difference is
+  in `tests/glob/known.js` with its reason, and `tests/glob/known.json` holds
+  what `nish/glob` answers there, so a known difference that moves fails too.
 - `tests/link/std_glob` and `tests/link/std_glob_caps`.
 - The fuzz target `glob` (`tests/fuzz/targets/glob.ts`): three compiles of one
   pattern, a second match that must agree with the first, and `viable` for each

@@ -4,6 +4,11 @@
  * answer over the corpus of `tests/glob/corpus.js`.
  *
  *     node scripts/gen-glob-fixtures.mjs
+ *     node scripts/gen-glob-fixtures.mjs --known <driver>
+ *
+ * The second form asks no package: it records in `known.json` what `nish/glob`
+ * answers for each difference `tests/glob/known.js` lists, from the binary
+ * `build/nish tests/link/std_glob/driver.ts --link <driver>` makes.
  *
  * The packages are installed at the versions below into a scratch directory
  * that is removed afterwards, with install scripts off, so neither the
@@ -17,6 +22,7 @@ import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
 
+import { knownAnswers } from "../tests/glob/check.js"
 import { allPatterns, buildTree, DIALECTS, LISTS, PATHS, ROOT } from "../tests/glob/corpus.js"
 
 // The first two are Spectral's; the rest are what decides their answers, which
@@ -106,8 +112,7 @@ const write = (name, value) => {
   console.log(`wrote tests/glob/${name}`)
 }
 
-const scratch = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "nish-glob-"))
-try {
+const writeUpstream = () => {
   const packages = path.join(scratch, "packages")
   fs.mkdirSync(packages)
   const load = install(packages)
@@ -119,6 +124,18 @@ try {
   write("matches.json", { versions: VERSIONS, ...Object.fromEntries(rows) })
   const root = buildTree(path.join(scratch, "files"))
   write("trees.json", { versions: VERSIONS, lists: LISTS.map((list) => [list, expansion(load, root, list)]) })
+}
+
+const scratch = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "nish-glob-"))
+const [flag, driver] = process.argv.slice(2)
+try {
+  if (flag === "--known" && driver !== undefined) {
+    write("known.json", knownAnswers(path.resolve(driver), scratch))
+  } else if (flag !== undefined) {
+    throw new Error("usage: gen-glob-fixtures.mjs [--known <driver>]")
+  } else {
+    writeUpstream()
+  }
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true })
 }

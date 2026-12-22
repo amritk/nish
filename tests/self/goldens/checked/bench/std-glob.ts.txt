@@ -2049,7 +2049,8 @@ function Glob.matches(this: Glob, path: string): boolean -> @nish.Glob.matches [
   calls: nish.Glob.run
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.Glob.run#0
   stackSites=0 stackLocals=0
-  callee +0:12 Glob.run -> @nish.Glob.run
+  local +0:11 found: boolean (const)
+  callee +0:28 Glob.run -> @nish.Glob.run
 function Glob.viable(this: Glob, prefix: string): boolean -> @nish.Glob.viable [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Glob.run
@@ -2203,7 +2204,9 @@ function globCompile(pattern: string): Result<Glob, string> -> @nish.globCompile
   escaping: pattern
   calls: nish.Glob.constructor nish.GlobFast.constructor nish.GlobFast.isPlain nish.GlobFast.parse nish.GlobFast.plain nish.GlobFast.shortForm nish.GlobFast.size nish.GlobTable.constructor nish.GlobTable.emitAlts nish.GlobTable.state nish.advance nish.byteAt nish.codesOf nish_alloc_struct nish_array_grow nish_str_at nish_str_eq nish_str_new
   stackSites=0 stackLocals=0
-  local -18:7 text: string (let)
+  local -20:7 text: string (let)
+  local -14:7 dots: i32 (let)
+  callee -11:12 advance -> @nish.advance
   local -9:9 table: GlobTable (const)
   callee -9:28 new GlobTable -> @nish.GlobTable.constructor
   local -5:7 parser: GlobFast (let)
@@ -2216,19 +2219,23 @@ function globCompile(pattern: string): Result<Glob, string> -> @nish.globCompile
   callee +1:14 GlobFast.isPlain -> @nish.GlobFast.isPlain
   callee +2:15 GlobFast.plain -> @nish.GlobFast.plain
   local +4:9 start: i32 (let)
-  callee +5:12 byteAt -> @nish.byteAt
-  callee +5:49 byteAt -> @nish.byteAt
-  callee +5:62 advance -> @nish.advance
-  callee +7:15 advance -> @nish.advance
-  callee +10:16 new GlobFast -> @nish.GlobFast.constructor
-  callee +10:36 codesOf -> @nish.codesOf
-  callee +12:12 GlobFast.parse -> @nish.GlobFast.parse
-  callee +12:28 GlobFast.size -> @nish.GlobFast.size
-  local +14:9 end: i32 (const)
-  callee +14:20 GlobTable.state -> @nish.GlobTable.state
-  local +15:9 root: i32 (const)
-  callee +15:49 GlobTable.emitAlts -> @nish.GlobTable.emitAlts
-  callee +19:13 new Glob -> @nish.Glob.constructor
+  callee +7:24 byteAt -> @nish.byteAt
+  callee +7:61 byteAt -> @nish.byteAt
+  callee +7:74 advance -> @nish.advance
+  callee +9:15 advance -> @nish.advance
+  callee +13:23 byteAt -> @nish.byteAt
+  callee +13:59 byteAt -> @nish.byteAt
+  callee +13:72 advance -> @nish.advance
+  callee +14:15 advance -> @nish.advance
+  callee +17:16 new GlobFast -> @nish.GlobFast.constructor
+  callee +17:36 codesOf -> @nish.codesOf
+  callee +19:12 GlobFast.parse -> @nish.GlobFast.parse
+  callee +19:28 GlobFast.size -> @nish.GlobFast.size
+  local +21:9 end: i32 (const)
+  callee +21:20 GlobTable.state -> @nish.GlobTable.state
+  local +22:9 root: i32 (const)
+  callee +22:49 GlobTable.emitAlts -> @nish.GlobTable.emitAlts
+  callee +26:13 new Glob -> @nish.Glob.constructor
 function isBlank(c: i32): boolean -> @nish.isBlank
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

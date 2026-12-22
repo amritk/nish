@@ -58,6 +58,17 @@ export const PATTERNS = [
   ..."a!(a){.js,/b} a!(oo){,bar} b!(){01..12} a!(|a!(b)){,b} *!(a){,b}/{b,c} a{!(b),c}{,b}/b {a,b!(a)}{,b,/b}".split(
     " "
   ),
+  // What is dropped behind a `!`, and a `!` behind what is dropped.
+  ..."!./a !./a/** !./*.js !./** !././a !!./a !!!./a !./{a,b} !./(a) !./!(a) !./!a ././!a ./!a ././!(a) !../a".split(
+    " "
+  ),
+  // Escapes of a regular expression, and wildcards beside a bracket: each is a
+  // difference that known.js explains, but for the dialects that agree.
+  ..."\\d \\w \\s \\x41 *] a*| ?) *[ [ab][ [* ?(a)!(a|b)?(a) +(a)!(a)!(a)".split(" "),
+  // A no-break space at either end, and an ASCII blank there.
+  "\u00a0a",
+  "a\u00a0",
+  "\ta",
   // Each of these once made the compile loop or stop.
   ..."*(?…) *(?) *(?+[) *(?|a) **(?a) ***(?a)b *(?({+}+(".split(" "),
   "a b",

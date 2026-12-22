@@ -662,8 +662,17 @@ inverts the answer. The dialects differ in two ways you are likely to meet:
 - `{1..12}` is the numbers 1 to 12 in minimatch's. In fast-glob's it is the
   characters `[1-12]`, which are `1` and `2`; write the numbers out there.
 
+Both differ from the libraries they follow in a few patterns. The ones you may
+meet: `?` and `[...]` match one character, where JavaScript's match half of an
+emoji (and so does `nish/glob` under Node); and in fast-glob's dialect `\d`, `\w`, `\s` and `\x41` are the letter
+after the backslash, not a kind of character. The
+[reference page](../../reference/glob.md) lists the rest.
+
 A match takes time linear in the path and allocates nothing. A pattern of more
 than 10,000 characters or states, or with groups more than 32 deep, is refused.
+In minimatch's dialect, braces inside `[...]`, inside a group such as `@(…)`, or
+after a `!(…)` in the same path segment are written out in full and count
+towards the 10,000, so `!(a){b,c}{d,e}…` runs out after about a dozen sets.
 
 `globExpand(patterns, root)` answers the absolute paths of the files the
 patterns stand for:
@@ -693,7 +702,8 @@ directories and does not loop on one that leads back to a directory above it. It
 stops with an error after 1,000,000 directories, which can take about a minute
 where links make many paths to one directory; `globExpandWithin` takes another
 limit. A directory that cannot be read, or a `root` that is a file, is an error
-too.
+too. A link that leads nowhere, or round to itself, is left out. Where `root` is
+itself a link, the files are answered under the directory it leads to.
 
 Expanding needs the `fs.read` [capability](../../reference/language/builtins.md#capabilities), and matching needs
 none. `root` is where relative patterns start and not a fence: a pattern may lead

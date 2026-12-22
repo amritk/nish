@@ -38,7 +38,21 @@
  *
  * `?` and a class match one code point, never half of one. A byte that is not
  * UTF-8 is a character of its own, which only a wildcard or a negated class
- * matches.
+ * matches. The packages match one UTF-16 unit, so where `😀` takes one `?` here
+ * it takes two there, and a class that holds `😀` matches it only here. Under
+ * Node, where a string is UTF-16, this module does as the packages do.
+ *
+ * Where a package's answer is an accident of the regular expression it writes,
+ * the pattern has its plain reading here:
+ *
+ *   - `\d`, `\w`, `\s` and `\x41` are the texts `d`, `w`, `s` and `x41`.
+ *     fast-glob passes them on as escapes of a regular expression.
+ *   - A `*` or `?` straight before a `]`, `)` or `|` that closes nothing, and a
+ *     `[` with no `]` behind a wildcard or a class, are matched in the order they
+ *     are written. minimatch swaps the first two and matches nothing with the
+ *     last.
+ *   - `?(a)!(a|b)?(a)` and `+(a)!(a)!(a)` match what is left once the negations
+ *     are taken off. minimatch matches nothing with either.
  *
  * ## What a match costs
  *
@@ -51,7 +65,8 @@
  * state that reads a number, so neither is ever multiplied out. The two
  * exceptions are minimatch's: a brace set inside `[...]` or an extglob's
  * parentheses, and one that follows a `!(...)` in the same segment, whose words
- * are spelled out under the same cap. A pattern past a cap is refused by the
+ * are spelled out under the same cap: twenty-two `{a,b}` in a row compile, and
+ * twenty-one behind `a!(b)` do not. A pattern past a cap is refused by the
  * compile.
  *
  * A `Glob` keeps the state of the match it is running, so one `Glob` serves one
@@ -72,7 +87,8 @@ export const GLOB_MAX_DEPTH: i32 = 32
 /** The most directories one `globExpand` reads before it gives up. */
 export const GLOB_MAX_DIRECTORIES: i32 = 1000000
 
-// Above every code point: an invalid byte `b` reads as `GLOB_INVALID + b`.
+// Above every code point: an invalid byte `b` reads as `GLOB_INVALID + b`, and
+// under Node so does a UTF-16 unit, which has 16 bits.
 const GLOB_INVALID: i32 = 0x110000
 
 const GLOB_TOO_LARGE: string = "glob: the pattern is too large"
@@ -256,7 +272,7 @@ const decodeAt = (text: string, p: i32): i32 => {
   if (b0 >= 0 && b0 < 0x80) {
     return (b0 & 0x7f) * 8 + 1
   }
-  const invalid: i32 = (GLOB_INVALID + (b0 & 0xff)) * 8 + 1
+  const invalid: i32 = (GLOB_INVALID + (b0 & 0xffff)) * 8 + 1
   const b1: i32 = byteAt(text, advance(p, 1))
   if (b0 < 0xc2 || b0 > 0xf4 || !isContinuation(b1)) {
     return invalid
@@ -301,7 +317,7 @@ const decodeBefore = (text: string, p: i32): i32 => {
     }
     width += 1
   }
-  return (GLOB_INVALID + (last & 0xff)) * 8 + 1
+  return (GLOB_INVALID + (last & 0xffff)) * 8 + 1
 }
 
 const codesOf = (text: string): i32[] => {
@@ -2467,11 +2483,12 @@ export class Glob {
    * Time is linear in the length of `path`, and nothing is allocated.
    *
    * @param path - the path to test, as text: the file system is not read. One
-   *   of 2^30 bytes or more matches nothing
+   *   of 2^30 bytes or more matches nothing, not even a pattern with a `!`
    * @returns whether the path matches
    */
   matches(path: string): boolean {
-    return this.run(path, false) !== this.negated
+    const found: boolean = this.run(path, false)
+    return found !== this.negated && toI32(path.length) < GLOB_FAR
   }
 
   /**
@@ -2722,7 +2739,8 @@ export class Glob {
  * Compiles a pattern in the dialect of fast-glob 3.2 with `dot: true`, which
  * is picomatch's.
  *
- * @param pattern - the pattern; a leading `!` inverts it, `./` is dropped
+ * @param pattern - the pattern; a leading `!` inverts it, and `./` is dropped
+ *   before that `!` and after it
  * @returns the compiled pattern, or why it is refused: it is empty, or past
  *   `GLOB_MAX_STATES` or `GLOB_MAX_DEPTH`
  */
@@ -2736,8 +2754,10 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
   } else if (text === "**/**" || text === "**/**/**") {
     text = "**"
   }
+  let dots: i32 = 0
   while (text.startsWith("./")) {
     text = text.substring(2)
+    dots = advance(dots, 1)
   }
   const table: GlobTable = new GlobTable()
   if (toI32(text.length) > GLOB_MAX_STATES) {
@@ -2753,9 +2773,16 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
     alts.push(parser.plain())
   } else {
     let start: i32 = 0
-    while (byteAt(text, start) === CHAR_BANG && byteAt(text, advance(start, 1)) !== CHAR_OPEN) {
+    // Picomatch takes one `./` off before it looks for a `!`, so one behind a
+    // second `./` is a character.
+    while (dots < 2 && byteAt(text, start) === CHAR_BANG && byteAt(text, advance(start, 1)) !== CHAR_OPEN) {
       negated = !negated
       start = advance(start, 1)
+    }
+    // It drops a `./` behind an odd number of them and keeps one behind an
+    // even number, where `!!./a` matches `./a` alone.
+    while (negated && byteAt(text, start) === CHAR_DOT && byteAt(text, advance(start, 1)) === CHAR_SLASH) {
+      start = advance(start, 2)
     }
     if (start > 0) {
       parser = new GlobFast(table, codesOf(text.substring(start)))
@@ -2770,7 +2797,10 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
   return Ok(new Glob(table, root, 0, negated, false))
 }
 
-/** What `String.prototype.trim` takes off, for the ASCII part of it. */
+/**
+ * What `String.prototype.trim` takes off, for the ASCII part of it: a no-break
+ * space at an end of the pattern is a character of it, where minimatch drops it.
+ */
 const isBlank = (c: i32): boolean => c === 0x20 || (c >= 0x09 && c <= 0x0d)
 
 const trimmed = (text: string): string => {
@@ -3132,8 +3162,9 @@ class GlobWalk {
  * without a wildcard, through links to directories too. A `!` pattern takes
  * its files out of the answer of every other, wherever it stands in the list.
  * A directory that holds itself through a link is not entered a second time on
- * the same way down. A prefix that is not there has no files. Whatever is not a
- * directory and is there counts as a file, a socket or a pipe too.
+ * the same way down. A prefix that is not there has no files, and a link that
+ * leads nowhere or round to itself is left out. Whatever is not a directory and
+ * is there counts as a file, a socket or a pipe too.
  *
  * The order is the patterns' own, and for each the order of the walk: the
  * entries of a directory by their bytes, a directory's files where its name
@@ -3141,7 +3172,8 @@ class GlobWalk {
  *
  * @param patterns - the patterns, relative to `root` or absolute; `..` may lead
  *   out of `root`
- * @param root - the directory they are relative to; it is resolved first
+ * @param root - the directory they are relative to; its links are resolved
+ *   first, so the answers are under its real path
  * @returns the absolute path of each file, once, or why the expansion failed: a
  *   pattern was refused, `root` is not a directory, a directory could not be
  *   read or what it holds not looked at, or more than `GLOB_MAX_DIRECTORIES`
@@ -3156,7 +3188,7 @@ export const globExpand = (patterns: string[], root: string): Result<string[], s
  * size, and the limit is what ends such a walk.
  *
  * @param patterns - the patterns, as `globExpand` takes them
- * @param root - the directory they are relative to
+ * @param root - the directory they are relative to, as `globExpand` takes it
  * @param maxDirectories - the most directories to read, for all the patterns
  * @returns what `globExpand` returns
  */

@@ -95,7 +95,21 @@ its own:
 
 `?` and a class match one code point, never half of one. A byte that is not
 UTF-8 is a character of its own, which only a wildcard or a negated class
-matches.
+matches. The packages match one UTF-16 unit, so where `😀` takes one `?` here
+it takes two there, and a class that holds `😀` matches it only here. Under
+Node, where a string is UTF-16, this module does as the packages do.
+
+Where a package's answer is an accident of the regular expression it writes,
+the pattern has its plain reading here:
+
+- `\d`, `\w`, `\s` and `\x41` are the texts `d`, `w`, `s` and `x41`.
+  fast-glob passes them on as escapes of a regular expression.
+- A `*` or `?` straight before a `]`, `)` or `|` that closes nothing, and a
+  `[` with no `]` behind a wildcard or a class, are matched in the order they
+  are written. minimatch swaps the first two and matches nothing with the
+  last.
+- `?(a)!(a|b)?(a)` and `+(a)!(a)!(a)` match what is left once the negations
+  are taken off. minimatch matches nothing with either.
 
 ## What a match costs
 
@@ -108,7 +122,8 @@ nothing. Braces are alternatives in that table and a `{1..100000}` is one
 state that reads a number, so neither is ever multiplied out. The two
 exceptions are minimatch's: a brace set inside `[...]` or an extglob's
 parentheses, and one that follows a `!(...)` in the same segment, whose words
-are spelled out under the same cap. A pattern past a cap is refused by the
+are spelled out under the same cap: twenty-two `{a,b}` in a row compile, and
+twenty-one behind `a!(b)` do not. A pattern past a cap is refused by the
 compile.
 
 A `Glob` keeps the state of the match it is running, so one `Glob` serves one
@@ -127,7 +142,8 @@ const globCompile: (pattern: string) => Result<Glob, string>
 
 <scalar-field name="pattern" type="string" required>
 
-the pattern; a leading `!` inverts it, `./` is dropped
+the pattern; a leading `!` inverts it, and `./` is dropped
+  before that `!` and after it
 
 </scalar-field>
 
@@ -148,8 +164,9 @@ and no directory is read for it. Any other is walked from its longest prefix
 without a wildcard, through links to directories too. A `!` pattern takes
 its files out of the answer of every other, wherever it stands in the list.
 A directory that holds itself through a link is not entered a second time on
-the same way down. A prefix that is not there has no files. Whatever is not a
-directory and is there counts as a file, a socket or a pipe too.
+the same way down. A prefix that is not there has no files, and a link that
+leads nowhere or round to itself is left out. Whatever is not a directory and
+is there counts as a file, a socket or a pipe too.
 
 The order is the patterns' own, and for each the order of the walk: the
 entries of a directory by their bytes, a directory's files where its name
@@ -171,7 +188,8 @@ the patterns, relative to `root` or absolute; `..` may lead
 
 <scalar-field name="root" type="string" required>
 
-the directory they are relative to; it is resolved first
+the directory they are relative to; its links are resolved
+  first, so the answers are under its real path
 
 </scalar-field>
 
@@ -206,7 +224,7 @@ the patterns, as `globExpand` takes them
 
 <scalar-field name="root" type="string" required>
 
-the directory they are relative to
+the directory they are relative to, as `globExpand` takes it
 
 </scalar-field>
 
