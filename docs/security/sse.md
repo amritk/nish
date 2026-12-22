@@ -94,7 +94,8 @@ that turns red fails that line. The case is `net_sse` unless another is named.
 **No allocation per event.** `nish/net/sse: only the constructor and
 lastEventId allocate` reads the module's LLVM IR, and `tryCopyBytes`'s, which
 `hold` and `takeId` call: no other method of `SseParser` calls an allocator.
-`lastEventId` builds a string at each call.
+`lastEventId` builds a string at each call that answers an id, and none when it
+answers null.
 
 **The caps are exact.** Each is accepted at its limit and refused one byte
 past it: "a line of maxLineBytes", "part of a mark of maxLineBytes is
