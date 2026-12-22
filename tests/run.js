@@ -66857,7 +66857,7 @@ if (!only || "net_relay_f64".includes(only)) {
     if (!check(`${name}: links for the scratch directory checks`, built.status === 0, shown(built))) {
       continue
     }
-    const clean = await runNative(name, exe, [], { cwd: work })
+    const clean = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
     const made = fs.readdirSync(path.join(work, "build"))
     check(
       `${name}: writes under build/${name} and nowhere else in build/`,
@@ -66872,7 +66872,7 @@ if (!only || "net_relay_f64".includes(only)) {
     const chain = path.join(work, "build", name, "chain.pem")
     fs.rmSync(chain, { force: true })
     fs.mkdirSync(chain, { recursive: true })
-    const broken = await runNative(name, exe, [], { cwd: work })
+    const broken = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
     const failure = broken.stdout.split(/^(?=PASS|FAIL)/m).find((part) => part.startsWith("FAIL  a PEM pair on disk is loaded"))
     check(
       "net_relay: a failing identity check prints the loader's error and both files",
