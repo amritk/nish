@@ -1559,8 +1559,9 @@ const X86_FLAGS_ASSIGN = /^(cmp|test|add|sub|and|or|xor|neg|adc|sbb)[bwlq]?$|^v?
 /**
  * And these write none. `p...` is every SSE integer instruction (and `push`,
  * `pop`, `pdep`, `pext`), less `ptest`, `popcnt` and the string compares
- * (`pcmpistri` and its kin), which set CF, ZF, SF and OF from their operands. Anything in neither list
- * still only adds its taint. On aarch64 only a compare or an `s`-suffixed
+ * (`pcmpistri` and its kin), which set CF, ZF, SF and OF from their operands.
+ * The BMI2 shifts and `mulx` write none either; `andn`, `bzhi` and `bextr` do.
+ * Anything in neither list still only adds its taint. On aarch64 only a compare or an `s`-suffixed
  * instruction writes the flags, all four at once, so there every write sets them.
  */
 /** These write ZF, SF, OF and PF from their operand and leave CF alone. */
@@ -1568,7 +1569,7 @@ const X86_FLAGS_KEEP_CF = /^(inc|dec)[bwlq]?$/
 /** A jump, set or move whose condition reads no CF: `je`, `jne`, `js`, `jl`, `jg`, `jo`, `jp` and their aliases. */
 const X86_NO_CF_CONDITION = /^(j|set|cmov)(n?[ezsop]|pe|po|n?[lg]e?)[bwlq]?$/
 const X86_FLAGS_KEEP =
-  /^(v?mov\w*|lea[wlq]?|bswap[lq]?|not[bwlq]?|set\w+|cmov\w+|cltq|cqto|cltd|cwtl|v?p(?!test|opcnt|cmp[ei]str)\w+|v?aes\w+|v?(shuf|unpck[hl]|xor|andn?|or|blend)p[sd]|v?insertps|v?extractps)$/
+  /^(v?mov\w*|lea[wlq]?|(?:rorx|sarx|shlx|shrx|mulx)[lq]|bswap[lq]?|not[bwlq]?|set\w+|cmov\w+|cltq|cqto|cltd|cwtl|v?p(?!test|opcnt|cmp[ei]str)\w+|v?aes\w+|v?(shuf|unpck[hl]|xor|andn?|or|blend)p[sd]|v?insertps|v?extractps)$/
 
 /** One x86-64 (AT&T) instruction: the violation it is, if any, and its effect on `t`. */
 const stepX86 = (t, mnemonic, operands) => {
@@ -2820,6 +2821,25 @@ const AUDIT_CORNERS = [
     "a",
     kind,
     ["movl %edi, %eax", ...ops, "sete %cl", "movzbl %cl, %ecx", "movl (%rsi,%rcx,4), %eax"],
+    { preciseFlags: true },
+  ]),
+  // A BMI2 shift or multiply of a secret between a public compare and the read of
+  // its flags leaves them public: znver2 on puts a `rorxl` there in ChaCha20's
+  // round loop. `bzhi`, `bextr` and `andn` beside them write flags from their operands.
+  ...[
+    [null, "rorxl $25, %edi, %eax"],
+    [null, "shlxl %ecx, %edi, %eax"],
+    [null, "shrxq %rcx, %rdi, %rax"],
+    [null, "sarxl %ecx, %edi, %eax"],
+    [null, "mulxq %rdi, %rax, %r8"],
+    ["load", "bzhil %ecx, %edi, %eax"],
+    ["load", "bextrl %ecx, %edi, %eax"],
+    ["load", "andnl %ecx, %edi, %eax"],
+  ].map(([kind, op]) => [
+    "x86-64",
+    "a",
+    kind,
+    ["cmpl $10, %ecx", op, "sete %r9b", "movzbl %r9b, %r9d", "movl (%rsi,%r9,4), %eax"],
     { preciseFlags: true },
   ]),
   // `dec` (a round counter's `decl; jne`) writes ZF, SF, OF and PF from its public

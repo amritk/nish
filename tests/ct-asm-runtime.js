@@ -63,6 +63,8 @@
  *                                  reads the std/crypto modules of `MODULE_UNITS`
  *                                  (or those named) as tests/run.js does, compiled
  *                                  by $NISH, build/nish or the seed (CT-23)
+ *   node tests/ct-asm-runtime.js --modules-at <cpu>...
+ *                                  reads all of them at `-march=<cpu>` (CT-16)
  */
 
 import { spawnSync } from "node:child_process"
@@ -479,6 +481,7 @@ const MODULE_UNITS = [
 
 /** What every module is read for. */
 const MODULE_TARGETS = [...CT_TARGETS, ctAtLevel("x86-64-v3")]
+const MODULE_FILES = MODULE_UNITS.map((unit) => unit.file)
 
 /** The functions of `ir` that `names` reach by direct calls, `names` with them. */
 const reachedIn = (ir, names) => {
@@ -630,18 +633,18 @@ const moduleChecks = function* (root, work, compile, files, targets) {
 }
 
 /**
- * `moduleChecks` of every unit, or of `files`, with the compiler at `nish`: one
+ * `moduleChecks` of `files` for `targets`, with the compiler at `nish`: one
  * child process for each module and target, a core each, because reading
  * p256.ts is minutes of one core. A child that dies or is stopped is a failed
  * check that names what it was reading.
  */
-export const moduleReadings = async (root, nish, files = MODULE_UNITS.map((u) => u.file)) => {
+export const moduleReadings = async (root, nish, files = MODULE_FILES, targets = MODULE_TARGETS) => {
   // The longest module is last in the table, and starts first.
-  const jobs = files.toReversed().flatMap((file) => MODULE_TARGETS.map((target) => ({ file, target })))
+  const jobs = files.toReversed().flatMap((file) => targets.map((target) => ({ file, target })))
   const read = async ({ file, target }) => {
     const child = await spawnAsync(
       process.execPath,
-      [import.meta.filename, "--module", file, ctTargetName(target)],
+      [import.meta.filename, "--module", file, target.name, target.level ?? ""],
       { cwd: root, encoding: "utf8", timeout: 900000, env: { ...process.env, NISH: nish } }
     )
     const died = {
@@ -850,11 +853,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const nish = [process.env.NISH, "build/nish", "build/seed/bin/nish"].find((p) => p && fs.existsSync(p))
   // One child of `moduleReadings`: its checks as JSON.
   if (process.argv[2] === "--module") {
-    const [file, name] = process.argv.slice(3)
+    const [file, name, level] = process.argv.slice(3)
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "ct-modules-"))
     const compile = (source, out) =>
       spawnSync(nish, [source, "-o", out], { cwd: root, encoding: "utf8", timeout: 300000 })
-    const targets = MODULE_TARGETS.filter((target) => ctTargetName(target) === name)
+    const targets = level ? [ctAtLevel(level)] : CT_TARGETS.filter((target) => target.name === name)
     const checks = [...moduleChecks(root, work, compile, [file], targets)]
     fs.rmSync(work, { recursive: true, force: true })
     if (checks.length === 0) {
@@ -863,9 +866,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await new Promise((resolve) => process.stdout.write(JSON.stringify(checks), resolve))
     process.exit(0)
   }
-  if (process.argv[2] === "--modules") {
-    const files = process.argv.slice(3)
-    for (const r of await moduleReadings(root, nish, files.length === 0 ? undefined : files)) {
+  if (process.argv[2] === "--modules" || process.argv[2] === "--modules-at") {
+    const named = process.argv.slice(3)
+    const readings =
+      process.argv[2] === "--modules"
+        ? moduleReadings(root, nish, named.length === 0 ? MODULE_FILES : named)
+        : moduleReadings(root, nish, MODULE_FILES, named.map(ctAtLevel))
+    for (const r of await readings) {
       console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.file} ${r.fn} on ${r.target}: ${r.what ?? r.kind}`)
       if (!r.ok) {
         failed++
