@@ -13,7 +13,7 @@ class Counter {
   counts: Map<string, i32> = new Map<string, i32>();
   slots: i32[] = new Array<i32>(4);
   seen: i32[] = [7, 8];
-  second: i32 = mark(2, this_free());
+  second: i32 = mark(2, two());
   label: string;
 
   constructor(label: string) {
@@ -22,7 +22,7 @@ class Counter {
   }
 }
 
-const this_free = (): i32 => 2;
+const two = (): i32 => 2;
 
 // No constructor: the implied one runs the initializers.
 class Bag {

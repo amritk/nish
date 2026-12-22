@@ -893,6 +893,41 @@ const writtenChildren = (node: Node): i32 => {
   return node.kind === NodeKind.VarDecl && node.children.length > 3 ? 3 : node.children.length
 }
 
+/**
+ * Whether `stmt` of `block` is a field initializer the checker moved into the
+ * constructor (`lowerFieldInitializers`): the one statement whose text lies
+ * outside its block, in the field that writes it (`loweredInitializer`).
+ */
+const isMovedInitializer = (block: Node, stmt: Node): boolean =>
+  stmt.kind === NodeKind.ExprStmt && (stmt.start < block.start || stmt.end > block.end)
+
+/**
+ * The initializer of `field`, one of `members`, that the checker moved into
+ * the constructor as `this.f = <initializer>`, or `null` for a field that has
+ * none or kept it. A generic class's is typed per instance, with the
+ * constructor it moved to, so it is walked across the constructor's instances.
+ */
+const loweredInitializer = (walk: Walk, field: Node, members: Node): Node | null => {
+  const slot = field.children[2]
+  if (slot.kind !== NodeKind.Empty || slot.end === slot.start) {
+    return null
+  }
+  for (const member of members.children) {
+    if (member.kind !== NodeKind.Constructor) {
+      continue
+    }
+    const body = member.children[1]
+    for (const stmt of body.children) {
+      if (stmt.start === field.start && isMovedInitializer(body, stmt)) {
+        const init = stmt.children[0].children[1]
+        walk.instanceHead[init.id] = walk.instanceHead[member.id]
+        return init
+      }
+    }
+  }
+  return null
+}
+
 /** Whether evaluating `node` itself, apart from its children, may have an effect. */
 const hasEffect = (node: Node): boolean => {
   if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
@@ -1206,7 +1241,16 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     walk.listAt = i
     // A pattern `for...of` wraps its body in a Block the source never
     // braced; a statement hoisted into it would land outside the loop.
-    if (node.kind === NodeKind.Block && walk.source.text.charCodeAt(node.start) === 123) {
+    const moved: Node | null =
+      node.kind === NodeKind.Field && i === 2 && outerList !== null
+        ? loweredInitializer(walk, node, outerList)
+        : null
+    if (moved !== null) {
+      walk.hoistHere = false
+      changedText(walk, moved, operands, i)
+    } else if (node.kind === NodeKind.Block && isMovedInitializer(node, node.children[i])) {
+      // Written by the field it initializes.
+    } else if (node.kind === NodeKind.Block && walk.source.text.charCodeAt(node.start) === 123) {
       statementText(walk, node.children[i], operands, i)
     } else {
       walk.hoistHere = here && hoistChild(node, i)

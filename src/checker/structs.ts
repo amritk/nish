@@ -1441,14 +1441,58 @@ const constructsClass = (node: Node, name: string): boolean => {
   return node.children.some((child) => constructsClass(child, name))
 }
 
+/** Adds to `into` the parameters in `params` and the names `body`, when it is a block, declares at its top level. */
+const collectOwnNames = (params: Node, body: Node, into: StringSet): void => {
+  for (const param of params.children) {
+    if (param.kind === NodeKind.Param) {
+      into.add(param.children[0].text)
+    }
+  }
+  if (body.kind !== NodeKind.Block) {
+    return
+  }
+  // A `const a = 1, b = 2` statement is a Var holding a list of its declarations.
+  for (const statement of body.children) {
+    if (statement.kind !== NodeKind.Var) {
+      continue
+    }
+    for (const list of statement.children) {
+      for (const declaration of list.children) {
+        if (declaration.kind === NodeKind.VarDecl && declaration.children[0].kind === NodeKind.Ident) {
+          into.add(declaration.children[0].text)
+        }
+      }
+    }
+  }
+}
+
+/**
+ * `ctorNames` without the names `arrow` declares, which inside it are its own.
+ * A name an inner block or an inner arrow declares stays: outside that block
+ * it is still the constructor's.
+ */
+const namesInsideArrow = (arrow: Node, ctorNames: StringSet): StringSet => {
+  const own = new StringSet()
+  collectOwnNames(arrow.children[1], arrow.children[3], own)
+  const left = new StringSet()
+  for (let i = 0; i < ctorNames.size(); i++) {
+    const name = ctorNames.at(i)
+    if (!own.has(name)) {
+      left.add(name)
+    }
+  }
+  return left
+}
+
 /**
  * The first name in `node` an evaluated field initializer may not read, or
  * `""`: `this`, whose fields are not all stored yet, and a name the
  * constructor declares, which TypeScript resolves outside the constructor
- * but the lowered assignment would resolve inside it. `ctorNames` holds the
+ * but the lowered assignment would resolve inside it. `outer` holds the
  * constructor's parameters and the names its body declares at its top level.
  */
-const constructorRead = (node: Node, ctorNames: StringSet): string => {
+const constructorRead = (node: Node, outer: StringSet): string => {
+  const ctorNames = node.kind === NodeKind.Arrow && outer.size() > 0 ? namesInsideArrow(node, outer) : outer
   if (node.kind === NodeKind.This) {
     return "this"
   }
@@ -1462,6 +1506,25 @@ const constructorRead = (node: Node, ctorNames: StringSet): string => {
     }
   }
   return ""
+}
+
+/** Refuse `field` of `owner`, whose evaluated initializer reads `read` (`constructorRead`). */
+const reportConstructorRead = (
+  ctx: CheckContext,
+  owner: StructInfo,
+  field: FieldInfo,
+  read: string
+): void => {
+  const init = field.initializer
+  if (init === null) {
+    return
+  }
+  const what = `Field \`${field.name}\` of ${kindWord(owner)} \`${spelled(ctx, owner)}\``
+  const reason =
+    read === "this"
+      ? "reads `this`, whose fields are not all stored when it runs"
+      : `reads \`${read}\`, which the constructor declares`
+  ctx.error(init, `${what}: its initializer ${reason} (assign the field in the constructor)`)
 }
 
 /**
@@ -1483,24 +1546,7 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
   }
   const ctorNames = new StringSet()
   if (ctorDecl !== null) {
-    for (const param of ctorDecl.children[0].children) {
-      if (param.kind === NodeKind.Param) {
-        ctorNames.add(param.children[0].text)
-      }
-    }
-    // A `const a = 1, b = 2` statement is a Var holding a list of its declarations.
-    for (const statement of ctorDecl.children[1].children) {
-      if (statement.kind !== NodeKind.Var) {
-        continue
-      }
-      for (const list of statement.children) {
-        for (const declaration of list.children) {
-          if (declaration.kind === NodeKind.VarDecl && declaration.children[0].kind === NodeKind.Ident) {
-            ctorNames.add(declaration.children[0].text)
-          }
-        }
-      }
-    }
+    collectOwnNames(ctorDecl.children[0], ctorDecl.children[1], ctorNames)
   }
   const lowered: Node[] = []
   const none: Node[] = []
@@ -1518,25 +1564,17 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
     }
     // The old path's cycle refusal, for a `new` it no longer sees: each
     // object would build another before its own constructor ran.
+    // A refused initializer is kept, as a refused literal's is, so the
+    // definite-assignment pass does not follow with a second complaint.
     if (constructsClass(init, decl.children[0].text)) {
-      ctx.error(
-        init,
-        `Field \`${field.name}\` of class \`${spelled(ctx, owner)}\`: initializers construct \`${spelled(ctx, owner)}\` again, which never ends (assign it in the constructor)`
-      )
       field.initializer = init
+      reportInitializerCycle(ctx, owner, field)
       continue
     }
     const read = constructorRead(init, ctorNames)
     if (read !== "") {
-      const what = `Field \`${field.name}\` of class \`${spelled(ctx, owner)}\``
-      const reason =
-        read === "this"
-          ? "reads `this`, whose fields are not all stored when it runs"
-          : `reads \`${read}\`, which the constructor declares`
-      ctx.error(init, `${what}: its initializer ${reason} (assign the field in the constructor)`)
-      // Kept, as a refused literal's is, so the definite-assignment pass does
-      // not follow this with a second complaint about the same field.
       field.initializer = init
+      reportConstructorRead(ctx, owner, field, read)
       continue
     }
     const program = ctx.program
@@ -1544,11 +1582,16 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
     const target = program.newNode(NodeKind.Member, member.start, init.end, field.name, [self])
     const store = program.newNode(NodeKind.Binary, member.start, init.end, "=", [target, init])
     lowered.push(program.newNode(NodeKind.ExprStmt, member.start, init.end, "", [store]))
-    member.children[2] = program.newNode(NodeKind.Empty, init.end, init.end, "", none)
+    // The slot keeps the initializer's span, which is where `--emit-ts`
+    // writes the initializer back (`loweredInitializer` in src/emit-ts/edits.ts).
+    member.children[2] = program.newNode(NodeKind.Empty, init.start, init.end, "", none)
   }
   if (lowered.length === 0) {
     return
   }
+  // The effect analysis finds a store by its parent link, and the module's
+  // links were taken before these nodes existed.
+  ctx.program.gathered = true
   if (ctorDecl === null) {
     const params = ctx.program.newNode(NodeKind.List, decl.end, decl.end, "", none)
     const body = ctx.program.newNode(NodeKind.Block, decl.end, decl.end, "", lowered)

@@ -34235,12 +34235,15 @@ const DECLARED = [
   ...[
     "tests/cases/cls_field_init_evaluated.ts",
     "tests/cases/cls_field_init_new.ts",
+    "tests/cases/cls_field_init_no_ctor.ts",
+    "tests/cases/cls_field_init_shadow.ts",
+    "tests/cases/fnref_row_field_init.ts",
     "docs/cookbook/cls-field-init-evaluated.ts",
   ].map((program) => ({
     program,
     file: "exit",
     changelog: "field initializers that are not literals",
-    why: "a case new in this change: its classes initialize fields with calls, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
+    why: "a case new in this change: its classes initialize fields with calls, function names, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
   })),
   // WP65 S2 (#1630): the array-fill bench and the withCapacity string case, added in review.
   {

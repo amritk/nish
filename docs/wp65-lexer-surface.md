@@ -144,10 +144,11 @@ port's profile re-measured with a `Measured:` figure and its noise band.
 
 ## 4. Field initializers that are not literals (S3)
 
-A class field's initializer must be a literal
+Before this stage a class field's initializer had to be a literal
 (`` initializers must be literals (assign other values in the constructor) ``,
 `checkLiteralInitializer` in `src/checker/structs.ts`, `tests/cases/cls_initializers`).
-So `xs: i32[] = []` goes into every constructor by hand.
+So `m: Map<string, i32> = new Map<string, i32>()` went into every constructor by
+hand.
 
 **The rule:** an initializer may be any expression that does not read `this`,
 a constructor parameter, or a local of the constructor. Examples are `[]`,
@@ -178,7 +179,11 @@ does not move. A handle or layout `new` keeps `initializers must be literals`;
 a field whose type holds a `Secret` takes only a literal. Round trips:
 `tests/cases/cls_field_init_evaluated` (a call, a `Map`, `new Array<T>(n)`,
 an array literal, declaration order, a class with no constructor, a generic
-class) and `cls_field_init_new`. Negatives: `reject_cls_field_init_reads_this`,
+class), `cls_field_init_new`, `cls_field_init_no_ctor` (a synthesized
+constructor whose stores are its only effect, which the effect analysis must
+see), `cls_field_init_shadow` (an arrow whose own names are also the
+constructor's) and `fnref_row_field_init` (a function name).
+Negatives: `reject_cls_field_init_reads_this`,
 `_reads_param`, `_reads_local`, `_cycle_arg`, `_evaluated_layout`, `_storage`,
 `_root_map`, `_secret`. A loop through another class's computed-argument
 `new` (`A` builds `B(f())`, which builds `A(g())`) is not refused: it recurses
