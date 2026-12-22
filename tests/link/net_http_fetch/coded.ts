@@ -2,6 +2,7 @@
 // response per path, its body coded with the shipped compressors and then, for
 // the refusals, damaged. Every answer closes its connection, so a server may
 // take them one at a time.
+import { Crc32 } from "nish/compress/checksum";
 import { DEFLATE_DEFAULT, DEFLATE_FAST, compressBound, deflateCompress } from "nish/compress/deflate";
 import { GzipWriter, gzipCompress } from "nish/compress/gzip";
 import { zlibCompress } from "nish/compress/zlib";
@@ -82,6 +83,35 @@ const joined = (a: u8[], b: u8[]): u8[] => {
     out.push(x);
   }
   return out;
+};
+
+/** `plain` as a gzip member whose header has `flags` and, after its ten bytes, `fields`. */
+const headed = (flags: i32, fields: u8[], plain: u8[]): u8[] => {
+  const member: u8[] = packed("gzip", plain);
+  member[3] = toU8(flags);
+  return joined(joined(member.slice(0, 10), fields), member.slice(10, toI32(member.length)));
+};
+
+/** `plain` as a gzip member with every optional header field, its header checksum off by `error`. */
+const named = (plain: u8[], error: i64): u8[] => {
+  const extra: u8[] = [3, 0, 31, 0, 139];
+  const fields: u8[] = joined(extra, joined(joined(bytesOf("name.txt"), [0]), joined(bytesOf("a comment"), [0])));
+  const top: u8[] = headed(30, fields, plain).slice(0, 10 + toI32(fields.length));
+  const sum: i64 = (new Crc32().ofRange(top, 0, toI32(top.length)) + error) & 0xffff;
+  return headed(30, joined(fields, [toU8(sum & 255), toU8(sum >> 8)]), plain);
+};
+
+/**
+ * Two members, the second of which copies its three bytes from the last of the
+ * first. Its trailer is right for them, so only the reach is wrong.
+ */
+const reaching = (plain: u8[]): u8[] => {
+  const last: u8 = plain[toI32(plain.length) - 1];
+  const copied: u8[] = packed("gzip", [last, last, last]);
+  const n: i32 = toI32(copied.length);
+  // One final block of fixed codes: length 3 at distance 1, then its end.
+  const member: u8[] = joined(joined(copied.slice(0, 10), [3, 2, 0]), copied.slice(n - 8, n));
+  return joined(packed("gzip", plain), member);
 };
 
 /** `n`, below 4096, in hexadecimal. */
@@ -191,6 +221,49 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   }
   if (path === "/until-close") {
     return joined(bytesOf("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nConnection: close\r\n\r\n"), packed("gzip", plain));
+  }
+  if (path === "/members") {
+    return answer("gzip", joined(packed("gzip", plain), packed("gzip", plain)), head);
+  }
+  if (path === "/chunked-members") {
+    return chunked("gzip", joined(packed("gzip", plain), packed("gzip", plain)), 1);
+  }
+  if (path === "/reaching") {
+    return answer("gzip", reaching(plain), head);
+  }
+  if (path === "/trailing-gzip") {
+    return answer("gzip", joined(packed("gzip", plain), [1, 2, 3]), head);
+  }
+  if (path === "/cut-member") {
+    return answer("gzip", joined(packed("gzip", plain), [31, 139, 8]), head);
+  }
+  if (path === "/named") {
+    return answer("gzip", named(plain, 0), head);
+  }
+  if (path === "/chunked-named") {
+    return chunked("gzip", named(plain, 0), 1);
+  }
+  if (path === "/bad-header-crc") {
+    return answer("gzip", named(plain, 1), head);
+  }
+  if (path === "/reserved-flag") {
+    return answer("gzip", headed(32, [], plain), head);
+  }
+  if (path === "/other-method") {
+    const member: u8[] = packed("gzip", plain);
+    member[2] = 7;
+    return answer("gzip", member, head);
+  }
+  if (path === "/cut-extra") {
+    return answer("gzip", named(plain, 0).slice(0, 13), head);
+  }
+  if (path === "/cut-name") {
+    return answer("gzip", named(plain, 0).slice(0, 18), head);
+  }
+  if (path === "/long-name") {
+    const name = new Array<u8>(20000);
+    name.fill(97);
+    return answer("gzip", headed(8, joined(name, [0]), plain), head);
   }
   if (path === "/bad-crc") {
     return answer("gzip", damaged(packed("gzip", plain), 8), head);

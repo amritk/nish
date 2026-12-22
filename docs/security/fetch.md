@@ -53,7 +53,7 @@ the chain, name and validity checks and the root loading of
 them and trusts what they answer; what it adds is the order of the calls, the
 deadlines between them, and the policy for keep-alive, redirects, proxies,
 which roots are trusted and when a TLS connection has ended. Out of scope too
-are the DEFLATE and gzip decoders of `std/compress/*` and the
+are the DEFLATE decoder and the checksums of `std/compress/*` and the
 `Content-Encoding` parser of `std/net/http-compress.ts`
 ([`compress.md`](compress.md)); this module adds which codings it takes, the
 zlib header and trailer around DEFLATE, and the limit it gives a decoder.
@@ -245,7 +245,9 @@ decode gzip and deflate. The checks named here are lines of
 `link/net_fetch_async_coding` runs most of the same answers (`coded.ts`)
 through the async `fetch`. Checked only on the `fetchSync` side, whose decoder
 the async one shares: the coding's name in another case, two codings in two
-fields, a gzip body with a wrong length, one that is not gzip at all, a zlib
+fields, a gzip body with a wrong length, one that is not gzip at all, a gzip
+header that is damaged, cut short or too long, a gzip member that copies from
+the one before it, a second member cut short and the cap across members, a zlib
 body that needs a dictionary, bytes after a zlib or raw deflate stream, a gzip
 trailer and a zlib stream cut short, a deflate body of one byte, a negative
 `maxBodyBytes`, the response's fields left as sent, the code's name, a decode
@@ -262,6 +264,10 @@ async case checks only that it is flat after).
   coding's name has no case`, `deflate in the zlib format is decoded`,
   `deflate with no zlib header is decoded`), wherever the bytes are split
   (`gzip split into one-byte chunks is decoded`, and the same for deflate).
+  Every member of a gzip body is decoded, and the optional fields of a member's
+  header are read past (`every member of a gzip body is decoded`, `two gzip
+  members split into one-byte chunks are decoded`, `a gzip header with every
+  optional field is read`, `and so is one split into one-byte chunks`).
   `identity is given as it was sent`, and so is `a body with no
   Content-Encoding`. The response's fields are not rewritten (`the response's
   fields are left as they were sent`), so `Content-Length` counts the encoded
@@ -278,15 +284,27 @@ async case checks only that it is flat after).
   HTTP_E_PROTOCOL`, `a gzip body with a wrong length is HTTP_E_PROTOCOL`, `a
   zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL`), a stream or trailer cut
   short is refused in each format (`a gzip stream cut short is
-  HTTP_E_PROTOCOL` and the four lines after it), and so are `bytes after a zlib stream
+  HTTP_E_PROTOCOL` and the four lines after it, `a second gzip member cut short
+  is HTTP_E_PROTOCOL`), and so are `bytes after a zlib stream
   are HTTP_E_PROTOCOL` and `bytes after a raw deflate stream are
-  HTTP_E_PROTOCOL`. Bytes `read` answered before
+  HTTP_E_PROTOCOL`. After a gzip member only another member may come (`bytes
+  after a gzip member that open no other are HTTP_E_PROTOCOL`), and it may not
+  copy from the one before (`a gzip member that copies from the one before it is
+  HTTP_E_PROTOCOL`). A gzip header is refused for a wrong checksum, a reserved
+  flag, a method other than DEFLATE, and an end inside its extra field or file
+  name (`a gzip header with a wrong checksum is HTTP_E_PROTOCOL` and the four
+  lines after it), and for being longer than the decoder's 16 KiB of input (`a
+  gzip header longer than the decoder's input is HTTP_E_PROTOCOL`), so a name
+  with no end is not read for ever. Bytes `read` answered before
   the fault was reached have already gone to the program, as with any body
   that fails part way; a raw deflate body has no checksum, so a changed byte in
   one can decode to other content unseen.
 - **The decoded size is capped** (HF-14), to the byte: `a gzip body of exactly
   maxBodyBytes is decoded` and `a gzip body one byte past maxBodyBytes is
-  HTTP_E_BODY_TOO_LARGE`, with the same pair for zlib. A body `readAll` gave
+  HTTP_E_BODY_TOO_LARGE`, with the same pair for zlib. The cap is on the body
+  and not on each member of it: `two gzip members of exactly maxBodyBytes
+  together are decoded` and `two gzip members one byte past maxBodyBytes
+  together are HTTP_E_BODY_TOO_LARGE`. A body `readAll` gave
   up on hands out nothing more (`a coded body past readAll's limit stays
   refused`). With a cap below zero the parser's own body limit refuses the
   first encoded byte, before the decoder is fed (`a negative maxBodyBytes
@@ -577,7 +595,10 @@ layer's sizes keep from happening. Under `decodeContent`, no check reaches
 `httpClientDecodeSpan`'s `HTTP_E_IO` for a decoder that takes no bytes, which
 its room for input keeps from happening, and none reaches the clamp of a
 negative cap in `HttpClientDecoder.begin`, because the parser's limit answers
-first; the clamp stays because `GzipReader` panics on a negative limit.
+first. Nor does one reach the answers of `HttpClientInflater` and its helpers
+for a window or an index outside its buffers, which its own bookkeeping keeps
+inside them: those tests are what lets the compiler prove that a corrupt body
+cannot panic the program.
 
 **Mutation sweep.** Hand-placed mutants of `std/net/fetch.ts`, each run
 against `link/net_http_fetch`, `link/net_http_fetch_f64` and

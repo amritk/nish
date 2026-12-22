@@ -216,6 +216,10 @@ export const codingClient = (port: string): i32 => {
   both(t, client, "/chunked-gzip", SHORT, "gzip split into one-byte chunks is decoded");
   both(t, client, "/chunked-zlib", SHORT, "deflate split into one-byte chunks is decoded");
   both(t, client, "/until-close", SHORT, "gzip that ends with the connection is decoded");
+  both(t, client, "/members", SHORT + SHORT, "every member of a gzip body is decoded");
+  both(t, client, "/chunked-members", SHORT + SHORT, "two gzip members split into one-byte chunks are decoded");
+  both(t, client, "/named", SHORT, "a gzip header with every optional field is read");
+  both(t, client, "/chunked-named", SHORT, "and so is one split into one-byte chunks");
   const long: u8[] = longBody();
   const longText: string = String.fromBytes(long, 0, toI32(long.length));
   both(t, client, "/long-gzip", longText, "a gzip body longer than the decoder's window is decoded");
@@ -263,6 +267,15 @@ export const codingClient = (port: string): i32 => {
   both(t, client, "/cut-zlib", corrupt, "a zlib stream cut short is HTTP_E_PROTOCOL");
   both(t, client, "/cut-zlib-trailer", corrupt, "a zlib trailer cut short is HTTP_E_PROTOCOL");
   both(t, client, "/cut-raw", corrupt, "a raw deflate stream cut short is HTTP_E_PROTOCOL");
+  both(t, client, "/bad-header-crc", corrupt, "a gzip header with a wrong checksum is HTTP_E_PROTOCOL");
+  both(t, client, "/reserved-flag", corrupt, "a gzip header with a reserved flag set is HTTP_E_PROTOCOL");
+  both(t, client, "/other-method", corrupt, "a gzip header with another method is HTTP_E_PROTOCOL");
+  both(t, client, "/cut-extra", corrupt, "a gzip header cut short in its extra field is HTTP_E_PROTOCOL");
+  both(t, client, "/cut-name", corrupt, "a gzip header cut short in its file name is HTTP_E_PROTOCOL");
+  both(t, client, "/long-name", corrupt, "a gzip header longer than the decoder's input is HTTP_E_PROTOCOL");
+  both(t, client, "/reaching", corrupt, "a gzip member that copies from the one before it is HTTP_E_PROTOCOL");
+  both(t, client, "/trailing-gzip", corrupt, "bytes after a gzip member that open no other are HTTP_E_PROTOCOL");
+  both(t, client, "/cut-member", corrupt, "a second gzip member cut short is HTTP_E_PROTOCOL");
   both(t, client, "/one-byte", corrupt, "a deflate body of one byte is HTTP_E_PROTOCOL");
   both(t, client, "/gzip", SHORT, "and the client decodes the next body after a refusal");
 
@@ -283,6 +296,11 @@ export const codingClient = (port: string): i32 => {
   const tooLarge: string = `error ${HTTP_E_BODY_TOO_LARGE}`;
   both(t, new FetchSyncClient(under), "/long-gzip", tooLarge, "a gzip body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE");
   both(t, new FetchSyncClient(under), "/long-zlib", tooLarge, "a zlib body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE");
+  const members: HttpOptions = decoding();
+  members.maxBodyBytes = toI64(SHORT.length) * 2;
+  both(t, new FetchSyncClient(members), "/members", SHORT + SHORT, "two gzip members of exactly maxBodyBytes together are decoded");
+  members.maxBodyBytes = toI64(SHORT.length) * 2 - 1;
+  both(t, new FetchSyncClient(members), "/members", tooLarge, "two gzip members one byte past maxBodyBytes together are HTTP_E_BODY_TOO_LARGE");
   // The decoder still holds output when readAll gives up.
   const refusedAll: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}/long-gzip`));
   const overrun: u8[] | null = refusedAll !== null ? refusedAll.body.readAll(toI32(10)) : null;

@@ -10,6 +10,8 @@ PASS  identity is given as it was sent
 PASS  a body with no Content-Encoding is given as it was sent
 PASS  gzip split into one-byte chunks is decoded
 PASS  deflate split into one-byte chunks is decoded
+PASS  two gzip members split into one-byte chunks are decoded
+PASS  a gzip header with every optional field is read
 PASS  gzip that ends with the connection is decoded
 PASS  a gzip body longer than the decoder's window is decoded
 PASS  a zlib body longer than the decoder's window is decoded
@@ -25,6 +27,7 @@ PASS  a gzip body with a wrong CRC-32 is HTTP_E_PROTOCOL
 PASS  a zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL
 PASS  a gzip stream cut short is HTTP_E_PROTOCOL
 PASS  a zlib trailer cut short is HTTP_E_PROTOCOL
+PASS  bytes after a gzip member that open no other are HTTP_E_PROTOCOL
 PASS  a raw deflate stream cut short is HTTP_E_PROTOCOL
 PASS  a redirect in a coding that was not offered is followed
 PASS  and a redirect that is answered is decoded like any response
@@ -37,4 +40,4 @@ PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and
 PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
 PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and Arena.used() is flat
 PASS  the server stops
-content coding, async: 39 passed, 0 failed
+content coding, async: 42 passed, 0 failed

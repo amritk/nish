@@ -176,6 +176,8 @@ export async function main(): Promise<i32> {
   await gives(tally, base, "/plain", on, SHORT, "a body with no Content-Encoding is given as it was sent")
   await gives(tally, base, "/chunked-gzip", on, SHORT, "gzip split into one-byte chunks is decoded")
   await gives(tally, base, "/chunked-zlib", on, SHORT, "deflate split into one-byte chunks is decoded")
+  await gives(tally, base, "/chunked-members", on, SHORT + SHORT, "two gzip members split into one-byte chunks are decoded")
+  await gives(tally, base, "/named", on, SHORT, "a gzip header with every optional field is read")
   await gives(tally, base, "/until-close", on, SHORT, "gzip that ends with the connection is decoded")
   const long: u8[] = longBody()
   const longText: string = String.fromBytes(long, 0, toI32(long.length))
@@ -199,6 +201,7 @@ export async function main(): Promise<i32> {
   await gives(tally, base, "/bad-adler", on, corrupt, "a zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL")
   await gives(tally, base, "/cut-gzip", on, corrupt, "a gzip stream cut short is HTTP_E_PROTOCOL")
   await gives(tally, base, "/cut-zlib-trailer", on, corrupt, "a zlib trailer cut short is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/trailing-gzip", on, corrupt, "bytes after a gzip member that open no other are HTTP_E_PROTOCOL")
   await gives(tally, base, "/cut-raw", on, corrupt, "a raw deflate stream cut short is HTTP_E_PROTOCOL")
 
   const follow: RequestInit = decoding()
