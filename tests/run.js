@@ -66990,18 +66990,37 @@ if (!only || "crypto_pki_public_suffix_list".includes(only)) {
         `gen-public-suffix: the list of ${version} is 366 days old, over 365; run node scripts/gen-public-suffix.mjs\n`,
     `${shown(lastDay)}\n${shown(stale)}`
   )
+  const early = generate("--check", "--today", dayAfter(-1))
+  check(
+    "crypto_pki_public_suffix_list: a list dated after today is refused",
+    early.status === 1 &&
+      early.stderr ===
+        `gen-public-suffix: the list of ${version} is dated after today; run node scripts/gen-public-suffix.mjs\n`,
+    shown(early)
+  )
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-public-suffix-"))
   try {
     const copy = path.join(dir, "public-suffix.ts")
-    fs.writeFileSync(copy, source.replace("|uk=,ac,", "|uk=,"))
-    const edited = generate("--check", "--module", copy)
-    check(
-      "crypto_pki_public_suffix_list: a table edited by hand is refused",
-      edited.status === 1 &&
-        edited.stderr ===
-          "gen-public-suffix: the table is not the one the script wrote; run node scripts/gen-public-suffix.mjs\n",
-      shown(edited)
-    )
+    // Each edit leaves a date the age check accepts, so only the hash can refuse it.
+    const edits = [
+      ["a table", "|uk=,ac,", "|uk=,"],
+      ["a Version line", `// Version: ${version}`, `// Version: ${dayAfter(-1)}`],
+      ["a Commit line", /^\/\/ Commit: .*$/m, `// Commit: ${"0".repeat(40)}`],
+      ["a licence notice", "Mozilla Public\n", "Public\n"]
+    ]
+    for (const [what, from, to] of edits) {
+      const changed = source.replace(from, to)
+      fs.writeFileSync(copy, changed)
+      const edited = generate("--check", "--module", copy, "--today", version)
+      check(
+        `crypto_pki_public_suffix_list: ${what} edited by hand is refused`,
+        changed !== source &&
+          edited.status === 1 &&
+          edited.stderr ===
+            "gen-public-suffix: the generated region is not as the script wrote it; run node scripts/gen-public-suffix.mjs\n",
+        shown(edited)
+      )
+    }
     const swallowed = generate("--module", "--check")
     check(
       "crypto_pki_public_suffix_list: an option does not take the next option as its value",

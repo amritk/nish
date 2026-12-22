@@ -22,7 +22,7 @@ export const main = (): i32 => {
   s.ok("without case", isPublicSuffix("Co.UK"))
   s.ok("with a trailing dot", isPublicSuffix("co.uk."))
   s.ok("not with two", !isPublicSuffix("co.uk.."))
-  s.ok("not with a leading dot", !isPublicSuffix(".uk"))
+  s.ok("not with a leading dot", !isPublicSuffix(".uk") && !isPublicSuffix(".ck"))
   s.ok("not the empty name", !isPublicSuffix(""))
   s.ok("not a dot", !isPublicSuffix("."))
   s.ok("not a name of the PRIVATE section", !isPublicSuffix("s3.amazonaws.com"))

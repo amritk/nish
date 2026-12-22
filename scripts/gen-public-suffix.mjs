@@ -4,8 +4,9 @@
  *
  *   node scripts/gen-public-suffix.mjs                 download the list and rewrite the table
  *   node scripts/gen-public-suffix.mjs --from <list>   the same from a copy already on disk
- *   node scripts/gen-public-suffix.mjs --check         exit 1 if the table was edited by hand
+ *   node scripts/gen-public-suffix.mjs --check         exit 1 if the region was edited by hand,
  *                                                      or its list is over `MAX_AGE_DAYS` old
+ *                                                      or dated after today
  *
  * `--module <file>` reads and writes another copy of the module, and
  * `--today <YYYY-MM-DD>` checks the age against another day; both are for the
@@ -57,7 +58,9 @@ const fail = (message) => {
   process.exit(1)
 }
 
-const sha256 = (text) => createHash("sha256").update(text).digest("hex")
+const HASH_LINE = /^\/\/ Region sha256: ([0-9a-f]{64})\n/m
+/** The hash of a region up to its end marker, less the line that states it. */
+const regionHash = (text) => createHash("sha256").update(text.replace(HASH_LINE, "")).digest("hex")
 
 /** The first group of `pattern` in `text`; `what` names it where it is missing. */
 const need = (text, pattern, what) => pattern.exec(text)?.[1] ?? fail(`no ${what}`)
@@ -102,7 +105,7 @@ const region = (list) => {
     fail("the list does not open with its licence notice")
   }
   const table = encode(icannRules(list))
-  return `${BEGIN} (scripts/gen-public-suffix.mjs)
+  const head = `${BEGIN} (scripts/gen-public-suffix.mjs)
 // Data from the Public Suffix List (https://publicsuffix.org/), its ICANN section
 // rewritten as the string below.
 ${notice.map((line) => `// ${line}`).join("\n")}
@@ -111,10 +114,12 @@ ${notice.map((line) => `// ${line}`).join("\n")}
 // Source: ${SOURCE}
 // Version: ${need(list, /^\/\/ VERSION: (\d{4}-\d{2}-\d{2})/m, "VERSION in the list")}
 // Commit: ${need(list, /^\/\/ COMMIT: ([0-9a-f]{40})$/m, "COMMIT in the list")}
-// Table sha256: ${sha256(table)}
-const PUBLIC_SUFFIX_RULES: string =
+`
+  const body = `const PUBLIC_SUFFIX_RULES: string =
   "${table}"
-${END}`
+`
+  return `${head}// Region sha256: ${regionHash(head + body)}
+${body}${END}`
 }
 
 const file = path.resolve(option("--module") ?? path.join(root, "std/crypto/public-suffix.ts"))
@@ -127,13 +132,16 @@ if (start < 0 || end < start) {
 const committed = module.slice(start, end)
 
 if (process.argv.includes("--check")) {
-  const table = need(committed, /RULES: string =\n {2}"([^"\n]*)"\n$/, "table in the module")
-  if (sha256(table) !== need(committed, /^\/\/ Table sha256: ([0-9a-f]{64})$/m, "sha256 in the module")) {
-    fail("the table is not the one the script wrote; run node scripts/gen-public-suffix.mjs")
+  if (regionHash(committed) !== need(committed, HASH_LINE, "sha256 in the module")) {
+    fail("the generated region is not as the script wrote it; run node scripts/gen-public-suffix.mjs")
   }
   const version = need(committed, /^\/\/ Version: (\d{4}-\d{2}-\d{2})$/m, "version in the module")
   const today = option("--today")
   const age = Math.floor(((today === null ? Date.now() : Date.parse(today)) - Date.parse(version)) / DAY_MS)
+  // A date in the future would keep the copy fresh for years.
+  if (age < 0) {
+    fail(`the list of ${version} is dated after today; run node scripts/gen-public-suffix.mjs`)
+  }
   // Written so that a date that does not parse fails too.
   if (!(age <= MAX_AGE_DAYS)) {
     fail(

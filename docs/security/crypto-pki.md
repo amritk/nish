@@ -613,8 +613,10 @@ module's answer.
 - **A known extension marked against §4.2 refuses the chain.** The parser keeps each decoded extension's critical flag
   (crypto-x509.md, X509-15), and a critical authorityKeyIdentifier or leaf
   extKeyUsage, a non-critical basicConstraints on an issuer, a non-critical
-  policyConstraints or nameConstraints anywhere, and a subjectAltName critical when the subject
-  is not empty, or not critical when it is, are refused (PKI-26).
+  policyConstraints anywhere, a non-critical nameConstraints on an issuer, and
+  a subjectAltName critical when the subject is not empty, or not critical when
+  it is, are refused (PKI-26). A leaf with a nameConstraints is refused however
+  it is marked.
   limbo wants a non-critical nameConstraints refused under RFC 5280 and
   accepted under the web PKI; the owner chose RFC 5280 (#1028).
 - **A dNSName subtree with a leading period** holds the names strictly below
@@ -982,7 +984,8 @@ Tests:
 
 DNS names match without case and with one trailing dot. A wildcard is only
 the whole leftmost label, stands for exactly one label, and needs at least
-two labels after it. Addresses are compared as octets, against iPAddress
+two labels after it, and one directly over a public suffix names nothing
+(PKI-28). Addresses are compared as octets, against iPAddress
 SANs only. An IPv4-mapped IPv6 address is not its IPv4 address here, though
 an excluded subtree holds both (PKI-33). Both the
 host and the SAN must be valid names: labels of 1 to 63 octets, 253 octets
@@ -1006,6 +1009,13 @@ Tests: every check of the `pki hostnames` suite:
 - `a dNSName in capitals`, `a dNSName with a trailing dot`, `not *.com`,
   `not a partial wildcard`, `not a wildcard inside`,
   `not an invalid dNSName`, `not a dNSName with a space` and `an underscore`
+- `not a wildcard over a public suffix`, `not over one of a wildcard rule`,
+  `a wildcard over a name below a public suffix`,
+  `a wildcard over an exception to a rule`,
+  `the name itself beside such a wildcard`, `the second of two wildcards`,
+  `the first of two wildcards`,
+  `a wildcard over the parent of a wildcard rule` and
+  `not over a public suffix in capitals`
 - `not a label of 64`, `a label of 63`, `a name of 253 octets` and
   `not a name of 254 octets`
 
@@ -1268,17 +1278,21 @@ Until #1028 the parser kept no critical flag, so a certificate that broke
 RFC 5280 §4.2 by marking a known extension wrongly was accepted. It now
 keeps one per decoded extension, and pki refuses as `PKI_ERR_MALFORMED` a
 critical authorityKeyIdentifier anywhere on the path (§4.2.1.1), a
-policyConstraints (§4.2.1.11) or nameConstraints (§4.2.1.10) that is not
-critical anywhere on the path, an issuer whose basicConstraints
-is not critical, the root included (§4.2.1.9), and a leaf whose
+policyConstraints that is not critical anywhere on the path (§4.2.1.11), an
+issuer whose nameConstraints (§4.2.1.10) or basicConstraints (§4.2.1.9) is
+not critical, the root included, and a leaf whose
 subjectAltName is critical with a subject, or not critical without one
 (§4.2.1.6), and as `PKI_ERR_EXT_KEY_USAGE` a leaf whose extKeyUsage is
-critical, as webpki does. A policyConstraints marked critical, as it must
+critical, as webpki does. A leaf that carries a nameConstraints at all,
+marked either way, is refused earlier, as `PKI_ERR_NAME_CONSTRAINTS`:
+`rfc5280::nc::not-allowed-in-ee-critical` and
+`rfc5280::nc::not-allowed-in-ee-noncritical`. A policyConstraints marked critical, as it must
 be, is not decoded and so still refuses as an unknown critical extension
 (PKI-19): either way a certificate carrying one anchors or extends no path,
 which no shipped root does. Tests: `rfc5280::aki::critical-aki`,
 `rfc5280::pc::ica-noncritical-pc`,
-`rfc5280::nc::permitted-dns-match-noncritical`,
+`rfc5280::nc::permitted-dns-match-noncritical` for a root's nameConstraints
+and `crypto_pki`'s `an intermediate's, not critical` for an intermediate's,
 `rfc5280::root-non-critical-basic-constraints`,
 `rfc5280::san::noncritical-with-empty-subject`,
 `webpki::san::san-critical-with-nonempty-subject` and
@@ -1318,7 +1332,12 @@ The owner chose what ships (#1028): the list's ICANN section, in the program.
   created since is not on it, so a wildcard over one is accepted as before. A
   suffix withdrawn since is still refused. `node scripts/gen-public-suffix.mjs
   --check`, which `tests/run.js` runs, fails when the copy is over 365 days
-  old or was edited by hand. It reads the committed date and never the network.
+  old, is dated after today, or differs from what the script wrote in the
+  table, its date, its commit or its notice. It reads the committed date and
+  never the network. Tests, in the `crypto_pki_public_suffix_list` section: `a
+  list passes at 365 days old and is refused as stale at 366`, `a list dated
+  after today is refused`, and the `edited by hand is refused` check of `a
+  table`, `a Version line`, `a Commit line` and `a licence notice`.
 - **The rules are read as written.** `*.kobe.jp` makes `foo.kobe.jp` a suffix
   and not `kobe.jp` itself, as the list's format says, so a wildcard over
   `kobe.jp` is accepted (`crypto_pki`: "a wildcard over the parent of a
