@@ -13034,6 +13034,8 @@ const WP91_S1 = "compress, src/ and examples, and one check for every file"
 const wp91s1 = byFinding(WP91_S1)
 /** The changelog words of WP90 S1, the multipart/form-data reader. */
 const MULTIPART_BODIES = "multipart/form-data bodies"
+/** The changelog words of WP74 S2, the multipart/form-data writer. The change's commit subject carries these words verbatim. */
+const MULTIPART_WRITER = "write multipart/form-data bodies"
 /** The changelog words of examples-strict S2 (#2296): a caller's proof discharges a std callee's leading contract guard. */
 const CALLER_CONTRACT = "a caller's proof discharges a std callee's contract panic"
 
@@ -15765,8 +15767,86 @@ const JSON_CTOR_DEFAULTS_DECLARED = [
   },
 ]
 
+/** WP74 S4's release-note words, its commit's subject. */
+const FETCH_CONTENT_CODING = "decode gzip and deflate response bodies in the fetch clients"
+
+/**
+ * WP74 S4: nish/net/fetch imports the gzip, zlib and coding-token modules, so a
+ * program that imports it writes their IR, and gzip's module storage gives its
+ * wasm loader the panic guard.
+ */
+const FETCH_CONTENT_CODING_DECLARED = [
+  ...[
+    "bench/std-release.ts",
+    "examples/http-get-json.ts",
+    "tests/link/net_fetch_async/main.ts",
+    "tests/link/net_fetch_async_deadline/main.ts",
+    "tests/link/net_fetch_async_dns_slow/main.ts",
+    "tests/link/net_fetch_async_flat/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/net_fetch_async_overlap/main.ts",
+    "tests/link/net_fetch_async_policy/main.ts",
+    "tests/link/net_http_fetch_f64/main.ts",
+    "tests/link/net_http_fetch_tls/main.ts",
+    "tests/link/net_outbound/main.ts",
+    "tests/link/net_outbound_f64/main.ts",
+    "tests/link/std_fetch_cause/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+    "tests/link/std_release_no_panics/main.ts",
+  ].flatMap((program) =>
+    ["gzip.ll", "http-compress.ll", "zlib.ll"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_CONTENT_CODING,
+      why: "nish/net/fetch decodes a gzip or deflate response body, so the program reaches this module, which the reference's fetch does not import",
+    }))
+  ),
+  ...[
+    ["bench/std-release.ts", "std-release.d.ts std-release.mjs"],
+    ["examples/http-get-json.ts", "http-get-json.d.ts http-get-json.mjs"],
+    ["tests/link/net_fetch_async_deadline/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_http_fetch_f64/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_outbound/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_outbound_f64/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/std_fetch_cause/main.ts", "main.d.ts main.mjs"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: FETCH_CONTENT_CODING,
+      why: "nish/net/fetch now reaches nish/compress/gzip, which keeps two module-level work arrays, and the loader and typings of a program with module storage carry the panic guard",
+    }))
+  ),
+  ...["main.d.ts", "main.mjs"].map((file) => ({
+    program: "tests/link/net_fetch_async_dns_slow/main.ts",
+    file,
+    changelog: FETCH_CONTENT_CODING,
+    why: "nish/net/fetch now reaches nish/compress/gzip, whose two module-level work arrays join the storage the loader and typings already list",
+  })),
+  {
+    program: "bench/std-release.ts",
+    file: "std-release.h",
+    changelog: FETCH_CONTENT_CODING,
+    why: "the header declares the classes of the gzip, zlib and coding-token modules nish/net/fetch now imports, HttpOptions' decodeContent and the client's body decoder",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "main.ll",
+    changelog: FETCH_CONTENT_CODING,
+    why: "HttpOptions gains decodeContent, so %struct.HttpOptions and the frame of the function that holds one grow by a field",
+  },
+  {
+    program: "tests/link/net_fetch_async_coding/main.ts",
+    file: "exit",
+    changelog: FETCH_CONTENT_CODING,
+    why: "the program sets HttpOptions.decodeContent and reads HTTP_E_CONTENT_CODING, which the reference's nish/net/fetch does not have",
+  },
+]
+
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
+  ...FETCH_CONTENT_CODING_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
   // within one step presses its action. All but trails-draw.ts are wasm32
   // programs a default run reports as refused by both for their sidecars.
@@ -30105,6 +30185,49 @@ const DECLARED = [
     why: "the case is new with this change and imports nish/net/multipart, which the seed does not ship, so the reference refuses it",
   },
   {
+    program: "tests/link/net_multipart/main.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the case is new with this change and imports `MultipartWriter` from nish/net/multipart, which the seed does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/net_multipart_random/main.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the case is new with this change and imports nish/net/multipart-random, which the seed does not ship, so the reference refuses it",
+  },
+  {
+    program: "bench/std-net-multipart-random.ts",
+    file: "exit",
+    changelog: MULTIPART_WRITER,
+    why: "the bench is new with this change and imports nish/net/multipart-random, which the seed does not ship, so the reference refuses it",
+  },
+  ...[
+    "bench/std-net-multipart.ts",
+    "tests/link/net_multipart_read/main.ts",
+    "tests/link/web_frameworks_entry/main.ts",
+  ].map((program) => ({
+    program,
+    file: "multipart.ll",
+    changelog: MULTIPART_WRITER,
+    why: "std/net/multipart.ts gains `MultipartWriter` and the functions it calls, so the module the program links grows",
+  })),
+  ...["bench/std-net-multipart.ts", "tests/link/net_multipart_read/main.ts"].map((program) => ({
+    program,
+    file: "bytes.ll",
+    changelog: MULTIPART_WRITER,
+    why: "the writer imports nish/bytes, which the reader alone did not, so the program links one more module",
+  })),
+  ...[
+    ["bench/std-net-multipart.ts", "std-net-multipart.h"],
+    ["tests/link/net_multipart_read/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: MULTIPART_WRITER,
+    why: "std/net/multipart.ts gains the `MultipartWriter` and `MultipartPart` classes, so the header declares both",
+  })),
+  {
     program: "tests/cases/deny_panics_caller.ts",
     file: "exit",
     changelog: CALLER_CONTRACT,
@@ -33446,6 +33569,43 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
+  ...[
+    ["bench/std-release.ts", "std-release.h"],
+    ["tests/link/net_grpc_buffer/main.ts", "main.h"],
+    ["tests/link/net_http1_commit_window/main.ts", "main.h"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "main.h"],
+    ["tests/link/net_proto_getsum/main.ts", "main.h"],
+    ["tests/link/net_url_parse/main.ts", "main.h"],
+    ["tests/link/net_url_parse_f64/main.ts", "main.h"],
+    ["tests/link/net_websocket_malformed_strict/main.ts", "main.h"],
+    ["tests/link/std_postgres_cause/main.ts", "main.h"],
+    ["tests/link/std_url/main.ts", "main.h"],
+    ["tests/link/std_url_escape/main.ts", "main.h"],
+    ["tests/link/std_url_pairs/main.ts", "main.h"],
+    ["tests/link/std_url_space/main.ts", "main.h"],
+    ["tests/link/std_url_window/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "nish/net/url gains the class FormWriter, so a header generated for a program that imports the module declares its struct, and every line after it moves down",
+  })),
+  {
+    program: "tests/link/net_url_encode/main.ts",
+    file: "exit",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "a case new in this change: the reference's nish/net/url has no encoders and no FormWriter, so it refuses the program",
+  },
+  // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
+  ...byFinding("zero-based lines and UTF-16 columns")(
+    "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
+    {
+      "tests/link/std_yaml/main.ts": ["exit"],
+      "tests/link/std_yaml_lines/main.ts": ["exit"],
+      "tests/link/std_yaml_lines_native/main.ts": ["exit"],
+    }
+  ),
 ]
 
 /**

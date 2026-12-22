@@ -230,6 +230,7 @@ TypeScript uses `fetchSync`.
 | `useEnvProxy` | true | Whether the proxy variables are read |
 | `rootsPemPath` | null | A PEM file of the roots an https server must chain to, in place of the system's |
 | `distrustSpkiSha256` | null | Keys no certificate of an https server's chain may hold, each the SHA-256 of a subjectPublicKeyInfo |
+| `decodeContent` | false | Whether a gzip or deflate body is asked for and [decoded](#compressed-responses) |
 | `outbound` | null | The [outbound policy](#fetching-a-url-someone-else-chose) for URLs your program did not choose |
 | `dns` | null | The resolver settings a name is looked up with, a `DnsConfig` as `dnsParseResolvConf` fills it, in place of `/etc/resolv.conf`; `/etc/hosts` is read either way |
 
@@ -274,6 +275,121 @@ that is not 32 bytes fails every https fetch rather than being skipped
 ([Distrusting a key](tls-certificates.md#distrusting-a-key)). A server that does not speak
 TLS, and a body cut off without TLS's `close_notify`, are `HTTP_E_TLS`.
 Revocation is not checked.
+
+## Uploading a file
+
+A server that takes uploads from an HTML form takes them from your program too,
+as a `multipart/form-data` body. `multipartWriter` starts one, `field` and
+`file` add its parts, and `multipartFinish` answers the bytes to send:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { multipartFinish, multipartWriter } from "nish/net/multipart-random";
+
+export const main = (): i32 => {
+  const drawn = multipartWriter();
+  if (drawn.isErr()) {
+    console.error("no random boundary");
+    return 1;
+  }
+  const form = drawn.value;
+  form.field("title", "Prices");
+  const file: u8[] = [105, 100, 44, 112, 114, 105, 99, 101, 10]; // "id,price" and a newline
+  if (form.file("sheet", "prices.csv", "text/csv", file) !== 0) {
+    console.error("the content type holds a line break");
+    return 1;
+  }
+  const body = multipartFinish(form);
+  if (body.isErr()) {
+    console.error(`the form could not be written: ${body.error}`);
+    return 1;
+  }
+
+  const req = new HttpRequest("POST", "http://example.com/upload");
+  req.header("Content-Type", form.contentType());
+  req.body = body.value;
+  const res: HttpResponse | null = fetchSync(req, new HttpOptions());
+  if (res === null) {
+    console.error("the upload failed");
+    return 1;
+  }
+  console.log(`${res.status}`);
+  return 0;
+};
+```
+
+Ask for `contentType()` after `multipartFinish`, not before. The two must name
+the same **boundary**, the line that separates the parts, and `multipartFinish`
+draws a new one if a part happens to hold it.
+
+What you pass is safe to take from someone else:
+
+- A `"`, CR or LF in a field's name or a filename is written `%22`, `%0D` or
+  `%0A`, as browsers write it, so it cannot add a header line or a parameter.
+- A content type with a CR or LF is refused: `file` answers
+  `MULTIPART_ERR_CONTENT_TYPE` and adds no part. Pass `""` for
+  `application/octet-stream`.
+- A field's value and a file's bytes are sent as they are.
+
+The body is built whole in memory, beside the files you added, so it suits a
+file you can hold twice. `file` does not copy the array you pass: leave it
+alone until `multipartFinish` returns.
+
+`nish/net/multipart-random` is native only, because WebAssembly has no source
+of random bytes here. A program that builds for WebAssembly uses
+`MultipartWriter` from `nish/net/multipart` with a boundary of its own, and its
+`finish` answers `MULTIPART_ERR_COLLISION` when a part holds that boundary. Do
+not use a fixed boundary for a file someone else chose: they could always make
+that upload fail.
+
+[Reading a file upload](http-server.md#reading-a-file-upload) is the other end.
+
+## Compressed responses
+
+A response is given to you as the server sent it. Set `decodeContent` and the
+client asks for `gzip, deflate` and decodes the answer as you read it, in
+`fetchSync`, `FetchSyncClient` and the async `fetch` alike:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+
+export const main = (): i32 => {
+  const options = new HttpOptions();
+  options.decodeContent = true;
+  options.maxBodyBytes = 4194304;
+  const res: HttpResponse | null = fetchSync(new HttpRequest("GET", "http://example.com/"), options);
+  if (res === null) {
+    console.error("the fetch failed");
+    return 1;
+  }
+  const body: u8[] | null = res.body.readAll(4194304);
+  if (body === null) {
+    console.error("the body failed or was larger than 4 MiB");
+    return 1;
+  }
+  console.log(`${body.length} bytes`);
+  return 0;
+};
+```
+
+- **`maxBodyBytes` caps the decoded size**, and so does an outbound policy's
+  body cap. A small response that unpacks to a huge one fails with
+  `HTTP_E_BODY_TOO_LARGE` when it passes the cap.
+- **A coding the client cannot decode fails** with `HTTP_E_CONTENT_CODING`:
+  Brotli, Zstandard, or two codings one on the other. A corrupt or cut-off
+  stream is `HTTP_E_PROTOCOL`. When you read in pieces, the bytes before the
+  fault have already been given to you: use them only once `read` answers 0.
+- **Where a decoding error arrives depends on the client.** `fetchSync` answers
+  with the response, and the first read of its body that meets the fault fails.
+  The async `fetch` reads the body before it answers, so the `fetch` itself
+  fails.
+- **The response's fields are left as they came**, so `Content-Encoding` is
+  still there and `Content-Length` counts the encoded bytes.
+- **Your own `Accept-Encoding` is sent instead** when the request has one. Send
+  `Accept-Encoding: identity` with a `Range` request: part of a compressed file
+  does not decode.
 
 ## Fetching a URL someone else chose
 
@@ -352,6 +468,71 @@ connection.
 
 The policy decides where a fetch may go; it does not make the response safe to
 trust. Read the body under your own limits, as for any server you do not run.
+
+## Building a query or a form body
+
+`FormWriter`, from `nish/net/url`, writes name and value pairs as an HTML form
+sends them, `name=value` joined by `&`. It escapes what would end a value early,
+so a value can hold any text. The bytes are the ones `URLSearchParams` writes.
+
+<!-- nish:ok -->
+```ts
+import { HttpRequest } from "nish/net/fetch";
+import { FormWriter, percentEncode, percentEncodedLength, URL_ENCODE_PATH_SEGMENT } from "nish/net/url";
+
+/** `text` as one segment of a path. */
+const segment = (text: string): string => {
+  const src: u8[] = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(src.length) && i < toI32(text.length); i++) {
+    src[i] = toU8(text.charCodeAt(i));
+  }
+  const need: i32 = percentEncodedLength(src, 0, toI32(src.length), URL_ENCODE_PATH_SEGMENT);
+  if (need < 0) {
+    return "";
+  }
+  const out: u8[] = new Array<u8>(need);
+  const wrote: i32 = percentEncode(src, 0, toI32(src.length), out, 0, URL_ENCODE_PATH_SEGMENT);
+  return wrote >= 0 && wrote <= toI32(out.length) ? String.fromBytes(out, 0, wrote) : "";
+};
+
+export const main = (): i32 => {
+  const query: FormWriter = new FormWriter();
+  query.add("q", "salt & pepper");
+  query.add("page", "2");
+  const bytes: u8[] = query.finish();
+  const search: string = String.fromBytes(bytes, 0, toI32(bytes.length));
+  console.log(`https://example.com/shops/${segment("Tom's 50/50")}?${search}`);
+
+  const form: FormWriter = new FormWriter();
+  form.add("name", "Zoë");
+  form.add("note", "a=b&c");
+  const body: u8[] = form.finish();
+  const req: HttpRequest = new HttpRequest("POST", "https://example.com/orders");
+  req.header("content-type", "application/x-www-form-urlencoded");
+  req.body = body;
+  console.log(String.fromBytes(body, 0, toI32(body.length)));
+  return 0;
+};
+```
+
+```console
+$ nish run form.ts
+https://example.com/shops/Tom's%2050%2F50?q=salt+%26+pepper&page=2
+name=Zo%C3%AB&note=a%3Db%26c
+```
+
+Hand `req` to `fetchSync` or to a client, as in
+[Fetching a URL](#fetching-a-url). Set the `content-type` yourself: the server
+needs it to know the body is a form. `finish` keeps the pairs, so one writer can
+be added to and finished again.
+
+For one value on its own, `percentEncode` with `URL_ENCODE_COMPONENT` does what
+`encodeURIComponent` does. Encode each value, never a whole URL: the `/` and `?`
+that hold a URL together are escaped too.
+
+A path segment keeps a `\`, and `.` and `..` keep their meaning however they are
+encoded. Refuse all three in a segment you did not choose, or the server may
+read a different path from the one you built.
 
 ## The protocol alone
 

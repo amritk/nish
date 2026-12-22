@@ -23,7 +23,7 @@ to build.
 | 2 | JSON parsed with every value's and key's source range, as jsonc-parser gives them | Built (`parseRanged`); not checked against jsonc-parser | S1 |
 | 3 | JSON error recovery: jsonc-parser's errors, its partial tree, comments accepted, duplicate keys reported | Missing | S2 |
 | 4 | YAML: `.inf` and `.nan` as numbers, and keys spelled as Spectral spells them | Refused / different | S3 |
-| 5 | Zero-based lines and UTF-16 columns | Missing | S4 |
+| 5 | Zero-based lines and UTF-16 columns | Missing; built by S4 (§4) | S4 |
 | 6 | String order: Unicode collation | Missing | S5 |
 | 7 | Globs: fast-glob's for document arguments, minimatch's for `overrides` | Missing | S6 |
 | 8 | Regex lookaround, backreferences and JavaScript's Annex B syntax | Refused by design | Not planned (§7) |
@@ -43,18 +43,34 @@ as `parse` does and record, in the same pass, each value's byte range (`start`,
 UTF-16 code units under Node (`std/json-value.ts:74` to `:76`); §4's index
 turns them into lines and columns.
 
-What nothing checks is that they are the ranges Spectral reports.
-`@stoplight/json` builds its tree from jsonc-parser's visitor
-(`src/parseWithPointers.ts:89` to `:218`), and a finding lands at that tree's
-node. `tests/link/std_json_value_ranges` checks each range against the bytes it
-covers, not against jsonc-parser.
+They are held against the ranges Spectral reports. `@stoplight/json` builds
+its tree from jsonc-parser's visitor (`src/parseWithPointers.ts:89` to
+`:218`), and a finding lands at the node `getLocationForJsonPath` finds there.
+`scripts/gen-json-ranges.mjs` runs both over the documents of
+`tests/json-ranges/corpus.mjs`, which are every value kind, nesting, whitespace,
+escapes, non-ASCII and astral text, and the files JSONTestSuite says every
+parser accepts, and records each node's offset and length. It refuses a value
+`getLocationForJsonPath` does not answer at that path, except under a key it
+cannot look up (`""` and `" "`, which it reads as `0`).
 
-**Build** a differential: every value's and key's range from `parseRanged`
-against the offset and length jsonc-parser 2.2 gives the same node, driven as
-`@stoplight/json` drives it, over valid documents with every value kind,
-nesting, whitespace, escapes, and non-ASCII and astral text, compared in UTF-16
-code units. A range that differs is fixed in `parseRanged`, or recorded with
-the reason when no finding is placed at that node.
+`tests/run.js` turns the byte offsets of `parseRanged` and `parseTextRanged`
+into UTF-16 code units and compares every value's and key's range with those,
+natively and under Node. It fails on one that differs and is not listed in
+`tests/json-ranges/compare.mjs` with the answer Nish gives, and on one listed
+that no longer differs. `parseTextRanged` is given a string of one unit per
+byte under Node, as `String.fromBytes` makes there: any other string beyond
+ASCII is outside what it reads under Node (`std/json-value.ts:133` to `:139`).
+CI compares with the recorded ranges and does not run jsonc-parser:
+`node scripts/gen-json-ranges.mjs --check` does that, by hand.
+
+What is listed is one difference, a repeated key. Both parsers keep its last
+value, but `@stoplight/json` looks a path up in a tree that keeps every member
+and answers the first one, so in `{"a": 1, "a": {"c": 22}}` it places `/a` at
+the `1`, which the document no longer has, and finds nothing at `/a/c`.
+`parseRanged` gives the range of the value it holds. The key's own range is
+the same in both. A finding can land on such a path, and Spectral and a linter
+on `parseRanged` then place it differently; both also report the repeated key
+itself, once S2 does.
 
 ## 2. JSON error recovery, as Spectral sees it (S2)
 
@@ -157,21 +173,24 @@ UTF-16 code unit: jsonc-parser's `startCharacter` counts them, and
 `@stoplight/yaml`'s line map is built over a JavaScript string
 (`parseWithPointers.ts`, `computeLineMap`). `YamlLineIndex` answers a 1-based
 `line` and a 1-based `column` in characters, every byte that is not a UTF-8
-continuation byte (`std/yaml-lines.ts:12` to `:13`, `:22` to `:26`), or
+continuation byte (`std/yaml-lines.ts:12` to `:13`, `:25` to `:30`), or
 `byteColumn`. The two agree until a line holds a character outside the Basic
 Multilingual Plane, which is one character and two UTF-16 units.
 
-**Build** `utf16Column(offset)` and zero-based `line0` and `utf16Column0`,
-each no costlier than `column` is today. A caller that wants both reads
+**Built**: `utf16Column(offset)` and zero-based `line0` and `utf16Column0`,
+each no costlier than `column`: one line search, and for a column one
+scan of the line's prefix, or none under Node. A caller that wants both reads
 `line0` once and counts from its line start; there is no call that returns an
 object. `utf16Column` and `utf16Column0` refuse an offset outside the text
 with `Err`, as `column` and `byteColumn` do, and `line0` clamps as `line`
-does. Natively the count is the bytes that are not continuation bytes plus
-one for each 4-byte lead; under Node, where offsets are already UTF-16 units,
-it is the offset less the line start. The host test is `std/text.ts`'s
-`textUnitsAreBytes`, shared, not copied. The index
-is not YAML-specific — `parseRanged`'s ranges need it too — but it keeps its module
-and name: moving it would move every pointer to it, for no reader's benefit.
+does. `tests/link/std_yaml_lines` pins them on both hosts, and
+`tests/link/std_yaml_lines_native` inside a UTF-8 sequence. Natively the count
+is the bytes that are not continuation bytes plus one for each 4-byte lead;
+under Node, where offsets are already UTF-16 units, it is the offset less the
+line start. The host test is `std/text.ts`'s `textUnitsAreBytes`, shared, not
+copied. The index is not YAML-specific — `parseRanged`'s ranges need it too —
+but it keeps its module and name: moving it would move every pointer to it, for
+no reader's benefit.
 
 ## 5. String order: collation (S5)
 

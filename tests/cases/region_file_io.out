@@ -1,0 +1,14 @@
+write 0, append 0, into a missing directory 2
+load 29, missing -2, still held 29, store 0
+the process arena moved 0 bytes
+line 0
+line 1
+line 2
+3 lines
+
+line 0
+line 1
+line 2
+3 lines
+copied
+

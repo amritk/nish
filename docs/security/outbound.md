@@ -33,7 +33,7 @@ four are open (OB-5 to OB-7 and OB-9, Low).
 | File | Functions |
 | --- | --- |
 | `std/net/outbound.ts` | `OutboundPolicy` (`allowHost`, `permit`), `outboundAddressPublic`, `outboundAddressAllowed`, `outboundFilter`, `outboundHostAllowed`, `outboundAddressText`; and the helpers (`outboundText`, `outboundSixteen`, `outboundPublic`, `outboundPermitted`, `outboundMapped`, `outboundCarriedV4`, `outboundV4Public`, `outboundZeros`, `outboundPrefixMatch`, `outboundDecimal`, `outboundIsLiteral`, `outboundLower`, `outboundTrimDot`) |
-| `std/net/fetch.ts` | The policy's hooks only: `HttpOptions.outbound`, `HTTP_E_BLOCKED`, `FetchSyncClient.hostRefusal`, the policy branch of `FetchSyncClient.dial`, the proxy choice and the kept-connection reuse test in `FetchSyncClient.open` (`FetchSyncClient.routePolicy`, `httpClientSamePolicy`), the hop check in `FetchSyncClient.fetch`, and `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`. The rest of the client is [`fetch.md`](fetch.md)'s |
+| `std/net/fetch.ts` | The policy's hooks only: `HttpOptions.outbound`, `HTTP_E_BLOCKED`, `httpClientHostRefusal`, the policy branch of `FetchSyncClient.dial`, the proxy choice and the kept-connection reuse test in `FetchSyncClient.open` (`FetchSyncClient.routePolicy`, `httpClientSamePolicy`), the hop check in `FetchSyncClient.fetch`, and `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`. The rest of the client is [`fetch.md`](fetch.md)'s |
 
 Out of scope: the stub resolver of `std/net/dns-resolver.ts` and the address
 parser `dnsParseAddress` ([`dns.md`](dns.md)), whose answer the policy
@@ -74,7 +74,7 @@ addresses, and should answer them with a fixed message instead.
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | OB-1 | High | `FetchSyncClient.open` | A program that set `useEnvProxy` sent a policed fetch to its proxy, which resolves and connects for it: the address check never saw an address, so a URL naming `127.0.0.1` reached whatever the proxy could. | **Fixed** before the module shipped: a policy turns the proxy off and the fetch goes direct, through `dial`'s check. Before, `with one, the proxy is ignored and the fetch goes direct` failed; after, it passes. |
-| OB-2 | Medium | `FetchSyncClient.fetch` | The host allowlist was checked on the URL the caller passed, not on a redirect's target, so an allowed host that redirects (an open redirect is enough) took the fetch to any public host. | **Fixed** before the module shipped: every hop's URL goes through `hostRefusal` before it is dialled. Before, `with one, a redirect to a host not on the allowlist is HTTP_E_BLOCKED, naming does not allow` and `and no connection past the first hop` failed; after, they pass. |
+| OB-2 | Medium | `FetchSyncClient.fetch` | The host allowlist was checked on the URL the caller passed, not on a redirect's target, so an allowed host that redirects (an open redirect is enough) took the fetch to any public host. | **Fixed** before the module shipped: every hop's URL goes through `httpClientHostRefusal` before it is dialled. Before, `with one, a redirect to a host not on the allowlist is HTTP_E_BLOCKED, naming does not allow` and `and no connection past the first hop` failed; after, they pass. |
 | OB-3 | Low | `outboundCarriedV4` | A 6to4 address (`2002::/16`) was judged as the global IPv6 address it looks like, so `2002:7f00:1::` (6to4 for `127.0.0.1`) and the like passed wherever a 6to4 relay delivers them. | **Fixed** before the module shipped: a 6to4 address is public only when the IPv4 address in its bits 16 to 47 is. Before, `6to4 2002::/16 is judged by the IPv4 address in it` failed; after, it passes. |
 | OB-4 | Low | `outboundHostAllowed` | A leading-dot entry matched by suffix whatever the host was, so an entry such as `.0.0.1` allowed the IPv4 literal `127.0.0.1`. | **Fixed** before the module shipped: an IPv4 literal matches only an entry equal to it. Before, `a dotted entry is never a suffix of an IPv4 literal` failed; after, it passes. |
 | OB-5 | Low | `FetchSyncClient.dial` | A name the attacker chose is still looked up, so the lookup itself reaches their nameserver, and a label of it can carry data out (DNS exfiltration) even when every address it answers is refused. | **Open, accepted.** The check needs the answer. `allowHost` refuses a name before any lookup (`a URL naming a host not on it is blocked before the lookup`), which is the remedy where the set of hosts is known. |
@@ -178,6 +178,10 @@ resolver answers `localhost` itself, with 127.0.0.1 and then ::1 (RFC 6761
   length and `and under the 10-byte cap, chunks declaring no total length are
   HTTP_E_BODY_TOO_LARGE as they stream` against none, `under a policy
   of 200 ms with no total timeout of the options', it is
-  HTTP_E_TOTAL_TIMEOUT`.
+  HTTP_E_TOTAL_TIMEOUT`. With `HttpOptions.decodeContent` the policy's body
+  cap holds the decoded size too: `256 MiB of gzipped zeros past an
+  OutboundPolicy's 1 MiB is HTTP_E_BODY_TOO_LARGE through read and readAll` in
+  `link/net_http_fetch`, and the same body refused each time in
+  `link/net_fetch_async_coding` ([HF-14](fetch.md#findings)).
 - **No policy changes nothing.** `a client has no outbound policy unless
   given one`, and every `without a policy` check above.
