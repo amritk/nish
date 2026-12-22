@@ -31,6 +31,9 @@ fs.writeFileSync(messageFile, `chore: something\n\n${coauth}\n`)
 const cleanDir = path.join(tmp, "clean dir")
 fs.mkdirSync(cleanDir)
 fs.writeFileSync(path.join(cleanDir, "msg.txt"), "chore: something\n")
+const bannedDir = path.join(tmp, "banned dir")
+fs.mkdirSync(bannedDir)
+fs.copyFileSync(path.join(tmp, "msg.txt"), path.join(bannedDir, "msg.txt"))
 
 const bash = (command, cwd = CWD) => ({ tool_name: "Bash", cwd, tool_input: { command } })
 const mcp = (toolName, toolInput) => ({ tool_name: toolName, cwd: CWD, tool_input: toolInput })
@@ -79,6 +82,28 @@ const cases = [
   ["BLOCK  git -C with backticks", 2, bash(`git -C \`git rev-parse --show-toplevel\` commit -m "${coauth}"`)],
   ["BLOCK  git -C with a nested substitution", 2, bash(`git -C $(dirname "$(pwd)") commit -m "${coauth}"`)],
   ["BLOCK  git -C and a line continuation", 2, bash(`git -C . \\\n  commit -m "${coauth}"`)],
+  [
+    "BLOCK  git -C with an escaped space, read from there",
+    2,
+    bash("git -C banned\\ dir commit -F msg.txt", tmp),
+  ],
+  [
+    "BLOCK  git -C with quotes inside a quoted substitution",
+    2,
+    bash(`git -C "$(cd "my dir" && pwd)" commit -m "${coauth}"`),
+  ],
+  ["BLOCK  git -C with a single-quoted directory", 2, bash("git -C 'banned dir' commit -F msg.txt", tmp)],
+  ["BLOCK  a line continuation straight after git", 2, bash(`git\\\n  commit -m "${coauth}"`)],
+  [
+    "BLOCK  the second of two commits, in its own directory",
+    2,
+    bash(`git -C "${cleanDir}" commit -m ok; git commit -F msg.txt`, tmp),
+  ],
+  [
+    "BLOCK  the first of two commits, in its own directory",
+    2,
+    bash(`git -C ${tmp} commit -F msg.txt; git commit -m ok`, cleanDir),
+  ],
   ...["Opus", "Sonnet", "Haiku", "Fable"].map((family) => [
     `BLOCK  the model name ${family} with a version`,
     2,
@@ -100,6 +125,28 @@ const cases = [
   ["ALLOW  git -C <dir> merge-base", 0, bash(`git -C . merge-base HEAD main; git log --grep="${coauth}"`)],
   ["ALLOW  git commit-graph", 0, bash(`git commit-graph write; git log --grep="${coauth}"`)],
   ["ALLOW  git --help commit", 0, bash(`git --help commit; git log --grep="${coauth}"`)],
+  ...[
+    "-h",
+    "-v",
+    "--version",
+    "--help\\\n",
+    "--html-path",
+    "--man-path",
+    "--info-path",
+    "--exec-path",
+    "--list-cmds=main",
+  ].map((option) => [
+    `ALLOW  git ${JSON.stringify(option)} commit`,
+    0,
+    bash(`git ${option} commit; git log --grep="${coauth}"`),
+  ]),
+  [
+    "ALLOW  git -C, continued, then a directory called merge",
+    0,
+    bash(`git -C\\\n merge log --grep="${coauth}"`),
+  ],
+  ["ALLOW  git ending its line, then an option", 0, bash(`which git\n-C x commit; echo "${coauth}"`)],
+  ["ALLOW  many continued options, in bounded time", 0, bash(`git ${"-c\\\n".repeat(200)} ;`)],
   ["ALLOW  an option that ends its line", 0, bash(`git --bare\nmerge; git log --grep="${coauth}"`)],
   [
     "ALLOW  a clean file in git -C, a banned one here",
@@ -154,7 +201,7 @@ const cases = [
 let failed = 0
 for (const [label, expected, event] of cases) {
   const input = typeof event === "string" ? event : JSON.stringify(event)
-  const run = spawnSync("node", [HOOK], { input, encoding: "utf8" })
+  const run = spawnSync("node", [HOOK], { input, encoding: "utf8", timeout: 20_000 })
   const ok = run.status === expected
   if (!ok) {
     failed++

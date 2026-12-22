@@ -42,9 +42,11 @@ import fs from "node:fs"
 import path from "node:path"
 import { bannedIn, restoreNewlines } from "./attribution-patterns.mjs"
 
+/** `$(...)`, with room for one more inside it. A third level is not followed. */
+const SUBSTITUTION = /\$\((?:[^()]|\([^()]*\))*\)/.source
+
 /** One shell word. Its quoted parts and its substitutions may hold spaces. */
-const WORD = /(?:"(?:\\.|[^"\\])*"|'[^']*'|`[^`]*`|\$\((?:[^()]|\([^()]*\))*\)|\$(?!\()|\\.|[^\s"'`\\$;|&])+/
-  .source
+const WORD = `(?:"(?:\\\\.|${SUBSTITUTION}|\\$(?!\\()|[^"\\\\$])*"|'[^']*'|\`[^\`]*\`|${SUBSTITUTION}|\\$(?!\\()|\\\\.|[^\\s"'\`\\\\$;|&])+`
 
 /** What separates two words of one command: a newline does only when escaped. */
 const GAP = "(?:[ \\t]|\\\\\\r?\\n)+"
@@ -53,14 +55,14 @@ const GAP = "(?:[ \\t]|\\\\\\r?\\n)+"
 const TAKES_A_VALUE = "(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|super-prefix|attr-source))"
 
 /** The global options that make git print something and ignore the subcommand. */
-const ONLY_PRINTS = "(?:-[hv]|--help|--version)"
+const ONLY_PRINTS = "(?:-[hv]|--(?:help|version|(?:html|man|info|exec)-path|list-cmds=\\S*))"
 
 /**
  * The options git accepts before the subcommand. An option that takes a value
  * never matches without one: `git -C merge log` runs `log` in a directory
  * called `merge`, and is not a merge.
  */
-const GLOBAL_OPTIONS = `(?:(?:${TAKES_A_VALUE}${GAP}${WORD}|(?!(?:${TAKES_A_VALUE}|${ONLY_PRINTS})\\s)-${WORD})${GAP})*`
+const GLOBAL_OPTIONS = `(?:(?:${TAKES_A_VALUE}${GAP}${WORD}|(?!(?:${TAKES_A_VALUE}|${ONLY_PRINTS})${GAP})-${WORD})${GAP})*`
 
 /**
  * Bash commands that write a message someone else will read later, with git's
@@ -68,7 +70,7 @@ const GLOBAL_OPTIONS = `(?:(?:${TAKES_A_VALUE}${GAP}${WORD}|(?!(?:${TAKES_A_VALU
  * a subcommand that writes one and do not.
  */
 const WRITES_A_MESSAGE = new RegExp(
-  `\\bgit(?:\\s|\\\\\\r?\\n)+(${GLOBAL_OPTIONS})(?:commit(?!-graph)|tag|merge(?!-)|notes|rebase|revert)\\b|\\bgh\\s+(?:pr|issue|release|api)\\b`,
+  `\\bgit(?:${GAP}(${GLOBAL_OPTIONS})|\\s+)(?:commit(?!-graph)|tag|merge(?!-)|notes|rebase|revert)\\b|\\bgh\\s+(?:pr|issue|release|api)\\b`,
   "g"
 )
 
