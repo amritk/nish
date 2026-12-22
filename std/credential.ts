@@ -320,15 +320,16 @@ const sweep = (dir: string): void => {
 /** The hex names in an index, or null when it is not one `indexText` wrote. */
 const parseIndex = (text: string): string[] | null => {
   const lines: string[] = split(text, "\n")
-  if (lines.length === 0 || lines[0] !== INDEX_HEADER) {
-    return null
-  }
   const names: string[] = []
   const seen = new Set<string>()
   let ended: boolean = false
-  for (let i: i32 = 1; i < toI32(lines.length); i = i + 1) {
+  for (let i: i32 = 0; i < toI32(lines.length); i = i + 1) {
     const line: string = lines[i]
-    if (ended) {
+    if (i === 0) {
+      if (line !== INDEX_HEADER) {
+        return null
+      }
+    } else if (ended) {
       // Only the empty piece after the last newline may follow the count line.
       return line === "" && i === toI32(lines.length) - 1 ? names : null
     } else if (line === `end ${names.length}`) {
@@ -614,7 +615,8 @@ export class CredentialStore {
     if (state === PATH_MISSING) {
       return this.finish(CRED_E_NOT_FOUND, "no secret for that account")
     }
-    const why: string = state === PATH_REFUSED ? "is not a file only this user can reach" : "could not be read"
+    const why: string =
+      state === PATH_REFUSED ? "is not a file only this user can reach" : "could not be read"
     return this.finish(CRED_E_STORE, `${path} ${why}`)
   }
 
@@ -714,9 +716,10 @@ export class CredentialStore {
     // under `--number-mode f64` cannot prove, and this module may not panic.
     const kept: string[] = []
     for (const other of names) {
-      if (other !== name) {
-        kept.push(other)
+      if (other === name) {
+        continue
       }
+      kept.push(other)
     }
     if (kept.length !== names.length && !this.writeNames(kept, token)) {
       return this.lastCode
