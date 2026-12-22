@@ -192,6 +192,19 @@ stages:
       - id: s13-docs
         content: "Update the shards text in docs/wp10-ci.md: the new groups, the projected cost of each shard before and after, and that nine shards are still expected to miss 11 minutes — see CI S13 — split the fixed work inside single shards"
         status: pending
+  - id: s14-guide-deadline-children
+    title: "CI S14 — say in the guide that a killed program's own children keep running"
+    goal: "The standard-library guide says that processes the killed program itself started can keep running after a deadline, also with exec or a direct run."
+    verification: npm run lint && node docs/check-links.mjs
+    status: pending
+    issue: 3686
+    todos:
+      - id: s14-decide
+        content: "Done: the owner chose \"Add the sentence\" on #3686 — see CI S14 — say in the guide that a killed program's own children keep running"
+        status: completed
+      - id: s14-sentence
+        content: "Add one sentence to the deadline paragraph after spawnPipedWithin in docs/guide/using-nish/standard-library.md, true of what RT-49 in docs/security/runtime.md records — see CI S14 — say in the guide that a killed program's own children keep running"
+        status: pending
 ---
 
 # CI and test-suite health — flakes, gaps and the critical path
@@ -304,6 +317,16 @@ Follow-up #3683, after CI S2 (#3662). The owner's choice is "Split both, keep ni
 - Other open PRs edit `tests/run.js`, so wrap or move whole blocks unchanged, and do not reindent or rewrite what is inside them.
 - This changes the structure of the suite, so `CLAUDE.md` asks for one full local `npm test`. Its check count, and the nine CI shards' counts added up, are compared with `main`'s and stated in the PR body.
 - Depends on CI S11 for merge order only: both edit `tests/run.js`, and S11 lands first.
+
+## CI S14 — say in the guide that a killed program's own children keep running
+
+**Owns:** `docs/guide/using-nish/standard-library.md`
+
+Follow-up #3686. The owner's choice is "Add the sentence": one sentence in the guide, so readers know processes can be left running after a deadline.
+
+- The paragraph after `spawnPipedWithin` already says that a shell's grandchild outlives the shell, and advises `exec` or running the program directly. It does not say that this only covers the program itself: processes that program started keep running after the deadline.
+- Check the sentence against `runtime/` and RT-49 in `docs/security/runtime.md`. It covers the deadline kill only, and does not say that every such process survives.
+- Out of scope: any change to the runtime, `std/`, a security record or another guide page.
 
 ## Acceptance criteria
 
