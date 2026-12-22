@@ -8056,18 +8056,18 @@ file. Wall time is listed for scale and no gate reads it: its bands reach
 
 `/updates` writes its rows with one statement (`TFB_UPDATE_SQL` in
 `bench/techempower/db-server.ts`), and each statement ends with its own `Sync`,
-so it is a transaction of its own. The entries sort its ids. That keeps two updates from
-deadlocking only if Postgres also locks the rows in that order, which SQL does
-not promise. An `UPDATE` locks each row as its plan yields it, so the plan
-decides the order.
+so it is a transaction of its own. The entries sort its ids. That keeps two
+updates from deadlocking only if Postgres also locks the rows in that order,
+which SQL does not promise. An `UPDATE` locks each row as its plan yields it,
+so the plan decides the order.
 
 ### The plans
 
 `EXPLAIN (ANALYZE, BUFFERS)` of the statement, prepared as the entries prepare
 it, in Postgres 16.16 on TFB's `world` table with 10,000 rows, after
-`vacuum analyze`. The ids are distinct, random and ascending. Each count was run with
-`plan_cache_mode` forced to a custom and to a generic plan, the two kinds a
-prepared statement can get. Which kind the entries got was not recorded.
+`vacuum analyze`. The ids are distinct, random and ascending. Each count was run
+with `plan_cache_mode` forced to a custom and to a generic plan, the two kinds
+a prepared statement can get. Which kind the entries got was not recorded.
 
 | ids | custom plan | generic plan |
 | ---: | --- | --- |
@@ -8143,13 +8143,15 @@ connections for 60 s against each entry in turn, on a Postgres with
 counts SQLSTATE 40P01 in the server's log, and in the async entry's own
 counters. Before it runs an entry it provokes one deadlock with two `psql`
 sessions and stops unless the log shows exactly one. One run on an Intel(R)
-Xeon(R) Processor @ 2.30GHz with four CPUs, nothing pinned but the entries' own workers, with the entries as they are
-at `b4820e77`:
+Xeon(R) Processor @ 2.30GHz with four CPUs, nothing pinned but the entries' own
+workers, with `lock-stress.sh` as the commit that added this section has it.
+That commit changed no code of either entry, only a comment, so the code they
+ran is that of `b4820e77`:
 
 ```
 /updates?queries=20, 256 connections, 60 s an entry, 4 workers; Postgres 16.16
-db-entry: 2xx=1069315 non2xx=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=4
-async-db: 2xx=1067023 non2xx=0 log_40P01=0 entry_40P01=0 lock_waits=0 connections=16
+db-entry: 2xx=1058020 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=4
+async-db: 2xx=1110116 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=0 lock_waits=0 connections=16
 ```
 
 Neither entry deadlocked, and no lock wait reached a second. The counts of
@@ -8157,22 +8159,29 @@ answers show how much ran, not which entry is faster: this is one run with no
 noise band.
 
 To check that the stress can fail, the statement was given a random order, for
-10 s an entry:
+10 s an entry. Both entries deadlocked, and the script exited 1:
 
 ```sql
 from (select * from (select unnest($1::int8[]) as id, unnest($2::int8[]) as r) as q order by random()) as v
 ```
 
 ```
-db-entry: 2xx=45833 non2xx=7 log_40P01=7 entry_40P01=- lock_waits=9 connections=4
-async-db: 2xx=8343 non2xx=10 log_40P01=10 entry_40P01=10 lock_waits=31 connections=16
+db-entry: 2xx=46154 non2xx=6 socket_errors=0 log_40P01=7 entry_40P01=- lock_waits=9 connections=4
+async-db: 2xx=13657 non2xx=11 socket_errors=0 log_40P01=11 entry_40P01=11 lock_waits=21 connections=16
 ```
 
 The number of workers matters to that check. With one worker, `db-main.ts`
 opens a second Postgres connection only past 1,024 statements in flight, so 256
-clients reach one connection, whose transactions run in turn: the random order
-gave `db-entry` no deadlock there. The script therefore runs one worker a CPU,
-and fails when an entry opened fewer than two connections.
+clients reach one connection, whose transactions run in turn. The same random
+order for 10 s, with the script edited to run one worker, gave no deadlock:
+
+```
+db-entry: 2xx=68241 non2xx=0 socket_errors=0 log_40P01=0 entry_40P01=- lock_waits=0 connections=1
+```
+
+The script therefore runs one worker a CPU, up to 16, and fails when an entry
+opened fewer than two connections. `node tests/run.js tfb_lock_stress` checks
+that and its other causes of failure with stand-ins for the servers.
 
 So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
 20 ids. For 500 the evidence is the plan alone, and a hash join that built its
