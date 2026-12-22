@@ -116,9 +116,14 @@ export const main = (): void => {
   t.backspace()
   expect('backspace takes one byte back', name.get().toStr() === ' lovelace')
 
-  t.moveTo(9, 9)
+  name.set('a text of 20 letters')
+  t.moveTo(20, 20)
+  expect('a longer text scrolls to its cursor', t.scroll.peek() === 10)
+  t.moveTo(12, 12)
+  name.set('fourteen bytes')
+  expect('the app shortens it, and the box scrolls back to its end', t.scroll.peek() === 4 && t.cursor.peek() === 12)
   name.set('ok')
-  expect('the app shortens it and the cursor follows', t.cursor.peek() === 2 && t.box.children.length === 1)
+  expect('shorter than the cursor, the cursor follows', t.cursor.peek() === 2 && t.box.children.length === 1)
   expect('and nothing stays scrolled out of sight', t.scroll.peek() === 0)
 
   typeAndDelete(t, ui, 100)

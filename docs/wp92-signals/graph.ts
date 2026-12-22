@@ -3,7 +3,7 @@
 
 import { expect } from './lib/expect'
 import { Rt } from './lib/graph'
-import { Effect, Handler, Ref, Scope, Signal, signal, Store } from './lib/signals'
+import { Effect, Handler, Ref, Scope, Signal, signal, Store, Text } from './lib/signals'
 import { TextBuf } from './lib/text'
 
 // One context for every case: signals to read, refs to chain, a count of runs.
@@ -19,6 +19,7 @@ class Cx {
   inner: Effect | null = null
   hook: Handler | null = null
   made: Signal<i32> | null = null
+  words: Text | null = null
   runs: i32 = 0
   innerRuns: i32 = 0
   seen: i32 = 0
@@ -60,6 +61,14 @@ const readsButAnswersZero = (c: Cx): i32 => {
 const writer = (c: Cx): i32 => {
   c.wrote = c.a.set(99) || c.a.dispose() || c.rt.close()
   return 7
+}
+// Fires a handler, edits a text and makes a signal: none may work in a computed.
+const meddler = (c: Cx): i32 => {
+  const h = c.hook
+  const t = c.words
+  c.wrote = (h !== null && h.fire()) || (t !== null && t.splice(0, 1, 'x'))
+  c.made = signal(c.rt, 5)
+  return c.a.get()
 }
 const see = (c: Cx): void => {
   c.runs = bump(c.runs)
@@ -148,6 +157,59 @@ const readsThenNests = (c: Cx): void => {
 }
 const writesA = (c: Cx): void => {
   c.a.set(c.b.get())
+}
+
+// Each of these stops at 20 runs, so a rule that is broken fails and does not hang.
+const next = (x: Signal<i32>): boolean => x.set(plus(x.peek(), 1))
+const again = (c: Cx): boolean => {
+  c.runs = bump(c.runs)
+  return c.runs < 20
+}
+
+// Makes a reader of `a`, then writes `a`, and does the same with its own `b`.
+const readsAndWrites = (c: Cx): void => {
+  const s = c.store
+  if (again(c) && s !== null) {
+    s.effect(c, count)
+    next(c.a)
+    c.b.get()
+    next(c.b)
+  }
+}
+
+// Writes what it reads itself, and leaves an inner effect on `b`.
+const writesItsOwn = (c: Cx): void => {
+  const s = c.store
+  if (again(c) && s !== null) {
+    s.effect(c, readB)
+    c.a.get()
+    next(c.a)
+  }
+}
+
+// Reads `a` through computeds, then writes it.
+const writesBelow = (c: Cx): void => {
+  if (again(c)) {
+    c.seen = refOf(c.chain)
+    next(c.a)
+  }
+}
+
+// Replaces an effect that waits behind it by another in the same slot.
+const replaces = (c: Cx): void => {
+  const s = c.store
+  const e = c.inner
+  if (c.a.get() === 2 && s !== null && e !== null) {
+    c.wrote = e.dispose()
+    const made = s.effect(c, writesB)
+    c.innerRuns = e.node === made.node ? 1 : 0
+  }
+}
+const writesB = (c: Cx): void => {
+  if (again(c)) {
+    c.b.get()
+    next(c.b)
+  }
 }
 
 const cutOff = (rt: Rt, s: Store<Cx>): void => {
@@ -273,12 +335,93 @@ const writtenWhileRunning = (rt: Rt, s: Store<Cx>): void => {
   e.dispose()
 }
 
+const ownWrites = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.store = s
+  s.effect(c, readsAndWrites)
+  expect('an effect that made a reader of what it writes does not run again', c.runs === 1 && c.innerRuns === 2)
+  next(c.b)
+  expect('and runs once for the next change', c.runs === 2)
+
+  const batched = new Cx(rt)
+  batched.store = s
+  rt.begin()
+  s.effect(batched, readsAndWrites)
+  rt.end()
+  expect('nor does one made inside a batch', batched.runs === 1 && batched.innerRuns === 2)
+
+  const own = new Cx(rt)
+  own.store = s
+  s.effect(own, writesItsOwn)
+  next(own.b)
+  expect('a write of its own is forgotten when an inner effect runs', own.runs === 1 && own.seen === 11)
+  next(own.a)
+  expect('and a write from outside is not', own.runs === 2)
+}
+
+const writtenBelow = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  const sides = new Cx(rt)
+  sides.chain = s.computedI32(c, branch)
+  sides.other = s.computedI32(c, branch)
+  c.chain = s.computedI32(sides, both)
+  s.effect(c, writesBelow)
+  expect('an effect reads two computeds and writes below them', c.runs === 1 && c.seen === 2)
+  c.a.set(5)
+  expect('and the next change below still reaches it', c.runs === 2 && c.seen === 10)
+}
+
+const slotReused = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  c.store = s
+  s.effect(c, replaces)
+  c.inner = s.effect(c, count)
+  c.a.set(2)
+  expect('a queued effect may be replaced in its slot', c.wrote && c.innerRuns === 1)
+  expect('and its place in the queue does not run the new one', c.runs === 1)
+}
+
 const inComputed = (rt: Rt, s: Store<Cx>): void => {
   const c = new Cx(rt)
   c.wrote = true
   const r = s.computedI32(c, writer)
   expect('a write, a dispose or a close inside a computed answers false', r.get() === 7 && !c.wrote)
   expect('and the signal keeps its value', c.a.get() === 1)
+}
+
+const isDead = (x: Signal<i32> | null): boolean => x !== null && !x.ref.live()
+
+// On a runtime of its own, so that it is known which nodes are free.
+const madeDead = (): void => {
+  const rt = new Rt()
+  const s = new Store<Cx>(rt, rt.addStore(updateSecond))
+  STORES[1] = s
+  const c = new Cx(rt)
+  const words = new Text(rt, 'ada')
+  c.words = words
+  c.hook = s.handler(c, count)
+  c.wrote = true
+  const r = s.computedI32(c, meddler)
+  expect('a computed fires no handler and edits no text', r.get() === 1 && !c.wrote && c.innerRuns === 0)
+  expect('so the text keeps its bytes', words.get().toStr() === 'ada')
+  expect('a signal made inside a computed is dead', isDead(c.made))
+  signal(rt, 0).dispose()
+  c.a.set(2)
+  expect('also when a freed node waits for one', r.get() === 2 && isDead(c.made))
+  rt.close()
+  expect('a signal made after the close is dead', isDead(signal(rt, 1)))
+  expect('and so is a scope, of which none was freed', !new Scope(rt).enter())
+}
+
+const spliced = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  const t = new Text(rt, 'ada')
+  c.label = t.ref
+  s.effect(c, watchText)
+  expect('a splice outside the text answers false', !t.splice(0, 99, 'a') && !t.splice(2, 1, 'a') && !t.splice(-1, 0, 'a'))
+  expect('and the text keeps its bytes', t.get().toStr() === 'ada' && c.runs === 1)
+  expect('one that writes the same bytes answers true and runs no reader', t.splice(0, 2, 'ad') && c.runs === 1)
+  expect('and one that writes others runs them', t.splice(0, 2, 'od') && c.runs === 2 && t.get().toStr() === 'oda')
 }
 
 const stale = (rt: Rt, s: Store<Cx>): void => {
@@ -420,7 +563,12 @@ export const main = (): void => {
   handlerReads(rt, s)
   nested(rt, s)
   writtenWhileRunning(rt, s)
+  ownWrites(rt, s)
+  writtenBelow(rt, s)
+  slotReused(rt, s)
   inComputed(rt, s)
+  madeDead()
+  spliced(rt, s)
   stale(rt, s)
   repointed(rt, s)
   foreign(rt, s)

@@ -120,13 +120,19 @@ export class Text {
     this.ref = signal(rt, buf).ref
   }
 
-  /** Replaces the bytes from `from` up to `to` by `s`. `false` when disposed or a computed runs. */
+  /**
+   * Replaces the bytes from `from` up to `to` by `s`. `false` when the range is
+   * not inside the text, after dispose, or while a computed runs.
+   */
   splice(from: i32, to: i32, s: string): boolean {
     const r = this.ref
     if (!r.live() || !r.rt.canChange()) {
       return false
     }
-    if (r.value.splice(from, to, s)) {
+    if (!r.value.splice(from, to, s)) {
+      return false
+    }
+    if (!r.value.same) {
       r.rt.changed(r.node)
     }
     return true

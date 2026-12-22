@@ -179,7 +179,11 @@ export const main = (): void => {
 
   l.scroll.set(1000000000000)
   ui.frame()
-  expect('nor does a scroll far past it show one', visible(l) === '')
+  let empty = 0
+  for (const r of l.rows) {
+    empty = r.index.peek() === -1 && empty < 100 ? empty + 1 : empty
+  }
+  expect('nor does a scroll far past it: no row holds an item', visible(l) === '' && empty === 5)
   expect('no scroll made a graph node', rt.flags.length === nodes)
 
   expect('disposing the scope takes the list with it', scope.dispose() && !l.scroll.ref.live())

@@ -113,7 +113,10 @@ export class TextBuf {
     }
   }
 
-  /** Replaces the bytes `from` up to `to` by `s`, in place, and answers whether the text changed. */
+  /**
+   * Replaces the bytes `from` up to `to` by `s`, in place. `false` when the
+   * range is not inside the text; `same` then says nothing.
+   */
   splice(from: i32, to: i32, s: string): boolean {
     const n = this.length
     const added = s.length
@@ -144,7 +147,7 @@ export class TextBuf {
       }
     }
     this.length = length
-    return !this.same
+    return true
   }
 
   /** The bytes as a new string: the one method here that makes strings. */

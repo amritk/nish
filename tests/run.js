@@ -66647,9 +66647,9 @@ if (!only || "wp92-signals".includes(only)) {
   // Each with how many lines it prints, so a sketch that returns early fails.
   const sketches = [
     [import.meta.resolve("../docs/wp92-signals/bindings.ts"), 12],
-    [import.meta.resolve("../docs/wp92-signals/graph.ts"), 56],
+    [import.meta.resolve("../docs/wp92-signals/graph.ts"), 75],
     [import.meta.resolve("../docs/wp92-signals/hud.ts"), 4],
-    [import.meta.resolve("../docs/wp92-signals/input.ts"), 8],
+    [import.meta.resolve("../docs/wp92-signals/input.ts"), 10],
     [import.meta.resolve("../docs/wp92-signals/list.ts"), 11],
     [import.meta.resolve("../docs/wp92-signals/theme.ts"), 5],
     [import.meta.resolve("../docs/wp92-signals/todo.ts"), 5],

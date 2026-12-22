@@ -25,8 +25,8 @@ has no check yet, the text says so.
 | what a write marks | layout marks up to the nearest fixed box, paint marks the node | section 7 |
 | the four scenarios | recycled rows, text input, theme swap, HUD | section 8 |
 
-Three answers differ from the plan, because the compiler refuses what the plan
-wrote or because it cannot be flat in memory:
+Six answers differ from the plan. The compiler refuses what the plan wrote (2),
+it cannot be flat in memory (1), or the sketch found a simpler form (3 to 6):
 
 1. **`computedStr` takes `Write<C>`, not `Derive<C, string>`.** The function
    writes into a buffer instead of returning a string (section 6).
@@ -34,23 +34,44 @@ wrote or because it cannot be flat in memory:
    is refused, NL2393 (section 5).
 3. **`read` moves from `Store` to `Ref`.** It needs only the handle, so a
    reader needs no store in reach (section 3).
+4. **`handler` and `effect` take `Act<C>`, not `Derive<C, void>`.** It is the
+   same function under a name that says it answers nothing (section 3).
+5. **A batch is `rt.begin()` and `rt.end()`, not `batch(...)`.** The caller's
+   own code sits between them, so it needs no function and no context.
+6. **`virtualList` re-points a row by an `index` signal, not `setCtx(i, item)`.**
+   One write moves everything the row shows (section 8).
 
 ## 2. The graph
 
 `Rt` ([`lib/graph.ts`](wp92-signals/lib/graph.ts)) is a port of alien-signals'
-`createReactiveSystem`, MIT, listed in `THIRD_PARTY_NOTICES.md`. It is a push
-of flags and a pull of values:
+`createReactiveSystem`, MIT, listed in `THIRD_PARTY_NOTICES.md` with its licence
+in [`lib/LICENSE-alien-signals`](wp92-signals/lib/LICENSE-alien-signals). It is a
+push of flags and a pull of values:
 
 1. **A write pushes.** `propagate` walks the subscribers of the changed node
    and marks each `PENDING`, and queues each effect it reaches. It calls no
    user function.
 2. **A read or the flush pulls.** `checkDirty` walks back from a pending node
-   to the first dirty dependency and refreshes it. A computed whose new value
-   equals the old one stops there: its subscribers stay clean. This is the
+   to the first dirty dependency and refreshes it. When the value changed,
+   `shallowPropagate` marks its other subscribers `DIRTY`. A computed whose new
+   value equals the old one stops there: its subscribers stay clean. This is the
    cut-off.
-3. **A run records its dependencies.** `track` links the node being read to
-   the one that is running. Links kept from the last run are reused in order,
-   and what the last run read and this one did not is unlinked at the end.
+3. **A run records its dependencies.** `track` calls `link` from the node being
+   read to the one that is running. Links kept from the last run are reused in
+   order, and `purge` calls `unlink` on what the last run read and this one did
+   not.
+
+| flag | on a node that |
+| --- | --- |
+| `MUTABLE` | holds a value others can read: a signal or a computed |
+| `WATCHING` | is an effect not in the queue; queueing clears it |
+| `CHECK` | is running, and records what it reads |
+| `RECURSED` | was marked by a write made inside a run |
+| `DIRTY` | must run again |
+| `PENDING` | may have to: something above it changed |
+
+Upstream's `HasChildEffect` (64) has no counterpart: the owner columns below
+replace it.
 
 ### Storage
 
@@ -77,7 +98,9 @@ are built without `--allow-panics`, which is the check.
 
 Upstream's `cycle` counter becomes `run: u32`. Each run of a computed or effect
 takes a new number, and a link stamped with the current number is one this run
-has already made, so reading a signal twice in one run links it once.
+has already made, so reading a signal twice in a row of reads links it once. When
+another node ran between the two reads, the number has moved on and the second
+read may add a second link. That costs a link and changes no value.
 
 It is compared only for equality, so wrapping is harmless unless a stamp left
 by one run is met again exactly 2^32 runs later, inside a single tracking pass.
@@ -97,7 +120,12 @@ after 2^31 runs, which is about 36 minutes at a million updates a second
   shows in one case: a write reverted inside a batch re-runs its direct
   subscribers once, and their own cut-off stops it there.
 - **`NaN` always counts as changed** for an `f64`, because the compare is
-  `===`. A signal kept at `NaN` marks its readers on each write.
+  `===`. A signal kept at `NaN` marks its readers on each write. Writing `-0`
+  over `0` is dropped, since `===` holds them equal.
+- **An effect never follows its own writes.** What marks it during its run is
+  forgotten when the run ends, and its dependencies are settled so that the next
+  change still reaches it. A running owner is not queued for an inner effect's
+  sake, and a queue entry whose slot a new effect took is skipped.
 - **The walks share one explicit stack.** A walk started inside another begins
   above it, so an effect that writes a signal does not disturb the outer walk.
 
@@ -115,7 +143,14 @@ function that reads the next. S2 states the depth it tests.
 - An effect does not run again for a write made while it runs, even when a
   nested effect makes the write after the outer one read the signal. The outer
   one keeps the old value until the next change (`graph.ts`: "a write an
-  effect’s own child makes does not run it again"). Upstream does the same.
+  effect’s own child makes does not run it again"). This holds when what it wrote
+  reaches it through a reader it made ("an effect that made a reader of what it
+  writes does not run again", "and runs once for the next change") and when an
+  inner effect ran in between ("a write of its own is forgotten when an inner
+  effect runs", "and a write from outside is not", "and the next change below
+  still reaches it").
+- An effect freed while it waits in the queue does not run, and neither does a
+  new one in its slot ("and its place in the queue does not run the new one").
 - An effect may dispose the one it interrupts, as its child or because a write
   reached it. The interrupted run finishes, and what it makes from then on goes
   to its owner, so it is freed with that owner (`graph.ts`: "and what that makes
@@ -204,6 +239,11 @@ A node made while an effect runs belongs to that effect, and one made while a
 `Scope` is entered belongs to the scope. Anything else belongs to the root and
 lives until `rt.close()`.
 
+Scopes are left in the reverse order of entering them. The sketch does not check
+it: `a.enter(); b.enter(); a.leave(); b.leave()` leaves `a` current, and what is
+made next goes with it. S2's `leave` answers `false` when the scope is not the
+current owner.
+
 A handler fired from the event loop owns nothing, so nodes it makes belong to
 the scope current at the time, which is then the root. A handler that builds UI
 must enter a scope first, or what it builds is never freed.
@@ -239,7 +279,7 @@ from the first. A process with two needs a slot per instance and a way for the
 bridge to choose, which this design does not have.
 
 The root slot is an array of one because a module constant cannot be an object
-(NL2026) and an array with a computed length can.
+(NL2026) and an array with a literal length can.
 
 ### Refused spellings
 
@@ -261,6 +301,7 @@ code. All 14 match on nish 0.74.0 and on `build/nish`.
 | JSX | NL0001 | syntax error: expected `>`, found `IDENT` |
 | a derivation that links, called in an arena block | NL2424 | […] is called inside the `using arena()` block at 40:3 and stores an allocation into memory, where this analysis stops following it […] |
 | the same in a region | NL2615 | `derive` runs inside a region, and hands `n.ctx` to […], which may grow it: storage outside the region that grows inside it would move into the region and be freed with it |
+| `enter(r, label)`, where `label` answers a string | NL2611 | `label` answers `string`, and the function `enter` or `enterWith` runs may answer only a number, a `boolean`, an `enum` or a `Region`: anything else would point into the region from outside it |
 
 Three of them shape how an app is written:
 
@@ -313,23 +354,26 @@ bash scripts/fetch-seed.sh --force
 longer does). 100,000,000 calls a run, 7 interleaved rounds, Intel(R) Xeon(R)
 Processor @ 2.30GHz, 4 threads; `ship` is the compiler at `67fab246`, the bench
 code `79ffae0a`. Each cell is the best ns a call, then the median ms of the
-run, for the mix of targets a signals graph has:
+run, for the mix of targets a signals graph has. The spread is the largest among
+the sides of the row, as the bench prints it. The bench builds the first two rows
+with `ship` only and prints no spread for them:
 
-| callee | base 0.68.0 | ship |
-| --- | --- | --- |
-| direct | | 1.161 (138.8 ms) |
-| reference, set of one | | 1.104 (120.2 ms) |
-| reference, 8 members | 7.641 (773.4 ms) | 7.590 (797.1 ms) |
-| reference, 16 members | 8.579 (924.7 ms) | 8.870 (915.6 ms) |
-| reference, 32 members | 9.180 (948.5 ms) | 8.753 (900.6 ms) |
-| reference, 64 members | 9.445 (972.9 ms) | 9.009 (922.3 ms) |
+| callee | base 0.68.0 | ship | largest spread |
+| --- | --- | --- | --- |
+| direct | not built | 1.161 (138.8 ms) | not printed |
+| reference, set of one | not built | 1.104 (120.2 ms) | not printed |
+| reference, 8 members | 7.641 (773.4 ms) | 7.590 (797.1 ms) | 16.5% |
+| reference, 16 members | 8.579 (924.7 ms) | 8.870 (915.6 ms) | 22.5% |
+| reference, 32 members | 9.180 (948.5 ms) | 8.753 (900.6 ms) | 19.7% |
+| reference, 64 members | 9.445 (972.9 ms) | 9.009 (922.3 ms) | 19.5% |
 
-The A-vs-A band on this mix is 2.0%, and the largest spread between a row's
-rounds 16.5% to 22.5%. When every call goes to the same target the same sets
+The A-vs-A band on this mix is 2.0%. When every call goes to the same target the same sets
 cost 1.111 to 1.128 ns on `ship` (A-vs-A 0.3%; one row's rounds spread up to
-83.1% on this shared machine, so only the best is quoted). So the size of a
-place's set matters little and the branch predictor a lot: 7.6 to 9.0 ns on
-`ship` when the target changes from call to call.
+83.1% on this shared machine, so only the best is quoted). So the branch
+predictor matters most: on `ship` a call at 8 members goes from 1.1 to 7.6 ns
+when the target changes from call to call. The size of the set matters less: 64
+members cost 19% more than 8, which is past the band and inside the rounds'
+spread.
 
 ### What capturing closures change
 
@@ -371,10 +415,14 @@ mistake is a compile error or an answer:
 | a store id `addStore` never gave out | the creator answers a dead handle | `graph.ts`: "a store the runtime does not know makes a dead handle" |
 | leaving a scope that was disposed while entered | `false`, and the current owner stays | `graph.ts`: "and leaving it then answers false" |
 | leaving a scope whose outer owner was disposed | `true`, and what is made next has no owner | `graph.ts`: "leaving into a disposed owner leaves no owner" |
-| another store's id | the bridge answers `false` and the node keeps its value | not checked |
+| firing a handler or editing a `Text` inside a computed | `false`, and nothing runs or changes | `graph.ts`: "a computed fires no handler and edits no text", "so the text keeps its bytes" |
+| a splice outside the text | `false` | `graph.ts`: "a splice outside the text answers false" |
+| two stores with one id on one `Rt` | **wrong in the sketch**: the bridge reaches one of them, which writes its own `Ref` at that slot, and each accepts the other's handles. S2 refuses the second store | not checked |
 
 A creator called inside a computed, or after `close`, answers a handle that is
-already dead, so what uses it gets the answers above.
+already dead, so what uses it gets the answers above (`graph.ts`: "a signal made
+inside a computed is dead", "also when a freed node waits for one", "a signal
+made after the close is dead", "and so is a scope, of which none was freed").
 
 ### Telling a stale handle apart
 
@@ -497,7 +545,8 @@ is queued once.
   not (`bindings.ts`: "the mark stops at the fixed box").
 - A property of its own size also marks the parent even on a fixed box, because
   its siblings move ("its own width also marks what is around it").
-- The walk stops early at a node that is already marked: its ancestors are too.
+- The walk stops early at a node that is already marked: the walk that marked it
+  went on to the nearest fixed box, as far as this one would.
 - A node marked for layout is not also queued for paint. Layout repaints it.
 
 **A binding is an effect** in the scope that was current when the builder ran.
@@ -538,7 +587,8 @@ holds `index: Signal<i32>`.
   rowHeight + 2` rows, made once in the list's scope.
 - Item `i` is always shown by row `i % n`, so moving by two rows re-points two
   rows ("two rows further, two rows are re-pointed"). A row past the end has
-  index -1 and shows nothing.
+  index -1 and shows nothing, however far the scroll goes ("nor does a scroll
+  far past it: no row holds an item").
 - Re-pointing is one `index.set(i)`. What the row shows reads `index` and
   follows. It needs no `setCtx` and makes no graph node ("no scroll made a
   graph node"). `setCtx` stays for a row whose context is the item itself.
@@ -561,8 +611,9 @@ holds `index: Signal<i32>`.
 - One effect follows them. It brings the cursor back inside the text when the
   app has shortened it, and scrolls to show it. **It also clamps `scroll` to
   the end of the text**, `max(0, length - fits)`: without that, a write by the
-  app that shortens the text leaves what remains out of sight ("and nothing
-  stays scrolled out of sight").
+  app that shortens the text leaves what remains out of sight ("the app shortens
+  it, and the box scrolls back to its end", "and nothing stays scrolled out of
+  sight").
 - Typing measures the box and its text ("only the box and its text are
   measured") and 10,000 keys do not move the arena.
 
@@ -609,8 +660,9 @@ leaves out:
 
 - `setCtx` for each kind, UTF-8 in `TextBuf`, and a writer for `f64`;
 - alien-signals' own test suite, ported;
-- the stated depth for a chain of computeds (section 2), and a check for a
-  store id that is not the app's (section 5).
+- the stated depth for a chain of computeds (section 2);
+- a check that scopes are left in order (section 3), and one that refuses a
+  second store with an id that has one (section 5).
 
 S3 ships section 7 with flex, and asserts for each scenario which nodes are
 marked after each write.

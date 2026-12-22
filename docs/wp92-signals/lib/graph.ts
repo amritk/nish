@@ -1,9 +1,9 @@
 // A sketch of WP92's reactive graph: the shape `std/signals.ts` (S2) builds,
 // small enough to check the design note's rules against. It is not the module.
 //
-// The algorithm is alien-signals 3.2.1's `createReactiveSystem`
-// (https://github.com/stackblitz/alien-signals), ported to flat `i32` columns.
-// MIT License, Copyright (c) 2024-present Johnson Chu.
+// Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals),
+// createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the
+// MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
 
 const MUTABLE: i32 = 1
 const WATCHING: i32 = 2
@@ -451,14 +451,17 @@ export class Rt {
   }
 
   // Queues an effect after the effects that own it, because re-running an
-  // owner disposes it.
+  // owner disposes it. An owner that is running is passed over: it is not
+  // waiting for a turn, and a place in the queue would run it again.
   notify(effect: i32): void {
     const first = this.queueLength
     let n = effect
     while (n !== 0 && (at(this.flags, n) & WATCHING) !== 0) {
-      put(this.flags, n, at(this.flags, n) & ~WATCHING)
-      setAt(this.queue, this.queueLength, n)
-      this.queueLength = up(this.queueLength)
+      if ((at(this.flags, n) & CHECK) === 0) {
+        put(this.flags, n, at(this.flags, n) & ~WATCHING)
+        setAt(this.queue, this.queueLength, n)
+        this.queueLength = up(this.queueLength)
+      }
       n = at(this.owner, n)
     }
     reverse(this.queue, first, down(this.queueLength))
@@ -559,8 +562,24 @@ export class Rt {
     this.current = at(this.resume, depth)
     // An effect may dispose itself, and its slot may already hold another node.
     if (at(this.gen, n) === gen) {
-      put(this.flags, n, at(this.flags, n) & ~CHECK)
+      const marked = (at(this.flags, n) & PENDING) !== 0
+      // A mark made during the run is this effect's own write, which it does
+      // not follow.
+      put(this.flags, n, WATCHING)
       this.purge(n)
+      if (marked) {
+        this.settleDeps(n)
+      }
+    }
+  }
+
+  // A computed left pending would stop the next walk before it reached the
+  // effect, whose own mark is gone.
+  settleDeps(n: i32): void {
+    let l = at(this.deps, n)
+    while (l !== 0) {
+      this.settle(at(this.linkDep, l))
+      l = at(this.nextDep, l)
     }
   }
 
@@ -585,7 +604,9 @@ export class Rt {
       const n = at(this.queue, this.queueHead)
       this.queueHead = up(this.queueHead)
       const flags = at(this.flags, n)
-      if ((flags & DIRTY) !== 0 || ((flags & PENDING) !== 0 && this.checkDirty(at(this.deps, n), n))) {
+      if ((flags & WATCHING) !== 0) {
+        // The effect that waited here is gone, and another has its slot.
+      } else if ((flags & DIRTY) !== 0 || ((flags & PENDING) !== 0 && this.checkDirty(at(this.deps, n), n))) {
         this.runEffect(n)
       } else {
         // Queued for an inner effect's sake, or freed since: only an effect
@@ -647,13 +668,10 @@ export class Rt {
     }
   }
 
-  /** Marks a computed or an effect dirty by hand, as `Store.setCtxStr` does. */
+  /** Marks a computed dirty by hand, as `Store.setCtxStr` does. */
   invalidate(n: i32): void {
-    const kind = at(this.kind, n)
     put(this.flags, n, at(this.flags, n) | DIRTY)
-    if (kind === EFFECT) {
-      this.notify(n)
-    } else if (kind >= COMPUTED_I32 && at(this.subs, n) !== 0) {
+    if (at(this.subs, n) !== 0) {
       // Subscribers are only pending: the new value may equal the old one.
       this.propagate(at(this.subs, n), this.runDepth > 0)
     }
