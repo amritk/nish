@@ -20,7 +20,7 @@ export class Bounds {
       ratio: { minimum: 0, maximum: 1 },
       open: { exclusiveMinimum: 0, exclusiveMaximum: 0.5 },
       wide: { minimum: 1, maximum: 1099511627776 },
-      maybe: { minimum: 2 },
+      maybe: { minimum: 2, multipleOf: 1 },
     },
   };
   port: u32 = 1;

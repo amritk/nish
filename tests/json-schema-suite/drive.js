@@ -20,9 +20,11 @@ import path from "node:path"
 import {
   asciiJson,
   DECODE_CONSTRAINT,
+  DECODE_MISSING,
   DECODE_RANGE,
   DECODE_TYPE,
   decodeDocuments,
+  KEYWORD_IDS,
 } from "../schema-corpus/decode.js"
 
 const here = import.meta.dirname
@@ -53,6 +55,8 @@ const TYPES_OF = {
 }
 
 const REASON_TYPE = "an instance of another JSON type than the field"
+const REASON_MIXED = "an array of more than one element type, which a field's element type does not say"
+const REASON_NESTED = "an array of arrays or objects, on which `nish schema` refuses `uniqueItems`"
 const REASON_INTEGER =
   "a number a machine integer does not read: a fraction, an exponent, or one past its range"
 
@@ -111,12 +115,57 @@ const holds = (schema, value, exact) => {
   return kind === schema.type
 }
 
-/** The decode error a field of `field` answers for `value`, given whether the field can hold it. */
-const refusalCode = (held, field, value) => {
-  if (held) {
-    return DECODE_CONSTRAINT
+/** Why no class of a group can hold `value`. */
+const reasonOf = (schema, value) => {
+  if ([value].flat().every((v) => kindOf(v) === "number")) {
+    return REASON_INTEGER
   }
-  return kindOf(value) === "number" && field.type !== "string" ? DECODE_RANGE : DECODE_TYPE
+  if (Array.isArray(value)) {
+    const kinds = new Set(value.map(kindOf))
+    if (kinds.size > 1) {
+      return REASON_MIXED
+    }
+    if (schema.uniqueItems === true && (kinds.has("array") || kinds.has("object"))) {
+      return REASON_NESTED
+    }
+  }
+  return REASON_TYPE
+}
+
+/** The keywords of `schema` that a decode error can name. */
+const keywordsOf = (schema) => Object.keys(schema).filter((key) => KEYWORD_IDS[key] !== undefined)
+
+/**
+ * The refusal the decoder owes `value`, whose text starts at byte `at`: its
+ * code, its byte, and the keywords that may have caused it. `held` says
+ * whether the field can hold the value.
+ */
+const refusalOf = (held, field, value, exact, at) => {
+  if (held && field.properties !== undefined) {
+    // A class with fields: the error is the first bad field's own, or the missing one's at the `}`.
+    const text = asciiJson(JSON.stringify(value))
+    for (const [key, inner] of Object.entries(value)) {
+      const schema = field.properties[key]
+      const allowed = schema === undefined ? undefined : (schema.enum ?? [schema.const])
+      if (allowed !== undefined && !allowed.includes(inner)) {
+        const name = `${asciiJson(JSON.stringify(key))}:`
+        return {
+          code: DECODE_CONSTRAINT,
+          at: at + text.indexOf(name) + name.length,
+          keywords: keywordsOf(schema),
+        }
+      }
+    }
+    return { code: DECODE_MISSING, at: at + text.length - 1, keywords: [] }
+  }
+  if (held) {
+    return { code: DECODE_CONSTRAINT, at, keywords: keywordsOf(field) }
+  }
+  if (kindOf(value) !== "number" || field.type === "string") {
+    return { code: DECODE_TYPE, at, keywords: [] }
+  }
+  // A JsonNumber reads every number, and `multipleOf` refuses the fractions.
+  return { code: exact ? DECODE_CONSTRAINT : DECODE_RANGE, at, keywords: ["multipleOf"] }
 }
 
 /** The field schemas a group is read as, each with its flags and whether its type was added here. */
@@ -197,8 +246,9 @@ const main = (argv) => {
       }
       read = true
       modules.push({ name, text: fs.readFileSync(output, "utf8") })
+      const exact = flags.includes("--exact-numbers")
       for (const entry of groupTests) {
-        const held = holds(field, entry.test.data, flags.includes("--exact-numbers"))
+        const held = holds(field, entry.test.data, exact)
         // A field refuses another JSON type, so an instance upstream refuses
         // is still answered, unless the type is one this driver added.
         if (!held && (added || entry.test.valid)) {
@@ -209,9 +259,7 @@ const main = (argv) => {
           name,
           text: asciiJson(JSON.stringify({ v: entry.test.data })),
           label: entry.label,
-          valid: entry.test.valid,
-          object: field.type === "object",
-          code: refusalCode(held, field, entry.test.data),
+          refusal: entry.test.valid ? null : refusalOf(held, field, entry.test.data, exact, '{"v":'.length),
         })
       }
     }
@@ -226,8 +274,7 @@ const main = (argv) => {
     tests.push(...groupTests)
     for (const entry of groupTests) {
       if (!entry.seen) {
-        const numbers = [entry.test.data].flat().every((v) => kindOf(v) === "number")
-        leftOut.push(`${entry.label}: ${numbers ? REASON_INTEGER : REASON_TYPE}`)
+        leftOut.push(`${entry.label}: ${reasonOf(group.schema, entry.test.data)}`)
       }
     }
   }
@@ -239,15 +286,20 @@ const main = (argv) => {
     problems.push(error)
   }
   for (const [i, result] of results.entries()) {
-    const { label, valid, object, code } = documents[i]
-    if (valid ? result.failed !== 0 : result.failed === 0) {
+    const { label, refusal } = documents[i]
+    if ((refusal === null) !== (result.failed === 0)) {
       problems.push(
-        `${label}: upstream says ${valid ? "valid" : "invalid"}, the decoder answered ${result.failed}`
+        `${label}: upstream says ${refusal === null ? "valid" : "invalid"}, the decoder answered ${result.failed}`
       )
-    } else if (!valid && !object && result.failed !== code) {
-      problems.push(`${label}: refused with ${result.failed}, not ${code}`)
-    } else if (!valid && !object && result.at !== '{"v":'.length) {
-      problems.push(`${label}: refused at byte ${result.at}, not at the value`)
+    } else if (refusal !== null && result.failed !== refusal.code) {
+      problems.push(`${label}: refused with ${result.failed}, not ${refusal.code}`)
+    } else if (refusal !== null && result.at !== refusal.at) {
+      problems.push(`${label}: refused at byte ${result.at}, not ${refusal.at}`)
+    } else if (
+      refusal?.code === DECODE_CONSTRAINT &&
+      !refusal.keywords.some((k) => KEYWORD_IDS[k] === result.keyword)
+    ) {
+      problems.push(`${label}: refused by keyword ${result.keyword}, not ${refusal.keywords.join(" or ")}`)
     }
   }
   fs.rmSync(scratch, { recursive: true, force: true })

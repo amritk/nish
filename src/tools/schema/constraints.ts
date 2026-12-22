@@ -438,6 +438,25 @@ const addIntegerSide = (
   }
 }
 
+/**
+ * The step of an integer field that keeps a number's exact text, which reads
+ * a fraction too: `step` when it is whole, else the integer whose multiples
+ * are the integers among its own. "" once refused.
+ */
+const exactIntegerStep = (c: SchemaConstraints, step: string): string => {
+  if (schemaDecimal(step).whole()) {
+    return step
+  }
+  const divisor = integerDivisor(step)
+  if (divisor.length === 0) {
+    c.refuse(
+      pointerTo(c.pointer, "multipleOf"),
+      `the integer multiples of ${step} are those of an integer past the digits nish schema reads`
+    )
+  }
+  return divisor
+}
+
 /** Narrows an `integer` schema and reads its bounds. */
 const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): void => {
   const b = readBounds(c, doc)
@@ -468,7 +487,12 @@ const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): v
     }
   } else if (exact) {
     c.holds = "JsonNumber"
-    addRawBounds(c, b, step)
+    if (step.length === 0) {
+      addRawBounds(c, b, "")
+      c.add("multipleOf", "1", pointerTo(c.pointer, "type"))
+    } else {
+      addRawBounds(c, b, exactIntegerStep(c, step))
+    }
     return
   } else {
     c.holds = narrowed(low, high)
@@ -585,6 +609,8 @@ const everyBoolean = (doc: JsonDocument, x: i32): boolean => {
   return seen === 3
 }
 
+const CONST_NOT_LISTED: string = "`const` is not one of `enum`, so no value is valid"
+
 /** Reads `enum` and `const` as one list of values. */
 const readValues = (c: SchemaConstraints, doc: JsonDocument, nullable: boolean): void => {
   const list = doc.get(c.source, "enum")
@@ -612,11 +638,16 @@ const readValues = (c: SchemaConstraints, doc: JsonDocument, nullable: boolean):
     c.refuse(at, `\`${key}\` on ${nounWithArticle(c.base)} schema has no typed-JSON form${hint}`)
     return
   }
-  if (
-    !nullable &&
-    ((list >= 0 && listsNull(doc, c.source, "enum")) || (one >= 0 && doc.kind(one) === JSON_VALUE_NULL))
-  ) {
-    c.refuse(at, `\`${key}\` holds \`null\`, which the type does not`)
+  const listed = list >= 0 && listsNull(doc, c.source, "enum")
+  const constNull = one >= 0 && doc.kind(one) === JSON_VALUE_NULL
+  // Beside a `const` of another value, a `null` in `enum` is one no field value matches.
+  if (!nullable && (constNull || (one < 0 && listed))) {
+    c.refuse(
+      at,
+      constNull && list >= 0 && !listed
+        ? CONST_NOT_LISTED
+        : `\`${key}\` holds \`null\`, which the type does not`
+    )
     return
   }
   if (nullable && c.base === "integer") {
@@ -627,18 +658,18 @@ const readValues = (c: SchemaConstraints, doc: JsonDocument, nullable: boolean):
     readValue(c, doc, doc.at(list, i), "enum", `${listAt}/${i}`)
   }
   if (one >= 0) {
-    const listed = c.values
+    const candidates = c.values
     c.values = []
     readValue(c, doc, one, "const", oneAt)
     // A `null` leaves nothing here, which the refusal below says.
     let found = list < 0 || c.values.length === 0
-    for (const value of listed) {
+    for (const value of candidates) {
       if (c.values.length > 0 && value === c.values[0]) {
         found = true
       }
     }
     if (!found) {
-      c.refuse(oneAt, "`const` is not one of `enum`, so no value is valid")
+      c.refuse(oneAt, CONST_NOT_LISTED)
     }
   }
   if (c.values.length === 0) {
@@ -681,9 +712,11 @@ export const readConstraints = (
   for (const key of VALIDATION_KEYWORDS()) {
     if (doc.get(v, key) >= 0 && !fits(key, base) && !(tags && key === "format")) {
       const why = key.endsWith("Properties") && base === "object" ? " with named properties" : ""
+      const hint =
+        key === "format" && base !== "object" ? "; --formats-as-tags keeps a field's `format` as a tag" : ""
       c.refuse(
         pointerTo(pointer, key),
-        `\`${key}\` on ${nounWithArticle(base)} schema${why} has no typed-JSON form`
+        `\`${key}\` on ${nounWithArticle(base)} schema${why} has no typed-JSON form${hint}`
       )
       return c
     }

@@ -881,7 +881,9 @@ What it maps today:
 - `integer` is `i64`, or the first of `u32`, `i32`, `u64` and `i64` that holds
   everything from its `minimum` to its `maximum`; a lone `minimum` of 0 or more
   is a `u64`. `number` is `f64`. `--exact-numbers` makes both `JsonNumber`, so
-  no digit is lost.
+  no digit is lost. An `integer` field then gets `multipleOf: 1`, so `1.5`
+  still fails the decode. An `integer` array element or map value has nowhere
+  to put that check and is refused under the flag.
 - The validation keywords become the class's
   [`constraints`](standard-library.md#nishjson-typed), which `jsonDecode`
   checks: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and

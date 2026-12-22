@@ -1,11 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ExactNumbers",
-  "description": "Under --exact-numbers a bound past every integer type is still checked.",
+  "description": "Under --exact-numbers a bound past every integer type is still checked, and an integer is still a whole number.",
   "type": "object",
   "required": ["past", "level"],
   "properties": {
     "past": {"type": "integer", "maximum": 18446744073709551616},
-    "level": {"type": "integer", "enum": [1, 2]}
+    "level": {"type": "integer", "enum": [1, 2]},
+    "free": {"type": "integer"},
+    "four": {"type": "integer", "multipleOf": 4},
+    "half": {"type": "integer", "multipleOf": 1.5},
+    "maybe": {"type": ["integer", "null"], "minimum": 1}
   }
 }

@@ -239,8 +239,9 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "undefined",
 ]
 
-/** Words a field may not be named; such a name gets a trailing `_`. */
+/** Words a field or a `constraints` key may not be named; such a name gets a trailing `_`. */
 const RESERVED = (): string[] => [
+  "__proto__",
   "break",
   "case",
   "catch",
@@ -1137,6 +1138,12 @@ export class SchemaGen {
     }
     if (limits.limits.length > 0) {
       const first = limits.limits[0]
+      if (first.at === `${limits.pointer}/type`) {
+        return this.refuse(
+          first.at,
+          `--exact-numbers cannot check that ${what} is an integer: use \`"type": "number"\` or drop the flag`
+        )
+      }
       const key = first.at.endsWith("/const") ? "const" : first.key
       return this.refuse(first.at, `\`${key}\` on ${what} has no typed-JSON form`)
     }
@@ -1841,6 +1848,14 @@ export class SchemaGen {
         return
       }
     }
+    // Shared by every walk below: one that found a field refused it and stopped,
+    // so a class a walk has seen holds none.
+    const unions: boolean[] = []
+    const placeholders: boolean[] = []
+    for (let i = 0; i < this.classes.length; i++) {
+      unions.push(false)
+      placeholders.push(false)
+    }
     for (let i = 0; i < this.classes.length; i++) {
       const cls = this.classes[i]
       if (
@@ -1858,7 +1873,7 @@ export class SchemaGen {
       for (let j = 0; j < cls.fields.length; j++) {
         const f = cls.fields[j]
         const held = f.optional && f.t.kind === "class" ? this.builds(f.t) : -1
-        const union: SchemaField | null = held >= 0 ? this.unionHeld(held, 0) : null
+        const union: SchemaField | null = held >= 0 ? this.unionHeld(held, unions) : null
         if (union !== null) {
           this.refuse(
             f.pointer,
@@ -1866,7 +1881,9 @@ export class SchemaGen {
           )
           return
         }
-        const reset: SchemaField | null = f.optional ? this.placeholderIn(this.builds(f.t), 0) : null
+        const reset: SchemaField | null = f.optional
+          ? this.placeholderIn(this.builds(f.t), placeholders)
+          : null
         if (reset !== null) {
           this.refuse(
             f.pointer,
@@ -1879,16 +1896,17 @@ export class SchemaGen {
   }
 
   /** The first field the class `i` builds, through its class and union fields, whose initial value is not valid. */
-  placeholderIn(i: i32, depth: i32): SchemaField | null {
-    if (i < 0 || i >= this.classes.length || depth > SCHEMA_MAX_CLASSES) {
+  placeholderIn(i: i32, seen: boolean[]): SchemaField | null {
+    if (i < 0 || i >= seen.length || i >= this.classes.length || seen[i]) {
       return null
     }
+    seen[i] = true
     const cls = this.classes[i]
     for (const f of cls.fields) {
       if (f.placeholder) {
         return f
       }
-      const inner = this.placeholderIn(this.builds(f.t), depth + 1)
+      const inner = this.placeholderIn(this.builds(f.t), seen)
       if (inner !== null) {
         return inner
       }
@@ -1921,18 +1939,18 @@ export class SchemaGen {
   }
 
   /** The first required non-null union field the class `i` builds, through its class fields; else null. */
-  unionHeld(i: i32, depth: i32): SchemaField | null {
-    if (i < 0 || i >= this.classes.length || depth > SCHEMA_MAX_CLASSES) {
+  unionHeld(i: i32, seen: boolean[]): SchemaField | null {
+    if (i < 0 || i >= seen.length || i >= this.classes.length || seen[i]) {
       return null
     }
+    seen[i] = true
     const cls = this.classes[i]
     for (let j = 0; j < cls.fields.length; j++) {
       const f = cls.fields[j]
       if (f.t.kind === "union" && !f.t.nullable) {
         return f
       }
-      const inner: SchemaField | null =
-        f.t.kind === "class" ? this.unionHeld(this.builds(f.t), depth + 1) : null
+      const inner: SchemaField | null = f.t.kind === "class" ? this.unionHeld(this.builds(f.t), seen) : null
       if (inner !== null) {
         return inner
       }
@@ -2553,7 +2571,9 @@ export class SchemaGen {
       }
       value = t.zero
       f.placeholder = true
-      f.comments.push(`not valid against the schema; a successful decode always replaces it: ${this.unmet}`)
+      f.comments.push(
+        `not valid against the schema; a successful decode always replaces it: ${commentLines(this.unmet).join(" ")}`
+      )
     }
     if (t.ctorValue.length === 0) {
       f.init = value

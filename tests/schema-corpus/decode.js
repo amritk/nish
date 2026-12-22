@@ -15,6 +15,8 @@ import path from "node:path"
 export const DECODE_TYPE = -20
 /** `JSON_DECODE_RANGE` of `nish/json-typed`: a number the field's type does not hold. */
 export const DECODE_RANGE = -21
+/** `JSON_DECODE_MISSING` of `nish/json-typed`: a field the object lacks. */
+export const DECODE_MISSING = -24
 /** `JSON_DECODE_CONSTRAINT` of `nish/json-typed`. */
 export const DECODE_CONSTRAINT = -27
 

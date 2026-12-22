@@ -1,1 +1,1 @@
-schema: refused/format-integer.json: #/properties/a/format: `format` on an `integer` schema has no typed-JSON form
+schema: refused/format-integer.json: #/properties/a/format: `format` on an `integer` schema has no typed-JSON form; --formats-as-tags keeps a field's `format` as a tag

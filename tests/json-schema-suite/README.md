@@ -71,7 +71,8 @@ file holds the count the caller names.
 `node tests/run.js schema` runs it. It wraps each group's schema as the one
 required field `v` of an object, generates the class, and decodes `{"v":
 <instance>}` for each test: a valid instance must decode, and an invalid one
-must fail at its own offset. A schema without a `type` gets each type its
+must fail with its expected code, at its own byte, and name the group's
+keyword. A schema without a `type` gets each type its
 keyword constrains, one class per type. A schema with `"type": "integer"` is
 generated with `--exact-numbers`, because upstream's integers have no range.
 
