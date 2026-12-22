@@ -33583,6 +33583,13 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
+  ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "Unicode collation",
+    why: "a program new in this change: it imports nish/collate, which the reference refuses as no module of its standard library",
+  })),
   // WP61 coerce conversions (#3512): std/json-typed.ts reads a coerced integer exactly through nish/json-number.
   ...[
     "examples/merge-patch.ts",
