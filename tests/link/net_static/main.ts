@@ -32,7 +32,7 @@
 //      `.br` beside a directory of its name is not sent either, and no request
 //      leaves a descriptor open.
 import { Secret, secret, wipe } from "nish:secret"
-import { fileClose, fileOpen, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
+import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { netAddress, netClose, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
 import { HANDLER_REFUSED } from "nish/net/handler"
@@ -578,24 +578,10 @@ const link = (target: string, path: string): boolean => spawnSync(["ln", "-sfn",
 /** Requests of one kind asked in a row to see whether each leaves a descriptor open. */
 const LEAK_REQUESTS: i32 = 16
 
-/** Descriptors opened at once to see past the few low numbers that closed connections leave free. */
-const PROBES: i32 = 8
-
-/** The highest number that `PROBES` descriptors opened now get, all closed again: -1 when an open fails. */
-const highestDescriptor = (): i32 => {
-  const fds: i32[] = []
-  let highest: i32 = -1
-  for (let k: i32 = 0; k < PROBES; k++) {
-    const fd: i32 = fileOpen(`${WWW}/page.html`).unwrapOr(toI32(-1))
-    if (fd >= 0) {
-      fds.push(fd)
-      highest = fd > highest ? fd : highest
-    }
-  }
-  for (const fd of fds) {
-    fileClose(fd).isOk()
-  }
-  return toI32(fds.length) === PROBES ? highest : -1
+/** The entries in /proc/self/fd, or -1 when it cannot be read. */
+const descriptors = (): i32 => {
+  const fds = readdirSync("/proc/self/fd")
+  return fds.isErr() ? -1 : toI32(fds.value.length)
 }
 
 /** A link that appears under a running server is judged on the next request, whatever the cache holds. */
@@ -656,18 +642,18 @@ const swapChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   const folder: string = h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
   t.ok("a .br beside a directory of its name is not sent for it", statusOf(folder) === "404" && folder.indexOf("BR-folder") < 0)
 
-  // Each descriptor a request leaves open moves the highest one up, by far
-  // more over a run than a connection still being closed can.
-  const before: i32 = highestDescriptor()
+  // A leak adds one descriptor a request: over a run, far more than a
+  // connection still being closed can account for.
+  const before: i32 = descriptors()
   for (let k: i32 = 0; k < LEAK_REQUESTS; k++) {
     h1(rig, key, port, "GET", "/static/kept/page.txt", br)
   }
-  const afterCoded: i32 = highestDescriptor()
+  const afterCoded: i32 = descriptors()
   t.ok("descriptors: none is left open by a .br that is sent", before > 0 && afterCoded > 0 && afterCoded < before + LEAK_REQUESTS / 2)
   for (let k: i32 = 0; k < LEAK_REQUESTS; k++) {
     h1(rig, key, port, "GET", "/static/kept/folder.txt", br)
   }
-  const afterFolder: i32 = highestDescriptor()
+  const afterFolder: i32 = descriptors()
   t.ok("descriptors: none is left open by a .br that is not", afterFolder > 0 && afterFolder < afterCoded + LEAK_REQUESTS / 2)
 }
 

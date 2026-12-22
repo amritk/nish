@@ -30,6 +30,7 @@ const filled = (size: i32, value: u8): u8[] => {
 
 /** What one GET of `/page.html` sent: its status, coding, field bytes and body bytes, added up. */
 const answer = (files: StaticFiles, head: u8[], coded: boolean): i32 => {
+  // Offsets into `HEAD`: 42 to 60 is the `accept-encoding` value, 4 to 14 the path.
   files.acceptStart = coded ? 42 : -1
   files.acceptEnd = coded ? 60 : -1
   const status: i32 = files.staticPlan(head, 4, 14, true, false)

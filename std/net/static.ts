@@ -976,9 +976,6 @@ export class StaticFiles {
     }
     this.pathLength = m
     const base: string = this.under + String.fromBytes(path, 0, m)
-    // Each time is read before its file is opened: a file renamed over it in
-    // between is then served once under the older time, and the next request
-    // sees the newer one and reads it again, never the reverse.
     let mtime: f64 = 0
     let fd: i32 = -1
     this.coding = STATIC_IDENTITY
@@ -1023,6 +1020,9 @@ export class StaticFiles {
       return STATIC_NOT_FOUND
     }
     if (fd < 0) {
+      // The time is read before the file is opened, as for a sibling above: a
+      // file renamed over it in between is then served once under the older
+      // time, and the next request sees the newer one, never the reverse.
       mtime = statMtimeSync(real).unwrapOr(toF64(0))
       fd = fileOpen(real).unwrapOr(toI32(-1))
       if (fd < 0) {
