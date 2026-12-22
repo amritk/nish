@@ -41,9 +41,9 @@
  * one that writes none (moves, `lea`, `push`, `pop`, `bswap`, `not`, `set`,
  * `cmov`, and the SSE, AES-NI and PCLMULQDQ instructions but `ptest` and the
  * string compares, `pcmp[ei]str[im]`) leaves them alone, and anything else --
- * `inc`, a shift, a multiply, a string compare -- still only adds its taint. On aarch64 only a compare or an `s`-suffixed instruction
- * writes the flags, and each writes all four, so the step's own taint is the
- * flags'.
+ * a shift by a count, a multiply, a string compare -- still only adds its
+ * taint. On aarch64 only a compare or an `s`-suffixed instruction writes the
+ * flags, and each writes all four, so the step's own taint is the flags'.
  *
  * What this does not model is said in docs/security/ct-verification.md: the
  * resolver, the instructions' own timing (AESENC and PCLMULQDQ are constant

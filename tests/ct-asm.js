@@ -67,11 +67,14 @@
  * pointer to it. The pass runs once, in order, which is exact for
  * straight-line code; code with a conditional branch has already failed,
  * unless the fixture asks for `loops` (below). Memory other than the stack
- * is not followed byte by byte: a secret stored there makes every element read
- * from then on secret, since it could come back through another pointer. `tests/run.js` holds each of these corners to a hand-written leak the
- * check must refuse; the stack and call rules' own corners are at the foot of
- * this file and are checked when it loads; and `ct_asm_x25519` holds the call
- * rule to one leak in real compiler output.
+ * is not followed byte by byte, but in a module read whole
+ * (`moduleViolations`), where each object is a region of its own: a secret
+ * stored there makes every element read from then on secret, since it could
+ * come back through another pointer. `tests/run.js` holds each of these
+ * corners to a hand-written leak the check must refuse; the stack, call and
+ * region rules' own corners are at the foot of this file and are checked when
+ * it loads; and `ct_asm_x25519` holds the call rule to one leak in real
+ * compiler output.
  *
  * A fixture says which functions to read and what is secret in comments:
  *
@@ -798,7 +801,10 @@ export class Taint {
     return addresses.length === 0 ? undefined : this.around(addresses)
   }
 
-  /** The regions `places` are in between them, as `~3` or `~3,5`, or `null` for any: also with no `regions`, where the frame is all there is. */
+  /**
+   * The regions `places` are in between them, as `~3` or `~3,5`, or `null` for
+   * any: also with no `regions`, where the frame is all there is.
+   */
   around(places) {
     if (this.regions === null) {
       return null
@@ -1560,18 +1566,19 @@ const X86_MERGE_MASK = /\{%k\d\}(?!\s*\{z\})/
  * secret. These x86-64 instructions write every flag a conditional jump reads.
  */
 const X86_FLAGS_ASSIGN = /^(cmp|test|add|sub|and|or|xor|neg|adc|sbb)[bwlq]?$|^v?(ptest|u?comis[sd])$/
+/** These write ZF, SF, OF and PF from their operand and leave CF alone. */
+const X86_FLAGS_KEEP_CF = /^(inc|dec)[bwlq]?$/
+/** A jump, set or move whose condition reads no CF: `je`, `jne`, `js`, `jl`, `jg`, `jo`, `jp` and their aliases. */
+const X86_NO_CF_CONDITION = /^(j|set|cmov)(n?[ezsop]|pe|po|n?[lg]e?)[bwlq]?$/
 /**
  * And these write none. `p...` is every SSE integer instruction (and `push`,
  * `pop`, `pdep`, `pext`), less `ptest`, `popcnt` and the string compares
  * (`pcmpistri` and its kin), which set CF, ZF, SF and OF from their operands.
  * The BMI2 shifts and `mulx` write none either; `andn`, `bzhi` and `bextr` do.
- * Anything in neither list still only adds its taint. On aarch64 only a compare or an `s`-suffixed
- * instruction writes the flags, all four at once, so there every write sets them.
+ * Anything in none of these lists still only adds its taint. On aarch64 only a
+ * compare or an `s`-suffixed instruction writes the flags, all four at once,
+ * so there every write sets them.
  */
-/** These write ZF, SF, OF and PF from their operand and leave CF alone. */
-const X86_FLAGS_KEEP_CF = /^(inc|dec)[bwlq]?$/
-/** A jump, set or move whose condition reads no CF: `je`, `jne`, `js`, `jl`, `jg`, `jo`, `jp` and their aliases. */
-const X86_NO_CF_CONDITION = /^(j|set|cmov)(n?[ezsop]|pe|po|n?[lg]e?)[bwlq]?$/
 const X86_FLAGS_KEEP =
   /^(v?mov\w*|lea[wlq]?|(?:rorx|sarx|shlx|shrx|mulx)[lq]|bswap[lq]?|not[bwlq]?|set\w+|cmov\w+|cltq|cqto|cltd|cwtl|v?p(?!test|opcnt|cmp[ei]str)\w+|v?aes\w+|v?(shuf|unpck[hl]|xor|andn?|or|blend)p[sd]|v?insertps|v?extractps)$/
 
@@ -2064,8 +2071,9 @@ const conditionSecret = (t, on, mnemonic) => {
  * body returns in (`null` if it never does). A forward branch, as a bounds
  * check's, is no loop. The back edges are also added to `entry.loopsRead`
  * when it is set, which every copy of a caller's state shares, so a callee's
- * loop counts for its caller. `entry` is not changed otherwise. Read with `preciseFlags`, or the first secret XOR
- * would make every later loop test secret.
+ * loop counts for its caller. `entry` is not changed otherwise. Read with
+ * `preciseFlags`, or the first secret XOR would make every later loop test
+ * secret.
  */
 export const settle = (entry, body) => {
   const target = entry.target
