@@ -735,3 +735,33 @@ code ships with its security record").
 - **S7 closes undefined behaviour.** Its record row states the property
   ("a variadic C function is reached only through a variadic call") and the
   `tests/link` negative that fails without the refusal.
+
+## 11. S8: where a C global enters the compiler
+
+Not built yet. This is read from the source, so that the stage's file list is
+right before it starts. Today both forms are refused by the parser: `declare
+const optind: i32;` and `declare let optind: i32;` answer `` a module holds only
+`function`, `class`, `interface`, `const`, `type`, `enum` and `import`, found
+`IDENT` ``.
+
+| Step | Where | Why there |
+| --- | --- | --- |
+| Parse both forms, marked foreign | `src/syntax/parser.ts` | `declare const enum` keeps its own path |
+| Let a foreign `let` past the top-level `let` refusal (NL2084) | `src/checker/statements.ts`, `refuseBindingForm` | it refuses every module binding that is neither `const` nor `var` |
+| Collect the global with no initialiser | `src/checker/checker.ts`, `collectConstants` | it skips a `let`, and refuses a `const` with no initialiser |
+| Judge the type, wasm32, `string` and `errno` | `src/checker/declarations.ts`, beside `checkForeignSignature` | the foreign type rules are there, and `ctx.wasm` is already set |
+| Accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts`, the `=` and `++` paths | with no local in scope, a name the module binds is refused as a module constant |
+| Refuse a write under `--threads` | `src/checker/context.ts` and `src/driver/compilation.ts` | the checker has no `threads` fact; the driver sets `ctx.wasm` after construction, and this is its twin |
+| Declare `@x = external global T`, load and store it | `src/codegen/emit.ts` | module storage is emitted there |
+| Charge `ffi`, and count each access as a memory effect | `src/capabilities/`, `src/analysis/attributes.ts` | a function that reads a C global is not pure |
+
+A read alone does not need the `expressions.ts` change, because
+`checkIdentifier` already answers a module binding's type. A write does.
+`nodeConstants` is read as a folded value by the bounds prover, the contracts
+and emit-ts, so a C global needs either its own side table or a test at each
+of those readers: a global C can change is never a constant.
+
+`errno` stays refused when the forms land. It is a macro over a thread-local
+accessor, so there is no symbol to link, and `cErrno()` is its spelling.
+`reject_ffi_errno_global` pins the parser's message today and moves with the
+stage.
