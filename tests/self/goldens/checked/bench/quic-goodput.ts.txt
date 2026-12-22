@@ -3407,7 +3407,8 @@ function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDi
   local -8:7 k: i32 (let)
   local -6:11 pair: i32 (const)
   local -1:11 p: i32 (const)
-  local +5:9 p: i32 (const)
+  local +4:9 last: i32 (const)
+  local +8:11 p: i32 (const)
 function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer dst: size=0 writesThrough=false captured=false
