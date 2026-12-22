@@ -2537,7 +2537,7 @@ export class JsonCoerceDecoder {
    * @returns The field, or `none`.
    */
   private logGet(i: i32, field: i32, none: i32): i32 {
-    if (i >= 0 && i < this.logged && field >= 0 && field < 4) {
+    if (i >= 0 && i < this.logged && i < 0x10000000 && field >= 0 && field < 4) {
       const j: i32 = i * 4 + field
       const log: i32[] = this.repairs
       if (j >= 0 && j < toI32(log.length)) {
@@ -2671,7 +2671,7 @@ export class JsonCoerceDecoder {
       return true
     }
     let i: i32 = 0
-    if (n > 0 && toI32(canon.charCodeAt(0)) === 45) {
+    if (canon.startsWith("-")) {
       this.wholeNegative = true
       i = 1
     }
@@ -2688,13 +2688,13 @@ export class JsonCoerceDecoder {
     }
     // Past the `e`: a `-` is a fraction, and a `u64` holds at most 20 digits,
     // so an exponent of 20 or more is refused before it is summed.
-    i += 1
+    i = i < n ? i + 1 : n
     if (i >= n || toI32(canon.charCodeAt(i)) === 45 || n - i > 2) {
       return false
     }
     let e: i32 = 0
     while (i < n) {
-      e = e * 10 + (toI32(canon.charCodeAt(i)) - 48)
+      e = e < 100 ? e * 10 + (toI32(canon.charCodeAt(i)) - 48) : e
       i += 1
     }
     for (let k: i32 = 0; k < e; k += 1) {
@@ -2812,7 +2812,7 @@ export class JsonCoerceDecoder {
       } else if (t.keyEquals("false") || t.keyEquals("0")) {
         b = 0
       }
-    } else if (k === JSON_TOK_NUMBER && t.tokEnd - t.tokStart === 1) {
+    } else if (k === JSON_TOK_NUMBER && t.tokEnd > 0 && t.tokEnd - 1 === t.tokStart) {
       const { src, tokStart: i } = t
       const c: i32 = i >= 0 && i < toI32(src.length) ? toI32(src[i]) : 0
       b = c === 49 || c === 48 ? c - 48 : -1
