@@ -582,7 +582,12 @@ const sortMarks = (out: i32[], from: i32): void => {
     marks.push(out[i])
   }
   // Literals, because a comparator answers a bare `number`, which `--number-mode f64` moves.
-  marks.sort((x, y) => (x >> 21 < y >> 21 ? -1 : x >> 21 > y >> 21 ? 1 : 0))
+  marks.sort((x, y) => {
+    if (x >> 21 < y >> 21) {
+      return -1
+    }
+    return x >> 21 > y >> 21 ? 1 : 0
+  })
   let at: i32 = from
   for (const mark of marks) {
     if (at >= 0 && at < toI32(out.length)) {
