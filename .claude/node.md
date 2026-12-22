@@ -28,8 +28,11 @@ commands a user would.
   same inputs (`tests/self/compiler-cache.js`) — so
   a change to the CLI surface is tested end to end.
 - Node built-ins are imported as `node:fs`, `node:path`, `node:child_process`.
-  There is no `.env` loading. To list the environment variables the tree reads:
-  `git grep -nE 'process\.env\.[A-Z]|getenv\("[A-Z]|\$\{[A-Z][A-Z0-9_]*:?-' -- src std runtime scripts bin tests bench`.
+  There is no `.env` loading. To find where the tree reads environment
+  variables:
+  `git grep -nE '[eE]nv\.[A-Z]|[gG]etenv\(|envName\(|envIsSet\(|envSays(No|Yes)\(|\$\{[A-Z][A-Z0-9_]*:?-' -- src std runtime scripts bin tests bench`.
+  It misses a file that reads them through a wrapper of its own, such as
+  `bench/http1-e2e/round.mjs`.
   Without `NISH_BOOTSTRAP` (the seed), `npm test` skips nish-cmp and the stage1
   fuzz. A cloud session's start hook exports it as `build/seed/bin/nish`;
   elsewhere, set it to run an undegraded suite. A new variable is a CLI design
@@ -48,7 +51,8 @@ npm run check            # ambient tsc --noEmit over src/, std/, tests/nish agai
 npm test                 # tests/run.js: goldens, llvm-as, native round trips, runtime,
                          # layout, memory, interop, exit codes, packaging, bench checksums, differential
 node tests/run.js <sub>  # only cases whose name contains <sub>
-npm run test:update      # write missing .ll goldens, regenerate tests/self/goldens
+npm run test:update      # write missing .ll goldens, rewrite the goldens that
+                         # rule 3 of .claude/selfhost.md lists
 npm run sync-main        # merge origin/main, regenerate the goldens, stage them
 npm run test:diff        # the full differential set, against the frozen rewrites under Node
 npm run lint             # file names, install scripts, RFC specs, cast wraps, old idioms,
@@ -90,7 +94,10 @@ A generated or pinned artefact has a `--check` mode, and CI runs these as gates:
 - in the `test` job, through `tests/run.js`: `--check` of
   `scripts/gen-diagnostic-codes.mjs` (the registry, below), `gen-json-pow5.mjs`,
   `gen-p256-table.mjs`, `gen-union-scale.mjs`, `examples/break-web/build.mjs`,
-  `examples/gfx/demos/build.mjs` and `bench/run.mjs --instructions`;
+  `examples/gfx/demos/build.mjs`, `bench/run.mjs --instructions` and
+  `tests/link/std_temporal_zoned/regen.mjs` (its `zoneinfo/`, skipped without
+  `zic`), and of the modules `nish proto` and `nish schema` generate
+  (`grep -n '"--check"' tests/run.js` finds the calls);
 - as their own steps, `bench/crc32.mjs --check` and `bench/adler32.mjs --check`
   (`test` and `simd-arm64`), and `bench/chacha20.mjs --check` (`simd-arm64`).
 
@@ -147,11 +154,11 @@ on, so an unformatted file fails CI the way a lint error does. So:
 - The rule set is the recommended preset, plus the rules that mirror what the
   validator refuses (`noVar`, `noExplicitAny`, `noNamespace`, `noVoid`,
   `noParameterAssign`, `useExplicitLengthCheck`, `useConsistentArrayType`,
-  and `noEnum` in the JavaScript tooling only), plus the house style in `linting.md`: kebab-case
-  file names, `useNamingConvention`, braces on every block, `noShadow`, an
-  arrow bound to a `const` rather than a `function` declaration (the
-  `biome-plugins/no-function-declaration.grit` plugin, because Biome ships no
-  built-in rule for it) and the rest. `useOptionalChain` and
+  and `noEnum` in the JavaScript tooling only), plus the house style in
+  `linting.md`: kebab-case file names, `useNamingConvention`, braces on every
+  block, `noShadow`, an arrow bound to a `const` rather than a `function`
+  declaration (the `biome-plugins/no-function-declaration.grit` plugin, because
+  Biome ships no built-in rule for it) and the rest. `useOptionalChain` and
   `useExponentiationOperator` are turned *off* because they push code towards
   `?.` and `**`, which Nish rejects. `useImportType`, `useTemplate` and
   `noNonNullAssertion` are off as house style. The language-mirroring half is

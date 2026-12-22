@@ -79,9 +79,12 @@ drives that path with.
 3. **A golden is regenerated from the compiler and then read.** With no second
    implementation to compare against, a golden that changes is the only place
    a changed lowering shows, and a diff nobody read is a bug recorded as the
-   specification. `npm run test:update` writes a missing `.ll` only: to
-   regenerate one that changed, delete it first. The same command also rewrites
-   `tests/self/goldens/`.
+   specification. A `.ll` is written only when it is missing: to regenerate one
+   that changed, delete it and run `UPDATE_GOLDENS=1 node tests/run.js <case>`.
+   `npm run test:update`, the whole suite in that mode, also rewrites
+   `tests/self/goldens/`, `tests/self/dump-ast.golden`, the `tests/emit-ts`
+   goldens and the `.err` pins `tests/diagnostic-coverage.js` holds, so read
+   those diffs too.
 4. **The runtime budget still holds.** Lower inline rather than growing
    `runtime.c`.
 5. **Nish-0 does not grow quietly.** The first use of a construct in `src/`
@@ -272,9 +275,9 @@ Five pairings CI checks and a local run on one machine does not:
   route.** `scripts/build.sh --profile wasm` links IR that was compiled for the
   host, so a wasm32 guard in the compiler never sees it, and the link
   references symbols whose unit it does not have. A lowering that is not
-  skipped there needs its unit in that link: `build.sh`'s `wasm)` arm adds
-  `runtime-aes.c` and `runtime-bytes.c` to IR that names their symbols, and the
-  `simd` section links both IR kinds that way.
+  skipped there needs its unit in that link: `build.sh`'s `wasm|wasm-host)`
+  arm adds a unit only for IR that needs it, and the `simd` section links both
+  IR kinds that way.
 - **A positive check gated on `/proc/cpuinfo` has a CI step that greps its
   PASS line.** A runner that masks the instructions takes the check's other arm
   and stays green, so the line that says the path ran is required in

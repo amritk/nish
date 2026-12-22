@@ -67,8 +67,10 @@ Compilation                                                            src/drive
   or a hole under Node.
 - **The runtime has a budget per translation unit.** Every `.text*` section of
   `clang -Oz -c <file>`, summed, for each of the runtime's translation units.
-  `tests/runtime-budgets.js` holds every ceiling, and `docs/wp7-runtime.md`
-  the measurement behind each:
+  A wasm object has no `.text`, so `runtime-wasm.c`, and the threaded wasm32
+  builds of the parallel and cross units, are held on their `CODE` section
+  instead. `tests/runtime-budgets.js` holds every ceiling, and
+  `docs/wp7-runtime.md` the measurement behind each:
 
   | Unit | What it holds |
   | --- | --- |
@@ -89,7 +91,7 @@ Compilation                                                            src/drive
   | `runtime/runtime-simd.c` | the vector byte searches, and the SSE4.1 rounding of `Math.floor` and its kin |
   | `runtime/runtime-aes.c`, `runtime-sha256.c`, `runtime-chacha20.c` | AES-GCM, SHA-256 and ChaCha20 on the CPU's own instructions |
   | `runtime/runtime-checksum.c` | CRC-32 and Adler-32 on the CPU's own instructions |
-  | `runtime/runtime-wasm.c` | the wasm module's runtime, measured with threads on |
+  | `runtime/runtime-wasm.c` | the wasm module's runtime, its `CODE` section measured with threads on |
   | `runtime/sqlite/nish-sqlite.c` | the shim over SQLite, measured less `sqlite3.c` |
 
   They are apart so that a new builtin in one area cannot move another's
@@ -115,8 +117,8 @@ Compilation                                                            src/drive
   `--link` fails on an undefined symbol), `RUNTIME_C` and the `npm pack` check
   in `tests/run.js`, the link line in `tests/nish/run.ts`, the `nish run` cache
   key in `src/driver/run-cache.ts`, the unit lists in `scripts/fuzz.sh` and
-  `tests/differential/soundness.js`, and a `*_TEXT_BUDGET` of its own in
-  `tests/runtime-budgets.js`. `package.json`'s `files` already ships all of
+  `tests/differential/soundness.js`, a `*_TEXT_BUDGET` of its own in
+  `tests/runtime-budgets.js`, and the table above. `package.json`'s `files` already ships all of
   `runtime/`. A plan whose stage may split the runtime must give that stage
   `scripts/build.sh`.
 - **The name lives in one file.** `src/driver/branding.ts` is the only source file
