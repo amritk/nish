@@ -37,6 +37,7 @@
 //     tree has none. The walks are otherwise the same walks.
 
 import { WIPE_MEMSET } from "../features/secret/emit"
+import { isDitToggle } from "../features/simd/kernels"
 import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
@@ -5399,6 +5400,9 @@ const collectStatedFacts = (
   if (isLockMethod(sig)) {
     applyStance(facts, markLock(facts))
   }
+  if (isDitToggle(program, sig)) {
+    applyStance(facts, markDit(facts))
+  }
 
   facts.readsArenaState = facts.callees.has("nish_arena_mark") || facts.callees.has("nish_arena_used")
   facts.managesArena = facts.callees.has("nish_arena_mark")
@@ -5598,7 +5602,8 @@ const needsStance = (program: CheckedProgram, sig: FunctionSig): boolean =>
   isSpawnEntry(sig) ||
   isMapRoute(sig) ||
   secretRoleOf(sig) === SECRET_WIPE ||
-  isLockMethod(sig)
+  isLockMethod(sig) ||
+  isDitToggle(program, sig)
 
 /**
  * What an instance that `needsStance` and stated none is taken to do: the
@@ -5755,6 +5760,24 @@ const markLock = (facts: FunctionFacts): BodilessStance => {
   facts.effect = EFFECT_WRITE
   facts.readsMemory = true
   facts.callees.add("nish_mutex_wait")
+  return new BodilessStance(statesNothing(), statesNothing(), false)
+}
+
+/**
+ * `nish/crypto/ct`'s `ditEnter` and `ditLeave`: the source bodies are empty,
+ * and the emitter writes the real ones, a call that turns the thread's
+ * PSTATE.DIT on and a call that puts it back (`src/features/simd/dit.ts`).
+ * Facts read off the empty bodies would call both `readnone`, and LLVM would
+ * drop the pair, merge two of them, or move the work out from between them. So
+ * the instance says it writes, which its caller inherits. The bit is the
+ * thread's own: the write is not a shared one, and a task may make it. The
+ * runtime callee is not named, because `expose` refuses a function that reaches
+ * one it does not list, and this one takes nothing out: it reads no operand but
+ * the answer `ditEnter` gave.
+ */
+const markDit = (facts: FunctionFacts): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
   return new BodilessStance(statesNothing(), statesNothing(), false)
 }
 

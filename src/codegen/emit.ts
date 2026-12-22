@@ -226,6 +226,7 @@ import {
   isAesSeam,
   isChacha20Seam,
   isCrc32Seam,
+  isDitToggle,
   isAdler32Seam,
   isIndexOfAnyWalk,
   isJsonPutF64Walk,
@@ -235,6 +236,7 @@ import {
   SHA256_HW,
   SHA256_KERNEL,
 } from "../features/simd/kernels"
+import { emitDitBody } from "../features/simd/dit"
 import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
 import { compatMetadata } from "../features/compat/compat"
@@ -890,6 +892,8 @@ export class Emitter {
       emitShmWindowBody(this, sig, shmWindowRole(this.program, sig))
     } else if (isLockMethod(sig)) {
       emitLockBody(this, sig) // WP29 P3
+    } else if (isDitToggle(this.program, sig)) {
+      emitDitBody(this, sig)
     } else if (isChannelSend(sig)) {
       emitChannelSendBody(this, sig) // WP29 P3
     } else if (isAtomicMethod(sig)) {

@@ -7,7 +7,8 @@
  * conditional branch. A kernel that encrypts `length` bytes has to loop, so
  * this reads `clang -O2 -S` of the C file for x86-64 and aarch64 and refuses,
  * in every kernel function (`RUNTIME_UNITS`; each unit's resolver, `nish_aes_hw`,
- * `nish_sha256_hw` and `nish_chacha20_hw`, is the one exception, docs/security/ct-verification.md):
+ * `nish_sha256_hw` and `nish_chacha20_hw`, and the DIT toggle's two functions are the
+ * exceptions, docs/security/ct-verification.md):
  *
  *   - **a conditional branch on a secret**: one whose flags, or whose register
  *     for `cbz` / `tbz`, a key, data, H or the GHASH state reaches. What is
@@ -72,6 +73,10 @@ import { CT_TARGETS, ctSpecs, ctViolations, functionBody, settle, Taint } from "
  * array (`contents`): for GHASH, H's two words. SHA-256's chaining state, schedule
  * and message are arrays, and its offset `at` is public. ChaCha20's state, source
  * and destination are arrays; its offsets and length are public.
+ *
+ * `secretFree` names a unit's exported functions that no secret reaches, so nothing in
+ * them is read: the DIT toggle takes nothing or the answer `nish_dit_enter` gave, and
+ * branches on the CPU's feature bit and the thread's own DIT bit.
  */
 const RUNTIME_UNITS = [
   {
@@ -93,7 +98,15 @@ const RUNTIME_UNITS = [
     file: "runtime-chacha20.c",
     resolver: "nish_chacha20_hw",
     kernels: [{ name: "nish_chacha20_xor", secretArgs: [] }],
+    secretFree: ["nish_dit_enter", "nish_dit_leave"],
   },
+]
+
+/** Every function `unit` may export: its kernels, its resolver and its secret-free ones. */
+const unitExports = (unit) => [
+  ...unit.kernels.map((spec) => spec.name),
+  unit.resolver,
+  ...(unit.secretFree ?? []),
 ]
 
 /**
@@ -164,15 +177,15 @@ const runtimeAsm = (root, file, target) => {
 
 /**
  * How a listing's exported functions (its `.globl` symbols) differ from the
- * kernels this file reads in `unit` and its resolver: `unread`, exported and
- * never read, and `missing`, read and not exported. Both empty means another
+ * functions `unitExports` names for `unit`: `unread`, exported and
+ * not named, and `missing`, named and not exported. Both empty means another
  * kernel cannot be added without this file reading it.
  */
 const exportGap = (lines, unit) => {
   const exported = lines
     .map((line) => line.match(/^\s*\.globl\s+(\w+)/)?.[1])
     .filter((name) => name !== undefined)
-  const named = [...unit.kernels.map((spec) => spec.name), unit.resolver]
+  const named = unitExports(unit)
   return {
     unread: exported.filter((name) => !named.includes(name)),
     missing: named.filter((name) => !exported.includes(name)),
@@ -466,7 +479,7 @@ const cornerMisses = () => {
 const exportMisses = () => {
   const missed = []
   for (const unit of RUNTIME_UNITS) {
-    const all = [...unit.kernels.map((spec) => spec.name), unit.resolver].map((name) => `\t.globl\t${name}`)
+    const all = unitExports(unit).map((name) => `\t.globl\t${name}`)
     const clean = exportGap(all, unit)
     if (clean.unread.length > 0 || clean.missing.length > 0) {
       missed.push(`${unit.file}: its exports read as differing from themselves`)

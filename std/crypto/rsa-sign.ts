@@ -96,6 +96,7 @@
  */
 
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 import { hmacCopySha256 } from "nish/crypto/hmac"
 import { Sha256 } from "nish/crypto/sha256"
 
@@ -309,6 +310,14 @@ const rsaSignPlace = (out: u8[], at: i32, width: i32, der: u8[], span: RsaSignSp
  * @returns The key as a fresh `Secret` the caller wipes, or `null`.
  */
 export const rsaParsePrivateKey = (der: u8[], start: i32, end: i32): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
+  const out: Secret<u8[]> | null = parsePrivateKeyBody(der, start, end)
+  ditLeave(entered)
+  return out
+}
+
+/** `rsaParsePrivateKey`, for it to run with data-independent timing on. */
+const parsePrivateKeyBody = (der: u8[], start: i32, end: i32): Secret<u8[]> | null => {
   const seq: RsaSignSpan | null = rsaSignDer(der, start, end, 0x30)
   if (seq === null || seq.end !== end || end > 4096) {
     return null
@@ -405,7 +414,12 @@ export const rsaParsePrivateKey = (der: u8[], start: i32, end: i32): Secret<u8[]
  * @param priv The key.
  * @returns The modulus's bit length, which is public.
  */
-export const rsaPrivateKeyBits = (priv: Secret<u8[]>): i32 => expose(priv, rsaSignKeyBits)
+export const rsaPrivateKeyBits = (priv: Secret<u8[]>): i32 => {
+  const entered: boolean = ditEnter()
+  const bits: i32 = expose(priv, rsaSignKeyBits)
+  ditLeave(entered)
+  return bits
+}
 
 /**
  * The modulus of a key from `rsaParsePrivateKey`, as `k` big-endian bytes, to
@@ -415,7 +429,12 @@ export const rsaPrivateKeyBits = (priv: Secret<u8[]>): i32 => expose(priv, rsaSi
  * @param priv The key.
  * @returns A fresh copy of the modulus, which is public.
  */
-export const rsaPrivateKeyModulus = (priv: Secret<u8[]>): u8[] => expose(priv, rsaSignKeyModulus)
+export const rsaPrivateKeyModulus = (priv: Secret<u8[]>): u8[] => {
+  const entered: boolean = ditEnter()
+  const n: u8[] = expose(priv, rsaSignKeyModulus)
+  ditLeave(entered)
+  return n
+}
 
 /**
  * The public exponent of a key from `rsaParsePrivateKey`, as `k` big-endian
@@ -424,7 +443,12 @@ export const rsaPrivateKeyModulus = (priv: Secret<u8[]>): u8[] => expose(priv, r
  * @param priv The key.
  * @returns A fresh copy of the public exponent.
  */
-export const rsaPrivateKeyExponent = (priv: Secret<u8[]>): u8[] => expose(priv, rsaSignKeyExponent)
+export const rsaPrivateKeyExponent = (priv: Secret<u8[]>): u8[] => {
+  const entered: boolean = ditEnter()
+  const e: u8[] = expose(priv, rsaSignKeyExponent)
+  ditLeave(entered)
+  return e
+}
 
 /**
  * RSASP1 (RFC 8017 §5.2.1) alone: `m^d mod n` for the `k`-byte big-endian
@@ -439,7 +463,12 @@ export const rsaPrivateKeyExponent = (priv: Secret<u8[]>): u8[] => expose(priv, 
  * @param m The message representative, `k` bytes.
  * @returns The signature representative, `k` bytes, or `null`.
  */
-export const rsaSignRaw = (priv: Secret<u8[]>, m: u8[]): u8[] | null => exposeWith(priv, m, rsaSignPrivateOp)
+export const rsaSignRaw = (priv: Secret<u8[]>, m: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const signature: u8[] | null = exposeWith(priv, m, rsaSignPrivateOp)
+  ditLeave(entered)
+  return signature
+}
 
 /**
  * The hashers `rsaSignPssSha256SaltedInto` hashes with, made once and reused, so a
@@ -475,6 +504,14 @@ export class RsaSignScratch {
    *   for the digest.
    */
   hashInto(data: u8[], off: i32, len: i32, counter: i32, out: u8[], at: i32): boolean {
+    const entered: boolean = ditEnter()
+    const written: boolean = this.hashBody(data, off, len, counter, out, at)
+    ditLeave(entered)
+    return written
+  }
+
+  /** `hashInto`, for it to run with data-independent timing on. */
+  private hashBody(data: u8[], off: i32, len: i32, counter: i32, out: u8[], at: i32): boolean {
     hmacCopySha256(this.fresh, this.work)
     if (!this.work.update(data, off, len)) {
       return false
@@ -498,6 +535,14 @@ export class RsaSignScratch {
    * @returns Whether the salt was written.
    */
   saltInto(d: u8[], mHash: u8[], salt: u8[]): boolean {
+    const entered: boolean = ditEnter()
+    const out: boolean = this.saltBody(d, mHash, salt)
+    ditLeave(entered)
+    return out
+  }
+
+  /** `saltInto`, for it to run with data-independent timing on. */
+  private saltBody(d: u8[], mHash: u8[], salt: u8[]): boolean {
     if (toI32(mHash.length) !== 32 || toI32(salt.length) !== 32) {
       return false
     }
@@ -534,6 +579,14 @@ export class RsaSignScratch {
  * @returns The `k`-byte signature, or `null`.
  */
 export const rsaSignPssSha256Salted = (priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const out: u8[] | null = signSaltedBody(priv, msg, salt)
+  ditLeave(entered)
+  return out
+}
+
+/** `rsaSignPssSha256Salted`, for it to run with data-independent timing on. */
+const signSaltedBody = (priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[] | null => {
   const em: u8[] | null = rsaSignPssEncode(
     new RsaSignScratch(),
     msg,
@@ -568,6 +621,23 @@ export const rsaSignPssSha256Salted = (priv: Secret<u8[]>, msg: u8[], salt: u8[]
  * @returns Whether a signature was written.
  */
 export const rsaSignPssSha256SaltedInto = (
+  sc: RsaSignScratch,
+  priv: Secret<u8[]>,
+  msg: u8[],
+  off: i32,
+  len: i32,
+  salt: u8[],
+  out: u8[],
+  at: i32
+): boolean => {
+  const entered: boolean = ditEnter()
+  const written: boolean = signSaltedIntoBody(sc, priv, msg, off, len, salt, out, at)
+  ditLeave(entered)
+  return written
+}
+
+/** `rsaSignPssSha256SaltedInto`, for it to run with data-independent timing on. */
+const signSaltedIntoBody = (
   sc: RsaSignScratch,
   priv: Secret<u8[]>,
   msg: u8[],
@@ -616,6 +686,14 @@ export const rsaSignPssSha256SaltedInto = (
  * @returns The `k`-byte signature, or `null`.
  */
 export const rsaSignPssSha256 = (priv: Secret<u8[]>, msg: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const out: u8[] | null = signPssBody(priv, msg)
+  ditLeave(entered)
+  return out
+}
+
+/** `rsaSignPssSha256`, for it to run with data-independent timing on. */
+const signPssBody = (priv: Secret<u8[]>, msg: u8[]): u8[] | null => {
   const sc: RsaSignScratch = new RsaSignScratch()
   const mHash: u8[] = new Array<u8>(32)
   if (!sc.hashInto(msg, toI32(0), toI32(msg.length), toI32(-1), mHash, toI32(0))) {
@@ -648,6 +726,22 @@ export const rsaSignPssSha256 = (priv: Secret<u8[]>, msg: u8[]): u8[] | null => 
  * @returns Whether a signature was written.
  */
 export const rsaSignPssSha256Into = (
+  sc: RsaSignScratch,
+  priv: Secret<u8[]>,
+  msg: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+  at: i32
+): boolean => {
+  const entered: boolean = ditEnter()
+  const written: boolean = signPssIntoBody(sc, priv, msg, off, len, out, at)
+  ditLeave(entered)
+  return written
+}
+
+/** `rsaSignPssSha256Into`, for it to run with data-independent timing on. */
+const signPssIntoBody = (
   sc: RsaSignScratch,
   priv: Secret<u8[]>,
   msg: u8[],

@@ -110,6 +110,7 @@
  */
 
 import { wipe } from "nish:secret"
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 
 /** The AES block, in bytes. */
 export const AES_BLOCK: i32 = 16
@@ -882,6 +883,7 @@ export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
   if (toI32(roundKeys.length) !== words || toI32(hash.length) !== 2) {
     return false
   }
+  const entered: boolean = ditEnter()
   aesScheduleInto(key, rounds, roundKeys)
   out.rounds = rounds
   const h: u8[] = new Array<u8>(AES_BLOCK)
@@ -892,6 +894,7 @@ export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
     hash[1] = aesLoad64(h, 8, 16)
   }
   wipe(h)
+  ditLeave(entered)
   return true
 }
 
@@ -908,8 +911,10 @@ export const aesEncryptBlock = (key: AesKey, block: u8[]): u8[] | null => {
   if (!aesKeyUsable(key) || toI32(block.length) !== AES_BLOCK) {
     return null
   }
+  const entered: boolean = ditEnter()
   const out: u8[] = new Array<u8>(AES_BLOCK)
   aesEncryptOne(key, block, out)
+  ditLeave(entered)
   return out
 }
 
@@ -927,10 +932,12 @@ export const aesHeaderMask = (key: AesKey, sample: u8[]): u8[] | null => {
   if (!aesKeyUsable(key) || toI32(sample.length) !== AES_BLOCK) {
     return null
   }
+  const entered: boolean = ditEnter()
   const block: u8[] = new Array<u8>(AES_BLOCK)
   aesEncryptOne(key, sample, block)
   const mask: u8[] = new Array<u8>(5)
   aesCopyPrefix(mask, block, 5)
+  ditLeave(entered)
   return mask
 }
 
@@ -1296,6 +1303,7 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
   ) {
     return null
   }
+  const entered: boolean = ditEnter()
   // H's words, read where the length test above proves both.
   const hLo: u64 = h[1]
   const hHi: u64 = h[0]
@@ -1311,6 +1319,7 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
     aesStore64(out, length + 8, tag[1])
   }
   wipe(j0)
+  ditLeave(entered)
   return out
 }
 
@@ -1342,13 +1351,14 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   // on; it is read here, where the length test above still proves both words.
   const hLo: u64 = h[1]
   const hHi: u64 = h[0]
-  const hashKeySet: u64 = ~ctEq(hHi | hLo, toU64(0))
   // `total` is an array length and at least a tag, so neither this nor the
   // tag's second word at `length + 8` can leave the range of an `i32`.
   const length: i32 = total - AES_GCM_TAG_SIZE
   if (!aesGcmLengthFits(length)) {
     return null
   }
+  const entered: boolean = ditEnter()
+  const hashKeySet: u64 = ~ctEq(hHi | hLo, toU64(0))
   const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
   const tag: u64[] = new Array<u64>(2)
   aesGcmTag(tag, key, hHi, hLo, j0, aad, sealed, length)
@@ -1372,5 +1382,6 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   }
   // One wipe both paths reach, so the -O2 count sees it go missing.
   wipe(j0)
+  ditLeave(entered)
   return out
 }

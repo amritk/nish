@@ -1260,19 +1260,21 @@ case "$profile" in
     # runtime-chacha20.c's and runtime-checksum.c's wasm32 builds answer 0 there,
     # so the Nish code runs, and
     # each is added only for such IR: every other module links the bytes it always did.
-    # Each pair is a unit and the kernel its probe names; checksum has two, and
-    # its second pair sees the unit the first added, so it is added once.
+    # runtime-chacha20.c also holds `nish_dit_enter`, which every std/crypto module
+    # that handles a secret calls (std/crypto/ct.ts), and does nothing on wasm32.
+    # Each pair is a unit and a symbol that asks for it; chacha20 and checksum have
+    # two, and the second pair sees the unit the first added, so it is added once.
     # A caller that names the unit itself is left alone, as `halves` leaves it:
     # one object named twice is a duplicate-symbol error.
-    for pair in aes:aes sha256:sha256 chacha20:chacha20 checksum:crc32 checksum:adler32; do
+    for pair in aes:aes_hw sha256:sha256_hw chacha20:chacha20_hw chacha20:dit_enter checksum:crc32_hw checksum:adler32_hw; do
       unit=${pair%%:*}
-      kernel=${pair#*:}
+      symbol=${pair#*:}
       named=0
       wanted=0
       for i in ${inputs[@]+"${inputs[@]}"}; do
         case "$i" in
           */runtime-"$unit".c|runtime-"$unit".c) named=1 ;;
-          *.ll) if grep -q "@nish_${kernel}_hw(" "$i"; then wanted=1; fi ;;
+          *.ll) if grep -q "@nish_${symbol}(" "$i"; then wanted=1; fi ;;
         esac
       done
       if [ "$wanted" = 1 ] && [ "$named" = 0 ]; then

@@ -25,6 +25,42 @@
  */
 
 /**
+ * Turn data-independent timing on for the calling thread, and say whether this
+ * call is what turned it on. Hand the answer to `ditLeave`, once, on the only
+ * way out:
+ *
+ *     const entered: boolean = ditEnter();
+ *     const out: u8[] = secretWork(key);
+ *     ditLeave(entered);
+ *     return out;
+ *
+ * On AArch64 this is PSTATE.DIT: while it is set, the CPU's architecture
+ * guarantees that the time of the instructions it lists, the integer and vector
+ * arithmetic `std/crypto` is written in, does not depend on the values they
+ * work on. It acts on Linux where the kernel reports FEAT_DIT, and is nothing
+ * but the check everywhere else. x86-64's counterpart, Intel's DOIT, is a
+ * setting only the kernel can change. It says nothing about power or clock
+ * frequency.
+ *
+ * `std/crypto`'s own functions that take a secret do this themselves; it is
+ * exported for a caller with secret arithmetic of its own.
+ *
+ * @returns `true` when this call turned it on; `false` when it was on already,
+ *   or this machine has none.
+ */
+export const ditEnter = (): boolean => false
+
+/**
+ * Put data-independent timing back as the matching `ditEnter` found it, so a
+ * pair inside another leaves the outer one's on.
+ *
+ * @param _entered What that `ditEnter` answered.
+ */
+export const ditLeave = (_entered: boolean): void => {
+  // The compiler writes the native body; see src/features/simd/dit.ts.
+}
+
+/**
  * Whether `a` and `b` hold the same bytes, reading all of them.
  *
  * Arrays of different lengths answer `false` at once, because a length is
@@ -46,13 +82,16 @@ export const timingSafeEqual = (a: u8[], b: u8[]): boolean => {
     return false
   }
   const n: i32 = toI32(a.length)
+  const entered: boolean = ditEnter()
   let diff: i32 = 0
   // Bounded by both lengths, which are equal here, so the prover drops both
   // bounds checks rather than trusting the comparison above.
   for (let i: i32 = 0; i < n && i < toI32(b.length); i++) {
     diff = diff | toI32(a[i] ^ b[i])
   }
-  return diff === 0
+  const same = diff === 0
+  ditLeave(entered)
+  return same
 }
 
 /**
@@ -86,11 +125,14 @@ export const timingSafeEqualAt = (a: u8[], aOff: i32, b: u8[], bOff: i32, len: i
   // the loop run all `len` rounds, so the timing still depends on `len` alone.
   let p: i32 = aOff
   let q: i32 = bOff
+  const entered: boolean = ditEnter()
   let diff: i32 = 0
   for (let k: i32 = 0; k < len && p >= 0 && p < aLen && q >= 0 && q < bLen; k++) {
     diff = diff | toI32(a[p] ^ b[q])
     p += 1
     q += 1
   }
-  return diff === 0
+  const same = diff === 0
+  ditLeave(entered)
+  return same
 }

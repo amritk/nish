@@ -158,7 +158,7 @@
  */
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
 import { SHA256_SIZE, Sha256, sha256, sha256Absorbed } from "nish/crypto/sha256"
-import { timingSafeEqual } from "nish/crypto/ct"
+import { ditEnter, ditLeave, timingSafeEqual } from "nish/crypto/ct"
 
 /** The length in bytes of a private key: one scalar, big-endian. */
 export const P256_SCALAR_SIZE: i32 = 32
@@ -4141,7 +4141,12 @@ const p256SignScalar = (priv: u8[], z: u32[]): u8[] | null => {
  * @param priv The private key, 32 big-endian bytes.
  * @returns The 65-byte public key, or `null` for a key that is not one.
  */
-export const p256PublicKey = (priv: Secret<u8[]>): u8[] | null => expose(priv, p256PublicKeyExposed)
+export const p256PublicKey = (priv: Secret<u8[]>): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const point: u8[] | null = expose(priv, p256PublicKeyExposed)
+  ditLeave(entered)
+  return point
+}
 
 /**
  * `p256PublicKey` on the plain key, for `expose` to run: the scratch the key's
@@ -4179,7 +4184,9 @@ const p256PublicKeyExposed = (priv: u8[]): u8[] | null => {
  *   a product at infinity.
  */
 export const p256Ecdh = (priv: Secret<u8[]>, peerPoint: u8[]): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
   const shared: u8[] | null = exposeWith(priv, peerPoint, p256EcdhExposed)
+  ditLeave(entered)
   if (shared === null) {
     return null
   }
@@ -4239,8 +4246,12 @@ const p256EcdhExposed = (priv: u8[], peerPoint: u8[]): u8[] | null => {
  * @param digest The message's hash; only its leftmost 256 bits count.
  * @returns The 64-byte signature `r || s`, or `null` for a refused key.
  */
-export const p256Sign = (priv: Secret<u8[]>, digest: u8[]): u8[] | null =>
-  exposeWith(priv, digest, p256SignExposed)
+export const p256Sign = (priv: Secret<u8[]>, digest: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const signature: u8[] | null = exposeWith(priv, digest, p256SignExposed)
+  ditLeave(entered)
+  return signature
+}
 
 /** `p256Sign` on the plain key, for `exposeWith` to run. */
 const p256SignExposed = (priv: u8[], digest: u8[]): u8[] | null => {
@@ -5126,6 +5137,22 @@ const p256WipeSignScratch = (sc: P256SignScratch): void => {
  *   nonce within 64 rounds.
  */
 export const p256SignSha256Into = (
+  sc: P256SignScratch,
+  priv: Secret<u8[]>,
+  msg: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+  at: i32
+): boolean => {
+  const entered: boolean = ditEnter()
+  const written: boolean = signSha256Body(sc, priv, msg, off, len, out, at)
+  ditLeave(entered)
+  return written
+}
+
+/** `p256SignSha256Into`, for it to run with data-independent timing on. */
+const signSha256Body = (
   sc: P256SignScratch,
   priv: Secret<u8[]>,
   msg: u8[],
