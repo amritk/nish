@@ -66,31 +66,8 @@ through the shipped function:
 instead of multiplying it. The `rows` cases read it for each array's header
 words and element lengths, and they gain nothing: every row is inside its band
 or level with it, and the instruction counts are within one of each other. The
-callers outside Postgres (`--loads`) are in
+tables, for these cases and for the callers outside Postgres (`--loads`), are in
 [WP68's results](../../docs/wp68-shared-libraries.md#14-result-s4-the-big-endian-load).
-
-Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved
-rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same
-compiler; `nish` is the commit that adds this section.
-
-```bash
-taskset -c 2 node bench/pg-decode/run.mjs --base 7b5228dc --case rows --rounds 12
-node bench/pg-decode/run.mjs --base 7b5228dc --case rows --callgrind
-```
-
-| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
-| --- | --- | --- | --- | --- |
-| rows 1 | 171.0 (152.6-258.3) | 174.6 (151.7-232.5) | +2.1% | ±7.7% |
-| rows 20 | 964.8 (907.0-1505.2) | 997.6 (917.4-1694.3) | +3.4% | ±7.6% |
-| rows 100 | 7328.8 (6104.2-7385.2) | 7334.2 (6734.5-7539.6) | +0.1% | ±0.1% |
-
-Instructions an operation, the copy column within one of the build in each:
-
-| case | nish | base |
-| --- | --- | --- |
-| rows 1 | 2,900 | 2,900 |
-| rows 20 | 21,879 | 21,879 |
-| rows 100 | 100,551 | 100,550 |
 
 ## Result: `putDecimal` on `nish/bytes`
 

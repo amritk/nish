@@ -12,8 +12,8 @@
 //   h2 <n>      `http2ReadHeader` and `http2ParseFrame` of a WINDOW_UPDATE
 //               frame: one load, the increment (n is not used)
 //
-// Every kernel calls the shipped function on input that changes with the
-// iteration, and folds what it answered into the checksum.
+// Every kernel calls the shipped function, on input that changes with the
+// iteration but for zlib's, and folds what it answered into the checksum.
 import { Args, foldStart, now, parseArgs, report } from "../crypto/lib/gen"
 import { ZlibCompressor, ZlibDecompressor } from "nish/compress/zlib"
 import { SHA1_SIZE, Sha1 } from "nish/crypto/sha1"
