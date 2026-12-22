@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- bench/json-views in a browser, served from a built bundle (bundle.mjs).
+     ?sizes=10,1000,10000&rounds=7&target=60 picks the run; browser.mjs drives
+     it in Chromium and reads window.result. -->
+<meta charset="utf-8" />
+<title>json-views</title>
+<pre id="out">running…</pre>
+<script type="module">
+  import { runAll } from "./harness.mjs"
+  import { loadSync } from "./orders.mjs"
+
+  const out = document.getElementById("out")
+  const q = new URLSearchParams(location.search)
+  try {
+    const sidecode = []
+    for (let k = 0; k < 6; k++) sidecode.push(await import(`./side-${k}.mjs`))
+    const modules = {}
+    for (const mode of ["strict", "coerce"]) {
+      modules[mode] = await WebAssembly.compileStreaming(fetch(`./${mode}.wasm`))
+    }
+    out.textContent = ""
+    const rows = await runAll({
+      sidecode,
+      modulesFor: (mode) => [modules[mode], modules[mode], modules[mode]],
+      loadSync,
+      now: () => performance.now(),
+      sizes: (q.get("sizes") ?? "10,1000,10000").split(",").map(Number),
+      rounds: Number(q.get("rounds") ?? "7"),
+      targetMs: Number(q.get("target") ?? "60"),
+      log: (line) => (out.textContent += `${line}\n`),
+    })
+    window.result = { env: { where: "browser", ua: navigator.userAgent, cores: navigator.hardwareConcurrency }, rows }
+  } catch (e) {
+    out.textContent += `\n${e.stack ?? e}`
+    window.result = { error: String(e.stack ?? e) }
+  }
+</script>
