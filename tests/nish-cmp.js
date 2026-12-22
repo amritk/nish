@@ -33740,12 +33740,14 @@ const DECLARED = [
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
   // `PreforkConfig` gains `steer`.
-  ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].map((program) => ({
-    program,
-    file: "main.ll",
-    changelog: "spread connections over every worker",
-    why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes and the program that lays one out moves",
-  })),
+  ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].flatMap((program) =>
+    ["main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: "spread connections over every worker",
+      why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes, and the program that lays one out and its header move",
+    }))
+  ),
   {
     program: "tests/link/net_prefork_pin/main.ts",
     file: "exit",
