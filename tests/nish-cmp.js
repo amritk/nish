@@ -15866,6 +15866,7 @@ const HEX_ATOM_DECLARED = [
   ...Object.entries({
     "bench/serve-plain/main.ts": ["gzip.ll", "main.mjs"],
     "src/analysis/compact-rule.ts": ["compact-rule.mjs"],
+    "src/analysis/fill-dead.ts": ["fault-eval.ll", "fill-dead.mjs"],
     "src/checker/hygiene.ts": ["hygiene.mjs"],
     "src/contracts/caller.ts": ["caller.mjs"],
     "src/contracts/fault.ts": ["fault.mjs"],
@@ -15925,6 +15926,7 @@ const HEX_ATOM_DECLARED = [
     "regex.ll": [
       "bench/std-json-constraints.ts",
       "docs/cookbook/json-constraints.ts",
+      "src/analysis/fill-dead.ts",
       "src/tools/schema/constraints.ts",
       "src/tools/schema/emit.ts",
       "tests/link/json_constraints/main.ts",
