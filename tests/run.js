@@ -52734,7 +52734,9 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
 
   // The other direction: a source file that carries one of the notices is listed. It is
   // how a new copy made by the rule, header and all, still fails until it is recorded.
-  const SOURCE = /\.(ts|c|h|go|rs|js|mjs|py|sh)$/
+  // The specs are the one place markdown is copied in. Other markdown stays out, because
+  // the notices document itself and the plans quote the notices.
+  const SOURCE = /\.(ts|c|h|go|rs|js|mjs|py|sh)$|^specs\/.*\.md$/
   const sources = []
   const walkSources = (rel) => {
     for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
@@ -52743,21 +52745,73 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
         if (!entry.name.startsWith(".") && !["node_modules", "build", "dist"].includes(entry.name)) {
           walkSources(child)
         }
-      } else if (SOURCE.test(entry.name)) {
+      } else if (SOURCE.test(child)) {
         sources.push(child)
       }
     }
   }
   walkSources("")
+  // A copied spec's notice names that spec, so a new one matches no notice already in the
+  // document: in specs/, the opening every such notice shares is enough.
+  const SPEC_COPY = /\b(Copied|Ported|Adapted) from [^()]{1,80} \(https?:\/\//
+  const carriesNotice = (file, text) =>
+    [...notices.values()].some((notice) => text.includes(notice)) ||
+    (file.startsWith("specs/") && SPEC_COPY.test(text))
   const listedRows = new Set(rows.map((r) => r.file))
-  const unlistedCopies = sources.filter(
-    (file) =>
-      !listedRows.has(file) && [...notices.values()].some((notice) => flatten(readRel(file)).includes(notice))
-  )
+  const noticed = sources.filter((file) => carriesNotice(file, flatten(readRel(file))))
+  const unlistedCopies = noticed.filter((file) => !listedRows.has(file))
   check(
     `third-party-licence: every one of the ${sources.length} source files that carries a notice from ${noticesDoc} is listed there`,
     unlistedCopies.length === 0,
     unlistedCopies.join("\n")
+  )
+  // Without its row, each listed spec has to be one of the files found above.
+  const specRows = [...listedRows].filter((file) => file.startsWith("specs/"))
+  const unseenSpecs = specRows.filter((file) => !noticed.includes(file))
+  check(
+    `third-party-licence: each of the ${specRows.length} copied specs would be reported without its row in ${noticesDoc}`,
+    specRows.length > 0 && unseenSpecs.length === 0,
+    specRows.length === 0 ? "no specs/ row to try" : unseenSpecs.join("\n")
+  )
+  const newSpec = "# Copied from vector (https://github.com/amritk/vector), specs/new.md at v9.\n"
+  check(
+    "third-party-licence: a copied spec whose notice the document does not have yet is reported, and one written here is not",
+    SOURCE.test("specs/new.md") &&
+      carriesNotice("specs/new.md", flatten(newSpec)) &&
+      !carriesNotice("specs/new.md", "The salt is derived from the key (https://example.com/).")
+  )
+
+  // The `<reference>` files the specs embed carry abstracts from their RFCs, so the
+  // document names each one, alone or in a `reference.RFC.{n,n}.xml` list.
+  const refcacheNamed = (text) =>
+    new Set(
+      [...text.matchAll(/`\.refcache\/reference\.RFC\.(?:\{([\d,]+)\}|(\d+))\.xml`/g)].flatMap((m) =>
+        (m[1] ?? m[2]).split(",").map((n) => `.refcache/reference.RFC.${n}.xml`)
+      )
+    )
+  const refcache = execFileSync("git", ["ls-files", "--", ".refcache"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file !== "")
+  const unnamedIn = (text) => {
+    const named = refcacheNamed(text)
+    return refcache.filter((file) => !named.has(file))
+  }
+  const noticesText = readRel(noticesDoc)
+  const unnamedRefcache = unnamedIn(noticesText)
+  check(
+    `third-party-licence: ${noticesDoc} names each of the ${refcache.length} tracked .refcache files`,
+    refcache.length > 0 && unnamedRefcache.length === 0,
+    refcache.length === 0 ? "git lists no .refcache file" : unnamedRefcache.join("\n")
+  )
+  // RFC 3986 is in the list and RFC 3339 is named alone, so this takes one out of each form.
+  const withoutTwo = noticesText
+    .replace(/(`\.refcache\/reference\.RFC\.\{[\d,]*)\b3986,/, "$1")
+    .replaceAll("`.refcache/reference.RFC.3339.xml`", "")
+  const missedTwo = unnamedIn(withoutTwo)
+  check(
+    "third-party-licence: a tracked .refcache file taken out of the list, or out of the prose, is reported",
+    missedTwo.join() === ".refcache/reference.RFC.3339.xml,.refcache/reference.RFC.3986.xml",
+    missedTwo.join("\n")
   )
 
   // A listed file that ships takes its licence text with it: in package.json's `files`,
