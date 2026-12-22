@@ -3133,7 +3133,7 @@ changes no lowering.
 | `max` | 183.3 (174.3 to 198.8) | 178.9 (175.5 to 189.5) | 185.3 (175.5 to 233.4) | 253.7 (239.9 to 301.3) | 218.7 (211.6 to 247.0) | 507.3 (440.5 to 680.6) | 2.4% | -1.1%, C |
 | `f32-to-bits` | 172.3 (171.4 to 174.2) | 172.5 (171.6 to 179.6) | 171.9 (171.7 to 173.9) | 174.5 (172.9 to 177.1) | 173.9 (172.5 to 180.7) | 179.8 (173.2 to 189.2) | 0.1% | +0.2%, C |
 
-- **Seven of the ten have a median at or below the fastest of C, Rust and Go,
+- **Six of the ten have a median at or below the fastest of C, Rust and Go,
   or are above it by less than the band.** `atan2`, `sign-float`, `round`,
   `min` and `max` are at or below it; `hypot` is 3.9% above Go in a 4.8% band.
   `min`'s own copy was 25.4% off in this run, so its median says little; the
@@ -3153,8 +3153,8 @@ changes no lowering.
   0.5%, more than either gap, and the fastest rounds are 168.4 ms against C's
   168.3 and 170.8 against 171.1.
 - **`sign-float`'s old 22 ms gap to `main` is not there.** The two copies are
-  173.5 and 176.5 ms here, and in the whole-suite run
-  below #960 is 0.2% under its parent.
+  173.5 and 176.5 ms here, and in the whole-suite run below #960 is 0.2% under
+  its parent.
 - A Rust build for the native CPU is not a same-baseline twin. Nish is
   34.3% behind it on `round`, where it inlines `roundsd`, and the comparison
   column leaves it out.
@@ -3241,10 +3241,10 @@ the band:
 `par-alloc par` hands out work as threads ask for it, and its count moves with
 the schedule: 1.73 to 3.01 billion on the parent and 1.46 to 3.01 billion on
 #960 over six runs of each. `par-histogram par`'s 45.2% band followed the
-length of the executable's path and not the compiler: the longer-named copy of
-#960's binary was as slow as the parent's, 973.2 and 1009 ms against 661.2 for
-both originals. With paths of one length the two copies of the parent were
-12.7% apart and #960 1.2% slower.
+length of the executable's path and not the compiler: under a longer
+name each compiler's binary slowed, the parent's from 661.2 ms to 1009 and
+#960's from 661.2 to 973.2. With paths of one length the two copies of the
+parent were 12.7% apart and #960 1.2% slower.
 
 **`round` gains 5.9%, with 6.1% fewer instructions, and it is the one kernel
 #960 speeds up.** Every other single-threaded row executes the parent's
@@ -3283,7 +3283,8 @@ the calls into shared libraries; `min`'s loop makes none.
   Its code is the parent's, 160 bytes further on, plus the constructor, and its
   instruction count is inside what repeats of one binary differ by. The parent
   at #960's addresses is slower too, by 5.4%, and #960 at the parent's is
-  inside the band, which points to placement. The quartiles overlap, so this run does not prove it.
+  inside the band, which points to placement. The quartiles overlap, so this run
+  does not prove it.
 - **`par-heavy par` is not established.** It was past the band in the first
   three runs, by 7.4%, 2.6% and 1.9%, and 2.0% faster than the parent in the
   fourth, where two copies of the parent were 3.1% apart. Its instruction count
