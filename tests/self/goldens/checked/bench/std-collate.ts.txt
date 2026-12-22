@@ -320,8 +320,8 @@ function needsReorder(s: string, from: i32): boolean -> @nish.needsReorder
   local +6:11 cp: i32 (const)
   callee +7:10 stepOver -> @nish.stepOver
   callee +8:9 joins -> @nish.joins
-  callee +15:9 joinCharacter -> @nish.joinCharacter
-  callee +18:11 joinCharacter -> @nish.joinCharacter
+  callee +11:9 joinCharacter -> @nish.joinCharacter
+  callee +14:11 joinCharacter -> @nish.joinCharacter
 function pushPooled(out: i32[], offset: i32): void -> @nish.pushPooled
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

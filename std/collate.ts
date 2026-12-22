@@ -543,11 +543,7 @@ const needsReorder = (s: string, from: i32): boolean => {
     at = stepOver(s, at, decoded)
     if (joins(cp)) {
       if (!isRead) {
-        // The character in front starts afresh, so nothing before it matters.
-        join.starter = -1
-        join.skipped = 0
-        join.last = 0
-        join.markSkipped = -1
+        // It joins nothing itself, so reading it drops what came before it.
         joinCharacter(join, before)
         isRead = true
       }

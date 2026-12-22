@@ -66650,10 +66650,10 @@ if (dealtHere("wasmHost") && (!only || "collate".includes(only) || only.startsWi
   // What each fixture is, and how many cases it holds natively and under Node,
   // where a string has no malformed bytes and lone surrogates stand for them.
   const kinds = [
-    ["pairs", path.join(fixtureDir, "pairs.txt"), 13139, 13139, "pairs of strings compare as Node's localeCompare(b, \"en\") ordered them"],
+    ["pairs", path.join(fixtureDir, "pairs.txt"), 13260, 13260, "pairs of strings compare as Node's localeCompare(b, \"en\") ordered them"],
     ["neighbours", path.join(fixtureDir, "neighbours.txt"), 272, 272, "every code point compares with the next one as ICU ordered them"],
     ["conformance", conformance, 206268, 206268, "CollationTest_CLDR_NON_IGNORABLE is in order"],
-    ["malformed", path.join(fixtureDir, "malformed.txt"), 2310, 6, "malformed text reads as U+FFFD, one for each maximal subpart"],
+    ["malformed", path.join(fixtureDir, "malformed.txt"), 2850, 6, "malformed text reads as U+FFFD, one for each maximal subpart"],
     ["long", "8000", 9, 9, "long strings compare without a panic and in linear time"],
   ]
   const args = kinds.map(([kind, value]) => `${kind}=${value}`)
@@ -66756,10 +66756,11 @@ if (dealtHere("wasmHost") && (!only || "collate".includes(only) || only.startsWi
         common.includes("nish.walk") && common.every((name) => bodies.has(name)) && foreign(common).length === 0,
         `reached ${common.length} functions; outside the module: ${foreign(common).join(", ")}`
       )
+      const reordering = foreign(reached("nish.reorder", ""))
       check(
         "collate: the reordering path is the one that allocates, so the check above can see an allocation",
-        foreign(reached("nish.reorder", "")).includes("nish_alloc_struct"),
-        foreign(reached("nish.reorder", "")).join(", ")
+        reordering.includes("nish_alloc_struct"),
+        reordering.join(", ")
       )
     }
   }

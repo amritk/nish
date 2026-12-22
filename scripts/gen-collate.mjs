@@ -83,6 +83,7 @@ const FILES = {
 const BEGIN = "// gen-collate:begin"
 const END = "// gen-collate:end"
 
+const UNASSIGNED_LEAD = 0xfbc0
 const MAX_CP = 0x10ffff
 /** A contraction state at or above this is an element offset, not a code point. */
 const STATE_BASE = MAX_CP + 1
@@ -117,8 +118,9 @@ const must = (ok, rule) => {
 const readPinned = async (name) => {
   const [url, pin] = FILES[name]
   const file = path.join(cacheDir, CLDR_VERSION, name)
-  let bytes = fs.existsSync(file) ? fs.readFileSync(file) : null
-  if (bytes === null) {
+  const isCached = fs.existsSync(file)
+  let bytes = isCached ? fs.readFileSync(file) : null
+  if (!isCached) {
     const res = await fetch(url)
     if (!res.ok) {
       die(`${url}: HTTP ${res.status}`)
@@ -129,8 +131,10 @@ const readPinned = async (name) => {
   if (sum !== pin) {
     die(`${name} has sha256 ${sum}, not the pinned ${pin}`)
   }
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, bytes)
+  if (!isCached) {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, bytes)
+  }
   return bytes.toString("utf8")
 }
 
@@ -182,7 +186,7 @@ const load = async () => {
     const elements = []
     for (let i = 0; i < raw.length; i++) {
       const [lead, second, third] = raw[i]
-      if (lead >= 0xfb40 && lead < 0xfb80 + 0x40) {
+      if (lead >= 0xfb40 && lead < UNASSIGNED_LEAD) {
         // An implicit Han weight, two elements that spell a code point.
         const cp = ((lead & 0x3f) << 15) | (raw[i + 1][0] & 0x7fff)
         must(han.has(cp), `U+${hex(cp)}, a Han weight in allkeys_CLDR.txt, has a radical`)
@@ -228,12 +232,12 @@ const load = async () => {
 
 // ---- The model: UCA as its specification states it ----------------------------------
 
-const UNASSIGNED_LEAD = 0xfbc0
+/** The canonical combining class of a character. */
+const cccOf = (db, ch) => db.ccc.get(ch.codePointAt(0)) ?? 0
 
 /** The elements of `s` by UTS #10 step S2, over NFD: slow, and simple enough to trust. */
 const modelElements = (db, s) => {
   const chars = [...s.normalize("NFD")]
-  const cccOf = (ch) => db.ccc.get(ch.codePointAt(0)) ?? 0
   const out = []
   for (let i = 0; i < chars.length; ) {
     let match = chars[i]
@@ -247,7 +251,7 @@ const modelElements = (db, s) => {
     }
     let last = 0
     for (let k = next; k < chars.length; ) {
-      const c = cccOf(chars[k])
+      const c = cccOf(db, chars[k])
       if (c === 0) {
         break
       }
@@ -305,7 +309,6 @@ const tables = (db) => {
   const contractions = [...db.keys.keys()].filter((k) => [...k].length > 1)
   const seconds = new Set(contractions.flatMap((k) => [...k].slice(1)))
   const parts = new Set(contractions.flatMap((k) => [...k]))
-  const cccOf = (ch) => db.ccc.get(ch.codePointAt(0)) ?? 0
 
   // Ranks.
   const primaries = new Set()
@@ -364,13 +367,14 @@ const tables = (db) => {
       const cp = page * 256 + offset
       let run = unassignedRun
       if (!isSurrogate(cp) && !isSyllable(cp)) {
-        const nfd = [...text([cp]).normalize("NFD")]
-        const joins = cccOf(nfd[0]) !== 0 || seconds.has(nfd[0])
+        const ch = text([cp])
+        const nfd = [...ch.normalize("NFD")]
+        const joins = cccOf(db, nfd[0]) !== 0 || seconds.has(nfd[0])
         if (joins) {
           joining.push(cp)
         }
-        if (db.keys.has(text([cp])) || nfd.length > 1 || nfd[0] !== text([cp])) {
-          const elements = modelElements(db, text([cp]))
+        if (db.keys.has(ch) || nfd.join("") !== ch) {
+          const elements = modelElements(db, ch)
           const flag = joins ? FLAG_JOINS : 0
           run =
             elements.length === 1
@@ -432,7 +436,7 @@ const tables = (db) => {
     }
     const ch = text([cp])
     const nfd = [...ch.normalize("NFD")]
-    if (nfd.join("") === ch || !nfd.some((c) => cccOf(c) !== 0 || parts.has(c))) {
+    if (nfd.join("") === ch || !nfd.some((c) => cccOf(db, c) !== 0 || parts.has(c))) {
       continue
     }
     must(nfd.length <= 4, "a decomposition has at most four code points")
@@ -466,7 +470,7 @@ const tables = (db) => {
     const state = chars.length === 2 ? head.codePointAt(0) : stateOf.get(head)
     must(state !== undefined, "a contraction's prefix is a contraction")
     must(
-      chars.slice(1).every((c, i) => i === 0 || cccOf(c) !== 0 || cccOf(chars[i]) === 0),
+      chars.slice(1).every((c, i) => i === 0 || cccOf(db, c) !== 0 || cccOf(db, chars[i]) === 0),
       "no contraction has a starter after a mark"
     )
     const at = poolAt(db.keys.get(key))
@@ -480,8 +484,6 @@ const tables = (db) => {
     const chars = [...key]
     if (chars.length === 3) {
       const head = chars.slice(0, 2).join("")
-      const other = prefixes.get(stateOf.get(head))
-      must(other === undefined || other === head, "a longer contraction has one prefix state")
       prefixes.set(stateOf.get(head), head)
     }
   }
@@ -750,6 +752,9 @@ const ASCII_WORDS = [
   ...["getUsers", "GetUsers", "get_users", "get-users", "getusers", "/users/{id}", "/users"],
 ]
 
+/** Every way on from an `l`, the one ASCII letter that U+00B7 joins. */
+const AFTER_ASCII = ["l", "L", "l\u00b7", "L\u00b7", "l\u00b7a", "l ", "l-", "l_", "la", "lb", "l\u00e9"]
+
 /**
  * A line per pair: the code points of each in hex, `;` between them, then what
  * `localeCompare` answers. An empty string is an empty field.
@@ -765,9 +770,11 @@ const pairsFixture = (db) => {
       lines.push(`${spell(a)};${spell(b)};${Math.sign(a.localeCompare(b, "en"))}`)
     }
   }
-  for (const a of ASCII_WORDS) {
-    for (const b of ASCII_WORDS) {
-      add(a, b)
+  for (const words of [ASCII_WORDS, AFTER_ASCII]) {
+    for (const a of words) {
+      for (const b of words) {
+        add(a, b)
+      }
     }
   }
   const next = sampler(db, random(48))
@@ -820,7 +827,7 @@ const malformedFixture = () => {
       add([lead, second])
       for (const third of [0x41, 0x80, 0xbf, 0xc2]) {
         add([lead, second, third])
-        for (const fourth of [0x41, 0x80, 0xbf]) {
+        for (const fourth of [0x41, 0x80, 0xbf, 0xc2]) {
           add([lead, second, third, fourth])
         }
       }
