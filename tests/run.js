@@ -67919,8 +67919,8 @@ chmod +x "$out"
   }
 }
 
-// --- std/crypto/ct.ts: PSTATE.DIT around every function of std/crypto that handles a secret ---
-// Three facts make the toggle whole: every such function is inside a pair and no
+// --- std/crypto/ct.ts: PSTATE.DIT around the secret-handling functions of eleven std/crypto files ---
+// Three facts make the toggle whole: every such function but those the lists below name has a pair and no
 // path leaves without the second half, both halves survive `-O2` on either side of
 // the work, and the runtime puts back the value it found.
 if (!only || "crypto_dit toggle".includes(only)) {
