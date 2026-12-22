@@ -241,9 +241,18 @@ const run = (command, args, options = {}) =>
 const said = (r) =>
   `exit ${r.status}${r.error ? ` (${r.error.message})` : ""}\n${r.stdout ?? ""}${r.stderr ?? ""}`
 
-/** The tools the harness needs and cannot find. */
-export const missingTools = () =>
-  ["valgrind", "clang"].filter((tool) => run(tool, ["--version"]).status !== 0)
+/** What hook.c includes: a package of its own on some distributions, apart from the tool. */
+const HEADER = "valgrind/memcheck.h"
+
+/** The tools the harness needs, and the header it compiles against, that it cannot find. */
+export const missingTools = () => {
+  const missing = ["valgrind", "clang"].filter((tool) => run(tool, ["--version"]).status !== 0)
+  if (missing.includes("clang")) {
+    return missing
+  }
+  const header = run("clang", ["-fsyntax-only", "-x", "c", "-include", HEADER, "/dev/null"])
+  return header.status === 0 ? missing : [...missing, HEADER]
+}
 
 /**
  * Builds the marked program with `nish` in `workDir` and runs it under memcheck,
@@ -362,7 +371,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const nish = at < 0 ? path.join(root, "build", "nish-test") : path.resolve(process.argv[at + 1])
   const missing = missingTools()
   if (missing.length > 0) {
-    console.error(`ct-memcheck: not on PATH: ${missing.join(", ")}`)
+    console.error(`ct-memcheck: not found: ${missing.join(", ")}`)
     process.exit(2)
   }
   runCtMemcheck({

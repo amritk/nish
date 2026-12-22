@@ -74,7 +74,7 @@ architecture and the kernel choice.
 | each opened branch read a secret bit, so no row is unneeded | the same check | opening either of the two branches left alone |
 | the software run used no CPU kernel | the same check | dropping any one of the three variables |
 | a row names one function, one line and its number of branches | `a row whose function, line or branch count is wrong is refused (3 rows)` | the check itself passes three wrong rows |
-| the check does not skip on Linux in CI | `CI has the tools the check runs on` | `GITHUB_ACTIONS=true` with a `valgrind` that does not run; without the variable the section skips |
+| the check does not skip on Linux in CI | `CI has the tools the check runs on` | `GITHUB_ACTIONS=true` with a `valgrind` that does not run, or with no `valgrind/memcheck.h` for `clang` to include; without the variable the section skips |
 
 ## Open and untested
 

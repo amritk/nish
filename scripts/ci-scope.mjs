@@ -169,7 +169,7 @@ export const LANES = [
     name: "simd",
     jobs: ["simd-arm64"],
     names: ["the NEON path agrees (aarch64-linux)"],
-    minutes: 5.5,
+    minutes: 6,
     // The one job that runs the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32
     // paths (no x86_64 job can), and std/crypto under Valgrind on aarch64
     // (tests/ct-memcheck.js), so a pull request that changes those kernels,

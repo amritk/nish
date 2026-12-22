@@ -21325,9 +21325,9 @@ if (dealtHere("cryptoChecks")) {
         note: (line) => console.log(`  ${line}`),
       })
     } else if (inCi) {
-      check("ct_memcheck: CI has the tools the check runs on", false, `not on PATH: ${missing.join(", ")}`)
+      check("ct_memcheck: CI has the tools the check runs on", false, `not found: ${missing.join(", ")}`)
     } else {
-      skip(`ct_memcheck: not on PATH: ${missing.join(", ")}`)
+      skip(`ct_memcheck: not found: ${missing.join(", ")}`)
     }
   }
 
