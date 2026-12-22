@@ -33619,6 +33619,17 @@ const DECLARED = [
     changelog: "withCapacity and grow",
     why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
   },
+  // WP77 S1: programs that import `nish/credential`, which the reference does not have.
+  ...[
+    "bench/std-credential.ts",
+    "tests/link/std_credential/main.ts",
+    "tests/link/std_credential_strict/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "and its file backend",
+    why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
+  })),
   // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
   ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
     program,
