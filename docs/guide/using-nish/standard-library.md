@@ -1540,7 +1540,9 @@ A decode is strict by default: the first value of the wrong type fails it.
 `coerce: true` turns that around. A decode into the class always answers
 `JSON_DECODE_OK` and leaves a correct instance. A value that converts
 without loss is converted, and any other value is skipped and its field
-takes its default:
+takes its default. A `coerce` class is decoded with a `JsonCoerceDecoder`
+and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
+`JsonDecoder` carries none of it:
 
 | The field | What converts |
 | --- | --- |
@@ -1558,7 +1560,7 @@ breaks one of the class's `constraints`.
 <!-- nish:ok -->
 ```ts
 import { JsonLimits } from "nish/json-tokenizer";
-import { JsonDecoder, jsonDecode, jsonPointerAt } from "nish/json-typed";
+import { JsonCoerceDecoder, jsonDecodeCoerce, jsonPointerAt } from "nish/json-typed";
 
 class Order {
   static readonly json = { coerce: true };
@@ -1577,9 +1579,9 @@ const bytesOf = (text: string): u8[] => {
 
 export const main = (): i32 => {
   const body = bytesOf(`{"id":"42","paid":"yes","note":7}`);
-  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const d = new JsonCoerceDecoder(body, 0, toI32(body.length), new JsonLimits());
   const o = new Order();
-  jsonDecode(d, o); // JSON_DECODE_OK
+  jsonDecodeCoerce(d, o); // JSON_DECODE_OK
   console.log(`${o.id} ${o.paid} ${o.note}`); // 42 false 7
   for (let i: i32 = 0; i < d.repairCount && i < d.maxRepairs; i += 1) {
     const where = jsonPointerAt(body, 0, toI32(body.length), d.repairAt(i));
@@ -1610,7 +1612,9 @@ A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
 field is reset in place, an array gets no elements, and a union must be
 `| null`. Every class one decode reaches must be a `coerce` class, or none
-of them may be (NL2903). `jsonDecodeUnion` does not coerce in this version.
+of them may be (NL2903), and `jsonDecode` refuses a `coerce` class and
+`jsonDecodeCoerce` a class without the option (NL2903).
+`jsonDecodeUnion` does not coerce in this version.
 A `coerce` class gives no `unknown`, and the option itself is `true` or
 `false` (NL2901).
 

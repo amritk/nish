@@ -538,7 +538,7 @@ function Parser.parseDeclaration(this: Parser): Node -> @Parser.parseDeclaration
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
   calls: Parser.advance Parser.aheadOnSameLine Parser.at Parser.beginForm Parser.declaredNamespaceAhead Parser.declaredTypeAhead Parser.endForm Parser.exportTypeListAhead Parser.exportable Parser.fail Parser.flagged Parser.importDeclarationAhead Parser.importMetaAhead Parser.namespaceAhead Parser.parseArrowFunction Parser.parseClass Parser.parseDeclaredType Parser.parseDecorated Parser.parseEnum Parser.parseExportAssignment Parser.parseExportDeclaration Parser.parseExportDefault Parser.parseForeignFunction Parser.parseFunction Parser.parseImport Parser.parseInterface Parser.parseMalformedImport Parser.parseModuleConst Parser.parseNamespace Parser.parseNamespaceExport Parser.parseStatement Parser.parseTypeAlias Parser.peek Parser.scanAfterAhead Parser.startsArrowDeclaration Parser.startsConstEnum Parser.startsTopLevelStatement Parser.varAhead nish_str_concat nish_str_eq tokenName
-  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.at#0 Parser.advance#0 Parser.at#0 Parser.parseDecorated#0 Parser.at#0 Parser.parseExportDefault#0 Parser.at#0 Parser.beginForm#0 Parser.endForm#0 Parser.parseExportAssignment#0 Parser.at#0 Parser.at#0 Parser.exportTypeListAhead#0 Parser.beginForm#0 Parser.endForm#0 Parser.parseExportDeclaration#0 Parser.at#0 Parser.beginForm#0 Parser.endForm#0 Parser.parseNamespaceExport#0 Parser.at#0 Parser.peek#0 Parser.importMetaAhead#0 Parser.importDeclarationAhead#0 Parser.beginForm#0 Parser.exportable#0 Parser.endForm#0 Parser.parseImport#0 Parser.fail#0 Parser.parseMalformedImport#0 Parser.at#0 Parser.exportable#0 Parser.parseFunction#0 Parser.at#0 Parser.peek#0 Parser.aheadOnSameLine#0 Parser.advance#0 Parser.parseFunction#0 Parser.exportable#0 Parser.at#0 Parser.exportable#0 Parser.parseClass#0 Parser.at#0 Parser.peek#0 Parser.aheadOnSameLine#0 Parser.advance#0 Parser.exportable#0 Parser.flagged#0 Parser.parseClass#0 Parser.at#0 Parser.exportable#0 Parser.parseInterface#0 Parser.at#0 Parser.startsArrowDeclaration#0 Parser.exportable#0 Parser.parseArrowFunction#0 Parser.at#0 Parser.startsConstEnum#0 Parser.advance#0 Parser.parseEnum#0 Parser.exportable#0 Parser.at#0 Parser.at#0 Parser.varAhead#0 Parser.exportable#0 Parser.parseModuleConst#0 Parser.at#0 Parser.peek#0 Parser.advance#0 Parser.parseForeignFunction#0 Parser.exportable#0 Parser.declaredTypeAhead#0 Parser.exportable#0 Parser.parseDeclaredType#0 Parser.namespaceAhead#0 Parser.exportable#0 Parser.parseNamespace#0 Parser.at#0 Parser.aheadOnSameLine#0 Parser.peek#0 Parser.scanAfterAhead#0 Parser.declaredNamespaceAhead#0 Parser.advance#0 Parser.exportable#0 Parser.parseNamespace#0 Parser.at#0 Parser.exportable#0 Parser.parseTypeAlias#0 Parser.at#0 Parser.exportable#0 Parser.parseEnum#0 Parser.startsTopLevelStatement#0 Parser.parseStatement#0 Parser.fail#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.at#0 Parser.advance#0 Parser.at#0 Parser.parseDecorated#0 Parser.at#0 Parser.parseExportDefault#0 Parser.at#0 Parser.beginForm#0 Parser.endForm#0 Parser.parseExportAssignment#0 Parser.at#0 Parser.at#0 Parser.exportTypeListAhead#0 Parser.beginForm#0 Parser.endForm#0 Parser.parseExportDeclaration#0 Parser.at#0 Parser.beginForm#0 Parser.endForm#0 Parser.parseNamespaceExport#0 Parser.at#0 Parser.peek#0 Parser.importMetaAhead#0 Parser.importDeclarationAhead#0 Parser.beginForm#0 Parser.exportable#0 Parser.endForm#0 Parser.parseImport#0 Parser.fail#0 Parser.parseMalformedImport#0 Parser.at#0 Parser.exportable#0 Parser.parseFunction#0 Parser.at#0 Parser.peek#0 Parser.aheadOnSameLine#0 Parser.advance#0 Parser.parseFunction#0 Parser.exportable#0 Parser.at#0 Parser.exportable#0 Parser.parseClass#0 Parser.at#0 Parser.peek#0 Parser.aheadOnSameLine#0 Parser.advance#0 Parser.exportable#0 Parser.flagged#0 Parser.parseClass#0 Parser.at#0 Parser.exportable#0 Parser.parseInterface#0 Parser.at#0 Parser.startsArrowDeclaration#0 Parser.exportable#0 Parser.parseArrowFunction#0 Parser.at#0 Parser.startsConstEnum#0 Parser.advance#0 Parser.parseEnum#0 Parser.exportable#0 Parser.at#0 Parser.at#0 Parser.varAhead#0 Parser.exportable#0 Parser.parseModuleConst#0 Parser.at#0 Parser.peek#0 Parser.advance#0 Parser.parseForeignFunction#0 Parser.exportable#0 Parser.declaredTypeAhead#0 Parser.exportable#0 Parser.parseDeclaredType#0 Parser.at#0 Parser.aheadOnSameLine#0 Parser.peek#0 Parser.peek#0 Parser.advance#0 Parser.flagged#0 Parser.parseModuleConst#0 Parser.exportable#0 Parser.namespaceAhead#0 Parser.exportable#0 Parser.parseNamespace#0 Parser.at#0 Parser.aheadOnSameLine#0 Parser.peek#0 Parser.scanAfterAhead#0 Parser.declaredNamespaceAhead#0 Parser.advance#0 Parser.exportable#0 Parser.parseNamespace#0 Parser.at#0 Parser.exportable#0 Parser.parseTypeAlias#0 Parser.at#0 Parser.exportable#0 Parser.parseEnum#0 Parser.startsTopLevelStatement#0 Parser.parseStatement#0 Parser.fail#0
   stackSites=0 stackLocals=0
   local -53:11 start: i32 (const)
   local -52:9 exported: boolean (let)
@@ -623,28 +623,37 @@ function Parser.parseDeclaration(this: Parser): Node -> @Parser.parseDeclaration
   callee +50:9 Parser.declaredTypeAhead -> @Parser.declaredTypeAhead
   callee +51:14 Parser.exportable -> @Parser.exportable
   callee +51:30 Parser.parseDeclaredType -> @Parser.parseDeclaredType
-  callee +53:9 Parser.namespaceAhead -> @Parser.namespaceAhead
-  callee +54:14 Parser.exportable -> @Parser.exportable
-  callee +54:30 Parser.parseNamespace -> @Parser.parseNamespace
-  callee +57:7 Parser.at -> @Parser.at
-  callee +59:7 Parser.aheadOnSameLine -> @Parser.aheadOnSameLine
-  callee +60:7 Parser.peek -> @Parser.peek
-  local +62:13 scan: Lexer (const)
-  callee +62:20 Parser.scanAfterAhead -> @Parser.scanAfterAhead
-  callee +63:11 Parser.declaredNamespaceAhead -> @Parser.declaredNamespaceAhead
-  callee +64:9 Parser.advance -> @Parser.advance
-  callee +65:16 Parser.exportable -> @Parser.exportable
-  callee +65:32 Parser.parseNamespace -> @Parser.parseNamespace
-  callee +68:9 Parser.at -> @Parser.at
-  callee +69:14 Parser.exportable -> @Parser.exportable
-  callee +69:30 Parser.parseTypeAlias -> @Parser.parseTypeAlias
-  callee +71:9 Parser.at -> @Parser.at
-  callee +72:14 Parser.exportable -> @Parser.exportable
-  callee +72:30 Parser.parseEnum -> @Parser.parseEnum
-  callee +76:22 Parser.startsTopLevelStatement -> @Parser.startsTopLevelStatement
-  callee +77:14 Parser.parseStatement -> @Parser.parseStatement
-  callee +79:12 Parser.fail -> @Parser.fail
-  callee +80:124 tokenName -> @tokenName
+  callee +56:7 Parser.at -> @Parser.at
+  callee +58:7 Parser.aheadOnSameLine -> @Parser.aheadOnSameLine
+  callee +59:8 Parser.peek -> @Parser.peek
+  callee +59:37 Parser.peek -> @Parser.peek
+  callee +61:7 Parser.advance -> @Parser.advance
+  local +62:13 variable: Node (const)
+  callee +62:24 Parser.flagged -> @Parser.flagged
+  callee +62:37 Parser.parseModuleConst -> @Parser.parseModuleConst
+  callee +64:14 Parser.exportable -> @Parser.exportable
+  callee +66:9 Parser.namespaceAhead -> @Parser.namespaceAhead
+  callee +67:14 Parser.exportable -> @Parser.exportable
+  callee +67:30 Parser.parseNamespace -> @Parser.parseNamespace
+  callee +70:7 Parser.at -> @Parser.at
+  callee +72:7 Parser.aheadOnSameLine -> @Parser.aheadOnSameLine
+  callee +73:7 Parser.peek -> @Parser.peek
+  local +75:13 scan: Lexer (const)
+  callee +75:20 Parser.scanAfterAhead -> @Parser.scanAfterAhead
+  callee +76:11 Parser.declaredNamespaceAhead -> @Parser.declaredNamespaceAhead
+  callee +77:9 Parser.advance -> @Parser.advance
+  callee +78:16 Parser.exportable -> @Parser.exportable
+  callee +78:32 Parser.parseNamespace -> @Parser.parseNamespace
+  callee +81:9 Parser.at -> @Parser.at
+  callee +82:14 Parser.exportable -> @Parser.exportable
+  callee +82:30 Parser.parseTypeAlias -> @Parser.parseTypeAlias
+  callee +84:9 Parser.at -> @Parser.at
+  callee +85:14 Parser.exportable -> @Parser.exportable
+  callee +85:30 Parser.parseEnum -> @Parser.parseEnum
+  callee +89:22 Parser.startsTopLevelStatement -> @Parser.startsTopLevelStatement
+  callee +90:14 Parser.parseStatement -> @Parser.parseStatement
+  callee +92:12 Parser.fail -> @Parser.fail
+  callee +93:124 tokenName -> @tokenName
 function Parser.startsTopLevelStatement(this: Parser): boolean -> @Parser.startsTopLevelStatement [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Parser.peek
