@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 906 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 907 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16942,4 +16942,34 @@ The message of an error contains:
 
 ```log
 `: import `Builder` and `builder` from `
+```
+
+## NL2915
+
+The message of an error contains:
+
+```log
+…` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
+```
+
+[`nl2915_json_of_a_builder.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2915_json_of_a_builder.ts):
+
+```ts
+// NL2915: A `Builder` holds a handle to its bytes, so JSON has no form for one.
+import { builder } from "nish:string"
+import { JsonWriter } from "nish/json"
+import { jsonEncode } from "nish/json-typed"
+
+export const main = (): i32 => {
+  const out = builder()
+  out.append("hi")
+  const buf: u8[] = []
+  const w = new JsonWriter(buf, 0)
+  jsonEncode(w, out)
+  return 0
+}
+```
+
+```log
+`jsonEncode` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
 ```

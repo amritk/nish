@@ -27,9 +27,9 @@ function Builder.append(this: Builder, text: string): void -> @nish.Builder.appe
   stackSites=0 stackLocals=0
   callee +0:5 appendTo -> @nish.appendTo
 function Builder.appendBytes(this: Builder, bytes: readonly u8[], start: i32, end: i32): void -> @nish.Builder.appendBytes [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: end start
-  calls: nish.appendRange
+  calls: nish.appendRange nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer this: size=24 writesThrough=true captured=false passedTo=nish.appendRange#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.appendRange#1
   stackSites=0 stackLocals=0
@@ -69,8 +69,7 @@ function appendTo(b: Builder, text: string): void -> @nish.appendTo
   stackSites=0 stackLocals=0
   callee +0:54 appendTo -> @nish.appendTo
 function appendRange(b: Builder, bytes: readonly u8[], start: i32, end: i32): void -> @nish.appendRange
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_slice
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer b: size=24 writesThrough=true captured=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -115,7 +114,7 @@ function fill(out: Builder): void -> @fill
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: fill nish.Builder.reserve nish.builder nish_arena_mark nish_arena_release nish_builders_release nish_print nish_str_from_i32
+  calls: fill nish.Builder.append nish.Builder.reserve nish.builder nish_arena_mark nish_arena_release nish_arena_used nish_builders_release nish_print nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 out: Builder (const)
   callee +0:15 builder -> @nish.builder
@@ -123,3 +122,5 @@ function main(): i32 -> @nish_main [exported entry]
   local +2:9 before: i64 (const)
   callee +3:3 fill -> @fill
   local +4:9 after: i64 (const)
+  local +8:9 start: i64 (const)
+  callee +9:3 Builder.append -> @nish.Builder.append

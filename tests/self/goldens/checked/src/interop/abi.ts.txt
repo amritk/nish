@@ -11,6 +11,15 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @refuseBuilders$arrow0
+function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow settleBuilderScopes$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: CheckedProgram[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -3680,6 +3689,7 @@ import Compilation from "../driver/compilation" -> struct Compilation
 import ModuleUnit from "../driver/compilation" -> struct ModuleUnit
 import privateAbi from "../codegen/result" -> function @privateAbi
 import firstHolder from "../features/builder/check" -> function @firstHolder
+import holdsBuilder from "../features/builder/check" -> function @holdsBuilder
 import signatureNamesHandle from "../features/handles/handles" -> function @signatureNamesHandle
 import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
@@ -4279,23 +4289,25 @@ function refuseUnions(compilation: Compilation, fns: ExternalFunction[], laysOut
   callee +40:58 TypeTable.typeName -> @TypeTable.typeName
 function refuseBuilders(compilation: Compilation, fns: ExternalFunction[]): boolean -> @refuseBuilders
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via firstHolder
-  calls: DiagnosticSink.report TypeTable.typeName firstHolder nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 nish_str_concat sigNameNode
+  sharedWrite: via holdsBuilder
+  calls: DiagnosticSink.report TypeTable.typeName firstHolder holdsBuilder nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 nish_str_concat sigNameNode
   pointer compilation: size=328 writesThrough=false captured=false
   pointer fns: size=0 writesThrough=false captured=false
-  stackSites=1 stackLocals=0
+  stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
   local +1:9 programs: CheckedProgram[] (const)
   callee +1:20 map<ModuleUnit, CheckedProgram, (unit) => ...> -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0
-  local +2:14 fn: ExternalFunction (const)
-  local +3:11 sig: FunctionSig (const)
-  local +4:9 type: i32 (let)
-  callee +4:16 firstHolder -> @firstHolder
-  callee +6:14 firstHolder -> @firstHolder
-  local +9:13 at: Node (const)
-  callee +9:18 sigNameNode -> @sigNameNode
-  callee +10:7 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +14:68 TypeTable.typeName -> @TypeTable.typeName
+  local +3:7 found: i32 (let)
+  local +4:7 type: i32 (let)
+  local +5:7 f: i32 (let)
+  local +7:11 sig: FunctionSig (const)
+  callee +8:12 holdsBuilder -> @holdsBuilder
+  callee +10:9 firstHolder -> @firstHolder
+  local +19:9 fn: ExternalFunction (const)
+  local +20:9 at: Node (const)
+  callee +20:14 sigNameNode -> @sigNameNode
+  callee +21:3 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +25:67 TypeTable.typeName -> @TypeTable.typeName
 function refuseStringEnums(compilation: Compilation, fns: ExternalFunction[]): boolean -> @refuseStringEnums
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report

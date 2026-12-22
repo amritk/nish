@@ -13,9 +13,9 @@ enclosing function
 
 The builtins backed by the C runtime can be imported instead of reached for as
 globals. `nish:` is the only bare specifier the language accepts; but for
-`nish:secret` and `nish:region`, which have source behind them
-([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion)), it
-resolves to no file, and the import *renames a builtin rather than introducing one* —
+`nish:secret`, `nish:region` and `nish:string`, which have source behind
+them ([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion),
+[Builders](#builders-nishstring)), it resolves to no file, and the import *renames a builtin rather than introducing one* —
 the call checks through the same rule and emits the same IR as the global
 spelling, which `tests/run.js` pins by compiling `tests/cases/io_nish_import`
 and `io_nish_import_global` and comparing the two bodies.
@@ -27,6 +27,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:io`](../nish-io.md) | standard output and error, panic |
 | [`nish:secret`](../nish-secret.md) | secrets that are wiped |
 | [`nish:region`](../nish-region.md) | region allocation |
+| [`nish:string`](../nish-string.md) | building a long text piece by piece |
 | [`nish:net`](../nish-net.md) | sockets and the readiness loop |
 | [`nish:term`](../nish-term.md) | terminal input |
 | [`nish:unsafe`](../nish-unsafe.md) | unchecked access, wrapping arithmetic |
@@ -52,12 +53,15 @@ import of a [removed `…Result` name](#the-removed-result-names) is refused.
 `writeBytes`, `panic`.
 
 **[`nish:secret`](../nish-secret.md)** exports `Secret`, `secret`,
-`expose`, `exposeWith`, `wipe`. It is the one module with source behind it
+`expose`, `exposeWith`, `wipe`. It has source behind it
 ([Secrets](#secrets-nishsecret)).
 
 **[`nish:region`](../nish-region.md)** exports `Region`, `region`,
 `regionWith`, `enter`, `enterWith`, `free`. It has source behind it too
 ([Regions](#regions-nishregion)).
+
+**[`nish:string`](../nish-string.md)** exports `Builder`, `builder`.
+It is the third with source behind it ([Builders](#builders-nishstring)).
 
 **[`nish:net`](../nish-net.md)** exports `netAddress`,
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
@@ -1807,10 +1811,11 @@ one `{"scope","line","column"}` each, where `scope` is `function`, `pass` or
 | --- | --- |
 | `new Builder()` | **NL2909** (`builder_reject_new`) |
 | a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2910** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
-| one handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2911** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
-| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread or a task | **NL2912** (`builder_reject_crossing`, `reject_builder_spawn_argument`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2911** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2912** (`builder_reject_crossing`, `reject_builder_spawn_argument`) |
 | the module on `wasm32`, which has no memory outside the arena | **NL2913** (`builder_reject_wasm`) |
 | an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`) |
+| `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2915** (`reject_builder_json`, `reject_builder_json_field`) |
 
 - **A `builder()` call is an allocation like any other.** One that outlives its
   `using a = arena()` block or its region is refused with that construct's own
@@ -1821,6 +1826,10 @@ one `{"scope","line","column"}` each, where `scope` is `function`, `pass` or
   the program as running out of memory does, with exit status 1. A bad
   `appendBytes` range stops it with
   `slice out of range: [start, end) of length n`.
+- **An `appendBytes` range is the caller's to prove.** Its check is a caller
+  contract, so a call whose range the compiler can prove passes the default
+  build, and one it cannot is a panic site at that call, which `--allow-panics`
+  admits. Test the range first, or pass `0` and `bytes.length`.
 - Under Node, and in `--emit-ts` output, a builder is a list of parts that
   `toString()` joins, and `length` still counts UTF-8 bytes. The one
   difference is `appendBytes` with a range that cuts a character in two: there
