@@ -85,6 +85,7 @@ import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.j
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
 import { ctAtLevel, ctTargetName, runtimeChecks } from "./ct-asm-runtime.js"
+import { missingTools as ctMemcheckMissing, runCtMemcheck } from "./ct-memcheck.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -21307,6 +21308,26 @@ if (dealtHere("cryptoChecks")) {
         sha3Drifted.length === 0,
         `differs from the module: ${sha3Drifted.join(", ")}`
       )
+    }
+  }
+
+  // The shipped std/crypto under Valgrind with its secrets undefined
+  // (tests/ct-memcheck.js). CI installs what it needs on both targets, so a tool
+  // missing there is a failure: a skip would read as a pass nobody ran.
+  if (!only || "ct_memcheck".includes(only)) {
+    const missing = ctMemcheckMissing()
+    const inCi = process.env.GITHUB_ACTIONS === "true" && process.platform === "linux"
+    if (missing.length === 0) {
+      runCtMemcheck({
+        nish: NISH,
+        workDir: path.join(buildDir, "ct-memcheck"),
+        check,
+        note: (line) => console.log(`  ${line}`),
+      })
+    } else if (inCi) {
+      check("ct_memcheck: CI has the tools the check runs on", false, `not on PATH: ${missing.join(", ")}`)
+    } else {
+      skip(`ct_memcheck: not on PATH: ${missing.join(", ")}`)
     }
   }
 
