@@ -67177,4 +67177,136 @@ if (SHARD === Math.min(3, SHARDS) && selects("json-coerce-corpus", "json_coerce"
   }
 }
 
+// `parseRanged`'s ranges are the ones a finding is placed by, and Spectral's
+// come from jsonc-parser: every value and key of `tests/json-ranges/` has to be
+// where jsonc-parser 2.2 put it, driven as `@stoplight/json` drives it, from
+// `parseRanged` and from `parseTextRanged`, natively and under Node.
+// `scripts/gen-json-ranges.mjs` recorded those, so nothing here installs a
+// parser.
+if (!only || "std_json_value_ranges".includes(only)) {
+  const at = (name) => pathToFileURL(path.join(root, "tests", "json-ranges", name)).href
+  const { documents } = await import(at("corpus.mjs"))
+  const { KNOWN_DIFFERENCES, documentArguments, rangeProblems, readFixture } = await import(at("compare.mjs"))
+  const fixture = path.join(root, "tests", "json-ranges", "ranges.json")
+  const recorded = readFixture(fs.existsSync(fixture) ? fs.readFileSync(fixture, "utf8") : "")
+  const entry = path.join(linkDir, "std_json_value_ranges", "reference.ts")
+  const outDir = path.join(buildDir, "link", "std_json_value_ranges_reference") + path.sep
+  fs.rmSync(outDir, { recursive: true, force: true })
+  const args = documentArguments(recorded)
+  /** Hold what `run` answers for the arguments of each of the two methods that record ranges. */
+  const held = (where, run) => {
+    for (const method of ["parseRanged", "parseTextRanged"]) {
+      const ran = run([method, ...args])
+      const problems = ran.status === 0 ? rangeProblems(documents, recorded, ran.stdout) : [shown(ran)]
+      check(
+        `link/std_json_value_ranges: every value and key range ${method} gives in tests/json-ranges is jsonc-parser's, or a known difference, ${where}`,
+        problems.length === 0,
+        problems.join("\n")
+      )
+    }
+  }
+  // `-e` has no script path, and `process.argv[0]` is one: the entry stands in.
+  held("under Node", (given) => runUnderPrelude(entry, [entry, ...given], "main", { timeout: 60_000 }))
+  if (HAS_CLANG) {
+    const app = path.join(outDir, "app")
+    const built = spawnNish([entry, "-o", outDir, "--link", app, ...linkProfile("std_json_value_ranges")], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300_000,
+    })
+    held("natively", (given) =>
+      built.status === 0 ? spawnSync(app, given, { encoding: "utf8", timeout: 60_000 }) : built
+    )
+  } else {
+    skip("skipped: link/std_json_value_ranges: no clang, so reference.ts is not built natively")
+  }
+  // The comparison has to be able to fail: each of these is one thing wrong
+  // with an otherwise right run, and the message that must name it.
+  const one = {
+    name: "one",
+    text: '{"é":[1]}',
+    ranges: [
+      ["", 0, 9],
+      ["/é", 5, 3, 1, 3],
+      ["/é/0", 6, 1],
+    ],
+  }
+  const right = "document 0\n$ 0 10\n$/kc3a9 6 9 1 5\n$/kc3a9/i0 7 8\n"
+  const compared = (output, { of = [one], recorded: against = of, known = [] } = {}) =>
+    rangeProblems(of, { documents: against }, output, known).join("\n")
+  // What `parseRanged` answers for a value one unit long, listed as known.
+  const long = { document: "one", pointer: "/é/0", range: "value", answer: "6..8" }
+  const stale = "ranges.json is not of corpus.mjs's documents: run node scripts/gen-json-ranges.mjs"
+  const unreadable = (text) =>
+    rangeProblems([one], readFixture(text), "document 0\n").join("\n").split("\n")[0]
+  const wrong = [
+    ["a right run", compared(right), ""],
+    [
+      "a key without its opening quote",
+      compared(right.replace(" 1 5", " 2 5")),
+      "one: key /é: Nish 2..4, jsonc-parser 1..4",
+    ],
+    [
+      "a value one unit long",
+      compared(right.replace(" 7 8", " 7 9")),
+      "one: value /é/0: Nish 6..8, jsonc-parser 6..7",
+    ],
+    [
+      "an offset inside a character",
+      compared(right.replace(" 1 5", " 3 5")),
+      "one: key /é: Nish byte 3, not at a character..4, jsonc-parser 1..4",
+    ],
+    [
+      "a value not printed",
+      compared(right.replace("$/kc3a9/i0 7 8\n", "")),
+      "one: value /é/0: Nish none, jsonc-parser 6..7",
+    ],
+    ["a value not recorded", compared(`${right}$/i0 7 8\n`), "one: value /0: Nish 6..7, jsonc-parser none"],
+    ["a refused document", compared("document -3\n"), "one: Nish answers -3"],
+    ["a document not printed", compared(""), "0 documents printed, 1 recorded\none: Nish answers nothing"],
+    [
+      "a document with no ranges",
+      compared("document 0\n", { recorded: [{ ...one, ranges: [] }] }),
+      "one: no range is recorded",
+    ],
+    ["an empty corpus and fixture", compared("", { of: [] }), stale],
+    ["a fixture of another corpus", compared("", { recorded: [] }), stale],
+    ["a fixture that is missing", unreadable(""), stale],
+    ["a fixture with no documents", unreadable("{}"), stale],
+    ["a fixture whose document has no list of ranges", unreadable('{"documents":[{"name":"one"}]}'), stale],
+    [
+      "a fixture with a range that is not a list",
+      unreadable('{"documents":[{"name":"one","text":"1","ranges":[null]}]}'),
+      stale,
+    ],
+    ["a line that is no range", compared(`${right}$ 7\n`), 'one: Nish prints "$ 7", which is no range'],
+    [
+      "a character of two units",
+      compared("document 0\n$ 0 6\n", { of: [{ name: "two", text: '"\u{1f600}"', ranges: [["", 0, 4]] }] }),
+      "",
+    ],
+    ["a known difference", compared(right.replace(" 7 8", " 7 9"), { known: [long] }), ""],
+    [
+      "another wrong range where a difference is known",
+      compared(right.replace(" 7 8", " 0 0"), { known: [long] }),
+      "one: value /é/0: Nish 0..0, jsonc-parser 6..7, and the known difference is 6..8",
+    ],
+    [
+      "no range where a difference is known",
+      compared(right.replace("$/kc3a9/i0 7 8\n", ""), { known: [long] }),
+      "one: value /é/0: Nish none, jsonc-parser 6..7, and the known difference is 6..8",
+    ],
+    [
+      "a known difference that is gone",
+      compared(right, { known: [long] }),
+      "one: value /é/0: a known difference that no longer differs",
+    ],
+  ].filter(([, got, want]) => got !== want)
+  check(
+    `link/std_json_value_ranges: the comparison with jsonc-parser reports a moved, missing, extra or refused range, an empty or unreadable fixture, a wrong answer at a known difference and a stale one of its ${KNOWN_DIFFERENCES.length} known differences`,
+    wrong.length === 0,
+    wrong.map(([what, got, want]) => `${what}\n  want ${want}\n  got  ${got}`).join("\n")
+  )
+}
+
 summarise()
