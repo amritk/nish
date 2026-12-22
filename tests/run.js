@@ -68014,7 +68014,7 @@ export const main = (): i32 => {
 `
     )
     const exe = path.join(dir, "range")
-    const built = spawnSync(NISH, [range, "--allow-panics", "--link", exe, "-o", `${exe}.ll`], {
+    const built = spawnNish([range, "--link", exe, "-o", `${exe}.ll`], {
       cwd: root,
       encoding: "utf8",
       timeout: 60000,
@@ -68026,11 +68026,48 @@ export const main = (): i32 => {
       built.status === 0 && ran.status === 1 && ran.stdout === "" && ran.stderr === said,
       `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
     )
-    const hosted = runUnderPrelude(range, [])
+    const hosted = runUnderPrelude(range, [], "main", { timeout: 60000 })
     check(
       `builder_runtime: appendBytes(bytes, ${start}, ${end}) of three bytes exits 1 under Node`,
       hosted.status === 1 && hosted.stdout === "" && hosted.stderr === said,
       `exit ${hosted.status}\n${hosted.stdout}${hosted.stderr}`
+    )
+  }
+
+  // `appendBytes` checks its range as a caller contract, so a default build
+  // accepts a call whose guard proves it and refuses any other at the call.
+  for (const [what, guard, want] of [
+    ["accepts a guarded", "if (start >= 0 && start <= end && end <= bytes.length) ", 0],
+    ["refuses an unguarded", "", 1],
+  ]) {
+    const guarded = path.join(dir, "guarded.ts")
+    fs.writeFileSync(
+      guarded,
+      `import { builder } from "nish:string"
+export const cut = (bytes: u8[], start: i32, end: i32): string => {
+  const out = builder()
+  ${guard}{ out.appendBytes(bytes, start, end) }
+  return out.toString()
+}
+export const main = (): i32 => (cut([97, 98, 99], 1, 3) === "bc" ? 0 : 3)
+`
+    )
+    const exe = path.join(dir, "guarded")
+    fs.rmSync(exe, { force: true })
+    // strict: the panic gate is what is under test, so no `--allow-panics`.
+    const built = spawnSync(NISH, [guarded, "--link", exe, "-o", `${exe}.ll`], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const said = `${built.stdout}${built.stderr}`
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      `builder_runtime: a default build ${what} appendBytes`,
+      want === 0
+        ? built.status === 0 && ran.status === 0
+        : built.status === 1 && said.includes("guarded.ts:4:") && !said.includes("nish:string:"),
+      `exit ${built.status}, ran ${ran.status}\n${said}`
     )
   }
 
@@ -68058,13 +68095,13 @@ export const main = (): i32 => {
 `
   )
   const cutExe = path.join(dir, "cut")
-  const cutBuilt = spawnSync(NISH, [cut, "--allow-panics", "--link", cutExe, "-o", `${cutExe}.ll`], {
+  const cutBuilt = spawnNish([cut, "--link", cutExe, "-o", `${cutExe}.ll`], {
     cwd: root,
     encoding: "utf8",
     timeout: 60000,
   })
   const cutNative = cutBuilt.status === 0 ? spawnSync(cutExe, { encoding: "utf8", timeout: 60000 }) : cutBuilt
-  const cutHosted = runUnderPrelude(cut, [])
+  const cutHosted = runUnderPrelude(cut, [], "main", { timeout: 60000 })
   check(
     "builder_runtime: `length` counts the bytes of a cut character, and a builder appends itself, natively and under Node",
     cutNative.stdout === "4 2\nabcabc\n" && cutHosted.stdout === "4 2\nabcabc\n",
@@ -68094,24 +68131,91 @@ export const main = (): i32 => {
     )
   }
 
+  // The unit asserts the size of its own slot, which a 64-bit build cannot
+  // check for wasm32's four-byte pointers.
+  fs.writeFileSync(
+    path.join(dir, "stdlib.h"),
+    "void abort(void); void *malloc(unsigned long); void *calloc(unsigned long, unsigned long); void free(void *); void exit(int);\n"
+  )
+  const narrow = spawnSync(
+    "clang",
+    [
+      "--target=wasm32-unknown-unknown",
+      "-ffreestanding",
+      "-isystem",
+      dir,
+      "-Os",
+      "-c",
+      path.join(root, "runtime/runtime-region.c"),
+      "-o",
+      path.join(dir, "region-32.o"),
+    ],
+    { encoding: "utf8", timeout: 60000 }
+  )
+  check("builder_runtime: runtime-region.c compiles for a 32-bit target", narrow.status === 0, narrow.stderr)
+
+  // `nish:string` and `std/region.ts` both have a private `open`, so both are
+  // qualified; the name must not hold the depth of the directory the entry is in.
+  const spelled = [path.join(root, "tests/cases/mem_builder_region.ts"), "tests/cases/mem_builder_region.ts"].map(
+    (entry) => {
+      const ll = path.join(dir, "names.ll")
+      const built = spawnNish([entry, "-o", ll], { cwd: root, encoding: "utf8", timeout: 60000 })
+      return built.status === 0 ? fs.readFileSync(ll, "utf8").replace(/^(source_filename|; ).*$/gm, "") : built.stderr
+    }
+  )
+  check(
+    "builder_runtime: a library module's qualified private names do not depend on where the entry is",
+    spelled[0] === spelled[1] && spelled[0].includes("@nish.std_region$."),
+    [...new Set(spelled.join("\n").match(/@nish\.\w*\$\.\w+/g))].join("\n")
+  )
+
   // A host rewinds the arena after an exported call and frees no builder, so
   // the function it calls does. Without the flag it leaves them to its caller.
-  const releases = (flags) => {
+  const releases = (entry, flags) => {
     const ll = path.join(dir, "export.ll")
-    const built = spawnSync(NISH, ["tests/link/builder_export_header/greeting.ts", "-o", ll, ...flags], {
+    const built = spawnNish([entry, "-o", ll, ...flags], {
       cwd: root,
       encoding: "utf8",
       timeout: 60000,
     })
     const body = built.status === 0 ? fs.readFileSync(ll, "utf8").split("@greeting(")[1].split("\n}")[0] : ""
-    return `exit ${built.status}, ${body.split("call void @nish_builders_release(").length - 1} release(s)`
+    const parts = body.split("call void @nish_builders_release(")
+    const early = parts.length > 1 && parts[parts.length - 1].includes("tail call ")
+    return `exit ${built.status}, ${parts.length - 1} release(s)${early ? ", then a tail call" : ""}`
   }
-  const described = releases(["--emit-header", path.join(dir, "export.h")])
-  const own = releases([])
+  const exported = "tests/link/builder_export_header/greeting.ts"
+  const header = ["--emit-header", path.join(dir, "export.h")]
+  const described = releases(exported, header)
+  const own = releases(exported, [])
   check(
     "builder_runtime: an exported function a host calls frees the builders it made",
     described === "exit 0, 1 release(s)" && own === "exit 0, 0 release(s)",
     `with --emit-header: ${described}\nwithout: ${own}`
+  )
+
+  // Its last call takes scalars alone, so nothing it is given can hold one of
+  // the builders freed before it, and it stays a tail call.
+  const tail = path.join(dir, "tail.ts")
+  fs.writeFileSync(
+    tail,
+    `import { builder } from "nish:string"
+export const nums = (n: i32): u8[] => {
+  const xs: u8[] = []
+  for (let i = 0; i < n; i++) xs.push(65)
+  return xs
+}
+export const greeting = (n: i32): u8[] => {
+  const out = builder()
+  out.append("hello, ")
+  return nums(out.length + n)
+}
+`
+  )
+  const tailed = releases(tail, header)
+  check(
+    "builder_runtime: an exported function frees its builders before its tail call",
+    tailed === "exit 0, 1 release(s), then a tail call",
+    tailed
   )
 
   // Each loop makes 1,000 builders of 4 MB. The 1 GB address space holds them
@@ -68132,6 +68236,14 @@ export const main = (): i32 => {
   return n
 }`
   loops.push(
+    // `one` answers a string, so it has no scope of its own: its call frees the
+    // builder it left (the call-site reclaim).
+    [
+      "a call that answers a string",
+      'const one = (): string => { const b = builder(); b.reserve(4000000); b.append("x"); return b.toString() }',
+      "n += one().length - 1",
+      marked,
+    ],
     ["a `using arena()` block", "", `{ ${block} }`, marked],
     ["a block that `continue` leaves", "", `${block}\nif (i >= 0) { continue }\nn += 1`, marked],
     ["a block that `break` leaves", "", `for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { break }\nn += 1 }`, marked],
@@ -68161,7 +68273,7 @@ export const main = (): i32 => {
 `
     )
     const exe = path.join(dir, "frees")
-    const built = spawnSync(NISH, [source, "--allow-panics", "--link", exe, "-o", `${exe}.ll`], {
+    const built = spawnNish([source, "--link", exe, "-o", `${exe}.ll`], {
       cwd: root,
       encoding: "utf8",
       timeout: 60000,

@@ -39,13 +39,13 @@
 import { WIPE_MEMSET } from "../features/secret/emit"
 import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
 import {
-  BUILDER_APPEND_RANGE,
   BUILDER_CLEAR,
   BUILDER_OPEN,
   BUILDER_TEXT_OF,
   builderRoleIn,
   isAppendedTemplate,
   isAppendOfText,
+  holdsBuilder,
   isBuilderIntrinsic,
 } from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
@@ -5296,14 +5296,7 @@ const collectStatedFacts = (
 
   // WP56: one of `nish:string`'s intrinsics, whose body the emitter writes.
   if (isBuilderIntrinsic(program, sig)) {
-    const role = builderRoleIn(program, sig)
-    applyStance(facts, markBuilderIntrinsic(facts, role))
-    if (role === BUILDER_APPEND_RANGE) {
-      facts.callees.add("nish_panic_slice")
-      if (opts.recordsPanics()) {
-        facts.panicSites.push(new PanicSite(sig.decl, program.source, PANIC_SLICE, sig.name, false, ""))
-      }
-    }
+    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig)))
     return facts
   }
 
@@ -6277,8 +6270,11 @@ export const analyzeFunctions = (
  * an exported call with `nish_arena_mark` and `nish_arena_release` alone, which
  * free no block, so every call would leak one. An exported function a host is
  * described therefore frees them itself, where it is `contained`: nothing it
- * allocated is reachable once it returns except through its answer, and
- * `refuseBuilders` in `src/interop/abi.ts` keeps a builder out of that.
+ * allocated is reachable once it returns except through its answer. A function
+ * whose answer holds a builder is left out: `refuseBuilders` in
+ * `src/interop/abi.ts` refuses an exported one, but `described` is set on a
+ * module's private functions too, and one of those may give its caller the
+ * builder it made.
  */
 const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
   for (const f of facts.list) {
@@ -6287,10 +6283,18 @@ const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: Fac
   if (!table.hostCallsExports) {
     return
   }
+  const programs = units.map((unit) => unit.program)
   for (const unit of units) {
     for (const sig of unit.program.functions) {
       const f = facts.get(sig.name)
-      if (f !== null && f.makesBuilders && f.contained && sig.described && !sig.suspends()) {
+      if (
+        f !== null &&
+        f.makesBuilders &&
+        f.contained &&
+        sig.described &&
+        !sig.suspends() &&
+        !holdsBuilder(programs, table, sig.returnType)
+      ) {
         f.builderScope = true
       }
     }

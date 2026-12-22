@@ -418,16 +418,16 @@ export class Emitter {
   readsArenaGlobal: boolean
   /** WP56: a scope reads the builder stack's depth from `@nish_builders`. */
   readsBuildersGlobal: boolean
+  /** Whether a link decode or encode read `@nish_ref_base` (WP48, the based decode). */
+  readsRefBase: boolean
+  /** Whether a compact class's links decode zero-based on this target (`zeroBasedLinks`). */
+  zeroBasedLinks: boolean
   /** WP56: the depth the current function's scope took beside `%arena.mark`, or `""`. */
   scopeBuilderDepth: string
   /** WP56: the depth taken beside the last call-site reclaim's mark, or `""` (`beginReclaim`). */
   reclaimBuilderDepth: string
   /** WP56: beside `openScopes`, the depth each `using a = arena()` that makes builders took, or `""`. */
   openScopeBuilders: string[]
-  /** Whether a link decode or encode read `@nish_ref_base` (WP48, the based decode). */
-  readsRefBase: boolean
-  /** Whether a compact class's links decode zero-based on this target (`zeroBasedLinks`). */
-  zeroBasedLinks: boolean
   /** Enclosing loops, innermost last. */
   loops: LoopTarget[]
   /**
@@ -767,9 +767,7 @@ export class Emitter {
     // A non-exported function uses the private per-arm `Result` ABI; the
     // condition is the linkage one below, and the two must not drift.
     const abi = sig.resultAbi(this.table)
-    // WP56: a self-append loop frees nothing between its turns, so a scope that
-    // releases builders keeps the recursion.
-    const looped = emitsAsLoop(this, sig, facts) && !facts.builderScope
+    const looped = emitsAsLoop(this, sig, facts)
     let i = 0
     while (i < sig.paramNames.length) {
       // WP29: a compile-time function parameter is a position in the call and
@@ -1005,11 +1003,6 @@ export class Emitter {
     this.tailCallId = -1
     // WP49: a suspending function's `ret` is rewritten into a store to its frame.
     if (suspends(this.currentSig)) {
-      return false
-    }
-    // WP56: without an arena scope `marksTailCall` has not shown that the
-    // callee reads nothing of this frame's, which its builders are.
-    if (this.current.builderScope && !this.current.arenaScope) {
       return false
     }
     let inner = value

@@ -7,12 +7,11 @@ import { Node, NodeKind } from "../../syntax/nodes"
 import { makesBuildersIn } from "../../analysis/escape"
 import { FunctionSig } from "../../checker/program"
 import { isFloat, isUnsigned, T_BOOL } from "../../checker/types"
-import { loadData, loadLength } from "../../codegen/arrays"
+import { loadData } from "../../codegen/arrays"
 import { Emitter } from "../../codegen/emit"
 import { paramValue } from "../../codegen/ir"
 import {
   boolText,
-  emitSliceCheck,
   loadStringLength,
   stringData,
   stringifyCallee,
@@ -82,11 +81,13 @@ export const noteBlockBuilders = (emitter: Emitter, block: Node, opened: i32): v
 /** Free the builders made in the open `using a = arena()` blocks from `from` in: the outermost one's depth covers the rest. */
 export const releaseBlockBuilders = (emitter: Emitter, from: i32): void => {
   const depths = emitter.openScopeBuilders
-  for (let i = from; i < depths.length && i < emitter.openScopes.length; i++) {
+  let i = Math.max(from, 0)
+  while (i < depths.length && i < emitter.openScopes.length) {
     if (depths[i].length > 0) {
       releaseBuildersTo(emitter, depths[i])
       return
     }
+    i = i + 1
   }
 }
 
@@ -106,15 +107,14 @@ const appendString = (emitter: Emitter, b: string, text: string): void => {
 }
 
 /**
- * `appendRange(b, bytes, start, end)`: `String.fromBytes`'s range check and
- * its panic, then one copy into the block.
+ * `appendRange(b, bytes, start, end)`: one copy into the block. `appendBytes`,
+ * its only caller, has checked the range (`src/features/builder/module.ts`).
  */
 const appendWindow = (emitter: Emitter, sig: FunctionSig, b: string): void => {
   const fn = emitter.fn
   const bytes = paramValue(sig.paramNames[1])
   const from = fn.emitValue(`sext i32 ${paramValue(sig.paramNames[2])} to i64`)
   const to = fn.emitValue(`sext i32 ${paramValue(sig.paramNames[3])} to i64`)
-  emitSliceCheck(emitter, from, to, loadLength(emitter, bytes), true, "bytes")
   const at = fn.emitValue(`getelementptr inbounds i8, i8* ${loadData(emitter, bytes)}, i64 ${from}`)
   appendRaw(emitter, b, at, fn.emitValue(`sub i64 ${to}, ${from}`))
 }

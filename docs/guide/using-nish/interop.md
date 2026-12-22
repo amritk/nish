@@ -998,7 +998,13 @@ An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
 returns stays valid until you call `nish_reset_arena()` or
 `nish_arena_release()`. The comment at the top of the header says how to pass
-a buffer of your own. A function that returns a `readonly T[]` returns a
+a buffer of your own.
+
+A [string builder](../../reference/nish-string.md) keeps its text outside the
+arena. An exported function that builds with one frees it before it returns, if
+you built with `--emit-header` or `--emit-napi` and nothing but the answer
+outlives the call. Otherwise, call `nish_builders_release(0)` where you call
+`nish_reset_arena()`, or the text stays allocated until the program ends. A function that returns a `readonly T[]` returns a
 `const nish_array *`: the array may be a
 [constant table](../language/arrays-and-strings.md#lookup-tables) in read-only memory, so
 the host must not write through it.

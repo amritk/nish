@@ -2201,8 +2201,16 @@ static void test_builders(void) {
   assert(b->cell->data == b->data && b->data[0] == 'x');
   assert(nish_builders.depth == 1 && nish_builders.top->data == kept->data);
   nish_region_leave(r, kept);
-  nish_region_free(r); /* LeakSanitizer reports the block if this keeps it */
+  nish_region_free(r);
   assert(nish_builders.depth == outer && b->cell->data == b->data);
+  /* The next region takes the slot just freed. Its stack is empty only if the
+     free released what the last one kept. */
+  uint64_t again = nish_region_new();
+  assert((again & 0xffffff) == (r & 0xffffff));
+  nish_region_enter(again);
+  assert(nish_builders.depth == 0 && !nish_builders.top);
+  nish_region_leave(again, NULL);
+  nish_region_free(again);
 
   /* A builder is held to a string's 2^31 - 1 bytes, from either append: the
      length never reads back negative. The block is reserved, not touched. */

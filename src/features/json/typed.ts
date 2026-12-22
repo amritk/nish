@@ -2698,6 +2698,12 @@ export const jsonRefusal = (
     }
   }
   for (const info of classes) {
+    // Its fields are the address, the length and the capacity of its block,
+    // which `hidesBuilderField` keeps from a program that reads them by name.
+    if (info.builder) {
+      // The words after the call are NL2915's in `src/diagnostics/codes.ts`.
+      return `\`${name}\` cannot handle a \`Builder\`, whose fields are the address and size of its bytes: read or write the \`string\` its \`toString()\` answers`
+    }
     if (info.jsonNumber || info.jsonRaw) {
       continue
     }

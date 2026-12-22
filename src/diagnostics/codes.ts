@@ -589,6 +589,8 @@ const diagnosticRules = (): string[] => [
   "NL2558",
   "Only a top-level function or an arrow may be `async`: a method, a field or a constructor cannot, because a task never keeps a `this`",
   "NL1063",
+  "` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers",
+  "NL2915",
   "` cannot be handed a `Secret`: a builtin reaches the outside world or reads the bytes, and a `Secret` is read only through `expose`",
   "NL2432",
   "` names no program: a grant's program is found on `PATH`, or as a path from the root package's directory, when the program is built",

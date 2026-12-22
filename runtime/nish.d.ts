@@ -5767,8 +5767,10 @@ declare module "nish:region" {
  * `text += part` leaves every version of `text` in the arena until the scope
  * holding it ends, and a loop that keeps a string cannot free what its passes
  * allocated. A builder's bytes are in a block of its own that doubles as it
- * grows, so an append allocates nothing in the arena and keeps nothing alive:
- * the loop around it still frees each pass's memory at the end of the pass.
+ * grows, so an append itself allocates nothing in the arena and keeps nothing
+ * alive: the loop around it still frees each pass's memory at the end of the
+ * pass. An argument is another matter: a part whose value must be computed as a
+ * string first, such as a call that answers one, allocates that string.
  *
  * **A scope frees the builders made in it.** The function, loop pass, block or
  * region that frees the arena memory a `builder()` call made frees the

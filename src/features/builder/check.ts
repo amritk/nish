@@ -159,7 +159,7 @@ const builderCrossingMessage = (table: TypeTable, what: string, type: i32): stri
   `${what} holds a \`Builder\` (\`${table.typeName(type)}\`), and a builder is used only by the thread and the task that made it: pass the \`string\` its \`toString()\` answers`
 
 /** Whether a value of `type` holds a `Builder` at any depth: itself, an element, a field, an arm. */
-const holdsBuilder = (programs: CheckedProgram[], table: TypeTable, type: i32): boolean =>
+export const holdsBuilder = (programs: CheckedProgram[], table: TypeTable, type: i32): boolean =>
   holdsBuilderIn(programs, table, type, [])
 
 const holdsBuilderIn = (programs: CheckedProgram[], table: TypeTable, type: i32, seen: i32[]): boolean => {

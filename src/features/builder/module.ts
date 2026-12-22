@@ -10,6 +10,10 @@
  * function that calls itself is an intrinsic, whose body
  * `src/features/builder/emit.ts` writes.
  *
+ * `appendBytes` opens with its range check as a caller contract
+ * (`src/contracts/caller.ts`), so a guard around the call proves it away and an
+ * unguarded call is refused in the caller's file, not in this one.
+ *
  * What each function means to a caller is documented once, in
  * `runtime/nish.d.ts`; the rules are docs/LANGUAGE.md, "Builders".
  */
@@ -28,6 +32,9 @@ export const BUILDER_TEXT: string = `export class Builder {
   }
 
   appendBytes(bytes: readonly u8[], start: i32, end: i32): void {
+    if (start < 0 || end < start || end > toI32(bytes.length)) {
+      panic(\`slice out of range: [\${start}, \${end}) of length \${bytes.length}\`)
+    }
     appendRange(this, bytes, start, end)
   }
 

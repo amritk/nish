@@ -383,10 +383,10 @@ checked.
   otherwise cut at the colon). `std/<path>.ts`, imported as `nish/<path>`, is
   `docs/reference/<path>.md`; the builtin module `nish:<name>` is
   `docs/reference/nish-<name>.md`, made from its `declare module` block in
-  `runtime/nish.d.ts`, the two with source behind them included
-  (`nish:region` and `nish:secret`, whose `std/<name>.ts` gets no page of its
-  own: the compiler refuses `nish/region` and `nish/secret`, and the one doc
-  source is the block an editor shows); the globals `runtime/nish.d.ts` declares are
+  `runtime/nish.d.ts`, the three with source behind them included
+  (`nish:region`, `nish:secret` and `nish:string`, whose source gets no page of
+  its own: the compiler refuses `nish/region`, `nish/secret` and `nish/string`,
+  and the one doc source is the block an editor shows); the globals `runtime/nish.d.ts` declares are
   `docs/reference/builtins.md`. `index.md` opens with a short lead and a
   card for the language specification, the builtins, each area of the
   standard library, the command line and the diagnostics, then lists every
