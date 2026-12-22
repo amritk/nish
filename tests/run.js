@@ -84,7 +84,7 @@ import {
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
-import { ctAtLevel, ctTargetName, runtimeChecks } from "./ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, runtimeChecks } from "./ct-asm-runtime.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -53590,6 +53590,11 @@ if (selects("ci-scope", "ci.yml")) {
     ["bench/http1-e2e/report.mjs", ".readdirSync(root)", "its own results directory"],
     ["bench/wp28-s2/run.mjs", "readdirSync(root, { recursive: true }).filter(isSource)", "an unpacked package"],
     ["scripts/rebuild-compare.sh", 'cd "$got" && find . -type f', "a release archive's contents"],
+    [
+      "bench/httparena/placement/setup.sh",
+      'cd "$context" && find . -type f',
+      "a Docker build context in the HttpArena clone",
+    ],
     ["tests/differential/lib.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/emit-ts.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/soundness.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
@@ -59369,6 +59374,31 @@ if (!only || "std_text_index_of_any".includes(only)) {
       rootIr.includes("call i32 @indexOfAnyFrom(") &&
       !rootIr.includes("nish_str_index_of_any"),
     asRoot.status === 0 ? rootIr : asRoot.stderr
+  )
+}
+
+// `YamlLineIndex`'s `line0` and UTF-16 columns under the Node prelude. The link
+// loop runs both programs natively against their expected.out; the first names
+// each offset by the text before it, so Node prints the same bytes. The second
+// asks at every offset, a byte natively and a unit under Node, so Node's
+// answers are its own: each unit of a pair has its column.
+if (!only || "std_yaml_lines_native".includes(only)) {
+  const out = fs.readFileSync(path.join(linkDir, "std_yaml_lines", "expected.out"), "utf8")
+  const run = runUnderPrelude(path.join(linkDir, "std_yaml_lines", "main.ts"), [], "main", { timeout: 60000 })
+  check(
+    "link/std_yaml_lines: under the Node prelude it exits 0 and prints expected.out",
+    run.status === 0 && run.stdout === out,
+    `--- native (expected.out)\n${out}--- node\n${shown(run)}`
+  )
+  const units = runUnderPrelude(path.join(linkDir, "std_yaml_lines_native", "main.ts"), [], "main", { timeout: 60000 })
+  const columns = ["0: line0 0, utf16Column0 0, utf16Column 1"]
+  for (let unit = 0; unit < 5; unit++) {
+    columns.push(`${unit + 1}: line0 1, utf16Column0 ${unit}, utf16Column ${unit + 1}`)
+  }
+  check(
+    "link/std_yaml_lines_native: under the Node prelude every unit, each half of a pair included, is its own column",
+    units.status === 0 && units.stdout === `${columns.join("\n")}\n`,
+    shown(units)
   )
 }
 
@@ -66826,6 +66856,26 @@ if (!only || "ffi_global_newline".includes(only)) {
     run.status === 1 && run.stderr.includes("found `IDENT`"),
     shown(run)
   )
+}
+
+// The std/crypto modules themselves, not copies of them (CT-23 in
+// docs/security/ct-verification.md): each is compiled by the compiler under test
+// and every function it defines is read, or named with why it is not
+// (`MODULE_UNITS` in tests/ct-asm-runtime.js).
+if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("ct_asm: no clang to compile the std/crypto modules to assembly")
+  } else {
+    for (const r of await moduleReadings(root, NISH)) {
+      const allowed = r.verdict === undefined ? "" : `, but for one branch, there for ${r.verdict}`
+      const promises = {
+        covers: "each is read, reached by one that is, or named with why not",
+        read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+        mutant: `refused with ${r.what} written into the module`,
+      }
+      check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)
+    }
+  }
 }
 
 // --- bench/techempower/lock-stress.sh: what fails it ---
