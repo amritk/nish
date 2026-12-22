@@ -2319,7 +2319,7 @@ function wipe<Secret<u8[]>>(_target: Secret<u8[]>): void -> @nish.wipe$$Secret$a
   pointer _target: size=8 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function exposeWith<u8[], u32, u32, foldPlain>(s: Secret<u8[]>, arg: u32, f: void): u32 -> @nish.exposeWith$arr.u8$u32$u32$fn.9.foldPlain [exported instance]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: arg
   calls: foldPlain$
   pointer s: size=8 writesThrough=false captured=false
@@ -2772,7 +2772,7 @@ function jwtRsaKeyParts(alg: i32, n: u8[], e: u8[]): JwtKey | null -> @nish.jwtR
   callee +2:3 jwtDerInteger -> @nish.jwtDerInteger
   local +3:9 der: u8[] (const)
   callee +4:3 jwtDerLength -> @nish.jwtDerLength
-  local +5:12 i: i32 (let)
+  local +5:14 x: u8 (const)
   callee +8:10 jwtRsaKey -> @nish.jwtRsaKey
 function jwtEcKey(alg: i32, point: u8[]): JwtKey | null -> @nish.jwtEcKey [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -16729,7 +16729,7 @@ function base64urlEncode(data: u8[]): string -> @nish.base64urlEncode [exported]
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +4:7 bits: u32 (let)
-  local +5:12 k: i32 (let)
+  local +5:14 x: u8 (const)
   callee +12:38 base64urlCharOf -> @nish.base64urlCharOf
   callee +18:36 base64urlCharOf -> @nish.base64urlCharOf
 function base64urlDecode(text: string): u8[] | null -> @nish.base64urlDecode [exported]
@@ -16943,10 +16943,10 @@ function foldText(sum: u32, text: string): u32 -> @foldText
   local +0:7 s: u32 (let)
   local +1:12 i: i32 (let)
 function foldPlain(plain: u8[], sum: u32): u32 -> @foldPlain$
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: sum
   calls: fold
-  pointer plain: size=0 writesThrough=true captured=false passedTo=fold#1
+  pointer plain: size=0 writesThrough=false captured=false passedTo=fold#1
   stackSites=0 stackLocals=0
   callee +0:51 fold -> @fold
 function hs256Loop(a: Args): i32 -> @hs256Loop

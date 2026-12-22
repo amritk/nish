@@ -226,11 +226,11 @@ const flagsLine = (opts: SchemaOptions): string => {
   if (opts.camel) {
     flags.push("--camel")
   }
-  for (let i = 0; i < opts.omit.length; i++) {
-    pushFlag(flags, "--omit", opts.omit[i])
+  for (const el of opts.omit) {
+    pushFlag(flags, "--omit", el)
   }
-  for (let i = 0; i < opts.allowUnknown.length; i++) {
-    pushFlag(flags, "--allow-unknown", opts.allowUnknown[i])
+  for (const x of opts.allowUnknown) {
+    pushFlag(flags, "--allow-unknown", x)
   }
   if (opts.dropVendor) {
     flags.push("--drop-vendor")
@@ -273,8 +273,8 @@ export const schemaCommand = (argv: string[]): i32 => {
     console.error(`schema: ${args.input}: ${gen.failure}`)
     return 1
   }
-  for (let i = 0; i < gen.warnings.length; i++) {
-    console.error(`schema: ${args.input}: warning: ${gen.warnings[i]}`)
+  for (const warning of gen.warnings) {
+    console.error(`schema: ${args.input}: warning: ${warning}`)
   }
   const module = emitSchema(gen, basename(args.input), sha256Hex(text), flagsLine(args.options))
   if (args.check) {

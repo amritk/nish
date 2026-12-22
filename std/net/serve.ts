@@ -622,8 +622,8 @@ const serveFields = (st: ServeState, server: string): boolean => {
   const type: u8[] = serveBytes("content-type")
   if (server !== "") {
     const value: u8[] = serveBytes(server)
-    for (let i: i32 = 0; i < toI32(value.length); i++) {
-      if (value[i] < 32 || value[i] === 127) {
+    for (const x of value) {
+      if (x < 32 || x === 127) {
         return false
       }
     }
@@ -761,8 +761,8 @@ const serveCancel = (st: ServeState, k: i32): void => {
 
 /** Whether any slot still holds a request. */
 const serveAnyBusy = (st: ServeState): boolean => {
-  for (let k: i32 = 0; k < toI32(st.busy.length); k++) {
-    if (st.busy[k]) {
+  for (const x of st.busy) {
+    if (x) {
       return true
     }
   }
