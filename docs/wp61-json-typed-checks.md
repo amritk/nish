@@ -1230,8 +1230,36 @@ above, each the smaller change:
     `reason`, `stopped` and `repairCount` all clear. The one exception is an
     infinite `f64`, which strict accepts and coerce defaults with one
     `RANGE` repair (§5.3). Every body answers `OK`, and its re-encoding
-    decodes strictly. The bodies are built from one class rather than from
-    every strict test body, and no tokenizer step bound is counted.
+    decodes strictly. An infinite `f` still has every other field compared,
+    with strict's `f` set to the default. No tokenizer step bound is counted.
+  - `tests/json-coerce-corpus.js` runs the differential over every strict
+    test body. For each `tests/link` case under `json_*`, `std_json*` and
+    `par_json*` that calls `jsonDecode`, it builds two copies. In the strict
+    copy each call prints the body it accepted and the value it decoded. In
+    the coerce copy every class gets `coerce: true` and each call goes
+    through `jsonDecodeCoerce`, printing the value, `reason` and
+    `repairCount`. Each body strict accepts must decode to the same
+    `jsonEncode` text under coerce with `reason` and `repairCount` both 0.
+    The one exception is again an infinite `f64`: a `RANGE` reason, no more
+    repairs than the body has infinite numbers, and the same text with only
+    strict's `null`s turned into numbers. On this branch that is 11,595
+    bodies over 14 cases, plus one infinite `f64` in `std_json_typed`.
+    The run fails on a case it finds and does not list. It also names what it
+    does not twin, with the reason:
+    - The classes a coerce header refuses stay strict, and their bodies are
+      counted as kept, not matched. These are the unions and their variants
+      in `json_enum_string`, `json_kind_union`, `json_tagged_union` and
+      `json_rest`. Their sites decode 16 bodies, all in the first three.
+    - The coerce twins of `json_optional_default` drop the `unknown` option
+      (coerce already skips an unknown key, as `"ignore"` does).
+    - The twins of `std_json_typed` give their enum fields the initializer
+      the constructor already sets.
+    - `json_coerce_differential` is skipped: its own twins already decode
+      every body it writes both ways.
+
+    `tests/run.js` runs it with two negatives, `--drop` (one site prints
+    nothing) and `--corrupt` (coerce prints the starting value), and expects
+    each to fail.
   - `tests/link/json_coerce_stops` has one stop per limit (depth, string,
     number, total window, map keys) and a syntax error. Each body goes on
     past its stop, and the case checks the read offset after it and the log

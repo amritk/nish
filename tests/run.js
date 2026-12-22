@@ -66886,4 +66886,38 @@ while :; do sleep 0.05; done`,
   fs.rmSync(tree, { recursive: true, force: true })
 }
 
+
+// WP61: every body a strict tests/link JSON case accepts decodes to the same
+// value under a coerce twin of its class, with reason OK and no repair
+// (tests/json-coerce-corpus.js). The two negatives fail the run when a site
+// prints no coerce line or a coerce line prints the starting value, so a
+// harness that stopped comparing goes red here.
+if (SHARD === Math.min(3, SHARDS) && selects("json-coerce-corpus", "json_coerce")) {
+  const corpus = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "tests", "json-coerce-corpus.js"), NISH, ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 1_800_000,
+      maxBuffer: 1 << 26,
+    })
+  const all = corpus()
+  const lines = (all.stdout ?? "").split("\n").filter((l) => /^(not )?ok /.test(l))
+  check(
+    "json-coerce-corpus: every strict JSON case's bodies decode identically under coerce",
+    all.status === 0 && lines.length > 0 && lines.every((l) => l.startsWith("ok ")),
+    `exit ${all.status}${all.error ? ` (${all.error.message})` : ""}\n${all.stdout ?? ""}${all.stderr ?? ""}`
+  )
+  for (const [what, args] of [
+    ["a site that prints no coerce line", ["--drop", "main.ts:15", "json_zero_cost"]],
+    ["a coerce line that prints the starting value", ["--corrupt", "json_zero_cost"]],
+  ]) {
+    const bad = corpus(...args)
+    check(
+      `json-coerce-corpus: fails on ${what}`,
+      bad.status === 1 && /^not ok json_zero_cost: /m.test(bad.stdout ?? ""),
+      `exit ${bad.status}\n${bad.stdout ?? ""}${bad.stderr ?? ""}`
+    )
+  }
+}
+
 summarise()

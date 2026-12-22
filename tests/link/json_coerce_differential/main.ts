@@ -295,25 +295,24 @@ export const main = (): i32 => {
     if (sAnswer === JSON_DECODE_OK) {
       accepted += 1;
       const same: boolean = cAnswer === JSON_DECODE_OK && cd.stopped === JSON_DECODE_OK;
+      let range: boolean = cd.reason === JSON_DECODE_OK && cd.repairCount === 0;
       if (s.f - s.f !== 0.0) {
         // Strict's infinity: coerce defaults `f`, the one repair, which is
-        // also the reason.
+        // also the reason. Every other field is still compared, with strict's
+        // `f` set to the default coerce kept.
         infinite += 1;
-        const range: boolean = cd.repairCount === 1 && cd.reason === JSON_DECODE_RANGE &&
+        range = cd.repairCount === 1 && cd.reason === JSON_DECODE_RANGE &&
           cd.repairCode(0) === JSON_DECODE_RANGE && cd.repairAction(0) === JSON_REPAIR_DEFAULTED && c.f === 0.5;
-        if (firstDiff === "" && !(same && range)) {
-          firstDiff = `${where}: an infinite f gave ${cd.repairCount} repairs (code ${cd.repairCode(0)}, action ${cd.repairAction(0)}), f ${c.f}, reason ${cd.reason}, stopped ${cd.stopped}, answer ${cAnswer}`;
-        }
-      } else {
-        const sw = new JsonWriter(new Array<u8>(1 << 19), 0);
-        jsonEncode(sw, s);
-        const sText: string = sw.complete() ? sw.text() : "strict did not encode";
-        const cText: string = w.complete() ? w.text() : "coerce did not encode";
-        if (firstDiff === "" && !(same && cd.reason === JSON_DECODE_OK && cd.repairCount === 0 && sText === cText)) {
-          firstDiff = `${where}: reason ${cd.reason}, stopped ${cd.stopped}, ${cd.repairCount} repairs`;
-          if (sText !== cText) {
-            firstDiff = firstDiff + `, strict ${sText.slice(0, 200)} coerce ${cText.slice(0, 200)}`;
-          }
+        s.f = 0.5;
+      }
+      const sw = new JsonWriter(new Array<u8>(1 << 19), 0);
+      jsonEncode(sw, s);
+      const sText: string = sw.complete() ? sw.text() : "strict did not encode";
+      const cText: string = w.complete() ? w.text() : "coerce did not encode";
+      if (firstDiff === "" && !(same && range && sText === cText)) {
+        firstDiff = `${where}: reason ${cd.reason}, stopped ${cd.stopped}, ${cd.repairCount} repairs (code ${cd.repairCode(0)}, action ${cd.repairAction(0)}), f ${c.f}`;
+        if (sText !== cText) {
+          firstDiff = firstDiff + `, strict ${sText.slice(0, 200)} coerce ${cText.slice(0, 200)}`;
         }
       }
     }
