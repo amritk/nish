@@ -1,0 +1,21 @@
+valid {"past":18446744073709551616,"level":1,"free":0,"four":0,"half":0,"maybe":null}
+valid {"past":-18446744073709551617,"level":1,"free":0,"four":0,"half":0,"maybe":null}
+valid {"past":0,"level":2,"free":0,"four":0,"half":0,"maybe":null}
+valid {"past":2.0,"level":1,"free":0,"four":0,"half":0,"maybe":null}
+valid {"past":0,"level":1,"free":1e3,"four":0,"half":0,"maybe":null}
+valid {"past":0,"level":1,"free":123456789012345678901234567890,"four":0,"half":0,"maybe":null}
+valid {"past":0,"level":1,"free":0,"four":8.0,"half":0,"maybe":null}
+valid {"past":0,"level":1,"free":0,"four":0,"half":4.5e1,"maybe":null}
+valid {"past":0,"level":1,"free":0,"four":0,"half":-3,"maybe":null}
+valid {"past":0,"level":1,"free":0,"four":0,"half":0,"maybe":7}
+maximum 8 {"past":18446744073709551617,"level":1,"free":0,"four":0,"half":0,"maybe":null}
+enum 18 {"past":0,"level":3,"free":0,"four":0,"half":0,"maybe":null}
+multipleOf 8 {"past":0.5,"level":1,"free":0,"four":0,"half":0,"maybe":null}
+multipleOf 27 {"past":0,"level":1,"free":1.5,"four":0,"half":0,"maybe":null}
+multipleOf 27 {"past":0,"level":1,"free":1e-1,"four":0,"half":0,"maybe":null}
+multipleOf 36 {"past":0,"level":1,"free":0,"four":2,"half":0,"maybe":null}
+multipleOf 36 {"past":0,"level":1,"free":0,"four":4.5,"half":0,"maybe":null}
+multipleOf 45 {"past":0,"level":1,"free":0,"four":0,"half":1.5,"maybe":null}
+multipleOf 45 {"past":0,"level":1,"free":0,"four":0,"half":2,"maybe":null}
+multipleOf 55 {"past":0,"level":1,"free":0,"four":0,"half":0,"maybe":1.5}
+minimum 55 {"past":0,"level":1,"free":0,"four":0,"half":0,"maybe":0}

@@ -635,7 +635,8 @@ declare var process: Process;
  * (` \t\n\v\f\r`, not the Unicode spaces JavaScript also trims) is trimmed
  * on both sides, then the whole string must be one literal, so `Number("")`
  * and `Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, and
- * `Number("12px")`, `Number("1e")` and `Number("nan")` are `NaN`.
+ * `Number("12px")`, `Number("1e")`, `Number("nan")`, `Number("inf")` and
+ * `Number("Infinityx")` are `NaN`.
  * `Number("0x1A")` is `26`, as in JavaScript, and a hex float such as `0x1p3`
  * is also accepted, which JavaScript rejects; the `0b` and `0o` prefixes are
  * `NaN`, which JavaScript reads. Under `--deterministic` a `0x` string reads
@@ -706,7 +707,8 @@ declare function parseFloat(s: string): f64;
  * of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
  * `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
  * Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
- * number (i32, i64, or f64), got string ``. Capability: none.
+ * number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+ * Capability: none.
  *
  * @param x the value to convert.
  * @returns `x` in 32 signed bits.
@@ -3280,9 +3282,9 @@ declare module "nish:fs" {
  * refuses `spawn`, `spawnWithFds`, `kill`, `waitPid`, `availableParallelism`,
  * `totalMemory`, the scheduling calls, `signalFd` and `readSignal` there;
  * a WASI build answers `-1` from `spawnSync`,
- * `spawnSyncTo` and `spawnPiped`. `spawn`, `kill`, `waitPid` and the scheduling
- * calls write state outside the program, so a scope's task or a parallel body
- * that calls one is refused as any shared write is.
+ * `spawnSyncTo` and `spawnPiped`. `spawn`, `spawnWithFds`, `kill`, `waitPid` and
+ * the scheduling calls write state outside the program, so a scope's task or a
+ * parallel body that calls one is refused as any shared write is.
  *
  * **A supervisor polls.** A blocking `waitPid(pid, 0)` cannot be woken by
  * SIGTERM once `signalFd()` is installed, so a supervisor that must answer a
@@ -6106,6 +6108,13 @@ declare const Arena: {
  * call with the release moved ahead of it, unless `g` reads the arena. A panic
  * ends the process. Capability: none.
  *
+ *     let longest = 0;
+ *     for (const row of rows) {
+ *       using a = arena(); // the mark
+ *       const line = `${row}: ${row.length}`;
+ *       longest = Math.max(longest, line.length); // a number leaves the block, the string does not
+ *     } // released here, and on every other exit
+ *
  * @returns the scope the `using` declaration disposes.
  */
 declare function arena(): Disposable;
@@ -7011,6 +7020,19 @@ interface StringConstructor {
  * `reserve(m, n)` and `getOrInsert(m, k, v)`, which JavaScript's `Map` has no
  * call for. A module that declares or imports its own `Map` gets no implicit
  * import.
+ *
+ *     const counts = new Map<string, f64>(); // an `i32` count needs a guard: its `+` can overflow
+ *     for (const w of ["a", "b", "a"]) {
+ *       counts.set(w, (counts.get(w) ?? 0) + 1); // a default
+ *     }
+ *     const a = counts.get("a"); // a `const`, tested
+ *     if (a !== undefined) {
+ *       console.log(`${a}`); // 2: `a` is an f64 here
+ *     }
+ *     counts.delete("b");
+ *     for (const w of counts.keys()) {
+ *       console.log(w); // a
+ *     }
  */
 interface Map<K, V> {
   /** The entry count, read-only: assigning to it is refused. */
@@ -7074,6 +7096,11 @@ interface Map<K, V> {
  * rules are `Map`'s. `add` and `has` are one probe each, and `if (!s.has(x)) {
  * s.add(x); ... }` with the `add` first in the branch asks about the member
  * once.
+ *
+ *     const seen = new Set<string>();
+ *     seen.add("a").add("b").add("a");
+ *     seen.delete("b"); // true
+ *     console.log(`${seen.size}`); // 1
  */
 interface Set<T> {
   /** The member count, read-only: assigning to it is refused. */

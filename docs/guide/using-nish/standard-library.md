@@ -73,7 +73,8 @@ A deadline kill does not take descendants with it: if the child is a shell
 that started a grandchild, the shell dies and the grandchild keeps running.
 To make the child the process that runs the work, put `exec` in the shell
 command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
-(`["slow-tool", "--flag"]`).
+(`["slow-tool", "--flag"]`). Either way the kill reaches only that process, so
+any processes it started itself can still be running after the deadline.
 
 ```ts
 const out: u8[] = []
@@ -1601,9 +1602,9 @@ and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
 
 | The field | What converts |
 | --- | --- |
-| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value is a whole number in the type's range; past 2^53 only digits with no fraction or exponent count |
-| `f64` | a string holding a JSON number |
-| `boolean` | `"true"` and `"false"`, and a number whose value is 0 or 1, or a string holding one |
+| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value, read exactly from its text, is a whole number in the type's range: `"7"`, `7.0` and `1.5e1` convert, `7.5` does not |
+| `f64` | a string holding a JSON number; a number past the double range, such as `1e999`, takes its default |
+| `boolean` | `"true"` and `"false"`, and `1` and `0` written just so, as a number or in a string: `1.0`, `1e0` and `-0` take the default |
 | `string` | a number, `true` or `false`, as the text it was written in |
 
 The number grammar is JSON's, so `" 1"`, `"0x10"` and `"1e"` stay strings

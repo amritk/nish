@@ -1417,8 +1417,8 @@ export const main = (): i32 => {
   you only index; never pass it on. Between the first `spawn` and the block's
   end, don't read a destination, and don't write memory a task could read (a
   store into an argument, a call that writes through its argument).
-- **`using` takes only `scope()`**, a `Mutex`'s `lock()` (below), or `arena()`
-  (under [Memory](#memory)), and `scope()` only comes from `using`
+- **`using` takes only `scope()`**, a `Mutex`'s `lock()` (below), `arena()`
+  (under [Memory](#memory)) or a handle class (a class that owns a `CPtr`), and `scope()` only comes from `using`
   (NL2388): `using s = scope()`.
   The scope is only ever the receiver of a `spawn` statement: never pass it,
   store it or return it.
