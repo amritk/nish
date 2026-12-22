@@ -88,6 +88,11 @@ architecture and the kernel choice.
   called directly. HMAC-SHA-256 runs only as part of the RFC 6979 nonce.
 - **One input each.** Every operation runs on one length and one key, so a branch
   only another length reaches is not seen.
+- **Another build's machine code.** The marked program is linked at `-O2`, without
+  LTO. `scripts/build.sh` uses `-O3` with LTO for its speed profile and `-Oz` with
+  LTO for its size profile, and either can compile the same source to a branch
+  this run does not have. [ct-verification.md](ct-verification.md) reads `-O2`
+  code too, so no check covers `std/crypto` as those profiles build it.
 - **What the kernels were.** The x86-64 run that had the CPU's kernels printed
   `aes=1 chacha20=1 sha256=1` on an Intel Xeon at 2.10 GHz under Valgrind 3.22.0.
   On x86-64 no check requires that line, so a runner without those instructions

@@ -180,7 +180,7 @@ const sourceLine = (source, fn, text) => {
  * `ll` with the condition of each branch `rows` opens passed through
  * `ct_public_bit`, and what stopped a row. `firstId` numbers the first of them.
  */
-const declassify = (ll, source, rows, firstId = 0) => {
+const declassify = (ll, source, rows, firstId) => {
   const lines = ll.split("\n")
   const lineOf = new Map()
   for (const text of lines) {
