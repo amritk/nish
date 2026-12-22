@@ -3899,63 +3899,64 @@ function emitModules(compilation: Compilation): EmittedProgram -> @emitModules
   local +30:7 k: i32 (let)
   local +32:11 unit: ModuleUnit (const)
   local +33:11 out: string (const)
-  local +38:11 walk: Walk (const)
-  callee +38:18 new Walk -> @Walk.constructor
-  callee +41:26 isFailureModule -> @isFailureModule
-  callee +43:29 CheckContext.compatAllows -> @CheckContext.compatAllows
-  local +44:9 slot: i32 (let)
-  local +46:13 s: StorageLayout (const)
-  callee +54:28 storageImport -> @storageImport
-  callee +59:22 hasAsync -> @hasAsync
-  local +62:16 stmt: Node (const)
-  callee +67:9 Walk.refuse -> @Walk.refuse
-  callee +71:9 Walk.refuse -> @Walk.refuse
-  callee +76:11 holds -> @holds
-  callee +86:11 isBuiltinSpecifier -> @isBuiltinSpecifier
-  local +91:13 target: i32 (const)
-  callee +91:22 StringMap.get -> @StringMap.get
-  local +92:13 dest: string (const)
-  local +93:13 hostPath: string (const)
-  local +100:15 at: string (const)
-  callee +103:11 relativeSpecifier -> @relativeSpecifier
-  callee +104:13 resolvePath -> @resolvePath
-  callee +104:29 joinPath -> @joinPath
-  callee +105:13 resolvePath -> @resolvePath
-  callee +110:31 relativeSpecifier -> @relativeSpecifier
-  local +113:9 edits: Edit[] (let)
-  callee +114:5 emitModule -> @emitModule
-  local +119:9 r: i32 (let)
-  local +121:13 node: Node (const)
-  callee +122:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +133:13 node: Node (const)
-  callee +134:7 DiagnosticSink.reportPortability -> @DiagnosticSink.reportPortability
-  local +139:11 scriptFile: boolean (const)
-  callee +140:7 StringSet.size -> @StringSet.size
-  callee +141:7 StringSet.size -> @StringSet.size
-  callee +142:7 StringSet.size -> @StringSet.size
+  local +40:11 program: CheckedProgram (const)
+  local +41:11 walk: Walk (const)
+  callee +41:18 new Walk -> @Walk.constructor
+  callee +44:26 isFailureModule -> @isFailureModule
+  callee +46:29 CheckContext.compatAllows -> @CheckContext.compatAllows
+  local +47:9 slot: i32 (let)
+  local +49:13 s: StorageLayout (const)
+  callee +57:28 storageImport -> @storageImport
+  callee +62:22 hasAsync -> @hasAsync
+  local +65:16 stmt: Node (const)
+  callee +70:9 Walk.refuse -> @Walk.refuse
+  callee +74:9 Walk.refuse -> @Walk.refuse
+  callee +79:11 holds -> @holds
+  callee +89:11 isBuiltinSpecifier -> @isBuiltinSpecifier
+  local +94:13 target: i32 (const)
+  callee +94:22 StringMap.get -> @StringMap.get
+  local +95:13 dest: string (const)
+  local +96:13 hostPath: string (const)
+  local +103:15 at: string (const)
+  callee +106:11 relativeSpecifier -> @relativeSpecifier
+  callee +107:13 resolvePath -> @resolvePath
+  callee +107:29 joinPath -> @joinPath
+  callee +108:13 resolvePath -> @resolvePath
+  callee +113:31 relativeSpecifier -> @relativeSpecifier
+  local +116:9 edits: Edit[] (let)
+  callee +117:5 emitModule -> @emitModule
+  local +122:9 r: i32 (let)
+  local +124:13 node: Node (const)
+  callee +125:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +136:13 node: Node (const)
+  callee +137:7 DiagnosticSink.reportPortability -> @DiagnosticSink.reportPortability
+  local +142:11 scriptFile: boolean (const)
   callee +143:7 StringSet.size -> @StringSet.size
-  callee +144:8 usesTemporalGlobal -> @usesTemporalGlobal
-  callee +145:8 isModule -> @isModule
-  local +146:11 header: string (const)
-  callee +147:7 runtimeImport -> @runtimeImport
-  callee +148:7 runtimeImport -> @runtimeImport
-  callee +149:7 stdImport -> @stdImport
-  callee +150:7 stdImport -> @stdImport
-  callee +151:7 temporalImport -> @temporalImport
-  local +156:13 at: i32 (const)
-  callee +156:18 importOffset -> @importOffset
-  local +159:13 ordered: Edit[] (const)
-  local +160:11 placed: boolean (let)
-  local +161:18 edit: Edit (const)
-  callee +163:24 new Edit -> @Edit.constructor
-  callee +169:22 new Edit -> @Edit.constructor
-  local +173:11 text: string (const)
-  callee +173:18 applyModuleEdits -> @applyModuleEdits
-  callee +178:23 new EmittedFile -> @EmittedFile.constructor
-  local +184:7 entryOut: string (let)
-  local +185:7 script: boolean (let)
-  callee +190:16 scriptMain -> @scriptMain
-  callee +194:21 new EmittedFile -> @EmittedFile.constructor
-  callee +194:49 launcher -> @launcher
-  callee +196:23 new EmittedFile -> @EmittedFile.constructor
-  callee +196:53 storageFileText -> @storageFileText
+  callee +144:7 StringSet.size -> @StringSet.size
+  callee +145:7 StringSet.size -> @StringSet.size
+  callee +146:7 StringSet.size -> @StringSet.size
+  callee +147:8 usesTemporalGlobal -> @usesTemporalGlobal
+  callee +148:8 isModule -> @isModule
+  local +149:11 header: string (const)
+  callee +150:7 runtimeImport -> @runtimeImport
+  callee +151:7 runtimeImport -> @runtimeImport
+  callee +152:7 stdImport -> @stdImport
+  callee +153:7 stdImport -> @stdImport
+  callee +154:7 temporalImport -> @temporalImport
+  local +159:13 at: i32 (const)
+  callee +159:18 importOffset -> @importOffset
+  local +162:13 ordered: Edit[] (const)
+  local +163:11 placed: boolean (let)
+  local +164:18 edit: Edit (const)
+  callee +166:24 new Edit -> @Edit.constructor
+  callee +172:22 new Edit -> @Edit.constructor
+  local +176:11 text: string (const)
+  callee +176:18 applyModuleEdits -> @applyModuleEdits
+  callee +181:23 new EmittedFile -> @EmittedFile.constructor
+  local +187:7 entryOut: string (let)
+  local +188:7 script: boolean (let)
+  callee +193:16 scriptMain -> @scriptMain
+  callee +197:21 new EmittedFile -> @EmittedFile.constructor
+  callee +197:49 launcher -> @launcher
+  callee +199:23 new EmittedFile -> @EmittedFile.constructor
+  callee +199:53 storageFileText -> @storageFileText

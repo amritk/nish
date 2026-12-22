@@ -4415,73 +4415,112 @@ function constructsClass(node: Node, name: string): boolean -> @constructsClass
   stackSites=0 stackLocals=0
   callee +0:10 some<Node, (child) => ...> -> @nish.some$$Node$fn.22.constructsClass$arrow0
   callee +0:40 constructsClass -> @constructsClass
-function constructorRead(node: Node, ctorNames: StringSet): string -> @constructorRead
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.has constructorRead nish_str_eq
-  pointer node: size=40 writesThrough=false captured=false
-  pointer ctorNames: size=8 writesThrough=false captured=false passedTo=StringSet.has#0 constructorRead#1
+function collectOwnNames(params: Node, body: Node, into: StringSet): void -> @collectOwnNames
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StringSet.add
+  calls: StringSet.add nish_panic_index
+  pointer params: size=40 writesThrough=false captured=false
+  pointer body: size=40 writesThrough=false captured=false
+  pointer into: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 StringSet.add#0
   stackSites=0 stackLocals=0
-  callee +0:39 StringSet.has -> @StringSet.has
-  local +3:14 child: Node (const)
-  local +4:11 found: string (const)
-  callee +4:19 constructorRead -> @constructorRead
+  local +0:14 param: Node (const)
+  callee +2:7 StringSet.add -> @StringSet.add
+  local +9:14 statement: Node (const)
+  local +13:16 list: Node (const)
+  local +14:18 declaration: Node (const)
+  callee +16:11 StringSet.add -> @StringSet.add
+function namesInsideArrow(arrow: Node, ctorNames: StringSet): StringSet -> @namesInsideArrow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
+  calls: StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size collectOwnNames nish_alloc_struct nish_panic_index
+  pointer arrow: size=40 writesThrough=false captured=false
+  pointer ctorNames: size=8 writesThrough=false captured=false passedTo=StringSet.size#0 StringSet.at#0
+  stackSites=1 stackLocals=1
+  local +0:9 own: StringSet (const)
+  callee +0:15 new StringSet -> @StringSet.constructor
+  callee +1:3 collectOwnNames -> @collectOwnNames
+  local +2:9 left: StringSet (const)
+  callee +2:16 new StringSet -> @StringSet.constructor
+  local +3:12 i: i32 (let)
+  callee +3:23 StringSet.size -> @StringSet.size
+  local +4:11 name: string (const)
+  callee +4:18 StringSet.at -> @StringSet.at
+  callee +5:10 StringSet.has -> @StringSet.has
+  callee +6:7 StringSet.add -> @StringSet.add
+function constructorRead(node: Node, outer: StringSet): string -> @constructorRead
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: outer
+  calls: StringSet.has StringSet.size constructorRead namesInsideArrow nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false passedTo=namesInsideArrow#0
+  pointer outer: size=8 writesThrough=true captured=true passedTo=StringSet.size#0 namesInsideArrow#1
+  stackSites=0 stackLocals=0
+  local +0:9 ctorNames: StringSet (const)
+  callee +0:53 StringSet.size -> @StringSet.size
+  callee +0:72 namesInsideArrow -> @namesInsideArrow
+  callee +4:39 StringSet.has -> @StringSet.has
+  local +7:14 child: Node (const)
+  local +8:11 found: string (const)
+  callee +8:19 constructorRead -> @constructorRead
+function reportConstructorRead(ctx: CheckContext, owner: StructInfo, field: FieldInfo, read: string): void -> @reportConstructorRead
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  calls: CheckContext.error kindWord nish_str_concat nish_str_eq spelled
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=spelled#0 CheckContext.error#0
+  pointer owner: size=224 writesThrough=false captured=false passedTo=kindWord#0 spelled#1
+  pointer field: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 init: Node | null (const)
+  local +4:9 what: string (const)
+  callee +4:46 kindWord -> @kindWord
+  callee +4:67 spelled -> @spelled
+  local +5:9 reason: string (const)
+  callee +9:3 CheckContext.error -> @CheckContext.error
 function lowerFieldInitializers(ctx: CheckContext, owner: StructInfo, decl: Node): void -> @lowerFieldInitializers
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: CheckContext.error CheckedProgram.grewNodes CheckedProgram.newNode StringSet.add StringSet.constructor StructInfo.field collectConstructor constructorRead constructsClass evaluatedInitializer nish_array_grow nish_panic_index nish_str_concat nish_str_eq spelled
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=evaluatedInitializer#0 CheckContext.error#0 spelled#0 spelled#0 spelled#0 CheckContext.error#0 collectConstructor#0
-  pointer owner: size=224 writesThrough=true captured=true passedTo=StructInfo.field#0 spelled#1 spelled#1 spelled#1 collectConstructor#1
+  calls: CheckedProgram.grewNodes CheckedProgram.newNode StringSet.constructor StructInfo.field collectConstructor collectOwnNames constructorRead constructsClass evaluatedInitializer nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq reportConstructorRead reportInitializerCycle
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=evaluatedInitializer#0 reportInitializerCycle#0 reportConstructorRead#0 collectConstructor#0
+  pointer owner: size=224 writesThrough=true captured=true passedTo=StructInfo.field#0 reportInitializerCycle#1 reportConstructorRead#1 collectConstructor#1
   pointer decl: size=40 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
-  local -49:9 members: Node[] (const)
-  local -48:7 ctorDecl: Node | null (let)
-  local -47:14 member: Node (const)
-  local -42:9 ctorNames: StringSet (const)
-  callee -42:21 new StringSet -> @StringSet.constructor
-  local -40:16 param: Node (const)
-  callee -38:9 StringSet.add -> @StringSet.add
-  local -34:16 statement: Node (const)
-  local -30:18 list: Node (const)
-  local -29:20 declaration: Node (const)
-  callee -27:13 StringSet.add -> @StringSet.add
-  local -21:9 lowered: Node[] (const)
-  local -20:9 none: Node[] (const)
-  local -19:14 member: Node (const)
-  local -15:11 init: Node (const)
-  callee -14:10 evaluatedInitializer -> @evaluatedInitializer
-  local -11:11 field: FieldInfo | null (const)
-  callee -11:19 StructInfo.field -> @StructInfo.field
-  callee -5:9 constructsClass -> @constructsClass
-  callee -4:7 CheckContext.error -> @CheckContext.error
-  callee -2:47 spelled -> @spelled
-  callee -2:98 spelled -> @spelled
-  local +3:11 read: string (const)
-  callee +3:18 constructorRead -> @constructorRead
-  local +5:13 what: string (const)
-  callee +5:58 spelled -> @spelled
-  local +6:13 reason: string (const)
-  callee +10:7 CheckContext.error -> @CheckContext.error
-  local +16:11 program: CheckedProgram (const)
-  local +17:11 self: Node (const)
-  callee +17:18 CheckedProgram.newNode -> @CheckedProgram.newNode
-  local +18:11 target: Node (const)
-  callee +18:20 CheckedProgram.newNode -> @CheckedProgram.newNode
-  local +19:11 store: Node (const)
-  callee +19:19 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +20:18 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +21:26 CheckedProgram.newNode -> @CheckedProgram.newNode
-  local +27:11 params: Node (const)
-  callee +27:20 CheckedProgram.newNode -> @CheckedProgram.newNode
-  local +28:11 body: Node (const)
+  stackSites=0 stackLocals=0
+  local -30:9 members: Node[] (const)
+  local -29:7 ctorDecl: Node | null (let)
+  local -28:14 member: Node (const)
+  local -23:9 ctorNames: StringSet (const)
+  callee -23:21 new StringSet -> @StringSet.constructor
+  callee -21:5 collectOwnNames -> @collectOwnNames
+  local -19:9 lowered: Node[] (const)
+  local -18:9 none: Node[] (const)
+  local -17:14 member: Node (const)
+  local -13:11 init: Node (const)
+  callee -12:10 evaluatedInitializer -> @evaluatedInitializer
+  local -9:11 field: FieldInfo | null (const)
+  callee -9:19 StructInfo.field -> @StructInfo.field
+  callee -1:9 constructsClass -> @constructsClass
+  callee +1:7 reportInitializerCycle -> @reportInitializerCycle
+  local +4:11 read: string (const)
+  callee +4:18 constructorRead -> @constructorRead
+  callee +7:7 reportConstructorRead -> @reportConstructorRead
+  local +10:11 program: CheckedProgram (const)
+  local +11:11 self: Node (const)
+  callee +11:18 CheckedProgram.newNode -> @CheckedProgram.newNode
+  local +12:11 target: Node (const)
+  callee +12:20 CheckedProgram.newNode -> @CheckedProgram.newNode
+  local +13:11 store: Node (const)
+  callee +13:19 CheckedProgram.newNode -> @CheckedProgram.newNode
+  callee +14:18 CheckedProgram.newNode -> @CheckedProgram.newNode
+  callee +17:26 CheckedProgram.newNode -> @CheckedProgram.newNode
+  local +26:11 params: Node (const)
+  callee +26:20 CheckedProgram.newNode -> @CheckedProgram.newNode
+  local +27:11 body: Node (const)
+  callee +27:18 CheckedProgram.newNode -> @CheckedProgram.newNode
+  local +28:11 made: Node (const)
   callee +28:18 CheckedProgram.newNode -> @CheckedProgram.newNode
-  local +29:11 made: Node (const)
-  callee +29:18 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +31:5 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
-  callee +32:5 collectConstructor -> @collectConstructor
-  local +35:9 body: Node (const)
-  local +38:9 count: i32 (const)
-  local +39:12 k: i32 (let)
-  callee +43:3 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
+  callee +30:5 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
+  callee +31:5 collectConstructor -> @collectConstructor
+  local +34:9 body: Node (const)
+  local +37:9 count: i32 (const)
+  local +38:12 k: i32 (let)
+  callee +42:3 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
 function collectConstructor(ctx: CheckContext, owner: StructInfo, decl: Node): void -> @collectConstructor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

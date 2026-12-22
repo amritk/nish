@@ -372,30 +372,29 @@ function mark(tag: i32, value: i32): i32 -> @mark
 function Counter.constructor(this: Counter, label: string): void -> @Counter.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:5
-  escaping: label this
-  calls: mark nish.Map$str$i32.constructor nish_alloc_struct nish_panic_overflow this_free
-  pointer this: size=72 writesThrough=true captured=true
+  escaping: label
+  calls: mark nish.Map$str$i32.constructor nish_alloc_struct nish_panic_overflow two
+  pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -8:16 mark -> @mark
   callee -7:30 new Map<string, i32> -> @nish.Map$str$i32.constructor
   callee -4:17 mark -> @mark
-  callee -4:25 this_free -> @this_free
-function this_free(): i32 -> @this_free
+  callee -4:25 two -> @two
+function two(): i32 -> @two
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function Bag.constructor(this: Bag): void -> @Bag.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via mark
-  escaping: this
   calls: mark
-  pointer this: size=40 writesThrough=true captured=true
+  pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:15 mark -> @mark
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via Counter.constructor
-  calls: Bag.constructor Box$i32.constructor Counter.constructor nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow nish_print nish_str_from_i32
-  stackSites=0 stackLocals=0
+  calls: Bag.constructor Box$i32.constructor Counter.constructor nish.Map$str$i32.probe nish.Map$str$i32.set nish.Map$str$i32.valueAt nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow nish_print nish_str_from_i32
+  stackSites=3 stackLocals=3
   local +0:9 c: Counter (const)
   callee +0:13 new Counter -> @Counter.constructor
   callee +1:3 Map<string, i32>.set -> @nish.Map$str$i32.set
@@ -405,9 +404,8 @@ function main(): i32 -> @nish_main [exported entry]
   local +12:9 x: Box<i32> (const)
   callee +12:13 new Box<i32> -> @Box$i32.constructor
 function Box<i32>.constructor(this: Box<i32>, value: i32): void -> @Box$i32.constructor [constructor instance]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
-  escaping: this value
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: value
   calls: nish_array_grow
-  pointer this: size=16 writesThrough=true captured=true
+  pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
