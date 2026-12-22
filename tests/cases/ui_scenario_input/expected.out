@@ -4,8 +4,8 @@ PASS  and edits the text of the app
 PASS  the app writing what is there marks nothing
 PASS  nor does moving the cursor
 PASS  typing replaces the selection
-PASS  the box scrolls to the cursor
-PASS  once it is past the end
+PASS  a text that fits does not scroll
+PASS  one more letter scrolls it to the cursor
 PASS  the end of a text that is not ASCII
 PASS  backspace takes a character of four bytes
 PASS  of three

@@ -1,9 +1,9 @@
 // nish/ui/dirty: where a mark stops, what a frame redoes and in which order, and when a
 // redraw is asked for.
-import { Rt, signal } from 'nish/signals'
+import { Rt, signal, Text } from 'nish/signals'
 import { Suite } from 'nish/testing'
 import { Dirty } from 'nish/ui/dirty'
-import { makeUi } from 'nish/ui/node'
+import { makeUi, Ui, UiNode } from 'nish/ui/node'
 import { Named } from '../ui_bind_setters/named'
 
 const SUITE = new Array<Suite | null>(1)
@@ -112,6 +112,72 @@ const nested = (rt: Rt): void => {
   same('and each part is laid out once', tree.frame(), 'layout inner page label, paint')
 }
 
+// A frame, one write to a fixed box in a column, and the frame after it.
+const box = (tree: Named, name: string, b: UiNode, set: (b: UiNode) => void, want: string): void => {
+  tree.frame()
+  set(b)
+  same(name, tree.frame(), want)
+}
+
+const contents = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const words = new Text(rt, 'a')
+  const px = signal(rt, toI32(2))
+  const b = tree.as('box', ui.row()).width(10).height(10)
+  const bound = tree.as('bound', ui.text('')).width(10).height(10).bindText(words.ref)
+  const spaced = tree.as('spaced', ui.row()).width(10).height(10)
+  spaced.bindGap(px.ref).bindPadding(px.ref).bindFontSize(px.ref)
+  tree.as('column', ui.column()).child(b).child(bound).child(spaced)
+  const alone = 'layout box, paint'
+  box(tree, 'a gap of a fixed box is its own', b, (b: UiNode): void => { b.gap(1) }, alone)
+  box(tree, 'so is a padding', b, (b: UiNode): void => { b.padding(1) }, alone)
+  box(tree, 'a font size', b, (b: UiNode): void => { b.fontSize(1) }, alone)
+  box(tree, 'and a text', b, (b: UiNode): void => { b.text('b') }, alone)
+  box(tree, 'a width is not', b, (b: UiNode): void => { b.width(11) }, 'layout column box, paint')
+  box(tree, 'nor is a height', b, (b: UiNode): void => { b.height(11) }, 'layout column box, paint')
+  const kid = tree.as('kid', ui.row())
+  tree.frame()
+  b.child(kid)
+  same('a new child marks the box and not the column', tree.marked(), 'box:layout')
+  tree.frame()
+  b.child(tree.as('late', ui.row()))
+  same('and is laid out in it', tree.frame(), 'layout box late, paint')
+  words.set('b')
+  same('a bound text of a fixed box is its own too', tree.frame(), 'layout bound, paint')
+  px.set(3)
+  same('and so are bound lengths', tree.frame(), 'layout spaced, paint')
+}
+
+// The parent is a fixed box too, and what is inside it still moves.
+const sizes = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const kid = tree.as('kid', ui.row()).width(10).height(10)
+  const column = tree.as('column', ui.column()).width(100).height(100).child(kid)
+  tree.as('page', ui.row()).child(column)
+  const both = 'layout column kid, paint'
+  box(tree, 'a width marks a parent that is fixed', kid, (n: UiNode): void => { n.width(20) }, both)
+  box(tree, 'so does a height', kid, (n: UiNode): void => { n.height(20) }, both)
+  box(tree, 'and a flex', kid, (n: UiNode): void => { n.flex(1) }, both)
+  box(tree, 'and the end of one', kid, (n: UiNode): void => { n.flex(0) }, both)
+}
+
+const foreign = (mine: Ui, theirs: Ui): void => {
+  const tree = new Named(theirs)
+  const n = tree.as('n', theirs.row())
+  tree.as('page', theirs.column()).child(n)
+  tree.frame()
+  mine.dirty.frame()
+  const d = mine.dirty
+  expect('a node of another Ui is refused for layout', !d.content(n))
+  expect('for its size', !d.size(n))
+  expect('and for paint', !d.paint(n))
+  same('and stays unmarked', tree.marked(), '')
+  expect('and no frame is asked for', !d.waiting && !theirs.dirty.waiting)
+  expect('its own Ui takes it', theirs.dirty.paint(n) && theirs.dirty.size(n) && theirs.dirty.content(n))
+}
+
 const kinds = (rt: Rt): void => {
   const ui = makeUi(rt)
   const tree = new Named(ui)
@@ -183,6 +249,9 @@ export const main = (): i32 => {
   SUITE[0] = t
   walks(new Rt())
   nested(new Rt())
+  contents(new Rt())
+  sizes(new Rt())
+  foreign(makeUi(new Rt()), makeUi(new Rt()))
   kinds(new Rt())
   redraws(new Rt())
   deep(new Rt())

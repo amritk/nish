@@ -1,4 +1,8 @@
 PASS  a new node says what was asked for
+PASS  a column is not a row, and a text node is
+PASS  the other lengths start at 0
+PASS  the font at 16 and the colours at 0
+PASS  with neither look and no text
 PASS  a second frame has nothing to do
 PASS  gap marks
 PASS  gap again marks nothing
@@ -53,10 +57,12 @@ PASS  a child of another node is refused
 PASS  a node is not its own child
 PASS  even without a parent
 PASS  nor is what holds it
+PASS  nor is what holds that
 PASS  nor is a node of another Ui, and the chain goes on
 PASS  and a refused child marks none of them
 PASS  a handler marks nothing
 PASS  the handler is the one to fire
 PASS  and it sets a look
+PASS  a second handler takes its place
 PASS  a disposed one answers false
-ui_bind_setters: 61 passed, 0 failed, 0 skipped
+ui_bind_setters: 67 passed, 0 failed, 0 skipped

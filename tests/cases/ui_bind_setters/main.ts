@@ -31,6 +31,10 @@ const twice = (tree: Named, name: string, set: (n: UiNode) => void, n: UiNode, f
   expect(`${name} again asks for no frame`, !tree.ui.dirty.waiting)
 }
 
+const checked = (n: UiNode): void => {
+  n.checked(true)
+}
+
 const clicked = (n: UiNode): void => {
   n.pressed(true)
 }
@@ -49,6 +53,11 @@ const setters = (rt: Rt): void => {
   const n = tree.as('n', ui.row())
   tree.as('page', ui.column()).child(tree.as('box', ui.column()).child(n).child(tree.as('next', ui.text('next'))))
   expect('a new node says what was asked for', n.isRow && n.widthPx === -1 && n.heightPx === -1 && n.alpha === 1)
+  const plain = ui.column()
+  expect('a column is not a row, and a text node is', !plain.isRow && ui.text('').isRow)
+  expect('the other lengths start at 0', plain.gapPx === 0 && plain.paddingPx === 0 && plain.flexShare === 0)
+  expect('the font at 16 and the colours at 0', plain.fontPx === 16 && plain.ink === 0 && plain.fill === 0)
+  expect('with neither look and no text', !plain.isChecked && !plain.isPressed && plain.shown() === '')
   tree.frame()
   same('a second frame has nothing to do', tree.frame(), NONE)
 
@@ -114,6 +123,11 @@ const children = (rt: Rt): void => {
   expect('even without a parent', alone.error === UiError.BadChild && toI32(alone.children.length) === 0)
   b.child(page)
   expect('nor is what holds it', b.error === UiError.BadChild && page.parent === null)
+  const c = tree.as('c', ui.row())
+  b.child(c)
+  tree.frame()
+  c.child(page)
+  expect('nor is what holds that', c.error === UiError.BadChild && toI32(c.children.length) === 0 && page.parent === null)
   const foreign = makeUi(new Rt()).row()
   const mine = ui.row().child(foreign).gap(3)
   expect('nor is a node of another Ui, and the chain goes on', mine.error === UiError.BadChild && mine.gapPx === 3)
@@ -133,6 +147,11 @@ const clicks = (rt: Rt): void => {
   const click = button.click
   expect('the handler is the one to fire', click !== null && click.fire())
   same('and it sets a look', tree.marked(), 'button:paint')
+  tree.frame()
+  const second = handlers.handler(button, checked)
+  button.onClick(second)
+  const now = button.click
+  expect('a second handler takes its place', now !== null && now.fire() && button.isChecked)
   h.dispose()
   expect('a disposed one answers false', click !== null && !click.fire())
 }

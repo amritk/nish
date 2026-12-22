@@ -147,9 +147,9 @@ export const main = (): i32 => {
   t.backspace()
   t.moveTo(1, 1)
   t.type(' lovelace')
-  expect('the box scrolls to the cursor', t.label.shown() === 'a lovelace' && t.scroll.peek() === 0)
+  expect('a text that fits does not scroll', t.label.shown() === 'a lovelace' && t.scroll.peek() === 0)
   t.type('!')
-  expect('once it is past the end', t.scroll.peek() === 1)
+  expect('one more letter scrolls it to the cursor', t.scroll.peek() === 1)
 
   name.set('naïve 日本🙂')
   t.moveTo(17, 17)

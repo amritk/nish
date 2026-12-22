@@ -107,8 +107,12 @@ export class Dirty {
    * Marks a node whose content changed, and its ancestors up to the nearest fixed box.
    *
    * @param n - the node. A setter does this itself; a widget does it for what it measures itself.
+   * @returns `false`, and marks nothing, when the node belongs to another `Ui`.
    */
-  content(n: UiNode): void {
+  content(n: UiNode): boolean {
+    if (n.ui.dirty !== this) {
+      return false
+    }
     let at: UiNode = n
     // A marked node ends the walk: the one that marked it went on from there.
     while (at.mark !== Mark.Layout) {
@@ -117,10 +121,11 @@ export class Dirty {
       if (above === null || at.isFixed()) {
         this.layoutDirty.push(at)
         this.ask()
-        return
+        return true
       }
       at = above
     }
+    return true
   }
 
   /**
@@ -128,26 +133,29 @@ export class Dirty {
    * is marked too, even when the node is a fixed box.
    *
    * @param n - the node.
+   * @returns `false`, and marks nothing, when the node belongs to another `Ui`.
    */
-  size(n: UiNode): void {
-    this.content(n)
+  size(n: UiNode): boolean {
     const above = n.parent
-    if (above !== null) {
-      this.content(above)
-    }
+    return this.content(n) && (above === null || this.content(above))
   }
 
   /**
    * Marks a node that looks different and is the same size.
    *
    * @param n - the node. A setter does this itself; a widget does it for what it draws itself.
+   * @returns `false`, and marks nothing, when the node belongs to another `Ui`.
    */
-  paint(n: UiNode): void {
+  paint(n: UiNode): boolean {
+    if (n.ui.dirty !== this) {
+      return false
+    }
     if (n.mark === Mark.None) {
       n.mark = Mark.Paint
       this.paintDirty.push(n)
       this.ask()
     }
+    return true
   }
 
   private ask(): void {

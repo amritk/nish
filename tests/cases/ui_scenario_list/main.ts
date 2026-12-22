@@ -191,9 +191,9 @@ export const main = (): i32 => {
   tree.frame()
 
   l.scroll.set(130)
-  same('the last row is cut at the bottom', visible(l), 'six seven eight')
+  same('at the end the last item is whole and the first is cut at the top', visible(l), 'six seven eight')
   l.scroll.set(110)
-  same('or whole and one before it cut at the top', visible(l), 'five six seven eight')
+  same('a little above it the last one is cut at the bottom', visible(l), 'five six seven eight')
   l.scroll.set(-25)
   same('a scroll above the top leaves a gap there', visible(l), 'zero one')
   l.scroll.set(120)
@@ -203,6 +203,11 @@ export const main = (): i32 => {
   same('and leave the rest', visible(l), 'six')
   l.scroll.set(1000000000000)
   same('a scroll far past the end shows nothing', visible(l), '')
+  const held: string[] = []
+  for (const r of l.rows) {
+    held.push(`${r.index.peek()}`)
+  }
+  same('because no row holds an item', held.join(' '), '-1 -1 -1 -1 -1')
   expect('no scroll made a graph node', toI32(rt.flags.length) === nodes)
   tree.frame()
 

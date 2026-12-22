@@ -106,7 +106,8 @@ export class UiNode {
   // stays when `text` takes over, so that the binding's next run makes no other.
   private bytes: TextBuf | null = null
   private room: TextBuf | null = null
-  private readonly bindings: Bound[] = []
+  /** @internal */
+  readonly bindings: Bound[] = []
 
   /** The opacity, from 0 to 1. */
   alpha: f64 = 1
@@ -658,7 +659,7 @@ export class Ui {
   readonly texts: Store<Binding<TextBuf>>
 
   /** @internal */
-  readonly before: Ui | null
+  before: Ui | null
 
   /** @internal */
   constructor(rt: Rt, before: Ui | null) {
@@ -707,14 +708,23 @@ export class Ui {
 }
 
 // A bridge is a function without a context, so it finds its `Ui` here by the
-// graph that calls it. One graph has one `Ui`, and each points at the one made
-// before it.
+// graph that calls it. One graph has one `Ui`, and each points at the next one to
+// look at. The one that was found goes first: a closed graph stays in the list, and
+// each run of a binding would otherwise pass every one closed since.
 const LAST = new Array<Ui | null>(1)
 
 const onGraph = (rt: Rt): Ui | null => {
-  let at = LAST[0]
+  const first = LAST[0]
+  let at = first
+  let passed: Ui | null = null
   while (at !== null && at.rt !== rt) {
+    passed = at
     at = at.before
+  }
+  if (at !== null && passed !== null) {
+    passed.before = at.before
+    at.before = first
+    LAST[0] = at
   }
   return at
 }

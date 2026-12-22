@@ -19,7 +19,10 @@ const same = (name: string, got: string, want: string): void => {
   expect(got === want ? name : `${name}: got '${got}', want '${want}'`, got === want)
 }
 
+const QUARTER: f64 = 0.25
 const HALF: f64 = 0.5
+const ONE: f64 = 1
+const TWO: f64 = 2
 
 const each = (rt: Rt): void => {
   const ui = makeUi(rt)
@@ -108,6 +111,115 @@ const thrice = (rt: Rt): void => {
   const n = makeUi(rt).row().bindGap(first.ref).bindGap(second.ref).bindGap(third.ref)
   second.set(20)
   expect('a third binding ends the second', n.gapPx === 3)
+}
+
+// A binding goes through the setter that compares and clamps.
+const clamped = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const px = signal(rt, toI32(-3))
+  const alpha = signal(rt, TWO)
+  const n = tree.as('n', ui.row())
+  tree.frame()
+  n.bindGap(px.ref).bindPadding(px.ref).bindFlex(px.ref).bindWidth(px.ref).bindHeight(px.ref).bindOpacity(alpha.ref)
+  same('a bound value past an end that counts as the present one marks nothing', tree.marked(), '')
+  expect('and asks for no frame', !ui.dirty.waiting)
+  expect('a length ends at 0', n.gapPx === 0 && n.paddingPx === 0 && n.flexShare === 0)
+  expect('a size at -1 and an opacity at 1', n.widthPx === -1 && n.heightPx === -1 && n.alpha === 1)
+  alpha.set(-1)
+  expect('and at 0', n.alpha === 0)
+  n.bindFontSize(px.ref)
+  expect('a font size ends at 0', n.fontPx === 0)
+}
+
+const unchanged = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const zero = signal(rt, toI32(0))
+  const auto = signal(rt, toI32(-1))
+  const font = signal(rt, toI32(16))
+  const one = signal(rt, ONE)
+  const off = signal(rt, false)
+  const n = tree.as('n', ui.row())
+  tree.frame()
+  n.bindGap(zero.ref).bindPadding(zero.ref).bindFlex(zero.ref).bindWidth(auto.ref).bindHeight(auto.ref)
+  n.bindFontSize(font.ref)
+  same('binding the length that is there marks nothing', tree.marked(), '')
+  n.bindColor(zero.ref).bindBackground(zero.ref).bindOpacity(one.ref)
+  same('nor does the colour or the opacity', tree.marked(), '')
+  n.bindChecked(off.ref).bindPressed(off.ref)
+  same('nor does the look', tree.marked(), '')
+  expect('and no frame is asked for', !ui.dirty.waiting && n.error === UiError.None)
+}
+
+// One of each kind of value, on one node, each bound twice.
+const rebound = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const px = signal(rt, toI32(1))
+  const alpha = signal(rt, HALF)
+  const on = signal(rt, false)
+  const words = new Text(rt, 'one')
+  const n = tree.as('n', ui.text(''))
+  n.bindGap(px.ref).bindOpacity(alpha.ref).bindChecked(on.ref).bindPressed(on.ref).bindText(words.ref)
+  expect('a binding of each kind is made', n.error === UiError.None && toI32(n.bindings.length) === 5)
+
+  const px2 = signal(rt, toI32(2))
+  const alpha2 = signal(rt, QUARTER)
+  const on2 = signal(rt, false)
+  const words2 = new Text(rt, 'two')
+  n.bindGap(px2.ref).bindOpacity(alpha2.ref).bindChecked(on2.ref).bindPressed(on2.ref).bindText(words2.ref)
+  expect('and so is a second', n.error === UiError.None && n.alpha === 0.25 && n.shown() === 'two')
+  expect('in the place of the first', toI32(n.bindings.length) === 5)
+  tree.frame()
+  px.set(9)
+  same('the first i32 is not followed', tree.marked(), '')
+  alpha.set(0.75)
+  same('nor the first f64', tree.marked(), '')
+  on.set(true)
+  same('nor the first boolean, for either look', tree.marked(), '')
+  words.set('nine')
+  same('nor the first text', tree.marked(), '')
+  px2.set(3)
+  alpha2.set(0.75)
+  on2.set(true)
+  words2.set('three')
+  expect('the second of each is', n.gapPx === 3 && n.alpha === 0.75 && n.shown() === 'three')
+  expect('and for both looks', n.isChecked && n.isPressed)
+}
+
+// One node on a graph of its own, with its gap bound.
+class Graph {
+  ui: Ui
+  gap: Signal<i32>
+  node: UiNode
+
+  constructor(rt: Rt) {
+    this.ui = makeUi(rt)
+    this.gap = signal(rt, toI32(1))
+    this.node = this.ui.row().bindGap(this.gap.ref)
+  }
+
+  // Whether `g` is the graph looked at after this one.
+  before(g: Graph): boolean {
+    const next = this.ui.before
+    return next !== null && next === g.ui
+  }
+}
+
+// A binding finds its `Ui` in a list, where the one that ran last goes first.
+const graphs = (): void => {
+  const a = new Graph(new Rt())
+  const b = new Graph(new Rt())
+  const c = new Graph(new Rt())
+  expect('the last one made is first', c.before(b) && b.before(a))
+  b.gap.set(5)
+  expect('one in the middle that ran goes first', b.before(c) && c.before(a))
+  a.gap.set(6)
+  expect('and so does one further on', a.before(b) && b.before(c))
+  c.gap.set(7)
+  expect('and none is lost', a.node.gapPx === 6 && b.node.gapPx === 5 && c.node.gapPx === 7)
+  expect('each graph still has its one Ui', makeUi(b.ui.rt) === b.ui && makeUi(a.ui.rt) === a.ui)
 }
 
 const byHand = (rt: Rt): void => {
@@ -254,6 +366,10 @@ export const main = (): i32 => {
   each(new Rt())
   again(new Rt())
   thrice(new Rt())
+  clamped(new Rt())
+  unchanged(new Rt())
+  rebound(new Rt())
+  graphs()
   byHand(new Rt())
   refused(new Rt())
   busy(new Rt())

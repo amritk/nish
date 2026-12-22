@@ -15,6 +15,26 @@ PASS  a box in a marked page is laid out through it, once
 PASS  two trees are two starts
 PASS  a box between two marked parts is left alone
 PASS  and each part is laid out once
+PASS  a gap of a fixed box is its own
+PASS  so is a padding
+PASS  a font size
+PASS  and a text
+PASS  a width is not
+PASS  nor is a height
+PASS  a new child marks the box and not the column
+PASS  and is laid out in it
+PASS  a bound text of a fixed box is its own too
+PASS  and so are bound lengths
+PASS  a width marks a parent that is fixed
+PASS  so does a height
+PASS  and a flex
+PASS  and the end of one
+PASS  a node of another Ui is refused for layout
+PASS  for its size
+PASS  and for paint
+PASS  and stays unmarked
+PASS  and no frame is asked for
+PASS  its own Ui takes it
 PASS  a painted node can still need layout
 PASS  and is then not painted twice
 PASS  nor when layout came first
@@ -31,4 +51,4 @@ PASS  any number of writes to any node ask for one
 PASS  a frame asks for none
 PASS  the next write asks again
 PASS  a tree of any depth is laid out
-ui_bind_dirty: 33 passed, 0 failed, 0 skipped
+ui_bind_dirty: 53 passed, 0 failed, 0 skipped

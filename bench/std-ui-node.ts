@@ -2,9 +2,11 @@
 // count: a page of 64 rows, each a fixed box that holds a label with a bound
 // text and a swatch with a bound colour and opacity, under one bound gap. A
 // round writes one row's count, writes it again unchanged, swaps the theme's
-// colour, and draws a frame; one round in 16 also changes the gap. So a change
-// to a setter's compare, a binding's run, the walk up to the nearest fixed box
-// or the two queues shows here. It prints a sum over the nodes each frame redid.
+// colour, and draws a frame; one round in 16 also changes the gap and flips the
+// opacity. So a change to a binding's run, the walk up to the nearest fixed box
+// or the two queues shows here. A setter that stops comparing does not: the
+// signal drops the repeated write before a binding runs. It prints a sum over
+// the nodes each frame redid.
 import { Rt, Signal, Store, TextBuf, signal } from "nish/signals"
 import { Dirty } from "nish/ui/dirty"
 import { makeUi, Ui, UiError, UiNode } from "nish/ui/node"
