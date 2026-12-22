@@ -3717,8 +3717,8 @@ function noteBlockBuilders(emitter: Emitter, block: Node, opened: i32): void -> 
   local +3:11 at: i32 (const)
   local +4:11 arena: boolean (const)
   local +5:11 makes: boolean (const)
-  callee +5:61 makesBuildersIn -> @makesBuildersIn
-  callee +6:25 loadBuilderDepth -> @loadBuilderDepth
+  callee +8:7 makesBuildersIn -> @makesBuildersIn
+  callee +9:25 loadBuilderDepth -> @loadBuilderDepth
 function releaseBlockBuilders(emitter: Emitter, from: i32): void -> @releaseBlockBuilders [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via releaseBuildersTo

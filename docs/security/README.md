@@ -31,7 +31,7 @@ the record that found it. The notes below the table name each such finding.
 | RSA signatures | [crypto-rsa.md](crypto-rsa.md) | `std/crypto/rsa.ts`, `std/crypto/rsa-sign.ts`, and `x509ParseRsaPrivateKey` in `std/crypto/x509.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ²³ |
 | SHA-2, HMAC, HKDF, ct, base64url | [crypto-k1.md](crypto-k1.md) | `std/crypto/sha256.ts`, `sha512.ts`, `hmac.ts`, `hkdf.ts`, `ct.ts`, `base64url.ts` | 0 / 3 / 0 / 7 ¹ | 0 / 0 / 0 / 2 |
 | DER, PEM, X.509 | [crypto-x509.md](crypto-x509.md) | `std/crypto/x509.ts` | 0 / 0 / 1 / 12 | 0 / 0 / 0 / 2 |
-| Constant-time checks | [ct-verification.md](ct-verification.md) | `tests/ct-asm.js`, `tests/ct-asm-runtime.js`, `tests/ct-timing.js`, the `ct_asm_*` fixtures, the harness in `tests/run.js` | 0 / 0 / 0 / 18 ² | 0 / 0 / 0 / 1 |
+| Constant-time checks | [ct-verification.md](ct-verification.md) | `tests/ct-asm.js`, `tests/ct-asm-runtime.js`, `tests/ct-timing.js`, the `ct_asm_*` fixtures, the harness in `tests/run.js` | 0 / 0 / 0 / 19 ² | 0 / 0 / 0 / 1 |
 | Codegen | [codegen.md](codegen.md) | `src/analysis/bounds.ts`, `src/analysis/attributes.ts`, `src/analysis/escape.ts`, `src/features/parallel/parallel.ts`, `src/codegen/arrays.ts` | 0 / 7 / 3 / 4 ³ | 0 / 1 / 0 / 0 |
 | C runtime | [runtime.md](runtime.md) | `runtime/*.c`, `runtime/nish.h`; RT-14 to RT-16, RT-18, RT-51 to RT-53 and RT-63 anchor in `src/` (`codegen/strings.ts`, `analysis/escape.ts`, `codegen/emit.ts`, `checker/declarations.ts`, `checker/builtins.ts`, `checker/expressions.ts`, `analysis/attributes.ts`, `features/parallel/parallel.ts`, `checker/structs.ts`, `codegen/classes.ts`, `checker/annotations.ts`, `interop/abi.ts`, `interop/header.ts`) | 0 / 3 / 25 / 23 ⁴ | 0 / 0 / 0 / 2 |
 | CLI and `nish run` | [cli.md](cli.md) | `src/compile.ts`, `src/driver/run-cache.ts`, `src/driver/build-cache.ts` (the module cache of `nish run` and a debug `--link`), `src/driver/compilation.ts` (module resolution), `std/cli.ts` (the terminal and colour probe) | 0 / 1 / 2 / 7 ⁵ | 0 / 0 / 0 / 0 |
@@ -48,13 +48,13 @@ the record that found it. The notes below the table name each such finding.
 | QUIC on every core | [quic-multicore.md](quic-multicore.md) | the UDP path of `nish/net/prefork`; the worker byte in `std/net/quic.ts`, `std/net/quic-listener.ts` and `std/net/quic-conn-cid.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ²⁷ |
 | WebTransport | [webtransport.md](webtransport.md) | `std/net/webtransport.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ⁷ |
 | JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` | 0 / 0 / 2 / 5 | 0 / 0 / 0 / 2 ¹⁰ |
-| Percent-decoding, query strings and URL parsing | [url.md](url.md) | `std/net/url.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
+| Percent-decoding and encoding, query strings, form bodies and URL parsing | [url.md](url.md) | `std/net/url.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check) | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/features/secret/secret.ts`; `Compilation.checkSecrets` in `src/driver/compilation.ts`; the field rule's `src/checker/structs.ts`, `src/checker/members.ts`, `src/interop/header.ts`, `src/analysis/attributes.ts`, `src/diagnostics/codes.ts` and `src/checker/types.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 |
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 4 ³² |
-| Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 5 | 0 / 0 / 0 / 0 ¹⁴ |
+| Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 6 | 0 / 0 / 1 / 0 ¹⁴ |
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
@@ -85,12 +85,12 @@ the record that found it. The notes below the table name each such finding.
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/tools/proto/lex.ts`, `src/tools/proto/parse.ts`, `src/tools/proto/emit.ts`, `src/tools/proto/cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
 | Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 27 ³⁴ |
-| multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
+| multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; `std/net/multipart-random.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 2 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 3 ³⁹ |
 | ML-KEM-768 | [crypto-mlkem.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mlkem.md) | `std/crypto/mlkem.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ⁴⁰ |
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 2 |
-| **Total** ⁸ | | | **3 / 21 / 118 / 262** | **0 / 1 / 2 / 91** |
+| **Total** ⁸ | | | **3 / 21 / 118 / 263** | **0 / 1 / 3 / 92** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -347,8 +347,10 @@ the record that found it. The notes below the table name each such finding.
     counted, as SC-17 is not.
 14. REGEX-4 (Medium), iterating matches in time quadratic in the subject when
     a preferred branch reads to the end before a short one wins, is accepted,
-    with the reason in its record, and is not counted: one search is linear,
-    and the docs now say iterating may not be.
+    with the reason in its record, and is not counted: one search is linear
+    by the audit, and the docs now say iterating may not be. The open 1 is
+    REGEX-9, the fuzz target's timeouts, which leaves open whether a search
+    can be slower than linear.
 15. BROWSER-2 (Low), the module's state outliving a `NishExit`, and BROWSER-4
     (Low), a lone surrogate the core reads as U+FFFD, are accepted, with the
     reason in their record, and are not counted. The guide says what a
@@ -638,8 +640,9 @@ the record that found it. The notes below the table name each such finding.
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to
     MP-8 are properties and MP-9 and MP-10 are accepted decisions, and none
-    of them is counted. The Total moves by this row: fixed +1 Medium +1 Low,
-    open +1 Low.
+    of them is counted. The stage that added the writer opened MP-20 (Low);
+    its MP-14 to MP-19 are properties and are not counted. The Total moves by
+    this row: fixed +1 Medium +1 Low, open +2 Low.
 36. The AEADs' panic-site counts are taken in both build modes: AEAD-5's 0
     sites in `aes.ts` and `chacha20poly1305.ts` holds for each module built
     as its own root (open-world) and for a program built with `--link`
@@ -704,10 +707,10 @@ build, run and replay one: [`tests/fuzz/README.md`](https://github.com/amritk/ni
 and its record says what fuzzing found. Each TLS, QUIC, HTTP/1, WebSocket,
 HPACK, X.509, JSON and URL target has run for 30 minutes from its seed corpus
 in every `fuzz.yml` run since 2026-10-30, and the JWT target in every run
-since 2026-11-07, and none found a crash, sanitizer report, timeout or OOM;
-CI replays every
-corpus on each PR and runs each target for 30 minutes weekly. RT-21 was found
-building the runtime for the harness, not by a target.
+since 2026-11-07, and none found a crash, sanitizer report, timeout or OOM.
+The regex target has timed out repeatedly (REGEX-9, [regex.md](regex.md)).
+CI replays every corpus on each PR and runs each target for 30 minutes weekly.
+RT-21 was found building the runtime for the harness, not by a target.
 
 | Record | Targets |
 | --- | --- |
@@ -752,6 +755,7 @@ only.
 | --- | --- | --- | --- | --- |
 | CAPS-19 | Medium | `src/capabilities/capabilities.ts` (`refuseNarrowGrants`), the sandbox's seccomp filter | A `net=<host>` grant binds only literal hosts: a host computed at run time is not checked, with or without `--sandbox` | — |
 | PKI-17 | Medium | `std/crypto/pki.ts` | Revocation is not checked: no CRL, OCSP or stapled response is read, so a revoked certificate chains until it expires | — |
+| REGEX-9 | Medium, until a cause is known | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; no cause is established | — |
 | HC-1 | Low | `std/net/http1-client-codec.ts` (`http1ClientFieldLine`) | In the default strings mode each response's fields and reason are kept as strings, about 59 bytes a response of three fields, until the program resets its arena; bounded for each response by `maxHeaderBytes`. Spans mode (`fieldsAsSpans`) allocates nothing per response | Move `fetch.ts` and `websocket.ts` to spans mode |
 | H2C-1 | Low | `std/net/http2-cleartext.ts` | Cleartext by design: no confidentiality or integrity on the path. Serve h2c only behind a TLS-terminating proxy, on loopback or a private network | — |
 | AEAD-4 | Low | `runtime/runtime-aes.c` (`nish_aes_schedule`, `nish_aes_block`, `nish_aes_ctr`, `nish_aes_ghash`) | Each kernel now clears every vector register and caller-saved general register before it returns (`nish_aes_clear`), spills no vector register, and wipes the two stack buffers it owns; tests/run.js reads all three in the `-O2` assembly on x86-64, x86-64-v3 and aarch64. What is left: the `debug` profile's `-O0` stack, a signal frame taken while a kernel runs, and the operating system's saved context, none of which a store or clear in the kernel reaches | — |
@@ -763,7 +767,7 @@ only.
 | NURING-13 | Low | `runtime/runtime-uring.c` (`ur_top_up`), `runtime/runtime-net.c` (`nr_dispatch`) | Accepts stay queued whether or not the program calls `tcpAccept`, so the listen backlog no longer bounds held peers; bounded by the set's slots (NURING-6) | — |
 | TLS-7 | Low | `std/net/tls/client.ts` | TLS 1.2 and below are refused by design (`protocol_version`, or `illegal_parameter` for the downgrade sentinel); client certificates, 0-RTT and client resumption are not offered | — |
 | TLS-9 | Low | `std/net/tls/record-client.ts` (`fail`, `pump`) | A handshake that fails within the `receive` that delivered the ServerHello seals its fatal alert in the clear, before the client's handshake write keys are installed | — |
-| CT-16 | Low | `tests/run.js` | The check reads `clang -O2` for the baseline CPU and `x86-64-v3` (the one level `--cpu` accepts); every other level is unread. Documented in [`docs/LANGUAGE.md`](../reference/language/builtins.md#constant-time-ctselect-and-cteq) | — |
+| CT-16 | Low | `tests/run.js` | The check reads `clang -O2` for the baseline CPU and `x86-64-v3` (the one level `--cpu` accepts). CI reads no other level: others were read once, by hand, with `tests/ct-asm-runtime.js`'s `--fixtures` and `--modules-at`. Documented in [`docs/LANGUAGE.md`](../reference/language/builtins.md#constant-time-ctselect-and-cteq) | — |
 | JSON-2 | Low | `std/json-tokenizer.ts` (`reset`, `JsonTokEnd`) | A window ending within 64 bytes of 2^31 − 1 is refused so that no offset can overflow; no test reaches it, since it takes a 2 GiB array | — |
 | SQL-2 | Low | `std/sqlite.ts` (`columnText`) | `sqlite3_column_text` answers NULL both for SQL `NULL` and when converting the value to text runs out of memory, and `columnText` reads either as `null`. A program can take a value it failed to read for an empty column. `columnInto` tells the two apart and answers `SQLITE_NOMEM`. | — |
 | SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | Two of the in-place index-rowid read's four bounds on a corrupt record (the header length at most the record's, and the 8-byte load only for a record of at least 8 bytes) are read from the code only; no check fails without either | — |

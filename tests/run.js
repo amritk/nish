@@ -84,7 +84,7 @@ import {
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
-import { ctAtLevel, ctTargetName, runtimeChecks } from "./ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, runtimeChecks } from "./ct-asm-runtime.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -19954,6 +19954,13 @@ if (dealtHere("netStartup")) {
       fed: "minted\n",
       starved: "null: could not mint a self-signed certificate: the operating system gave no randomness\n",
       what: "relayMintIdentity answers null with its no-randomness error",
+    },
+    {
+      name: "net_multipart_random",
+      allowed: [16],
+      fed: "0 0 0 false\n",
+      starved: "1 1 1 true\n",
+      what: "multipartBoundary, multipartWriter and multipartFinish answer EPERM and the writer keeps its boundary",
     },
   ]
   for (const p of starvedPrograms) {
@@ -53590,6 +53597,11 @@ if (selects("ci-scope", "ci.yml")) {
     ["bench/http1-e2e/report.mjs", ".readdirSync(root)", "its own results directory"],
     ["bench/wp28-s2/run.mjs", "readdirSync(root, { recursive: true }).filter(isSource)", "an unpacked package"],
     ["scripts/rebuild-compare.sh", 'cd "$got" && find . -type f', "a release archive's contents"],
+    [
+      "bench/httparena/placement/setup.sh",
+      'cd "$context" && find . -type f',
+      "a Docker build context in the HttpArena clone",
+    ],
     ["tests/differential/lib.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/emit-ts.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/soundness.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
@@ -55846,6 +55858,87 @@ if (!only || "crypto_x509_random_wasm".includes(only)) {
     "crypto_x509_random_wasm: a wasm32 build importing nish/crypto/x509 alone compiles",
     r !== null && r.status === 0,
     r === null ? "no such fixture: tests/link/crypto_x509_random_wasm/x509-only.ts" : r.stderr
+  )
+}
+
+// MP-19: `nish/net/multipart-random` draws from `crypto.getRandomValues`, which
+// wasm32 refuses (NL2404), and `nish/net/multipart` must never import it: the
+// first program reads and writes a form and compiles, and the second imports
+// the drawing module and does not.
+if (!only || "net_multipart".includes(only) || "net_multipart_random".includes(only)) {
+  const compileWasm = (dir, file) => {
+    const outDir = path.join(buildDir, `${dir}-wasm`) + path.sep
+    fs.rmSync(outDir, { recursive: true, force: true })
+    return spawnNish([path.join(linkDir, dir, file), "--target", "wasm32", "-o", outDir, "--allow-panics"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120_000,
+      killSignal: "SIGKILL",
+    })
+  }
+  const writes = compileWasm("net_multipart", "wasm.ts")
+  check("net_multipart: a wasm32 program that writes a form and reads it compiles", writes.status === 0, shown(writes))
+  const draws = compileWasm("net_multipart_random", "main.ts")
+  check(
+    "net_multipart_random: a wasm32 program that draws a boundary is refused with NL2404",
+    draws.status === 1 && draws.stderr.includes("`crypto.getRandomValues` reaches the operating system"),
+    shown(draws)
+  )
+}
+
+// The bodies `MultipartWriter` writes, read by the form parser of Node's own
+// `fetch` rather than by the reader that shares a module with the writer. Each
+// `form <Content-Type>|<hex>` line of the fixture's expected.out, which the
+// link loop holds the program to, is parsed with `Response.formData`.
+if (!only || "net_multipart".includes(only)) {
+  const forms = fs
+    .readFileSync(path.join(linkDir, "net_multipart", "expected.out"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("form "))
+    .map((line) => line.slice("form ".length))
+  const parse = String.raw`
+    const read = async (form) => {
+      const bar = form.lastIndexOf("|")
+      const headers = { "content-type": form.slice(0, bar) }
+      const parsed = await new Response(Buffer.from(form.slice(bar + 1), "hex"), { headers }).formData()
+      const parts = []
+      for (const [name, value] of parsed) {
+        parts.push(typeof value === "string"
+          ? [name, value]
+          : [name, value.name, value.type, Buffer.from(await value.arrayBuffer()).toString("hex")])
+      }
+      return parts
+    }
+    console.log(JSON.stringify(await Promise.all(JSON.parse(process.argv[1]).map(read))))
+  `
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", parse, JSON.stringify(forms)], {
+    encoding: "utf8",
+    timeout: 60_000,
+    killSignal: "SIGKILL",
+  })
+  const hex = (text) => Buffer.from(text).toString("hex")
+  const wanted = [
+    [
+      ["title", "Holiday"],
+      ["notes", "one\r\ntwo\r\n"],
+      ["empty", ""],
+      ["nothing", "nothing.txt", "text/plain", ""],
+      ["photo", "beach.jpg", "image/jpeg", Buffer.from(Array.from({ length: 300 }, (_, i) => i & 255)).toString("hex")],
+    ],
+    [
+      ['say "hi"\r\n', "1"],
+      ["na\u00efve", 'my "file"\n.txt', "application/octet-stream", hex("\u00e9")],
+    ],
+    [
+      ["a\\", "C:\\d\\", "text/plain", hex("1")],
+      ["b\\", "2"],
+    ],
+    [["near", "near", "text/plain", hex("--\r\n--Xy\r\n--XyY--\r\n\r\n--")]],
+  ]
+  check(
+    "net_multipart: Node's Response.formData reads every field and file back",
+    r.status === 0 && r.stdout.trim() === JSON.stringify(wanted),
+    `wanted ${JSON.stringify(wanted)}\n${shown(r)}`
   )
 }
 
@@ -59295,6 +59388,80 @@ if (!only || "std_url".includes(only) || only.startsWith("std_url")) {
   }
 }
 
+// `nish/net/url`'s encoders and its form writer. The link loop runs `main.ts`
+// natively; here it runs under the Node prelude and prints the same bytes, and
+// four things `main.ts` cannot show are checked beside it: what the encoders
+// allocate, text that is no valid UTF-8 on each side, a body a server reads
+// back, and that the checked-in vectors are what Node writes today.
+if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode")) {
+  const dir = path.join(linkDir, "net_url_encode")
+  const timeout = 120_000
+  const underNode = runUnderPrelude(path.join(dir, "main.ts"), [], "main", { timeout })
+  check(
+    "link/net_url_encode: under the Node prelude it exits 0 and prints expected.out",
+    underNode.status === 0 && underNode.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(underNode)
+  )
+  const units = runUnderPrelude(path.join(dir, "units.ts"), [], "main", { timeout })
+  const unitsWant = new URLSearchParams([
+    ["half", "a\ud800b"],
+    ["other half", "\udc00"],
+    ["half then text", "\ud800\ue000"],
+    ["whole", "\ud83d\ude00"],
+  ])
+  check(
+    "link/net_url_encode: under the Node prelude FormWriter writes half a surrogate pair as URLSearchParams does",
+    units.status === 0 && units.stdout === `${unitsWant}\n`,
+    shown(units)
+  )
+  const generated = path.join(buildDir, "net_url_encode_vectors.ts")
+  const generator = spawnSync(process.execPath, [path.join(dir, "generate.mjs"), generated], { encoding: "utf8", timeout })
+  check(
+    "link/net_url_encode: vectors.ts is what generate.mjs writes",
+    generator.status === 0 && fs.readFileSync(generated, "utf8") === fs.readFileSync(path.join(dir, "vectors.ts"), "utf8"),
+    shown(generator)
+  )
+  if (HAS_CLANG) {
+    const native = (name) => {
+      const outDir = path.join(buildDir, `net_url_encode_${name}`) + path.sep
+      const exe = path.join(outDir, "app")
+      const entry = path.join(dir, `${name}.ts`)
+      const built = spawnNish([entry, "-o", outDir, "--link", exe, ...linkProfile("net_url_encode")], {
+        cwd: root,
+        encoding: "utf8",
+        timeout,
+      })
+      return built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout }) : built
+    }
+    const alloc = native("alloc")
+    const kept = /^finish kept ([1-9][0-9]*), one array of its length ([0-9]+)$/m.exec(alloc.stdout)
+    check(
+      "link/net_url_encode: 10,000 rounds of percentEncode and percentEncodedLength leave Arena.used() where it was",
+      alloc.status === 0 && /^rounds 10000 failures 0 encoders kept 0 checksum [1-9][0-9]*\n/.test(alloc.stdout),
+      shown(alloc)
+    )
+    check(
+      "link/net_url_encode: FormWriter.finish allocates its body once and nothing else",
+      alloc.status === 0 && kept !== null && kept[1] === kept[2],
+      shown(alloc)
+    )
+    const bytes = native("units")
+    check(
+      "link/net_url_encode: natively FormWriter writes the bytes of text that is no valid UTF-8 as they are",
+      bytes.status === 0 && bytes.stdout === "half=a%ED%A0%80b&other+half=%ED%B0%80&half+then+text=%ED%A0%80%EE%80%80&whole=%F0%9F%98%80\n",
+      shown(bytes)
+    )
+    const fetched = native("fetch")
+    check(
+      "link/net_url_encode: a form body sent with fetchSync gives its server the same pairs",
+      fetched.status === 0 && fetched.stdout === "the server read the same 7 pairs\n",
+      shown(fetched)
+    )
+  } else {
+    skip("skipped: link/net_url_encode: no clang, so alloc.ts, units.ts and fetch.ts are not built")
+  }
+}
+
 // WP38 S1: `indexOfAny` from `nish/text` is the runtime kernel natively and
 // the walker `std/text.ts` writes under Node, so the four programs that call it
 // print the same and exit the same both ways: the edges, and the empty, long
@@ -59369,6 +59536,31 @@ if (!only || "std_text_index_of_any".includes(only)) {
       rootIr.includes("call i32 @indexOfAnyFrom(") &&
       !rootIr.includes("nish_str_index_of_any"),
     asRoot.status === 0 ? rootIr : asRoot.stderr
+  )
+}
+
+// `YamlLineIndex`'s `line0` and UTF-16 columns under the Node prelude. The link
+// loop runs both programs natively against their expected.out; the first names
+// each offset by the text before it, so Node prints the same bytes. The second
+// asks at every offset, a byte natively and a unit under Node, so Node's
+// answers are its own: each unit of a pair has its column.
+if (!only || "std_yaml_lines_native".includes(only)) {
+  const out = fs.readFileSync(path.join(linkDir, "std_yaml_lines", "expected.out"), "utf8")
+  const run = runUnderPrelude(path.join(linkDir, "std_yaml_lines", "main.ts"), [], "main", { timeout: 60000 })
+  check(
+    "link/std_yaml_lines: under the Node prelude it exits 0 and prints expected.out",
+    run.status === 0 && run.stdout === out,
+    `--- native (expected.out)\n${out}--- node\n${shown(run)}`
+  )
+  const units = runUnderPrelude(path.join(linkDir, "std_yaml_lines_native", "main.ts"), [], "main", { timeout: 60000 })
+  const columns = ["0: line0 0, utf16Column0 0, utf16Column 1"]
+  for (let unit = 0; unit < 5; unit++) {
+    columns.push(`${unit + 1}: line0 1, utf16Column0 ${unit}, utf16Column ${unit + 1}`)
+  }
+  check(
+    "link/std_yaml_lines_native: under the Node prelude every unit, each half of a pair included, is its own column",
+    units.status === 0 && units.stdout === `${columns.join("\n")}\n`,
+    shown(units)
   )
 }
 
@@ -66632,6 +66824,52 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   }
 }
 
+// ---- The Nish runner's deal ----------------------------------------------------------
+// The runner section near the top of this file built `build/nish-runner` in
+// this shard; these read the deal it makes from `tests/runner-costs.json`
+// through `--list`, which runs nothing, and the `TIME` lines that table is
+// measured from.
+if (dealtHere("nishRunner")) {
+  const runnerExe = path.join(buildDir, "nish-runner")
+  const list = (...args) =>
+    String(spawnSync(runnerExe, ["--list", ...args], { cwd: root, encoding: "utf8", timeout: 60000 }).stdout)
+      .split("\n")
+      .filter((line) => line.length > 0)
+  const dealt = spawnSync(
+    process.execPath,
+    [path.join("scripts", "shard-costs.mjs"), "--check-runner", runnerExe, "6", "4"],
+    { cwd: root, encoding: "utf8", timeout: 120000 }
+  )
+  const carried = /items carry ([\d., ]+) s,/.exec(String(dealt.stdout))
+  const loads = carried ? carried[1].split(", ").map(Number) : []
+  check(
+    "the Nish runner deals its cases and link programs by cost: six slices cover the corpus once and carry the same seconds to within 2",
+    dealt.status === 0 && loads.length === 6 && Math.max(...loads) - Math.min(...loads) <= 2,
+    String(dealt.stdout) + String(dealt.stderr)
+  )
+  // The two cases write one file under `build/test`, so two processes must
+  // never hold one each. They cost much the same, so a deal that took them for
+  // two items would put one in each half.
+  const halves = [list("io_nish_import", "--shard", "1/2"), list("io_nish_import", "--shard", "2/2")]
+  check(
+    "the Nish runner deals `io_nish_import` and `io_nish_import_global`, which share a file, to one process",
+    halves.some((half) => half.includes("case io_nish_import") && half.includes("case io_nish_import_global")),
+    halves.map((half) => half.join(", ")).join(" | ")
+  )
+  const timed = spawnSync(runnerExe, ["pop", "--compiler", path.relative(root, NISH), "--jobs", "1"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 300000,
+  })
+  const cases = list("pop").filter((line) => line.startsWith("case "))
+  const untimed = cases.filter((line) => !new RegExp(`^TIME  case/${line.slice(5)} \\d+ ms$`, "m").test(timed.stdout))
+  check(
+    "the Nish runner prints a `TIME  case/<name> <ms> ms` line for each golden case it runs",
+    cases.length > 0 && untimed.length === 0,
+    `${cases.length} cases, without a line: ${untimed.join(", ")}`
+  )
+}
+
 // --- WP92 S1: the signals design note's sketches hold under the compiler under test ---
 // `docs/wp92-signals.md` rests on seven programs, on four ways to keep a string
 // computed's text, on what a read costs and on the spellings the compiler
@@ -66729,6 +66967,26 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
     golden("gen_constraint_iface_method") === golden("gen_constraint_iface_method_class"),
     "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
   )
+}
+
+// The std/crypto modules themselves, not copies of them (CT-23 in
+// docs/security/ct-verification.md): each is compiled by the compiler under test
+// and every function it defines is read, or named with why it is not
+// (`MODULE_UNITS` in tests/ct-asm-runtime.js).
+if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("ct_asm: no clang to compile the std/crypto modules to assembly")
+  } else {
+    for (const r of await moduleReadings(root, NISH)) {
+      const allowed = r.verdict === undefined ? "" : `, but for one branch, there for ${r.verdict}`
+      const promises = {
+        covers: "each is read, reached by one that is, or named with why not",
+        read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+        mutant: `refused with ${r.what} written into the module`,
+      }
+      check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)
+    }
+  }
 }
 
 // --- bench/techempower/lock-stress.sh: what fails it ---
@@ -66834,6 +67092,188 @@ while :; do sleep 0.05; done`,
     `exit ${broken.status}`
   )
   fs.rmSync(tree, { recursive: true, force: true })
+}
+
+// --- net_relay and net_relay_f64 share no scratch directory ---
+// The link pool runs the two at once, and both rewrite a certificate and a key
+// while a watcher polls them. When they named one directory each read the
+// other's half-written files (#1689). Run apart, each in an empty directory of
+// its own, so this fails on the path itself and not on the timing.
+if (!only || "net_relay_f64".includes(only)) {
+  for (const name of ["net_relay", "net_relay_f64"]) {
+    const argsFile = path.join(linkDir, name, "args")
+    const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+    const dir = path.join(buildDir, "link", `${name}.scratch`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    const work = path.join(dir, "work")
+    fs.mkdirSync(path.join(work, "build"), { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(linkDir, name, "main.ts"), "-o", dir + path.sep, "--link", exe, ...args],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+    if (!check(`${name}: links for the scratch directory checks`, built.status === 0, shown(built))) {
+      continue
+    }
+    const clean = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const made = fs.readdirSync(path.join(work, "build"))
+    check(
+      `${name}: writes under build/${name} and nowhere else in build/`,
+      clean.status === 0 && made.length === 1 && made[0] === name,
+      clean.death ?? `build/ holds ${made.join(", ")}\n${shown(clean)}`
+    )
+    if (name !== "net_relay") {
+      continue
+    }
+    // A directory where the chain belongs fails the identity checks, which
+    // must then say what the loader answered and what both paths hold.
+    const chain = path.join(work, "build", name, "chain.pem")
+    fs.rmSync(chain, { force: true })
+    fs.mkdirSync(chain, { recursive: true })
+    const broken = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const failure = broken.stdout.split(/^(?=PASS|FAIL)/m).find((part) => part.startsWith("FAIL  a PEM pair on disk is loaded"))
+    check(
+      "net_relay: a failing identity check prints the loader's error and both files",
+      broken.status === 1 &&
+        failure !== undefined &&
+        failure.includes(`error "could not load build/${name}/chain.pem`) &&
+        /^build\/net_relay\/chain\.pem: .*, unreadable \(error \d+\)$/m.test(failure) &&
+        /^build\/net_relay\/key\.pem: [\d.]+, \d+ bytes:\n-----BEGIN PRIVATE KEY-----$/m.test(failure),
+      broken.death ?? failure ?? shown(broken)
+    )
+  }
+}
+
+// `parseRanged`'s ranges are the ones a finding is placed by, and Spectral's
+// come from jsonc-parser: every value and key of `tests/json-ranges/` has to be
+// where jsonc-parser 2.2 put it, driven as `@stoplight/json` drives it, from
+// `parseRanged` and from `parseTextRanged`, natively and under Node.
+// `scripts/gen-json-ranges.mjs` recorded those, so nothing here installs a
+// parser.
+if (!only || "std_json_value_ranges".includes(only)) {
+  const at = (name) => pathToFileURL(path.join(root, "tests", "json-ranges", name)).href
+  const { documents } = await import(at("corpus.mjs"))
+  const { KNOWN_DIFFERENCES, documentArguments, rangeProblems, readFixture } = await import(at("compare.mjs"))
+  const fixture = path.join(root, "tests", "json-ranges", "ranges.json")
+  const recorded = readFixture(fs.existsSync(fixture) ? fs.readFileSync(fixture, "utf8") : "")
+  const entry = path.join(linkDir, "std_json_value_ranges", "reference.ts")
+  const outDir = path.join(buildDir, "link", "std_json_value_ranges_reference") + path.sep
+  fs.rmSync(outDir, { recursive: true, force: true })
+  const args = documentArguments(recorded)
+  /** Hold what `run` answers for the arguments of each of the two methods that record ranges. */
+  const held = (where, run) => {
+    for (const method of ["parseRanged", "parseTextRanged"]) {
+      const ran = run([method, ...args])
+      const problems = ran.status === 0 ? rangeProblems(documents, recorded, ran.stdout) : [shown(ran)]
+      check(
+        `link/std_json_value_ranges: every value and key range ${method} gives in tests/json-ranges is jsonc-parser's, or a known difference, ${where}`,
+        problems.length === 0,
+        problems.join("\n")
+      )
+    }
+  }
+  // `-e` has no script path, and `process.argv[0]` is one: the entry stands in.
+  held("under Node", (given) => runUnderPrelude(entry, [entry, ...given], "main", { timeout: 60_000 }))
+  if (HAS_CLANG) {
+    const app = path.join(outDir, "app")
+    const built = spawnNish([entry, "-o", outDir, "--link", app, ...linkProfile("std_json_value_ranges")], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300_000,
+    })
+    held("natively", (given) =>
+      built.status === 0 ? spawnSync(app, given, { encoding: "utf8", timeout: 60_000 }) : built
+    )
+  } else {
+    skip("skipped: link/std_json_value_ranges: no clang, so reference.ts is not built natively")
+  }
+  // The comparison has to be able to fail: each of these is one thing wrong
+  // with an otherwise right run, and the message that must name it.
+  const one = {
+    name: "one",
+    text: '{"é":[1]}',
+    ranges: [
+      ["", 0, 9],
+      ["/é", 5, 3, 1, 3],
+      ["/é/0", 6, 1],
+    ],
+  }
+  const right = "document 0\n$ 0 10\n$/kc3a9 6 9 1 5\n$/kc3a9/i0 7 8\n"
+  const compared = (output, { of = [one], recorded: against = of, known = [] } = {}) =>
+    rangeProblems(of, { documents: against }, output, known).join("\n")
+  // What `parseRanged` answers for a value one unit long, listed as known.
+  const long = { document: "one", pointer: "/é/0", range: "value", answer: "6..8" }
+  const stale = "ranges.json is not of corpus.mjs's documents: run node scripts/gen-json-ranges.mjs"
+  const unreadable = (text) =>
+    rangeProblems([one], readFixture(text), "document 0\n").join("\n").split("\n")[0]
+  const wrong = [
+    ["a right run", compared(right), ""],
+    [
+      "a key without its opening quote",
+      compared(right.replace(" 1 5", " 2 5")),
+      "one: key /é: Nish 2..4, jsonc-parser 1..4",
+    ],
+    [
+      "a value one unit long",
+      compared(right.replace(" 7 8", " 7 9")),
+      "one: value /é/0: Nish 6..8, jsonc-parser 6..7",
+    ],
+    [
+      "an offset inside a character",
+      compared(right.replace(" 1 5", " 3 5")),
+      "one: key /é: Nish byte 3, not at a character..4, jsonc-parser 1..4",
+    ],
+    [
+      "a value not printed",
+      compared(right.replace("$/kc3a9/i0 7 8\n", "")),
+      "one: value /é/0: Nish none, jsonc-parser 6..7",
+    ],
+    ["a value not recorded", compared(`${right}$/i0 7 8\n`), "one: value /0: Nish 6..7, jsonc-parser none"],
+    ["a refused document", compared("document -3\n"), "one: Nish answers -3"],
+    ["a document not printed", compared(""), "0 documents printed, 1 recorded\none: Nish answers nothing"],
+    [
+      "a document with no ranges",
+      compared("document 0\n", { recorded: [{ ...one, ranges: [] }] }),
+      "one: no range is recorded",
+    ],
+    ["an empty corpus and fixture", compared("", { of: [] }), stale],
+    ["a fixture of another corpus", compared("", { recorded: [] }), stale],
+    ["a fixture that is missing", unreadable(""), stale],
+    ["a fixture with no documents", unreadable("{}"), stale],
+    ["a fixture whose document has no list of ranges", unreadable('{"documents":[{"name":"one"}]}'), stale],
+    [
+      "a fixture with a range that is not a list",
+      unreadable('{"documents":[{"name":"one","text":"1","ranges":[null]}]}'),
+      stale,
+    ],
+    ["a line that is no range", compared(`${right}$ 7\n`), 'one: Nish prints "$ 7", which is no range'],
+    [
+      "a character of two units",
+      compared("document 0\n$ 0 6\n", { of: [{ name: "two", text: '"\u{1f600}"', ranges: [["", 0, 4]] }] }),
+      "",
+    ],
+    ["a known difference", compared(right.replace(" 7 8", " 7 9"), { known: [long] }), ""],
+    [
+      "another wrong range where a difference is known",
+      compared(right.replace(" 7 8", " 0 0"), { known: [long] }),
+      "one: value /é/0: Nish 0..0, jsonc-parser 6..7, and the known difference is 6..8",
+    ],
+    [
+      "no range where a difference is known",
+      compared(right.replace("$/kc3a9/i0 7 8\n", ""), { known: [long] }),
+      "one: value /é/0: Nish none, jsonc-parser 6..7, and the known difference is 6..8",
+    ],
+    [
+      "a known difference that is gone",
+      compared(right, { known: [long] }),
+      "one: value /é/0: a known difference that no longer differs",
+    ],
+  ].filter(([, got, want]) => got !== want)
+  check(
+    `link/std_json_value_ranges: the comparison with jsonc-parser reports a moved, missing, extra or refused range, an empty or unreadable fixture, a wrong answer at a known difference and a stale one of its ${KNOWN_DIFFERENCES.length} known differences`,
+    wrong.length === 0,
+    wrong.map(([what, got, want]) => `${what}\n  want ${want}\n  got  ${got}`).join("\n")
+  )
 }
 
 // What a golden cannot show of `nish:string`: the range check of `appendBytes`

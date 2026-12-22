@@ -2654,6 +2654,21 @@
                           ]
                         }
                       },
+                      "/multipart-random": {
+                        "type": "page",
+                        "title": "multipart-random",
+                        "filepath": "docs/reference/net/multipart-random.md",
+                        "head": {
+                          "title": "multipart-random · Nish",
+                          "meta": [{ "property": "og:title", "content": "multipart-random" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/multipart-random"
+                            }
+                          ]
+                        }
+                      },
                       "/oidc": {
                         "type": "page",
                         "title": "oidc",
