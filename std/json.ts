@@ -112,6 +112,7 @@
  * (`docs/wp26-stdlib.md` §4).
  */
 
+import { hexCodeValue } from "nish/atoms/hex"
 import { putDecimalI32, putDecimalI64, skipJsonPlain, tryCopyBytes } from "nish/bytes"
 
 const JSON_BACKSPACE: i32 = 8
@@ -394,20 +395,6 @@ const jsonEndOfValue = (text: string, at: i32): i32 => {
   return length
 }
 
-/** The value of one lower-case or upper-case hex digit, or `-1`. */
-const jsonHexDigit = (code: i32): i32 => {
-  if (code >= 48 && code <= 57) {
-    return code - 48
-  }
-  if (code >= 97 && code <= 102) {
-    return code - 87
-  }
-  if (code >= 65 && code <= 70) {
-    return code - 55
-  }
-  return -1
-}
-
 /** The four hex digits at `at` as one code point, or `-1` when they are not four hex digits. */
 const jsonHex4 = (text: string, at: i32, end: i32): i32 => {
   // Fewer than four bytes before `end`; with `at >= 0`, every `end` below 4 is.
@@ -416,10 +403,10 @@ const jsonHex4 = (text: string, at: i32, end: i32): i32 => {
   if (at < 0 || end < 4 || end > toI32(text.length) || at > end - 4) {
     return -1
   }
-  const d0: i32 = jsonHexDigit(toI32(text.charCodeAt(at)))
-  const d1: i32 = jsonHexDigit(toI32(text.charCodeAt(at + 1)))
-  const d2: i32 = jsonHexDigit(toI32(text.charCodeAt(at + 2)))
-  const d3: i32 = jsonHexDigit(toI32(text.charCodeAt(at + 3)))
+  const d0: i32 = hexCodeValue(toI32(text.charCodeAt(at)))
+  const d1: i32 = hexCodeValue(toI32(text.charCodeAt(at + 1)))
+  const d2: i32 = hexCodeValue(toI32(text.charCodeAt(at + 2)))
+  const d3: i32 = hexCodeValue(toI32(text.charCodeAt(at + 3)))
   // A digit is 0 to 15 and a miss is `-1`, so the `or` is negative exactly
   // when one of them missed, and the shifts place four nibbles without overlap.
   if ((d0 | d1 | d2 | d3) < 0) {

@@ -2265,6 +2265,7 @@ function handlerWithAdded(byLength: u8[][][], given: u8[][], added: u8[][], coun
   local +10:12 k: i32 (let)
   callee +14:10 handlerAdd -> @nish.handlerAdd
 module std/json.ts [package nish]
+import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64
 import skipJsonPlain from "nish/bytes" -> function @nish.skipJsonPlain
@@ -2418,21 +2419,18 @@ function jsonEndOfValue(text: string, at: i32): i32 -> @nish.jsonEndOfValue
   local +73:7 i: i32 (let)
   local +75:11 code: i32 (const)
   callee +79:9 jsonIsBlankByte -> @nish.jsonIsBlankByte
-function jsonHexDigit(code: i32): i32 -> @nish.jsonHexDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function jsonHex4(text: string, at: i32, end: i32): i32 -> @nish.jsonHex4
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.jsonHexDigit
+  calls: nish.hexCodeValue
   stackSites=0 stackLocals=0
   local +0:9 d0: i32 (const)
-  callee +0:19 jsonHexDigit -> @nish.jsonHexDigit
+  callee +0:19 hexCodeValue -> @nish.hexCodeValue
   local +1:9 d1: i32 (const)
-  callee +1:19 jsonHexDigit -> @nish.jsonHexDigit
+  callee +1:19 hexCodeValue -> @nish.hexCodeValue
   local +2:9 d2: i32 (const)
-  callee +2:19 jsonHexDigit -> @nish.jsonHexDigit
+  callee +2:19 hexCodeValue -> @nish.hexCodeValue
   local +3:9 d3: i32 (const)
-  callee +3:19 jsonHexDigit -> @nish.jsonHexDigit
+  callee +3:19 hexCodeValue -> @nish.hexCodeValue
 function jsonUtf8(code: i32): string -> @nish.jsonUtf8
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_new
@@ -3034,6 +3032,18 @@ function jsonStringifyString(s: string): string -> @nish.jsonStringifyString [ex
   callee +19:48 jsonHexByte -> @nish.jsonHexByte
   local +20:13 low: string (const)
   callee +20:47 jsonHexByte -> @nish.jsonHexByte
+module std/atoms/hex.ts [package nish]
+const HEX: readonly u8[] = [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]
+function hexValue(byte: u8): i32 -> @nish.hexValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: byte
+  stackSites=0 stackLocals=0
+  local +0:9 value: i32 (const)
+function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  stackSites=0 stackLocals=0
+  local +0:9 value: i32 (const)
 module std/net/http-fields.ts [package nish]
 const HTTP_FIELDS_OK: i32 = 0 [exported]
 const HTTP_FIELDS_BAD_NAME: i32 = -1 [exported]
@@ -3495,6 +3505,7 @@ function mediaTypeParam(m: MediaType, name: string): string | null -> @nish.medi
   local +2:9 count: i32 (const)
   local +4:7 k: i32 (let)
 module std/net/http1-codec.ts [package nish]
+import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import urlIsHostPort from "nish/net/url" -> function @nish.urlIsHostPort
@@ -4269,8 +4280,11 @@ function http1ContentLength(bytes: u8[], from: i32, to: i32, limit: i32): i32 ->
   local +4:11 c: i32 (const)
   local +10:13 digit: u32 (const)
 function http1HexValue(c: i32): i32 -> @nish.http1HexValue [exported]
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: c
+  calls: nish.hexCodeValue
   stackSites=0 stackLocals=0
+  callee +0:47 hexCodeValue -> @nish.hexCodeValue
 function http1QuotedStringEnd(bytes: u8[], from: i32, to: i32): i32 -> @nish.http1QuotedStringEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.http1IsValueByte
@@ -4732,6 +4746,7 @@ function http1WriteResponseHead(out: u8[], at: i32, status: i32, reason: string,
   callee +104:11 http1PutCrlf -> @nish.http1PutCrlf
   callee +106:10 http1PutCrlf -> @nish.http1PutCrlf
 module std/net/url.ts [package nish]
+import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 const URL_DECODE_FORM: i32 = 1 [exported]
 const URL_DECODE_LENIENT: i32 = 2 [exported]
 const URL_DECODE_ALLOW_NUL: i32 = 4 [exported]
@@ -4823,45 +4838,42 @@ function urlCheckWindow(bytes: u8[], off: i32, len: i32, who: string): i32 -> @n
   stackSites=0 stackLocals=0
   local +0:9 end: i32 (const)
   callee +0:20 urlWindowEnd -> @nish.urlWindowEnd
-function urlHexValue(b: i32): i32 -> @nish.urlHexValue
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function urlEscapeAt(bytes: u8[], i: i32, end: i32): i32 -> @nish.urlEscapeAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.urlHexValue
+  calls: nish.hexCodeValue
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +4:9 hi: i32 (const)
-  callee +4:19 urlHexValue -> @nish.urlHexValue
+  callee +4:19 hexCodeValue -> @nish.hexCodeValue
   local +5:9 lo: i32 (const)
-  callee +5:19 urlHexValue -> @nish.urlHexValue
+  callee +5:19 hexCodeValue -> @nish.hexCodeValue
 function urlDecodeChecked(result: i32, who: string): i32 -> @nish.urlDecodeChecked
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: result
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
   stackSites=0 stackLocals=0
 function urlDecodeRun(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags: i32, wantPos: boolean): i32 -> @nish.urlDecodeRun
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
-  calls: nish.urlEscapeAt nish.urlWindowEnd
+  calls: nish.urlEscapeAt nish.urlWindowEnd nish_panic_overflow
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.urlWindowEnd#0 nish.urlEscapeAt#0
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -34:9 n: i32 (const)
-  local -33:9 size: i32 (const)
-  local -32:9 end: i32 (const)
-  callee -32:20 urlWindowEnd -> @nish.urlWindowEnd
-  local -25:9 form: boolean (const)
-  local -24:9 lenient: boolean (const)
-  local -23:9 allowNul: boolean (const)
-  local -22:7 i: i32 (let)
-  local -21:7 w: i32 (let)
-  local -19:9 b: i32 (let)
-  local -18:9 escaped: boolean (let)
-  local -16:13 e: i32 (const)
-  callee -16:22 urlEscapeAt -> @nish.urlEscapeAt
+  local -37:9 n: i32 (const)
+  local -36:9 size: i32 (const)
+  local -35:9 end: i32 (const)
+  callee -35:20 urlWindowEnd -> @nish.urlWindowEnd
+  local -28:9 form: boolean (const)
+  local -27:9 lenient: boolean (const)
+  local -26:9 allowNul: boolean (const)
+  local -25:7 i: i32 (let)
+  local -24:7 w: i32 (let)
+  local -22:11 from: i32 (const)
+  local -21:9 b: i32 (let)
+  local -19:13 e: i32 (const)
+  callee -19:22 urlEscapeAt -> @nish.urlEscapeAt
 function urlQueryScan(bytes: u8[], off: i32, end: i32): i32 -> @nish.urlQueryScan
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
@@ -4888,7 +4900,7 @@ function percentDecode(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags:
   callee +0:3 urlDecodeChecked -> @nish.urlDecodeChecked
   callee +0:20 urlDecodeRun -> @nish.urlDecodeRun
 function tryPercentDecode(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags: i32): i32 -> @nish.tryPercentDecode [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.urlDecodeRun
   escaping: at flags len off
   calls: nish.urlDecodeRun
@@ -5110,7 +5122,7 @@ function urlIsIpv4(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv4
 function urlIsIpv6(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv6
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
-  calls: nish.urlHexValue nish.urlIsIpv4
+  calls: nish.hexCodeValue nish.urlIsIpv4
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlIsIpv4#0
   stackSites=0 stackLocals=0
   local +0:7 groups: i32 (let)
@@ -5118,19 +5130,19 @@ function urlIsIpv6(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsIpv6
   local +2:7 i: i32 (let)
   local +3:9 n: i32 (const)
   local +22:11 start: i32 (const)
-  callee +23:58 urlHexValue -> @nish.urlHexValue
+  callee +23:58 hexCodeValue -> @nish.hexCodeValue
   callee +30:12 urlIsIpv4 -> @nish.urlIsIpv4
 function urlLooksNumeric(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlLooksNumeric
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b
-  calls: nish.urlHexValue nish.urlIsDigit
+  calls: nish.hexCodeValue nish.urlIsDigit
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:7 end: i32 (let)
   local +5:7 start: i32 (let)
   local +12:7 i: i32 (let)
-  callee +21:60 urlHexValue -> @nish.urlHexValue
+  callee +21:60 hexCodeValue -> @nish.hexCodeValue
   callee +26:58 urlIsDigit -> @nish.urlIsDigit
 function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish.urlReadAuthority
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -42277,6 +42289,7 @@ function pkiRootsHostReadsFiles(): boolean -> @nish.pkiRootsHostReadsFiles [expo
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 module std/net/router.ts [package nish]
+import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import asU32x4 from "nish:simd" -> builtin asU32x4
 import bitmask from "nish:simd" -> builtin bitmask
 import eq from "nish:simd" -> builtin eq
@@ -42287,18 +42300,18 @@ import u32x4 from "nish:simd" -> builtin u32x4
 import u8x16 from "nish:simd" -> builtin u8x16
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 79:10 uncheckedGet from "nish:unsafe"
-unsafe import 79:24 wrappingAdd from "nish:unsafe"
-unsafe call 1282:20 wrappingAdd (node 5000)
-unsafe call 1330:22 wrappingAdd (node 5298)
-unsafe call 1452:21 wrappingAdd (node 5908)
-unsafe call 1454:24 uncheckedGet (node 5947)
-unsafe call 1453:39 wrappingAdd (node 5927)
-unsafe call 1660:21 wrappingAdd (node 7035)
-unsafe call 1664:9 uncheckedGet (node 7061)
-unsafe call 1664:32 uncheckedGet (node 7067)
-unsafe call 1667:9 wrappingAdd (node 7081)
-unsafe call 1668:9 wrappingAdd (node 7094)
+unsafe import 80:10 uncheckedGet from "nish:unsafe"
+unsafe import 80:24 wrappingAdd from "nish:unsafe"
+unsafe call 1283:20 wrappingAdd (node 5004)
+unsafe call 1331:22 wrappingAdd (node 5302)
+unsafe call 1453:21 wrappingAdd (node 5912)
+unsafe call 1455:24 uncheckedGet (node 5951)
+unsafe call 1454:39 wrappingAdd (node 5931)
+unsafe call 1661:21 wrappingAdd (node 7039)
+unsafe call 1665:9 uncheckedGet (node 7065)
+unsafe call 1665:32 uncheckedGet (node 7071)
+unsafe call 1668:9 wrappingAdd (node 7085)
+unsafe call 1669:9 wrappingAdd (node 7098)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -42837,20 +42850,20 @@ function routerDecode(target: u8[], start: i32, end: i32, out: u8[]): i32 -> @ni
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: start
-  calls: nish.routerHex nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.hexCodeValue nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer target: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -30:9 n: i32 (const)
   local -29:7 length: i32 (let)
   local -28:7 i: i32 (let)
-  callee -20:9 routerHex -> @nish.routerHex
-  callee -19:9 routerHex -> @nish.routerHex
+  callee -20:9 hexCodeValue -> @nish.hexCodeValue
+  callee -19:9 hexCodeValue -> @nish.hexCodeValue
   local -6:7 at: i32 (let)
   local -4:9 room: i32 (const)
   local -2:11 c: i32 (const)
-  callee +0:22 routerHex -> @nish.routerHex
-  callee +0:61 routerHex -> @nish.routerHex
+  callee +0:22 hexCodeValue -> @nish.hexCodeValue
+  callee +0:64 hexCodeValue -> @nish.hexCodeValue
 function routerHashOf(method: i32): u32 -> @nish.routerHashOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -42948,9 +42961,6 @@ function routerSameBytes(a: u8[], at: i32, b: u8[], from: i32, length: i32): boo
   local +0:9 stop: i32 (const)
   local +1:7 j: i32 (let)
   local +2:7 i: i32 (let)
-function routerHex(c: i32): i32 -> @nish.routerHex
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 module std/net/postgres.ts [package nish]
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import getF64BE from "nish/bytes" -> function @nish.getF64BE

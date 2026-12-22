@@ -220,8 +220,15 @@ const isIdentPart = (c: i32): boolean => isIdentStart(c) || isDigit(c)
 /** The end of a line, or of the file: where a regular expression literal cannot go on. */
 const isLineEnd = (c: i32): boolean => c === CH_EOF || c === CH_LF || c === CH_CR
 
-/** The value of a hex digit, or -1. */
-const hexValue = (c: i32): i32 => {
+/**
+ * The value of a hex digit in either case, or -1 for any other code, the
+ * lexer's `CH_EOF` among them. The compiler's one copy of
+ * `std/atoms/hex.ts`'s `hexCodeValue`: importing that file by its path would
+ * load it as the root package's module under one entry and as package `nish`'s
+ * under another, so its callers would dump two ways
+ * (docs/wp68-shared-libraries.md, section 14).
+ */
+export const hexValue = (c: i32): i32 => {
   if (isDigit(c)) {
     return c - CH_0
   }

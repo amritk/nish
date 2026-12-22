@@ -81,6 +81,7 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
+import { hexCodeValue } from "nish/atoms/hex"
 import { putDecimalI32, tryCopyBytes } from "nish/bytes"
 import { urlIsHostPort } from "nish/net/url"
 import {
@@ -2055,18 +2056,7 @@ const http1ContentLength = (bytes: u8[], from: i32, to: i32, limit: i32): i32 =>
  * @param c the byte to read, as a number 0 to 255
  * @returns 0 to 15 for a hex digit in either case, or -1 when `c` is not one
  */
-export const http1HexValue = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  if (c >= 65 && c <= 70) {
-    return c - 55
-  }
-  return -1
-}
+export const http1HexValue = (c: i32): i32 => hexCodeValue(c)
 
 /**
  * Where the quoted-string that opens at `bytes[from]` ends (RFC 9110 §5.6.4):

@@ -8,6 +8,8 @@
 // A key repeated in an object is kept as written; the overrides reader
 // refuses it (`refuseDuplicate` in `src/tools/c-import/c-import.ts`).
 
+import { hexValue } from "../../syntax/lexer"
+
 /** A `null`. */
 const CJ_NULL: i32 = 1
 /** `true` or `false`. */
@@ -28,20 +30,6 @@ const CJ_MAX_VALUES: i32 = 4194304
 
 /** The byte at `p`, or -1 past either end. */
 const jsonByteAt = (src: u8[], p: i32): i32 => (p >= 0 && p < toI32(src.length) ? toI32(src[p]) : -1)
-
-/** The value of hex digit `c`, or -1. */
-const jsonHexValue = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  if (c >= 65 && c <= 70) {
-    return c - 55
-  }
-  return -1
-}
 
 /** One parsed document. Every handle is an index into its tables; -1 is none. */
 export class CJson {
@@ -215,7 +203,7 @@ export class CJson {
   hex4(): i32 {
     let v = 0
     for (let i = 0; i < 4; i++) {
-      const d = jsonHexValue(jsonByteAt(this.src, this.pos))
+      const d = hexValue(jsonByteAt(this.src, this.pos))
       if (d < 0) {
         return -1
       }

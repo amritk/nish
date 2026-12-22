@@ -262,6 +262,78 @@
       }
     },
     {
+      "includes": ["std/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/tests/**", "**/scripts/**", "**/bench/**", "**/examples/**"],
+                    "message": "The compiler and the standard library ship; they may not import from tests/, scripts/, bench/ or examples/."
+                  },
+                  {
+                    "group": ["**/src/**"],
+                    "message": "The standard library is what the compiler and every program import; it may not import from src/ (.claude/linting.md, \"The library's tiers\")."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["std/atoms/**/*.ts", "std/bytes.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/tests/**", "**/scripts/**", "**/bench/**", "**/examples/**"],
+                    "message": "The compiler and the standard library ship; they may not import from tests/, scripts/, bench/ or examples/."
+                  },
+                  {
+                    "group": ["**", "!nish:*"],
+                    "message": "An atom imports only `nish:` builtins: no other atom, no molecule and no other std/ module (.claude/linting.md, \"The library's tiers\")."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["std/molecules/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/tests/**", "**/scripts/**", "**/bench/**", "**/examples/**"],
+                    "message": "The compiler and the standard library ship; they may not import from tests/, scripts/, bench/ or examples/."
+                  },
+                  {
+                    "group": ["**", "!nish:*", "!../atoms/*", "!../bytes"],
+                    "message": "A molecule imports only `nish:` builtins, ../atoms/<topic> and ../bytes: no other molecule and no other std/ module (.claude/linting.md, \"The library's tiers\")."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["std/gpu/sys.ts"],
       "formatter": {
         "enabled": false

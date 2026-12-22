@@ -83,6 +83,9 @@ on:
     paths:
       - "std/net/**"
       - "std/crypto/**"
+      # The internal helpers both of them import.
+      - "std/atoms/**"
+      - "std/molecules/**"
       # WP38 S5: the AES kernels every TLS and QUIC connection here runs, the
       # lowering that calls them in place of std/crypto/aes.ts's seams, their
       # declarations, and the pairing and cache that link them.

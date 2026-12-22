@@ -1362,6 +1362,10 @@ const collectPages = (project) => {
     if (SOURCE_MODULES.has(rel)) {
       continue
     }
+    // The atoms and molecules are `@internal`: parts of the library, not an API.
+    if (rel.startsWith("atoms/") || rel.startsWith("molecules/")) {
+      continue
+    }
     const source = `std/${rel}.ts`
     const spec = `nish/${rel}`
     pages.push({

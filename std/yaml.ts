@@ -47,6 +47,7 @@
  * it), and YAML 1.1's booleans (`yes`, `on`) are strings, as 1.2 says.
  */
 
+import { hexCodeValue } from "nish/atoms/hex"
 import { indexOfAny } from "nish/text"
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
 
@@ -1203,19 +1204,6 @@ const yamlIsFlowIndicator = (code: i32): boolean =>
   code === YAML_LBRACE ||
   code === YAML_RBRACE
 const yamlIsDigit = (code: i32): boolean => code >= YAML_ZERO && code <= YAML_NINE
-const yamlHexValue = (code: i32): i32 => {
-  const zero: i32 = 48
-  if (code >= zero && code <= 57) {
-    return code - zero
-  }
-  if (code >= 97 && code <= 102) {
-    return code - 87
-  }
-  if (code >= 65 && code <= 70) {
-    return code - 55
-  }
-  return -1
-}
 
 /** Past `text[i]`, a break: one byte, or two for CR LF; past the text's last byte, its end. */
 const yamlAfterBreak = (text: string, i: i32): i32 => {
@@ -1489,7 +1477,7 @@ const yamlLowSurrogateAt = (text: string, at: i32, to: i32): i32 => {
     if (j >= to) {
       return -1
     }
-    const v: i32 = yamlHexValue(yamlByte(text, j))
+    const v: i32 = hexCodeValue(yamlByte(text, j))
     if (v < 0) {
       return -1
     }
@@ -1527,7 +1515,7 @@ const yamlDecodeEscape = (text: string, at: i32, to: i32, out: YamlBuffer): i32 
     let cp: i32 = 0
     let k: i32 = 0
     while (k < digits && j < to) {
-      const v: i32 = yamlHexValue(yamlByte(text, j))
+      const v: i32 = hexCodeValue(yamlByte(text, j))
       if (v < 0 || cp > 0x10ffff) {
         break
       }
@@ -1791,7 +1779,7 @@ const yamlIntBase = (text: string, from: i32, to: i32): i32 => {
     return 0
   }
   while (i < to) {
-    const v: i32 = yamlHexValue(yamlByte(text, i))
+    const v: i32 = hexCodeValue(yamlByte(text, i))
     if (v < 0 || v >= base) {
       return 0
     }
@@ -1881,7 +1869,7 @@ const yamlParseInt = (text: string, from: i32, to: i32): i64 => {
   }
   const wide: i64 = toI64(base)
   while (i < to) {
-    value = wrappingAdd(wrappingMul(value, wide), toI64(yamlHexValue(yamlByte(text, i))))
+    value = wrappingAdd(wrappingMul(value, wide), toI64(hexCodeValue(yamlByte(text, i))))
     i += 1
   }
   return sign === YAML_DASH ? wrappingSub(toI64(0), value) : value
@@ -2687,7 +2675,7 @@ class YamlParser {
       let tooBig: boolean = false
       while (count < digits && end < this.len) {
         // A hex digit is worth 0 to 15, so the upper test never fires.
-        const h: i32 = yamlHexValue(this.at(end))
+        const h: i32 = hexCodeValue(this.at(end))
         if (h < 0 || h > 15) {
           break
         }

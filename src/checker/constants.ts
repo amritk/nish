@@ -22,7 +22,7 @@
 import { outsideAsyncMessage } from "../features/async/check"
 import { conversionTarget } from "./builtins"
 import { CheckContext } from "./context"
-import { withoutSeparators } from "../syntax/lexer"
+import { hexValue, withoutSeparators } from "../syntax/lexer"
 import { FLAG_DEFINITE, Node, NodeKind } from "../syntax/nodes"
 import { unwrapParens } from "../codegen/util"
 import { acceptStorageLength, checkStorage } from "../features/module-storage/storage"
@@ -203,14 +203,7 @@ export const parseIntegerLiteral = (text: string): i64 => {
   while (i < text.length) {
     const c = text.charCodeAt(i)
     if (c !== 95) {
-      let digit = -1
-      if (c >= 48 && c <= 57) {
-        digit = c - 48
-      } else if (c >= 97 && c <= 102) {
-        digit = c - 87
-      } else if (c >= 65 && c <= 70) {
-        digit = c - 55
-      }
+      const digit = hexValue(c)
       if (digit >= 0) {
         // A literal too large for `i64` keeps its low 64 bits rather than
         // overflowing: the fold wraps by design, and the range check that
@@ -251,17 +244,8 @@ const literalBits = (text: string): LiteralBits => {
   let over = false
   const start = radix === toU64(10) ? 0 : 2
   for (let i = 0; i < text.length; i = i + 1) {
-    const c = text.charCodeAt(i)
-    let digit = -1
-    if (i < start) {
-      // the radix prefix, `0x`, `0o` or `0b`
-    } else if (c >= 48 && c <= 57) {
-      digit = c - 48
-    } else if (c >= 97 && c <= 102) {
-      digit = c - 87
-    } else if (c >= 65 && c <= 70) {
-      digit = c - 55
-    }
+    // Before `start` is the radix prefix, `0x`, `0o` or `0b`.
+    const digit = i < start ? -1 : hexValue(text.charCodeAt(i))
     if (digit >= 0) {
       const d = toU64(digit)
       if (value > (top - d) / radix) {

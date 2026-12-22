@@ -628,6 +628,7 @@ function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32
   callee +0:7 rangesInside -> @nish.rangesInside
   callee +1:15 orderWalk -> @nish.orderWalk
 module std/json-tokenizer.ts [package nish]
+import hexValue from "nish/atoms/hex" -> function @nish.hexValue
 import skipBlank from "nish/bytes" -> function @nish.skipBlank
 import skipJsonText from "nish/bytes" -> function @nish.skipJsonText
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
@@ -690,13 +691,10 @@ const JSON_TOK_DIGIT_0: i32 = 48
 const JSON_TOK_DIGIT_1: i32 = 49
 const JSON_TOK_DIGIT_9: i32 = 57
 const JSON_TOK_COLON: i32 = 58
-const JSON_TOK_UPPER_A: i32 = 65
 const JSON_TOK_UPPER_E: i32 = 69
-const JSON_TOK_UPPER_F: i32 = 70
 const JSON_TOK_OPEN_BRACKET: i32 = 91
 const JSON_TOK_BACKSLASH: i32 = 92
 const JSON_TOK_CLOSE_BRACKET: i32 = 93
-const JSON_TOK_LOWER_A: i32 = 97
 const JSON_TOK_LOWER_B: i32 = 98
 const JSON_TOK_LOWER_E: i32 = 101
 const JSON_TOK_LOWER_F: i32 = 102
@@ -867,16 +865,10 @@ function jsonTokSkipPlain(src: u8[], i: i32, limit: i32): i32 -> @nish.jsonTokSk
   local +22:11 lane: i32 (const)
   callee +26:12 skipJsonText -> @nish.skipJsonText
   callee +28:10 skipJsonText -> @nish.skipJsonText
-function jsonTokHexDigit(byte: u8): i32 -> @nish.jsonTokHexDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.jsonTokIsDigit
-  stackSites=0 stackLocals=0
-  local +0:9 b: i32 (const)
-  callee +1:7 jsonTokIsDigit -> @nish.jsonTokIsDigit
 function jsonTokHex4(src: u8[], at: i32, end: i32): i32 -> @nish.jsonTokHex4
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at
-  calls: nish.jsonTokHexDigit
+  calls: nish.hexValue
   pointer src: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
@@ -884,7 +876,7 @@ function jsonTokHex4(src: u8[], at: i32, end: i32): i32 -> @nish.jsonTokHex4
   local +2:7 i: i32 (let)
   local +3:7 k: i32 (let)
   local +8:11 digit: i32 (const)
-  callee +8:24 jsonTokHexDigit -> @nish.jsonTokHexDigit
+  callee +8:24 hexValue -> @nish.hexValue
 function jsonTokInRange(b: i32, low: i32, high: i32): boolean -> @nish.jsonTokInRange
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -2770,6 +2762,18 @@ function jsonTokPowerOfFive(index: i32): u64 -> @nish.jsonTokPowerOfFive
   callee +2598:14 jsonTokW64 -> @nish.jsonTokW64
   callee +2600:14 jsonTokW64 -> @nish.jsonTokW64
   callee +2602:14 jsonTokW64 -> @nish.jsonTokW64
+module std/atoms/hex.ts [package nish]
+const HEX: readonly u8[] = [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]
+function hexValue(byte: u8): i32 -> @nish.hexValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: byte
+  stackSites=0 stackLocals=0
+  local +0:9 value: i32 (const)
+function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  stackSites=0 stackLocals=0
+  local +0:9 value: i32 (const)
 module std/threads.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import wrappingSub from "nish:unsafe" -> builtin wrappingSub

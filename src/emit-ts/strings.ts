@@ -62,6 +62,7 @@ import { Operands, Walk } from "./edits"
 import { isOptionalChain } from "../codegen/util"
 import { Node, NodeKind } from "../syntax/nodes"
 import { StringBuilder } from "../support/strings"
+import { hexValue } from "../syntax/lexer"
 import { T_STRING } from "../checker/types"
 
 /** The string methods whose offsets count bytes, each a core helper of the same name. */
@@ -148,17 +149,6 @@ const stringCallRewrite = (walk: Walk, node: Node, operands: Operands): string |
   return stringHelperCall(walk, callee.text, `${target}, ${operands.at(1)}`)
 }
 
-/** The value of one hex digit, or -1. */
-const escapeDigit = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  return c >= 65 && c <= 70 ? c - 55 : -1
-}
-
 /** `\u` and `unit` as four uppercase hex digits, added a character at a time so nothing is left behind. */
 const addUnitEscape = (out: StringBuilder, unit: i64): void => {
   out.addChar(92)
@@ -190,8 +180,8 @@ const unbracedEscapes = (text: string): string | null => {
     let value: i64 = 0
     let digits = 0
     if (text.charCodeAt(i + 1) === 117 && i + 2 < text.length && text.charCodeAt(i + 2) === 123) {
-      while (end < text.length && escapeDigit(text.charCodeAt(end)) >= 0) {
-        value = value * 16 + toI64(escapeDigit(text.charCodeAt(end)))
+      while (end < text.length && hexValue(text.charCodeAt(end)) >= 0) {
+        value = value * 16 + toI64(hexValue(text.charCodeAt(end)))
         digits = digits + 1
         end = end + 1
       }

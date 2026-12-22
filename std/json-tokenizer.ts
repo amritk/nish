@@ -103,6 +103,7 @@
  * `jsonTokW64`.
  */
 
+import { hexValue } from "nish/atoms/hex"
 import { skipBlank, skipJsonText, tryCopyBytes } from "nish/bytes"
 import { bitmask, eq, ge, loadU8x16, lt, or, splatU8x16, u8x16 } from "nish:simd"
 
@@ -227,13 +228,10 @@ const JSON_TOK_DIGIT_0: i32 = 48
 const JSON_TOK_DIGIT_1: i32 = 49
 const JSON_TOK_DIGIT_9: i32 = 57
 const JSON_TOK_COLON: i32 = 58
-const JSON_TOK_UPPER_A: i32 = 65
 const JSON_TOK_UPPER_E: i32 = 69
-const JSON_TOK_UPPER_F: i32 = 70
 const JSON_TOK_OPEN_BRACKET: i32 = 91
 const JSON_TOK_BACKSLASH: i32 = 92
 const JSON_TOK_CLOSE_BRACKET: i32 = 93
-const JSON_TOK_LOWER_A: i32 = 97
 const JSON_TOK_LOWER_B: i32 = 98
 const JSON_TOK_LOWER_E: i32 = 101
 const JSON_TOK_LOWER_F: i32 = 102
@@ -454,21 +452,6 @@ const jsonTokSkipPlain = (src: u8[], i: i32, limit: i32): i32 => {
   return skipJsonText(src, i, to)
 }
 
-/** The value of one hex digit, or `-1`. */
-const jsonTokHexDigit = (byte: u8): i32 => {
-  const b: i32 = toI32(byte)
-  if (jsonTokIsDigit(b)) {
-    return b - JSON_TOK_DIGIT_0
-  }
-  if (b >= JSON_TOK_LOWER_A && b <= JSON_TOK_LOWER_F) {
-    return b - JSON_TOK_LOWER_A + JSON_TOK_TEN
-  }
-  if (b >= JSON_TOK_UPPER_A && b <= JSON_TOK_UPPER_F) {
-    return b - JSON_TOK_UPPER_A + JSON_TOK_TEN
-  }
-  return -1
-}
-
 /**
  * The four hex digits at `at` as one value; `JSON_TOK_ERR_TRUNCATED` when the
  * window ends before the fourth, and `JSON_TOK_ERR_ESCAPE` when one is not a
@@ -483,7 +466,7 @@ const jsonTokHex4 = (src: u8[], at: i32, end: i32): i32 => {
     if (i < 0 || i >= end || i >= n) {
       return JSON_TOK_ERR_TRUNCATED
     }
-    const digit: i32 = jsonTokHexDigit(src[i])
+    const digit: i32 = hexValue(src[i])
     if (digit < 0) {
       return JSON_TOK_ERR_ESCAPE
     }

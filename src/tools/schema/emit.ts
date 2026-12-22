@@ -18,7 +18,7 @@ import {
 } from "nish/json-value"
 import { jsonNumberCompare } from "nish/json-number"
 import { jsonPointerEscape, jsonPointerParse, jsonPointerResolve } from "nish/json-pointer"
-import { isDigit } from "../../syntax/lexer"
+import { hexValue, isDigit } from "../../syntax/lexer"
 import { addJsonQuoted, jsonQuote, StringBuilder } from "../../support/strings"
 import {
   addLimits,
@@ -328,8 +328,8 @@ const percentDecode = (text: string): string | null => {
       i++
       continue
     }
-    const hi = i + 1 < text.length ? hexDigit(text.charCodeAt(i + 1)) : -1
-    const lo = i + 2 < text.length ? hexDigit(text.charCodeAt(i + 2)) : -1
+    const hi = i + 1 < text.length ? hexValue(text.charCodeAt(i + 1)) : -1
+    const lo = i + 2 < text.length ? hexValue(text.charCodeAt(i + 2)) : -1
     if (hi < 0 || lo < 0 || hi > 7) {
       return null
     }
@@ -337,20 +337,6 @@ const percentDecode = (text: string): string | null => {
     i += 3
   }
   return out.toText()
-}
-
-/** The value of the hex digit `c`, or -1. */
-const hexDigit = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  if (c >= 65 && c <= 70) {
-    return c - 55
-  }
-  return -1
 }
 
 const listHas = (list: string[], s: string): boolean => {
