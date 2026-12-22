@@ -94,6 +94,7 @@ const CASES = [
 ]
 /** The --multibuffer column: its ns a block are ns for a block of all eight lanes. */
 const LANES_ID = "openssl 8 lanes"
+const LANES = 8
 /** The nanoseconds a calibrated run of the slowest Nish column aims at. */
 const TARGET_NS = 200e6
 
@@ -536,8 +537,9 @@ for (const c of CASES) {
       const ts = times.get(col.id)
       const ratios = ts.map((t, i) => call[i] / t)
       const each = ts.map((t, i) => need(call[i], t))
+      const k = need(median(call), median(ts))
       console.log(
-        `${"".padEnd(WIDTHS[0])} ${col.id.padEnd(WIDTHS[1])} ${need(median(call), median(ts))} (${Math.min(...each)} to ${Math.max(...each)}); ` +
+        `${"".padEnd(WIDTHS[0])} ${col.id.padEnd(WIDTHS[1])} ${k}${k > LANES ? `, more than the ${LANES} lanes` : ""} (${Math.min(...each)} to ${Math.max(...each)}); ` +
           `a call is ${median(ratios).toFixed(2)} of its blocks`
       )
     }

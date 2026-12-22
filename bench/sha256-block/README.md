@@ -193,7 +193,7 @@ that pass changed nothing.
 
 `sha256Compress` now has two of those ideas, each one expression in a helper:
 
-- Maj is `y ^ ((x ^ y) & (y ^ z))`, where it was `(x & y) ^ (x & z) ^ (y & z)`.
+- Maj is `y ^ ((x ^ y) & (y ^ z))`, where it was `(x & y) ^ (z & (x ^ y))`.
 - Σ0 is `rotr(rotr(rotr(x, 9) ^ x, 11) ^ x, 2)` and Σ1 is
   `rotr(rotr(rotr(x, 14) ^ x, 5) ^ x, 6)`, where each was three rotates of `x`.
 
@@ -218,8 +218,9 @@ Times are ns a block on the 16 KiB message: 26 interleaved rounds, pinned to
 CPU 3 with `taskset -c 3`, on an Intel(R) Xeon(R) Processor @ 2.10GHz (avx2,
 bmi2, sha_ni, avx512f), OpenSSL 3.0.13. The A-vs-A band is ±0.7%. The host moved
 between two speeds during the run, which is what the spread shows; the columns
-are interleaved, so each one saw both. The bench code and `std/` are those of
-the commit "narrow the SHA-256 scalar gap to OpenSSL" on `main`.
+are interleaved, so each one saw both. The bench code and `std/` of every table
+here and under "Multibuffer" are those of the commit "narrow the SHA-256 scalar
+gap to OpenSSL" on `main`, and every run was pinned to CPU 3.
 
 | Column | min | median | spread | median against shipped |
 | --- | --- | --- | --- | --- |
@@ -277,9 +278,16 @@ one runs 72 fewer and is still slower. The nested Σ is one chain of three
 rotates and two XORs, five cycles deep, where three rotates of `x` side by side
 are three deep. On the default build the nesting pays for that by saving register
 copies, because `rol` overwrites its operand. At v3 `rorx` does not, so the
-nesting saves nothing: `llvm-mca -mcpu=icelake-server` gives one Σ1 and the move
-that feeds it back 6 instructions in either form, and 4 cycles before against 6
-after.
+nesting saves nothing: one Σ1 and the move that feeds it back is 6 instructions
+in either form, and llvm-mca 18 gives 100 of them 403 cycles before and 603
+after:
+
+```bash
+printf 'rorxl $6,%%edi,%%eax\nrorxl $11,%%edi,%%ecx\nxorl %%eax,%%ecx\nrorxl $25,%%edi,%%eax\nxorl %%ecx,%%eax\nmovl %%eax,%%edi\n' \
+  | llvm-mca -mcpu=icelake-server | grep 'Total Cycles'   # three rotates of x
+printf 'rorxl $14,%%edi,%%eax\nxorl %%edi,%%eax\nrorxl $5,%%eax,%%eax\nxorl %%edi,%%eax\nrorxl $6,%%eax,%%eax\nmovl %%eax,%%edi\n' \
+  | llvm-mca -mcpu=icelake-server | grep 'Total Cycles'   # nested
+```
 
 It ships as it is because that build does not run this body unless told to.
 `--cpu x86-64-v3` needs a CPU with AVX2 and BMI2, and such a CPU runs the AVX2 or
@@ -395,7 +403,9 @@ The bands of the last three rows are their `vs soft` column's own copy
 (±0.2% or less on every row). OpenSSL on the same runs, as 16 KiB / 64 B
 minimum ns a block: scalar 134.9 / 157.5, AVX2 114.2 / 141.2, SHA-NI 31.9 /
 57.6. The Nish AVX2 body is level with OpenSSL's scalar body (which rotates
-with `ror`, not `rorx`) on 16 KiB, and 14% behind its AVX2 body, which
+with `ror`, not `rorx`: `objdump -d
+--disassemble=sha256_block_data_order` on 3.0.13's `libcrypto.a` shows 256 of the
+first and none of the second; the shared library has no symbols to find it by) on 16 KiB, and 14% behind its AVX2 body, which
 schedules two blocks at once in ymm registers.
 
 Per call, for `bench/crypto/hash`'s program at the default build, with
@@ -486,12 +496,13 @@ round.
 | OpenSSL scalar | 172.2 | 2.12 | 3 (2–3) |
 | OpenSSL AVX2 | 146.0 | 2.52 | 3 (2–4) |
 | Nish SHA-NI kernel | 46.8 | 7.70 | 8 (7–10) |
-| OpenSSL SHA-NI | 39.8 | 9.01 | 10 (8–12), so never with 8 lanes |
+| OpenSSL SHA-NI | 39.8 | 9.01 | 10 (8–12), more than the 8 lanes there are |
 
 So on a CPU without SHA-NI, **3 messages must be ready** for 8 lanes to beat the
 AVX2 body a Nish program runs there, and 2 to 3 to beat the soft body, whose
-median sits on the edge of 2. With SHA-NI all 8 lanes must be full to gain
-anything.
+median sits on the edge of 2. With SHA-NI there is next to nothing to gain:
+the median needs all 8 lanes full against the Nish kernel, more than 8 in some
+rounds, and more than 8 on the median against OpenSSL's.
 
 What this figure rests on:
 
@@ -505,6 +516,10 @@ What this figure rests on:
   B messages the run gives 2 (2–2) for both Nish bodies, but those columns
   include `sha256()`'s own work around its two blocks and the 8-lane one does
   not, so the 16 KiB row is the one to use.
+- **The 8-lane body reads more memory.** Its call streams 8 messages of 16 KiB,
+  128 KiB in all, which does not fit a level 1 cache; the others stream one of
+  16 KiB. That can only slow the 8 lanes, so it can only raise the number of
+  messages needed.
 - **The messages are equal in length.** With unequal ones, lanes go idle when the
   short messages finish.
 
@@ -516,22 +531,23 @@ would pay only on wakes with more. It is not built.
 
 Prerequisites: clang, GNU binutils' `objdump` (2.32 or later, for
 `--disassemble=SYM`), `taskset` (util-linux), the libcrypto headers
-(`libssl-dev`), the `openssl` CLI, and a seed whose compiler has the SHA-NI kernel and reads
-`NISH_SHA256` (0.33.0 or later; `fetch-seed.sh` takes the last release).
+(`libssl-dev`, whose `libcrypto.a` the 8 lanes link), the `openssl` CLI, and the
+seed that builds the compiler.
 
 ```bash
 set -o pipefail
 git checkout main && npm ci
-bash scripts/fetch-seed.sh --force
+bash scripts/fetch-seed.sh --force && npm run build
 grep -o 'sha_ni\|avx2\|bmi2' /proc/cpuinfo | sort -u   # Cascade Lake has no sha_ni
-taskset -c 3 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --rounds 15 \
+taskset -c 3 node bench/sha256-block/run.mjs --compiler build/nish --rounds 15 \
   --avx2 --multibuffer --variant oldmaj+oldsigma --variant oldmaj --variant oldsigma \
   --variant ring --variant ring+ktable --variant v3 \
   | tee build/sha256-block-B.txt
 ```
 
-`--compiler build/seed/bin/nish` times the seed's bundled `std/`, so a
-`sha256.ts` change on `main` that has not been released is not in it.
+`--compiler build/nish` times the checkout's `std/`. `--compiler
+build/seed/bin/nish` would time the last release's, where a `sha256.ts` change
+that has not been released is missing.
 
 Cascade Lake has no SHA extension, so its default column takes the AVX2 body.
 The `nish (sha-ni)` and `openssl (sha-ni)` columns then time the same bodies

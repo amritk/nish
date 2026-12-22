@@ -168,19 +168,23 @@ export const PARTS = {
         const from = at[16] - 1
         const next = at[32] - 1
         const last = lines.findIndex((l) => l.includes("// Step 4:"))
-        const pass = lines
-          .slice(from, next)
-          .filter((l) => !/^ *\/\//.test(l))
-          .map((l) => `  ${l}`)
-        const repeats = pass.join("\n").replace(/0x[0-9a-f]{8}/g, "K")
-        const third = lines
-          .slice(at[48] - 1, last)
-          .filter((l) => !/^ *\/\//.test(l))
-          .map((l) => `  ${l}`)
-        if (repeats !== third.join("\n").replace(/0x[0-9a-f]{8}/g, "K")) {
-          throw new Error(
-            "variant ktable: rounds 48 to 63 are not rounds 16 to 31 again; put `ring` or `locals` first"
-          )
+        const code = (a, b) =>
+          lines
+            .slice(a, b)
+            .filter((l) => !/^ *\/\//.test(l))
+            .map((l) => `  ${l}`)
+        const shape = (rounds) => rounds.join("\n").replace(/0x[0-9a-f]{8}/g, "K")
+        const pass = code(from, next)
+        const third = at[48] - 1
+        for (const [t, other] of [
+          [32, code(next, third)],
+          [48, code(third, last)],
+        ]) {
+          if (shape(pass) !== shape(other)) {
+            throw new Error(
+              `variant ktable: rounds ${t} to ${t + 15} are not rounds 16 to 31 again; put \`ring\` or \`locals\` first`
+            )
+          }
         }
         let k = 0
         const body16 = pass.map((l) => l.replace(/0x[0-9a-f]{8}/, () => `SHA256_K[t + ${k++}]`))

@@ -11,7 +11,9 @@
  *
  * A call costs the same however many of its lanes are full, so its time over
  * one message's is how many must be ready before it wins; run.mjs's
- * --multibuffer prints that. The function is libcrypto's own but internal: the
+ * --multibuffer prints that. A call streams eight messages, so eight times the
+ * bytes of openssl.c's: past the level 1 cache that can only slow it, and so only
+ * raise the number of messages. The function is libcrypto's own but internal: the
  * shared library does not export it, so this links libcrypto.a. Which body it
  * runs is OPENSSL_ia32cap's to say: run.mjs's `openssl avx2` mask, without
  * which a CPU with SHA-NI runs two lanes at a time through that.

@@ -61,7 +61,7 @@ array in other code) is in the model, which is what a wipe is for.
 
 1. Read the kernel against FIPS 180-4 §6.2.2 and the instruction descriptions
    it cites (Intel's "Intel SHA Extensions", 2013; the Arm ARM, DDI 0487), and
-   the guard against `sha256Compress`'s own (`std/crypto/sha256.ts:220`).
+   the guard against `sha256Compress`'s own (`std/crypto/sha256.ts:106`).
 2. Ran `tests/simd/sha256.c`, which includes the unit and holds the kernel to
    a portable FIPS 180-4 block on 20,000 seeded blocks and states, the
    specification's vectors, and each refused shape (short `h` or `w`, a
@@ -131,12 +131,13 @@ in parentheses; the cycle cells are medians:
 under `NISH_SHA256=soft` it ran 0 times in each, with the same lines.
 
 On a CPU without SHA-NI (target B, Cascade Lake), with clang, GNU `objdump`
-2.32 or later, `taskset`, the libcrypto headers, the `openssl` CLI and a seed of 0.33.0 or later:
+2.32 or later, `taskset`, the libcrypto headers and
+`libcrypto.a`, the `openssl` CLI and the seed that builds the compiler:
 
 ```bash
 set -o pipefail
-git checkout main && npm ci && bash scripts/fetch-seed.sh --force
-taskset -c 3 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --rounds 15 \
+git checkout main && npm ci && bash scripts/fetch-seed.sh --force && npm run build
+taskset -c 3 node bench/sha256-block/run.mjs --compiler build/nish --rounds 15 \
   --avx2 --multibuffer --variant oldmaj+oldsigma --variant v3 \
   | tee build/sha256-block-B.txt
 node tests/run.js "sha256 kernel"
@@ -190,7 +191,8 @@ ns on 16 KiB messages (minimum 289.4, spread 30.1%, 26 interleaved rounds), whic
 is 2.21 blocks of the AVX2 body and 1.99 of the Nish one. On a CPU without
 SHA-NI, 3 messages of equal length must therefore be ready to beat the AVX2 body
 (2 to 3 over the rounds), and 2 to 3 to beat the Nish body, before the cost of
-gathering them. The SHA-NI kernel needs all 8. The table and its limits are in
+gathering them. Against the SHA-NI kernel the median is
+all 8 (7 to 10 over the rounds). The table and its limits are in
 [bench/sha256-block/README.md](https://github.com/amritk/nish/blob/main/bench/sha256-block/README.md#multibuffer).
 
 ## Findings
