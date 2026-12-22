@@ -391,4 +391,6 @@ instead.
 
 Memory that has to outlive one block but not the program, such as the state a
 server keeps per connection, goes in a region you free yourself:
-[Regions](regions.md).
+[Regions](regions.md). For a program that writes many files,
+[Generating many files](../using-nish/generating-files.md) puts these pieces
+together.

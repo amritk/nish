@@ -33460,6 +33460,15 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "std/json-typed.ts's JsonDecoder drops the reference's trailing failedKeyword, its reason/stopped/errorAt fields and its repair counters, so its struct type and the dereferenceable size of every decoder parameter shrink from 72 to 32 bytes in the constraint checks and the generated decoder, and the values and attributes after them renumber",
   })),
+  // WP70 S4 (#2043): std/yaml-lines.ts imports `textUnitsAreBytes`, which std/text.ts now exports.
+  ...byFinding("zero-based lines and UTF-16 columns")(
+    "`nish/yaml-lines` imports `textUnitsAreBytes`, which the reference's `nish/text` declares and does not export, so only the candidate compiles the program",
+    {
+      "tests/link/std_yaml/main.ts": ["exit"],
+      "tests/link/std_yaml_lines/main.ts": ["exit"],
+      "tests/link/std_yaml_lines_native/main.ts": ["exit"],
+    }
+  ),
 ]
 
 /**
