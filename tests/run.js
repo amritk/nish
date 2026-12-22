@@ -21430,6 +21430,148 @@ if (dealtHere("cryptoChecks")) {
         sha3Drifted.length === 0,
         `differs from the module: ${sha3Drifted.join(", ")}`
       )
+
+      // tests/ct-timing.js's class 0. The harness runs with the fewest samples it
+      // takes and its exit status is not read: the readings are the weekly job's,
+      // and what is checked is the driver it writes and the filler that driver calls.
+      const preparesOf = (fixture, ...flags) => {
+        const driver = path.join(root, "build", "ct-timing", `${fixture}.c`)
+        fs.rmSync(driver, { force: true })
+        const run = spawnSync(
+          process.execPath,
+          [
+            path.join(root, "tests", "ct-timing.js"),
+            ...["--nish", NISH, "--samples", "1000", "--seed", "1", "--no-aa", ...flags, fixture],
+          ],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        if (!fs.existsSync(driver)) {
+          return { problem: `${fixture}: no driver written:\n${run.stderr}\n`, functions: [] }
+        }
+        const text = fs.readFileSync(driver, "utf8")
+        const functions = text
+          .split("_prepare(int c) {\n")
+          .slice(1)
+          .map((part) => ({
+            called: part.match(/_call\(void\) \{ (?:sink = )?(?:\(\w+\))*(\w+)\(/)?.[1] ?? "?",
+            words: [...part.matchAll(/^ {2}ct_fill\(.*, c, (\w+)\);$/gm)].map((m) => m[1]),
+            publics: [...part.matchAll(/^ {2}ct_fill\(.*, 0, (\w+)\);$/gm)].map((m) => m[1]),
+            narrowed: [...part.matchAll(/^ {2}f\d+_s(\d+) (&= \d+|= 0 - \(.*\));$/gm)].map(
+              (m) => `${m[1]} ${m[2].replace(/\(.*\)/, "bit 0")}`
+            ),
+            index: part.match(/static void f(\d+)_call/)?.[1],
+          }))
+          .map((f) => ({ ...f, length: text.match(new RegExp(`ct_array f${f.index}_a\\d+ = \\{ (\\d+),`))?.[1] }))
+        return { problem: "", functions }
+      }
+      const zeroStops = ["aesPackToZeroByte", "ctChacha20XorIntoToZero", "ct_first_nonzero", "ct_work_if"]
+      const halfRuns = ["ct_asm_aes", "ct_asm_chacha20poly1305", "ct_asm_x25519", "ct_asm_mlkem_sha3"].map((fixture) =>
+        preparesOf(fixture)
+      )
+      const zeroRun = preparesOf("ct_asm_aes", "--fixed-class", "zero")
+      const timedFunctions = halfRuns.flatMap((run) => run.functions)
+      const wordsOf = (functions) => functions.flatMap((f) => f.words)
+      const isZeroStop = (f) => zeroStops.includes(f.called)
+      const halfWords = wordsOf(timedFunctions.filter((f) => !isZeroStop(f)))
+      const fixedWord = halfWords[0] ?? "0"
+      const wordBytes = [...Buffer.from(BigInt(fixedWord.replace(/u$/, "")).toString(16).padStart(16, "0"), "hex")]
+      const weightOf = (byte) => byte.toString(2).replaceAll("0", "").length
+      const drivers = `${[...halfRuns, zeroRun].map((run) => run.problem).join("")}\n${timedFunctions
+        .map((f) => `${f.called}: ${f.words.join(" ")}; public ${f.publics.join(" ")}`)
+        .join("\n")}\n--fixed-class zero: ${wordsOf(zeroRun.functions).join(" ")}`
+      check(
+        "ct_asm: tests/ct-timing.js fixes class 0 to one word with four bits set in every byte, and to zero under --fixed-class zero",
+        halfRuns.every((run) => wordsOf(run.functions.filter((f) => !isZeroStop(f))).length > 0) &&
+          halfWords.every((word) => word === fixedWord) &&
+          wordBytes.every((byte) => weightOf(byte) === 4) &&
+          wordsOf(zeroRun.functions).length === wordsOf(halfRuns[0].functions).length &&
+          wordsOf(zeroRun.functions).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js keeps class 0 zero for the two controls that stop at a zero and for a domain's own controls",
+        zeroStops.every((name) => timedFunctions.some((f) => f.called === name && f.words.length > 0)) &&
+          wordsOf(timedFunctions.filter(isZeroStop)).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js times sha3XorBlock and its branching control at SHA3-256's rate",
+        ["sha3XorBlock", "sha3XorBlockBranching"].every((name) =>
+          timedFunctions.some((f) => f.called === name && f.publics.includes("136"))
+        ),
+        drivers
+      )
+
+      // A secret that picks a path (a digit, a flag, a mask) has to be one its
+      // callers can pass, in both classes: as a plain word it picks nothing, or the
+      // same thing, in both. And an array has to be as long as the path reads.
+      const pathSecrets = [
+        ["ct_asm_k1_base64url", "base64urlSextetOf", "0 &= 127", undefined],
+        ["ct_asm_mac", "tableLookup", "1 &= 7", "256"],
+        ["ct_asm_p256", "p256FiatCmovznzU32", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256FiatCmovznzU64", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256TableMove", "3 &= 1", "256"],
+        ["ct_asm_p256", "p256TableSelect", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256WindowStep", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256BaseMove", "4 = 0 - bit 0", "256"],
+        ["ct_asm_p256", "p256BaseSelect", "4 &= 63", "512"],
+        ["ct_asm_p256", "p256BaseStep", "", "512"],
+        ["ct_asm_primitives", "selectU32", "0 = 0 - bit 0", undefined],
+        ["ct_asm_primitives", "selectU64", "0 = 0 - bit 0", undefined],
+        ["ct_asm_rsa", "rsaSignWindowStepAt", "3 &= 15", "1024"],
+      ]
+      const pathRuns = new Map(
+        [...new Set(pathSecrets.map(([fixture]) => fixture))].map((fixture) => [fixture, preparesOf(fixture)])
+      )
+      const unnarrowed = pathSecrets.flatMap(([fixture, name, narrowed, length]) => {
+        const f = pathRuns.get(fixture).functions.find((timed) => timed.called === name)
+        return f !== undefined && f.narrowed.join(", ") === narrowed && f.length === length
+          ? []
+          : [`${name}: ${f === undefined ? "not timed" : `argument ${f.narrowed.join(", ")}; arrays of ${f.length}`}`]
+      })
+      check(
+        "ct_asm: tests/ct-timing.js gives a digit, a flag and a mask only values their callers pass, and arrays as long as they index",
+        unnarrowed.length === 0,
+        `${[...pathRuns.values()].map((run) => run.problem).join("")}${unnarrowed.join("\n")}`
+      )
+
+      // The filler: class 0 is the word it is given, repeated, whatever the length;
+      // class 1 is not; and both take the same draws, so the next secret is the same.
+      const fillC = path.join(workDir, "ct-fill.c")
+      const fillExe = path.join(workDir, "ct-fill")
+      fs.writeFileSync(
+        fillC,
+        [
+          "#define main dudect_main",
+          `#include "${path.join(root, "tests", "ct-timing", "dudect.c")}"`,
+          "#undef main",
+          "const ct_function ct_functions[] = { { 0, 0, 0 } };",
+          "const int ct_function_count = 0;",
+          "int main(void) {",
+          "  unsigned char fixed[13], random[13];",
+          "  uint64_t start = ct_state, word = 0x0123456789abcdefu;",
+          "  ct_fill(fixed, sizeof fixed, 0, word);",
+          "  uint64_t after = ct_state;",
+          "  ct_state = start;",
+          "  ct_fill(random, sizeof random, 1, word);",
+          "  if (memcmp(fixed, &word, 8) != 0 || memcmp(fixed + 8, &word, 5) != 0) return 11;",
+          "  if (memcmp(random, fixed, sizeof fixed) == 0) return 12;",
+          "  if (ct_state != after || after == start) return 13;",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const fillBuilt = spawnSync("clang", ["-O2", fillC, "-lm", "-o", fillExe], {
+        encoding: "utf8",
+        timeout: 60000,
+      })
+      const fillRun = spawnSync(fillExe, [], { encoding: "utf8", timeout: 60000 })
+      check(
+        "ct_asm: tests/ct-timing/dudect.c fills class 0 with the fixed word it is given, and draws the same for both classes",
+        fillBuilt.status === 0 && fillRun.status === 0,
+        `clang exit ${fillBuilt.status}: ${fillBuilt.stderr}\nexit ${fillRun.status} (11 the fixed word, 12 the random class, 13 the draws)`
+      )
     }
   }
 
