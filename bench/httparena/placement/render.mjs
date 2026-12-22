@@ -3,8 +3,9 @@
 import fs from "node:fs"
 import path from "node:path"
 
+import { medianOf } from "../../par-reading.mjs"
 import { AGAIN, GROUPS, mixedBy, ROUNDS, readSamples, sampleFile, sidesOf } from "./board.mjs"
-import { bestParts, kindOf, median, partMedians } from "./scores.mjs"
+import { bestParts, kindOf, partMedians, scoreOf } from "./scores.mjs"
 
 /** Each side's good samples, one a round: the last attempt that succeeded. */
 const goodByRound = (samples, side) =>
@@ -28,8 +29,8 @@ const standing = (profile, samples) => {
   }
   const bests = bestParts(kind, measured)
   for (const side of measured) {
-    side.scores = new Map([...side.rounds].map(([round, result]) => [round, kind.score(result, bests)]))
-    side.median = median([...side.scores.values()])
+    side.scores = new Map([...side.rounds].map(([round, result]) => [round, scoreOf(kind, result, bests)]))
+    side.median = medianOf([...side.scores.values()])
   }
 
   const nish = measured.find((side) => side.label === "nish")
@@ -40,7 +41,7 @@ const standing = (profile, samples) => {
       ? null
       : Math.max(...pairs.map(([round, score]) => Math.abs(again.scores.get(round) / score - 1)))
   const others = measured.filter((side) => side.framework !== "nish")
-  const ranked = nish === undefined ? others : [nish, ...others]
+  const ranked = measured.filter((side) => side.label !== AGAIN)
   const best = (ranked.length === 0 ? measured : ranked).reduce((a, b) => (b.median > a.median ? b : a))
   return { kind, sides, measured, nish, others, best, band }
 }
@@ -120,8 +121,8 @@ const notes = (samples, found, rounds) => {
   return out.length === 0 ? [] : ["", ...out]
 }
 
-const machineLine = (profiles, identity) =>
-  `- ${profiles.map((name) => `\`${name}\``).join(", ")}: ${identity.cpu}, ${identity.cores} CPUs, ${identity.memoryGib} GiB, HttpArena \`${identity.arena.slice(0, 12)}\`, Nish ${identity.release} with the entry of \`${identity.commit.slice(0, 12)}\`, harness \`${identity.harness.slice(0, 8)}\`, machine \`${identity.machine.slice(0, 8)}\`.`
+const machineText = (identity) =>
+  `${identity.cpu}, ${identity.cores} CPUs, ${identity.memoryGib} GiB, HttpArena \`${identity.arena.slice(0, 12)}\`, Nish ${identity.release} with the entry of \`${identity.commit.slice(0, 12)}\`, harness \`${identity.harness.slice(0, 8)}\`, machine \`${identity.machine.slice(0, 8)}\`.`
 
 /**
  * The markdown for the groups asked for, or the reasons not to print it. A
@@ -146,24 +147,19 @@ export const render = (dir, groups, rounds = ROUNDS) => {
       }
       if (mixed !== null) {
         refusals.push(`${group}/${profile}: samples differ in ${mixed}, so they do not compare`)
-      }
-      const found = mixed === null ? standing(profile, samples) : null
-      if (found === null) {
-        if (samples.length > 0 && mixed === null) {
-          summary.push([
-            `\`${profile}\``,
-            kindOf(profile).name,
-            "none",
-            "none",
-            "none",
-            "none",
-            "every run failed",
-          ])
-        }
         continue
       }
-      const line = machineLine(["@"], samples.at(-1).identity)
-      machines.set(line, [...(machines.get(line) ?? []), [profile, samples.at(-1).identity]])
+      if (samples.length === 0) {
+        continue
+      }
+      const found = standing(profile, samples)
+      if (found === null) {
+        const none = ["none", "none", "none", "none"]
+        summary.push([`\`${profile}\``, kindOf(profile).name, ...none, "every run failed"])
+        continue
+      }
+      const machine = machineText(samples.at(-1).identity)
+      machines.set(machine, [...(machines.get(machine) ?? []), `\`${profile}\``])
       summary.push(summaryRow(profile, found, rounds))
       tables.push("", ...profileTable(profile, found), ...notes(samples, found, rounds))
     }
@@ -172,12 +168,7 @@ export const render = (dir, groups, rounds = ROUNDS) => {
         ...(lines.length === 0 ? [] : [""]),
         `### Profiles of the ${group} group`,
         "",
-        ...[...machines.values()].map((same) =>
-          machineLine(
-            same.map(([profile]) => profile),
-            same[0][1]
-          )
-        ),
+        ...[...machines].map(([machine, profiles]) => `- ${profiles.join(", ")}: ${machine}`),
         "",
         ...table(
           ["Profile", "Ranked on", "Nish", "Best side", "Nish / best", "A-vs-A band", "Nish's place"],

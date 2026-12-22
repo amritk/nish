@@ -281,7 +281,9 @@ would cut it; this stage does not make them.
 
 `scripts/validate.sh nish` exited 0 on 2026-12-21, with 103 passed, 0 failed
 and none skipped, at HttpArena commit
-`3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`. The entry was the one this
+`3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`. `H2LOAD_H3_IMAGE=h2load-h3:local`
+was set, the tag `placement/setup.sh` builds: without it the script skips the
+two HTTP/3 checks. The entry was the one this
 directory holds as of the pull request that added `placement/`, installing the
 Nish 0.74.0 its dockerfile names. Its subscribed profiles were the 21
 `meta.json` lists: `baseline`, `limited-conn`, `async`, `latency-1m`,
@@ -352,8 +354,8 @@ under `build/`: it shows that the harness runs, and is not a result.
 
 `report.mjs` prints each side's median and spread, the A-vs-A band, and the
 rank and ratio of `nish` to the best side. The band is the largest gap between
-the two Nish sides in one round, as a share of Nish's median. A gap inside the
-band is a tie.
+the two Nish sides in one round, as a share of `nish`'s score in that round. A
+gap inside the band is a tie.
 `--check` runs it over the committed fixtures, `--complete` fails on a missing
 sample that the group's `GAPS.md` does not explain, and `--verify <file>`
 compares a file's generated section with the samples.
@@ -392,8 +394,8 @@ is safe. `run.mjs` refuses to start while another one runs on the machine.
 container it was sized for.
 
 The paced profiles count a rate as held at 98% of the requests offered, and
-the report names every round that fell short. Their connection counts are low
-because the time connections take to open counts against the rate.
+the report counts each side's rounds that fell short. Their connection counts
+are low because the time connections take to open counts against the rate.
 
 ### What setup.sh changes
 

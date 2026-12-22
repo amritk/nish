@@ -139,14 +139,20 @@ const sectionChecks = () => {
   ]
 }
 
-const sideChecks = () =>
-  ["unary-grpc", "unary-grpc-tls"].flatMap((profile) =>
-    expect(
-      `the sides of ${profile}`,
-      sidesOf(profile).map((side) => side.label),
-      SIDES.map((side) => side.label).filter((label) => label !== "genhttp-ioxide")
-    )
-  )
+const sideChecks = () => {
+  const setup = fs.readFileSync(path.join(here, "setup.sh"), "utf8")
+  const built = /^SIDES=\(([^)]*)\)/m.exec(setup)?.[1].trim().split(/\s+/)
+  return [
+    ...expect("the frameworks setup.sh builds", built, [...new Set(SIDES.map((side) => side.framework))]),
+    ...["unary-grpc", "unary-grpc-tls"].flatMap((profile) =>
+      expect(
+        `the sides of ${profile}`,
+        sidesOf(profile).map((side) => side.label),
+        SIDES.map((side) => side.label).filter((label) => label !== "genhttp-ioxide")
+      )
+    ),
+  ]
+}
 
 /** Two samples that differ in any one of these must not share a table. */
 const identityChecks = () => {

@@ -1,6 +1,7 @@
 // The number HttpArena ranks each profile on, from the result files its
 // benchmark.sh saves. The formulas are its own: site/leaderboard/index.html for
 // json-comp, scripts/latency_score.py for the paced and the held profiles.
+import { medianOf } from "../../par-reading.mjs"
 
 const UNITS = {
   time: new Map([
@@ -29,12 +30,6 @@ const quantity = (kind, text) => {
 }
 
 const positive = (value) => (Number(value) > 0 ? Number(value) : null)
-
-export const median = (values) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = sorted.length >> 1
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-}
 
 const clamp = (value) => Math.min(1, Math.max(0, value))
 
@@ -67,8 +62,10 @@ const duration = (value) => (value >= 1000 ? `${(value / 1000).toFixed(2)} ms` :
 
 /**
  * Per kind of profile: `name` the ranked number, `parts` the measured columns
- * (null when a run did not report one), and `score(result, bests)`, where
- * `bests` holds the lowest per-side median of each `lowest` part.
+ * (null when a run did not report one), and `score(result, own, bests)`, where
+ * `own` holds the result's own parts and `bests` the lowest per-side median of
+ * each `lowest` part. A kind with `eligible` takes `bests` from those sides
+ * only, when there are any.
  */
 const KINDS = {
   rate: {
@@ -84,10 +81,8 @@ const KINDS = {
       rate: { title: "requests/s", of: (r) => r.rps, show: whole },
       bytes: { title: "bytes a response", of: bytesOf, show: whole, lowest: true },
     },
-    score: (r, bests) => {
-      const bytes = bytesOf(r)
-      return bytes === null || bests.bytes === null ? 0 : r.rps * (bests.bytes / bytes) ** 2
-    },
+    score: (r, own, bests) =>
+      own.bytes === null || bests.bytes === null ? 0 : r.rps * (bests.bytes / own.bytes) ** 2,
   },
   paced: {
     name: "latency score of 100",
@@ -98,12 +93,12 @@ const KINDS = {
       p99: { title: "p99", of: timeOf("p99_latency"), show: duration, lowest: true },
       mean: { title: "mean", of: timeOf("avg_latency"), show: duration, lowest: true },
     },
-    score: (r, bests) =>
+    score: (r, own, bests) =>
       100 *
       rateFactor(r) *
-      (0.5 * linear(cpuOf(r), bests.cpu) +
-        0.25 * decade(timeOf("p99_latency")(r), bests.p99, 3) +
-        0.25 * decade(timeOf("avg_latency")(r), bests.mean, 1)),
+      (0.5 * linear(own.cpu, bests.cpu) +
+        0.25 * decade(own.p99, bests.p99, 3) +
+        0.25 * decade(own.mean, bests.mean, 1)),
   },
   held: {
     name: "held-connection score of 100",
@@ -120,15 +115,17 @@ const KINDS = {
       p50: { title: "p50", of: timeOf("p50_latency"), show: duration, lowest: true },
       p99: { title: "p99", of: timeOf("p99_latency"), show: duration, lowest: true },
     },
-    score: (r, bests) =>
+    // A side that stopped short of the ceiling ran at a lighter load.
+    eligible: (side) => side.parts.held / side.results[0].connections >= 0.999,
+    score: (r, own, bests) =>
       100 *
-      clamp((heldOf(r) ?? 0) / r.connections) *
+      clamp((own.held ?? 0) / r.connections) *
       rateFactor(r) *
       0.25 *
-      (linear(cpuOf(r), bests.cpu) +
-        linear(memoryOf(r), bests.memory) +
-        decade(timeOf("p50_latency")(r), bests.p50, 3) +
-        decade(timeOf("p99_latency")(r), bests.p99, 3)),
+      (linear(own.cpu, bests.cpu) +
+        linear(own.memory, bests.memory) +
+        decade(own.p50, bests.p50, 3) +
+        decade(own.p99, bests.p99, 3)),
   },
 }
 
@@ -144,7 +141,7 @@ export const kindOf = (profile) => KIND_OF[profile] ?? KINDS.rate
 
 const medianOrNull = (values) => {
   const known = values.filter((value) => value !== null)
-  return known.length === 0 ? null : median(known)
+  return known.length === 0 ? null : medianOf(known)
 }
 
 /** Each measured column's median over one side's results. */
@@ -153,17 +150,13 @@ export const partMedians = (kind, results) =>
     Object.entries(kind.parts).map(([key, part]) => [key, medianOrNull(results.map(part.of))])
   )
 
-/**
- * The best value of each scored part over the sides' medians. A held profile
- * takes it from the sides that held the whole ceiling, when any did: one that
- * stopped early ran at a lighter load.
- */
+/** One result's score against the best parts of every side. */
+export const scoreOf = (kind, result, bests) => kind.score(result, partMedians(kind, [result]), bests)
+
+/** The best value of each scored part over the sides' medians. */
 export const bestParts = (kind, sides) => {
-  let field = sides
-  if (kind === KINDS.held) {
-    const full = sides.filter((side) => side.parts.held / side.results[0].connections >= 0.999)
-    field = full.length > 0 ? full : sides
-  }
+  const eligible = sides.filter(kind.eligible ?? (() => true))
+  const field = eligible.length > 0 ? eligible : sides
   const lowest = Object.keys(kind.parts).filter((key) => kind.parts[key].lowest)
   return Object.fromEntries(
     lowest.map((key) => {

@@ -73,6 +73,18 @@ export const readHostProfile = (text) => {
 
 export const sampleFile = (dir, group, profile) => path.join(dir, group, `${profile}.jsonl`)
 
+/** The line's sample, or null when it is not one: a hand edit can leave JSON that is something else. */
+const parseSample = (line) => {
+  try {
+    const sample = JSON.parse(line)
+    const whole =
+      sample.identity instanceof Object && (sample.ok === false || sample.result instanceof Object)
+    return whole ? sample : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * A profile's samples in the order they landed. `torn` is the length of the
  * file up to a last line a killed run left half written, or null, and `broken`
@@ -88,11 +100,11 @@ export const readSamples = (file) => {
   const lines = text.slice(0, whole).split("\n").slice(0, -1)
   const samples = []
   for (const line of lines) {
-    try {
-      samples.push(JSON.parse(line))
-    } catch {
+    const sample = parseSample(line)
+    if (sample === null) {
       break
     }
+    samples.push(sample)
   }
   return {
     samples,

@@ -43,8 +43,11 @@ git -C "$ARENA" cat-file -e "$HTTPARENA_COMMIT^{commit}" 2>/dev/null \
     || git -C "$ARENA" fetch -q --depth 1 origin "$HTTPARENA_COMMIT"
 git -C "$ARENA" checkout -q --force --detach "$HTTPARENA_COMMIT"
 
+# Without the README, whose edits would otherwise make a new image. Afresh, so
+# no file of an earlier entry stays in the build.
+rm -rf "$ARENA/frameworks/nish"
 mkdir -p "$ARENA/frameworks/nish"
-cp "$ENTRY"/{main.ts,server.ts,db.ts,meta.json,README.md} "$ARENA/frameworks/nish/"
+cp "$ENTRY"/{main.ts,server.ts,db.ts,meta.json} "$ARENA/frameworks/nish/"
 cp "$ENTRY/nish.dockerfile" "$ARENA/frameworks/nish/Dockerfile"
 cp "$HERE/host-nish4.sh" "$ARENA/scripts/lib/hosts/nish4.sh"
 
@@ -89,11 +92,11 @@ git -C "$ARENA" --no-pager diff
 # Built by hand, not by benchmark.sh, for the host network (the only one with a
 # route out in some sandboxes) and for a pinned gcannon.
 have() { docker image inspect "$1" >/dev/null 2>&1; }
+# label_of <image> <label>: empty for an image that is not there
+label_of() { docker image inspect -f "{{index .Config.Labels \"$2\"}}" "$1" 2>/dev/null || true; }
 
 build_args=(--network host)
-if [ -n "${HTTPS_PROXY:-}" ]; then
-    build_args+=(--build-arg "HTTPS_PROXY=$HTTPS_PROXY" --build-arg "https_proxy=$HTTPS_PROXY")
-fi
+HTTPS_PROXY="${HTTPS_PROXY:-${https_proxy:-}}"
 
 # Docker Hub limits anonymous pulls, so its official images come from Google's
 # mirror and are tagged with the name the Dockerfiles ask for. Behind a proxy
@@ -101,7 +104,8 @@ fi
 # leaves every Dockerfile as its author wrote it.
 ca_dir=$(mktemp -d)
 trap 'rm -rf "$ca_dir"' EXIT
-if [ -n "${HTTPS_PROXY:-}" ]; then
+if [ -n "$HTTPS_PROXY" ]; then
+    build_args+=(--build-arg "HTTPS_PROXY=$HTTPS_PROXY" --build-arg "https_proxy=$HTTPS_PROXY")
     ca=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
     if ! cp "$ca" "$ca_dir/proxy-ca.crt"; then
         echo "HTTPS_PROXY is set and its CA bundle $ca cannot be read; set SSL_CERT_FILE" >&2
@@ -125,11 +129,11 @@ base_image() {
     local name=$1 from=$1
     case "$name" in */*) ;; *) from=mirror.gcr.io/library/$name ;; esac
     # postgres runs as it is: nothing is built on it.
-    if [ -z "${HTTPS_PROXY:-}" ] || [ "$name" = postgres:18 ]; then
+    if [ -z "$HTTPS_PROXY" ] || [ "$name" = postgres:18 ]; then
         have "$name" || { docker pull -q "$from" && docker tag "$from" "$name"; }
         return
     fi
-    [ "$(docker image inspect -f '{{index .Config.Labels "nish.placement.base"}}' "$name" 2>/dev/null)" = proxy ] && return
+    [ "$(label_of "$name" nish.placement.base)" = proxy ] && return
     # Kept under a name of its own, since the build below takes over `name`.
     local plain=nish-placement-plain/$name
     if ! have "$plain"; then docker pull -q "$from"; docker tag "$from" "$plain"; fi
@@ -156,7 +160,7 @@ build() {
         printf '%s\n' "$@"
         cd "$context" && find . -type f -print0 | sort -z | xargs -0 sha256sum
     } | sha256sum | cut -d' ' -f1)
-    if [ "$(docker image inspect -f '{{index .Config.Labels "nish.placement.source"}}' "$tag" 2>/dev/null)" = "$source" ]; then
+    if [ "$(label_of "$tag" nish.placement.source)" = "$source" ]; then
         echo "image $tag: already built"
         return
     fi

@@ -1,6 +1,7 @@
-// Lets one run.mjs measure at a time on a machine. Two would share its CPUs,
-// its ports and HttpArena's container names, and each would remove the
-// other's containers.
+// Lets one run.mjs measure at a time in a network namespace, which for the
+// host networking HttpArena uses is the machine. Two would share its CPUs, its
+// ports and HttpArena's container names, and each would remove the other's
+// containers.
 import net from "node:net"
 
 export const LOCK = "nish-httparena-placement"

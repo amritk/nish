@@ -101,7 +101,7 @@ let out = options.smoke ? smokeDir : resultsDir
 if (options.results !== null) {
   out = path.resolve(options.results)
 }
-if (options.smoke && !path.relative(resultsDir, out).startsWith("..")) {
+if (options.smoke && path.relative(resultsDir, out).split(path.sep)[0] !== "..") {
   stop(`--smoke measures nothing, so it does not save under ${resultsDir}`)
 }
 if (!(await takeLock(LOCK))) {
@@ -224,7 +224,7 @@ const call = (args, log, timeout) =>
       halt()
     }
     for (const signal of ENDINGS) {
-      process.once(signal, interrupt)
+      process.on(signal, interrupt)
     }
     const finish = (code) => {
       clearTimeout(soft)
