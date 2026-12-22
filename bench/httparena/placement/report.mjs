@@ -14,6 +14,8 @@
 //                      GAPS.md, and every reason there is still needed
 //     --verify <file>  also fails unless the file's section between the
 //                      httparena-placement markers is what this prints
+//                      Both also fail on samples of another HttpArena commit
+//                      or Nish release than setup.sh and nish.dockerfile name
 //     --update-fixtures  rewrites what the fixtures expect; read the diff
 //
 // The band is the largest gap, over the rounds, between the two Nish sides of
@@ -21,9 +23,9 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { GROUPS, resultsDir } from "./board.mjs"
+import { GROUPS, readPins, resultsDir } from "./board.mjs"
 import { checkHarness } from "./check.mjs"
-import { render, shortfalls } from "./render.mjs"
+import { outdated, render, shortfalls } from "./render.mjs"
 import { sectionProblem } from "./section.mjs"
 
 const stop = (message) => {
@@ -72,6 +74,9 @@ const { refusals, text } = render(dir, groups)
 problems.push(...refusals)
 if (options.complete) {
   problems.push(...groups.flatMap((group) => shortfalls(dir, group)))
+}
+if (options.complete || options.verify !== null) {
+  problems.push(...groups.flatMap((group) => outdated(dir, group, readPins())))
 }
 if (options.verify !== null) {
   const problem = sectionProblem(fs.readFileSync(options.verify, "utf8"), text)

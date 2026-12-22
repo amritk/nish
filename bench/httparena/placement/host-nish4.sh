@@ -6,19 +6,28 @@
 # It follows HttpArena's own lite.sh, which lists 12 of the 21: no CPU pinning,
 # so the server and the load generator share every core, and one connection
 # count a profile. The numbers compare the sides on one machine and are not the
-# leaderboard's. Every value below HttpArena's own is the same for every side.
+# leaderboard's. Every value here is the same for every side.
+#
+# The comment beside a setting gives HttpArena's own value, and `report.mjs
+# --check` fails on a setting without one. README.md lists them all under "What
+# the host file scales".
 
 # -- Load generators ----------------------------------------------------------
-LOADGEN_DOCKER=true
-
 _NISH4_CORES=$(nproc 2>/dev/null || echo 4)
-GCANNON_CPUS="0-$((_NISH4_CORES - 1))"
-export GCANNON_CPUS
+_NISH4_THREADS=$((_NISH4_CORES / 2 > 0 ? _NISH4_CORES / 2 : 1))
 
-THREADS=$((_NISH4_CORES / 2 > 0 ? _NISH4_CORES / 2 : 1))
-ASYNC_THREADS="$THREADS"
-H2THREADS="$THREADS"
-H3THREADS="$THREADS"
+LOADGEN_DOCKER=true                                    # false
+GCANNON_CPUS="0-$((_NISH4_CORES - 1))"                 # 32-63,96-127
+export GCANNON_CPUS
+THREADS=$_NISH4_THREADS                                # 64
+ASYNC_THREADS=$_NISH4_THREADS                          # 64
+H2THREADS=$_NISH4_THREADS                              # 64
+H3THREADS=$_NISH4_THREADS                              # 64
+
+# HttpArena also splits its cores three ways for async-db: the generator gets
+# 32 threads on 16-31,80-95, Postgres 32-63,96-127 and the server the rest.
+# benchmark.sh applies that split only on a host that has those CPUs, so here
+# async-db runs with THREADS above and all three share every core.
 
 # -- The run ------------------------------------------------------------------
 # run.mjs takes one measurement a call, so the repeats fall in separate rounds
@@ -27,8 +36,10 @@ H3THREADS="$THREADS"
 RUNS=1                                                 # 3
 COOLDOWN_TEST=5                                        # 30
 COOLDOWN_RUN=5                                         # 15
-# System tuning writes the host's sysctls and restarts Docker.
-SKIP_TUNE=true
+# HttpArena's tuning sets the CPU governor, socket sysctls and a loopback MTU of
+# 1500, and restarts Docker. Those belong to the whole host, so they stay as
+# the host has them.
+SKIP_TUNE=true                                         # unset
 
 # -- Profiles -----------------------------------------------------------------
 # "pipeline|requests per connection|server CPUs|connections|endpoint". The
@@ -74,15 +85,18 @@ PROFILES[connections-1m]="1|0||16000|connections-1m"   # 1000000
 CONN_RAMP_STEP=4000                                    # 100000
 GCANNON_RATE_CONNECTIONS_1M=4000                       # 250000
 CONN1M_NOFILE=$(ulimit -Hn)                            # 2097152
+if [ "$CONN1M_NOFILE" = unlimited ]; then
+    CONN1M_NOFILE=2097152
+fi
 CONN1M_MEM_LIMIT=8g                                    # 96g
 
-# The board's order, less what the entry does not list. HttpArena keeps async
-# and connections-1m last, because the sockets they close linger for a minute.
+# HttpArena's order, less the profiles the entry does not list. async and
+# connections-1m stay last, because the sockets they close linger for a minute.
 PROFILE_ORDER=(
-    baseline limited-conn json-comp json-tls
-    latency-1m latency-10k 8gbit async-db
+    baseline limited-conn json-comp json-tls 8gbit async-db
     baseline-h2 static-h2 baseline-h2c json-h2c baseline-h3 static-h3
     unary-grpc unary-grpc-tls
     echo-ws echo-ws-pipeline echo-ws-limited
+    latency-1m latency-10k
     async connections-1m
 )

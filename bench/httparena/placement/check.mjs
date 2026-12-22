@@ -1,5 +1,6 @@
 // The checks behind `report.mjs --check`: the report over small committed
 // samples, and the lists that must agree before a run means anything.
+import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 
@@ -10,12 +11,13 @@ import {
   mixedBy,
   pendingRuns,
   readHostProfile,
+  readPins,
   readSamples,
   SIDES,
   sidesOf,
 } from "./board.mjs"
 import { takeLock } from "./lock.mjs"
-import { render, shortfalls } from "./render.mjs"
+import { outdated, render, shortfalls } from "./render.mjs"
 import { sectionProblem } from "./section.mjs"
 
 const fixtures = path.join(here, "fixtures")
@@ -26,10 +28,13 @@ const reportOf = (dir) => {
   const { refusals, text } = render(dir, groups)
   const missing = groups.flatMap((group) => {
     const held = fs.readdirSync(path.join(dir, group)).map((name) => path.basename(name, ".jsonl"))
+    // A fixture's own GAPS.md may explain a profile that has no samples at all.
+    const gaps = path.join(dir, group, "GAPS.md")
+    const explained = fs.existsSync(gaps) ? fs.readFileSync(gaps, "utf8") : ""
     return shortfalls(
       dir,
       group,
-      GROUPS[group].filter((profile) => held.includes(profile))
+      GROUPS[group].filter((profile) => held.includes(profile) || explained.includes(`- ${profile} /`))
     )
   })
   return [
@@ -37,6 +42,26 @@ const reportOf = (dir) => {
     missing.length === 0 ? "Complete.\n" : `Not complete:\n${missing.join("\n")}\n`,
   ].join("\n")
 }
+
+/** Every case the report is held to, so that none can go missing without a word. */
+const FIXTURES = [
+  "again-only",
+  "best-side",
+  "broken",
+  "edges",
+  "gaps-only",
+  "missing-side",
+  "mixed-machine",
+  "no-reason",
+  "no-rps",
+  "part-rounds",
+  "scores",
+  "short-rounds",
+  "tie",
+  "torn",
+  "unmeasured",
+  "wrong-gaps",
+]
 
 const fixtureProblems = (update) =>
   fs.readdirSync(fixtures).flatMap((name) => {
@@ -53,6 +78,13 @@ const fixtureProblems = (update) =>
           `fixtures/${name}: the report is not its expected.txt; --update-fixtures rewrites it, to read as a diff`,
         ]
   })
+
+/** The settings of a host file that do not say beside them what HttpArena's own is. */
+const bareSettings = (text) =>
+  text
+    .split("\n")
+    .filter((line) => /^(?!_NISH4_|PROFILE_ORDER=)[A-Z][A-Z0-9_]*(\[[\w-]+\])?=/.test(line))
+    .filter((line) => !/\s# \S/.test(line))
 
 /** Where the entry, the host file and the groups do not name the same profiles. */
 const listProblems = (tests, host, groups) => {
@@ -81,7 +113,8 @@ const expect = (what, got, wanted) =>
 
 const listChecks = () => {
   const { tests } = JSON.parse(fs.readFileSync(path.join(entryDir, "meta.json"), "utf8"))
-  const host = readHostProfile(fs.readFileSync(path.join(here, "host-nish4.sh"), "utf8"))
+  const hostText = fs.readFileSync(path.join(here, "host-nish4.sh"), "utf8")
+  const host = readHostProfile(hostText)
   const found = listProblems(tests, host, GROUPS)
   // Each list in turn loses or repeats a profile, which must be noticed.
   const [first, ...rest] = tests
@@ -93,6 +126,15 @@ const listChecks = () => {
     [tests, host, { ...GROUPS, tls: [...GROUPS.tls, GROUPS.plain[0]] }],
   ]
   return [
+    ...expect("the fixtures", fs.readdirSync(fixtures).sort(), FIXTURES),
+    // The profiles S4 measures. A new one needs a row in the README's table too.
+    ...expect("how many profiles meta.json lists", tests.length, 21),
+    ...expect("settings of host-nish4.sh with no comment", bareSettings(hostText), []),
+    ...expect(
+      "settings with no comment",
+      bareSettings("RUNS=1 # 3\nCOOLDOWN=5\nPROFILES[a]=b\n  INSIDE=1\n"),
+      ["COOLDOWN=5", "PROFILES[a]=b"]
+    ),
     ...found,
     ...broken.flatMap((lists, i) =>
       listProblems(...lists).length > found.length ? [] : [`list case ${i} passes`]
@@ -163,6 +205,7 @@ const identityChecks = () => {
     memoryGib: 16,
     arena: "a",
     harness: "h",
+    tools: "t",
     release: "1",
     image: "i",
   }
@@ -176,6 +219,39 @@ const identityChecks = () => {
       )
     ),
     ...expect("samples of two entry commits", mixedBy([sample({}), sample({ commit: "other" })]), null),
+  ]
+}
+
+/** What --complete and --verify add: every profile held to its rounds, and samples to this tree's pins. */
+const completeChecks = () => {
+  const tie = path.join(fixtures, "tie")
+  const pins = { arena: "aaaaaaaaaaaa", release: "0.0.1" }
+  const lines = shortfalls(tie, "plain")
+  const run = (...options) =>
+    spawnSync(
+      process.execPath,
+      [path.join(here, "report.mjs"), "--group", "plain", "--results", tie, ...options],
+      { encoding: "utf8", timeout: 30_000 }
+    )
+  const complete = run("--complete")
+  const verify = run("--verify", path.join(entryDir, "README.md"))
+  const { arena, release } = readPins()
+  return [
+    ...expect(
+      "the profiles --complete misses in a group with one profile",
+      GROUPS.plain.filter((profile) => !lines.some((line) => line.includes(`: ${profile} / `))),
+      ["baseline"]
+    ),
+    ...expect("the exit status of --complete", complete.status, 1),
+    ...expect("--complete names a shortfall", complete.stderr.includes(lines[0]), true),
+    ...[complete, verify].flatMap(({ stderr }) =>
+      expect("--complete and --verify name an old pin", stderr.includes(`release than ${release}`), true)
+    ),
+    ...expect("the HttpArena commit setup.sh names", arena.length, 40),
+    ...expect("samples of the pins", outdated(tie, "plain", pins), []),
+    ...Object.keys(pins).flatMap((field) =>
+      expect(`samples of another ${field}`, outdated(tie, "plain", { ...pins, [field]: "b" }).length, 1)
+    ),
   ]
 }
 
@@ -203,5 +279,6 @@ export const checkHarness = async (updateFixtures) => [
   ...sideChecks(),
   ...tornCheck(),
   ...identityChecks(),
+  ...completeChecks(),
   ...(await lockCheck()),
 ]

@@ -349,16 +349,21 @@ round, for `--rounds` rounds (5 by default). Each sample is written to
 it stopped. On another machine it starts an unfinished profile again from
 round 1 and sets the old samples aside in a `.dropped` file. A failed
 measurement is recorded as failed, `--retry-failed` takes it again, and the
-exit status is 1 until it succeeds. `--smoke` takes one round and saves it
-under `build/`: it shows that the harness runs, and is not a result.
+exit status is 1 until it succeeds. It refuses to start while the entry,
+`setup.sh` or `host-nish4.sh` has uncommitted changes, because the commit a
+sample names would not be what it measured. `--smoke` skips that check, takes
+one round and saves it under `build/`, in place of the profile's last smoke
+round: it shows that the harness runs, and is not a result.
 
 `report.mjs` prints each side's median and spread, the A-vs-A band, and the
 rank and ratio of `nish` to the best side. The band is the largest gap between
 the two Nish sides in one round, as a share of `nish`'s score in that round. A
-gap inside the band is a tie.
+gap inside the band is a tie. Every profile of a group gets a row: one with no
+samples reads "not measured", with the reasons `GAPS.md` gives below it.
 `--check` runs it over the committed fixtures, `--complete` fails on a missing
 sample that the group's `GAPS.md` does not explain, and `--verify <file>`
-compares a file's generated section with the samples.
+compares a file's generated section with the samples. The last two also fail
+on samples of another HttpArena commit or Nish release than this tree names.
 
 `benchmark.sh` prunes Docker's unused volumes and dangling images and removes
 every `httparena-*` container when it starts and exits, so run it where that
@@ -367,7 +372,9 @@ is safe. `run.mjs` refuses to start while another one runs on the machine.
 ### What the host file scales
 
 `host-nish4.sh` gives each profile one connection count, as HttpArena's own
-`lite.sh` does. Every value below HttpArena's is the same for every side:
+`lite.sh` does, and gives the load generators half of the CPUs as threads.
+Every value it sets is the same for every side. These are all of them, with the
+values here for a container with 4 CPUs:
 
 | Profile or setting | Here | HttpArena |
 | --- | --- | --- |
@@ -388,7 +395,12 @@ is safe. `run.mjs` refuses to start while another one runs on the machine.
 | `connections-1m` server limits | the container's descriptor limit, 8 GB | 2,097,152 descriptors, 96 GB |
 | Repeats a call | 1 (the rounds repeat it) | 3 |
 | Cool-down after a test, after a run | 5 s, 5 s | 30 s, 15 s |
-| CPU pinning | none: the server and the load generator share every core | separate cores |
+| CPU pinning | none: the server and the load generator share every core | separate cores: servers on 0-31,64-95, `gcannon` on 32-63,96-127 |
+| Load generator threads (`THREADS`, `ASYNC_THREADS`, `H2THREADS`, `H3THREADS`) | 2 | 64 |
+| `async-db` cores | the generator's 2 threads, the server and Postgres share every core | a three-way split: 32 generator threads on 16-31,80-95, Postgres on 32-63,96-127, the server on 0-15,64-79 |
+| Load generators run | in Docker | on the host |
+| System tuning (`SKIP_TUNE`) | skipped: the host's governor, sysctls and loopback MTU stand | the performance governor, larger socket and UDP limits, a loopback MTU of 1,500, a Docker restart |
+| Profile order | HttpArena's, less the profiles the entry does not list | all profiles |
 
 `connections-1m` is bounded by the 20,000 descriptors a process may open in the
 container it was sized for.
@@ -417,12 +429,19 @@ to start on the container's kernel. It changes no load shape or metric:
   sandbox refuses the GitHub archive.
 - On a kernel without IPv6, `rama` and `genhttp-ioxide` bind IPv4 addresses.
   Both otherwise fail to start.
-- On a kernel without its TLS module, `genhttp-ioxide` encrypts in OpenSSL. It
+- It runs `modprobe tls`, which loads the kernel's TLS module on the host where
+  there is one. On a kernel without it, `genhttp-ioxide` encrypts in OpenSSL. It
   hands that work to the kernel on the board, so its TLS rows here are not its
-  board configuration.
+  board configuration. `run.mjs` records which files of a side's entry
+  `setup.sh` changed, and the report names them under the table's machine line.
 - The official base images come from `mirror.gcr.io`, because Docker Hub limits
   anonymous pulls. Behind a proxy that re-signs TLS they also get its CA and
   `https://` apt sources.
+
+  **This replaces local tags.** Such a base image (`debian:trixie-slim`, say)
+  then names a copy that trusts the proxy's CA for every other build on the
+  machine too. The unchanged image stays under `nish-placement-plain/<name>`,
+  and `docker tag nish-placement-plain/<name> <name>` puts it back.
 - `gcannon` is built at a recorded commit. HttpArena's dockerfiles for `wrk`,
   `nghttp3` and `ngtcp2` name no commit, so those are whatever was current when
   the image was built.

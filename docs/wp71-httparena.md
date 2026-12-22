@@ -73,9 +73,9 @@ profiles and HTTP/1.1 had 8, the HTTP/1.1 board's first place was
 each family's published scores by hand (the site prints no overall figure in
 the pages read), the two highest were `genhttp-ioxide` (C#) at about 14,500,
 with no gRPC, and `ntex` (Rust) at about 14,400, with no HTTP/3. An entry at
-80% of the best on all 21 profiles would sum to 16,800. **Breadth is worth
-more on this board than the last 10% on any one profile**, and that sets this
-package's order: every family first, then the gaps.
+80% of the best on every profile would sum to 14,400 of the 18,000 above.
+**Breadth is worth more on this board than the last 10% on any one profile**,
+and that sets this package's order: every family first, then the gaps.
 
 ## 2. The rules that bind the entry
 

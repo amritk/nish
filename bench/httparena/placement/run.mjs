@@ -9,7 +9,8 @@
 //     --rounds        repeats of each side; report.mjs quotes nothing under 5
 //     --smoke         one round, saved under build/bench/httparena/smoke: it
 //                     shows that everything runs and is no measurement, so
-//                     it is never saved among the results
+//                     it is never saved among the results, and the next one
+//                     there starts afresh
 //     --retry-failed  takes a failed run again, beside the record of the first
 //
 // The sides take turns inside a round and each round starts one side later, so
@@ -33,6 +34,7 @@ import {
   mismatch,
   pendingRuns,
   ROUNDS,
+  readPins,
   readSamples,
   resultsDir,
   SIDES,
@@ -136,6 +138,21 @@ for (const [ours, theirs] of copies) {
     stop(`${copy} is not this repository's copy: run setup.sh ${options.arena} again`)
   }
 }
+// A sample names the entry by its last commit, which says nothing of an edit
+// made since.
+const edited = read("git", [
+  "-C",
+  entryDir,
+  "status",
+  "--porcelain",
+  "--",
+  "placement/host-nish4.sh",
+  "placement/setup.sh",
+  ...SHIPPED,
+])
+if (edited !== "" && !options.smoke) {
+  stop(`commit these first, so that a sample names what it measured:\n${edited}`)
+}
 for (const side of SIDES) {
   const meta = JSON.parse(
     fs.readFileSync(path.join(arena, "frameworks", side.framework, "meta.json"), "utf8")
@@ -156,6 +173,11 @@ if (!fs.existsSync(MACHINE_ID)) {
 const harness = crypto.createHash("sha256")
 harness.update(fs.readFileSync(path.join(here, "host-nish4.sh")))
 harness.update(read("git", ["-C", arena, "diff", "--", "scripts"]))
+/** The image ids, one a line. */
+const imageIds = (names) => read("docker", ["image", "inspect", "-f", "{{.Id}}", ...names])
+// Every image benchmark.sh takes a load generator or a database from. A
+// rebuilt one measures differently, so its samples do not join the old ones.
+const TOOLS = ["gcannon:latest", "h2load:1.69.0", "h2load-h3:local", "wrk:local", "zrk:local", "postgres:18"]
 const shared = {
   machine: fs.readFileSync(MACHINE_ID, "utf8").trim(),
   cpu: os.cpus()[0].model,
@@ -163,6 +185,7 @@ const shared = {
   memoryGib: Math.round(os.totalmem() / 2 ** 30),
   arena: read("git", ["-C", arena, "rev-parse", "HEAD"]),
   harness: harness.digest("hex"),
+  tools: crypto.createHash("sha256").update(imageIds(TOOLS)).digest("hex"),
   commit: read("git", [
     "-C",
     here,
@@ -172,17 +195,22 @@ const shared = {
     "--",
     ...SHIPPED.map((name) => path.join(entryDir, name)),
   ]),
-  release: /^ARG NISH_VERSION=(\S+)/m.exec(
-    fs.readFileSync(path.join(entryDir, "nish.dockerfile"), "utf8")
-  )[1],
+  release: readPins().release,
 }
-const images = Object.fromEntries(
+/** Another entry's files that setup.sh changed; ours are copied over its old ones. */
+const patchedFiles = (framework) =>
+  framework === "nish"
+    ? []
+    : read("git", ["-C", arena, "diff", "--name-only", "--", `frameworks/${framework}`])
+        .split("\n")
+        .filter((file) => file !== "")
+const builds = Object.fromEntries(
   [...new Set(SIDES.map((side) => side.framework))].map((framework) => [
     framework,
-    read("docker", ["image", "inspect", "-f", "{{.Id}}", `httparena-${framework}`]),
+    { image: imageIds([`httparena-${framework}`]), patched: patchedFiles(framework) },
   ])
 )
-const identityOf = (side) => ({ ...shared, image: images[side.framework] })
+const identityOf = (side) => ({ ...shared, ...builds[side.framework] })
 
 // -- One run -------------------------------------------------------------------
 
@@ -321,6 +349,10 @@ const finished = (profile, samples, sides) => {
 for (const { group, profile } of runs) {
   const file = sampleFile(out, group, profile)
   const sides = sidesOf(profile)
+  // A smoke run asks whether everything runs now, which old samples would answer for it.
+  if (options.smoke && out === smokeDir) {
+    fs.rmSync(file, { force: true })
+  }
   let { samples, torn, broken } = readSamples(file)
   if (broken !== null) {
     stop(`${file}: line ${broken} is not a sample; correct or remove it`)

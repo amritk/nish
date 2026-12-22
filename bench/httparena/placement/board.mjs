@@ -71,14 +71,23 @@ export const readHostProfile = (text) => {
   return { listed, order }
 }
 
+/** The HttpArena commit and the Nish release this tree measures. */
+export const readPins = () => {
+  const setup = fs.readFileSync(path.join(here, "setup.sh"), "utf8")
+  const dockerfile = fs.readFileSync(path.join(entryDir, "nish.dockerfile"), "utf8")
+  return {
+    arena: /^HTTPARENA_COMMIT=(\w+)$/m.exec(setup)[1],
+    release: /^ARG NISH_VERSION=(\S+)/m.exec(dockerfile)[1],
+  }
+}
+
 export const sampleFile = (dir, group, profile) => path.join(dir, group, `${profile}.jsonl`)
 
 /** The line's sample, or null when it is not one: a hand edit can leave JSON that is something else. */
 const parseSample = (line) => {
   try {
     const sample = JSON.parse(line)
-    const whole =
-      sample.identity instanceof Object && (sample.ok === false || sample.result instanceof Object)
+    const whole = sample.identity instanceof Object && (sample.ok === false || sample.result?.rps > 0)
     return whole ? sample : null
   } catch {
     return null
@@ -115,7 +124,7 @@ export const readSamples = (file) => {
 
 // The commit is recorded and not compared: the release names the compiler and
 // the image id the build, so a new commit alone changes nothing measured.
-const SHARED = ["machine", "cpu", "cores", "memoryGib", "arena", "harness", "release"]
+const SHARED = ["machine", "cpu", "cores", "memoryGib", "arena", "harness", "tools", "release"]
 
 /** What keeps two samples of one profile from being compared, or null. */
 export const mismatch = (a, b) => {
