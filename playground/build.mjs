@@ -10,7 +10,10 @@
 //   page.js            page/main.mjs bundled with CodeMirror and xterm.js
 //   build-worker.js    worker/build.mjs bundled: compiles and links on Run
 //   run-worker.js      worker/run.mjs bundled: runs one linked program
-//   yowasp/*           @yowasp/clang's files, loaded by build-worker.js on the first Run
+//   yowasp/*           @yowasp/clang's files, loaded by build-worker.js on the first Run;
+//                      one over FILE_LIMIT is <name>.gz, which that worker inflates
+//   _headers           the response headers Cloudflare Pages sends, and --serve too
+//   404.html           what Pages answers a missing path with
 //
 //   node playground/build.mjs            build dist/
 //   node playground/build.mjs --check    rebuild into a temporary directory and
@@ -45,12 +48,15 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
+import { gzipSync } from "node:zlib"
+import { servedHeaders } from "../examples/gfx/demos/headers.mjs"
 import { COMPILE_FLAGS, MANIFEST } from "./pipeline.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -258,16 +264,32 @@ const examples = () =>
     .sort((a, b) => (b === "hello.ts") - (a === "hello.ts"))
     .map((name) => ({ name, source: readFileSync(join(here, "examples", name), "utf8") }))
 
+/** The largest file Cloudflare Pages takes, in bytes. */
+const FILE_LIMIT = 25 * 1024 * 1024
+
 /**
- * The page: its HTML and CSS, the bundles, and YoWASP's files. The build
- * worker's cache name is `assetVersion` of the files already in `out`.
+ * The page: its HTML and CSS, the bundles, YoWASP's files, and what the host
+ * reads. The build worker's cache name is `assetVersion` of the files already
+ * in `out`, and it is told which of YoWASP's files are shipped gzipped.
  */
 const page = (out) => {
   const esbuild = load("esbuild")
-  const yowasp = join(here, "node_modules", "@yowasp", "clang")
+  const yowasp = join(here, "node_modules", "@yowasp", "clang", "gen")
+  mkdirSync(join(out, "yowasp"))
+  const gzipped = []
+  for (const file of readdirSync(yowasp)) {
+    const from = join(yowasp, file)
+    if (statSync(from).size > FILE_LIMIT) {
+      writeFileSync(join(out, "yowasp", `${file}.gz`), gzipSync(readFileSync(from), { level: 9 }))
+      gzipped.push(`yowasp/${file}`)
+    } else {
+      copyFileSync(from, join(out, "yowasp", file))
+    }
+  }
   const define = {
     PLAYGROUND_VERSION: JSON.stringify(assetVersion(out)),
     PLAYGROUND_EXAMPLES: JSON.stringify(examples()),
+    PLAYGROUND_GZIPPED: JSON.stringify(gzipped),
   }
   for (const [entry, output] of [
     ["page/main.mjs", "page.js"],
@@ -292,10 +314,8 @@ const page = (out) => {
   copyFileSync(join(here, "index.html"), join(out, "index.html"))
   copyFileSync(join(here, "playground.css"), join(out, "playground.css"))
   copyFileSync(join(here, "node_modules", "@xterm", "xterm", "css", "xterm.css"), join(out, "xterm.css"))
-  mkdirSync(join(out, "yowasp"))
-  for (const file of readdirSync(join(yowasp, "gen"))) {
-    copyFileSync(join(yowasp, "gen", file), join(out, "yowasp", file))
-  }
+  copyFileSync(join(here, "_headers"), join(out, "_headers"))
+  copyFileSync(join(here, "deploy", "404.html"), join(out, "404.html"))
 }
 
 /** What each extension the page loads is served as; a module needs its type, and wasm streaming needs application/wasm. */
@@ -309,14 +329,16 @@ const TYPES = {
 }
 
 /**
- * Serve `dir` as the page is meant to be served: cross-origin isolated (COOP
- * and COEP), so the page has SharedArrayBuffer for stdin. Only files under
+ * Serve `dir` as the deployed site is: with the headers its `_headers` gives
+ * each path, COOP and COEP among them, so the page has SharedArrayBuffer for
+ * stdin. Only files under
  * `dir` are answered; a path that leaves it is a 404.
  */
 const serve = async (dir) => {
   const { createServer } = await import("node:http")
   const { extname, resolve, sep } = await import("node:path")
   const base = resolve(dir)
+  const headersOf = servedHeaders(join(base, "_headers"))
   const server = createServer((request, response) => {
     let file = ""
     let body = null
@@ -327,9 +349,9 @@ const serve = async (dir) => {
     } catch {
       body = null
     }
-    response.setHeader("Cross-Origin-Opener-Policy", "same-origin")
-    response.setHeader("Cross-Origin-Embedder-Policy", "require-corp")
-    response.setHeader("Cross-Origin-Resource-Policy", "same-origin")
+    for (const [name, value] of Object.entries(headersOf(request.url.split("?")[0]))) {
+      response.setHeader(name, value)
+    }
     if (body === null) {
       response.writeHead(404, { "Content-Type": "text/plain" }).end("not found\n")
       return

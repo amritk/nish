@@ -67626,6 +67626,120 @@ if (!only || "playground".includes(only)) {
       serveAnswers !== null && serveAnswers.page === 200 && serveAnswers.beside === 404 && serveAnswers.prefix === 404,
       serveAnswers === null ? `signal ${served.signal}\n${shown(served)}` : JSON.stringify(serveAnswers)
     )
+
+    // The deployed site: Cloudflare Pages serves dist/ with dist/_headers,
+    // joins what two matching rules give one header, answers a missing path
+    // with index.html unless there is a 404.html, and refuses a file over
+    // 25 MiB. `/` and a path with no file are asked for as well as each file.
+    const { headersFor, parseHeaders } = await import("../examples/gfx/demos/headers.mjs")
+    const headersFile = path.join(dist, "_headers")
+    const headerRules = fs.existsSync(headersFile) ? parseHeaders(fs.readFileSync(headersFile, "utf8")) : []
+    const shipped = fs
+      .readdirSync(dist, { recursive: true })
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => fs.statSync(path.join(dist, file)).isFile())
+    const sitePaths = ["/", "/no/such/path", ...shipped.map((file) => `/${file}`)]
+    const notIsolated = sitePaths.filter((pathname) => {
+      const headers = headersFor(headerRules, pathname)
+      return (
+        headers.get("cross-origin-opener-policy")?.join() !== "same-origin" ||
+        headers.get("cross-origin-embedder-policy")?.join() !== "require-corp"
+      )
+    })
+    check(
+      `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`,
+      shipped.length > 100 && notIsolated.length === 0,
+      `${shipped.length} files, ${headerRules.length} rules\nwithout both: ${notIsolated.slice(0, 10).join(" ")}`
+    )
+    // No name in dist/ carries a hash, so a file a browser keeps without
+    // asking could reach a page from another build.
+    const badlyCached = sitePaths.filter(
+      (pathname) => headersFor(headerRules, pathname).get("cache-control")?.join(" | ") !== "no-cache"
+    )
+    check(
+      `${name}: dist/_headers gives every path one Cache-Control, which revalidates`,
+      shipped.length > 100 && badlyCached.length === 0,
+      `not exactly "no-cache": ${badlyCached.slice(0, 10).join(" ")}`
+    )
+    const tooLarge = shipped.filter((file) => fs.statSync(path.join(dist, file)).size > 25 * 1024 * 1024)
+    check(
+      `${name}: no file of dist/ is over the 25 MiB Cloudflare Pages takes`,
+      shipped.length > 100 && tooLarge.length === 0,
+      `over: ${tooLarge.map((file) => `${file} (${fs.statSync(path.join(dist, file)).size})`).join(" ")}`
+    )
+    check(
+      `${name}: dist/ has a 404.html, so a missing path is not answered with the page`,
+      shipped.includes("404.html"),
+      `top level: ${shipped.filter((file) => !file.includes("/")).join(" ")}`
+    )
+
+    // --check is what says a dist/ is stale: one byte of one file, its length
+    // kept, must be enough, and the answer must name the file.
+    const stale = path.join(dir, "stale")
+    fs.cpSync(dist, stale, { recursive: true })
+    const stalePiece = path.join(stale, "std", "base64.ts")
+    const staleBytes = fs.readFileSync(stalePiece)
+    staleBytes[0] ^= 1
+    fs.writeFileSync(stalePiece, staleBytes)
+    const staleCheck = spawnSync("node", [builder, "--check", "--out", stale, "--nish", NISH], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+      timeout: 900000,
+    })
+    fs.rmSync(stale, { recursive: true, force: true })
+    check(
+      `${name}: playground/build.mjs --check exits 1 on a dist/ with one byte changed, and names the file`,
+      staleCheck.status === 1 && staleCheck.stderr.includes("std/base64.ts: differs from a fresh build"),
+      shown(staleCheck)
+    )
+
+    // --serve answers as the deployed site does: with _headers' headers, on a
+    // file and on a missing path.
+    const headerProbe = String.raw`
+      const { spawn } = await import("node:child_process")
+      const [builder, dist] = process.argv.slice(-2)
+      const server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "inherit"] })
+      try {
+        const origin = await new Promise((ok, no) => {
+          setTimeout(() => no(new Error("no address within 30 s")), 30000).unref()
+          server.stdout.on("data", (data) => {
+            const found = /serving (http:\/\/[^/\s]+)\//.exec(String(data))
+            if (found) ok(found[1])
+          })
+        })
+        const answers = {}
+        for (const target of ["/index.html", "/no/such/path"]) {
+          const response = await fetch(origin + target, { signal: AbortSignal.timeout(10000) })
+          await response.arrayBuffer()
+          answers[target] = Object.fromEntries(response.headers)
+        }
+        process.stdout.write(JSON.stringify(answers))
+      } finally {
+        server.kill()
+      }
+    `
+    const headered = spawnSync("node", ["--input-type=module", "-e", headerProbe, builder, dist], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    let headerAnswers = null
+    try {
+      headerAnswers = JSON.parse(headered.stdout)
+    } catch {
+      headerAnswers = null
+    }
+    const unserved = ["/index.html", "/no/such/path"].flatMap((target) =>
+      [...headersFor(headerRules, target)]
+        .filter(([header, values]) => headerAnswers?.[target]?.[header] !== values.join(", "))
+        .map(([header]) => `${target} ${header}`)
+    )
+    check(
+      `${name}: the serve mode sends the headers dist/_headers gives a path`,
+      headerAnswers !== null && headerRules.length > 0 && unserved.length === 0,
+      headerAnswers === null ? `signal ${headered.signal}\n${shown(headered)}` : `not sent: ${unserved.join(", ")}`
+    )
   }
 }
 
