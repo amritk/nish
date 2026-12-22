@@ -266,13 +266,13 @@
               "witnesses": {},
               "panics": [
                 { "kind": "window", "at": "std/bytes.ts:146:3", "proven": true },
-                { "kind": "index", "at": "std/bytes.ts:148:11", "proven": true },
                 { "kind": "index", "at": "std/bytes.ts:149:13", "proven": true },
-                { "kind": "overflow", "at": "std/bytes.ts:149:15", "proven": true },
-                { "kind": "index", "at": "std/bytes.ts:149:41", "proven": true },
-                { "kind": "overflow", "at": "std/bytes.ts:149:43", "proven": true },
-                { "kind": "index", "at": "std/bytes.ts:149:67", "proven": true },
-                { "kind": "overflow", "at": "std/bytes.ts:149:69", "proven": true }
+                { "kind": "index", "at": "std/bytes.ts:149:37", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:149:39", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:149:65", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:149:67", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:149:91", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:149:93", "proven": true }
               ]
             },
             {

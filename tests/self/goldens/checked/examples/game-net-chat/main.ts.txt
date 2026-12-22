@@ -5532,7 +5532,7 @@ function HttpHandler.gather(this: HttpHandler, slot: i32, conn: Http1Connection)
   callee +2:10 tryCopyBytes -> @nish.tryCopyBytes
   callee +3:7 HttpHandler.closeSlot -> @nish.HttpHandler.closeSlot
 function HttpHandler.whole(this: HttpHandler, slot: i32, conn: Http1Connection): void -> @nish.HttpHandler.whole [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: slot
   calls: nish.HttpHandler.currentOf nish.HttpHandler.decode nish.HttpHandler.enqueue nish.HttpHandler.requestAt nish.HttpHandler.roomy
@@ -5546,7 +5546,7 @@ function HttpHandler.whole(this: HttpHandler, slot: i32, conn: Http1Connection):
   callee -3:9 HttpHandler.roomy -> @nish.HttpHandler.roomy
   callee -2:7 HttpHandler.enqueue -> @nish.HttpHandler.enqueue
 function HttpHandler.decode(this: HttpHandler, r: HttpRequest): void -> @nish.HttpHandler.decode [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.HttpBodyDecoder.tryDecode nish.handlerSpanIs nish.handlerSpanSlot nish.httpTryContentEncoding
   pointer this: size=304 writesThrough=false captured=false
@@ -11724,7 +11724,7 @@ function HttpBodyDecoder.decode(this: HttpBodyDecoder, coding: i32, src: u8[], o
   stackSites=0 stackLocals=0
   callee +0:12 HttpBodyDecoder.tryDecode -> @nish.HttpBodyDecoder.tryDecode
 function HttpBodyDecoder.tryDecode(this: HttpBodyDecoder, coding: i32, src: u8[], off: i32, len: i32): i32 -> @nish.HttpBodyDecoder.tryDecode [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: off
   calls: nish.GzipDecompressor.decompressRange nish.ZlibDecompressor.decompressRange nish_array_grow
@@ -14320,6 +14320,7 @@ function GzipReader.read(this: GzipReader, out: u8[], at: i32, max: i32): i32 ->
   local +11:11 n: i32 (const)
   callee +12:5 copyBytes -> @nish.copyBytes
 module std/compress/zlib.ts [package nish]
+import getU32BE from "nish/bytes" -> function @nish.getU32BE
 import adler32 from "nish/compress/checksum" -> function @nish.adler32
 import adler32Range from "nish/compress/checksum" -> function @nish.adler32Range
 import DEFLATE_ERR_OUTPUT_LIMIT from "nish/compress/deflate" -> const DEFLATE_ERR_OUTPUT_LIMIT
@@ -14398,12 +14399,12 @@ function ZlibDecompressor.decompress(this: ZlibDecompressor, src: u8[], off: i32
   stackSites=0 stackLocals=0
   callee +0:12 ZlibDecompressor.decompressRange -> @nish.ZlibDecompressor.decompressRange
 function ZlibDecompressor.decompressRange(this: ZlibDecompressor, src: u8[], off: i32, end: i32, out: u8[], at: i32, limit: i32): i32 -> @nish.ZlibDecompressor.decompressRange [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.reset
   escaping: at end off
-  calls: nish.Inflater.inflateAll nish.Inflater.reset nish.adler32Range
+  calls: nish.Inflater.inflateAll nish.Inflater.reset nish.adler32Range nish.getU32BE
   pointer this: size=8 writesThrough=false captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.Inflater.inflateAll#1
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.Inflater.inflateAll#1 nish.getU32BE#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Inflater.inflateAll#4 nish.adler32Range#0
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
@@ -14417,13 +14418,11 @@ function ZlibDecompressor.decompressRange(this: ZlibDecompressor, src: u8[], off
   local +22:11 r: i32 (const)
   callee +22:20 Inflater.inflateAll -> @nish.Inflater.inflateAll
   local +29:11 q: i32 (const)
-  local +30:11 q1: i32 (const)
-  local +31:11 q2: i32 (const)
-  local +32:11 q3: i32 (const)
-  local +46:11 want: u32 (const)
-  local +47:11 outPos: i32 (const)
-  local +49:11 got: i64 (const)
-  callee +49:22 adler32Range -> @nish.adler32Range
+  local +33:11 want: u32 (const)
+  callee +33:23 getU32BE -> @nish.getU32BE
+  local +34:11 outPos: i32 (const)
+  local +36:11 got: i64 (const)
+  callee +36:22 adler32Range -> @nish.adler32Range
 function zlibCompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 -> @nish.zlibCompress [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ZlibCompressor.compress
