@@ -8180,10 +8180,10 @@ function urlDecodeChecked(result: i32, who: string): i32 -> @nish.urlDecodeCheck
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
   stackSites=0 stackLocals=0
 function urlDecodeRun(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags: i32, wantPos: boolean): i32 -> @nish.urlDecodeRun
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
-  calls: nish.urlEscapeAt nish.urlWindowEnd nish_panic_overflow
+  calls: nish.urlEscapeAt nish.urlWindowEnd
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.urlWindowEnd#0 nish.urlEscapeAt#0
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -8196,7 +8196,7 @@ function urlDecodeRun(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags: 
   local -26:9 allowNul: boolean (const)
   local -25:7 i: i32 (let)
   local -24:7 w: i32 (let)
-  local -22:11 from: i32 (const)
+  local -22:9 next: i32 (let)
   local -21:9 b: i32 (let)
   local -19:13 e: i32 (const)
   callee -19:22 urlEscapeAt -> @nish.urlEscapeAt
@@ -8226,7 +8226,7 @@ function percentDecode(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags:
   callee +0:3 urlDecodeChecked -> @nish.urlDecodeChecked
   callee +0:20 urlDecodeRun -> @nish.urlDecodeRun
 function tryPercentDecode(src: u8[], off: i32, len: i32, out: u8[], at: i32, flags: i32): i32 -> @nish.tryPercentDecode [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.urlDecodeRun
   escaping: at flags len off
   calls: nish.urlDecodeRun

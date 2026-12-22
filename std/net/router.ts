@@ -75,7 +75,7 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
-import { hexCodeValue } from "nish/atoms/hex"
+import { hexValue } from "nish/atoms/hex"
 import { asU32x4, bitmask, eq, extract, loadU8x16, splatU8x16, u32x4, u8x16 } from "nish:simd"
 import { uncheckedGet, wrappingAdd } from "nish:unsafe"
 
@@ -1398,8 +1398,8 @@ export const routerDecode = (target: u8[], start: i32, end: i32, out: u8[]): i32
       if (
         i >= end - 2 ||
         i >= n - 2 ||
-        hexCodeValue(toI32(target[i + 1])) < 0 ||
-        hexCodeValue(toI32(target[i + 2])) < 0
+        hexValue(target[i + 1]) < 0 ||
+        hexValue(target[i + 2]) < 0
       ) {
         return ROUTER_BAD_ESCAPE
       }
@@ -1418,7 +1418,7 @@ export const routerDecode = (target: u8[], start: i32, end: i32, out: u8[]): i32
   while (i >= 0 && i < end && i < n && at >= 0 && at < room) {
     const c: i32 = toI32(target[i])
     if (c === 37 && i < n - 2) {
-      out[at] = toU8(hexCodeValue(toI32(target[i + 1])) * 16 + hexCodeValue(toI32(target[i + 2])))
+      out[at] = toU8(hexValue(target[i + 1]) * 16 + hexValue(target[i + 2]))
       i += 3
     } else {
       out[at] = target[i]

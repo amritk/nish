@@ -34,8 +34,8 @@ const HEX: readonly u8[] = [
  * @returns 0 to 15 for a hex digit, or -1 when `byte` is not one
  */
 export const hexValue = (byte: u8): i32 => {
-  const value: i32 = toI32(HEX[byte])
-  return value > 15 ? -1 : value
+  // 255 read as a signed byte is -1, so the sign extension answers for a byte that is no digit.
+  return (toI32(HEX[byte]) << 24) >> 24
 }
 
 /**
@@ -50,6 +50,6 @@ export const hexCodeValue = (code: i32): i32 => {
   if (code < 0 || code >= 256) {
     return -1
   }
-  const value: i32 = toI32(HEX[code])
-  return value > 15 ? -1 : value
+  // 255 read as a signed byte is -1, so the sign extension answers for a byte that is no digit.
+  return (toI32(HEX[code]) << 24) >> 24
 }

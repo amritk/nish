@@ -58,7 +58,7 @@
  * `dnsParseAddress` writes from a literal. The record of what this module
  * refuses and why is `docs/security/dns.md`.
  */
-import { hexCodeValue } from "nish/atoms/hex"
+import { hexValue } from "nish/atoms/hex"
 import { setU16BE } from "nish/bytes"
 import { DNS_ADDRESS_BYTES, DNS_ERR_ARGUMENT, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
 
@@ -283,7 +283,7 @@ const dnsParseIpv6 = (b: u8[], from: i32, to: i32, out: u8[]): boolean => {
     const start: i32 = i
     let value: i32 = 0
     while (i < to && i - start < 4) {
-      const d: i32 = hexCodeValue(toI32(b[i]))
+      const d: i32 = hexValue(b[i])
       // At most four digits, so `value` is at most 0xfff before each one is added.
       if (d < 0 || d > 15 || value < 0 || value > 4095) {
         break
