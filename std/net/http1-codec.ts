@@ -81,7 +81,7 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
-import { tryCopyBytes } from "nish/bytes"
+import { putDecimalI32, tryCopyBytes } from "nish/bytes"
 import { urlIsHostPort } from "nish/net/url"
 import {
   and,
@@ -3095,20 +3095,6 @@ const http1PutStatusLine = (out: u8[], at: i32, limit: i32, status: i32): i32 =>
   return http1Past(end, 4)
 }
 
-/** Writes the decimal digits of `n`, which is not negative, at `out[at ..)`, likewise. */
-const http1PutDecimal = (out: u8[], at: i32, n: i32): i32 => {
-  const digits: i32 = http1DecimalDigits(n)
-  const end: i32 = http1Past(at, digits)
-  let v: i32 = n
-  // The digits are written last first, `out[k - 1]` each time.
-  for (let k: i32 = end; k > 0 && k > at && k <= toI32(out.length); k -= 1) {
-    const digit: i32 = v % 10
-    out[k - 1] = toU8(48 + digit)
-    v = v / 10
-  }
-  return end
-}
-
 /**
  * `http1ResponseHead`'s status line and header section, written into `out` at
  * `at` with nothing allocated: field names and values are octets (as
@@ -3234,8 +3220,12 @@ export const http1WriteResponseHead = (
       u8x16(67, 111, 110, 116, 101, 110, 116, 45, 76, 101, 110, 103, 116, 104, 58, 32),
       "Content-Length: "
     )
-    end = http1PutDecimal(out, end, bodyLength)
-    end = http1PutCrlf(out, end)
+    // `need` counted the digits, so they fit; a -1 would be `need` short.
+    const digitsEnd: i32 = putDecimalI32(out, end, bodyLength)
+    if (digitsEnd < 0) {
+      return HTTP1_NO_ROOM
+    }
+    end = http1PutCrlf(out, digitsEnd)
   } else if (bodyLength === HTTP1_CHUNKED) {
     end = http1PutText(out, end, "Transfer-Encoding: chunked\r\n")
   }
