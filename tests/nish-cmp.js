@@ -15765,8 +15765,84 @@ const JSON_CTOR_DEFAULTS_DECLARED = [
   },
 ]
 
+/** WP74 S4's release-note words, its commit's subject. */
+const FETCH_CONTENT_CODING = "decode gzip and deflate response bodies in the fetch clients"
+
+/**
+ * WP74 S4: nish/net/fetch imports the gzip, zlib and coding-token modules, so a
+ * program that imports it writes their IR, and gzip's module storage gives its
+ * wasm loader the panic guard.
+ */
+const FETCH_CONTENT_CODING_DECLARED = [
+  ...[
+    "bench/std-release.ts",
+    "tests/link/net_fetch_async/main.ts",
+    "tests/link/net_fetch_async_deadline/main.ts",
+    "tests/link/net_fetch_async_dns_slow/main.ts",
+    "tests/link/net_fetch_async_flat/main.ts",
+    "tests/link/net_fetch_async_https/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/net_fetch_async_overlap/main.ts",
+    "tests/link/net_fetch_async_policy/main.ts",
+    "tests/link/net_http_fetch_f64/main.ts",
+    "tests/link/net_http_fetch_tls/main.ts",
+    "tests/link/net_outbound/main.ts",
+    "tests/link/net_outbound_f64/main.ts",
+    "tests/link/std_fetch_cause/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+    "tests/link/std_release_no_panics/main.ts",
+  ].flatMap((program) =>
+    ["gzip.ll", "http-compress.ll", "zlib.ll"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_CONTENT_CODING,
+      why: "nish/net/fetch decodes a gzip or deflate response body, so the program reaches this module, which the reference's fetch does not import",
+    }))
+  ),
+  ...[
+    ["bench/std-release.ts", "std-release.d.ts std-release.mjs"],
+    ["tests/link/net_fetch_async_deadline/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_http_fetch_f64/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_outbound/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/net_outbound_f64/main.ts", "main.d.ts main.mjs"],
+    ["tests/link/std_fetch_cause/main.ts", "main.d.ts main.mjs"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: FETCH_CONTENT_CODING,
+      why: "nish/net/fetch now reaches nish/compress/gzip, which keeps two module-level work arrays, and the loader and typings of a program with module storage carry the panic guard",
+    }))
+  ),
+  ...["main.d.ts", "main.mjs"].map((file) => ({
+    program: "tests/link/net_fetch_async_dns_slow/main.ts",
+    file,
+    changelog: FETCH_CONTENT_CODING,
+    why: "nish/net/fetch now reaches nish/compress/gzip, whose two module-level work arrays join the storage the loader and typings already list",
+  })),
+  {
+    program: "bench/std-release.ts",
+    file: "std-release.h",
+    changelog: FETCH_CONTENT_CODING,
+    why: "the header declares the classes of the gzip, zlib and coding-token modules nish/net/fetch now imports, HttpOptions' decodeContent and the client's body decoder",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "main.ll",
+    changelog: FETCH_CONTENT_CODING,
+    why: "HttpOptions gains decodeContent, so %struct.HttpOptions and the frame of the function that holds one grow by a field",
+  },
+  {
+    program: "tests/link/net_fetch_async_coding/main.ts",
+    file: "exit",
+    changelog: FETCH_CONTENT_CODING,
+    why: "the program sets HttpOptions.decodeContent and reads HTTP_E_CONTENT_CODING, which the reference's nish/net/fetch does not have",
+  },
+]
+
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
+  ...FETCH_CONTENT_CODING_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
   // within one step presses its action. All but trails-draw.ts are wasm32
   // programs a default run reports as refused by both for their sidecars.

@@ -1913,11 +1913,11 @@ function FetchSyncClient.send(this: FetchSyncClient, url: Url, method: string, n
   local +19:14 i: i32 (let)
   local +21:13 name: string (const)
   local +22:13 value: string (const)
-  local +31:13 coding: i32 (const)
-  callee +31:27 httpClientCoding -> @nish.httpClientCoding
-  local +33:15 decoder: HttpClientDecoder (const)
-  callee +35:9 HttpClientDecoder.begin -> @nish.HttpClientDecoder.begin
-  callee +35:31 httpClientBodyCap -> @nish.httpClientBodyCap
+  local +30:11 coding: i32 (const)
+  callee +30:25 httpClientCoding -> @nish.httpClientCoding
+  local +32:13 decoder: HttpClientDecoder (const)
+  callee +34:7 HttpClientDecoder.begin -> @nish.HttpClientDecoder.begin
+  callee +34:29 httpClientBodyCap -> @nish.httpClientBodyCap
 function FetchSyncClient.head(this: FetchSyncClient): i32 -> @nish.FetchSyncClient.head [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.pump
@@ -2393,9 +2393,10 @@ function httpClientDropField(names: string[], values: string[], lower: string): 
   local -4:11 name: string (const)
   local -3:11 value: string (const)
   callee -2:10 httpClientNameIs -> @nish.httpClientNameIs
-function httpClientCoding(names: string[], values: string[]): i32 -> @nish.httpClientCoding
+function httpClientCoding(options: HttpOptions, names: string[], values: string[]): i32 -> @nish.httpClientCoding
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.httpClientNameIs nish.httpFieldBytes nish.httpTryContentEncoding nish_arena_mark nish_arena_release nish_str_concat nish_str_eq
+  pointer options: size=64 writesThrough=false captured=false
   pointer names: size=0 writesThrough=false captured=false
   pointer values: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -3463,7 +3464,7 @@ function httpClientDecodeSpan(decoder: HttpClientDecoder, src: u8[], off: i32, l
 function httpClientDecoderFor(options: HttpOptions, res: FetchResponse): HttpClientDecoder | null -> @nish.httpClientDecoderFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpClientDecoder.begin nish.httpClientBodyCap nish.httpClientCoding nish_alloc_struct
-  pointer options: size=64 writesThrough=false captured=false passedTo=nish.httpClientBodyCap#0
+  pointer options: size=64 writesThrough=false captured=false passedTo=nish.httpClientCoding#0 nish.httpClientBodyCap#0
   pointer res: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 coding: i32 (const)
