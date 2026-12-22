@@ -53590,6 +53590,11 @@ if (selects("ci-scope", "ci.yml")) {
     ["bench/http1-e2e/report.mjs", ".readdirSync(root)", "its own results directory"],
     ["bench/wp28-s2/run.mjs", "readdirSync(root, { recursive: true }).filter(isSource)", "an unpacked package"],
     ["scripts/rebuild-compare.sh", 'cd "$got" && find . -type f', "a release archive's contents"],
+    [
+      "bench/httparena/placement/setup.sh",
+      'cd "$context" && find . -type f',
+      "a Docker build context in the HttpArena clone",
+    ],
     ["tests/differential/lib.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/emit-ts.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
     ["tests/differential/soundness.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],

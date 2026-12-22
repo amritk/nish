@@ -165,7 +165,7 @@ const patchedLines = (samples) => {
 }
 
 /** The reason a group's GAPS.md gives for each "profile / side" it names. */
-const readGaps = (dir, group) => {
+export const readGaps = (dir, group) => {
   const file = path.join(dir, group, "GAPS.md")
   const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
   return new Map(

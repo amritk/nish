@@ -399,7 +399,7 @@ values here for a container with 4 CPUs:
 | Load generator threads (`THREADS`, `ASYNC_THREADS`, `H2THREADS`, `H3THREADS`) | 2 | 64 |
 | `async-db` cores | the generator's 2 threads, the server and Postgres share every core | a three-way split: 32 generator threads on 16-31,80-95, Postgres on 32-63,96-127, the server on 0-15,64-79 |
 | Load generators run | in Docker | on the host |
-| System tuning (`SKIP_TUNE`) | skipped: the host's governor, sysctls and loopback MTU stand | the performance governor, larger socket and UDP limits, a loopback MTU of 1,500, a Docker restart |
+| System tuning (`SKIP_TUNE`) | skipped: the host's governor, sysctls, loopback MTU and page cache stand | the performance governor, larger socket, `TIME_WAIT` and UDP buffer limits, a local port range of 1024-65535 with the harness's own ports reserved, a loopback MTU of 1,500, a Docker restart, a dropped page cache; for `connections-1m` also higher descriptor (`fs.nr_open`), memory map and conntrack limits |
 | Profile order | HttpArena's, less the profiles the entry does not list | all profiles |
 
 `connections-1m` is bounded by the 20,000 descriptors a process may open in the

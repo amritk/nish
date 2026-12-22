@@ -5,8 +5,9 @@
 #
 # It follows HttpArena's own lite.sh, which lists 12 of the 21: no CPU pinning,
 # so the server and the load generator share every core, and one connection
-# count a profile. The numbers compare the sides on one machine and are not the
-# leaderboard's. Every value here is the same for every side.
+# count a profile. HttpArena's own profiles pin the server to 0-31,64-95, or to
+# 0-15,64-79 for async-db. The numbers compare the sides on one machine and are
+# not the leaderboard's. Every value here is the same for every side.
 #
 # The comment beside a setting gives HttpArena's own value, and `report.mjs
 # --check` fails on a setting without one. README.md lists them all under "What
@@ -36,9 +37,11 @@ H3THREADS=$_NISH4_THREADS                              # 64
 RUNS=1                                                 # 3
 COOLDOWN_TEST=5                                        # 30
 COOLDOWN_RUN=5                                         # 15
-# HttpArena's tuning sets the CPU governor, socket sysctls and a loopback MTU of
-# 1500, and restarts Docker. Those belong to the whole host, so they stay as
-# the host has them.
+# HttpArena's tuning (its scripts/lib/system.sh) sets the CPU governor, the
+# socket, TIME_WAIT and UDP buffer limits, the local port range, the reserved
+# ports and a loopback MTU of 1500, restarts Docker and drops the page cache.
+# For connections-1m it also raises the descriptor, memory map and conntrack
+# limits. Those belong to the whole host, so they stay as the host has them.
 SKIP_TUNE=true                                         # unset
 
 # -- Profiles -----------------------------------------------------------------

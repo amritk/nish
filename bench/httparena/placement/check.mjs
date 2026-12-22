@@ -17,7 +17,7 @@ import {
   sidesOf,
 } from "./board.mjs"
 import { takeLock } from "./lock.mjs"
-import { outdated, render, shortfalls } from "./render.mjs"
+import { outdated, readGaps, render, shortfalls } from "./render.mjs"
 import { sectionProblem } from "./section.mjs"
 
 const fixtures = path.join(here, "fixtures")
@@ -29,12 +29,11 @@ const reportOf = (dir) => {
   const missing = groups.flatMap((group) => {
     const held = fs.readdirSync(path.join(dir, group)).map((name) => path.basename(name, ".jsonl"))
     // A fixture's own GAPS.md may explain a profile that has no samples at all.
-    const gaps = path.join(dir, group, "GAPS.md")
-    const explained = fs.existsSync(gaps) ? fs.readFileSync(gaps, "utf8") : ""
+    const explained = [...readGaps(dir, group).keys()].map((gap) => gap.split(" / ")[0])
     return shortfalls(
       dir,
       group,
-      GROUPS[group].filter((profile) => held.includes(profile) || explained.includes(`- ${profile} /`))
+      GROUPS[group].filter((profile) => held.includes(profile) || explained.includes(profile))
     )
   })
   return [
