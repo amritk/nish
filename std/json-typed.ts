@@ -2815,7 +2815,7 @@ export class JsonCoerceDecoder {
     } else if (k === JSON_TOK_NUMBER && t.tokEnd - t.tokStart === 1) {
       const { src, tokStart: i } = t
       const c: i32 = i >= 0 && i < toI32(src.length) ? toI32(src[i]) : 0
-      b = c === 49 ? 1 : c === 48 ? 0 : -1
+      b = c === 49 || c === 48 ? c - 48 : -1
     }
     if (b >= 0) {
       this.repair(JSON_DECODE_TYPE, t.tokStart, 0, JSON_REPAIR_CONVERTED)
