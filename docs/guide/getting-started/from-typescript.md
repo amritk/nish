@@ -358,8 +358,11 @@ export const main = (): i32 => {
 };
 ```
 
-An interface holds fields only, never methods: behaviour that several classes
-share is a top-level function that takes the interface, like `greet` above.
+An interface holds fields, and may list method signatures that each class
+defines. Behaviour that several classes share is a top-level function that
+takes the interface, like `greet` above; to call a signature, the function is
+generic, `<T extends Animal>(a: T)`, and is compiled once per class, so there
+is no vtable. A signature cannot be called on a plain `Animal`.
 There is also no `abstract`, no `static`, and no getters or setters. See
 [Classes and interfaces](../language/classes-and-interfaces.md) and the
 reference's [Classes](../../reference/language/declarations.md#classes).

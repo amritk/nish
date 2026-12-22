@@ -24,6 +24,14 @@ program that holds "one of several kinds of thing that each know how to do
 [discriminated union](LANGUAGE.md#discriminated-unions) and a `switch`, or,
 since WP51, an array of function references indexed by `kind`.
 
+> **As shipped, stage 1.** NL2048 is retired, not narrowed: an interface's
+> method that is not a plain signature is NL2904, an `implements` that lacks a
+> method or declares it with another signature is NL2905, an interface that
+> declares a method used as its own type argument is NL2906, a method call on
+> a plain `I` is NL2907, and an object literal typed as such an interface is
+> NL2908, a code of its own rather than a widened NL2556. Where this note says
+> NL2048, NL2774, NL2778, NL2780 or NL2556 for a stage 1 refusal, read those.
+
 This note asks whether Nish can admit the thing those programs are spelling —
 a value whose static type is an interface with methods, and a call that runs
 the method of whichever class the value holds — without paying what dynamic
@@ -124,6 +132,12 @@ The seven decisions, each with the alternatives it beat:
 | D7 | Diagnostics (§2.7) | Ten new codes from NL2771 (NL2774, NL2778 and NL2780 in stage 1, NL2777 in stage 3, the rest in stage 2) and one warning, NL9020, for a set past eight members (as NL9017); three existing codes widen (NL2556 in stage 1, NL2353 and NL2766 in stage 3) | **Reuse WP51's codes** (NL2733, NL2736, NL9017): their words name a function reference and a function; a dyn call's names a class and a method, and a code is a stable identifier an agent keys on. **Reuse NL2048 for stage 1's refusals**: its words, "interfaces describe layout only", stop being true in stage 1, so stage 1's negatives (a call on a plain `I`, a missing or mismatched method) get their own codes and NL2048 narrows to what is not a plain signature (an accessor, `?`, a type parameter; a body is a parse error before it, §9 stage 1). |
 
 > **Codes, 2026-12-21.** The numbers in D7 and in the rest of this note are taken now. NL2771 to NL2780 and NL9020 all name other diagnostics in `src/diagnostics/codes.ts` (for example, NL2774 is the `Map`/`Set` member list and NL2778 is "Duplicate declaration of"). The highest NL2 code is NL2903. Each stage takes the next free codes when it lands (`node scripts/gen-diagnostic-codes.mjs --check`), and this note's NL27xx names stand for the refusal they describe, not for a number. The `src/` line numbers in this note were re-read on the same date, after #3529 moved the checker.
+
+> **Stage 1's codes, as shipped:** NL2904 (the form refusal, in place of
+> keeping NL2048, which is retired), NL2905 (`implements`, the table's
+> NL2778), NL2906 (own type argument, NL2780), NL2907 (a call on a plain `I`,
+> NL2774's stage 1 words) and NL2908 (an object literal, in place of widening
+> NL2556).
 
 **The invariants.** Each one names the check that holds it, in the stage that
 lands it (§9).
@@ -667,8 +681,9 @@ next free number when it lands.
 | NL2780 | an interface that declares a method used as its own type argument for `<T extends I>`, written or inferred (§9 stage 1) | `` `Shape` cannot be `T` in `<T extends Shape>`: `Shape` declares methods, and a call through `T` runs a class's method, so `T` is a class that declares `implements Shape` `` | 1 |
 | NL9020 | a call whose set passes eight classes (as NL9017) | `` this call of `area` through `Dyn<Shape>` can reach 13 classes, more than eight, so it branches on a `switch` of them where a direct call would not; they came in through ... `` | 2 |
 
-NL2048 keeps its number and narrows to an interface member that is not a
-plain method signature (§9 stage 1). Three existing codes widen rather than
+NL2048 was to keep its number and narrow to an interface member that is not a
+plain method signature (§9 stage 1); as shipped it is retired, and NL2904
+refuses that member, NL2908 the literal the next sentence gives NL2556. Three existing codes widen rather than
 gain a sibling, because the rule each states is the same rule: NL2556 (an
 object literal typed as something with methods) takes an interface that
 declares a method in stage 1; NL2353 (a `Map` key or `Set` element) and
@@ -1373,9 +1388,13 @@ verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
 
 **Stage 1: interface method signatures and `<T extends I>`.** No IR moves.
 
+As shipped, the codes below are NL2904 (for NL2048's narrowed refusal),
+NL2905 (NL2778), NL2906 (NL2780), NL2907 (NL2774) and NL2908 (for NL2556's
+widening); NL2048 is retired.
+
 - Rule: an interface may declare method signatures; `implements` checks them
-  (NL2778); `<T extends I>` calls them on `T`; a method call on a plain `I` is
-  NL2774, naming `<T extends I>`.
+  (NL2905); `<T extends I>` calls them on `T`; a method call on a plain `I` is
+  NL2907, naming `<T extends I>`.
 - Code: `refuseMembers` (`src/checker/statements.ts:1337`) admits a signature;
   the interface collector (`src/checker/structs.ts:1178`–`1182`, which keeps only
   fields) records the signatures in a list of its own on the interface's
@@ -1474,11 +1493,10 @@ verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
   (`src/codegen/tbaa.ts:137`) tags no field access of either, since `Circle`
   implements an interface in both; a twin without `implements` would carry
   `!tbaa` and differ for that reason alone), negatives
-  `reject_iface_method_optional` (`area?(): i32;`, NL2048), `reject_iface_method_on_plain`
-  (NL2774), `reject_implements_method_missing` and
-  `reject_implements_method_signature` (NL2778), `reject_iface_as_own_type_arg`
-  (NL2780, written and inferred), `reject_iface_method_literal` (NL2556,
-  the interface words), `reject_iface_method_modifier`,
+  `reject_iface_method_optional` (`area?(): i32;`, NL2904), `reject_iface_method_on_plain`
+  (NL2907), `reject_implements_method_missing` and
+  `reject_implements_method_signature` (NL2905), `reject_iface_as_own_type_arg`
+  (NL2906, written and inferred), `reject_iface_method_literal` (NL2908), `reject_iface_method_modifier`,
   `reject_iface_method_no_return`, `reject_iface_method_param_untyped` (all
   below) and `reject_iface_method_duplicate` (`m(): i32; m(): f64;` and
   `m: i32; m(): i32;`, the duplicate words above). The positive
