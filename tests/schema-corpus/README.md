@@ -34,7 +34,8 @@ valid <json> => <encoded json>
   `failedKeyword` names `<keyword>`, and `errorAt` is the byte `<offset>` of the
   document.
 
-A family needs at least one of each.
+A family needs at least one of each, each keyword needs an invalid instance in
+some family, and `FAMILIES` in `corpus.js` names every directory.
 
 ## What a run checks
 

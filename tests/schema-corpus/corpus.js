@@ -17,6 +17,23 @@ import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { asciiJson, DECODE_CONSTRAINT, decodeDocuments, KEYWORD_IDS } from "./decode.js"
 
+/** Every family there must be, so that a lost directory fails the run. */
+const FAMILIES = [
+  "array-items",
+  "bounds",
+  "const",
+  "enum",
+  "exact-bounds",
+  "exact-numbers",
+  "format",
+  "formats-as-tags",
+  "initial-values",
+  "lengths",
+  "map-properties",
+  "multiple-of",
+  "pattern",
+]
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
 const update = argv.includes("--update")
@@ -34,7 +51,7 @@ const fail = (message) => {
 
 /** `text` with every number as its own spelling: `1.0` and `1` are two texts of one value. */
 const exact = (text) =>
-  JSON.parse(text, (key, value, context) => (typeof value === "number" ? `number ${context.source}` : value))
+  JSON.parse(text, (_key, value, context) => (typeof value === "number" ? `number ${context.source}` : value))
 
 /** Read one line of `instances.txt`, or throw naming it. */
 const instance = (family, line) => {
@@ -54,12 +71,14 @@ process.on("exit", () => fs.rmSync(work, { recursive: true, force: true }))
 
 const modules = []
 const documents = []
-const expected = []
 const families = fs
   .readdirSync(here, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort()
+if (!isDeepStrictEqual(families, FAMILIES)) {
+  fail(`the families are ${families.join(" ")}, not ${FAMILIES.join(" ")}`)
+}
 for (const family of families) {
   const dir = path.join(here, family)
   const name = JSON.parse(fs.readFileSync(path.join(dir, "schema.json"), "utf8")).title
@@ -104,13 +123,16 @@ for (const family of families) {
     fail(`${family}: needs a valid and an invalid instance`)
   }
   for (const row of rows) {
-    documents.push({ name, text: row.text })
-    expected.push({ family, ...row })
+    documents.push({ name, family, ...row })
   }
   // A required field with no value to start from says so in the module, and
   // only such a class may start out breaking its own checks.
-  documents.push({ name, text: null })
-  expected.push({ family, text: null, placeholder: texts[0].includes("// not valid against the schema") })
+  documents.push({
+    name,
+    family,
+    text: null,
+    placeholder: texts[0].includes("// not valid against the schema"),
+  })
 }
 
 // `exact-bounds` and `exact-numbers` compare a `JsonNumber`, whose decode the panic rule refuses
@@ -120,7 +142,7 @@ if (error !== null) {
   fail(`the program: ${error}`)
 }
 for (const [i, got] of results.entries()) {
-  const want = expected[i]
+  const want = documents[i]
   if (want.text === null) {
     const code = want.placeholder ? DECODE_CONSTRAINT : 0
     if (got.failed !== code) {
@@ -142,7 +164,12 @@ for (const [i, got] of results.entries()) {
     fail(`${want.family}: ${want.text}: encodes to ${got.encoded}, not ${asciiJson(want.encoded)}`)
   }
 }
-const invalid = expected.filter((row) => row.text !== null && row.keyword !== null).length
-const valid = expected.filter((row) => row.text !== null && row.keyword === null).length
+for (const keyword of Object.keys(KEYWORD_IDS)) {
+  if (!documents.some((row) => row.keyword === keyword)) {
+    fail(`${keyword}: no family has an instance it refuses`)
+  }
+}
+const invalid = documents.filter((row) => row.text !== null && row.keyword !== null).length
+const valid = documents.filter((row) => row.text !== null && row.keyword === null).length
 console.log(`${families.length} families, ${valid} valid and ${invalid} invalid instances, ${failed} failed`)
 process.exit(failed === 0 ? 0 : 1)

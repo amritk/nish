@@ -114,17 +114,26 @@ export class InferredType {
   problemAt: string = ""
 }
 
-/** Whether the integer text `value` is one the integer type `type` holds. */
-export const integerHolds = (type: string, value: string): boolean => {
+/** The lowest value the integer type `type` holds, or the highest when `lowSide` is false; "" for any other type. */
+const integerEnd = (type: string, lowSide: boolean): string => {
   const types = INT_TYPES()
-  const mins = INT_MIN()
-  const maxs = INT_MAX()
-  for (let t = 0; t < types.length && t < mins.length && t < maxs.length; t++) {
+  const ends = lowSide ? INT_MIN() : INT_MAX()
+  for (let t = 0; t < types.length && t < ends.length; t++) {
     if (types[t] === type) {
-      return jsonNumberCompare(value, mins[t]) >= 0 && jsonNumberCompare(value, maxs[t]) <= 0
+      return ends[t]
     }
   }
-  return false
+  return ""
+}
+
+/** Whether the integer text `value` is one the integer type `type` holds. */
+export const integerHolds = (type: string, value: string): boolean => {
+  const low = integerEnd(type, true)
+  return (
+    low.length > 0 &&
+    jsonNumberCompare(value, low) >= 0 &&
+    jsonNumberCompare(value, integerEnd(type, false)) <= 0
+  )
 }
 
 /** Whether `type` is one of the integer types. */
@@ -213,6 +222,9 @@ export const inferType = (doc: JsonDocument, v: i32, pointer: string): InferredT
   return out
 }
 
+/** Whether `base` is a schema type that holds numbers. */
+export const isNumberBase = (base: string): boolean => base === "integer" || base === "number"
+
 /** Whether the keyword `key` constrains a value of the type `base`. */
 const fits = (key: string, base: string): boolean => {
   if (key === "enum" || key === "const") {
@@ -227,7 +239,7 @@ const fits = (key: string, base: string): boolean => {
   if (key === "minProperties" || key === "maxProperties") {
     return base === "map"
   }
-  return base === "integer" || base === "number"
+  return isNumberBase(base)
 }
 
 /** The number text of `key` at `v`, or "" when absent; any other kind is refused. */
@@ -271,20 +283,13 @@ const readCounts = (c: SchemaConstraints, doc: JsonDocument, low: string, high: 
   }
 }
 
-/** The higher of two bounds, either of which may be "". */
-const higher = (a: string, b: string): string => {
+/** The higher of two bounds, or the lower when `high` is false; either may be "". */
+const pickBound = (a: string, b: string, high: boolean): string => {
   if (a.length === 0 || b.length === 0) {
     return a.length === 0 ? b : a
   }
-  return jsonNumberCompare(a, b) >= 0 ? a : b
-}
-
-/** The lower of two bounds, either of which may be "". */
-const lower = (a: string, b: string): string => {
-  if (a.length === 0 || b.length === 0) {
-    return a.length === 0 ? b : a
-  }
-  return jsonNumberCompare(a, b) <= 0 ? a : b
+  const order = jsonNumberCompare(a, b)
+  return (high ? order >= 0 : order <= 0) ? a : b
 }
 
 /** The four bounds of a number schema, as their text. */
@@ -338,8 +343,9 @@ const readStep = (c: SchemaConstraints, doc: JsonDocument): string => {
   return text
 }
 
-/** The type name `what` in code, after "a" or "an". */
-const nounWithArticle = (what: string): string => {
+/** The JSON Schema type of `base` in code, after "a" or "an". */
+const nounWithArticle = (base: string): string => {
+  const what = base === "map" ? "object" : base
   const vowel = what === "object" || what === "array" || what === "integer"
   return `${vowel ? "an" : "a"} \`${what}\``
 }
@@ -407,11 +413,11 @@ const addIntegerSide = (
   if (!hasFirst && !hasSecond) {
     return
   }
-  const strictText = strict.length > 0 ? integerAbove(strict, false) : "0"
+  const strictText = integerAbove(strict, false)
   const asWritten =
     (!hasFirst || schemaDecimal(inclusive).whole()) &&
     (!hasSecond || (schemaDecimal(strict).whole() && literalHolds(strictText)))
-  const value = lowSide ? higher(first, second) : lower(first, second)
+  const value = pickBound(first, second, lowSide)
   const at = pointerTo(c.pointer, value === first ? plainKey : strictKey)
   if (!literalHolds(asWritten && hasFirst ? first : value)) {
     c.refuse(
@@ -437,16 +443,15 @@ const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): v
   const b = readBounds(c, doc)
   const step = readStep(c, doc)
   checkBounds(c, b)
-  if (c.problem.length > 0) {
-    return
-  }
-  const low = higher(
+  const low = pickBound(
     b.minimum.length > 0 ? integerAbove(b.minimum, false) : "",
-    b.above.length > 0 ? integerAbove(b.above, true) : ""
+    b.above.length > 0 ? integerAbove(b.above, true) : "",
+    true
   )
-  const high = lower(
+  const high = pickBound(
     b.maximum.length > 0 ? integerBelow(b.maximum, false) : "",
-    b.below.length > 0 ? integerBelow(b.below, true) : ""
+    b.below.length > 0 ? integerBelow(b.below, true) : "",
+    false
   )
   const lowAt = pointerTo(c.pointer, b.minimum.length > 0 ? "minimum" : "exclusiveMinimum")
   const highAt = pointerTo(c.pointer, b.maximum.length > 0 ? "maximum" : "exclusiveMaximum")
@@ -475,20 +480,18 @@ const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): v
       return
     }
   }
-  const types = INT_TYPES()
-  const mins = INT_MIN()
-  const maxs = INT_MAX()
-  for (let t = 0; t < types.length && t < mins.length && t < maxs.length; t++) {
-    if (types[t] === c.holds) {
-      addIntegerSide(c, b.minimum, b.above, true, mins[t])
-      addIntegerSide(c, b.maximum, b.below, false, maxs[t])
-    }
-  }
+  addIntegerSide(c, b.minimum, b.above, true, integerEnd(c.holds, true))
+  addIntegerSide(c, b.maximum, b.below, false, integerEnd(c.holds, false))
   if (step.length > 0) {
     const at = pointerTo(c.pointer, "multipleOf")
     const divisor = integerDivisor(step)
     if (divisor.length === 0 || !integerHolds(c.holds, divisor)) {
       c.refuse(at, `the integer multiples of ${step} are not those of any \`${c.holds}\``)
+    } else if (!integerHolds("i64", divisor)) {
+      c.refuse(
+        at,
+        `${divisor} is past the 2^63 - 1 a \`multipleOf\` on a \`${c.holds}\` may be; --exact-numbers reads the field as a JsonNumber`
+      )
     } else if (divisor !== "1") {
       c.add("multipleOf", divisor, at)
     }
@@ -606,10 +609,7 @@ const readValues = (c: SchemaConstraints, doc: JsonDocument, nullable: boolean):
   }
   if (c.base !== "string" && c.base !== "integer") {
     const hint = c.base === "number" ? "; write `type: integer` when every value is one" : ""
-    c.refuse(
-      at,
-      `\`${key}\` on ${nounWithArticle(c.base === "map" ? "object" : c.base)} schema has no typed-JSON form${hint}`
-    )
+    c.refuse(at, `\`${key}\` on ${nounWithArticle(c.base)} schema has no typed-JSON form${hint}`)
     return
   }
   if (
@@ -623,16 +623,15 @@ const readValues = (c: SchemaConstraints, doc: JsonDocument, nullable: boolean):
     c.refuse(at, `\`${key}\` on a nullable integer has no typed-JSON form`)
     return
   }
-  if (list >= 0) {
-    for (let i = 0; i < doc.length(list); i++) {
-      readValue(c, doc, doc.at(list, i), "enum", `${listAt}/${i}`)
-    }
+  for (let i = 0; i < doc.length(list); i++) {
+    readValue(c, doc, doc.at(list, i), "enum", `${listAt}/${i}`)
   }
   if (one >= 0) {
     const listed = c.values
     c.values = []
     readValue(c, doc, one, "const", oneAt)
-    let found = list < 0
+    // A `null` leaves nothing here, which the refusal below says.
+    let found = list < 0 || c.values.length === 0
     for (const value of listed) {
       if (c.values.length > 0 && value === c.values[0]) {
         found = true
@@ -674,22 +673,22 @@ export const readConstraints = (
   }
   if (format >= 0 && tags) {
     c.format = doc.string(format)
+    if (c.format.length === 0) {
+      c.refuse(pointerTo(pointer, "format"), "an empty `format` names no format to keep as a tag")
+      return c
+    }
   }
   for (const key of VALIDATION_KEYWORDS()) {
     if (doc.get(v, key) >= 0 && !fits(key, base) && !(tags && key === "format")) {
-      const what = base === "object" || base === "map" ? "object" : base
       const why = key.endsWith("Properties") && base === "object" ? " with named properties" : ""
       c.refuse(
         pointerTo(pointer, key),
-        `\`${key}\` on ${nounWithArticle(what)} schema${why} has no typed-JSON form`
+        `\`${key}\` on ${nounWithArticle(base)} schema${why} has no typed-JSON form`
       )
       return c
     }
   }
   readValues(c, doc, nullable)
-  if (c.problem.length > 0) {
-    return c
-  }
   if (base === "integer") {
     readInteger(c, doc, exact || nullable)
   } else if (base === "number") {
@@ -712,7 +711,7 @@ export const readConstraints = (
         )
       }
     }
-  } else if (base === "map") {
+  } else {
     readCounts(c, doc, "minProperties", "maxProperties")
   }
   if (c.values.length > 0) {
@@ -810,7 +809,7 @@ const typeHolds = (c: SchemaConstraints, value: string): boolean => {
  */
 export const nudgedZero = (c: SchemaConstraints): string | null => {
   const tries: string[] = []
-  let step = ""
+  const number = isNumberBase(c.base)
   if (c.base === "string") {
     tries.push("")
     for (const l of c.limits) {
@@ -819,7 +818,8 @@ export const nudgedZero = (c: SchemaConstraints): string | null => {
         tries.push(repeatString("a", pad))
       }
     }
-  } else if (c.base === "integer" || c.base === "number") {
+  } else if (number) {
+    let step = ""
     tries.push("0")
     for (const l of c.limits) {
       if (l.key === "minimum" || l.key === "maximum") {
@@ -832,16 +832,13 @@ export const nudgedZero = (c: SchemaConstraints): string | null => {
         step = l.value
       }
     }
-    if (step.length > 0) {
-      const given = tries.length
-      for (let i = 0; i < given && i < tries.length; i++) {
-        addMultiplesNear(tries, tries[i], step)
-      }
+    const given = tries.length
+    for (let i = 0; i < given && i < tries.length; i++) {
+      addMultiplesNear(tries, tries[i], step)
     }
   } else {
     tries.push("")
   }
-  const number = c.base === "integer" || c.base === "number"
   for (const value of tries) {
     if (brokenLimit(c, value) === null && (!number || typeHolds(c, value))) {
       return value

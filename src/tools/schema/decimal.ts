@@ -4,10 +4,13 @@
 // (is it an integer, is it exactly an f64, which integer comes next) is
 // answered from the digits.
 
-import { StringBuilder } from "../../support/strings"
+import { repeatString, StringBuilder } from "../../support/strings"
 
 /** More digits than any integer type holds: a longer value only has to stay out of range. */
 const DECIMAL_FAR: i32 = 40
+
+/** The most decimal places the compiler reads in a bound on an `f64`: 10^22 is the last exact power of ten. */
+const F64_PLACES: i32 = 22
 
 /** The most digits an `i64` always holds, whatever they are. */
 const I64_DIGITS: i32 = 18
@@ -88,14 +91,6 @@ export const schemaDecimal = (text: string): SchemaDecimal => {
   return out
 }
 
-const zeros = (count: i32): string => {
-  const out = new StringBuilder()
-  for (let i = 0; i < count; i++) {
-    out.addChar(48)
-  }
-  return out.toText()
-}
-
 /** `text`, at most `I64_DIGITS` decimal digits, as an `i64`. */
 const smallInteger = (text: string): i64 => {
   let value: i64 = 0
@@ -105,12 +100,14 @@ const smallInteger = (text: string): i64 => {
   return value
 }
 
-/** Whether `text` is exactly an `f64`, so a constraint on an `f64` field can hold it. */
+/**
+ * Whether the compiler takes `text` as a bound on an `f64` field: an integer of
+ * at most 2^53, or one divided by a power of two in at most 22 places. It is the rule of `exactF64`
+ * in `src/features/json/typed.ts`, which also turns away the exact doubles past
+ * 2^53, so a wider answer here would write a class that does not compile.
+ */
 export const exactDouble = (text: string): boolean => {
   const d = schemaDecimal(text)
-  if (d.digits.length === 0) {
-    return true
-  }
   if (d.digits.length > I64_DIGITS) {
     return false
   }
@@ -124,10 +121,10 @@ export const exactDouble = (text: string): boolean => {
     }
     return value <= F64_WHOLE
   }
-  // d / 10^k is a dyadic fraction exactly when 5^k divides d.
-  if (d.exponent < -22) {
+  if (d.exponent < -F64_PLACES) {
     return false
   }
+  // d / 10^k is a dyadic fraction exactly when 5^k divides d.
   for (let i = d.exponent; i < 0; i++) {
     if (value % 5 !== 0) {
       return false
@@ -144,9 +141,9 @@ const magnitudeUp = (digits: string): string => {
     at--
   }
   if (at < 1 || at > digits.length) {
-    return `1${zeros(digits.length)}`
+    return `1${repeatString("0", digits.length)}`
   }
-  return `${digits.slice(0, at - 1)}${digits.charCodeAt(at - 1) - 47}${zeros(digits.length - at)}`
+  return `${digits.slice(0, at - 1)}${digits.charCodeAt(at - 1) - 47}${repeatString("0", digits.length - at)}`
 }
 
 /** The digits of a whole number one below `digits`, which is above zero. */
@@ -183,9 +180,9 @@ export const integerAbove = (text: string, strict: boolean): string => {
   const places = d.digits.length + d.exponent
   let whole = "0"
   if (places > DECIMAL_FAR) {
-    whole = `1${zeros(DECIMAL_FAR)}`
+    whole = `1${repeatString("0", DECIMAL_FAR)}`
   } else if (d.exponent >= 0) {
-    whole = d.digits.length === 0 ? "0" : `${d.digits}${zeros(d.exponent)}`
+    whole = d.digits.length === 0 ? "0" : `${d.digits}${repeatString("0", d.exponent)}`
   } else if (places > 0) {
     whole = d.digits.slice(0, places)
   }
@@ -210,11 +207,11 @@ export const integerBelow = (text: string, strict: boolean): string =>
  */
 export const integerDivisor = (text: string): string => {
   const d = schemaDecimal(text)
-  if (d.digits.length === 0 || d.digits.length > I64_DIGITS || d.digits.length + d.exponent > I64_DIGITS) {
-    return ""
-  }
   if (d.exponent >= 0) {
-    return `${d.digits}${zeros(d.exponent)}`
+    return d.digits.length + d.exponent > DECIMAL_FAR ? "" : `${d.digits}${repeatString("0", d.exponent)}`
+  }
+  if (d.digits.length > I64_DIGITS) {
+    return ""
   }
   // D / 10^k: divide D by what it shares with 2^k * 5^k.
   let value = smallInteger(d.digits)
@@ -236,7 +233,7 @@ const scaledDigits = (d: SchemaDecimal, places: i32): i64 => {
   if (pad < 0 || d.digits.length + pad > I64_DIGITS - 1) {
     return -1
   }
-  return smallInteger(`${d.digits}${zeros(pad)}`)
+  return smallInteger(`${d.digits}${repeatString("0", pad)}`)
 }
 
 /** `value` times 10^-places as JSON number text. */
@@ -244,10 +241,7 @@ const scaledText = (value: i64, places: i32): string => {
   const negative = value < 0
   const digits = `${negative ? -value : value}`
   const sign = negative ? "-" : ""
-  if (places <= 0) {
-    return `${sign}${digits}`
-  }
-  const wide = digits.length > places ? digits : `${zeros(places + 1 - digits.length)}${digits}`
+  const wide = `${repeatString("0", places + 1 - digits.length)}${digits}`
   const point = wide.length - places
   let end = wide.length
   while (end > point && end >= 1 && end <= wide.length && wide.charCodeAt(end - 1) === 48) {

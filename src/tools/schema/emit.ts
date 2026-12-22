@@ -26,6 +26,7 @@ import {
   inferType,
   integerHolds,
   isIntegerType,
+  isNumberBase,
   limitText,
   nudgedZero,
   readConstraints,
@@ -2691,7 +2692,7 @@ export class SchemaGen {
       return t.zero
     }
     const zero = nudgedZero(limits)
-    const number = limits.base === "integer" || limits.base === "number"
+    const number = isNumberBase(limits.base)
     if (zero === null) {
       const broken = brokenLimit(limits, number ? "0" : "")
       this.unmet = broken === null ? "no value tried meets every keyword" : limitText(limits, broken)
@@ -2712,12 +2713,7 @@ export class SchemaGen {
     if (literal.length === 0 || literal === "null" || limits === null) {
       return literal
     }
-    let raw = ""
-    if (doc.kind(v) === JSON_VALUE_STRING) {
-      raw = doc.string(v)
-    } else if (doc.kind(v) === JSON_VALUE_NUMBER) {
-      raw = isIntegerType(t.text) ? literal : doc.numberText(v)
-    }
+    const raw = doc.kind(v) === JSON_VALUE_STRING ? doc.string(v) : doc.numberText(v)
     const broken = brokenLimit(limits, raw)
     if (broken === null) {
       return literal
@@ -3073,18 +3069,20 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
     out.add(",\n")
   }
   out.add(cls.unknownError ? '    unknown: "error",\n' : '    unknown: "ignore",\n')
-  let limited = 0
+  let open = false
   for (const f of cls.fields) {
     const limits = f.t.limits
     if (limits !== null && limits.limits.length > 0) {
-      out.add(limited === 0 ? "    constraints: {\n" : "")
+      if (!open) {
+        out.add("    constraints: {\n")
+        open = true
+      }
       out.add(`      ${f.name}: `)
       addLimits(out, limits)
       out.add(",\n")
-      limited++
     }
   }
-  if (limited > 0) {
+  if (open) {
     out.add("    },\n")
   }
   out.add("  };\n")

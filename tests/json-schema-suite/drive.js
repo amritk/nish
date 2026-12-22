@@ -150,9 +150,9 @@ const main = (argv) => {
   const problems = []
   const leftOut = []
   const modules = []
+  let refused = 0
+  /** Every document to decode, with the test it answers for. */
   const documents = []
-  /** Per document, the test it answers for. */
-  const asked = []
   /** Every test of the groups that are read, `{ label, valid, seen, reason }`. */
   const tests = []
   const lines = fs.readFileSync(path.join(here, "cases.txt"), "utf8").split("\n")
@@ -205,8 +205,9 @@ const main = (argv) => {
           continue
         }
         entry.seen = true
-        documents.push({ name, text: asciiJson(JSON.stringify({ v: entry.test.data })) })
-        asked.push({
+        documents.push({
+          name,
+          text: asciiJson(JSON.stringify({ v: entry.test.data })),
           label: entry.label,
           valid: entry.test.valid,
           object: field.type === "object",
@@ -215,6 +216,7 @@ const main = (argv) => {
       }
     }
     if (!read) {
+      refused++
       leftOut.push(`${label}: refused, ${[...refusals].join("; ")}`)
       continue
     }
@@ -237,7 +239,7 @@ const main = (argv) => {
     problems.push(error)
   }
   for (const [i, result] of results.entries()) {
-    const { label, valid, object, code } = asked[i]
+    const { label, valid, object, code } = documents[i]
     if (valid ? result.failed !== 0 : result.failed === 0) {
       problems.push(
         `${label}: upstream says ${valid ? "valid" : "invalid"}, the decoder answered ${result.failed}`
@@ -263,7 +265,6 @@ const main = (argv) => {
     process.stderr.write(`${problem}\n`)
   }
   const matched = tests.filter((t) => t.seen).length
-  const refused = leftOut.length - (tests.length - matched)
   process.stdout.write(
     `${matched} tests matched, ${tests.length - matched} left out for their instance, ${refused} groups refused, ${problems.length} problems\n`
   )

@@ -10,6 +10,7 @@ OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`)
 S4 writes the validation keywords into WP61's `constraints`, checks `format`
 unless `--formats-as-tags` is given, and gives every field an initial value
 that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
+Seven of the JSON Schema Test Suite's files are still to be packed for it (§12).
 The coerce switch (S4b) and S5 are design only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
 answered §10's `format` question (checked by default, #1962) and the reverse
@@ -1156,9 +1157,9 @@ when that list is not exact:
 | `optional/float-overflow` | 1 | 1 | 0 | 0 | 0 |
 | **Total** | **224** | **91** | **40** | **8** | **85 (22 groups)** |
 
-- *Another JSON type*: the schema has no `type`, so upstream calls an instance
-  the keyword does not constrain valid ("ignores non-numbers"). The field has
-  the type the keyword constrains, and refuses any other.
+- *Another JSON type*: the upstream schema has no `type`, so its cases hold
+  instances of any type. The wrapped field has one type, and the decode refuses
+  an instance of another for that, whatever the keyword says of it.
 - *Integer spelling*: the instance is a number a machine integer does not
   read, such as `1.0` (§4.3).
 - *In a refused group*: the generator refuses the schema. `const` is an object

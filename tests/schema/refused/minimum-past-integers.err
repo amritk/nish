@@ -1,0 +1,1 @@
+schema: refused/minimum-past-integers.json: #/properties/x/minimum: no integer type holds every value the bounds allow; --exact-numbers reads the field as a JsonNumber
