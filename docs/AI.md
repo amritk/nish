@@ -1200,18 +1200,17 @@ export const main = (): i32 => {
 - **A closure copies what it reads**, when the arrow is evaluated. Making,
   returning or calling one allocates nothing, nor does storing it in a local, a
   stack array or a stack object's field (pinned by `closure_no_alloc`); a `Map`,
-  a heap object or a growing array that holds one allocates as for any value.
-  It reads at most four
-  `const` locals or parameters (NL2886), each a number, `boolean`, string, array
-  or object (NL2888; not a scope, lock, guard or channel, NL2892). It may not
-  read a `let` (NL2889), assign what it captured (NL2890) or read `this`
-  (NL2891), so bind a `const` first. It is not compared but with `null`
-  (NL2887), sent on a `Channel` (NL2475), handed to C (NL2881) or the host
-  (NL2733), given to a task (NL2893), or called in a task or a parallel body.
-  A stored, returned or alias-typed arrow captures nothing at module level, in a
-  generic function, in a method of a generic class, or when it is `async`
-  (NL2731); in generic code, one given to an array method or to a parameter
-  whose function type is written out still captures
+  a heap object or a growing array that holds one allocates as for any value. It
+  reads at most four `const` locals or parameters (NL2886), each a number,
+  `boolean`, string, array or object (NL2888; not a scope, lock, guard or
+  channel, NL2892). It may not read a `let` (NL2889), assign what it captured
+  (NL2890) or read `this` (NL2891), so bind a `const` first. It is not compared
+  but with `null` (NL2887), sent on a `Channel` (NL2475), handed to C (NL2881)
+  or the host (NL2733), given to a task (NL2893), or called in a task or a
+  parallel body. An arrow at module level captures nothing, nor does an `async`
+  one that is stored, returned or alias-typed (NL2731). In a generic function or
+  a method of a generic class, an arrow captures only when it is given to an
+  array method or to a parameter whose function type is written out
   ([Closures](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#closures)).
 
 <!-- nish:ok -->
@@ -3880,7 +3879,7 @@ that to the modules the root `package.json` lists in
 names, and never reach for `--allow-panics`, a `nish:unsafe` import or a guard
 that proves nothing (one whose `else` branch returns a made-up value the
 caller cannot tell from a real one) to make an error go away. Each error names
-its fix, and there are three:
+its fix:
 
 - **Guard** what the checker cannot prove: `if (i >= 0 && i < xs.length)` before
   `xs[i]` (`if (toU32(i) < toU32(xs.length))` for a `u8`, `u16` or `u32` index,
@@ -3960,11 +3959,11 @@ own parameters (a [`contract`](https://github.com/amritk/nish/blob/main/docs/LAN
 arguments the caller proves in range passes, as with
 `routerDecode(t, 0, toI32(t.length), out)`, when every call to it in the
 program is proven. `Map`, `Set`, `split`, `nish/regex` and `jsonDecode`
-pass. The standard library is not yet panic-free: a call such as
-`base64urlEncode(data)`, `new Upstream(h, origin, limits)` or a `JsonNumber`'s
-`text()`, or a `jsonDecode` into a class that puts a bound (`minimum` and the
-like) on a `JsonNumber` field, is refused. A program that needs one builds with
-`--allow-panics`, and says why where it is built.
+pass, but for a `jsonDecode` into a class that bounds a `JsonNumber` field. The
+standard library is not yet panic-free: a call such as `base64urlEncode(data)`,
+`new Upstream(h, origin, limits)` or a `JsonNumber`'s `text()` is refused. A
+program that needs one builds with `--allow-panics`, and says why where it is
+built.
 `uncheckedGet` and `uncheckedSet` are not proofs, but
 they cannot panic, and their `nish:unsafe` import is the module's visible
 opt-in to an index out of range being undefined behaviour, so the scope allows

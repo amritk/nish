@@ -5,14 +5,14 @@
 > under `tsc --strict`, but the subset is far smaller than TypeScript: no `any`,
 > no `throw`, no inheritance, no truthiness, and no implicit conversion of any
 > kind. An arrow that reads up to four `const` locals or parameters is a closure
-> and, outside generic code, can be stored or returned; it carries a copy
-> of each, and may not read a `let` or `this`. Generics are monomorphised: each
+> and, outside generic code, can be stored or returned; it carries a copy of
+> each, and may not read a `let` or `this`. Generics are monomorphised: each
 > instantiation is its own function or struct. `async` functions and `await`
 > compile to frames sized when the program is linked, but a promise is never a
 > value: each call is awaited where it is made, or handed to `spawn` or
-> `awaitAll`. Failure is a `Result<T, E>` the
-> checker will not let you drop; absence is `T | null` you must narrow. There is
-> no garbage collector — allocation is placed at compile time.
+> `awaitAll`. Failure is a `Result<T, E>` the checker will not let you drop;
+> absence is `T | null` you must narrow. There is no garbage collector —
+> allocation is placed at compile time.
 
 If you are **writing a Nish program**, read `docs/AI.md` first. It is the whole
 language as rules, written for one pass, with the TypeScript reflexes that get
