@@ -45,7 +45,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:3605`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:3617`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -160,7 +160,7 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
-`JsonNumber` (`std/json-typed.ts:770`) already keeps a number's text exactly.
+`JsonNumber` (`std/json-typed.ts:771`) already keeps a number's text exactly.
 
 ## 3. The decision
 
@@ -276,7 +276,7 @@ check branches to one block. In strict mode that block calls a new
 constraintFailed(keyword: i32): void
 ```
 
-This is the twin of `wrongType` (`std/json-typed.ts:1177`). It records
+This is the twin of `wrongType` (`std/json-typed.ts:1152`). It records
 `JSON_DECODE_CONSTRAINT = -27` at `tok.tokStart` through the same sticky
 `fail`, so a program that checks `d.failed` needs no change.
 
@@ -367,7 +367,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:3626`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:3638`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -620,7 +620,7 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1163`);
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1138`);
 - `take` returns at once once `failed` is not `OK` (`:1762`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
@@ -1022,7 +1022,7 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:3721`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:3733`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options

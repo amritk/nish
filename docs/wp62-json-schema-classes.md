@@ -88,7 +88,7 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
   `i64`, `u64`, a numeric `enum`, `f64`, `boolean`, `string` and
   `string | null`, a declared class and `C | null`, `T[]` and `T[] | null` of
   any of those, `Map<string, V>`, a tagged union of classes, and `JsonNumber`
-  (`std/json-typed.ts:770`), which keeps a number as its text. Refused: arrays
+  (`std/json-typed.ts:771`), which keeps a number as its text. Refused: arrays
   of arrays, arrays of maps, `Set`, interfaces (`docs/LANGUAGE.md:13474` to
   `:13490`). A scalar has no `| null` at all:
   `` `i32 | null` is not supported `` (`docs/LANGUAGE.md:319`).
@@ -111,7 +111,7 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
     (`std/json-typed.ts:363`, `docs/LANGUAGE.md:13675`).
 - **Decoding is strict**: every field required unless `optional`, an unknown
   key an error unless `d.ignoreUnknown` (`docs/LANGUAGE.md:13497`). That flag
-  belongs to the *decoder* (`std/json-typed.ts:1112`), not to a class, so it
+  belongs to the *decoder* (`std/json-typed.ts:1087`), not to a class, so it
   holds for every class one decode reaches. §5.0 proposes a per-class option.
   Also: a
   `readonly` field refused because decoding assigns it (NL2487,
@@ -358,7 +358,7 @@ exactly once, unconditionally and at the constructor's top level, one of:
   is never `C` here (see below).
 - `new JsonNumber()`, to a `JsonNumber` field. This is a form of its own, not
   the `new C()` case: `JsonNumber`'s own constructor assigns `bytes = [48]`
-  (`std/json-typed.ts:778`), which the rule above would refuse. The rule
+  (`std/json-typed.ts:779`), which the rule above would refuse. The rule
   takes `new JsonNumber()` as a known value instead, the number `0`: its
   text is the one byte `0` and its `count` is 1.
 
@@ -429,7 +429,7 @@ map, a reset object and a `JsonNumber` holding `0`. The case then re-encodes
 the object. There is one negative case per diagnostic.
 
 **2. Unknown keys per class.** Today `d.ignoreUnknown` is a flag of the
-decoder (`std/json-typed.ts:1112`). It holds for every class one decode
+decoder (`std/json-typed.ts:1087`). It holds for every class one decode
 reaches. Take a schema whose outer object allows other keys and whose nested
 object says `additionalProperties: false`. That schema has no faithful
 decoder today:

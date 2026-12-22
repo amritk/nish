@@ -2813,8 +2813,7 @@ export class JsonCoerceDecoder {
         b = 0
       }
     } else if (k === JSON_TOK_NUMBER && t.tokEnd - t.tokStart === 1) {
-      const src: u8[] = t.src
-      const i: i32 = t.tokStart
+      const { src, tokStart: i } = t
       const c: i32 = i >= 0 && i < toI32(src.length) ? toI32(src[i]) : 0
       b = c === 49 ? 1 : c === 48 ? 0 : -1
     }
