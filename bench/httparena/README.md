@@ -112,9 +112,12 @@ server holds, less what TLS on 8081 takes past half of it: 62,500 a worker on Ht
 headroom is for uneven shares: the kernel picks a connection's worker by a
 hash of its addresses, which spreads many connections over every worker, but
 not equally.
-The entry pins its workers and turns prefork's CPU steering off (`steer`):
-steered, a connection went to the worker numbered like the CPU it arrived on,
-and a load generator busy on few CPUs left the other workers idle. A slot not yet used costs about 40 bytes (a worker given
+Each worker pins itself to its CPU rather than setting prefork's `pin`, which
+also steers by CPU: steered, a connection went to the worker numbered like the
+CPU it arrived on, and a load generator busy on few CPUs left the other workers
+idle. `PreforkConfig.steer` turns that off, but the released compiler
+`nish.dockerfile` installs has no such field yet.
+A slot not yet used costs about 40 bytes (a worker given
 1,048,576 slots idles at 87,344 kB of RSS, one given 16,384 at 47,264 kB). The
 h2c-only process on 8082 keeps 16,384 slots.
 

@@ -1,5 +1,5 @@
-// `nish/net/prefork` with `pin` on and `steer` off, as the HttpArena entry
-// (bench/httparena/server.ts) runs it: every worker gets a share of the
+// The HttpArena entry (bench/httparena/server.ts) under `nish/net/prefork`:
+// its workers are pinned and not steered, so every worker gets a share of the
 // connections, even when all of them come from one CPU. With no arguments this
 // program is the driver; it runs itself again as `serve <udp>` followed by
 // `arenaMain`'s arguments, once for each of the image's two processes, and
@@ -7,7 +7,7 @@
 // process of its own because pinning cannot be undone and the next supervisor
 // needs every CPU. For each process the driver checks:
 //
-//   1. every worker reports ready, on one port;
+//   1. every worker reports ready, once, on one port;
 //   2. worker k's `Cpus_allowed_list` is exactly `k`: the workers are pinned;
 //   3. a client pinned to CPU 0 has `CONNECTIONS` connections, one after the
 //      other, each answered. Steered by CPU they would all be worker 0's,
@@ -15,6 +15,9 @@
 //      (tests/link/net_prefork_pin pins that default);
 //   4. SIGTERM stops the workers, and the counts they then report add up to
 //      `CONNECTIONS` with none at 0.
+//
+// A watcher in the supervisor's own process group stops that group once the
+// driver or the supervisor is gone, so a killed run leaves no worker serving.
 //
 // The first process serves HTTP/1.1 (and h2c by preface) on its main port, the
 // second h2c alone. The kernel's hash misses one of 4 workers in 128 tries
@@ -209,6 +212,28 @@ const exitCode = (pid: i32): i32 => {
   return -1;
 };
 
+/** Marks `worker` in `seen`; false when it was there already, as a restarted worker's second report is. */
+const firstFrom = (seen: boolean[], worker: i32): boolean => {
+  if (worker < 0 || worker >= seen.length || seen[worker]) {
+    return false;
+  }
+  seen[worker] = true;
+  return true;
+};
+
+/** `count` workers, none heard from yet. */
+const unheard = (count: i32): boolean[] => {
+  const seen: boolean[] = [];
+  for (let k: i32 = 0; k < count; k++) {
+    seen.push(false);
+  }
+  return seen;
+};
+
+/** Run "$@" with stdout on stderr; once it or its parent is gone, SIGTERM what is left of its process group. */
+const WATCHED: string =
+  '(while kill -0 $PPID && kill -0 $$; do sleep 1; done; kill 0) >/dev/null 2>&1 & exec "$@" >&2';
+
 /** The four checks against one of the image's processes, `h2` the one that serves h2c alone. */
 const spread = (self: string, count: i32, h2: boolean): void => {
   const udp = udpBind("127.0.0.1", 0, 0);
@@ -216,15 +241,16 @@ const spread = (self: string, count: i32, h2: boolean): void => {
   pollAdd(loop, udp, 1, 0);
   // Each worker prints that it has no certificate, so their stdout goes to stderr.
   const sup = spawn([
-    "sh", "-c", 'exec "$@" >&2', "sh", self, "serve", `${netLocalPort(udp)}`, h2 ? "-1" : "0", h2 ? "0" : "-1", "127.0.0.1", "64", `${count}`,
+    "setsid", "sh", "-c", WATCHED, "sh", self, "serve", `${netLocalPort(udp)}`, h2 ? "-1" : "0", h2 ? "0" : "-1", "127.0.0.1", "64", `${count}`,
     DATASET, "-1", "none", "none", "-1", "none",
   ]);
   let port: i32 = 0;
   let up = sup > 0;
   let pinned = true;
+  const started = unheard(count);
   for (let k: i32 = 0; k < count && up; k++) {
     const got = report(udp, loop, "ready", count);
-    up = got.length === 3 && got[1] > 0 && (port === 0 || got[1] === port);
+    up = got.length === 3 && firstFrom(started, got[0]) && got[1] > 0 && (port === 0 || got[1] === port);
     if (up) {
       port = got[1];
       pinned = pinned && got[2] === 1;
@@ -242,9 +268,10 @@ const spread = (self: string, count: i32, h2: boolean): void => {
   let idle: i32 = 0;
   let heard: i32 = 0;
   const shares: string[] = [];
+  const ended = unheard(count);
   while (up && heard < count) {
     const got = report(udp, loop, "done", count);
-    if (got.length !== 3) {
+    if (got.length !== 3 || !firstFrom(ended, got[0])) {
       break;
     }
     heard++;

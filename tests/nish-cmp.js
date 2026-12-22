@@ -33747,7 +33747,7 @@ const DECLARED = [
     why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes and the program that lays one out moves",
   })),
   {
-    program: "tests/link/net_prefork_spread/main.ts",
+    program: "tests/link/net_prefork_pin/main.ts",
     file: "exit",
     changelog: "spread connections over every worker",
     why: "the program sets `PreforkConfig.steer`, which the seed's nish/net/prefork does not declare, so only the candidate compiles it",
