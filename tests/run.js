@@ -66932,4 +66932,54 @@ while :; do sleep 0.05; done`,
   fs.rmSync(tree, { recursive: true, force: true })
 }
 
+// --- net_relay and net_relay_f64 share no scratch directory ---
+// The link pool runs the two at once, and both rewrite a certificate and a key
+// while a watcher polls them. When they named one directory each read the
+// other's half-written files (#1689). Run apart, each in an empty directory of
+// its own, so this fails on the path itself and not on the timing.
+if (!only || "net_relay_f64".includes(only)) {
+  for (const name of ["net_relay", "net_relay_f64"]) {
+    const argsFile = path.join(linkDir, name, "args")
+    const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+    const dir = path.join(buildDir, "link", `${name}.scratch`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    const work = path.join(dir, "work")
+    fs.mkdirSync(path.join(work, "build"), { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(linkDir, name, "main.ts"), "-o", dir + path.sep, "--link", exe, ...args],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+    if (!check(`${name}: links for the scratch directory checks`, built.status === 0, shown(built))) {
+      continue
+    }
+    const clean = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const made = fs.readdirSync(path.join(work, "build"))
+    check(
+      `${name}: writes under build/${name} and nowhere else in build/`,
+      clean.status === 0 && made.length === 1 && made[0] === name,
+      clean.death ?? `build/ holds ${made.join(", ")}\n${shown(clean)}`
+    )
+    if (name !== "net_relay") {
+      continue
+    }
+    // A directory where the chain belongs fails the identity checks, which
+    // must then say what the loader answered and what both paths hold.
+    const chain = path.join(work, "build", name, "chain.pem")
+    fs.rmSync(chain, { force: true })
+    fs.mkdirSync(chain, { recursive: true })
+    const broken = await runNative(name, exe, [], { cwd: work, encoding: "utf8" })
+    const failure = broken.stdout.split(/^(?=PASS|FAIL)/m).find((part) => part.startsWith("FAIL  a PEM pair on disk is loaded"))
+    check(
+      "net_relay: a failing identity check prints the loader's error and both files",
+      broken.status === 1 &&
+        failure !== undefined &&
+        failure.includes(`error "could not load build/${name}/chain.pem`) &&
+        /^build\/net_relay\/chain\.pem: .*, unreadable \(error \d+\)$/m.test(failure) &&
+        /^build\/net_relay\/key\.pem: [\d.]+, \d+ bytes:\n-----BEGIN PRIVATE KEY-----$/m.test(failure),
+      broken.death ?? failure ?? shown(broken)
+    )
+  }
+}
+
 summarise()
