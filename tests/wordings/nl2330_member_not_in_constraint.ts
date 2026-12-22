@@ -1,6 +1,6 @@
 // NL2330: a method the concrete type has and the constraint does not.
-// `Shape` is an interface, and an interface has fields only, so no method
-// can be called through a `T extends Shape`.
+// `Shape` is an interface that declares no `grow` signature, so `grow` cannot
+// be called through a `T extends Shape` even though `Circle` has it.
 interface Shape {
   area: i32;
 }
