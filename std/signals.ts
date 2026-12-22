@@ -3,8 +3,7 @@
  * computeds derived from them, effects that run again when something they read
  * changed, and handlers an event calls.
  *
- *     import { Rt, signal, Store } from "nish/signals"
- *     import type { Signal, TextBuf } from "nish/signals"
+ *     import { Rt, signal, Signal, Store, TextBuf } from "nish/signals"
  *
  *     class App {
  *       count: Signal<i32>
@@ -28,12 +27,15 @@
  *       out.str(" clicks")
  *     }
  *
- *     const app = new App(new Rt())
- *     APP[0] = app
- *     const text = app.store.computedStr(app, label)
- *     text.get().toStr()  // "0 clicks"
- *     app.count.set(3)
- *     text.get().toStr()  // "3 clicks"
+ *     export const main = (): i32 => {
+ *       const app = new App(new Rt())
+ *       APP[0] = app
+ *       const text = app.store.computedStr(app, label)
+ *       console.log(text.get().toStr())  // 0 clicks
+ *       app.count.set(3)
+ *       console.log(text.get().toStr())  // 3 clicks
+ *       return 0
+ *     }
  *
  * **A derivation is a top-level function and its context**, because Nish has no
  * closure that captures. A `Store<C>` holds both for one context type `C`, and
@@ -48,13 +50,13 @@
  * carries the generation of its node, so one kept past `dispose` is refused
  * even after the slot holds another node.
  *
- * Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem.
+ * Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals).
  * Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICENSE-alien-signals.
  *
  * `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`,
- * `isReadThisRun` (upstream's `isValidLink`) and the flags they read are the
- * port, over flat columns where upstream has objects. The free lists, the owner
- * tree, the scopes, the queue and the handles are written here.
+ * `isReadThisRun` (upstream's `isValidLink`) and the flags they read are ported
+ * from its `createReactiveSystem`, over flat columns where upstream has objects.
+ * The free lists, owner tree, scopes, queue and handles are written here.
  */
 
 // A node's state, as upstream's `ReactiveFlags`. CHECK is set while the node

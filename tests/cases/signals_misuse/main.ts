@@ -207,6 +207,33 @@ const foreign = (rt: Rt, s: Store<Cx>): void => {
   expect('while the other runtime goes on', c.a.set(3))
 }
 
+// The bridge finds no store in its slot, so what is made then never runs.
+const unplaced = (): void => {
+  STORES[1] = null
+  const rt = new Rt()
+  const s = new Store<Cx>(rt, rt.addStore(updateSecond))
+  const c = new Cx(rt)
+  const early = s.computedI32(c, branch)
+  c.chain = early
+  s.effect(c, see)
+  expect('a computed read before its store is placed gives zero', early.get() === 0)
+  expect('and an effect made then does not run', c.runs === 0)
+  STORES[1] = s
+  c.a.set(4)
+  expect('placing the store afterwards wakes neither', early.get() === 0 && c.runs === 0)
+  expect('while what is made afterwards works', s.computedI32(c, branch).get() === 4)
+}
+
+const own = (c: Cx): i32 => plus(refOf(c.chain), c.a.get())
+
+const selfRead = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  const r = s.computedI32(c, own)
+  c.chain = r
+  expect('a computed that reads itself sees its last value', r.get() === 1)
+  expect('and runs once for a write', c.a.set(5) && r.get() === 6 && r.get() === 6)
+}
+
 const unregistered = (rt: Rt): void => {
   const c = new Cx(rt)
   c.b.dispose()
@@ -226,6 +253,8 @@ export const main = (): i32 => {
   madeDead()
   stale(rt, s)
   repointed(rt, s)
+  unplaced()
+  selfRead(rt, s)
   foreign(rt, s)
   unregistered(rt)
   return t.done()

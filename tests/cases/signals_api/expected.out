@@ -1,0 +1,64 @@
+PASS  a computed of each kind
+PASS  setCtxI32 re-points one
+PASS  setCtxF64 re-points one
+PASS  setCtxBool re-points one
+PASS  setCtxStr re-points one
+PASS  another store refuses the i32
+PASS  and the f64
+PASS  and the boolean
+PASS  and the text
+PASS  a signal has no context to change
+PASS  nor has a signal of another kind
+PASS  every refusal leaves the value
+PASS  each is disposed
+PASS  and has no context after that
+PASS  nor has the boolean or the text
+PASS  a checked read of a live node is ok
+PASS  peek reads it too
+PASS  it is live until it is disposed
+PASS  then the read says why
+PASS  a text is disposed once
+PASS  and takes no write after
+PASS  an equal f64 runs no reader
+PASS  NaN always counts as changed
+PASS  and -0 over 0 does not
+PASS  a disposed effect runs no more
+PASS  the first store of an id works
+PASS  the second makes dead handles
+PASS  of every kind
+PASS  and no effect of it runs
+PASS  a scope is entered once
+PASS  one inside it too
+PASS  the outer cannot be left first
+PASS  so what is made still goes to the inner
+PASS  and the outer is left after it
+PASS  a disposed scope cannot be entered
+PASS  disposing the scope that is entered
+PASS  goes back to the one around it
+PASS  a handler fires
+PASS  a handler cannot leave a scope it did not enter
+PASS  a scope an effect leaves open is closed for it
+PASS  so what is made next is not in it
+PASS  i32 writes 0, a sign and every digit
+PASS  i32 writes both ends of its range
+PASS  i32 keeps the zeros inside a number
+PASS  f64 writes a fraction and a sign
+PASS  f64 writes NaN and Infinity
+PASS  f64 writes exponents, as a template does
+PASS  a text is UTF-8
+PASS  byte reads one, and 0 outside
+PASS  also before the start
+PASS  an edit that starts inside a character is refused
+PASS  and one that ends inside one
+PASS  neither changes a byte
+PASS  a whole character is replaced
+PASS  by a longer one
+PASS  or removed
+PASS  an insert grows the buffer
+PASS  and keeps the tail
+PASS  set rewrites all of it
+PASS  to nothing as well
+PASS  a new runtime has room
+PASS  it closes once
+PASS  and then nothing of it works
+signals_api: 63 passed, 0 failed, 0 skipped

@@ -1,0 +1,1 @@
+10:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>

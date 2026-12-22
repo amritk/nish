@@ -1,0 +1,11 @@
+PASS  a chain nobody read runs nothing
+PASS  the first read runs the whole chain, each inside the next
+PASS  once each
+PASS  a write reaches its far end
+PASS  and runs each once more
+PASS  an effect at the far end follows it
+PASS  each step having run once for it
+PASS  disposing the effect lets the whole chain go
+PASS  and a write then runs none of it
+PASS  until the end is read again
+signals_depth: 10 passed, 0 failed, 0 skipped

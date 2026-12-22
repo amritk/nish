@@ -18,6 +18,12 @@ PASS  and takes no write
 PASS  re-pointing to the same text runs no reader
 PASS  and to another text runs it once
 PASS  the first context is no longer read
+PASS  a computed read before its store is placed gives zero
+PASS  and an effect made then does not run
+PASS  placing the store afterwards wakes neither
+PASS  while what is made afterwards works
+PASS  a computed that reads itself sees its last value
+PASS  and runs once for a write
 PASS  a store refuses another runtime’s handle
 PASS  a foreign read is right, and is not tracked
 PASS  closing answers true, then false
@@ -25,4 +31,4 @@ PASS  and every handle of it is stale
 PASS  while the other runtime goes on
 PASS  a store the runtime does not know makes a dead handle
 PASS  and one past the last does too
-signals_misuse: 27 passed, 0 failed, 0 skipped
+signals_misuse: 33 passed, 0 failed, 0 skipped

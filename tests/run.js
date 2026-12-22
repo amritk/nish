@@ -66789,12 +66789,32 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
       fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
       `${golden} differs from ${path.join(out, "ll", "main.ll")}`
     )
+    const wanted = path.join(at, "expected.out")
     const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    if (process.env.UPDATE_GOLDENS && ran.status === 0) {
+      fs.writeFileSync(wanted, ran.stdout)
+    }
     check(
       `${name}: exits 0 and prints expected.out`,
-      ran.status === 0 && ran.stdout === fs.readFileSync(path.join(at, "expected.out"), "utf8"),
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
       shown(ran)
     )
+    // `signals_api` calls every public function, so in f64 mode, where a bare
+    // literal and a `.length` are both f64, it reaches the whole module again.
+    if (name === "signals_api") {
+      const wide = path.join(out, "run-f64")
+      const builtWide = spawnNish(
+        [path.join(at, "main.ts"), "-o", `${out}/ll-f64/`, "--link", wide, "--number-mode", "f64", ...flags],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      check(`${name}: compiles and links under --number-mode f64`, builtWide.status === 0, shown(builtWide))
+      const ranWide = spawnSync(wide, [], { encoding: "utf8", timeout: 120000 })
+      check(
+        `${name}: prints the same under --number-mode f64`,
+        ranWide.status === 0 && ranWide.stdout === ran.stdout,
+        shown(ranWide)
+      )
+    }
   }
 }
 

@@ -391,6 +391,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
                 }
               },
+              "/signals": {
+                "type": "page",
+                "title": "Signals",
+                "filepath": "docs/guide/using-nish/signals.md",
+                "head": {
+                  "title": "Signals · Nish",
+                  "meta": [{ "property": "og:title", "content": "Signals" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/signals" }]
+                }
+              },
               "/gpu": {
                 "type": "page",
                 "title": "Drawing with the GPU",

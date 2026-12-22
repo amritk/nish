@@ -1179,6 +1179,10 @@ const STD_COUNTED = [
     what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
   },
   {
+    name: "std-signals",
+    what: "a 64-row list over nish/signals: writes, a moved selection, a batch, a text edit and a row remade a round",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
   },

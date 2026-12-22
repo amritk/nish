@@ -5,7 +5,8 @@ alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), its
 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`,
 `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they
 read. The flat columns, the free lists, the owner tree and the queue are
-written here. The licence, verbatim:
+written here. `tests/cases/signals_upstream/main.ts`, which ports its tests, is
+under the same licence. The licence, verbatim:
 
 ```
 MIT License
