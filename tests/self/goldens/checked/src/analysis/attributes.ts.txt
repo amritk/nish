@@ -7164,15 +7164,16 @@ function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: Fac
   pointer table: size=184 writesThrough=false captured=false passedTo=mayKeepBuilder#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
   stackSites=0 stackLocals=0
+  local -2:7 made: boolean (let)
   local -1:14 f: FunctionFacts (const)
-  local +5:9 programs: CheckedProgram[] (const)
-  callee +5:20 map<AnalysisUnit, CheckedProgram, (unit) => ...> -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
-  local +6:14 unit: AnalysisUnit (const)
-  local +7:16 sig: FunctionSig (const)
-  local +8:13 f: FunctionFacts | null (const)
-  callee +8:17 FactsTable.get -> @FactsTable.get
-  callee +14:10 FunctionSig.suspends -> @FunctionSig.suspends
-  callee +15:10 mayKeepBuilder -> @mayKeepBuilder
+  local +6:9 programs: CheckedProgram[] (const)
+  callee +6:20 map<AnalysisUnit, CheckedProgram, (unit) => ...> -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
+  local +7:14 unit: AnalysisUnit (const)
+  local +8:16 sig: FunctionSig (const)
+  local +9:13 f: FunctionFacts | null (const)
+  callee +9:17 FactsTable.get -> @FactsTable.get
+  callee +15:10 FunctionSig.suspends -> @FunctionSig.suspends
+  callee +16:10 mayKeepBuilder -> @mayKeepBuilder
 function scopeParallelBodies(units: AnalysisUnit[], facts: FactsTable): void -> @scopeParallelBodies
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9

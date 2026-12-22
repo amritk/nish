@@ -20,7 +20,7 @@ The globals and the 13 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 14 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 15 modules.
 
 </scalar-card>
 
@@ -124,6 +124,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/math`](math.md) | `Math.atan2`, `Math.tan` and `Math.hypot` on `f64`, and on a freestanding wasm build `Math.sin`, `Math.cos`, `Math.exp`, `Math.log`, `Math.pow` and the `%` of two `f64`s, in Nish rather than libm, so a program answers the same on every target and the optimiser sees the whole function. |
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
+| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
 | [`nish/temporal-tzdata-embedded`](temporal-tzdata-embedded.md) | Where `nish/temporal` finds an IANA time zone in a program built with `--embed-tzdata`: a copy of the tz database, compiled into the program, that reads neither the environment nor the file system, so the program builds for `wasm32` and under `--deterministic`. |
 | [`nish/temporal-tzdata`](temporal-tzdata.md) | Where `nish/temporal` finds an IANA time zone: the system's zoneinfo directory, `$TZDIR` or `/usr/share/zoneinfo`, read through `nish/temporal-tzif-load`. |

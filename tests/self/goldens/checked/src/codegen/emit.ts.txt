@@ -4347,12 +4347,12 @@ function Emitter.beginReclaim(this: Emitter, callee: FunctionSig): string -> @Em
   pointer this: size=480 writesThrough=true captured=false passedTo=loadBuilderDepth#0 Emitter.useRuntime#0
   pointer callee: size=336 writesThrough=false captured=false passedTo=reclaimsReturnedString#0
   stackSites=0 stackLocals=0
-  callee -4:10 reclaimsReturnedString -> @reclaimsReturnedString
-  local -1:11 facts: FunctionFacts | null (const)
-  callee -1:19 FactsTable.get -> @FactsTable.get
-  callee +0:72 loadBuilderDepth -> @loadBuilderDepth
-  callee +1:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +1:42 Emitter.useRuntime -> @Emitter.useRuntime
+  callee -3:10 reclaimsReturnedString -> @reclaimsReturnedString
+  local +2:13 facts: FunctionFacts | null (const)
+  callee +2:21 FactsTable.get -> @FactsTable.get
+  callee +4:36 loadBuilderDepth -> @loadBuilderDepth
+  callee +7:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +7:42 Emitter.useRuntime -> @Emitter.useRuntime
 function Emitter.endReclaim(this: Emitter, mark: string, value: string): string -> @Emitter.endReclaim [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via releaseBuildersTo
@@ -4400,17 +4400,17 @@ function Emitter.emitScopeExit(this: Emitter): void -> @Emitter.emitScopeExit [e
   stackSites=0 stackLocals=0
   callee +0:5 emitWalkExits -> @emitWalkExits
   callee +1:5 emitHeldReleases -> @emitHeldReleases
-  callee +3:7 releaseBuildersTo -> @releaseBuildersTo
-  callee +6:7 IRFunction.emit -> @IRFunction.emit
-  callee +6:33 Emitter.useRuntime -> @Emitter.useRuntime
-  local +12:11 block: i32 (const)
-  callee +12:19 Emitter.outermostArenaBlock -> @Emitter.outermostArenaBlock
-  local +13:9 depth: i32 (let)
-  callee +14:42 LoopTarget.scopesPass -> @LoopTarget.scopesPass
-  callee +18:7 releaseBlockBuilders -> @releaseBlockBuilders
-  callee +19:7 IRFunction.emit -> @IRFunction.emit
-  callee +19:33 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +23:7 Emitter.releasePass -> @Emitter.releasePass
+  callee +2:5 releaseBuildersTo -> @releaseBuildersTo
+  callee +4:7 IRFunction.emit -> @IRFunction.emit
+  callee +4:33 Emitter.useRuntime -> @Emitter.useRuntime
+  local +10:11 block: i32 (const)
+  callee +10:19 Emitter.outermostArenaBlock -> @Emitter.outermostArenaBlock
+  local +11:9 depth: i32 (let)
+  callee +12:42 LoopTarget.scopesPass -> @LoopTarget.scopesPass
+  callee +16:7 releaseBlockBuilders -> @releaseBlockBuilders
+  callee +17:7 IRFunction.emit -> @IRFunction.emit
+  callee +17:33 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +21:7 Emitter.releasePass -> @Emitter.releasePass
 function Emitter.outermostArenaBlock(this: Emitter): i32 -> @Emitter.outermostArenaBlock [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=480 writesThrough=false captured=false
@@ -4829,14 +4829,15 @@ function Emitter.emitBlock(this: Emitter, block: Node): void -> @Emitter.emitBlo
   pointer block: size=40 writesThrough=false captured=false passedTo=noteBlockBuilders#1
   stackSites=0 stackLocals=0
   local +0:11 scopes: i32 (const)
-  local +1:16 stmt: Node (const)
-  local +2:13 opened: i32 (const)
-  callee +3:7 Emitter.emitStatement -> @Emitter.emitStatement
-  callee +5:9 noteBlockBuilders -> @noteBlockBuilders
-  callee +8:52 IRBlock.terminated -> @IRBlock.terminated
-  callee +8:52 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +9:7 releaseBlockBuilders -> @releaseBlockBuilders
-  callee +12:5 closeBlockScopes -> @closeBlockScopes
+  local +1:11 tracks: boolean (const)
+  local +2:16 stmt: Node (const)
+  local +3:13 opened: i32 (const)
+  callee +4:7 Emitter.emitStatement -> @Emitter.emitStatement
+  callee +6:9 noteBlockBuilders -> @noteBlockBuilders
+  callee +9:52 IRBlock.terminated -> @IRBlock.terminated
+  callee +9:52 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +10:7 releaseBlockBuilders -> @releaseBlockBuilders
+  callee +13:5 closeBlockScopes -> @closeBlockScopes
 function Emitter.emitStatement(this: Emitter, stmt: Node): void -> @Emitter.emitStatement [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4864,12 +4865,13 @@ function Emitter.emitPass(this: Emitter, body: Node): void -> @Emitter.emitPass 
   callee +1:56 Emitter.arenaField -> @Emitter.arenaField
   callee +2:20 IRFunction.emitValue -> @IRFunction.emitValue
   callee +2:56 Emitter.arenaField -> @Emitter.arenaField
-  callee +3:25 FunctionFacts.passMakesBuilders -> @FunctionFacts.passMakesBuilders
-  callee +3:64 loadBuilderDepth -> @loadBuilderDepth
-  callee +4:5 Emitter.emitStatementKind -> @Emitter.emitStatementKind
-  callee +5:10 IRBlock.terminated -> @IRBlock.terminated
-  callee +5:10 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +6:7 Emitter.releasePass -> @Emitter.releasePass
+  local +3:11 makes: boolean (const)
+  callee +3:49 FunctionFacts.passMakesBuilders -> @FunctionFacts.passMakesBuilders
+  callee +4:33 loadBuilderDepth -> @loadBuilderDepth
+  callee +5:5 Emitter.emitStatementKind -> @Emitter.emitStatementKind
+  callee +6:10 IRBlock.terminated -> @IRBlock.terminated
+  callee +6:10 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +7:7 Emitter.releasePass -> @Emitter.releasePass
 function Emitter.releasePass(this: Emitter, loop: LoopTarget): void -> @Emitter.releasePass [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via releaseBuildersTo

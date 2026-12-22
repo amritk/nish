@@ -3774,7 +3774,7 @@ function conversionIntrinsic(table: TypeTable, from: i32, to: i32): string -> @c
   local +3:9 family: string (const)
   callee +3:18 isUnsigned -> @isUnsigned
   callee +4:32 TypeTable.llvmType -> @TypeTable.llvmType
-function emitConversion(emitter: Emitter, value: string, from: i32, to: i32): string -> @emitConversion
+function emitConversion(emitter: Emitter, value: string, from: i32, to: i32): string -> @emitConversion [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
   escaping: from to value

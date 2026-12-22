@@ -3687,6 +3687,7 @@ import emitOffset from "./arrays" -> function @emitOffset
 import emitRangeCheck from "./arrays" -> function @emitRangeCheck
 import loadData from "./arrays" -> function @loadData
 import loadLength from "./arrays" -> function @loadLength
+import emitConversion from "./builtins" -> function @emitConversion
 import emitFfiNullTest from "./builtins" -> function @emitFfiNullTest
 import emitPanicTail from "./builtins" -> function @emitPanicTail
 import panicTailCallees from "./builtins" -> function @panicTailCallees
@@ -3794,19 +3795,11 @@ function boolText(emitter: Emitter, value: string): string -> @boolText [exporte
   local +1:9 no: string (const)
   callee +1:14 Emitter.stringConstant -> @Emitter.stringConstant
   callee +2:10 IRFunction.emitValue -> @IRFunction.emitValue
-function widenFloat(emitter: Emitter, type: i32, value: string): string -> @widenFloat [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via IRFunction.emitValue
-  escaping: value
-  calls: IRFunction.emitValue nish_str_concat
-  pointer emitter: size=480 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:20 IRFunction.emitValue -> @IRFunction.emitValue
 function emitToString(emitter: Emitter, expr: Node): string -> @emitToString
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf
-  calls: Emitter.emitExpression Emitter.llvm Emitter.typeOf Emitter.useRuntime IRFunction.emitValue boolText isUnsigned nish_str_concat nish_str_eq stringifyCallee widenFloat
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.typeOf#0 Emitter.emitExpression#0 boolText#0 Emitter.llvm#0 widenFloat#0 Emitter.useRuntime#0
+  calls: Emitter.emitExpression Emitter.llvm Emitter.typeOf Emitter.useRuntime IRFunction.emitValue boolText emitConversion isUnsigned nish_str_concat nish_str_eq stringifyCallee
+  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.typeOf#0 Emitter.emitExpression#0 boolText#0 Emitter.llvm#0 emitConversion#0 Emitter.useRuntime#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.typeOf#1 Emitter.emitExpression#1
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
@@ -3820,9 +3813,9 @@ function emitToString(emitter: Emitter, expr: Node): string -> @emitToString
   callee +9:12 Emitter.llvm -> @Emitter.llvm
   callee +11:7 isUnsigned -> @isUnsigned
   callee +12:13 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +16:13 widenFloat -> @widenFloat
-  callee +19:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +19:43 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +18:13 emitConversion -> @emitConversion
+  callee +21:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +21:43 Emitter.useRuntime -> @Emitter.useRuntime
 function emitConcat(emitter: Emitter, lhs: string, rhs: string): string -> @emitConcat [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue

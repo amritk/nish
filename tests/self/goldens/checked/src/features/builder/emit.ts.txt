@@ -3677,14 +3677,17 @@ import FunctionSig from "../../checker/program" -> struct FunctionSig
 import isFloat from "../../checker/types" -> function @isFloat
 import isUnsigned from "../../checker/types" -> function @isUnsigned
 import T_BOOL from "../../checker/types" -> const T_BOOL
+import T_F64 from "../../checker/types" -> const T_F64
+import T_I64 from "../../checker/types" -> const T_I64
+import T_U64 from "../../checker/types" -> const T_U64
 import loadData from "../../codegen/arrays" -> function @loadData
+import emitConversion from "../../codegen/builtins" -> function @emitConversion
 import Emitter from "../../codegen/emit" -> struct Emitter
 import paramValue from "../../codegen/ir" -> function @paramValue
 import boolText from "../../codegen/strings" -> function @boolText
 import loadStringLength from "../../codegen/strings" -> function @loadStringLength
 import stringData from "../../codegen/strings" -> function @stringData
 import stringifyCallee from "../../codegen/strings" -> function @stringifyCallee
-import widenFloat from "../../codegen/strings" -> function @widenFloat
 import templateParts from "../../codegen/util" -> function @templateParts
 import BUILDER_APPEND from "./check" -> const BUILDER_APPEND
 import BUILDER_APPEND_OTHER from "./check" -> const BUILDER_APPEND_OTHER
@@ -3830,8 +3833,8 @@ function appendPart(emitter: Emitter, b: string, type: i32, value: string): void
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via appendString
   escaping: b type value
-  calls: Emitter.llvm Emitter.useRuntime IRFunction.emit IRFunction.emitValue appendString boolText isFloat isUnsigned nish_str_concat nish_str_eq stringifyCallee widenFloat
-  pointer emitter: size=480 writesThrough=false captured=false passedTo=appendString#0 boolText#0 appendString#0 widenFloat#0 Emitter.useRuntime#0 Emitter.llvm#0 Emitter.useRuntime#0
+  calls: Emitter.useRuntime IRFunction.emit appendString boolText emitConversion isFloat isUnsigned nish_str_concat stringifyCallee
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=appendString#0 boolText#0 appendString#0 emitConversion#0 Emitter.useRuntime#0 emitConversion#0 Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   callee +2:5 appendString -> @appendString
@@ -3840,18 +3843,16 @@ function appendPart(emitter: Emitter, b: string, type: i32, value: string): void
   callee +6:5 appendString -> @appendString
   callee +9:7 isFloat -> @isFloat
   local +10:11 wide: string (const)
-  callee +10:18 widenFloat -> @widenFloat
+  callee +10:18 emitConversion -> @emitConversion
   callee +11:5 IRFunction.emit -> @IRFunction.emit
   callee +11:26 Emitter.useRuntime -> @Emitter.useRuntime
-  local +14:9 ty: string (const)
-  callee +14:14 Emitter.llvm -> @Emitter.llvm
-  local +15:9 unsigned: boolean (const)
-  callee +15:20 isUnsigned -> @isUnsigned
-  local +16:9 wide: string (const)
-  callee +16:39 IRFunction.emitValue -> @IRFunction.emitValue
-  local +17:9 callee: string (const)
-  callee +18:3 IRFunction.emit -> @IRFunction.emit
-  callee +18:24 Emitter.useRuntime -> @Emitter.useRuntime
+  local +14:9 unsigned: boolean (const)
+  callee +14:20 isUnsigned -> @isUnsigned
+  local +15:9 wide: string (const)
+  callee +15:16 emitConversion -> @emitConversion
+  local +16:9 callee: string (const)
+  callee +17:3 IRFunction.emit -> @IRFunction.emit
+  callee +17:24 Emitter.useRuntime -> @Emitter.useRuntime
 function emitTemplateAppend(emitter: Emitter, receiver: Node, template: Node): string -> @emitTemplateAppend [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression

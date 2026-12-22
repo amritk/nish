@@ -4433,9 +4433,10 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   local +193:13 stringImport: boolean (const)
   callee +194:27 isWasmBuild -> @isWasmBuild
   callee +195:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +200:13 found: ResolvedModule (const)
-  callee +202:13 Compilation.filelessModule -> @Compilation.filelessModule
-  callee +203:13 Compilation.resolveImport -> @Compilation.resolveImport
+  local +200:13 fileless: boolean (const)
+  local +201:13 found: ResolvedModule (const)
+  callee +202:11 Compilation.filelessModule -> @Compilation.filelessModule
+  callee +203:11 Compilation.resolveImport -> @Compilation.resolveImport
   local +207:15 fix: Edit[] (const)
   callee +209:13 fsSpecifierFix -> @fsSpecifierFix
   callee +212:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix

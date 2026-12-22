@@ -3984,14 +3984,14 @@ function leaveTo(emitter: Emitter, at: i32): void -> @leaveTo
   calls: Emitter.releasePass IRFunction.emit LoopTarget.scopesPass emitScopeJoins nish_panic_index nish_panic_overflow releaseBlockBuilders
   pointer emitter: size=480 writesThrough=true captured=false passedTo=releaseBlockBuilders#0 emitScopeJoins#0 Emitter.releasePass#0
   stackSites=0 stackLocals=0
-  local +0:7 opened: i32 (let)
-  callee +4:3 releaseBlockBuilders -> @releaseBlockBuilders
-  callee +5:3 emitScopeJoins -> @emitScopeJoins
-  local +6:7 i: i32 (let)
-  local +8:11 close: string (const)
-  callee +10:7 IRFunction.emit -> @IRFunction.emit
-  callee +15:39 LoopTarget.scopesPass -> @LoopTarget.scopesPass
-  callee +19:5 Emitter.releasePass -> @Emitter.releasePass
+  local +0:9 opened: i32 (let)
+  callee +4:5 releaseBlockBuilders -> @releaseBlockBuilders
+  callee +6:3 emitScopeJoins -> @emitScopeJoins
+  local +7:7 i: i32 (let)
+  local +9:11 close: string (const)
+  callee +11:7 IRFunction.emit -> @IRFunction.emit
+  callee +16:39 LoopTarget.scopesPass -> @LoopTarget.scopesPass
+  callee +20:5 Emitter.releasePass -> @Emitter.releasePass
 function emitBreak(emitter: Emitter, stmt: Node): void -> @emitBreak [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

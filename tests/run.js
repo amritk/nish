@@ -85,6 +85,7 @@ import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.j
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
 import { ctAtLevel, ctTargetName, moduleReadings, runtimeChecks } from "./ct-asm-runtime.js"
+import { missingTools as ctMemcheckMissing, runCtMemcheck } from "./ct-memcheck.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -21430,6 +21431,168 @@ if (dealtHere("cryptoChecks")) {
         sha3Drifted.length === 0,
         `differs from the module: ${sha3Drifted.join(", ")}`
       )
+
+      // tests/ct-timing.js's class 0. The harness runs with the fewest samples it
+      // takes and its exit status is not read: the readings are the weekly job's,
+      // and what is checked is the driver it writes and the filler that driver calls.
+      const preparesOf = (fixture, ...flags) => {
+        const driver = path.join(root, "build", "ct-timing", `${fixture}.c`)
+        fs.rmSync(driver, { force: true })
+        const run = spawnSync(
+          process.execPath,
+          [
+            path.join(root, "tests", "ct-timing.js"),
+            ...["--nish", NISH, "--samples", "1000", "--seed", "1", "--no-aa", ...flags, fixture],
+          ],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        if (!fs.existsSync(driver)) {
+          return { problem: `${fixture}: no driver written:\n${run.stderr}\n`, functions: [] }
+        }
+        const text = fs.readFileSync(driver, "utf8")
+        const functions = text
+          .split("_prepare(int c) {\n")
+          .slice(1)
+          .map((part) => ({
+            called: part.match(/_call\(void\) \{ (?:sink = )?(?:\(\w+\))*(\w+)\(/)?.[1] ?? "?",
+            words: [...part.matchAll(/^ {2}ct_fill\(.*, c, (\w+)\);$/gm)].map((m) => m[1]),
+            publics: [...part.matchAll(/^ {2}ct_fill\(.*, 0, (\w+)\);$/gm)].map((m) => m[1]),
+            narrowed: [...part.matchAll(/^ {2}f\d+_s(\d+) (&= \d+|= 0 - \(.*\));$/gm)].map(
+              (m) => `${m[1]} ${m[2].replace(/\(.*\)/, "bit 0")}`
+            ),
+            index: part.match(/static void f(\d+)_call/)?.[1],
+          }))
+          .map((f) => ({ ...f, length: text.match(new RegExp(`ct_array f${f.index}_a\\d+ = \\{ (\\d+),`))?.[1] }))
+        return { problem: "", functions }
+      }
+      const zeroStops = ["aesPackToZeroByte", "ctChacha20XorIntoToZero", "ct_first_nonzero", "ct_work_if"]
+      const halfRuns = ["ct_asm_aes", "ct_asm_chacha20poly1305", "ct_asm_x25519", "ct_asm_mlkem_sha3"].map((fixture) =>
+        preparesOf(fixture)
+      )
+      const zeroRun = preparesOf("ct_asm_aes", "--fixed-class", "zero")
+      const timedFunctions = halfRuns.flatMap((run) => run.functions)
+      const wordsOf = (functions) => functions.flatMap((f) => f.words)
+      const isZeroStop = (f) => zeroStops.includes(f.called)
+      const halfWords = wordsOf(timedFunctions.filter((f) => !isZeroStop(f)))
+      const fixedWord = halfWords[0] ?? "0"
+      const wordBytes = [...Buffer.from(BigInt(fixedWord.replace(/u$/, "")).toString(16).padStart(16, "0"), "hex")]
+      const weightOf = (byte) => byte.toString(2).replaceAll("0", "").length
+      const drivers = `${[...halfRuns, zeroRun].map((run) => run.problem).join("")}\n${timedFunctions
+        .map((f) => `${f.called}: ${f.words.join(" ")}; public ${f.publics.join(" ")}`)
+        .join("\n")}\n--fixed-class zero: ${wordsOf(zeroRun.functions).join(" ")}`
+      check(
+        "ct_asm: tests/ct-timing.js fixes class 0 to one word with four bits set in every byte, and to zero under --fixed-class zero",
+        halfRuns.every((run) => wordsOf(run.functions.filter((f) => !isZeroStop(f))).length > 0) &&
+          halfWords.every((word) => word === fixedWord) &&
+          wordBytes.every((byte) => weightOf(byte) === 4) &&
+          wordsOf(zeroRun.functions).length === wordsOf(halfRuns[0].functions).length &&
+          wordsOf(zeroRun.functions).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js keeps class 0 zero for the two controls that stop at a zero and for a domain's own controls",
+        zeroStops.every((name) => timedFunctions.some((f) => f.called === name && f.words.length > 0)) &&
+          wordsOf(timedFunctions.filter(isZeroStop)).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js times sha3XorBlock and its branching control at SHA3-256's rate",
+        ["sha3XorBlock", "sha3XorBlockBranching"].every((name) =>
+          timedFunctions.some((f) => f.called === name && f.publics.includes("136"))
+        ),
+        drivers
+      )
+
+      // A secret that picks a path (a digit, a flag, a mask) has to be one its
+      // callers can pass, in both classes: as a plain word it picks nothing, or the
+      // same thing, in both. And an array has to be as long as the path reads.
+      const pathSecrets = [
+        ["ct_asm_k1_base64url", "base64urlSextetOf", "0 &= 127", undefined],
+        ["ct_asm_mac", "tableLookup", "1 &= 7", "256"],
+        ["ct_asm_p256", "p256FiatCmovznzU32", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256FiatCmovznzU64", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256TableMove", "3 &= 1", "256"],
+        ["ct_asm_p256", "p256TableSelect", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256WindowStep", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256BaseMove", "4 = 0 - bit 0", "256"],
+        ["ct_asm_p256", "p256BaseSelect", "4 &= 63", "512"],
+        ["ct_asm_p256", "p256BaseStep", "", "512"],
+        ["ct_asm_primitives", "selectU32", "0 = 0 - bit 0", undefined],
+        ["ct_asm_primitives", "selectU64", "0 = 0 - bit 0", undefined],
+        ["ct_asm_rsa", "rsaSignWindowStepAt", "3 &= 15", "1024"],
+      ]
+      const pathRuns = new Map(
+        [...new Set(pathSecrets.map(([fixture]) => fixture))].map((fixture) => [fixture, preparesOf(fixture)])
+      )
+      const unnarrowed = pathSecrets.flatMap(([fixture, name, narrowed, length]) => {
+        const f = pathRuns.get(fixture).functions.find((timed) => timed.called === name)
+        return f !== undefined && f.narrowed.join(", ") === narrowed && f.length === length
+          ? []
+          : [`${name}: ${f === undefined ? "not timed" : `argument ${f.narrowed.join(", ")}; arrays of ${f.length}`}`]
+      })
+      check(
+        "ct_asm: tests/ct-timing.js gives a digit, a flag and a mask only values their callers pass, and arrays as long as they index",
+        unnarrowed.length === 0,
+        `${[...pathRuns.values()].map((run) => run.problem).join("")}${unnarrowed.join("\n")}`
+      )
+
+      // The filler: class 0 is the word it is given, repeated, whatever the length;
+      // class 1 is not; and both take the same draws, so the next secret is the same.
+      const fillC = path.join(workDir, "ct-fill.c")
+      const fillExe = path.join(workDir, "ct-fill")
+      fs.writeFileSync(
+        fillC,
+        [
+          "#define main dudect_main",
+          `#include "${path.join(root, "tests", "ct-timing", "dudect.c")}"`,
+          "#undef main",
+          "const ct_function ct_functions[] = { { 0, 0, 0 } };",
+          "const int ct_function_count = 0;",
+          "int main(void) {",
+          "  unsigned char fixed[13], random[13];",
+          "  uint64_t start = ct_state, word = 0x0123456789abcdefu;",
+          "  ct_fill(fixed, sizeof fixed, 0, word);",
+          "  uint64_t after = ct_state;",
+          "  ct_state = start;",
+          "  ct_fill(random, sizeof random, 1, word);",
+          "  if (memcmp(fixed, &word, 8) != 0 || memcmp(fixed + 8, &word, 5) != 0) return 11;",
+          "  if (memcmp(random, fixed, sizeof fixed) == 0) return 12;",
+          "  if (ct_state != after || after == start) return 13;",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const fillBuilt = spawnSync("clang", ["-O2", fillC, "-lm", "-o", fillExe], {
+        encoding: "utf8",
+        timeout: 60000,
+      })
+      const fillRun = spawnSync(fillExe, [], { encoding: "utf8", timeout: 60000 })
+      check(
+        "ct_asm: tests/ct-timing/dudect.c fills class 0 with the fixed word it is given, and draws the same for both classes",
+        fillBuilt.status === 0 && fillRun.status === 0,
+        `clang exit ${fillBuilt.status}: ${fillBuilt.stderr}\nexit ${fillRun.status} (11 the fixed word, 12 the random class, 13 the draws)`
+      )
+    }
+  }
+
+  // The shipped std/crypto under Valgrind with its secrets undefined
+  // (tests/ct-memcheck.js). CI installs what it needs on both targets, so a tool
+  // missing there is a failure: a skip would read as a pass nobody ran.
+  if (!only || "ct_memcheck".includes(only)) {
+    const missing = ctMemcheckMissing()
+    const inCi = process.env.GITHUB_ACTIONS === "true" && process.platform === "linux"
+    if (missing.length === 0) {
+      runCtMemcheck({
+        nish: NISH,
+        workDir: path.join(buildDir, "ct-memcheck"),
+        check,
+        note: (line) => console.log(`  ${line}`),
+      })
+    } else if (inCi) {
+      check("ct_memcheck: CI has the tools the check runs on", false, `not found: ${missing.join(", ")}`)
+    } else {
+      skip(`ct_memcheck: not found: ${missing.join(", ")}`)
     }
   }
 
@@ -52571,7 +52734,9 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
 
   // The other direction: a source file that carries one of the notices is listed. It is
   // how a new copy made by the rule, header and all, still fails until it is recorded.
-  const SOURCE = /\.(ts|c|h|go|rs|js|mjs|py|sh)$/
+  // The specs are the one place markdown is copied in. Other markdown stays out, because
+  // the notices document itself and the plans quote the notices.
+  const SOURCE = /\.(ts|c|h|go|rs|js|mjs|py|sh)$|^specs\/.*\.md$/
   const sources = []
   const walkSources = (rel) => {
     for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
@@ -52580,21 +52745,73 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
         if (!entry.name.startsWith(".") && !["node_modules", "build", "dist"].includes(entry.name)) {
           walkSources(child)
         }
-      } else if (SOURCE.test(entry.name)) {
+      } else if (SOURCE.test(child)) {
         sources.push(child)
       }
     }
   }
   walkSources("")
+  // A copied spec's notice names that spec, so a new one matches no notice already in the
+  // document: in specs/, the opening every such notice shares is enough.
+  const SPEC_COPY = /\b(Copied|Ported|Adapted) from [^()]{1,80} \(https?:\/\//
+  const carriesNotice = (file, text) =>
+    [...notices.values()].some((notice) => text.includes(notice)) ||
+    (file.startsWith("specs/") && SPEC_COPY.test(text))
   const listedRows = new Set(rows.map((r) => r.file))
-  const unlistedCopies = sources.filter(
-    (file) =>
-      !listedRows.has(file) && [...notices.values()].some((notice) => flatten(readRel(file)).includes(notice))
-  )
+  const noticed = sources.filter((file) => carriesNotice(file, flatten(readRel(file))))
+  const unlistedCopies = noticed.filter((file) => !listedRows.has(file))
   check(
     `third-party-licence: every one of the ${sources.length} source files that carries a notice from ${noticesDoc} is listed there`,
     unlistedCopies.length === 0,
     unlistedCopies.join("\n")
+  )
+  // Without its row, each listed spec has to be one of the files found above.
+  const specRows = [...listedRows].filter((file) => file.startsWith("specs/"))
+  const unseenSpecs = specRows.filter((file) => !noticed.includes(file))
+  check(
+    `third-party-licence: each of the ${specRows.length} copied specs would be reported without its row in ${noticesDoc}`,
+    specRows.length > 0 && unseenSpecs.length === 0,
+    specRows.length === 0 ? "no specs/ row to try" : unseenSpecs.join("\n")
+  )
+  const newSpec = "# Copied from vector (https://github.com/amritk/vector), specs/new.md at v9.\n"
+  check(
+    "third-party-licence: a copied spec whose notice the document does not have yet is reported, and one written here is not",
+    SOURCE.test("specs/new.md") &&
+      carriesNotice("specs/new.md", flatten(newSpec)) &&
+      !carriesNotice("specs/new.md", "The salt is derived from the key (https://example.com/).")
+  )
+
+  // The `<reference>` files the specs embed carry abstracts from their RFCs, so the
+  // document names each one, alone or in a `reference.RFC.{n,n}.xml` list.
+  const refcacheNamed = (text) =>
+    new Set(
+      [...text.matchAll(/`\.refcache\/reference\.RFC\.(?:\{([\d,]+)\}|(\d+))\.xml`/g)].flatMap((m) =>
+        (m[1] ?? m[2]).split(",").map((n) => `.refcache/reference.RFC.${n}.xml`)
+      )
+    )
+  const refcache = execFileSync("git", ["ls-files", "--", ".refcache"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file !== "")
+  const unnamedIn = (text) => {
+    const named = refcacheNamed(text)
+    return refcache.filter((file) => !named.has(file))
+  }
+  const noticesText = readRel(noticesDoc)
+  const unnamedRefcache = unnamedIn(noticesText)
+  check(
+    `third-party-licence: ${noticesDoc} names each of the ${refcache.length} tracked .refcache files`,
+    refcache.length > 0 && unnamedRefcache.length === 0,
+    refcache.length === 0 ? "git lists no .refcache file" : unnamedRefcache.join("\n")
+  )
+  // RFC 3986 is in the list and RFC 3339 is named alone, so this takes one out of each form.
+  const withoutTwo = noticesText
+    .replace(/(`\.refcache\/reference\.RFC\.\{[\d,]*)\b3986,/, "$1")
+    .replaceAll("`.refcache/reference.RFC.3339.xml`", "")
+  const missedTwo = unnamedIn(withoutTwo)
+  check(
+    "third-party-licence: a tracked .refcache file taken out of the list, or out of the prose, is reported",
+    missedTwo.join() === ".refcache/reference.RFC.3339.xml,.refcache/reference.RFC.3986.xml",
+    missedTwo.join("\n")
   )
 
   // A listed file that ships takes its licence text with it: in package.json's `files`,
@@ -55419,6 +55636,25 @@ if (selects("ci-scope", "ci.yml")) {
     "ci-scope: ref32_macos runs on a pull request that changes tools/lldb, tools/gdb or the ref32 layout, and is deferred otherwise",
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
+  )
+  // simd-arm64 is the one aarch64 run of std/crypto under Valgrind, so a pull request
+  // that changes any std/crypto module or the check itself runs it.
+  const memcheckOwn = [
+    "std/crypto/p256.ts",
+    "std/crypto/x25519.ts",
+    "std/crypto/aes.ts",
+    "tests/ct-memcheck.js",
+    "tests/ct-memcheck/main.ts",
+    "tests/ct-memcheck/hook.c",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.simd !== true || r.deferred.includes("simd")
+  })
+  const memcheckOther = on(["std/json.ts"])
+  check(
+    "ci-scope: simd runs on a pull request that changes std/crypto or tests/ct-memcheck, and is deferred for one that changes another std/ module",
+    memcheckOwn.length === 0 && memcheckOther.lanes.simd === false && memcheckOther.deferred.includes("simd"),
+    `own paths that do not run it: ${memcheckOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(memcheckOther.lanes)} deferred ${memcheckOther.deferred.join()}`
   )
   // The why= line names the lanes that are off, in LANES order, and says so
   // when none is; a full-run reason replaces both. The partial case is pinned
@@ -67659,6 +67895,131 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
     golden("gen_constraint_iface_method") === golden("gen_constraint_iface_method_class"),
     "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
   )
+}
+
+// --- WP92 S2: std/signals ---
+// Each `tests/cases/signals_*/` is one program, a directory because it imports
+// `nish/signals` and `nish/testing`, and the cases runner writes one module.
+// `args` in the directory is extra flags, as under tests/link. The entry's IR is
+// pinned as `expected.ll`; every module it brings in is given to llvm-as.
+if (!only || "signals".includes(only) || only.startsWith("signals_")) {
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => name.startsWith("signals_") && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  const assembles = (label, dir) => {
+    if (!HAS_LLVM_AS) {
+      skip(`${label}: llvm-as is not installed`)
+      return
+    }
+    const refused = fs
+      .readdirSync(dir)
+      .filter((file) => file.endsWith(".ll"))
+      .map((file) => ({
+        file,
+        run: spawnSync("llvm-as", [path.join(dir, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+      }))
+      .filter(({ run }) => run.status !== 0)
+    check(
+      `${label}: llvm-as accepts every module`,
+      refused.length === 0,
+      refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
+    )
+  }
+  check("signals: there is a program to run", programs.length > 0 || (!"signals_".includes(only) && "signals_handle_kind".includes(only)), `none under ${casesDir} matches ${only}`)
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const argsFile = path.join(at, "args")
+    const flags = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/) : []
+    const out = path.join(buildDir, "signals", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const exe = path.join(out, "run")
+    const built = spawnNish([path.join(at, "main.ts"), "-o", `${out}/ll/`, "--link", exe, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    check(`${name}: compiles and links`, built.status === 0, shown(built))
+    if (built.status !== 0) {
+      continue
+    }
+    assembles(name, path.join(out, "ll"))
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "ll", "main.ll"), "utf8")))
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "ll", "main.ll")}`
+    )
+    const wanted = path.join(at, "expected.out")
+    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    if (process.env.UPDATE_GOLDENS && ran.status === 0) {
+      fs.writeFileSync(wanted, ran.stdout)
+    }
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+      shown(ran)
+    )
+    // `signals_api` is the case that calls the most of the module, so it is built
+    // again in f64 mode, where a bare literal and a `.length` are both f64.
+    if (name === "signals_api") {
+      const wide = path.join(out, "run-f64")
+      const builtWide = spawnNish(
+        [path.join(at, "main.ts"), "-o", `${out}/ll-f64/`, "--link", wide, "--number-mode", "f64", ...flags],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      check(`${name}: compiles and links under --number-mode f64`, builtWide.status === 0, shown(builtWide))
+      if (builtWide.status === 0) {
+        assembles(`${name} under --number-mode f64`, path.join(out, "ll-f64"))
+      }
+      const ranWide = spawnSync(wide, [], { encoding: "utf8", timeout: 120000 })
+      check(
+        `${name}: prints the same under --number-mode f64`,
+        ranWide.status === 0 && ranWide.stdout === ran.stdout,
+        shown(ranWide)
+      )
+    }
+  }
+  // A handle knows the type of its value: where one kind is wanted, another is a
+  // compile error, never a wrong read. The text is inline because a top-level
+  // tests/cases/*.ts is a program nish accepts unless it is named `reject_*`.
+  // The right kind compiles, so the refusal is for the kind and nothing else.
+  if (!only || "signals_handle_kind".includes(only)) {
+    const dir = path.join(buildDir, "signals", "signals_handle_kind")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const compileKind = (file, first) => {
+      const source = path.join(dir, file)
+      fs.writeFileSync(
+        source,
+        [
+          "import { Ref, Rt, signal } from 'nish/signals'",
+          "const twice = (r: Ref<i32>): i32 => (r.get() < 1000 ? 2 : 0)",
+          "export const main = (): i32 => {",
+          "  const rt = new Rt()",
+          `  const open = signal(rt, ${first})`,
+          "  return twice(open.ref)",
+          "}",
+          "",
+        ].join("\n")
+      )
+      return spawnNish([source, "-o", `${dir}/ll/`], { cwd: root, encoding: "utf8", timeout: 300000 })
+    }
+    const right = compileKind("right.ts", "toI32(1)")
+    check("signals_handle_kind: a handle of the kind wanted compiles", right.status === 0, shown(right))
+    const wrong = compileKind("wrong.ts", "true")
+    check(
+      "signals_handle_kind: a handle of another kind is refused",
+      wrong.status === 1 &&
+        wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
+      shown(wrong)
+    )
+  }
 }
 
 // --- nish/net/sse: only the constructor and lastEventId allocate ---
