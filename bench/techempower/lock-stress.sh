@@ -13,18 +13,20 @@
 # psql sessions lock two rows in opposite orders: a count that does not see
 # that deadlock would read 0 whatever the entries do, so the script stops.
 #
-# Each entry runs one worker a CPU. With one worker, db-main.ts opens a second
+# Each entry runs one worker a CPU, and at most 16, whose 64 connections fit
+# Postgres's `max_connections`. With one worker, db-main.ts opens a second
 # Postgres connection only past 1024 statements in flight, so 256 clients reach
 # one connection, whose transactions run in turn and cannot deadlock.
 #
-# An entry's line gives its 2xx answers, the 40P01 count of the server's log,
-# the count of the entry's own counters (`-` for db-entry, which keeps none),
-# the lock waits the log holds, which are those of a second or more, and the
-# Postgres connections it opened.
+# An entry's line gives its 2xx answers, its other answers, wrk's socket errors,
+# the 40P01 count of the server's log, the count of the entry's own counters
+# (`-` for db-entry, which keeps none), the lock waits the log holds, which are
+# those of a second or more, and the Postgres connections it opened.
 #
-# Exits 1 when a count is above 0, when an entry answered no 2xx or opened
-# fewer than two connections, or when a server or the check of the count
-# failed, and 2 on a bad argument.
+# Exits 1 when a count is above 0, when an entry answered no 2xx or anything
+# else, had a socket error, opened fewer than two connections, lost a worker's
+# counters or did not exit 0 once told to stop, or when a build, a server or
+# the check of the count failed, and 2 on a bad argument.
 #
 # Needs two CPUs, wrk, Postgres's server binaries (PG_BIN, else the newest under
 # /usr/lib/postgresql) and psql.
@@ -64,7 +66,7 @@ ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
 # Nothing is pinned, unlike run.sh: on one CPU Postgres's backends take turns,
 # and two of them rarely hold row locks at once.
 cpus=$(nproc)
-threads=$((cpus > 16 ? 16 : cpus))
+workers=$((cpus > 16 ? 16 : cpus))
 [ "$cpus" -ge 2 ] || { echo "lock-stress.sh: one CPU gives one worker, which cannot deadlock with itself" >&2; exit 1; }
 
 nish=${NISH:-build/nish}
@@ -87,7 +89,10 @@ for pair in "${sources[@]}"; do
   build "${pair% *}" "${pair#* }" &
   builds+=($!)
 done
-for job in "${builds[@]}"; do wait "$job" || exit 1; done
+# Both are waited for, so a failed one leaves no compiler running.
+built=0
+for job in "${builds[@]}"; do wait "$job" || built=1; done
+[ "$built" -eq 0 ] || exit 1
 
 # A directory and a port of its own, so run.sh's cluster is never touched.
 pgDir=$root/build/tfb/lock-pg
@@ -98,7 +103,9 @@ pgAs=()
 entryLog=build/tfb/lock-server.log
 pid=""
 
+# Stops the entry; false when it did not exit 0.
 stop() {
+  local status=0
   [ -n "$pid" ] || return 0
   kill -TERM "$pid" 2>/dev/null || true
   for signal in INT KILL; do
@@ -108,14 +115,15 @@ stop() {
     done
     kill -"$signal" "$pid" 2>/dev/null || true
   done
-  wait "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || status=$?
   pid=""
+  return "$status"
 }
 pgStop() {
   [ ! -f "$pgDir/data/postmaster.pid" ] ||
     ${pgAs[@]+"${pgAs[@]}"} "$pgBin/pg_ctl" -D "$pgDir/data" -m immediate stop >/dev/null 2>&1 || true
 }
-trap 'stop; pgStop' EXIT
+trap 'stop || true; pgStop' EXIT
 
 sql() { PGCONNECT_TIMEOUT=5 psql -h "$pgDir" -p "$pgPort" -U postgres -d "$1" -X -q -At -v ON_ERROR_STOP=1; }
 # How many of the server log's lines from line $1 on match $2.
@@ -167,13 +175,13 @@ if [ "$provoked" -ne 1 ]; then
   exit 1
 fi
 
-# Runs entry $1 on HTTP port $2, and prints its line; false
-# when it deadlocked, answered no 2xx or did not start.
+# Runs entry $1 on HTTP port $2, and prints its line; false on any of the
+# header's causes that are the entry's.
 stress() {
-  local name=$1 port=$2 from out total bad ok counted="-" inLog waits conns
+  local name=$1 port=$2 from out total bad ok lost lines counted="-" stopped=0 inLog waits conns
   from=$(nextLine)
   : >"$entryLog"
-  "build/tfb/$name" "$pgPort" nish_tfb nish-tfb nish_tfb "$port" 127.0.0.1 127.0.0.1 0 4 >>"$entryLog" 2>&1 &
+  "build/tfb/$name" "$pgPort" nish_tfb nish-tfb nish_tfb "$port" 127.0.0.1 127.0.0.1 "$workers" 4 >>"$entryLog" 2>&1 &
   pid=$!
   for _ in $(seq 300); do
     if grep -q listening "$entryLog" || ! kill -0 "$pid" 2>/dev/null; then break; fi
@@ -182,27 +190,33 @@ stress() {
   if ! grep -q listening "$entryLog"; then
     echo "lock-stress.sh: $name never said it was listening" >&2
     cat "$entryLog" >&2
-    stop
+    stop || true
     return 1
   fi
-  out=$(timeout $((duration + 30)) wrk -t "$threads" -c 256 -d "${duration}s" --timeout 8 \
-    "http://127.0.0.1:$port/updates?queries=20" 2>&1) || { echo "$out" >&2; stop; return 1; }
-  stop
+  out=$(timeout $((duration + 30)) wrk -t "$workers" -c 256 -d "${duration}s" --timeout 8 \
+    "http://127.0.0.1:$port/updates?queries=20" 2>&1) || { echo "$out" >&2; stop || true; return 1; }
+  stop || stopped=$?
   total=$(awk '/requests in/ { print $1 }' <<<"$out")
   bad=$(awk '/Non-2xx/ { print $NF }' <<<"$out")
+  # `Socket errors: connect 0, read 3, write 0, timeout 1`, printed only when one is not 0.
+  lost=$(awk '/Socket errors/ { print $4 + $6 + $8 + $10 }' <<<"$out")
   ok=$((${total:-0} - ${bad:-0}))
   inLog=$(logged "$from" '^40P01:ERROR:')
   waits=$(logged "$from" 'still waiting for')
   conns=$(logged "$from" 'connection authorized: user=nish_tfb')
   if [ "$name" = async-db ]; then
-    counted=$(awk '/^async-db-503 / { seen = 1; for (i = 2; i <= NF; i++) if ($i ~ /^sql_40P01=/) { sub(/.*=/, "", $i); sum += $i } } END { if (seen) print sum + 0 }' "$entryLog")
-    [ -n "$counted" ] || { echo "lock-stress.sh: $name printed no sql_40P01 counter" >&2; return 1; }
+    # One line a worker: a worker that died without its line would hide its count.
+    lines=$(grep -c '^async-db-503 .*sql_40P01=' "$entryLog" || true)
+    [ "$lines" -eq "$workers" ] || { echo "lock-stress.sh: $lines of $name's $workers workers printed a sql_40P01 counter" >&2; return 1; }
+    counted=$(awk '/^async-db-503 / { for (i = 2; i <= NF; i++) if ($i ~ /^sql_40P01=/) { sub(/.*=/, "", $i); sum += $i } } END { print sum + 0 }' "$entryLog")
   fi
-  echo "$name: 2xx=$ok non2xx=${bad:-0} log_40P01=$inLog entry_40P01=$counted lock_waits=$waits connections=$conns"
-  [ "$ok" -gt 0 ] && [ "$conns" -ge 2 ] && [ "$inLog" -eq 0 ] && { [ "$counted" = - ] || [ "$counted" -eq 0 ]; }
+  echo "$name: 2xx=$ok non2xx=${bad:-0} socket_errors=${lost:-0} log_40P01=$inLog entry_40P01=$counted lock_waits=$waits connections=$conns"
+  [ "$stopped" -eq 0 ] || { echo "lock-stress.sh: $name exited $stopped, not 0" >&2; return 1; }
+  [ "$ok" -gt 0 ] && [ "${bad:-0}" -eq 0 ] && [ "${lost:-0}" -eq 0 ] && [ "$conns" -ge 2 ] && [ "$inLog" -eq 0 ] &&
+    { [ "$counted" = - ] || [ "$counted" -eq 0 ]; }
 }
 
-echo "/updates?queries=20, 256 connections, $duration s an entry, $cpus workers; Postgres $("$pgBin/postgres" --version | awk '{ print $3 }')"
+echo "/updates?queries=20, 256 connections, $duration s an entry, $workers workers; Postgres $("$pgBin/postgres" --version | awk '{ print $3 }')"
 failed=0
 port=18090
 for pair in "${sources[@]}"; do
