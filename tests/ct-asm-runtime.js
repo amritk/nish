@@ -332,10 +332,10 @@ export const runtimeChecks = (root, march = "") => {
  * The `std/crypto` modules read whole, from the functions they ship rather than
  * from copies in tests/cases (CT-23). `reads` are the functions read by name,
  * with every callee followed. Every element of every array argument is secret,
- * and so are the scalars `secret` names. `verdict` names the one check whose
- * public answer the function branches on: exactly one branch is then allowed,
- * and no finding of another kind. `loops` asks that a back edge is reached.
- * `apart` are the functions no read reaches, with why not: a function in neither
+ * and so are the scalars `secret` names. `verdict` allows exactly one branch,
+ * and no finding of another kind, and says which check's public answer it is
+ * there for: the count is what is held, not which branch it is. `loops` asks
+ * that a back edge is reached. `apart` are the functions no read reaches, with why not: a function in neither
  * fails the `covers` check, so a new one cannot go unread. `mutants` are the
  * leaks each reading must refuse, `from` replaced by `to` in the module's own
  * source and `entry` read, so the leak is found through the calls that reach it.
@@ -578,13 +578,13 @@ const moduleChecks = function* (root, work, compile, files, targets) {
     if (targets.includes(MODULE_TARGETS[0])) {
       yield {
         file: unit.file,
-        fn: `${defined.length} functions`,
+        fn: "every function",
         target: "every target",
         kind: "covers",
         ok: real.ok && defined.length > 0 && unread.length === 0 && stale.length === 0,
         detail:
           real.why ??
-          `unread: ${unread.join(" ") || "none"}; apart, and read or gone: ${stale.join(" ") || "none"}`,
+          `${defined.length} functions; unread: ${unread.join(" ") || "none"}; apart, and read or gone: ${stale.join(" ") || "none"}`,
       }
     }
     for (const target of real.ok ? targets : []) {
@@ -632,11 +632,15 @@ const moduleChecks = function* (root, work, compile, files, targets) {
   }
 }
 
+/** The memory one reader is allowed: reading p256.ts peaks at 1.7 GB. */
+const READER_BYTES = 2 * 1024 ** 3
+
 /**
  * `moduleChecks` of `files` for `targets`, with the compiler at `nish`: one
- * child process for each module and target, a core each, because reading
- * p256.ts is minutes of one core. A child that dies or is stopped is a failed
- * check that names what it was reading.
+ * child process for each module and target, because reading p256.ts is a minute
+ * of one core. As many run at once as there are cores, and one for each
+ * `READER_BYTES` of half the machine's memory at most. A child that dies or is
+ * stopped is a failed check that names what it was reading.
  */
 export const moduleReadings = async (root, nish, files = MODULE_FILES, targets = MODULE_TARGETS) => {
   // The longest module is last in the table, and starts first.
@@ -657,7 +661,8 @@ export const moduleReadings = async (root, nish, files = MODULE_FILES, targets =
     }
     return child.status === 0 ? JSON.parse(child.stdout) : [died]
   }
-  return (await pool(jobs, os.availableParallelism(), read)).flat()
+  const width = Math.min(os.availableParallelism(), Math.floor(os.totalmem() / 2 / READER_BYTES))
+  return (await pool(jobs, Math.max(1, width), read)).flat()
 }
 
 /**

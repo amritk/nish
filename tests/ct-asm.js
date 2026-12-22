@@ -714,7 +714,7 @@ export class Taint {
       changed ||= joined !== old
       this.stackAt.set(r, joined)
     }
-    const sp = place(this.sp, other.sp)
+    const sp = this.sp === other.sp ? this.sp : null
     changed ||= sp !== this.sp
     this.sp = sp
     const joinByte = (at, joined) => {
@@ -949,9 +949,11 @@ export class Taint {
   /**
    * A store through `op`. A stack address written anywhere but the stack is
    * refused, since the frame could then be written through memory this does
-   * not follow; a secret written anywhere but the stack makes every element
+   * not follow. A secret written anywhere but the stack makes every element
    * read from then on secret, since it could be read back through another
-   * pointer.
+   * pointer. With regions, everything a function is given or allocates is in
+   * one, so such a store is to a global, whose bytes this does not follow, and
+   * is refused.
    */
   storeTo(op, width, exact, value) {
     const place = this.addressOf(op)
@@ -970,6 +972,9 @@ export class Taint {
       return "escape"
     }
     if (value.secret) {
+      if (this.regions !== null) {
+        return "escape"
+      }
       this.contents = true
     }
     return null
@@ -1604,9 +1609,9 @@ const stepX86 = (t, mnemonic, operands) => {
   if (mnemonic.startsWith("ret") || mnemonic.startsWith("nop") || mnemonic === "endbr64") {
     return null
   }
-  // A string instruction repeats over memory by a count in a register, which
-  // this does not follow.
-  if (/^rep|^(stos|movs|cmps|scas|lods)[bwlq]?$|^(push|pop)f[wlq]?$/.test(mnemonic)) {
+  // A string instruction repeats over memory by a count in a register, and
+  // `xlatb` loads by one no operand names: this follows neither.
+  if (/^rep|^xlatb?$|^(stos|movs|cmps|scas|lods)[bwlq]?$|^(push|pop)f[wlq]?$/.test(mnemonic)) {
     return "unmodelled"
   }
   // `lea` computes an address and touches no memory, so its operand is read as
@@ -3226,6 +3231,13 @@ export const moduleViolations = (listing, ir, spec, target) => {
   if (unnamed.length > 0) {
     return [{ kind: "missing", line: `${spec.name} has no scalar parameter ${unnamed.join(", ")}` }]
   }
+  // Any other type is passed in a register that is not in `target.args`, so the
+  // parameters after it are not where this puts them.
+  const unplaced = parameters.filter((p) => !p.type.endsWith("*") && !(p.type in IR_WIDTHS))
+  if (unplaced.length > 0) {
+    const listed = unplaced.map((p) => `${p.type} ${p.name}`).join(", ")
+    return [{ kind: "unmodelled", line: `${spec.name} takes ${listed}` }]
+  }
   parameters.forEach(({ type, name }, i) => {
     const value = argumentValue(t, structs, type, name)
     value.secret = (spec.secret ?? []).includes(name)
@@ -3633,6 +3645,43 @@ const MODULE_CORNERS = [
   ]),
   ["branch", ARRAY, ["jmp g@PLT"], { g: ["movq 16(%rdi), %rax", "cmpb $0, (%rax)", ...ON_FLAGS] }],
   ["noloop", "i64 %n", ["retq"], { loops: true }],
+  // A parameter this has no register for would shift every one after it.
+  ["unmodelled", "double %x, i64 %s", ["testq %rdi, %rdi", ...ON_FLAGS], { secret: ["s"] }],
+  // A global is in no region, so a secret written to one would read back public.
+  ...["movq %rdi, counter(%rip)", "movb %dil, counter(%rip)"].map((store) => [
+    "escape",
+    "i64 %s",
+    [store, "cmpq $0, counter(%rip)", ...ON_FLAGS],
+    { secret: ["s"] },
+  ]),
+  [
+    "escape",
+    "i64 %s",
+    ["adrp x8, counter", "str x0, [x8, :lo12:counter]", "ret"],
+    { target: "aarch64", secret: ["s"] },
+  ],
+  [null, "i64 %n", ["movq %rdi, counter(%rip)", "cmpq $0, counter(%rip)", ...ON_FLAGS]],
+  // `xlatb` loads through `%rbx` and `%al`, and names neither.
+  ["unmodelled", "i64 %s", ["leaq table(%rip), %rbx", "movl %edi, %eax", "xlatb", "retq"], { secret: ["s"] }],
+  // Reached at two depths, the frame is one this cannot place, and a push
+  // there may be over any of it.
+  [
+    "branch",
+    "i64 %s, i64 %n",
+    [
+      "movq %rsp, %rbp",
+      "pushq $0",
+      "testq %rsi, %rsi",
+      "je .L1",
+      "pushq $0",
+      ".L1:",
+      "popq %rcx",
+      "pushq %rdi",
+      "cmpq $0, -8(%rbp)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ],
 ]
 
 /** One `alloca` of each kind and one allocation the next line zeroes, as the compiler writes them and as they are read. */

@@ -571,9 +571,10 @@ its own loops and theirs settled as above. `node tests/ct-asm-runtime.js
 **What is secret.** Every element of every array a function is given, and the
 scalars its entry names (`hHi` and `hLo` of `ghashMultiply`, the digit of
 `p256TableSelect`). Lengths, the other scalars and which object a pointer is
-are public. A branch on the answer a function returns is allowed only where
-its entry says so, by `verdict`: the tag check of the two opens, and the range
-check of the key in `p256PublicKeyExposed$`.
+are public. One branch is allowed where a function's entry has a `verdict`,
+which says what it is there for: the tag check of the two opens, and the range
+check of the key in `p256PublicKeyExposed$`. The check holds the number of
+branches at one. It does not hold which branch it is.
 
 **What is changed before clang sees it** (`moduleForReading`). Every function
 gets external linkage and `noinline`; the arena's inline fast path becomes a
@@ -589,8 +590,14 @@ index the model cannot place may be to any byte of its region and to no other
 region, which is what reads Poly1305's padded tail. An argument's elements stay
 secret whatever is stored over them. What the model cannot follow it refuses,
 as `unmodelled` or `escape`: a second object of one allocation site while the
-first can still be reached, and an address stored where it could come back as
-anything.
+first can still be reached, an address stored where it could come back as
+anything, a secret stored to a global, and a parameter that is neither a
+pointer nor an integer.
+
+Two arguments are read as two objects. A caller that passes one array twice is
+outside the reading: a secret stored through the one parameter is not seen
+through the other, where that is a length or another field of the object. Its
+elements are secret either way.
 
 **What stops a function going unread.** A function of one of the four modules
 must be one of the 40, be reached from one, or be named in `apart` with a
@@ -818,7 +825,7 @@ register, and clear the ones they use before they return, which tests/run.js's
 | No branch on a secret, call out, secret-indexed access or secret-dependent latency in the modules themselves, in a listed function or anything it calls (CT-23) | `` ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]} ``, the `read` promise "no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee" (120 checks: 40 functions on three targets) |
 | A function of those modules cannot go unread without a reason (CT-23) | the same, the `covers` promise "each is read, reached by one that is, or named with why not" (4 checks, one a module) |
 | The module reading refuses a leak written into the module (CT-23) | the same, the `mutant` promise "refused with ${r.what} written into the module" (18 checks: 6 leaks on three targets) |
-| The module reading's memory model and its rewrite of the IR do what [the section](#the-modules-read-themselves) says | `MODULE_CORNERS` (80 rows) and `REWRITE_CORNER` in `tests/ct-asm.js`, checked when the module loads |
+| The module reading's memory model and its rewrite of the IR do what [the section](#the-modules-read-themselves) says | `MODULE_CORNERS` (87 rows) and `REWRITE_CORNER` in `tests/ct-asm.js`, checked when the module loads |
 | A spec that makes nothing secret is refused | `seedMisses` in `tests/ct-asm.js` |
 | No existing fixture leaks by the stricter rules | every `ct_asm: … no branch, call, secret-indexed access or secret-dependent latency` check |
 | Each refusal check is named for the kind it expects (CT-14) | `EXPECT_KINDS` and each spec's `promise` in `tests/ct-asm.js` |

@@ -66641,7 +66641,7 @@ if (!only || "ct_asm constant time assembly std/crypto modules".includes(only)) 
     skip("ct_asm: no clang to compile the std/crypto modules to assembly")
   } else {
     for (const r of await moduleReadings(root, NISH)) {
-      const allowed = r.verdict === undefined ? "" : `, but for one on the answer of ${r.verdict}`
+      const allowed = r.verdict === undefined ? "" : `, but for one branch, there for ${r.verdict}`
       const promises = {
         covers: "each is read, reached by one that is, or named with why not",
         read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
