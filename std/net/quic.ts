@@ -3234,7 +3234,8 @@ export class QuicConnection {
    */
   private acksSkipped(frame: QuicFrame): boolean {
     const ranges: i64[] = frame.ackRanges
-    for (const pn of this.skipped) {
+    for (let k: i32 = 0; k < toI32(this.skipped.length); k += 1) {
+      const pn: i64 = this.skipped[k]
       for (let r: i32 = 0; pn >= 0 && r < frame.ackRangeCount; r += 1) {
         const lo: i32 = quicConnCell(r, 0, 2, toI32(ranges.length))
         const hi: i32 = quicConnCell(r, 1, 2, toI32(ranges.length))

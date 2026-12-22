@@ -17339,7 +17339,7 @@ function base64StdPadEncode(data: u8[]): string -> @nish.base64StdPadEncode [exp
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +2:7 bits: u32 (let)
-  local +3:14 x: u8 (const)
+  local +3:12 k: i32 (let)
   callee +8:38 base64StdPadCharOf -> @nish.base64StdPadCharOf
   callee +12:36 base64StdPadCharOf -> @nish.base64StdPadCharOf
   local +14:9 tail: i32 (const)
@@ -46074,13 +46074,13 @@ function x509DerTimeAt(seconds: i64): u8[] -> @nish.x509DerTimeAt
   callee +35:3 x509PushDigits -> @nish.x509PushDigits
   callee +37:10 x509DerTlv -> @nish.x509DerTlv
 function x509IsUtf8Name(bytes: u8[]): boolean -> @nish.x509IsUtf8Name
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 need: i32 (let)
   local +1:7 lo: i32 (let)
   local +2:7 hi: i32 (let)
-  local +3:14 x: u8 (const)
+  local +3:12 k: i32 (let)
   local +4:11 b: i32 (const)
 function x509Bytes(text: string): u8[] -> @nish.x509Bytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false

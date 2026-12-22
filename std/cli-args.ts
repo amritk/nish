@@ -180,15 +180,16 @@ const editDistance = (a: string, b: string, cols: Cell[]): i32 => {
       }
       cell.cur = toI32(d)
     }
-    for (const cell of cols) {
+    for (let j: i32 = 0; j < toI32(cols.length); j++) {
+      const cell = cols[j]
       cell.two = cell.up
       cell.up = cell.cur
     }
   }
   // The last column's newest row; with `b` empty, deleting all of `a`.
   let distance: i32 = toI32(a.length)
-  for (const col of cols) {
-    distance = col.up
+  for (let j: i32 = 0; j < toI32(cols.length); j++) {
+    distance = cols[j].up
   }
   return distance
 }
@@ -1185,7 +1186,8 @@ export class Cli {
   /** Every long flag `cmd` answers to, for a did-you-mean. */
   private longNames(cmd: i32): string[] {
     const names: string[] = []
-    for (const f of this.flagList) {
+    for (let i: i32 = 0; i < toI32(this.flagList.length); i++) {
+      const f = this.flagList[i]
       if (f.owner === cmd || f.owner === GLOBAL) {
         names.push(`--${f.long}`)
         if (f.negatable) {

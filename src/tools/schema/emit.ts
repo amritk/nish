@@ -1882,7 +1882,8 @@ export class SchemaGen {
         return
       }
     }
-    for (const cls of this.classes) {
+    for (let i = 0; i < this.classes.length; i++) {
+      const cls = this.classes[i]
       if (
         cls.fields.length > 0 &&
         cls.fields[0].name === "kind" &&

@@ -296,8 +296,8 @@ export const base64StdPadEncode = (data: u8[]): string => {
   const parts: string[] = []
   let acc: i32 = 0
   let bits: u32 = 0
-  for (const x of data) {
-    acc = ((acc << 8) | toI32(x)) & 0xfff
+  for (let k: i32 = 0; k < toI32(data.length); k++) {
+    acc = ((acc << 8) | toI32(data[k])) & 0xfff
     bits += 8
     while (bits >= 6) {
       bits -= 6

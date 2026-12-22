@@ -15025,7 +15025,7 @@ function base64StdPadEncode(data: u8[]): string -> @nish.base64StdPadEncode [exp
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +2:7 bits: u32 (let)
-  local +3:14 x: u8 (const)
+  local +3:12 k: i32 (let)
   callee +8:38 base64StdPadCharOf -> @nish.base64StdPadCharOf
   callee +12:36 base64StdPadCharOf -> @nish.base64StdPadCharOf
   local +14:9 tail: i32 (const)
@@ -43760,13 +43760,13 @@ function x509DerTimeAt(seconds: i64): u8[] -> @nish.x509DerTimeAt
   callee +35:3 x509PushDigits -> @nish.x509PushDigits
   callee +37:10 x509DerTlv -> @nish.x509DerTlv
 function x509IsUtf8Name(bytes: u8[]): boolean -> @nish.x509IsUtf8Name
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 need: i32 (let)
   local +1:7 lo: i32 (let)
   local +2:7 hi: i32 (let)
-  local +3:14 x: u8 (const)
+  local +3:12 k: i32 (let)
   local +4:11 b: i32 (const)
 function x509Bytes(text: string): u8[] -> @nish.x509Bytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -47310,7 +47310,7 @@ function Http2Connection.goaway(this: Http2Connection): i32 -> @nish.Http2Connec
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 86:10 wrappingAdd from "nish:unsafe"
-unsafe call 1566:26 wrappingAdd (node 5908)
+unsafe call 1567:26 wrappingAdd (node 5929)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -47480,18 +47480,19 @@ function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffma
   stackSites=0 stackLocals=0
   local +0:11 table: string (const)
   local +1:14 sym: i32 (let)
-  local +6:16 len: i32 (const)
-  local +15:9 code: u32 (let)
-  local +16:9 rank: u32 (let)
-  local +18:11 len: i32 (let)
-  local +25:13 count: u32 (const)
-  local +36:14 sym: i32 (let)
-  local +37:13 len: i32 (const)
-  local +39:15 at: i32 (const)
-  local +40:15 next: i32 (const)
-  local +54:11 len: i32 (let)
-  local +58:13 end: u32 (const)
-  local +59:13 count: u32 (const)
+  local +6:14 sym: i32 (let)
+  local +7:13 len: i32 (const)
+  local +16:9 code: u32 (let)
+  local +17:9 rank: u32 (let)
+  local +19:11 len: i32 (let)
+  local +26:13 count: u32 (const)
+  local +37:14 sym: i32 (let)
+  local +38:13 len: i32 (const)
+  local +40:15 at: i32 (const)
+  local +41:15 next: i32 (const)
+  local +55:11 len: i32 (let)
+  local +59:13 end: u32 (const)
+  local +60:13 count: u32 (const)
 function hpackHuffmanLength(h: HpackHuffman, src: u8[], off: i32, len: i32): i32 -> @nish.hpackHuffmanLength [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
@@ -53694,12 +53695,13 @@ function QuicConnection.acksSkipped(this: QuicConnection, frame: QuicFrame): boo
   pointer frame: size=144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ranges: i64[] (const)
-  local +1:16 pn: i64 (const)
-  local +2:16 r: i32 (let)
-  local +3:15 lo: i32 (const)
-  callee +3:25 quicConnCell -> @nish.quicConnCell
-  local +4:15 hi: i32 (const)
+  local +1:14 k: i32 (let)
+  local +2:13 pn: i64 (const)
+  local +3:16 r: i32 (let)
+  local +4:15 lo: i32 (const)
   callee +4:25 quicConnCell -> @nish.quicConnCell
+  local +5:15 hi: i32 (const)
+  callee +5:25 quicConnCell -> @nish.quicConnCell
 function QuicConnection.ackDelayOf(this: QuicConnection, field: i64): i64 -> @nish.QuicConnection.ackDelayOf [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: field

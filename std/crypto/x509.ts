@@ -1248,8 +1248,8 @@ const x509IsUtf8Name = (bytes: u8[]): boolean => {
   let need: i32 = 0
   let lo: i32 = 0x80
   let hi: i32 = 0xbf
-  for (const x of bytes) {
-    const b: i32 = toI32(x)
+  for (let k: i32 = 0; k < toI32(bytes.length); k++) {
+    const b: i32 = toI32(bytes[k])
     if (need > 0) {
       if (b < lo || b > hi) {
         return false

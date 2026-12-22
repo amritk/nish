@@ -6565,14 +6565,15 @@ function SchemaGen.checkDefaults(this: SchemaGen): void -> @SchemaGen.checkDefau
   local +1:14 i: i32 (let)
   local +4:14 i: i32 (let)
   callee +5:12 SchemaGen.buildsOnce -> @SchemaGen.buildsOnce
-  local +9:16 cls: SchemaClass (const)
-  callee +16:9 SchemaGen.refuse -> @SchemaGen.refuse
-  local +22:18 f: SchemaField (const)
-  local +23:15 held: i32 (const)
-  callee +23:59 SchemaGen.builds -> @SchemaGen.builds
-  local +24:15 union: SchemaField | null (const)
-  callee +24:55 SchemaGen.unionHeld -> @SchemaGen.unionHeld
-  callee +26:11 SchemaGen.refuse -> @SchemaGen.refuse
+  local +9:14 i: i32 (let)
+  local +10:13 cls: SchemaClass (const)
+  callee +17:9 SchemaGen.refuse -> @SchemaGen.refuse
+  local +23:18 f: SchemaField (const)
+  local +24:15 held: i32 (const)
+  callee +24:59 SchemaGen.builds -> @SchemaGen.builds
+  local +25:15 union: SchemaField | null (const)
+  callee +25:55 SchemaGen.unionHeld -> @SchemaGen.unionHeld
+  callee +27:11 SchemaGen.refuse -> @SchemaGen.refuse
 function SchemaGen.buildsOnce(this: SchemaGen, i: i32, state: i32[]): boolean -> @SchemaGen.buildsOnce [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

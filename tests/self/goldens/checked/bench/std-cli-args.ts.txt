@@ -234,9 +234,10 @@ function editDistance(a: string, b: string, cols: Cell[]): i32 -> @nish.editDist
   callee +33:20 minI64 -> @nish.minI64
   callee +33:27 minI64 -> @nish.minI64
   callee +35:13 minI64 -> @nish.minI64
-  local +39:16 cell: Cell (const)
-  local +45:7 distance: i32 (let)
-  local +46:14 col: Cell (const)
+  local +39:14 j: i32 (let)
+  local +40:13 cell: Cell (const)
+  local +46:7 distance: i32 (let)
+  local +47:12 j: i32 (let)
 function closest(typed: string, names: string[]): string -> @nish.closest
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.editDistance
@@ -677,7 +678,8 @@ function Cli.longNames(this: Cli, cmd: i32): string[] -> @nish.Cli.longNames [ex
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 names: string[] (const)
-  local +1:16 f: CliFlag (const)
+  local +1:14 i: i32 (let)
+  local +2:13 f: CliFlag (const)
 function Cli.childNames(this: Cli, cmd: i32, withAliases: boolean): string[] -> @nish.Cli.childNames [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
