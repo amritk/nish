@@ -353,8 +353,8 @@ never reaches the new one.
   its first computed reads needs no more stack than in a short one. If many of
   them read the same signal, a write to it may work the chain out one inside the
   other again. That depends on what each reads first, on what else reads the
-  signal or the chain, and on whether you read inside a batch, so allow such a
-  write the stack of a first read.
+  signal or the chain, and on whether a batch reads the signal after writing it,
+  so allow such a write the stack of a first read.
 - **One thread.** A graph and its handles belong to the thread that made them.
 - **The licence travels with your program.** The graph is ported from
   [alien-signals](https://github.com/stackblitz/alien-signals), under the MIT

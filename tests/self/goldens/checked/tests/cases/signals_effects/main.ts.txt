@@ -2052,11 +2052,12 @@ function $ref.1.fr1.$Cx.i32.1($t: i32, $a0: Cx): i32 -> @$ref.1.fr1.$Cx.i32.1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via both
   escaping: $t
-  calls: both branch
-  pointer $a0: size=88 writesThrough=false captured=false passedTo=both#0 branch#0
+  calls: both branch flat
+  pointer $a0: size=88 writesThrough=false captured=false passedTo=both#0 branch#0 flat#0
   stackSites=0 stackLocals=0
   callee +0:1 both -> @both
   callee +0:1 branch -> @branch
+  callee +0:1 flat -> @flat
 function $ref.1.fr1.$Cx.f64.2($t: i32, $a0: Cx): f64 -> @$ref.1.fr1.$Cx.f64.2
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=88 writesThrough=false captured=false
@@ -2074,8 +2075,8 @@ function $ref.1.fr1.$Cx.void.5($t: i32, $a0: Cx): void -> @$ref.1.fr1.$Cx.void.5
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via count
   escaping: $t
-  calls: count endedByNested endedByWrite endsItsLast outer quitsOuter readB readsAndWrites readsThenNests writesA writesBelow writesItsOwn
-  pointer $a0: size=88 writesThrough=true captured=true passedTo=count#0 outer#0 readB#0 quitsOuter#0 endedByNested#0 endedByWrite#0 readsThenNests#0 writesA#0 readsAndWrites#0 writesItsOwn#0 writesBelow#0 endsItsLast#0
+  calls: count endedByNested endedByWrite endsItsLast flatThenA outer quitsOuter readB readsAndWrites readsThenNests writesA writesBelow writesItsOwn
+  pointer $a0: size=88 writesThrough=true captured=true passedTo=count#0 outer#0 readB#0 quitsOuter#0 endedByNested#0 endedByWrite#0 readsThenNests#0 writesA#0 readsAndWrites#0 writesItsOwn#0 writesBelow#0 endsItsLast#0 flatThenA#0
   stackSites=0 stackLocals=0
   callee +0:1 count -> @count
   callee +0:1 outer -> @outer
@@ -2089,6 +2090,7 @@ function $ref.1.fr1.$Cx.void.5($t: i32, $a0: Cx): void -> @$ref.1.fr1.$Cx.void.5
   callee +0:1 writesItsOwn -> @writesItsOwn
   callee +0:1 writesBelow -> @writesBelow
   callee +0:1 endsItsLast -> @endsItsLast
+  callee +0:1 flatThenA -> @flatThenA
 module std/testing.ts [package nish]
 const TESTING_EXCERPT: i32 = 200
 const TESTING_I32_MAX: i32 = 2147483647
@@ -2614,10 +2616,41 @@ function endedDependency(rt: Rt, s: Store<Cx>): void -> @endedDependency
   callee +6:3 expect -> @expect
   callee +7:3 Signal<i32>.set -> @nish.Signal$i32.set
   callee +8:3 expect -> @expect
+function flat(c: Cx): i32 -> @flat
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Signal$i32.get
+  calls: nish.Signal$i32.get
+  pointer c: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:31 Signal<i32>.get -> @nish.Signal$i32.get
+function flatThenA(c: Cx): void -> @flatThenA
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: bump nish.Signal$i32.get refOf
+  pointer c: size=88 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 bump -> @bump
+  callee +1:12 refOf -> @refOf
+  callee +2:3 Signal<i32>.get -> @nish.Signal$i32.get
+function settledSignal(rt: Rt, s: Store<Cx>): void -> @settledSignal
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Cx.constructor
+  calls: Cx.constructor expect nish.Signal$i32.set nish.Store$$Cx.computedI32 nish.Store$$Cx.effect nish_alloc_struct
+  pointer rt: size=288 writesThrough=true captured=true passedTo=Cx.constructor#1
+  pointer s: size=96 writesThrough=false captured=false passedTo=nish.Store$$Cx.computedI32#0 nish.Store$$Cx.effect#0
+  stackSites=0 stackLocals=0
+  local +0:9 c: Cx (const)
+  callee +0:13 new Cx -> @Cx.constructor
+  callee +1:13 Store<Cx>.computedI32 -> @nish.Store$$Cx.computedI32
+  callee +2:3 Store<Cx>.effect -> @nish.Store$$Cx.effect
+  callee +3:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +4:3 expect -> @expect
+  callee +5:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +6:3 expect -> @expect
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: endedDependency endedInside nested nish.Rt.addStore nish.Rt.constructor nish.Store$$Cx.constructor nish.Suite.constructor nish.Suite.done nish_alloc_struct ownWrites writtenBelow writtenWhileRunning
+  calls: endedDependency endedInside nested nish.Rt.addStore nish.Rt.constructor nish.Store$$Cx.constructor nish.Suite.constructor nish.Suite.done nish_alloc_struct ownWrites settledSignal writtenBelow writtenWhileRunning
   stackSites=0 stackLocals=0
   local -1:9 t: Suite (const)
   callee -1:13 new Suite -> @nish.Suite.constructor
@@ -2633,4 +2666,5 @@ function main(): i32 -> @nish_main [exported entry]
   callee +8:3 endedInside -> @endedInside
   callee +9:3 endedInside -> @endedInside
   callee +10:3 endedDependency -> @endedDependency
-  callee +11:10 Suite.done -> @nish.Suite.done
+  callee +11:3 settledSignal -> @settledSignal
+  callee +12:10 Suite.done -> @nish.Suite.done

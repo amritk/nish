@@ -300,10 +300,11 @@ changed. The first read of a chain of computeds runs one inside the other,
 each through the code of the one that reads it, so its depth is bounded by the
 native stack: a chain of 10,000 is tested, and needs a stack of 2 MiB, or 4
 under `nish run`. So does the first read after the chain lost its last reader.
-Any other read, a write and a `dispose` take the same stack at any depth where
-each computed reads the one before it first. One that reads a signal the
-others read too, and then the one before it, runs inside the next again when
-that signal is written.
+A write to a signal only the first of them reads takes the same stack at any
+depth. Where many of them read one signal, a write to it may run them one
+inside the other again: it depends on what each reads first, on what else
+reads the signal or the chain, and on whether a batch reads the signal after
+writing it. Plan the stack for that write as for the first read.
 
 ```ts
 class Store<C>
