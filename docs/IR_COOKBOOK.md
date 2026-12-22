@@ -4072,6 +4072,84 @@ The walkers stay defined, `internal` and uncalled, and `opt` deletes them.
 The whole of `bytes.ll` is `tests/link/std_bytes`'s golden;
 `tests/link/std_bytes_runs` runs every class and clamp against the kernels.
 
+### `nish/bytes`: `equalBytes` and `compareBytes`, sixteen bytes a step
+
+`equalBytes` and `compareBytes` are ordinary Nish, with no kernel: their
+range test is one `&&` chain, and their walker compares sixteen bytes at a
+time through `nish:simd` before a scalar tail. Each loop test proves its loads
+in range, so neither function has a panic site. The importing module declares
+them as any other import; a constant table reaches them as the header's
+address, and `compareBytes`'s `Result` comes back as its tag and value.
+
+<!-- cookbook:begin bytes-equal-compare -->
+```ts
+// WP65 S1: `equalBytes` is ordinary Nish in `std/bytes.ts`, compiled into
+// the importing program as any other import: what this module shows is the
+// call, a constant table passed as a `readonly u8[]`, and the `Result` the
+// caller unpacks from `compareBytes`.
+import { compareBytes, equalBytes } from "nish/bytes"
+
+const LET: readonly u8[] = [108, 101, 116]
+
+export const isLet = (src: readonly u8[], at: i32): boolean => equalBytes(src, at, LET, 0, 3)
+
+export const order = (a: readonly u8[], b: readonly u8[], n: i32): i32 => {
+  const r = compareBytes(a, 0, b, 0, n)
+  return r.ok ? r.value : 2
+}
+```
+
+```llvm
+%struct.nish_result.i32.str = type { i1, i32, i8* }
+%struct.nish_array = type { i64, i64, i8* }
+
+@nish_const_0_LET.data = private unnamed_addr constant [3 x i8] c"let", align 16
+@nish_const_0_LET = internal constant %struct.nish_array { i64 3, i64 3, i8* bitcast ([3 x i8]* @nish_const_0_LET.data to i8*) }, align 8
+
+declare noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nish.compareBytes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.equalBytes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
+
+define noundef zeroext i1 @isLet(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %src, i32 noundef %at) #0 {
+entry:
+  %0 = call i1 @nish.equalBytes(%struct.nish_array* %src, i32 %at, %struct.nish_array* @nish_const_0_LET, i32 0, i32 3)
+  ret i1 %0
+}
+
+define noundef i32 @order(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %n) #0 {
+entry:
+  %r.addr = alloca %struct.nish_result.i32.str*, align 8
+  %0 = call %struct.nish_result.i32.str* @nish.compareBytes(%struct.nish_array* %a, i32 0, %struct.nish_array* %b, i32 0, i32 %n)
+  store %struct.nish_result.i32.str* %0, %struct.nish_result.i32.str** %r.addr, align 8
+  %1 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %r.addr, align 8
+  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %1, i32 0, i32 0
+  %3 = load i1, i1* %2, align 1
+  br i1 %3, label %cond.true, label %cond.false
+
+cond.true:
+  %4 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %r.addr, align 8
+  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %4, i32 0, i32 1
+  %6 = load i32, i32* %5, align 4
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %7 = phi i32 [ %6, %cond.true ], [ 2, %cond.false ]
+  ret i32 %7
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end bytes-equal-compare -->
+
 ### `nish/json`: a writer's number goes straight into its buffer
 
 `JsonWriter.f64` calls the private walker `jsonPutF64Walk`, which spells the
