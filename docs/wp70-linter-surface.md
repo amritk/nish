@@ -230,8 +230,9 @@ canonically equivalent spellings of them apart (U+16121 U+1611E after
 U+1611E U+16121); the module answers that they are equal, as UTS #10 requires,
 and the fixtures leave those sequences out.
 
-**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE_SHORT.txt` passes, all
-206,268 lines; the differential against Node's `localeCompare(b, "en")`
+**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE_SHORT.txt` passes on
+206,268 of its 206,298 lines, all but the 30 that hold a lone surrogate, which
+the module reads as U+FFFD; the differential against Node's `localeCompare(b, "en")`
 agrees, and fails on a fast path that compares ASCII bytes (`"a"` against
 `"B"`); invalid UTF-8 neither panics nor recurses.
 

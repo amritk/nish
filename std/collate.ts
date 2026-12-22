@@ -29,7 +29,7 @@
  * a contraction, characters the order takes as one letter.
  *
  * A program that never compares carries none of the tables, which are about
- * 260 KB.
+ * 259 KB.
  */
 
 /** A code point that is not there: malformed UTF-8 and lone surrogates read as this. */

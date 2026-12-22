@@ -48,7 +48,7 @@ it: one whose combining marks are out of canonical order, or one that holds
 a contraction, characters the order takes as one letter.
 
 A program that never compares carries none of the tables, which are about
-260 KB.
+259 KB.
 
 ## Functions
 

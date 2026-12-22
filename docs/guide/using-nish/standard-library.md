@@ -659,9 +659,9 @@ UTF-8 sort as U+FFFD, the replacement character.
 
 Most comparisons allocate nothing. A string is copied only when its combining
 marks are out of Unicode's canonical order, or when it holds characters that
-sort together as one letter, as some in Tibetan and Indic scripts do. The
-order's tables add about 270 KB to a program that calls `collateCompare`, and
-nothing to one that does not.
+sort together as one letter, as some in Tibetan and Indic scripts do. A
+program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
+order's tables; one that does not call it carries none of them.
 
 ## `nish/json`
 
