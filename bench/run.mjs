@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 92 programs, and the
+//     --instructions    count the instructions each of the 93 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
