@@ -446,9 +446,10 @@ the pass out, and `--null` never runs it.
 The setting is checked. `DIT_C` in `tests/ct-timing.js`, linked into every
 driver, sets or clears the bit before `main` and reads it back when the driver
 exits; a driver whose bit is not the one asked for stops the run with exit 2.
-The output's `ct-timing: PSTATE.DIT: …` line says which of three things
-happened: both states were read, this core has no `HWCAP_DIT`, or the platform
-is not aarch64 Linux.
+The output's `ct-timing: PSTATE.DIT: …` line says which of four things
+happened: both states were read, the core has DIT but the pass was left out
+(`--no-dit`, `--null`), the core has no `HWCAP_DIT`, or the platform is not
+aarch64 Linux.
 
 Like the A/A pass it reports and does not decide: the exit code is the timing
 pass's. A function that crosses with DIT off and is quiet with it on is a

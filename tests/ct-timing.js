@@ -65,12 +65,13 @@
  *
  * On an aarch64 Linux machine with FEAT_DIT, the timing and A/A passes run with
  * PSTATE.DIT cleared and one more pass runs with it set, in the same drivers on
- * the same seed, so the two columns differ by the bit alone and a core whose
- * timing depends on data only while DIT is off shows as one that crosses in the
- * first and not in the second. Each driver reads the bit back when it exits
- * (`DIT_C`), and a run whose bit is not the one asked for is refused, so a
- * column is never labelled with a state nobody checked. Like the A/A pass it
- * reports and never decides. Elsewhere the output says there is no DIT to set.
+ * the same seed, so the two columns differ by the bit and the moment, and a
+ * core whose timing depends on data only while DIT is off shows as one that
+ * crosses in the first and not in the second. Each driver reads the bit back
+ * when it exits (`DIT_C`), and a run whose bit is not the one asked for is
+ * refused, so a column is never labelled with a state nobody checked. Like the
+ * A/A pass it reports and never decides. Elsewhere the output says there is no
+ * DIT to set.
  *
  * It prints a Markdown table and exits 1 when a function's largest |t| is above
  * 4.5 on both measurements, 2 when it could not run or a control did not
@@ -653,7 +654,9 @@ for (const file of fixtures) {
     // A function over the threshold is timed again, by itself in the same driver, on a fresh seed, and is
     // a finding only if it crosses again. A control is never re-measured: it must differ the first time.
     const again =
-      !control && reading.max > THRESHOLD ? measure(name, exe, freshSeed, { names: [reading.fn] })[0].max : null
+      !control && reading.max > THRESHOLD
+        ? measure(name, exe, freshSeed, { names: [reading.fn] })[0].max
+        : null
     rows.push({ fixture: name, ...reading, again, control, domainControl })
   }
   drivers.push({ name, exe })
@@ -668,6 +671,9 @@ if (onlyFunction !== null && !rows.some((r) => r.fn === onlyFunction)) {
   fail(`--function ${onlyFunction}: no ct_asm_* fixture${only === null ? "" : ` matching ${only}`} times it`)
 }
 
+const readingKey = (fixture, fn) => `${fixture}\t${fn}`
+const controlKeys = new Set(rows.filter((r) => r.control).map((r) => readingKey(r.fixture, r.fn)))
+
 /**
  * Every driver run once more, after the timing pass and in the same linked
  * binaries, with the re-measure rule applied as it is there: a reading for
@@ -679,15 +685,14 @@ const secondPass = (runSeed, againSeed, options) => {
   for (const { name, exe } of drivers) {
     for (const { fn, max } of measure(name, exe, runSeed, options)) {
       const key = readingKey(name, fn)
-      const crossed = max > THRESHOLD && (options.asNull || !controlKeys.has(key))
-      const again = crossed ? measure(name, exe, againSeed, { ...options, names: [fn] })[0].max : null
-      readings.set(key, { fixture: name, fn, max, again })
+      const control = !options.asNull && controlKeys.has(key)
+      const again =
+        !control && max > THRESHOLD ? measure(name, exe, againSeed, { ...options, names: [fn] })[0].max : null
+      readings.set(key, { fixture: name, fn, max, again, control })
     }
   }
   return readings
 }
-const readingKey = (fixture, fn) => `${fixture}\t${fn}`
-const controlKeys = new Set(rows.filter((r) => r.control).map((r) => readingKey(r.fixture, r.fn)))
 /** The same-runner A/A pass; empty under `--null`, which is an A/A run already, and `--no-aa`. */
 const aa = aaPass && !nullRun ? secondPass(aaSeed, aaFreshSeed, { asNull: true }) : new Map()
 /**
@@ -758,22 +763,24 @@ if (nullRun) {
   )
   process.exit(0)
 }
+/** How many of a second pass's functions crossed, which, and how many crossed again. */
+const crossings = (readings) => {
+  const crossed = readings.filter((r) => r.max > THRESHOLD)
+  const names = crossed.length === 0 ? "" : ` (${crossed.map((r) => r.fn).join(", ")})`
+  const twice = crossed.filter((r) => r.again > THRESHOLD)
+  return `${crossed.length} of ${readings.length} functions above |t| = ${THRESHOLD}${names}, ${twice.length} of them again on a fresh seed`
+}
 // Printed before the controls are judged, so a run that fails on them still says what its null read.
 const aaOver = [...aa.values()].filter((r) => r.max > THRESHOLD)
-const aaAgain = aaOver.filter((r) => r.again > THRESHOLD)
 if (aa.size > 0) {
-  console.log(
-    `ct-timing: the same-runner A/A pass: ${aaOver.length} of ${aa.size} functions above |t| = ${THRESHOLD}${aaOver.length === 0 ? "" : ` (${aaOver.map((r) => r.fn).join(", ")})`}, ${aaAgain.length} of them again on a fresh seed`
-  )
+  console.log(`ct-timing: the same-runner A/A pass: ${crossings([...aa.values()])}`)
 }
 if (ditOn.size > 0) {
-  const ditChecked = [...ditOn].filter(([key]) => !controlKeys.has(key)).map(([, r]) => r)
-  const ditOver = ditChecked.filter((r) => r.max > THRESHOLD)
-  const ditAgain = ditOver.filter((r) => r.again > THRESHOLD)
+  const readings = [...ditOn.values()]
   // The on readings are worth something only if a leak still shows with DIT on.
-  const blind = [...ditOn].filter(([key, r]) => controlKeys.has(key) && r.max <= THRESHOLD).map(([, r]) => r.fn)
+  const blind = readings.filter((r) => r.control && r.max <= THRESHOLD).map((r) => r.fn)
   console.log(
-    `ct-timing: with DIT on: ${ditOver.length} of ${ditChecked.length} functions above |t| = ${THRESHOLD}${ditOver.length === 0 ? "" : ` (${ditOver.map((r) => r.fn).join(", ")})`}, ${ditAgain.length} of them again on a fresh seed; ${blind.length === 0 ? "the control differed" : `the control ${blind.join(", ")} did not differ, so this pass shows nothing`}`
+    `ct-timing: with DIT on: ${crossings(readings.filter((r) => !r.control))}; ${blind.length === 0 ? "the control differed" : `the control ${blind.join(", ")} did not differ, so this pass shows nothing`}`
   )
 }
 if (!rows.some((r) => r.control && !r.domainControl)) {

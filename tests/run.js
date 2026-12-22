@@ -66902,7 +66902,8 @@ if (!only || "crypto_dit".includes(only)) {
 
     // The same script with every driver an AArch64 binary under qemu-user, whose
     // `max` CPU has FEAT_DIT and whose Cortex-A57 has not. A stand-in clang makes
-    // them: it links for AArch64 and leaves a script that runs the binary.
+    // them: it links for AArch64 and leaves a script that runs the binary. Every
+    // run below times the one fixture, so the first link serves them all.
     const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`
     const cross = ["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"]
     const empty = path.join(tree, "empty.c")
@@ -66923,8 +66924,10 @@ if (!only || "crypto_dit".includes(only)) {
         `#!/bin/sh
 for a in "$@"; do out=$a; done
 PATH=${quote(process.env.PATH)}
-clang ${cross.join(" ")} "$@" || exit 1
-mv "$out" "$out.a64"
+linked=${quote(path.join(tree, "linked"))}
+[ -f "$linked" ] || clang ${cross.join(" ")} "$@" || exit 1
+[ -f "$linked" ] || mv "$out" "$linked"
+cp "$linked" "$out.a64"
 printf '#!/bin/sh\\nCT_DIT=\${FAKE_DIT:-$CT_DIT} exec qemu-aarch64 -cpu "$FAKE_CPU" "%s.a64" "$@"\\n' "$out" > "$out"
 chmod +x "$out"
 `,
