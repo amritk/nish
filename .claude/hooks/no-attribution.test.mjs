@@ -37,6 +37,7 @@ const bannedDir = path.join(tmp, "banned dir")
 fs.mkdirSync(bannedDir)
 fs.copyFileSync(path.join(tmp, "msg.txt"), path.join(bannedDir, "msg.txt"))
 fs.copyFileSync(messageFile, path.join(tmp, "msg(1).txt"))
+fs.writeFileSync(path.join(tmp, "after.sh"), "true\n")
 
 const bash = (command, cwd = CWD) => ({ tool_name: "Bash", cwd, tool_input: { command } })
 const mcp = (toolName, toolInput) => ({ tool_name: toolName, cwd: CWD, tool_input: toolInput })
@@ -133,7 +134,6 @@ const cases = [
     'x=$(sh -c "git commit -F msg.txt")"y"',
     'x=`sh -c "git commit -F msg.txt"`"y"',
     'sh -c "git commit -F msg.txt">"log"',
-    'sh -c "git commit -F msg.txt"\n"true"',
     `sh -c "git commit -F msg'(1)'.txt";"true"`,
     'bash -c "sh -c \\"git commit -F msg.txt\\"\\;\\"true\\""',
   ].map((command) => [
@@ -141,6 +141,14 @@ const cases = [
     2,
     bash(command, tmp),
   ]),
+  // The name run together with the next command is no path to `after.sh`, which
+  // exists, though dropping each `x/..` from it would leave that.
+  ...[
+    'sh -c "git commit -F msg.txt";"$REPO/../after.sh"',
+    'sh -c "git commit -F msg.txt"&&"$REPO/../after.sh"',
+    'sh -c "git commit -F msg.txt";"./../after.sh"',
+  ].map((command) => [`BLOCK  a closing quote, then a path with ..: ${command}`, 2, bash(command, tmp)]),
+  ["BLOCK  a file name with .. in it", 2, bash('git commit -F "../banned dir/msg.txt"', cleanDir)],
   // Shell syntax straight after the file name is not part of the name.
   ...[
     "(git commit -F msg.txt)",

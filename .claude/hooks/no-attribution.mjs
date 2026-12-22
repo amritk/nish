@@ -21,10 +21,10 @@
 //     directory too when a command in the call has no global options. Not
 //     read: a file joined to its option (`-Fmsg.txt`, `-aF msg.txt`), the
 //     `@file` of a `gh api -F body=@file`, a path that needs the shell to
-//     expand it, a path only partly in quotes when the quotes come first or
-//     hold a space (`"my dir"/msg.txt`), and a file in the `-C` directory of
-//     a command whose text names another `git -C` in escaped quotes or in a
-//     `$(...)`
+//     expand it, or a path only partly in quotes when the quotes come first or
+//     hold a space (`"my dir"/msg.txt`). A file in the `-C` directory of a
+//     command whose text names another `git -C` in escaped quotes or in a
+//     `$(...)` may not be read either
 //   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
 //     pull request, writes an issue, a comment or a review, pushes files or
 //     creates a repository. Every string in its input is scanned
@@ -154,15 +154,19 @@ const PATH_MAX = 4096
  */
 const namesOf = (word) => {
   const cuts = [...word.slice(0, PATH_MAX).matchAll(/\\?["']/g)].map(({ index }) => word.slice(0, index))
-  return [word, ...cuts.reverse()].map((name) => unquote(name).replace(/^["']+|["']+$/g, ""))
+  return new Set([word, ...cuts.reverse()].map((name) => unquote(name).replace(/^["']+|["']+$/g, "")))
 }
 
-/** The text of `file` in each directory that has it. */
+/**
+ * The text of `file` in each directory that has it. The path is joined, not
+ * resolved: `path.resolve` drops the `msg.txt;$X/..` of `msg.txt;$X/../x.sh`,
+ * and finds an `x.sh` that the shell would not.
+ */
 const readIn = (directories, file) => {
   const out = []
   for (const directory of directories) {
     try {
-      out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
+      out.push(fs.readFileSync(path.isAbsolute(file) ? file : `${directory}/${file}`, "utf8"))
     } catch {
       // Not a readable path (a flag value for something else, a file the
       // command is about to write). Nothing to scan, and nothing to report.
