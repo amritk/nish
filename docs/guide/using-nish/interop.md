@@ -1046,6 +1046,9 @@ there would call one of the program's functions, not one of yours.
 A compact class crosses as an opaque handle, and its host links the range
 runtime: see [A compact class in a C host](../language/compact-classes.md#a-compact-class-in-a-c-host).
 
+To hand a C host one `.a`, `.so` or `.dylib` instead of IR to build, see
+[Building a library for C](building-a-library.md).
+
 ## Calling C from Nish: `declare function`
 
 `declare function` names a C function the program calls but does not define.

@@ -66646,4 +66646,156 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- WP99 S14: a library a C host links, `--lib static|shared` ---
+// tests/interop/lib-output/ holds the library and its host. Each build is the
+// CLI's own, and a run is judged by the host's exit status, its stdout (the
+// host's lines and the hook's) and its stderr (the runtime's message).
+if (!only || "interop-lib".includes(only)) {
+  const limit = { encoding: "utf8", timeout: 60_000 }
+  const source = path.join(root, "tests", "interop", "lib-output")
+  const work = path.join(buildDir, "interop-lib")
+  fs.rmSync(work, { recursive: true, force: true })
+  const shown = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
+  const sharedExt = IS_MACHO ? "dylib" : "so"
+  // Compiles the library into its own directory, with its header beside it.
+  const buildLibrary = async (dir, kind, args) => {
+    const out = path.join(work, dir)
+    fs.mkdirSync(out, { recursive: true })
+    const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
+    const line = [path.join(source, "lib.ts"), "--allow-panics", "-o", `${out}/`]
+    line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
+    return { out, file, built: await spawnAsync(NISH, line, { cwd: root, timeout: 120_000 }) }
+  }
+  const libraries = await Promise.all([
+    buildLibrary("static", "static", ["--profile", "speed"]),
+    buildLibrary("shared", "shared", ["--profile", "speed"]),
+    buildLibrary("static-threads", "static", ["--profile", "debug", "--threads"]),
+    buildLibrary("shared-threads", "shared", ["--profile", "size", "--threads"])
+  ])
+  // Links host.c, with nish.h's thread mode as given, against one library.
+  const linkHost = ({ out, file }, threads) => {
+    const exe = path.join(out, threads ? "host-threads" : "host")
+    const line = ["-Wall", "-Wextra", "-Werror", ...(threads ? ["-DNISH_THREADS"] : []), "-I", out, "-I", path.join(root, "runtime")]
+    line.push(path.join(source, "host.c"), file, `-Wl,-rpath,${out}`, "-lm", "-pthread", "-o", exe)
+    const linked = spawnSync("clang", line, limit)
+    return linked.status === 0 ? (mode) => spawnSync(exe, mode ? [mode] : [], limit) : () => linked
+  }
+  const nishH = fs.readFileSync(path.join(root, "runtime", "nish.h"), "utf8")
+  const chained = `load: ${"a".repeat(2000)}`
+  // Per mode of host.c: its exit status, the lines after `12 nish`, and stderr.
+  const modes = [
+    ["", 0, "", "", "calls two exports and exits 0"],
+    ["boom", 1, "hook 4 [bang]\n", "bang\n", "`panic` gives the hook its message, then exits 1"],
+    ["index", 1, "hook 26 [index out of range: 7 >= 2]\n", "index out of range: 7 >= 2\n", "a failed index gives the hook its message, then exits 1"],
+    ["expect", 1, `hook 1024 [${chained.slice(0, 40)}]\n`, `${chained}\n`, "`expect` gives the hook the first 1024 bytes and stderr all of them"],
+    ["again", 1, "hook 4 [bang]\n", "bang\nagain\n", "a hook that panics is not entered a second time"],
+    ["unset", 1, "", "bang\n", "a null hook is no hook"]
+  ]
+  for (const library of libraries) {
+    const label = path.basename(library.out)
+    const threads = label.endsWith("-threads")
+    check(`interop-lib ${label}: \`--lib\` with \`--link\` writes the library`, library.built.status === 0 && fs.existsSync(library.file), shown(library.built))
+    if (library.built.status !== 0) {
+      continue
+    }
+    const run = linkHost(library, threads)
+    for (const [mode, status, hooked, stderr, claim] of modes) {
+      const r = run(mode)
+      check(`interop-lib ${label}: ${claim}`, r.status === status && r.stdout === `12 nish\n${hooked}` && r.stderr === stderr, shown(r))
+    }
+    const abi = run("abi")
+    check(
+      `interop-lib ${label}: nish_init refuses a host with another NISH_LIB_ABI, through the hook`,
+      abi.status === 1 && abi.stdout.startsWith("hook 71 [nish_init: ") && abi.stderr === "nish_init: the host's nish.h has another NISH_LIB_ABI than this library\n",
+      shown(abi)
+    )
+    const other = linkHost(library, !threads)("")
+    const told = threads ? "with --threads: compile the host with -DNISH_THREADS" : "without --threads: compile the host without -DNISH_THREADS"
+    check(
+      `interop-lib ${label}: nish_init refuses a host whose NISH_THREADS differs, before any export runs`,
+      other.status === 1 && other.stdout.startsWith("hook ") && other.stderr === `nish_init: this library was built ${told}\n`,
+      shown(other)
+    )
+    // What the file exports: the header's functions, and names the runtime owns.
+    const shared = label.startsWith("shared")
+    const nm = spawnSync("nm", [...(IS_MACHO ? ["-gU"] : ["-g", "--defined-only", ...(shared ? ["-D"] : [])]), library.file], limit)
+    const names = nm.stdout
+      .split("\n")
+      .map((l) => /^[0-9a-f]* ?[A-Zu] (\S+)$/.exec(l)?.[1] ?? "")
+      .filter((name) => name !== "")
+      .map((name) => (IS_MACHO ? name.replace(/^_/, "") : name))
+    const own = names.filter((name) => !name.startsWith("nish_")).sort()
+    check(
+      `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
+      nm.status === 0 && own.join(" ") === "at boom expected quad trimmed twice",
+      `${own.join(" ")}\n${nm.stderr}`
+    )
+    // Which runtime names: those nish.h spells, so none of the runtime's own.
+    const hidden = names.filter((name) => name.startsWith("nish_") && !new RegExp(`\\b${name}\\b`).test(nishH))
+    check(
+      `interop-lib ${label}: every nish_ name it exports is one nish.h declares`,
+      names.includes("nish_init") && names.includes("nish_set_panic_hook") && hidden.length === 0,
+      `not in nish.h: ${hidden.join(" ")}`
+    )
+    check(`interop-lib ${label}: the export list is not left beside the library`, !fs.existsSync(`${library.file}.exports`), library.file)
+  }
+
+  const abiOf = (file, macro) => new RegExp(`^#define ${macro} (\\d+)$`, "m").exec(fs.readFileSync(path.join(root, "runtime", file), "utf8"))?.[1]
+  check(
+    "interop-lib: the runtime's NISH_BUILT_ABI is nish.h's NISH_LIB_ABI",
+    abiOf("nish.h", "NISH_LIB_ABI") !== undefined && abiOf("nish.h", "NISH_LIB_ABI") === abiOf("runtime.c", "NISH_BUILT_ABI"),
+    `${abiOf("nish.h", "NISH_LIB_ABI")} and ${abiOf("runtime.c", "NISH_BUILT_ABI")}`
+  )
+
+  // Refused command lines: nothing is written, and the line says why.
+  const refused = path.join(work, "refused")
+  fs.mkdirSync(refused, { recursive: true })
+  const target = path.join(refused, "libno.a")
+  const lib = path.join(source, "lib.ts")
+  const none = path.join(refused, "none.ts")
+  fs.writeFileSync(none, "const id = (n: number): number => n;\nconsole.log(`${id(1)}`);\n")
+  const cli = [
+    [[lib, "--lib", "static"], 2, "--lib needs --link <file>"],
+    [[lib, "--link", target, "--lib"], 2, "--lib needs `static` or `shared`"],
+    [[lib, "--link", target, "--lib", "object"], 2, "object"],
+    [[lib, "--link", target, "--lib", "static", "--profile", "wasi"], 2, "--lib writes a native library"],
+    [[lib, "--link", target, "--lib", "static", "--target", "wasm32"], 2, "--lib writes a native library"],
+    [[lib, "--link", target, "--lib", "static", "--target", "x86_64-w64-windows-gnu"], 2, "--lib does not write a library for x86_64-w64-windows-gnu yet"],
+    [[lib, "--link", target, "--lib", "static", "--sandbox"], 2, "`--sandbox` cannot be used with --lib"],
+    [[lib, "--link", target, "--lib", "static", "--pgo-generate", path.join(refused, "p")], 2, "--pgo-generate"],
+    [[lib, "--lib", "static", "--emit-ts", refused], 2, "`--lib` cannot be used with --emit-ts"],
+    [[none, "--link", target, "--lib", "static"], 1, "--lib: the program exports no function a C host can call"]
+  ]
+  for (const [args, status, message] of cli) {
+    const r = spawnSync(NISH, ["--allow-panics", ...args], { ...limit, cwd: refused })
+    check(`interop-lib: nish ${args.slice(1).map((a) => path.basename(a)).join(" ")} is refused (${message})`, r.status === status && r.stderr.includes(message) && !fs.existsSync(target), shown(r))
+  }
+  const irOf = (dir) => fs.readdirSync(path.join(work, dir)).filter((f) => f.endsWith(".ll")).map((f) => path.join(work, dir, f))
+  const runtimeC = path.join(root, "runtime", "runtime.c")
+  const list = path.join(refused, "names")
+  fs.writeFileSync(list, "quad\nabsent\n")
+  const plain = irOf("static")
+  const gfxIr = path.join(refused, "gfx.ll")
+  fs.writeFileSync(gfxIr, "declare i32 @nishgfx_init()\n")
+  const script = [
+    [["--lib", "object", ...plain, runtimeC], 2, "--lib takes static or shared, not 'object'"],
+    [["--lib", "static", "--lib-exports", path.join(refused, "gone"), ...plain, runtimeC], 2, "is not a file"],
+    [["--lib-exports", list, ...plain, runtimeC], 2, "--lib-exports takes --lib"],
+    [["--lib", "static", ...plain], 2, "--lib needs runtime/runtime.c among its inputs"],
+    [["--lib", "static", "--lib-exports", list, ...plain, runtimeC], 1, "names 'absent', which no input defines"],
+    [["--lib", "static", "--profile", "wasm-host", ...plain, runtimeC], 2, "--lib takes the debug, speed and size profiles, not 'wasm-host'"],
+    [["--lib", "static", "--pgo-generate", ...plain, runtimeC], 2, "--lib does not take --pgo-*"],
+    [["--lib", "static", "--runtime-objects", path.join(refused, "o"), ...plain, runtimeC], 2, "--lib compiles its own objects"],
+    [["--lib", "static", "--target", "x86_64-w64-windows-gnu", "--sysroot", "/usr", ...plain, runtimeC], 2, "a Windows library is not supported"],
+    [["--lib", "static", gfxIr, runtimeC], 2, "the module calls runtime/gfx/"],
+    [["--lib", "static", "--threads", ...plain, runtimeC], 2, "the runtime differ on --threads"],
+    [["--lib", "static", ...irOf("static-threads"), runtimeC], 2, "the runtime differ on --threads"]
+  ]
+  for (const [args, status, message] of script) {
+    const r = spawnSync("bash", [path.join(root, "scripts", "build.sh"), "-o", target, ...args], { ...limit, cwd: refused })
+    const flags = args.filter((a) => !/\.(ll|c)$/.test(a)).map((a) => path.basename(a))
+    check(`interop-lib: build.sh ${flags.join(" ")} is refused (${message})`, r.status === status && r.stderr.includes(message) && !fs.existsSync(target), shown(r))
+  }
+}
+
 summarise()

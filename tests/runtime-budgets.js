@@ -288,10 +288,11 @@ const RUNTIME_OS_TEXT_BUDGET = 6144
  * Raised by 504, to 2,804, for `nish_panic_chain` (as above), measured 2,804
  * against 2,300 on 2026-12-03 with clang 18.1.3 on linux-x64.
  *
- * Raised by 279, to 3,083, for the panic hook and `nish_init` (as above), measured
- * 3,083 against 2,804 on 2026-12-22 with clang 18.1.3 on linux-x64.
+ * Raised by 308, to 3,112, for the panic hook and `nish_init` (as above): 279, and 29
+ * for the thread-local flag that lets a hook that panics end the process, measured
+ * 3,112 against 2,804 on 2026-12-22 with clang 18.1.3 on linux-x64.
  */
-const RUNTIME_THREADS_TEXT_BUDGET = 3083
+const RUNTIME_THREADS_TEXT_BUDGET = 3112
 /**
  * Ceilings on the sum of the `.text*` sections of `clang -Oz -DNISH_ARENA_RANGE=1 -c
  * runtime/runtime.c`, alone and with `-DNISH_THREADS=1`: the compact-class runtime of
@@ -322,11 +323,11 @@ const RUNTIME_THREADS_TEXT_BUDGET = 3083
  * Raised to 3,188 and 3,421 (493 and 504 more) for `nish_panic_chain` (as above),
  * measured on 2026-12-03 with clang 18.1.3 on linux-x64 against 2,695 and 2,917.
  *
- * Raised to 3,508 and 3,700 (320 and 279 more) for the panic hook and `nish_init` (as
+ * Raised to 3,508 and 3,729 (320 and 308 more) for the panic hook and `nish_init` (as
  * above), measured on 2026-12-22 with clang 18.1.3 on linux-x64.
  */
 const RUNTIME_RANGE_TEXT_BUDGET = 3508
-const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3700
+const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3729
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c
  * runtime/runtime-parallel.c` -- the half that divides a range of work across

@@ -154,7 +154,12 @@ _Static_assert(offsetof(struct nish_arena, chunks) == 24, "arena layout is ABI")
    defensive answer: no host there gives a parked thread a way to wait. */
 #ifdef NISH_THREADS
 static int nish_panicked;
+/* Set on the thread that claimed. A panic hook that panics claims again on
+   that thread, and parking it would leave nobody to end the process. */
+static _Thread_local int nish_panicking;
 void nish_panic_claim(void) {
+  if (nish_panicking) return;
+  nish_panicking = 1;
   if (__atomic_exchange_n(&nish_panicked, 1, __ATOMIC_ACQ_REL)) {
 #if defined(__wasi__)
     __builtin_trap();
@@ -910,8 +915,8 @@ __attribute__((noreturn)) void nish_panic(const nish_str *s) {
    std/failure.ts's `renderLink` does, then `exit(1)`, the first panic only.
    It writes in pieces from the stack and allocates nothing, so a panic under
    memory pressure still says why. A panic hook is given the first
-   `NISH_SAID_MAX` bytes of the same text; stderr always has all of it. `text` is a `string` or enum error's text
-   (and `head` null); else `head` is the first `Error` link. A link's words
+   `NISH_SAID_MAX` bytes of the same text; stderr always has all of it.
+   `text` is a `string` or enum error's text (and `head` null); else `head` is the first `Error` link. A link's words
    are its fields' pointers in declaration order (`Error`: name, message,
    cause; `Failure` adds codeText at 3 and location at 5, std/failure.ts's
    field order, which tests/cases/res_expect_chain pins). A link is a

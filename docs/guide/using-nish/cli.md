@@ -250,6 +250,10 @@ likely to add to it:
   `x86_64-unknown-linux-gnu` on ARM64), it links a binary for that machine,
   given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
   [Cross-compiling](cross-compiling.md).
+- **`--lib static` or `--lib shared`** — makes `--link <file>` write a library
+  for a C host, a `.a` or a `.so`/`.dylib`, that shows only the program's
+  exported functions and the runtime's `nish_` entry points:
+  [Building a library for C](building-a-library.md).
 - **`--host <file.ts>`** — makes that file a host module: a TypeScript file
   of the page's whose exported functions a `--target wasm32` build imports
   from the page. Repeat it for each one; a root `package.json`'s
