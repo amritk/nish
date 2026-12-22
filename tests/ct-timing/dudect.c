@@ -11,7 +11,7 @@
  * literature the paper follows, which is the stricter of the two.
  *
  * For each function the generated table names, it times calls on two classes
- * of secret input, a fixed one (all zeros) and a fresh random one per call,
+ * of secret input, a fixed one (one repeated word) and a fresh random one per call,
  * choosing the class of every measurement at random so that drift in the
  * machine lands on both alike. Then Welch's t-test asks whether the two
  * distributions of times differ. It asks it more than once, as the paper
@@ -70,16 +70,16 @@ static uint64_t ct_random(void) {
 /*
  * Both classes run exactly these instructions, the fixed one as well as the
  * random one: the same draws, the same stores of the same widths, with the
- * class only in the mask. A zero class written by `memset` measured |t| above
+ * class only in the masks. A zero class written by `memset` measured |t| above
  * 10 on functions that are constant time, because the stores the timed call
  * then reads back had been written in other widths, and the processor forwards
  * the two differently.
  */
-void ct_fill(void *p, size_t bytes, int secret_class) {
+void ct_fill(void *p, size_t bytes, int secret_class, uint64_t fixed) {
   unsigned char *out = p;
   uint64_t mask = (uint64_t)0 - (uint64_t)(secret_class & 1);
   for (size_t i = 0; i < bytes; i += 8) {
-    uint64_t r = ct_random() & mask;
+    uint64_t r = (ct_random() & mask) | (fixed & ~mask);
     size_t n = bytes - i < 8 ? bytes - i : 8;
     memcpy(out + i, &r, n);
   }

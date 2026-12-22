@@ -314,8 +314,7 @@ export class GfxActionMap {
   update(input: GfxInput): void {
     // The mouse buttons pressed this step, held or not at its end.
     let mousePressed: i32 = 0
-    for (let i: i32 = 0; i < toI32(input.step.events.length); i++) {
-      const e = input.step.events[i]
+    for (const e of input.step.events) {
       if (e.type === EVENT_MOUSE && e.button >= 1 && e.button <= GFX_ACTION_MOUSE_BUTTONS) {
         const bit = gfxMouseBit(e.button)
         if (e.action === ACTION_PRESS) {
@@ -328,14 +327,12 @@ export class GfxActionMap {
         this.mouseHeld = 0
       }
     }
-    for (let i: i32 = 0; i < toI32(this.actions.length); i++) {
-      const a = this.actions[i]
+    for (const a of this.actions) {
       let x: f64 = 0.0
       let y: f64 = 0.0
       let down = false
       let tapped = false
-      for (let j: i32 = 0; j < toI32(a.bindings.length); j++) {
-        const b = a.bindings[j]
+      for (const b of a.bindings) {
         const vx = this.readX(input, b)
         const vy = this.readY(input, b)
         const active = vx !== 0.0 || vy !== 0.0

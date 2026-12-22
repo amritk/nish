@@ -88,16 +88,15 @@ function demoResized(width: i32, height: i32): void -> @demoResized [exported]
   sharedWrite: +0:5
   stackSites=0 stackLocals=0
 function demoInput(input: GfxInput): void -> @demoInput [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via demoResized
   calls: demoResized nish.stopApp
   pointer input: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 demoResized -> @demoResized
   local +1:9 events: TermEvent[] (const)
-  local +2:12 i: i32 (let)
-  local +3:11 e: TermEvent (const)
-  callee +5:7 stopApp -> @nish.stopApp
+  local +2:14 e: TermEvent (const)
+  callee +4:7 stopApp -> @nish.stopApp
 function demoWidth(): f64 -> @demoWidth [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

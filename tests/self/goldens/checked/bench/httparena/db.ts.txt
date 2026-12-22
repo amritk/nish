@@ -165,14 +165,14 @@ function ArenaDb.attach(this: ArenaDb, h: HttpServer): void -> @ArenaDb.attach [
   stackSites=0 stackLocals=0
   callee +5:5 HttpServer.watch -> @nish.HttpServer.watch
 function ArenaDb.waitMs(this: ArenaDb): i32 -> @ArenaDb.waitMs [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish_monotonic_nanos nish_panic_overflow
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 best: i64 (let)
   local +1:9 now: i64 (let)
-  local +2:14 s: i32 (let)
+  local +2:16 socket: ArenaSocket (const)
   local +3:13 deadline: i64 (const)
   local +8:15 left: i64 (const)
 function ArenaDb.query(this: ArenaDb, h: HttpServer, r: HttpServerRequest, min: i64, max: i64, limit: i64): void -> @ArenaDb.query [exported method]

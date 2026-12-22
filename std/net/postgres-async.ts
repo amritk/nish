@@ -518,8 +518,8 @@ export class PgAsyncPool {
   live(): i32 {
     // A `u32` count wraps rather than checks: it never passes `size`.
     let n: u32 = 0
-    for (let s: i32 = 0; s < toI32(this.fds.length); s++) {
-      if (this.fds[s] >= 0) {
+    for (const x of this.fds) {
+      if (x >= 0) {
         n += 1
       }
     }
@@ -2586,8 +2586,8 @@ const pgAsyncEncode = (sql: u8[], name: i32, parse: boolean, params: PgAsyncPara
     pgAsyncPushI32(out, sqlLength + named + toI32(8))
     pgAsyncLabel(out, name)
     out.push(0)
-    for (let i: i32 = 0; i < toI32(sql.length); i++) {
-      out.push(sql[i])
+    for (const x of sql) {
+      out.push(x)
     }
     out.push(0)
     out.push(0)
