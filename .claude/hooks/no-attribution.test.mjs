@@ -120,6 +120,27 @@ const cases = [
     `bash -c "git -C 'banned dir' commit -F msg.txt"`,
     `sh -c "bash -c 'git commit -F msg.txt'"`,
   ].map((command) => [`BLOCK  a file name before a closing quote: ${command}`, 2, bash(command, tmp)]),
+  // So it is when another quote follows the closing one with no space between.
+  ...[
+    'sh -c "git commit -F msg.txt";"true"',
+    'sh -c "git commit -F msg.txt"&&"true"',
+    "sh -c 'git commit -F msg.txt'||'true'",
+    'sh -c "git commit -F msg.txt"|"cat"',
+    'bash -c "git commit -F msg.txt";"$HOME/bin/after"',
+    'sh -c "git commit -F msg.txt";x="y"',
+    'sh -c "git commit -F msg.txt";echo" done"',
+    '(sh -c "git commit -F msg.txt")>"log"',
+    'x=$(sh -c "git commit -F msg.txt")"y"',
+    'x=`sh -c "git commit -F msg.txt"`"y"',
+    'sh -c "git commit -F msg.txt">"log"',
+    'sh -c "git commit -F msg.txt"\n"true"',
+    `sh -c "git commit -F msg'(1)'.txt";"true"`,
+    'bash -c "sh -c \\"git commit -F msg.txt\\"\\;\\"true\\""',
+  ].map((command) => [
+    `BLOCK  a closing quote with another after it: ${JSON.stringify(command)}`,
+    2,
+    bash(command, tmp),
+  ]),
   // Shell syntax straight after the file name is not part of the name.
   ...[
     "(git commit -F msg.txt)",
@@ -137,6 +158,11 @@ const cases = [
     0,
     bash('git commit -F "notes(1).txt"', cleanDir),
   ],
+  [
+    "ALLOW  the same clean file, with only part of its name in quotes",
+    0,
+    bash('git commit -F notes"(1)".txt', cleanDir),
+  ],
   ["BLOCK  a file name with an escaped space", 2, bash("git commit -F banned\\ dir/msg.txt", tmp)],
   // An argument that names a git command does not take the file from the
   // command the argument belongs to. `clean dir` holds a clean file of the same name.
@@ -146,6 +172,11 @@ const cases = [
     `git -C "../banned dir" commit -m "a\\\nb" --trailer "Refs: git -C sub commit" -F msg.txt`,
     `sh -c "git -C '../banned dir' commit --trailer 'Refs: git -C sub commit' -F msg.txt"`,
   ].map((command) => [`BLOCK  an argument that names git: ${command}`, 2, bash(command, cleanDir)]),
+  [
+    "BLOCK  a file outside the quotes that hold its git -C",
+    2,
+    bash(`git -C "clean dir" commit -m ok; eval "git -C 'banned dir' commit" -F msg.txt`, tmp),
+  ],
   [
     "ALLOW  a clean file in git -C, a banned one here, and an argument that names git",
     0,
