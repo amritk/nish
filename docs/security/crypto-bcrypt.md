@@ -1412,6 +1412,108 @@ The parallel `-c` steps interleave their output. Running
 `opt -passes='lto-pre-link<O3>' -print-changed -filter-print-funcs=nish.bcryptBody`
 on the emitted `.ll` gives the pass-by-pass trace in one stream.
 
+### The single path's gap to gcc, explained
+
+The run that shipped the module (#953) had the single path at 52.9 ms per
+cost-10 hash, against 48.6 for libxcrypt's `crypt_r` and 48.8 for OpenBSD's
+`bcrypt.c` built with `gcc -O2`: 8 to 9% behind both, and ahead of the same C
+built with `clang -O2` at 54.1. This record first put that down to how LLVM
+schedules the round. The cause is narrower: the order of one XOR, chosen by
+LLVM's IR passes. **The change that closes the gap is the pinned order above,
+`ctSelect(0xffffffff, x ^ P[n], 0) ^ F(y)`**, in `std/crypto/bcrypt.ts`. It
+needs nothing from `src/`, `opt` or `llc`.
+
+**The IR, side by side.** Both are LLVM 18.1.3 at `-O2`, and each excerpt is
+the end of one half-round: the last S-box word joins the sum, then `P` and the
+other half, `x`, close it.
+
+```llvm
+; Nish bcryptBody, opt -O2 (%6 is the barrier's answer)
+  %40 = load i32, ptr %39          ; P[n + 1]
+  %41 = xor i32 %40, %l.addr.136   ; x ^ P[n + 1]
+  %42 = and i32 %41, %6            ; held off the path
+  %53 = add i32 %50, %52           ; F(y)
+  %54 = xor i32 %53, %42           ; the only XOR after F(y)
+; clang -O2, OpenBSD Blowfish_encipher
+  %60 = add i32 %54, %59           ; F(y)
+  %62 = load i32, ptr %61          ; P[2]
+  %63 = xor i32 %62, %60           ; P[2] ^ F(y): waits for F(y)
+  %64 = xor i32 %63, %8            ; ^ x: waits again
+```
+
+(Alignment, alias metadata and the lines between are left out.) clang's IR has
+the second form in 15 of its 16 half-rounds. The first, where `P[1] ^ x` is
+taken before `F(y)`, is the exception. Nish's has it in none. The S-box
+arithmetic is the same in both: four loads joined by add, xor, add.
+
+**The assembly, side by side.** `llc -O2` keeps each order, so the last
+instructions of the same half-rounds are:
+
+```text
+; Nish: one XOR after the add        ; clang: two XORs after the add
+  xor eax, [rcx + 4*rbp + 2120]        xor eax, [rdi + r9 + 2048]
+  add eax, [rcx + 4*rsi + 3144]        add eax, [rdi + 4*r9 + 3072]
+  xor eax, edx     ; (x ^ P) & h       xor eax, [rdi + 4104]    ; P[2]
+                                       xor eax, ecx             ; x
+```
+
+**Taking the change out brings the gap back.** `bench/crypto/bcrypt/order.mjs`
+builds the module three times: as it is, as `copy`, byte for byte the same
+source, and as `plain`, with the barrier removed from its four half-rounds and
+nothing else changed. In a `-g` build of `plain`, `onpath` finds `P` on the
+path in 15 of the 16 half-rounds, as in clang's C. The script runs all three
+interleaved with the three C builds.
+25 rounds of 8 hashes, `std/crypto/bcrypt.ts` and the compiler at `ec7db448`,
+on an Intel(R) Xeon(R) Processor @ 2.30GHz under `taskset -c 2`, clang 18.1.3
+and gcc 13.3.0:
+
+| Side | CPU ms per hash, median (spread) | Fastest | Over the module, medians | Over the module, paired by round |
+| --- | ---: | ---: | ---: | ---: |
+| Nish, the module | 49.3 (48.3–52.8) | 48.3 | 1.000 | 1.000 |
+| Nish, `copy` (the A-vs-A band) | 49.4 (48.4–53.0) | 48.4 | 1.003 | 1.000 (0.959–1.024) |
+| Nish, `plain` | 53.1 (52.5–58.3) | 52.5 | 1.079 | 1.079 (1.031–1.161) |
+| libxcrypt `crypt_r`, `$2b$` | 49.5 (48.4–53.9) | 48.4 | 1.005 | 1.000 (0.938–1.094) |
+| OpenBSD `bcrypt.c`, `gcc -O2` | 49.3 (48.3–53.4) | 48.3 | 1.000 | 1.003 (0.928–1.069) |
+| OpenBSD `bcrypt.c`, `clang -O2` | 54.8 (54.1–58.6) | 54.1 | 1.112 | 1.114 (1.038–1.199) |
+
+The module is level with gcc's build and `crypt_r`, inside the band. `plain`
+trails the module, and so gcc, by 7.9%, the size of the gap #953 reported, and
+every one of its rounds was slower than the module's beside it.
+
+Two more runs of the script on the same machine and CPU agree on the paired
+medians: `plain` 1.067 (15 rounds) and 1.083 (25), gcc 0.997 and 1.000,
+`crypt_r` 0.995 and 1.005, `copy` 0.998 and 1.003, clang 1.105 and 1.110. The
+15-round run was the noisiest, and its plain medians put gcc 2.7% and
+`crypt_r` 3.4% ahead of the module (`copy` 0.7%). The second 25-round run may
+have shared the machine with compiles.
+
+**It is latency, not work.** Under `valgrind --tool=cachegrind` the whole
+8-hash program, divided by 8, executes 246.8 million instructions per hash as
+the module and 229.7 as `plain`: `plain` runs 6.9% fewer, having no barrier
+`and`, and is still slower. gcc's build runs 263.5, clang's 276.7 and
+`crypt_r`'s program 254.4. What `plain` and clang's build pay for is the second
+dependent XOR, one more cycle on a chain of about 11 in 15 of every 16
+half-rounds.
+
+The `bcrypt barrier` check pins the shape the change makes, not the times.
+To rerun the table and the excerpts:
+
+```sh
+npm run build
+taskset -c 2 node bench/crypto/bcrypt/order.mjs --rounds 25
+cd build/bench/bcrypt/order
+opt -O2 -S module-out/bcrypt.ll -o module.ll && llc -O2 --x86-asm-syntax=intel module.ll -o module.s
+C=openbsd-65a9769f7625
+clang -O2 -w -include $C/shim.h -I$C -S -emit-llvm $C/blowfish.c -o clang.ll
+llc -O2 --x86-asm-syntax=intel clang.ll -o clang.s
+valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null ./module
+```
+
+`plain-out/bcrypt_plain.ll` is the plain side's IR, and `./plain`, `./xcrypt`,
+`./openbsd-gcc` and `./openbsd-clang` are the other programs counted. In
+`module.ll` the round is a loop of two half-rounds: `opt -O2` on one module
+does not unroll it, where the shipped build does. The order is the same in both.
+
 ## WP67 S5: a parse error is built once, where it is found
 
 `bcryptVerifyN` answered a malformed lane by rebuilding the parser's string
