@@ -1,7 +1,7 @@
 # Classes and interfaces
 
 A class is a record with a constructor and methods; an interface is a record
-with fields only. Neither has a hidden header, a vtable or a parent: a class
+of fields that may also name the methods its classes have. Neither has a hidden header, a vtable or a parent: a class
 is laid out exactly as the same struct would be in C. The normative rules are
 in the reference's [Classes](../../reference/language/declarations.md#classes) and
 [Interfaces and object literals](../../reference/language/declarations.md#interfaces-and-object-literals)
@@ -119,7 +119,7 @@ export const main = (): i32 => {
 
 ## Interfaces and object literals
 
-An interface describes a record by its fields — no methods. You create one
+An interface describes a record by its fields. You create one
 with an object literal, which takes its type from where it is written (an
 annotation, a parameter, a return type) and must set every field exactly
 once, except one with a default:
@@ -142,8 +142,10 @@ export const main = (): i32 => {
 ```
 
 Behaviour that belongs to an interface is a top-level function that takes
-it, as `corner` does here. An object literal has fields only: no methods and
-no computed keys. It may spread another record into itself, as the next
+it, as `corner` does here, or a [method signature](#method-signatures) its
+classes define. An object literal has fields only: no methods and no computed
+keys, so an interface that declares methods is made only by `new` of a
+class. It may spread another record into itself, as the next
 section shows.
 
 ### A field with a default
@@ -392,6 +394,66 @@ The order matters: a class whose fields match the interface's in some other
 order, or that has them after a field of its own, is refused, because the
 interface reads each field at a fixed offset.
 
+## Method signatures
+
+An interface may also list methods, as signatures with typed parameters, a
+return type and no body. Each class that `implements` it must define every
+one, taking and returning the same types. A generic function constrained by
+the interface, `<T extends Shape>`, can then call them:
+
+<!-- nish:ok -->
+```ts
+interface Shape {
+  area(): f64;
+}
+
+class Square implements Shape {
+  side: f64;
+  constructor(side: f64) {
+    this.side = side;
+  }
+  area(): f64 {
+    return this.side * this.side;
+  }
+}
+
+class Strip implements Shape {
+  long: f64;
+  constructor(long: f64) {
+    this.long = long;
+  }
+  area(): f64 {
+    return this.long;
+  }
+}
+
+const twice = <T extends Shape>(s: T): f64 => s.area() * 2;
+
+export const main = (): i32 => {
+  console.log(`${twice(new Square(3))}`);   // 18
+  console.log(`${twice(new Strip(5))}`);    // 10
+  return 0;
+};
+```
+
+Each call of `twice` is compiled for one class, so `s.area()` is a direct
+call of that class's `area`: a signature adds no table, tag or field to the
+record. That is also why the call needs the type parameter. On a plain
+`Shape` there is no class to call, and the compiler says so:
+
+<!-- nish:err NL2907 -->
+```ts
+interface Shape {
+  area(): i32;
+}
+
+export const measure = (s: Shape): i32 => s.area();
+```
+
+A signature is plain: no `get`/`set`, `static`, `readonly`, `?` or type
+parameters of its own. `nish --emit-ts` prints it unchanged, since it is
+already TypeScript.
+
 ## Why there is no inheritance
 
 `class B extends A` and `super` are refused in every form. Without
@@ -405,7 +467,8 @@ What `extends` usually buys you has a direct replacement:
 - **Shared fields** — declare them in an interface, repeat them as the first
   fields of each class, and write `implements`.
 - **Shared behaviour** — a top-level function over the interface, like
-  `area` above.
+  `area` above, or a method signature each class defines, called through
+  `<T extends Shape>`.
 - **Shared code with a different type inside** — a generic class or function;
   see [Generics](generics.md).
 

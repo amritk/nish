@@ -1,0 +1,1 @@
+Interface `Shape` cannot declare `constructor`: no class method has that name, so no class could implement it; an interface method is a plain signature, `m(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters
