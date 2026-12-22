@@ -2978,7 +2978,7 @@ export class JsonCoerceDecoder {
 
   /**
    * The next value as an `f64`: any number, the nearest double; a number or
-   * numeric string past the double range is `JSON_DECODE_RANGE`, as `finite` says.
+   * numeric string past the double range, such as `1e999`, is `JSON_DECODE_RANGE`.
    *
    * @returns The value; `0` with `JSON_DECODE_TYPE` for a value that is not a number, and
    *   `JSON_DECODE_RANGE` for one past the double range.
