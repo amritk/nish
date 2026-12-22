@@ -355,11 +355,10 @@ again, so the copy runs on every thread at once. A map of a million
 `` `s${x % 100000}` `` strings took a median of 24 ms on 4 threads (22 to 32 ms
 over nine runs), against 40 ms for the sequential loop.
 
-On one thread the same
-map takes as long as the loop, so a program that runs with
-`NISH_NUM_THREADS=1`, or on a single core, loses nothing by using it. Still,
-measure your own case: the threads pay off when each element does some work,
-or when there is more than one core to run it.
+On one thread, with `NISH_NUM_THREADS=1` or on a single core, every string
+still pays that move, so a map whose `f` does little work can be slower than
+the loop. Measure your own case: the threads pay off when each element does
+some work and there is more than one core to run it.
 
 **What is refused, and why.** The rules for `f` above, and an answer that is
 an array of strings, an array of arrays, an object, a `Map` or a `Set`
@@ -869,7 +868,8 @@ export const main = (): i32 => {
   `boolean`, an enum or a `string` through it.** A string you store is copied
   into memory the `Mutex` owns, and one you read is copied out to you, so
   neither side keeps a pointer the other can free. For a `Mutex<i32>` that is
-  `g.value = g.value + 1`.
+  `const n = g.value;`, then `if (n < 1000000) { g.value = n + 1; }`: the test is
+  the bound the no-panic default needs before it accepts the `+ 1`.
 
   Store only into a field or an element that already exists, and call no
   method through the guard: there is no `g.value.bins.push(1)`.

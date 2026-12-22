@@ -831,13 +831,15 @@ Its security record is [docs/security/json.md](../../security/json.md).
 declare, and `jsonEncode(w, value)` writes one back. There is nothing to
 register and no schema to write: the compiler writes the code from the class's
 fields at each call. A field can be an `i32`, `u32`, `i64`, `u64`, `f64`,
-`boolean`, `string`, an `enum` of either kind, another class, an array of any of those,
+`boolean`, `string`, an `enum` of either kind, another class, a
+[discriminated union](../language/unions.md) of classes, an array of any of those,
 a `Map` with `string` keys whose values are any of those, or a `string`, a
-class, an array or a map with `| null`; a `JsonNumber`, which keeps a
+class, a union, an array or a map with `| null`; a `JsonNumber`, which keeps a
 number's text exactly; and a `JsonRaw`, which keeps any value's text. Any other
 field type is refused at the call (NL2485), an `f32`, a `Set` and a `Map` whose
-keys are not strings among them, and so is a value that is not a class
-(NL2486).
+keys are not strings among them, and so is a value that is neither a class
+nor such a union (NL2486). `jsonEncode` writes a union you hand it directly;
+reading one back takes `jsonDecodeUnion`, [below](#tagged-unions).
 
 <!-- nish:ok -->
 ```ts
@@ -1031,8 +1033,8 @@ reference you kept to it sees the reset, and a class default needs a class
 that takes no constructor arguments. Every other key is still required.
 
 The literal is read by the compiler and is not a field, and it is the only
-`static` a class may have. Each mistake in it is a compile error of its own
-(`NL2492` to `NL2900`), reported where the class is declared. The reference
+`static` a class may have. Each mistake in it is a compile error of its own,
+reported where the class is declared. The reference
 lists them: [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
 
 A `JsonNumber` field keeps a number exactly as it was written, so a number

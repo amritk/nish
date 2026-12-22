@@ -1466,8 +1466,10 @@ A handle is never copied into a local or captured: you call its methods,
 lend it to a parameter of its own type, or hand it on to something that owns
 it. `new File(path)` is written only as a `using` initialiser, as the result
 of a top-level factory, or as the argument of a constructor that owns it.
-Each owned field is `readonly`, written once at the top of the constructor,
-and read only as `this.file` in the class's own methods.
+Each owned field is `readonly` and written once at the top of the constructor.
+Its pointer is read as `this.file` in the class's own methods, or, in a
+constructor or method of any class, as `f.file` of a handle `f` lent to it or
+held by a `using` in it.
 
 A resource with one owner is shaped this way. Keep an id into a table
 instead, as `nish/sqlite` does, only for an object that is shared, kept in a

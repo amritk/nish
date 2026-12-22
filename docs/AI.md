@@ -1136,8 +1136,9 @@ export const main = (): i32 => {
   (`` The arrow reads `k`, a `let` of the function it is written in: ... bind the value to a `const` before the call ``),
   read `this` (bind `const self = this`), or read a function-typed parameter
   of its function. An arrow inside another arrow, or given to `expose` or
-  `exposeWith`, captures nothing; one given to an alias-typed parameter of a
-  method or a constructor is a [closure](#function-references). The callbacks of
+  `exposeWith`, captures nothing; outside generic code, one given to an
+  alias-typed parameter of a method or a constructor is a
+  [closure](#function-references). The callbacks of
   the array methods `sort`, `map`, `filter`, `some`, `every`, `findIndex` and
   `forEach`, and of `Map` and `Set` `forEach`, capture as an arrow argument
   does.
@@ -1429,11 +1430,14 @@ export const main = (): i32 => {
 - **Tasks run when the block ends.** From the first `spawn` to there, don't read
   a destination or an atomic (NL2513), write memory a task reads, or take a
   lock tasks share (NL2472). A `scope()` needs `using` (NL2388); a task follows
-  a parallel `f`'s rules but may lock and send, and opens no scope. Deep recursion:
-  `scopeWithStack(bytes)`.
-- **A guard is only `g.value.field`**: never bind, store or return `g` or an
-  object in it (NL2466, NL2467), and store only numbers, booleans, enums and
-  strings. One lock at a time, with no scope, parallel call or receive under it.
+  a parallel `f`'s rules but may lock and send; it opens no scope and calls no
+  parallel function. An answer needs a destination, a fresh `const` array.
+  Deep recursion: `scopeWithStack(bytes)`, whose `s.join()` you must write and
+  test (NL2852).
+- **A guard is only `g.value.field`**, or `g.value` of a `Mutex<i32>`: never
+  bind, store or return `g` or an object in it (NL2466, NL2467), call no method
+  through it, and store only numbers, booleans, enums and strings. One lock at
+  a time, with no scope, parallel call or receive under it.
 - **An atomic** has `load`, `store`, `add`, `sub`, `min`, `max`, `exchange` and
   `compareExchange`, each update answering the old value. `AtomicI64` holds an
   `i64`; many counters go in one `AtomicI32Array` or `AtomicI64Array`,
@@ -1532,7 +1536,8 @@ export const main = (): i32 => {
 - **A class with a `CPtr` field is a handle class.** Open it with
   `using f = new File(p)`, which closes it at every exit of the block; never
   close it yourself, copy it to a local or capture it. Its owned fields are
-  `readonly`, set first in the constructor and closed by `[Symbol.dispose]`.
+  `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
+  pointers only: the compiler closes a handle-class field itself.
   Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
 - **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
   function from the page's module named by `--host`, where scalars, enums,
@@ -1957,28 +1962,25 @@ export const main = (): i32 => {
 };
 ```
 - **A member is also a type.** `Kind.While` as an annotation is a slot that
-  holds exactly that member — the shape of a tag field that says which case
-  its object is. Only the member's own constant (or a value already of that
-  member type) enters it; any other member, or a `Kind` value, is NL2519. A
-  member type converts to its enum, and a read of one *is* the enum, so it
-  compares, switches and passes as a `Kind`. The IR is the enum's `i32`. A
-  generic call takes the member's constant where the member type is wanted
-  (`fold(xs, Kind.Array)` with `xs: Kind.Array[]`), parenthesised or not.
-  It binds a type parameter only from the arguments, so `id(Kind.Array)`
-  into a `Kind.Array` slot, and `apply(take, Kind.Array)` with
+  holds exactly that member, as a union's tag field does. Only the member's own
+  constant (or a value already of that member type) enters it; any other
+  member, or a `Kind` value, is NL2519. A member type converts to its enum, and
+  a read of one *is* the enum, so it compares, switches and passes as a `Kind`.
+  The IR is the enum's `i32`. A generic call takes the member's constant where
+  the member type is wanted (`fold(xs, Kind.Array)` with `xs: Kind.Array[]`),
+  parenthesised or not. It binds a type parameter only from the arguments, so
+  `id(Kind.Array)` into a `Kind.Array` slot, and `apply(take, Kind.Array)` with
   `take: (x: Kind.Array) => Kind.Array`, bind `T` to `Kind` and are refused:
-  pass a value already of the member type instead. An unannotated `let`
-  keeps the member type of a value already of it, and widens the member's
-  constant to `Kind`, as `tsc` does; so do a ternary, an array literal, `??`
-  and an arrow's result (`[a]` is a `Kind.Array[]`, and so is
-  `map([a], (k) => k)`; `(k) => Kind.Array` answers `Kind`). Arms or elements
-  that differ where one is a member type or an array of one (`c ? a : b`,
-  `c ? a : k`, `[a, Kind.Array]`, `[[a], [Kind.Array]]`) are refused:
-  annotate the variable.
-  `new Array<Kind.Array>(n)` zero-fills, so it is NL2520 unless the member is
-  0; build such an array with `[]` and `push`. A `parallelMap`,
-  `parallelFrom` or `parallelReduce` body answering one is NL2521: answer
-  `Kind` instead.
+  pass a value already of the member type instead. An unannotated `let` keeps
+  the member type of a value already of it, and widens the member's constant to
+  `Kind`, as `tsc` does; so do a ternary, an array literal, `??` and an arrow's
+  result (`[a]` is a `Kind.Array[]`, and so is `map([a], (k) => k)`;
+  `(k) => Kind.Array` answers `Kind`). Arms or elements that differ where one is a
+  member type or an array of one (`c ? a : b`, `c ? a : k`, `[a, Kind.Array]`,
+  `[[a], [Kind.Array]]`) are refused: annotate the variable.
+  `new Array<Kind.Array>(n)` zero-fills, so it is NL2520 unless the member is 0;
+  build such an array with `[]` and `push`. A `parallelMap`, `parallelFrom` or
+  `parallelReduce` body answering one is NL2521: answer `Kind` instead.
 
 <!-- nish:ok -->
 ```ts
@@ -2013,14 +2015,13 @@ export const main = (): i32 => (pick(Kind.Array) === Kind.Array ? 0 : 1);
 ```
 
 - **Both can be exported.** `export enum Kind` is imported like a function,
-  `import { Kind } from "./kinds"` (renamed with `as` if you like), and in the
+  `import { Kind } from "./kinds"` (or renamed with `as`), and in the
   importer it *is* the exporter's `Kind`: the members fold to the exporter's
-  integers and a `Kind` value crosses a call as itself. A `Kind` a second
-  module declares for itself is a different type, however alike the two are.
-  `export type Conn = Socket | null` is imported the same way and is, in the
-  importer, the type it names; its right-hand side is resolved in the module
-  that wrote it, so the importer need not import `Socket`. A module does not
-  re-export an enum or alias it imported.
+  integers and a `Kind` value crosses a call as itself. A second module's own
+  `Kind` is a different type, however alike. `export type Conn = Socket | null`
+  is imported the same way, and is resolved in the module that wrote it, so the
+  importer need not import `Socket`. A module does not re-export an enum or
+  alias it imported.
 - Both are top-level only.
 
 ### Discriminated unions
@@ -2339,7 +2340,7 @@ export const main = (): i32 => {
 - Element access `a[i]` needs an array and a numeric index, and is
   bounds-checked (negative indices fail too). String-keyed access is forbidden.
   The check comes off where the compiler proves the index in range — a loop
-  condition `i < xs.length`, or `i < h.xs.length` on a field path — as long as
+  condition `i < xs.length`, or `i < h.xs.length` on a field path — if
   nothing between the test and the access calls a function, stores to a field
   the path names, or reassigns its root.
 - Array literals need one element type; `[]` needs a contextual `T[]`. Holes
@@ -2349,10 +2350,11 @@ export const main = (): i32 => {
 
 ## The builtins, in full
 
-No import is needed; a user function of the same bare name shadows the
-builtin. **This list is exhaustive**: a method not on it does not exist, and
-inventing one is the most common way to write a program that does not compile.
-Every signature, errno and target is in the doc comments of
+Call these with no import, except `misuse`, what `nish:unsafe`, `nish:secret`,
+`nish:async`, `nish:simd`, `nish:compact` and `nish:region` export, and the
+`nish/` modules; a user function of the same bare name shadows the builtin.
+**This list is exhaustive**: a method not on it does not exist, so never invent
+one. Every signature, errno and target is in the doc comments of
 [`runtime/nish.d.ts`](../runtime/nish.d.ts): grep the name there before the
 first use of a system call. The host, child, socket and Unix-socket calls are
 for native builds: most are refused on wasm and throw under Node.
@@ -2409,7 +2411,7 @@ compared with a value (`k === null` narrows); read it only with `expose(s, f)` o
 top-level function or an arrow with a declared return type, which reaches no
 I/O, clock, entropy or C, keeps nothing of the value and returns no `Secret`. One your function makes is
 `wipe`d or returned **on every path** (NL2440), moved by `const j = k`, and
-never read after `wipe`. `secret(v)` takes only a value nothing else holds
+never read after `wipe`; one you were passed is neither (NL2546). `secret(v)` takes only a value nothing else holds
 (NL2512): a fresh one, or a copy (`copy.set(raw)`). A class keeps one only in a
 `readonly` `Secret<T>` field, set in the constructor, never bound or returned
 (NL2544), and wiped by its own `wipe(): void`, which nothing checks you call:
@@ -2452,7 +2454,8 @@ path, one index earlier than Node), `process.platform`, `process.arch`,
 missing), and a dropped one is refused: `.orReturn()` it, or read `.value`
 after `isOk()`.
 `readFileSync(path)`, `readBytesSync(path)` (`u8[]`),
-`writeFileSync(path, data[, mode])` (a `string` or `u8[]`),
+`writeFileSync(path, data)` (a `string` or `u8[]`; with a third argument,
+`mode`, a `string` only),
 `createFileSync(path, data, mode)` (`Err(17)` if it exists),
 `appendFileSync(path, data)`, `renameSync(from, to)` (atomic on one
 filesystem), `unlinkSync(path)`, `mkdirSync(path)`, `mkdirSyncMode(path, mode)`,
@@ -2478,7 +2481,7 @@ a call), `signalFd()` once at the top of `main`, then `readSignal(fd)`: 15 or 2.
 `setCpuAffinity(cpu)`. The `spawnSync` and `spawnPiped` calls answer the exit
 status, `128 + signal` or `-1` when the child cannot start; `spawnPiped` also
 `-2` past 16 MiB of output, and `spawnPipedWithin` `-3` at the deadline.
-`waitPid` answers `[pid, status]`. The rest fail with a **negative** number:
+`waitPid` answers `[pid, status]`, or `[-errno, 0]`. The rest fail with a **negative** number:
 test `pid > 0` before passing a pid on, since `-1` to `waitPid` means any
 child. In a task or a parallel body only `availableParallelism` and
 `totalMemory` may be called.
@@ -2691,27 +2694,28 @@ export const writeOrder = (w: JsonWriter, o: Order): void => {
 ```
 
 - **Fields**: `i32`, `u32`, `i64`, `u64`, `f64`, `boolean`, `string`, an enum,
-  `JsonNumber`, `JsonRaw`, a class, an array or `Map<string, V>` of those; a
-  `string`, class, array or map may be `| null`. Anything else, `f32` and `Set`
-  included, is NL2485.
+  `JsonNumber`, `JsonRaw`, a class, a tagged union of classes, an array or
+  `Map<string, V>` of those; a `string`, class, union, array or map may be
+  `| null`. Anything else, `f32` and `Set` included, is NL2485.
 - **Decoding is strict** unless an option below relaxes it: a missing,
   repeated or unknown key is an error, a negative code returned and kept in `d.failed`, never a panic. Make `d` with
   `new JsonDecoder(bytes, 0, toI32(bytes.length), new JsonLimits())`
   (`JsonLimits` is in `nish/json-tokenizer`).
 - **Options** are that one literal, the only `static` a class may have. They
   include `rename`, `optional`, `unknown: "ignore"` or `"error"`, `rest`, `tag`, and
-  `coerce: true`, read with `jsonDecodeCoerce`.
-- **A tagged union** is decoded with `const u = jsonDecodeUnion(d, prev)`, never
-  `jsonDecode` (NL2719).
+  `coerce: true`, read with `jsonDecodeCoerce(d, out)`, `d` a
+  `JsonCoerceDecoder` made the same way. That always answers OK: what it could
+  not read has its default, so test `d.repairCount`, not the answer.
+- **A bare tagged union** is written by `jsonEncode` and decoded with
+  `const u = jsonDecodeUnion(d, prev)`, never `jsonDecode` (NL2719).
 
 More: [`nish/json-typed`](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/standard-library.md#nishjson-typed),
 [`json-typed.ts`](../std/json-typed.ts).
 
 ## Memory
 
-There is **no garbage collector and no `free`**, and nothing about this changes
-what a program computes — only where memory lives. You do not have to manage
-it, and mostly you should not try:
+There is **no garbage collector and no `free`**, and none of this changes
+what a program computes, only where memory lives. Mostly, do not manage it:
 
 1. **Stack allocation** for a `new`, object literal, array literal or
    `new Array<T>(literal)` whose value provably does not outlive its function.
@@ -2721,7 +2725,7 @@ it, and mostly you should not try:
 4. **Explicit control** with `using a = arena()`, for code that manages
    batches itself.
 
-**To free a batch, wrap it in a block with `using a = arena()`**: everything
+**To free a batch, wrap it in a block with `using a = arena()`**: what
 the block allocates after that line is released when the block ends, on every
 exit, and the compiler refuses the block if anything allocated in it could
 outlive it — so allocate what must outlive the block before it, and let only
@@ -2743,26 +2747,23 @@ for (const row of rows) {
 }
 ```
 
-**Do not hand an outer local a new allocation on every pass.**
-`let last = ""` above a loop whose body runs ``last = `item ${i}` `` keeps
-every pass's string, because nothing frees a value a later pass replaced:
-10,000,000 passes peaked at 392 MB. The compiler warns (NL9016). Declare the
-value with `const` inside the loop when only the pass reads it, or keep
-numbers across passes and build the value once after the loop. A server, or
-anything that runs for a long time, should compile with `--deny-retention`,
-which makes this warning and the four like it errors.
+**Do not hand an outer local a new allocation on every pass.** `let last = ""`
+above a loop whose body runs ``last = `item ${i}` `` keeps every pass's string
+(392 MB over 10,000,000 passes): nothing frees a value a later pass replaced.
+The compiler warns (NL9016). Declare the value with `const` inside the loop
+when only the pass reads it, or keep numbers across passes and build the value
+once after the loop. Compile a server with `--deny-retention`, which makes this
+warning and the four like it errors.
 
-**Build a request's temporaries in an arena block.** A pass of a loop with
-no bound on its passes (`while (true)`, a server's poll loop) that calls
-`accept`, `respond` or anything else that stores is refused its own scope,
-so a reply string it builds stays until the loop ends: NL9018. Build it in
-`{ using a = arena(); ... }` inside the loop body, copy what must outlive the
-block into a buffer made before the loop, and call what stores after it.
+**Build a request's temporaries in an arena block.** A pass of an unbounded
+loop (`while (true)`, a server's poll loop) that calls `accept`, `respond` or
+anything else that stores is refused its own scope, so a reply string it builds
+stays until the loop ends: NL9018. Build it in `{ using a = arena(); ... }`
+inside the loop body, copy what must outlive the block into a buffer made
+before the loop, and call what stores after it.
 
-Everything else is bumped from the arena, which is released when `main`
-returns. To give memory back sooner, scope it with `using a = arena()`;
-`Arena.release` and `Arena.reset` are gone, and a call to either is an unknown
-builtin (NL2244).
+Everything else is released when `main` returns. `Arena.release` and
+`Arena.reset` are gone (NL2244).
 
 ### Regions: `nish:region`
 
@@ -2771,7 +2772,7 @@ entry — use a region.** `region(f)` / `regionWith(arg, f)` make one and run
 `f` in it, and what `f` answers is the root; `enter(r, f)` /
 `enterWith(r, arg, f)` run `f(root)` / `f(root, arg)` in it again; `free(r)`
 gives all of it back. `f` is a named function or an arrow that captures
-nothing. `Region<T>` is a number, not a pointer.
+nothing. `Region<T>` is a number.
 
 <!-- allow-panics: calls `std/region.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
@@ -2799,15 +2800,15 @@ export const main = (): i32 => {
 };
 ```
 
-The checker refuses every way region memory could outlive `free`, and every way
-outer memory could be pointed at from inside: only numbers, booleans, enums and
-`Region` handles cross. `enter` answers a scalar or a handle (NL2611), `f` may
-not store region memory into `arg` or other outer memory (NL2609) nor outer
-memory into the region (NL2610), nor `push`/`set`/`add` to an outer collection
-(NL2615). A handle stays on its thread (NL2612, NL2613, NL2351), is never a
-`using` (NL2387) and is never `new Region` (NL2618). A bad handle, a double
-`free` or a nested `enter` of one region stops the program. `--emit-ts` refuses
-the module (NL4015).
+The checker refuses region memory that could outlive `free`, and any pointer
+from inside to outer memory: only numbers, booleans, enums and `Region` handles
+cross. `enter` answers a scalar or a handle (NL2611), `f` may not store region
+memory into `arg` or other outer memory (NL2609) nor outer memory into the
+region (NL2610), nor `push`/`set`/`add` to an outer collection (NL2615). A
+handle stays on its thread (NL2612, NL2613, NL2351), is never a `using`
+(NL2387) and is never `new Region` (NL2618). A bad handle, a double `free` or a
+nested `enter` of one region stops the program. `--emit-ts` refuses the module
+(NL4015).
 
 ## Recipes for what is missing
 
