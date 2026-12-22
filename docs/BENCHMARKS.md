@@ -6442,8 +6442,9 @@ Not measured by `bench/run.mjs`, which carries this section and the tables after
 - **Sample commits:** the entry at `b61341c3be9647d1f73aaf5cbb0dfae1724deea2`, HttpArena at `3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`, Nish 0.74.0. The tables are the picture before the performance work that follows them.
 - **Rounds:** five for every side of every profile, with the order of the sides rotated each round, taken on 2026-12-22: 620 samples, none failed. The plain group and the TLS group ran in two containers with the same CPU model, and all sides of a profile ran in one of them. The samples are in [`bench/httparena/placement/results/`](https://github.com/amritk/nish/tree/main/bench/httparena/placement/results), and [the README](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#placement-against-the-board) says how to take them again.
 - **Band:** the largest gap between the two Nish sides in one round, the larger score over the smaller, less 1. A side inside the band of Nish's median is tied with it.
-- **Not HttpArena's figures:** the server and the load generator shared four CPUs without pinning, and 11 profiles ran at a smaller load than the board's ([every value the host file scales](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#what-the-host-file-scales)). No rate below is an HttpArena rate, and none predicts one. Read the places and ratios only.
-- **Peers as patched:** `setup.sh` changed one file of each standard peer so that it builds and starts in the container. Where the kernel has no TLS module, `genhttp-ioxide` encrypts in OpenSSL instead of the kernel, so its TLS rows are not its board configuration.
+- **Not HttpArena's figures:** the server and the load generator shared the same four CPUs (the harness pins neither; the Nish entry pins each of its workers to a CPU, as it always does), and 11 profiles ran at a smaller load than the board's ([every value the host file scales](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#what-the-host-file-scales)). No rate below is an HttpArena rate, and none predicts one. Read the places and ratios only.
+- **Peers as patched:** `setup.sh` changed one file of each standard peer so that it builds and starts in the container. Where the kernel has no TLS module, `genhttp-ioxide` encrypts in OpenSSL instead of the kernel, so its TLS rows are not its board configuration. The samples do not record which of the two ran.
+- **Reconnects:** `libuvcpp` reconnected 477 to 544 times in each round of `echo-ws` and `echo-ws-pipeline`, at 512 connections. No other side reconnected on those two. The cause is not known.
 
 ### What the places say
 
@@ -6502,7 +6503,7 @@ The four peers have published results at the same HttpArena commit (`site/data/r
 
 - The orders agree at every compared count on 4 of the 21 profiles: `json-comp`, `latency-1m`, `async` and `static-h3`. The first three are scaled, which leaves `static-h3` as the only place that is not weak evidence by this rule. Even there the gaps differ: `genhttp-ioxide` published twice `libuvcpp`'s rate and leads it by 3% here.
 - On 7 profiles a pair of peers is reversed by more than the band: `limited-conn`, `async-db`, `json-tls`, `8gbit`, `baseline-h2`, `static-h2` and `unary-grpc-tls`. That includes `async-db`, the one profile Nish leads alone.
-- On the other 10 the reversed pairs are inside the band, so the small machine does not separate those peers.
+- On the other 10 the reversed pairs are inside the band. The band is Nish's own spread, so it says nothing about how steady the peers are. On `json-h2c` it hides a clear reversal: `rama` is 1.81 times `genhttp-ioxide` here and their rounds do not overlap, while the board has `genhttp-ioxide` ahead at both counts it publishes.
 - Over all the compared counts, 137 of 192 pairs stand in the same order.
 
 These places compare the sides on this machine. They do not show what rank Nish would take on HttpArena's.

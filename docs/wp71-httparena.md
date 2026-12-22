@@ -183,8 +183,8 @@ on the same CPUs, and `nish/net/prefork` is measured at 1, 2 and 4 cores
 flag 4 in `runtime/runtime-net.c`), and QUIC steers by connection ID
 ([h3-multicore.md](h3-multicore.md)). How any of it scales to 32 cores, and
 how far each profile is from its leader on HttpArena's machine, is not known
-until HttpArena measures the entry (S4). S4d's table has the distance on a
-4-CPU container only.
+until HttpArena measures the entry (S4). S4d's table has the distance from the
+board entries it ran against, on a 4-CPU container only.
 
 ## 4. Stages
 
@@ -222,9 +222,8 @@ until HttpArena measures the entry (S4). S4d's table has the distance on a
   so the entry stays off flag 8 until a run where the rings win.
 - **S4, the entry** *(open question, #2030)*: the pull request to
   HttpArena, a public number. The owner's call each time: held off on
-  2026-11-22 until S1 landed; asked again on 2026-12-21, the owner chose to
-  measure placement first and then be asked again (D3). S4a to S4d are that
-  measurement. No pull request goes to HttpArena before the answer.
+  2026-11-22 until S1 landed, and on 2026-12-21 chose to measure placement
+  first (D3). S4a to S4d are that measurement. No pull request goes to HttpArena before the answer.
 - **S4a, the entry on the current board, and a placement harness.** The entry
   drops the two profiles HttpArena removed, installs the latest release and
   passes `validate.sh` at a recorded commit
@@ -244,8 +243,7 @@ until HttpArena measures the entry (S4). S4d's table has the distance on a
   ([BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4)).
   At Nish 0.74.0, before the performance work that follows it: first alone on
   `async-db`, tied for first on 4 profiles, behind at least one side but not
-  last on 7, last on 5 (`echo-ws-pipeline`, `connections-1m`, `baseline-h2`,
-  `baseline-h2c`, `unary-grpc-tls`), and 4 that the A-vs-A band cannot rank.
+  last on 7, last on 5, and 4 that the A-vs-A band cannot rank.
   The four peers' order there matches their published order at the same load on
   one profile, `static-h3`, so the other 20 places are weak evidence of a place
   on the board.

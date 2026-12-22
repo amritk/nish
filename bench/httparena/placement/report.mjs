@@ -19,11 +19,7 @@
 //     --update-fixtures  rewrites what the fixtures expect; read the diff
 //
 // The band is the largest gap, over the rounds, between the two Nish sides of
-// one round: the larger score over the smaller, less 1, so it is the same
-// whichever side is named first. Another side is ahead of Nish over
-// nish * (1 + band), behind it under nish / (1 + band), and tied between. Two
-// scores of 0 are no gap. A round where only one side scored 0 has no finite
-// gap, and its profile gets no place.
+// one round. bench/httparena/README.md has the rule for a place.
 import fs from "node:fs"
 import path from "node:path"
 
