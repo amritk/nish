@@ -106,11 +106,21 @@ const RUNTIME_TEXT_BUDGET = 2587
  * code), moved out of `runtime.c` by WP50 stage 4 so that a wasm module can link them
  * without the rest of the host runtime.
  *
- * Measured 1,787 on 2026-11-08 with clang 18.1.3 on linux-x64. The threads build is the
- * same size (nothing in the file is per-thread), so it has one row, not two.
+ * Measured 1,787 on 2026-11-08 with clang 18.1.3 on linux-x64.
+ *
+ * Raised to 2,304 by `nish:string`'s builder (WP56 S2, docs/security/runtime.md): the
+ * malloc'd buffer's growth, its appends and copy out, and the per-thread stack a scope's
+ * exit releases. Measured **2,145 bytes** against 1,787 on 2026-12-22 with clang 18.1.3
+ * on linux-x64; the next 256-byte boundary. A wasm module compiles none of it.
  */
 // The .text of the unit runtime-text.c, the strings and number formatting.
-const RUNTIME_TEXT_UNIT_BUDGET = 1787
+const RUNTIME_TEXT_UNIT_BUDGET = 2304
+/**
+ * The same file with `-DNISH_THREADS=1`, where the builder stack is thread-local.
+ * Measured **2,154 bytes** on 2026-12-22 with clang 18.1.3 on linux-x64 (1,787 before
+ * the builder, the plain build's size); the next 256-byte boundary.
+ */
+const RUNTIME_TEXT_UNIT_THREADS_BUDGET = 2304
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-os.c`.
  *
@@ -1687,6 +1697,12 @@ export const HTTP2_TLS_SERVER_START_BYTES = 58624
 export const RUNTIME_BUDGETS = [
   ["runtime/runtime.c", RUNTIME_TEXT_BUDGET, "RUNTIME_TEXT_BUDGET", []],
   ["runtime/runtime-text.c", RUNTIME_TEXT_UNIT_BUDGET, "RUNTIME_TEXT_UNIT_BUDGET", []],
+  [
+    "runtime/runtime-text.c",
+    RUNTIME_TEXT_UNIT_THREADS_BUDGET,
+    "RUNTIME_TEXT_UNIT_THREADS_BUDGET",
+    ["-DNISH_THREADS=1"],
+  ],
   ["runtime/runtime-os.c", RUNTIME_OS_TEXT_BUDGET, "RUNTIME_OS_TEXT_BUDGET", []],
   ["runtime/runtime.c", RUNTIME_THREADS_TEXT_BUDGET, "RUNTIME_THREADS_TEXT_BUDGET", ["-DNISH_THREADS=1"]],
   ["runtime/runtime.c", RUNTIME_RANGE_TEXT_BUDGET, "RUNTIME_RANGE_TEXT_BUDGET", ["-DNISH_ARENA_RANGE=1"]],

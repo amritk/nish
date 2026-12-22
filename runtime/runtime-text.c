@@ -4,8 +4,9 @@
  * searching one, and spelling an integer or a double the way JavaScript's
  * `String(x)` does (Zmij, below). Moved here from runtime.c (WP50 stage 4,
  * docs/wp50-wasm-host.md §7) so that the freestanding wasm link can take the
- * same code a native program runs: nothing in this file needs libc beyond
- * the mem* routines, and a wasm32 build without WASI spells those as the
+ * same code a native program runs: nothing a wasm link takes from this file
+ * needs libc beyond the mem* routines (the builders of `nish:string`, at the
+ * end, use malloc and are native only), and a wasm32 build without WASI spells those as the
  * builtins `-mbulk-memory` lowers to memory.copy and memory.fill, and the two
  * searches as loops. A module that formats a number for a page therefore
  * prints the digits a native program prints, which tests/run.js holds to a
@@ -1373,5 +1374,112 @@ double nish_parse_number(const nish_str *s, int32_t mode) {
     if (end != stop) return __builtin_nan("");
   }
   return v;
+}
+#endif
+
+#ifndef __wasm__
+/* ---- Builders: `builder()` from `nish:string` (docs/wp56-flat-memory-generators.md)
+ *
+ * A `Builder` is a 24-byte header the program allocates like any object and
+ * one malloc'd block of bytes that grows with realloc. The block is outside
+ * the arena so that an append never writes there: a loop that appends to a
+ * builder made before it keeps its pass scope.
+ *
+ * Every thread owns a stack of its live blocks, one cell per builder made,
+ * and compiled code brackets it where it brackets the arena: the depth beside
+ * the mark, `nish_builders_release(depth)` before the arena's own release. A
+ * cell above the depth was pushed inside the scope, so its header lies above
+ * the arena mark, and the proof that lets the arena rewind says nothing reads
+ * it again. The release reads only the cells, never a header: the header's
+ * memory may already hold something else after `Arena.release`.
+ *
+ * `cell` leads from a header to its cell, which has to follow a realloc that
+ * moves the block. A cell never moves, because the stack it is on may not be
+ * the current one: a region holds a stack of its own (runtime-region.c), and
+ * code that has entered one still appends to a builder made outside it.
+ *
+ * The file's own copies of nish.h's structs, for the reason `struct
+ * nish_arena` above is one. */
+#include <stdlib.h>
+#ifdef NISH_THREADS
+#define NISH_BUILDER_TLS _Thread_local
+#else
+#define NISH_BUILDER_TLS
+#endif
+typedef struct nish_builder_cell { struct nish_builder_cell *below; char *data; } nish_builder_cell;
+typedef struct { char *data; int32_t length; int32_t cap; nish_builder_cell *cell; } nish_builder;
+_Static_assert(offsetof(nish_builder, data) == 0, "class Builder: data first");
+_Static_assert(offsetof(nish_builder, length) == 8, "class Builder: length second");
+_Static_assert(offsetof(nish_builder, cap) == 12, "class Builder: cap third");
+_Static_assert(offsetof(nish_builder, cell) == 16, "class Builder: cell fourth");
+_Static_assert(sizeof(nish_builder) == 24, "class Builder: 24 bytes");
+struct nish_builders { nish_builder_cell *top; uint32_t depth; };
+_Static_assert(offsetof(struct nish_builders, depth) == 8, "compiled code loads depth at 8");
+_Static_assert(sizeof(struct nish_builders) == 16, "nish.h's struct nish_builders: 16 bytes");
+NISH_BUILDER_TLS struct nish_builders nish_builders;
+
+/* The least a first append makes room for. */
+#define NISH_BUILDER_MIN 64
+
+void nish_builder_open(nish_builder *b) {
+  nish_builder_cell *c = malloc(sizeof *c);
+  if (!c) nish_oom();
+  c->below = nish_builders.top;
+  c->data = 0;
+  nish_builders.top = c;
+  nish_builders.depth++;
+  b->cell = c;
+}
+
+/* Room for `need` bytes in all. A builder is held to the length a string is
+   (`NISH_ARRAY_MAX`), so `length` never reads back negative and `toString`
+   always has a string to answer; `need` is at most 2^33, so it is compared
+   before anything is narrowed. */
+static void nish_builder_grow(nish_builder *b, uint64_t need) {
+  if (need <= (uint64_t)b->cap) return;
+  if (need > NISH_ARRAY_MAX) nish_oom();
+  uint64_t cap = 2 * (uint64_t)b->cap;
+  if (cap < NISH_BUILDER_MIN) cap = NISH_BUILDER_MIN;
+  if (cap < need) cap = need;
+  if (cap > NISH_ARRAY_MAX) cap = NISH_ARRAY_MAX;
+  char *data = realloc(b->data, cap);
+  if (!data) nish_oom();
+  b->cell->data = data;
+  b->data = data;
+  b->cap = (int32_t)cap;
+}
+
+/* A count the builder already holds, a negative one included, does nothing. */
+void nish_builder_reserve(nish_builder *b, int32_t bytes) {
+  if (bytes > 0) nish_builder_grow(b, (uint64_t)bytes);
+}
+
+/* `len` is a string's or an array's length, both at most 2^31 - 1. */
+void nish_builder_append(nish_builder *b, const char *bytes, uint64_t len) {
+  if (!len) return;
+  nish_builder_grow(b, (uint64_t)b->length + len);
+  memcpy(b->data + b->length, bytes, len);
+  b->length += (int32_t)len;
+}
+
+/* `other` may be `b`: its block is read after the growth that may move it. */
+void nish_builder_append_builder(nish_builder *b, const nish_builder *other) {
+  nish_builder_grow(b, (uint64_t)b->length + (uint64_t)other->length);
+  nish_builder_append(b, other->data, (uint64_t)other->length);
+}
+
+nish_str *nish_builder_to_string(const nish_builder *b) {
+  return nish_str_new(b->data, (uint64_t)b->length);
+}
+
+void nish_builders_release(uint32_t depth) {
+  struct nish_builders *t = &nish_builders;
+  while (t->depth > depth) {
+    nish_builder_cell *c = t->top;
+    t->top = c->below;
+    t->depth--;
+    free(c->data);
+    free(c);
+  }
 }
 #endif
