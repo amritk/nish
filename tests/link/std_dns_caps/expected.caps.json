@@ -125,7 +125,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/atoms/hex.ts:53:28", "proven": true }
+                { "kind": "index", "at": "std/atoms/hex.ts:54:17", "proven": true }
               ]
             },
             {
@@ -134,7 +134,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/atoms/hex.ts:37:28", "proven": true }
+                { "kind": "index", "at": "std/atoms/hex.ts:38:17", "proven": true }
               ]
             }
           ]

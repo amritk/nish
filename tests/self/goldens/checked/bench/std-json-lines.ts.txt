@@ -2768,12 +2768,10 @@ function hexValue(byte: u8): i32 -> @nish.hexValue [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: byte
   stackSites=0 stackLocals=0
-  local +0:9 value: i32 (const)
 function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code
   stackSites=0 stackLocals=0
-  local +0:9 value: i32 (const)
 module std/threads.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import wrappingSub from "nish:unsafe" -> builtin wrappingSub

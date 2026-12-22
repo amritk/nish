@@ -100,7 +100,7 @@
  * The record of what this module refuses and why is `docs/security/url.md`.
  */
 
-import { hexValue } from "nish/atoms/hex"
+import { hexCodeValue } from "nish/atoms/hex"
 
 /** `+` is a space, as `application/x-www-form-urlencoded` writes one. */
 export const URL_DECODE_FORM: i32 = 1
@@ -196,8 +196,8 @@ const urlEscapeAt = (bytes: u8[], i: i32, end: i32): i32 => {
   if (i < 0 || i >= n - 2 || i + 2 >= end) {
     return -1
   }
-  const hi: i32 = hexValue(bytes[i + 1])
-  const lo: i32 = hexValue(bytes[i + 2])
+  const hi: i32 = hexCodeValue(toI32(bytes[i + 1]))
+  const lo: i32 = hexCodeValue(toI32(bytes[i + 2]))
   if (hi < 0 || lo < 0) {
     return -1
   }
@@ -988,7 +988,7 @@ const urlIsIpv6 = (bytes: u8[], a: i32, b: i32): boolean => {
       return false
     }
     const start: i32 = i
-    while (i >= 0 && i < b && i < toI32(bytes.length) && hexValue(bytes[i]) >= 0) {
+    while (i >= 0 && i < b && i < toI32(bytes.length) && hexCodeValue(toI32(bytes[i])) >= 0) {
       i += 1
     }
     if (i === start) {
@@ -1054,7 +1054,7 @@ const urlLooksNumeric = (bytes: u8[], a: i32, b: i32): boolean => {
     (toI32(bytes[start + 1]) | 32) === 120
   ) {
     i = start + 2
-    while (i >= 0 && i < end && i < toI32(bytes.length) && hexValue(bytes[i]) >= 0) {
+    while (i >= 0 && i < end && i < toI32(bytes.length) && hexCodeValue(toI32(bytes[i])) >= 0) {
       i += 1
     }
     return i === end
