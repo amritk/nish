@@ -548,8 +548,8 @@ const preforkBindUdp = (config: PreforkConfig, count: i32): i32[] => {
     const fd: i32 = udpBind(host, port, steered)
     if (fd < 0) {
       console.error(`nish/net/prefork: cannot bind UDP ${host}:${port} (${fd})`)
-      for (let j: i32 = 0; j < toI32(out.length); j++) {
-        netClose(out[j])
+      for (const x of out) {
+        netClose(x)
       }
       return []
     }
@@ -1027,10 +1027,10 @@ class PreforkSupervisor {
     const now: i64 = preforkNowMs()
     let due: i64 = 0
     let waiting = false
-    for (let i: i32 = 0; i < toI32(this.slots.length); i++) {
-      if (!this.slots[i].gone) {
+    for (const v of this.slots) {
+      if (!v.gone) {
         waiting = true
-        due = this.slots[i].at > due ? this.slots[i].at : due
+        due = v.at > due ? v.at : due
       }
     }
     if (!waiting || due > now) {
@@ -1121,21 +1121,21 @@ class PreforkSupervisor {
    * @internal Called by `preforkSupervise` once the workers are stopped.
    */
   closeListeners(): void {
-    for (let i: i32 = 0; i < toI32(this.listeners.length); i++) {
-      netClose(this.listeners[i])
+    for (const listener of this.listeners) {
+      netClose(listener)
     }
     this.listeners = []
-    for (let i: i32 = 0; i < toI32(this.udp.length); i++) {
-      netClose(this.udp[i])
+    for (const item of this.udp) {
+      netClose(item)
     }
     this.udp = []
   }
 
   /** Send `sig` to every running worker. */
   private signal(sig: i32): void {
-    for (let i: i32 = 0; i < toI32(this.slots.length); i++) {
-      if (this.slots[i].pid > 0) {
-        kill(this.slots[i].pid, sig)
+    for (const el of this.slots) {
+      if (el.pid > 0) {
+        kill(el.pid, sig)
       }
     }
   }
@@ -1151,8 +1151,8 @@ class PreforkSupervisor {
    * @internal Called by `preforkSupervise` once, on shutdown.
    */
   stop(loop: i32, signals: i32, ready: i32[]): void {
-    for (let i: i32 = 0; i < toI32(this.slots.length); i++) {
-      this.closeChannel(this.slots[i])
+    for (const x of this.slots) {
+      this.closeChannel(x)
     }
     this.signal(PREFORK_SIGTERM)
     const deadline: i64 = preforkNowMs() + toI64(this.config.graceMs)
@@ -1348,8 +1348,8 @@ const preforkRun = <S>(
   // The one-worker fallback has no slot for a service worker past worker 0.
   if (config.serviceWorker >= count) {
     console.error(`nish/net/prefork: serviceWorker ${config.serviceWorker} with one worker, steering refused`)
-    for (let i: i32 = 0; i < toI32(udp.length); i++) {
-      netClose(udp[i])
+    for (const x of udp) {
+      netClose(x)
     }
     netClose(loop)
     return Ok(PREFORK_SPAWN_FAILED)

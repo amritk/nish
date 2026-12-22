@@ -1130,7 +1130,7 @@ function bcryptVerify4(p0: Secret<u8[]>, p1: Secret<u8[]> | null, p2: Secret<u8[
   pointer hashes: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 six: string[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 hash: string (const)
   local +6:9 said: Result<boolean[], string> (const)
   callee +6:43 bcryptVerifyN -> @nish.bcryptVerifyN
   local +10:9 all: boolean[] (const)

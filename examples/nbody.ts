@@ -116,10 +116,10 @@ export const main = (): i32 => {
   let px = 0
   let py = 0
   let pz = 0
-  for (let i: i32 = 0; i < toI32(bodies.length); i++) {
-    px = px + bodies[i].vx * bodies[i].mass
-    py = py + bodies[i].vy * bodies[i].mass
-    pz = pz + bodies[i].vz * bodies[i].mass
+  for (const body of bodies) {
+    px = px + body.vx * body.mass
+    py = py + body.vy * body.mass
+    pz = pz + body.vz * body.mass
   }
   bodies[0].vx = -px / SOLAR_MASS
   bodies[0].vy = -py / SOLAR_MASS

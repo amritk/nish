@@ -329,8 +329,7 @@ export const naveRunUpdate = (seconds: f64): void => {
   let dx: f64 = 0.0
   let dy: f64 = 0.0
   const events = input.step.events
-  for (let i: i32 = 0; i < events.length; i++) {
-    const e = events[i]
+  for (const e of events) {
     if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT) {
       if (e.action === ACTION_PRESS) {
         STATE[MOUSE_DOWN] = 1.0

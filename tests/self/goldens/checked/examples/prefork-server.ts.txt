@@ -8631,13 +8631,13 @@ function websocketOfferedProtocols(p: Http1Parser): string[] | null -> @nish.web
   local +8:11 offers: boolean (const)
   callee +8:29 websocketSpanIs -> @nish.websocketSpanIs
   callee +11:7 websocketListInto -> @nish.websocketListInto
-  local +14:12 k: i32 (let)
+  local +14:14 x: string (const)
   callee +15:10 http1IsToken -> @nish.http1IsToken
 function websocketOriginAllowed(p: Http1Parser, allowed: string[]): boolean -> @nish.websocketOriginAllowed [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.websocketSpanFolds nish.websocketSpanIs
   pointer p: size=232 writesThrough=false captured=false
-  pointer allowed: size=0 writesThrough=true captured=false
+  pointer allowed: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 head: u8[] (const)
   local +1:9 spans: i32[] (const)
@@ -8645,7 +8645,7 @@ function websocketOriginAllowed(p: Http1Parser, allowed: string[]): boolean -> @
   local +5:7 s: i32 (let)
   local +6:12 i: i32 (let)
   callee +7:9 websocketSpanIs -> @nish.websocketSpanIs
-  local +18:12 k: i32 (let)
+  local +18:14 x: string (const)
   callee +19:9 websocketSpanFolds -> @nish.websocketSpanFolds
 function websocketSpanFolds(bytes: u8[], a: i32, b: i32, text: string): boolean -> @nish.websocketSpanFolds
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -8777,7 +8777,7 @@ function websocketCheckResponse(response: Http1ResponseParser, key: string, offe
   callee +55:12 new WsHandshake -> @nish.WsHandshake.constructor
   callee +57:25 http1IsToken -> @nish.http1IsToken
   callee +58:12 new WsHandshake -> @nish.WsHandshake.constructor
-  local +60:12 i: i32 (let)
+  local +60:14 x: string (const)
   callee +62:14 new WsHandshake -> @nish.WsHandshake.constructor
   callee +65:10 new WsHandshake -> @nish.WsHandshake.constructor
 module std/crypto/base64url.ts [package nish]
@@ -8824,7 +8824,7 @@ function base64urlEncode(data: u8[]): string -> @nish.base64urlEncode [exported]
   local +0:9 parts: string[] (const)
   local +1:7 acc: i32 (let)
   local +4:7 bits: u32 (let)
-  local +5:12 k: i32 (let)
+  local +5:14 x: u8 (const)
   callee +12:38 base64urlCharOf -> @nish.base64urlCharOf
   callee +18:36 base64urlCharOf -> @nish.base64urlCharOf
 function base64urlDecode(text: string): u8[] | null -> @nish.base64urlDecode [exported]
@@ -26136,12 +26136,12 @@ function TlsTcpServer.signP256(this: TlsTcpServer, slot: i32, key: Secret<u8[]>)
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.signKey -> @nish.TlsTcpServer.signKey
 function TlsTcpServer.enableTickets(this: TlsTcpServer): void -> @nish.TlsTcpServer.enableTickets [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsServer.enableTickets
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +1:14 k: i32 (let)
+  local +1:16 x: TlsRecordServer (const)
   callee +2:7 TlsServer.enableTickets -> @nish.TlsServer.enableTickets
 function TlsTcpServer.resume(this: TlsTcpServer, slot: i32, current: Secret<u8[]>, currentInfo: TlsTicketKeyInfo, previous: Secret<u8[]>, previousInfo: TlsTicketKeyInfo, strikes: TlsTicketStrikes, now: i64): i32 -> @nish.TlsTcpServer.resume [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -37777,9 +37777,8 @@ function x509DerOidContents(subids: i32[]): u8[] -> @nish.x509DerOidContents
   pointer subids: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: u8[] (const)
-  local +1:12 i: i32 (let)
-  local +2:11 arc: i32 (const)
-  local +3:9 shift: i32 (let)
+  local +1:14 arc: i32 (const)
+  local +2:9 shift: i32 (let)
 function x509OidEcdsaSha256(): u8[] -> @nish.x509OidEcdsaSha256
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.x509DerOidContents
@@ -38025,7 +38024,7 @@ function x509DerTlv(tag: i32, contents: u8[]): u8[] -> @nish.x509DerTlv
   local +0:9 n: i32 (const)
   local +1:9 out: u8[] (const)
   local +5:9 count: i32 (let)
-  local +25:12 k: i32 (let)
+  local +25:14 content: u8 (const)
 function x509DerConcat(parts: u8[][]): u8[] -> @nish.x509DerConcat
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -38033,7 +38032,7 @@ function x509DerConcat(parts: u8[][]): u8[] -> @nish.x509DerConcat
   stackSites=0 stackLocals=0
   local +0:9 out: u8[] (const)
   local +1:14 part: u8[] (const)
-  local +2:14 k: i32 (let)
+  local +2:16 x: u8 (const)
 function x509DerWrap(tag: i32, parts: u8[][]): u8[] -> @nish.x509DerWrap
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: tag
@@ -38048,7 +38047,7 @@ function x509DerUnsignedInteger(magnitude: u8[]): u8[] -> @nish.x509DerUnsignedI
   pointer magnitude: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 contents: u8[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 x: u8 (const)
   local +2:11 octet: i32 (const)
   callee +14:10 x509DerTlv -> @nish.x509DerTlv
 function x509DerBitString(octets: u8[]): u8[] -> @nish.x509DerBitString
@@ -38057,7 +38056,7 @@ function x509DerBitString(octets: u8[]): u8[] -> @nish.x509DerBitString
   pointer octets: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 contents: u8[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 octet: u8 (const)
   callee +4:10 x509DerTlv -> @nish.x509DerTlv
 function x509PushDigits(out: u8[], value: i32, wide: boolean): void -> @nish.x509PushDigits
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -38476,11 +38475,11 @@ function x509ReadExtKeyUsage(der: u8[], start: i32, end: i32, out: X509Certifica
   callee -1:9 x509DerContentsAre -> @nish.x509DerContentsAre
   callee +1:16 x509DerContentsAre -> @nish.x509DerContentsAre
 function x509MaskContiguous(mask: u8[]): boolean -> @nish.x509MaskContiguous
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer mask: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 zeroSeen: boolean (let)
-  local +1:12 k: i32 (let)
+  local +1:14 x: u8 (const)
   local +2:11 octet: i32 (const)
   local +3:14 b: i32 (let)
   local +4:13 one: boolean (const)
@@ -38789,7 +38788,7 @@ function x509MintExtensions(): u8[] -> @nish.x509MintExtensions
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function x509MintSelfSigned(priv: Secret<u8[]>, commonName: string, notBeforeMs: i64, days: i32, serial: u8[]): u8[] | null -> @nish.x509MintSelfSigned [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256PublicKey
   escaping: commonName
   calls: nish.p256PublicKey nish.p256SignSha256 nish.x509Bytes nish.x509DerBitString nish.x509DerSlice nish.x509DerTimeAt nish.x509DerTlv nish.x509DerUnsignedInteger nish.x509DerWrap nish.x509IsUtf8Name nish.x509MintExtensions nish.x509OidCommonName nish.x509OidEcPublicKey nish.x509OidEcdsaSha256 nish.x509OidPrime256v1
@@ -38807,7 +38806,7 @@ function x509MintSelfSigned(priv: Secret<u8[]>, commonName: string, notBeforeMs:
   local +20:9 serialDer: u8[] (const)
   callee +20:27 x509DerUnsignedInteger -> @nish.x509DerUnsignedInteger
   local +22:7 nonzero: i32 (let)
-  local +23:12 k: i32 (let)
+  local +23:14 x: u8 (const)
   local +29:9 pub: u8[] | null (const)
   callee +29:28 p256PublicKey -> @nish.p256PublicKey
   local +34:9 algorithm: u8[] (const)
@@ -39981,7 +39980,7 @@ function preforkFreePort(host: string): i32 -> @nish.preforkFreePort
   local +5:11 port: i32 (const)
   local +7:11 listener: i32 (const)
 function preforkBindUdp(config: PreforkConfig, count: i32): i32[] -> @nish.preforkBindUdp
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.preforkFreePort
   calls: nish.preforkFreePort nish_array_grow nish_net_close nish_str_concat nish_str_from_i32 nish_udp_bind nish_write
   pointer config: size=56 writesThrough=false captured=false
@@ -39996,7 +39995,7 @@ function preforkBindUdp(config: PreforkConfig, count: i32): i32[] -> @nish.prefo
   local +23:9 port: i32 (const)
   local +24:12 i: i32 (let)
   local +25:11 fd: i32 (const)
-  local +28:16 j: i32 (let)
+  local +28:18 x: i32 (const)
 function preforkNowMs(): i64 -> @nish.preforkNowMs
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
@@ -40159,7 +40158,7 @@ function PreforkSupervisor.restartGroup(this: PreforkSupervisor, first: boolean)
   callee -12:22 preforkNowMs -> @nish.preforkNowMs
   local -11:9 due: i64 (let)
   local -10:9 waiting: boolean (let)
-  local -9:14 i: i32 (let)
+  local -9:16 v: PreforkSlot (const)
   local +1:9 failed: i32 (let)
   callee +1:23 PreforkSupervisor.pairs -> @nish.PreforkSupervisor.pairs
   local +2:14 i: i32 (let)
@@ -40195,20 +40194,20 @@ function PreforkSupervisor.listen(this: PreforkSupervisor, steer: boolean): bool
   local -6:13 fd: i32 (const)
   callee -3:9 PreforkSupervisor.closeListeners -> @nish.PreforkSupervisor.closeListeners
 function PreforkSupervisor.closeListeners(this: PreforkSupervisor): void -> @nish.PreforkSupervisor.closeListeners [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_net_close
   pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -3:14 i: i32 (let)
-  local +1:14 i: i32 (let)
+  local -3:16 listener: i32 (const)
+  local +1:16 item: i32 (const)
 function PreforkSupervisor.signal(this: PreforkSupervisor, sig: i32): void -> @nish.PreforkSupervisor.signal [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_kill
   calls: nish_kill
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
+  local +0:16 el: PreforkSlot (const)
 function PreforkSupervisor.stop(this: PreforkSupervisor, loop: i32, signals: i32, ready: i32[]): void -> @nish.PreforkSupervisor.stop [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:22
@@ -40216,7 +40215,7 @@ function PreforkSupervisor.stop(this: PreforkSupervisor, loop: i32, signals: i32
   pointer this: size=88 writesThrough=true captured=false passedTo=nish.PreforkSupervisor.closeChannel#0 nish.PreforkSupervisor.signal#0 nish.PreforkSupervisor.reap#0 nish.PreforkSupervisor.reap#0 nish.PreforkSupervisor.signal#0 nish.PreforkSupervisor.reap#0
   pointer ready: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:14 i: i32 (let)
+  local -8:16 x: PreforkSlot (const)
   callee -7:7 PreforkSupervisor.closeChannel -> @nish.PreforkSupervisor.closeChannel
   callee -5:5 PreforkSupervisor.signal -> @nish.PreforkSupervisor.signal
   local -4:11 deadline: i64 (const)
@@ -40312,7 +40311,7 @@ function preforkRun<u8[], preforkDiscard>(args: string[], config: PreforkConfig,
   local +40:9 loop: i32 (const)
   local +52:9 udp: i32[] (const)
   callee +52:41 preforkBindUdp -> @nish.preforkBindUdp
-  local +63:14 i: i32 (let)
+  local +63:16 x: i32 (const)
   local +69:9 supervisor: PreforkSupervisor (const)
   callee +69:22 new PreforkSupervisor -> @nish.PreforkSupervisor.constructor
   callee +70:34 PreforkSupervisor.listen -> @nish.PreforkSupervisor.listen

@@ -309,8 +309,8 @@ const docText = (s: string): string => {
   }
   const raw = splitByte(s.slice(3, end), 10)
   const lines: string[] = []
-  for (let i = 0; i < raw.length; i++) {
-    let line = raw[i]
+  for (const x of raw) {
+    let line = x
     if (line.endsWith("\r")) {
       line = line.slice(0, line.length - 1)
     }
@@ -1734,8 +1734,8 @@ class Importer {
     }
     const out = new StringBuilder()
     out.add("/**\n")
-    for (let i = 0; i < lines.length; i++) {
-      out.add(lines[i].length > 0 ? ` * ${this.word(lines[i], AS_COMMENT)}\n` : " *\n")
+    for (const line of lines) {
+      out.add(line.length > 0 ? ` * ${this.word(line, AS_COMMENT)}\n` : " *\n")
     }
     out.add(" */\n")
     return out.toText()
@@ -1743,8 +1743,8 @@ class Importer {
 
   /** Whether `node`'s name is already listed, compared in place so the loop allocates nothing. */
   listedVar(node: i32): boolean {
-    for (let i = 0; i < this.varNames.length; i++) {
-      if (this.textIs(node, "name", this.varNames[i])) {
+    for (const varName of this.varNames) {
+      if (this.textIs(node, "name", varName)) {
         return true
       }
     }
@@ -2203,8 +2203,7 @@ class Importer {
     let isSigned = false
     let builtin = ""
     let refusedWord = ""
-    for (let i = 0; i < words.length; i++) {
-      const w = words[i]
+    for (const w of words) {
       if (
         w.length === 0 ||
         w === "volatile" ||
@@ -2698,8 +2697,7 @@ class Importer {
     // A line marker `# N "file"` says the next line is line N of `file`; every
     // other output line is the one after the last.
     let lineNo = 0
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]
+    for (const line of lines) {
       if (line.startsWith("# ")) {
         const open = line.indexOf('"')
         const close = line.indexOf('"', open + 1)
@@ -2853,8 +2851,7 @@ class Importer {
     let dropped = 0
     const errors = splitByte(clangText(err), 10)
     const prefix = `${this.probePath()}:`
-    for (let i = 0; i < errors.length; i++) {
-      const e = errors[i]
+    for (const e of errors) {
       if (e.startsWith(prefix)) {
         const line = toI32(parseI64(e.slice(prefix.length))) - 2
         if (line >= 0 && line < lines.length) {
@@ -3401,8 +3398,8 @@ class Importer {
 
   /** Whether `param` of `f` is the count of a buffer in `named`, one `CountedBy` names. */
   isNamedCount(f: CFunc, o: FnOverride | null, param: string, named: StringSet): boolean {
-    for (let i = 0; i < f.paramNames.length; i++) {
-      if (named.has(f.paramNames[i]) && this.countOf(f, o, f.paramNames[i]) === f.paramNames.indexOf(param)) {
+    for (const paramName of f.paramNames) {
+      if (named.has(paramName) && this.countOf(f, o, paramName) === f.paramNames.indexOf(param)) {
         return true
       }
     }
@@ -3449,8 +3446,8 @@ class Importer {
     if (!this.hasAllow) {
       return f.inHeader
     }
-    for (let i = 0; i < this.allow.length; i++) {
-      if (globMatches(this.allow[i], f.name)) {
+    for (const allowItem of this.allow) {
+      if (globMatches(allowItem, f.name)) {
         return true
       }
     }
@@ -3605,8 +3602,8 @@ class Importer {
       fields.push(`  ${this.word(r.fieldNames[i], AS_IDENT)}: ${this.fieldType(t)}\n`)
     }
     out.add(`${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, AS_IDENT)} {\n`)
-    for (let i = 0; i < fields.length; i++) {
-      out.add(fields[i])
+    for (const fieldsItem of fields) {
+      out.add(fieldsItem)
     }
     out.add("}\n\n")
   }
@@ -3653,15 +3650,13 @@ class Importer {
     }
     this.namesDecided = true
     const candidates = this.fnNames
-    for (let i = 0; i < this.funcs.length; i++) {
-      const f = this.funcs[i]
+    for (const f of this.funcs) {
       if (this.selected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
         candidates.add(f.name)
       }
     }
     const classNames = this.classNames
-    for (let i = 0; i < this.records.length; i++) {
-      const r = this.records[i]
+    for (const r of this.records) {
       if (!r.inHeader || !r.complete || r.className.length === 0 || r.isUnion || r.nameClash.length > 0) {
         continue
       }
@@ -3678,9 +3673,9 @@ class Importer {
       }
     }
     // A class decided before now saw the old names: decide it again.
-    for (let i = 0; i < this.records.length; i++) {
-      this.records[i].fit = FIT_UNKNOWN
-      this.records[i].why = ""
+    for (const recordsItem of this.records) {
+      recordsItem.fit = FIT_UNKNOWN
+      recordsItem.why = ""
     }
   }
 
@@ -3717,8 +3712,7 @@ class Importer {
       returned.push(false)
       named.push(false)
     }
-    for (let i = 0; i < this.funcs.length; i++) {
-      const f = this.funcs[i]
+    for (const f of this.funcs) {
       if (!this.selected(f) || isNameReserved(f.name) || isOutName(f.name)) {
         continue
       }
@@ -3865,8 +3859,8 @@ class Importer {
           functions.add(`${this.docComment(f.doc)}${shown}\n`)
           names.set(f.name, owners.length)
           owners.push(`the function \`${f.name}\``)
-          for (let j = 0; j < this.pendingOut.length; j++) {
-            this.usedOut.add(this.pendingOut[j])
+          for (const item of this.pendingOut) {
+            this.usedOut.add(item)
           }
         }
       } else if (f.inHeader) {
@@ -3890,8 +3884,7 @@ class Importer {
       "OutF32",
       "OutF64",
     ]
-    for (let i = 0; i < outs.length; i++) {
-      const name = outs[i]
+    for (const name of outs) {
       if (this.usedOut.has(name)) {
         const type =
           name === "OutPtr"
@@ -3929,8 +3922,7 @@ class Importer {
     }
 
     const consts = new StringBuilder()
-    for (let i = 0; i < this.enums.length; i++) {
-      const e = this.enums[i]
+    for (const e of this.enums) {
       for (
         let j = 0;
         e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
@@ -3958,8 +3950,7 @@ class Importer {
         }
       }
     }
-    for (let i = 0; i < this.macros.length; i++) {
-      const m = this.macros[i]
+    for (const m of this.macros) {
       const why = m.why.length > 0 ? m.why : this.claimConst(m.name, names, owners)
       if (why.length > 0) {
         report.push(reportLine(m.name, why))
@@ -3982,8 +3973,8 @@ class Importer {
     out.add(functions.toText())
     if (report.length > 0) {
       out.add("\n/* Not bound:\n")
-      for (let i = 0; i < report.length; i++) {
-        const line = this.word(report[i], AS_COMMENT)
+      for (const el of report) {
+        const line = this.word(el, AS_COMMENT)
         out.add(" *   ")
         out.add(line)
         out.add("\n")
