@@ -21325,15 +21325,20 @@ if (dealtHere("cryptoChecks")) {
         if (!fs.existsSync(driver)) {
           return { problem: `${fixture}: no driver written:\n${run.stderr}\n`, functions: [] }
         }
-        const functions = fs
-          .readFileSync(driver, "utf8")
+        const text = fs.readFileSync(driver, "utf8")
+        const functions = text
           .split("_prepare(int c) {\n")
           .slice(1)
           .map((part) => ({
             called: part.match(/_call\(void\) \{ (?:sink = )?(?:\(\w+\))*(\w+)\(/)?.[1] ?? "?",
             words: [...part.matchAll(/^ {2}ct_fill\(.*, c, (\w+)\);$/gm)].map((m) => m[1]),
             publics: [...part.matchAll(/^ {2}ct_fill\(.*, 0, (\w+)\);$/gm)].map((m) => m[1]),
+            narrowed: [...part.matchAll(/^ {2}f\d+_s(\d+) (&= \d+|= 0 - \(.*\));$/gm)].map(
+              (m) => `${m[1]} ${m[2].replace(/\(.*\)/, "bit 0")}`
+            ),
+            index: part.match(/static void f(\d+)_call/)?.[1],
           }))
+          .map((f) => ({ ...f, length: text.match(new RegExp(`ct_array f${f.index}_a\\d+ = \\{ (\\d+),`))?.[1] }))
         return { problem: "", functions }
       }
       const zeroStops = ["aesPackToZeroByte", "ctChacha20XorIntoToZero", "ct_first_nonzero", "ct_work_if"]
@@ -21372,6 +21377,39 @@ if (dealtHere("cryptoChecks")) {
           timedFunctions.some((f) => f.called === name && f.publics.includes("136"))
         ),
         drivers
+      )
+
+      // A secret that picks a path (a digit, a flag, a mask) has to be one its
+      // callers can pass, in both classes: as a plain word it picks nothing, or the
+      // same thing, in both. And an array has to be as long as the path reads.
+      const pathSecrets = [
+        ["ct_asm_k1_base64url", "base64urlSextetOf", "0 &= 127", undefined],
+        ["ct_asm_mac", "tableLookup", "1 &= 7", "256"],
+        ["ct_asm_p256", "p256FiatCmovznzU32", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256FiatCmovznzU64", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256TableMove", "3 &= 1", "256"],
+        ["ct_asm_p256", "p256TableSelect", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256WindowStep", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256BaseMove", "4 = 0 - bit 0", "256"],
+        ["ct_asm_p256", "p256BaseSelect", "4 &= 63", "512"],
+        ["ct_asm_p256", "p256BaseStep", "", "512"],
+        ["ct_asm_primitives", "selectU32", "0 = 0 - bit 0", undefined],
+        ["ct_asm_primitives", "selectU64", "0 = 0 - bit 0", undefined],
+        ["ct_asm_rsa", "rsaSignWindowStepAt", "3 &= 15", "1024"],
+      ]
+      const pathRuns = new Map(
+        [...new Set(pathSecrets.map(([fixture]) => fixture))].map((fixture) => [fixture, preparesOf(fixture)])
+      )
+      const unnarrowed = pathSecrets.flatMap(([fixture, name, narrowed, length]) => {
+        const f = pathRuns.get(fixture).functions.find((timed) => timed.called === name)
+        return f !== undefined && f.narrowed.join(", ") === narrowed && f.length === length
+          ? []
+          : [`${name}: ${f === undefined ? "not timed" : `argument ${f.narrowed.join(", ")}; arrays of ${f.length}`}`]
+      })
+      check(
+        "ct_asm: tests/ct-timing.js gives a digit, a flag and a mask only values their callers pass, and arrays as long as they index",
+        unnarrowed.length === 0,
+        `${[...pathRuns.values()].map((run) => run.problem).join("")}${unnarrowed.join("\n")}`
       )
 
       // The filler: class 0 is the word it is given, repeated, whatever the length;

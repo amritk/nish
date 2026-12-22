@@ -24,10 +24,12 @@
  * parameter, and under `contents` every element of every array argument. Class
  * 0 sets them all to one nonzero word with half its bits set (`FIXED_HALF`),
  * class 1 to fresh random bits for every measurement; everything else is the
- * same in both, and zero unless `INPUTS` gives it a value. A control that stops
- * at a zero keeps zeros for its class 0 (`INPUTS` again).
- * Every array is `ELEMENTS` long, which is more than any fixture indexes, and
- * every one is reset before each measurement, since some of the functions
+ * same in both, and zero unless `INPUTS` gives it a value. A secret that is a
+ * digit, a flag or a mask is narrowed in both classes to the values its callers
+ * pass, and a control that stops at a zero keeps zeros for its class 0
+ * (`INPUTS` again).
+ * Every array is `ELEMENTS` long unless `INPUTS` gives a function longer ones,
+ * and every one is reset before each measurement, since some of the functions
  * write their arguments. A fixture
  * whose module only ever passes narrower values than its types hold has them
  * narrowed to that domain, in both classes (`DOMAINS`), and is timed with a
@@ -103,7 +105,7 @@ const SAMPLES = 1000000
 const QUICK_SAMPLES = 4000
 /** The fixture whose `expect=branch` functions are the control (see the header). */
 const CONTROL_FIXTURE = "ct_asm_refused.ts"
-/** Elements in every array argument: more than any fixture indexes. */
+/** Elements in every array argument of a function `INPUTS` gives no `elements`. */
 const ELEMENTS = 256
 
 /**
@@ -134,6 +136,16 @@ const FIXED_CLASSES = { half: FIXED_HALF, zero: "0" }
  * which has no zero byte, a loop that stops at a zero `u32` runs to its end in
  * both classes. Every other control is timed on the run's own fixed class, so
  * a run still shows that class can expose a branch.
+ *
+ * `secrets` narrows a secret scalar by argument index, in both classes and
+ * under either fixed class, for a secret that picks a path and is not an
+ * operand: a number is a mask of the bits its callers can set, and `"mask"`
+ * makes it all ones or zero. Without it a digit of `0xc5a6964b` matches no
+ * table entry and a flag of it is as set as almost any random word, so both
+ * classes take one path and a leak in which path it is cannot show.
+ *
+ * `elements` is the length of the function's arrays where `ELEMENTS` is less
+ * than it indexes, or than its length guard lets through.
  */
 const INPUTS = {
   "ct_asm_aes.ts": { aesPackToZeroByte: { fixed: "0" } },
@@ -143,6 +155,31 @@ const INPUTS = {
     sha3XorBlock: { publics: { 3: 136 } },
     sha3XorBlockBranching: { publics: { 3: 136 } },
   },
+  // A character code: 7 bits, so class 1 falls in and out of the alphabet.
+  "ct_asm_k1_base64url.ts": { base64urlSextetOf: { secrets: { 0: 127 } } },
+  // An index into the table's 8 entries.
+  "ct_asm_mac.ts": { tableLookup: { secrets: { 1: 7 } } },
+  "ct_asm_p256.ts": {
+    // A carry, a borrow or a hit, each 0 or 1.
+    p256FiatCmovznzU32: { secrets: { 0: 1 } },
+    p256FiatCmovznzU64: { secrets: { 0: 1 } },
+    p256TableMove: { secrets: { 3: 1 } },
+    // A 4-bit window digit, and a table of 16 entries of 24 limbs.
+    p256TableSelect: { secrets: { 4: 15 }, elements: 384 },
+    p256WindowStep: { secrets: { 4: 15 }, elements: 384 },
+    // All ones for the entry the digit names and zero for the rest, from `ctEq`.
+    p256BaseMove: { secrets: { 4: "mask" } },
+    // A comb digit's 5 index bits and its sign bit, and a table of 32 entries of 16 limbs.
+    p256BaseSelect: { secrets: { 4: 63 }, elements: 512 },
+    p256BaseStep: { elements: 512 },
+  },
+  // A mask, as `ctEq` makes it.
+  "ct_asm_primitives.ts": {
+    selectU32: { secrets: { 0: "mask" } },
+    selectU64: { secrets: { 0: "mask" } },
+  },
+  // An exponent's nibble, and the 16 entries of 64 limbs its guard asks for.
+  "ct_asm_rsa.ts": { rsaSignWindowStepAt: { secrets: { 3: 15 }, elements: 1024 } },
 }
 
 /**
@@ -192,10 +229,16 @@ const fillArray = (buffer, bytes, cls, fixed, bits) => [
   ...(bits === undefined ? [] : [`  ct_signed_limbs((int64_t *)${buffer}, ${ELEMENTS}, ${bits});`]),
 ]
 
-/** `fillArray` for a scalar: fill `variable` for class `cls`, class 0 with `fixed`, and, given `mask`, mask it. */
+/**
+ * `fillArray` for a scalar: fill `variable` for class `cls`, class 0 with
+ * `fixed`, and, given `mask`, mask it, or for `"mask"` spread its low bit over
+ * the whole word.
+ */
 const fillScalar = (variable, cls, fixed, mask) => [
   `  ct_fill(&${variable}, sizeof ${variable}, ${cls}, ${fixed});`,
-  ...(mask === undefined ? [] : [`  ${variable} &= ${mask};`]),
+  ...(mask === undefined
+    ? []
+    : [mask === "mask" ? `  ${variable} = 0 - (${variable} & 1);` : `  ${variable} &= ${mask};`]),
 ]
 
 /**
@@ -425,13 +468,14 @@ const driverFor = (specs, domain, runFixed, inputs) => {
   }
   for (const [n, spec] of specs.entries()) {
     const params = []
-    const { fixed = runFixed, publics = {} } = inputs[spec.name] ?? {}
-    const misplaced = Object.keys(publics).find(
-      (i) => C_TYPES[spec.types[i]] === undefined || spec.secretArgs.includes(Number(i))
-    )
-    if (misplaced !== undefined) {
-      return {
-        error: `INPUTS names argument ${misplaced} of ${spec.name}, which is no public scalar`,
+    const { fixed = runFixed, publics = {}, secrets = {}, elements = ELEMENTS } = inputs[spec.name] ?? {}
+    for (const [kind, named] of Object.entries({ public: publics, secret: secrets })) {
+      const misplaced = Object.keys(named).find(
+        (i) =>
+          C_TYPES[spec.types[i]] === undefined || spec.secretArgs.includes(Number(i)) !== (kind === "secret")
+      )
+      if (misplaced !== undefined) {
+        return { error: `INPUTS names argument ${misplaced} of ${spec.name}, which is no ${kind} scalar` }
       }
     }
     const fills = []
@@ -450,10 +494,10 @@ const driverFor = (specs, domain, runFixed, inputs) => {
         if (element === undefined) {
           return { error: `cannot call ${spec.name}: an array of ${type.slice(0, -2)}` }
         }
-        const bytes = ELEMENTS * element[1]
+        const bytes = elements * element[1]
         const buffer = `f${n}_d${i}`
         decls.push(`static _Alignas(16) unsigned char ${buffer}[${bytes}];`)
-        decls.push(`static ct_array f${n}_a${i} = { ${ELEMENTS}, ${ELEMENTS}, ${buffer} };`)
+        decls.push(`static ct_array f${n}_a${i} = { ${elements}, ${elements}, ${buffer} };`)
         const filled = secret || spec.contents
         // Every byte is in a module's domain (a scalar, a u in X25519), so a `u8[]` is never narrowed.
         const narrowed = entry !== undefined && filled && type !== "u8[]"
@@ -477,7 +521,7 @@ const driverFor = (specs, domain, runFixed, inputs) => {
           return { error: `the domain of ${spec.name} gives no mask for its secret ${type}` }
         }
         const [klass, word] = secret ? ["c", fixed] : ["0", String(publics[i] ?? 0)]
-        fills.push(...fillScalar(variable, klass, word, narrowed ? entry.scalar : undefined))
+        fills.push(...fillScalar(variable, klass, word, secrets[i] ?? (narrowed ? entry.scalar : undefined)))
         usedScalar ||= narrowed
         if (scalar[0] === "bool") {
           fills.push(`  ${variable} = (*(unsigned char *)&${variable} & 1) != 0;`)

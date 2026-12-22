@@ -174,13 +174,13 @@ jobs:
               [ "$run" -gt "$code" ] && code=$run
             done
           elif [ "$P256_RUNS" -gt 0 ]; then
-            # Exit 1, a function that differs, is a reading here and not a failure.
+            # Exit 1, a function that differs, is a reading here and not a failure; the worst other code is kept.
             code=0
             for seed in $(seq "$P256_RUNS"); do
               for class in zero half; do
                 node tests/ct-timing.js --fixed-class "$class" --seed "$seed" ct_asm_p256 >> build/ct-timing-report/table.md 2>> build/ct-timing-report/stderr.txt
                 run=$?
-                [ "$run" -gt 1 ] && code=$run
+                [ "$run" -gt 1 ] && [ "$run" -gt "$code" ] && code=$run
               done
             done
           else
