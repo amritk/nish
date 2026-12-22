@@ -35,13 +35,11 @@ export const report = (dir, groups) => {
   return problem === null ? render(dir, groups) : { refusals: [problem], text: "" }
 }
 
-/** What is refused of each local build's directory under a results directory. */
-export const localProblems = (results, groups) => {
-  const local = path.join(results, "local")
-  return fs.existsSync(local)
+/** What is refused of each build's directory in a directory of local builds. */
+export const localProblems = (local, groups) =>
+  fs.existsSync(local)
     ? fs.readdirSync(local).flatMap((commit) => report(path.join(local, commit), groups).refusals)
     : []
-}
 
 /** What report.mjs says of a fixture: its tables or refusals, then what is missing. */
 const reportOf = (dir) => {
@@ -208,12 +206,13 @@ const sectionChecks = () => {
 const sideChecks = () => {
   const setup = fs.readFileSync(path.join(here, "setup.sh"), "utf8")
   const built = /^SIDES=\(([^)]*)\)/m.exec(setup)?.[1].trim().split(/\s+/)
-  // grep reads a bare | as itself, where JavaScript takes it for an alternative.
-  const line = /^ +install_line='(.*)'$/m.exec(setup)?.[1].replaceAll("|", "\\|")
-  const install = new RegExp(line ?? "$^", "gm")
-  const dockerfile = fs.readFileSync(path.join(entryDir, "nish.dockerfile"), "utf8")
+  const line = /^ +install_line='(.*)'$/m.exec(setup)?.[1]
+  // grep, because setup.sh matches the line with it.
+  const matched = spawnSync("grep", ["-c", "--", line ?? "", path.join(entryDir, "nish.dockerfile")], {
+    encoding: "utf8",
+  })
   return [
-    ...expect("the install lines setup.sh --local replaces", dockerfile.match(install)?.length, 1),
+    ...expect("the install lines setup.sh --local replaces", matched.stdout?.trim(), "1"),
     ...expect("the frameworks setup.sh builds", built, [...new Set(SIDES.map((side) => side.framework))]),
     ...["unary-grpc", "unary-grpc-tls"].flatMap((profile) =>
       expect(
@@ -302,13 +301,13 @@ const buildChecks = () => {
   ]
 }
 
-/** A bad directory under results/local is found from the results directory. */
+/** A bad directory among the local builds is found from the one that holds them. */
 const localCheck = () => {
-  const results = fs.mkdtempSync(path.join(os.tmpdir(), "nish-placement-"))
-  fs.cpSync(path.join(fixtures, "mixed-builds"), path.join(results, "local", "a"), { recursive: true })
-  const refusals = localProblems(results, ["plain"])
-  fs.rmSync(results, { recursive: true })
-  return expect("the local directories refused under a results directory", refusals.length, 1)
+  const local = fs.mkdtempSync(path.join(os.tmpdir(), "nish-placement-"))
+  fs.cpSync(path.join(fixtures, "mixed-builds"), path.join(local, "a"), { recursive: true })
+  const refusals = localProblems(local, ["plain"])
+  fs.rmSync(local, { recursive: true })
+  return expect("the local directories refused", refusals.length, 1)
 }
 
 /**

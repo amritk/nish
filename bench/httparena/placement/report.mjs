@@ -25,7 +25,7 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { GROUPS, localRelease, readPins, releasesIn, resultsDir } from "./board.mjs"
+import { GROUPS, localDir, localRelease, readPins, releasesIn, resultsDir } from "./board.mjs"
 import { checkHarness, localProblems, report } from "./check.mjs"
 import { outdated, shortfalls } from "./render.mjs"
 import { sectionProblem } from "./section.mjs"
@@ -76,7 +76,7 @@ const problems = options.check || options.updateFixtures ? await checkHarness(op
 const { refusals, text } = report(dir, groups)
 problems.push(...refusals)
 if (options.check && options.results === null) {
-  problems.push(...localProblems(resultsDir, groups))
+  problems.push(...localProblems(localDir, groups))
 }
 if (options.complete) {
   problems.push(...groups.flatMap((group) => shortfalls(dir, group)))

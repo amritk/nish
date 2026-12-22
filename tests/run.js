@@ -68257,7 +68257,7 @@ if (selects("httparena")) {
     committed.status === 0,
     `${committed.stdout}${committed.stderr}`
   )
-  const mixed = ran("--check", "--results", "bench/httparena/placement/fixtures/mixed-builds")
+  const mixed = ran("--results", "bench/httparena/placement/fixtures/mixed-builds")
   check(
     "httparena: report.mjs refuses a local build's rows beside a release's",
     mixed.status === 1 && mixed.stderr.includes("would mix a local build with another"),

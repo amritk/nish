@@ -38,6 +38,7 @@ import {
   here,
   isCommitted,
   localDir,
+  localDirOf,
   mismatch,
   pendingRuns,
   ROUNDS,
@@ -197,7 +198,7 @@ if (build.problem !== undefined) {
 }
 let ownDir = options.smoke ? smokeDir : resultsDir
 if (options.local) {
-  ownDir = path.join(options.smoke ? `${smokeDir}-local` : localDir, build.release.slice("local-".length))
+  ownDir = localDirOf(build.release, options.smoke ? `${smokeDir}-local` : localDir)
 }
 const out = options.results === null ? ownDir : path.resolve(options.results)
 const shared = {
@@ -379,7 +380,7 @@ const measure = async (profile, side) => {
 
 // -- The rounds ----------------------------------------------------------------
 
-const mixed = buildProblem(out, [...new Set([...releasesIn(out), build.release])])
+const mixed = buildProblem(out, [...releasesIn(out), build.release])
 if (mixed !== null) {
   stop(mixed)
 }

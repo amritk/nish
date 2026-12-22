@@ -168,8 +168,12 @@ export const releasesIn = (dir) => {
 /** The one local build a directory holds, or null when its rows are a release's. */
 export const localRelease = (releases) => releases.find((release) => release?.startsWith(LOCAL)) ?? null
 
+/** Where a local build's rows go under a directory of local builds: the commit it was built from. */
+export const localDirOf = (release, parent = localDir) => path.join(parent, release.slice(LOCAL.length))
+
 /** Why a directory must not hold the rows of these releases together, or null. */
-export const buildProblem = (dir, releases) => {
+export const buildProblem = (dir, found) => {
+  const releases = [...new Set(found)]
   const local = localRelease(releases)
   const name = path.relative(here, dir)
   if (local === null) {
@@ -186,7 +190,7 @@ export const buildProblem = (dir, releases) => {
   if (local.endsWith(DIRTY)) {
     return `${name} holds ${local}, a build of uncommitted changes, which nobody can build again`
   }
-  const own = path.join(localDir, local.slice(LOCAL.length))
+  const own = localDirOf(local)
   return dir === own ? null : `${name} is not where ${local} goes: that is ${path.relative(here, own)}`
 }
 
