@@ -43,7 +43,7 @@ export class FunctionSig {
 }
 ```
 
-- Document the intent of a helper class or table, including why it has the shape it has.
+- Document the intent of a generic type, a helper class or a table, including why it has the shape it has.
 
 **Example:**
 

@@ -63,6 +63,8 @@ What the reference leaves to style:
   arrow.
 - **`let` is normal for a loop counter or an accumulator**, and `const` is for
   what does not change.
+- **A numeric `enum` names a closed family of kinds.** Bit flags stay
+  `i32` constants ([`docs/LANGUAGE.md`](../docs/LANGUAGE.md#enums)).
 - **Write the program so the allocation pattern is visible.** There is no GC:
   locals that do not escape are stack slots, temporaries die with the
   function's arena scope, and `Arena.*` is for explicit control. Hoist an array
@@ -110,10 +112,12 @@ adds as house rules:
   accumulator, a cursor).
 - **Arrow functions bound to a `const`, never a `function` declaration.**
   Biome has no built-in rule for this, so it is a plugin,
-  `biome-plugins/no-function-declaration.grit`, and an error. A `const` is not
-  hoisted, so a table of handlers has to sit *below* the handlers it names, and
-  a helper that module-level code calls is defined above that code. Class
-  methods stay methods, because an arrow property would rebind `this`.
+  `biome-plugins/no-function-declaration.grit`, and an error in the files its
+  override in `biome.json` lists; elsewhere it is on you
+  ([`linting.md`](linting.md#the-rule-set)). A `const` is not hoisted, so a
+  table of handlers has to sit *below* the handlers it names, and a helper that
+  module-level code calls is defined above that code. Class methods stay
+  methods, because an arrow property would rebind `this`.
 - **Classes only where there is state with an invariant.** Everything else is
   plain functions over plain objects, and a class must not become a home for
   unrelated helpers.
@@ -121,9 +125,10 @@ adds as house rules:
   object literal is for a table that is written once.
 - **Node built-ins carry the `node:` prefix** (`node:fs`, `node:path`,
   `node:child_process`).
-- **ES modules, Node 22.18+, no bundler.** The whole repository is one module
-  system: a `.js` file and an `.mjs` file are both ESM, and `__dirname` is
-  `import.meta.dirname`.
+- **ES modules, Node 22.18+, no bundler.** A `.js` file and an `.mjs` file are
+  both ESM, and `__dirname` is `import.meta.dirname`. The only CommonJS is the
+  two manual smokes, `tests/game-page/smoke-manual.cjs` and
+  `tests/page-frame/smoke-manual.cjs`.
 
 ## What differs from the sibling repos
 

@@ -21,8 +21,8 @@ finding fails the pull request.
 | `scripts/check-install-scripts.mjs` | `package-lock.json`: no dependency has an install script (SC-30, `docs/security/supply-chain.md`) | none |
 | `scripts/rfc-specs.mjs` | `std/**/*.ts`, `contracts/*.json`, `specs/*.md`, `test/spec/*.ts`: every RFC a module cites is covered by a vector spec of that module, or listed | `scripts/rfc-unspecified.txt`; its pre-rule lines are pinned by `PRE_RULE_SHA256` and only shrink |
 | `scripts/wrap-casts.mjs` | the git-tracked `.ts` files of `std/`, `src/` and `examples/`: no `toI32(toU32(a) + toU32(b))` (or `toI64`/`toU64`) wrap (CLAUDE.md, "A wrap is spelled, never cast") | none: any cast wrap fails |
-| `scripts/old-idioms.mjs` | the `.ts` files of `src/`, `std/`, `examples/` and `bench/`: the old spellings a newer construct replaces (`??`, `for...of`, a numeric `enum`, destructuring), counted per rule and file | `scripts/old-idioms.txt`, a baseline `--update` only lowers |
-| tsc (`npm run check`) | `src/`, `std/` (less `*.wasm32.ts`), `tests/nish/`, `runtime/nish.d.ts` | `tsconfig.json` |
+| `scripts/old-idioms.mjs` | the `.ts` files of `src/`, `std/`, `examples/` and `bench/`: the old spellings a newer construct replaces (such as `??`, `for...of`, a numeric `enum` and destructuring; its header lists every rule), counted per rule and file | `scripts/old-idioms.txt`, a baseline `--update` only lowers |
+| tsc (`npm run check`) | `src/`, `std/`, `tests/nish/`, `runtime/nish.d.ts` | `tsconfig.json`, and `tsconfig.wasm32.json` for `std/**/*.wasm32.ts` |
 | knip (`npm run lint:dead`) | every `.ts`, `.js` and `.mjs` file its `ignore` list does not name, from the entry points in its config | `knip.json` |
 | shellcheck (`-S warning`) | `scripts/*.sh`, `docs/cookbook/regen.sh`, `install.sh`, `.github/*.sh`, `.claude/hooks/*.sh` | the CI step |
 
@@ -42,17 +42,9 @@ goldens cite.
   `lexer-oracle.js`. Every part between dots counts, so `no-attribution.test.mjs`
   and `nish.d.ts` pass. Biome's `useFilenamingConvention` checks the files Biome
   reads, and `scripts/check-filenames.mjs` checks everything else: C, shell,
-  Markdown, and directories. Only these names are exempt, and the script's
-  header gives the reason for each:
-  - an ALL-CAPS document (`README.md`, `LICENSE`, `CHANGELOG.md`,
-    `docs/LANGUAGE.md`);
-  - the fixture trees above, and the checked goldens under
-    `tests/self/goldens/checked/`, whose paths mirror the modules they dump;
-  - kramdown-rfc's reference cache (`.refcache/reference.RFC.4648.xml`);
-  - a directory whose name a tool looks for: `node_modules` for package
-    resolution, `.github/ISSUE_TEMPLATE` for GitHub's issue forms;
-  - a file whose name a host looks for: `_headers` for Cloudflare's
-    static-asset response headers.
+  Markdown, and directories. Its header lists the exempt names with the reason
+  for each, such as an ALL-CAPS document (`README.md`) or a name a tool looks
+  for (`node_modules`, `_headers`).
 - **Values are camelCase and types are PascalCase.** Biome's `useNamingConvention`
   enforces it with these allowances. Each one is there because a strict rule
   flagged real code that nobody would want renamed:
@@ -86,10 +78,11 @@ code towards `?.`, which Nish takes only in a chain that ends in `??`, and
 
 - `useArrowFunction`, `useShorthandFunctionType`, `useConsistentArrowReturn`.
 - The `no-function-declaration` plugin: an arrow bound to a `const`, never a
-  `function` declaration. Its override in `biome.json` lists the files
-  it covers and leaves out the ones that need that spelling:
-  `docs/cookbook/fn-add-function.ts`, which exists to show it, and host modules
-  such as `docs/cookbook/host/scale.ts`.
+  `function` declaration. It runs only on the files its override in
+  `biome.json` lists. That list excludes the files that need the spelling
+  (`docs/cookbook/fn-add-function.ts`, which exists to show it, and host modules
+  such as `docs/cookbook/host/scale.ts`) and does not name others, `bin/` and
+  `playground/` among them, where the rule is on the author.
 - `useBlockStatements`: always put braces on `if`/`else`/loop bodies. A
   one-line body that grows a second statement then cannot silently fall out
   of the branch.

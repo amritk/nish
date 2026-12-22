@@ -32,12 +32,22 @@ test is **data, not code**: a source file next to the output it must produce.
   - `<name>.args` — extra CLI flags, whitespace separated.
   - `<name>.env` — the environment the run is given, one `NAME=value` per line,
     layered over the inherited one (blank lines and `#` comments ignored;
-    `NAME=` sets an empty value, which is *set*). A case that calls `getenv`
+    `NAME=` sets an empty value, which is *set*, and a bare `NAME` unsets the
+    variable). A case that calls `getenv`
     has no other way to pin its answer, because the language has no `setenv`.
     `tests/differential/lib.js` reads the same file, so the native binary and
     the Node rewrite are handed the same environment.
+  - `<name>.argv` — the arguments the native run is given, whitespace
+    separated.
+  - `<name>.rerun.env` — a second native run under this environment, which must
+    print the same `.out`.
   - `<name>.stdout` — for dump flags (`--emit-ast`, `--emit-checked`): the
     compiler's stdout is the golden and no IR is written.
+  - `<name>.caps.json`, `<name>.panics`, `<name>.arena` — the goldens of
+    `--emit-capabilities`, `--emit-panics` and `--emit-arena`, and
+    `<name>.memory` the `--explain-memory` lines from stderr. Each is a second
+    compile that must write the same IR. An `acc_*` case's `.panics` is instead
+    its panicking runs, one argv per line, for the overflow differential.
   - `<name>.portability` — the WP33 portability warnings: the case is compiled
     a second time with `--warn-portability --json`, and the objects whose
     `severity` is `"portability"` must equal the file line for line (paths
@@ -93,7 +103,7 @@ test is **data, not code**: a source file next to the output it must produce.
   nothing, which the reseed after the release retires. A nish-cmp entry names a
   program, a file or an `undo`: one naming none excuses every difference, and
   the tool refuses it before compiling. The PR that moves the IR declares it
-  ([`selfhost.md`](selfhost.md#the-goldens)). Declare only what the
+  ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)). Declare only what the
   comparison reaches. CI's `nish-cmp` job runs both against the seed,
   since the `test` job has none.
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
@@ -101,19 +111,18 @@ test is **data, not code**: a source file next to the output it must produce.
   binaries. Prefer a smaller golden to a stub.
 - **The golden cases run one process per case, many cases at a time.**
   `build/nish-test` is a native binary with no start-up worth batching, so
-  section A spawns it per case through `tests/pool.js`: one job per two cores,
-  at most eight, and fewer where half the machine's memory does not hold 3 GiB
-  a job (`defaultJobs`; `--jobs N` overrides it). Each job carries its case the
-  whole way: compile, golden, `llvm-as`, link and run. What a case finds is
-  kept and printed in corpus order, so the output is the same at any width. The
-  native programs are the exception and run one at a time, because they share
-  the files they write (`io_nish_import` and `io_nish_import_global` write the
-  same one). The input path is handed over exactly as written:
-  `source_filename` records it and `-g` puts it in a `DIFile`, so resolving or
-  relativising it would move every golden (`docs/wp19-stage0-retirement.md`
-  §A3). The binary has to live under the repository (`build/`), because
-  `src/compile.ts` finds `scripts/build.sh` and `std/` by climbing from its own
-  path.
+  section A spawns it per case through `tests/pool.js`, as many at once as cores
+  and memory allow (`defaultJobs`; `--jobs N` sets the width of the link
+  programs, not of section A). Each job carries its case the whole way:
+  compile, golden, `llvm-as`, link and run. What a case finds is kept and
+  printed in corpus order, so the output is the same at any width. The native
+  programs are the exception and run one at a time, because they share the
+  files they write (`io_nish_import` and `io_nish_import_global` write the same
+  one). The input path is handed over exactly as written: `source_filename`
+  records it and `-g` puts it in a `DIFile`, so resolving or relativising it
+  would move every golden (`docs/wp19-stage0-retirement.md` §A3). The binary
+  has to live under the repository (`build/`), because `src/compile.ts` finds
+  `scripts/build.sh` and `std/` by climbing from its own path.
 - **The C a case links against is built once per run, not once per case.**
   The runtime's `.c` files and `tests/driver.c` become object
   files on their first use and every `.out` case links against those: measured,
@@ -320,17 +329,14 @@ A check in `tests/run.js` that spawns a process, or runs one under
 this container in two ways a check can trip on:
 
 - **Their coreutils are uutils**: one multicall binary whose messages differ
-  from GNU's. A check that matches `cat`'s or
-  `ls`'s error text, or tells two tools apart by their files, holds here and
-  fails there.
+  from GNU's. A check that matches `cat`'s or `ls`'s error text, or tells two
+  tools apart by their files, holds here and fails there.
 - **Node inherits descriptors from the runner.** `/proc/self/fd` of the test
   process counts more there than here, so a count of the test process's own
   descriptors proves nothing about what the program under test leaked.
 
-So the check builds its own helper, a small C or Nish program that does the
-one thing being proven and reports it by exit status, and asserts on that
-status. It never matches a tool's message text and never counts the test
-process's own descriptors. Where a descriptor count is the claim, the program
+The helper the rule below asks for is a small C or Nish program that does the
+one thing being proven. Where a descriptor count is the claim, the program
 under test takes it from its own `/proc/self/fd`, before and after, and the
 check reads the difference.
 
@@ -427,25 +433,19 @@ answers 1 when any check failed, and names its slowest cases from
 `monotonicNanos`.
 
 ```bash
+build/nish-runner pop             # only cases whose name contains "pop": what a session runs
 npm run test:nish                 # the whole corpus, one process per core (at most 8)
-build/nish-runner pop             # only cases whose name contains "pop"
-build/nish-runner --shard 2/4     # the second of four round-robin slices
-build/nish-runner --shard 2/6     # as CI runs it: a sixth of the corpus, one process per core
+build/nish-runner --shard 2/4     # the second of four slices, dealt by cost
 build/nish-runner --jobs 1        # one process, as `tests/run.js` runs it
 ```
 
-`npm test` builds it and runs it over the `pop` cases — one golden, one native
-round trip and three rejections — because it spawns a compiler per case and a
-second full pass would double the suite. The full pass runs in CI's `runner`
-job (`.github/workflows/ci.yml`), on the Release PR, on a run dispatched at
-`release/next` and on the release tag only: its assertions are ones the `test`
-job makes on every push, so per push it cost about 36 runner-minutes for
-nothing new, and the `pop` run holds the harness in between. Running it at each
-release is what keeps it honest: a harness nobody runs is a harness that rots.
-It is also the only place `readdirSync`, `spawnSyncTo` and `monotonicNanos` are
-exercised together on a real workload, and a check in `tests/run.js` fails if
-the job's `if:` stops being exactly `github.ref_type == 'tag' ||
-github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'`.
+`npm test` builds it and runs it over the `pop` cases — goldens, native
+round trips and rejections — because it spawns a compiler per case and a
+second full pass would double the suite. The full pass runs only at a release,
+in CI's `runner` job: its assertions are ones the `test` job makes on every
+push, and the `pop` run holds the harness in between. A check in `tests/run.js`
+pins that job's `if:`; the `runner` row of
+[docs/wp10-ci.md](../docs/wp10-ci.md) has its triggers and its cost.
 
 Two POSIX utilities stand in for builtins the language does not have, and both
 are deliberate: `env(1)` gives a child its `.env` (including `env -u` for a name
@@ -529,9 +529,10 @@ a change to the suite itself or a fork PR.
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally
 (`NISH=build/nish`); a changed example output is re-pinned with
-`SMOKE_UPDATE=1 scripts/smoke.sh` and the `tests/smoke/*.stdout` diff read. A step that reads the Test step's log stays in the
-`test` job, behind `if: matrix.shard == N`; one that only needs a compiler
-goes to `examples`, not onto a shard's critical path
+`SMOKE_UPDATE=1 scripts/smoke.sh` and the `tests/smoke/*.stdout` diff read. A
+step that reads the Test step's log stays in the `test` job, behind
+`if: matrix.shard == N`; one that only needs a compiler goes to `examples`, not
+onto a shard's critical path
 ([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)).
 
 **A filtered run's count is a measurement only after `rm -rf build/test`.**
@@ -541,11 +542,10 @@ Some checks sit behind an `fs.existsSync` guard on a `build/test/` file another
 section compiled. A filter that does not name that golden leaves the guard
 false, and a guard is not a `skip(reason)`: the check does not run and the
 summary does not say so. Run the same filter over a tree an earlier run filled
-and the check is back, so the count depends on what ran before it. Two such
-guards sit outside every `if (!only || ...)` gate, the `cf_sum_loop`
-vectorisation check and `runtime objects: a --threads module refuses to link
-against the default runtime`, so those two can arrive in a filtered run whatever
-the filter was. Delete the directory before the run you intend to quote.
+and the check is back, so the count depends on what ran before it. Some of
+those guards, such as the `cf_sum_loop` vectorisation check's, sit outside every
+`if (!only || ...)` gate, so they can arrive in a filtered run whatever the
+filter was. Delete the directory before the run you intend to quote.
 
 **Count from the machine-readable form, or count the thing itself; never a line
 that mentions it.** The human-readable diagnostic report is capped:
@@ -651,12 +651,10 @@ The rules a change has to keep:
   reason, when clang cannot link the sanitizers. Read the skip line. In
   CI's `test` job both are `DELEGATED` to `fuzz-smoke`
   (`--delegate-sanitizers`), which runs the same replays and section.
-- **CI**: `fuzz-smoke` (`ci.yml`, on every PR, its steps skipped where
-  `scripts/ci-scope.mjs` turns the `fuzz` lane off) runs `fuzz.sh --smoke` for
-  30 seconds a target from `-seed=1`, one target per core (`FUZZ_JOBS`), then
-  `runtime_sanitize`, and fails on a skip. `fuzz.yml` (Saturdays and on
-  dispatch) fuzzes each target for 30 minutes by default and uploads crashes
-  and the grown corpus as `fuzz-<name>`.
+- **CI**: `fuzz-smoke` fuzzes every target briefly on a PR, unless
+  `scripts/ci-scope.mjs` turns the `fuzz` lane off, and fails on a skip;
+  `fuzz.yml` runs longer on a schedule. Durations and artifacts are in
+  [`tests/fuzz/README.md`](../tests/fuzz/README.md#in-ci).
 
 **A fuzz declaration declares its rule, not its neighbourhood.** A
 `DECLARED_CHECKS` predicate in `tests/differential/fuzz.js` accepts only the
