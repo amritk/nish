@@ -1,0 +1,22 @@
+17 parts, 482 bytes written
+the process arena moved 0 bytes
+// tag 0
+import { Op0 } from "./op0"
+import { Op3 } from "./op3"
+import { Op6 } from "./op6"
+export const call0 = () => send(Op0)
+export const call3 = () => send(Op3)
+export const call6 = () => send(Op6)
+
+// tag 1
+import { Op1 } from "./op1"
+import { Op4 } from "./op4"
+export const call1 = () => send(Op1)
+export const call4 = () => send(Op4)
+
+// tag 2
+import { Op2 } from "./op2"
+import { Op5 } from "./op5"
+export const call2 = () => send(Op2)
+export const call5 = () => send(Op5)
+
