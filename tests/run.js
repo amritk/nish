@@ -57098,21 +57098,25 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // `deploy` is an input no pull request can set, and the job's `if:` refuses
   // a pull request besides.
   const uncommented = (text) => text.replace(/^\s*#.*$/gm, "")
-  const siteDeploy = uncommented(ciJob(playgroundYml, "deploy"))
+  const siteYml = uncommented(playgroundYml)
+  const siteDeploy = ciJob(playgroundYml, "deploy")
   const deploySteps = stepsOf(siteDeploy)
   const lastStep = deploySteps.at(-1) ?? ""
-  const tokenUses = (text) => (uncommented(text).match(/\bsecrets\b(?!:)/g) ?? []).length
+  const tokenUses = (siteYml.match(/\bsecrets\b(?!:)/g) ?? []).length
+  /** A step's `run: |` script, its YAML indent off. A step without one reads as `exit 0`, which fails its check. */
+  const runScriptOf = (step) =>
+    /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
   check(
     "playground.yml: only the last step of `deploy` sees the Cloudflare secrets, and no pull request runs it",
     /^ {4}if: \$\{\{ inputs\.deploy && github\.event_name != 'pull_request' \}\}$/m.test(siteDeploy) &&
-      tokenUses(playgroundYml) === 2 &&
+      tokenUses === 2 &&
       /^ {10}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(lastStep) &&
       /^ {10}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(lastStep) &&
       /wrangler\.js pages deploy /.test(lastStep) &&
-      !/wrangler(?:\.js)? pages deploy /.test(uncommented(playgroundYml).replace(lastStep, "")) &&
+      !/wrangler(?:\.js)? pages deploy /.test(siteYml.replace(lastStep, "")) &&
       deploySteps.some((s) => /^ {8}run: npm ci --ignore-scripts --prefix playground\/deploy$/m.test(s)) &&
-      !/npx|npm (?:i|install|exec)\b/.test(uncommented(playgroundYml)),
-    `secrets named ${tokenUses(playgroundYml)} times; the last deploy step:\n${lastStep}`
+      !/npx|npm (?:i|install|exec)\b/.test(siteYml),
+    `secrets named ${tokenUses} times; the last deploy step:\n${lastStep}`
   )
 
   // What the token's job runs is wrangler and nothing of the checkout: it
@@ -57128,20 +57132,22 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       /^ {10}persist-credentials: false$/m.test(deployCheckout[0]) &&
       deployUses.length > 0 &&
       deployUses.every((u) => /^actions\/(?:checkout|setup-node|download-artifact)@[0-9a-f]{40}$/.test(u)) &&
-      (siteDeploy.match(/\brun:/g) ?? []).length === 2,
+      (siteDeploy.match(/\brun:/g) ?? []).length === 2 &&
+      (runScriptOf(lastStep).match(/\b(?:node|npm|bash|sh|source) .*/g) ?? []).join("\n") ===
+        'node node_modules/wrangler/bin/wrangler.js pages deploy "$RUNNER_TEMP/dist" \\',
     `uses ${deployUses.join(", ")}; its checkout:\n${deployCheckout.join("\n")}`
   )
 
   // What is deployed comes from main or a release's tag, and from no cache
   // another run saved (SC-30 in docs/security/supply-chain.md).
-  const siteSteps = stepsOf(uncommented(siteJob))
+  const siteSteps = stepsOf(siteJob)
   const refStep = siteSteps[0] ?? ""
-  const refScript = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(refStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
+  const refScript = runScriptOf(refStep)
   const refused = spawnSync("bash", ["-e", "-c", refScript], {
     encoding: "utf8",
     env: { PATH: process.env.PATH, GITHUB_REF: "refs/heads/topic" },
   })
-  const aptStep = siteSteps.find((s) => /uses: \.\/\.github\/actions\/apt-install$/m.test(s)) ?? ""
+  const aptSteps = siteSteps.filter((s) => /uses: \.\/\.github\/actions\/apt-install$/m.test(s))
   check(
     "playground.yml: a deploy is refused unless it is from main or a v* tag, and its build restores no cache",
     refStep.includes(
@@ -57150,14 +57156,16 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       refused.status === 1 &&
       /^::error::refs\/heads\/topic /m.test(refused.stdout) &&
       /^ {4}needs: build$/m.test(siteDeploy) &&
-      /^ {10}cache: \$\{\{ inputs\.deploy && 'false' \|\| 'true' \}\}$/m.test(aptStep) &&
-      !/actions\/cache|^ {10}cache: (?!\$\{\{ inputs\.deploy)/m.test(uncommented(playgroundYml)),
-    `exit ${refused.status}: ${refused.stdout}${refused.stderr}; the steps:\n${refStep}\n${aptStep}`
+      !/continue-on-error/.test(siteYml) &&
+      aptSteps.length > 0 &&
+      aptSteps.every((s) => /^ {10}cache: \$\{\{ inputs\.deploy && 'false' \|\| 'true' \}\}$/m.test(s)) &&
+      !/actions\/cache|^ {10}cache: (?!\$\{\{ inputs\.deploy)/m.test(siteYml),
+    `exit ${refused.status}: ${refused.stdout}${refused.stderr}; the steps:\n${refStep}\n${aptSteps.join("\n")}`
   )
 
   // The step names each missing secret and fails before wrangler starts. Run
   // here with a `wrangler` that records that it was reached.
-  const deployScript = /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(lastStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
+  const deployScript = runScriptOf(lastStep)
   const deployDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-playground-deploy-"))
   const wranglerBin = path.join(deployDir, "node_modules", "wrangler", "bin")
   fs.mkdirSync(wranglerBin, { recursive: true })
@@ -57188,7 +57196,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
 
   // release.yml deploys beside `npm`: once `release` has published, with both
   // secrets passed by name, and with no job waiting on the deploy.
-  const sitePublish = uncommented(ciJob(releaseYml, "playground"))
+  const sitePublish = ciJob(releaseYml, "playground")
   const waiters = [...uncommented(releaseYml).matchAll(/^ {4}needs: (.*)$/gm)].filter((m) => /\bplayground\b/.test(m[1]))
   check(
     "release.yml: `playground` deploys after `release`, passes its two secrets by name, and nothing waits on it",
@@ -67877,7 +67885,7 @@ if (!only || "playground".includes(only)) {
       encoding: "utf8",
       timeout: 60000,
     })
-    let headerAnswers = null
+    let headerAnswers
     try {
       headerAnswers = JSON.parse(headered.stdout)
     } catch {
