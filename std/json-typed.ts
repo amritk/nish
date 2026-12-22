@@ -2537,7 +2537,7 @@ export class JsonCoerceDecoder {
    * @returns The field, or `none`.
    */
   private logGet(i: i32, field: i32, none: i32): i32 {
-    if (i >= 0 && i < this.logged && i < JSON_REPAIR_LOG_CAP && field >= 0 && field < 4) {
+    if (i >= 0 && i < this.logged && field >= 0 && field < 4) {
       const j: i32 = i * 4 + field
       const log: i32[] = this.repairs
       if (j >= 0 && j < toI32(log.length)) {
