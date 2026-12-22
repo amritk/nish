@@ -26,10 +26,13 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "no-attribution-test-"))
 const messageFile = path.join(tmp, "msg.txt")
 fs.writeFileSync(messageFile, `chore: something\n\n${coauth}\n`)
 
-// The near miss for the file above, in the `git -C <dir> commit -F` cases.
-fs.writeFileSync(path.join(tmp, "clean.txt"), "chore: something\n")
+// A message file of the same name in a directory below, so that a case can tell
+// which of the two `git -C <dir> commit -F msg.txt` was read from.
+const cleanDir = path.join(tmp, "clean dir")
+fs.mkdirSync(cleanDir)
+fs.writeFileSync(path.join(cleanDir, "msg.txt"), "chore: something\n")
 
-const bash = (command) => ({ tool_name: "Bash", cwd: CWD, tool_input: { command } })
+const bash = (command, cwd = CWD) => ({ tool_name: "Bash", cwd, tool_input: { command } })
 const mcp = (toolName, toolInput) => ({ tool_name: toolName, cwd: CWD, tool_input: toolInput })
 
 const cases = [
@@ -70,6 +73,12 @@ const cases = [
     bash(`git --no-pager --git-dir=.git --work-tree . -c a.b=c commit -m "fix: x\n\n${session}"`),
   ],
   ["BLOCK  a message file named relative to git -C", 2, bash(`git -C ${tmp} commit -F msg.txt`)],
+  ["BLOCK  git -C that is not the first option", 2, bash(`git --no-pager -C ${tmp} commit -F msg.txt`)],
+  ["BLOCK  a second git -C, relative to the first", 2, bash(`git -C "${cleanDir}" -C .. commit -F msg.txt`)],
+  ["BLOCK  git -C with an escaped space", 2, bash("git -C clean\\ dir/.. commit -F msg.txt", tmp)],
+  ["BLOCK  git -C with backticks", 2, bash(`git -C \`git rev-parse --show-toplevel\` commit -m "${coauth}"`)],
+  ["BLOCK  git -C with a nested substitution", 2, bash(`git -C $(dirname "$(pwd)") commit -m "${coauth}"`)],
+  ["BLOCK  git -C and a line continuation", 2, bash(`git -C . \\\n  commit -m "${coauth}"`)],
   ...["Opus", "Sonnet", "Haiku", "Fable"].map((family) => [
     `BLOCK  the model name ${family} with a version`,
     2,
@@ -88,7 +97,20 @@ const cases = [
   ["ALLOW  git -C <dir> log", 0, bash(`git -C /srv/nish log --grep="${coauth}" commit`)],
   ["ALLOW  git -C into a directory called commit", 0, bash(`git -C commit log --grep="${coauth}"`)],
   ["ALLOW  git -c with a subcommand in its value", 0, bash(`git -c alias.x=commit log --grep="${coauth}"`)],
-  ["ALLOW  a clean message file relative to git -C", 0, bash(`git -C ${tmp} commit -F clean.txt`)],
+  ["ALLOW  git -C <dir> merge-base", 0, bash(`git -C . merge-base HEAD main; git log --grep="${coauth}"`)],
+  ["ALLOW  git commit-graph", 0, bash(`git commit-graph write; git log --grep="${coauth}"`)],
+  ["ALLOW  git --help commit", 0, bash(`git --help commit; git log --grep="${coauth}"`)],
+  ["ALLOW  an option that ends its line", 0, bash(`git --bare\nmerge; git log --grep="${coauth}"`)],
+  [
+    "ALLOW  a clean file in git -C, a banned one here",
+    0,
+    bash(`git -C "${cleanDir}" commit -F msg.txt`, tmp),
+  ],
+  [
+    "ALLOW  a clean file here, a banned one in the git -C of another command",
+    0,
+    bash(`git -C ${tmp} log -1; git commit -F msg.txt`, cleanDir),
+  ],
   ["ALLOW  the word fable with no version", 0, bash('git commit -m "docs: tell the fable in 3 acts"')],
   ["ALLOW  a clean commit", 0, bash('git commit -m "docs(readme): centred header\n\nRefs: README.md"')],
   [

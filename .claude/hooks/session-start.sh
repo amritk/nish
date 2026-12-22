@@ -5,8 +5,9 @@
 # Without LLVM 18 the toolchain-dependent half of `tests/run.js` *skips rather
 # than fails* (.claude/orientation.md, .claude/node.md), so a green run proves
 # far less than it looks. That trap is the whole reason this hook exists: it
-# installs the npm development dependencies, and the six tools `tests/run.js`
-# probes for when any of them is missing.
+# installs the npm development dependencies, the six tools `tests/run.js` probes
+# for and the clang runtime libraries when any of them is missing, and the seed
+# compiler.
 #
 # Local sessions are left alone -- a developer's machine already has whatever
 # they chose. Run it by hand with CLAUDE_CODE_REMOTE=true to test it.

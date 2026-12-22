@@ -14,9 +14,12 @@
 // What it inspects, and nothing else:
 //   * a Bash command that runs `git commit`, `tag`, `merge`, `notes`, `rebase`
 //     or `revert`, with or without global options such as `-C <dir>` before the
-//     subcommand, or `gh pr`, `issue`, `release` or `api`. The whole command is
-//     scanned, and so is the file named by `-F`, `-t`, `--file`, `--body-file`
-//     or `--template`. The `@file` of a `gh api -F body=@file` is not read
+//     subcommand, or `gh pr`, `issue`, `release` or `api`. The match is on the
+//     subcommand, so `git tag -l` is scanned too. The whole command is scanned,
+//     and so is the file named by `-F`, `-t`, `--file`, `--body-file` or
+//     `--template`, from the directory `-C` gives. Not read: a file joined to
+//     its option (`-Fmsg.txt`, `-aF msg.txt`), the `@file` of a
+//     `gh api -F body=@file`, and a path that needs the shell to expand it
 //   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
 //     pull request, writes an issue, a comment or a review, pushes files or
 //     creates a repository. Every string in its input is scanned
@@ -39,26 +42,38 @@ import fs from "node:fs"
 import path from "node:path"
 import { bannedIn, restoreNewlines } from "./attribution-patterns.mjs"
 
-/** One shell word, whose quoted parts and `$(...)` may hold spaces. */
-const WORD = /(?:"(?:\\.|[^"\\])*"|'[^']*'|\$\([^)]*\)|\$(?!\()|\\.|[^\s"'\\$;|&])+/.source
+/** One shell word. Its quoted parts and its substitutions may hold spaces. */
+const WORD = /(?:"(?:\\.|[^"\\])*"|'[^']*'|`[^`]*`|\$\((?:[^()]|\([^()]*\))*\)|\$(?!\()|\\.|[^\s"'`\\$;|&])+/
+  .source
+
+/** What separates two words of one command: a newline does only when escaped. */
+const GAP = "(?:[ \\t]|\\\\\\r?\\n)+"
 
 /** The global options that take their value as the next word. */
 const TAKES_A_VALUE = "(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|super-prefix|attr-source))"
+
+/** The global options that make git print something and ignore the subcommand. */
+const ONLY_PRINTS = "(?:-[hv]|--help|--version)"
 
 /**
  * The options git accepts before the subcommand. An option that takes a value
  * never matches without one: `git -C merge log` runs `log` in a directory
  * called `merge`, and is not a merge.
  */
-const GLOBAL_OPTIONS = `(?:(?:${TAKES_A_VALUE}\\s+${WORD}|(?!${TAKES_A_VALUE}\\s)-${WORD})\\s+)*`
+const GLOBAL_OPTIONS = `(?:(?:${TAKES_A_VALUE}${GAP}${WORD}|(?!(?:${TAKES_A_VALUE}|${ONLY_PRINTS})\\s)-${WORD})${GAP})*`
 
-/** Bash commands that write a message someone else will read later. */
+/**
+ * Bash commands that write a message someone else will read later, with git's
+ * global options as the first group. `merge-base` and `commit-graph` begin like
+ * a subcommand that writes one and do not.
+ */
 const WRITES_A_MESSAGE = new RegExp(
-  `\\bgit\\s+${GLOBAL_OPTIONS}(commit|tag|merge|notes|rebase|revert)\\b|\\bgh\\s+(pr|issue|release|api)\\b`
+  `\\bgit(?:\\s|\\\\\\r?\\n)+(${GLOBAL_OPTIONS})(?:commit(?!-graph)|tag|merge(?!-)|notes|rebase|revert)\\b|\\bgh\\s+(?:pr|issue|release|api)\\b`,
+  "g"
 )
 
-/** `git -C <dir>`, which makes git read `-F msg.txt` from <dir>. */
-const GIT_DIRECTORY = new RegExp(`\\bgit\\s+-C\\s+(${WORD})`, "g")
+/** Each global option in turn, with the directory when it is a `-C`. */
+const OPTION = new RegExp(`-C${GAP}(${WORD})|${WORD}`, "g")
 
 /** `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. */
 const MESSAGE_FILE = /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|[^\s;|&]+)/g
@@ -75,26 +90,35 @@ const readStdin = () => {
   }
 }
 
-const unquote = (word) => word.replace(/^["']|["']$/g, "")
+/** A shell word without its quotes and escapes. Variables stay as written. */
+const unquote = (word) =>
+  word.replace(
+    /"((?:\\.|[^"\\])*)"|'([^']*)'|\\(.)/g,
+    (_, double, single, escaped) => double ?? single ?? escaped
+  )
 
-const readMessageFiles = (command, cwd) => {
+/** Where git runs: each `-C` is relative to the one before it. */
+const directoryOf = (options, cwd) =>
+  [...options.matchAll(OPTION)].reduce(
+    (directory, [, dir]) => (dir === undefined ? directory : path.resolve(directory, unquote(dir))),
+    cwd
+  )
+
+const readMessageFiles = (command, writers, cwd) => {
   const out = []
-  const directories = [
-    cwd,
-    ...[...command.matchAll(GIT_DIRECTORY)].map(([, dir]) => path.resolve(cwd, unquote(dir))),
-  ]
   for (const match of command.matchAll(MESSAGE_FILE)) {
     const file = unquote(match[1])
     if (file === "-") {
       continue // a message on stdin is already in the command
     }
-    for (const directory of directories) {
-      try {
-        out.push(fs.readFileSync(path.resolve(directory, file), "utf8"))
-      } catch {
-        // Not a readable path (a flag value for something else, a file the
-        // command is about to write). Nothing to scan, and nothing to report.
-      }
+    // The option belongs to the last command that starts before it. `gh` has no
+    // global options, and reads from the working directory.
+    const writer = writers.findLast(({ index }) => index < match.index)
+    try {
+      out.push(fs.readFileSync(path.resolve(directoryOf(writer?.[1] ?? "", cwd), file), "utf8"))
+    } catch {
+      // Not a readable path (a flag value for something else, a file the
+      // command is about to write). Nothing to scan, and nothing to report.
     }
   }
   return out
@@ -125,10 +149,11 @@ const strings = (value, out = []) => {
 const subjects = (toolName, toolInput, cwd) => {
   if (toolName === "Bash") {
     const command = typeof toolInput?.command === "string" ? toolInput.command : ""
-    if (!WRITES_A_MESSAGE.test(command)) {
+    const writers = [...command.matchAll(WRITES_A_MESSAGE)]
+    if (writers.length === 0) {
       return []
     }
-    return [command, ...readMessageFiles(command, cwd)]
+    return [command, ...readMessageFiles(command, writers, cwd)]
   }
   if (GITHUB_PROSE.test(toolName)) {
     return strings(toolInput ?? {})
