@@ -503,10 +503,11 @@ const RUNTIME_PARALLEL_THREADS_TEXT_BUDGET = 3148
  * defines them, because a task's arena is rewound once it has returned whether it ran on
  * a thread of its own or on the calling thread at the join. An eighth translation unit
  * rather than more of `runtime-parallel.c`: folded in, they took that file from 610
- * bytes to 1,786 against its ceiling of 768, and the rule is a new file with its own
- * measured ceiling, never a raised one. A program that sends, answers or guards no
- * string pays none of it. The budget is the next 256-byte boundary above the
- * measurement, as every ceiling here was set.
+ * bytes to 1,786 against its ceiling of 768, and the rule gives a separate area a file of
+ * its own with its own measured ceiling, and raises a ceiling only for an addition to the
+ * file's own area. A program that sends, answers or guards no string pays none of it. The
+ * budget is the next 256-byte boundary above the measurement, as every ceiling here was
+ * set.
  *
  * threads-complete's adoption measured **1,196 bytes** on 2026-10-16 with clang 18.1.3
  * on linux-x64, 26 more, inside the same ceiling. A map's answers are no longer copied
@@ -568,9 +569,10 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * `nish_random_fill` 86 and its panic 57, `nish_stat_mtime` 83, `nish_signal_fd` 150,
  * its handler 53 and `nish_read_signal` 89. They are a fourth translation unit rather
  * than more of `runtime-os.c` because that file had 143 bytes of `RUNTIME_OS_TEXT_BUDGET`
- * left and these are 571, and the rule is a new file with its own measured ceiling,
- * never a raised one; `runtime-os.c` is untouched. The budget is the next 256-byte
- * boundary above the measurement, as every ceiling here was set.
+ * left and these are 571, and the rule gives a separate area a file of its own with its
+ * own measured ceiling, and raises a ceiling only for an addition to the file's own area;
+ * `runtime-os.c` is untouched. The budget is the next 256-byte boundary above the
+ * measurement, as every ceiling here was set.
  *
  * The signal half is a handler writing to a pipe rather than a `signalfd` on Linux,
  * which measured 503 in all: a `signalfd` hears only a signal blocked in every thread,
@@ -645,9 +647,9 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * They are a fifth translation unit rather than more of `runtime-host.c` because the
  * surface grows -- UDP and the readiness loop were the second and third slices of N5,
  * and each raised this ceiling alone, with a fresh measurement in docs/wp7-runtime.md -- and
- * the rule is a new file with its own measured ceiling, never a raised one. The
- * budget is the next 256-byte boundary above the measurement, as every ceiling here
- * was set.
+ * the rule gives a separate area a file of its own with its own measured ceiling, and
+ * raises a ceiling only for an addition to the file's own area. The budget is the next
+ * 256-byte boundary above the measurement, as every ceiling here was set.
  * **10,869 bytes** on 2026-11-16 once WP63 S2's ring slot layer was added (5,120 to
  * 11,008): the slot tables that give a ring connection a descriptor-shaped handle, the
  * dispatch of every socket call on a slot to runtime-uring.c, the readiness loop's
@@ -790,9 +792,10 @@ const NET_TEXT_BUDGET = 17920
  * and tail call through the stored path. The AVX2 path and the resolver count here
  * because a binary that calls the kernel carries them whatever its CPU. A sixth
  * translation unit rather than more of `runtime.c` because that file had one byte of
- * `RUNTIME_TEXT_BUDGET` left, and the rule is a new file with its own measured
- * ceiling, never a raised one. The budget is the next 256-byte boundary above the
- * measurement, as every ceiling here was set.
+ * `RUNTIME_TEXT_BUDGET` left, and the rule gives a separate area a file of its own with
+ * its own measured ceiling, and raises a ceiling only for an addition to the file's own
+ * area. The budget is the next 256-byte boundary above the measurement, as every ceiling
+ * here was set.
  *
  * Measured **2,337 bytes** on 2026-10-23 once `nish/regex`'s match-start scan was
  * added (the ceiling went from 768 to 2,560): the scan's AVX2 path 1,323, its scalar
@@ -819,10 +822,11 @@ const RUNTIME_SIMD_TEXT_BUDGET = 2560
  * `.text`: the key schedule with H and its powers 594, one block 84, GCTR 654, GHASH
  * 1,082 and the resolver 118. A seventh translation unit rather than more of
  * `runtime-simd.c`: folded in, the two measured 3,207 bytes against that file's
- * ceiling of 768, and the rule is a new file with its own measured ceiling, never a
- * raised one. Apart, a program that searches text carries no AES and one that speaks
- * TLS no byte search. The budget is the next 256-byte boundary above the measurement,
- * as every ceiling here was set.
+ * ceiling of 768, and the rule gives a separate area a file of its own with its own
+ * measured ceiling, and raises a ceiling only for an addition to the file's own area.
+ * Apart, a program that searches text carries no AES and one that speaks TLS no byte
+ * search. The budget is the next 256-byte boundary above the measurement, as every
+ * ceiling here was set.
  *
  * Measured **2,709 bytes** on 2026-11-13 with the same clang, after AEAD-4
  * (docs/security/crypto-aead.md): `nish_aes_clear`, 95 bytes out of line, zeroes the
@@ -840,9 +844,10 @@ const RUNTIME_AES_TEXT_BUDGET = 2816
  * Measured **495 bytes** on 2026-10-30 with clang 18.1.3 on linux-x64, all of it
  * `.text`: the guard and the block 341, the resolver 154; the round constants are
  * `.rodata`. Its own translation unit rather than more of `runtime-aes.c`: a program
- * that hashes carries no AES, and the rule is a new file with its own measured
- * ceiling, never a raised one. The budget is the next 256-byte boundary above the
- * measurement, as every ceiling here was set.
+ * that hashes carries no AES, and the rule gives a separate area a file of its own with
+ * its own measured ceiling, and raises a ceiling only for an addition to the file's own
+ * area. The budget is the next 256-byte boundary above the measurement, as every ceiling
+ * here was set.
  *
  * Raised to **4,544 bytes** on 2026-12-04 with the same clang, for the AVX2 and BMI2
  * block that x86-64 CPUs without SHA-NI run (Skylake-SP, Cascade Lake):
@@ -865,8 +870,9 @@ const RUNTIME_SHA256_TEXT_BUDGET = 4608
  * `.text`: the kernel with its two unrolled vector loops and its tail 3,608, the
  * resolver 163; the rotate masks are `.rodata`. Its own translation unit rather than
  * more of `runtime-aes.c`: a program that speaks AES-GCM carries no ChaCha20, and the
- * rule is a new file with its own measured ceiling, never a raised one. The budget is
- * the next 256-byte boundary above the measurement, as every ceiling here was set.
+ * rule gives a separate area a file of its own with its own measured ceiling, and raises
+ * a ceiling only for an addition to the file's own area. The budget is the next 256-byte
+ * boundary above the measurement, as every ceiling here was set.
  */
 const RUNTIME_CHACHA20_TEXT_BUDGET = 3840
 /**
@@ -919,9 +925,10 @@ const RUNTIME_CHECKSUM_TEXT_BUDGET = 1280
  * The clock is `runtime-os.c`'s `nish_monotonic_nanos` (36 bytes), which a
  * program that waits links from there and this ceiling does not count.
  * A ninth translation unit rather than more of `runtime-os.c`, which had 177
- * bytes of its ceiling left, because the rule is a new file with its own
- * measured ceiling, never a raised one. The budget is the next 256-byte boundary
- * above the measurement, as every ceiling here was set.
+ * bytes of its ceiling left, because the rule gives a separate area a file of its own
+ * with its own measured ceiling, and raises a ceiling only for an addition to the file's
+ * own area. The budget is the next 256-byte boundary above the measurement, as every
+ * ceiling here was set.
  */
 const RUNTIME_TERM_TEXT_BUDGET = 2048
 /**
@@ -946,10 +953,11 @@ const RUNTIME_TERM_TEXT_BUDGET = 2048
  * UTF-8 resume (29 to 26, layout). The three class paths' instructions are as they
  * were. A tenth
  * translation unit rather than more of `runtime-simd.c`: folded in, the two measured
- * 1,960 bytes against that file's ceiling of 768, and the rule is a new file with its
- * own measured ceiling, never a raised one. Apart, a program that searches text carries
- * no JSON run and one that tokenizes JSON no byte-set search. The budget is the next
- * 256-byte boundary above the measurement, as every ceiling here was set.
+ * 1,960 bytes against that file's ceiling of 768, and the rule gives a separate area a
+ * file of its own with its own measured ceiling, and raises a ceiling only for an
+ * addition to the file's own area. Apart, a program that searches text carries no JSON
+ * run and one that tokenizes JSON no byte-set search. The budget is the next 256-byte
+ * boundary above the measurement, as every ceiling here was set.
  * **2,961 bytes** on 2026-11-25 with clang 18.1.3 on linux-x64, 1,891 before, with
  * `nish_json_put_string`, `nish/json`'s `jsonPutString` (2,048 to 3,072): its 964, the
  * SSE2 and NEON finds of the next byte to escape, a 4- to 16-byte overlapping copy of
