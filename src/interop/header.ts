@@ -136,10 +136,9 @@ const structDefinitions = (compilation: Compilation): string[] => {
   lines.push("/* Classes and interfaces: the field layout of the compiled objects (natural")
   lines.push(" * alignment; a class that `implements` an interface lists its fields first).")
   lines.push(" * Objects live in the arena; a `T | null` parameter or field may be NULL. */")
-  pushAll(
-    lines,
-    structs.map((info) => `struct ${cStructName(info.symbol)};`)
-  )
+  for (const info of structs) {
+    lines.push(`struct ${cStructName(info.symbol)};`)
+  }
   let i = 0
   while (i < structs.length) {
     const info = structs[i]
@@ -297,9 +296,10 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
 export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
   const symbols: string[] = []
   for (const fn of fns) {
-    if (cPrototype(compilation.table, fn).length > 0) {
-      symbols.push(fn.sig.name)
+    if (cPrototype(compilation.table, fn).length === 0) {
+      continue
     }
+    symbols.push(fn.sig.name)
   }
   return symbols
 }
