@@ -8845,6 +8845,7 @@ import brokenLimit from "./constraints" -> function @brokenLimit
 import inferType from "./constraints" -> function @inferType
 import integerHolds from "./constraints" -> function @integerHolds
 import isIntegerType from "./constraints" -> function @isIntegerType
+import isNumberBase from "./constraints" -> function @isNumberBase
 import limitText from "./constraints" -> function @limitText
 import nudgedZero from "./constraints" -> function @nudgedZero
 import readConstraints from "./constraints" -> function @readConstraints
@@ -10613,7 +10614,7 @@ function SchemaGen.derivedValue(this: SchemaGen, v: i32, pointer: string, t: Sch
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: pointer v
-  calls: SchemaGen.annotated SchemaGen.heldLiteral brokenLimit jsonQuote limitText nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish_str_eq nudgedZero
+  calls: SchemaGen.annotated SchemaGen.heldLiteral brokenLimit isNumberBase jsonQuote limitText nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish_str_eq nudgedZero
   pointer this: size=176 writesThrough=true captured=false passedTo=SchemaGen.annotated#0 SchemaGen.heldLiteral#0 SchemaGen.annotated#0 SchemaGen.heldLiteral#0
   pointer t: size=56 writesThrough=false captured=false passedTo=SchemaGen.heldLiteral#2 SchemaGen.heldLiteral#2
   stackSites=0 stackLocals=0
@@ -10643,6 +10644,7 @@ function SchemaGen.derivedValue(this: SchemaGen, v: i32, pointer: string, t: Sch
   local -4:11 zero: string | null (const)
   callee -4:18 nudgedZero -> @nudgedZero
   local -3:11 number: boolean (const)
+  callee -3:20 isNumberBase -> @isNumberBase
   local -1:13 broken: SchemaLimit | null (const)
   callee -1:22 brokenLimit -> @brokenLimit
   callee +0:77 limitText -> @limitText
@@ -10651,7 +10653,7 @@ function SchemaGen.heldLiteral(this: SchemaGen, v: i32, t: SchemaType): string -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: v
-  calls: SchemaGen.literalOf brokenLimit isIntegerType limitText nish.JsonDocument.kind nish.JsonDocument.numberText nish.JsonDocument.string nish_str_eq
+  calls: SchemaGen.literalOf brokenLimit limitText nish.JsonDocument.kind nish.JsonDocument.numberText nish.JsonDocument.string nish_str_eq
   pointer this: size=176 writesThrough=true captured=false passedTo=SchemaGen.literalOf#0
   pointer t: size=56 writesThrough=false captured=false passedTo=SchemaGen.literalOf#2
   stackSites=0 stackLocals=0
@@ -10659,15 +10661,13 @@ function SchemaGen.heldLiteral(this: SchemaGen, v: i32, t: SchemaType): string -
   local -2:11 literal: string (const)
   callee -2:21 SchemaGen.literalOf -> @SchemaGen.literalOf
   local -1:11 limits: SchemaConstraints | null (const)
-  local +4:9 raw: string (let)
-  callee +5:9 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +6:13 JsonDocument.string -> @nish.JsonDocument.string
-  callee +7:16 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +8:13 isIntegerType -> @isIntegerType
-  callee +8:47 JsonDocument.numberText -> @nish.JsonDocument.numberText
-  local +10:11 broken: SchemaLimit | null (const)
-  callee +10:20 brokenLimit -> @brokenLimit
-  callee +14:18 limitText -> @limitText
+  local +4:11 raw: string (const)
+  callee +4:17 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +4:53 JsonDocument.string -> @nish.JsonDocument.string
+  callee +4:69 JsonDocument.numberText -> @nish.JsonDocument.numberText
+  local +5:11 broken: SchemaLimit | null (const)
+  callee +5:20 brokenLimit -> @brokenLimit
+  callee +9:18 limitText -> @limitText
 function SchemaGen.holdsObject(this: SchemaGen, v: i32, t: SchemaType): boolean -> @SchemaGen.holdsObject [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.holdsMember
@@ -10888,7 +10888,7 @@ function addComments(out: StringBuilder, lines: string[], indent: string): void 
 function addOptions(out: StringBuilder, cls: SchemaClass): void -> @addOptions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringBuilder.add
-  calls: StringBuilder.add addJsonQuoted addLimits nish_panic_overflow nish_str_concat nish_str_eq
+  calls: StringBuilder.add addJsonQuoted addLimits nish_str_concat nish_str_eq
   pointer out: size=8 writesThrough=false captured=false passedTo=StringBuilder.add#0 StringBuilder.add#0 StringBuilder.add#0 addJsonQuoted#0 StringBuilder.add#0 StringBuilder.add#0 StringBuilder.add#0 StringBuilder.add#0 StringBuilder.add#0 addJsonQuoted#0 StringBuilder.add#0 StringBuilder.add#0 StringBuilder.add#0 StringBuilder.add#0 addLimits#0 StringBuilder.add#0 StringBuilder.add#0 StringBuilder.add#0
   pointer cls: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -10910,15 +10910,15 @@ function addOptions(out: StringBuilder, cls: SchemaClass): void -> @addOptions
   callee +28:5 addJsonQuoted -> @addJsonQuoted
   callee +29:5 StringBuilder.add -> @StringBuilder.add
   callee +31:3 StringBuilder.add -> @StringBuilder.add
-  local +32:7 limited: i32 (let)
+  local +32:7 open: boolean (let)
   local +33:14 f: SchemaField (const)
   local +34:11 limits: SchemaConstraints | null (const)
-  callee +36:7 StringBuilder.add -> @StringBuilder.add
-  callee +37:7 StringBuilder.add -> @StringBuilder.add
-  callee +38:7 addLimits -> @addLimits
-  callee +39:7 StringBuilder.add -> @StringBuilder.add
-  callee +44:5 StringBuilder.add -> @StringBuilder.add
-  callee +46:3 StringBuilder.add -> @StringBuilder.add
+  callee +37:9 StringBuilder.add -> @StringBuilder.add
+  callee +40:7 StringBuilder.add -> @StringBuilder.add
+  callee +41:7 addLimits -> @addLimits
+  callee +42:7 StringBuilder.add -> @StringBuilder.add
+  callee +46:5 StringBuilder.add -> @StringBuilder.add
+  callee +48:3 StringBuilder.add -> @StringBuilder.add
 function addUnion(out: StringBuilder, cls: SchemaClass): void -> @addUnion
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringBuilder.add
