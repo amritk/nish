@@ -1515,8 +1515,8 @@ export class Http3Server {
   /** The platform sends no ECN: no slot's connection marks from now on. */
   unmark(): void {
     this.ecn = false
-    for (let slot: i32 = 0; slot < toI32(this.quics.length); slot++) {
-      this.quics[slot].ecnMarking = false
+    for (const x of this.quics) {
+      x.ecnMarking = false
     }
   }
 

@@ -155,7 +155,7 @@ import {
   isCallerContract,
 } from "../contracts/caller"
 import { CheckContext } from "../checker/context"
-import { cArrayField, isOptionalChain, unwrapParens } from "../codegen/util"
+import { builtinNameOf, cArrayField, isOptionalChain, unwrapParens } from "../codegen/util"
 import { DiagnosticSink } from "../diagnostics/diagnostics"
 import { FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { StringMap } from "../support/map"
@@ -3860,15 +3860,18 @@ const judgeParallelLength = (walk: BoundsWalk, state: State, call: Node): void =
  * Pass 2 only, as `judgeDivision` says.
  */
 const judgeArrayLength = (walk: BoundsWalk, state: State, node: Node): void => {
+  const args = node.children[2].children
+  if (args.length === 1 && walk.ctx.table.isArray(walk.ctx.program.nodeTypes[node.id])) {
+    judgeLength(walk, state, node, args[0])
+  }
+}
+
+/** Proves the length check of `node`, an allocation of `length` elements, where `length` is a non-negative `i32`. */
+const judgeLength = (walk: BoundsWalk, state: State, node: Node, length: Node): void => {
   if (walk.tables !== null) {
     return
   }
   const ctx = walk.ctx
-  const args = node.children[2].children
-  if (args.length !== 1 || !ctx.table.isArray(ctx.program.nodeTypes[node.id])) {
-    return
-  }
-  const length = args[0]
   const type = ctx.program.nodeTypes[length.id]
   if (type < 0 || ctx.table.baseOf(type) !== T_I32) {
     return
@@ -3877,6 +3880,16 @@ const judgeArrayLength = (walk: BoundsWalk, state: State, node: Node): void => {
     noteProof(walk, node)
   }
 }
+
+/**
+ * Whether `call` is `readCBytes(p, n)` from `nish:unsafe`, whose `n` is the
+ * length of the array it answers and is checked as `new Array`'s is.
+ */
+const isReadCBytes = (program: CheckedProgram, call: Node): boolean =>
+  call.children[0].kind === NodeKind.Ident &&
+  program.nodeCallees[call.id] === null &&
+  call.children[1].children.length === 2 &&
+  builtinNameOf(program, call) === "readCBytes"
 
 /** Whether `found` is the local `v`: what a lookup that may find nothing answers. */
 export const isLocal = (found: Local | null, v: Local): boolean => found !== null && found === v
@@ -5345,6 +5358,9 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
     }
     judgeRangeCheck(walk, state, e)
     judgeForeignStrings(walk, state, e)
+    if (isReadCBytes(ctx.program, e)) {
+      judgeLength(walk, state, e, e.children[1].children[1])
+    }
     if (callsNothing(ctx, e)) {
       return
     }
@@ -6607,7 +6623,7 @@ export const analyzeBounds = (ctx: CheckContext, body: Node): BoundsWalk => {
  * `.substring(...)`, `.pop()`, `.spawn(...)`, `.slice(...)`, `.set(...)` or
  * `.fromBytes(...)` whatever its receiver, an atomic array's element method,
  * a buffer call, a call into a window guard or forward or a caller contract,
- * a foreign call, a `new`, a
+ * a foreign call, a `new`, a `readCBytes`, a
  * division, or a value entering a range. Read
  * off the syntax and the entries the checker recorded, so it answers `true`
  * for more than the walk judges, never less.
@@ -6646,6 +6662,9 @@ const judgesAnything = (ctx: CheckContext, node: Node): boolean => {
     }
     // A foreign call, whose string arguments `judgeForeignStrings` proves NUL-free.
     if (target !== null && target.foreign()) {
+      return true
+    }
+    if (isReadCBytes(ctx.program, node)) {
       return true
     }
   }

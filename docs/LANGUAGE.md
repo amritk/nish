@@ -7985,6 +7985,61 @@ ffi.copy:
   the link; whether the program links there is the `declare function`'s
   question, answered by the libc the target has.
 
+#### `readCBytes` and `writeCBytes`: bytes copied out of and into C memory
+
+**`readCBytes(p: CPtr, n: i32): u8[]` and
+`writeCBytes(p: CPtr, src: readonly u8[]): void`, from
+[`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping), copy bytes
+between C memory and a `u8[]`.** `readCBytes` answers a new array of the `n`
+bytes at `p`, and `writeCBytes` stores every byte of `src` at `p`. They are for
+a buffer C owns, so no C shim has to copy it (`tests/cases/ffi_bytes`,
+[cookbook](IR_COOKBOOK.md#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)):
+
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe";
+
+declare function calloc(count: u64, size: u64): CPtr | null;
+declare function free(p: CPtr): void;
+
+const throughC = (bytes: readonly u8[]): u8[] => {
+  const p = calloc(16, 1);
+  if (p === null || bytes.length > 16) {
+    return [];
+  }
+  writeCBytes(p, bytes);
+  const back = readCBytes(p, bytes.length);
+  free(p);
+  return back;
+};
+```
+
+- **They are `nish:unsafe` because nothing proves the memory is there.** A `p`
+  that is `NULL`, dangling, already freed, or to fewer bytes than the count is
+  undefined behaviour, and so is a `writeCBytes` to memory C declared `const`.
+  Each is an `unsafe` call to `--deny unsafe`. The `CPtr` came from a
+  `declare function`, which is `ffi`, so `--deny ffi` refuses a program that
+  uses either (`reject_ffi_read_c_bytes_deny`, `reject_ffi_write_c_bytes_deny`).
+- **Neither tests its pointer.** The parameter is `CPtr`, so a `CPtr | null` is
+  refused until it is narrowed (`reject_unsafe_c_bytes`). Unlike
+  [`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns), there is no
+  `ffi-null` panic behind that: declare a result that may be `NULL` as
+  `CPtr | null`. A count of 0 touches no memory, so `NULL` is allowed there.
+- **A negative count is the only panic of `readCBytes`.** The count is the new
+  array's length, checked as `new Array<u8>(n)`'s is, with the
+  [`array-length`](#panic-sites) kind: `array length out of range`, exit 1
+  (`tests/cases/panics_ffi_read_c_bytes_count`). A literal, a `.length` or a
+  guard such as `if (n >= 0)` proves it away, and the IR then has no check. The
+  count is an `i32`; narrow a `size_t` that C answered with `toI32`, which
+  keeps the low 32 bits, so test it against an upper bound before that.
+  `writeCBytes` takes its count from `src` and is no panic site.
+- **The copy `readCBytes` makes is the calling function's allocation**, as
+  `readCString`'s is: C's buffer is never held past the call, so `free(p)`
+  straight after it is safe, and a copy held outside a
+  `using a = arena()` block is refused inside it (`reject_ffi_bytes_arena`).
+- **`writeCBytes` copies as if through a buffer in between**, so `p` may point
+  into `src` itself. It is one `llvm.memmove`; `readCBytes` is one
+  `llvm.memcpy`, since its new array overlaps nothing.
+
 #### `cErrno`: the errno a C call left
 
 **`cErrno(): i32`, from
@@ -8961,7 +9016,8 @@ Each of these is refused, and each refusal is pinned by a case:
   is a parameter written as a function type, given a top-level function by
   name ([above](#a-c-callback-a-top-level-function-c-calls-back)).
 - **A read through a `CPtr`.** `p[0]` is `Cannot index a value of type CPtr`
-  (`reject_ffi_pointer_deref`); `readCString` and `readStruct` above are the two reads.
+  (`reject_ffi_pointer_deref`); `readCString`,
+  `readStruct` and `readCBytes` above are the three reads.
 - **Inline assembly.** `asm("nop")` is an unknown function (`reject_ffi_asm`).
 - **An allocator from C memory.** `arena()` takes no argument, so `using a =
   arena(p)` is refused (`reject_ffi_allocator`).
@@ -10681,7 +10737,8 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 
 **[`nish:unsafe`](reference/nish-unsafe.md)** exports `uncheckedGet`,
 `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`,
-`readCString`, `readStruct`, `cErrno`. They are **reached only through the import**
+`readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno`. They are
+**reached only through the import**
 ([`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)).
 
 **[`nish:async`](reference/nish-async.md)** exports `spawn`, `awaitAll`,
@@ -11119,11 +11176,12 @@ never `readonly` ([wp7-runtime.md](wp7-runtime.md#string-to-number)).
 Two things the language otherwise never does are each a decision about one
 site: reading or writing an element without the bounds check, and letting a
 signed `+ - *` wrap. `nish:unsafe` holds the five functions that make them,
-two, `readCString` and `readStruct`, that read a C string or a C struct
-through a pointer nothing proves, and an eighth, `cErrno`, that reads the
-errno a C call left. A program reaches them only through an import, so every module that
-gives up a check or defines a wrap says so at its top and every site that does
-is a call a reader can find.
+four, `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, that copy
+a C string, a C struct or a run of bytes through a pointer nothing proves, and
+a tenth, `cErrno`, that reads the errno a C call left. A program
+reaches them only through an import, so every module that gives up a check or
+defines a wrap says so at its top and every site that does is a call a reader
+can find.
 
 Reference: [`nish:unsafe`](reference/nish-unsafe.md).
 
@@ -11137,8 +11195,10 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
 | `readCString(p: CPtr): string` | a NULL test that panics `ffi-null`, then a call to `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses ([`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns)) | read; allocates; may panic | `ffi_owned_string`, `panics_ffi_read_cstring_null`; `reject_unsafe_read_cstring`, `reject_ffi_owned_string_arena` |
 | `readStruct(p: CPtr): T` | a NULL test that panics `ffi-null`, then `nish_alloc_struct` of the layout's size and one `llvm.memcpy` into it, `T` the `declare class` the context names ([`readStruct`](#readstruct-a-struct-out-of-memory-c-owns)) | read; allocates; may panic | `ffi_struct_read`, `panics_ffi_read_struct_null`; `reject_unsafe_read_struct_context`, `_null`, `_type_args` |
 | `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_global` |
+| `readCBytes(p: CPtr, n: i32): u8[]` | the check that `n` is not negative, unless it is proven, then a new `u8[]` of `n` bytes and one `llvm.memcpy` into it ([`readCBytes`](#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)) | read; allocates; may panic | `ffi_bytes`, `panics_ffi_read_c_bytes_count`; `reject_unsafe_c_bytes`, `reject_ffi_bytes_arena`, `reject_ffi_read_c_bytes_deny` |
+| `writeCBytes(p: CPtr, src: readonly u8[]): void` | one `llvm.memmove` of `src.length` bytes to `p`; a statement | write | `ffi_bytes`; `reject_unsafe_c_bytes`, `reject_ffi_write_c_bytes_deny` |
 
-- **The import is required.** The seven are declared as globals in
+- **The import is required.** The ten are declared as globals in
   `runtime/nish.d.ts`, as every `nish:` export is, so `tsc` reads either
   spelling; the compiler refuses the global one with
   `` `uncheckedGet` is a `nish:unsafe` function and is called only through an import of it ``
@@ -11175,10 +11235,11 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   `xs[i]`, `xs[i] = v`, `(a + b) | 0`, `(a - b) | 0` and `Math.imul` on an
   `i32`, and `BigInt.asIntN(64, …)` on the BigInt an `i64` is there; a program
   that stays in range prints the same as natively (`unsafe_get_set` and
-  `unsafe_wrapping` are run both ways by `tests/run.js`). `readCString` and
-  `readStruct` have no Node form: a `CPtr` comes only from a `declare function`, which Node cannot
-  call, so a program that reads one is native only, as every FFI program is
-  outside the differential oracle (`docs/wp27-ffi.md` §5).
+  `unsafe_wrapping` are run both ways by `tests/run.js`). `readCString`,
+  `readStruct`, `readCBytes` and `writeCBytes` have no Node form: a `CPtr`
+  comes only from a `declare function`, which Node cannot call, so a program
+  that uses one is native only, as every FFI program is outside the
+  differential oracle (`docs/wp27-ffi.md` §5).
 - **Every import and every call is a recorded fact.** `--emit-checked` prints,
   per module, an `unsafe import <line>:<col> <name> from "nish:unsafe"` line for
   each name imported and an `unsafe call <line>:<col> <name> (node <id>)` line
@@ -11194,7 +11255,9 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   its pointer for `NULL`, an `ffi-null` site no proof removes
   (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
   `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
-  refuses a call to either. The
+  refuses a call to either. `readCBytes` is an `array-length` site, which a
+  literal count or a guard on it proves away
+  (`panics_ffi_read_c_bytes_count`), and `writeCBytes` is no site. The
   `wrapping*` three are not sites at all: they are defined for every pair.
 - **To the bounds proof `uncheckedGet` and `uncheckedSet` are the load and
   the store** `xs[i]` and `xs[i] = v` are, less the check: a call moves no
@@ -16165,7 +16228,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |
 | `tty` | every `nish:term` export (`caps_tty`) |
-| `unsafe` | the eight `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the eight `nish:unsafe` exports carries `unsafe` at its call") |
+| `unsafe` | the ten `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the ten `nish:unsafe` exports carries `unsafe` at its call") |
 
 Everything else is none: printing (`console.*`, `write`, `writeError`, `writeBytes`),
 `process.argv`, `process.platform` and `process.arch`, `availableParallelism` and `totalMemory` (`caps_host`), `panic`, `Arena.*` and `arena()`,
@@ -18219,7 +18282,8 @@ entry
 
 **`array-length`**: `new Array<T>(n)` whose length type could make a bad
 header or a negative byte count (an `i64`, a float, an `i32` or a ranged
-integer, a `u32` under `--number-mode i32`)
+integer, a `u32` under `--number-mode i32`), and `readCBytes(p, n)`, whose
+`i32` count is the length of the array it makes
 
 - *What proves it away:* a narrower unsigned length, or a literal or named
   integer constant (as for `divide`) from 0 to 2^31 - 1 inclusive, one more
@@ -18232,7 +18296,8 @@ integer, a `u32` under `--number-mode i32`)
   `integer<0, N>` (the call reads a ranged value as its base `i32`, so it is a
   site, proven as it stands), a guard such as `if (n >= 0)`, or a literal, a
   `.length` or a sum of them; the site is listed as proven and the IR has no
-  check (`deny_panics_ranges`; `reject_deny_panics_array_length_unguarded`
+  check (`deny_panics_ranges`, and `panics_ffi_read_c_bytes_count` for
+  `readCBytes`; `reject_deny_panics_array_length_unguarded`
   and `reject_deny_panics_array_length`, an `i64`, stay refused)
 
 **`panic`**: `panic(message)`

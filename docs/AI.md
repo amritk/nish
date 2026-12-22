@@ -359,11 +359,12 @@ compatible only when their types are identical.
 the site: `uncheckedGet(xs, i)` and `uncheckedSet(xs, i, v)` on an array of
 numbers with an `i32` index (out of range is undefined behaviour), and
 `wrappingAdd` / `wrappingSub` / `wrappingMul` on two `i32`s or two `i64`s.
-Two more, `readCString` and `readStruct`, copy a C string or a C struct
-out of a `CPtr`, and the eighth, `cErrno()`, reads the errno the last C call
-left ([Calling C](#calling-c)). Calling one without the import is NL2456. No flag turns the checks off for a
-whole program: `--unchecked-indexing` and `--wrapping` were removed before 1.0
-and are refused with exit 2.
+`readCString`, `readStruct` and `readCBytes` copy a C string, a C struct or
+bytes out of a `CPtr`, `writeCBytes` copies bytes to one, and the tenth,
+`cErrno()`, reads the errno the last C call left
+([Calling C](#calling-c)). Calling one without the import is NL2456. No flag
+turns the checks off for a whole program: `--unchecked-indexing` and
+`--wrapping` were removed before 1.0 and are refused with exit 2.
 
 <!-- nish:ok -->
 ```ts
@@ -1532,6 +1533,8 @@ export const main = (): i32 => {
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.
+  `readCBytes(p, n)` copies `n` bytes to a `u8[]` and `writeCBytes(p, src)`
+  copies one to `p`. Neither tests `p`; a negative `n` panics.
 - A nullable pointer in a variable is not a `CPtr | null` argument (NL2539):
   pass the literal `null` or narrow it.
 - **A class with a `CPtr` field is a handle class.** Open it with
@@ -2523,7 +2526,7 @@ exists is `-98`; `NET_UNIX_UNLINK_STALE` replaces a dead socket (Linux only):
 **Terminal and unsafe.** `nish:term`: `isTerminal` `terminalSize` `setRawMode`
 `setTerminalRestore` `readStdin` `waitStdin`. `nish:unsafe`: `wrappingAdd`
 `wrappingSub` `wrappingMul` `uncheckedGet` `uncheckedSet` `readCString`
-`readStruct` `cErrno`. `nish:panic`: `misuse`. On an error class: `errorText`
+`readStruct` `readCBytes` `writeCBytes` `cErrno`. `nish:panic`: `misuse`. On an error class: `errorText`
 `errorChain` `findCause`. `nish:simd` and `nish:compact` are in `nish.d.ts`;
 `nish:region` is below.
 

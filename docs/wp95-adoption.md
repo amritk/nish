@@ -389,3 +389,150 @@ moved; every other row held on all four figures.
 | self-compile | 12,523,534,960 → 12,521,523,663 (−2,011,297) | 7,093,925 → 7,093,877 (−48) | 3,640,264,353 → 3,639,626,801 | 3,788,440,061 → 3,788,051,125 |
 | Storage and 14 crypto rows | −120 each | 0 | 0 | 0 |
 | gfx-raytrace | 26,844,757 → 26,844,693 (−64) | 0 | 0 | 0 |
+
+
+## S3 — for-of in place of index loops that only read the element
+
+### Kept because the rewrite grew a figure
+
+Eight index loops keep their old form. Rewritten as for-of, each raised a
+figure that `node scripts/no-regress.mjs --base origin/main` checks, and the
+run failed on it. A for-of keeps an `i64` `forof.idx` counter and reloads the
+length each pass; the index loop kept an `i32` index. In these functions
+LLVM's code came out larger, and in `HpackHuffman` slower.
+
+| Site | Function | Figure when rewritten |
+| --- | --- | --- |
+| `std/net/hpack.ts:502` | `HpackHuffman` constructor | std-net-qpack +650,188 instructions, +240 `.text` bytes; std-net-http2-frame +93,888 instructions, +304 bytes |
+| `std/net/quic.ts:3237` | `QuicConnection.acksSkipped` | crypto-tls13 +16 `.text` bytes |
+| `std/crypto/base64url.ts:299` | `base64StdPadEncode` | pg-codec +48 `.text` bytes, pg-carrier +16 |
+| `std/crypto/x509.ts:1251` | `x509IsUtf8Name` | crypto-x509-parse +16 `.text` bytes |
+| `std/cli-args.ts:183`, `:191` | `editDistance` | std-cli-args +240 `.text` bytes, with `:1189` |
+| `std/cli-args.ts:1189` | `Cli.longNames` | (same row) |
+| `src/tools/schema/emit.ts:1885` | `SchemaGen` | self-compile +176 `.text` bytes |
+
+Each figure was found by reverting one site at a time on the rewritten tree
+and rebuilding the row's program, so it is the growth that site alone caused.
+The sizes do not add: the three `std/cli-args.ts` loops grew the row by +112,
++160 and +208 bytes alone, and only all three reverted together bring it
+below the base (−16). With all eight kept, the self-compile is 240 bytes
+smaller than the base and every row above is at or below it. These eight
+sites hold the `index-loop` rows of `scripts/old-idioms.txt` that the code
+size keeps.
+
+Four more keep their old form because a figure no-regress does not check
+rose on the rewrite: three failed CI, and one grew a built page:
+
+| Site | Function | Figure when rewritten |
+| --- | --- | --- |
+| `std/gfx/input.ts:348` | `GfxInput.touchCount` | a new `overflow` panic site at its `n++`: `std/gfx/input.ts` gained its first panic site (`std-panics`, open-world and `--link`), and `tests/gfx/bounds.ts`, built with no panics allowed, refused its calls |
+| `std/gfx/touch.ts:322` | `GfxDrag.update` | a new `overflow` panic site at its `count++`, failing the same `std-panics` checks for `std/gfx/touch.ts`; the two sites raised `closedWorld`'s count from 255 to 257 |
+| `examples/wasm-arena/sim.ts:327` | `foldAll` | `wasm-size`: `client.bytes.mjs` 6,687 gzip bytes against its 6,686 ceiling (+1) |
+| `std/term.ts:1870` | `KeyState.apply` | `docs/site/break/game.wasm`, built by `examples/break-web/build.mjs`, 110,192 → 110,195 bytes (+3); with this one site kept it is byte-for-byte the base's |
+
+With the `i32` index, the prover bounds the counter, which grows at most
+once a pass, by the index; the for-of's `i64` `forof.idx` gives it no `i32`
+bound, so the counter's increment keeps its overflow check.
+
+The gfx demos `examples/gfx/demos/build.mjs` writes are each smaller raw
+than the base's. Under this container's `gzip -9`, `raytrace.wasm` is
+65,041 → 65,030 raw bytes and 33,770 → 33,806 compressed (+36); no check pins
+that figure and the stage does not bisect it.
+
+### Kept because they are not S3's
+
+- **The element read through a lock guard:** `examples/histogram.ts:109`
+  and `examples/histogram-atomic.ts:183`. Nish refuses a for-of over an array
+  read through a guard (NL2467).
+- **Loops that build a new array:** `std/cli-args.ts:1208`, `:1406`,
+  `:1743` and `std/gfx/actions.ts:517`. Their for-of form
+  is a body the `loop-push` rule counts, so the rewrite belongs to S7.
+- **`std/term.ts`, kept as the base has it:** `:1754` (`KeyDecoder.merged`)
+  and `:2585` (`termNamesKey`). S3's first push rewrote `KeyDecoder.merged`
+  and `KeyState.apply` (`:1870`, in the table above). CI's `link/std_term`
+  check then failed, because `tests/link/std_term/term.ll` no longer matched
+  the IR the rewrite emits; the stage did not regenerate that golden.
+  Keeping all three loops leaves `std/term.ts`, that golden and `game.wasm`
+  exactly as the base has them. This does not make
+  `KeyDecoder.merged` different from the copy loops S3 rewrote elsewhere
+  (`examples/relay/grant.ts:155`, `:200`); its push is also the file's one
+  `loop-push` row. `termNamesKey` reads only `batch[k]` and returns early,
+  so it has S3's shape. Its for-of drops the `const e = batch[k]` line,
+  which moves every line after `:2585` up one. That stales the
+  `std/term.ts:2940`–`:2995` citations in `docs/security/term.md` (the
+  `termDecodeEvents` row), a file outside this stage's scope. It keeps its
+  `index-loop` row for a stage that can move that record with it. A
+  reviewer measured the rewrite alone at −6 bytes of `game.wasm`, with
+  `.text` unchanged in std_term, std-term-frame, std-term-rate, term-io and
+  gfx-raytrace.
+- **Named comparators:** `bench/const-table.ts:30`, `:37`, `:57`
+  (`tableA`, `tableB`, `chain`), `bench/scan.ts:34` (`scanJson`) and
+  `bench/simd-s3a/depth-checked.ts:23`. Each is a scalar baseline another
+  form is measured against: `depth-checked.ts` is "scalar Nish with checked
+  indexing, the comparator S3's bar names" (WP38), `scanJson` is the state
+  machine it copies, and the three `const-table.ts` kernels are timed
+  against each other as written in #1628. Their indexed form stays the
+  thing measured.
+
+S0's rule blanked template literals whole, so it could not see what a
+`${}` did with the index. It counted 8 loops that are not the exact form:
+5 use the index itself in a template (`${i}`) and 3 read another array at
+it there (`${names[k]}`). It also missed loops whose only element read sat
+in a template (`${xs[i]}`). The rule now reads each `${}`: an element read
+there is a read, and any other use of the index keeps the loop out. That
+drops the 8 and counts 4 loops S0 missed, so the rule finds 215 sites on the
+base, not 219. `node scripts/old-idioms.mjs --self-test` plants
+``for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) }``, which must not
+be counted, and ``for (let i = 0; i < xs.length; i++) { f(`${xs[i]}`) }``,
+which must be; reverting either half of the change fails it.
+
+### Rewritten
+
+| Tree | Sites |
+| --- | ---: |
+| `src/` | 77 |
+| `std/` | 56 |
+| `examples/` | 17 |
+| `bench/` | 40 |
+
+The total is 190 of the 215 sites the rule finds on the base: 186 of S0's
+219 and the 4 it missed. The other 25 are the 8 kept for size, the 4 kept
+for a panic site or a built size, the 2 NL2467 sites, the 4 left to S7, the 2
+`std/term.ts` sites and the 5 named comparators. `scripts/old-idioms.txt` keeps those 25
+`index-loop` sites.
+
+### No-regress
+
+`node scripts/no-regress.mjs --base origin/main`, base `ef52af5279` against
+this branch after its merge of that base. It covers 93 rows and none rises.
+It exits 1, on two rows whose base was not repeatable: no-regress measures
+the base twice, and std-net-multipart-random's base read 108,158,864 and
+108,157,946 (918 apart) and json-fields' read 122,219,358 and 122,219,344
+(14 apart); neither row names itself `NONDETERMINISTIC`. On both, the
+branch's figure is at or below the lower base run. CPU: Intel(R) Xeon(R)
+Processor @ 2.10GHz. For a row `NONDETERMINISTIC` names (Storage,
+gfx-raytrace and the crypto rows, each with an instruction band of 120),
+no-regress prints as `base` the lower base run plus that band, not a run it
+measured; the figures below for those rows are against the measured base
+runs, so the script's printed −120 on Storage and eleven crypto rows is no
+change. This table lists only the rows that moved and those printed rows;
+every other row held on all four figures.
+
+| Row | Instructions | `.text` bytes | Peak heap | Total heap |
+| --- | ---: | ---: | ---: | ---: |
+| self-compile | 12,566,097,989 → 12,556,095,571 (−10,002,418) | 7,116,469 → 7,115,605 (−864) | 3,651,549,985 → 3,649,060,657 | 3,798,768,597 → 3,795,294,533 |
+| std-cli-args | 77,817,127 → 77,510,461 (−306,666) | 57,602 → 57,586 (−16) | 0 | 0 |
+| std-term-rate | 178,958,039 → 178,718,638 (−239,401) | 12,660 → 12,596 (−64) | 0 | 0 |
+| pg-carrier | 82,226,383 → 82,196,381 (−30,002) | 635,346 → 635,314 (−32) | 0 | 0 |
+| crypto-jwt-verify | 269,418,280 → 269,416,536 (−1,744, lower base run; band 120) | 0 | 0 | 0 |
+| std-net-multipart-random | 108,158,864 → 108,157,346 (−1,518, base band 918) | 0 | 0 | 0 |
+| crypto-x509-parse | 68,510,058 → 68,509,968 (−90, lower base run; band 120) | 0 | 0 | 0 |
+| crypto-tls13 | 75,245,813 → 75,245,777 (−36, lower base run; band 120) | 0 | 0 | 0 |
+| Storage and 11 crypto rows | 0 against the lower base run (printed −120; band 120) | 0 | 0 | 0 |
+| gfx-raytrace | 26,844,295 / 26,844,302 → 26,844,304 (+9 / +2, inside its band of 120; A-vs-A spread 44) | 0 | 0 | 0 |
+| json-fields | 122,219,358 → 122,219,344 (−14, base band 14) | 0 | 0 | 0 |
+
+The branch changes no file the json-fields bench reaches
+(`bench/json-fields/`, `std/json.ts`, `std/bytes.ts`), and its −14 equals
+the base's own spread, so that row records the base measurement, not the
+change.
