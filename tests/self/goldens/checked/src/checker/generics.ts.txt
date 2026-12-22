@@ -3708,7 +3708,6 @@ import typedArraySpelling from "./arrays" -> function @typedArraySpelling
 import isWithRecordTemplate from "../features/shm-window/window" -> function @isWithRecordTemplate
 import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
-import CLI from "../driver/branding" -> const CLI
 import moduleSymbolQualifier from "../driver/packages" -> function @moduleSymbolQualifier
 import CAPTURE_CALL from "../features/parallel/parallel" -> const CAPTURE_CALL
 import CAPTURE_NONE from "../features/parallel/parallel" -> const CAPTURE_NONE
@@ -3960,16 +3959,9 @@ function qualifiesClashing(peers: CheckContext[], home: CheckContext, name: stri
   callee +19:7 FunctionSig.definedIn -> @FunctionSig.definedIn
   local +24:11 template: TemplateInfo | null (const)
   callee +24:22 CheckContext.template -> @CheckContext.template
-function clashingQualifier(program: CheckedProgram, modulePath: string, entryPath: string): string -> @clashingQualifier [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: entryPath modulePath
-  calls: moduleSymbolQualifier nish_str_eq
-  pointer program: size=1016 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:3 moduleSymbolQualifier -> @moduleSymbolQualifier
 function templateSymbol(peers: CheckContext[], template: TemplateInfo): string -> @templateSymbol [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: clashingQualifier nish_panic_index nish_str_concat qualifiesClashing
+  calls: moduleSymbolQualifier nish_panic_index nish_str_concat qualifiesClashing
   pointer peers: size=0 writesThrough=false captured=false passedTo=qualifiesClashing#0
   pointer template: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -3977,7 +3969,7 @@ function templateSymbol(peers: CheckContext[], template: TemplateInfo): string -
   local +1:9 prefix: string (const)
   callee +2:8 qualifiesClashing -> @qualifiesClashing
   local +5:9 qualifier: string (const)
-  callee +5:21 clashingQualifier -> @clashingQualifier
+  callee +5:21 moduleSymbolQualifier -> @moduleSymbolQualifier
 function instanceDisplayName(table: TypeTable, base: string, args: i32[]): string -> @instanceDisplayName
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_str_concat

@@ -68553,8 +68553,8 @@ export const main = (): i32 => {
   )
   check("builder_runtime: runtime-region.c compiles for a 32-bit target", narrow.status === 0, narrow.stderr)
 
-  // `nish:string` and `std/region.ts` both have a private `open`, so both are
-  // qualified; the name must not hold the depth of the directory the entry is in.
+  // A private name `nish:string` shared with `std/region.ts` would have both
+  // qualified by their path from the entry, which holds that directory's depth.
   const spelled = [path.join(root, "tests/cases/mem_builder_region.ts"), "tests/cases/mem_builder_region.ts"].map(
     (entry) => {
       const ll = path.join(dir, "names.ll")
@@ -68563,8 +68563,8 @@ export const main = (): i32 => {
     }
   )
   check(
-    "builder_runtime: a library module's qualified private names do not depend on where the entry is",
-    spelled[0] === spelled[1] && spelled[0].includes("@nish.std_region$."),
+    "builder_runtime: a program with a region and a builder has no clashing private name",
+    spelled[0] === spelled[1] && spelled[0].includes("@nish.openIn(") && !/@nish\.\w*std_\w*\$\./.test(spelled[0]),
     [...new Set(spelled.join("\n").match(/@nish\.\w*\$\.\w+/g))].join("\n")
   )
 

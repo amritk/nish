@@ -232,7 +232,7 @@ entry:
   ret i64 %0
 }
 
-define internal void @nish.std_region$.open(i64 noundef %h) #0 {
+define internal void @nish.open(i64 noundef %h) #0 {
 entry:
   call i8* @nish_region_enter(i64 %h)
   ret void
@@ -244,7 +244,7 @@ entry:
   %0 = call i64 @nish.handleNew()
   store i64 %0, i64* %h.addr, align 8
   %1 = load i64, i64* %h.addr, align 8
-  call void @nish.std_region$.open(i64 %1)
+  call void @nish.open(i64 %1)
   %2 = load i64, i64* %h.addr, align 8
   %3 = call %struct.Target* @open$(i32 %arg)
   %4 = call i64 @nish.close$$Target(i64 %2, %struct.Target* %3)
@@ -328,7 +328,7 @@ entry:
   ret i8* %2
 }
 
-define internal void @nish.std_string$.open(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %b) #0 {
+define internal void @nish.openIn(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %b) #0 {
 entry:
   %0 = bitcast %struct.Builder* %b to i8*
   call void @nish_builder_open(i8* %0)
@@ -375,7 +375,7 @@ entry:
   store i64 0, i64* %5, align 8, !tbaa !12
   store %struct.Builder* %1, %struct.Builder** %b.addr, align 8
   %6 = load %struct.Builder*, %struct.Builder** %b.addr, align 8
-  call void @nish.std_string$.open(%struct.Builder* %6)
+  call void @nish.openIn(%struct.Builder* %6)
   %7 = load %struct.Builder*, %struct.Builder** %b.addr, align 8
   ret %struct.Builder* %7
 }

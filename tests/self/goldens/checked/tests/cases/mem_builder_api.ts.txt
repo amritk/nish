@@ -53,11 +53,11 @@ function Builder.clear(this: Builder): void -> @nish.Builder.clear [exported met
   pointer this: size=24 writesThrough=true captured=false passedTo=nish.clearIn#0
   stackSites=0 stackLocals=0
   callee +0:5 clearIn -> @nish.clearIn
-function open(b: Builder): void -> @nish.open
+function openIn(b: Builder): void -> @nish.openIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer b: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +0:36 open -> @nish.open
+  callee +0:38 openIn -> @nish.openIn
 function reserveIn(b: Builder, bytes: i32): void -> @nish.reserveIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer b: size=24 writesThrough=true captured=false
@@ -92,10 +92,10 @@ function clearIn(b: Builder): void -> @nish.clearIn
   callee +0:39 clearIn -> @nish.clearIn
 function builder(): Builder -> @nish.builder [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: nish.open nish_alloc_struct
+  calls: nish.openIn nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 b: Builder (const)
-  callee +1:3 open -> @nish.open
+  callee +1:3 openIn -> @nish.openIn
 import Builder from "nish:string" -> struct Builder
 import builder from "nish:string" -> function @nish.builder
 struct Page (class) size=16 align=8

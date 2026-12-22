@@ -1323,7 +1323,7 @@ function gfxPassForgetGroups(): void -> @nish.gfxPassForgetGroups
   sharedWrite: +0:5
   stackSites=0 stackLocals=0
   local -1:12 i: i32 (let)
-function gfxPassTargetDeep(i: i32): boolean -> @nish.std_gfx$.gfxPassTargetDeep
+function gfxPassTargetDeep(i: i32): boolean -> @nish.______std_gfx$.gfxPassTargetDeep
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.gfxPassTargetMade nish.gfxPassTargetU32
@@ -1332,11 +1332,11 @@ function gfxPassTargetDeep(i: i32): boolean -> @nish.std_gfx$.gfxPassTargetDeep
   callee +0:33 gfxPassTargetU32 -> @nish.gfxPassTargetU32
 function gfxPassAnyTargetDeep(): boolean -> @nish.gfxPassAnyTargetDeep
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.std_gfx$.gfxPassTargetDeep
+  calls: nish.______std_gfx$.gfxPassTargetDeep
   stackSites=0 stackLocals=0
   local +0:7 any: boolean (let)
   local +1:12 i: i32 (let)
-  callee +2:11 gfxPassTargetDeep -> @nish.std_gfx$.gfxPassTargetDeep
+  callee +2:11 gfxPassTargetDeep -> @nish.______std_gfx$.gfxPassTargetDeep
 function gfxPassDeepMode(depth: i32): i32 -> @nish.gfxPassDeepMode
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -2054,7 +2054,7 @@ function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:13
   escaping: activeHeight activeWidth
-  calls: llvm.fptosi.sat.i32.f64 nish.gfxPassActiveSide nish.std_gfx$.gfxPassTargetDeep nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_set_viewport
+  calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx$.gfxPassTargetDeep nish.gfxPassActiveSide nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_set_viewport
   pointer this: size=16 writesThrough=true captured=false
   pointer enc: size=8 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false
@@ -2087,7 +2087,7 @@ function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: 
   local +46:13 o: NishGfxOffscreen | null (const)
   callee +48:13 nishgfx_offscreen_view -> @nishgfx_offscreen_view
   callee +51:44 nishgfx_pass_begin -> @nishgfx_pass_begin
-  callee +52:17 gfxPassTargetDeep -> @nish.std_gfx$.gfxPassTargetDeep
+  callee +52:17 gfxPassTargetDeep -> @nish.______std_gfx$.gfxPassTargetDeep
   local +55:11 w: f64 (const)
   callee +55:20 gfxPassActiveSide -> @nish.gfxPassActiveSide
   local +56:11 h: f64 (const)
@@ -4626,7 +4626,7 @@ function gfxPassTargetFormat(target: i32): i32 -> @nish.gfxPassTargetFormat
   callee +0:12 gfxPassResolve -> @nish.gfxPassResolve
   callee +2:8 gfxPassTargetDeclared -> @nish.gfxPassTargetDeclared
   local +5:9 at: i32 (const)
-function gfxPassTargetDeep(target: i32): boolean -> @nish.std_gfx_pass$.gfxPassTargetDeep
+function gfxPassTargetDeep(target: i32): boolean -> @nish.______std_gfx_pass$.gfxPassTargetDeep
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: target
   calls: nish.gfxPassTargetDeclared
@@ -4879,7 +4879,7 @@ function gfxPassDraw(shader: i32, vertexCount: i32, instances: i32): boolean -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxPassRefuse
   escaping: shader
-  calls: llvm.fptosi.sat.i32.f64 nish.gfxPassNextSlot nish.gfxPassPut nish.gfxPassRefuse nish.gfxPassShaderState nish.gfxPassTakeSlot nish.gfxPassTargetFormat nish.std_gfx_pass$.gfxPassTargetDeep
+  calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx_pass$.gfxPassTargetDeep nish.gfxPassNextSlot nish.gfxPassPut nish.gfxPassRefuse nish.gfxPassShaderState nish.gfxPassTakeSlot nish.gfxPassTargetFormat
   stackSites=0 stackLocals=0
   local +0:9 target: i32 (const)
   local +1:9 state: i32 (const)
@@ -4890,7 +4890,7 @@ function gfxPassDraw(shader: i32, vertexCount: i32, instances: i32): boolean -> 
   callee +11:36 gfxPassTargetFormat -> @nish.gfxPassTargetFormat
   callee +13:12 gfxPassRefuse -> @nish.gfxPassRefuse
   callee +16:12 gfxPassRefuse -> @nish.gfxPassRefuse
-  callee +18:60 gfxPassTargetDeep -> @nish.std_gfx_pass$.gfxPassTargetDeep
+  callee +18:60 gfxPassTargetDeep -> @nish.______std_gfx_pass$.gfxPassTargetDeep
   callee +19:12 gfxPassRefuse -> @nish.gfxPassRefuse
   local +21:12 i: i32 (let)
   callee +23:14 gfxPassRefuse -> @nish.gfxPassRefuse

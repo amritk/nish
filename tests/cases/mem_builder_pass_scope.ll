@@ -256,7 +256,7 @@ entry:
   ret void
 }
 
-define internal void @nish.open(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %b) #0 {
+define internal void @nish.openIn(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %b) #0 {
 entry:
   %0 = bitcast %struct.Builder* %b to i8*
   call void @nish_builder_open(i8* %0)
@@ -295,7 +295,7 @@ entry:
   store i64 0, i64* %5, align 8, !tbaa !8
   store %struct.Builder* %1, %struct.Builder** %b.addr, align 8
   %6 = load %struct.Builder*, %struct.Builder** %b.addr, align 8
-  call void @nish.open(%struct.Builder* %6)
+  call void @nish.openIn(%struct.Builder* %6)
   %7 = load %struct.Builder*, %struct.Builder** %b.addr, align 8
   ret %struct.Builder* %7
 }

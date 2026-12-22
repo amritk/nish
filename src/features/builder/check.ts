@@ -11,7 +11,7 @@ import { parallelBodyOf, ScopeFinding } from "../parallel/parallel"
 
 /** What one of `nish:string`'s functions is, or that it is none of them. */
 const BUILDER_NONE: i32 = 0
-/** `open(b)`: `nish_builder_open`, the one that puts a builder on the stack. */
+/** `openIn(b)`: `nish_builder_open`, the one that puts a builder on the stack. */
 export const BUILDER_OPEN: i32 = 1
 /** `reserveIn(b, bytes)`: `nish_builder_reserve`. */
 export const BUILDER_RESERVE: i32 = 2
@@ -28,7 +28,7 @@ export const BUILDER_CLEAR: i32 = 7
 
 /** The role of a function of `nish:string`'s source named `name`. */
 const roleNamed = (name: string): i32 => {
-  if (name === "open") {
+  if (name === "openIn") {
     return BUILDER_OPEN
   }
   if (name === "reserveIn") {

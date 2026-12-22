@@ -52,7 +52,6 @@ import {
   reportCPtrParams,
 } from "./declarations"
 import {
-  clashingQualifier,
   checkDeferredConstraints,
   collectStructTypeParamNames,
   collectTypeParamNames,
@@ -70,6 +69,7 @@ import {
   resolveStructTemplateConstraints,
   resolveTemplateConstraints,
 } from "./generics"
+import { moduleSymbolQualifier } from "../driver/packages"
 import { checkSimdHints } from "../features/simd/hints"
 import {
   FLAG_ABSTRACT,
@@ -856,7 +856,7 @@ export class Checker {
         qualifiesClashing(peers, this.ctx, sig.sourceName, sig.exported)
       ) {
         if (qualifier.length === 0) {
-          qualifier = clashingQualifier(this.program, modulePath, entryPath)
+          qualifier = moduleSymbolQualifier(modulePath, entryPath)
         }
         sig.name = `${prefix}${qualifier}$.${sig.sourceName}`
       }

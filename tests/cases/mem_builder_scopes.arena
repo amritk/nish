@@ -8,7 +8,7 @@
 {"name":"Builder.appendBuilder","symbol":"nish.Builder.appendBuilder","module":"std/string.ts","line":22,"sites":[]},
 {"name":"Builder.toString","symbol":"nish.Builder.toString","module":"std/string.ts","line":26,"sites":[{"kind":"call","line":27,"column":12,"placement":"returned","callee":"textOf"}]},
 {"name":"Builder.clear","symbol":"nish.Builder.clear","module":"std/string.ts","line":30,"sites":[]},
-{"name":"open","symbol":"nish.open","module":"std/string.ts","line":35,"sites":[]},
+{"name":"openIn","symbol":"nish.openIn","module":"std/string.ts","line":35,"sites":[]},
 {"name":"reserveIn","symbol":"nish.reserveIn","module":"std/string.ts","line":36,"sites":[]},
 {"name":"appendTo","symbol":"nish.appendTo","module":"std/string.ts","line":37,"sites":[]},
 {"name":"appendRange","symbol":"nish.appendRange","module":"std/string.ts","line":38,"sites":[]},

@@ -63,7 +63,6 @@ import {
 } from "./arrays"
 import { isWithRecordTemplate } from "../features/shm-window/window"
 import { StringMap, StringSet } from "../support/map"
-import { CLI } from "../driver/branding"
 import { moduleSymbolQualifier } from "../driver/packages"
 import {
   CAPTURE_CALL,
@@ -421,16 +420,6 @@ export const qualifiesClashing = (
 }
 
 /**
- * The qualifier of `program`'s clashing private symbols
- * (`moduleSymbolQualifier`) in a compile of the module at `entryPath`. One of
- * the compiler's own modules is named by its place in the distribution,
- * `std/region.ts`, which has no path from the entry: taking one would spell
- * the entry's directory depth into the symbol.
- */
-export const clashingQualifier = (program: CheckedProgram, modulePath: string, entryPath: string): string =>
-  moduleSymbolQualifier(modulePath, program.packageName === CLI ? "" : entryPath)
-
-/**
  * The symbol a free function template's instantiations build on: its
  * package's prefix and name, `pkg.identity`, or with its module's qualifier
  * between them when `qualifiesClashing` says so, `pkg.lib_util$.identity`.
@@ -441,7 +430,7 @@ export const templateSymbol = (peers: CheckContext[], template: TemplateInfo): s
   if (!qualifiesClashing(peers, home, template.sourceName, template.exported)) {
     return `${prefix}${template.sourceName}`
   }
-  const qualifier = clashingQualifier(home.program, home.source.path, peers[0].source.path)
+  const qualifier = moduleSymbolQualifier(home.source.path, peers[0].source.path)
   return `${prefix}${qualifier}$.${template.sourceName}`
 }
 

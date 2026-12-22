@@ -8,7 +8,9 @@
  * block, the bytes in it, its capacity and the cell on the builder stack. The
  * two pointers are `i64`, so `Compact` references leave the layout alone. Each
  * function that calls itself is an intrinsic, whose body
- * `src/features/builder/emit.ts` writes.
+ * `src/features/builder/emit.ts` writes. No private name here is one
+ * `std/region.ts` has: a program that imports both would then have the two
+ * qualified by their path from the entry (`qualifiesClashing`).
  *
  * `appendBytes` opens with its range check as a caller contract
  * (`src/contracts/caller.ts`), so a guard around the call proves it away and an
@@ -51,7 +53,7 @@ export const BUILDER_TEXT: string = `export class Builder {
   }
 }
 
-const open = (b: Builder): void => open(b)
+const openIn = (b: Builder): void => openIn(b)
 const reserveIn = (b: Builder, bytes: i32): void => reserveIn(b, bytes)
 const appendTo = (b: Builder, text: string): void => appendTo(b, text)
 const appendRange = (b: Builder, bytes: readonly u8[], start: i32, end: i32): void => appendRange(b, bytes, start, end)
@@ -61,7 +63,7 @@ const clearIn = (b: Builder): void => clearIn(b)
 
 export const builder = (): Builder => {
   const b = new Builder()
-  open(b)
+  openIn(b)
   return b
 }
 `
