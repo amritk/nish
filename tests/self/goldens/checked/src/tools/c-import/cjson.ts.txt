@@ -57,14 +57,17 @@ function jsonByteAt(src: u8[], p: i32): i32 -> @jsonByteAt
   escaping: p
   pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function isJsonBlank(c: i32): boolean -> @isJsonBlank [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function isBlankAt(src: u8[], pos: i32): boolean -> @isBlankAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: pos
-  calls: jsonByteAt
+  calls: isJsonBlank jsonByteAt
   pointer src: size=0 writesThrough=false captured=false passedTo=jsonByteAt#0
   stackSites=0 stackLocals=0
-  local +0:9 c: i32 (const)
-  callee +0:13 jsonByteAt -> @jsonByteAt
+  callee +0:53 isJsonBlank -> @isJsonBlank
+  callee +0:65 jsonByteAt -> @jsonByteAt
 function jsonHexValue(c: i32): i32 -> @jsonHexValue
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

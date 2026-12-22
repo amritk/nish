@@ -72,6 +72,7 @@ const AS_STRING: i32 = 3
 const AS_COMMENT: i32 = 4
 const AST_BYTES_DEFAULT: i64 = 16777216
 const AST_BYTES_MAX: i64 = 1073741824
+const PLACE_LINES: i64 = 4294967296
 const AST_DUMP_FACTOR: i64 = 16
 struct ClangRun (class) size=24 align=8
   field status: i32 index=0 offset=0 initialized
@@ -1023,10 +1024,10 @@ function Importer.parseItem(this: Importer, ast: AstStream, what: string): i32 -
   local +1:11 node: i32 (const)
   callee +1:18 CJson.parsePart -> @CJson.parsePart
   callee +3:7 Importer.unreadable -> @Importer.unreadable
-function Importer.endDump(this: Importer, ast: AstStream, answer: i32, what: string, cap: i64): void -> @Importer.endDump [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+function Importer.endDump(this: Importer, ast: AstStream, answer: i32, what: string): void -> @Importer.endDump [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via AstStream.close
-  escaping: cap what
+  escaping: what
   calls: AstStream.close Importer.tooMuch Importer.unreadable
   pointer this: size=320 writesThrough=true captured=false passedTo=Importer.tooMuch#0 Importer.unreadable#0
   pointer ast: size=56 writesThrough=true captured=false passedTo=AstStream.close#0
@@ -1756,7 +1757,7 @@ function Importer.readProbe(this: Importer, text: string, start: i32, end: i32):
   sharedWrite: via Importer.clang
   escaping: start text
   calls: AstStream.constructor AstStream.next AstStream.startsNear CJson.at Importer.clang Importer.constantValue Importer.count Importer.endDump Importer.inner Importer.openDump Importer.parseItem Importer.probeArgs Importer.text Importer.textCap Importer.typeMacro StringMap.constructor StringMap.set nish_array_grow nish_panic_index nish_str_at nish_str_eq
-  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.clang#0 Importer.probeArgs#0 Importer.openDump#0 Importer.textCap#0 Importer.parseItem#0 Importer.inner#0 Importer.count#0 Importer.text#0 Importer.constantValue#0 Importer.endDump#0 Importer.textCap#0 Importer.typeMacro#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Importer.clang#0 Importer.probeArgs#0 Importer.openDump#0 Importer.textCap#0 Importer.parseItem#0 Importer.inner#0 Importer.count#0 Importer.text#0 Importer.constantValue#0 Importer.endDump#0 Importer.typeMacro#0
   stackSites=3 stackLocals=3
   callee +0:5 Importer.clang -> @Importer.clang
   callee +0:16 Importer.probeArgs -> @Importer.probeArgs
@@ -1786,7 +1787,6 @@ function Importer.readProbe(this: Importer, text: string, start: i32, end: i32):
   callee +23:24 Importer.constantValue -> @Importer.constantValue
   callee +27:16 AstStream.next -> @AstStream.next
   callee +29:5 Importer.endDump -> @Importer.endDump
-  callee +29:37 Importer.textCap -> @Importer.textCap
   local +33:14 i: i32 (let)
   local +34:13 m: CMacro (const)
   callee +36:9 Importer.typeMacro -> @Importer.typeMacro

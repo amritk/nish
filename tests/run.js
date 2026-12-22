@@ -63058,20 +63058,23 @@ export const main = (): i32 => {
       noDirRun.status === 1 && noDirRun.stderr.includes("include-dir-part.h") && !fs.existsSync(out),
       shown(noDirRun)
     )
-    const umbrellaRun = cImport(["umbrella.h", "-o", out])
-    const umbrellaText = umbrellaRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
-    fs.rmSync(out, { force: true })
+    // What a run writes to `out`, or nothing when it fails; `out` is left gone.
+    const imported = (...args) => {
+      const run = cImport([...args, "-o", out])
+      const text = run.status === 0 ? fs.readFileSync(out, "utf8") : ""
+      fs.rmSync(out, { force: true })
+      return { run, text }
+    }
+    const { run: umbrellaRun, text: umbrellaText } = imported("umbrella.h")
     check(
       "c-import: an umbrella header binds only its own function without --include",
       umbrellaRun.status === 0 && umbrellaText.match(/declare function \w+/g)?.join() === "declare function umbrella_own",
       shown(umbrellaRun) + umbrellaText
     )
-    const allRun = cImport([
+    const { run: allRun, text: allText } = imported(
       ...["include-dir.h", "-I", "flags", "-I", ".", "-D", "ONE", "-D", "TWO=2", "--std", "gnu17"],
-      ...["--include", "flags", "--max-ast-bytes", "1000000", "-o", out],
-    ])
-    const allText = allRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
-    fs.rmSync(out, { force: true })
+      ...["--include", "flags", "--max-ast-bytes", "1000000"]
+    )
     check(
       "c-import: the Regenerate line repeats every flag that says how the header is read",
       allText.includes(
@@ -63120,25 +63123,19 @@ export const main = (): i32 => {
     fs.symlinkSync(path.join(outside, "real.h"), path.join(flagDir, "inc", "link.h"))
     const linked = path.join(flagDir, "linked.h")
     fs.writeFileSync(linked, '#include "inc/link.h"\n#include "inc/bound.h"\n')
-    const linkRun = cImport([linked, "--include", path.join(flagDir, "inc"), "-o", out])
-    const linkText = linkRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
-    fs.rmSync(out, { force: true })
+    const { run: linkRun, text: linkText } = imported(linked, "--include", path.join(flagDir, "inc"))
     check(
       "c-import: a symbolic link out of an --include directory does not bring its target in",
       linkRun.status === 0 && linkText.match(/declare function \w+/g)?.join() === "declare function bound_fn",
       shown(linkRun) + linkText
     )
-    const onlyFile = cImport([outer, "--include", boundInc, "-o", out])
-    const onlyText = onlyFile.status === 0 ? fs.readFileSync(out, "utf8") : ""
-    fs.rmSync(out, { force: true })
+    const { run: onlyFile, text: onlyText } = imported(outer, "--include", boundInc)
     check(
       "c-import: --include takes a header as well as a directory",
       onlyFile.status === 0 && onlyText.match(/declare function \w+/g)?.join() === "declare function bound_fn,declare function outer_fn",
       shown(onlyFile) + onlyText
     )
-    const rootRun = cImport([outer, "--include", "/", "-o", out])
-    const rootText = rootRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
-    fs.rmSync(out, { force: true })
+    const { run: rootRun, text: rootText } = imported(outer, "--include", "/")
     check(
       "c-import: --include / binds every header",
       rootRun.status === 0 && rootText.includes("declare function bound_fn(): i32\n"),
@@ -63154,20 +63151,14 @@ export const main = (): i32 => {
     fs.writeFileSync(few, '#include "inc/many.h"\nint few_fn(void);\n')
     const oneBig = path.join(flagDir, "one-big.h")
     fs.writeFileSync(oneBig, `int one_big(${Array.from({ length: 400 }, (_, i) => `int a${i}`).join(", ")});\n`)
-    const capped = (...args) => {
-      const run = cImport([...args, "-o", out])
-      const text = run.status === 0 ? fs.readFileSync(out, "utf8") : ""
-      fs.rmSync(out, { force: true })
-      return { run, text }
-    }
     const inc = path.join(flagDir, "inc")
-    const fits = capped(few, "--max-ast-bytes", "100000")
+    const fits = imported(few, "--max-ast-bytes", "100000")
     check(
       "c-import: a large header that is included and not bound does not count against --max-ast-bytes",
       fits.run.status === 0 && fits.text.includes("declare function few_fn(): i32\n") && !fits.text.includes("many_0"),
       shown(fits.run)
     )
-    const tooMany = capped(few, "--include", inc, "--max-ast-bytes", "100000")
+    const tooMany = imported(few, "--include", inc, "--max-ast-bytes", "100000")
     check(
       "c-import: the declarations --include binds are held to --max-ast-bytes together",
       tooMany.run.status === 1 &&
@@ -63175,13 +63166,13 @@ export const main = (): i32 => {
         tooMany.run.stderr.includes("--max-ast-bytes raises the limit"),
       shown(tooMany.run)
     )
-    const raised = capped(few, "--include", inc, "--max-ast-bytes", "8000000")
+    const raised = imported(few, "--include", inc, "--max-ast-bytes", "8000000")
     check(
       "c-import: a larger --max-ast-bytes binds them",
       raised.run.status === 0 && raised.text.includes("declare function many_399(a: i32, b: i32): i32\n"),
       shown(raised.run)
     )
-    const allTooMuch = capped(few, "--max-ast-bytes", "10000")
+    const allTooMuch = imported(few, "--max-ast-bytes", "10000")
     check(
       "c-import: clang's whole answer is held to 16 times --max-ast-bytes",
       allTooMuch.run.status === 1 && allTooMuch.run.stderr.includes("wrote more than 160000 bytes (16 times the limit) for "),
@@ -63189,7 +63180,7 @@ export const main = (): i32 => {
     )
     const aroundBig = path.join(flagDir, "around-big.h")
     fs.writeFileSync(aroundBig, '#include "one-big.h"\nint small_fn(void);\n')
-    const single = capped(aroundBig, "--max-ast-bytes", "60000")
+    const single = imported(aroundBig, "--max-ast-bytes", "60000")
     check(
       "c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound",
       single.run.status === 1 && single.run.stderr.includes("wrote more than 60000 bytes for "),
@@ -63204,7 +63195,7 @@ export const main = (): i32 => {
       warns,
       `#warning ${"w".repeat(30000)}\n#define WARNED 7\n/** Kept under a small cap. */\nint warned_fn(void);\n`
     )
-    const small = capped(warns, "--max-ast-bytes", "10000")
+    const small = imported(warns, "--max-ast-bytes", "10000")
     check(
       "c-import: a small --max-ast-bytes loses no warning, macro or comment",
       small.run.status === 0 &&
@@ -63218,14 +63209,14 @@ export const main = (): i32 => {
     fs.writeFileSync(path.join(inc, "long.h"), `/*${" ".repeat(16_777_216)}*/\nint long_fn(void);\n`)
     const aroundLong = path.join(flagDir, "around-long.h")
     fs.writeFileSync(aroundLong, '#include "inc/long.h"\nint short_fn(void);\n')
-    const longRefused = capped(aroundLong, "--include", inc)
+    const longRefused = imported(aroundLong, "--include", inc)
     check(
       "c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments",
       longRefused.run.status === 1 &&
         longRefused.run.stderr.includes("long.h cannot be read, or holds more than 16 MiB; --max-ast-bytes raises the limit"),
       shown(longRefused.run)
     )
-    const longBound = capped(aroundLong, "--include", inc, "--max-ast-bytes", "33554432")
+    const longBound = imported(aroundLong, "--include", inc, "--max-ast-bytes", "33554432")
     check(
       "c-import: a larger --max-ast-bytes reads that header",
       longBound.run.status === 0 && longBound.text.includes("declare function long_fn(): i32\n"),

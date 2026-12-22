@@ -10,6 +10,8 @@
 // no `inner` array is `AST_BAD`, and both the file and each declaration have a
 // limit. Whether one declaration is JSON is `cjson.ts`'s to say.
 
+import { isJsonBlank } from "./cjson"
+
 /** How many bytes one read of the dump asks for. */
 const AST_CHUNK: i32 = 65536
 
@@ -21,9 +23,6 @@ const AST_END: i32 = 1
 export const AST_BAD: i32 = 2
 /** `AstStream.next`: one declaration is past the limit given to `open`. */
 export const AST_BIG: i32 = 3
-
-/** Whether `c` is JSON's blank space. */
-const isJsonBlank = (c: i32): boolean => c === 32 || c === 9 || c === 10 || c === 13
 
 /** The top-level declarations of one dump file, in order. */
 export class AstStream {

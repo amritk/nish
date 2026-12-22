@@ -563,6 +563,9 @@ const AST_BYTES_DEFAULT: i64 = 16777216
 /** The most `--max-ast-bytes` takes, 1 GiB: a declaration's offsets are `i32`. */
 const AST_BYTES_MAX: i64 = 1073741824
 
+/** What a file's index is multiplied by in a `place`: more than any file has lines. */
+const PLACE_LINES: i64 = 4294967296
+
 /**
  * How many times `--max-ast-bytes` a whole dump may hold. The declarations of
  * files the module does not bind are read past, not kept, so they get more
@@ -1375,7 +1378,7 @@ class Importer {
    * by line; a file that is not bound counts as the header.
    */
   place(file: i32, line: i32): i64 {
-    return toI64(Math.max(file, 0)) * 4294967296 + toI64(line)
+    return toI64(Math.max(file, 0)) * PLACE_LINES + toI64(line)
   }
 
   /** The place of the declaration being read. */
@@ -1539,11 +1542,11 @@ class Importer {
     return node
   }
 
-  /** Records why `ast`, opened with `cap`, stopped with `answer`, unless it reached its end. */
-  endDump(ast: AstStream, answer: i32, what: string, cap: i64): void {
+  /** Records why `ast` stopped with `answer`, unless it reached its end. */
+  endDump(ast: AstStream, answer: i32, what: string): void {
     ast.close()
     if (answer === AST_BIG) {
-      this.tooMuch(cap, "")
+      this.tooMuch(ast.limit, "")
     } else if (answer === AST_BAD) {
       this.unreadable(what)
     }
@@ -1595,7 +1598,7 @@ class Importer {
       this.readDecl(node)
       answer = ast.next()
     }
-    this.endDump(ast, answer, this.headerAbs, this.maxAstBytes)
+    this.endDump(ast, answer, this.headerAbs)
   }
 
   /** Reads the top-level declaration `node`, carrying the file and line state through it. */
@@ -1661,8 +1664,8 @@ class Importer {
    * starts a line of its own, for a macro, which clang's AST does not hold.
    */
   docAbove(place: i64): string {
-    const file = toI32(place / 4294967296)
-    const line = toI32(place % 4294967296)
+    const file = toI32(place / PLACE_LINES)
+    const line = toI32(place % PLACE_LINES)
     if (file < 0 || file >= this.files.length) {
       return ""
     }
@@ -2880,7 +2883,7 @@ class Importer {
       }
       answer = ast.next()
     }
-    this.endDump(ast, answer, what, this.textCap())
+    this.endDump(ast, answer, what)
     if (this.failure.length > 0) {
       return
     }

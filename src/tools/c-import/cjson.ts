@@ -29,11 +29,11 @@ const CJ_MAX_VALUES: i32 = 4194304
 /** The byte at `p`, or -1 past either end. */
 const jsonByteAt = (src: u8[], p: i32): i32 => (p >= 0 && p < toI32(src.length) ? toI32(src[p]) : -1)
 
+/** Whether `c` is JSON's blank space. */
+export const isJsonBlank = (c: i32): boolean => c === 32 || c === 9 || c === 10 || c === 13
+
 /** Whether `src` holds JSON's blank space at `pos`. */
-const isBlankAt = (src: u8[], pos: i32): boolean => {
-  const c = jsonByteAt(src, pos)
-  return c === 32 || c === 9 || c === 10 || c === 13
-}
+const isBlankAt = (src: u8[], pos: i32): boolean => isJsonBlank(jsonByteAt(src, pos))
 
 /** The value of hex digit `c`, or -1. */
 const jsonHexValue = (c: i32): i32 => {
