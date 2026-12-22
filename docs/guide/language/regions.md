@@ -101,7 +101,9 @@ export const main = (): i32 => {
 };
 ```
 
-That prints `16` and `7`.
+That prints `16` and `7`. For a region that gathers a file's text over several
+passes, see
+[Generating many files](../using-nish/generating-files.md#a-region-per-target).
 
 ## What may cross the edge
 
