@@ -26,15 +26,15 @@ function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (info) => ... -> @implementerHolds$arrow0
-function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 [exported instance]
+function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.21.capturedHolder$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: builderFindings$arrow0 nish_array_grow
+  calls: capturedHolder$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: i32[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (slot) => ... -> @builderFindings$arrow0
+  callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -3880,6 +3880,18 @@ function firstHolder(programs: CheckedProgram[], table: TypeTable, types: i32[])
   stackSites=0 stackLocals=0
   local +0:14 type: i32 (const)
   callee +1:9 holdsBuilder -> @holdsBuilder
+function capturedHolder(programs: CheckedProgram[], table: TypeTable, sig: FunctionSig): i32 -> @capturedHolder
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via firstHolder
+  calls: capturesOf firstHolder nish.map$$CaptureSlot$i32$fn.21.capturedHolder$arrow0
+  pointer programs: size=0 writesThrough=false captured=false passedTo=firstHolder#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=firstHolder#1
+  pointer sig: size=336 writesThrough=true captured=true passedTo=capturesOf#0
+  stackSites=0 stackLocals=0
+  callee +0:3 firstHolder -> @firstHolder
+  callee +3:5 map<CaptureSlot, i32, (slot) => ...> -> @nish.map$$CaptureSlot$i32$fn.21.capturedHolder$arrow0
+  callee +3:5 capturesOf -> @capturesOf
+  callee +3:35 CaptureSlot.type -> @CaptureSlot.type
 function sharedHolder(programs: CheckedProgram[], table: TypeTable, call: ParallelCall, fn: FunctionSig): i32 -> @sharedHolder
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via firstHolder
@@ -3898,9 +3910,9 @@ function sharedHolder(programs: CheckedProgram[], table: TypeTable, call: Parall
 function builderFindings(programs: CheckedProgram[], table: TypeTable, facts: FactsTable, program: CheckedProgram): ScopeFinding[] -> @builderFindings [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via firstHolder
-  calls: ScopeFinding.constructor builderCrossingMessage capturesOf firstHolder nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 nish_alloc_struct nish_array_grow nish_str_concat parallelBodyOf sharedHolder taskMakerMessage
-  pointer programs: size=0 writesThrough=false captured=false passedTo=firstHolder#0 firstHolder#0 sharedHolder#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=firstHolder#1 builderCrossingMessage#0 firstHolder#1 builderCrossingMessage#0 sharedHolder#1 builderCrossingMessage#0
+  calls: ScopeFinding.constructor builderCrossingMessage capturedHolder firstHolder nish_alloc_struct nish_array_grow nish_str_concat parallelBodyOf sharedHolder taskMakerMessage
+  pointer programs: size=0 writesThrough=false captured=false passedTo=firstHolder#0 capturedHolder#0 sharedHolder#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=firstHolder#1 builderCrossingMessage#0 capturedHolder#1 builderCrossingMessage#0 sharedHolder#1 builderCrossingMessage#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=taskMakerMessage#2 taskMakerMessage#2
   pointer program: size=1016 writesThrough=false captured=false
   stackSites=1 stackLocals=0
@@ -3915,26 +3927,23 @@ function builderFindings(programs: CheckedProgram[], table: TypeTable, facts: Fa
   callee +9:21 new ScopeFinding -> @ScopeFinding.constructor
   callee +9:49 builderCrossingMessage -> @builderCrossingMessage
   local +11:11 captured: i32 (const)
-  callee +11:22 firstHolder -> @firstHolder
-  callee +14:7 map<CaptureSlot, i32, (slot) => ...> -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0
-  callee +14:7 capturesOf -> @capturesOf
-  callee +14:42 CaptureSlot.type -> @CaptureSlot.type
-  local +17:13 what: string (const)
-  callee +18:21 new ScopeFinding -> @ScopeFinding.constructor
-  callee +18:49 builderCrossingMessage -> @builderCrossingMessage
-  local +21:14 call: ParallelCall (const)
-  local +22:11 maker: string (const)
-  callee +22:19 taskMakerMessage -> @taskMakerMessage
-  callee +24:21 new ScopeFinding -> @ScopeFinding.constructor
-  local +27:14 calls: ParallelCall[] (const)
-  local +28:16 call: ParallelCall (const)
-  local +29:13 fn: FunctionSig | null (const)
-  callee +29:18 parallelBodyOf -> @parallelBodyOf
-  local +33:13 type: i32 (const)
-  callee +33:20 sharedHolder -> @sharedHolder
-  local +35:15 what: string (const)
-  callee +36:23 new ScopeFinding -> @ScopeFinding.constructor
-  callee +36:51 builderCrossingMessage -> @builderCrossingMessage
+  callee +11:22 capturedHolder -> @capturedHolder
+  local +13:13 what: string (const)
+  callee +14:21 new ScopeFinding -> @ScopeFinding.constructor
+  callee +14:49 builderCrossingMessage -> @builderCrossingMessage
+  local +17:14 call: ParallelCall (const)
+  local +18:11 maker: string (const)
+  callee +18:19 taskMakerMessage -> @taskMakerMessage
+  callee +20:21 new ScopeFinding -> @ScopeFinding.constructor
+  local +23:14 calls: ParallelCall[] (const)
+  local +24:16 call: ParallelCall (const)
+  local +25:13 fn: FunctionSig | null (const)
+  callee +25:18 parallelBodyOf -> @parallelBodyOf
+  local +29:13 type: i32 (const)
+  callee +29:20 sharedHolder -> @sharedHolder
+  local +31:15 what: string (const)
+  callee +32:23 new ScopeFinding -> @ScopeFinding.constructor
+  callee +32:51 builderCrossingMessage -> @builderCrossingMessage
 function (variant) => ...(variant: i32, programs: CheckedProgram[], table: TypeTable, closures: boolean, seen: i32[]): boolean -> @holdsBuilderIn$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsBuilderIn
@@ -3967,9 +3976,9 @@ function (info) => ...(info: StructInfo, name: string, programs: CheckedProgram[
   pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#4
   stackSites=0 stackLocals=0
   callee +0:52 holdsBuilderIn -> @holdsBuilderIn
-function (slot) => ...(slot: CaptureSlot): i32 -> @builderFindings$arrow0
+function (slot) => ...(slot: CaptureSlot): i32 -> @capturedHolder$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CaptureSlot.type
   pointer slot: size=16 writesThrough=false captured=false passedTo=CaptureSlot.type#0
   stackSites=0 stackLocals=0
-  callee +0:42 CaptureSlot.type -> @CaptureSlot.type
+  callee +0:35 CaptureSlot.type -> @CaptureSlot.type

@@ -54,15 +54,15 @@ function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (info) => ... -> @implementerHolds$arrow0
-function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.22.builderFindings$arrow0 [exported instance]
+function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: void): i32[] -> @nish.map$$CaptureSlot$i32$fn.21.capturedHolder$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: builderFindings$arrow0 nish_array_grow
+  calls: capturedHolder$arrow0 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: i32[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (slot) => ... -> @builderFindings$arrow0
+  callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
