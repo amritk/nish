@@ -825,7 +825,7 @@ register, and clear the ones they use before they return, which tests/run.js's
 | No branch on a secret, call out, secret-indexed access or secret-dependent latency in the modules themselves, in a listed function or anything it calls (CT-23) | `` ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]} ``, the `read` promise "no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee" (120 checks: 40 functions on three targets) |
 | A function of those modules cannot go unread without a reason (CT-23) | the same, the `covers` promise "each is read, reached by one that is, or named with why not" (4 checks, one a module) |
 | The module reading refuses a leak written into the module (CT-23) | the same, the `mutant` promise "refused with ${r.what} written into the module" (18 checks: 6 leaks on three targets) |
-| The module reading's memory model and its rewrite of the IR do what [the section](#the-modules-read-themselves) says | `MODULE_CORNERS` (87 rows) and `REWRITE_CORNER` in `tests/ct-asm.js`, checked when the module loads |
+| The module reading's memory model and its rewrite of the IR do what [the section](#the-modules-read-themselves) says | `MODULE_CORNERS` (91 rows) and `REWRITE_CORNER` in `tests/ct-asm.js`, checked when the module loads |
 | A spec that makes nothing secret is refused | `seedMisses` in `tests/ct-asm.js` |
 | No existing fixture leaks by the stricter rules | every `ct_asm: … no branch, call, secret-indexed access or secret-dependent latency` check |
 | Each refusal check is named for the kind it expects (CT-14) | `EXPECT_KINDS` and each spec's `promise` in `tests/ct-asm.js` |

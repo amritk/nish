@@ -639,7 +639,7 @@ const READER_BYTES = 2 * 1024 ** 3
  * `moduleChecks` of `files` for `targets`, with the compiler at `nish`: one
  * child process for each module and target, because reading p256.ts is a minute
  * of one core. As many run at once as there are cores, and one for each
- * `READER_BYTES` of half the machine's memory at most. A child that dies or is
+ * `READER_BYTES` of half the memory it may use at most. A child that dies or is
  * stopped is a failed check that names what it was reading.
  */
 export const moduleReadings = async (root, nish, files = MODULE_FILES, targets = MODULE_TARGETS) => {
@@ -661,7 +661,9 @@ export const moduleReadings = async (root, nish, files = MODULE_FILES, targets =
     }
     return child.status === 0 ? JSON.parse(child.stdout) : [died]
   }
-  const width = Math.min(os.availableParallelism(), Math.floor(os.totalmem() / 2 / READER_BYTES))
+  // `totalmem` is the host's, whatever a container may use; 0 is no known limit.
+  const memory = Math.min(os.totalmem(), process.constrainedMemory() || os.totalmem())
+  const width = Math.min(os.availableParallelism(), Math.floor(memory / 2 / READER_BYTES))
   return (await pool(jobs, Math.max(1, width), read)).flat()
 }
 

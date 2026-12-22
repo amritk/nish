@@ -1610,8 +1610,13 @@ const stepX86 = (t, mnemonic, operands) => {
     return null
   }
   // A string instruction repeats over memory by a count in a register, and
-  // `xlatb` loads by one no operand names: this follows neither.
-  if (/^rep|^xlatb?$|^(stos|movs|cmps|scas|lods)[bwlq]?$|^(push|pop)f[wlq]?$/.test(mnemonic)) {
+  // `xlatb` loads by one no operand names: this follows neither. Nor does it
+  // follow `maskmov`'s store through `%rdi`, `leave`'s move of the stack
+  // pointer, or the x87 stack, whose instructions are the ones that start `f`.
+  if (
+    /^rep|^xlatb?$|^(stos|movs|cmps|scas|lods)[bwlq]?$|^(push|pop)f[wlq]?$/.test(mnemonic) ||
+    /^v?maskmov(dqu|q)$|^leave[wlq]?$|^f/.test(mnemonic)
+  ) {
     return "unmodelled"
   }
   // `lea` computes an address and touches no memory, so its operand is read as
@@ -1640,6 +1645,10 @@ const stepX86 = (t, mnemonic, operands) => {
     return null
   }
   if (/^pop[wlq]?$/.test(mnemonic)) {
+    // Its memory operand is a store, which this reads only from a register.
+    if (ops[0].memory) {
+      return "unmodelled"
+    }
     const top = t.readStack(t.sp, 8)
     t.moveSp(8)
     t.setValue(ops[0].registers[0], top)
@@ -3663,6 +3672,14 @@ const MODULE_CORNERS = [
   [null, "i64 %n", ["movq %rdi, counter(%rip)", "cmpq $0, counter(%rip)", ...ON_FLAGS]],
   // `xlatb` loads through `%rbx` and `%al`, and names neither.
   ["unmodelled", "i64 %s", ["leaq table(%rip), %rbx", "movl %edi, %eax", "xlatb", "retq"], { secret: ["s"] }],
+  // Stores of a secret through an address no operand names as a store's, and a
+  // frame taken down by a register no operand names.
+  ...[
+    ["pushq %rsi", "popq (%rdi)", "cmpq $0, (%rdi)"],
+    ["movq %rsi, %xmm0", "maskmovdqu %xmm1, %xmm0", "cmpq $0, (%rdi)"],
+    ["movq %rsi, -8(%rsp)", "fildll -8(%rsp)", "fistpll (%rdi)", "cmpq $0, (%rdi)"],
+    ["pushq %rbp", "movq %rsp, %rbp", "pushq %rsi", "leave", "cmpq $0, -16(%rsp)"],
+  ].map((lines) => ["unmodelled", "%struct.Two* %p, i64 %s", [...lines, ...ON_FLAGS], { secret: ["s"] }]),
   // Reached at two depths, the frame is one this cannot place, and a push
   // there may be over any of it.
   [
