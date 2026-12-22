@@ -242,6 +242,16 @@ const fits = (key: string, base: string): boolean => {
   return isNumberBase(base)
 }
 
+/** The first validation keyword at `v` that says nothing about `base`, or "". */
+const firstUnfit = (doc: JsonDocument, v: i32, base: string, tags: boolean): string => {
+  for (const key of VALIDATION_KEYWORDS()) {
+    if (doc.get(v, key) >= 0 && !fits(key, base) && !(tags && key === "format")) {
+      return key
+    }
+  }
+  return ""
+}
+
 /** The number text of `key` at `v`, or "" when absent; any other kind is refused. */
 const numberOf = (c: SchemaConstraints, doc: JsonDocument, key: string): string => {
   const x = doc.get(c.source, key)
@@ -255,31 +265,33 @@ const numberOf = (c: SchemaConstraints, doc: JsonDocument, key: string): string 
   return doc.numberText(x)
 }
 
+/** The integer text of the count `key`, or "" when absent or refused. */
+const readCount = (c: SchemaConstraints, doc: JsonDocument, key: string): string => {
+  const text = numberOf(c, doc, key)
+  if (text.length === 0) {
+    return ""
+  }
+  const count = integerAbove(text, false)
+  if (!schemaDecimal(text).whole() || count.startsWith("-") || jsonNumberCompare(count, COUNT_MAX) > 0) {
+    c.refuse(pointerTo(c.pointer, key), `\`${key}\` is not an integer from 0 to ${COUNT_MAX}`)
+    return ""
+  }
+  return count
+}
+
 /** Reads the count pair `low`, `high`; a zero `low` holds always and is not written. */
 const readCounts = (c: SchemaConstraints, doc: JsonDocument, low: string, high: string): void => {
-  const keys = [low, high]
-  const counts = ["", ""]
-  for (let k = 0; k < keys.length && k < counts.length; k++) {
-    const text = numberOf(c, doc, keys[k])
-    if (text.length === 0) {
-      continue
-    }
-    const count = integerAbove(text, false)
-    if (!schemaDecimal(text).whole() || count.startsWith("-") || jsonNumberCompare(count, COUNT_MAX) > 0) {
-      c.refuse(pointerTo(c.pointer, keys[k]), `\`${keys[k]}\` is not an integer from 0 to ${COUNT_MAX}`)
-      return
-    }
-    counts[k] = count
-  }
-  if (counts[0].length > 0 && counts[1].length > 0 && jsonNumberCompare(counts[0], counts[1]) > 0) {
+  const least = readCount(c, doc, low)
+  const most = readCount(c, doc, high)
+  if (least.length > 0 && most.length > 0 && jsonNumberCompare(least, most) > 0) {
     c.refuse(pointerTo(c.pointer, low), `\`${low}\` is above \`${high}\`, so no value is valid`)
     return
   }
-  if (counts[0].length > 0 && counts[0] !== "0") {
-    c.add(low, counts[0], pointerTo(c.pointer, low))
+  if (least.length > 0 && least !== "0") {
+    c.add(low, least, pointerTo(c.pointer, low))
   }
-  if (counts[1].length > 0) {
-    c.add(high, counts[1], pointerTo(c.pointer, high))
+  if (most.length > 0) {
+    c.add(high, most, pointerTo(c.pointer, high))
   }
 }
 
@@ -309,28 +321,31 @@ const readBounds = (c: SchemaConstraints, doc: JsonDocument): NumberBounds => {
   return b
 }
 
-/** Refuses bounds no number is between. */
-const checkBounds = (c: SchemaConstraints, b: NumberBounds): void => {
-  const lows = [b.minimum, b.above]
-  const highs = [b.maximum, b.below]
-  const lowKeys = ["minimum", "exclusiveMinimum"]
-  const highKeys = ["maximum", "exclusiveMaximum"]
-  for (let l = 0; l < lows.length && l < lowKeys.length; l++) {
-    for (let h = 0; h < highs.length && h < highKeys.length; h++) {
-      if (lows[l].length === 0 || highs[h].length === 0) {
-        continue
-      }
-      const order = jsonNumberCompare(lows[l], highs[h])
-      if (order > 0 || (order === 0 && (l === 1 || h === 1))) {
-        const how = order > 0 ? "is above" : "leaves no value under"
-        c.refuse(
-          pointerTo(c.pointer, lowKeys[l]),
-          `\`${lowKeys[l]}\` ${how} \`${highKeys[h]}\`, so no value is valid`
-        )
-        return
-      }
-    }
+/** Refuses the bounds `low` and `high`, written under these keys, when no number is between them. */
+const checkPair = (
+  c: SchemaConstraints,
+  low: string,
+  lowKey: string,
+  high: string,
+  highKey: string
+): void => {
+  if (low.length === 0 || high.length === 0) {
+    return
   }
+  const order = jsonNumberCompare(low, high)
+  const open = lowKey === "exclusiveMinimum" || highKey === "exclusiveMaximum"
+  if (order > 0 || (order === 0 && open)) {
+    const how = order > 0 ? "is above" : "leaves no value under"
+    c.refuse(pointerTo(c.pointer, lowKey), `\`${lowKey}\` ${how} \`${highKey}\`, so no value is valid`)
+  }
+}
+
+/** Refuses bounds no number is between; the first refusal is the one kept. */
+const checkBounds = (c: SchemaConstraints, b: NumberBounds): void => {
+  checkPair(c, b.minimum, "minimum", b.maximum, "maximum")
+  checkPair(c, b.minimum, "minimum", b.below, "exclusiveMaximum")
+  checkPair(c, b.above, "exclusiveMinimum", b.maximum, "maximum")
+  checkPair(c, b.above, "exclusiveMinimum", b.below, "exclusiveMaximum")
 }
 
 /** `multipleOf`'s text, or "" when absent or refused. */
@@ -709,17 +724,16 @@ export const readConstraints = (
       return c
     }
   }
-  for (const key of VALIDATION_KEYWORDS()) {
-    if (doc.get(v, key) >= 0 && !fits(key, base) && !(tags && key === "format")) {
-      const why = key.endsWith("Properties") && base === "object" ? " with named properties" : ""
-      const hint =
-        key === "format" && base !== "object" ? "; --formats-as-tags keeps a field's `format` as a tag" : ""
-      c.refuse(
-        pointerTo(pointer, key),
-        `\`${key}\` on ${nounWithArticle(base)} schema${why} has no typed-JSON form${hint}`
-      )
-      return c
-    }
+  const unfit = firstUnfit(doc, v, base, tags)
+  if (unfit.length > 0) {
+    const why = unfit.endsWith("Properties") && base === "object" ? " with named properties" : ""
+    const hint =
+      unfit === "format" && base !== "object" ? "; --formats-as-tags keeps a field's `format` as a tag" : ""
+    c.refuse(
+      pointerTo(pointer, unfit),
+      `\`${unfit}\` on ${nounWithArticle(base)} schema${why} has no typed-JSON form${hint}`
+    )
+    return c
   }
   readValues(c, doc, nullable)
   if (base === "integer") {
