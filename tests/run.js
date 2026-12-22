@@ -66808,6 +66808,26 @@ if (!only || "c-import".includes(only)) {
   }
 }
 
+// --- WP99 S8: `declare` and its `const` stand on one line ---
+// A line break after `declare` makes it an expression statement, which the
+// parser refuses. It is checked here and not as a `tests/link` case, since the
+// refusal is no rule of C variables and holds for any stray name at module level.
+if (!only || "ffi_global_newline".includes(only)) {
+  const dir = path.join(buildDir, "ffi-global-newline")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(
+    path.join(dir, "main.ts"),
+    "declare\nconst limit: i32 = 4\n\nexport const main = (): i32 => limit\n"
+  )
+  const run = spawnNish(["main.ts", "-o", "out/"], { cwd: dir, encoding: "utf8", timeout: 60000 })
+  check(
+    "ffi_global_newline: `declare` alone on a line does not make the `const` below it a C variable",
+    run.status === 1 && run.stderr.includes("found `IDENT`"),
+    shown(run)
+  )
+}
+
 // --- bench/techempower/lock-stress.sh: what fails it ---
 // The script proves an absence, so every way it can pass without having looked
 // is a check here. Stand-ins for Postgres, wrk, psql, the compiler and the

@@ -48,6 +48,27 @@ const refuseThreadedWrites = (programs: CheckedProgram[], sink: DiagnosticSink):
   }
 }
 
+/** A second declaration of one variable, which must give it the first one's type. */
+const refuseSecondType = (
+  table: TypeTable,
+  info: CGlobalInfo,
+  first: CGlobalInfo,
+  sink: DiagnosticSink
+): void => {
+  const here = typeText(table, info)
+  const there = typeText(table, first)
+  if (here === there) {
+    return
+  }
+  const name = info.decl.children[0]
+  sink.report(
+    info.origin,
+    name.start,
+    name.end,
+    `C variable \`${info.name}\` is declared as ${here} here and as ${there} in ${first.origin.path}; C has one variable of a name, so every declaration of it must agree on the type`
+  )
+}
+
 /** One C name, one meaning: a variable of one type, and no function. */
 const refuseClashes = (programs: CheckedProgram[], table: TypeTable, sink: DiagnosticSink): void => {
   const at = new StringMap()
@@ -68,16 +89,11 @@ const refuseClashes = (programs: CheckedProgram[], table: TypeTable, sink: Diagn
         continue
       }
       const before = at.get(info.name, -1)
-      if (before < 0 || before >= declared.length) {
+      if (before >= 0 && before < declared.length) {
+        refuseSecondType(table, info, declared[before], sink)
+      } else {
         at.set(info.name, declared.length)
         declared.push(info)
-      } else if (typeText(table, info) !== typeText(table, declared[before])) {
-        sink.report(
-          info.origin,
-          name.start,
-          name.end,
-          `C variable \`${info.name}\` is declared as ${typeText(table, info)} here and as ${typeText(table, declared[before])} in ${declared[before].origin.path}; C has one variable of a name, so every declaration of it must agree on the type`
-        )
       }
     }
   }

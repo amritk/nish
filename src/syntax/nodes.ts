@@ -665,7 +665,8 @@ export const nodeName = (kind: NodeKind): string => {
     case NodeKind.NamespaceExport:
       return "NAMESPACE_EXPORT"
     case NodeKind.DeclareVar:
-      return "DECLARE_VAR"
+      // `declare` is a flag, and the dump prints none: `declare class` is a `CLASS`.
+      return "MODULE_CONST"
     default:
       return "?"
   }
