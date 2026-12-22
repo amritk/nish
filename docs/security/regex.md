@@ -22,8 +22,8 @@ quadratic in a class's ranges (REGEX-2) and in named groups (REGEX-3), and
 compile memory of about 424 MiB for a 10 KB pattern (REGEX-5); each is fixed
 with a cap or a cut, and a row of `tests/link/std_regex` pins it. Seven
 findings are fixed (one Medium, six Low, REGEX-7 and REGEX-8 below), one is
-accepted (Medium), and one is open (Medium): the `regex` fuzz target times out
-in most `fuzz.yml` runs, with no cause established (REGEX-9).
+accepted (Medium), and one is open (Medium): the `regex` fuzz target has
+timed out repeatedly, with no cause established (REGEX-9).
 
 Property escapes (`\p{…}`, `\P{…}`) and Unicode case folding under `i` came
 later (#1048). They grow a pattern's classes from tables rather than from its
@@ -96,7 +96,7 @@ Fuzzed by `tests/fuzz/targets/regex.ts`.
 | --- | --- | ---: |
 | `regex` | `regexCompile` on a pattern under any of the `i`, `m` and `s` flags, then `test`, `exec`, `find`, `findAll`, `count`, `replace`, `replaceAll` and `split` on a subject, the answers checked against each other; and `regexEscape` of a pattern that is UTF-8, which must compile and match it | 4,132,334 |
 
-The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-12-12 ([48924976867](https://github.com/amritk/nish/actions/runs/48924976867)) on commit `bb38e84b`, starting from its seed corpus in `tests/fuzz/corpus/regex/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`. That job ended with no crash, timeout or OOM. It is the only one of the nine to do so: the other eight stopped early on a timeout, the latest a week after it, so it does not show REGEX-9 fixed.
+The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-12-12 ([48924976867](https://github.com/amritk/nish/actions/runs/48924976867)) on commit `bb38e84b`, starting from its seed corpus in `tests/fuzz/corpus/regex/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`. That job ended with no crash, timeout or OOM. The other runs REGEX-9 counts stopped on a timeout, the latest a week after this one, so it does not show REGEX-9 fixed.
 
 ## Properties verified
 

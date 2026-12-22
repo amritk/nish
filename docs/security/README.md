@@ -344,8 +344,7 @@ the record that found it. The notes below the table name each such finding.
 14. REGEX-4 (Medium), iterating matches in time quadratic in the subject when
     a preferred branch reads to the end before a short one wins, is accepted,
     with the reason in its record, and is not counted: one search is linear,
-    and the docs now say iterating may not be. REGEX-9 (Medium
-    until a cause is known), the fuzz target's repeated timeout, is open.
+    and the docs now say iterating may not be.
 15. BROWSER-2 (Low), the module's state outliving a `NishExit`, and BROWSER-4
     (Low), a lone surrogate the core reads as U+FFFD, are accepted, with the
     reason in their record, and are not counted. The guide says what a
@@ -702,8 +701,7 @@ and its record says what fuzzing found. Each TLS, QUIC, HTTP/1, WebSocket,
 HPACK, X.509, JSON and URL target has run for 30 minutes from its seed corpus
 in every `fuzz.yml` run since 2026-10-30, and the JWT target in every run
 since 2026-11-07, and none found a crash, sanitizer report, timeout or OOM.
-The regex target timed out in eight of the nine runs from 2026-10-30 to
-2026-12-19 and ran its 30 minutes clean only on 2026-12-12 (REGEX-9).
+The regex target has timed out repeatedly (REGEX-9, [regex.md](regex.md)).
 CI replays every corpus on each PR and runs each target for 30 minutes weekly.
 RT-21 was found building the runtime for the harness, not by a target.
 
