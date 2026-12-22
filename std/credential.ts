@@ -321,6 +321,7 @@ const sweep = (dir: string): void => {
 const parseIndex = (text: string): string[] | null => {
   const lines: string[] = split(text, "\n")
   const names: string[] = []
+  const seen = new Set<string>()
   let ended: boolean = false
   for (let i: i32 = 0; i < toI32(lines.length); i = i + 1) {
     const line: string = lines[i]
@@ -338,9 +339,10 @@ const parseIndex = (text: string): string[] | null => {
         return null
       }
       const name: string = line.slice(5)
-      if (!validName(name)) {
+      if (!validName(name) || seen.has(name)) {
         return null
       }
+      seen.add(name)
       names.push(name)
     }
   }
@@ -735,8 +737,11 @@ export class CredentialStore {
 
   /** Takes the lock: the token it is stamped with, or "" with the code set. */
   private lock(): string {
-    if (inspect(this.dir, KIND_DIRECTORY) !== PATH_PRIVATE) {
-      this.finish(CRED_E_STORE, `${this.dir} is not a directory only this user can reach`)
+    const state: i32 = inspect(this.dir, KIND_DIRECTORY)
+    if (state !== PATH_PRIVATE) {
+      const why: string =
+        state === PATH_MISSING ? "could not be made" : "is not a directory only this user can reach"
+      this.finish(CRED_E_STORE, `${this.dir} ${why}`)
       return ""
     }
     const drawn: u8[] = new Array<u8>(TOKEN_BYTES)

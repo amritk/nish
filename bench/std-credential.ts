@@ -3,8 +3,8 @@
 // `Secret` and wiped, then one that is not there is asked for, `n` times. It
 // reaches the checks of every directory and file and the index parser. It only
 // reads, so two runs count the same, and bench/run.mjs plants the store and
-// names it in the environment; run by hand it finds no store and exits 1. It
-// prints the sum of the secrets' lengths and of the bytes it read.
+// names it in the environment; run by hand where there is no store it prints
+// 0. It prints the sum of the secrets' lengths and of the bytes it read.
 import { CRED_BACKEND_FILE, CRED_E_NOT_FOUND, CRED_OK, CredentialStore } from "nish/credential"
 import { expose, wipe } from "nish:secret"
 

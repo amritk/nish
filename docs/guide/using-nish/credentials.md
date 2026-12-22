@@ -130,7 +130,7 @@ secret.
 | `CRED_OK` | it worked |
 | `CRED_E_NOT_FOUND` | that account has no secret |
 | `CRED_E_LOCKED` | another program is changing the store: [try again](#when-the-store-is-locked) |
-| `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, or a file could not be read or written |
+| `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, a file could not be read or written, or the secret is over 65,536 bytes |
 | `CRED_E_LOCATION` | neither variable gives an absolute path, or the service's name cannot name a directory |
 | `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes |
 

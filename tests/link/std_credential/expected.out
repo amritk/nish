@@ -51,12 +51,13 @@ PASS  a base whose parent is missing
 PASS  the service ""
 PASS  the service "."
 PASS  the service ".."
+PASS  the service "a..b"
 PASS  the service "a/b"
 PASS  the service "../up"
 PASS  the service "a\nb"
 PASS  the service "a\x7f"
 PASS  a backend there is not
-credential: where a store is: 17 passed, 0 failed, 0 skipped
+credential: where a store is: 18 passed, 0 failed, 0 skipped
 PASS  link made
 PASS  a link to a private directory
 PASS  nothing is written through it
@@ -118,13 +119,14 @@ PASS  an empty name
 PASS  a name too long
 PASS  another word before a name
 PASS  a name that climbs
+PASS  a name twice
 PASS  why
 PASS  it is left for a person to look at
 PASS  random bytes, 50 times
 PASS  an index over 1 MiB
 PASS  no room for another name
 PASS  the index put back
-credential: a damaged index: 23 passed, 0 failed, 0 skipped
+credential: a damaged index: 24 passed, 0 failed, 0 skipped
 PASS  held: set
 PASS  its age, from the time in it
 PASS  held: delete
@@ -150,8 +152,9 @@ PASS  a writer stopped with the lock
 PASS  killed: the lock stays
 PASS  killed: breakLock
 PASS  killed: then set
+PASS  the lock's mode
 PASS  a writer gives back only its own lock
-credential: the lock: 26 passed, 0 failed, 0 skipped
+credential: the lock: 27 passed, 0 failed, 0 skipped
 PASS  the lock
 PASS  the lock: nothing is left
 PASS  a secret

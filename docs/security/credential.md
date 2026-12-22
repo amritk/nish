@@ -75,8 +75,8 @@ run with its guard taken out of the module, and failed.
 - **What is made is private.** The directory is made 0700, and so is a base
   directory that was missing; the secret and the index are 0600: "the base
   directory's mode", "and HOME/.config is made private", "the directory's mode",
-  "the secret's mode", "the index's mode". The lock is 0600 too: "every account
-  is there", because a wider lock is refused as unsafe by the other writers.
+  "the secret's mode", "the index's mode". The lock is 0600 too: "the lock's
+  mode".
 - **A directory others can reach is never used.** One that is a link, is not a
   directory, has any group or other bit, or belongs to another user is
   `CRED_E_STORE` from `get`, `set`, `delete` and `breakLock`, and `accounts` is
@@ -93,12 +93,13 @@ run with its guard taken out of the module, and failed.
 - **An account file others can reach is never read or replaced**: "an account of
   mode 640", "an account of mode 604", "an account of mode 620", "an account that
   is a directory"; and the index likewise: "an index others can read".
-- **No name reaches a path as it was given.** A service that is empty, `.` or
-  `..`, or that holds a slash or a control byte, is `CRED_E_LOCATION`: the seven
+- **No name reaches a path as it was given.** A service that is empty or `.`, or
+  that holds `..`, a slash or a control byte, is `CRED_E_LOCATION`: the eight
   checks `the service "…"`. An account's file is named by the hex of its bytes:
   "an account name that is no file name". A name in the index that is not the hex
   of 1 to 100 bytes makes the index damaged: "an odd name", "a name in capitals",
-  "an empty name", "a name too long", "a name that climbs".
+  "an empty name", "a name too long", "a name that climbs". So does a name listed
+  twice: "a name twice".
 - **A relative base is never used**: "a relative XDG_CONFIG_HOME", "both
   relative". With no absolute one there is no store: "neither set", "both empty".
 - **A damaged index is `CRED_E_STORE`, never repaired and never a panic**: the
@@ -130,7 +131,12 @@ Each line here is a guard whose removal left every check passing, or a race that
 no check stages. They were checked by reading only.
 
 - **A file that shrinks while it is read** (`readWhole`): fewer bytes than the
-  file's size is `CRED_E_STORE`, not a shorter secret.
+  file's size is `CRED_E_STORE`, not a shorter secret. A file that grows after its
+  size is read gives its first bytes, with no error. The module never changes a
+  file in place (it renames a new one over it), so only another program of the
+  same user can do either.
+- **A lock its own writer cannot read back** (`unlock`): it is left where it is,
+  so every later `set` and `delete` answers `CRED_E_LOCKED` until `breakLock`.
 - **The temporary file is new** (`replaceFile`): the exclusive create refuses a
   name that is taken. The name holds a 128-bit random token, so no test can take
   it first.

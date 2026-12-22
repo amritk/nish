@@ -328,8 +328,8 @@ const places = (): i32 => {
   t.eqStr("neither set", child("none", [], role), nowhere)
   t.eqStr("both empty", child("empty", ["XDG_CONFIG_HOME=", "HOME="], role), nowhere)
   t.eqStr("both relative", child("relative", ["XDG_CONFIG_HOME=build", "HOME=build"], role), nowhere)
-  t.eqStr("a base whose parent is missing", child("deep", [`XDG_CONFIG_HOME=${at}/no/such`], role), `STORE ${at}/no/such/tool is not a directory only this user can reach`)
-  for (const service of ["", ".", "..", "a/b", "../up", "a\nb", "a\u007f"]) {
+  t.eqStr("a base whose parent is missing", child("deep", [`XDG_CONFIG_HOME=${at}/no/such`], role), `STORE ${at}/no/such/tool could not be made`)
+  for (const service of ["", ".", "..", "a..b", "a/b", "../up", "a\nb", "a\u007f"]) {
     const store = new CredentialStore(service, CRED_BACKEND_FILE)
     const first: string = codeName(store.code())
     t.eqStr(`the service "${service === "a\nb" ? "a\\nb" : service === "a\u007f" ? "a\\x7f" : service}"`, `${first} ${everyCall(store, "alice")} ${codeName(store.breakLock())}`, "LOCATION LOCATION LOCATION LOCATION 0 LOCATION LOCATION")
@@ -440,6 +440,9 @@ const unsafeFiles = (): i32 => {
   return t.done()
 }
 
+/** The index line of the `i`th of up to 9000 accounts, each with the longest name there is. */
+const longest = (i: i32): string => `file ${hex(`${1000 + i}`)}${repeated("61", CRED_MAX_ACCOUNT - 4)}`
+
 const damage = (): i32 => {
   const t = new Suite("credential: a damaged index")
   const store: CredentialStore = seeded("damage")
@@ -450,7 +453,7 @@ const damage = (): i32 => {
     "empty", "the last byte gone", "the count line gone", "another header", "no header", "a count too high",
     "a count too low", "a name gone", "text after the end", "an empty line after the end", "a backend unknown here",
     "an odd name", "a name in capitals", "an empty name", "a name too long", "another word before a name",
-    "a name that climbs",
+    "a name that climbs", "a name twice",
   ]
   const texts: string[] = [
     "", good.slice(0, good.length - 1), `nish-credential 1\n${a}`, `nish-credential 2\n${a}end 1\n`, `${a}end 1\n`,
@@ -459,13 +462,14 @@ const damage = (): i32 => {
     "nish-credential 1\nfile 6A\nend 1\n", "nish-credential 1\nfile \nend 1\n",
     `nish-credential 1\nfile ${repeated("61", CRED_MAX_ACCOUNT + 1)}\nend 1\n`,
     `nish-credential 1\nfill ${hex("alice")}\nend 1\n`, "nish-credential 1\nfile ../a\nend 1\n",
+    `nish-credential 1\n${a}${a}end 2\n`,
   ]
   for (let i: i32 = 0; i < toI32(texts.length) && i < toI32(what.length); i = i + 1) {
     writeFileSync(index, texts[i]).isOk()
     t.eqStr(what[i], everyCall(store, "alice"), REFUSED)
   }
   t.eqStr("why", `${take(store, "alice")} ${store.detail()}`, `STORE ${index} is damaged`)
-  t.eqStr("it is left for a person to look at", textOf(index), "nish-credential 1\nfile ../a\nend 1\n")
+  t.eqStr("it is left for a person to look at", textOf(index), texts[texts.length - 1])
   let refused: i32 = 0
   let state: i32 = 12345
   for (let round: i32 = 0; round < 50; round = round + 1) {
@@ -481,7 +485,7 @@ const damage = (): i32 => {
   // Whole and well formed, and over the largest index there is.
   const lines: string[] = ["nish-credential 1"]
   for (let i: i32 = 0; i < 5200; i = i + 1) {
-    lines.push(`file ${repeated("61", CRED_MAX_ACCOUNT)}`)
+    lines.push(longest(i))
   }
   lines.push(`end ${lines.length - 1}\n`)
   writeFileSync(index, lines.join("\n")).isOk()
@@ -489,7 +493,7 @@ const damage = (): i32 => {
   // As many names as fit, so that adding another passes the cap.
   const full: string[] = ["nish-credential 1"]
   for (let i: i32 = 0; i < 5090; i = i + 1) {
-    full.push(`file ${repeated("61", CRED_MAX_ACCOUNT)}`)
+    full.push(longest(i))
   }
   full.push(`end ${full.length - 1}\n`)
   writeFileSync(index, full.join("\n")).isOk()
@@ -618,11 +622,13 @@ const locks = (): i32 => {
   seeded("late")
   const lateLock: string = `${configured("late")}/credentials.lock`
   let survived: boolean = false
+  let mode: string = ""
   for (let i: i32 = 0; i < 3 && !survived; i = i + 1) {
     unlinkSync(`${SCRATCH}/late.pid`).isOk()
     unlinkSync(lateLock).isOk()
     const late: i32 = frozenWriter(lateLock, "late")
     if (late > 0) {
+      mode = modeOf(lateLock)
       unlinkSync(lateLock).isOk()
       createFileSync(lateLock, token2, 0o600).isOk()
       run(["sh", "-c", `kill -CONT ${textOf(`${SCRATCH}/late.pid`)}`])
@@ -630,6 +636,7 @@ const locks = (): i32 => {
       survived = textOf(lateLock) === token2
     }
   }
+  t.eqStr("the lock's mode", mode, "600")
   t.eqBool("a writer gives back only its own lock", survived, true)
   return t.done()
 }
@@ -763,5 +770,5 @@ export const main = (): i32 => {
     return 1
   }
   const at: string = scratch()
-  return toI32(spawnSync(["timeout", "240", "env", `XDG_CONFIG_HOME=${at}/config`, `HOME=${at}/home`, selfPath(), "suite"]))
+  return toI32(spawnSync(["timeout", "100", "env", `XDG_CONFIG_HOME=${at}/config`, `HOME=${at}/home`, selfPath(), "suite"]))
 }
