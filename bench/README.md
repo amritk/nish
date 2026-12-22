@@ -1444,6 +1444,23 @@ checkout was at (`-dirty` when it had edits), or "no git checkout". A program
 whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
 pins it. The script's header lists every option.
 
+`--costs` adds where a request's time goes, for each side:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns 1024 --callgrind-rounds 1 --costs
+```
+
+- **user, kernel and softirq µs a request**: the server's `utime` and
+  `stime` from `/proc/<pid>/stat`, and its CPU's softirq time, over each
+  timed round's wrk window, divided by the responses wrk counted;
+- **I1, D1 and L2 misses a request**: callgrind's cache simulation with this
+  machine's L1 and L2 sizes, over the requests handled. It models user space
+  only, with no prefetcher and no kernel evicting lines, so read it as one
+  side against the other, not as this CPU's own count. It needs
+  `--callgrind-rounds`; `<side>-c<n>.misses` lists the functions with the
+  most D1 misses.
+
 ## The HTTP/1.1 request parser
 
 `http1-parse/` times `nish/net/http1-codec`'s `Http1Parser` in nanoseconds a

@@ -50,6 +50,29 @@
 # *.callgrind.wrk files an earlier run left in DIR, building and running
 # nothing.
 #
+# --costs says where a request's time goes, not only its instructions. The timed
+# rounds then also read the server's CPU time over the wrk window, and the
+# callgrind rounds simulate the caches. Per request:
+#
+#   user us, kernel us  utime and stime from /proc/<pid>/stat over the window,
+#                       divided by the responses wrk counted. They are 10 ms
+#                       ticks, so a 10 s window resolves about 0.1% of itself,
+#                       and the kernel splits them by sampling; an interrupt
+#                       taken inside the process is in its kernel time
+#   softirq us          CPU 0's irq and softirq time from /proc/stat over the
+#                       same window, zero where the kernel charges it to the
+#                       process it interrupted
+#   I1, D1, L2 misses   callgrind's cache simulation (--cache-sim=yes) of this
+#                       machine's L1i, L1d and L2 sizes from /sys, in user
+#                       space only, divided by requests handled. D1 and L2 add
+#                       reads and writes; L2 adds instructions too
+#
+# The functions with the most D1 misses go in SIDE-cN.misses, from the last
+# round. Raw rows are in time.tsv and misses.tsv.
+#
+#   bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+#     --program async-main.ts --path /plaintext --conns 1024 --callgrind-rounds 1 --costs
+#
 # A db program (one whose name has "db") starts a throwaway Postgres as run.sh
 # does (newest /usr/lib/postgresql/*/bin, or $PG_BIN) in build/serve-plain/tfb-pg.
 # A round with a Non-2xx answer or a socket error stops the run.
@@ -77,6 +100,7 @@ cgRounds=0
 cgSeconds=10
 out=build/serve-plain/tfb-ab
 recount=""
+costs=0
 while [ $# -gt 0 ]; do
   case $1 in
     --base | --program | --base-program | --path | --conns | --out | --recount)
@@ -102,6 +126,7 @@ while [ $# -gt 0 ]; do
       cgRounds=$2
       shift
       ;;
+    --costs) costs=1 ;;
     -h | --help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     *) echo "tfb-ab.sh: unknown argument $1" >&2; exit 2 ;;
   esac
@@ -157,6 +182,62 @@ cgtable() {
         "$(awk -F '\t' -v c="$c" -v s="$side" '$1 == s && $2 == c { printf "%.0f\n", $6 / $5 }' "$1" | sort -n | spread)"
     done
   done
+}
+# Appends callgrind file $4's cache misses ($1 side, $2 connections, $3 round)
+# to $out/misses.tsv: side, connections, round, requests handled, then the
+# I1, D1 and last-level misses. `events:` names the columns of the totals.
+missrow() {
+  awk -v s="$1" -v c="$2" -v r="$3" -v h="$(tail -n 1 "$out/ir.tsv" | cut -f 5)" '
+    /^events:/ { for (i = 2; i <= NF; i++) at[$i] = i }
+    /^summary:/ || /^totals:/ { for (e in at) total[e] = $(at[e]) }
+    END { printf "%s\t%s\t%s\t%s\t%.0f\t%.0f\t%.0f\n", s, c, r, h, total["I1mr"], total["D1mr"] + total["D1mw"],
+      total["ILmr"] + total["DLmr"] + total["DLmw"] }' "$4" >>"$out/misses.tsv"
+}
+# The --I1, --D1 and --LL flags for this machine's L1i, L1d and L2, from /sys.
+cacheflags() {
+  local dir size
+  for dir in /sys/devices/system/cpu/cpu0/cache/index*; do
+    size=$(($(tr -d K <"$dir/size") * 1024)),$(cat "$dir/ways_of_associativity"),$(cat "$dir/coherency_line_size")
+    case $(cat "$dir/level")$(cat "$dir/type") in
+      1Instruction) echo "--I1=$size" ;;
+      1Data) echo "--D1=$size" ;;
+      2*) echo "--LL=$size" ;;
+    esac
+  done
+}
+# Process $1's user and kernel ticks, then CPU $serverCpu's irq and softirq ticks.
+ticks() {
+  # The name in field 2 may hold spaces, so the fields count from its ")".
+  sed 's/^.*) //' "/proc/$1/stat" | awk '{ printf "%s %s ", $12, $13 }'
+  awk -v cpu="cpu$serverCpu" '$1 == cpu { print $7 + $8 }' /proc/stat
+}
+# Median and spread of $1 / $2 of TSV $3 for side $4 at connections $5, scaled by $6, to two places.
+ratio() {
+  awk -F '\t' -v a="$1" -v b="$2" -v s="$4" -v c="$5" -v k="$6" '$1 == s && $2 == c { printf "%.6f\n", $a / $b * k }' "$3" | sort -n |
+    awk '{ v[NR] = $1 } END { m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2; printf "%.2f (%.2f–%.2f)", m, v[1], v[NR] }'
+}
+# Prints the --costs tables from $out/time.tsv and $out/misses.tsv.
+costtable() {
+  local c side hz
+  hz=$(getconf CLK_TCK)
+  printf '\n| connections | side | user µs a request | kernel µs a request | softirq µs a request |\n'
+  printf '| ---: | --- | ---: | ---: | ---: |\n'
+  for c in $conns; do
+    for side in base base-again head; do
+      printf '| %s | %s | %s | %s | %s |\n' "$c" "$side" "$(ratio 5 4 "$out/time.tsv" "$side" "$c" $((1000000 / hz)))" \
+        "$(ratio 6 4 "$out/time.tsv" "$side" "$c" $((1000000 / hz)))" "$(ratio 7 4 "$out/time.tsv" "$side" "$c" $((1000000 / hz)))"
+    done
+  done
+  [ "$cgRounds" != 0 ] || return 0
+  printf '\n| connections | side | I1 misses a request | D1 misses a request | L2 misses a request |\n'
+  printf '| ---: | --- | ---: | ---: | ---: |\n'
+  for c in $conns; do
+    for side in base head; do
+      printf '| %s | %s | %s | %s | %s |\n' "$c" "$side" "$(ratio 5 4 "$out/misses.tsv" "$side" "$c" 1)" \
+        "$(ratio 6 4 "$out/misses.tsv" "$side" "$c" 1)" "$(ratio 7 4 "$out/misses.tsv" "$side" "$c" 1)"
+    done
+  done
+  printf '\nSimulated caches: %s\n' "${cacheFlags[*]}"
 }
 if [ -n "$recount" ]; then
   [ -d "$recount" ] || { echo "tfb-ab.sh: --recount $recount is not a directory" >&2; exit 2; }
@@ -291,6 +372,9 @@ alter table fortune owner to nish_tfb;
 SQL
 fi
 
+cacheFlags=()
+[ "$costs" = 0 ] || mapfile -t cacheFlags < <(cacheflags)
+
 port=18380
 # Starts side $1 on a fresh port on CPU 0 (its -g build under valgrind when
 # $2 is set, writing that callgrind file), and waits until it answers; false
@@ -298,7 +382,8 @@ port=18380
 start() {
   local side=$1 cg=${2:-} cmd=("$(cd "$out" && pwd)/$1${2:+-g}")
   port=$((port + 1))
-  [ -z "$cg" ] || cmd=(valgrind --tool=callgrind --instr-atstart=no "--callgrind-out-file=$cg" "${cmd[@]}")
+  [ -z "$cg" ] || cmd=(valgrind --tool=callgrind --instr-atstart=no "--callgrind-out-file=$cg"
+    ${cacheFlags[@]+--cache-sim=yes "${cacheFlags[@]}"} "${cmd[@]}")
   if [ "$db" = 1 ]; then
     taskset -c "$serverCpu" "${cmd[@]}" "$pgPort" nish_tfb nish-tfb nish_tfb "$port" 127.0.0.1 127.0.0.1 1 4 \
       >"$out/server.log" 2>&1 &
@@ -340,7 +425,10 @@ for round in $(seq "$rounds"); do
       start "$side" || exit 1
       drive "$c" 1 >/dev/null
       file=$out/$side-c$c-r$round.wrk
+      [ "$costs" = 0 ] || before=$(ticks "$pid")
       drive "$c" "$seconds" >"$file"
+      [ "$costs" = 0 ] || printf '%s %s %s %s %s %s\n' "$side" "$c" "$round" "$(answered "$file")" "$before" "$(ticks "$pid")" |
+        awk -v OFS='\t' '{ print $1, $2, $3, $4, $8 - $5, $9 - $6, $10 - $7 }' >>"$out/time.tsv"
       clean "$file"
       rss=$(awk '/^VmHWM:/ { print $2 }' "/proc/$pid/status")
       stop
@@ -362,7 +450,7 @@ for round in $(seq "$cgRounds"); do
       timeout 60 callgrind_control -i off "$pid" >/dev/null 2>&1 || { stop; echo "callgrind_control -i off did not answer" >&2; exit 1; }
       stop
       cgrow "$side" "$c" "$round" "$cg" "$out/ir.tsv"
-      callgrind_annotate --auto=no --inclusive=no --threshold=100 "$cg" 2>/dev/null >"$cg.txt"
+      callgrind_annotate --auto=no --inclusive=no --threshold=100 --show=Ir "$cg" 2>/dev/null >"$cg.txt"
       # The top functions by self Ir a request handled, from the last round.
       [ "$round" != "$cgRounds" ] || awk -v n="$(tail -n 1 "$out/ir.tsv" | cut -f 5)" '
         /^-+$/ { dashes++; next }
@@ -370,6 +458,20 @@ for round in $(seq "$cgRounds"); do
           ir = $1; gsub(",", "", ir); fn = $0; sub(/^ *[0-9,]+ *(\([^)]*\))? */, "", fn)
           printf "%8.0f  %s\n", ir / n, fn; count++
         }' "$cg.txt" >"$out/$side-c$c.top"
+      [ "$costs" = 0 ] || {
+        missrow "$side" "$c" "$round" "$cg"
+        callgrind_annotate --auto=no --inclusive=no --threshold=100 --show=D1mr,D1mw --sort=D1mr,D1mw "$cg" 2>/dev/null >"$cg.misses.txt"
+        [ "$round" != "$cgRounds" ] || awk -v n="$(tail -n 1 "$out/ir.tsv" | cut -f 5)" '
+          /^-+$/ { dashes++; next }
+          dashes >= 3 && $1 ~ /^[0-9,.]+$/ {
+            fn = $0; misses = 0
+            for (k = 0; k < 2; k++) {
+              sub(/^ */, "", fn); v = fn; sub(/ .*/, "", v); gsub(/[,.]/, "", v); misses += v
+              sub(/^[0-9,.]+ *(\([^)]*\))? */, "", fn)
+            }
+            printf "%8.3f  %s\n", misses / n, fn
+          }' "$cg.misses.txt" | sort -rn | awk 'NR <= 25' >"$out/$side-c$c.misses"
+      }
     done
   done
 done
@@ -408,5 +510,6 @@ built() {
       "$(values 5 base "$c" | spread)" "$(values 5 head "$c" | spread)"
   done
   [ "$cgRounds" = 0 ] || cgtable "$out/ir.tsv" "$conns" "$cgRounds rounds of $cgSeconds s"
+  [ "$costs" = 0 ] || costtable
 } >"$out/summary.md"
 cat "$out/summary.md"
