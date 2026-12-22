@@ -1308,6 +1308,18 @@
                     "type": "group",
                     "title": "Text",
                     "children": {
+                      "/collate": {
+                        "type": "page",
+                        "title": "collate",
+                        "filepath": "docs/reference/collate.md",
+                        "head": {
+                          "title": "collate · Nish",
+                          "meta": [{ "property": "og:title", "content": "collate" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/collate" }
+                          ]
+                        }
+                      },
                       "/json": {
                         "type": "page",
                         "title": "json",

@@ -33594,6 +33594,13 @@ const DECLARED = [
     changelog: "and its file backend",
     why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
   })),
+  // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
+  ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "Unicode collation",
+    why: "a program new in this change: it imports nish/collate, which the reference refuses as no module of its standard library",
+  })),
   // WP61 coerce conversions (#3512): std/json-typed.ts reads a coerced integer exactly through nish/json-number.
   ...[
     "examples/merge-patch.ts",

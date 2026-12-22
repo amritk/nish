@@ -273,6 +273,7 @@ shown).
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
+| [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
@@ -621,6 +622,54 @@ would need more states than the table holds (about 1 MiB). A `Regex` keeps
 that table and its other scratch memory between calls, so repeated searches
 allocate little beyond their answers — which also means one `Regex` is used
 by one thread at a time.
+
+## `nish/collate`
+
+`<` and `>` do not take strings. `collateCompare(a, b)` says which of two
+strings comes first in the order people expect of words: it answers `-1`, `0`
+or `1`, so it is a comparator for `sort` as it stands.
+
+<!-- nish:ok -->
+```ts
+import { collateCompare } from "nish/collate";
+
+export const main = (): i32 => {
+  const tags: string[] = ["store", "Pets", "user", "résumé", "pets", "resume"];
+  tags.sort(collateCompare);
+  console.log(tags.join(" "));
+  console.log(`${collateCompare("item 10", "item 9")}`);
+  return 0;
+};
+```
+
+```console
+$ nish run collate.ts
+pets Pets resume résumé store user
+-1
+```
+
+Letters decide first, then accents, then case, with lowercase first. Spaces
+and punctuation count: they sort before digits, and digits sort before
+letters. Digits compare one at a time, so `item 10` comes before `item 9`.
+
+The order is the one JavaScript gives for `a.localeCompare(b, "en")`: the
+Unicode Collation Algorithm with CLDR's root collation, release 48. The locale
+and the release are part of the module, so a program sorts the same way on
+every machine. JavaScript uses whichever release its engine carries, and a
+bare `a.localeCompare(b)` uses the machine's locale, so either can answer
+differently for a few characters. Some vowel signs of the Gurung Khema script
+differ under the same release too: Unicode defines two ways to write a run of
+them as the same text, which Nish answers and Node does not.
+
+Two spellings of the same text compare equal, so `é` as one character is `é`
+as a letter and an accent, although `===` tells them apart. Bytes that are not
+UTF-8 sort as U+FFFD, the replacement character.
+
+Most comparisons allocate nothing. A string is copied only when its combining
+marks are out of Unicode's canonical order, or when it holds characters that
+sort together as one letter, as some in Tibetan and Indic scripts do. A
+program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
+order's tables; one that does not call it carries none of them.
 
 ## `nish/json`
 
