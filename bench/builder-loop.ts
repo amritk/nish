@@ -3,9 +3,9 @@
 // so every call pays the builder stack's bracket: an inline load of the depth
 // on the way in, and an inline compare before any release call on the way out.
 // The appends are templates and numbers, so none of them builds a temporary
-// string. `emptyPass` takes the other road through the same bracket, a maker
-// that opens no builder, where the compare finds nothing to release. It prints
-// the sum of the bytes it wrote.
+// string. `emptyPass` opens no builder itself and ends in a call, so it takes no
+// bracket of its own: `interfaceBytes` frees the one it makes. It prints the sum
+// of the bytes it wrote.
 import { builder } from "nish:string"
 import { wrappingAdd } from "nish:unsafe"
 

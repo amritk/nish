@@ -108,10 +108,21 @@ function file(n: i32): i32 -> @file
   local +2:11 s: string (const)
   callee +3:5 Builder.append -> @nish.Builder.append
   callee +4:5 Builder.append -> @nish.Builder.append
+function turns(n: i32): i32 -> @turns
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_arena_release
+  calls: nish.Builder.append nish.builder nish_arena_mark nish_arena_release nish_builders_release nish_panic_overflow
+  stackSites=0 stackLocals=0
+  local +0:7 bytes: i32 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 a: i64 (const)
+  local +3:11 t: Builder (const)
+  callee +3:15 builder -> @nish.builder
+  callee +4:5 Builder.append -> @nish.Builder.append
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
-  calls: file nish.Builder.append nish.Builder.appendBuilder nish.Builder.clear nish.Builder.toString nish.builder nish_arena_mark nish_arena_release nish_builders_release nish_panic_overflow nish_print nish_str_concat nish_str_from_i32
+  calls: file nish.Builder.append nish.Builder.appendBuilder nish.Builder.clear nish.Builder.toString nish.builder nish_arena_mark nish_arena_release nish_builders_release nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 turns
   stackSites=0 stackLocals=0
   local +0:9 older: Builder (const)
   callee +0:17 builder -> @nish.builder
@@ -128,6 +139,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +11:15 builder -> @nish.builder
   callee +12:5 Builder.append -> @nish.Builder.append
   callee +15:15 Builder.toString -> @nish.Builder.toString
-  callee +17:3 Builder.clear -> @nish.Builder.clear
-  callee +18:3 Builder.append -> @nish.Builder.append
-  callee +19:15 Builder.toString -> @nish.Builder.toString
+  callee +17:18 turns -> @turns
+  callee +18:3 Builder.clear -> @nish.Builder.clear
+  callee +19:3 Builder.append -> @nish.Builder.append
+  callee +20:15 Builder.toString -> @nish.Builder.toString

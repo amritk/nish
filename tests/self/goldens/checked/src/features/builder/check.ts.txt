@@ -18,6 +18,14 @@ function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): 
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (field) => ... -> @holdsBuilderIn$arrow1
+function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.23.implementerHolds$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: implementerHolds$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (info) => ... -> @implementerHolds$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -3795,38 +3803,62 @@ function holdsBuilder(programs: CheckedProgram[], table: TypeTable, type: i32): 
   pointer table: size=184 writesThrough=false captured=false passedTo=holdsBuilderIn#1
   stackSites=1 stackLocals=0
   callee +0:3 holdsBuilderIn -> @holdsBuilderIn
-function holdsBuilderIn(programs: CheckedProgram[], table: TypeTable, type: i32, seen: i32[]): boolean -> @holdsBuilderIn
+function mayKeepBuilder(programs: CheckedProgram[], table: TypeTable, type: i32): boolean -> @mayKeepBuilder [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdsBuilderIn
+  escaping: type
+  calls: holdsBuilderIn
+  pointer programs: size=0 writesThrough=false captured=false passedTo=holdsBuilderIn#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=holdsBuilderIn#1
+  stackSites=1 stackLocals=0
+  callee +0:3 holdsBuilderIn -> @holdsBuilderIn
+function holdsBuilderIn(programs: CheckedProgram[], table: TypeTable, type: i32, closures: boolean, seen: i32[]): boolean -> @holdsBuilderIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  escaping: type
-  calls: CheckedProgram.struct TypeTable.errOf TypeTable.isArray TypeTable.isNullable TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull TypeTable.variantsOf holdsBuilderIn nish.some$$FieldInfo$fn.21.holdsBuilderIn$arrow1 nish.some$i32$fn.21.holdsBuilderIn$arrow0 nish_array_grow
-  pointer programs: size=0 writesThrough=false captured=false passedTo=holdsBuilderIn#0 holdsBuilderIn#0 holdsBuilderIn#0 holdsBuilderIn#0 holdsBuilderIn$arrow0#1 holdsBuilderIn$arrow1#1
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 holdsBuilderIn#1 TypeTable.stripNull#0 TypeTable.isArray#0 holdsBuilderIn#1 TypeTable.refOf#0 TypeTable.isResult#0 holdsBuilderIn#1 TypeTable.okOf#0 holdsBuilderIn#1 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 holdsBuilderIn$arrow0#2 TypeTable.isStruct#0 TypeTable.nameOf#0 holdsBuilderIn$arrow1#2
-  pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#3 holdsBuilderIn#3 holdsBuilderIn#3 holdsBuilderIn#3 holdsBuilderIn$arrow0#3 holdsBuilderIn$arrow1#3
+  escaping: closures type
+  calls: CheckedProgram.struct TypeTable.errOf TypeTable.fnRefWidth TypeTable.isArray TypeTable.isNullable TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull TypeTable.variantsOf holdsBuilderIn implementerHolds nish.some$$FieldInfo$fn.21.holdsBuilderIn$arrow1 nish.some$i32$fn.21.holdsBuilderIn$arrow0 nish_array_grow
+  pointer programs: size=0 writesThrough=false captured=false passedTo=holdsBuilderIn#0 holdsBuilderIn#0 holdsBuilderIn#0 holdsBuilderIn#0 holdsBuilderIn$arrow0#1 holdsBuilderIn$arrow1#1 implementerHolds#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.fnRefWidth#0 TypeTable.isNullable#0 holdsBuilderIn#1 TypeTable.stripNull#0 TypeTable.isArray#0 holdsBuilderIn#1 TypeTable.refOf#0 TypeTable.isResult#0 holdsBuilderIn#1 TypeTable.okOf#0 holdsBuilderIn#1 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 holdsBuilderIn$arrow0#2 TypeTable.isStruct#0 TypeTable.nameOf#0 holdsBuilderIn$arrow1#2 implementerHolds#1
+  pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#4 holdsBuilderIn#4 holdsBuilderIn#4 holdsBuilderIn#4 holdsBuilderIn$arrow0#4 holdsBuilderIn$arrow1#4 implementerHolds#4
   stackSites=0 stackLocals=0
-  callee +1:7 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +2:12 holdsBuilderIn -> @holdsBuilderIn
-  callee +2:44 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +4:7 TypeTable.isArray -> @TypeTable.isArray
+  callee +1:19 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
+  callee +4:7 TypeTable.isNullable -> @TypeTable.isNullable
   callee +5:12 holdsBuilderIn -> @holdsBuilderIn
-  callee +5:44 TypeTable.refOf -> @TypeTable.refOf
-  callee +7:7 TypeTable.isResult -> @TypeTable.isResult
-  callee +9:7 holdsBuilderIn -> @holdsBuilderIn
-  callee +9:39 TypeTable.okOf -> @TypeTable.okOf
-  callee +10:7 holdsBuilderIn -> @holdsBuilderIn
-  callee +10:39 TypeTable.errOf -> @TypeTable.errOf
-  callee +13:7 TypeTable.isUnion -> @TypeTable.isUnion
-  callee +14:12 some<i32, (variant) => ...> -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0
-  callee +14:12 TypeTable.variantsOf -> @TypeTable.variantsOf
-  callee +14:53 holdsBuilderIn -> @holdsBuilderIn
-  callee +16:8 TypeTable.isStruct -> @TypeTable.isStruct
-  local +19:9 name: string (const)
-  callee +19:16 TypeTable.nameOf -> @TypeTable.nameOf
-  local +20:14 program: CheckedProgram (const)
-  local +21:11 info: StructInfo | null (const)
-  callee +21:18 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +23:30 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.21.holdsBuilderIn$arrow1
-  callee +23:58 holdsBuilderIn -> @holdsBuilderIn
+  callee +5:44 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +7:7 TypeTable.isArray -> @TypeTable.isArray
+  callee +8:12 holdsBuilderIn -> @holdsBuilderIn
+  callee +8:44 TypeTable.refOf -> @TypeTable.refOf
+  callee +10:7 TypeTable.isResult -> @TypeTable.isResult
+  callee +12:7 holdsBuilderIn -> @holdsBuilderIn
+  callee +12:39 TypeTable.okOf -> @TypeTable.okOf
+  callee +13:7 holdsBuilderIn -> @holdsBuilderIn
+  callee +13:39 TypeTable.errOf -> @TypeTable.errOf
+  callee +16:7 TypeTable.isUnion -> @TypeTable.isUnion
+  callee +17:12 some<i32, (variant) => ...> -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0
+  callee +17:12 TypeTable.variantsOf -> @TypeTable.variantsOf
+  callee +17:53 holdsBuilderIn -> @holdsBuilderIn
+  callee +19:8 TypeTable.isStruct -> @TypeTable.isStruct
+  local +22:9 name: string (const)
+  callee +22:16 TypeTable.nameOf -> @TypeTable.nameOf
+  local +23:14 program: CheckedProgram (const)
+  local +24:11 info: StructInfo | null (const)
+  callee +24:18 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +28:9 some<FieldInfo, (field) => ...> -> @nish.some$$FieldInfo$fn.21.holdsBuilderIn$arrow1
+  callee +28:37 holdsBuilderIn -> @holdsBuilderIn
+  callee +29:30 implementerHolds -> @implementerHolds
+function implementerHolds(programs: CheckedProgram[], table: TypeTable, name: string, closures: boolean, seen: i32[]): boolean -> @implementerHolds
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.some$$StructInfo$fn.23.implementerHolds$arrow0
+  escaping: closures name
+  calls: nish.some$$StructInfo$fn.23.implementerHolds$arrow0
+  pointer programs: size=0 writesThrough=false captured=false passedTo=implementerHolds$arrow0#2
+  pointer table: size=184 writesThrough=false captured=false passedTo=implementerHolds$arrow0#3
+  pointer seen: size=0 writesThrough=true captured=false passedTo=implementerHolds$arrow0#5
+  stackSites=0 stackLocals=0
+  local +0:14 program: CheckedProgram (const)
+  local +1:11 holds: boolean (const)
+  callee +1:19 some<StructInfo, (info) => ...> -> @nish.some$$StructInfo$fn.23.implementerHolds$arrow0
+  callee +3:52 holdsBuilderIn -> @holdsBuilderIn
 function firstHolder(programs: CheckedProgram[], table: TypeTable, types: i32[]): i32 -> @firstHolder [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsBuilder
@@ -3884,23 +3916,35 @@ function builderFindings(programs: CheckedProgram[], table: TypeTable, facts: Fa
   local +26:15 what: string (const)
   callee +27:23 new ScopeFinding -> @ScopeFinding.constructor
   callee +27:51 builderCrossingMessage -> @builderCrossingMessage
-function (variant) => ...(variant: i32, programs: CheckedProgram[], table: TypeTable, seen: i32[]): boolean -> @holdsBuilderIn$arrow0
+function (variant) => ...(variant: i32, programs: CheckedProgram[], table: TypeTable, closures: boolean, seen: i32[]): boolean -> @holdsBuilderIn$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsBuilderIn
-  escaping: variant
+  escaping: closures variant
   calls: holdsBuilderIn
   pointer programs: size=0 writesThrough=false captured=false passedTo=holdsBuilderIn#0
   pointer table: size=184 writesThrough=false captured=false passedTo=holdsBuilderIn#1
-  pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#3
+  pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#4
   stackSites=0 stackLocals=0
   callee +0:53 holdsBuilderIn -> @holdsBuilderIn
-function (field) => ...(field: FieldInfo, programs: CheckedProgram[], table: TypeTable, seen: i32[]): boolean -> @holdsBuilderIn$arrow1
+function (field) => ...(field: FieldInfo, programs: CheckedProgram[], table: TypeTable, closures: boolean, seen: i32[]): boolean -> @holdsBuilderIn$arrow1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdsBuilderIn
+  escaping: closures
   calls: holdsBuilderIn
   pointer field: size=120 writesThrough=false captured=false
   pointer programs: size=0 writesThrough=false captured=false passedTo=holdsBuilderIn#0
   pointer table: size=184 writesThrough=false captured=false passedTo=holdsBuilderIn#1
-  pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#3
+  pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#4
   stackSites=0 stackLocals=0
-  callee +0:58 holdsBuilderIn -> @holdsBuilderIn
+  callee +0:37 holdsBuilderIn -> @holdsBuilderIn
+function (info) => ...(info: StructInfo, name: string, programs: CheckedProgram[], table: TypeTable, closures: boolean, seen: i32[]): boolean -> @implementerHolds$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdsBuilderIn
+  escaping: closures
+  calls: holdsBuilderIn nish_str_eq
+  pointer info: size=224 writesThrough=false captured=false
+  pointer programs: size=0 writesThrough=false captured=false passedTo=holdsBuilderIn#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=holdsBuilderIn#1
+  pointer seen: size=0 writesThrough=true captured=false passedTo=holdsBuilderIn#4
+  stackSites=0 stackLocals=0
+  callee +0:52 holdsBuilderIn -> @holdsBuilderIn

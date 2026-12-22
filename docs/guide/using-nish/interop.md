@@ -1003,11 +1003,16 @@ a buffer of your own.
 A [string builder](../../reference/nish-string.md) keeps its text outside the
 arena. An exported function that builds with one frees it before it returns, if
 you built with `--emit-header` or `--emit-napi` and nothing but the answer
-outlives the call. Otherwise, call `nish_builders_release(0)` where you call
-`nish_reset_arena()`, or the text stays allocated until the program ends. A function that returns a `readonly T[]` returns a
-`const nish_array *`: the array may be a
-[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only memory, so
-the host must not write through it.
+outlives the call. A function whose answer can hold a closure does not free
+it, because the closure may use the builder: a function that answers an `Error`
+is one if any `Error` class of the program has a closure field. Where the
+function does not free it, call `nish_builders_release(0)` where you call
+`nish_reset_arena()`, or the text stays allocated until the program ends.
+
+A function that returns a `readonly T[]` returns a `const nish_array *`: the
+array may be a
+[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only
+memory, so the host must not write through it.
 
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See

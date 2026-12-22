@@ -151,8 +151,9 @@ clocks. The command lines above stay as they are.
   ([`nish:simd`](reference/language/builtins.md#nishsimd-sixteen-byte-vectors))
 - `nish:string` — resolved to `runtime/core.mjs`, where a `Builder` keeps the
   strings it is given and joins them once; `length` counts UTF-8 bytes, as the
-  native builder does, and an `appendBytes` range that cuts a character in two
-  decodes to U+FFFD, where the native bytes are kept as they are
+  native builder does, and `appendBytes` of bytes that are not UTF-8, such as a
+  range that cuts a character in two, decodes each broken sequence to U+FFFD,
+  where the native bytes are kept as they are
   ([`nish:string`](reference/language/builtins.md#builders-nishstring))
 - `nish:secret` — resolved to `runtime/shim.mjs`, where a `Secret` is a plain
   wrapper and `wipe` zero-fills what it holds; the checker's rules about a

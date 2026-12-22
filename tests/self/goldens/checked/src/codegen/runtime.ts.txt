@@ -204,7 +204,7 @@ function RuntimeTable.build(this: RuntimeTable): void -> @RuntimeTable.build [ex
   callee +57:14 growsBuilder -> @growsBuilder
   callee +58:5 RuntimeTable.add -> @RuntimeTable.add
   callee +58:14 growsBuilder -> @growsBuilder
-  local +59:11 toString: string (const)
+  local +59:11 toStringDecl: string (const)
   callee +60:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
   callee +60:34 mayNotReturn -> @mayNotReturn
   callee +61:5 RuntimeTable.add -> @RuntimeTable.add

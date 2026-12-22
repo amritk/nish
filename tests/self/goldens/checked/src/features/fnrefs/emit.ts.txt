@@ -62,6 +62,14 @@ function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): 
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (field) => ... -> @holdsBuilderIn$arrow1
+function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.23.implementerHolds$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: implementerHolds$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (info) => ... -> @implementerHolds$arrow0
 function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitTemplateAppend$arrow0

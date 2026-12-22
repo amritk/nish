@@ -158,29 +158,50 @@ const taskMakerMessage = (runner: string, fn: FunctionSig, facts: FactsTable): s
 const builderCrossingMessage = (table: TypeTable, what: string, type: i32): string =>
   `${what} holds a \`Builder\` (\`${table.typeName(type)}\`), and a builder is used only by the thread and the task that made it: pass the \`string\` its \`toString()\` answers`
 
-/** Whether a value of `type` holds a `Builder` at any depth: itself, an element, a field, an arm. */
+/**
+ * Whether a value of `type` holds a `Builder` at any depth: itself, an element,
+ * a field, an arm, or, for an interface, a class that implements it.
+ */
 export const holdsBuilder = (programs: CheckedProgram[], table: TypeTable, type: i32): boolean =>
-  holdsBuilderIn(programs, table, type, [])
+  holdsBuilderIn(programs, table, type, false, [])
 
-const holdsBuilderIn = (programs: CheckedProgram[], table: TypeTable, type: i32, seen: i32[]): boolean => {
+/**
+ * Whether a value of `type` may keep a `Builder` alive: it holds one, or it
+ * holds a function reference with captures, whose type does not say what was
+ * captured.
+ */
+export const mayKeepBuilder = (programs: CheckedProgram[], table: TypeTable, type: i32): boolean =>
+  holdsBuilderIn(programs, table, type, true, [])
+
+/** The walk of `holdsBuilder`, or of `mayKeepBuilder` when `closures` is set; `seen` is the types it has walked. */
+const holdsBuilderIn = (
+  programs: CheckedProgram[],
+  table: TypeTable,
+  type: i32,
+  closures: boolean,
+  seen: i32[]
+): boolean => {
   if (type < 0 || seen.indexOf(type) >= 0) {
     return false
   }
   seen.push(type)
+  if (closures && table.fnRefWidth(type) > 0) {
+    return true
+  }
   if (table.isNullable(type)) {
-    return holdsBuilderIn(programs, table, table.stripNull(type), seen)
+    return holdsBuilderIn(programs, table, table.stripNull(type), closures, seen)
   }
   if (table.isArray(type)) {
-    return holdsBuilderIn(programs, table, table.refOf(type), seen)
+    return holdsBuilderIn(programs, table, table.refOf(type), closures, seen)
   }
   if (table.isResult(type)) {
     return (
-      holdsBuilderIn(programs, table, table.okOf(type), seen) ||
-      holdsBuilderIn(programs, table, table.errOf(type), seen)
+      holdsBuilderIn(programs, table, table.okOf(type), closures, seen) ||
+      holdsBuilderIn(programs, table, table.errOf(type), closures, seen)
     )
   }
   if (table.isUnion(type)) {
-    return table.variantsOf(type).some((variant) => holdsBuilderIn(programs, table, variant, seen))
+    return table.variantsOf(type).some((variant) => holdsBuilderIn(programs, table, variant, closures, seen))
   }
   if (!table.isStruct(type)) {
     return false
@@ -189,7 +210,35 @@ const holdsBuilderIn = (programs: CheckedProgram[], table: TypeTable, type: i32,
   for (const program of programs) {
     const info = program.struct(name)
     if (info !== null) {
-      return info.builder || info.fields.some((field) => holdsBuilderIn(programs, table, field.type, seen))
+      return (
+        info.builder ||
+        info.fields.some((field) => holdsBuilderIn(programs, table, field.type, closures, seen)) ||
+        (info.implemented && implementerHolds(programs, table, name, closures, seen))
+      )
+    }
+  }
+  return false
+}
+
+/**
+ * Whether a class that implements the interface `name` holds a builder. The
+ * interface's own fields do not say so, and an `Error` gives its class back to
+ * `findCause`, so what the class holds goes where the interface goes.
+ */
+const implementerHolds = (
+  programs: CheckedProgram[],
+  table: TypeTable,
+  name: string,
+  closures: boolean,
+  seen: i32[]
+): boolean => {
+  for (const program of programs) {
+    const holds = program.structList.some(
+      (info) =>
+        info.implementsNames.indexOf(name) >= 0 && holdsBuilderIn(programs, table, info.type, closures, seen)
+    )
+    if (holds) {
+      return true
     }
   }
   return false

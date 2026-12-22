@@ -45,8 +45,8 @@ import {
   builderRoleIn,
   isAppendedTemplate,
   isAppendOfText,
-  holdsBuilder,
   isBuilderIntrinsic,
+  mayKeepBuilder,
 } from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
@@ -6280,16 +6280,18 @@ export const analyzeFunctions = (
  * free no block, so every call would leak one. An exported function a host is
  * described therefore frees them itself, where it is `contained`: nothing it
  * allocated is reachable once it returns except through its answer. A function
- * whose answer holds a builder is left out: `refuseBuilders` in
- * `src/interop/abi.ts` refuses an exported one, but `described` is set on a
- * module's private functions too, and one of those may give its caller the
- * builder it made.
+ * whose answer may keep a builder, a closure that captured one included, is
+ * left out: `refuseBuilders` in `src/interop/abi.ts` refuses an exported one,
+ * but `described` is set on a module's private functions too, and one of those
+ * may give its caller the builder it made.
  */
 const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
+  let made = false
   for (const f of facts.list) {
     f.builderScope = f.arenaScope && f.makesBuilders
+    made = made || f.makesBuilders
   }
-  if (!table.hostCallsExports) {
+  if (!made || !table.hostCallsExports) {
     return
   }
   const programs = units.map((unit) => unit.program)
@@ -6302,7 +6304,7 @@ const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: Fac
         f.contained &&
         sig.described &&
         !sig.suspends() &&
-        !holdsBuilder(programs, table, sig.returnType)
+        !mayKeepBuilder(programs, table, sig.returnType)
       ) {
         f.builderScope = true
       }

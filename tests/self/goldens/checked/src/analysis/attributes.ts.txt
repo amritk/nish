@@ -35,6 +35,14 @@ function some<FieldInfo, (field) => ...>(xs: readonly FieldInfo[], pred: void): 
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (field) => ... -> @holdsBuilderIn$arrow1
+function some<StructInfo, (info) => ...>(xs: readonly StructInfo[], pred: void): boolean -> @nish.some$$StructInfo$fn.23.implementerHolds$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: implementerHolds$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (info) => ... -> @implementerHolds$arrow0
 function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lowerWideDispatcher$arrow0 nish_array_grow
@@ -3674,8 +3682,8 @@ import BUILDER_TEXT_OF from "../features/builder/check" -> const BUILDER_TEXT_OF
 import builderRoleIn from "../features/builder/check" -> function @builderRoleIn
 import isAppendedTemplate from "../features/builder/check" -> function @isAppendedTemplate
 import isAppendOfText from "../features/builder/check" -> function @isAppendOfText
-import holdsBuilder from "../features/builder/check" -> function @holdsBuilder
 import isBuilderIntrinsic from "../features/builder/check" -> function @isBuilderIntrinsic
+import mayKeepBuilder from "../features/builder/check" -> function @mayKeepBuilder
 import isRegionIntrinsic from "../features/region/check" -> function @isRegionIntrinsic
 import isShmSource from "../features/shm-window/window" -> function @isShmSource
 import isShmWindowIntrinsic from "../features/shm-window/window" -> function @isShmWindowIntrinsic
@@ -7151,9 +7159,9 @@ function analyzeFunctions(units: AnalysisUnit[], table: TypeTable, opts: Options
 function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void -> @settleBuilderScopes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: FactsTable.get FunctionSig.suspends holdsBuilder nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
+  calls: FactsTable.get FunctionSig.suspends mayKeepBuilder nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
   pointer units: size=0 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=holdsBuilder#1
+  pointer table: size=184 writesThrough=false captured=false passedTo=mayKeepBuilder#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
   stackSites=0 stackLocals=0
   local -1:14 f: FunctionFacts (const)
@@ -7164,7 +7172,7 @@ function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: Fac
   local +8:13 f: FunctionFacts | null (const)
   callee +8:17 FactsTable.get -> @FactsTable.get
   callee +14:10 FunctionSig.suspends -> @FunctionSig.suspends
-  callee +15:10 holdsBuilder -> @holdsBuilder
+  callee +15:10 mayKeepBuilder -> @mayKeepBuilder
 function scopeParallelBodies(units: AnalysisUnit[], facts: FactsTable): void -> @scopeParallelBodies
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
