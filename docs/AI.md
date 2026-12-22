@@ -1197,16 +1197,21 @@ export const main = (): i32 => {
   (NL2732). A written function type has no rest, optional or defaulted
   parameter either: `(x: i32, y?: i32) => i32` is NL2729. A guard helper,
   a function taking a `MutexGuard`, is only ever called by name (NL2739).
-- **A closure copies what it reads**, when the arrow is evaluated, and making,
-  storing, returning or calling one allocates nothing. It reads at most four
+- **A closure copies what it reads**, when the arrow is evaluated. Making,
+  returning or calling one allocates nothing, nor does storing it in a local, a
+  stack array or a stack object's field (pinned by `closure_no_alloc`); a `Map`,
+  a heap object or a growing array that holds one allocates as for any value.
+  It reads at most four
   `const` locals or parameters (NL2886), each a number, `boolean`, string, array
   or object (NL2888; not a scope, lock, guard or channel, NL2892). It may not
   read a `let` (NL2889), assign what it captured (NL2890) or read `this`
   (NL2891), so bind a `const` first. It is not compared but with `null`
   (NL2887), sent on a `Channel` (NL2475), handed to C (NL2881) or the host
   (NL2733), given to a task (NL2893), or called in a task or a parallel body.
-  An arrow at module level, in a generic function, in a method of a generic
-  class, or itself `async` captures nothing (NL2731)
+  A stored, returned or alias-typed arrow captures nothing at module level, in a
+  generic function, in a method of a generic class, or when it is `async`
+  (NL2731); in generic code, one given to an array method or to a parameter
+  whose function type is written out still captures
   ([Closures](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#closures)).
 
 <!-- nish:ok -->
@@ -2400,7 +2405,7 @@ export const main = (): i32 => {
 - A numeric `enum` is a **distinct type** represented as `i32`, and that is the
   point: `Kind` and `i32` never convert in either direction. A member is an
   integer literal that fits `i32`, or has no value and is the one before it plus
-  one (the first is `0`); an enum has at least one member and no duplicate, and
+  one (the first is `0`); an enum has at least one member, no two of one name, and
   a computed value or a mix with strings is refused (NL1043). `===` and `!==`
   are the **only** operators — no `<`, no arithmetic, no bitwise, so **bit flags
   stay `i32` module constants**. A `switch` takes an enum, with that enum's
@@ -3954,11 +3959,12 @@ that cannot panic. The exception is a function whose first statements are
 own parameters (a [`contract`](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#panic-sites) site): a call whose
 arguments the caller proves in range passes, as with
 `routerDecode(t, 0, toI32(t.length), out)`, when every call to it in the
-program is proven. `Map`, `Set`, `split`, `nish/regex` and the JSON
-reads all pass. The rest of the standard library is not yet panic-free: a call
-such as `base64urlEncode(data)` or `new Upstream(h, origin, limits)` is
-refused, and a program that needs one builds with `--allow-panics`, and says
-why where it is built.
+program is proven. `Map`, `Set`, `split`, `nish/regex` and `jsonDecode`
+pass. The standard library is not yet panic-free: a call such as
+`base64urlEncode(data)`, `new Upstream(h, origin, limits)` or a `JsonNumber`'s
+`text()`, or a `jsonDecode` into a class that puts a bound (`minimum` and the
+like) on a `JsonNumber` field, is refused. A program that needs one builds with
+`--allow-panics`, and says why where it is built.
 `uncheckedGet` and `uncheckedSet` are not proofs, but
 they cannot panic, and their `nish:unsafe` import is the module's visible
 opt-in to an index out of range being undefined behaviour, so the scope allows

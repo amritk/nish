@@ -4,9 +4,9 @@
 > to LLVM IR. Every Nish program is legal TypeScript syntax and type-checks
 > under `tsc --strict`, but the subset is far smaller than TypeScript: no `any`,
 > no `throw`, no inheritance, no truthiness, and no implicit conversion of any
-> kind. An arrow that reads `const` locals or parameters is a closure and can be
-> stored or returned; it carries a copy of each, and may not read a `let` or
-> `this`. Generics are monomorphised: each
+> kind. An arrow that reads up to four `const` locals or parameters is a closure
+> and, outside generic code, can be stored or returned; it carries a copy
+> of each, and may not read a `let` or `this`. Generics are monomorphised: each
 > instantiation is its own function or struct. `async` functions and `await`
 > compile to frames sized when the program is linked, but a promise is never a
 > value: each call is awaited where it is made, or handed to `spawn` or
