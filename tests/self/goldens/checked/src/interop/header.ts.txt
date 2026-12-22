@@ -3792,7 +3792,7 @@ function headerSymbols(compilation: Compilation, fns: ExternalFunction[]): strin
   stackSites=0 stackLocals=0
   callee +0:3 map<ExternalFunction, string, (fn) => ...> -> @nish.map$$ExternalFunction$str$fn.20.headerSymbols$arrow1
   callee +0:3 filter<ExternalFunction, (fn) => ...> -> @nish.filter$$ExternalFunction$fn.20.headerSymbols$arrow0
-  callee +1:21 cPrototype -> @cPrototype
+  callee +0:22 cPrototype -> @cPrototype
 function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFile: string): string -> @generateHeader [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via resultDefinitions
@@ -3825,7 +3825,7 @@ function (fn) => ...(fn: ExternalFunction, compilation: Compilation): boolean ->
   pointer fn: size=32 writesThrough=false captured=false passedTo=cPrototype#1
   pointer compilation: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:21 cPrototype -> @cPrototype
+  callee +0:22 cPrototype -> @cPrototype
 function (fn) => ...(fn: ExternalFunction): string -> @headerSymbols$arrow1
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer fn: size=32 writesThrough=false captured=false
