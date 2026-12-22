@@ -20,16 +20,16 @@
  * question — a *program* that checks its own behaviour and reports it — and it
  * answers it in the language, with no Node anywhere.
  *
- * **Five language rules shape the API**, and each of them removes a shape that
- * a JavaScript test framework would have reached for first:
+ * **Five rules shape the API**, and each of them removes a shape that a
+ * JavaScript test framework would have reached for first:
  *
- *   1. **A function is not a value** ([LANGUAGE.md](../docs/LANGUAGE.md) §
- *      Functions), so there is no `test("name", () => { ... })`. A suite is an
- *      object the test program drives with straight-line calls, and the test
- *      names are arguments rather than closures. This is not a workaround: the
- *      whole-program pass cannot prove purity, termination or escape facts
- *      through an unknown callee, which is what keeps function types out of the
- *      language in the first place.
+ *   1. **An arrow reads no `let` of the function around it**
+ *      ([LANGUAGE.md](../docs/LANGUAGE.md#closures)): it takes a copy of each
+ *      `const` and parameter it names. A `test("name", () => { ... })` can be
+ *      written, but its body could not see the state a test builds up in a
+ *      `let`, and a `return` in it would leave that body and not the run (see
+ *      3). So a suite is an object the test program drives with straight-line
+ *      calls, and the test names are arguments.
  *   2. **There is no `try` / `catch`**, so an assertion cannot throw and be
  *      collected. Each one records its outcome and returns it, and `done`
  *      turns the tally into the process exit code.
@@ -38,13 +38,13 @@
  *      process, so "check the length, then read the element" has to be a real
  *      branch — `if (!suite.eqI32("len", a.length, 3)) { return suite.done(); }`
  *      is how a test stops before the read that would abort the whole run.
- *   4. **There are no generics**, so there is one assertion per type rather
- *      than one `eq` over all of them. The alternative — a single `eq` taking
- *      strings and asking every caller to interpolate — would report
- *      `expected "3", got "4"` for two numbers and lose the type in the
- *      message.
- *   5. **There are no optional or default parameters**, so every assertion
- *      takes its name and its detail in full.
+ *   4. **An assertion names its type**, so there is one per type rather than
+ *      one generic `eq` that takes its width from its arguments. The
+ *      alternative — a single `eq` taking strings and asking every caller to
+ *      interpolate — would report `expected "3", got "4"` for two numbers and
+ *      lose the type in the message.
+ *   5. **There are no optional parameters**, and no assertion declares a
+ *      default, so each one takes its name and its detail in full.
  *
  * **The output is deliberately the shape `tests/run.js` prints** —
  * `PASS  <name>`, `FAIL  <name>` with an indented detail line,
