@@ -10739,7 +10739,10 @@ import { write } from "nish:io";
 
 ### `console`
 
-What each of these takes and answers is on [the globals page](reference/builtins.md) ([`console`](reference/builtins.md#console)) and in [`nish:io`](reference/nish-io.md); the rules are here. Every one has the effect write.
+What each of these takes and answers is on the globals page
+([`console`](reference/builtins.md#console)) and in
+[`nish:io`](reference/nish-io.md); the rules are here. Every one has the effect
+write.
 
 **`console.log`** is allowed in statement position only, and takes exactly
 one argument: a `string`, a number of any type or a `boolean`.
@@ -10761,8 +10764,8 @@ no newline. Each is allowed in statement position.
 
 - *Tests:* `io_streams`.
 
-**`writeBytes`** never panics on a stream that refuses the bytes: that is its
-negative errno. A pipe whose reader has gone raises SIGPIPE natively, where
+**`writeBytes`** answers a negative errno for a stream that refuses the bytes,
+and never panics on one. A pipe whose reader has gone raises SIGPIPE natively, where
 Node answers `-32` EPIPE. A range outside `bytes` **panics** with
 `slice out of range: [off, off+len) of length n` and exits 1 (a `slice`
 site), under Node too. It needs no capability, as for `write`. A `wasm32`
@@ -10828,7 +10831,7 @@ same bits on either path.
 - *Tests:* `math_tan`, `math_std_edges`.
 
 **`Math.atan2`, `Math.hypot`** follow ECMAScript's special cases.
-`Math.hypot` takes exactly two arguments, not JavaScript's any number.
+`Math.hypot` takes exactly two arguments, where JavaScript's takes any number.
 
 - *Lowering:* calls to `std/math.ts`'s `atan2F64` and `hypotF64`, copied in
   like `tan`.
@@ -11009,7 +11012,13 @@ each other class, answer `null` instead.
 
 ### Numeric conversions
 
-What each conversion answers, with its examples, is on [the globals page](reference/builtins.md#toi32) ([`Number`](reference/builtins.md#numberconstructor) under `NumberConstructor`); the rules are here.
+What each conversion answers, with its examples, is on the globals page
+([`toI32`](reference/builtins.md#toi32) and the entries beside it,
+[`parseInt`](reference/builtins.md#parseint),
+[`parseFloat`](reference/builtins.md#parsefloat),
+[`bitsToF64`](reference/builtins.md#bitstof64), and
+[`Number`](reference/builtins.md#numberconstructor) under `NumberConstructor`);
+the rules are here.
 
 | Function | Takes | Gives |
 | --- | --- | --- |
@@ -14470,8 +14479,8 @@ These are all of them; any other name is refused
 
 - *Tests:* `arr_length`, `reject_arr_length_assign`.
 
-**`a.push(v)`**: an array never grows past 2^31 − 1 elements, in either
-number mode: the push that would fails as an allocation does,
+**`a.push(v)`** never grows an array past 2^31 − 1 elements, in either number
+mode: the push that would fails as an allocation does,
 `nish: out of memory` and exit 1 (`tests/link/cg_sec_push_limit`).
 
 - *Lowering:* grows capacity by doubling (4 from 0) through
@@ -14861,9 +14870,8 @@ whole.
   infinity or a value past the `i64` range saturates** to the `i64` bound on
   its side. `fill` then clamps that bound to an end of the array
   (`bytes_offset_float`); `Infinity` itself is not a name in Nish. `set`
-  fails its range check with the saturated offset in the message, where the
-  end has wrapped, and exits 1 where
-  JavaScript throws a `RangeError` (`bytes_set_float_oob`,
+  fails its range check and exits 1, with the saturated offset and the wrapped
+  end in the message, where JavaScript throws a `RangeError` (`bytes_set_float_oob`,
   `bytes_set_float_panic`).
 - **An unsigned offset is never negative**, whatever its width. A `u64` of
   2^63 or more has the `i64` sign bit set, and `fill` still reads it as past
@@ -14949,9 +14957,8 @@ void fill(nish_array *xs, int32_t v);
 ```
 
 The fixpoint is not consulted for a `readonly T[]`: it is a conservative
-*may-write*, which a parameter that is merely returned or stored in a field
-would fail (`tests/cases/arr_readonly_escape`), where the checker's rules above
-are exact (`writtenArrayParams`, `src/interop/abi.ts`).
+*may-write*, so a parameter merely returned or stored in a field would fail it
+(`tests/cases/arr_readonly_escape`). The checker's rules above are exact (`writtenArrayParams`, `src/interop/abi.ts`).
 
 `process.argv` is read-only under a rule of its own rather than this type:
 `` `process.argv` is read-only ``.
@@ -15042,9 +15049,9 @@ What `Arena.mark` and `Arena.used` answer is on the globals page
 ([`Arena`](reference/builtins.md#arena-1)); the rules are here.
 
 These two read the position of the arena the runtime allocates from
-([wp6-memory.md](wp6-memory.md#3-explicit-control)), which the automatic
-placement of the [Memory model](#memory-model) and
-[`using a = arena()`](#using-a--arena) below free. `Arena.release` and
+([wp6-memory.md](wp6-memory.md#3-explicit-control)); the
+[Memory model](#memory-model)'s automatic placement and
+[`using a = arena()`](#using-a--arena) below free it. `Arena.release` and
 `Arena.reset` were removed before 1.0: a call to either is an unknown builtin
 (NL2244, the `arena_removed` block of `tests/run.js`).
 
@@ -15236,9 +15243,9 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   converts them to a string or a scaled integer first (JSON-16).
 - **A pair of `i32`s is one `i64` key**, packed exactly for every pair:
   `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. With `+` in place of `|` the
-  key can leave the `i64` range. Every operand is an `i64` so the same line runs under Node, where an
-  `i64` is a `BigInt` (`tests/cases/map_key_composite`, both extremes
-  included).
+  key can leave the `i64` range. Every operand is an `i64` so the
+  same line runs under Node, where an `i64` is a `BigInt`
+  (`tests/cases/map_key_composite`, both extremes included).
 - **Every `set`, `add`, `has` and `delete` is one probe.** A bucket holds eight
   bits of the key's hash beside the entry's index, and each entry keeps its
   full hash, so a probe reads a key only when both match: 10000 lookups of
@@ -15291,14 +15298,16 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   `map_fused_wordcount`'s golden
   ([IR_COOKBOOK.md](IR_COOKBOOK.md#fused-lookups-one-probe-for-a-key-asked-about-twice)).
 - **`nish/map` adds `reserve(m, n)` and `getOrInsert(m, k, v)`**
-  ([reference](reference/map.md), [wp32-map.md](wp32-map.md) §9.2), whose
-  bodies in [`std/map.ts`](../std/map.ts) are what runs under Node, so a
+  ([`reserve`](reference/map.md#reserve),
+  [`getOrInsert`](reference/map.md#getorinsert),
+  [wp32-map.md](wp32-map.md) §9.2), whose bodies in [`std/map.ts`](../std/map.ts) are what runs under Node, so a
   program that uses them runs unmodified there (`examples/wordcount.ts`).
   Natively neither body is called: every call is lowered in place, so
   `std/map.ts` writes no `.ll` of its own and a one-file program importing it
   is still one module.
 
-  - **`getOrInsert` is one probe**, and `v` is evaluated either way (`tests/cases/map_extras_get_or_insert`, whose loop
+  - **`getOrInsert` is one probe**, and `v` is evaluated either way
+    (`tests/cases/map_extras_get_or_insert`, whose loop
     `tests/run.js` counts as one `probe` and no `getOrInsert` call).
   - **`reserve` is the table's `reserveSlots`**, which doubles the bucket table
     until `n` entries, dead ones included, fit under the three-quarters bound,
@@ -15805,9 +15814,12 @@ anything it would not otherwise have.
   copies nothing and inlines nothing, because a ref may name a schema the
   input has not reached yet. [`jsonResolveRef`](reference/json-typed.md#jsonresolveref)
   follows the chain afterwards, reads only the table it is given and fetches
-  nothing: a ref it refuses is a `Result` error with one of the five
-  `JSON_DECODE_REF_*` codes, and a chain ends after `JSON_REF_MAX_HOPS` (32)
-  hops. The ref field encodes as `"$ref"`, `null`
+  nothing. A ref it refuses is a `Result` error: `JSON_DECODE_REF_EXTERNAL` for
+  one that does not start with `#`, `JSON_DECODE_REF_POINTER` for one that is
+  not `base` and one well-formed name, `JSON_DECODE_REF_MISSING` for a name the
+  table lacks, `JSON_DECODE_REF_CYCLE` for a chain that names an entry twice,
+  and `JSON_DECODE_REF_DEPTH` for one still a ref after `JSON_REF_MAX_HOPS`
+  (32) hops. The ref field encodes as `"$ref"`, `null`
   where there is none. Only the key changes, so a class without `ref` compiles
   to the code it did before (`tests/link/json_ref`, an OpenAPI document with a
   loop and a ref to another file). Its misuses are NL2867, in the table above.
@@ -15933,8 +15945,8 @@ anything it would not otherwise have.
   `nish/json-value` reads a number, through
   [its methods](reference/json-typed.md#jsonnumber), which run under Node:
   `tests/run.js` holds them to the native lines (`readers.ts`).
-- **A `JsonRaw` is any value's text.** `JsonRaw`, from `nish/json-typed`,
-  holds one JSON value of any kind as the bytes it was written in, and encodes
+- **A `JsonRaw` is any value's text.** [`JsonRaw`](reference/json-typed.md#jsonraw),
+  from `nish/json-typed`, holds one JSON value of any kind as the bytes it was written in, and encodes
   it back byte for byte (`tests/link/json_kind_union`, "default"). The decoder's
   tokenizer steps over the value before it is copied, so it is checked as the
   rest of the input is: malformed text is `JSON_TOK_ERR_SYNTAX`, a nesting

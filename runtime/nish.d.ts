@@ -3282,9 +3282,9 @@ declare module "nish:fs" {
  * refuses `spawn`, `spawnWithFds`, `kill`, `waitPid`, `availableParallelism`,
  * `totalMemory`, the scheduling calls, `signalFd` and `readSignal` there;
  * a WASI build answers `-1` from `spawnSync`,
- * `spawnSyncTo` and `spawnPiped`. `spawn`, `kill`, `waitPid` and the scheduling
- * calls write state outside the program, so a scope's task or a parallel body
- * that calls one is refused as any shared write is.
+ * `spawnSyncTo` and `spawnPiped`. `spawn`, `spawnWithFds`, `kill`, `waitPid` and
+ * the scheduling calls write state outside the program, so a scope's task or a
+ * parallel body that calls one is refused as any shared write is.
  *
  * **A supervisor polls.** A blocking `waitPid(pid, 0)` cannot be woken by
  * SIGTERM once `signalFd()` is installed, so a supervisor that must answer a
