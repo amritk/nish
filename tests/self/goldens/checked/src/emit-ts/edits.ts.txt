@@ -3655,6 +3655,7 @@ import numbersRow from "./numbers" -> function @numbersRow
 import recordsRow from "./records" -> function @recordsRow
 import stringsRow from "./strings" -> function @stringsRow
 import StringSet from "../support/map" -> struct StringSet
+import DYN_SPECIFIER from "../checker/nish-modules" -> const DYN_SPECIFIER
 import isBuiltinSpecifier from "../checker/nish-modules" -> function @isBuiltinSpecifier
 import isExecutorCall from "../checker/nish-modules" -> function @isExecutorCall
 import isNetExport from "../checker/nish-modules" -> function @isNetExport
@@ -4380,37 +4381,46 @@ function misuseImports(stmt: Node, edits: Edit[]): void -> @misuseImports
   local -5:11 exported: Node (const)
   local -1:11 renamed: boolean (const)
   callee +0:16 new Edit -> @Edit.constructor
+function dynAliases(stmt: Node): string -> @dynAliases
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  pointer stmt: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 text: string (let)
+  local +2:16 spec: Node (const)
 function emitModule(walk: Walk, file: Node, edits: Edit[]): void -> @emitModule [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:13
-  calls: Edit.constructor Operands.constructor SourceFile.columnOf SourceFile.lineOf StringSet.has Walk.fail Walk.refuse changedText collectNames lendImports misuseImports nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 propertyImports sourceOrder specifierStart
+  sharedWrite: +0:7
+  calls: Edit.constructor Operands.constructor SourceFile.columnOf SourceFile.lineOf StringSet.has Walk.fail Walk.refuse changedText collectNames dynAliases lendImports misuseImports nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 propertyImports sourceOrder specifierStart
   pointer walk: size=280 writesThrough=true captured=false passedTo=collectNames#0 propertyImports#0 lendImports#0 specifierStart#0 Walk.fail#0 Walk.refuse#0 changedText#0
   pointer file: size=40 writesThrough=false captured=false passedTo=collectNames#1 sourceOrder#0
   pointer edits: size=0 writesThrough=true captured=false passedTo=propertyImports#2 lendImports#2 misuseImports#1
   stackSites=1 stackLocals=1
-  callee -19:3 collectNames -> @collectNames
-  local -16:14 stmt: Node (const)
-  callee -16:22 sourceOrder -> @sourceOrder
-  local -6:20 spec: Node (const)
-  callee -2:13 StringSet.has -> @StringSet.has
-  callee +0:24 new Edit -> @Edit.constructor
-  local +4:13 values: string (const)
-  callee +4:22 propertyImports -> @propertyImports
-  callee +4:59 lendImports -> @lendImports
-  callee +5:7 misuseImports -> @misuseImports
-  local +6:11 k: i32 (let)
-  local +9:17 start: i32 (const)
-  callee +9:25 specifierStart -> @specifierStart
-  callee +11:13 Walk.fail -> @Walk.fail
-  callee +12:80 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +12:114 SourceFile.columnOf -> @SourceFile.columnOf
-  callee +16:22 new Edit -> @Edit.constructor
-  callee +21:20 new Edit -> @Edit.constructor
-  callee +29:7 Walk.refuse -> @Walk.refuse
-  local +32:11 holder: Operands (const)
-  callee +32:20 new Operands -> @Operands.constructor
-  callee +35:5 changedText -> @changedText
-  callee +37:18 new Edit -> @Edit.constructor
+  callee -8:3 collectNames -> @collectNames
+  local -5:14 stmt: Node (const)
+  callee -5:22 sourceOrder -> @sourceOrder
+  callee +0:18 new Edit -> @Edit.constructor
+  callee +0:49 dynAliases -> @dynAliases
+  local +9:20 spec: Node (const)
+  callee +13:13 StringSet.has -> @StringSet.has
+  callee +15:24 new Edit -> @Edit.constructor
+  local +19:13 values: string (const)
+  callee +19:22 propertyImports -> @propertyImports
+  callee +19:59 lendImports -> @lendImports
+  callee +20:7 misuseImports -> @misuseImports
+  local +21:11 k: i32 (let)
+  local +24:17 start: i32 (const)
+  callee +24:25 specifierStart -> @specifierStart
+  callee +26:13 Walk.fail -> @Walk.fail
+  callee +27:80 SourceFile.lineOf -> @SourceFile.lineOf
+  callee +27:114 SourceFile.columnOf -> @SourceFile.columnOf
+  callee +31:22 new Edit -> @Edit.constructor
+  callee +36:20 new Edit -> @Edit.constructor
+  callee +44:7 Walk.refuse -> @Walk.refuse
+  local +47:11 holder: Operands (const)
+  callee +47:20 new Operands -> @Operands.constructor
+  callee +50:5 changedText -> @changedText
+  callee +52:18 new Edit -> @Edit.constructor
 function applyModuleEdits(walk: Walk, text: string, edits: Edit[]): string -> @applyModuleEdits [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.fail
