@@ -45,11 +45,11 @@ export const SHA256_BLOCK: i32 = 64
 /** ROTR^n(x) of FIPS 180-4 §3.2: a right rotation of a 32-bit word, `0 < n < 32`. */
 const sha256Rotr = (x: u32, n: u32): u32 => (x >>> n) | (x << (32 - n))
 
-/** Σ0 of FIPS 180-4 §4.1.2, (4.4). */
-const sha256BigSigma0 = (x: u32): u32 => sha256Rotr(x, 2) ^ sha256Rotr(x, 13) ^ sha256Rotr(x, 22)
+/** Σ0 of FIPS 180-4 §4.1.2, (4.4): ROTR^2 ^ ROTR^13 ^ ROTR^22, nested so that only `x` is live beside the sum. */
+const sha256BigSigma0 = (x: u32): u32 => sha256Rotr(sha256Rotr(sha256Rotr(x, 9) ^ x, 11) ^ x, 2)
 
-/** Σ1 of FIPS 180-4 §4.1.2, (4.5). */
-const sha256BigSigma1 = (x: u32): u32 => sha256Rotr(x, 6) ^ sha256Rotr(x, 11) ^ sha256Rotr(x, 25)
+/** Σ1 of FIPS 180-4 §4.1.2, (4.5): ROTR^6 ^ ROTR^11 ^ ROTR^25, nested the same way. */
+const sha256BigSigma1 = (x: u32): u32 => sha256Rotr(sha256Rotr(sha256Rotr(x, 14) ^ x, 5) ^ x, 6)
 
 /** σ0 of FIPS 180-4 §4.1.2, (4.6). */
 const sha256SmallSigma0 = (x: u32): u32 => sha256Rotr(x, 7) ^ sha256Rotr(x, 18) ^ (x >>> 3)
@@ -65,11 +65,11 @@ const sha256SmallSigma1 = (x: u32): u32 => sha256Rotr(x, 17) ^ sha256Rotr(x, 19)
 const sha256Choose = (x: u32, y: u32, z: u32): u32 => z ^ (x & (y ^ z))
 
 /**
- * Maj of FIPS 180-4 §4.1.2, (4.3). `(x & y) ^ (x & z) ^ (y & z)` is each
- * bit's majority vote, which is `x & y` unless `x` and `y` differ, and then
- * `z`'s bit: `(x & y) ^ (z & (x ^ y))`.
+ * Maj of FIPS 180-4 §4.1.2, (4.3), `(x & y) ^ (x & z) ^ (y & z)`: each bit's
+ * majority vote, which is `y`'s bit unless both others differ from it. A round's
+ * `y ^ z` is the last round's `x ^ y`, so LLVM computes only one of the two.
  */
-const sha256Majority = (x: u32, y: u32, z: u32): u32 => (x & y) ^ (z & (x ^ y))
+const sha256Majority = (x: u32, y: u32, z: u32): u32 => y ^ ((x ^ y) & (y ^ z))
 
 /**
  * Folds the 64-byte block at `src[at .. at + 64)` into the hash value `h`: the

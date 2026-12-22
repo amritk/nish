@@ -1,0 +1,5 @@
+PASS  a splice outside the text answers false
+PASS  and the text keeps its bytes
+PASS  one that writes the same bytes answers true and runs no reader
+PASS  and one that writes others runs them
+signals_text: 4 passed, 0 failed, 0 skipped

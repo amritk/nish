@@ -274,10 +274,11 @@ bind today:
   class, then the struct, then the enum constant, then the macro keeps it; the
   others are listed. A parameter with a reserved name is renamed with a
   trailing `_` instead;
-- a function from another header the first one includes, unless `allow`
-  names it (below). These are not listed: only the header's own functions
-  are, including those `allow` leaves out. A struct from an included header
-  is never a `declare class`: a pointer to it is a `CPtr`.
+- a function from another header the first one includes, unless `--include`
+  covers that header or `allow` names the function (both below). These are not
+  listed: only the functions of the header and of the headers `--include`
+  covers are, including those `allow` leaves out. A struct from any other
+  included header is never a `declare class`: a pointer to it is a `CPtr`.
 
 Write those by hand, beside the generated module, in a file of your own.
 
@@ -301,10 +302,12 @@ says so; pass it with `--overrides`:
 
 - `header` is the header this file is for; a different header is refused.
 - `allow` lists the functions to bind, as globs (`*` matches any run of
-  characters, `?` any one character). Without it, every function in the header itself is bound;
+  characters, `?` any one character). Without it, every function in the header itself, and
+  in the headers `--include` covers, is bound;
   with it, only the functions it names are, from whatever header declared
   them, and every other function is listed as not bound. It does not select
-  structs, enums or macros: those still come from the header itself.
+  structs, enums or macros: those still come from the header itself
+  and the headers `--include` covers.
 - `functions` sets, per function:
   - `"return": "nonnull"`, for a pointer result C never returns as `NULL`.
     `"return": "nullable"` is always refused: a pointer result is already
@@ -354,6 +357,66 @@ with exit code 1, like the command's other refusals; it carries no `NL` code,
 since codes name diagnostics in a Nish program and an overrides file is not
 one.
 
+## Telling clang how to read the header
+
+Some headers do not read on their own: they include a header from a directory
+clang does not search, or stop until you define a macro. These flags say what
+your C compiler's command line would. Each may be given more than once, except
+`--std` and `--max-ast-bytes`, where the last one counts:
+
+| Flag | What it does |
+| --- | --- |
+| `-I <dir>` | adds a directory clang looks in for `#include` |
+| `-D <name>` or `-D <name>=<value>` | defines a macro before the header is read; not one with parameters, and the value holds only printable ASCII, with no quote, backslash or comment |
+| `--std <name>` | the C standard to read it as, such as `c11` or `gnu17`; without it, clang's default |
+| `--include <path>` | also binds what the included headers under this path declare |
+| `--max-ast-bytes <n>` | the most the bound declarations together, or any one declaration, may take in clang's output, in bytes (16777216, 16 MiB, unless you say) |
+
+The value is its own argument: `-I include`, not `-Iinclude`. A relative path
+is read from the directory you run the command in; write one that begins with
+`-` as `./-name`. `pcre2.h`, for one, stops
+with an `#error` until you pick a character width:
+
+```console
+$ nish c-import /usr/include/pcre2.h -D PCRE2_CODE_UNIT_WIDTH=8 -o pcre2.ts
+```
+
+The module's `Regenerate:` line repeats every one of these flags, so running
+it again reads the same header.
+
+### Binding an umbrella header: `--include`
+
+Some libraries ship one header that only includes the others. `lzma.h` is one:
+its functions are declared in `lzma/base.h`, `lzma/container.h` and the rest.
+On its own it binds no function, because a header binds what it declares
+itself. `--include` names a directory, or one file, whose headers are bound
+with it:
+
+```console
+$ nish c-import /usr/include/lzma.h --include /usr/include/lzma -o lzma.ts
+```
+
+Every header clang reads from that directory, or from a directory below it, is
+treated as the header itself is: its functions, structs, enums, macros and
+comments are bound or listed. A header in the directory that the first one
+never includes is not read. `--include /usr/include/lzma` does not cover a
+sibling such as `/usr/include/lzma-extra`.
+
+### A header that is too large
+
+The command stops when clang writes more than it is ready to read:
+
+```text
+c-import: clang wrote more than 16 MiB for /usr/include/big.h; --max-ast-bytes raises the limit
+```
+
+The limit counts the declarations the module binds, so a small header that
+includes a large system header is not refused for it, until everything clang
+wrote passes 16 times the limit; the message then says so. Any one declaration
+past the limit is refused as well, bound or not, and so are bound headers whose
+text together is larger than the limit and than 16 MiB. Raise it with
+`--max-ast-bytes`, up to 1073741824 (1 GiB).
+
 ## Targets and the data model
 
 A C type's size depends on the target: `long` is 64 bits on 64-bit Linux and
@@ -400,8 +463,8 @@ header that uses `char` nowhere else writes no such line.
 | Code | Meaning |
 | --- | --- |
 | 0 | the module was written |
-| 1 | refused: the header or overrides file cannot be read, `-o` is the header itself or the overrides file, a scratch directory cannot be made beside the output, a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, clang rejected the header, or an override is wrong |
-| 2 | usage: no header, no `-o`, an unknown flag or target |
+| 1 | refused: the header or overrides file cannot be read, `-o` is the header itself, the overrides file or a file an `--include` path covers that `nish c-import` did not write, an `-I` or `--include` path does not exist, clang wrote more than `--max-ast-bytes` allows, a scratch directory cannot be made beside the output, a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, clang rejected the header, or an override is wrong |
+| 2 | usage: no header, no `-o`, an unknown flag or target, a flag with no value after it, or a value `-D`, `--std` or `--max-ast-bytes` does not take (a `--std` name only clang can refuse is exit 1) |
 | 3 | `clang` (or `CC`) cannot run |
 
 On a refusal nothing is written, so a failed regeneration leaves the checked-in

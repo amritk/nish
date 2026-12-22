@@ -186,7 +186,37 @@ What the survey says now:
   and an included header, `survey/part.h`, whose function c-import does not
   see until S1. A stage that binds a shape raises the fixture's pin.
 
-**Since S2** `signed char`, `short`, `_Bool` and plain `char` have a type, so
+#### After S1
+
+The survey again with S1's compiler, on the same machine type and clang
+18.1.3. The two flags it now passes are `--include <dir>/lzma` for `lzma.h`
+and `-D PCRE2_CODE_UNIT_WIDTH=8` for `pcre2.h`; `openssl/evp.h` needs none.
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `lzma.h` | 107 | 57 | 63 | 105 | 22 |
+| `pcre2.h` | 198 | 104 | 150 | 198 | 146 |
+| `openssl/evp.h` | 658 | 9 | 1068 | 637 | 214 |
+
+The other nine headers bind, type and cost what S0's table says, and the two
+vendored headers' pins do not move. `survey/part.h`'s function still is not in
+`survey.h`'s module: the survey passes that header no `--include`, and
+`tests/c-import/umbrella.h` is the fixture for an umbrella.
+
+`evp.h` failed because clang's AST of it, with every header it includes,
+passed 16 MiB. The limit now counts the declarations the module binds; the
+rest are read one at a time, for the types they name, and dropped.
+
+What the sections before this one say of c-import describes the compiler
+before S1: §1's bullet that it passes clang no `-I` or `-D` and binds only the
+named file, the `lzma.h`, `pcre2.h` and `openssl/evp.h` rows of S0's table, and
+the line that table cites for the cap, which is now `AST_BYTES_DEFAULT`. The
+flags are described in the
+[user guide](guide/using-nish/c-import.md).
+
+#### After S2
+
+`signed char`, `short`, `_Bool` and plain `char` have a type, so
 `ncurses.h` binds 434 functions (371 typed, 65 untyped positions, 431 at
 C's cost) and leaves out 240, where it bound 357 and left out 318. The other
 rows S2 moves, bound and not bound: `png.h` 228 and 223, `sqlite3.h` 236 and
@@ -227,7 +257,8 @@ A library author in C, C++ or Rust should be able to do all of these.
 - **A refusal stays a refusal until it is safe.** A stage that widens the
   boundary keeps a negative case for each shape it still refuses. When a
   refused program starts to compile, the stage adds `file: "exit"` entries to
-  `tests/nish-cmp.js` (CLAUDE.md).
+  `tests/nish-cmp.js`
+  ([selfhost.md, "The goldens"](../.claude/selfhost.md#the-goldens)).
 - **Every crossing stays checked.** A NUL in a string panics (`ffi-nul`). A
   buffer's count comes from its length. A handle is used after close only if
   the type system allows it, and it does not. A new crossing adds its panic

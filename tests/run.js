@@ -85,6 +85,7 @@ import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.j
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
 import { ctAtLevel, ctTargetName, moduleReadings, runtimeChecks } from "./ct-asm-runtime.js"
+import { missingTools as ctMemcheckMissing, runCtMemcheck } from "./ct-memcheck.js"
 import { panicOracle } from "./panics-oracle.js"
 import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
@@ -21446,6 +21447,168 @@ if (dealtHere("cryptoChecks")) {
         sha3Drifted.length === 0,
         `differs from the module: ${sha3Drifted.join(", ")}`
       )
+
+      // tests/ct-timing.js's class 0. The harness runs with the fewest samples it
+      // takes and its exit status is not read: the readings are the weekly job's,
+      // and what is checked is the driver it writes and the filler that driver calls.
+      const preparesOf = (fixture, ...flags) => {
+        const driver = path.join(root, "build", "ct-timing", `${fixture}.c`)
+        fs.rmSync(driver, { force: true })
+        const run = spawnSync(
+          process.execPath,
+          [
+            path.join(root, "tests", "ct-timing.js"),
+            ...["--nish", NISH, "--samples", "1000", "--seed", "1", "--no-aa", ...flags, fixture],
+          ],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        if (!fs.existsSync(driver)) {
+          return { problem: `${fixture}: no driver written:\n${run.stderr}\n`, functions: [] }
+        }
+        const text = fs.readFileSync(driver, "utf8")
+        const functions = text
+          .split("_prepare(int c) {\n")
+          .slice(1)
+          .map((part) => ({
+            called: part.match(/_call\(void\) \{ (?:sink = )?(?:\(\w+\))*(\w+)\(/)?.[1] ?? "?",
+            words: [...part.matchAll(/^ {2}ct_fill\(.*, c, (\w+)\);$/gm)].map((m) => m[1]),
+            publics: [...part.matchAll(/^ {2}ct_fill\(.*, 0, (\w+)\);$/gm)].map((m) => m[1]),
+            narrowed: [...part.matchAll(/^ {2}f\d+_s(\d+) (&= \d+|= 0 - \(.*\));$/gm)].map(
+              (m) => `${m[1]} ${m[2].replace(/\(.*\)/, "bit 0")}`
+            ),
+            index: part.match(/static void f(\d+)_call/)?.[1],
+          }))
+          .map((f) => ({ ...f, length: text.match(new RegExp(`ct_array f${f.index}_a\\d+ = \\{ (\\d+),`))?.[1] }))
+        return { problem: "", functions }
+      }
+      const zeroStops = ["aesPackToZeroByte", "ctChacha20XorIntoToZero", "ct_first_nonzero", "ct_work_if"]
+      const halfRuns = ["ct_asm_aes", "ct_asm_chacha20poly1305", "ct_asm_x25519", "ct_asm_mlkem_sha3"].map((fixture) =>
+        preparesOf(fixture)
+      )
+      const zeroRun = preparesOf("ct_asm_aes", "--fixed-class", "zero")
+      const timedFunctions = halfRuns.flatMap((run) => run.functions)
+      const wordsOf = (functions) => functions.flatMap((f) => f.words)
+      const isZeroStop = (f) => zeroStops.includes(f.called)
+      const halfWords = wordsOf(timedFunctions.filter((f) => !isZeroStop(f)))
+      const fixedWord = halfWords[0] ?? "0"
+      const wordBytes = [...Buffer.from(BigInt(fixedWord.replace(/u$/, "")).toString(16).padStart(16, "0"), "hex")]
+      const weightOf = (byte) => byte.toString(2).replaceAll("0", "").length
+      const drivers = `${[...halfRuns, zeroRun].map((run) => run.problem).join("")}\n${timedFunctions
+        .map((f) => `${f.called}: ${f.words.join(" ")}; public ${f.publics.join(" ")}`)
+        .join("\n")}\n--fixed-class zero: ${wordsOf(zeroRun.functions).join(" ")}`
+      check(
+        "ct_asm: tests/ct-timing.js fixes class 0 to one word with four bits set in every byte, and to zero under --fixed-class zero",
+        halfRuns.every((run) => wordsOf(run.functions.filter((f) => !isZeroStop(f))).length > 0) &&
+          halfWords.every((word) => word === fixedWord) &&
+          wordBytes.every((byte) => weightOf(byte) === 4) &&
+          wordsOf(zeroRun.functions).length === wordsOf(halfRuns[0].functions).length &&
+          wordsOf(zeroRun.functions).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js keeps class 0 zero for the two controls that stop at a zero and for a domain's own controls",
+        zeroStops.every((name) => timedFunctions.some((f) => f.called === name && f.words.length > 0)) &&
+          wordsOf(timedFunctions.filter(isZeroStop)).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js times sha3XorBlock and its branching control at SHA3-256's rate",
+        ["sha3XorBlock", "sha3XorBlockBranching"].every((name) =>
+          timedFunctions.some((f) => f.called === name && f.publics.includes("136"))
+        ),
+        drivers
+      )
+
+      // A secret that picks a path (a digit, a flag, a mask) has to be one its
+      // callers can pass, in both classes: as a plain word it picks nothing, or the
+      // same thing, in both. And an array has to be as long as the path reads.
+      const pathSecrets = [
+        ["ct_asm_k1_base64url", "base64urlSextetOf", "0 &= 127", undefined],
+        ["ct_asm_mac", "tableLookup", "1 &= 7", "256"],
+        ["ct_asm_p256", "p256FiatCmovznzU32", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256FiatCmovznzU64", "0 &= 1", undefined],
+        ["ct_asm_p256", "p256TableMove", "3 &= 1", "256"],
+        ["ct_asm_p256", "p256TableSelect", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256WindowStep", "4 &= 15", "384"],
+        ["ct_asm_p256", "p256BaseMove", "4 = 0 - bit 0", "256"],
+        ["ct_asm_p256", "p256BaseSelect", "4 &= 63", "512"],
+        ["ct_asm_p256", "p256BaseStep", "", "512"],
+        ["ct_asm_primitives", "selectU32", "0 = 0 - bit 0", undefined],
+        ["ct_asm_primitives", "selectU64", "0 = 0 - bit 0", undefined],
+        ["ct_asm_rsa", "rsaSignWindowStepAt", "3 &= 15", "1024"],
+      ]
+      const pathRuns = new Map(
+        [...new Set(pathSecrets.map(([fixture]) => fixture))].map((fixture) => [fixture, preparesOf(fixture)])
+      )
+      const unnarrowed = pathSecrets.flatMap(([fixture, name, narrowed, length]) => {
+        const f = pathRuns.get(fixture).functions.find((timed) => timed.called === name)
+        return f !== undefined && f.narrowed.join(", ") === narrowed && f.length === length
+          ? []
+          : [`${name}: ${f === undefined ? "not timed" : `argument ${f.narrowed.join(", ")}; arrays of ${f.length}`}`]
+      })
+      check(
+        "ct_asm: tests/ct-timing.js gives a digit, a flag and a mask only values their callers pass, and arrays as long as they index",
+        unnarrowed.length === 0,
+        `${[...pathRuns.values()].map((run) => run.problem).join("")}${unnarrowed.join("\n")}`
+      )
+
+      // The filler: class 0 is the word it is given, repeated, whatever the length;
+      // class 1 is not; and both take the same draws, so the next secret is the same.
+      const fillC = path.join(workDir, "ct-fill.c")
+      const fillExe = path.join(workDir, "ct-fill")
+      fs.writeFileSync(
+        fillC,
+        [
+          "#define main dudect_main",
+          `#include "${path.join(root, "tests", "ct-timing", "dudect.c")}"`,
+          "#undef main",
+          "const ct_function ct_functions[] = { { 0, 0, 0 } };",
+          "const int ct_function_count = 0;",
+          "int main(void) {",
+          "  unsigned char fixed[13], random[13];",
+          "  uint64_t start = ct_state, word = 0x0123456789abcdefu;",
+          "  ct_fill(fixed, sizeof fixed, 0, word);",
+          "  uint64_t after = ct_state;",
+          "  ct_state = start;",
+          "  ct_fill(random, sizeof random, 1, word);",
+          "  if (memcmp(fixed, &word, 8) != 0 || memcmp(fixed + 8, &word, 5) != 0) return 11;",
+          "  if (memcmp(random, fixed, sizeof fixed) == 0) return 12;",
+          "  if (ct_state != after || after == start) return 13;",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const fillBuilt = spawnSync("clang", ["-O2", fillC, "-lm", "-o", fillExe], {
+        encoding: "utf8",
+        timeout: 60000,
+      })
+      const fillRun = spawnSync(fillExe, [], { encoding: "utf8", timeout: 60000 })
+      check(
+        "ct_asm: tests/ct-timing/dudect.c fills class 0 with the fixed word it is given, and draws the same for both classes",
+        fillBuilt.status === 0 && fillRun.status === 0,
+        `clang exit ${fillBuilt.status}: ${fillBuilt.stderr}\nexit ${fillRun.status} (11 the fixed word, 12 the random class, 13 the draws)`
+      )
+    }
+  }
+
+  // The shipped std/crypto under Valgrind with its secrets undefined
+  // (tests/ct-memcheck.js). CI installs what it needs on both targets, so a tool
+  // missing there is a failure: a skip would read as a pass nobody ran.
+  if (!only || "ct_memcheck".includes(only)) {
+    const missing = ctMemcheckMissing()
+    const inCi = process.env.GITHUB_ACTIONS === "true" && process.platform === "linux"
+    if (missing.length === 0) {
+      runCtMemcheck({
+        nish: NISH,
+        workDir: path.join(buildDir, "ct-memcheck"),
+        check,
+        note: (line) => console.log(`  ${line}`),
+      })
+    } else if (inCi) {
+      check("ct_memcheck: CI has the tools the check runs on", false, `not found: ${missing.join(", ")}`)
+    } else {
+      skip(`ct_memcheck: not found: ${missing.join(", ")}`)
     }
   }
 
@@ -52609,7 +52772,9 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
 
   // The other direction: a source file that carries one of the notices is listed. It is
   // how a new copy made by the rule, header and all, still fails until it is recorded.
-  const SOURCE = /\.(ts|c|h|go|rs|js|mjs|py|sh)$/
+  // The specs are the one place markdown is copied in. Other markdown stays out, because
+  // the notices document itself and the plans quote the notices.
+  const SOURCE = /\.(ts|c|h|go|rs|js|mjs|py|sh)$|^specs\/.*\.md$/
   const sources = []
   const walkSources = (rel) => {
     for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
@@ -52618,21 +52783,73 @@ if (!only || ["third-party-licence", "awfy-licence"].some((name) => name.include
         if (!entry.name.startsWith(".") && !["node_modules", "build", "dist"].includes(entry.name)) {
           walkSources(child)
         }
-      } else if (SOURCE.test(entry.name)) {
+      } else if (SOURCE.test(child)) {
         sources.push(child)
       }
     }
   }
   walkSources("")
+  // A copied spec's notice names that spec, so a new one matches no notice already in the
+  // document: in specs/, the opening every such notice shares is enough.
+  const SPEC_COPY = /\b(Copied|Ported|Adapted) from [^()]{1,80} \(https?:\/\//
+  const carriesNotice = (file, text) =>
+    [...notices.values()].some((notice) => text.includes(notice)) ||
+    (file.startsWith("specs/") && SPEC_COPY.test(text))
   const listedRows = new Set(rows.map((r) => r.file))
-  const unlistedCopies = sources.filter(
-    (file) =>
-      !listedRows.has(file) && [...notices.values()].some((notice) => flatten(readRel(file)).includes(notice))
-  )
+  const noticed = sources.filter((file) => carriesNotice(file, flatten(readRel(file))))
+  const unlistedCopies = noticed.filter((file) => !listedRows.has(file))
   check(
     `third-party-licence: every one of the ${sources.length} source files that carries a notice from ${noticesDoc} is listed there`,
     unlistedCopies.length === 0,
     unlistedCopies.join("\n")
+  )
+  // Without its row, each listed spec has to be one of the files found above.
+  const specRows = [...listedRows].filter((file) => file.startsWith("specs/"))
+  const unseenSpecs = specRows.filter((file) => !noticed.includes(file))
+  check(
+    `third-party-licence: each of the ${specRows.length} copied specs would be reported without its row in ${noticesDoc}`,
+    specRows.length > 0 && unseenSpecs.length === 0,
+    specRows.length === 0 ? "no specs/ row to try" : unseenSpecs.join("\n")
+  )
+  const newSpec = "# Copied from vector (https://github.com/amritk/vector), specs/new.md at v9.\n"
+  check(
+    "third-party-licence: a copied spec whose notice the document does not have yet is reported, and one written here is not",
+    SOURCE.test("specs/new.md") &&
+      carriesNotice("specs/new.md", flatten(newSpec)) &&
+      !carriesNotice("specs/new.md", "The salt is derived from the key (https://example.com/).")
+  )
+
+  // The `<reference>` files the specs embed carry abstracts from their RFCs, so the
+  // document names each one, alone or in a `reference.RFC.{n,n}.xml` list.
+  const refcacheNamed = (text) =>
+    new Set(
+      [...text.matchAll(/`\.refcache\/reference\.RFC\.(?:\{([\d,]+)\}|(\d+))\.xml`/g)].flatMap((m) =>
+        (m[1] ?? m[2]).split(",").map((n) => `.refcache/reference.RFC.${n}.xml`)
+      )
+    )
+  const refcache = execFileSync("git", ["ls-files", "--", ".refcache"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file !== "")
+  const unnamedIn = (text) => {
+    const named = refcacheNamed(text)
+    return refcache.filter((file) => !named.has(file))
+  }
+  const noticesText = readRel(noticesDoc)
+  const unnamedRefcache = unnamedIn(noticesText)
+  check(
+    `third-party-licence: ${noticesDoc} names each of the ${refcache.length} tracked .refcache files`,
+    refcache.length > 0 && unnamedRefcache.length === 0,
+    refcache.length === 0 ? "git lists no .refcache file" : unnamedRefcache.join("\n")
+  )
+  // RFC 3986 is in the list and RFC 3339 is named alone, so this takes one out of each form.
+  const withoutTwo = noticesText
+    .replace(/(`\.refcache\/reference\.RFC\.\{[\d,]*)\b3986,/, "$1")
+    .replaceAll("`.refcache/reference.RFC.3339.xml`", "")
+  const missedTwo = unnamedIn(withoutTwo)
+  check(
+    "third-party-licence: a tracked .refcache file taken out of the list, or out of the prose, is reported",
+    missedTwo.join() === ".refcache/reference.RFC.3339.xml,.refcache/reference.RFC.3986.xml",
+    missedTwo.join("\n")
   )
 
   // A listed file that ships takes its licence text with it: in package.json's `files`,
@@ -55457,6 +55674,25 @@ if (selects("ci-scope", "ci.yml")) {
     "ci-scope: ref32_macos runs on a pull request that changes tools/lldb, tools/gdb or the ref32 layout, and is deferred otherwise",
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
+  )
+  // simd-arm64 is the one aarch64 run of std/crypto under Valgrind, so a pull request
+  // that changes any std/crypto module or the check itself runs it.
+  const memcheckOwn = [
+    "std/crypto/p256.ts",
+    "std/crypto/x25519.ts",
+    "std/crypto/aes.ts",
+    "tests/ct-memcheck.js",
+    "tests/ct-memcheck/main.ts",
+    "tests/ct-memcheck/hook.c",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.simd !== true || r.deferred.includes("simd")
+  })
+  const memcheckOther = on(["std/json.ts"])
+  check(
+    "ci-scope: simd runs on a pull request that changes std/crypto or tests/ct-memcheck, and is deferred for one that changes another std/ module",
+    memcheckOwn.length === 0 && memcheckOther.lanes.simd === false && memcheckOther.deferred.includes("simd"),
+    `own paths that do not run it: ${memcheckOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(memcheckOther.lanes)} deferred ${memcheckOther.deferred.join()}`
   )
   // The why= line names the lanes that are off, in LANES order, and says so
   // when none is; a full-run reason replaces both. The partial case is pinned
@@ -64005,9 +64241,11 @@ if (!only || "c-import".includes(only)) {
         cwd: fixtures,
         encoding: "utf8",
         env: env === undefined ? process.env : { ...process.env, ...env },
+        timeout: 120_000,
       })
     const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
       encoding: "utf8",
+      timeout: 600_000,
     })
     check("c-import: every tests/c-import header writes its golden module", goldens.status === 0, shown(goldens))
 
@@ -64658,6 +64896,7 @@ export const main = (): i32 => {
         ? spawnSync("bash", [path.join(root, "scripts", "build.sh"), tripLl, path.join(root, "runtime", "runtime.c"), tripC, "-o", tripExe], {
             cwd: root,
             encoding: "utf8",
+            timeout: 120_000,
           })
         : tripCompiled
     const tripRan = tripBuilt.status === 0 ? spawnSync(tripExe, { encoding: "utf8" }) : tripBuilt
@@ -64731,6 +64970,7 @@ export const main = (): i32 => {
         ? spawnSync("bash", [path.join(root, "scripts", "build.sh"), outLl, path.join(root, "runtime", "runtime.c"), outC, "-o", outExe], {
             cwd: root,
             encoding: "utf8",
+            timeout: 120_000,
           })
         : outCompiled
     const outRan = outBuilt.status === 0 ? spawnSync(outExe, { encoding: "utf8" }) : outBuilt
@@ -64835,6 +65075,401 @@ export const main = (): i32 => {
       `c-import: each of the ${declared.size} functions clang finds in sqlite3.h is bound or listed as not bound`,
       sqliteAst.status === 0 && declared.size > 200 && silent.length === 0,
       `${sqliteAst.stderr.slice(0, 2000)}silent: ${silent.join(", ")}`
+    )
+
+    // `-I`, `-D`, `--std`, `--include` and `--max-ast-bytes`. The goldens pin
+    // what each one adds; here is what each refuses, and what is lost without
+    // it. A value reaches clang as part of one word of its command line, and
+    // the module's `Regenerate:` line, so neither can be made to say more.
+    const flagDir = path.join(cImportDir, "flags")
+    fs.mkdirSync(path.join(flagDir, "inc"), { recursive: true })
+    const flagRefusals = [
+      [["-D", "8=1"], 2, "c-import: -D 8=1 does not start with a macro name"],
+      [["-D", ""], 2, "c-import: -D needs a value"],
+      [["-D", "A=\"b\""], 2, 'c-import: -D A="b" holds a quote, a backslash'],
+      [["-D", "A=\u00e9"], 2, "c-import: -D A=\u00e9 holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII"],
+      [["-D", "A=1\n-include"], 2, "c-import: -D A=1\n-include holds a quote, a backslash"],
+      [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C standard"],
+      [["--std", ""], 2, "c-import: --std needs a value"],
+      // The shape of a standard's name, but none clang knows.
+      [["--std", "zzz"], 1, "c-import: clang refused "],
+      [["--max-ast-bytes", "0"], 2, "c-import: --max-ast-bytes 0 is not a byte count from 1 to 1073741824"],
+      [["--max-ast-bytes", "1073741825"], 2, "c-import: --max-ast-bytes 1073741825 is not a byte count"],
+      // 2^64 + 1, which wraps in 64 bits to the 1 that is allowed.
+      [["--max-ast-bytes", "18446744073709551617"], 2, "c-import: --max-ast-bytes 18446744073709551617 is not a byte count"],
+      [["--max-ast-bytes", "16M"], 2, "c-import: --max-ast-bytes 16M is not a byte count"],
+      [["-I", ""], 2, "c-import: -I needs a value"],
+      [["--include", ""], 2, "c-import: --include needs a value"],
+      // The value left out: the `-o` that follows is the next flag, not the value.
+      ...["-I", "-D", "--std", "--include", "--max-ast-bytes", "--target", "--overrides", "-o"].map((flag) => [
+        [flag],
+        2,
+        `c-import: ${flag} needs a value`,
+      ]),
+      [["-I", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
+      [["--include", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
+      [["-I", "fl*/ags"], 1, "c-import: a path holds a quote, a backslash, a comment delimiter"],
+      [["--include", "fl\nags"], 1, "c-import: a path holds a quote, a backslash, a comment delimiter"],
+    ]
+    for (const [flags, status, message] of flagRefusals) {
+      const run = cImport(["lp64.h", ...flags, "-o", out])
+      check(
+        `c-import: ${JSON.stringify(flags.join(" "))} is refused`,
+        run.status === status && run.stderr.startsWith(message) && !fs.existsSync(out),
+        shown(run)
+      )
+    }
+
+    // Without its flag each header is refused, or binds nothing it includes.
+    const guardRun = cImport(["guard.h", "-o", out])
+    check(
+      "c-import: a header that asks for a macro is refused without -D, with clang's own words",
+      guardRun.status === 1 &&
+        guardRun.stderr.includes("GUARD_WIDTH must be defined before including guard.h") &&
+        !fs.existsSync(out),
+      shown(guardRun)
+    )
+    const noDirRun = cImport(["include-dir.h", "-o", out])
+    check(
+      "c-import: a header whose include is in another directory is refused without -I",
+      noDirRun.status === 1 && noDirRun.stderr.includes("include-dir-part.h") && !fs.existsSync(out),
+      shown(noDirRun)
+    )
+    // What a run writes to `out`, or nothing when it fails; `out` is left gone.
+    const imported = (...args) => {
+      const run = cImport([...args, "-o", out])
+      const text = run.status === 0 ? fs.readFileSync(out, "utf8") : ""
+      fs.rmSync(out, { force: true })
+      return { run, text }
+    }
+    const { run: umbrellaRun, text: umbrellaText } = imported("umbrella.h")
+    check(
+      "c-import: an umbrella header binds only its own function without --include",
+      umbrellaRun.status === 0 && umbrellaText.match(/declare function \w+/g)?.join() === "declare function umbrella_own",
+      shown(umbrellaRun) + umbrellaText
+    )
+    const { run: allRun, text: allText } = imported(
+      ...["include-dir.h", "-I", "flags", "-I", ".", "-D", "ONE", "-D", "TWO=2", "--std", "gnu17"],
+      ...["--include", "flags", "--max-ast-bytes", "1000000"]
+    )
+    check(
+      "c-import: the Regenerate line repeats every flag that says how the header is read",
+      allText.includes(
+        "// Regenerate: nish c-import include-dir.h -I flags -I . -D ONE -D TWO=2 --std gnu17 " +
+          "--include flags --max-ast-bytes 1000000 --target "
+      ),
+      shown(allRun) + allText
+    )
+
+    // Every clang run takes the flags, not only the first: a compiler that
+    // records its command line sees them in each.
+    const ccLog = path.join(flagDir, "cc.log")
+    const ccSpy = path.join(flagDir, "cc.sh")
+    fs.writeFileSync(ccSpy, `#!/bin/sh\necho "$*" >> '${ccLog}'\nexec clang "$@"\n`, { mode: 0o755 })
+    const spyRun = cImport(
+      ["guard.h", "-D", "GUARD_WIDTH=8", "-I", "flags", "--std", "c11", "-o", path.join(flagDir, "spied.ts")],
+      { CC: ccSpy }
+    )
+    const ccRuns = fs.existsSync(ccLog) ? fs.readFileSync(ccLog, "utf8").trim().split("\n") : []
+    const wanted = ["-D GUARD_WIDTH=8", `-I ${path.join(fs.realpathSync(fixtures), "flags")}`, "-std=c11"]
+    check(
+      "c-import: every clang run takes -D, -I and --std",
+      spyRun.status === 0 && ccRuns.length >= 3 && ccRuns.every((line) => wanted.every((w) => ` ${line} `.includes(` ${w} `))),
+      `${shown(spyRun)}\n${ccRuns.join("\n")}`
+    )
+
+    // `-o` may not name a header an `--include` path covers, whether or not
+    // clang reads it: by its own path, through a symlink, or by a hard link
+    // that is itself under the `--include` path. A hard link kept anywhere
+    // else is not refused (CI-10). A module there may be written again.
+    const boundInc = path.join(flagDir, "inc", "bound.h")
+    fs.writeFileSync(boundInc, "int bound_fn(void);\n")
+    const unread = path.join(flagDir, "inc", "unread.h")
+    fs.writeFileSync(unread, "int unread_fn(void);\n")
+    const outer = path.join(flagDir, "outer.h")
+    fs.writeFileSync(outer, '#include "inc/bound.h"\nint outer_fn(void);\n')
+    for (const [what, file] of [
+      ["a header --include binds", boundInc],
+      ["a header --include covers and clang does not read", unread],
+    ]) {
+      const before = fs.readFileSync(file, "utf8")
+      const name = path.basename(file)
+      const toFile = path.join(flagDir, `to-${name}`)
+      fs.symlinkSync(file, toFile)
+      const toDir = path.join(flagDir, `dir-of-${name}`)
+      fs.symlinkSync(path.join(flagDir, "inc"), toDir)
+      const hardLink = path.join(flagDir, "inc", `hard-${name}`)
+      fs.linkSync(file, hardLink)
+      const spellings = [
+        file,
+        path.relative(fixtures, file),
+        path.join(flagDir, "inc") + "/../inc/" + name,
+        toFile,
+        path.join(toDir, name),
+        hardLink,
+      ]
+      const overRuns = spellings.map((given) => {
+        const run = cImport([outer, "--include", path.join(flagDir, "inc"), "-o", given])
+        const kept = fs.readFileSync(file, "utf8") === before
+        fs.writeFileSync(file, before)
+        return { given, run, kept }
+      })
+      const missed = overRuns.filter(
+        ({ run, kept }) =>
+          run.status !== 1 ||
+          !run.stderr.includes("is a file --include covers that c-import did not write, which the module would overwrite") ||
+          !kept
+      )
+      check(
+        `c-import: -o naming ${what} is refused, and the header is left as it was`,
+        missed.length === 0,
+        missed.map(({ given, run }) => `${given}: ${shown(run)}`).join("\n")
+      )
+    }
+    const beside = path.join(flagDir, "inc", "outer.ts")
+    const besideRuns = [1, 2].map(() => cImport([outer, "--include", path.join(flagDir, "inc"), "-o", beside]))
+    check(
+      "c-import: a module in an --include directory is written again",
+      besideRuns.every((run) => run.status === 0) && fs.readFileSync(beside, "utf8").includes("declare function bound_fn(): i32\n"),
+      besideRuns.map(shown).join("\n")
+    )
+
+    // A header is bound by its real path: a link out of the directory brings
+    // nothing in.
+    const outside = path.join(flagDir, "outside")
+    fs.mkdirSync(outside)
+    fs.writeFileSync(path.join(outside, "real.h"), "int linked_fn(void);\n")
+    fs.symlinkSync(path.join(outside, "real.h"), path.join(flagDir, "inc", "link.h"))
+    const linked = path.join(flagDir, "linked.h")
+    fs.writeFileSync(linked, '#include "inc/link.h"\n#include "inc/bound.h"\n')
+    const { run: linkRun, text: linkText } = imported(linked, "--include", path.join(flagDir, "inc"))
+    check(
+      "c-import: a symbolic link out of an --include directory does not bring its target in",
+      linkRun.status === 0 && linkText.match(/declare function \w+/g)?.join() === "declare function bound_fn",
+      shown(linkRun) + linkText
+    )
+    const { run: onlyFile, text: onlyText } = imported(outer, "--include", boundInc)
+    check(
+      "c-import: --include takes a header as well as a directory",
+      onlyFile.status === 0 && onlyText.match(/declare function \w+/g)?.join() === "declare function bound_fn,declare function outer_fn",
+      shown(onlyFile) + onlyText
+    )
+    const { run: rootRun, text: rootText } = imported(outer, "--include", "/")
+    check(
+      "c-import: --include / binds every header",
+      rootRun.status === 0 && rootText.includes("declare function bound_fn(): i32\n"),
+      shown(rootRun) + rootText
+    )
+
+    // The cap counts what the module binds: a large header that is only
+    // included passes under a cap it would not fit itself. All of clang's
+    // answer is held to 16 times the cap, and one declaration to the cap.
+    const many = path.join(flagDir, "inc", "many.h")
+    fs.writeFileSync(many, Array.from({ length: 400 }, (_, i) => `int many_${i}(int a, int b);\n`).join(""))
+    const few = path.join(flagDir, "few.h")
+    fs.writeFileSync(few, '#include "inc/many.h"\nint few_fn(void);\n')
+    const oneBig = path.join(flagDir, "one-big.h")
+    fs.writeFileSync(oneBig, `int one_big(${Array.from({ length: 400 }, (_, i) => `int a${i}`).join(", ")});\n`)
+    const inc = path.join(flagDir, "inc")
+    const fits = imported(few, "--max-ast-bytes", "100000")
+    check(
+      "c-import: a large header that is included and not bound does not count against --max-ast-bytes",
+      fits.run.status === 0 && fits.text.includes("declare function few_fn(): i32\n") && !fits.text.includes("many_0"),
+      shown(fits.run)
+    )
+    const tooMany = imported(few, "--include", inc, "--max-ast-bytes", "100000")
+    check(
+      "c-import: the declarations --include binds are held to --max-ast-bytes together",
+      tooMany.run.status === 1 &&
+        tooMany.run.stderr.includes("wrote more than 100000 bytes for ") &&
+        tooMany.run.stderr.includes("--max-ast-bytes raises the limit"),
+      shown(tooMany.run)
+    )
+    const raised = imported(few, "--include", inc, "--max-ast-bytes", "8000000")
+    check(
+      "c-import: a larger --max-ast-bytes binds them",
+      raised.run.status === 0 && raised.text.match(/declare function many_\d+\(a: i32, b: i32\): i32\n/g)?.length === 400,
+      shown(raised.run)
+    )
+    const allTooMuch = imported(few, "--max-ast-bytes", "10000")
+    check(
+      "c-import: clang's whole answer is held to 16 times --max-ast-bytes",
+      allTooMuch.run.status === 1 && allTooMuch.run.stderr.includes("wrote more than 160000 bytes (16 times the limit) for "),
+      shown(allTooMuch.run)
+    )
+    const aroundBig = path.join(flagDir, "around-big.h")
+    fs.writeFileSync(aroundBig, '#include "one-big.h"\nint small_fn(void);\n')
+    const single = imported(aroundBig, "--max-ast-bytes", "60000")
+    check(
+      "c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound",
+      single.run.status === 1 && single.run.stderr.includes("wrote more than 60000 bytes for "),
+      shown(single.run)
+    )
+
+    // The flag moves only what the declarations may take. What else clang
+    // writes (its warnings, the preprocessed text, one declaration of the macro
+    // probe's AST) and a bound header's own text keep 16 MiB under a smaller
+    // one, and the probe's whole AST 16 times that.
+    const warns = path.join(flagDir, "warns.h")
+    fs.writeFileSync(
+      warns,
+      `#warning ${"w".repeat(30000)}\n#define WARNED 7\n/** Kept under a small cap. */\nint warned_fn(void);\n`
+    )
+    const small = imported(warns, "--max-ast-bytes", "10000")
+    check(
+      "c-import: a small --max-ast-bytes loses no warning, macro or comment",
+      small.run.status === 0 &&
+        small.text.includes("export const WARNED: i32 = 7\n") &&
+        small.text.includes("Kept under a small cap.") &&
+        small.text.includes("declare function warned_fn(): i32\n"),
+      shown(small.run) + small.text
+    )
+    // A bound header too large to read back is refused: its declarations
+    // would otherwise be bound without their comments.
+    fs.writeFileSync(path.join(inc, "long.h"), `/*${" ".repeat(16_777_216)}*/\nint long_fn(void);\n`)
+    const aroundLong = path.join(flagDir, "around-long.h")
+    fs.writeFileSync(aroundLong, '#include "inc/long.h"\nint short_fn(void);\n')
+    const longRefused = imported(aroundLong, "--include", inc)
+    check(
+      "c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments",
+      longRefused.run.status === 1 &&
+        longRefused.run.stderr.includes("long.h cannot be read, or takes the bound headers past 16 MiB; --max-ast-bytes raises the limit"),
+      shown(longRefused.run)
+    )
+    const longBound = imported(aroundLong, "--include", inc, "--max-ast-bytes", "33554432")
+    check(
+      "c-import: a larger --max-ast-bytes reads that header",
+      longBound.run.status === 0 && longBound.text.includes("declare function long_fn(): i32\n"),
+      shown(longBound.run)
+    )
+
+    // Two headers that each fit, and do not together.
+    const halves = path.join(flagDir, "halves.h")
+    for (const half of ["half-a", "half-b"]) {
+      fs.writeFileSync(path.join(inc, `${half}.h`), `/*${" ".repeat(9_000_000)}*/\nint ${half.replace("-", "_")}(void);\n`)
+    }
+    fs.writeFileSync(halves, '#include "inc/half-a.h"\n#include "inc/half-b.h"\n')
+    const both = imported(halves, "--include", inc)
+    const oneHalf = imported(halves, "--include", path.join(inc, "half-a.h"))
+    check(
+      "c-import: the text of the bound headers is held to 16 MiB together",
+      both.run.status === 1 &&
+        both.run.stderr.includes("half-b.h cannot be read, or takes the bound headers past 16 MiB;") &&
+        oneHalf.run.status === 0 &&
+        oneHalf.text.includes("declare function half_a(): i32\n"),
+      shown(both.run) + shown(oneHalf.run)
+    )
+    // System headers' declarations before, between and after the bound ones,
+    // and a string literal whose value would end the declaration if it were
+    // read as JSON's own punctuation.
+    const mixed = path.join(inc, "mixed.h")
+    fs.writeFileSync(
+      mixed,
+      '#include <stdint.h>\nint before_fn(uint32_t a);\nstatic const char *const mixed_text = "}]}]}]}]}]}]}]}]}]}]\\\\\\"";\n' +
+        "#include <stdlib.h>\nint after_fn(uint32_t a);\n#include <string.h>\n"
+    )
+    const mixedRun = imported(mixed)
+    check(
+      "c-import: declarations beside skipped system ones, and a brace, a bracket and a backslash in a string, are all read",
+      mixedRun.run.status === 0 &&
+        mixedRun.text.match(/declare function \w+\(.*/g)?.join() ===
+          "declare function before_fn(a: u32): i32,declare function after_fn(a: u32): i32",
+      shown(mixedRun.run) + mixedRun.text
+    )
+
+    // The dump is read a declaration at a time, so one that is not the shape
+    // clang writes is refused where it stops being that shape, never read as
+    // a header with fewer declarations. A compiler that answers the AST run
+    // with the text given stands in for a broken clang.
+    const fakeCc = path.join(flagDir, "fake.sh")
+    const fakeDump = path.join(flagDir, "fake.json")
+    fs.writeFileSync(
+      fakeCc,
+      `#!/bin/sh\ncase "$*" in *ast-dump*) exec cat '${fakeDump}';; esac\nexec clang "$@"\n`,
+      { mode: 0o755 }
+    )
+    const plain = path.join(flagDir, "plain.h")
+    fs.writeFileSync(plain, "")
+    const dumpRun = (text, ...flags) => {
+      fs.writeFileSync(fakeDump, text)
+      const run = cImport([plain, ...flags, "-o", out], { CC: fakeCc })
+      const wrote = fs.existsSync(out)
+      fs.rmSync(out, { force: true })
+      return { run, wrote }
+    }
+    const badDumps = [
+      "",
+      "[[]}",
+      '{"kind":"TranslationUnitDecl"}',
+      '{"inner":[1}]}',
+      '{"inner":[{};{}]}',
+      '{"inner":[{"a":1',
+      '{"inner":[{"a":"\\',
+      '{"inner":[{"a":}]}',
+      '{"inner":[]',
+      '{"inner":[]} {}',
+    ]
+    for (const text of badDumps) {
+      const { run, wrote } = dumpRun(text)
+      check(
+        `c-import: an AST dump of ${JSON.stringify(text)} is refused`,
+        run.status === 1 && run.stderr.startsWith("c-import: cannot read clang's AST of ") && !wrote,
+        shown(run)
+      )
+    }
+    // The limit holds between a backslash and the byte it escapes: this dump
+    // ends one byte past the seven allowed, so its size is what is refused.
+    const escapeDump = dumpRun('{"inner":[{"a":"\\n', "--max-ast-bytes", "7")
+    check(
+      "c-import: an escape in the AST dump does not carry a declaration past --max-ast-bytes",
+      escapeDump.run.status === 1 && escapeDump.run.stderr.includes("wrote more than 7 bytes") && !escapeDump.wrote,
+      shown(escapeDump.run)
+    )
+    const quotedDump = dumpRun('{ "a": "\\"[", "b": {"inner": []}, "inner": [ {"a": "\\"}]"} , {} ] }\n')
+    check(
+      "c-import: a bracket or a quote inside a string of the AST dump does not end a declaration",
+      quotedDump.run.status === 0 && quotedDump.wrote,
+      shown(quotedDump.run)
+    )
+
+    // The macro probe's AST has limits of its own: 16 MiB a declaration and 16
+    // times that in all, or more when the flag is more. This compiler answers
+    // the header's runs with clang and the probe's dump with a command.
+    const probeHeader = path.join(flagDir, "probed.h")
+    fs.writeFileSync(probeHeader, "#define PROBED 7\n")
+    const probeCc = path.join(flagDir, "fake-probe.sh")
+    const probeRun = (answer) => {
+      fs.writeFileSync(
+        probeCc,
+        `#!/bin/sh\ncase "$*" in *ast-dump*probe.c) ${answer}; exit;; esac\nexec clang "$@"\n`,
+        { mode: 0o755 }
+      )
+      const run = cImport([probeHeader, "--max-ast-bytes", "10000", "-o", out], { CC: probeCc })
+      const text = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : ""
+      fs.rmSync(out, { force: true })
+      return { run, text }
+    }
+    const spaces = "head -c 17000000 /dev/zero | tr '\\0' ' '"
+    const wideProbe = probeRun(`${spaces}; clang "$@"`)
+    check(
+      "c-import: a macro probe's AST of more than 16 MiB is read when no declaration of it is",
+      wideProbe.run.status === 0 && wideProbe.text.includes("export const PROBED: i32 = 7\n"),
+      shown(wideProbe.run) + wideProbe.text
+    )
+    // One byte past 256 MiB, nearly all of it a hole the file never stores.
+    const hugeProbe = probeRun("dd if=/dev/zero bs=1 count=1 seek=268435456 2>/dev/null")
+    check(
+      "c-import: a macro probe's AST is held to 256 MiB under a small --max-ast-bytes",
+      hugeProbe.run.status === 1 &&
+        hugeProbe.run.stderr.includes("wrote more than 256 MiB (16 times the limit) for ") &&
+        hugeProbe.text === "",
+      shown(hugeProbe.run)
+    )
+    const bigProbe = probeRun(`printf '{"inner":[{"a":1'; ${spaces}; printf '}]}'`)
+    check(
+      "c-import: one declaration of a macro probe's AST is held to 16 MiB under a small --max-ast-bytes",
+      bigProbe.run.status === 1 && bigProbe.run.stderr.includes("wrote more than 16 MiB for ") && bigProbe.text === "",
+      shown(bigProbe.run)
     )
   }
 }
@@ -67840,6 +68475,131 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- WP92 S2: std/signals ---
+// Each `tests/cases/signals_*/` is one program, a directory because it imports
+// `nish/signals` and `nish/testing`, and the cases runner writes one module.
+// `args` in the directory is extra flags, as under tests/link. The entry's IR is
+// pinned as `expected.ll`; every module it brings in is given to llvm-as.
+if (!only || "signals".includes(only) || only.startsWith("signals_")) {
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => name.startsWith("signals_") && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  const assembles = (label, dir) => {
+    if (!HAS_LLVM_AS) {
+      skip(`${label}: llvm-as is not installed`)
+      return
+    }
+    const refused = fs
+      .readdirSync(dir)
+      .filter((file) => file.endsWith(".ll"))
+      .map((file) => ({
+        file,
+        run: spawnSync("llvm-as", [path.join(dir, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+      }))
+      .filter(({ run }) => run.status !== 0)
+    check(
+      `${label}: llvm-as accepts every module`,
+      refused.length === 0,
+      refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
+    )
+  }
+  check("signals: there is a program to run", programs.length > 0 || (!"signals_".includes(only) && "signals_handle_kind".includes(only)), `none under ${casesDir} matches ${only}`)
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const argsFile = path.join(at, "args")
+    const flags = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/) : []
+    const out = path.join(buildDir, "signals", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const exe = path.join(out, "run")
+    const built = spawnNish([path.join(at, "main.ts"), "-o", `${out}/ll/`, "--link", exe, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    check(`${name}: compiles and links`, built.status === 0, shown(built))
+    if (built.status !== 0) {
+      continue
+    }
+    assembles(name, path.join(out, "ll"))
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "ll", "main.ll"), "utf8")))
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "ll", "main.ll")}`
+    )
+    const wanted = path.join(at, "expected.out")
+    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    if (process.env.UPDATE_GOLDENS && ran.status === 0) {
+      fs.writeFileSync(wanted, ran.stdout)
+    }
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+      shown(ran)
+    )
+    // `signals_api` is the case that calls the most of the module, so it is built
+    // again in f64 mode, where a bare literal and a `.length` are both f64.
+    if (name === "signals_api") {
+      const wide = path.join(out, "run-f64")
+      const builtWide = spawnNish(
+        [path.join(at, "main.ts"), "-o", `${out}/ll-f64/`, "--link", wide, "--number-mode", "f64", ...flags],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      check(`${name}: compiles and links under --number-mode f64`, builtWide.status === 0, shown(builtWide))
+      if (builtWide.status === 0) {
+        assembles(`${name} under --number-mode f64`, path.join(out, "ll-f64"))
+      }
+      const ranWide = spawnSync(wide, [], { encoding: "utf8", timeout: 120000 })
+      check(
+        `${name}: prints the same under --number-mode f64`,
+        ranWide.status === 0 && ranWide.stdout === ran.stdout,
+        shown(ranWide)
+      )
+    }
+  }
+  // A handle knows the type of its value: where one kind is wanted, another is a
+  // compile error, never a wrong read. The text is inline because a top-level
+  // tests/cases/*.ts is a program nish accepts unless it is named `reject_*`.
+  // The right kind compiles, so the refusal is for the kind and nothing else.
+  if (!only || "signals_handle_kind".includes(only)) {
+    const dir = path.join(buildDir, "signals", "signals_handle_kind")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const compileKind = (file, first) => {
+      const source = path.join(dir, file)
+      fs.writeFileSync(
+        source,
+        [
+          "import { Ref, Rt, signal } from 'nish/signals'",
+          "const twice = (r: Ref<i32>): i32 => (r.get() < 1000 ? 2 : 0)",
+          "export const main = (): i32 => {",
+          "  const rt = new Rt()",
+          `  const open = signal(rt, ${first})`,
+          "  return twice(open.ref)",
+          "}",
+          "",
+        ].join("\n")
+      )
+      return spawnNish([source, "-o", `${dir}/ll/`], { cwd: root, encoding: "utf8", timeout: 300000 })
+    }
+    const right = compileKind("right.ts", "toI32(1)")
+    check("signals_handle_kind: a handle of the kind wanted compiles", right.status === 0, shown(right))
+    const wrong = compileKind("wrong.ts", "true")
+    check(
+      "signals_handle_kind: a handle of another kind is refused",
+      wrong.status === 1 &&
+        wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
+      shown(wrong)
+    )
+  }
+}
+
 // --- nish/net/sse: only the constructor and lastEventId allocate ---
 // std/net/sse.ts says a parser reads a stream of any length in the memory its
 // constructor took. This reads the module's IR as tests/link/net_sse compiles
@@ -68295,6 +69055,47 @@ int main(int argc, char **argv) {
         : `the helper answered ${ran.status ?? ran.signal} (2: a mixed line, 3: a lost line or a failed writer, 4: no setup)`
     )
   }
+}
+
+// -- httparena: the placement harness ------------------------------------------
+//
+// bench/httparena/placement/report.mjs --check reads the committed samples and
+// its own fixtures, and needs no Docker. Nothing else runs it (#3716).
+if (selects("httparena")) {
+  const report = path.join(root, "bench/httparena/placement/report.mjs")
+  const ran = (...args) =>
+    spawnSync(process.execPath, [report, ...args], { cwd: root, encoding: "utf8", timeout: 120000 })
+  const committed = ran("--check")
+  check(
+    "httparena: report.mjs --check passes on the committed results",
+    committed.status === 0,
+    `${committed.stdout}${committed.stderr}`
+  )
+  const mixed = ran("--results", "bench/httparena/placement/fixtures/mixed-builds")
+  check(
+    "httparena: report.mjs refuses a local build's rows beside a release's",
+    mixed.status === 1 && mixed.stderr.includes("would mix a local build with another"),
+    `exit ${mixed.status}\n${mixed.stdout}${mixed.stderr}`
+  )
+}
+
+// ---- wp68_be_load: getU32BE under Node ---------------------------------------
+//
+// `getU32BE` shifts its top byte in, which `<<` gives a sign under Node; its
+// `>>> 0` takes that back. The native half is `link/wp68_be_load`, whose
+// expected.out opens with these lines.
+if (!only || "wp68_be_load".includes(only)) {
+  const dir = path.join(root, "tests", "link", "wp68_be_load")
+  const want = fs
+    .readFileSync(path.join(dir, "expected.out"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("be "))
+  const run = runUnderPrelude(path.join(dir, "loads.ts"), [], "loads", { timeout: 60000 })
+  check(
+    "wp68_be_load: getU32BE under Node prints what it prints natively, bit 31 set or clear",
+    run.status === 0 && want.length === 12 && run.stdout === `${want.join("\n")}\n`,
+    shown(run)
+  )
 }
 
 summarise()

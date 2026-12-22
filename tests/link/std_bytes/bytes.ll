@@ -233,7 +233,7 @@ entry:
   %4 = getelementptr inbounds i8, i8* %3, i64 %0
   %5 = load i8, i8* %4, align 1, !alias.scope !4, !noalias !3, !tbaa !13
   %6 = zext i8 %5 to i32
-  %7 = mul i32 %6, 16777216
+  %7 = shl i32 %6, 24
   %8 = add nsw i32 %off, 1
   %9 = sext i32 %8 to i64
   %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
@@ -243,27 +243,28 @@ entry:
   %14 = load i8, i8* %13, align 1, !alias.scope !4, !noalias !3, !tbaa !13
   %15 = zext i8 %14 to i32
   %16 = shl i32 %15, 16
-  %17 = add nsw i32 %off, 2
-  %18 = sext i32 %17 to i64
-  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
-  %20 = load i8*, i8** %19, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %21 = bitcast i8* %20 to i8*
-  %22 = getelementptr inbounds i8, i8* %21, i64 %18
-  %23 = load i8, i8* %22, align 1, !alias.scope !4, !noalias !3, !tbaa !13
-  %24 = zext i8 %23 to i32
-  %25 = shl i32 %24, 8
-  %26 = or i32 %16, %25
-  %27 = add nsw i32 %off, 3
-  %28 = sext i32 %27 to i64
-  %29 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
-  %30 = load i8*, i8** %29, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %31 = bitcast i8* %30 to i8*
-  %32 = getelementptr inbounds i8, i8* %31, i64 %28
-  %33 = load i8, i8* %32, align 1, !alias.scope !4, !noalias !3, !tbaa !13
-  %34 = zext i8 %33 to i32
-  %35 = or i32 %26, %34
-  %36 = add i32 %7, %35
-  ret i32 %36
+  %17 = or i32 %7, %16
+  %18 = add nsw i32 %off, 2
+  %19 = sext i32 %18 to i64
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %21 = load i8*, i8** %20, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %22 = bitcast i8* %21 to i8*
+  %23 = getelementptr inbounds i8, i8* %22, i64 %19
+  %24 = load i8, i8* %23, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %25 = zext i8 %24 to i32
+  %26 = shl i32 %25, 8
+  %27 = or i32 %17, %26
+  %28 = add nsw i32 %off, 3
+  %29 = sext i32 %28 to i64
+  %30 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %31 = load i8*, i8** %30, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %32 = bitcast i8* %31 to i8*
+  %33 = getelementptr inbounds i8, i8* %32, i64 %29
+  %34 = load i8, i8* %33, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %35 = zext i8 %34 to i32
+  %36 = or i32 %27, %35
+  %37 = lshr i32 %36, 0
+  ret i32 %37
 }
 
 define noundef i64 @nish.getU64LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %off) #0 {
