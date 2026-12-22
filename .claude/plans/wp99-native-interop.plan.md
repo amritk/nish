@@ -701,7 +701,7 @@ This flips compiling programs to refused, so it is `feat!` and moves the 0.x min
 
 ## WP99 S14 — nish build --lib static or shared, a panic hook at exports, and a thread-mode check
 
-**Owns:** `src/driver/options.ts`, `src/driver/cli-style.ts`, `src/driver/compilation.ts`, `src/compile.ts`, `scripts/build.sh`, `src/interop/header.ts`, `runtime/runtime*.c`, `runtime/nish.h`, `tests/interop/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `docs/guide/using-nish/building-a-library.md`
+**Owns:** `src/driver/options.ts`, `src/driver/cli-style.ts`, `src/driver/compilation.ts`, `src/compile.ts`, `scripts/build.sh`, `src/interop/header.ts`, `runtime/runtime*.c`, `runtime/nish.h`, `tests/interop/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `docs/guide/using-nish/building-a-library.md`, `docs/security/error-render.md`, `docs/security/runtime.md`, `knip.json`
 
 **Merges after:** none; outside this plan: #3544
 
