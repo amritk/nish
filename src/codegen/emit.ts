@@ -767,7 +767,10 @@ export class Emitter {
     // A non-exported function uses the private per-arm `Result` ABI; the
     // condition is the linkage one below, and the two must not drift.
     const abi = sig.resultAbi(this.table)
-    const looped = emitsAsLoop(this, sig, facts)
+    // The loop frees builders only at its own return, and its cold path calls
+    // the function again before that one, so a function that makes builders
+    // keeps a frame a call.
+    const looped = !facts.builderScope && emitsAsLoop(this, sig, facts)
     let i = 0
     while (i < sig.paramNames.length) {
       // WP29: a compile-time function parameter is a position in the call and

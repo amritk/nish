@@ -7,7 +7,6 @@
 @nish_arena = external global %struct.nish_arena, align 8
 @nish_builders = external global %struct.nish_builders, align 8
 
-declare { i32, i1 } @llvm.usub.with.overflow.i32(i32, i32)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -20,6 +19,7 @@ declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #4
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
 entry:
@@ -45,36 +45,18 @@ slow:
   ret i8* %grown
 }
 
-define internal noundef i32 @sum(i32 noundef %n.in) #0 {
+define internal noundef i32 @sum(i32 noundef %n) #0 {
 entry:
   %line.addr = alloca %struct.Builder*, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
-  %rec.guard.0 = icmp sle i32 %n.in, 0
-  br i1 %rec.guard.0, label %if.then.enter, label %if.end
-
-rec.head:
-  %n = phi i32 [ %15, %if.end ]
-  %rec.room = phi i32 [ %17, %if.end ]
-  %rec.last = phi i32 [ %14, %if.end ]
-  %rec.cold = phi i1 [ %18, %if.end ]
-  %rec.sum = sub i32 2147483647, %rec.room
-  br i1 %rec.cold, label %rec.call, label %rec.body
-
-rec.body:
   %1 = icmp sle i32 %n, 0
   br i1 %1, label %if.then, label %if.end
 
 if.then:
-  %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.sum, i32 0)
-  %3 = extractvalue { i32, i1 } %2, 0
-  %4 = extractvalue { i32, i1 } %2, 1
-  br i1 %4, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  %5 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
-  %6 = icmp ugt i32 %5, %0
-  br i1 %6, label %builders.free, label %builders.freed
+  %2 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %3 = icmp ugt i32 %2, %0
+  br i1 %3, label %builders.free, label %builders.freed
 
 builders.free:
   call void @nish_builders_release(i32 %0)
@@ -82,69 +64,105 @@ builders.free:
 
 builders.freed:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %3
-
-if.then.enter:
-  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 0)
-  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
-  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
-  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
-
-ovf.ok.enter:
-  %rec.enter.3 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
-  %rec.enter.4 = icmp ugt i32 %rec.enter.3, %0
-  br i1 %rec.enter.4, label %builders.free.enter, label %builders.freed.enter
-
-builders.free.enter:
-  call void @nish_builders_release(i32 %0)
-  br label %builders.freed.enter
-
-builders.freed.enter:
-  call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %rec.enter.1
+  ret i32 0
 
 if.end:
-  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
-  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
-  %7 = call %struct.Builder* @nish.builder()
-  store %struct.Builder* %7, %struct.Builder** %line.addr, align 8
-  %8 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
-  call void @nish.Builder.append(%struct.Builder* %8, i8* bitcast ({ i64, [27 x i8] }* @.str.0 to i8*))
+  %4 = call %struct.Builder* @nish.builder()
+  store %struct.Builder* %4, %struct.Builder** %line.addr, align 8
+  %5 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
+  call void @nish.Builder.append(%struct.Builder* %5, i8* bitcast ({ i64, [27 x i8] }* @.str.0 to i8*))
+  %6 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
+  %7 = bitcast %struct.Builder* %6 to i8*
+  %8 = sext i32 %n to i64
+  call void @nish_builder_append_i64(i8* %7, i64 %8)
   %9 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
-  %10 = bitcast %struct.Builder* %9 to i8*
-  %11 = sext i32 %n.loop to i64
-  call void @nish_builder_append_i64(i8* %10, i64 %11)
-  %12 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
-  %13 = getelementptr inbounds %struct.Builder, %struct.Builder* %12, i32 0, i32 1
-  %14 = load i32, i32* %13, align 4, !tbaa !5
-  %15 = sub nsw i32 %n.loop, 1
-  %16 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %14)
-  %17 = extractvalue { i32, i1 } %16, 0
-  %18 = extractvalue { i32, i1 } %16, 1
+  %10 = getelementptr inbounds %struct.Builder, %struct.Builder* %9, i32 0, i32 1
+  %11 = load i32, i32* %10, align 4, !tbaa !5
+  %12 = sub nsw i32 %n, 1
+  %13 = call i32 @sum(i32 %12)
+  %14 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %11, i32 %13)
+  %15 = extractvalue { i32, i1 } %14, 0
+  %16 = extractvalue { i32, i1 } %14, 1
+  br i1 %16, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  %17 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %18 = icmp ugt i32 %17, %0
+  br i1 %18, label %builders.free.1, label %builders.freed.1
+
+builders.free.1:
+  call void @nish_builders_release(i32 %0)
+  br label %builders.freed.1
+
+builders.freed.1:
   call void @nish_arena_release(i64 %arena.mark)
-  br label %rec.head
-
-rec.call:
-  %rec.spent = add i32 %rec.last, %rec.room
-  %rec.prev = sub i32 2147483647, %rec.spent
-  %19 = call i32 @sum(i32 %n)
-  %20 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %19)
-  %21 = extractvalue { i32, i1 } %20, 0
-  %22 = extractvalue { i32, i1 } %20, 1
-  br i1 %22, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  %23 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.prev, i32 %21)
-  %24 = extractvalue { i32, i1 } %23, 0
-  %25 = extractvalue { i32, i1 } %23, 1
-  br i1 %25, label %ovf.fail, label %ovf.ok.2
-
-ovf.ok.2:
-  call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %24
+  ret i32 %15
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+define internal noundef i32 @down(i32 noundef %n, i32 noundef %step) #0 {
+entry:
+  %line.addr = alloca %struct.Builder*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %1 = icmp sle i32 %n, 0
+  br i1 %1, label %if.then, label %if.end
+
+if.then:
+  %2 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %3 = icmp ugt i32 %2, %0
+  br i1 %3, label %builders.free, label %builders.freed
+
+builders.free:
+  call void @nish_builders_release(i32 %0)
+  br label %builders.freed
+
+builders.freed:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 0
+
+if.end:
+  %4 = call %struct.Builder* @nish.builder()
+  store %struct.Builder* %4, %struct.Builder** %line.addr, align 8
+  %5 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
+  %6 = bitcast %struct.Builder* %5 to i8*
+  %7 = sext i32 %n to i64
+  call void @nish_builder_append_i64(i8* %6, i64 %7)
+  %8 = sub nsw i32 %n, 1
+  %9 = call i32 @down(i32 %8, i32 %step)
+  %10 = load %struct.Builder*, %struct.Builder** %line.addr, align 8
+  %11 = getelementptr inbounds %struct.Builder, %struct.Builder* %10, i32 0, i32 1
+  %12 = load i32, i32* %11, align 4, !tbaa !5
+  %13 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %step, i32 %12)
+  %14 = extractvalue { i32, i1 } %13, 0
+  %15 = extractvalue { i32, i1 } %13, 1
+  br i1 %15, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %9, i32 %14)
+  %17 = extractvalue { i32, i1 } %16, 0
+  %18 = extractvalue { i32, i1 } %16, 1
+  br i1 %18, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  %19 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %20 = icmp ugt i32 %19, %0
+  br i1 %20, label %builders.free.1, label %builders.freed.1
+
+builders.free.1:
+  call void @nish_builders_release(i32 %0)
+  br label %builders.freed.1
+
+builders.freed.1:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %17
+
+ovf.fail:
+  %ovf.op = phi i32 [ 2, %if.end ], [ 0, %ovf.ok ]
+  call void @nish_panic_overflow(i32 %ovf.op)
   unreachable
 }
 
@@ -155,9 +173,12 @@ entry:
   %1 = call i32 @sum(i32 1000)
   %2 = call i8* @nish_str_from_i32(i32 %1)
   call void @nish_print(i8* %2)
-  %3 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
-  %4 = icmp ugt i32 %3, %0
-  br i1 %4, label %builders.free, label %builders.freed
+  %3 = call i32 @down(i32 1000, i32 -1)
+  %4 = call i8* @nish_str_from_i32(i32 %3)
+  call void @nish_print(i8* %4)
+  %5 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %6 = icmp ugt i32 %5, %0
+  br i1 %6, label %builders.free, label %builders.freed
 
 builders.free:
   call void @nish_builders_release(i32 %0)

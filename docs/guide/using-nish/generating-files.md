@@ -120,14 +120,15 @@ export interface Pet {
 
 `builder()` makes a string builder, which collects text outside the arena.
 Appending a template adds its parts one after another, so no string is built
-for the line itself. A part that is a string expression, such as a call, still
-makes its own. `toString` makes the whole text once. A builder is freed with the
-memory of the call that made it, so there is nothing to close.
+for the line itself. A part whose value has to be computed as a string first,
+such as a call that answers one, still makes that string. `toString` makes the
+whole text once. A builder is freed with the memory of the call that made it, so
+there is nothing to close.
 
 `out` belongs to `writeModel`, and its text goes to the file and no further.
 The function answers an `i32`, which is copied, so nothing it allocated can be
-reached once it returns, and the loop in `main` releases the memory of each
-call before it starts the next.
+reached once it returns: each call releases its own memory as it returns, before
+the loop in `main` starts the next.
 
 Compile with
 [`--explain-memory`](../../reference/language/semantics-decisions.md#explaining-kept-memory)

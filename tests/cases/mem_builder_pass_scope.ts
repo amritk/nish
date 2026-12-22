@@ -2,26 +2,31 @@
 // into the builder's own bytes, so each pass's allocations stay the pass's own
 // and a million appends leave the arena where it started. `piece` allocates in
 // the arena, which is what a pass that lost its scope would leave behind.
-// The loop is in a function of its own because one that reads `Arena.used` gets
-// no automatic scope. Under Node `Arena.used()` is 0 throughout, so the case prints the same there.
+// `fill` reads the arena early and late in the loop, before its own exit gives
+// everything back. Under Node `Arena.used()` is 0 throughout, so the case prints
+// the same there.
 import { Builder, builder } from "nish:string"
 
 const piece = (i: i32): string => `piece ${i % 100}`
 
-const fill = (out: Builder): void => {
+const fill = (out: Builder): boolean => {
+  let early: i64 = 0
+  let late: i64 = 0
   for (let i = 0; i < 1000000; i++) {
+    if (i === 1) {
+      early = Arena.used()
+    }
+    late = Arena.used()
     const name = piece(i)
     out.append(`${name}: ${i} ${i % 2 === 0}\n`)
   }
+  return late === early
 }
 
 export const main = (): i32 => {
   const out = builder()
   out.reserve(1 << 25)
-  const before = Arena.used()
-  fill(out)
-  const after = Arena.used()
-  console.log(after === before ? "flat" : "grows")
+  console.log(fill(out) ? "flat" : "grows")
   console.log(`${out.length}`)
   // No scope gives anything back here, so an append that allocated would show.
   const start = Arena.used()

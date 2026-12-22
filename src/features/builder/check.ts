@@ -7,7 +7,7 @@ import { CheckedProgram, FunctionSig, ParallelCall, StructInfo } from "../../che
 import { TypeTable } from "../../checker/types"
 import { Node, NodeKind } from "../../syntax/nodes"
 import { ParentTable } from "../../syntax/parents"
-import { parallelBodyOf, ScopeFinding } from "../parallel/parallel"
+import { capturesOf, parallelBodyOf, ScopeFinding } from "../parallel/parallel"
 
 /** What one of `nish:string`'s functions is, or that it is none of them. */
 const BUILDER_NONE: i32 = 0
@@ -294,6 +294,15 @@ export const builderFindings = (
     if (type >= 0) {
       const what = `An argument of the task \`${call.sig.sourceName}\``
       findings.push(new ScopeFinding(call.node, builderCrossingMessage(table, what, type)))
+    }
+    const captured = firstHolder(
+      programs,
+      table,
+      capturesOf(call.sig).map((slot) => slot.type())
+    )
+    if (captured >= 0) {
+      const what = `A value captured by a function given to the task \`${call.sig.sourceName}\``
+      findings.push(new ScopeFinding(call.node, builderCrossingMessage(table, what, captured)))
     }
   }
   for (const call of program.awaitedLanes) {

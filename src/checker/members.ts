@@ -1058,6 +1058,7 @@ const checkSpreadSource = (
     isCollectionStruct(source) ||
     isThreadsStruct(source) ||
     isBoundDate(source) ||
+    source.builder ||
     ctx.table.secretInner(got) >= 0
   ) {
     const target = ctx.table.typeName(info.type)

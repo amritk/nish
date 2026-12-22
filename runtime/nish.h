@@ -190,7 +190,9 @@ extern NISH_TLS struct nish_builders nish_builders;
 void nish_builder_open(nish_builder *b);
 /* Room for `bytes` in all; a count at or below the capacity does nothing. */
 void nish_builder_reserve(nish_builder *b, int32_t bytes);
-/* Every append past 2^31 - 1 bytes fails as an allocation does. */
+/* Every append past 2^31 - 1 bytes fails as an allocation does. `bytes` may not
+   point into the builder's own text, which growing it can move: that is
+   `nish_builder_append_builder(b, b)`. */
 void nish_builder_append(nish_builder *b, const char *bytes, uint64_t len);
 /* A number as `nish_str_from_i64`, `_u64` and `_f64` print it, with no string made. */
 void nish_builder_append_i64(nish_builder *b, int64_t v);
