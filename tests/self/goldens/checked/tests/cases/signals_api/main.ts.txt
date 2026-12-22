@@ -1042,8 +1042,8 @@ function TextBuf.take(this: TextBuf, next: TextBuf): boolean -> @nish.TextBuf.ta
   pointer this: size=16 writesThrough=true captured=false passedTo=nish.TextBuf.ensure#0 nish.TextBuf.edited#0
   pointer next: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -8:11 n: i32 (const)
-  local -7:11 from: u8[] (const)
+  local -7:11 n: i32 (const)
+  local -7:24 from: u8[] (const)
   callee -6:5 TextBuf.ensure -> @nish.TextBuf.ensure
   local -5:11 mine: u8[] (const)
   local -4:9 i: i32 (let)

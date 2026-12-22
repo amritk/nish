@@ -66998,7 +66998,7 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
       refused.map(({ file, run }) => `${file}: ${shown(run)}`).join("\n")
     )
   }
-  check("signals: there is a program to run", programs.length > 0, `none under ${casesDir} matches ${only}`)
+  check("signals: there is a program to run", programs.length > 0 || "signals_handle_kind".includes(only), `none under ${casesDir} matches ${only}`)
   for (const name of programs) {
     const at = path.join(casesDir, name)
     const argsFile = path.join(at, "args")
@@ -67056,6 +67056,41 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
         shown(ranWide)
       )
     }
+  }
+  // A handle knows the type of its value: where one kind is wanted, another is a
+  // compile error, never a wrong read. The text is inline because a top-level
+  // tests/cases/*.ts is a program nish accepts unless it is named `reject_*`.
+  // The right kind compiles, so the refusal is for the kind and nothing else.
+  if (!only || "signals_handle_kind".includes(only)) {
+    const dir = path.join(buildDir, "signals", "signals_handle_kind")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const compileKind = (file, first) => {
+      const source = path.join(dir, file)
+      fs.writeFileSync(
+        source,
+        [
+          "import { Ref, Rt, signal } from 'nish/signals'",
+          "const twice = (r: Ref<i32>): i32 => (r.get() < 1000 ? 2 : 0)",
+          "export const main = (): i32 => {",
+          "  const rt = new Rt()",
+          `  const open = signal(rt, ${first})`,
+          "  return twice(open.ref)",
+          "}",
+          "",
+        ].join("\n")
+      )
+      return spawnNish([source, "-o", `${dir}/ll/`], { cwd: root, encoding: "utf8", timeout: 300000 })
+    }
+    const right = compileKind("right.ts", "toI32(1)")
+    check("signals_handle_kind: a handle of the kind wanted compiles", right.status === 0, shown(right))
+    const wrong = compileKind("wrong.ts", "true")
+    check(
+      "signals_handle_kind: a handle of another kind is refused",
+      wrong.status === 1 &&
+        wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
+      shown(wrong)
+    )
   }
 }
 

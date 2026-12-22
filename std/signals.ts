@@ -1187,8 +1187,7 @@ export class TextBuf {
    * @internal
    */
   take(next: TextBuf): boolean {
-    const n = next.length
-    const from = next.bytes
+    const { length: n, bytes: from } = next
     this.ensure(n)
     const mine = this.bytes
     let i: i32 = 0
