@@ -270,7 +270,7 @@ const runClient = (port: i32): i32 => {
   t.equal(live.next(), "end", "an event the server closes inside is not read");
 
   const chunked: Events = new Events(open(`${base}/chunked`, ""), new SseLimits());
-  t.equal(chunked.next(), "|one", "an event whose last line ending a chunk splits");
+  t.equal(chunked.next(), "|one", "an event from a chunked body");
   t.equal(`${open(`${base}/next`, "") !== null}`, "true", "a second fetch asks for the rest of the next one");
   t.equal(chunked.next(), "|two", "an event three chunks carry");
   t.equal(chunked.next(), "end", "the last chunk ends the stream");

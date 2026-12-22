@@ -457,6 +457,9 @@ import { netClose, pollCreate, pollWait } from "nish:net";
 /** Under this a server that says `retry: 0` would be asked again at once, for ever. */
 const LEAST_WAIT_MS: i32 = 1000;
 
+/** Over this a large `retry` would leave the program waiting for days. */
+const MOST_WAIT_MS: i32 = 60000;
+
 /** What a new connection needs from the one before it. */
 class Resume {
   lastId: string = "";
@@ -517,7 +520,7 @@ const follow = (url: string, resume: Resume): boolean => {
 export const main = (): i32 => {
   const resume = new Resume();
   while (follow("http://127.0.0.1:8080/events", resume)) {
-    pause(Math.max(resume.retryMs, LEAST_WAIT_MS));
+    pause(Math.min(Math.max(resume.retryMs, LEAST_WAIT_MS), MOST_WAIT_MS));
   }
   return 0;
 };

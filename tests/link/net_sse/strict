@@ -1,0 +1,1 @@
+The default rule is part of what this case tests: neither the parser nor a check of it keeps a panic site, so the harness adds no flag.

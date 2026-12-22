@@ -2,7 +2,7 @@ PASS  an event is read while its stream is still open
 PASS  a second fetch asks for the next event
 PASS  and it is read from the same stream
 PASS  an event the server closes inside is not read
-PASS  an event whose last line ending a chunk splits
+PASS  an event from a chunked body
 PASS  a second fetch asks for the rest of the next one
 PASS  an event three chunks carry
 PASS  the last chunk ends the stream

@@ -186,6 +186,7 @@ const marks = (t: Suite): void => {
   }
   t.eqStr("a mark later in the stream is not skipped", readBytes(after(later, "data:b\n\n"), limits), "|a||-1 0");
   t.eqStr("a mark does not count toward its line", readBytes(after(mark, "data:a\n\n"), limitsOf(6, 64)), "|a||-1 0");
+  t.eqStr("part of a mark of maxLineBytes is a line", readBytes(after([0xef], "\n"), limitsOf(1, 64)), "0");
   t.eqStr("refused: part of a mark past the line cap", readBytes(after([0xef, 0xbb], "\n"), limitsOf(1, 64)), "-1");
 };
 
@@ -251,6 +252,7 @@ const retries = (t: Suite): void => {
   t.eqStr("an empty retry is ignored", read("retry:5\nretry:\nretry\nretry: \ndata:a\n\n"), "|a||5 0");
   t.eqStr("2147483647 is the largest retry", read("retry:2147483647\ndata:a\n\n"), "|a||2147483647 0");
   t.eqStr("2147483648 is ignored", read("retry:5\nretry:2147483648\ndata:a\n\n"), "|a||5 0");
+  t.eqStr("a digit after the overflow starts no new number", read("retry:5\nretry:21474836481\ndata:a\n\n"), "|a||5 0");
   t.eqStr("a value of 40 digits is ignored", read(`retry:5\nretry:${repeat("9", 40)}\ndata:a\n\n`), "|a||5 0");
   t.eqStr("and the next retry is not", read("retry:x\nretry:6\ndata:a\n\n"), "|a||6 0");
   t.eqStr("4294967296 is not 0", read("retry:4294967296\ndata:a\n\n"), "|a||-1 0");
@@ -269,6 +271,7 @@ const caps = (t: Suite): void => {
   t.eqStr("a type and data of maxEventBytes together", limited("event:123\ndata:45678\n\n", 64, 8), "123|45678||-1 0");
   t.eqStr("refused: a type and data one byte larger", limited("event:123\ndata:456789\n\n", 64, 8), "-2");
   t.eqStr("refused: data and a type one byte larger", limited("data:456789\nevent:123\n\n", 64, 8), "-2");
+  t.eqStr("refused: a joining LF that a type leaves no room for", limited("data:12345\nevent:123\ndata\n\n", 64, 8), "-2");
   t.eqStr("a type that replaces another gives its bytes back", limited("event:12345678\nevent:1\ndata:4567890\n\n", 64, 8), "1|4567890||-1 0");
   t.eqStr("each event has the whole cap", limited(repeat("data:12345678\n\n", 3), 64, 8), "|12345678||-1 |12345678||-1 |12345678||-1 0");
   t.eqStr("an event not dispatched gives its bytes back", limited("event:12345678\n\ndata:12345678\n\n", 64, 8), "|12345678||-1 0");
@@ -331,6 +334,10 @@ const calls = (t: Suite): void => {
   t.eqI32("and end answers the code", long.end(), SSE_ERR_LINE_TOO_LONG);
   const mark: SseParser = new SseParser(limitsOf(0, 0));
   t.eqI32("nor the line ending after part of a mark refused", mark.feed(after([0xef], "\n"), 0, 2), 1);
+
+  // The LF that joins a second data line is refused at that line's `:`.
+  const joined: SseParser = new SseParser(limitsOf(64, 8));
+  t.eqI32("nor the colon whose LF was refused", joined.feed(httpFieldBytes("data:12345678\ndata:"), 0, 19), 18);
 
   // The limits are read once, by the constructor.
   const limits: SseLimits = limitsOf(8, 16);

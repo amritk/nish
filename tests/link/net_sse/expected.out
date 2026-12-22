@@ -14,6 +14,7 @@ PASS  part of one is the start of a line
 PASS  part of one with a line's end after it is a line
 PASS  a mark later in the stream is not skipped
 PASS  a mark does not count toward its line
+PASS  part of a mark of maxLineBytes is a line
 PASS  refused: part of a mark past the line cap
 PASS  a line that starts with a colon is a comment
 PASS  comments alone are no event
@@ -46,6 +47,7 @@ PASS  a retry that is not digits alone is ignored
 PASS  an empty retry is ignored
 PASS  2147483647 is the largest retry
 PASS  2147483648 is ignored
+PASS  a digit after the overflow starts no new number
 PASS  a value of 40 digits is ignored
 PASS  and the next retry is not
 PASS  4294967296 is not 0
@@ -61,6 +63,7 @@ PASS  refused: the LF that joins one line more
 PASS  a type and data of maxEventBytes together
 PASS  refused: a type and data one byte larger
 PASS  refused: data and a type one byte larger
+PASS  refused: a joining LF that a type leaves no room for
 PASS  a type that replaces another gives its bytes back
 PASS  each event has the whole cap
 PASS  an event not dispatched gives its bytes back
@@ -102,5 +105,6 @@ PASS  and again
 PASS  feed takes nothing once refused
 PASS  and end answers the code
 PASS  nor the line ending after part of a mark refused
+PASS  nor the colon whose LF was refused
 PASS  a limit changed later changes nothing
-net_sse: 105 passed, 0 failed, 0 skipped
+net_sse: 109 passed, 0 failed, 0 skipped
