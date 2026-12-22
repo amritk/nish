@@ -2538,7 +2538,7 @@ export class JsonCoerceDecoder {
    */
   private logGet(i: i32, field: i32, none: i32): i32 {
     if (i >= 0 && i < this.logged && i < 0x10000000 && field >= 0 && field < 4) {
-      const j: i32 = i * 4 + field
+      const j: i32 = (i << 2) | field
       const log: i32[] = this.repairs
       if (j >= 0 && j < toI32(log.length)) {
         return log[j]
@@ -2678,24 +2678,24 @@ export class JsonCoerceDecoder {
     const most: u64 = this.wholeNegative ? negMost : posMost
     const ten: u64 = toU64(10)
     let v: u64 = toU64(0)
-    while (i < n && toI32(canon.charCodeAt(i)) !== 101) {
-      const d: u64 = toU64(toI32(canon.charCodeAt(i)) - 48)
-      if (d > most || v > (most - d) / ten) {
+    // Past the `e`: a `-` is a fraction; an exponent of 100 or more is refused
+    // before it is summed, and one from 20 to 99 overflows the scale below.
+    let e: i32 = -1
+    for (let j: i32 = i; j < n; j += 1) {
+      const c: i32 = toI32(canon.charCodeAt(j))
+      if (e < 0 && c !== 101) {
+        const d: u64 = toU64(c - 48)
+        if (d > most || v > (most - d) / ten) {
+          return false
+        }
+        v = v * ten + d
+      } else if (e < 0) {
+        e = 0
+      } else if (c < 48 || c > 57 || e >= 10) {
         return false
+      } else {
+        e = e * 10 + (c - 48)
       }
-      v = v * ten + d
-      i += 1
-    }
-    // Past the `e`: a `-` is a fraction, and a `u64` holds at most 20 digits,
-    // so an exponent of 20 or more is refused before it is summed.
-    i = i < n ? i + 1 : n
-    if (i >= n || toI32(canon.charCodeAt(i)) === 45 || n - i > 2) {
-      return false
-    }
-    let e: i32 = 0
-    while (i < n) {
-      e = e < 100 ? e * 10 + (toI32(canon.charCodeAt(i)) - 48) : e
-      i += 1
     }
     for (let k: i32 = 0; k < e; k += 1) {
       if (v > most / ten) {
@@ -2704,7 +2704,7 @@ export class JsonCoerceDecoder {
       v = v * ten
     }
     this.wholeMagnitude = v
-    return true
+    return e >= 0
   }
 
   /**
@@ -2812,9 +2812,9 @@ export class JsonCoerceDecoder {
       } else if (t.keyEquals("false") || t.keyEquals("0")) {
         b = 0
       }
-    } else if (k === JSON_TOK_NUMBER && t.tokEnd > 0 && t.tokEnd - 1 === t.tokStart) {
-      const { src, tokStart: i } = t
-      const c: i32 = i >= 0 && i < toI32(src.length) ? toI32(src[i]) : 0
+    } else if (k === JSON_TOK_NUMBER) {
+      const { src, tokStart: i, tokEnd: e } = t
+      const c: i32 = i >= 0 && i < toI32(src.length) && e === i + 1 ? toI32(src[i]) : 0
       b = c === 49 || c === 48 ? c - 48 : -1
     }
     if (b >= 0) {
