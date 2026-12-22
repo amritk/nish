@@ -33370,6 +33370,18 @@ const DECLARED = [
     changelog: "coercion",
     why: "a case new in this change: its classes carry `coerce` in their typed-JSON options, which the reference does not have",
   },
+  // #2794 (WP99 S3): the new cases that import `readCBytes` and `writeCBytes`.
+  ...[
+    "tests/cases/ffi_bytes.ts",
+    "tests/cases/ffi_bytes_span.ts",
+    "tests/cases/panics_ffi_read_c_bytes_count.ts",
+    "docs/cookbook/decl-ffi-bytes.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "readCBytes and writeCBytes",
+    why: "a case new in this change: it imports `readCBytes` or `writeCBytes` from `nish:unsafe`, which the reference does not export",
+  })),
   // WP49 S7: an awaitAll member bumps its 16-byte lane block in the caller's arena and asks for a region only when it first waits.
   {
     program: "tests/cases/async_await_all_arrays.ts",

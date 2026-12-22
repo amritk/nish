@@ -3692,6 +3692,7 @@ import identifierBuiltinCallees from "../codegen/builtins" -> function @identifi
 import identifierBuiltinCalleesNamed from "../codegen/builtins" -> function @identifierBuiltinCalleesNamed
 import isSpawnCall from "../codegen/builtins" -> function @isSpawnCall
 import panicTailCallees from "../codegen/builtins" -> function @panicTailCallees
+import readCBytesChecked from "../codegen/builtins" -> function @readCBytesChecked
 import isBuiltinFunction from "../checker/builtins" -> function @isBuiltinFunction
 import PAGE_GFX_IMPORT_MODULE from "../features/module-storage/page" -> const PAGE_GFX_IMPORT_MODULE
 import isExecutorCall from "../checker/nish-modules" -> function @isExecutorCall
@@ -6605,15 +6606,16 @@ function FactCollector.noteBuiltinSite(this: FactCollector, call: Node, name: st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteSite
   escaping: name
-  calls: FactCollector.noteSite builtinPanicKind isSimdAccess nish_panic_index
+  calls: FactCollector.noteSite builtinPanicKind isSimdAccess nish_panic_index readCBytesChecked
   pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1
+  pointer call: size=40 writesThrough=true captured=true passedTo=readCBytesChecked#3 FactCollector.noteSite#1
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
   callee +0:18 builtinPanicKind -> @builtinPanicKind
-  local +2:13 checked: boolean (const)
-  callee +2:23 isSimdAccess -> @isSimdAccess
-  callee +3:7 FactCollector.noteSite -> @FactCollector.noteSite
+  callee +1:41 readCBytesChecked -> @readCBytesChecked
+  local +5:13 checked: boolean (const)
+  callee +5:23 isSimdAccess -> @isSimdAccess
+  callee +6:7 FactCollector.noteSite -> @FactCollector.noteSite
 function FactCollector.noteWrittenArguments(this: FactCollector, call: Node): void -> @FactCollector.noteWrittenArguments [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteArrayWrite
@@ -6655,10 +6657,10 @@ function FactCollector.collectIdentifierBuiltinFacts(this: FactCollector, node: 
   callee +38:7 FactCollector.noteWorld -> @FactCollector.noteWorld
   callee +40:9 isArenaCall -> @isArenaCall
   callee +45:5 FactCollector.noteWrittenArguments -> @FactCollector.noteWrittenArguments
-  local +51:11 name: string (const)
-  callee +51:18 builtinNameOf -> @builtinNameOf
-  callee +60:7 isSimdLoad -> @isSimdLoad
-  callee +70:7 StringSet.add -> @StringSet.add
+  local +53:11 name: string (const)
+  callee +53:18 builtinNameOf -> @builtinNameOf
+  callee +63:7 isSimdLoad -> @isSimdLoad
+  callee +73:7 StringSet.add -> @StringSet.add
 function initialisesFields(sig: FunctionSig): boolean -> @initialisesFields
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer sig: size=336 writesThrough=false captured=false
