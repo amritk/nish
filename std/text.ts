@@ -764,13 +764,13 @@ const SURROGATE_END: i32 = 0xe000
  * UTF-16 units, as they are under Node.
  *
  * `é` is two bytes and one UTF-16 unit, so its length says which host is
- * running. It is written as an escape so that how this file is saved, `é` as
- * one code point or as `e` and a combining accent, cannot change the answer.
- * Natively the length of a literal is a load from a constant, and the
- * optimiser folds this call to `true` and drops the other walk in
- * `codePointLength`. The name is long for the reason `isTextBlankByte`'s is.
+ * running; the escape keeps a file saved with a combining accent from changing
+ * the answer. Natively the optimiser folds this call to `true` and drops the
+ * other host's walk. The name is long for the reason `isTextBlankByte`'s is.
+ *
+ * @returns `true` natively, where `text.length` counts bytes; `false` under Node.
  */
-const textUnitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
+export const textUnitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
 
 /**
  * The number of Unicode code points in `text`: what JSON Schema's
