@@ -30965,6 +30965,13 @@ const DECLARED = [
       "examples/game-net-chat/main.ts": ["zlib.ll"],
       "tests/link/net_grpc_buffer/main.ts": ["zlib.ll"],
       "tests/link/net_http1_commit_window/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_many_bursts/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["zlib.ll"],
       "tests/link/net_http3_server_refused_config/main.ts": ["zlib.ll"],
       "tests/link/net_http_compressor_direct/main.ts": ["zlib.ll"],
       "tests/link/net_http_direct_strict/main.ts": ["zlib.ll"],
@@ -30975,7 +30982,8 @@ const DECLARED = [
       "tests/link/std_compress_stream_sweep/main.ts": ["zlib.ll"],
       "tests/link/std_http_compress_window/main.ts": ["zlib.ll"],
       "tests/link/std_postgres_carrier_open/main.ts": ["zlib.ll"],
-      "tests/link/web_frameworks_entry/main.ts": ["zlib.ll"]
+      "tests/link/web_frameworks_entry/main.ts": ["zlib.ll"],
+      "tests/link/wp68_be_load/main.ts": ["zlib.ll"]
     }
   ),
   ...beLoad(
@@ -30984,6 +30992,12 @@ const DECLARED = [
       "tests/link/crypto_sha1/main.ts": ["bytes.ll"],
       "tests/link/crypto_sha1_f64/main.ts": ["bytes.ll"],
       "tests/link/crypto_sha1_long_f64/main.ts": ["bytes.ll"]
+    }
+  ),
+  ...beLoad(
+    "http2SettingValue reads through nish/bytes getU32BE, whose window check may panic, so its declaration loses willreturn and readonly",
+    {
+      "tests/link/wp68_be_load/main.ts": ["main.ll"]
     }
   ),
   ...beLoad(
@@ -33686,6 +33700,7 @@ const DECLARED = [
     ["tests/link/std_url_pairs/main.ts", "main.h"],
     ["tests/link/std_url_space/main.ts", "main.h"],
     ["tests/link/std_url_window/main.ts", "main.h"],
+    ["tests/link/wp68_be_load/main.ts", "main.h"],
   ].map(([program, file]) => ({
     program,
     file,
