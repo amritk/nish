@@ -232,8 +232,8 @@ free when the file is written.
 The example writes one module per tag. The first pass over the models adds the
 imports and the second adds the functions. It builds with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish:region`'s code in
-the standard library keeps panic sites no proof removes yet, and it will build
-under the default once that code is made panic-free.
+the standard library keeps panic sites the compiler does not prove away, and a
+default build refuses a program that reaches one.
 
 <!-- allow-panics: calls `std/region.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->

@@ -4,6 +4,12 @@
 // `enterWith` appends to it, and the last `enter` writes its file from inside
 // the region, because `enter` cannot answer the text (NL2611). `free` then
 // gives the target back, and the process arena has not moved.
+//
+// A region's memory is outside the process arena, so the mark does not observe
+// `free`: it stands still without it too. What pins `free` is tests/run.js,
+// "100,000 freed ten times leave the resident set flat".
+// The mark has no control here: tests/link/region_file_io runs the same check
+// over targets in the process arena, where it must fail.
 import { Region, enter, enterWith, free, regionWith } from "nish:region"
 
 const TAGS: i32 = 3

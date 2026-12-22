@@ -3,6 +3,10 @@
 // before the batch is. `regionBatch` gives each file a region of its own and
 // does its file I/O inside it; `arenaBatch` runs the same functions over parts
 // in the process's arena.
+//
+// A region's memory is outside the process arena, so the mark does not observe
+// `free`: it stands still without it too. What pins `free` is tests/run.js,
+// "100,000 freed ten times leave the resident set flat".
 import { Region, enter, enterWith, free, regionWith } from "nish:region"
 
 /** Files open at once. */

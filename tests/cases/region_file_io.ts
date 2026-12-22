@@ -4,6 +4,12 @@
 // the text a read answers is the region's: `free` gives it back, and the
 // process arena's `Arena.mark()` stays where it was. The figures that leave
 // are lengths and error codes, which are numbers.
+//
+// A region's memory is outside the process arena, so the mark does not observe
+// `free`: it stands still without it too. What pins `free` is tests/run.js,
+// "100,000 freed ten times leave the resident set flat".
+// The mark has no control here: tests/link/region_file_io runs the same check
+// over targets in the process arena, where it must fail.
 import { Region, enter, enterWith, free, region, regionWith } from "nish:region"
 
 const PATH: string = "build/test/region_file_io.txt"
@@ -46,7 +52,7 @@ const empty = (): Doc => new Doc()
 
 const load = (doc: Doc, path: string): i32 => doc.load(path)
 
-/** What an earlier `enterWith` read is still there on the next entry. */
+/** Writes the text an earlier `enterWith` loaded, which the region still holds. */
 const store = (doc: Doc, path: string): i32 => {
   const wrote = writeFileSync(path, `${doc.text}copied\n`)
   return wrote.isErr() ? wrote.error : 0
