@@ -69,10 +69,8 @@
  * cover the whole list once, that each slice's `<parts>` parts (what `--jobs`
  * runs as separate processes) cover that slice once, that no slice or part
  * carries more cost, cases and link programs together, than the mean of its
- * siblings plus the dearest item among them, which a cost deal guarantees and
- * the position deal it replaced broke (504 s against a mean of 418 s on the
- * last of three slices), and that the two cases that share a file are in one
- * piece.
+ * siblings plus the dearest item among them, which a cost deal guarantees, and
+ * that the two cases that share a file are in one piece.
  *
  *   node scripts/shard-costs.mjs --runner [--write] <log> <log> ...
  *
@@ -122,15 +120,17 @@ const checkRunner = (runner, slices, parts) => {
       ...own.link,
     },
   }
-  // The runner's `priceOf`: tests/run.js's `linkFloor`, which a measured case ignores.
-  const cost = (line) => {
+  // The runner's `priceOf`: what was measured, else tests/run.js's `linkFloor`.
+  const priceOf = (line) => {
     const kind = line.slice(0, 4)
     const name = line.slice("link ".length)
+    const measured = costs[kind][name] ?? 0
+    if (measured > 0) {
+      return measured
+    }
     const refusal =
       kind === "case" ? path.join("cases", `${name}.err`) : path.join("link", name, "expected.err")
-    const floor = fs.existsSync(path.join(root, "tests", refusal)) ? 0.05 : 0.5
-    const measured = costs[kind][name] ?? 0
-    return kind === "case" && measured > 0 ? measured : Math.max(measured, floor)
+    return fs.existsSync(path.join(root, "tests", refusal)) ? 0.05 : 0.5
   }
   const problems = []
   // `pieces` must hold exactly `all`'s lines, and none more cost than the mean plus its dearest item.
@@ -163,6 +163,8 @@ const checkRunner = (runner, slices, parts) => {
     return loads
   }
   const whole = list()
+  const prices = new Map(whole.map((l) => [l, priceOf(l)]))
+  const cost = (line) => prices.get(line) ?? 0
   const shards = []
   for (let i = 1; i <= slices; i++) {
     shards.push(list("--shard", `${i}/${slices}`))

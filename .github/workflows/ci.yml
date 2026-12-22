@@ -1324,8 +1324,8 @@ jobs:
     runs-on: ${{ needs.scope.outputs.nish_cmp == 'false' && 'ubuntu-latest' || matrix.seed.runner }}
     # The byte compare, its second pass without sidecars over the programs
     # the first refused, and the two fuzz passes. The byte compare alone took
-    # about 6 minutes on the slower x86_64 runners once nish-cmp compiled four
-    # programs at a time and the elision check moved beside it into
+    # about 6 minutes on the slower x86_64 runners once nish-cmp compiled
+    # programs in parallel and the elision check moved beside it into
     # `nish-cmp-elision`, and 18 minutes on a slow runner in December 2026
     # (run 49999470404), where a second full pass without sidecars ran past
     # this limit; the serial compare took 12 to 20 and timed out the 0.37.0
@@ -1708,13 +1708,11 @@ jobs:
       # The runner deals its golden cases and link programs by their cost: its
       # own seconds in tests/runner-costs.json (`node scripts/shard-costs.mjs
       # --runner` reads them from this step's `TIME` lines), else, for a link
-      # program, tests/shard-costs.json's (by position, the last slice carried
-      # 504 s of them against 351 s for the first); `--check-runner` reads that
-      # deal through `--list`, a slice per row of `jobs` parts, and fails one
-      # that misses or repeats an item, splits the two cases that share a file,
-      # or is uneven. `jobs` is the runner's own
-      # default (a core each, at most 8), passed to both so the deal checked
-      # is the deal run.
+      # program, tests/shard-costs.json's. `--check-runner` reads that deal
+      # through `--list`, a slice per row of `jobs` parts, and fails one that
+      # misses or repeats an item, splits the two cases that share a file, or
+      # is uneven. `jobs` is the runner's own default (a core each, at most 8),
+      # passed to both so the deal checked is the deal run.
       - name: The corpus, through the Nish runner
         env:
           SHARD: ${{ matrix.shard }}

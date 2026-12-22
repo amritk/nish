@@ -642,13 +642,13 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   `main` runs before this change, by the jobs API's start and end times
   (queueing excluded, minutes, one attempt of each run):
 
-  | Run | Commit | Longest job | Longest `test` | Shortest `test` | Spread | `nish-cmp` aarch64 | `nish-cmp` x86_64 |
-  | --- | --- | --- | --- | --- | --- | --- | --- |
-  | 50901874405 | `67fab246` | `test` 9/9 | 17.8 | 13.3 | 4.5 | 17.4 | 16.0 |
-  | 50892948655 | `4ef964cc` | `nish-cmp (x86_64-linux)` | 19.9 | 11.7 | 8.2 | 12.2 | 20.8 |
-  | 50860116681 | `825f2acb` | `test` 7/9 | 19.1 | 11.6 | 7.5 | 16.9 | 16.1 |
-  | 50852382949 | `e260129a` | `test` 1/9 | 20.6 | 12.3 | 8.3 | 17.8 | 17.8 |
-  | 50796581558 | `7db16926` | `test` 3/9 | 24.4 | 12.0 | 12.4 | 16.4 | 16.6 |
+  | Run | Commit | Longest job | Longest `test` | Shortest `test` | Mean `test` | Spread | `nish-cmp` aarch64 | `nish-cmp` x86_64 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 50901874405 | `67fab246` | `test` 9/9 | 17.8 | 13.3 | 15.3 | 4.5 | 17.4 | 16.0 |
+  | 50892948655 | `4ef964cc` | `nish-cmp (x86_64-linux)` | 19.9 | 11.7 | 14.5 | 8.2 | 12.2 | 20.8 |
+  | 50860116681 | `825f2acb` | `test` 7/9 | 19.1 | 11.6 | 15.5 | 7.5 | 16.9 | 16.1 |
+  | 50852382949 | `e260129a` | `test` 1/9 | 20.6 | 12.3 | 15.0 | 8.3 | 17.8 | 17.8 |
+  | 50796581558 | `7db16926` | `test` 3/9 | 24.4 | 12.0 | 16.2 | 12.4 | 16.4 | 16.6 |
 
   The longest job is a `test` shard in four runs and `nish-cmp` in one, and
   the shard is a different one each time (9, 7, 1, 3), so no single piece
@@ -681,7 +681,11 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   | 4 | 8.0 s | 7.5 to 8.8 s | 4.9 GB |
 
   The compiler's own 158 modules, the heaviest programs in the corpus, peaked
-  at 11.1 GB together at `--jobs 4`, on a runner with 16 GB.
+  at 11.1 GB together at `--jobs 4`, on a runner with 16 GB. That is the
+  highest of one run over them in three groups (9.6, 9.7 and 11.1 GB), not a
+  repeated measurement. An explicit `--jobs` also skips the memory cap the
+  harness puts on its default, so a corpus whose programs grow has to be
+  measured again.
 
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
@@ -705,9 +709,10 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   cases and link programs are dealt by the runner's own seconds,
   `tests/runner-costs.json`, which `node scripts/shard-costs.mjs --runner
   --write <log> ...` takes as the median of the `TIME  case/<name> <ms> ms`
-  and `TIME  link/<name> <ms> ms` lines it prints, over `tests/shard-costs.json`'s for a link program that
-  table does not name: that table's gaps in a pooled log priced `net_handler` at
-  6.7 s and `httparena_entry` at 0 where they take 55 and 97 s here.
+  and `TIME  link/<name> <ms> ms` lines it prints. A link program that table
+  does not name falls back to `tests/shard-costs.json`, whose gaps in a pooled
+  log priced `net_handler` at 6.7 s and `httparena_entry` at 0 where they take
+  55 and 97 s here.
   `build/nish-runner --shard <i>/<n>` starts itself `--jobs` times (the core
   count up to 8 by default) as `--shard <i>/<n> --part <k>/<p>`, so job `i`
   runs exactly the programs `--shard <i>/<n>` names. Cases and
@@ -715,7 +720,7 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   lightest piece, first among the shards and then among a shard's parts.
   Only the link programs used to be: the cases, dealt
   round-robin by position, left the six shards 463.1 to 481.0 s on this
-  table, and dealing them by cost leaves 470.2 to 473.4 s. The cases are
+  table, and dealing them by cost leaves 471.0 to 472.1 s. The cases are
   196 s of the table's 2,830 s, so the links decide a shard's time. The table
   is the median of three local runs of the whole corpus, 792, 788 and 731 s
   with four jobs on an Intel Xeon at 2.30 GHz, every check passing each time. By

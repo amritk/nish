@@ -438,22 +438,19 @@ const itemCosts = (): Map<string, i32> => {
 };
 
 /**
- * What the deal charges for `item`, in hundredths of a second. A link program
- * costs at least the floor `tests/run.js` gives it, 0.05 s for a rejection
- * (`expected.err`) and 0.5 s otherwise, because a `SHARD_COSTS` gap can read 0.
- * A case costs what this runner measured, and the same two figures when it was
- * added since, so with no tables at all the deal still splits by count.
+ * What the deal charges for `item`, in hundredths of a second: what the tables
+ * measured, or, where they hold nothing or a 0 (a `SHARD_COSTS` gap can read
+ * one), 0.05 s for a rejection (`expected.err`) and 0.5 s otherwise, the floors
+ * `tests/run.js` uses. So with no tables at all the deal still splits by count.
  */
 const priceOf = (item: string, costs: Map<string, i32>): i32 => {
-  const name = item.substring(ITEM_PREFIX, item.length);
-  const isCase = item.startsWith("case/");
   const cost = costs.get(item) ?? 0;
-  if (isCase && cost > 0) {
+  if (cost > 0) {
     return cost;
   }
-  const refusal = isCase ? `${CASES}/${name}.err` : `${LINKS}/${name}/expected.err`;
-  const floor = readFileSync(refusal).isErr() ? 50 : 5;
-  return cost > floor ? cost : floor;
+  const name = item.substring(ITEM_PREFIX, item.length);
+  const refusal = item.startsWith("case/") ? `${CASES}/${name}.err` : `${LINKS}/${name}/expected.err`;
+  return readFileSync(refusal).isErr() ? 50 : 5;
 };
 
 /**
@@ -466,12 +463,13 @@ const dealtWith = (item: string): string =>
   item === "case/io_nish_import_global" ? "case/io_nish_import" : item;
 
 /**
- * Which of `bins` each of `items` goes to, by its `dealtWith` item: the
+ * The items of `items`, in their order, that dealing them into `bins` puts in
+ * the `mine`th, counting from 1. They are dealt by their `dealtWith` item, the
  * dearest first, each to the bin with the least so far (the lowest on a tie).
  * The order depends on nothing but the names and the tables, so every process
  * dealing the same list deals it the same way.
  */
-const dealByCost = (items: string[], costs: Map<string, i32>, bins: i32): Map<string, i32> => {
+const dealByCost = (items: string[], costs: Map<string, i32>, mine: i32, bins: i32): string[] => {
   const priced: string[] = [];
   const price = new Map<string, i32>();
   for (const item of items) {
@@ -506,7 +504,13 @@ const dealByCost = (items: string[], costs: Map<string, i32>, bins: i32): Map<st
     load[least] += price.get(name) ?? 0;
     dealt.set(name, least);
   }
-  return dealt;
+  const kept: string[] = [];
+  for (const item of items) {
+    if ((dealt.get(dealtWith(item)) ?? -1) === mine - 1) {
+      kept.push(item);
+    }
+  }
+  return kept;
 };
 
 /**
@@ -1277,24 +1281,18 @@ const itemsHere = (filter: string, shard: i32, shards: i32, part: i32, parts: i3
   // the last slice. The slice is dealt first and then split into its parts,
   // so a `--jobs` child's part is a share of exactly what `--shard` names.
   const costs = itemCosts();
-  const mine = keptFrom(selected, costs, shard, shards);
-  return keptFrom(mine, costs, part, parts);
+  const slice = dealByCost(selected, costs, shard, shards);
+  return dealByCost(slice, costs, part, parts);
 };
 
-/** The items of `items` that dealing them into `bins` puts in the `bin`th, counting from 1, in their order. */
-const keptFrom = (items: string[], costs: Map<string, i32>, bin: i32, bins: i32): string[] => {
-  const dealt = dealByCost(items, costs, bins);
-  const kept: string[] = [];
-  for (const item of items) {
-    if ((dealt.get(dealtWith(item)) ?? -1) === bin - 1) {
-      kept.push(item);
-    }
-  }
-  return kept;
-};
-
-/** The line `scripts/shard-costs.mjs --runner` reads back into `RUNNER_COSTS`. */
-const printTime = (item: string, took: i64): void => {
+/**
+ * Records what `item`, started at `at`, took: for the slowest list, where it is
+ * called `label`, and as the `TIME` line `scripts/shard-costs.mjs --runner`
+ * reads back into `RUNNER_COSTS`.
+ */
+const recordTime = (slow: Slowest, label: string, item: string, at: i64): void => {
+  const took = monotonicNanos() - at;
+  slow.record(label, took);
   console.log(`TIME  ${item} ${took / toI64(1000000)} ms`);
 };
 
@@ -1462,9 +1460,7 @@ export const main = (): number => {
     const name = item.substring(ITEM_PREFIX, item.length);
     const at = monotonicNanos();
     runGoldenCase(t, tools, name);
-    const took = monotonicNanos() - at;
-    slow.record(name, took);
-    printTime(item, took);
+    recordTime(slow, name, item, at);
   }
 
   if (!linkReady) {
@@ -1478,9 +1474,7 @@ export const main = (): number => {
       const name = item.substring(ITEM_PREFIX, item.length);
       const at = monotonicNanos();
       runLinkCase(t, tools, speedLink, name);
-      const took = monotonicNanos() - at;
-      slow.record(item, took);
-      printTime(item, took);
+      recordTime(slow, item, item, at);
     }
   }
 
