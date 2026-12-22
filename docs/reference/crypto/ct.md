@@ -6,6 +6,8 @@ Comparing secrets without telling the clock where they differ.
 
 ```ts
 import {
+  ditEnter,
+  ditLeave,
   timingSafeEqual,
   timingSafeEqualAt,
 } from "nish/crypto/ct";
@@ -22,6 +24,18 @@ const ok: boolean = timingSafeEqual(expectedTag, receivedTag);
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="dit​Enter" icon="phosphor/regular/function" href="#ditenter">
+
+Turn data-independent timing on for the calling thread, and say whether this call is what turned it on.
+
+</scalar-card>
+
+<scalar-card title="dit​Leave" icon="phosphor/regular/function" href="#ditleave">
+
+Put data-independent timing back as the matching `ditEnter` found it, so a pair inside another leaves the outer one's on.
+
+</scalar-card>
 
 <scalar-card title="timing​Safe​Equal" icon="phosphor/regular/function" href="#timingsafeequal">
 
@@ -68,6 +82,60 @@ discipline and not a proof.
 </scalar-detail>
 
 ## Functions
+
+### ditEnter
+
+Turn data-independent timing on for the calling thread, and say whether this
+call is what turned it on. Hand the answer to `ditLeave`, once, on the only
+way out:
+
+<scalar-code-group>
+
+```ts example.ts
+const entered: boolean = ditEnter();
+const out: u8[] = secretWork(key);
+ditLeave(entered);
+return out;
+```
+
+</scalar-code-group>
+
+On AArch64 this is PSTATE.DIT: while it is set, the CPU's architecture
+guarantees that the time of the instructions it lists, the integer and vector
+arithmetic `std/crypto` is written in, does not depend on the values they
+work on. It acts on Linux where the kernel reports FEAT_DIT, and is nothing
+but the check everywhere else. x86-64's counterpart, Intel's DOIT, is a
+setting only the kernel can change. It says nothing about power or clock
+frequency.
+
+`std/crypto`'s own functions that take a secret do this themselves; it is
+exported for a caller with secret arithmetic of its own.
+
+```ts
+const ditEnter: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+`true` when this call turned it on; `false` when it was on already,
+  or this machine has none.
+
+</scalar-field>
+
+### ditLeave
+
+Put data-independent timing back as the matching `ditEnter` found it, so a
+pair inside another leaves the outer one's on.
+
+```ts
+const ditLeave: (entered: boolean) => void
+```
+
+<scalar-field name="entered" type="boolean" required>
+
+What that `ditEnter` answered.
+
+</scalar-field>
 
 ### timingSafeEqual
 

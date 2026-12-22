@@ -14,7 +14,7 @@
     "runtime/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "runtime/runtime-wasm.c": "303f7e2e04eba75cb599b58413268690412ab7efc06a2c07e3800d5cb209a05a",
     "runtime/wasm-memories.mjs": "8c29d6287196835d2a4e40c8279c6a343c020269fbb1851a5120d793b997a6ef",
-    "scripts/build.sh": "ba101f44edebac6e9b43474ef2f9cd0f0638f6ec5efd1313ee6ab0e4361ca152",
+    "scripts/build.sh": "9d3c13706e8e16ac375bc5acf15451f9c2958fd4235880810cb7da24c1633783",
     "src/break/director.ts": "e217824eb3fd42e204f1cba62e6d2f401eb95d60b878fadf49449098dbedb213",
     "src/break/game.ts": "0b9cb923e334047270395067fd4bb6ee7d0e88e88f3046de89adec0d1cece20d",
     "src/break/gfx.ts": "07e11877e0d811e218d972b69b95eb48e3191b2545fc7f90a6473bdfd220ef21",
