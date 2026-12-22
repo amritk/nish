@@ -3669,9 +3669,9 @@ unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
 unsafe call 218:17 wrappingAdd (node 918)
 unsafe call 218:29 wrappingMul (node 922)
-unsafe call 1153:42 wrappingAdd (node 5770)
-unsafe call 1155:42 wrappingSub (node 5790)
-unsafe call 1157:42 wrappingMul (node 5810)
+unsafe call 1153:42 wrappingAdd (node 5764)
+unsafe call 1155:42 wrappingSub (node 5784)
+unsafe call 1157:42 wrappingMul (node 5804)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -3900,7 +3900,7 @@ function namesOtherType(info: ConstInfo, expr: Node, elem: i32): boolean -> @nam
   stackSites=0 stackLocals=0
   local +0:11 scope: CheckedProgram | null (const)
   local +1:11 target: ConstInfo | null (const)
-  callee +1:62 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +1:38 CheckedProgram.constant -> @CheckedProgram.constant
   local +4:14 child: Node (const)
   callee +5:9 namesOtherType -> @namesOtherType
 function foldTable(ctx: CheckContext, info: ConstInfo): void -> @foldTable
@@ -4113,7 +4113,7 @@ function foldIdentifier(ctx: CheckContext, info: ConstInfo, expr: Node): ConstVa
   stackSites=0 stackLocals=0
   local +0:9 scope: CheckedProgram | null (const)
   local +1:9 target: ConstInfo | null (const)
-  callee +1:60 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +1:36 CheckedProgram.constant -> @CheckedProgram.constant
   callee +3:12 reject -> @reject
   callee +10:3 foldConstant -> @foldConstant
   local +11:9 value: ConstValue (const)

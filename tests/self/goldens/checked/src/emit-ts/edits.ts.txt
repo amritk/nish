@@ -4212,7 +4212,7 @@ function changedText(walk: Walk, node: Node, out: Operands, slot: i32): void -> 
   callee +99:17 stringsRow -> @stringsRow
   callee +102:17 recordsRow -> @recordsRow
   callee +105:17 controlRow -> @controlRow
-  callee +109:48 Walk.spanOf -> @Walk.spanOf
+  callee +109:40 Walk.spanOf -> @Walk.spanOf
   callee +119:14 hasEffect -> @hasEffect
   callee +119:33 mayPanic -> @mayPanic
   callee +123:23 Walk.spanOf -> @Walk.spanOf

@@ -107,7 +107,7 @@ export const emitEnumString = (emitter: Emitter, call: Node): string => {
 export const emitEnumStringOf = (emitter: Emitter, enumType: i32, ordinal: string): string => {
   const type = emitter.table.enumBase(enumType)
   const found = emitter.table.enumStrings(type)
-  const texts: string[] = found === null ? [] : found
+  const texts: string[] = found ?? []
   const symbol = emitter.table.nameOf(type)
   const array = `[${texts.length} x i8*]`
   const global = `@.enumstr.${symbol}`

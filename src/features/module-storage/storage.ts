@@ -178,7 +178,7 @@ const storageLengthShaped = (info: ConstInfo, expr: Node): boolean => {
       return storageLengthShaped(info, expr.children[0]) && storageLengthShaped(info, expr.children[1])
     case NodeKind.Ident: {
       const scope = info.scope
-      const target: ConstInfo | null = scope === null ? null : scope.constant(expr.text)
+      const target: ConstInfo | null = scope?.constant(expr.text) ?? null
       return target !== null && !target.storage
     }
     case NodeKind.Call: {

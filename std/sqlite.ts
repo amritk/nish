@@ -268,7 +268,7 @@ const done = (rc: i32): Result<void, i32> => {
  */
 const describe = (code: i32): string => {
   const text = sqlite3_errstr(code)
-  return text === null ? `error ${code}` : text
+  return text ?? `error ${code}`
 }
 
 /**
@@ -396,7 +396,7 @@ export const openDatabase = (path: string, flags: i32, vfs: string = ""): Result
   if (h < 0) {
     const code: i32 = codeOf(h)
     const message = nishsqlite_open_errmsg()
-    return Err(new SqliteError(code, message === null ? describe(code) : message))
+    return Err(new SqliteError(code, message ?? describe(code)))
   }
   return Ok(new Database(h))
 }

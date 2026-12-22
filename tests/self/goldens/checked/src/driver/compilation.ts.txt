@@ -4180,7 +4180,7 @@ function Compilation.identityOf(this: Compilation, path: string): string -> @Com
   stackSites=0 stackLocals=0
   local +0:11 real: string | null (const)
   callee +0:18 realPath -> @realPath
-  callee +1:28 resolvePath -> @resolvePath
+  callee +1:20 resolvePath -> @resolvePath
 function Compilation.isLibraryFile(this: Compilation, identity: string): boolean -> @Compilation.isLibraryFile [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4313,8 +4313,8 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   callee +10:29 packageDirOf -> @packageDirOf
   local +11:13 manifest: string | null (const)
   callee +11:24 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
-  callee +12:43 dirname -> @dirname
-  callee +12:51 normalizePath -> @normalizePath
+  callee +12:35 dirname -> @dirname
+  callee +12:43 normalizePath -> @normalizePath
   local +16:11 packageName: string (const)
   callee +16:72 Compilation.packageOf -> @Compilation.packageOf
   callee +17:5 Compilation.markDependency -> @Compilation.markDependency
@@ -5413,8 +5413,8 @@ function Compilation.checkCapabilityLock(this: Compilation): void -> @Compilatio
   local -2:11 manifestDir: string | null (const)
   callee -2:25 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
   local -1:11 dir: string (const)
-  callee -1:54 dirname -> @dirname
-  callee -1:62 normalizePath -> @normalizePath
+  callee -1:32 dirname -> @dirname
+  callee -1:40 normalizePath -> @normalizePath
   callee +0:31 joinPath -> @joinPath
   callee +0:46 capabilityLockName -> @capabilityLockName
   local +1:9 text: string | null (let)
@@ -5675,7 +5675,7 @@ function Compilation.checkReferenceSites(this: Compilation, facts: FactsTable): 
   callee +44:23 FactsTable.get -> @FactsTable.get
   local +45:19 name: string (const)
   local +46:19 pointer: PointerParamFacts | null (const)
-  callee +46:68 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
+  callee +46:55 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
   local +47:19 keeps: boolean (const)
   callee +47:80 StringSet.has -> @StringSet.has
   local +58:19 message: string (const)
@@ -6201,7 +6201,7 @@ function Compilation.reportWideSpread(this: Compilation, copy: SpreadCopy, cls: 
   calls: DiagnosticSink.report TypeTable.typeName nish_str_concat
   pointer this: size=320 writesThrough=false captured=false
   pointer copy: size=32 writesThrough=false captured=false
-  pointer cls: size=216 writesThrough=false captured=false
+  pointer cls: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 DiagnosticSink.report -> @DiagnosticSink.report
   callee +4:22 TypeTable.typeName -> @TypeTable.typeName

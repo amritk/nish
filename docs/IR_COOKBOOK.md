@@ -769,6 +769,107 @@ attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end gen-constraint -->
 
+An interface may also declare a method signature, and a `T extends Shape`
+body calls it through `T`. The call is lowered like a field read: `doubled` is
+instantiated at `Square`, and `doubled$$Square` calls `@Square.area` directly,
+with no vtable and no indirect call. `%struct.Shape` is still declared, empty,
+and nothing uses it. The signature is a checker rule only: `implements Shape`
+checks that `Square` has `area(): i32`, and nothing about it reaches the IR.
+
+<!-- cookbook:begin iface-method-sig -->
+```ts
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+
+  constructor(side: i32) {
+    this.side = side
+  }
+
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const doubled = <T extends Shape>(s: T): i32 => s.area() * 2
+
+export const test = (): i32 => doubled(new Square(3))
+```
+
+```llvm
+%struct.Shape = type {}
+%struct.Square = type { i32 }
+
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #3
+
+define internal void @Square.constructor(%struct.Square* noundef nonnull noalias align 8 dereferenceable(4) nocapture %this, i32 noundef %side) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  store i32 %side, i32* %0, align 4
+  ret void
+}
+
+define internal noundef i32 @Square.area(%struct.Square* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this) #1 {
+entry:
+  %0 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  %1 = load i32, i32* %0, align 4
+  %2 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  %3 = load i32, i32* %2, align 4
+  %4 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %1, i32 %3)
+  %5 = extractvalue { i32, i1 } %4, 0
+  %6 = extractvalue { i32, i1 } %4, 1
+  br i1 %6, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %5
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 2)
+  unreachable
+}
+
+define noundef i32 @test() #1 {
+entry:
+  %Square.obj = alloca %struct.Square, align 8
+  call void @Square.constructor(%struct.Square* %Square.obj, i32 3)
+  %0 = call i32 @doubled$$Square(%struct.Square* %Square.obj)
+  ret i32 %0
+}
+
+define internal noundef i32 @doubled$$Square(%struct.Square* noundef nonnull readonly align 8 dereferenceable(4) nocapture %s) #1 {
+entry:
+  %0 = call i32 @Square.area(%struct.Square* %s)
+  %1 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %0, i32 2)
+  %2 = extractvalue { i32, i1 } %1, 0
+  %3 = extractvalue { i32, i1 } %1, 1
+  br i1 %3, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %2
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 2)
+  unreachable
+}
+
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end iface-method-sig -->
+
 ### A generic method
 
 A method may declare type parameters of its own, and each (receiver struct,
@@ -3970,6 +4071,84 @@ headers is reloaded after it:
 The walkers stay defined, `internal` and uncalled, and `opt` deletes them.
 The whole of `bytes.ll` is `tests/link/std_bytes`'s golden;
 `tests/link/std_bytes_runs` runs every class and clamp against the kernels.
+
+### `nish/bytes`: `equalBytes` and `compareBytes`, sixteen bytes a step
+
+`equalBytes` and `compareBytes` are ordinary Nish, with no kernel: their
+range test is one `&&` chain, and their walker compares sixteen bytes at a
+time through `nish:simd` before a scalar tail. Each loop test proves its loads
+in range, so neither function has a panic site. The importing module declares
+them as any other import; a constant table reaches them as the header's
+address, and `compareBytes`'s `Result` comes back as its tag and value.
+
+<!-- cookbook:begin bytes-equal-compare -->
+```ts
+// WP65 S1: `equalBytes` is ordinary Nish in `std/bytes.ts`, compiled into
+// the importing program as any other import: what this module shows is the
+// call, a constant table passed as a `readonly u8[]`, and the `Result` the
+// caller unpacks from `compareBytes`.
+import { compareBytes, equalBytes } from "nish/bytes"
+
+const LET: readonly u8[] = [108, 101, 116]
+
+export const isLet = (src: readonly u8[], at: i32): boolean => equalBytes(src, at, LET, 0, 3)
+
+export const order = (a: readonly u8[], b: readonly u8[], n: i32): i32 => {
+  const r = compareBytes(a, 0, b, 0, n)
+  return r.ok ? r.value : 2
+}
+```
+
+```llvm
+%struct.nish_result.i32.str = type { i1, i32, i8* }
+%struct.nish_array = type { i64, i64, i8* }
+
+@nish_const_0_LET.data = private unnamed_addr constant [3 x i8] c"let", align 16
+@nish_const_0_LET = internal constant %struct.nish_array { i64 3, i64 3, i8* bitcast ([3 x i8]* @nish_const_0_LET.data to i8*) }, align 8
+
+declare noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nish.compareBytes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
+declare noundef zeroext i1 @nish.equalBytes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
+
+define noundef zeroext i1 @isLet(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %src, i32 noundef %at) #0 {
+entry:
+  %0 = call i1 @nish.equalBytes(%struct.nish_array* %src, i32 %at, %struct.nish_array* @nish_const_0_LET, i32 0, i32 3)
+  ret i1 %0
+}
+
+define noundef i32 @order(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %n) #0 {
+entry:
+  %r.addr = alloca %struct.nish_result.i32.str*, align 8
+  %0 = call %struct.nish_result.i32.str* @nish.compareBytes(%struct.nish_array* %a, i32 0, %struct.nish_array* %b, i32 0, i32 %n)
+  store %struct.nish_result.i32.str* %0, %struct.nish_result.i32.str** %r.addr, align 8
+  %1 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %r.addr, align 8
+  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %1, i32 0, i32 0
+  %3 = load i1, i1* %2, align 1
+  br i1 %3, label %cond.true, label %cond.false
+
+cond.true:
+  %4 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %r.addr, align 8
+  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %4, i32 0, i32 1
+  %6 = load i32, i32* %5, align 4
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %7 = phi i32 [ %6, %cond.true ], [ 2, %cond.false ]
+  ret i32 %7
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end bytes-equal-compare -->
 
 ### `nish/json`: a writer's number goes straight into its buffer
 

@@ -48,9 +48,17 @@ range compare. Both `memchr` and `memcmp` are already reserved in
 > **Status, 2026-12-21.** `indexOfByte(b, byte, from, to)` landed in #3398, but
 > not as below: it compares sixteen bytes at a time through `nish:simd`, with
 > every load behind a test `src/analysis/bounds.ts` proves, rather than a
-> `memchr` seam. Whether `indexOf(x, fromIndex)` is built beside it, and whether
-> `equalBytes` and `compareBytes` panic outside their arrays, is open: see the
-> [plan's S1 decision](../.claude/plans/wp65-lexer-surface.plan.md#decision--s1s-remaining-surface).
+> `memchr` seam. The owner then took the strict form of the
+> [plan's S1 decision](../.claude/plans/wp65-lexer-surface.plan.md#decision--s1s-remaining-surface):
+> no `indexOf(x, fromIndex)` (`tests/cases/reject_bytes_index_of_from` pins the
+> refusal), and `equalBytes` and `compareBytes` with no panic site. A range
+> outside either array makes `equalBytes` answer `false` and `compareBytes`
+> answer an `Err` that names the range, rather than panic as the surface below
+> says. Both walk sixteen bytes a step through `nish:simd`, as `indexOfByte`
+> does, rather than call `memcmp`: a `memcmp` lowering needs a kernel seam in
+> `src/`. `tests/link/std_bytes_equal_compare` covers both edges of each range,
+> and `tests/link/std_bytes_equal_compare_deny_panics` builds a constant-table
+> keyword match under `--deny-panics`.
 
 **The surface:**
 

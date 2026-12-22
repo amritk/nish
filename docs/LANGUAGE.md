@@ -3910,10 +3910,13 @@ export const main = (): i32 => {
   (`reject_generic_member_same_type_local`).
 - **`<T extends Shape>` constrains a type parameter**, and then a `T` has
   exactly `Shape`'s members: its fields, and its methods when `Shape` is a
-  class. Each instantiation still reads its own struct directly — `T` at
+  class or the method signatures it declares when `Shape` is an interface.
+  Each instantiation still reads its own struct directly — `T` at
   `Circle` reads field 0 of `%struct.Circle` and calls `@Circle.bump`, with no
   `bitcast` and no vtable (`tests/cases/gen_constraint`,
-  `gen_constraint_method`). A field may be written through a `T` on the same
+  `gen_constraint_method`); a call through an interface's signature lowers to
+  the same direct call (`gen_constraint_iface_method`, whose IR `tests/run.js`
+  pins equal to `gen_constraint_iface_method_class`'s). A field may be written through a `T` on the same
   terms (`gen_constraint_write`), and each parameter answers from its own
   constraint, so `<T extends Shape, U extends Counter>` reads `area` through a
   `T` and calls `bump` through a `U` (`gen_constraint_two`). A member the concrete type has and the constraint
@@ -3934,7 +3937,12 @@ export const main = (): i32 => {
   `` `U extends T` is not supported: a constraint cannot mention a type parameter, ... ``
   (`tests/cases/reject_generic_constraint`).
 - **A type argument must satisfy its constraint**: it is the constraint
-  itself, or a class that `implements` it. Having fields of the same names is
+  itself, or a class that `implements` it. An interface that declares methods
+  is not its own type argument, because a call through `T` runs a class's
+  method and the interface names no class:
+  `` `Shape` cannot be `T` in `<T extends Shape>`: `Shape` declares methods, and a call through `T` runs a class's method, so `T` is a class that declares `implements Shape` ``
+  (NL2906; `tests/cases/reject_iface_as_own_type_arg`, `_inferred`,
+  `tests/link/iface_own_type_arg`). Having fields of the same names is
   not enough, because satisfying a constraint is a declaration, and a class
   constraint is satisfied by that class alone because a class can only
   `implements` an interface. It is checked at each request, where the argument
@@ -7295,6 +7303,50 @@ export const main = (): i32 => {
   so they are for text, never for secret data: `std/crypto` does not call
   them.
 
+### Byte comparison: `equalBytes` and `compareBytes` in `nish/bytes`
+
+`equalBytes(a, aFrom, b, bFrom, count)` answers whether `a[aFrom, aFrom +
+count)` holds the same bytes as `b[bFrom, bFrom + count)`, and
+`compareBytes` with the same arguments orders the two windows as `memcmp`
+does, byte by byte as unsigned numbers ([wp65-lexer-surface.md](wp65-lexer-surface.md), S1).
+They are how a lexer asks whether the bytes at its cursor spell a keyword
+without building a string.
+
+```typescript
+import { compareBytes, equalBytes } from "nish/bytes";
+
+const LET: readonly u8[] = [108, 101, 116]; // "let"
+
+export const main = (): i32 => {
+  const src: u8[] = [32, 108, 101, 116, 32]; // " let "
+  console.log(`${equalBytes(src, 1, LET, 0, 3)}`);   // true
+  console.log(`${equalBytes(src, 3, LET, 0, 3)}`);   // false: past the end of src
+  const order = compareBytes(src, 0, LET, 0, 3);     // ' ' sorts before 'l'
+  if (order.ok) { console.log(`${order.value}`) }    // -1
+  return 0;
+};
+```
+
+- **A range outside an array is an answer, not a panic.** `equalBytes`
+  answers `false` when `count` is negative or either window does not lie
+  inside its array; `compareBytes` answers an `Err` naming the window, as
+  `compareBytes: a[3, 6) lies outside an array of 5` or
+  `compareBytes: a count of -1 is negative`. A zero `count` inside both arrays
+  is equal and orders `0`. Neither has a panic site, so a `--deny-panics`
+  program calls both (`tests/link/std_bytes_equal_compare`,
+  `std_bytes_equal_compare_deny_panics`).
+- **`compareBytes` answers -1, 0 or 1** in its `Ok`: the sign of the first
+  differing byte, `a`'s less `b`'s.
+- **They compare sixteen bytes at a time** with `nish:simd`, then the last
+  few one at a time, in Nish: the loop tests prove every lane in range, so
+  there is no runtime kernel and no `memcmp` call to reach.
+- **There is no `indexOf(x, fromIndex)`.** An array's `indexOf` takes exactly
+  one argument (`tests/cases/reject_bytes_index_of_from`); a search from an
+  offset is `indexOfByte(b, byte, from, to)`.
+- **They are variable-time.** A mismatch returns at its block, so how long a
+  call takes says where the first difference is. Compare a secret with
+  `timingSafeEqualAt` in `nish/crypto/ct`.
+
 ### SQLite: `nish/sqlite`
 
 `nish/sqlite` is the SQLite C library, linked into a program that imports the
@@ -7380,10 +7432,15 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   is refused where the other is wanted, the only widening being a class to an
   interface it `implements` ([Types](#types)). So a record's fields are declared
   once, in an `interface` or a `class`, and every annotation names it.
-- An interface is a struct type with the same layout rules as a class, with
-  fields only: a method, or an accessor signature `get x(): i32`, is
-  `` Interface `Shape` cannot declare methods (interfaces describe layout only) ``
-  (`tests/cases/reject_iface_method`, `reject_iface_accessor`; a field may
+- An interface is a struct type with the same layout rules as a class. Beside
+  its fields it may declare **method signatures**, `area(): i32;` and
+  `scale(by: i32): i32;`, each with typed parameters and a return type and no
+  body ([Interface method signatures](#interface-method-signatures)). Any
+  other form, an accessor signature `get x(): i32`, a `static`, `readonly`,
+  optional `area?()` or generic one, is
+  `` Interface `Shape` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters ``
+  (NL2904; `tests/cases/reject_iface_method`, `reject_iface_accessor`,
+  `reject_iface_method_static`, `_readonly`, `_optional`; a field may
   still be called `get` or `set`), `extends`
   is ``Interface inheritance (`extends`) is not supported; list every field``
   (`tests/cases/reject_iface_extends`, `reject_generic_interface_extends`),
@@ -7500,8 +7557,9 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   `…_equality`, `…_index_of`, `…_math_max`, `…_fn_param`, `…_unary`,
   `…_compound_bitwise`, `…_compound_arith`, `…_nullable`, `…_generic_class`, `…_generic_target`, `…_generic_method`,
   `…_imported`). A generic method counts as a method; a constructor does
-  not. A class with fields alone, and an interface, still take a literal
-  (`tests/cases/cls_literal_methodless`). The `nish/threads` classes keep
+  not. A class with fields alone, and an interface of fields alone, still
+  take a literal (`tests/cases/cls_literal_methodless`); an interface that
+  declares a method takes none (NL2908). The `nish/threads` classes keep
   their own refusal, NL2515 (see "Atomics"), and a class holding a `Secret`
   keeps NL2545.
 - An **object spread** `{ ...s, x: 1 }` copies `s`'s fields into the
@@ -7581,6 +7639,62 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   function (`tests/cases/cls_implements_prefix`,
   `tests/differential/corpus/class_prefix`) — the job `extends` used to do,
   without a dispatch rule to get wrong.
+
+### Interface method signatures
+
+An interface declares the methods every class that implements it has, as
+signatures: a name, typed parameters and a return type, ending in `;`.
+
+```ts
+interface Shape {
+  sides: i32;
+  area(): i32;
+  scale(by: i32): i32;
+}
+
+class Square implements Shape {
+  sides: i32 = 4;
+  side: i32 = 3;
+  area(): i32 { return this.side * this.side; }
+  scale(by: i32): i32 { this.side = this.side * by; return this.side; }
+}
+
+const total = <T extends Shape>(s: T, by: i32): i32 => {
+  s.scale(by);
+  return s.area() + s.sides;
+};
+```
+
+- **A signature changes no layout and emits nothing.** `Shape` is still the
+  struct of its fields; a signature is a promise the checker holds the
+  implementing classes to, and no function, table or slot is emitted for it
+  (`tests/cases/iface_method_sig`, `iface_method_sig_generic`).
+- **`implements` checks each signature**: the class declares a method of that
+  name taking and returning the same types, or it is
+  `` Class `Square` does not implement `Shape`: it lacks method `area(): i32` (each method the interface declares must be one of the class's, taking and returning the same types) ``
+  (NL2905; `tests/cases/reject_implements_method_missing`, `_param`,
+  `_signature`, `tests/link/iface_implements_method`).
+- **A signature is called through `<T extends I>`**, which binds `T` to one
+  class at each instantiation, so `s.area()` is a direct call of
+  `@Square.area` ([Generic functions](#generic-functions)). On a plain `Shape` value the call
+  has no class to run and is refused:
+  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time ``
+  (NL2907; `tests/cases/reject_iface_method_on_plain`,
+  `tests/link/iface_method_call`). Its fields still read on a plain `Shape`.
+- **A `Shape` with methods is made only by `new` of a class.** An object
+  literal typed `Shape` would be a plain object under Node, with none of the
+  methods:
+  `` `Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape` ``
+  (NL2908; `tests/cases/reject_iface_method_literal`,
+  `tests/link/iface_method_literal`).
+- **The signature is plain.** Its parameters are typed (an untyped one is
+  `a type annotation is required`, `reject_iface_method_param_untyped`), it
+  has a return type (`reject_iface_method_no_return`), and its name is
+  neither a field's nor another signature's
+  (`reject_iface_method_field_clash`, `reject_iface_method_duplicate`).
+- **`nish --emit-ts` prints a signature unchanged.** It is already
+  TypeScript, so Node and `tsc` hold the implementing classes to it the same
+  way.
 
 ### Calling C
 
@@ -19908,9 +20022,9 @@ messages are exact for the cases cited; other entries quote the checker
   `` Function `f` takes its signature from the arrow; drop the annotation on `f` ``
   / `A function declaration binds one name` (`reject_arrow_let`,
   `reject_arrow_annotated`, `reject_fn_two_names`)
-- **a getter or setter; a method in an interface**:
+- **a getter or setter; an interface method that is not a plain signature**:
   `` Getters and setters are not supported in class `Box` (use a method) `` /
-  `` Interface `Shape` cannot declare methods (interfaces describe layout only) ``
+  `` Interface `Shape` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters ``
   (`reject_cls_accessor`, `reject_iface_method`, `reject_iface_accessor`)
 - **more than one function or binding form in one declaration**: the first in
   source order, alone (`reject_fn_sweep_together`)

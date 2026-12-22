@@ -228,7 +228,7 @@ export const checkExportedLayouts = (ctx: CheckContext): void => {
   for (const use of ctx.exportedLayoutUses) {
     ctx.errored = false
     const direct = layoutClass(ctx.program, ctx.table, ctx.table.stripNull(use.type))
-    const layout = direct !== null ? direct : heldLayout(ctx.program, ctx.table, use.type, new StringSet())
+    const layout = direct ?? heldLayout(ctx.program, ctx.table, use.type, new StringSet())
     if (layout !== null) {
       refuseExportedLayout(ctx, use, layout, direct !== null)
     }
@@ -276,7 +276,7 @@ const heldLayout = (
   }
   if (kind === K_RESULT) {
     const ok = heldLayout(program, table, table.okOf(t), seen)
-    return ok !== null ? ok : heldLayout(program, table, table.errOf(t), seen)
+    return ok ?? heldLayout(program, table, table.errOf(t), seen)
   }
   if (kind !== K_STRUCT) {
     return null

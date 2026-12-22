@@ -163,7 +163,7 @@ export const emitFor = (emitter: Emitter, stmt: Node): void => {
     incBlock = fn.newBlock("for.inc")
   }
   const endBlock = fn.newBlock("for.end")
-  const head = condBlock === null ? bodyBlock : condBlock
+  const head = condBlock ?? bodyBlock
 
   if (initializer.kind === NodeKind.Var) {
     emitter.emitVariableDeclarations(initializer.children[0])
@@ -183,7 +183,7 @@ export const emitFor = (emitter: Emitter, stmt: Node): void => {
   }
 
   fn.placeBlock(bodyBlock)
-  const loop = new LoopTarget(endBlock, incBlock === null ? head : incBlock)
+  const loop = new LoopTarget(endBlock, incBlock ?? head)
   emitLoopBody(emitter, stmt.children[3], loop)
 
   if (incBlock !== null) {

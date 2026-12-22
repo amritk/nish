@@ -1,0 +1,1 @@
+main.ts:6:20: error: `Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape`

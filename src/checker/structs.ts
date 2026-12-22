@@ -45,6 +45,7 @@ import {
 import { isExported, collectParams, fitArguments } from "./declarations"
 import { checkNumericLiteral, memberSlotMessage } from "./expressions"
 import {
+  FLAG_ACCESSOR,
   FLAG_DEFINITE,
   FLAG_FOREIGN,
   FLAG_OPTIONAL,
@@ -1201,6 +1202,15 @@ export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, repo
 }
 
 /**
+ * Whether a member's `static` is the modifier to name: it carries `static`, and
+ * `readonly` too only if `static` was written first (`FLAG_STATIC_FIRST`), as
+ * stage0 reports the first modifier in source order a member cannot have.
+ */
+export const staticNamedFirst = (decl: Node): boolean =>
+  (decl.flags & FLAG_STATIC) !== 0 &&
+  ((decl.flags & FLAG_READONLY) === 0 || (decl.flags & FLAG_STATIC_FIRST) !== 0)
+
+/**
  * The modifiers a method or a constructor may not carry, in stage0's order.
  *
  * stage0 walks the modifier list in source order and reports the first one the
@@ -1214,14 +1224,11 @@ export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, repo
  * Answers whether it reported, so a caller that must stop can.
  */
 const rejectMemberModifiers = (ctx: CheckContext, decl: Node, what: string): boolean => {
-  const isStatic = (decl.flags & FLAG_STATIC) !== 0
-  const isReadonly = (decl.flags & FLAG_READONLY) !== 0
-  const staticFirst = (decl.flags & FLAG_STATIC_FIRST) !== 0
-  if (isStatic && (!isReadonly || staticFirst)) {
+  if (staticNamedFirst(decl)) {
     ctx.error(decl, `${what}: \`static\` members are not supported (use a top-level function)`)
     return true
   }
-  if (isReadonly) {
+  if ((decl.flags & FLAG_READONLY) !== 0) {
     ctx.error(decl, `${what}: unsupported modifier \`readonly\``)
     return true
   }
@@ -1297,6 +1304,57 @@ const collectMethod = (ctx: CheckContext, owner: StructInfo, decl: Node): void =
   owner.methodIndex.set(name, owner.methodSigs.length)
   owner.methodSigs.push(sig)
   ctx.program.functions.push(sig)
+}
+
+/**
+ * Whether an interface's method is the one form an interface declares (WP60):
+ * a plain signature, `m(params): R;`, with no accessor, `static`, `readonly`,
+ * `?` or type parameters, and not named `constructor`, which no class method
+ * can be, so no class could implement it. `public`, `private` and `protected`
+ * set no flag, so they are read and dropped here as on a field.
+ */
+export const plainSignature = (member: Node): boolean =>
+  (member.flags & (FLAG_ACCESSOR | FLAG_STATIC | FLAG_READONLY | FLAG_OPTIONAL)) === 0 &&
+  member.children.length <= 4 &&
+  member.children[0].text !== "constructor"
+
+/** NL2197's duplicate member, named where the second one is written. */
+const duplicateMember = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
+  ctx.error(
+    decl.children[0],
+    `Duplicate member \`${decl.children[0].text}\` in ${kindWord(owner)} \`${spelled(ctx, owner)}\``
+  )
+}
+
+/**
+ * WP60: one method signature of an interface, recorded in the interface's
+ * own list (`StructInfo.signatures`) and nowhere a method is emitted from.
+ * `hasMember` does not see that list, so a name a field or an earlier
+ * signature has is refused here, and `collectStructMembers` refuses a field
+ * an earlier signature names. The sweep has refused every form but a plain
+ * signature (NL2904) and a missing return type (NL2096), so what remains is
+ * only resolved.
+ */
+const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
+  const name = decl.children[0].text
+  if (owner.hasMember(name) || owner.signature(name) !== null) {
+    duplicateMember(ctx, owner, decl)
+    return
+  }
+  const shown = spelled(ctx, owner)
+  const sig = new FunctionSig(`${owner.name}.${name}`, `${shown}.${name}`, decl)
+  sig.origin = ctx.source
+  sig.owner = owner
+  sig.role = ROLE_METHOD
+  collectParams(ctx, sig, decl.children[1], owner.type, false)
+  const returnAnnotation = decl.children[2]
+  if (returnAnnotation.kind === NodeKind.Empty) {
+    sig.returnType = T_ERROR
+  } else {
+    sig.returnType = resolveType(returnAnnotation, ctx)
+    sig.returnSpelling = annotationSpelling(ctx, true, returnAnnotation)
+  }
+  owner.signatures.push(sig)
 }
 
 /**
@@ -1989,7 +2047,18 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
   } else {
     for (const member of decl.children[1].children) {
       if (member.kind === NodeKind.Field) {
-        collectField(ctx, info, member)
+        if (info.signature(member.children[0].text) !== null) {
+          duplicateMember(ctx, info, member)
+        } else {
+          collectField(ctx, info, member)
+        }
+      } else if (
+        member.kind === NodeKind.Method &&
+        member.children[0].kind === NodeKind.Ident &&
+        plainSignature(member)
+      ) {
+        // A refused form (NL2904) is reported where `refuseMembers` reads it.
+        collectSignature(ctx, info, member)
       }
     }
   }
@@ -2084,8 +2153,81 @@ export const checkImplements = (ctx: CheckContext, cls: StructInfo): void => {
       )
       return
     }
+    if (!implementsSignatures(ctx, cls, iface)) {
+      return
+    }
   }
 }
+
+/**
+ * WP60: each method signature `iface` declares names a method of `cls` with
+ * the same parameter and return types, because a call through `<T extends I>`
+ * runs the class's method as if it had the interface's signature. Reports the
+ * first one that does not, and answers whether all of them do.
+ */
+const implementsSignatures = (ctx: CheckContext, cls: StructInfo, iface: StructInfo): boolean => {
+  for (const want of iface.signatures) {
+    const got = cls.method(want.decl.children[0].text)
+    if (got === null || !signatureMatches(want, got)) {
+      reportSignature(ctx, cls, iface, want, got)
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * The error for `cls` missing or mistyping `iface`'s signature `want`, out of
+ * `implementsSignatures`' loop so its strings are not left in the arena on
+ * every pass (NL9011).
+ */
+const reportSignature = (
+  ctx: CheckContext,
+  cls: StructInfo,
+  iface: StructInfo,
+  want: FunctionSig,
+  got: FunctionSig | null
+): void => {
+  const method = want.decl.children[0].text
+  const why =
+    got === null
+      ? `it lacks method \`${method}${describeSignature(ctx, want)}\``
+      : `method \`${method}\` is \`${describeSignature(ctx, got)}\` in \`${spelled(ctx, cls)}\` but \`${describeSignature(ctx, want)}\` in \`${spelled(ctx, iface)}\``
+  ctx.error(
+    cls.decl.children[0],
+    `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: ${why} (each method the interface declares must be one of the class's, taking and returning the same types)`
+  )
+}
+
+/** Whether two methods take the same parameter types after `this` and return the same type. */
+const signatureMatches = (a: FunctionSig, b: FunctionSig): boolean => {
+  if (a.returnType !== b.returnType || a.paramTypes.length !== b.paramTypes.length) {
+    return false
+  }
+  let i = 1
+  while (i < a.paramTypes.length) {
+    if (a.paramTypes[i] !== b.paramTypes[i]) {
+      return false
+    }
+    i = i + 1
+  }
+  return true
+}
+
+/** A method's parameters after `this` and its return type, as `(r: f64): f64`. */
+const describeSignature = (ctx: CheckContext, sig: FunctionSig): string => {
+  const params: string[] = []
+  let i = 1
+  while (i < sig.paramTypes.length) {
+    params.push(describeParam(ctx, sig, i))
+    i = i + 1
+  }
+  return `(${params.join(", ")}): ${ctx.table.typeName(sig.returnType)}`
+}
+
+/** Parameter `i` of `sig` as `r: f64`, out of `describeSignature`'s loop (NL9011). */
+const describeParam = (ctx: CheckContext, sig: FunctionSig, i: i32): string =>
+  `${sig.paramNames[i]}: ${ctx.table.typeName(sig.paramTypes[i])}`
 
 const describeField = (ctx: CheckContext, field: FieldInfo): string =>
   `\`${field.name}: ${ctx.table.typeName(field.type)}\``

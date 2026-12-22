@@ -7814,9 +7814,9 @@ function payloadRange(walk: BoundsWalk, state: State, arg: Node, type: i32): Int
   callee +3:12 valueRange -> @valueRange
   local +5:9 passed: Interval | null (const)
   callee +5:62 calledPayload -> @calledPayload
-  callee +6:37 new Interval -> @Interval.constructor
-  callee +6:50 typeMin -> @typeMin
-  callee +6:65 typeMax -> @typeMax
+  callee +6:20 new Interval -> @Interval.constructor
+  callee +6:33 typeMin -> @typeMin
+  callee +6:48 typeMax -> @typeMax
 function maskedRange(walk: BoundsWalk, state: State, e: Node, type: i32): Interval | null -> @maskedRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via valueRange
@@ -8557,7 +8557,7 @@ function widenEntryFacts(now: EntryFacts, next: EntryFacts, moves: i32[]): Entry
   local -4:7 widened: EntryFacts | null (let)
   local -3:7 k: i32 (let)
   local +2:15 copy: EntryFacts (const)
-  callee +2:63 copyEntryFacts -> @copyEntryFacts
+  callee +2:45 copyEntryFacts -> @copyEntryFacts
 function copyEntryFacts(facts: EntryFacts): EntryFacts -> @copyEntryFacts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=56
   calls: EntryFacts.constructor nish_alloc_struct nish_array_grow
@@ -8613,7 +8613,7 @@ function noteCallSite(walk: BoundsWalk, state: State, call: Node): void -> @note
   callee -6:7 RangeTables.isCandidate -> @RangeTables.isCandidate
   local -5:9 settled: EntryFacts | null (let)
   local -1:11 facts: EntryFacts (const)
-  callee -1:48 siteFacts -> @siteFacts
+  callee -1:30 siteFacts -> @siteFacts
   callee +0:21 new RangeSite -> @RangeSite.constructor
 function writesVariable(effects: Effects, v: Local): boolean -> @writesVariable
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
