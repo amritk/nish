@@ -2057,8 +2057,6 @@ int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms) 
 /* Where the limit starts to bend, and the highest sum it takes. */
 #define AUDIO_KNEE 0.8f
 #define AUDIO_SUM 4.0f
-/* The master volume last asked for, which a device opened later starts at. */
-static float audio_gain = 1.0f;
 
 typedef struct {
   const float *samples;
@@ -2140,7 +2138,6 @@ static void audio_open(void) {
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return;
   }
-  SDL_SetAudioDeviceGain(dev, audio_gain);
   audio_device = dev;
 }
 
@@ -2223,10 +2220,11 @@ void nishgfx_audio_stop(int32_t voice) {
 }
 
 /* Sets the device's gain, 0 (mute) to 1, clamped, a NaN as 0: what is playing
- * goes on at it. SDL applies it before the limit. */
+ * goes on at it. SDL applies it before the limit. A device opens at 1, so the
+ * runner calls this each turn, after the sounds and before the plays. */
 void nishgfx_audio_gain(double gain) {
-  audio_gain = gain > 0.0 ? (gain < 1.0 ? (float)gain : 1.0f) : 0.0f;
-  if (audio_device != 0) SDL_SetAudioDeviceGain(audio_device, audio_gain);
+  if (audio_device == 0) return;
+  SDL_SetAudioDeviceGain(audio_device, gain > 0.0 ? (gain < 1.0 ? (float)gain : 1.0f) : 0.0f);
 }
 
 /* 1 while `voice`'s last play has time left to sound, else 0. */

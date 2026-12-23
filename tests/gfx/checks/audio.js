@@ -1,4 +1,4 @@
-// WP101 S3's checks: nish/gfx/audio's game sound. The native side runs
+// WP101 S3's and WP111 S10's checks: nish/gfx/audio's game sound. The native side runs
 // PROGRAM, which this file writes and builds, and checks its lines one rule
 // at a time: gfxAddSound's caps (no samples, a rate out of range, a sound
 // past the pool, a 65th sound), gfxPlaySound's clamps, a full voice table
@@ -22,6 +22,16 @@
 // edited page-gfx-audio.mjs and GESTURE_MUTANTS an edited page-gfx.mjs, and
 // each checks, in a process of its own, that the named check answers false. docs/security/gfx.md cites each
 // check by its exact name.
+//
+// WP111 S10 adds the clamps of gfxPlaySoundWith's rate and cutoff and of
+// gfxMasterVolume to PROGRAM. MIX_PROGRAM plays tones through SDL's dummy
+// driver one phase at a time and reads the highest sample the shim's limit
+// wrote: a low-passed high tone all but gone, the master volume, the limit's
+// straight part, and 24 voices at full volume at or below 1. The page's side is
+// checked twice: over the stubs, for the nodes 1000 plays make and the values
+// they are set to, and in headless Chromium, where tests/gfx/audio-page.mjs
+// renders the page's own graph and reads the tones back. No mutant edits the
+// shim, which the suite builds once.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -240,10 +250,21 @@ const wait = (ms: f64): void => {
   }
 }
 
+const addSounds = (): void => {
+  gfxAddSound(sine(6000.0, 48000, 0.0), 48000)
+  gfxAddSound(sine(100.0, 48000, 0.0), 48000)
+  // A second of silence, then a tone: at rate 4 it is heard in a quarter of one.
+  gfxAddSound(sine(100.0, 8000, 1.0), 8000)
+  gfxAddSound(synthSilence(0.1, 8000), 8000)
+  gfxAddSound(synthSilence(0.1, 96000), 96000)
+}
+
 /** Starts the phase's tone. */
 const play = (phase: f64): void => {
   gfxMasterVolume(phase === 0.0 ? 0.0 : phase === 3.0 ? 0.5 : 1.0)
   if (phase === 0.0) {
+    // Added here, so the device opens in the turn that first plays on it.
+    addSounds()
     gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 20000.0)
   } else if (phase === 1.0) {
     gfxPlaySoundWith(0, 0.4, 0.0, 1.0, 200.0)
@@ -304,12 +325,6 @@ const step = (): void => {
 }
 
 export const main = (): i32 => {
-  gfxAddSound(sine(6000.0, 48000, 0.0), 48000)
-  gfxAddSound(sine(100.0, 48000, 0.0), 48000)
-  // A second of silence, then a tone: at rate 4 it is heard in a quarter of one.
-  gfxAddSound(sine(100.0, 8000, 1.0), 8000)
-  gfxAddSound(synthSilence(0.1, 8000), 8000)
-  gfxAddSound(synthSilence(0.1, 96000), 96000)
   const app = new App(blank)
   app.offscreen = true
   app.width = 16
@@ -326,7 +341,7 @@ export const main = (): i32 => {
 // What nishgfx_audio_peak answers after each phase of MIX_PROGRAM: within
 // 0.01 of the tone's own height wherever the limit is to leave it alone.
 const MIX_PEAKS = [
-  ["a tone at a master volume of 0, set before the device opened, is silent", 0, 0],
+  ["a tone at a master volume of 0, set in the step that opens the device, is silent", 0, 0],
   ["a 6,000 Hz tone at 0.4 through a 200 Hz low-pass stays under 0.05", 0, 0.05],
   ["a tone a second into its sound is heard within 600 ms at rate 4", 0.19, 0.21],
   ["a master volume of 0.5 halves a tone at 0.6", 0.29, 0.31],

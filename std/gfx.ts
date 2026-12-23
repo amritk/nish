@@ -4668,7 +4668,6 @@ declare function nishgfx_audio_busy(voice: i32): i32
  */
 const gfxPlayAudio = (): void => {
   const muted: i32 = GFX_AUDIO[2] !== 0.0 ? 1 : 0
-  nishgfx_audio_gain(muted === 1 ? 0.0 : 1.0 - GFX_AUDIO[8])
   const loaded: f64 = GFX_AUDIO[6]
   const sounds: f64 = GFX_AUDIO[0]
   for (let id: i32 = 0; id < GFX_SOUND_MAX; id++) {
@@ -4680,6 +4679,8 @@ const gfxPlayAudio = (): void => {
     }
   }
   GFX_AUDIO[6] = sounds
+  // After the loads, the first of which opens the device, and before the plays.
+  nishgfx_audio_gain(muted === 1 ? 0.0 : 1.0 - GFX_AUDIO[8])
   GFX_AUDIO[4] = GFX_AUDIO[4] + GFX_AUDIO[7]
   GFX_AUDIO[7] = 0.0
   for (let voice: i32 = 0; voice < GFX_VOICES; voice++) {
