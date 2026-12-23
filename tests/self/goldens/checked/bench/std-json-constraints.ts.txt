@@ -9257,7 +9257,7 @@ function Regex.setBounds(this: Regex, s: i32, e: i32): void -> @nish.Regex.setBo
   pointer this: size=520 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 m: i32[] (const)
-function Regex.vm(this: Regex, text: string, from: i32, want: i32, pinned: boolean): boolean -> @nish.Regex.vm [exported method]
+function Regex.vm(this: Regex, text: string, from: i32, want: i32, end: i32): boolean -> @nish.Regex.vm [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from text want

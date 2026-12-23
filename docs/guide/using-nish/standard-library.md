@@ -596,6 +596,12 @@ ranges in one class, more than 100,000 instructions once its repeats are
 written out, or property escapes and case folding that add more than 100,000
 ranges to its classes.
 
+A counted repeat is written out as that many copies: `a{0,500}` is 500
+optional `a`s, and `(?:a{0,500}){0,20}` is 10,000 of them. A search can cost
+a few steps per copy for each character it reads, so a short pattern with
+large nested counts can be slow on a long text. When a pattern comes from
+someone else, limit its counts or the length of the text.
+
 Offsets are UTF-8 bytes, as `s.length` is, and `\w`,
 `\d` and `\b` are ASCII, as they are in JavaScript. The `i` flag folds every
 letter by Unicode's simple case folding, so `é` matches `É` and `σ` matches

@@ -53,7 +53,7 @@
  *
  *  A pattern with a literal no match can avoid, such as `\w+@example`, is
  *  searched for by that literal and the match grown both ways from it. Every
- *  engine follows every alternative at once, so a match costs O(pattern × input)
+ *  engine follows every alternative at once, so a match costs O(instructions × input)
  *  at worst and `(a+)+$` against a thousand `a`s and a `b` is as quick as `a+$`.
  *
  *  Finding every match (`findAll`, `count`, `replaceAll`, `split`) is one search
@@ -5412,7 +5412,7 @@ export class Regex {
         return true
       }
       if (e >= 0) {
-        return this.vm(text, this.dBegin, want, true)
+        return this.vm(text, this.dBegin, want, e)
       }
     } else if (this.dOk) {
       if (want === REGEX_WANT_NONE) {
@@ -5432,12 +5432,12 @@ export class Regex {
             return true
           }
           if (s >= 0) {
-            return this.vm(text, s, want, true)
+            return this.vm(text, s, want, e)
           }
         }
       }
     }
-    return this.vm(text, from, want, false)
+    return this.vm(text, from, want, REGEX_NONE)
   }
 
   /**
@@ -5455,11 +5455,11 @@ export class Regex {
   /**
    * The VM: whether the pattern matches `text` at or after byte `from`, and
    * the leftmost-first match's first `want` slots in `mslots`. `want` is 0 to
-   * learn only whether there is a match, 2 for its bounds, or every group's.
-   * Any slots at all bring the marks along, because which match comes first
-   * depends on them. `pinned` tries only a match that starts at `from`.
+   * learn only whether there is a match, 2 for its bounds, or every group's;
+   * any slots bring the marks along, which decide the match that comes first.
+   * With `end` not negative, only the match that runs from `from` to `end`.
    */
-  private vm(text: string, from: i32, want: i32, pinned: boolean): boolean {
+  private vm(text: string, from: i32, want: i32, end: i32): boolean {
     const ns: i32 = want > 0 && this.width > this.groupSlots() ? this.width : want
     const len: i32 = toI32(text.length)
     // `run` turns away a longer text, so a step past a character stays in
@@ -5467,7 +5467,7 @@ export class Regex {
     if (len > 2146435071) {
       return false
     }
-    const anchored: boolean = this.anchored || pinned
+    const anchored: boolean = this.anchored || end >= 0
     const hasPrefix: boolean = this.prefix !== ""
     const hasScan: boolean = this.scanSel
     const firstSet: u8[] = this.firstSet
@@ -5604,7 +5604,7 @@ export class Regex {
       this.cSlots = this.nSlots
       this.nSlots = t
       this.cCount = this.nCount
-      if (p >= len) {
+      if (p >= len || p === end) {
         break
       }
       // `p` is inside the text and `w` the width of its character.
