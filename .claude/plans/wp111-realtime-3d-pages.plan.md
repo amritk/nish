@@ -73,6 +73,9 @@ stages:
       - id: s3-checks
         content: Add tests/gfx/meshes.ts, tests/gfx/checks/meshes.js and its grid, the security record's row and a section of docs/guide/using-nish/gfx-games.md — see WP111 S3
         status: pending
+      - id: s3-server-check
+        content: Give the check named realtime-bench, a page still opening when its row ends leaves no server behind, in tests/run.js two setImmediate turns before it counts servers — see WP111 S3
+        status: pending
   - id: s4-depth
     title: WP111 S4 — reversed depth, depth-only passes and bias
     goal: A program draws a depth pre-pass and then an equal-depth main pass with reversed 32-bit depth
@@ -376,7 +379,9 @@ This comes before the drawing stages, so they and the sound, input and network s
 
 ## WP111 S3 — nish/gfx/mesh, indexed instanced meshes and culling
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and in `tests/run.js` the existing check "a page still opening when its row ends leaves no server behind"
+
+That check fails now and then with no fault behind it. Node drops a closed server from `process.getActiveResourcesInfo()` two turns of the event loop after `server.close` calls back, and the check counts at once, so it reads 1 on a slow runner. Wait two `setImmediate` turns, then count.
 
 ```ts
 const setup = (): void => {
