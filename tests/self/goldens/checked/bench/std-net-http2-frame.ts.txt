@@ -919,7 +919,7 @@ function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 86:10 wrappingAdd from "nish:unsafe"
-unsafe call 1645:26 wrappingAdd (node 6429)
+unsafe call 1642:26 wrappingAdd (node 6424)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -951,14 +951,13 @@ const HPACK_REP_SIZE_UPDATE: i32 = 2
 const HPACK_REP_NEVER: i32 = 3
 const HPACK_REP_WITHOUT: i32 = 4
 const HPACK_FIELD_CLASSES: i32 = 24
-struct HpackHuffman (class) size=56 align=8 exported
+struct HpackHuffman (class) size=48 align=8 exported
   field codes: i32[] index=0 offset=0
   field lengths: i32[] index=1 offset=8
   field symbols: i32[] index=2 offset=16
   field firstCode: i32[] index=3 offset=24
   field countAt: i32[] index=4 offset=32
   field baseRank: u32[] index=5 offset=40
-  field quick: u16[] index=6 offset=48
   constructor -> @nish.HpackHuffman.constructor
 struct HpackCursor (class) size=16 align=8 exported
   field buf: u8[] index=0 offset=0
@@ -1116,7 +1115,7 @@ function hpackWindowEnd(buf: u8[], off: i32, len: i32): i32 -> @nish.hpackWindow
   local +0:9 end: i64 (const)
 function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffman.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:11 table: string (const)
   local +1:14 sym: i32 (let)
@@ -1133,16 +1132,16 @@ function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffma
   local +55:11 len: i32 (let)
   local +59:13 end: u32 (const)
   local +60:13 count: u32 (const)
-  local +69:11 sym: i32 (let)
-  local +73:13 len: i32 (const)
-  local +75:15 spare: u32 (const)
-  local +76:15 start: u32 (const)
-  local +77:18 k: u32 (let)
-  local +78:17 at: u32 (const)
+  local +70:11 sym: i32 (let)
+  local +74:13 len: i32 (const)
+  local +76:15 spare: u32 (const)
+  local +77:15 start: u32 (const)
+  local +78:18 k: u32 (let)
+  local +79:17 at: u32 (const)
 function hpackHuffmanLength(h: HpackHuffman, src: u8[], off: i32, len: i32): i32 -> @nish.hpackHuffmanLength [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
-  pointer h: size=56 writesThrough=false captured=false
+  pointer h: size=48 writesThrough=false captured=false
   pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 bits: u64 (let)
@@ -1155,7 +1154,7 @@ function hpackHuffmanEncode(h: HpackHuffman, src: u8[], off: i32, len: i32, out:
   sharedWrite: via nish.hpackHuffmanAppend
   escaping: len off
   calls: nish.hpackHuffmanAppend
-  pointer h: size=56 writesThrough=false captured=false passedTo=nish.hpackHuffmanAppend#0
+  pointer h: size=48 writesThrough=false captured=false passedTo=nish.hpackHuffmanAppend#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.hpackHuffmanAppend#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackHuffmanAppend#4
   stackSites=0 stackLocals=0
@@ -1165,7 +1164,7 @@ function hpackHuffmanAppend(h: HpackHuffman, src: u8[], off: i32, len: i32, out:
   sharedWrite: +0:7
   escaping: off
   calls: nish_array_grow
-  pointer h: size=56 writesThrough=false captured=false
+  pointer h: size=48 writesThrough=false captured=false
   pointer src: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -1182,7 +1181,7 @@ function hpackHuffmanDecode(h: HpackHuffman, src: u8[], off: i32, len: i32, out:
   sharedWrite: +0:9
   escaping: off
   calls: nish_array_grow
-  pointer h: size=56 writesThrough=false captured=false
+  pointer h: size=48 writesThrough=false captured=false
   pointer src: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -1243,7 +1242,7 @@ function hpackEncodeString(h: HpackHuffman, out: u8[], data: u8[], huffman: bool
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.hpackEncodeInteger nish.hpackHuffmanEncode nish.hpackHuffmanLength nish_array_grow
-  pointer h: size=56 writesThrough=false captured=false passedTo=nish.hpackHuffmanLength#0 nish.hpackHuffmanEncode#0
+  pointer h: size=48 writesThrough=false captured=false passedTo=nish.hpackHuffmanLength#0 nish.hpackHuffmanEncode#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackEncodeInteger#0 nish.hpackHuffmanEncode#4 nish.hpackEncodeInteger#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.hpackHuffmanLength#1 nish.hpackHuffmanEncode#1
   stackSites=0 stackLocals=0
@@ -1258,7 +1257,7 @@ function hpackDecodeString(h: HpackHuffman, c: HpackCursor, out: u8[]): i32 -> @
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.hpackDecodeInteger nish.hpackHuffmanDecode nish_array_grow
-  pointer h: size=56 writesThrough=false captured=false passedTo=nish.hpackHuffmanDecode#0
+  pointer h: size=48 writesThrough=false captured=false passedTo=nish.hpackHuffmanDecode#0
   pointer c: size=16 writesThrough=true captured=false passedTo=nish.hpackDecodeInteger#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackHuffmanDecode#4
   stackSites=0 stackLocals=0
