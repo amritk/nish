@@ -71112,6 +71112,14 @@ if (selects("realtime-bench")) {
     `works but should not: ${JSON.stringify(broken)}`
   )
 
+  const { deadlineOf } = await import(pathToFileURL(path.join(root, "bench/realtime/reading.mjs")).href)
+  const deadlines = [{}, { deadline: 600000 }, { deadline: 50 }].flatMap((row) => [deadlineOf(row, false), deadlineOf(row, true)])
+  check(
+    "realtime-bench: --quick cuts a long deadline, so a row that hangs is named before this suite stops the run",
+    deadlines.join() === "120000,60000,600000,60000,50,50",
+    deadlines.join()
+  )
+
   const good = bench("--rows", fixture("good"), "--rounds", "3")
   check(
     "realtime-bench: a metric prints each side's median and range, and the band, beside its budget",
@@ -71303,6 +71311,35 @@ if (selects("realtime-bench")) {
       late.status === 0 && late.stdout === "the row is over, and opens no more pages\n0\n",
       shown(late)
     )
+    // The scene the frame rows time, stopped as a lost device stops it. Its row has
+    // to end there: no more frames come, and the wait for them has no end of its own.
+    const stopping = fs.mkdtempSync(path.join(os.tmpdir(), "nish-stopped-scene-"))
+    try {
+      fs.writeFileSync(
+        path.join(stopping, "stops.mjs"),
+        `import { openScene } from ${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/scene.mjs")).href)}
+         export const rows = [{
+           id: "stops", name: "Stops", group: "frame", stage: "S3", timing: "nothing", deadline: 30000,
+           metrics: { frames: { unit: "frames", budget: 5 } },
+           measure: async ({ openPage }) => {
+             const { page, nextFrames, notMeasured } = await openScene(openPage)
+             if (notMeasured !== undefined) {
+               return { notMeasured }
+             }
+             await page.evaluate(() => window.scene.stop())
+             return { values: { frames: (await nextFrames(5)).length } }
+           },
+         }]`
+      )
+      const stopped = bench("--rows", stopping, "--rounds", "1")
+      check(
+        "realtime-bench: a row whose scene stops drawing fails by name, and does not wait for its frames",
+        stopped.status === 1 && prints(stopped, "- Stops: the scene stopped after 0 of 5 frames"),
+        shown(stopped)
+      )
+    } finally {
+      fs.rmSync(stopping, { recursive: true, force: true })
+    }
     const gpu = bench("--rows", fixture("browser"), "--rounds", "1", "--gpu")
     check(
       "realtime-bench: --gpu times every submit, from the page's thread and from a worker",

@@ -27,13 +27,10 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
 import { createPages, within } from "./page.mjs"
-import { budgetText, readMetric, rowProblems, SIDES, sampleProblem, table, title } from "./reading.mjs"
+import { budgetText, deadlineOf, readMetric, rowProblems, SIDES, sampleProblem, table, title } from "./reading.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "..", "..")
-
-/** How long one timing of a row may take, unless the row sets its own `deadline`. */
-const DEADLINE_MS = 120_000
 
 const usage = (message) => {
   console.error(`bench/realtime: ${message}`)
@@ -176,7 +173,7 @@ const catchStray = (error) => {
  */
 const timeOnce = async (task, side, round) => {
   const { row, candidate } = task
-  const deadline = row.deadline ?? DEADLINE_MS
+  const deadline = deadlineOf(row, flags.quick)
   const stop = new AbortController()
   const session = pages.session()
   const { errors } = session

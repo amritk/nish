@@ -76,9 +76,10 @@ const buildScene = () => {
 let built = false
 
 /**
- * Opens the scene, waits until it draws, and answers `{ page, counts }`: the
- * page, and a function that reads the scene's own counts and throws unless
- * every frame was ready and drew something. Answers `{ notMeasured }` where
+ * Opens the scene, waits until it draws, and answers `{ page, counts, nextFrames }`:
+ * the page, a function that reads the scene's own counts and throws unless
+ * every frame was ready and drew something, and one that times the frames to
+ * come. Answers `{ notMeasured }` where
  * there is no compiler or no browser, and throws when the scene does not build.
  */
 export const openScene = async (openPage) => {
@@ -104,5 +105,25 @@ export const openScene = async (openPage) => {
     }
     return { draws, instances }
   }
-  return { page, counts }
+  /**
+   * The callback times of the next `count` frames, in milliseconds. It throws
+   * when the scene stops before it has drawn them, because no more would come.
+   */
+  const nextFrames = async (count) => {
+    await page.evaluate(() => {
+      window.times.length = 0
+    })
+    await page.waitForFunction(
+      (wanted) => window.times.length >= wanted || !window.scene.running,
+      count,
+      // The row's own deadline ends a wait for frames that are only slow.
+      { timeout: 0 }
+    )
+    const times = await page.evaluate((wanted) => window.times.slice(0, wanted), count)
+    if (times.length < count) {
+      throw new Error(`the scene stopped after ${times.length} of ${count} frames`)
+    }
+    return times
+  }
+  return { page, counts, nextFrames }
 }
