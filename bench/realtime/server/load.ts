@@ -101,6 +101,7 @@ import {
   Histogram,
   INPUT_BYTES,
   TICK_NS,
+  UNCONNECTED,
   WARMING,
   cpuNanos,
   get64,
@@ -486,22 +487,24 @@ export const main = (): i32 => {
       (relay && !c.hello(loop, ready, s, args[8], args[9]))
     ) {
       writeError(`load: client ${id} did not connect\n`)
-      return 1
+      return UNCONNECTED
     }
   }
 
-  const start: i64 = monotonicNanos()
+  // The clock is the machine's, so every one of these processes starts on the same grid.
+  const phase: i64 = toI64(parseInt(args[6])) * 1000
+  const start: i64 = (monotonicNanos() / TICK_NS + 1) * TICK_NS + phase
   s.seen.last = start + FIRST_NS
   let sent: i64 = 0
   let turn: i64 = 0
-  let now: i64 = start
+  let now: i64 = monotonicNanos()
   while (now - s.seen.last < QUIET_NS) {
-    let due: i64 = start + toI64(parseInt(args[6])) * 1000 + (turn * TICK_NS) / toI64(count)
+    let due: i64 = start + (turn * TICK_NS) / toI64(count)
     while (due <= now) {
       clients[toI32(turn % toI64(count))].input(s)
       sent = sent + 1
       turn = turn + 1
-      due = start + toI64(parseInt(args[6])) * 1000 + (turn * TICK_NS) / toI64(count)
+      due = start + (turn * TICK_NS) / toI64(count)
     }
     const events: i32 = pollWait(loop, ready, 1)
     for (let k: i32 = 0; k < events; k++) {

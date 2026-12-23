@@ -43,8 +43,9 @@ import {
   INPUT_BYTES,
   REPEAT,
   TICK_NS,
+  UNCONNECTED,
   WARMING,
-  cpuNanos,
+  fileKb,
   get64,
   peakKb,
   put64,
@@ -53,7 +54,6 @@ import {
 const ZERO: i32 = 0
 const SMALL: i32 = 2048
 const NONE: i64 = -1
-const NOTHING: i64 = 0
 /** The ticks run before the measured ones: half a second. */
 const WARM_TICKS: i64 = 32
 /** How long the clients have to connect. */
@@ -69,17 +69,34 @@ const random = (n: i32): u8[] => {
   return out
 }
 
-/** The latest input of each client, and what the run counts. */
+/** An input of each client, by slot. */
+class Inputs {
+  stamps: i64[]
+  /** When the input was opened, or -1 where the slot has none. */
+  opened: i64[]
+  /** What opening it cost, from the wake that read it. */
+  cost: i64[]
+
+  constructor(clients: i32) {
+    this.stamps = new Array<i64>(clients)
+    this.opened = new Array<i64>(clients)
+    this.cost = new Array<i64>(clients)
+    for (let slot: i32 = 0; slot < clients; slot++) {
+      this.opened[slot] = NONE
+    }
+  }
+}
+
+/** The clients, their inputs, and what the run counts. */
 class Echo {
   server: Http3Server
   wtConfig: WebTransportConfig
   wts: WebTransport[]
-  /** By slot: the session, or -1; the input's stamp; when it was opened, or -1 once answered. */
+  /** By slot: the session, or -1. */
   sessions: i64[]
-  stamps: i64[]
-  opened: i64[]
-  /** By slot: what opening the input cost, from the wake that read it. */
-  openCost: i64[]
+  /** The inputs this tick answers, and those that came in since it began. */
+  answering: Inputs
+  waiting: Inputs
   /** By slot, for `plain`: where the relay sends from. */
   addresses: u8[][]
   input: u8[]
@@ -116,15 +133,11 @@ class Echo {
     this.wtConfig.maxPending = 0
     this.wts = []
     this.sessions = []
-    this.stamps = []
-    this.opened = []
-    this.openCost = []
+    this.answering = new Inputs(clients)
+    this.waiting = new Inputs(clients)
     this.addresses = []
     for (let k: i32 = 0; k < clients; k++) {
       this.sessions.push(NONE)
-      this.stamps.push(NOTHING)
-      this.opened.push(NONE)
-      this.openCost.push(NOTHING)
       this.addresses.push(new Array<u8>(ADDRESS_BYTES))
     }
     this.input = new Array<u8>(SMALL)
@@ -193,12 +206,18 @@ class Echo {
     }
   }
 
-  /** Keeps the input at `buf[at ..)` as the latest of `slot`. */
+  /**
+   * Keeps the input at `buf[at ..)` for the next tick. Where two came in for one
+   * tick the first is the one timed: it waited longer, and one answer serves both.
+   */
   take(slot: i32, buf: u8[], at: i32, woke: i64): void {
+    if (this.waiting.opened[slot] >= 0) {
+      return
+    }
     const now: i64 = monotonicNanos()
-    this.stamps[slot] = get64(buf, at + AT_STAMP)
-    this.opened[slot] = now
-    this.openCost[slot] = now - woke
+    this.waiting.stamps[slot] = get64(buf, at + AT_STAMP)
+    this.waiting.opened[slot] = now
+    this.waiting.cost[slot] = now - woke
   }
 
   /** One tick, due at `due`: every group answered in turn, the socket emptied after each. */
@@ -207,6 +226,10 @@ class Echo {
     if (measured) {
       this.late.add(start - due)
     }
+    // The last tick emptied the one that now waits.
+    const inputs: Inputs = this.waiting
+    this.waiting = this.answering
+    this.answering = inputs
     for (let first: i32 = 0; first < this.clients; first += GROUP) {
       const end: i32 = Math.min(first + GROUP, this.clients)
       for (let slot: i32 = first; slot < end; slot++) {
@@ -217,10 +240,10 @@ class Echo {
       }
       const sent: i64 = monotonicNanos()
       for (let slot: i32 = first; slot < end; slot++) {
-        if (this.fresh(slot, start)) {
-          this.opened[slot] = NONE
+        if (inputs.opened[slot] >= 0) {
+          inputs.opened[slot] = NONE
           if (measured) {
-            this.cost.add(this.openCost[slot] + (sent - start))
+            this.cost.add(inputs.cost[slot] + (sent - start))
           }
         }
       }
@@ -228,21 +251,17 @@ class Echo {
     }
   }
 
-  /** Whether `slot` has an input to answer. One that came in after the tick began waits for the next. */
-  fresh(slot: i32, start: i64): boolean {
-    return this.opened[slot] >= 0 && this.opened[slot] <= start
-  }
-
   /**
    * Answers `slot`, with or without a new input, as a game sends its state. A
    * core that falls behind on inputs is then not let off the answers.
    */
   send(slot: i32, start: i64, measured: boolean): void {
-    put64(this.answer, AT_STAMP, this.stamps[slot])
-    put64(this.answer, AT_HOLD, start - this.opened[slot])
+    const opened: i64 = this.answering.opened[slot]
+    put64(this.answer, AT_STAMP, this.answering.stamps[slot])
+    put64(this.answer, AT_HOLD, start - opened)
     this.answer[AT_KIND] = WARMING
     if (measured) {
-      this.answer[AT_KIND] = this.fresh(slot, start) ? FRESH : REPEAT
+      this.answer[AT_KIND] = opened >= 0 ? FRESH : REPEAT
     }
     let status: i32 = 0
     if (this.quic) {
@@ -294,8 +313,9 @@ export const main = (): i32 => {
   while (echo.connected < clients) {
     if (monotonicNanos() > limit) {
       writeError(`echo: ${echo.connected} of ${clients} clients connected\n`)
+      echo.server.stop()
       wipe(key)
-      return 1
+      return UNCONNECTED
     }
     pollWait(loop, ready, 1)
     echo.receive(key)
@@ -309,8 +329,6 @@ export const main = (): i32 => {
   }
 
   let due: i64 = monotonicNanos() + TICK_NS
-  let began: i64 = 0
-  let spent: i64 = 0
   let overrun: boolean = false
   for (let n: i64 = 0; n < WARM_TICKS + ticks && !overrun; n++) {
     let left: i64 = due - monotonicNanos()
@@ -320,21 +338,16 @@ export const main = (): i32 => {
       }
       left = due - monotonicNanos()
     }
-    if (n === WARM_TICKS) {
-      began = monotonicNanos()
-      spent = cpuNanos()
-    }
     echo.tick(due, n >= WARM_TICKS, key)
     overrun = monotonicNanos() - due > HOPELESS_NS
     due = due + TICK_NS
   }
-  const wall: i64 = monotonicNanos() - began
-  const used: i64 = cpuNanos() - spent
   write(
-    `echo sent ${echo.sent} refused ${echo.refused} overrun ${overrun ? 1 : 0} cpu ${used} wall ${wall} peak ${peakKb()}\n`
+    `echo sent ${echo.sent} refused ${echo.refused} overrun ${overrun ? 1 : 0} peak ${peakKb()} files ${fileKb()}\n`
   )
   echo.late.print("late")
   echo.cost.print("answer")
+  echo.server.stop()
   wipe(key)
   return 0
 }

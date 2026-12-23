@@ -2,13 +2,14 @@
 // budget. A load generator that ran out of CPU measures itself, so a row answers
 // `notMeasured` for a timing in which one of the generator's cores passed 80%.
 
-import { CANDIDATES, GROUP, held, measure, rank } from "./rig.mjs"
+import { CANDIDATES, GROUP, UNCONNECTED, held, kept, measure, rank } from "./rig.mjs"
 
 const candidates = Object.keys(CANDIDATES)
 /** The groups on the core while its lateness and its latency are timed. */
 const CLIENTS = 8 * GROUP
-/** Five rounds of it are the 60 seconds the lateness is a percentile of. */
-const SECONDS = 12
+const SECONDS = 60
+/** What a run that lost its schedule or its answers reads as: the longest time the echo counts. */
+const LOST = [[200_000, 1]]
 /** The first row to ask for a candidate waits for every build. */
 const DEADLINE = 280_000
 
@@ -27,7 +28,9 @@ const nextRun = async (row, { candidate, quick, signal }) => {
   if (at === runs.length) {
     const size = quick ? { clients: 2 * GROUP, seconds: 1 } : { clients: CLIENTS, seconds: SECONDS }
     const run = await measure(candidate, { ...size, quick, signal })
-    runs.push(run.overrun ? { notMeasured: "the echo fell 200 ms behind and gave up" } : run)
+    runs.push(
+      run.notMeasured !== undefined || kept(run) ? run : { ...run, late: LOST, answer: LOST, trip: LOST }
+    )
   }
   return runs[at]
 }
@@ -44,19 +47,25 @@ const latency = (row, name) => async (options) => {
     : run
 }
 
-/** Where the last search of each candidate ended, in groups. */
-const lastHeld = new Map()
-
 /**
- * The most groups `candidate` holds, found by doubling a step outwards from
- * where the last search ended and then halving it. One stall of the machine
+ * The most groups `candidate` holds, found by doubling a step up from
+ * eight and then halving it. One stall of the machine
  * under a short run is not a full core, so a size fails only when it fails twice.
+ * A size whose clients cannot all connect in time has failed as well.
  */
 const mostGroups = async (candidate, signal) => {
   let busiest = 0
   const holds = async (groups) => {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const run = await measure(candidate, { clients: groups * GROUP, seconds: 3, signal })
+      const run = await measure(candidate, { clients: groups * GROUP, seconds: 3, signal }).catch((error) => {
+        if (error.status === UNCONNECTED) {
+          return undefined
+        }
+        throw error
+      })
+      if (run === undefined) {
+        continue
+      }
       if (run.notMeasured !== undefined) {
         return run
       }
@@ -69,8 +78,8 @@ const mostGroups = async (candidate, signal) => {
   }
   let good = 0
   let bad = Number.POSITIVE_INFINITY
-  let step = lastHeld.has(candidate) ? 1 : 8
-  let next = lastHeld.get(candidate) ?? 8
+  let step = 8
+  let next = 8
   while (bad - good > 1) {
     const answer = await holds(next)
     if (typeof answer !== "boolean") {
@@ -85,7 +94,6 @@ const mostGroups = async (candidate, signal) => {
     }
     step *= 2
   }
-  lastHeld.set(candidate, Math.max(1, good))
   return { groups: good, busiest }
 }
 

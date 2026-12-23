@@ -32,8 +32,16 @@ export const WARMING: u8 = 0
 export const FRESH: u8 = 1
 export const REPEAT: u8 = 2
 
-/** The widest reading a histogram tells apart, in microseconds: 200 ms. */
-const WIDEST_US: i32 = 200000
+/**
+ * A histogram counts readings under `FINE_US` by the microsecond, and longer
+ * ones by `COARSE_US`, up to 200 ms. One count a microsecond all the way would
+ * be a tenth of the memory that the echo is measured by.
+ */
+const FINE_US: i32 = 8192
+const COARSE_US: i32 = 64
+const COARSE: i32 = 3000
+/** A process that ends with this status had a client that did not connect in time. */
+export const UNCONNECTED: i32 = 3
 const NOTHING: i64 = 0
 
 /** Writes `value` at `at`, eight bytes, lowest first. */
@@ -55,31 +63,38 @@ export const get64 = (buf: u8[], at: i32): i64 => {
 }
 
 /**
- * Readings counted by whole microsecond. It is printed rather than reduced to
+ * Readings counted by how long they were. It is printed rather than reduced to
  * a percentile, so the driver can add up several processes before it takes one.
  */
 export class Histogram {
   counts: i32[]
 
   constructor() {
-    this.counts = new Array<i32>(WIDEST_US + 1)
+    this.counts = new Array<i32>(FINE_US + COARSE)
   }
 
   add(nanos: i64): void {
     const micros: i64 = nanos / 1000
     let at: i32 = 0
-    if (micros > 0) {
-      at = micros > toI64(WIDEST_US) ? WIDEST_US : toI32(micros)
+    if (micros >= toI64(FINE_US)) {
+      const step: i64 = (micros - toI64(FINE_US)) / toI64(COARSE_US)
+      at = FINE_US + (step >= toI64(COARSE) ? COARSE - 1 : toI32(step))
+    } else if (micros > 0) {
+      at = toI32(micros)
     }
     this.counts[at] = this.counts[at] + 1
   }
 
-  /** One line: `name`, then `micros:count` for every count above zero. */
+  /**
+   * One line: `name`, then `micros:count` for every count above zero. A coarse
+   * count is printed as the longest reading it can hold, so it never flatters.
+   */
   print(name: string): void {
     const parts: string[] = [name]
-    for (let k: i32 = 0; k <= WIDEST_US; k++) {
+    for (let k: i32 = 0; k < FINE_US + COARSE; k++) {
       if (this.counts[k] > 0) {
-        parts.push(`${k}:${this.counts[k]}`)
+        const micros: i32 = k < FINE_US ? k : FINE_US + (k - FINE_US + 1) * COARSE_US - 1
+        parts.push(`${micros}:${this.counts[k]}`)
       }
     }
     write(`${parts.join(" ")}\n`)
@@ -121,3 +136,6 @@ export const cpuNanos = (): i64 => procNumber("/proc/self/schedstat", "")
 
 /** The peak resident set in kB, or -1 where Linux does not say. */
 export const peakKb = (): i64 => procNumber("/proc/self/status", "VmHWM:")
+
+/** What of the resident set is pages of files, in kB: processes of one program share them. */
+export const fileKb = (): i64 => procNumber("/proc/self/status", "RssFile:")

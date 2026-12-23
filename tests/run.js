@@ -70096,6 +70096,8 @@ if (selects("realtime-bench")) {
     { received: 98 },
     { late: [[1100, 100]] },
     { trip: [[16000, 100]] },
+    // Four answers in five to a new input: the fifth was late, and is not timed.
+    { trip: [[9000, 80]] },
   ]
   const wrong = failing.filter((reading) => held({ ...onTime, ...reading }))
   check(

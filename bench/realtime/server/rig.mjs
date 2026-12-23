@@ -21,6 +21,8 @@ const SECRET = "bench-realtime-server"
 /** Past this much of a core, a generator's own queue is in what it times. */
 const GENERATOR_LIMIT = 0.8
 const BUILD_MS = 100_000
+/** One tick at 64 Hz, in microseconds. */
+const TICK_MICROS = 15_625
 
 /**
  * What each row races, one change at a time from the first. `build` names an
@@ -78,7 +80,7 @@ const BUILDS = {
     if (profdata === undefined) {
       return "llvm-profdata is not installed"
     }
-    await recorder()
+    await Promise.all([recorder(), load()])
     const raw = resolve(out, "echo.profraw")
     await serve({ binary: "echo-recorder", clients: 4 * GROUP, seconds: 2, env: { LLVM_PROFILE_FILE: raw } })
     const merged = resolve(out, "echo.profdata")
@@ -116,6 +118,9 @@ const generatorCpus = once(() => {
   return allowed.filter((cpu) => cpu !== SERVER_CPU && !sharing.includes(cpu)).slice(0, 3)
 })
 
+/** The status `echo` and `load` end with when a client did not connect in time (`wire.ts`). */
+export const UNCONNECTED = 3
+
 /** A child process, what it printed, and its end as a promise that fails by name. */
 const start = (children, name, args, { signal, env, command = resolve(out, name), limit }) => {
   const child = spawn(command, args, {
@@ -146,7 +151,8 @@ const start = (children, name, args, { signal, env, command = resolve(out, name)
       if (code === 0) {
         done(said.out)
       } else {
-        fail(new Error(`${name} ended with ${code ?? killed}: ${said.err.trim().slice(0, 300)}`))
+        const why = `${name} ended with ${code ?? killed}: ${said.err.trim().slice(0, 300)}`
+        fail(Object.assign(new Error(why), { status: code }))
       }
     })
   })
@@ -231,6 +237,10 @@ const serve = async ({ binary, clients, seconds, split = false, relayed = false,
           children,
           "relay",
           [
+            // Unlike the other two it never ends by itself, so it must not outlive the rig.
+            "--pdeathsig",
+            "KILL",
+            "taskset",
             "-c",
             SERVER_CPU,
             resolve(out, "relay"),
@@ -241,7 +251,7 @@ const serve = async ({ binary, clients, seconds, split = false, relayed = false,
             "--secret",
             SECRET,
           ].map(String),
-          { ...options, command: "taskset" }
+          { ...options, command: "setpriv" }
         )
       : undefined
     await Promise.all([...echoes.map((echo) => echo.saw("listening")), front?.saw("listening")])
@@ -250,7 +260,7 @@ const serve = async ({ binary, clients, seconds, split = false, relayed = false,
     const loads = cpus.flatMap((cpu, k) => {
       const first = Math.floor((groups * k) / cpus.length) * GROUP
       const count = Math.floor((groups * (k + 1)) / cpus.length) * GROUP - first
-      const phase = Math.floor((15625 * k) / (clients * cpus.length))
+      const phase = Math.floor((TICK_MICROS * k) / clients)
       const port = relayed ? RELAY_PORT : ECHO_PORT
       const path = relayed ? ["relay", SECRET, ECHO_PORT] : ["direct"]
       return count === 0
@@ -280,13 +290,15 @@ const serve = async ({ binary, clients, seconds, split = false, relayed = false,
         : Number(/^VmHWM:\s*(\d+)/m.exec(readFileSync(`/proc/${front.child.pid}/status`, "utf8"))[1])
 
     const ticked = served.map((text) => counters(text, "echo"))
+    // The echoes are one program, whose own pages are in memory once.
+    const sharedKb = total(ticked.slice(1), "files")
     const generator = loaded.map((text) => counters(text, "load"))
     return {
       sent: total(ticked, "sent"),
       refused: total(ticked, "refused"),
       overrun: total(ticked, "overrun") > 0,
       received: total(generator, "answers"),
-      peakMb: (total(ticked, "peak") + relayKb) / 1024,
+      peakMb: (total(ticked, "peak") + relayKb - sharedKb) / 1024,
       late: histogram(served, "late"),
       answer: histogram(served, "answer"),
       trip: histogram(loaded, "trip"),
@@ -326,8 +338,16 @@ export const measure = async (candidate, { clients, seconds, quick, signal }) =>
     : result
 }
 
-/** One tick at 64 Hz, in microseconds. */
-const TICK_MICROS = 15_625
+/**
+ * Whether what a run timed is all of what happened: it neither gave up nor lost
+ * answers, and nine answers in ten were to a new input. Only those are timed, so
+ * a server that drops inputs would otherwise be measured by the ones it was quick with.
+ */
+export const kept = (result) =>
+  !result.overrun &&
+  result.refused === 0 &&
+  result.received >= result.sent * 0.99 &&
+  result.trip.reduce((sum, [, count]) => sum + count, 0) >= result.received * 0.9
 
 /**
  * Whether the core can hold that many: the run kept its schedule and its answers
@@ -335,8 +355,4 @@ const TICK_MICROS = 15_625
  * a relay, which can be far behind while the echo it feeds is on time.
  */
 export const held = (result) =>
-  !result.overrun &&
-  result.refused === 0 &&
-  result.received >= result.sent * 0.99 &&
-  rank(result.late, 99) <= 1000 &&
-  rank(result.trip, 99) <= TICK_MICROS
+  kept(result) && rank(result.late, 99) <= 1000 && rank(result.trip, 99) <= TICK_MICROS
