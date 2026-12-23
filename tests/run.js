@@ -70563,8 +70563,11 @@ if (selects("realtime-bench")) {
         ),
       shown(broken)
     )
-    // The second open is past its first await when the session closes, and must
-    // take down the server it is about to get.
+    // The second open is at its first await when the session closes, and must
+    // take down the server it is about to get. A turn of the event loop between
+    // the two would give the session that server to close, and prove nothing. Node still lists a closed server
+    // for a turn or two after its close callback, so the count waits for it to
+    // go. One left open never goes, and is still there when the wait gives up.
     const late = spawnSync(
       process.execPath,
       [
@@ -70576,10 +70579,13 @@ if (selects("realtime-bench")) {
          const session = pages.session()
          await session.open({ path: "/page.html", root })
          const second = session.open({ path: "/page.html", root }).then(() => "opened", (error) => error.message)
-         await new Promise((resolve) => setImmediate(resolve))
          await session.close()
          console.log(await second)
-         console.log(process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length)
+         const servers = () => process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length
+         for (let waits = 0; waits < 100 && servers() > 0; waits++) {
+           await new Promise((resolve) => setTimeout(resolve, 10))
+         }
+         console.log(servers())
          await pages.close()`,
       ],
       { cwd: root, encoding: "utf8", timeout: 60000 }
