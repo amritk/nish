@@ -10483,11 +10483,15 @@ is an index outside the "numeric-shaped" forms listed under
 [Forbidden constructs](#forbidden-constructs-phase-0-validator). An index may
 use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
 the same expression bound to a local does, and a mask or a shift that bounds the
-index drops the check as it does there (`arr_index_bitwise`). An index that
-writes, `a[k = 1]`, `a[k++]` or `a[--k]`, is
-`Element access requires a numeric index` *(CLI only)*, as is a conditional one
-(`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`,
-`_not` and `_conditional` forms).
+index drops the check as it does there (`arr_index_bitwise`). An index that is
+a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with such
+an operand to a binary operator or `~` (`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`,
+`_not` and `_conditional` forms). The array is read before the index, and a
+call in the index that may replace the array keeps the check. `a[i] = v` reads
+both before `v` and checks after it, so a call or a write in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`,
+`arr_index_bitwise_rewritten`).
 
 ### Array literals
 

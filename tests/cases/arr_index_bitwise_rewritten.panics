@@ -1,0 +1,6 @@
+{"functions":[
+{"name":"shifted","symbol":"shifted","module":"tests/cases/arr_index_bitwise_rewritten.ts","line":5,"panics":[{"kind":"index","line":10,"column":3,"proven":false}]},
+{"name":"offset","symbol":"offset","module":"tests/cases/arr_index_bitwise_rewritten.ts","line":14,"panics":[{"kind":"index","line":19,"column":3,"proven":false},{"kind":"overflow","line":19,"column":6,"proven":true}]},
+{"name":"kept","symbol":"kept","module":"tests/cases/arr_index_bitwise_rewritten.ts","line":23,"panics":[{"kind":"index","line":28,"column":3,"proven":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/arr_index_bitwise_rewritten.ts","line":32,"panics":[{"kind":"oom","line":34,"column":15,"allowed":true},{"kind":"call","line":34,"column":18,"callee":"shifted","via":"index"},{"kind":"call","line":34,"column":37,"callee":"offset","via":"index"},{"kind":"oom","line":35,"column":15,"allowed":true},{"kind":"index","line":35,"column":18,"proven":true},{"kind":"index","line":35,"column":27,"proven":true},{"kind":"index","line":35,"column":36,"proven":true},{"kind":"index","line":35,"column":45,"proven":true}]}
+]}

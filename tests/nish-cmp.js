@@ -1478,7 +1478,11 @@ const typedBuffers = () =>
 /** The changelog words of WP111 S1, an index written with `& | ^ << >> >>>` or `~`. */
 const INDEX_OPERATORS = "bitwise operators in an element index"
 const indexOperators = () =>
-  ["tests/cases/arr_index_bitwise.ts"].map((program) => ({
+  [
+    "tests/cases/arr_index_bitwise.ts",
+    "tests/cases/arr_index_bitwise_rebound.ts",
+    "tests/cases/arr_index_bitwise_rewritten.ts",
+  ].map((program) => ({
     program,
     file: "exit",
     changelog: INDEX_OPERATORS,

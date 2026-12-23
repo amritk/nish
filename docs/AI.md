@@ -2335,8 +2335,8 @@ export const main = (): i32 => {
 - Element access `a[i]` needs an array and a numeric index, and is
   bounds-checked (negative indices fail too). String-keyed access is forbidden.
   The index is a name, a literal, a call, a member or element access, or
-  arithmetic or bitwise operators over those (`a[i & 3]`). It may not write
-  (`a[k++]`, `a[k = 1]`) or be a conditional: compute it into a `const` first.
+  arithmetic or bitwise operators over those (`a[i & 3]`). A write (`a[k++]`,
+  `a[k = 1]`) or a conditional is refused: compute it into a `const` first.
   The check comes off where the compiler proves the index in range — a loop
   condition `i < xs.length`, or `i < h.xs.length` on a field path — if
   nothing between the test and the access calls a function, stores to a field

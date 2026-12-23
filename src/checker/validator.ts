@@ -188,8 +188,9 @@ const isShapeMutation = (member: string): boolean =>
  * Whether an element-access key *looks* numeric. It is a syntactic test, not
  * a type test — Phase 0 has no types — so it accepts anything arithmetic or
  * bitwise and refuses the shapes that could only be a property name. A write
- * (`k = 1`, `k++`) or a conditional is refused with them, also as an operand
- * of a binary operator or of `~`.
+ * (`k = 1`, `k++`) or a conditional is refused with them, as the index or as an
+ * operand of a binary operator or of `~`. What it does not look into, it does
+ * not refuse: a call's arguments, a receiver, the operand of a unary `-`.
  */
 const isNumericIndexShape = (expr: Node): boolean => {
   switch (expr.kind) {
