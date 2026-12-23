@@ -22,7 +22,7 @@ const batched = (t: Suite): void => {
     sent = sent + (message(rig, ws) && echo(rig, ws.r) === 0 ? 1 : 0)
   }
   t.eqI32("batch: 15 are echoed", sent, 15)
-  t.eqI32("batch: and nothing has left", ws.conn.now(), 0)
+  t.eqI32("batch: and nothing has left", ws.conn.still(), 0)
   t.ok("batch: the 16th echo sends them all, with no turn between", message(rig, ws) && echo(rig, ws.r) === 0 && ws.comes(16, 5))
   ws.conn.close()
 }
@@ -37,7 +37,7 @@ const alone = (t: Suite): void => {
   t.ok("alone: its echo leaves with no turn", ws.comes(1, 5))
   ws.conn.got = []
   rig.h.sendFrame(ws.r, true, WS_OP_BINARY, rig.value, 0, 5)
-  t.eqI32("push: a frame no message asked for waits", ws.conn.now(), 0)
+  t.eqI32("push: a frame no message asked for waits", ws.conn.still(), 0)
   rig.step(0)
   t.ok("push: and leaves with the next wait", ws.comes(1, 5))
   ws.conn.close()
@@ -49,7 +49,7 @@ const full = (t: Suite): void => {
   const ws = new Ws(rig)
   t.ok("full: the WebSocket opens", ws.open)
   rig.h.sendFrame(ws.r, true, WS_OP_BINARY, rig.value, 0, 1500)
-  t.eqI32("full: a frame under half the output waits", ws.conn.now(), 0)
+  t.eqI32("full: a frame under half the output waits", ws.conn.still(), 0)
   t.eqI32("full: one that does not fit behind it is taken", rig.h.sendFrame(ws.r, true, WS_OP_BINARY, rig.value, 0, 3000), 0)
   t.eqI32("full: and both leave with no turn", ws.conn.bytes(4508), 4508)
   ws.conn.got = []

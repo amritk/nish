@@ -2434,7 +2434,7 @@ export class HttpServer {
       }
     }
     const after: Http1Connection | null = this.h1Conn(s)
-    if (later && event !== H1_ERROR && after !== null && this.moreComing(s) && this.holdOutput(s, after)) {
+    if (later && after !== null && this.moreComing(s) && this.holdOutput(s, after)) {
       return
     }
     this.settle(s, after ?? conn)

@@ -54,8 +54,8 @@ PASS  h2c reset: both answers arrive
 PASS  h2c reset: with one reset
 PASS  h1 drain: the first of 2 pipelined requests is held
 PASS  h2c drain: the client's 3 streams are held
-PASS  h1 drain: an answer held when the drain began arrives
-PASS  h2c drain: the two answers held when it began arrive
+PASS  h2c drain: the two answers held when it began arrive with no turn
+PASS  h1 drain: an answer held when the drain began arrives with the next wait
 PASS  h1 drain: and the last one, before the close
 PASS  h2c drain: and the last one
 PASS  h2c crowded: 51 connections reset a stream behind a full output

@@ -46,7 +46,7 @@ const bursts = (t: Suite): void => {
   for (let k: i32 = 0; k < 15; k++) {
     rig.answer(2)
   }
-  t.eqI32("h1 burst: 15 answers in, nothing has left", c.now(), 0)
+  t.eqI32("h1 burst: 15 answers in, nothing has left", c.still(), 0)
   rig.answer(2)
   t.ok("h1 burst: the 16th answer sends them all, with no turn between", c.comes(OK, 16))
   c.close()
@@ -55,6 +55,7 @@ const bursts = (t: Suite): void => {
   for (let k: i32 = 0; k < 15; k++) {
     rig.answer(2)
   }
+  f.conn.still()
   t.eqI32("h2c burst: 15 answers in, nothing has left", f.now(END), 0)
   rig.answer(2)
   t.ok("h2c burst: the 16th answer sends them all, with no turn between", f.comes(END, 16))
@@ -69,6 +70,7 @@ const parked = (t: Suite): void => {
   for (let k: i32 = 0; k < 3; k++) {
     rig.answer(2)
   }
+  f.conn.still()
   t.eqI32("h2c parked: with one stream unanswered, the other three wait", f.now(END), 0)
   rig.step(0)
   t.ok("h2c parked: and leave with the next wait", f.comes(END, 3))
@@ -81,7 +83,7 @@ const parked = (t: Suite): void => {
   const c = new Conn(rig.port)
   t.ok("h1 parked: the first of 2 pipelined requests is held", c.say(pipelined(2)) && rig.hold(1))
   rig.answer(2)
-  t.eqI32("h1 parked: its answer waits behind the second request", c.now(), 0)
+  t.eqI32("h1 parked: its answer waits behind the second request", c.still(), 0)
   rig.step(0)
   t.ok("h1 parked: and leaves with the next wait", c.comes(OK, 1))
   rig.answer(2)
@@ -111,7 +113,7 @@ const streamed = (t: Suite): void => {
   const r: HttpServerRequest = rig.first()
   rig.h.start(r, 200, [], [], 4)
   rig.h.write(r, rig.value, 0, 2)
-  t.eqI32("h1 stream: a chunk of an answer not ended waits", c.now(), 0)
+  t.eqI32("h1 stream: a chunk of an answer not ended waits", c.still(), 0)
   rig.step(0)
   t.ok("h1 stream: and leaves with the next wait", c.comes("\r\n\r\nxx", 1))
   rig.h.write(r, rig.value, 0, 2)
@@ -123,6 +125,7 @@ const streamed = (t: Suite): void => {
   const q: HttpServerRequest = rig.first()
   rig.h.start(q, 200, [], [], 4)
   rig.h.write(q, rig.value, 0, 2)
+  f.conn.still()
   t.eqI32("h2c stream: a chunk of an answer not ended waits", f.now("DATA 1 2"), 0)
   rig.step(0)
   t.ok("h2c stream: and leaves with the next wait", f.comes("DATA 1 2", 1))
@@ -140,6 +143,7 @@ const full = (t: Suite): void => {
   // Its bytes, that is: the empty frame that ends the stream is queued behind them.
   t.ok("h2c full: an answer past half the output leaves at once", f.comes("DATA 1 2500", 1))
   rig.answer(1000)
+  f.conn.still()
   t.eqI32("h2c full: a small one after it waits", f.now("HEADERS"), 1)
   t.eqI32("h2c full: a head that does not fit behind it is sent", rig.answerHead(3500), HANDLER_SENT)
   t.ok("h2c full: and all three arrive", f.comes(END, 3))
@@ -159,7 +163,7 @@ const full = (t: Suite): void => {
   rig.answer(2500)
   t.ok("h1 full: an answer past half the output leaves at once", c.comes(OK, 1))
   rig.answer(1000)
-  c.now()
+  c.still()
   t.eqI32("h1 full: a small one after it waits", countOf(c.seen(), OK), 1)
   t.eqI32("h1 full: a head that does not fit behind it is sent", rig.answerHead(3500), HANDLER_SENT)
   rig.answer(2)
@@ -244,9 +248,9 @@ const closing = (t: Suite): void => {
   rig.answer(2)
   rig.h.send(h1, 200, rig.text, rig.value, 0, 2)
   rig.h.drain()
+  t.ok("h2c drain: the two answers held when it began arrive with no turn", g.comes(END, 2))
   rig.step(0)
-  t.ok("h1 drain: an answer held when the drain began arrives", d.comes(OK, 1))
-  t.ok("h2c drain: the two answers held when it began arrive", g.comes(END, 2))
+  t.ok("h1 drain: an answer held when the drain began arrives with the next wait", d.comes(OK, 1))
   while (toI32(rig.held.length) > 0) {
     rig.answer(2)
   }

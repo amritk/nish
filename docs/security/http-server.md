@@ -328,9 +328,9 @@ calls on Linux.
   reset fits behind it. The server closes an HTTP/2 connection with output
   unsent when the reset does not fit, which takes a socket that already refused
   bytes; no check reaches that branch. On HTTP/1.1 a drain leaves it for the
-  next `wait` ("h1 drain: an answer held when the drain began arrives"); on
-  HTTP/2 `drain` sends it with the GOAWAY ("h2c drain: the two answers held
-  when it began arrive").
+  next `wait` ("h1 drain: an answer held when the drain began arrives with the
+  next wait"); on HTTP/2 `drain` sends it with the GOAWAY ("h2c drain: the two
+  answers held when it began arrive with no turn").
 - **Poll changes.** `h2Settle` changes a connection's registration only when
   the events wanted differ from the last ones set, and `h2Opened` starts that
   record at what it registers. The section's `h2c` and `upload` profiles fail
@@ -340,6 +340,8 @@ calls on Linux.
 
 These are read from the code; no check fails when they are taken out.
 
+- HTTPSRV-35: that `flushUnsent` passes over an HTTP/1.1 slot that closed
+  after its output was kept.
 - HTTPSRV-19: that the entry a reset or lost stream gives back takes its
   body buffer with it, for the next request on that entry to reuse. The
   entry's return is pinned (`link/net_http_server_stream_freed`); the

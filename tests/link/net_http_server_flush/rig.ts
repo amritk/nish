@@ -235,6 +235,12 @@ export class Conn {
     return toI32(this.got.length)
   }
 
+  /** `now`, after giving bytes on their way up to 50 ms to come: 0 says that none were sent. */
+  still(): i32 {
+    this.idle()
+    return this.now()
+  }
+
   /** Waits, without turning the server, until `n` bytes are read and not taken; how many are. */
   bytes(n: i32): i32 {
     const until: i64 = deadline()
