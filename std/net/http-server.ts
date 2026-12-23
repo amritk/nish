@@ -3186,7 +3186,9 @@ export class HttpServer {
       // A held body gets its room at once: a buffer grown out of is not given back while the program runs.
       const target: u8[] =
         toI64(r.pending.length) < need
-          ? new Array<u8>(httpServerPendingSize(toI32(r.pending.length), need > toI64(r.held) ? need : toI64(r.held)))
+          ? new Array<u8>(
+              httpServerPendingSize(toI32(r.pending.length), need > toI64(r.held) ? need : toI64(r.held))
+            )
           : r.pending
       copyBytes(target, HTTP_SERVER_ZERO, r.pending, r.pendingStart, live)
       r.pending = target
