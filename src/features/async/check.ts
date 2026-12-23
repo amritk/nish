@@ -99,7 +99,7 @@ const isAwaitSite = (ctx: CheckContext, expr: Node): boolean => {
   const stmt = ctx.awaitStatement
   if (stmt === null) {
     const current = ctx.current
-    const body: Node | null = current !== null ? current.body() : null
+    const body: Node | null = current?.body() ?? null
     return body !== null && body.kind !== NodeKind.Block && unwrapParens(body) === expr
   }
   if (stmt.kind === NodeKind.ExprStmt) {
@@ -547,6 +547,7 @@ export const checkAwaitAllDeclaration = (ctx: CheckContext, decl: Node, scope: S
       return null
     }
     recordAwait(ctx, callee, taken)
+    recordRegionCall(ctx.program.awaitedLanes, taken, callee)
     types.push(callee.returnType)
   }
   return types

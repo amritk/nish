@@ -23,7 +23,7 @@ import {
 import { isForeignTextShape, unwrapBoundsParens } from "../analysis/bounds"
 import { Emitter, LoopTarget } from "./emit"
 import { emitIndex, emitNumberFromI64, emitOffset, emitRangeCheck, loadData, loadLength } from "./arrays"
-import { emitFfiNullTest, emitPanicTail, panicTailCallees } from "./builtins"
+import { emitConversion, emitFfiNullTest, emitPanicTail, panicTailCallees } from "./builtins"
 import { loadField, structInfoOf } from "./classes"
 import { referenceTag } from "../features/fnrefs/emit"
 import { templateParts } from "./util"
@@ -107,7 +107,7 @@ export const emitEnumString = (emitter: Emitter, call: Node): string => {
 export const emitEnumStringOf = (emitter: Emitter, enumType: i32, ordinal: string): string => {
   const type = emitter.table.enumBase(enumType)
   const found = emitter.table.enumStrings(type)
-  const texts: string[] = found === null ? [] : found
+  const texts: string[] = found ?? []
   const symbol = emitter.table.nameOf(type)
   const array = `[${texts.length} x i8*]`
   const global = `@.enumstr.${symbol}`
@@ -151,14 +151,19 @@ export const stringifyCallee = (type: i32): string => {
   return "" // string: identity; bool: a select between two literals
 }
 
+/** The text of the boolean `value`: a select between two literals. */
+export const boolText = (emitter: Emitter, value: string): string => {
+  const yes = emitter.stringConstant("true")
+  const no = emitter.stringConstant("false")
+  return emitter.fn.emitValue(`select i1 ${value}, i8* ${yes}, i8* ${no}`)
+}
+
 /** Lower `expr` (string, number or boolean) and answer an `i8*` string value. */
 const emitToString = (emitter: Emitter, expr: Node): string => {
   const type = emitter.typeOf(expr)
   let value = emitter.emitExpression(expr)
   if (type === T_BOOL) {
-    return emitter.fn.emitValue(
-      `select i1 ${value}, i8* ${emitter.stringConstant("true")}, i8* ${emitter.stringConstant("false")}`
-    )
+    return boolText(emitter, value)
   }
   const callee = stringifyCallee(type)
   if (callee.length === 0) {
@@ -170,11 +175,10 @@ const emitToString = (emitter: Emitter, expr: Node): string => {
     value = emitter.fn.emitValue(`zext ${ty} ${value} to i64`)
     ty = "i64"
   }
-  // An `f32` widens to double and reuses the f64 formatter: `fpext` is exact,
-  // so the digits are JavaScript's for the float's *value*, and the runtime
-  // needs no second formatter.
+  // `fpext` is exact, so an `f32`'s digits are JavaScript's for the float's
+  // *value*, and the runtime needs no second formatter.
   if (type === T_F32) {
-    value = emitter.fn.emitValue(`fpext float ${value} to double`)
+    value = emitConversion(emitter, value, T_F32, T_F64)
     ty = "double"
   }
   return emitter.fn.emitValue(`call i8* ${emitter.useRuntime(callee)}(${ty} ${value})`)
@@ -216,13 +220,13 @@ export const emitStringLength = (emitter: Emitter, expr: Node): string => {
 }
 
 /** Byte length, from the header the string pointer points at. */
-const loadStringLength = (emitter: Emitter, str: string): string => {
+export const loadStringLength = (emitter: Emitter, str: string): string => {
   const header = emitter.fn.emitValue(`bitcast i8* ${str} to i64*`)
   return emitter.fn.emitValue(`load i64, i64* ${header}${emitter.align8()}`)
 }
 
 /** The bytes themselves: past the 8-byte length header. */
-const stringData = (emitter: Emitter, str: string): string =>
+export const stringData = (emitter: Emitter, str: string): string =>
   emitter.fn.emitValue(`getelementptr inbounds i8, i8* ${str}, i64 8`)
 
 /** `llvm.smax(0, llvm.smin(value, len))`: JavaScript's `substring` clamp. */

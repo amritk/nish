@@ -37,6 +37,15 @@ import { emitWipeBody } from "../features/secret/emit"
 import { SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
 import { emitRegionBody } from "../features/region/emit"
 import { isRegionIntrinsic, regionRoleIn } from "../features/region/check"
+import { builderRoleIn, isBuilderIntrinsic, isTemplateAppend } from "../features/builder/check"
+import {
+  emitBuilderBody,
+  emitTemplateAppend,
+  loadBuilderDepth,
+  noteBlockBuilders,
+  releaseBlockBuilders,
+  releaseBuildersTo,
+} from "../features/builder/emit"
 import { emitShmWindowBody } from "../features/shm-window/emit"
 import { isShmWindowIntrinsic, shmWindowRole } from "../features/shm-window/window"
 import { emitJsonParts, emitJsonRoute, JsonPart } from "../features/json/emit"
@@ -226,6 +235,7 @@ import {
   isAesSeam,
   isChacha20Seam,
   isCrc32Seam,
+  isDitToggle,
   isAdler32Seam,
   isIndexOfAnyWalk,
   isJsonPutF64Walk,
@@ -255,6 +265,9 @@ import {
 import {
   ARENA_GLOBAL,
   ARENA_GLOBAL_TLS,
+  BUILDERS_GLOBAL,
+  BUILDERS_GLOBAL_TLS,
+  BUILDERS_TYPE,
   ARENA_TYPE,
   ARGV_GLOBAL,
   ERRNO_SLOT_GLOBAL,
@@ -304,6 +317,8 @@ export class LoopTarget {
    */
   markBuf: string
   markOff: string
+  /** WP56: the builder stack's depth at the top of the pass, when the pass makes builders; `""` otherwise. */
+  builderDepth: string
   /**
    * WP32: for a walk of the global `Map` or `Set`, the call that ends it,
    * which a `return` out of the loop emits too (`emitWalkExits`); `""`
@@ -320,6 +335,7 @@ export class LoopTarget {
     this.hasBreak = false
     this.markBuf = ""
     this.markOff = ""
+    this.builderDepth = ""
     this.walkClose = ""
     this.labelOnly = false
   }
@@ -412,10 +428,18 @@ export class Emitter {
   constructorsGlobal: i32
   /** A scoped pass reads `@nish_arena` itself, so the module declares it even if it allocates nothing. */
   readsArenaGlobal: boolean
+  /** WP56: a scope reads the builder stack's depth from `@nish_builders`. */
+  readsBuildersGlobal: boolean
   /** Whether a link decode or encode read `@nish_ref_base` (WP48, the based decode). */
   readsRefBase: boolean
   /** Whether a compact class's links decode zero-based on this target (`zeroBasedLinks`). */
   zeroBasedLinks: boolean
+  /** WP56: the depth the current function's scope took beside `%arena.mark`, or `""`. */
+  scopeBuilderDepth: string
+  /** WP56: the depth taken beside the last call-site reclaim's mark, or `""` (`beginReclaim`). */
+  reclaimBuilderDepth: string
+  /** WP56: beside `openScopes`, the depth each `using a = arena()` that makes builders took, or `""`. */
+  openScopeBuilders: string[]
   /** Enclosing loops, innermost last. */
   loops: LoopTarget[]
   /**
@@ -587,6 +611,10 @@ export class Emitter {
     this.usedRuntime = new StringSet()
     this.definesRuntime = new StringSet()
     this.readsArenaGlobal = false
+    this.readsBuildersGlobal = false
+    this.scopeBuilderDepth = ""
+    this.reclaimBuilderDepth = ""
+    this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
     this.strings = new StringMap()
@@ -756,7 +784,10 @@ export class Emitter {
     // A non-exported function uses the private per-arm `Result` ABI; the
     // condition is the linkage one below, and the two must not drift.
     const abi = sig.resultAbi(this.table)
-    const looped = emitsAsLoop(this, sig, facts)
+    // The loop frees builders only at its own return, and its cold path calls
+    // the function again before that one, so a function that makes builders
+    // keeps a frame a call.
+    const looped = !facts.builderScope && emitsAsLoop(this, sig, facts)
     let i = 0
     while (i < sig.paramNames.length) {
       // WP29: a compile-time function parameter is a position in the call and
@@ -839,6 +870,9 @@ export class Emitter {
     this.openScopeSeals = []
     this.openScopeLocals = []
     this.openScopeJoined = []
+    this.openScopeBuilders = []
+    this.scopeBuilderDepth = ""
+    this.reclaimBuilderDepth = ""
     this.current = facts
     this.currentSig = sig
     this.tailCallId = -1
@@ -855,6 +889,9 @@ export class Emitter {
     // WP6: an automatic arena scope remembers the bump position before anything is allocated.
     if (facts.arenaScope) {
       this.fn.emit(`%arena.mark = call i64 ${this.useRuntime("nish_arena_mark")}()`)
+    }
+    if (facts.builderScope) {
+      this.scopeBuilderDepth = loadBuilderDepth(this) // WP56
     }
     // WP17: a `Result` parameter small enough to pack arrives as an `i64`, or
     // as the tag and one slot per arm under the private ABI. Either way it is
@@ -902,10 +939,14 @@ export class Emitter {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {
       emitRegionBody(this, sig, regionRoleIn(this.program, sig)) // WP46
+    } else if (isBuilderIntrinsic(this.program, sig)) {
+      emitBuilderBody(this, sig, builderRoleIn(this.program, sig)) // WP56
     } else if (isShmWindowIntrinsic(this.program, sig)) {
       emitShmWindowBody(this, sig, shmWindowRole(this.program, sig))
     } else if (isLockMethod(sig)) {
       emitLockBody(this, sig) // WP29 P3
+    } else if (isDitToggle(this.program, sig)) {
+      emitDitBody(this, sig)
     } else if (isChannelSend(sig)) {
       emitChannelSendBody(this, sig) // WP29 P3
     } else if (isAtomicMethod(sig)) {
@@ -952,6 +993,13 @@ export class Emitter {
     if (!reclaimsReturnedString(callee, this.facts)) {
       return ""
     }
+    this.reclaimBuilderDepth = ""
+    if (this.current.makesBuilders) {
+      const facts = this.facts.get(callee.name)
+      if (facts !== null && facts.makesBuilders) {
+        this.reclaimBuilderDepth = loadBuilderDepth(this)
+      }
+    }
     return this.fn.emitValue(`call i64 ${this.useRuntime("nish_arena_mark")}()`)
   }
 
@@ -965,6 +1013,7 @@ export class Emitter {
     if (mark.length === 0) {
       return value
     }
+    releaseBuildersTo(this, this.reclaimBuilderDepth)
     return this.fn.emitValue(`call i8* ${this.useRuntime("nish_arena_keep")}(i64 ${mark}, i8* ${value})`)
   }
 
@@ -1058,6 +1107,7 @@ export class Emitter {
   emitScopeExit(): void {
     emitWalkExits(this) // WP32: a `return` leaves every walk around it
     emitHeldReleases(this) // WP29 P3, WP53 H1.2: after the value, which may read through a guard or a handle
+    releaseBuildersTo(this, this.scopeBuilderDepth) // WP56
     if (this.current.arenaScope) {
       this.fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 %arena.mark)`)
       return
@@ -1071,6 +1121,7 @@ export class Emitter {
       depth = depth + 1
     }
     if (block >= 0 && depth >= this.openScopeLoops[block]) {
+      releaseBlockBuilders(this, block)
       this.fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${this.openScopes[block]})`)
       return
     }
@@ -1657,6 +1708,10 @@ export class Emitter {
         this.module.addGlobal(ARENA_GLOBAL)
       }
     }
+    if (this.readsBuildersGlobal) {
+      this.module.addTypeDecl(BUILDERS_TYPE)
+      this.module.addGlobal(this.opts.threads ? BUILDERS_GLOBAL_TLS : BUILDERS_GLOBAL)
+    }
     // The array header type is referenced by `nish_array_grow`'s declaration.
     if (all || this.usedRuntime.has("nish_array_grow")) {
       this.module.addTypeDecl(ARRAY_TYPE)
@@ -1695,8 +1750,16 @@ export class Emitter {
 
   emitBlock(block: Node): void {
     const scopes = this.openScopes.length
+    const tracks = this.current.makesBuilders
     for (const stmt of block.children) {
+      const opened = tracks ? this.openScopes.length : 0
       this.emitStatement(stmt)
+      if (tracks) {
+        noteBlockBuilders(this, block, opened) // WP56
+      }
+    }
+    if (this.openScopeBuilders.length > scopes && !this.fn.currentBlock().terminated()) {
+      releaseBlockBuilders(this, scopes)
     }
     // WP29 P2: a block that fell off its end joins the scopes it opened.
     closeBlockScopes(this, scopes)
@@ -1737,6 +1800,8 @@ export class Emitter {
     this.readsArenaGlobal = true
     loop.markBuf = this.fn.emitValue(`load i8*, i8** ${this.arenaField(0)}, align 8`)
     loop.markOff = this.fn.emitValue(`load i64, i64* ${this.arenaField(1)}, align 8`)
+    const makes = this.current.makesBuilders && this.current.passMakesBuilders(body)
+    loop.builderDepth = makes ? loadBuilderDepth(this) : ""
     this.emitStatementKind(body)
     if (!this.fn.currentBlock().terminated()) {
       this.releasePass(loop)
@@ -1756,6 +1821,7 @@ export class Emitter {
    */
   releasePass(loop: LoopTarget): void {
     const fn = this.fn
+    releaseBuildersTo(this, loop.builderDepth)
     if (crossesMemories(this.opts) && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
       const base = fn.emitValue(`ptrtoint i8* ${loop.markBuf} to i64`)
       const mark = fn.emitValue(`add i64 ${base}, ${loop.markOff}`)
@@ -2336,6 +2402,9 @@ export class Emitter {
       if (isScopeJoinCall(this, expr)) {
         return emitScopeTryJoin(this, expr) // a scope's `join()` answers its thread start
       }
+      if (isTemplateAppend(this.program, expr)) {
+        return emitTemplateAppend(this, callee.children[0], expr.children[1].children[0]) // WP56
+      }
       return emitMethodCall(this, expr)
     }
     if (isResultConstructorCall(this.program, this.table, expr)) {
@@ -2915,6 +2984,27 @@ export const foreignExtended = (abi: string, prefix: boolean): string => {
     return abi
   }
   return prefix ? `zeroext ${abi}` : `${abi} zeroext`
+}
+
+/**
+ * The body of `nish/crypto/ct`'s `ditEnter` or `ditLeave` (`isDitToggle`): one
+ * call to the runtime pair that turns AArch64's data-independent timing on and
+ * puts back what was there (`runtime/runtime-chacha20.c`). `markDit` in
+ * `src/analysis/attributes.ts` says what a caller is told of them. A wasm build
+ * has no such bit and no unit to link, so there the pair is empty.
+ */
+const emitDitBody = (emitter: Emitter, sig: FunctionSig): void => {
+  const fn = emitter.fn
+  const wasm = isWasmBuild(emitter.opts)
+  if (sig.sourceName === "ditEnter") {
+    const entered = wasm
+      ? "false"
+      : fn.emitValue(`icmp ne i32 ${fn.emitValue(`call i32 ${emitter.useRuntime("nish_dit_enter")}()`)}, 0`)
+    fn.emit(`ret i1 ${entered}`)
+  } else if (!wasm) {
+    const entered = fn.emitValue(`zext i1 ${paramValue(sig.paramNames[0])} to i32`)
+    fn.emit(`call void ${emitter.useRuntime("nish_dit_leave")}(i32 ${entered})`)
+  }
 }
 
 /** Appends the start and end of every loop under `node` to `spans`. */

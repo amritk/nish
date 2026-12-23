@@ -1,1 +1,1 @@
-initializers must be literals (assign other values in the constructor)
+Cannot assign (i32, i32) => i32 to (i32) => i32 field `f`

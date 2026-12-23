@@ -414,6 +414,17 @@ take is the program's.
 
 </scalar-detail>
 
+<scalar-detail title="Batching writes">
+
+`PgBatcher` is for reads only, and this module has no
+counterpart that merges different requests' writes into one statement. A
+statement succeeds or fails as a whole, so one request's bad value or
+conflict would fail every request merged with it, and each would have to be
+run again alone to find whose it was. A program that can accept that merges
+its own writes, as an `update ... from unnest(...)` over array parameters.
+
+</scalar-detail>
+
 <scalar-detail title="Batch timing">
 
 `PgBatchClock` is one answer to when: given the time in

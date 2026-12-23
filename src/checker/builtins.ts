@@ -571,7 +571,7 @@ const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name:
 }
 
 /**
- * A `nish:unsafe` function called by its global name. The eight are declared
+ * A `nish:unsafe` function called by its global name. The ten are declared
  * as globals in `runtime/nish.d.ts`, as every `nish:` export is, but a
  * program reaches them only through the import: an unchecked index and a
  * defined wrap are each a decision about one site, and the import is what
@@ -1105,6 +1105,37 @@ const checkReadCString = (ctx: CheckContext, call: Node, scope: Scope, args: Nod
 }
 
 /**
+ * `readCBytes(p, n)`, from `nish:unsafe` (WP99 S3): the `n` bytes at `p`,
+ * copied into a new `u8[]`. The count is an `i32` because it is the array's
+ * length, checked as `new Array`'s is, so a negative one panics with
+ * `array-length`; a `u64` count from C is narrowed with `toI32` where the
+ * program can see it. `p` is not tested for `NULL`: C pairs a `NULL` with a
+ * count of 0, which copies nothing and answers an empty array.
+ */
+const checkReadCBytes = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
+  if (checkBuiltinArity(ctx, call, "readCBytes", args, 2)) {
+    checkArgumentType(ctx, args.children[0], scope, "readCBytes", T_CPTR)
+    checkArgumentType(ctx, args.children[1], scope, "readCBytes", T_I32)
+  }
+  return ctx.table.arrayOf(T_U8)
+}
+
+/**
+ * `writeCBytes(p, src)`, from `nish:unsafe` (WP99 S3): every byte of `src`,
+ * copied to `p`. The array brings its own length, so there is no count to get
+ * wrong, and nothing here can panic. It only reads `src`, so a `readonly
+ * u8[]` is taken as it is.
+ */
+const checkWriteCBytes = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
+  if (checkBuiltinArity(ctx, call, "writeCBytes", args, 2)) {
+    checkArgumentType(ctx, args.children[0], scope, "writeCBytes", T_CPTR)
+    checkBuffer(ctx, args.children[1], scope, "writeCBytes", T_U8, false)
+  }
+  requireStatementPosition(ctx, call, "writeCBytes")
+  return T_VOID
+}
+
+/**
  * `readStruct(p)`, from `nish:unsafe` (WP27 S4.2, `docs/wp27-ffi.md` §9h): the
  * struct at `p`, copied into a fresh instance of the `declare class` layout
  * the call's context names. A type argument is never written at a call site
@@ -1245,6 +1276,12 @@ export const checkBuiltinFunctionNamed = (
     }
     if (name === "cErrno") {
       return checkCErrno(ctx, call, args)
+    }
+    if (name === "readCBytes") {
+      return checkReadCBytes(ctx, call, scope, args)
+    }
+    if (name === "writeCBytes") {
+      return checkWriteCBytes(ctx, call, scope, args)
     }
     return name === "uncheckedGet" || name === "uncheckedSet"
       ? checkUncheckedAccess(ctx, call, scope, name, args)

@@ -721,8 +721,8 @@ export class BcryptBatcher {
       }
     }
     let flat: i32 = 0
-    for (let k: i32 = 0; k < toI32(said.length); k++) {
-      const one: string[] = bcryptBatchLines(said[k])
+    for (const x of said) {
+      const one: string[] = bcryptBatchLines(x)
       for (let i: i32 = 0; i < toI32(one.length) && flat < toI32(owner.length); i++) {
         const at: i32 = owner[flat]
         flat++

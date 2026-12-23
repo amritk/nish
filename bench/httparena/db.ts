@@ -182,7 +182,7 @@ export class ArenaDb {
     this.rating = dbBytes("rating")
     this.address = new Array<u8>(18)
     this.nonce = new Array<u8>(18)
-    this.target = pgTargetUrl(url === null ? "" : url)
+    this.target = pgTargetUrl(url ?? "")
     if (url === null || this.target.failure !== PG_TARGET_OK) {
       return
     }
@@ -237,8 +237,8 @@ export class ArenaDb {
   waitMs(): i32 {
     let best: i64 = -1
     let now: i64 = 0
-    for (let s: i32 = 0; s < toI32(this.sockets.length); s++) {
-      const deadline: i64 = this.sockets[s].deadline
+    for (const socket of this.sockets) {
+      const deadline: i64 = socket.deadline
       if (deadline > 0) {
         if (now === 0) {
           now = monotonicNanos()

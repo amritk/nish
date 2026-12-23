@@ -344,6 +344,11 @@ export const builtinPanicKind = (name: string): i32 => {
   if (name === "readCString" || name === "readStruct") {
     return PANIC_FFI_NULL
   }
+  // WP99 S3: the count is the new array's length, checked as `new Array`'s is.
+  // `writeCBytes` takes its count from the array, so it is no site.
+  if (name === "readCBytes") {
+    return PANIC_ARRAY_LENGTH
+  }
   // `netRead` and its siblings, `readStdin`, `writeBytes` and `fileReadAt` check
   // the range of their buffer the way `dst.set(src, at)` does, through the
   // slice panic (`emitNetCall`).
@@ -970,7 +975,7 @@ const hostCalls = (program: CheckedProgram, strictExports: boolean, sig: Functio
 
 /** Whether `site` is a forwarding method's call into its guard, which its callers' tests prove. */
 const forwardSite = (sig: FunctionSig, site: PanicSite): boolean => {
-  const forward = sig.windowForward !== null ? sig.windowForward : sig.faultForward
+  const forward = sig.windowForward ?? sig.faultForward
   return (
     forward !== null && site.node === forward && (site.kind === PANIC_WINDOW || site.kind === PANIC_FAULT)
   )
@@ -1412,7 +1417,8 @@ const refuseSite = (
       node.start,
       node.end,
       `This call to \`${name}\` may panic: it reaches the \`${panicKindName(reaches.kind)}\` site at ${at}, ` +
-        "outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a " +
+        "outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the " +
+        "callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a " +
         "function that cannot panic, or make the call from a module outside the scope" +
         (listed
           ? `: \`noPanic\` lists this one, which keeps it in under \`${ALLOW_PANICS_FLAG}\``
@@ -1563,22 +1569,25 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
 }
 
 /**
- * The way to an unchecked `new Array<T>(n)`. An `i32` length is checked only
- * for being negative (`judgeArrayLength` in `src/analysis/bounds.ts`), so the guard
- * that proves it is `n >= 0`, and a local of a range from 0 is proven as it
- * stands; any other type is checked whatever is known about it.
+ * The way to an unchecked `new Array<T>(n)` or `readCBytes(p, n)`. An `i32`
+ * length is checked only for being negative (`judgeArrayLength` in
+ * `src/analysis/bounds.ts`), so the guard that proves it is `n >= 0`, and a local
+ * of a range from 0 is proven as it stands; any other type, which only
+ * `new Array` takes, is checked whatever is known about it.
  */
 const arrayLengthAdvice = (program: CheckedProgram, table: TypeTable, node: Node): string => {
-  const length = unwrapBoundsParens(node.children[2].children[0])
+  const copies = node.kind === NodeKind.Call
+  const spelling = copies ? "`readCBytes`" : "`new Array`"
+  const length = unwrapBoundsParens(copies ? node.children[1].children[1] : node.children[2].children[0])
   const type = program.nodeTypes[length.id]
   const n = length.kind === NodeKind.Ident ? length.text : "n"
   const constant = program.nodeConstants[length.id]
   if (constant !== null && constant.folded && constant.intIsExact() && constant.intValue < toI64(0)) {
-    return `\`${n}\` is a negative constant, and \`new Array\` panics on a negative length: give it a value of 0 or more`
+    return `\`${n}\` is a negative constant, and ${spelling} panics on a negative length: give it a value of 0 or more`
   }
   if (type >= 0 && table.baseOf(type) === T_I32) {
     return (
-      `\`new Array\` panics on a negative length, and \`${n}\` is not proven non-negative here: guard it with a ` +
+      `${spelling} panics on a negative length, and \`${n}\` is not proven non-negative here: guard it with a ` +
       `test that reaches the call — \`if (${n} >= 0)\` proves it — or give the local a range from 0, ` +
       "`integer<0, N>`, or write the length as a literal"
     )
@@ -1652,7 +1661,7 @@ const faultAdvice = (program: CheckedProgram, table: TypeTable, call: Node): str
     call.kind === NodeKind.New
       ? constructorOf(program, table, intrinsicType(program, call))
       : program.nodeCallees[call.id]
-  const fault: FunctionSig | null = target === null ? null : target.fault
+  const fault: FunctionSig | null = target?.fault ?? null
   const made = call.kind === NodeKind.New && call.children[0].kind === NodeKind.Ident
   const name = made ? `new ${call.children[0].text}` : calledName(program, call)
   const what = name.length > 0 ? `\`${name}\`` : "this call"

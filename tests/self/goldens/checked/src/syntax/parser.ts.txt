@@ -1851,7 +1851,7 @@ function Parser.parseMember(this: Parser): Node -> @Parser.parseMember [exported
   callee +102:11 Parser.methodAfterComputedName -> @Parser.methodAfterComputedName
   local +104:13 method: Node (const)
   callee +104:22 Parser.node -> @Parser.node
-  callee +105:48 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
+  callee +105:40 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
   callee +109:34 Parser.parseMemberMarker -> @Parser.parseMemberMarker
   local +110:13 typeParams: Node (const)
   callee +110:26 Parser.parseTypeParameters -> @Parser.parseTypeParameters
@@ -1862,7 +1862,7 @@ function Parser.parseMember(this: Parser): Node -> @Parser.parseMember [exported
   callee +116:9 Parser.bodiless -> @Parser.bodiless
   local +127:11 field: Node (const)
   callee +127:19 Parser.node -> @Parser.node
-  callee +128:45 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
+  callee +128:37 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
   callee +129:31 Parser.parseMemberMarker -> @Parser.parseMemberMarker
   local +133:11 options: i32 (const)
   callee +134:86 Parser.at -> @Parser.at
@@ -2049,37 +2049,37 @@ function Parser.parseInterfaceMember(this: Parser): Node -> @Parser.parseInterfa
   calls: Parser.abandonedMember Parser.accessorAhead Parser.advance Parser.at Parser.atMemberName Parser.computedNameFailed Parser.eat Parser.eatMemberSeparator Parser.empty Parser.fail Parser.indexSignatureAhead Parser.markedMethodAhead Parser.methodAfterComputedName Parser.node Parser.parseComputedName Parser.parseIndexSignature Parser.parseMemberModifiers Parser.parseMemberNameNode Parser.parseMethodSignature Parser.parseTypeAnnotation Parser.peek nish_array_grow
   pointer this: size=112 writesThrough=true captured=false passedTo=Parser.at#0 Parser.peek#0 Parser.peek#0 Parser.at#0 Parser.at#0 Parser.advance#0 Parser.parseMethodSignature#0 Parser.at#0 Parser.indexSignatureAhead#0 Parser.parseIndexSignature#0 Parser.atMemberName#0 Parser.at#0 Parser.fail#0 Parser.parseMemberModifiers#0 Parser.at#0 Parser.indexSignatureAhead#0 Parser.parseIndexSignature#0 Parser.accessorAhead#0 Parser.advance#0 Parser.at#0 Parser.parseComputedName#0 Parser.computedNameFailed#0 Parser.abandonedMember#0 Parser.atMemberName#0 Parser.fail#0 Parser.peek#0 Parser.peek#0 Parser.markedMethodAhead#0 Parser.methodAfterComputedName#0 Parser.parseMethodSignature#0 Parser.node#0 Parser.parseMemberNameNode#0 Parser.eat#0 Parser.parseTypeAnnotation#0 Parser.empty#0 Parser.eatMemberSeparator#0
   stackSites=0 stackLocals=0
-  local -56:11 start: i32 (const)
-  local -53:11 construct: boolean (const)
-  callee -53:23 Parser.at -> @Parser.at
-  callee -53:44 Parser.peek -> @Parser.peek
-  callee -53:74 Parser.peek -> @Parser.peek
-  callee -52:22 Parser.at -> @Parser.at
-  callee -52:45 Parser.at -> @Parser.at
-  callee -50:9 Parser.advance -> @Parser.advance
-  callee -48:14 Parser.parseMethodSignature -> @Parser.parseMethodSignature
-  callee -46:9 Parser.at -> @Parser.at
-  callee -46:34 Parser.indexSignatureAhead -> @Parser.indexSignatureAhead
-  callee -45:14 Parser.parseIndexSignature -> @Parser.parseIndexSignature
-  callee -43:10 Parser.atMemberName -> @Parser.atMemberName
-  callee -43:34 Parser.at -> @Parser.at
-  callee -42:14 Parser.fail -> @Parser.fail
-  local -35:9 modifiers: i32 (let)
-  callee -35:21 Parser.parseMemberModifiers -> @Parser.parseMemberModifiers
-  callee -34:9 Parser.at -> @Parser.at
-  callee -34:34 Parser.indexSignatureAhead -> @Parser.indexSignatureAhead
-  callee -33:14 Parser.parseIndexSignature -> @Parser.parseIndexSignature
-  local -28:11 accessor: boolean (const)
-  callee -28:22 Parser.accessorAhead -> @Parser.accessorAhead
-  callee -26:7 Parser.advance -> @Parser.advance
-  local -21:11 beforeName: i32 (const)
-  local -20:11 computed: Node | null (const)
-  callee -20:35 Parser.at -> @Parser.at
-  callee -20:59 Parser.parseComputedName -> @Parser.parseComputedName
-  callee -19:30 Parser.computedNameFailed -> @Parser.computedNameFailed
-  callee -18:14 Parser.abandonedMember -> @Parser.abandonedMember
-  callee -14:17 Parser.atMemberName -> @Parser.atMemberName
-  callee -13:14 Parser.fail -> @Parser.fail
+  local -57:11 start: i32 (const)
+  local -54:11 construct: boolean (const)
+  callee -54:23 Parser.at -> @Parser.at
+  callee -54:44 Parser.peek -> @Parser.peek
+  callee -54:74 Parser.peek -> @Parser.peek
+  callee -53:22 Parser.at -> @Parser.at
+  callee -53:45 Parser.at -> @Parser.at
+  callee -51:9 Parser.advance -> @Parser.advance
+  callee -49:14 Parser.parseMethodSignature -> @Parser.parseMethodSignature
+  callee -47:9 Parser.at -> @Parser.at
+  callee -47:34 Parser.indexSignatureAhead -> @Parser.indexSignatureAhead
+  callee -46:14 Parser.parseIndexSignature -> @Parser.parseIndexSignature
+  callee -44:10 Parser.atMemberName -> @Parser.atMemberName
+  callee -44:34 Parser.at -> @Parser.at
+  callee -43:14 Parser.fail -> @Parser.fail
+  local -36:9 modifiers: i32 (let)
+  callee -36:21 Parser.parseMemberModifiers -> @Parser.parseMemberModifiers
+  callee -35:9 Parser.at -> @Parser.at
+  callee -35:34 Parser.indexSignatureAhead -> @Parser.indexSignatureAhead
+  callee -34:14 Parser.parseIndexSignature -> @Parser.parseIndexSignature
+  local -29:11 accessor: boolean (const)
+  callee -29:22 Parser.accessorAhead -> @Parser.accessorAhead
+  callee -27:7 Parser.advance -> @Parser.advance
+  local -22:11 beforeName: i32 (const)
+  local -21:11 computed: Node | null (const)
+  callee -21:35 Parser.at -> @Parser.at
+  callee -21:59 Parser.parseComputedName -> @Parser.parseComputedName
+  callee -20:30 Parser.computedNameFailed -> @Parser.computedNameFailed
+  callee -19:14 Parser.abandonedMember -> @Parser.abandonedMember
+  callee -15:17 Parser.atMemberName -> @Parser.atMemberName
+  callee -14:14 Parser.fail -> @Parser.fail
   callee -6:11 Parser.peek -> @Parser.peek
   callee -6:41 Parser.peek -> @Parser.peek
   callee -6:67 Parser.markedMethodAhead -> @Parser.markedMethodAhead
@@ -2087,7 +2087,7 @@ function Parser.parseInterfaceMember(this: Parser): Node -> @Parser.parseInterfa
   callee -3:14 Parser.parseMethodSignature -> @Parser.parseMethodSignature
   local -1:11 field: Node (const)
   callee -1:19 Parser.node -> @Parser.node
-  callee +0:45 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
+  callee +0:37 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
   callee +6:9 Parser.eat -> @Parser.eat
   callee +9:25 Parser.parseTypeAnnotation -> @Parser.parseTypeAnnotation
   callee +10:25 Parser.empty -> @Parser.empty
@@ -2107,10 +2107,11 @@ function Parser.parseMethodSignature(this: Parser, start: i32, modifiers: i32, n
   callee +4:40 Parser.parseMemberMarker -> @Parser.parseMemberMarker
   local +5:11 typeParams: Node (const)
   callee +5:24 Parser.parseTypeParameters -> @Parser.parseTypeParameters
-  callee +6:26 Parser.parseParameters -> @Parser.parseParameters
-  callee +7:26 Parser.parseReturnType -> @Parser.parseReturnType
-  callee +8:26 Parser.empty -> @Parser.empty
-  callee +12:5 Parser.eatMemberSeparator -> @Parser.eatMemberSeparator
+  local +6:11 typed: boolean (const)
+  callee +7:26 Parser.parseParameters -> @Parser.parseParameters
+  callee +8:26 Parser.parseReturnType -> @Parser.parseReturnType
+  callee +9:26 Parser.empty -> @Parser.empty
+  callee +13:5 Parser.eatMemberSeparator -> @Parser.eatMemberSeparator
 function Parser.parseTypeAlias(this: Parser, start: i32): Node -> @Parser.parseTypeAlias [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:5

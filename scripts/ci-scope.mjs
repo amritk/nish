@@ -169,10 +169,11 @@ export const LANES = [
     name: "simd",
     jobs: ["simd-arm64"],
     names: ["the NEON path agrees (aarch64-linux)"],
-    minutes: 5.5,
+    minutes: 6,
     // The one job that runs the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32
-    // paths (no x86_64 job can), so a pull request that changes those kernels,
-    // their lowerings or the link recipe still runs it.
+    // paths (no x86_64 job can), and std/crypto under Valgrind on aarch64
+    // (tests/ct-memcheck.js), so a pull request that changes those kernels,
+    // their lowerings, std/crypto, that check or the link recipe still runs it.
     pullRequests: false,
     pullRequestPaths: [
       "runtime/runtime-simd.c",
@@ -184,10 +185,10 @@ export const LANES = [
       "runtime/*.h",
       "src/features/simd/kernels.ts",
       "src/codegen/target.ts",
-      "std/crypto/aes.ts",
-      "std/crypto/sha256.ts",
-      "std/crypto/chacha20poly1305.ts",
+      "std/crypto/**",
       "std/compress/checksum.ts",
+      "tests/ct-memcheck.js",
+      "tests/ct-memcheck/**",
       "tests/simd/**",
       "bench/sha256/**",
       "bench/crc32.mjs",
@@ -195,7 +196,7 @@ export const LANES = [
       "bench/chacha20.mjs",
       "scripts/build.sh",
     ],
-    // tests/run.js's simd, float-corpus and kernel sections, bench/*.mjs and build/test/simd/*.
+    // tests/run.js's simd, float-corpus, ct_memcheck and kernel sections, bench/*.mjs and build/test/simd/*.
     // The `crc32 kernel` section's std_compress_gzip_files gzips docs/LANGUAGE.md.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "docs/LANGUAGE.md"],
     unread: RUN_JS_UNREAD,
@@ -285,7 +286,15 @@ export const LANES = [
       "runtime/gfx/**",
       "runtime/page-gpu.mjs",
       "runtime/page-gfx.mjs",
+      "runtime/page-gfx-advice.mjs",
+      "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-mesh.mjs",
+      "runtime/page-gfx-sprite.mjs",
+      "runtime/page-game.mjs",
+      "runtime/page-frame.mjs",
+      "runtime/page-parts.mjs",
       "runtime/page-socket.mjs",
+      "runtime/page-datagram.mjs",
       "std/gpu/**",
       "std/gfx/**",
       "std/gfx.ts",
@@ -318,8 +327,16 @@ export const LANES = [
     pullRequestPaths: [
       "runtime/gfx/**",
       "runtime/page-gfx.mjs",
+      "runtime/page-gfx-advice.mjs",
+      "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-mesh.mjs",
+      "runtime/page-gfx-sprite.mjs",
+      "runtime/page-game.mjs",
+      "runtime/page-frame.mjs",
       "runtime/page.mjs",
+      "runtime/page-parts.mjs",
       "runtime/page-socket.mjs",
+      "runtime/page-datagram.mjs",
       "std/gpu/**",
       "std/gfx/**",
       "std/gfx.ts",
@@ -532,8 +549,8 @@ export const matches = (file, globs) => globs.some((g) => globRe(g).test(file))
 
 /**
  * A workflow's `on.pull_request.paths`, the globs GitHub runs it for on a pull
- * request: interop.yml is scoped by these rather than by a lane, so
- * tests/run.js checks what its jobs open against them with `matches`.
+ * request: interop.yml and playground.yml are scoped by these rather than by a
+ * lane, so tests/run.js checks what their jobs open against them with `matches`.
  *
  * @param {string} text the workflow's YAML
  * @returns {string[] | null} the globs in order, or null when the workflow has no such list

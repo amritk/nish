@@ -14,7 +14,8 @@
 // (`runtime/sqlite/sqlite3.h` and `tests/c-import/survey.h`), whose answers do
 // not depend on what the host has installed.
 //
-// Each header is imported for x86_64-unknown-linux-gnu and its module read
+// Each header is imported for x86_64-unknown-linux-gnu, with the flags `FLAGS`
+// gives the ones that need any (`-D`, `--include`), and its module read
 // for four figures:
 //
 // - bound: the module's `declare function` lines.
@@ -75,6 +76,13 @@ const SYSTEM = [
   "openssl/sha.h",
   "openssl/evp.h",
 ]
+// The flags a header needs beyond the ones every import gets: pcre2.h refuses
+// to compile until a code unit width is chosen, and lzma.h only includes the
+// headers that declare its functions.
+const FLAGS = {
+  "lzma.h": (file) => ["--include", path.join(path.dirname(file), "lzma")],
+  "pcre2.h": () => ["-D", "PCRE2_CODE_UNIT_WIDTH=8"],
+}
 const VENDORED = ["runtime/sqlite/sqlite3.h", "tests/c-import/survey.h"]
 const INCLUDE_DIRS = ["/usr/include", "/usr/local/include", "/usr/include/x86_64-linux-gnu"]
 
@@ -381,13 +389,13 @@ const measureCalls = (moduleText, mod, stem) => {
 
 // --- The survey --------------------------------------------------------------
 
-const survey = (label, file) => {
+const survey = (label, file, flags) => {
   if (file === null) {
     return { header: label, status: "skipped", reason: "not installed" }
   }
   const stem = label.replace(/[^\w]/g, "_")
   const out = path.join(scratch, `${stem}.module.ts`)
-  const imported = spawnSync(nish, ["c-import", file, "--target", target, "-o", out], {
+  const imported = spawnSync(nish, ["c-import", file, ...flags, "--target", target, "-o", out], {
     encoding: "utf8",
     timeout: 300_000,
   })
@@ -430,10 +438,15 @@ const survey = (label, file) => {
 }
 
 const headers = [
-  ...(vendoredOnly ? [] : SYSTEM.map((name) => [`<${name}>`, findSystem(name)])),
-  ...VENDORED.map((name) => [name, path.join(root, name)]),
+  ...(vendoredOnly
+    ? []
+    : SYSTEM.map((name) => {
+        const file = findSystem(name)
+        return [`<${name}>`, file, file === null ? [] : (FLAGS[name]?.(file) ?? [])]
+      })),
+  ...VENDORED.map((name) => [name, path.join(root, name), []]),
 ]
-const rows = headers.map(([label, file]) => survey(label, file))
+const rows = headers.map(([label, file, flags]) => survey(label, file, flags))
 fs.rmSync(scratch, { recursive: true, force: true })
 
 if (json) {

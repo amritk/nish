@@ -1,0 +1,8 @@
+`readCBytes` expects an argument of type CPtr, got CPtr | null
+`readCBytes` expects an argument of type i32, got u64
+`readCBytes` expects exactly 2 arguments, got 1
+`writeCBytes` expects an argument of type CPtr, got CPtr | null
+`writeCBytes` sends from a `u8[]`, got string
+Non-integer literal `1.5` where u8 is expected
+`writeCBytes` expects exactly 2 arguments, got 3
+`writeCBytes` returns void and can only be used as a statement

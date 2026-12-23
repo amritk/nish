@@ -1,0 +1,1 @@
+schema: refused/hint-type-string.json: #/properties/a/x-nish/type: a `type` hint applies to an `integer` or a `number` schema, and this is neither

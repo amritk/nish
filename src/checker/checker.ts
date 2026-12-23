@@ -2184,11 +2184,11 @@ export class Checker {
 
 /** The enum `target` itself declares as `name`, or `null`: a module does not re-export one it imported. */
 const declaredEnum = (target: CheckedProgram | null, name: string): EnumInfo | null =>
-  target === null ? null : target.ownEnum(name)
+  target?.ownEnum(name) ?? null
 
 /** The alias `target` itself declares as `name`, or `null`, for the reason `declaredEnum` answers so. */
 const declaredAlias = (target: CheckedProgram | null, name: string): AliasInfo | null =>
-  target === null ? null : target.ownAlias(name)
+  target?.ownAlias(name) ?? null
 
 /**
  * WP33 R2: the typed-array name parameter `name` of `sig` is declared with,

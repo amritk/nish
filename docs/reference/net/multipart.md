@@ -2,23 +2,29 @@
 
 # nish/net/multipart
 
-A `multipart/form-data` body read part by part, as an HTML form with a file input sends it (RFC 7578, framed by RFC 2046 §5.1.1). It reads a body the program already holds, such as `HttpServerRequest.body`, and copies no part's data: each part answers where its data sits in that body.
+A `multipart/form-data` body read part by part, as an HTML form with a file input sends it (RFC 7578, framed by RFC 2046 §5.1.1), and one written for `fetch` to send (`MultipartWriter`, below).
 
 ```ts
 import {
   MULTIPART_END,
   MULTIPART_ERR_BOUNDARY,
+  MULTIPART_ERR_COLLISION,
+  MULTIPART_ERR_CONTENT_TYPE,
   MULTIPART_ERR_DISPOSITION,
   MULTIPART_ERR_HEADER,
   MULTIPART_ERR_HEADERS,
   MULTIPART_ERR_PARTS,
+  MULTIPART_ERR_SIZE,
   MULTIPART_ERR_UNTERMINATED,
   MULTIPART_ERR_WINDOW,
   MULTIPART_PART,
   MultipartLimits,
   MultipartReader,
+  MultipartWriter,
+  multipartContentType,
   multipartFieldData,
   multipartFieldFilename,
+  multipartFileBody,
   multipartPartCount,
 } from "nish/net/multipart";
 ```
@@ -44,6 +50,12 @@ if (boundary !== null) {
 
 <scalar-grid cols="2">
 
+<scalar-card title="multipart​Content​Type" icon="phosphor/regular/function" href="#multipartcontenttype">
+
+The `Content-Type` a `multipart/form-data` body framed with `boundary` is sent with, which `MultipartWriter.contentType` answers for its own.
+
+</scalar-card>
+
 <scalar-card title="multipart​Field​Data" icon="phosphor/regular/function" href="#multipartfielddata">
 
 The data of the first part named `name` in a whole `multipart/form-data` body, read with the default `MultipartLimits`: a form's one text field without a loop over its parts.
@@ -53,6 +65,12 @@ The data of the first part named `name` in a whole `multipart/form-data` body, r
 <scalar-card title="multipart​Field​Filename" icon="phosphor/regular/function" href="#multipartfieldfilename">
 
 The `filename` parameter of the first part named `name` in a whole `multipart/form-data` body, as `MultipartReader.filename` reads it.
+
+</scalar-card>
+
+<scalar-card title="multipart​File​Body" icon="phosphor/regular/function" href="#multipartfilebody">
+
+The whole body of a form with one file and nothing else, in one call.
 
 </scalar-card>
 
@@ -74,7 +92,21 @@ Reads a `multipart/form-data` body one part at a time.
 
 </scalar-card>
 
+<scalar-card title="Multipart​Writer" icon="phosphor/regular/cube" href="#multipartwriter">
+
+Writes a `multipart/form-data` body of text fields and files, in the order they are added.
+
+</scalar-card>
+
 </scalar-grid>
+
+<scalar-callout type="info">
+
+The reader takes a body the program already holds, such as
+`HttpServerRequest.body`, and copies no part's data: each part answers
+where its data sits in that body.
+
+</scalar-callout>
 
 <scalar-detail title="The framing">
 
@@ -131,6 +163,37 @@ holds at most 16 parameters. So a body of `n` octets and a boundary of
 
 </scalar-detail>
 
+<scalar-detail title="Writing a body">
+
+`MultipartWriter` gathers text fields and files and
+`finish` answers the whole body:
+
+<scalar-code-group>
+
+```ts example.ts
+import { MultipartWriter } from "nish/net/multipart";
+
+const form = new MultipartWriter("a-boundary-no-part-holds");
+form.field("title", "Holiday");
+form.file("photo", "beach.jpg", "image/jpeg", bytes);
+const body = form.finish();   // Ok(u8[]), or Err(MULTIPART_ERR_...)
+const type = form.contentType(); // the request's Content-Type
+```
+
+</scalar-code-group>
+
+</scalar-detail>
+
+This module draws no boundary, because a wasm32 program has no entropy to
+draw one from. A native program takes a random one from
+`nish/net/multipart-random` instead, which also draws again when a part
+turns out to hold it.
+
+In names and filenames `"` is written `%22`, CR `%0D` and LF `%0A`, and `\`
+is left alone, as a browser does. So neither ends its header line, nor its
+quoted string for a reader that takes `\` as an octet, as this one does. A
+content type has no such escape: one that holds a CR or LF is refused.
+
 Private helpers share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
 
@@ -138,6 +201,29 @@ Written from RFC 7578, RFC 2046 §5.1 and the HTML form submission
 algorithm, not ported from another implementation.
 
 ## Functions
+
+### multipartContentType
+
+The `Content-Type` a `multipart/form-data` body framed with `boundary` is
+sent with, which `MultipartWriter.contentType` answers for its own.
+
+```ts
+const multipartContentType: (boundary: string) => string
+```
+
+<scalar-field name="boundary" type="string" required>
+
+the boundary the body is framed with
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+`multipart/form-data; boundary=` and the boundary, as a quoted
+  string when it holds a character a bare parameter value may not, such as
+  a space, `:` or `=`; or `""` when RFC 2046 §5.1.1 does not allow it
+
+</scalar-field>
 
 ### multipartFieldData
 
@@ -220,6 +306,59 @@ the file name as given, quotes removed, or null when that part
 
 </scalar-field>
 
+### multipartFileBody
+
+The whole body of a form with one file and nothing else, in one call.
+
+```ts
+const multipartFileBody: (
+  boundary: string,
+  name: string,
+  filename: string,
+  contentType: string,
+  data: u8[],
+) => u8[] | null
+```
+
+<scalar-field name="boundary" type="string" required>
+
+the boundary to frame the body with, as `MultipartWriter`
+  takes it
+
+</scalar-field>
+
+<scalar-field name="name" type="string" required>
+
+the field's name, escaped as `MultipartWriter.file` escapes it
+
+</scalar-field>
+
+<scalar-field name="filename" type="string" required>
+
+the file's name, escaped the same way
+
+</scalar-field>
+
+<scalar-field name="contentType" type="string" required>
+
+the file's media type, or `""` for
+  `application/octet-stream`
+
+</scalar-field>
+
+<scalar-field name="data" type="u8[]" required>
+
+the file's octets
+
+</scalar-field>
+
+<scalar-field name="returns" type="u8[] | null">
+
+the body, or null when the boundary is not allowed, `contentType`
+  holds a CR or LF, or `data` holds `--` and the boundary
+
+</scalar-field>
+
 ### multipartPartCount
 
 How many parts a whole `multipart/form-data` body holds, read with the
@@ -293,6 +432,25 @@ class MultipartReader
 | `name: string` | The part's `name` parameter of `Content-Disposition`, as given. |
 | `next(): i32` | Reads the next part. |
 
+### MultipartWriter
+
+Writes a `multipart/form-data` body of text fields and files, in the order
+they are added. `finish` checks the boundary and every part against it, so
+the boundary may be changed at any time before it.
+
+```ts
+class MultipartWriter
+```
+
+| Member | |
+| --- | --- |
+| `new MultipartWriter(boundary: string)` | Starts a body with no parts. |
+| `boundary: string` | What the body is framed with. `finish` refuses one RFC 2046 does not allow, or that a part's data holds, and never picks another. |
+| `contentType(): string` | The `Content-Type` to send the body with. Read it after `finish`, or again after `multipartFinish`, which may change the boundary. |
+| `field(name: string, value: string): void` | Adds a text field. |
+| `file(name: string, filename: string, contentType: string, data: readonly u8[]): i32` | Adds a file. |
+| `finish(): Result<u8[], i32>` | The whole body, close delimiter included. It is sized first and written once into one array, and the writer keeps its parts, so it can be finished again with another boundary. |
+
 ## Constants
 
 <scalar-grid cols="2">
@@ -310,6 +468,22 @@ class MultipartReader
 `MULTIPART_ERR_BOUNDARY: i32`
 
 The boundary is empty, longer than 70 octets, holds a non-`bchars` octet or ends in a space.
+
+</scalar-card>
+
+<scalar-card title="-9" icon="phosphor/regular/hash">
+
+`MULTIPART_ERR_COLLISION: i32`
+
+`MultipartWriter.finish`: a part's data holds `--` and the boundary, so a reader could end the part there.
+
+</scalar-card>
+
+<scalar-card title="-8" icon="phosphor/regular/hash">
+
+`MULTIPART_ERR_CONTENT_TYPE: i32`
+
+`MultipartWriter.file`: the content type holds a CR or LF, and no part was added.
 
 </scalar-card>
 
@@ -342,6 +516,14 @@ A part has more header lines than `maxHeaders` or more octets of them than `maxH
 `MULTIPART_ERR_PARTS: i32`
 
 The body holds more parts than `maxParts`.
+
+</scalar-card>
+
+<scalar-card title="-10" icon="phosphor/regular/hash">
+
+`MULTIPART_ERR_SIZE: i32`
+
+`MultipartWriter.finish`: the body would be longer than an array can be, 2^31 - 1 octets.
 
 </scalar-card>
 

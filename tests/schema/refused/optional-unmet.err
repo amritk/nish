@@ -1,0 +1,1 @@
+schema: refused/optional-unmet.json: #/properties/a: an optional field whose initial value is not valid (pattern "^[A-Z]{3}$") has no typed-JSON form: a missing key would decode to it; give it a valid `default`, list it in `required` or allow `null`

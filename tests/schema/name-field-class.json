@@ -1,0 +1,67 @@
+{
+  "title": "NameFieldClass",
+  "type": "object",
+  "required": [
+    "a",
+    "b",
+    "c"
+  ],
+  "properties": {
+    "a": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    },
+    "b": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        },
+        {
+          "type": "object",
+          "required": [
+            "m"
+          ],
+          "properties": {
+            "m": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "c": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Base": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

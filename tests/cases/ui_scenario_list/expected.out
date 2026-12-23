@@ -1,0 +1,24 @@
+PASS  the pool is the view and two more
+PASS  an empty list shows nothing
+PASS  and a scroll of it draws the view alone
+PASS  still empty
+PASS  one item marks one row
+PASS  and is shown
+PASS  more items leave it alone
+PASS  and fill the view
+PASS  a scroll inside a row marks no row
+PASS  and shows a cut row at each end
+PASS  a scroll to where it is marks nothing
+PASS  two rows further, two rows change
+PASS  and the right items show
+PASS  at the end the last item is whole and the first is cut at the top
+PASS  a little above it the last one is cut at the bottom
+PASS  a scroll above the top leaves a gap there
+PASS  fewer items empty the rows past the end
+PASS  and leave the rest
+PASS  a scroll far past the end shows nothing
+PASS  because no row holds an item
+PASS  no scroll made a graph node
+PASS  disposing the scope takes the list with it
+PASS  so nothing is marked
+ui_scenario_list: 23 passed, 0 failed, 0 skipped

@@ -132,10 +132,10 @@ export const base64urlEncode = (data: u8[]): string => {
   // Unsigned, so that counting bits in and out is never checked for an
   // overflow: it is never more than twelve.
   let bits: u32 = 0
-  for (let k: i32 = 0; k < toI32(data.length); k++) {
+  for (const x of data) {
     // At most four bits wait from the bytes before, so twelve are live here;
     // the mask keeps the accumulator from growing without bound.
-    acc = ((acc << 8) | toI32(data[k])) & 0xfff
+    acc = ((acc << 8) | toI32(x)) & 0xfff
     bits += 8
     while (bits >= 6) {
       bits -= 6

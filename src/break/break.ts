@@ -88,7 +88,7 @@ class WallRun {
 /** The environment variable `name`, or "" when it is unset. */
 const wallGetenv = (name: string): string => {
   const v: string | null = getenv(name)
-  return v === null ? "" : v
+  return v ?? ""
 }
 
 /**

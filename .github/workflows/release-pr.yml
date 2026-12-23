@@ -1,7 +1,9 @@
-# The release train. Two paths, one trigger.
+# The release train. Three paths, one trigger.
 #
-#   a normal push to main  -> open or refresh the Release PR
-#   the Release PR's merge -> create the tag, which starts release.yml
+#   a push to main, Release PR unlocked -> open or refresh the Release PR
+#   a push to main, Release PR locked   -> leave it alone
+#   the Release PR's merge              -> tag the commit it tested, which
+#                                          starts release.yml
 #
 # The shape: every merged pull request accumulates into one open
 # "chore(release): <version>" pull request that carries the version bump,
@@ -16,15 +18,23 @@
 # so the step warns and links the compare page instead of failing -- a release
 # that needs one click is not a reason to paint main red on every merge.
 #
-# CI on the Release PR needs no personal token either. The branch is pushed with
-# GITHUB_TOKEN, whose `pull_request` runs wait as `action_required` until a
-# maintainer approves them, so the step also dispatches ci.yml and
-# pr-title.yml at `release/next`: a dispatched run needs no approval, and its
-# checks land on the same commit, which is the PR's head. A PR's required
-# checks never count a dispatched run's check runs, so ci.yml's gate also
-# reports itself as a `ci-gate` commit status there. GitHub still refuses
-# the merge while any run at the head waits for approval, required or not, so
-# the job then deletes those waiting `pull_request` runs.
+# CI on the Release PR waits for a person. The branch is pushed with
+# GITHUB_TOKEN, whose `pull_request` runs GitHub holds as `action_required`
+# until a maintainer clicks "Approve and run". The one held run this job leaves
+# is release-lock.yml's: approving it puts the `release: locked` label on the
+# pull request and dispatches ci.yml, pr-title.yml and interop.yml at
+# `release/next` (scripts/release-lock.mjs). While the label is on, a push to
+# main changes nothing here, so the run finishes on the commit that was
+# approved; without the lock, a busy day's merges cancelled every one. The other
+# held runs are deleted: they repeat the dispatched ones, and GitHub refuses the
+# merge while any run at the head waits. A PR's required checks never count a
+# dispatched run's check runs, so ci.yml's gate also reports itself as a
+# `ci-gate` commit status there, and until it has, the PR cannot merge.
+#
+# The tag goes on the Release PR's own head, the commit that was tested, and
+# not on the merge: main moves while the PR is locked, and the merge carries
+# commits the run never saw and the notes do not name. Those stay on main for
+# the next release, whose range starts at the tag.
 #
 # Why the tag is created here and not by the merge itself: a tag pushed by a
 # workflow using the default GITHUB_TOKEN does not start another workflow, so
@@ -47,8 +57,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # Dispatch release.yml at the tag this job pushes, dispatch ci.yml and
-  # pr-title.yml at release/next, and delete the Release PR's waiting runs.
+  # Dispatch release.yml at the tag this job pushes, and delete the Release
+  # PR's waiting runs.
   actions: write
   # gh attestation verify, for the seed the break-web rebuild fetches.
   attestations: read
@@ -85,12 +95,31 @@ jobs:
             echo "mode=pr" >> "$GITHUB_OUTPUT"
           fi
 
+      # An approved Release PR stays at the commit its checks are running on.
+      # A lock that cannot be read fails the job rather than rewriting it.
+      - name: Read the Release PR's lock
+        id: lock
+        if: steps.path.outputs.mode == 'pr'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-lock.mjs state
+
       # ---- path 1: the release PR merged, so cut the tag -------------------------------------
+      - name: Find the commit the Release PR tested
+        id: tested
+        if: steps.path.outputs.mode == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.path.outputs.version }}
+        run: node scripts/release-lock.mjs commit
+
       - name: Tag the release
         if: steps.path.outputs.mode == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.path.outputs.version }}
+          PR_NUMBER: ${{ steps.tested.outputs.number }}
+          TESTED_SHA: ${{ steps.tested.outputs.sha }}
         run: |
           v="v$VERSION"
           # Never tag or dispatch at a guessed ref. An empty version here would
@@ -101,10 +130,34 @@ jobs:
             echo "::error::the release train computed an empty version; refusing to tag or dispatch at a guessed ref"
             exit 1
           fi
+          # The PR's ref outlives its branch, which the next train rewrites.
+          # The commit must carry this version, or release.yml would refuse
+          # the tag after it was public.
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+          at="$(git show "$TESTED_SHA:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          if [ "$at" != "$VERSION" ]; then
+            echo "::error::release PR #$PR_NUMBER's head $TESTED_SHA is version $at, not $VERSION; refusing to tag it"
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$v" -m "nish $VERSION"
-          git push origin "$v"
+          git tag -a "$v" -m "nish $VERSION" "$TESTED_SHA"
+          # GitHub can refuse a workflow's token a ref whose workflow files
+          # differ from main's, and an edit to one can merge during the lock. A
+          # person's push is not held to that, and starts release.yml itself.
+          # Until the tag is there, every push to main fails here again.
+          if ! git push origin "$v"; then
+            echo "::error title=Release not tagged::GitHub refused the tag $v at $TESTED_SHA, so $VERSION is not released. Push it by hand, which starts release.yml: git fetch origin refs/pull/$PR_NUMBER/head && git tag -a $v -m 'nish $VERSION' $TESTED_SHA && git push origin $v"
+            exit 1
+          fi
+
+          # What merged during the lock is the next release's, and this push to
+          # main was spent on the tag, so start the train again for it. The one
+          # commit main always has over the tag is the Release PR's own merge.
+          if [ "$(git rev-list --count "$TESTED_SHA..HEAD")" -gt 1 ]; then
+            gh workflow run release-pr.yml --ref main ||
+              echo "::warning title=Next Release PR not started::The next push to main opens it, or run release-pr.yml by hand."
+          fi
 
           # Pushing the tag is not enough, and the comment at the top of this
           # file used to say it was. GitHub raises no event for a ref pushed
@@ -136,7 +189,7 @@ jobs:
 
       # ---- path 2: an ordinary merge, so refresh the release PR ------------------------------
       - name: Build the next release
-        if: steps.path.outputs.mode == 'pr'
+        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
         id: next
         run: |
           next="$(node scripts/changelog-gen.mjs --next)"
@@ -179,14 +232,14 @@ jobs:
       # release's seed, as ci.yml builds it; --ignore-scripts because this job
       # holds a token that pushes.
       - name: Install LLVM 18 + lld
-        if: steps.path.outputs.mode == 'pr'
+        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
           packages: clang-18 lld-18 llvm-18
 
       - name: Link the LLVM 18 tools by their plain names
-        if: steps.path.outputs.mode == 'pr'
+        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
         run: |
           bin="$RUNNER_TEMP/llvm-bin"
           mkdir -p "$bin"
@@ -196,7 +249,7 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
 
       - name: Rebuild the break game at the new version
-        if: steps.path.outputs.mode == 'pr'
+        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           NISH_REQUIRE_ATTESTATION: "1"
@@ -209,12 +262,12 @@ jobs:
           node examples/break-web/build.mjs --check
 
       - name: Open or refresh the Release pull request
-        if: steps.path.outputs.mode == 'pr'
+        id: push
+        if: steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'
         env:
           # The job's own token, and no secret: `pull-requests: write` opens
           # the pull request once the repository switch above is on (the step
-          # degrades rather than fails when it is off), and `actions: write`
-          # dispatches ci.yml, pr-title.yml and interop.yml.
+          # degrades rather than fails when it is off).
           GH_TOKEN: ${{ github.token }}
           NEXT: ${{ steps.next.outputs.next }}
         run: |
@@ -232,25 +285,21 @@ jobs:
             exit 0
           fi
           git commit -m "$title"
-          git push --force origin "$branch"
 
-          # A push made with GITHUB_TOKEN raises the PR's `pull_request` runs
-          # as github-actions[bot], and they wait as `action_required` until
-          # someone approves them. `workflow_dispatch` is exempt, as it is for
-          # release.yml at the tag above, so start the two workflows whose
-          # checks the merge requires at the branch: they report on the commit
-          # just pushed, the PR's head, with no approval and no personal token
-          # (the required `ci-gate` as a commit status; see ci.yml's gate).
-          # interop.yml too, which the merge does not require but which no
-          # other pull request runs without a label: its live peers answer for
-          # the release here, before the tag.
-          # A refused dispatch leaves the pull request, which is still worth
-          # opening, so it warns.
-          for workflow in ci.yml pr-title.yml interop.yml; do
-            if ! gh workflow run "$workflow" --ref "$branch"; then
-              echo "::warning title=Release CI not started::Pushed $branch, but dispatching $workflow at it failed. Start it with: gh workflow run $workflow --ref $branch"
-            fi
-          done
+          # The rebuild above takes minutes, and an approval in them wins: the
+          # lock is read again here.
+          lock="$RUNNER_TEMP/lock"
+          GITHUB_OUTPUT="$lock" node scripts/release-lock.mjs state
+          if grep -qx 'locked=true' "$lock"; then
+            exit 0
+          fi
+          git push --force origin "$branch"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # A lock that landed during the push was for the commit just replaced.
+          # If it cannot be read, the pull request is still brought up to date
+          # below before the step fails.
+          undone=0
+          node scripts/release-lock.mjs undo || undone=$?
 
           # The notes are a `$(...)` away from the prose, and command
           # substitution eats trailing newlines: appending them to a preamble
@@ -258,7 +307,7 @@ jobs:
           # line of literal text. So the notes are an argument to a single
           # printf, which is the only thing here that puts the blank lines in.
           notes="$(node scripts/changelog-gen.mjs --from-json "changelog/$NEXT.json" | head -c 50000)"
-          body="$(printf '> [!WARNING]\n> **A human merges this one.** Merging it publishes to npm, so an automated agent must never merge it, however green its checks are (see AGENTS.md, "Shipping a change").\n\nMerging this pull request releases **%s**: it creates the `v%s` tag, which builds the artifacts and publishes the release.\n\nThe notes below are the release notes — one line per change, linking the pull request it landed in. They are generated from the commits since the last tag and stored in `changelog/%s.json`, which is the file the website reads, bodies and all. Edit that file in this pull request to fix a wording; do not edit `CHANGELOG.md` by hand, it is rendered from the JSON.\n\n---\n\n%s\n' "$NEXT" "$NEXT" "$NEXT" "$notes")"
+          body="$(printf '> [!WARNING]\n> **A human merges this one.** Merging it publishes to npm, so an automated agent must never approve, lock or merge it, however green its checks are (see AGENTS.md, "Shipping a change").\n\n**To release %s**, click **Approve and run** below. That adds the `release: locked` label, which holds this pull request at its current commit while its checks run, and `main` stays open. Merging it then creates the `v%s` tag on that commit, which builds the artifacts and publishes the release. Remove the label to unlock it and rebuild it from `main`.\n\nThe notes below are the release notes — one line per change, linking the pull request it landed in. They are generated from the commits since the last tag and stored in `changelog/%s.json`, which is the file the website reads, bodies and all. Edit that file in this pull request to fix a wording, once it is locked, since a merge to `main` rewrites it until then; do not edit `CHANGELOG.md` by hand, it is rendered from the JSON.\n\n---\n\n%s\n' "$NEXT" "$NEXT" "$NEXT" "$notes")"
 
           if existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" && [ -n "$existing" ]; then
             gh pr edit "$existing" --title "$title" --body "$body"
@@ -279,40 +328,17 @@ jobs:
             echo "$out" >&2
             exit 1
           fi
+          exit "$undone"
 
-      # The merge box says "Some checks are waiting for approval" and refuses
-      # to merge while any run at the PR's head is `action_required`, even one
-      # no ruleset requires. The push above raises a CI and a PR title run as
-      # github-actions[bot] (`synchronize`, or `opened` for a new PR), and the
-      # title or body edit raises another PR title run (`edited`); approving
-      # them only re-runs what the dispatch already ran. Deleting a run removes
-      # its check suite, so this deletes every waiting `pull_request` run at
-      # the head. Each appears a few seconds after its event, so it sweeps for
-      # a minute rather than once. A run it cannot delete is left for a
-      # maintainer to approve, with a warning, rather than failing main.
-      - name: Delete the Release PR's runs that wait for approval
-        if: steps.path.outputs.mode == 'pr'
+      # The push raises release-lock.yml, CI and PR title runs as
+      # github-actions[bot], and the title or body edit can raise another; all
+      # of them wait for approval. This keeps release-lock.yml's at the pushed
+      # commit, the approve button, and deletes the rest, including the buttons
+      # of the commits it replaced. A run appears a few seconds after its event,
+      # so it sweeps for a minute.
+      - name: Leave only the approve button waiting
+        if: ${{ !cancelled() && steps.push.outputs.sha != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          head="$(git ls-remote origin refs/heads/release/next | cut -f1)"
-          if [ -z "$head" ]; then
-            echo "::notice::no release/next branch, so no runs to delete"
-            exit 0
-          fi
-          deleted=0
-          failed=" "
-          for _ in $(seq 1 12); do
-            sleep 5
-            ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=pull_request&status=action_required&head_sha=$head&per_page=100" --jq '.workflow_runs[].id' || true)"
-            for id in $ids; do
-              case "$failed" in *" $id "*) continue ;; esac
-              if gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" > /dev/null; then
-                deleted=$((deleted + 1))
-              else
-                failed="$failed$id "
-                echo "::warning title=Release PR run not deleted::Run $id at $head waits for approval and could not be deleted, so the Release PR cannot merge until it is approved or deleted: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
-              fi
-            done
-          done
-          echo "::notice::deleted $deleted waiting pull_request run(s) at $head"
+          PUSHED_SHA: ${{ steps.push.outputs.sha }}
+        run: node scripts/release-lock.mjs sweep

@@ -8,6 +8,7 @@
   "navigation": {
     "header": [
       { "type": "link", "title": "Get started", "icon": "phosphor/regular/rocket-launch", "to": "/getting-started/installation" },
+      { "type": "link", "title": "Playground", "icon": "phosphor/regular/play", "to": "https://playground.nishlang.com", "newTab": true },
       { "type": "link", "title": "GitHub", "icon": "phosphor/regular/github-logo", "to": "https://github.com/amritk/nish", "newTab": true },
       { "type": "link", "title": "Language reference", "icon": "phosphor/regular/book-open", "to": "/reference/language" }
     ],
@@ -391,6 +392,48 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
                 }
               },
+              "/signals": {
+                "type": "page",
+                "title": "Signals",
+                "filepath": "docs/guide/using-nish/signals.md",
+                "head": {
+                  "title": "Signals · Nish",
+                  "meta": [{ "property": "og:title", "content": "Signals" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/signals" }]
+                }
+              },
+              "/ui": {
+                "type": "page",
+                "title": "Native UI",
+                "filepath": "docs/guide/using-nish/ui.md",
+                "head": {
+                  "title": "Native UI · Nish",
+                  "meta": [{ "property": "og:title", "content": "Native UI" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/ui" }]
+                }
+              },
+              "/credentials": {
+                "type": "page",
+                "title": "Stored credentials",
+                "filepath": "docs/guide/using-nish/credentials.md",
+                "head": {
+                  "title": "Stored credentials · Using Nish · Nish",
+                  "meta": [{ "property": "og:title", "content": "Stored credentials · Using Nish" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/credentials" }]
+                }
+              },
+              "/generating-files": {
+                "type": "page",
+                "title": "Generating many files",
+                "filepath": "docs/guide/using-nish/generating-files.md",
+                "head": {
+                  "title": "Generating many files · Nish",
+                  "meta": [{ "property": "og:title", "content": "Generating many files" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/generating-files" }
+                  ]
+                }
+              },
               "/gpu": {
                 "type": "page",
                 "title": "Drawing with the GPU",
@@ -478,6 +521,16 @@
                   "title": "Terminal programs · Nish",
                   "meta": [{ "property": "og:title", "content": "Terminal programs" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/terminal" }]
+                }
+              },
+              "/playground": {
+                "type": "page",
+                "title": "The playground",
+                "filepath": "docs/guide/using-nish/playground.md",
+                "head": {
+                  "title": "The playground · Nish",
+                  "meta": [{ "property": "og:title", "content": "The playground" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/playground" }]
                 }
               },
               "/sandbox": {
@@ -1031,6 +1084,21 @@
                           ]
                         }
                       },
+                      "/nish-string": {
+                        "type": "page",
+                        "title": "nish:string",
+                        "filepath": "docs/reference/nish-string.md",
+                        "head": {
+                          "title": "nish:string · Nish",
+                          "meta": [{ "property": "og:title", "content": "nish:string" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/builtins/nish-string"
+                            }
+                          ]
+                        }
+                      },
                       "/nish-term": {
                         "type": "page",
                         "title": "nish:term",
@@ -1148,6 +1216,18 @@
                           "meta": [{ "property": "og:title", "content": "random" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/random" }
+                          ]
+                        }
+                      },
+                      "/signals": {
+                        "type": "page",
+                        "title": "signals",
+                        "filepath": "docs/reference/signals.md",
+                        "head": {
+                          "title": "signals · Nish",
+                          "meta": [{ "property": "og:title", "content": "signals" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/signals" }
                           ]
                         }
                       },
@@ -1286,6 +1366,18 @@
                     "type": "group",
                     "title": "Text",
                     "children": {
+                      "/collate": {
+                        "type": "page",
+                        "title": "collate",
+                        "filepath": "docs/reference/collate.md",
+                        "head": {
+                          "title": "collate · Nish",
+                          "meta": [{ "property": "og:title", "content": "collate" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/collate" }
+                          ]
+                        }
+                      },
                       "/json": {
                         "type": "page",
                         "title": "json",
@@ -1743,6 +1835,21 @@
                               ]
                             }
                           },
+                          "/mesh": {
+                            "type": "page",
+                            "title": "mesh",
+                            "filepath": "docs/reference/gfx/mesh.md",
+                            "head": {
+                              "title": "mesh · Nish",
+                              "meta": [{ "property": "og:title", "content": "mesh" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/mesh"
+                                }
+                              ]
+                            }
+                          },
                           "/pass": {
                             "type": "page",
                             "title": "pass",
@@ -2044,6 +2151,57 @@
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/synth" }
                           ]
                         }
+                      },
+                      "/ui": {
+                        "type": "group",
+                        "title": "ui",
+                        "children": {
+                          "/app": {
+                            "type": "page",
+                            "title": "app",
+                            "filepath": "docs/reference/ui/app.md",
+                            "head": {
+                              "title": "app · Nish",
+                              "meta": [{ "property": "og:title", "content": "app" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/app"
+                                }
+                              ]
+                            }
+                          },
+                          "/dirty": {
+                            "type": "page",
+                            "title": "dirty",
+                            "filepath": "docs/reference/ui/dirty.md",
+                            "head": {
+                              "title": "dirty · Nish",
+                              "meta": [{ "property": "og:title", "content": "dirty" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/dirty"
+                                }
+                              ]
+                            }
+                          },
+                          "/node": {
+                            "type": "page",
+                            "title": "node",
+                            "filepath": "docs/reference/ui/node.md",
+                            "head": {
+                              "title": "node · Nish",
+                              "meta": [{ "property": "og:title", "content": "node" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/node"
+                                }
+                              ]
+                            }
+                          }
+                        }
                       }
                     }
                   },
@@ -2055,6 +2213,36 @@
                         "type": "group",
                         "title": "host",
                         "children": {
+                          "/datagram": {
+                            "type": "page",
+                            "title": "datagram",
+                            "filepath": "docs/reference/host/datagram.md",
+                            "head": {
+                              "title": "datagram · Nish",
+                              "meta": [{ "property": "og:title", "content": "datagram" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/datagram"
+                                }
+                              ]
+                            }
+                          },
+                          "/datagram.wasm32": {
+                            "type": "page",
+                            "title": "datagram.wasm32",
+                            "filepath": "docs/reference/host/datagram.wasm32.md",
+                            "head": {
+                              "title": "datagram.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "datagram.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/datagram.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/game": {
                             "type": "page",
                             "title": "game",
@@ -2250,6 +2438,21 @@
                               ]
                             }
                           }
+                        }
+                      },
+                      "/credential": {
+                        "type": "page",
+                        "title": "credential",
+                        "filepath": "docs/reference/credential.md",
+                        "head": {
+                          "title": "credential · Nish",
+                          "meta": [{ "property": "og:title", "content": "credential" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/credential"
+                            }
+                          ]
                         }
                       },
                       "/sqlite": {
@@ -2627,6 +2830,21 @@
                           ]
                         }
                       },
+                      "/multipart-random": {
+                        "type": "page",
+                        "title": "multipart-random",
+                        "filepath": "docs/reference/net/multipart-random.md",
+                        "head": {
+                          "title": "multipart-random · Nish",
+                          "meta": [{ "property": "og:title", "content": "multipart-random" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/multipart-random"
+                            }
+                          ]
+                        }
+                      },
                       "/oidc": {
                         "type": "page",
                         "title": "oidc",
@@ -2927,6 +3145,18 @@
                           "meta": [{ "property": "og:title", "content": "serve" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/serve" }
+                          ]
+                        }
+                      },
+                      "/sse": {
+                        "type": "page",
+                        "title": "sse",
+                        "filepath": "docs/reference/net/sse.md",
+                        "head": {
+                          "title": "sse · Nish",
+                          "meta": [{ "property": "og:title", "content": "sse" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/sse" }
                           ]
                         }
                       },
@@ -3412,6 +3642,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.windows"
+                            }
+                          ]
+                        }
+                      },
+                      "/public-suffix": {
+                        "type": "page",
+                        "title": "public-suffix",
+                        "filepath": "docs/reference/crypto/public-suffix.md",
+                        "head": {
+                          "title": "public-suffix · Nish",
+                          "meta": [{ "property": "og:title", "content": "public-suffix" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/public-suffix"
                             }
                           ]
                         }
@@ -4007,6 +4252,16 @@
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-socket" }]
                     }
                   },
+                  "/host-datagram": {
+                    "type": "page",
+                    "title": "nish/host/datagram and its page half",
+                    "filepath": "docs/security/host-datagram.md",
+                    "head": {
+                      "title": "nish/host/datagram and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/datagram and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-datagram" }]
+                    }
+                  },
                   "/secret": {
                     "type": "page",
                     "title": "nish:secret",
@@ -4457,6 +4712,16 @@
                       "title": "SQLite amalgamation · Nish",
                       "meta": [{ "property": "og:title", "content": "SQLite amalgamation" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/sqlite" }]
+                    }
+                  },
+                  "/credential": {
+                    "type": "page",
+                    "title": "Stored credentials",
+                    "filepath": "docs/security/credential.md",
+                    "head": {
+                      "title": "Stored credentials · Data and text · Nish",
+                      "meta": [{ "property": "og:title", "content": "Stored credentials · Data and text" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/credential" }]
                     }
                   }
                 }

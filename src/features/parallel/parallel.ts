@@ -214,7 +214,7 @@ export const isVoidSpawnTemplate = (template: TemplateInfo): boolean => {
 /** Whether `sig` is a spawn whose task stores nothing: an instance of `spawnWith` or `spawnThunk`. */
 export const isVoidSpawn = (sig: FunctionSig): boolean => {
   const instance = sig.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (template === null || instance === null || instance.parallel !== PAR_SPAWN) {
     return false
   }
@@ -228,7 +228,7 @@ export const isVoidSpawn = (sig: FunctionSig): boolean => {
  */
 const taskArgTypeOf = (sig: FunctionSig): i32 => {
   const instance = sig.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (instance === null || template === null || instance.typeArgs.length === 0) {
     return -1
   }
@@ -337,7 +337,7 @@ export const isRegionEntry = (sig: FunctionSig): boolean => {
  */
 export const chunkDstIndex = (sig: FunctionSig): i32 => {
   const instance = sig.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (template === null || parallelRoleOf(sig) !== PAR_CHUNK) {
     return -1
   }
@@ -386,7 +386,7 @@ const positionIn = (fn: FunctionSig, node: Node): string => {
 }
 
 /** What the template is called in a diagnostic: its source name, without the instance's type arguments. */
-const intrinsicName = (sig: FunctionSig): string => {
+export const intrinsicName = (sig: FunctionSig): string => {
   const role = parallelRoleOf(sig)
   if (role === PAR_SPAWN) {
     return "spawn"
@@ -1198,7 +1198,7 @@ export const CAPTURE_PARALLEL: i32 = 2
 /** A scope's task: the captures are handed over at the `spawn` and read at the join. */
 export const CAPTURE_TASK: i32 = 3
 /**
- * WP46: `nish:region`'s `region`, `regionWith`, `enter` and `enterWith`.
+ * WP46: `nish:region`'s `region`, `regionWith`, `enter`, `enterWith`, `child` and `childWith`.
  * Nothing, as `CAPTURE_NONE`, so nothing outside a region is in reach of the
  * code that allocates in it; the mode is its own so the refusal can say why.
  */
@@ -3843,7 +3843,8 @@ const collectDestinations = (program: CheckedProgram, node: Node, state: RegionS
 
 const destinationMessage = (): string =>
   "The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), " +
-  `used only by index, \`.length\`, its methods and as a destination${REGION_TAIL}; declare it before the ` +
+  "used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and " +
+  `as a destination${REGION_TAIL}; declare it before the ` +
   "scope's block, `const out = new Array<i32>(n)`, and spawn into it, `s.spawn(task, arg, out, i)`"
 
 const regionReadMessage = (state: RegionState, name: string): string =>
@@ -4000,7 +4001,7 @@ const walkOpenOf = (program: CheckedProgram, loop: Node): FunctionSig | null => 
     return null
   }
   const read = program.nodeCallees[loop.id]
-  const owner: StructInfo | null = read === null ? null : read.owner
+  const owner: StructInfo | null = read?.owner ?? null
   return owner === null || !isCollectionStruct(owner) ? null : owner.method("walkOpen")
 }
 
@@ -4799,7 +4800,7 @@ const guardUseIn = (program: CheckedProgram, table: TypeTable, call: Node, arg: 
   // child; a generic's instantiation is this module's when its template is,
   // and its body's types are the instantiation's own.
   const instance = callee.instance
-  const template: TemplateInfo | null = instance !== null ? instance.template : null
+  const template: TemplateInfo | null = instance?.template ?? null
   const home = template !== null ? template.origin === program.source : callee.definedIn(program.source)
   if (!home) {
     return ""
@@ -4914,8 +4915,9 @@ const GUARD_NULL_STORE_MESSAGE: string =
   "reading the object"
 
 const guardMethodMessage = (name: string, store: string): string =>
-  `\`${name}\` is called through a guard, which reads and stores fields and elements and calls no method: ` +
-  "a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; " +
+  `\`${name}\` is called through a guard, which reads and stores fields and elements and calls no method ` +
+  "but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into " +
+  "a task's arena, which is freed when it is joined; " +
   (store.length > 0
     ? `write what it does as reads and stores through the guard, into slots that already exist, ${store}`
     : COPIED_NONE_REMEDY)
@@ -5303,7 +5305,7 @@ const storeTargetType = (program: CheckedProgram, table: TypeTable, target: Node
     return program.nodeTypes[e.id]
   }
   const info = classLayoutOf(program, table, program.nodeTypes[unwrapParens(e.children[0]).id])
-  const field: FieldInfo | null = info !== null ? info.field(e.text) : null
+  const field: FieldInfo | null = info?.field(e.text) ?? null
   return field !== null ? field.type : -1
 }
 
@@ -6296,7 +6298,7 @@ const namesChannel = (programs: CheckedProgram[]): boolean => {
 /** The type `T` a `Channel<T>` carries, or -1. */
 const channelElement = (program: CheckedProgram, table: TypeTable, type: i32): i32 => {
   const info = classLayoutOf(program, table, type)
-  const instance: StructInstantiation | null = info === null ? null : info.instance
+  const instance: StructInstantiation | null = info?.instance ?? null
   return instance === null || instance.typeArgs.length === 0 ? -1 : instance.typeArgs[0]
 }
 
@@ -6881,7 +6883,7 @@ const holdsChannelType = (program: CheckedProgram, table: TypeTable, type: i32):
     )
   }
   const info = classLayoutOf(program, table, type)
-  const instance: StructInstantiation | null = info === null ? null : info.instance
+  const instance: StructInstantiation | null = info?.instance ?? null
   if (instance === null) {
     return false
   }

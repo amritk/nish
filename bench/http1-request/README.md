@@ -232,7 +232,7 @@ cost, not all of it. The next cut takes the first.
 | 2 | Hold the head without copying each line in `http1HeadAppend` when it is already contiguous in the input | ~630 and its share of 471 | the function table; the copy exists for H1-5, so this needs the input buffer kept until the response is done, a security-record change |
 | 3 | Trim OWS and walk the target with a vector scan | ~708 | lines 1117–1122 and 1125 (~396), 1029–1030 (~312) |
 | 4 | What is left of the name path: lower and check the name on the copy's way into the head, one pass, not a copy then a vector pass | ≤891 | `http1LowerName` and `http1NonTokenLanes` (lines 713–764, ~792) and the call (line 1094, ~99); most of it is the scan itself, so a fused pass saves the reload, not the compares |
-| 5 | The remaining head-writer stores: CRLF as one 2-byte store, `http1PutBytes` and `http1PutDecimal` | ~217 | the function table of #1187 |
+| 5 | The remaining head-writer stores: CRLF as one 2-byte store and `http1PutBytes` (the length is `nish/bytes` `putDecimalI32` since WP68 S3; the figure is from before) | ~217 | the function table of #1187 |
 | 6 | Record the method once as a code when the request line is read, so `methodIs` is one compare | 30–50 | the bench counted with its router's `methodIs` chain replaced by a constant: 30 fewer on `browser` (a GET, one call), 41 on `short`, 50 on `api` (a POST, two calls); a router testing more methods first pays more |
 | — | `JsonWriter.i32` and `jsonWriterPutString` | 388 | the function table; `std/json.ts`, outside this bench's files, for the copies-checks stage |
 

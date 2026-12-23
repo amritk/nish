@@ -1,0 +1,176 @@
+### Profiles of the plain group
+
+- `baseline`, `json-comp`, `connections-1m`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 1,000 | 1,000 (nish) | 1.00 | 0.0% | 1 of 2, tied with rama (a side has 0 of 5 rounds) |
+| `limited-conn` | requests/s | none | none | none | none | not measured |
+| `json-comp` | requests/s x (smallest body / own body)^2 | 1,000,000 | 1,000,000 (nish) | 1.00 | none | no place: in some round only one of the two Nish sides scored 0 (a side has 0 of 5 rounds) |
+| `latency-1m` | latency score of 100 | none | none | none | none | not measured |
+| `latency-10k` | latency score of 100 | none | none | none | none | not measured |
+| `async-db` | requests/s | none | none | none | none | not measured |
+| `echo-ws` | requests/s | none | none | none | none | not measured |
+| `echo-ws-pipeline` | requests/s | none | none | none | none | not measured |
+| `echo-ws-limited` | requests/s | none | none | none | none | not measured |
+| `async` | requests/s | none | none | none | none | not measured |
+| `connections-1m` | held-connection score of 100 | 100.0 | 100.0 (nish) | 1.00 | 0.0% | 1 of 2 (a side has 0 of 5 rounds) |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| nish | standard | 1 | 1,000 | 1,000 to 1,000 |
+| rama | standard | 1 | 1,000 | 1,000 to 1,000 |
+| nish-again | standard | 1 | 1,000 | 1,000 to 1,000 |
+
+- nish, rama, nish-again: good rounds: 1 of 5: no reason in GAPS.md
+- libuvcpp, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`limited-conn`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`json-comp`** (requests/s x (smallest body / own body)^2)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | bytes a response |
+| --- | --- | --- | --- | --- | --- | --- |
+| nish | standard | 3 | 1,000,000 | 0 to 1,000,000 | 1,000,000 (1,000,000 to 1,000,000) | 1,000 (1,000 to 1,000) |
+| nish-again | standard | 3 | 1,000,000 | 1,000,000 to 1,100,000 | 1,000,000 (1,000,000 to 1,100,000) | 1,000 (1,000 to 1,000) |
+| rama | standard | 1 | 250,000 | 250,000 to 250,000 | 1,000,000 (1,000,000 to 1,000,000) | 2,000 (2,000 to 2,000) |
+
+- nish, nish-again: good rounds: 3 of 5: no reason in GAPS.md
+- rama: good rounds: 1 of 5: no reason in GAPS.md
+- libuvcpp, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`latency-1m`** (latency score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`latency-10k`** (latency score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`async-db`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws-pipeline`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws-limited`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`async`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`connections-1m`** (held-connection score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | held | CPU a request | memory a connection | p50 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nish | standard | 1 | 100.0 | 100.0 to 100.0 | 16,000 (16,000 to 16,000) | 50.00 us (50.00 us to 50.00 us) | 16.0 KiB (16.0 KiB to 16.0 KiB) | 100 us (100 us to 100 us) | 1.00 ms (1.00 ms to 1.00 ms) |
+| nish-again | standard | 1 | 100.0 | 100.0 to 100.0 | 16,000 (16,000 to 16,000) | 50.00 us (50.00 us to 50.00 us) | 16.0 KiB (16.0 KiB to 16.0 KiB) | 100 us (100 us to 100 us) | 1.00 ms (1.00 ms to 1.00 ms) |
+| rama | standard | 1 | 0.0 | 0.0 to 0.0 | none | 50.00 us (50.00 us to 50.00 us) | none | 100 us (100 us to 100 us) | 1.00 ms (1.00 ms to 1.00 ms) |
+
+- nish, rama, nish-again: good rounds: 1 of 5: no reason in GAPS.md
+- libuvcpp, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+### Profiles of the tls group
+
+- `8gbit`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `json-tls` | requests/s | none | none | none | none | not measured |
+| `8gbit` | latency score of 100 | 100.0 | 100.0 (nish) | 1.00 | 0.0% | 1 of 2, tied with rama (a side has 0 of 5 rounds) |
+| `baseline-h2` | requests/s | none | none | none | none | not measured |
+| `static-h2` | requests/s | none | none | none | none | not measured |
+| `baseline-h2c` | requests/s | none | none | none | none | not measured |
+| `json-h2c` | requests/s | none | none | none | none | not measured |
+| `baseline-h3` | requests/s | none | none | none | none | not measured |
+| `static-h3` | requests/s | none | none | none | none | not measured |
+| `unary-grpc` | requests/s | none | none | none | none | not measured |
+| `unary-grpc-tls` | requests/s | none | none | none | none | not measured |
+
+**`json-tls`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`8gbit`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nish | standard | 1 | 100.0 | 100.0 to 100.0 | 9,850 (9,850 to 9,850) | 20.00 us (20.00 us to 20.00 us) | 200 us (200 us to 200 us) | 100 us (100 us to 100 us) |
+| rama | standard | 1 | 100.0 | 100.0 to 100.0 | 9,700 (9,700 to 9,700) | 20.00 us (20.00 us to 20.00 us) | 200 us (200 us to 200 us) | 100 us (100 us to 100 us) |
+| nish-again | standard | 1 | 100.0 | 100.0 to 100.0 | 9,850 (9,850 to 9,850) | 20.00 us (20.00 us to 20.00 us) | 200 us (200 us to 200 us) | 100 us (100 us to 100 us) |
+
+- nish, rama, nish-again: good rounds: 1 of 5: no reason in GAPS.md
+- libuvcpp, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+- rama: missed the offered rate in 1 of 1 rounds (at worst 97.0% of it).
+
+**`baseline-h2`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`static-h2`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`baseline-h2c`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`json-h2c`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`baseline-h3`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`static-h3`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`unary-grpc`** (requests/s): not measured
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+- nish, rama, libuvcpp, nish-again, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`unary-grpc-tls`** (requests/s): not measured
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+- nish, rama, libuvcpp, nish-again, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+Not complete:
+plain: baseline / nish: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / rama: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / nish-again: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / proa: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / nish: 3 good samples of 5, and no line in GAPS.md
+plain: json-comp / rama: 1 good samples of 5, and no line in GAPS.md
+plain: json-comp / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / nish-again: 3 good samples of 5, and no line in GAPS.md
+plain: json-comp / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / proa: 0 good samples of 5, and no line in GAPS.md
+plain: connections-1m / nish: 1 good samples of 5, and no line in GAPS.md
+plain: connections-1m / rama: 1 good samples of 5, and no line in GAPS.md
+plain: connections-1m / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: connections-1m / nish-again: 1 good samples of 5, and no line in GAPS.md
+plain: connections-1m / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: connections-1m / proa: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / nish: 1 good samples of 5, and no line in GAPS.md
+tls: 8gbit / rama: 1 good samples of 5, and no line in GAPS.md
+tls: 8gbit / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / nish-again: 1 good samples of 5, and no line in GAPS.md
+tls: 8gbit / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / proa: 0 good samples of 5, and no line in GAPS.md

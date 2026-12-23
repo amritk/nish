@@ -15,6 +15,7 @@ import { closeHeaderScope, emitAddGuards, emitAppendRange, openHeaderScope, rele
 import { Emitter, LoopTarget } from "./emit"
 import { emitScopeJoins } from "../features/parallel/emit"
 import { emitRangedStore } from "./builtins"
+import { releaseBlockBuilders } from "../features/builder/emit"
 import {
   emitFloatArithmetic,
   withoutEquals,
@@ -163,7 +164,7 @@ export const emitFor = (emitter: Emitter, stmt: Node): void => {
     incBlock = fn.newBlock("for.inc")
   }
   const endBlock = fn.newBlock("for.end")
-  const head = condBlock === null ? bodyBlock : condBlock
+  const head = condBlock ?? bodyBlock
 
   if (initializer.kind === NodeKind.Var) {
     emitter.emitVariableDeclarations(initializer.children[0])
@@ -183,7 +184,7 @@ export const emitFor = (emitter: Emitter, stmt: Node): void => {
   }
 
   fn.placeBlock(bodyBlock)
-  const loop = new LoopTarget(endBlock, incBlock === null ? head : incBlock)
+  const loop = new LoopTarget(endBlock, incBlock ?? head)
   emitLoopBody(emitter, stmt.children[3], loop)
 
   if (incBlock !== null) {
@@ -403,6 +404,13 @@ const labelled = (emitter: Emitter, label: string): i32 => {
  * passes' memory too.
  */
 const leaveTo = (emitter: Emitter, at: i32): void => {
+  if (emitter.current.makesBuilders) {
+    let opened = 0
+    while (opened < emitter.openScopeLoops.length && emitter.openScopeLoops[opened] <= at) {
+      opened = opened + 1
+    }
+    releaseBlockBuilders(emitter, opened) // WP56
+  }
   emitScopeJoins(emitter, at + 1, true)
   let i = emitter.loops.length - 1
   while (i > at) {

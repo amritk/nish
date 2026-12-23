@@ -1,0 +1,1 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Doc", "type": "object", "properties": {"r": {"$ref": "#/$defs/Regex"}}, "$defs": {"Regex": {"type": "object", "properties": {"x": {"type": "string"}}}}}

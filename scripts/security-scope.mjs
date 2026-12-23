@@ -6,17 +6,21 @@
 //   node scripts/security-scope.mjs --root D   check the tree under D instead
 //
 // The surface is `std/net/**/*.ts`, `std/crypto/*.ts`, `runtime/*.c`,
-// `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs` and `runtime/page-gfx.mjs`,
+// `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs` and `runtime/page-gfx*.mjs`,
 // whose host functions read a wasm module's memory at offsets the module chose,
-// `std/host/socket*.ts` and `runtime/page-socket.mjs`, which carry what a
-// WebSocket server sends into a module's memory (the rest of `std/host` is not
-// walked: a module there that reads the network is added here by hand), and `std/temporal-tz*.ts`, which reads zone files and ids a program may take
-// from its input. A file is in scope when its repository path, or a
+// `std/host/{socket,datagram}*.ts`, `runtime/page-parts.mjs` and
+// `runtime/page-{socket,datagram}.mjs`, which carry what a server sends into a
+// module's memory (the rest of `std/host` is not walked: a module there that
+// reads the network is added here by hand, with its page half),
+// `std/temporal-tz*.ts`, which reads zone files and ids a program may take
+// from its input, and `std/credential.ts`, which keeps secrets in files other
+// processes can write. A file is in scope when its repository path, or a
 // glob that matches it, is backticked in the first cell of a row of a
-// record's `## Scope` table, or in the Scope column of
-// `docs/security/README.md`'s Areas table. A row of the "Not yet audited"
-// table is refused when its file is covered or gone, so the list only shrinks. The rule it checks is CLAUDE.md's: new attacker-facing
-// code ships with its record.
+// record's `## Scope` table. The Scope column of `docs/security/README.md`'s
+// Areas table does not count: the index points at the records, and a file only
+// it names is in no record (#3116). A row of the "Not yet audited" table is
+// refused when its file is covered or gone, so the list only shrinks. The rule
+// it checks is CLAUDE.md's: new attacker-facing code ships with its record.
 import fs from "node:fs"
 import path from "node:path"
 
@@ -53,9 +57,16 @@ const surface = [
     .map((n) => `runtime/${n}`),
   ...walk("runtime/gfx", (n) => n.endsWith(".c")),
   ...(fs.existsSync(path.join(root, "runtime", "page-gpu.mjs")) ? ["runtime/page-gpu.mjs"] : []),
-  ...(fs.existsSync(path.join(root, "runtime", "page-gfx.mjs")) ? ["runtime/page-gfx.mjs"] : []),
-  ...(fs.existsSync(path.join(root, "runtime", "page-socket.mjs")) ? ["runtime/page-socket.mjs"] : []),
-  ...walk("std/host", (n) => n.startsWith("socket") && n.endsWith(".ts")),
+  ...(fs.existsSync(path.join(root, "std", "credential.ts")) ? ["std/credential.ts"] : []),
+  ...fs
+    .readdirSync(path.join(root, "runtime"))
+    .filter((n) => n.startsWith("page-gfx") && n.endsWith(".mjs"))
+    .map((n) => `runtime/${n}`),
+  ...(fs.existsSync(path.join(root, "runtime", "page-parts.mjs")) ? ["runtime/page-parts.mjs"] : []),
+  ...["page-socket.mjs", "page-datagram.mjs"]
+    .map((n) => `runtime/${n}`)
+    .filter((file) => fs.existsSync(path.join(root, file))),
+  ...walk("std/host", (n) => (n.startsWith("socket") || n.startsWith("datagram")) && n.endsWith(".ts")),
   ...fs
     .readdirSync(path.join(root, "std"))
     .filter((n) => n.startsWith("temporal-tz") && n.endsWith(".ts"))
@@ -93,28 +104,17 @@ for (const name of fs.readdirSync(securityDir)) {
   }
 }
 
-// The Areas table: its Scope column is the third. The "Not yet audited" table:
-// file, then reason.
+// The "Not yet audited" table: file, then reason.
 const pending = new Map()
 let table = ""
 for (const line of index) {
   if (line.startsWith("## ")) {
     table = line.slice(3).trim()
   }
-  if (
-    !line.startsWith("|") ||
-    line.startsWith("| ---") ||
-    line.startsWith("| Area") ||
-    line.startsWith("| File")
-  ) {
+  if (!line.startsWith("|") || line.startsWith("| ---") || line.startsWith("| File")) {
     continue
   }
   const row = cells(line)
-  if (table === "Areas") {
-    for (const t of ticked(row[2] ?? "")) {
-      patterns.add(t)
-    }
-  }
   if (table === "Not yet audited") {
     const [file] = ticked(row[0] ?? "")
     if (file) {

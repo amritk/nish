@@ -45,6 +45,18 @@
       "types": "./runtime/page-gfx.d.ts",
       "default": "./runtime/page-gfx.mjs"
     },
+    "./page/gfx-advice": {
+      "types": "./runtime/page-gfx-advice.d.ts",
+      "default": "./runtime/page-gfx-advice.mjs"
+    },
+    "./page/gfx-audio": {
+      "types": "./runtime/page-gfx-audio.d.ts",
+      "default": "./runtime/page-gfx-audio.mjs"
+    },
+    "./page/parts": {
+      "types": "./runtime/page-parts.d.ts",
+      "default": "./runtime/page-parts.mjs"
+    },
     "./runtime/*": "./runtime/*",
     "./scripts/*": "./scripts/*",
     "./*": "./std/*.ts"

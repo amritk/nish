@@ -134,8 +134,6 @@ const GRPC_OPEN: i32 = 1
 const GRPC_BEGUN: i32 = 2
 /** A call that is answered, or whose stream is gone: the request is the server's again. */
 const GRPC_OVER: i32 = 3
-/** The largest per-call message buffer kept once its call is over. */
-const GRPC_KEEP: i32 = 65536
 /** The size a call's message buffer first grows to, before it doubles. */
 const GRPC_GROW_FROM: i32 = 1024
 
@@ -474,6 +472,10 @@ export class GrpcServer {
   /**
    * The array that holds the message `call` or `next` found last: `r.body`,
    * or the call's own buffer for a message `next` copied out of pieces.
+   * Read only `[messageStart(r) .. messageEnd(r))`: that buffer may be longer
+   * than the message, with an earlier message's or call's bytes in the rest.
+   * The next `next` writes over it, and so does a later call, so copy what
+   * must last longer.
    * @param r a call `call` answered `GRPC_CALL` for, or `next` answered `GRPC_MESSAGE` for
    * @returns the array whose `[messageStart(r) .. messageEnd(r))` is the message
    */
@@ -679,23 +681,26 @@ export class GrpcServer {
 
   /**
    * Grows the call's message buffer to hold at least `size` bytes, keeping
-   * the `have` already copied: doubled from 1 KiB, and never past the
-   * message's declared length, so what the call holds tracks what the client
-   * sent rather than what its prefix declared. False when the bytes already
-   * copied do not fit the grown buffer.
+   * the `have` already copied: at least doubled, from 1 KiB, and never past
+   * `maxMessage`, so what the call holds tracks what the client sent rather
+   * than what its prefix declared. The buffer stays with the request index
+   * for its next call and the arena does not take an outgrown one back, so
+   * the doubling is what keeps the buffers an index is ever given adding up
+   * to a small multiple of `maxMessage`. False when the bytes already copied
+   * do not fit the grown buffer.
    */
   private grow(c: GrpcCall, size: i32): boolean {
     const held: i32 = toI32(c.buf.length)
     if (held >= size) {
       return true
     }
-    const want: i32 = c.want
+    const cap: i32 = this.maxMessage
     let grown: i32 = held < GRPC_GROW_FROM ? GRPC_GROW_FROM : held
     while (grown < size) {
-      grown = grown >= grpcSub(want, grown) ? want : grpcAdd(grown, grown)
+      grown = grown >= grpcSub(cap, grown) ? cap : grpcAdd(grown, grown)
     }
-    if (grown > want) {
-      grown = want
+    if (grown > cap) {
+      grown = cap
     }
     const bigger: u8[] = grpcBytes(grown)
     if (!tryCopyBytes(bigger, 0, c.buf, 0, c.have)) {
@@ -784,7 +789,7 @@ export class GrpcServer {
     return c
   }
 
-  /** Marks `r`'s call over, if it has one, and lets go of a large message buffer. */
+  /** Marks `r`'s call over, if it has one. Its message buffer stays for the index's next call. */
   private over(r: HttpServerRequest): void {
     const c: GrpcCall | null = this.at(r)
     if (c === null) {
@@ -792,9 +797,6 @@ export class GrpcServer {
     }
     c.state = GRPC_OVER
     c.want = -1
-    if (toI32(c.buf.length) > GRPC_KEEP) {
-      c.buf = []
-    }
   }
 
   /** `r`'s stream closed under an answer the server started: hands `r` back and marks the call over. */

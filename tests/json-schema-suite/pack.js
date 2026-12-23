@@ -1,5 +1,6 @@
 // Packs the JSON-Schema-Test-Suite's draft 2020-12 groups that the JSON
-// Pointer, value equality and exact decimal modules answer into `cases.txt`,
+// Pointer, value equality and exact decimal modules answer, and those of the
+// keywords `nish schema` writes as constraints, into `cases.txt`,
 // one group per line, each the upstream JSON with the whitespace between its
 // tokens dropped and nothing else changed: a number keeps its spelling (`1.0`,
 // `1e308`), which JSON.parse would lose. A line is `<file> <group>`; the format
@@ -26,6 +27,13 @@ const FILES = [
   ["maximum", "dfbc88ef4ede2966250fb2ad44076856d51481ea01ce679cca70efe47606ee90"],
   ["exclusiveMinimum", "0395a2423606d07943d3d355d1c9c4a474cc7cb544d3c8f266ceab801c5f0a6d"],
   ["exclusiveMaximum", "e37fc110c48e2a9de564579ceba3e8ab098a36f904dcc1ef02f8cf7b59dc0473"],
+  ["minLength", "999e9731c57a1296e06e8b9b36b0531614ab7a6ac3c20db6fed50badbf3850ab"],
+  ["maxLength", "ac43a3991586f2d2d1e7e37cad01bb1a7b1c5d9ad7b558d6029d24b41a04d1a9"],
+  ["pattern", "60713a3b01957fad54f00ab30b378463b3e07b35242c945a9325f8d6ae7080fc"],
+  ["minItems", "9792cedc446be654836b42d0312eca12051e9e2f24cd5d95dcd3f3fc9adccd0a"],
+  ["maxItems", "59fa6236c0766aaac5fb7c9ef82e205c230efa94271485f614218291be7cbc5c"],
+  ["minProperties", "00f641408d1dc3ff81743e0c730eb430ff818e3bbe37007a64138bd513ade05a"],
+  ["maxProperties", "4f1d14ac74862f134e6769884a7e72d47328daf91e2c6b475ae5f99891e3477d"],
   ["optional/bignum", "52608148c500b3c4eeab2066317939cee5901991c38a234f4cc6179289cd8bf4"],
   ["optional/float-overflow", "bfccb3bf6e4eb6f15a572dccc0e7ad93e6ff24911991355fd9ba2d75deae02e1"],
   ["optional/format/json-pointer", "0388151d9484b9dd10b734431a8dd742b52c2495b3ba9377c941d03faf099bc1"],
@@ -34,7 +42,7 @@ const FILES = [
     "8bbe1d6bd8a355435fdfafccf143ca338b2530fa486315ce696f109d8e1fb869",
   ],
 ]
-const GROUP_COUNT = 60
+const GROUP_COUNT = 76
 
 // The notice the packed file carries, split in two so that this script, which
 // copies nothing, does not carry it itself (`third-party-licence` in tests/run.js).

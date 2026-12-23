@@ -44,8 +44,8 @@ export const main = (): i32 => {
   const values: i64[] = [
     0, 37, 63, 64, 15293, 16383, 16384, 494878333, 1073741823, 1073741824, 4294967296, 1099511627776,
   ]
-  for (let i: i32 = 0; i < values.length; i++) {
-    quicVarintPush(varints, values[i])
+  for (const value of values) {
+    quicVarintPush(varints, value)
   }
   const varintEnd: i32 = toI32(varints.length)
   let sum: i64 = 0

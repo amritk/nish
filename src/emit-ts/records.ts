@@ -822,7 +822,7 @@ const checkedPattern = (walk: Walk, node: Node, operands: Operands): string | nu
   }
   if (direct) {
     const text = walk.source.text
-    const read = receiver === null ? walk.spanOf(base) : receiver
+    const read = receiver ?? walk.spanOf(base)
     let value = read
     if (indices.length > 0) {
       const t = walk.temporary()

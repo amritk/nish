@@ -37,7 +37,18 @@
 //     tree has none. The walks are otherwise the same walks.
 
 import { WIPE_MEMSET } from "../features/secret/emit"
+import { isDitToggle } from "../features/simd/kernels"
 import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import {
+  BUILDER_CLEAR,
+  BUILDER_OPEN,
+  BUILDER_TEXT_OF,
+  builderRoleIn,
+  isAppendedTemplate,
+  isAppendOfText,
+  isBuilderIntrinsic,
+  mayKeepBuilder,
+} from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
@@ -51,6 +62,7 @@ import {
   identifierBuiltinCalleesNamed,
   isSpawnCall,
   panicTailCallees,
+  readCBytesChecked,
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
@@ -397,12 +409,15 @@ export class LoopScope {
    * has none to give back.
    */
   allocates: boolean
+  /** WP56: a pass calls a function that makes builders, so its bracket releases the builder stack too. */
+  makesBuilders: boolean
 
   constructor(loop: Node, body: Node) {
     this.loop = loop
     this.body = body
     this.scoped = false
     this.allocates = false
+    this.makesBuilders = false
     this.why = 0
     this.at = null
     this.name = ""
@@ -1009,6 +1024,19 @@ export class FunctionFacts {
    */
   usesRegion: boolean
   /**
+   * WP56: calls `nish:string`'s `builder()`, directly or through a callee
+   * (fixpoint): it may leave a builder on the thread's stack. What puts the
+   * stack's bracket beside an arena scope's, and what refuses the call in a
+   * parallel body or a task.
+   */
+  makesBuilders: boolean
+  /**
+   * WP56: the function lets go of the builders it made at every exit
+   * (`settleBuilderScopes`): beside its arena scope, or on its own where the
+   * caller is a host, which has no scope to do it.
+   */
+  builderScope: boolean
+  /**
    * WP49 stage 5, part 3: spawns a task with an object or array it shares,
    * directly or through a callee (fixpoint). The task holds it past the call
    * and past the spawner's return, in the executor's queue, which is a root
@@ -1219,6 +1247,8 @@ export class FunctionFacts {
     this.readsArenaState = false
     this.opensArena = false
     this.usesRegion = false
+    this.makesBuilders = false
+    this.builderScope = false
     this.feedsTasks = false
     this.callSites = []
     this.escapingNodes = []
@@ -1307,14 +1337,26 @@ export class FunctionFacts {
     return node.id < this.stackSites.length && this.stackSites[node.id]
   }
 
-  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
-  scopesPass(body: Node): boolean {
+  /** What was decided about the passes of the loop whose body is `body`, or null when it is no loop's. */
+  passScope(body: Node): LoopScope | null {
     for (const scope of this.loopScopes) {
       if (scope.body === body) {
-        return scope.scoped
+        return scope
       }
     }
-    return false
+    return null
+  }
+
+  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
+  scopesPass(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.scoped
+  }
+
+  /** WP56: a pass of `body` makes builders, so its bracket releases the builder stack too. */
+  passMakesBuilders(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.makesBuilders
   }
 
   scopesAnyPass(): boolean {
@@ -1577,7 +1619,7 @@ export const classifyUse = (unit: AnalysisUnit, table: TypeTable, ref: Node): Pa
       const read = program.nodeCallees[parent.id]
       if (read !== null && parent.children[1] === node) {
         const owner = read.owner
-        const open: FunctionSig | null = owner === null ? null : owner.method("walkOpen")
+        const open: FunctionSig | null = owner?.method("walkOpen") ?? null
         return open === null ? use(USE_ESCAPE) : argumentUse(open, 0)
       }
       // The loop variable of an inline-element array is each slot's address,
@@ -1782,6 +1824,11 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
         isSpawnedTask(unit, owner)
       ) {
         return use(USE_ESCAPE)
+      }
+      // WP56: an append copies its text's bytes, where any other function is
+      // taken to keep a string it is handed.
+      if (at === 1 && isAppendOfText(program, callee)) {
+        return use(USE_READ)
       }
       return argumentUse(callee, at)
     }
@@ -2812,7 +2859,7 @@ class FactCollector {
     }
     if (e.kind === NodeKind.Call) {
       const read = this.readBackPath(e, depth)
-      return read === null ? this.returnedPath(e, depth) : read
+      return read ?? this.returnedPath(e, depth)
     }
     if (e.kind === NodeKind.New && this.plainArguments(e)) {
       // A fresh object built only from numbers, `boolean`s and strings holds
@@ -3579,7 +3626,7 @@ class FactCollector {
       // A table call that keeps what it is handed stores it (`noteTableStores`), so only
       // its receiver is followed; a lookup keeps nothing, so its key is followed too.
       const callee = program.nodeCallees[call.id]
-      const owner: StructInfo | null = callee === null ? null : callee.owner
+      const owner: StructInfo | null = callee?.owner ?? null
       const collection = owner !== null && isCollectionStruct(owner)
       if (!collection && fusedCalleesOf(program, this.table, call) === null) {
         return true
@@ -3771,7 +3818,7 @@ class FactCollector {
       const first = this.facts.argEdges.length
       this.noteArgument(callee, receiver, 0)
       const recv: ArgEdge | null = first < this.facts.argEdges.length ? this.facts.argEdges[first] : null
-      const mark: DirtMark | null = recv === null ? null : recv.dirt
+      const mark: DirtMark | null = recv?.dirt ?? null
       if (recv !== null && mark !== null) {
         // An object of this call's own a method is called on holds what the
         // method stores into it, where it stores it (`COMPOSE_METHOD`). The
@@ -3994,6 +4041,11 @@ class FactCollector {
    * anything.
    */
   typesMeet(a: i32, b: i32): boolean {
+    // Two values of one type meet at that type, unless it holds no memory at
+    // all: neither side's reachable types need collecting.
+    if (a === b && a >= 0) {
+      return !this.isPlainValue(this.table.stripNull(a))
+    }
     const left: i32[] = []
     const right: i32[] = []
     if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {
@@ -4536,7 +4588,7 @@ class FactCollector {
       this.facts.readsMemory = true // `.length` loads the header through the string pointer
       return
     }
-    if (isTemplateExpression(node)) {
+    if (isTemplateExpression(node) && !isAppendedTemplate(program, this.unit.parents, node)) {
       const parts = templateParts(node)
       if (parts.length > 1) {
         this.facts.callees.add("nish_str_concat")
@@ -4969,13 +5021,18 @@ class FactCollector {
    * drop the check, and a range check (`String.fromBytes`, `writeBytes`, a
    * `nish:net` window) exactly when it proved the range, the fact
    * `emitFromBytes` and `emitNetCall` read, so the table and the IR agree.
+   * `readCBytes` checks its count as `new Array` does (`emitReadCBytes`), so it
+   * is no site where `newArrayLengthChecked` says there is no check.
    * Their callee lists keep `nish_panic_slice` either way, which costs a
    * proven call's caller nothing but `willreturn`.
    */
   noteBuiltinSite(call: Node, name: string): void {
     const kind = builtinPanicKind(name)
+    if (kind === PANIC_ARRAY_LENGTH && !readCBytesChecked(this.unit.program, this.table, this.opts, call)) {
+      return
+    }
     if (kind >= 0) {
-      const checked = isSimdAccess(name) || kind === PANIC_SLICE
+      const checked = isSimdAccess(name) || kind === PANIC_SLICE || kind === PANIC_ARRAY_LENGTH
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
     }
   }
@@ -5063,7 +5120,9 @@ class FactCollector {
     // `uncheckedSet` the store `xs[i] = v` is (`collectArrayFacts`), less the
     // bounds check, so neither lists `nish_panic_index`. The store's receiver
     // is a shared write above, through its `w`. `readCString` reads C's bytes
-    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2).
+    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2),
+    // `readCBytes` the count it is given, and `writeCBytes` stores through a
+    // pointer no parameter describes (WP99 S3).
     const name = builtinNameOf(this.unit.program, node)
     // `nish:simd`'s load reads elements and its store writes them, as an
     // element access does, through a bounds check (`isSimdAccess`).
@@ -5072,11 +5131,12 @@ class FactCollector {
       name === "uncheckedGet" ||
       name === "readCString" ||
       name === "readStruct" ||
+      name === "readCBytes" ||
       name === "cErrno" ||
       isSimdLoad(name)
     ) {
       this.facts.readsMemory = true
-    } else if (name === "uncheckedSet" || name === "store") {
+    } else if (name === "uncheckedSet" || name === "store" || name === "writeCBytes") {
       this.facts.effect = EFFECT_WRITE
     } else if (name === "spawnPiped" || name === "spawnPipedWithin") {
       // The runtime appends to `stdout` and `stderr` as `push` does, moving
@@ -5158,7 +5218,7 @@ const collectStatedFacts = (
     isAtomicArrayMethod(sig) ||
     isWindowGuard(sig) ||
     isFaultGuard(sig)
-  const forwardGuard = sig.windowGuard !== null ? sig.windowGuard : sig.faultGuard
+  const forwardGuard = sig.windowGuard ?? sig.faultGuard
   facts.forwardGuard = forwardGuard === null ? "" : forwardGuard.name
   facts.freshThis = sig.role === ROLE_CONSTRUCTOR
   facts.returnDeref = structSize(program, table, opts, sig.returnType)
@@ -5246,6 +5306,12 @@ const collectStatedFacts = (
     if (opts.recordsPanics()) {
       facts.panicSites.push(new PanicSite(sig.decl, program.source, PANIC_REGION, sig.name, false, ""))
     }
+    return facts
+  }
+
+  // WP56: one of `nish:string`'s intrinsics, whose body the emitter writes.
+  if (isBuilderIntrinsic(program, sig)) {
+    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig)))
     return facts
   }
 
@@ -5342,7 +5408,7 @@ const collectStatedFacts = (
     // written first in the body would; the escape analysis already counted
     // the allocation (`analyzeEscapes`).
     const owner = sig.owner
-    const site: Node | null = owner !== null ? owner.allocatingInitializer() : null
+    const site: Node | null = owner?.allocatingInitializer() ?? null
     if (owner !== null && site !== null) {
       collector.noteInitializers(owner, site)
     }
@@ -5398,6 +5464,9 @@ const collectStatedFacts = (
   }
   if (isLockMethod(sig)) {
     applyStance(facts, markLock(facts))
+  }
+  if (isDitToggle(program, sig)) {
+    applyStance(facts, markDit(facts))
   }
 
   facts.readsArenaState = facts.callees.has("nish_arena_mark") || facts.callees.has("nish_arena_used")
@@ -5593,11 +5662,13 @@ const needsStance = (program: CheckedProgram, sig: FunctionSig): boolean =>
   isChannelSend(sig) ||
   isAtomicMethod(sig) ||
   isRegionIntrinsic(program, sig) ||
+  isBuilderIntrinsic(program, sig) ||
   isShmWindowIntrinsic(program, sig) ||
   isRegionEntry(sig) ||
   isSpawnEntry(sig) ||
   isMapRoute(sig) ||
   secretRoleOf(sig) === SECRET_WIPE ||
+  isDitToggle(program, sig) ||
   isLockMethod(sig)
 
 /**
@@ -5759,6 +5830,24 @@ const markLock = (facts: FunctionFacts): BodilessStance => {
 }
 
 /**
+ * `nish/crypto/ct`'s `ditEnter` and `ditLeave`: the source bodies are empty,
+ * and the emitter writes the real ones, a call that turns the thread's
+ * PSTATE.DIT on and a call that puts it back (`src/codegen/emit.ts`).
+ * Facts read off the empty bodies would call both `readnone`, and LLVM would
+ * drop the pair, merge two of them, or move reads of the caller's memory out. So
+ * the instance says it writes, which its caller inherits. The bit is the
+ * thread's own: the write is not a shared one, and a task may make it. The
+ * runtime callee is not named, because `expose` refuses a function that reaches
+ * one it does not list, and this one takes nothing out: it reads no operand but
+ * the answer `ditEnter` gave.
+ */
+const markDit = (facts: FunctionFacts): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
+  return new BodilessStance(statesNothing(), statesNothing(), false)
+}
+
+/**
  * WP29 P3: a `Channel`'s `send`. The source body is Node's, a `push` onto the
  * channel's queue, and the emitter writes the real one, which widens the value
  * into a slot and hands it to `nish_channel_send` with the address of the
@@ -5827,6 +5916,36 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
   facts.writesElsewhere = true
   const each = new ParamStance(STANCE_WRITES_NONE, STANCE_KEEPS_PAST, false)
   return new BodilessStance(each, each, false)
+}
+
+/**
+ * WP56: one of `nish:string`'s intrinsics (`src/features/builder/emit.ts`). Each
+ * source body is a call of itself, so nothing is read off it: the instance
+ * says what its one runtime call does. All but `textOf` write the builder and
+ * the block it owns, and no pointer is kept: a string's bytes are copied. The
+ * thread's builder stack is allocator state, as the arena is, and counts as no
+ * shared write. `textOf` writes only the string it answers, a fresh one. A
+ * growth can end the program (`nish_oom`), so only `clearIn`, one store,
+ * surely returns.
+ */
+const markBuilderIntrinsic = (facts: FunctionFacts, role: i32): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
+  facts.willReturn = role === BUILDER_CLEAR
+  if (role === BUILDER_OPEN) {
+    facts.makesBuilders = true
+  }
+  if (role === BUILDER_TEXT_OF) {
+    facts.allocates = true
+    facts.allocatesItself = true
+    facts.returnsAllocation = true
+    return new BodilessStance(statesNothing(), statesNothing(), false)
+  }
+  return new BodilessStance(
+    new ParamStance(STANCE_WRITES_DEEP, STANCE_KEEPS_NONE, false),
+    statesNothing(),
+    false
+  )
 }
 
 /**
@@ -6163,6 +6282,7 @@ export const analyzeFunctions = (
       }
     }
   }
+  settleBuilderScopes(units, table, facts)
   for (const f of facts.list) {
     // Both are `willreturn` and the function already writes (it allocates),
     // so nothing else moves. A scoped pass reads its mark inline and calls
@@ -6173,8 +6293,51 @@ export const analyzeFunctions = (
     if (f.arenaScope || f.scopesAnyPass()) {
       f.callees.add("nish_arena_release")
     }
+    if (f.builderScope || (f.makesBuilders && f.scopesAnyPass())) {
+      f.callees.add("nish_builders_release")
+    }
   }
   return facts
+}
+
+/**
+ * WP56: which functions let go of their own builders. One with an arena scope
+ * does it as it rewinds. One that answers a `string` has no such scope and
+ * leaves its builders to its caller's, but the N-API shim and a C host bracket
+ * an exported call with `nish_arena_mark` and `nish_arena_release` alone, which
+ * free no block, so every call would leak one. An exported function a host is
+ * described therefore frees them itself, where it is `contained`: nothing it
+ * allocated is reachable once it returns except through its answer. A function
+ * whose answer may keep a builder, a closure that captured one included, is
+ * left out: `refuseBuilders` in `src/interop/abi.ts` refuses an exported one,
+ * but `described` is set on a module's private functions too, and one of those
+ * may give its caller the builder it made.
+ */
+const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
+  let made = false
+  for (const f of facts.list) {
+    f.builderScope = f.arenaScope && f.makesBuilders
+    made = made || f.makesBuilders
+  }
+  if (!made || !table.hostCallsExports) {
+    return
+  }
+  const programs = units.map((unit) => unit.program)
+  for (const unit of units) {
+    for (const sig of unit.program.functions) {
+      const f = facts.get(sig.name)
+      if (
+        f !== null &&
+        f.makesBuilders &&
+        f.contained &&
+        sig.described &&
+        !sig.suspends() &&
+        !mayKeepBuilder(programs, table, sig.returnType)
+      ) {
+        f.builderScope = true
+      }
+    }
+  }
 }
 
 /**
@@ -7141,6 +7304,10 @@ const propagateCallee = (
       f.usesRegion = true
       changed = true
     }
+    if (calleeFacts.makesBuilders && !f.makesBuilders) {
+      f.makesBuilders = true
+      changed = true
+    }
     if (calleeFacts.feedsTasks && !f.feedsTasks) {
       f.feedsTasks = true
       changed = true
@@ -7615,7 +7782,7 @@ const methodKeeps = (
   }
   for (const e of h.argEdges) {
     const t = e.target
-    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(e.index)
+    const tp: PointerParamFacts | null = t?.pointerParamAt(e.index) ?? null
     if (e.path.kind === ROOT_UNKNOWN) {
       // What `pollutePath` reads as a store into every parameter.
       if (e.owner === null && (tp === null || tp.polluted)) {
@@ -7738,7 +7905,7 @@ const ownWrites = (
       continue
     }
     const t = edge.target
-    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(edge.index)
+    const tp: PointerParamFacts | null = t?.pointerParamAt(edge.index) ?? null
     if (tp === null) {
       return WALK_WHOLE
     }
@@ -7806,7 +7973,7 @@ const writesRooted = (h: FunctionFacts | null, k: i32, depth: i32): boolean => {
       continue
     }
     const t = edge.target
-    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(edge.index)
+    const tp: PointerParamFacts | null = t?.pointerParamAt(edge.index) ?? null
     if (tp === null) {
       return true
     }
@@ -7897,7 +8064,7 @@ const leaksNow = (pp: PointerParamFacts, depth: i32): boolean => {
   let i = 0
   while (i < pp.leaksVia.length && i < pp.leaksViaAt.length) {
     const g: FunctionFacts | null = i < pp.leaksViaFacts.length ? pp.leaksViaFacts[i] : null
-    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(pp.leaksViaAt[i])
+    const target: PointerParamFacts | null = g?.pointerParamAt(pp.leaksViaAt[i]) ?? null
     if (target === null || leaksNow(target, depth + 1)) {
       return true
     }
@@ -8039,7 +8206,7 @@ const keepsArguments = (program: CheckedProgram, call: Node): boolean => {
 const walkTable = (iterable: Node): Node => {
   const e = unwrapParens(iterable)
   const receiver = methodReceiver(e)
-  return receiver === null ? e : receiver
+  return receiver ?? e
 }
 
 /** Whether `f` has an active `DirtMark` on its object `key`. */
@@ -8152,7 +8319,7 @@ const pastBelow = (f: FunctionFacts, edge: ArgEdge): i32 => {
   // Every write to or below a parameter marks it `writesReach`, or
   // `writesThrough` for an escape: a callee writes below the one it is handed
   // only when that one is marked.
-  const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(index)
+  const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
   if (g === null || !g.writesPastParams || g.writesElsewhere || target === null) {
     return PAST_NONE
   }
@@ -8192,7 +8359,7 @@ const keepsOwn = (f: FunctionFacts, edge: ArgEdge): boolean => {
     return false
   }
   const g = edge.target
-  const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(edge.index)
+  const target: PointerParamFacts | null = g?.pointerParamAt(edge.index) ?? null
   // A callee that may store memory not the caller's into what it is handed.
   const polluted = g === null || target === null || target.polluted
   let keeps = polluted
@@ -8277,7 +8444,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
     // A table's method writes its receiver only when it writes through its
     // `this` (parameter 0): `has` and a fused `get`'s `probe` read it.
     const g = edge.target
-    const self: PointerParamFacts | null = g === null ? null : g.pointerParamAt(0)
+    const self: PointerParamFacts | null = g?.pointerParamAt(0) ?? null
     const writes = g === null || (g.sharedWrite && (self === null || self.writesReach))
     if (writes && callWrites(f, edge, false)) {
       changed = true
@@ -8308,7 +8475,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
   for (const edge of f.argEdges) {
     // What the callee writes of the argument, the caller writes of what the argument reaches.
     const g = edge.target
-    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(edge.index)
+    const target: PointerParamFacts | null = g?.pointerParamAt(edge.index) ?? null
     const reached = g === null || (target !== null && target.writesReach && g.sharedWrite)
     if (reached && callWrites(f, edge, target === null || target.writesDeep)) {
       changed = true
@@ -8396,7 +8563,7 @@ const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
       return true
     }
     const g = edge.target
-    const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(edge.index)
+    const target: PointerParamFacts | null = g?.pointerParamAt(edge.index) ?? null
     if (ownEdgeWrites(f, edge, target === null || target.writesDeep)) {
       return true
     }

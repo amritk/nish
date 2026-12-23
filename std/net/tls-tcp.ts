@@ -759,7 +759,7 @@ export class TlsTcpServer {
    */
   signatureInput(slot: i32): u8[] | null {
     const conn: TlsRecordServer | null = this.live(slot)
-    return conn !== null ? conn.signatureInput() : null
+    return conn?.signatureInput() ?? null
   }
 
   /**
@@ -828,8 +828,8 @@ export class TlsTcpServer {
    */
   enableTickets(): void {
     this.tickets = true
-    for (let k: i32 = 0; k < toI32(this.connections.length); k++) {
-      this.connections[k].tls.enableTickets()
+    for (const x of this.connections) {
+      x.tls.enableTickets()
     }
   }
 

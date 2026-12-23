@@ -1,0 +1,1 @@
+schema: refused/hint-bound-past-i64.json: #/properties/x/minimum: 9223372036854775808 is past the 2^63 - 1 a bound on a `u64` may be; a `JsonNumber` hint reads the field's exact text
