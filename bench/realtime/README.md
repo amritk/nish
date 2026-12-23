@@ -46,8 +46,9 @@ Until then the harness lists it under "No code to run yet".
 | Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | set from S5's commit; S6 has to lower it | S5 |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of start time against schedule, 60 seconds | 1 ms | S14 |
-| Datagram in to answer out (`answer-time`) | `server` | Server side, p50 and p99, less the wait for the tick | set from S14's baseline; S14 and S16 have to lower it | S14 |
-| Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms, traffic included | set from S14's baseline; S14 and S16 have to raise it | S14 |
+| Datagram in to answer out (`answer-time`) | `server` | Server side with 128 clients, p50 and p99, less the wait for the tick | p50 1300 µs, p99 3900 µs, S14's baseline; S16 has to lower it | S14 |
+| Datagram out to answer in (`round-trip`) | `server` | The same from the client's side, which also sees what a relay adds | recorded, no budget | S14 |
+| Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms or the p99 round trip passes a tick, traffic included | 368, S14's baseline; S16 has to raise it | S14 |
 | Memory (`memory`) | `server` | Peak resident set with 16 clients, then for each further 16 | 12 MB, then 4 MB | S14 |
 
 The page rows run on one scene, `scene.ts`: about 450 boxes and 700 moving
@@ -164,4 +165,53 @@ Each entry gives the table as the harness printed it, with the commit, the CPU
 and the round count it prints first. The commit is one `main` can reach. A run
 with `--quick`, or with fewer than five rounds, is not recorded.
 
-No row has code to run yet, so there is none.
+### The server rows, S14
+
+`node bench/realtime/run.mjs --only server`, 5 rounds of A and A′, on an
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node v22.24.0. The
+compiler and `std` are those of `83b73aae`, with S14's own files in
+`bench/realtime/server`. The generator's busiest core was at most 20% busy on the
+lateness rows and at most 50% on the clients a core holds. The "set from S14's
+baseline" budgets were set from this run. What was chosen from it, and why, is in
+[section 8 of the design](../../docs/wp111-realtime-3d-pages.md#8-the-server-set-up-that-s14-chose).
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tick lateness at 64 Hz, straight, one process, speed | p99 | 0.2335 ms | 0.212 (0.104 to 0.249) | 0.249 (0.183 to 0.348) | 0.037 | 1 ms |  |
+| Tick lateness at 64 Hz, through a relay | p99 | 0.111 ms | 0.111 (0.097 to 0.16) | 0.111 (0.059 to 0.247) | 0 | 1 ms |  |
+| Tick lateness at 64 Hz, a process a group | p99 | 2.128 ms | 2.098 (2.064 to 3.384) | 2.158 (1.922 to 2.386) | 0.06 | 1 ms | OVER |
+| Tick lateness at 64 Hz, x86-64-v3 | p99 | 0.233 ms | 0.246 (0.21 to 0.314) | 0.227 (0.16 to 0.291) | 0.019 | 1 ms |  |
+| Tick lateness at 64 Hz, profile-guided | p99 | 0.2325 ms | 0.266 (0.219 to 0.559) | 0.195 (0.172 to 0.312) | 0.071 | 1 ms |  |
+| Datagram in to answer out, straight, one process, speed | p50 | 1299 µs | 1312 (1019 to 1324) | 1286 (1236 to 1486) | 26 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram in to answer out, straight, one process, speed | p99 | 3861 µs | 3752 (2785 to 4060) | 3969 (3383 to 4834) | 217 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram in to answer out, a process a group | p50 | 154 µs | 153 (128 to 172) | 167 (136 to 189) | 14 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram in to answer out, a process a group | p99 | 442.5 µs | 451 (379 to 581) | 383 (320 to 479) | 68 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram in to answer out, x86-64-v3 | p50 | 1295 µs | 1390 (1127 to 1536) | 1195 (1089 to 1445) | 195 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram in to answer out, x86-64-v3 | p99 | 3502 µs | 3539 (3065 to 3957) | 3274 (2834 to 3894) | 265 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram in to answer out, profile-guided | p50 | 1235 µs | 1161 (1136 to 1549) | 1240 (1117 to 1463) | 79 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram in to answer out, profile-guided | p99 | 3609 µs | 3678 (2742 to 5027) | 3540 (2975 to 4019) | 138 | set from S14's baseline; S14 and S16 have to lower it |  |
+| Datagram out to answer in, straight, one process, speed | p50 | 1253 µs | 1260 (974 to 1268) | 1245 (1183 to 1433) | 15 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, straight, one process, speed | p99 | 3797 µs | 3691 (2756 to 3985) | 3939 (3401 to 4771) | 248 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, through a relay | p50 | 1526 µs | 1497 (1263 to 1650) | 1639 (1340 to 1840) | 142 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, through a relay | p99 | 4930 µs | 4677 (3977 to 5537) | 5335 (4702 to 5940) | 658 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, a process a group | p50 | 178.5 µs | 174 (158 to 189) | 183 (156 to 212) | 9 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, a process a group | p99 | 1786 µs | 1755 (1611 to 2136) | 1816 (1666 to 2050) | 61 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, x86-64-v3 | p50 | 1243 µs | 1333 (1087 to 1493) | 1153 (1048 to 1382) | 180 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, x86-64-v3 | p99 | 3511 µs | 3515 (3054 to 3893) | 3191 (2829 to 3799) | 324 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, profile-guided | p50 | 1187 µs | 1121 (1101 to 1492) | 1196 (1070 to 1402) | 75 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, profile-guided | p99 | 3554 µs | 3653 (2761 to 4946) | 3455 (2931 to 3941) | 198 | recorded, no budget: it races the paths |  |
+| Clients a core holds, straight, one process, speed | clients | 368 clients | 368 (304 to 432) | 368 (336 to 416) | 0 | set from S14's baseline; S14 and S16 have to raise it |  |
+| Clients a core holds, through a relay | clients | 440 clients | 464 (352 to 544) | 416 (368 to 448) | 48 | set from S14's baseline; S14 and S16 have to raise it |  |
+| Clients a core holds, a process a group | clients | 32 clients | 32 (16 to 48) | 32 (16 to 48) | 0 | set from S14's baseline; S14 and S16 have to raise it |  |
+| Clients a core holds, x86-64-v3 | clients | 336 clients | 336 (272 to 448) | 336 (256 to 448) | 0 | set from S14's baseline; S14 and S16 have to raise it |  |
+| Clients a core holds, profile-guided | clients | 408 clients | 416 (352 to 432) | 400 (352 to 448) | 16 | set from S14's baseline; S14 and S16 have to raise it |  |
+| Memory, straight, one process, speed | 16 clients | 7.398 MB | 7.398 (7.355 to 7.418) | 7.398 (7.371 to 7.426) | 0 | 12 MB |  |
+| Memory, straight, one process, speed | each further 16 | 3.076 MB | 3.076 (3.062 to 3.093) | 3.069 (3.06 to 3.098) | 0.006836 | 4 MB |  |
+| Memory, through a relay | 16 clients | 13.35 MB | 13.35 (13.07 to 13.36) | 13.3 (12.98 to 13.43) | 0.05469 | 12 MB | OVER |
+| Memory, through a relay | each further 16 | 3.058 MB | 3.04 (3.023 to 3.105) | 3.105 (3.027 to 3.184) | 0.06543 | 4 MB |  |
+| Memory, a process a group | 16 clients | 7.387 MB | 7.387 (7.363 to 7.406) | 7.387 (7.375 to 7.414) | 0 | 12 MB |  |
+| Memory, a process a group | each further 16 | 7.39 MB | 7.394 (7.381 to 7.411) | 7.385 (7.38 to 7.41) | 0.008789 | 4 MB | OVER |
+| Memory, x86-64-v3 | 16 clients | 7.105 MB | 7.105 (7.098 to 7.113) | 7.105 (7.102 to 7.113) | 0 | 12 MB |  |
+| Memory, x86-64-v3 | each further 16 | 3.069 MB | 3.069 (3.054 to 3.111) | 3.068 (3.065 to 3.101) | 0.0009766 | 4 MB |  |
+| Memory, profile-guided | 16 clients | 7.369 MB | 7.383 (7.359 to 7.395) | 7.359 (7.348 to 7.379) | 0.02344 | 12 MB |  |
+| Memory, profile-guided | each further 16 | 3.078 MB | 3.074 (3.058 to 3.126) | 3.081 (3.064 to 3.098) | 0.006836 | 4 MB |  |
