@@ -22,20 +22,23 @@ export const SCRATCH = new Array<u8>(65536)
 /** A buffer an answer may not fit. */
 export const SMALL = new Array<u8>(8)
 
-const text = (from: i32, n: i32): string => {
+/** `TEXT`'s bytes from `from` to before `end`. */
+const text = (from: i32, end: i32): string => {
   const bytes: u8[] = []
-  for (let i: i32 = from; i < from + n; i++) {
-    bytes.push(i >= 0 && i < toI32(TEXT.length) ? TEXT[i] : 0)
+  for (let i: i32 = 0; i < TEXT.length; i++) {
+    if (i >= from && i < end) {
+      bytes.push(TEXT[i])
+    }
   }
-  return String.fromBytes(bytes, 0, n)
+  return String.fromBytes(bytes, 0, toI32(bytes.length))
 }
 
 /** Asks for the URL in the first `n` bytes of `TEXT`. */
 export const get = (n: i32): boolean => fetchGet(text(0, n))
 
-/** Posts `n` scratch bytes from `at`: `TEXT` holds the URL, then the content type. */
-export const post = (urlBytes: i32, typeBytes: i32, at: i32, n: i32): boolean =>
-  fetchPost(text(0, urlBytes), text(urlBytes, typeBytes), SCRATCH, at, n)
+/** Posts `n` scratch bytes from `at`: `TEXT` holds the URL up to `urlEnd`, then the content type up to `typeEnd`. */
+export const post = (urlEnd: i32, typeEnd: i32, at: i32, n: i32): boolean =>
+  fetchPost(text(0, urlEnd), text(urlEnd, typeEnd), SCRATCH, at, n)
 
 export const state = (): i32 => fetchState()
 

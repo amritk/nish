@@ -175,15 +175,16 @@ export const attachFetch = (module, options = {}) => {
     const reader = response.body?.getReader();
     const body = new Uint8Array(BODY_BYTES);
     let length = 0;
-    while (reader !== undefined && job === live) {
+    while (reader !== undefined) {
       const { done, value } = await reader.read();
+      if (job !== live) {
+        return;
+      }
       if (done) {
         break;
       }
       if (value.length > BODY_BYTES - length) {
-        if (job === live) {
-          finish(TOO_LONG);
-        }
+        finish(TOO_LONG);
         return;
       }
       body.set(value, length);
@@ -207,11 +208,8 @@ export const attachFetch = (module, options = {}) => {
     }
     const job = { abort: new AbortController(), timer: 0 };
     live = job;
-    job.timer = setTimeout(() => {
-      if (job === live) {
-        finish(TIMED_OUT);
-      }
-    }, timeoutMs);
+    // `drop` clears it, so it fires only for the request that is `live`.
+    job.timer = setTimeout(() => finish(TIMED_OUT), timeoutMs);
     run(job, ...request).catch(() => {
       if (job === live) {
         finish(LOST);
