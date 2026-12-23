@@ -588,13 +588,11 @@ const targetDepthFormat = (target: i32): i32 => {
 
 /** Whether `target` is one a draw may sample the depth of. */
 const targetSampled = (target: i32): boolean => {
+  if (target < 0 || target >= GFX_MAX_TARGETS || !gfxPassTargetDeclared(target)) {
+    return false
+  }
   const at: i32 = target * GFX_TARGET_FLOATS + 5
-  return (
-    gfxPassTargetDeclared(target) &&
-    at >= 0 &&
-    at < toI32(GFX_PASS_TARGETS.length) &&
-    GFX_PASS_TARGETS[at] === 1.0
-  )
+  return at < toI32(GFX_PASS_TARGETS.length) && GFX_PASS_TARGETS[at] === 1.0
 }
 
 /** The samples of `target`, 1 for the scene, or 0 for the window, whose shaders have the window's whatever it is. */
