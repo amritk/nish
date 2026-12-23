@@ -57,7 +57,7 @@ const routes = (): Router => {
 }
 
 /**
- * Builds the route table `times` times and drops it, so that `--stages` can
+ * Builds the route table `times` times and drops it, so that run.mjs can
  * price what each `dispatch` pays for having no table to keep.
  * @returns how many tables were built
  */

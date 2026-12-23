@@ -11,6 +11,7 @@ node bench/vite-route/run.mjs                    # 6 rounds a side, about 90 sec
 node bench/vite-route/run.mjs --rounds 12        # more rounds; 5 is the least it takes
 node bench/vite-route/run.mjs --validate         # times nothing: both sides answer alike
 node bench/vite-route/run.mjs --validate --page  # and the page follows the counter, in Chromium
+node bench/vite-route/profile.mjs nish upload    # where one server's time goes, function by function
 ```
 
 The first run installs the exact Vite and React of `package-lock.json` into
@@ -28,6 +29,7 @@ resolve it from here: `NODE_PATH=$(npm root -g)` names a global install.
 | `vite.config.mjs` | `nish/vite` for the counter, and a small plugin that gives the addon to the server build and refuses it in the page's |
 | `server.mjs` | `node:http` in front of either side; its adapter to the Web `Request` is the bench's own, and both sides go through it |
 | `load.mjs` | The load generator, a process of its own |
+| `profile.mjs` | V8's CPU profile of one side under one case, over what `run.mjs` built |
 | `run.mjs` | Builds, checks or times all of it; its header lists the options |
 
 The cases are `empty` (`GET`, 19 bytes back), `upload` (1 MiB in, a short

@@ -1,6 +1,6 @@
 // What WP97 S4's `nishRoute` will be, by hand and over a synchronous
 // `dispatch`: a Web `Request` written as HTTP/1.1 bytes, and the answer's
-// bytes read back into a `Response`. Each step is exported so that stages.mjs
+// bytes read back into a `Response`. Each step is exported so that run.mjs
 // can time it alone.
 
 /** Fields that describe the connection or the framing, which the adapter decides. */
