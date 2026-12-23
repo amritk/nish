@@ -296,6 +296,12 @@ wide range. The chosen set-up held 240 to 368 clients from one search to the
 next. A search calls a size held when either of two 3 second runs holds it, so
 the figure is what the core can do, not what it does every time.
 
+A long stall of the machine can still empty a search. In a later run of one round
+one search for the chosen set-up answered 0 clients and the other 416. Run alone
+afterwards, 16 clients held in 50 runs of 50 and 128 in 46, so the 0 is most
+likely the machine and not the rig, but nothing recorded the stall itself. Read
+this row over five rounds, never one.
+
 A longer race of the same `round-trip` row settles what five rounds leave open:
 `node bench/realtime/run.mjs --only round-trip --rounds 10`, on the same machine.
 
