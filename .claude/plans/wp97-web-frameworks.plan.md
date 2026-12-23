@@ -176,7 +176,21 @@ What is missing:
 - **WP24 S4 moves here as S3** (owner, 2026-12-03). It closes #1959 when it lands.
 - **CI checks plain Vite; the frameworks are checked by hand.** One framework-free Vite SSR example runs in CI. Each framework recipe is run by hand at a version recorded in the guide, as WP90 runs its upstream suite.
 
+**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `tests/runner-costs.json`, `tests/perf-baseline.json`, `docs/security/README.md`, `docs/README.md`, `docs/MASTER_PLAN.md`, `docs/LANGUAGE.md`, `runtime/nish.d.ts`, `docs/guide/using-nish/interop.md`, `knip.json`. Beyond appending, a stage may correct the lines there that its own change makes false, and move a pin, count or budget its own change moved. `tests/run.js`'s `vite` hook checks are S5's to rewrite; S6 adds its checks beside them.
+
+**Generated.** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its routes in `scalar.config.json`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**` and `demos/manifest.json` belong to no stage. The stage whose change moves one regenerates it with the command in `CLAUDE.md`.
+
+**Shared numbering.** Finding ids in `docs/security/` and diagnostic codes are taken at merge time; a stage that collides takes the next number.
+
+**Merge order.** S1, then S2 and S6 side by side, S3 on its own track, S4 after S2, S3 and S6 (S4 and S6 both edit `package.json`), S5 after S4 (S5 and S6 both edit `runtime/vite.mjs`), S7 last. S3 and S4 edit `src/interop/napi.ts`, which WP57 S3c and WP99 S2 also change, so S3 starts once those have merged. S4 and S6 add subpaths to `package.json`, S7 may edit `.github/workflows/ci.yml` and S3 edits a plan file; `.github/CODEOWNERS` gives all of these to the owner, so the owner approves those merges.
+
+**Checked against the tree, 2026-12-23.** Vite, React, Vue and Solid are not dev dependencies of this repository, and `package.json` maps `./*` to `./std/*.ts`, so each new runtime subpath needs an `exports` entry. The Node-API shim has no security record of its own: `src/interop/napi.ts` is named only by a finding in `docs/security/bytes.md`.
+
 ## WP97 S1 — the design note, the Vite seams and a measured spike
+
+**Owns:** `docs/wp97-web-frameworks.md`, `docs/FAQ.md`, `docs/BENCHMARKS.md`, `bench/README.md`, `bench/vite-route/**`
+
+**Verified by:** `node bench/vite-route/run.mjs && node docs/check-links.mjs && npm run lint && npm run lint:dead`
 
 `docs/wp97-web-frameworks.md`:
 
@@ -204,10 +218,14 @@ What is missing:
    - A plain Vite SSR route answered by a Nish addon, measured against the same route in TS, with an empty body and with a 1 MiB body so the copies show. Its bench is committed (for example `bench/vite-route/run.mjs`, `--rounds` 5 or more by default, sides interleaved) so the figures rerun from `main`. The note's table gives requests per second and CPU per request for 5 or more rounds per side, each side's median and spread, an A-vs-A band, the CPU model string, the framework and Vite versions, and a commit `main` can reach (CLAUDE.md, "A measurement table states its own evidence").
    - A React component reading a wasm counter.
 
+   The bench installs Vite and React at exact versions from its own `bench/vite-route/package.json` and lock file, so the repository's root gains no dependency. The note also decides whether CI can install the same pinned Vite for S7's `web_vite_ssr` check, or whether that check is a by-hand step.
+
    If serialisation dominates the route's cost, the ABI is reopened before S2.
 7. **The non-goals,** also added to [`docs/FAQ.md`](../../docs/FAQ.md).
 
 ## WP97 S2 — nish/net/dispatch, one request answered with no socket
+
+**Owns:** `std/net/dispatch.ts`, `std/net/serve.ts`, `src/checker/std-modules.ts`, `std/README.md`, `docs/security/serve.md`, `docs/guide/using-nish/async-server.md`, `docs/guide/using-nish/standard-library.md`, `tests/link/net_dispatch*/**`
 
 ```ts
 // std/net/dispatch.ts
@@ -224,20 +242,26 @@ export const dispatch = (
 - It runs `handle` on the `nish:async` executor until its task ends, with no listener. A handler awaiting I/O (`nish:net`, Postgres) still works, because the executor polls on the calling thread. Under S4 that is a libuv pool thread.
 - It writes the status line, `Content-Type`, `Content-Length` and the body, and never `Connection`.
 - **The test**, `tests/link/net_dispatch`, sends one case list both ways from a Node driver and compares the answers byte for byte except `Date`. The cases cover each refusal, an empty body, a 1 MiB body and every byte value in a body.
-- **The record:** the HTTP server record's scope gains `dispatch.ts`. Its findings are a second message after the first in `input` (refused, with the case that fails if it is accepted) and cap exhaustion.
+- **The record:** [`docs/security/serve.md`](../../docs/security/serve.md), which holds `ServeLimits` and the answer rules `dispatch` shares, gains `std/net/dispatch.ts` in its scope table. Its findings are a second message after the first in `input` (refused, with the case that fails if it is accepted) and cap exhaustion.
+- **`serve.ts` changes only to share.** A helper both need is moved or exported, never copied, and `serve`'s behaviour and instruction counts stay as they are.
 
 ## WP97 S3 — byte arrays and strings through name-Async addon exports
+
+**Owns:** `src/interop/napi.ts`, `docs/security/napi.md`, `docs/wp24-async.md`, `docs/wp8-interop.md`, `.claude/plans/wp24-async.plan.md`, `tests/link/range_export_napi_async/**`, `tests/link/napi_async_bytes*/**`, `examples/node-addon-async.mjs`
 
 This is the spec of WP24 S4 ([design note §5](../../docs/wp24-async.md)), moved here by the owner's decision.
 
 - Arguments are copied into `malloc`ed buffers before the work is queued.
 - Results are copied out in the completion callback.
 - Every buffer is freed on the resolve path, the reject path and the torn-down-environment path.
-- A `Result` with a byte or string payload resolves or rejects by its arm.
+- A `Result` with a byte or string payload is answered by its arm, in the shape `wp24-async.plan.md` records under "Decision needed — the Result's error arm": unless the owner picks the other option there, the promise resolves with the same `{ ok, value }` or `{ ok, error }` object the synchronous wrapper returns, and rejects only for a bad argument.
+- The shim gets its own record, `docs/security/napi.md`, with its index row: which thread owns each buffer, and what frees it on each path.
 
 `wp24-async.plan.md` notes that the stage moved, and #1959 closes when this lands.
 
 ## WP97 S4 — nish/node, a Web Fetch adapter and an addon build helper
+
+**Owns:** `runtime/node-route.mjs`, `runtime/node-route.d.ts`, `src/interop/napi.ts`, `src/interop/dts.ts`, `src/compile.ts`, `src/driver/compilation.ts`, `src/driver/options.ts`, `src/driver/cli-style.ts`, `docs/guide/using-nish/cli.md`, `docs/security/napi.md`, `package.json`, `tests/link/node_route*/**`
 
 ```ts
 // nish/node (runtime/node-route.mjs, with runtime/node-route.d.ts)
@@ -252,6 +276,8 @@ export function nishRoute(addon: { dispatchAsync(req: Uint8Array): Promise<Uint8
 
 ## WP97 S5 — nish/vite server entries, for any Vite SSR build
 
+**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `docs/wp50-wasm-host.md`
+
 `nish({ entries, server: ["server/notes.ts"] })`. A load is server-side when `options.ssr` is true or `this.environment.config.consumer` is `"server"`, whichever the running Vite provides (S1 confirms both).
 
 | Load | Answer |
@@ -264,6 +290,8 @@ export function nishRoute(addon: { dispatchAsync(req: Uint8Array): Promise<Uint8
 The compile and link steps that client entries already use move into a shared helper in `runtime/vite.mjs`, used by both paths.
 
 ## WP97 S6 — the Nish store, with React, Vue and Solid bindings
+
+**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store-react.mjs`, `runtime/store-react.d.ts`, `runtime/store-vue.mjs`, `runtime/store-vue.d.ts`, `runtime/store-solid.mjs`, `runtime/store-solid.d.ts`, `package.json`
 
 ```ts
 // the module nish/vite generates for a wasm entry gains:
@@ -283,6 +311,8 @@ export function createNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Accessor
 - **Tests:** `web_store` builds a small wasm counter and checks the contract: called at once, notified after a write, silent after an unsubscribe. It then runs each binding with a Node loader hook mapping `react`, `vue` and `solid-js` to stubs that record subscriptions and reads.
 
 ## WP97 S7 — a plain Vite example in CI, and the guide page with a recipe per framework
+
+**Owns:** `examples/web/**`, `docs/guide/using-nish/web-frameworks.md`, `docs/guide/using-nish/browser-games.md`, `docs/guide/index.md`, `scalar.config.json`, `.github/workflows/ci.yml`
 
 `examples/web/vite-ssr/`:
 
@@ -304,6 +334,19 @@ The `web_vite_ssr` check builds it and requests the page and a route. It needs V
 ## WP97 S8 — dispatch on wasm for edge deploy targets
 
 Deferred on [WP54](../../docs/wp54-async-wasm.md): `async` is refused on wasm32 (NL2652), and `dispatch` runs an async handler. Once WP54 lands, `dispatch` builds for wasm32 behind a wasm `nishRoute`, for the edge presets Vite meta-frameworks deploy to. A client entry loaded server-side then gets this form instead of a refusal.
+
+## Acceptance criteria
+
+1. `node tests/run.js net_dispatch` passes on `main`: `dispatch` and `serve` give byte-identical answers, `Date` apart, for every case, the refusals and a 1 MiB body included.
+2. An addon export taking and returning a `u8[]` and one taking and returning a `string` answer correctly through `<name>Async` from Node, and `node tests/run.js napi` passes.
+3. A Node script that imports only `nish/node` builds a Nish handler with `buildAddon` and answers a Web `Request` with a `Response` through `nishRoute`; with clang off PATH, the error names clang and `docs/INSTALL.md`.
+4. In a plain Vite app, `nish({ entries, server })` answers a server route from Nish in `vite build` output and under `vite serve`, and an edit to the Nish source changes the next answer under `vite serve`.
+5. A client import of a server entry, and a server import of a client entry, each fail with a message naming the importer.
+6. A React, a Vue and a Solid component reading a Nish wasm counter each update after a call that changes it, and a Svelte component does so through `$store` with no binding.
+7. For an entry not listed under `store`, the module `nish/vite` generates is byte-identical to the one it generated before this work package.
+8. `examples/web/vite-ssr` starts by its README's commands. At 1280 px and at 390 px wide, a screenshot shows the heading, the counter with its button and the data the server route returned, all legible and styled, with nothing clipped or overlapping; pressing the button changes the number shown.
+9. The published guide page `docs/guide/using-nish/web-frameworks.md` has a route in `scalar.config.json` and a recipe with a recorded version for each of Nuxt, TanStack Start, SolidStart, SvelteKit, Astro and React Router, and following one recipe chosen at random gives a working route.
+10. `node bench/vite-route/run.mjs` runs from `main` and prints requests per second and CPU per request for both sides, for an empty and a 1 MiB body, with an A-vs-A band.
 
 ## Out of scope
 
