@@ -234,7 +234,7 @@ export class Http2ClientConfig {
    */
   settingsTimeout: i32 = 10000
   /**
-   * Milliseconds without a byte read or written, counted from `lastActive`, after which `expired`
+   * Milliseconds counted from `lastActive`, which the program sets, after which `expired`
    * answers true and `timeOut` ends the connection with GOAWAY NO_ERROR, streams open or not.
    */
   idleTimeout: i32 = 60000
@@ -482,8 +482,9 @@ export class Http2ClientConnection {
   /** The error code of an `H2_CLIENT_RESET`, `H2_CLIENT_GOAWAY` or `H2_CLIENT_ERROR`; a peer may send any 32 bits. */
   errorCode: i64 = 0
   /**
-   * When bytes last moved, in `monotonicNanos`; the carrier stamps it.
-   * @internal Written by the carrier over TLS; not for callers.
+   * When bytes last moved for the connection, in `monotonicNanos`. `begin` starts it; set it to the
+   * current time whenever you have read or written bytes, since the connection reads no clock. Left
+   * alone, `idleTimeout` runs from `begin` however busy the connection is.
    */
   lastActive: i64 = 0
   private settingsSince: i64 = 0
@@ -632,7 +633,8 @@ export class Http2ClientConnection {
   /**
    * Hands the connection `buf[off, off + len)` as the next bytes the server sent, and answers how many it
    * took, which is fewer than `len` once its input buffer is full: call `next` until
-   * `H2_CLIENT_NEED_MORE`, then feed the rest. The last `H2_CLIENT_DATA` window ends here.
+   * `H2_CLIENT_NEED_MORE`, then feed the rest, or until `H2_CLIENT_ERROR`, which is final and is what
+   * every later `next` answers. The last `H2_CLIENT_DATA` window ends here.
    *
    * @param buf the bytes received; copied, so the caller may reuse it once this answers
    * @param off where they start in `buf`
@@ -703,8 +705,9 @@ export class Http2ClientConnection {
   /**
    * Starts both of the connection's clocks at `now`: the deadline for the
    * server's acknowledgement of the client's SETTINGS, and the idle one. The
-   * connection reads no clock itself; a carrier calls this when it takes the
-   * server, stamps `lastActive` whenever bytes move, and asks `expired`.
+   * connection reads no clock itself: call this once you have connected, set
+   * `lastActive` to the time whenever bytes were read or written, and ask
+   * `expired`.
    *
    * @param now the current time in `monotonicNanos`, which both timeouts count from
    */
@@ -721,7 +724,7 @@ export class Http2ClientConnection {
   /**
    * Whether the connection has outlived a timeout at `now`: the server has not
    * acknowledged the client's SETTINGS within `settingsTimeout` of `begin`,
-   * or nothing has moved for longer than `idleTimeout`.
+   * or `lastActive`, which the program sets, is more than `idleTimeout` old.
    *
    * @param now the current time in `monotonicNanos`
    * @returns true when the carrier should end the connection, after `timeOut` has written its GOAWAY
@@ -1685,10 +1688,11 @@ export class Http2ClientConnection {
     if (code < 0) {
       return H2_CLIENT_INVALID
     }
-    this.room()
-    if (!this.wrote(http2WriteRstStream(this.output, this.outputEnd, id, toI64(code)))) {
+    // The last bytes are kept for the GOAWAY that ends the connection.
+    if (this.room() < H2_CLIENT_CONTROL_RESERVE) {
       return H2_CLIENT_AGAIN
     }
+    this.wrote(http2WriteRstStream(this.output, this.outputEnd, id, toI64(code)))
     this.release(s)
     return 0
   }

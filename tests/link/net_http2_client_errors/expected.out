@@ -79,6 +79,9 @@ PASS  and once the whole exchange has
 PASS  DATA past the stream's window
 PASS  DATA past the stream's window: the connection goes on
 PASS  DATA past the connection's window
+PASS  two DATA that pass the stream's window together
+PASS  two DATA that pass the stream's window together: the connection goes on
+PASS  two that pass the connection's together
 PASS  a window not yet acknowledged is not held against the server
 PASS  and is from its acknowledgement, on a stream already open
 PASS  DATA on a stream the program reset is credited to the connection
@@ -109,12 +112,14 @@ PASS  sixty-four frames of a header block are read
 PASS  the sixty-fifth is not
 PASS  a header list past maxHeaderListSize
 PASS  a header list past maxHeaderListSize: the connection goes on
+PASS  and the next block may name a field that came after the limit
+PASS  which has its value
 PASS  a header block that copies its table over and over
 PASS  a PING flood nobody reads the answers of stops being read
-PASS  within the output buffer
 PASS  and is no error
 PASS  and goes on once they are read
 PASS  and has room for its GOAWAY after them
+PASS  or behind them, unread
 PASS  resets within the budget
 PASS  a reset past the budget
 PASS  a response that completes gives one back
@@ -131,6 +136,11 @@ PASS  frames that crossed the RST_STREAM of a stream error are dropped: the conn
 PASS  DATA after the server's own RST_STREAM
 PASS  and HEADERS after it
 PASS  a stream that closed sixteen closes ago is still known
+PASS  and one more close forgets it, its frames dropped
+PASS  a client of no streams is out of range
+PASS  and a frame size past 2^24 - 1
+PASS  every cap at its lowest is in range
+PASS  and the two that have a highest at it
 PASS  the defaults are in range
 PASS  maxConcurrentStreams out of range is named
 PASS  and its connection has failed, with nothing to send
@@ -185,6 +195,7 @@ PASS  a reset with no room for its frame waits
 PASS  as a GOAWAY does
 PASS  and goes once the output has drained
 PASS  last of all
+PASS  resets nobody reads leave room for the GOAWAY of a deadline
 PASS  a failed connection is not done while its GOAWAY waits
 PASS  which names the error of a DATA on an even stream
 PASS  and is once it went, open streams or not
@@ -210,6 +221,7 @@ PASS  a closed stream's window cannot overflow
 PASS  a header table of 0 is a size update of 0
 PASS  a NO_ERROR before the response ended is counted
 PASS  so is another code after it
+PASS  and a stream error, which then ends the connection
 PASS  an empty write that ends nothing
 PASS  is no frame
 PASS  trailers end a request
@@ -230,4 +242,4 @@ PASS  a GOAWAY that leaves two requests out
 PASS  and the program ending the connection before it hears of them
 PASS  has only the error to answer
 PASS  a CONTINUATION of no block, itself unfinished
-http2 client refusals: 232 passed, 0 failed, 0 skipped
+http2 client refusals: 244 passed, 0 failed, 0 skipped

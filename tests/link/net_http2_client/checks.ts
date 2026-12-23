@@ -230,7 +230,7 @@ const controlChecks = (t: Suite): void => {
   setting(c, H2_SETTINGS_HEADER_TABLE_SIZE, toI64(0));
   c.outcome();
   c.request(getOf("/"), true);
-  t.eqStr("a smaller header table is honoured", c.takeFrames(), "HEADERS 3 end :method=GET :scheme=https :path=/ :authority=example.com");
+  t.eqStr("a request after a smaller header table still decodes", c.takeFrames(), "HEADERS 3 end :method=GET :scheme=https :path=/ :authority=example.com");
 };
 
 const windowChecks = (t: Suite): void => {
@@ -270,6 +270,23 @@ const windowChecks = (t: Suite): void => {
   b.wire.windowUpdate(ZERO, toI32(5));
   t.eqStr("the connection's own opening is", b.outcome(), "window 0 | ");
   t.eqI32("and lets the stream go on", b.conn.writeData(toI32(1), body, ZERO, toI32(10), false), toI32(5));
+
+  // A SETTINGS that shuts the stream's window while its write waits for the connection's.
+  const both: Scripted = new Scripted(roomy);
+  both.open();
+  both.request(getOf("/"), false);
+  both.request(getOf("/"), false);
+  both.conn.writeData(toI32(1), body, ZERO, toI32(70000), false);
+  both.conn.writeData(toI32(3), body, ZERO, toI32(10), false);
+  both.takeFrames();
+  setting(both, H2_SETTINGS_INITIAL_WINDOW_SIZE, toI64(0));
+  both.outcome();
+  both.wire.windowUpdate(ZERO, toI32(10));
+  t.eqStr("the window a write waited for opens, the other shut since", both.outcome(), "window 0 | ");
+  t.eqI32("so the write waits again", both.conn.writeData(toI32(3), body, ZERO, toI32(10), false), H2_CLIENT_AGAIN);
+  both.wire.windowUpdate(toI32(3), toI32(10));
+  t.eqStr("and hears of the other", both.outcome(), "window 3 | ");
+  t.eqI32("which lets it go", both.conn.writeData(toI32(3), body, ZERO, toI32(10), false), toI32(10));
 
   const s: Scripted = new Scripted(roomy);
   s.open();
@@ -387,13 +404,14 @@ const resetChecks = (t: Suite): void => {
   t.eqI32("a reset by the program", c.conn.reset(toI32(5), H2_CANCEL), ZERO);
   t.eqStr("is a frame and no event", c.outcome(), " | RST_STREAM 5 8");
   t.eqI32("a second is refused", c.conn.reset(toI32(5), H2_CANCEL), H2_CLIENT_CLOSED);
-  c.wire.headers(toI32(5), [":status", "200", "x-late", "a"], ZERO);
+  c.indexed(toI32(5), [":status", "200", "x-late", "a"], ZERO);
   c.wire.data(toI32(5), "late", H2_FLAG_END_STREAM);
   t.eqStr("frames that crossed the reset are dropped", c.outcome(), " | ");
   c.get();
-  // The dropped head went through the decoder, or this one would name an entry it does not have.
-  c.wire.headers(toI32(7), [":status", "200", "x-late", "a"], H2_FLAG_END_STREAM);
+  // The dropped head put `x-late: a` in the table, and this one names that entry.
+  c.indexed(toI32(7), [":status", "200", "x-late", "a"], H2_FLAG_END_STREAM);
   t.eqStr("and the header table stayed in step", c.outcome(), "response 7 200 end | ");
+  t.eqStr("with the entry the dropped head added", c.field("x-late"), "a");
   c.wire.rst(toI32(7), H2_CANCEL);
   t.eqStr("a reset of a finished stream is ignored", c.outcome(), " | ");
 
@@ -498,8 +516,11 @@ const clockChecks = (t: Suite): void => {
   t.ok("acknowledged settings have no deadline", !d.conn.expired(toI64(1000) * MS));
   t.ok("so the soonest is the idle one", d.conn.expiresNoSooner(toI64(0)) >= toI64(1000) * MS);
   t.ok("an idle connection does", d.conn.expired(toI64(1000) * MS + toI64(1)));
+  d.wire.ping("0102030405060708");
+  d.outcome();
+  t.ok("bytes alone do not put it off", d.conn.expired(toI64(1000) * MS + toI64(1)));
   d.conn.lastActive = toI64(1000) * MS;
-  t.ok("bytes that move put it off", !d.conn.expired(toI64(1500) * MS));
+  t.ok("the time the program sets does", !d.conn.expired(toI64(1500) * MS));
   d.conn.timeOut(toI64(3000) * MS);
   d.run();
   t.eqStr("and its end is no error of the server's", d.takeEvents(), "error 0");

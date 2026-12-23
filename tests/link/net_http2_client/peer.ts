@@ -17,6 +17,8 @@ import {
   Http2ClientConfig,
   Http2ClientConnection,
 } from "nish/net/http2-client";
+import { H2_FLAG_END_HEADERS } from "nish/net/http2-frame";
+import { HPACK_INDEX_INCREMENTAL } from "nish/net/hpack";
 import { FrameLog, Wire, ZERO, getOf, namesOf, textAt, valuesOf } from "../net_http2/peer";
 
 /** The length of the client's connection preface, which comes before its first frame. */
@@ -155,6 +157,23 @@ export class Scripted {
   /** Sends a request of these name and value pairs, and answers its stream. */
   request(pairs: string[], endStream: boolean): i32 {
     return this.conn.request(namesOf(pairs), valuesOf(pairs), endStream);
+  }
+
+  /** Puts a header block on the wire whose fields all enter the compression table, or name what is there. */
+  indexed(stream: i32, pairs: string[], flags: i32): void {
+    const names: u8[][] = namesOf(pairs);
+    const values: u8[][] = valuesOf(pairs);
+    const block: u8[] = [];
+    for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
+      this.wire.enc.encodeField(block, names[k], values[k], HPACK_INDEX_INCREMENTAL, false);
+    }
+    this.wire.headersPart(stream, block, ZERO, toI32(block.length), flags | H2_FLAG_END_HEADERS);
+  }
+
+  /** The value of the field `name` of the last head or trailers, "" when there is none. */
+  field(name: string): string {
+    const value: u8[] | null = this.conn.fields.get(name);
+    return value === null ? "" : textAt(value, ZERO, toI32(value.length));
   }
 
   /** Sends a GET of `/` and drops what it wrote. */

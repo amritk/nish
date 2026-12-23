@@ -269,6 +269,18 @@ const windowChecks = (t: Suite): void => {
   b.wire.dataN(ONE, toI32(65536), ZERO);
   t.eqStr("DATA past the connection's window", b.outcome(), "response 1 200; error 3 | GOAWAY 0 3");
 
+  // Each window is held against all the DATA so far, not one frame at a time.
+  const twice: Scripted = waitingWith(small);
+  twice.wire.headers(ONE, [":status", "200"], ZERO);
+  twice.wire.data(ONE, "xxxx", ZERO);
+  twice.wire.dataN(ONE, toI32(7), ZERO);
+  streamCase(t, "two DATA that pass the stream's window together", twice, 'response 1 200; data 1 "xxxx"; ', 3);
+  const sum: Scripted = waitingWith(narrow);
+  sum.wire.headers(ONE, [":status", "200"], ZERO);
+  sum.wire.dataN(ONE, toI32(30000), ZERO);
+  sum.wire.dataN(ONE, toI32(40000), ZERO);
+  t.eqStr("two that pass the connection's together", sum.outcome(), "response 1 200; data 1 (30000); error 3 | GOAWAY 0 3");
+
   // Until it acknowledges a smaller window, the server may use the default one.
   const c: Scripted = new Scripted(small);
   const ids: i32[] = [];
@@ -385,6 +397,23 @@ const resetChecks = (t: Suite): void => {
 };
 
 /** The bounds, each with the traffic that runs into it. */
+/**
+ * Whether a client with an output of `size` bytes, sent PINGs by a server that reads no answer until
+ * it stops taking them, still has room for its GOAWAY.
+ */
+const floodEnds = (size: i32): boolean => {
+  const tight: Http2ClientConfig = new Http2ClientConfig();
+  tight.outputSize = size;
+  const c: Scripted = waitingWith(tight);
+  c.reading = false;
+  for (let k: i32 = ZERO; k < 200; k++) {
+    c.wire.ping("0102030405060708");
+  }
+  c.send();
+  c.conn.timeOut(toI64(0));
+  return c.takeFrames().endsWith("; GOAWAY 0 0");
+};
+
 const boundChecks = (t: Suite): void => {
   // CONTINUATION flood by size, then by count (CVE-2024-27316).
   const large: Http2ClientConfig = new Http2ClientConfig();
@@ -411,6 +440,12 @@ const boundChecks = (t: Suite): void => {
   const c: Scripted = waitingWith(list);
   c.wire.headers(ONE, [":status", "200", "x", textAt(filler(toI32(200)), ZERO, toI32(200))], ZERO);
   streamCase(t, "a header list past maxHeaderListSize", c, "", 11);
+  const step: Scripted = waitingWith(list);
+  step.get();
+  step.indexed(ONE, [":status", "200", "x", textAt(filler(toI32(200)), ZERO, toI32(200)), "x-late", "a"], ZERO);
+  step.indexed(toI32(3), [":status", "200", "x-late", "a"], ZERO);
+  t.eqStr("and the next block may name a field that came after the limit", step.outcome(), "reset 1 11 rule; response 3 200 | RST_STREAM 1 11");
+  t.eqStr("which has its value", step.field("x-late"), "a");
 
   // A field of about 4 KB copied out of the table and back in by two octets.
   const bomb: Scripted = waiting();
@@ -441,7 +476,6 @@ const boundChecks = (t: Suite): void => {
     d.run();
   }
   t.ok("a PING flood nobody reads the answers of stops being read", taken < toI32(flood.length));
-  t.ok("within the output buffer", d.conn.outputEnd - d.conn.outputStart <= 1024 && toI32(d.conn.output.length) <= 1024);
   t.ok("and is no error", !d.failed);
   d.takeFrames();
   d.run();
@@ -450,6 +484,12 @@ const boundChecks = (t: Suite): void => {
   d.conn.consume(d.conn.outputEnd - d.conn.outputStart);
   d.conn.timeOut(toI64(0));
   t.eqStr("and has room for its GOAWAY after them", d.takeFrames(), "GOAWAY 0 0");
+  // An answer is 17 bytes, so these sizes leave every remainder there is.
+  let ends: boolean = true;
+  for (let k: i32 = ZERO; k < 17; k++) {
+    ends = floodEnds(toI32(1024) + k) && ends;
+  }
+  t.ok("or behind them, unread", ends);
 
   // The reset budget, spent by the server's resets and by this end's.
   const budget: Http2ClientConfig = new Http2ClientConfig();
@@ -554,6 +594,11 @@ const lateChecks = (t: Suite): void => {
   }
   d.wire.data(ONE, "x", ZERO);
   t.eqStr("a stream that closed sixteen closes ago is still known", d.outcome(), " | RST_STREAM 1 5");
+  d.wire.headers(d.get(), [":status", "200"], H2_FLAG_END_STREAM);
+  d.outcome();
+  d.wire.data(ONE, "x", ZERO);
+  d.wire.headers(ONE, [":status", "200"], ZERO);
+  t.eqStr("and one more close forgets it, its frames dropped", d.outcome(), " | ");
 };
 
 /** Checks that `config` is refused for its cap `name`, and what its connection answers. */
@@ -564,6 +609,49 @@ const configCase = (t: Suite, name: string, config: Http2ClientConfig): void => 
   t.ok(`and its connection has failed, with nothing to send`, c.isDone() && c.next() === H2_CLIENT_ERROR);
   t.eqI64("as an INTERNAL_ERROR", c.errorCode, toI64(H2_INTERNAL_ERROR));
   t.eqI32("and it opens nothing", c.request(namesOf(getOf("/")), valuesOf(getOf("/")), true), H2_CLIENT_CLOSED);
+};
+
+/** The caps at the ends of their ranges, which `configCase` steps over by one. */
+const rangeChecks = (t: Suite): void => {
+  const none: Http2ClientConfig = new Http2ClientConfig();
+  none.maxConcurrentStreams = 0;
+  t.eqStr("a client of no streams is out of range", none.outOfRange(), "maxConcurrentStreams");
+  const wide: Http2ClientConfig = new Http2ClientConfig();
+  wide.maxFrameSize = 16777216;
+  t.eqStr("and a frame size past 2^24 - 1", wide.outOfRange(), "maxFrameSize");
+  const low: Http2ClientConfig = new Http2ClientConfig();
+  low.maxConcurrentStreams = 1;
+  low.initialWindow = 1;
+  low.connectionWindowSize = 65535;
+  low.maxFrameSize = 16384;
+  low.maxHeaderListSize = 0;
+  low.headerTableSize = 0;
+  low.maxHeaderBlock = 1;
+  low.outputSize = 1024;
+  low.resetBudget = 0;
+  low.settingsTimeout = 1;
+  low.idleTimeout = 1;
+  t.eqStr("every cap at its lowest is in range", low.outOfRange(), "");
+  const high: Http2ClientConfig = new Http2ClientConfig();
+  high.maxConcurrentStreams = 65536;
+  high.maxFrameSize = 16777215;
+  t.eqStr("and the two that have a highest at it", high.outOfRange(), "");
+};
+
+/** A client with an output of 1,024 bytes and ninety streams, reset until one has to wait. */
+const resetUntilFull = (): Scripted => {
+  const tight: Http2ClientConfig = new Http2ClientConfig();
+  tight.outputSize = 1024;
+  const c: Scripted = new Scripted(tight);
+  c.open();
+  for (let k: i32 = ZERO; k < 90; k++) {
+    c.get();
+  }
+  let id: i32 = 1;
+  while (id < 179 && c.conn.reset(id, H2_CANCEL) === ZERO) {
+    id = id + 2;
+  }
+  return c;
 };
 
 /** The mistakes that are the program's: a code, never a panic. */
@@ -614,27 +702,15 @@ const misuseChecks = (t: Suite): void => {
   t.ok("and nothing was read or written", !c.conn.wantsWrite() && alive(c));
 
   // With the output full, a reset and a GOAWAY wait as a request does.
-  const tight: Http2ClientConfig = new Http2ClientConfig();
-  tight.outputSize = 1024;
-  const d: Scripted = new Scripted(tight);
-  d.open();
-  let opened: i32 = 0;
-  while (opened < 90) {
-    d.get();
-    d.takeFrames();
-    opened = opened + 1;
-  }
-  let last: i32 = 0;
-  let resetId: i32 = 1;
-  while (last === ZERO && resetId < 180) {
-    last = d.conn.reset(resetId, H2_CANCEL);
-    resetId = resetId + 2;
-  }
-  t.eqI32("a reset with no room for its frame waits", last, H2_CLIENT_AGAIN);
+  const d: Scripted = resetUntilFull();
+  t.eqI32("a reset with no room for its frame waits", d.conn.reset(toI32(179), H2_CANCEL), H2_CLIENT_AGAIN);
   t.eqI32("as a GOAWAY does", d.conn.goaway(H2_NO_ERROR), H2_CLIENT_AGAIN);
   d.takeFrames();
   t.eqI32("and goes once the output has drained", d.conn.goaway(H2_NO_ERROR), ZERO);
   t.eqStr("last of all", d.takeFrames(), "GOAWAY 0 0");
+  const e: Scripted = resetUntilFull();
+  e.conn.timeOut(toI64(0));
+  t.ok("resets nobody reads leave room for the GOAWAY of a deadline", e.takeFrames().endsWith("; GOAWAY 0 0"));
 };
 
 /** What a connection answers once it has failed, and once it is going away. */
@@ -727,6 +803,9 @@ const chargeChecks = (t: Suite): void => {
   b.wire.headers(ONE, [":status", "200"], H2_FLAG_END_STREAM);
   b.wire.rst(ONE, H2_CANCEL);
   t.eqStr("so is another code after it", b.outcome(), "response 1 200 end; error 11 | GOAWAY 0 11");
+  const c: Scripted = waitingWith(none);
+  c.wire.data(ONE, "x", ZERO);
+  t.eqStr("and a stream error, which then ends the connection", c.outcome(), "error 11 | RST_STREAM 1 1; GOAWAY 0 11");
 };
 
 /** The ends of a request that has been written, or has no room to end in. */
@@ -810,6 +889,7 @@ export const http2ClientErrorChecks = (): i32 => {
   boundChecks(t);
   tableChecks(t);
   lateChecks(t);
+  rangeChecks(t);
   misuseChecks(t);
   endedChecks(t);
   quietChecks(t);

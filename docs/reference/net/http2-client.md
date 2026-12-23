@@ -135,7 +135,7 @@ class Http2ClientConfig
 | `new Http2ClientConfig()` |  |
 | `connectionWindowSize: i32` | The connection's receive window, raised from 65,535 by a WINDOW_UPDATE at the start. |
 | `headerTableSize: i32` | SETTINGS_HEADER_TABLE_SIZE, in bytes: the largest HPACK dynamic table the server's header blocks may make the decoder keep. It is in force once the server acknowledges the client's SETTINGS; until then the table is 4,096 bytes, the default of RFC 9113 §6.5.2. |
-| `idleTimeout: i32` | Milliseconds without a byte read or written, counted from `lastActive`, after which `expired` answers true and `timeOut` ends the connection with GOAWAY NO_ERROR, streams open or not. |
+| `idleTimeout: i32` | Milliseconds counted from `lastActive`, which the program sets, after which `expired` answers true and `timeOut` ends the connection with GOAWAY NO_ERROR, streams open or not. |
 | `initialWindow: i32` | SETTINGS_INITIAL_WINDOW_SIZE: what the server may send on each stream before the client credits it. |
 | `maxConcurrentStreams: i32` | How many requests may be open at once, and the stream slots the connection allocates. The server's own SETTINGS_MAX_CONCURRENT_STREAMS lowers it further when it is smaller. |
 | `maxFrameSize: i32` | SETTINGS_MAX_FRAME_SIZE: the largest frame payload read, which sizes the input buffer. |
@@ -170,6 +170,7 @@ class Http2ClientConnection
 | `endStream: boolean` | Whether the last response head or body bytes end the response. |
 | `errorCode: i64` | The error code of an `H2_CLIENT_RESET`, `H2_CLIENT_GOAWAY` or `H2_CLIENT_ERROR`; a peer may send any 32 bits. |
 | `fields: HttpFields` | The last response head or trailers, until the next header block on any stream is read. |
+| `lastActive: i64` | When bytes last moved for the connection, in `monotonicNanos`. `begin` starts it; set it to the current time whenever you have read or written bytes, since the connection reads no clock. Left alone, `idleTimeout` runs from `begin` however busy the connection is. |
 | `lastStreamId: i32` | The highest stream the server says it may have acted on, from the last `H2_CLIENT_GOAWAY`. |
 | `notProcessed: boolean` | Whether the stream of the last `H2_CLIENT_RESET` was never acted on: the server refused it with REFUSED_STREAM, or its GOAWAY left it out, and no response head, not even an interim one, had come. Such a request may be sent again on another connection, whatever its method (§8.7). Go by this and not by `errorCode`, which is REFUSED_STREAM for an answered request too. |
 | `output: u8[]` | What waits to be sent is `output[outputStart .. outputEnd)`; `consume` says how much went. |
@@ -178,11 +179,11 @@ class Http2ClientConnection
 | `resetByPeer: boolean` | Whether the server reset the stream of the last `H2_CLIENT_RESET`, rather than the client. |
 | `status: i32` | The status of the last `H2_CLIENT_RESPONSE`, 100 to 999. |
 | `stream: i32` | The stream the last event is about, 0 for the whole connection. |
-| `begin(now: i64): void` | Starts both of the connection's clocks at `now`: the deadline for the server's acknowledgement of the client's SETTINGS, and the idle one. The connection reads no clock itself; a carrier calls this when it takes the server, stamps `lastActive` whenever bytes move, and asks `expired`. |
+| `begin(now: i64): void` | Starts both of the connection's clocks at `now`: the deadline for the server's acknowledgement of the client's SETTINGS, and the idle one. The connection reads no clock itself: call this once you have connected, set `lastActive` to the time whenever bytes were read or written, and ask `expired`. |
 | `consume(n: i32): void` | Says that the carrier sent `n` bytes from `outputStart`. |
-| `expired(now: i64): boolean` | Whether the connection has outlived a timeout at `now`: the server has not acknowledged the client's SETTINGS within `settingsTimeout` of `begin`, or nothing has moved for longer than `idleTimeout`. |
+| `expired(now: i64): boolean` | Whether the connection has outlived a timeout at `now`: the server has not acknowledged the client's SETTINGS within `settingsTimeout` of `begin`, or `lastActive`, which the program sets, is more than `idleTimeout` old. |
 | `expiresNoSooner(now: i64): i64` | The soonest `expired` can answer true at or after now, however the connection moves from here: `lastActive` only grows, and the SETTINGS deadline goes once they are acknowledged. |
-| `feed(buf: readonly u8[], off: i32, len: i32): i32` | Hands the connection `buf[off, off + len)` as the next bytes the server sent, and answers how many it took, which is fewer than `len` once its input buffer is full: call `next` until `H2_CLIENT_NEED_MORE`, then feed the rest. The last `H2_CLIENT_DATA` window ends here. |
+| `feed(buf: readonly u8[], off: i32, len: i32): i32` | Hands the connection `buf[off, off + len)` as the next bytes the server sent, and answers how many it took, which is fewer than `len` once its input buffer is full: call `next` until `H2_CLIENT_NEED_MORE`, then feed the rest, or until `H2_CLIENT_ERROR`, which is final and is what every later `next` answers. The last `H2_CLIENT_DATA` window ends here. |
 | `goaway(code: i32): i32` | Says the client is leaving (§6.8). With `H2_NO_ERROR` the open streams finish, `request` opens no more, and `isDone` answers true once the last has closed; any other code ends the connection now, as an error of the server's does. |
 | `isDone(): boolean` | Whether the connection has nothing left to do, so the carrier closes it: it failed, or a GOAWAY went either way and no stream is open, and all of the output is sent. |
 | `next(): i32` | Reads frames until one means something to the program, and answers its event; the module comment says what each sets. |
