@@ -35221,6 +35221,33 @@ export const main = (): i32 => {
       check(`capabilities: ${name} is accepted through a linked directory`, run.status === 0, shown(run))
     }
 
+    // CAPS-22: with the grant gone and the package loaded by a relative import,
+    // the same two are refused by that path: the module is the package's
+    // although neither the path to the program nor the one to its source is real.
+    for (const name of ["caps_same_name_no_manifest", "caps_same_name_linked_source"]) {
+      const dir = path.join(elsewhere, "ungranted")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.cpSync(path.join(linkDir, name), dir, { recursive: true, verbatimSymlinks: true })
+      fs.writeFileSync(path.join(dir, "package.json"), '{ "name": "ungranted", "private": true }\n')
+      const mainAt = path.join(dir, "main.ts")
+      const relative = fs.readFileSync(mainAt, "utf8").replace('"pkg_http"', '"./node_modules/pkg_http/src/index"')
+      fs.writeFileSync(mainAt, relative)
+      const linked = path.join(elsewhere, "ungranted_link")
+      fs.rmSync(linked, { force: true })
+      fs.symlinkSync(dir, linked)
+      for (const from of [dir, linked]) {
+        const run = spawnNish([path.join(from, "main.ts"), "-o", path.join(elsewhere, "out") + path.sep], {
+          cwd: root,
+          encoding: "utf8",
+        })
+        check(
+          `capabilities: ${name} without its grant is refused by a relative import${from === linked ? " through a linked directory" : ""}`,
+          run.status === 1 && run.stderr.includes("the dependency `pkg_http` reaches `net` through `fetchText`"),
+          shown(run)
+        )
+      }
+    }
+
     // CAPS-22: what a package is charged for of a module in no package is one
     // answer for every order of the imports, wherever a `package.json` is. The
     // root package is moved beside the packages, so `shared` is not below it.
