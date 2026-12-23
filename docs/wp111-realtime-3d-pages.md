@@ -238,6 +238,12 @@ budget in [section 2](#2-the-budgets) is on. All are gzipped bytes at `ba5197cb`
 | `page-gpu.mjs` | 5,896 | 7,426 | 6,072 | 11,913 |
 | `page-socket.mjs` | 2,277 | 3,807 | 2,345 | 7,310 |
 
+S11 adds a file, measured when it landed:
+
+| File | Stripped | With what it always imports | Ceiling | As served, with imports |
+| --- | --- | --- | --- | --- |
+| `page-datagram.mjs` | 2,768 | 4,298 | 2,851 | 8,301 |
+
 `node tests/run.js page-sizes` fails when a file passes its ceiling, when a page
 file has no ceiling, and when one loads a script that has none. A change that needs more raises the ceiling in the
 same PR and gives the new size.

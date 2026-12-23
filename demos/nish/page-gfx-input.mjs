@@ -114,8 +114,9 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
   const keyDown = (e) => {
     const key = KEY_POSITIONS.get(e.code);
     // macOS sends no keyup for a key pressed while Command is down, so its
-    // press would never end.
-    if (key === undefined || down.has(key) || (e.metaKey === true && !isMeta(key))) {
+    // press would never end. A repeat is no press: its key went down before
+    // the page had the keyboard, or before a blur let it go.
+    if (key === undefined || down.has(key) || e.repeat === true || (e.metaKey === true && !isMeta(key))) {
       return;
     }
     if (push(EVENT_PHYSICAL_KEY, key, 0, modifiers(e), ACTION_PRESS, 0, 0)) {
@@ -131,10 +132,17 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     }
   };
 
+  // An older browser answers by an event, not a promise.
+  const answered = () =>
+    new Promise((resolve) => {
+      for (const name of ["pointerlockchange", "pointerlockerror"]) {
+        globalThis.document?.addEventListener?.(name, resolve, { once: true });
+      }
+    });
   const askLock = async () => {
     asking = true;
     try {
-      await canvas.requestPointerLock({ unadjustedMovement: true });
+      await (canvas.requestPointerLock({ unadjustedMovement: true }) ?? answered());
     } catch (e) {
       // A system that cannot give raw motion refuses it by this name. A
       // plain lock still turns the camera, with the system's acceleration.
@@ -233,7 +241,7 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
       if (permission === "ask") {
         askOrientation();
       }
-      if (wanted() && !locked && !asking && !isTouch(e) && typeof canvas.requestPointerLock === "function") {
+      if (wanted() && !locked && !asking && !isTouch(e)) {
         // Refused outside a gesture, or for a second after Escape: the next click asks again.
         askLock().catch(() => {});
       }
@@ -242,7 +250,6 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     move: (e) => locked && !isTouch(e),
     /** Writes the frame's motion and angles, before the program reads its input. */
     poll() {
-      after();
       motion();
       if (turned) {
         const [screen, alpha, beta, gamma] = angles;

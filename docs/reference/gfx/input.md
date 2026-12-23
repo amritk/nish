@@ -335,9 +335,10 @@ Asks for the pointer to be locked to the window, or gives it back. A
 locked pointer is hidden and does not move: the mouse gives its motion
 instead, as `GfxInput.lookX` and `lookY`. A browser locks the pointer only
 from the player's own click, so on both halves the lock is taken by the
-next click in the window after the ask, and `GfxInput.locked` reads true
-once it holds. Escape ends it, and so does a loss of focus; the next
-click takes it again while the ask stands.
+next press or release of a mouse button in the window after the ask, and
+`GfxInput.locked` reads true once it holds. Escape ends it, and so does a
+loss of focus; the next click takes it again while the ask stands. The end
+of `runApp` drops the ask.
 
 ```ts
 const gfxLockPointer: (on: boolean) => void
@@ -505,14 +506,15 @@ Pushes one native window event onto `GFX_INPUT` as its record: what
 `runApp` does with each event the window queues. The event is
 `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
 key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
-keycode with its scancode in dx, and a gamepad's button and axis SDL's, which `GFX_PAD_` and
-`GFX_AXIS_` number alike. A key press with a nonzero button word is
-SDL's key repeat, which it records as `ACTION_REPEAT`; every other press
-and every release is a `GFX_EVENT_PHYSICAL_KEY` too. While the pointer is
-locked a move is summed for `gfxPushMotion` and sends no move record. A
-click asks for the lock a program wants, and Escape and a lost focus end
-it, at the next `gfxPointerLockChange`. A wheel's dx and
-dy are SDL's notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
+keycode with its scancode in dx, and a gamepad's button and axis SDL's,
+which `GFX_PAD_` and `GFX_AXIS_` number alike. A key press with a nonzero
+button word is SDL's key repeat, which it records as `ACTION_REPEAT`;
+every other press and every release is a `GFX_EVENT_PHYSICAL_KEY` too.
+While the pointer is locked a move is summed for `gfxPushMotion` and sends
+no move record. A mouse button's press or release asks for the lock a
+program wants, a finger's (1 in dx) does not, and Escape and a lost focus
+end it, at the next `gfxPointerLockChange`. A wheel's dx and dy are SDL's
+notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
 `GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
 `MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
 button and touch still down, as the page does on a blur, then records the

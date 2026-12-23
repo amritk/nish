@@ -6,6 +6,7 @@
  * WebGPU, and key, pointer, touch and gamepad input read into the module's
  * input ring (docs/guide/using-nish/gfx-games.md).
  */
+import type { DatagramOptions } from "./page-datagram.js";
 import type { GfxMeshes } from "./page-gfx-mesh.js";
 import type { PageParts } from "./page-parts.js";
 import type { SocketOptions } from "./page-socket.js";
@@ -446,6 +447,12 @@ export interface GfxOptions {
    * next press. Without it no angle reaches the game.
    */
   readonly orientation?: boolean;
+  /**
+   * The datagram session of a game that imports `nish/host/datagram`: a URL
+   * and a certificate hash every session uses, and how long a server has to
+   * answer.
+   */
+  readonly datagram?: DatagramOptions;
   /**
    * For a module linked `--threads`: how many Web Workers run its pieces
    * beside the page's thread, at most 64. The page's `?workers=N` when absent,

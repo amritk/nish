@@ -403,7 +403,7 @@ How many reports found the device's ring full.
 
 <scalar-card title="nishgfx_​event_​read" icon="phosphor/regular/function" href="#nishgfx_event_read">
 
-Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a wheel's or a motion's delta in 1/256 pixels, a gamepad axis's raw value, a key's scancode in dx), width and height.
+Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in dx for a mouse button SDL made from a finger), width and height.
 
 </scalar-card>
 
@@ -2144,8 +2144,9 @@ the count since the device was made
 
 Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
 button, modifiers, then x and y rounded to whole pixels, dx and dy (a
-wheel's or a motion's delta in 1/256 pixels, a gamepad axis's raw value, a
-key's scancode in dx), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
+mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
+whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
+dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
 
 ```ts
 const nishgfx_event_read: (

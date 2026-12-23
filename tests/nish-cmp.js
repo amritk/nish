@@ -32141,6 +32141,13 @@ const DECLARED = [
     changelog: "nish/host/socket and its page half",
     why: "a case new in this change: it imports nish/host/socket, which the reference's standard library does not have, so the reference refuses it",
   })),
+  // WP111 S11: nish/host/datagram is a module the seed's standard library lacks.
+  ...["tests/link/std_host_datagram/main.ts", "tests/link/std_host_datagram_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/datagram, WebTransport datagrams for a page",
+    why: "a case new in this change: it imports nish/host/datagram, which the reference's standard library does not have, so the reference refuses it",
+  })),
   // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
   ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
     program: "examples/game-net-chat/main.ts",
@@ -35029,6 +35036,17 @@ const DECLARED = [
   ...beLoad(
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
+  ),
+  // WP109 S9 (#3764): tests/link/crypto_rsa_sign_proven is new, so it meets the std/crypto changes since the last release for the first time.
+  {
+    program: "tests/link/crypto_rsa_sign_proven/main.ts",
+    file: "rsa-sign.ll",
+    changelog: "faster RSA signing",
+    why: "nish/crypto/rsa-sign multiplies and squares in 64-bit digits where the target has a 64 by 64 multiply, so it gains those functions and every call around them renumbers",
+  },
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "a case new in this change that imports nish/crypto/rsa-sign: the reference ships the older std/crypto, whose functions do not run between ditEnter and ditLeave",
+    { "tests/link/crypto_rsa_sign_proven/main.ts": ["ct.ll", "hmac.ll", "main.ll"] }
   ),
   // WP109 S6 (#3764): `QuicStreams` gains two rings of slots and `QpackEncoder` a table for the date.
   ...["std-net-qpack.ll", "std-net-qpack.h"].map((file) => ({
