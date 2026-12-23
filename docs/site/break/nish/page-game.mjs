@@ -2,9 +2,10 @@
 // call. It loads the module from its URL, draws GAME_FRAME through
 // nish/page/frame's presenter at the display's rate, feeds key, pointer and
 // touch input into GAME_INPUT, and plays the ids the game queues on
-// GAME_SOUNDS through WebAudio, and pumps a WebSocket for a game that imports
-// nish/host/socket. Plain ECMAScript importing only its three siblings, so a
-// page serves the four files as they are.
+// GAME_SOUNDS through WebAudio. What else a game's imports need of the page (a
+// WebSocket for nish/host/socket) is a part page-parts.mjs loads for a game
+// that has its storage. Plain ECMAScript importing only its siblings, so a
+// page serves the files as they are.
 //
 // Every browser object (`fetch`, `WebAssembly`, `AudioContext`,
 // `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `addEventListener`) is read from
@@ -13,7 +14,7 @@
 
 import { createPresenter, runFixedStep } from "./page-frame.mjs";
 import { ringOver } from "./page.mjs";
-import { attachSocket } from "./page-socket.mjs";
+import { loadParts } from "./page-parts.mjs";
 
 // nish/term's constants (std/term.ts), which a game's StepInput reads.
 const EVENT_KEY = 1;
@@ -198,69 +199,18 @@ const resolve = (wasmUrl) => {
 };
 
 /**
- * Loads a game built over `nish/host/game` and runs it on `canvas`.
- *
- * The module at `wasmUrl` is compiled with `WebAssembly.compileStreaming` and
- * instantiated by its generated loader: `options.loader`, the module at
- * `options.loaderUrl`, or the `.mjs` beside the `.wasm` (`game.wasm` →
- * `game.mjs`). It must export
- * `init(seed)`, `step(nowMs)` and `draw(alpha, frameMs)` and keep
- * `nish/host/game`'s storage; `sound(id)` and `resize(width, height)` are
- * optional. `init` runs once; `sound` runs for ids 0, 1, ... until it answers
- * 0, and each answer's samples become an `AudioBuffer`; then `step` runs
- * `stepsPerSecond` times a second and `draw` once per display frame, after
- * which `GAME_FRAME` is presented in place at `GAME_INFO`'s width and height.
- * A throw from the module (a panic) or from presenting its frame stops the
- * game, as `stop()` does, and reaches `options.onError`.
- *
- * @param canvas - the canvas to draw on; a fallback may replace it, see `presenter.canvas`
- * @param wasmUrl - the module's URL, read against the page's base URL
- * @param options - the seed, the keys and touch zones the game reads, the sound, the tier, the loader
- * @returns the running game, once the module is loaded and its first frame is scheduled
+ * Runs the loaded `game` with its `parts` on `canvas`: its `init` and sounds,
+ * then the presenter, the input and the loop. A throw from here leaves the
+ * parts for startGame to close.
  */
-export const startGame = async (canvas, wasmUrl, options = {}) => {
-  const url = resolve(wasmUrl);
-  validate(url, options);
+const runGame = async (canvas, game, rings, parts, options) => {
   const keys = new Set((options.keys ?? DEFAULT_KEYS).map(keyName));
   const touch = options.touch === false ? null : (options.touch ?? DEFAULT_TOUCH);
   const stepsPerSecond = options.stepsPerSecond ?? 60;
   const soundOn = options.sound !== false;
   const signal = options.signal;
   let muted = options.sound?.muted === true;
-  const checkAbort = () => {
-    if (signal?.aborted) {
-      throw aborted(signal);
-    }
-  };
-  checkAbort();
-
-  const loaderHref =
-    options.loaderUrl === undefined ? url.href.replace(/\.wasm(?=$|[?#])/, ".mjs") : resolve(options.loaderUrl).href;
-  const [loader, compiled] = await Promise.all([
-    options.loader ?? import(loaderHref),
-    compileFrom(url.href, signal),
-  ]);
-  checkAbort();
-  if (typeof loader?.load !== "function") {
-    throw new TypeError("nish/page/game: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
-  }
-  const game = await loader.load(compiled, options.imports);
-  checkAbort();
-  for (const name of ["init", "step", "draw"]) {
-    if (typeof game[name] !== "function") {
-      throw missing(`export \`${name}\``);
-    }
-  }
-  for (const name of STORAGE) {
-    if (game.layout?.[name] === undefined) {
-      throw missing(`storage \`${name}\``);
-    }
-  }
-  const input = ringOver(game.memory, game.layout.GAME_INPUT);
-  const queue = ringOver(game.memory, game.layout.GAME_SOUNDS);
-  // A game that imports nish/host/socket has its storage: the page pumps one
-  // WebSocket for it around each step.
-  const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
+  const { input, queue } = rings;
   const storage = () => game.views().storage;
 
   game.init(options.seed ?? (Date.now() & 0x7fffffff));
@@ -625,7 +575,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     globalThis.document?.removeEventListener?.("visibilitychange", onVisibility);
     globalThis.removeEventListener?.("resize", onWindowResize);
     signal?.removeEventListener?.("abort", teardown);
-    socket?.close();
+    parts.close();
     held.clear();
     unreleased.clear();
     touches.clear();
@@ -692,10 +642,10 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
             pendingMove = null;
             push(EVENT_MOUSE, MOUSE_NONE, 0, mods, ACTION_MOVE, x, y);
           }
-          socket?.beforeStep();
+          parts.beforeStep();
           game.step((steps * 1000) / stepsPerSecond);
           steps++;
-          socket?.afterStep();
+          parts.afterStep();
           while (queue.size() > 0) {
             play(queue.shift());
           }
@@ -743,4 +693,72 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     },
     stop: teardown,
   };
+};
+
+/**
+ * Loads a game built over `nish/host/game` and runs it on `canvas`.
+ *
+ * The module at `wasmUrl` is compiled with `WebAssembly.compileStreaming` and
+ * instantiated by its generated loader: `options.loader`, the module at
+ * `options.loaderUrl`, or the `.mjs` beside the `.wasm` (`game.wasm` →
+ * `game.mjs`). It must export
+ * `init(seed)`, `step(nowMs)` and `draw(alpha, frameMs)` and keep
+ * `nish/host/game`'s storage; `sound(id)` and `resize(width, height)` are
+ * optional. `init` runs once; `sound` runs for ids 0, 1, ... until it answers
+ * 0, and each answer's samples become an `AudioBuffer`; then `step` runs
+ * `stepsPerSecond` times a second and `draw` once per display frame, after
+ * which `GAME_FRAME` is presented in place at `GAME_INFO`'s width and height.
+ * A throw from the module (a panic) or from presenting its frame stops the
+ * game, as `stop()` does, and reaches `options.onError`.
+ *
+ * @param canvas - the canvas to draw on; a fallback may replace it, see `presenter.canvas`
+ * @param wasmUrl - the module's URL, read against the page's base URL
+ * @param options - the seed, the keys and touch zones the game reads, the sound, the tier, the loader
+ * @returns the running game, once the module is loaded and its first frame is scheduled
+ */
+export const startGame = async (canvas, wasmUrl, options = {}) => {
+  const url = resolve(wasmUrl);
+  validate(url, options);
+  const signal = options.signal;
+  const checkAbort = () => {
+    if (signal?.aborted) {
+      throw aborted(signal);
+    }
+  };
+  checkAbort();
+
+  const loaderHref =
+    options.loaderUrl === undefined ? url.href.replace(/\.wasm(?=$|[?#])/, ".mjs") : resolve(options.loaderUrl).href;
+  const [loader, compiled] = await Promise.all([
+    options.loader ?? import(loaderHref),
+    compileFrom(url.href, signal),
+  ]);
+  checkAbort();
+  if (typeof loader?.load !== "function") {
+    throw new TypeError("nish/page/game: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
+  }
+  const game = await loader.load(compiled, options.imports);
+  checkAbort();
+  for (const name of ["init", "step", "draw"]) {
+    if (typeof game[name] !== "function") {
+      throw missing(`export \`${name}\``);
+    }
+  }
+  for (const name of STORAGE) {
+    if (game.layout?.[name] === undefined) {
+      throw missing(`storage \`${name}\``);
+    }
+  }
+  const rings = {
+    input: ringOver(game.memory, game.layout.GAME_INPUT),
+    queue: ringOver(game.memory, game.layout.GAME_SOUNDS),
+  };
+  const parts = await loadParts(game, options);
+  try {
+    checkAbort();
+    return await runGame(canvas, game, rings, parts, options);
+  } catch (e) {
+    parts.close();
+    throw e;
+  }
 };

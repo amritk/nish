@@ -56,6 +56,13 @@ export const GFX_INSTANCES = new Float32Array(16385 * 16)
 export const GFX_RUNS = new Int32Array(1 + 3 * 16384)
 
 /**
+ * One word, 1 once the program has made a `SpriteBatch`. The page reads it to
+ * fetch its sprite half before the first sprite is drawn, and never for a
+ * program that draws none.
+ */
+export const GFX_SPRITES_USED = new Int32Array(1)
+
+/**
  * The frame's settings the runner reads: slots 0 to 3 the clear colour's red,
  * green, blue and alpha, 0 to 1; slots 4 and 5 the width and height of the
  * framebuffer `nish/gfx/framebuffer` presented this frame, 0 for none; slot
@@ -482,6 +489,7 @@ export class SpriteBatch {
     this.count = 0
     this.dropped = 0
     this.overlayAt = -1
+    GFX_SPRITES_USED[0] = 1
   }
 
   /**
