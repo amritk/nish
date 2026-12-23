@@ -34269,6 +34269,19 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // PKI-28: std/crypto/pki.ts imports the new nish/crypto/public-suffix, so every program that reaches it writes one more module.
+  {
+    file: "public-suffix.ll",
+    changelog: "a wildcard over a public suffix",
+    why: "std/crypto/pki.ts asks the new std/crypto/public-suffix.ts whether a wildcard's base is a public suffix, so every program that reaches pki.ts writes that module and the reference has no such module to write",
+  },
+  // PKI-28: the case that calls the new module itself.
+  {
+    program: "tests/link/crypto_pki_public_suffix/main.ts",
+    file: "exit",
+    changelog: "a wildcard over a public suffix",
+    why: "a case new in this change: it imports nish/crypto/public-suffix, which the reference refuses as not part of the standard library",
+  },
   // WP65 S2 (#1630): the array-fill bench and the withCapacity string case, added in review.
   {
     program: "bench/array-fill/main.ts",
@@ -34301,6 +34314,23 @@ const DECLARED = [
     file: "exit",
     changelog: "std/signals",
     why: "the program imports nish/signals, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // WP92 S3: programs that import `nish/ui/node`, which the reference does not have.
+  ...[
+    "bench/std-ui-node.ts",
+    "tests/cases/ui_bind_dirty/main.ts",
+    "tests/cases/ui_bind_refs/main.ts",
+    "tests/cases/ui_bind_scopes/main.ts",
+    "tests/cases/ui_bind_setters/main.ts",
+    "tests/cases/ui_scenario_hud/main.ts",
+    "tests/cases/ui_scenario_input/main.ts",
+    "tests/cases/ui_scenario_list/main.ts",
+    "tests/cases/ui_scenario_theme/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "std/ui/node and std/ui/dirty",
+    why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
   // WP77 S1: programs that import `nish/credential`, which the reference does not have.
   ...[

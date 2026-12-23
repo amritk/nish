@@ -1287,7 +1287,7 @@ what the proposal does to it.
 | [wp18-generics.md](wp18-generics.md) `:295` | constraints monomorphise | D2 | holds (D2) |
 | [wp25-inheritance.md](wp25-inheritance.md) `:40`–`42`, `:155`–`160` | dynamic dispatch "is a work package of its own" | the pointer | repointed here by this PR |
 | [wp26-stdlib.md](wp26-stdlib.md) `:97` | the library avoids dynamic dispatch | `std/` | unchanged in this work package: no stage adopts `Dyn` in `std/` (§11) |
-| [wp28-compatibility-mode.md](wp28-compatibility-mode.md) `:144`, `:481` | C7: `extends` with virtual dispatch, in compat mode | the compat plan | unchanged; strict `Dyn` covers the interface half of C7, not `extends` |
+| [wp28-compatibility-mode.md](wp28-compatibility-mode.md) `:144`, `:481` | C7: `extends` with virtual dispatch, in compat mode | the compat plan | cancelled on 2026-12-22; strict `Dyn` covers the interface half of C7, and `extends` stays refused in both dialects |
 | [wp51-function-references.md](wp51-function-references.md) `:1077` | no vtables: dispatch is closed-world | WP51 | intact: a `Dyn` set is closed and solved per program, and no stage adds a vtable |
 | [FAQ.md](FAQ.md) `:12`, [wp0-validator.md](wp0-validator.md) `:40` | JavaScript's dynamic dispatch is out | the strict subset | true: prototype dispatch stays out; a pointer to this note is added |
 | [README.md](../README.md) | (formerly) "There is no dynamic dispatch (classes have no inheritance, so every method call names one function)" | the front page | the sentence left the front page on `main`; nothing to repoint |

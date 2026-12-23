@@ -170,6 +170,7 @@ To try a program of your own without installing anything, open
   [SQLite](using-nish/sqlite.md),
   [stored credentials](using-nish/credentials.md),
   [signals](using-nish/signals.md),
+  [native UI](using-nish/ui.md),
   [drawing with the GPU](using-nish/gpu.md),
   [terminal programs](using-nish/terminal.md),
   [the sandbox](using-nish/sandbox.md),
