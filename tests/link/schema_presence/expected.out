@@ -1,0 +1,12 @@
+PASS  a new object: no flag is set
+PASS  every key: decodes
+PASS  every key: every flag is set
+PASS  every key: no flag is written back
+PASS  only the required key: decodes
+PASS  only the required key: the object's own flags are cleared
+PASS  initial values given: decodes
+PASS  initial values given: each counts as given, null included
+PASS  a default stands for the missing key
+PASS  a flag's own name is an unknown key, stepped over
+PASS  a flag's own name sets no flag
+schema_presence: 11 passed, 0 failed, 0 skipped

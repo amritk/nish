@@ -1,0 +1,1 @@
+schema: refused/defs-only-no-class.json: #: no entry of `$defs` is an object schema, so --defs-only has no class to write

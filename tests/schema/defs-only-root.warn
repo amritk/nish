@@ -1,0 +1,3 @@
+schema: defs-only-root.json: warning: #/type: --defs-only writes no class for the root, so no class carries or checks this
+schema: defs-only-root.json: warning: #/items: --defs-only writes no class for the root, so no class carries or checks this
+schema: defs-only-root.json: warning: #/minItems: --defs-only writes no class for the root, so no class carries or checks this

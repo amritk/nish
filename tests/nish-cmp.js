@@ -34965,6 +34965,29 @@ const DECLARED = [
     changelog: "nish schema reads x-nish and writes coerce classes with --coerce",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export; both refuse its sidecars, so only the IR-only pass (--no-sidecars) compares it",
   },
+  // WP62 S5 (#3610, #1971): two new cases compile nish/json-typed and nish/bytes whole, which moved after the reference was released.
+  ...[
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-constraints.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-typed.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "main.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "main.h"],
+    ["tests/link/schema_presence/main.ts", "json-constraints.ll"],
+    ["tests/link/schema_presence/main.ts", "json-typed.ll"],
+    ["tests/link/schema_presence/main.ts", "main.ll"],
+    ["tests/link/schema_presence/main.ts", "main.h"],
+    ["tests/link/schema_presence/main.ts", "user.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
+    why: "a case new in this change: std/json-typed.ts's JsonDecoder drops the reference's trailing coerce state, so its struct type and the dereferenceable size of every decoder parameter shrink from 72 to 32 bytes, json-typed.ll and the header gain JsonCoerceDecoder, and the values and attributes after them renumber",
+  })),
+  ...["tests/link/json_constraint_number_no_panic/main.ts", "tests/link/schema_presence/main.ts"].map((program) => ({
+    program,
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
+  })),
 ]
 
 /**

@@ -48,12 +48,16 @@ class SchemaHint {
 /** The flags that change what `nish schema` writes (§9.2). */
 export class SchemaOptions {
   root: string = ""
+  /** Write the classes of `$defs` and `definitions`, and none for the root. */
+  defsOnly: boolean = false
   namePointers: string[] = []
   nameValues: string[] = []
   allowUnknown: string[] = []
   /** The `--omit` pointers, each `#/.../properties/<key>`. */
   omit: string[] = []
   exactNumbers: boolean = false
+  /** Give each optional property with no `default` a `hasX` field (§5.2). */
+  presence: boolean = false
   camel: boolean = false
   dropVendor: boolean = false
   /** Keep every `format` as a `@format` tag and check none. */
@@ -72,6 +76,8 @@ class SchemaField {
   init: string = ""
   ctorValue: string = ""
   optional: boolean = false
+  /** The `hasX` field that says whether the input gave this one, or "". */
+  presence: string = ""
   readonly: boolean = false
   /** Its initial value breaks the schema: only a decode makes it valid. */
   placeholder: boolean = false
@@ -79,6 +85,10 @@ class SchemaField {
   comments: string[] = []
   doc: string[] = []
 }
+
+/** `refuse`'s words for `name`, already used by `field`: its own name or its presence field. */
+const usedBy = (field: SchemaField, name: string): string =>
+  field.name === name ? `#${field.pointer}'s` : `the --presence field of #${field.pointer}`
 
 /** One generated class. */
 class SchemaClass {
@@ -2370,6 +2380,10 @@ export class SchemaGen {
     if (target < 0) {
       return null
     }
+    if (this.options.defsOnly && this.refPointer.length === 0) {
+      this.refuse(at, "this `$ref` names the root, and --defs-only writes no class for it")
+      return null
+    }
     this.refStack.push(v)
     this.refSite = pointer
     const t = this.typeAt(target, this.refPointer)
@@ -2762,11 +2776,20 @@ export class SchemaGen {
       name = `${name}_`
     }
     f.name = name
+    if (this.options.presence && !required && this.defaultOf(v, pointer) < 0) {
+      f.presence = `has${pascalOf(name)}`
+    }
     for (const field of cls.fields) {
-      if (field.name === name) {
+      if (field.name === name || field.presence === name) {
         return this.refuse(
           pointer,
-          `field \`${name}\` is also #${field.pointer}'s; --name #${pointer}=<name> settles it`
+          `field \`${name}\` is also ${usedBy(field, name)}; --name #${pointer}=<name> settles it`
+        )
+      }
+      if (f.presence.length > 0 && (field.name === f.presence || field.presence === f.presence)) {
+        return this.refuse(
+          pointer,
+          `its --presence field \`${f.presence}\` is also ${usedBy(field, f.presence)}; --name #${pointer}=<name> settles it`
         )
       }
     }
@@ -3214,6 +3237,8 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
       gen.findVariants(doc.at(schemas, i), 0)
     }
     generateComponents(gen, root)
+  } else if (gen.options.defsOnly) {
+    generateDefs(gen, root)
   } else {
     gen.findVariants(root, 0)
     generateRoot(gen, root, fileStem)
@@ -3245,6 +3270,28 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
   }
 }
 
+/** Checks the root's `$schema` and keeps its `$id` for the module's header. */
+const readHeader = (gen: SchemaGen, root: i32): boolean => {
+  const doc = gen.doc
+  const version = doc.get(root, "$schema")
+  if (
+    version >= 0 &&
+    (doc.kind(version) !== JSON_VALUE_STRING || !listHas(SCHEMA_2020(), doc.string(version)))
+  ) {
+    gen.refuse("/$schema", `${doc.stringify(version)} is not draft 2020-12 or draft-07`)
+    return false
+  }
+  const id = doc.get(root, "$id")
+  if (id >= 0) {
+    if (doc.kind(id) !== JSON_VALUE_STRING) {
+      gen.refuse("/$id", "`$id` is not a string")
+      return false
+    }
+    gen.schemaId = commentLines(doc.string(id)).join(" ")
+  }
+  return true
+}
+
 /** The classes of the schema document `root`: its root, then each `$defs` entry. */
 const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
   const doc = gen.doc
@@ -3255,21 +3302,8 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
     gen.refuse("", 'the root is not an object schema (`"type": "object"`)')
     return
   }
-  const version = doc.get(root, "$schema")
-  if (
-    version >= 0 &&
-    (doc.kind(version) !== JSON_VALUE_STRING || !listHas(SCHEMA_2020(), doc.string(version)))
-  ) {
-    gen.refuse("/$schema", `${doc.stringify(version)} is not draft 2020-12 or draft-07`)
+  if (!readHeader(gen, root)) {
     return
-  }
-  const id = doc.get(root, "$id")
-  if (id >= 0) {
-    if (doc.kind(id) !== JSON_VALUE_STRING) {
-      gen.refuse("/$id", "`$id` is not a string")
-      return
-    }
-    gen.schemaId = commentLines(doc.string(id)).join(" ")
   }
   let name = gen.options.root
   const title = doc.get(root, "title")
@@ -3304,6 +3338,44 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
   }
 }
 
+/** The classes of the schema document `root`'s `$defs` and `definitions` (`--defs-only`). */
+const generateDefs = (gen: SchemaGen, root: i32): void => {
+  const doc = gen.doc
+  if (doc.kind(root) !== JSON_VALUE_OBJECT) {
+    gen.refuse("", "the root is not an object, so it has no `$defs` for --defs-only to read")
+    return
+  }
+  if (!readHeader(gen, root)) {
+    return
+  }
+  if (doc.get(root, "x-nish") >= 0) {
+    gen.refuse("/x-nish", "--defs-only writes no class for the root; `x-nish` goes on an entry of `$defs`")
+    return
+  }
+  const header = ["$schema", "$id", "$comment", "title", "description", "$defs", "definitions"]
+  for (let i = 0; i < doc.length(root); i++) {
+    const key = doc.keyAt(root, i)
+    if (!listHas(header, key)) {
+      gen.warnings.push(
+        `#/${jsonPointerEscape(key)}: --defs-only writes no class for the root, so no class carries or checks this`
+      )
+    }
+  }
+  const holders = ["$defs", "definitions"]
+  for (const holder of holders) {
+    const defs = doc.get(root, holder)
+    for (let i = 0; defs >= 0 && doc.kind(defs) === JSON_VALUE_OBJECT && i < doc.length(defs); i++) {
+      gen.findVariants(doc.at(defs, i), 0)
+    }
+  }
+  for (const holder of holders) {
+    generateEntries(gen, doc.get(root, holder), `/${holder}`, holder)
+  }
+  if (gen.failure.length === 0 && gen.classes.length === 0) {
+    gen.refuse("", "no entry of `$defs` is an object schema, so --defs-only has no class to write")
+  }
+}
+
 /** The classes of an OpenAPI document's `components.schemas`. */
 const generateComponents = (gen: SchemaGen, root: i32): void => {
   const doc = gen.doc
@@ -3312,6 +3384,10 @@ const generateComponents = (gen: SchemaGen, root: i32): void => {
       "",
       "--root names the root schema, and an OpenAPI document has none; each `components.schemas` key names its class"
     )
+    return
+  }
+  if (gen.options.defsOnly) {
+    gen.refuse("", "--defs-only leaves out the root's class, and an OpenAPI document has none; drop the flag")
     return
   }
   if (doc.get(root, "x-nish") >= 0) {
@@ -3382,7 +3458,7 @@ const addComments = (out: StringBuilder, lines: string[], indent: string): void 
   }
 }
 
-/** The class's `static readonly json` options: `rename`, `optional`, `tag`, `unknown`, `constraints`, `coerce`. */
+/** The class's `static readonly json` options: `rename`, `optional`, `presence`, `tag`, `unknown`, `constraints`, `coerce`. */
 const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
   out.add("  static readonly json = {\n")
   let renames = 0
@@ -3407,6 +3483,17 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
   }
   if (optional > 0) {
     out.add("],\n")
+  }
+  let recorded = 0
+  for (const f of cls.fields) {
+    if (f.presence.length > 0) {
+      out.add(recorded === 0 ? "    presence: { " : ", ")
+      out.add(`${f.name}: "${f.presence}"`)
+      recorded++
+    }
+  }
+  if (recorded > 0) {
+    out.add(" },\n")
   }
   if (cls.tag.length > 0) {
     out.add("    tag: ")
@@ -3495,6 +3582,10 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
         assigned++
       } else {
         out.add(`  ${f.readonly ? "readonly " : ""}${f.name}: ${f.type} = ${f.init};\n`)
+      }
+      if (f.presence.length > 0) {
+        out.add(`  /** Whether the input gave \`${f.name}\`. */\n`)
+        out.add(`  ${f.presence}: boolean = false;\n`)
       }
     }
     if (assigned > 0) {
