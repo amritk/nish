@@ -212,6 +212,11 @@ program for its framework's own runtime (its reactivity, its hooks, its
 hydration format), and that runtime is JavaScript. To render one, Nish would
 have to run it, which is the bridge the answer above rules out.
 
+Also not planned: Next.js, webpack, Turbopack or Rspack, streaming request or
+response bodies through the route adapter, an HTML-escaping module in `std/`, a
+plugin per framework, a CLI flag that builds a Node addon, and LLVM inside the
+npm package.
+
 Let the framework render, and import Nish from the component: `nish/vite`
 compiles a Nish module to wasm for the page. Answering a framework's server
 routes from Nish, and a store that tells a component when a module's state

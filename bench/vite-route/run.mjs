@@ -24,7 +24,7 @@
 // this machine cannot tell apart, the A-vs-A band. CPU time is the server
 // process's own, user and system. After the servers, the adapter's stages are
 // timed alone in this process, to say where the Nish side's time goes.
-import { fork, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import { createRequire } from "node:module"
 import os from "node:os"
@@ -32,6 +32,8 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import { compileArgv, compilerFrom } from "../compiler.mjs"
+import { medianOf } from "../par-reading.mjs"
+import { childOf } from "./child.mjs"
 import { CASES, FIELDS } from "./load.mjs"
 
 const here = import.meta.dirname
@@ -82,6 +84,10 @@ const run = (label, cmd, args, options = {}) => {
 
 /** The addon, then the page and the server bundle, each as an app would build them. */
 const build = () => {
+  // The plugin runs one executable, and a compiler can be a Node entry point.
+  if (nishc.prefix.length > 0) {
+    fail("the Vite plugin takes a native compiler: pass --compiler <a nish binary>")
+  }
   fs.rmSync(outDir, { recursive: true, force: true })
   const ll = path.join(outDir, "ll")
   fs.mkdirSync(ll, { recursive: true })
@@ -109,10 +115,6 @@ const build = () => {
     "--profile",
     "napi",
   ])
-  // The plugin runs one executable, and a compiler can be a Node entry point.
-  if (nishc.prefix.length > 0) {
-    fail("the Vite plugin takes a native compiler: pass --compiler <a nish binary>")
-  }
   const env = { ...process.env, NISH_ROUTE_ADDON: addon, NISH_SPIKE_COMPILER: path.resolve(root, nishc.cmd) }
   const vite = path.join(here, "node_modules", "vite", "bin", "vite.js")
   const into = (name) => ["--outDir", path.join(dist, name), "--emptyOutDir"]
@@ -121,49 +123,19 @@ const build = () => {
   run("vite build --ssr", process.execPath, [vite, ...ssr, ...into("server")], { cwd: here, env })
 }
 
-/** A child started with an IPC channel, and `ask`, which sends it one message and waits for one back. */
-const child = (file, args) => {
-  const proc = fork(path.join(here, file), args, { env: { ...process.env, NODE_ENV: "production" } })
-  const next = () =>
-    new Promise((resolve) => {
-      const gone = (code) => fail(`${file} ${args.join(" ")} exited ${code}`)
-      proc.once("exit", gone)
-      proc.once("message", (m) => {
-        proc.off("exit", gone)
-        if (m.error !== undefined) {
-          fail(m.error)
-        }
-        resolve(m)
-      })
-    })
-  return {
-    next,
-    ask: (m) => {
-      const answer = next()
-      proc.send(m)
-      return answer
-    },
-    stop: () => proc.disconnect(),
-  }
-}
-
 const serverOf = async (side) => {
-  const server = child("server.mjs", [dist, side])
+  const server = childOf("server.mjs", [dist, side])
   const { port } = await server.next()
   return { ...server, port }
 }
 
-const quantile = (xs, q) => {
-  const s = [...xs].sort((x, y) => x - y)
-  const at = (s.length - 1) * q
-  const lo = Math.floor(at)
-  return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (at - lo)
-}
-const median = (xs) => quantile(xs, 0.5)
+/** The order `n` sides or steps run in: each round starts one further on. */
+const turned = (n, round) => Array.from({ length: n }, (_, j) => (j + round) % n)
+
 /** Median, then the least and the greatest: the whole spread, for so few rounds. */
 const spread = (xs, digits) =>
-  `${median(xs).toFixed(digits)} (${Math.min(...xs).toFixed(digits)} to ${Math.max(...xs).toFixed(digits)})`
-const apart = (a, b) => `${((Math.abs(median(a) - median(b)) / median(a)) * 100).toFixed(1)}%`
+  `${medianOf(xs).toFixed(digits)} (${Math.min(...xs).toFixed(digits)} to ${Math.max(...xs).toFixed(digits)})`
+const apart = (a, b) => `${((Math.abs(medianOf(a) - medianOf(b)) / medianOf(a)) * 100).toFixed(1)}%`
 
 /** The two sides, over HTTP, on what each case and a few refusals answer. */
 const compare = async () => {
@@ -197,7 +169,7 @@ const compare = async () => {
     await follow(servers.nish.port)
   }
   for (const s of Object.values(servers)) {
-    s.stop()
+    await s.stop()
   }
   console.log(
     `vite-route: ${asked.length} requests answered alike by both sides${page ? "; the page follows the counter" : ""}`
@@ -235,13 +207,13 @@ const follow = async (port) => {
 const overHttp = async () => {
   const labels = ["nish", "nish again", "ts"]
   const servers = [await serverOf("nish"), await serverOf("nish"), await serverOf("ts")]
-  const load = child("load.mjs", [])
+  const load = childOf("load.mjs", [])
   const names = Object.keys(CASES)
   const seen = names.map(() => labels.map(() => ({ rate: [], cpu: [] })))
   const timed = Math.ceil(rounds / servers.length) * servers.length
   for (let round = 0; round <= timed; round++) {
     for (const [c, name] of names.entries()) {
-      for (const k of servers.map((_, j) => (j + round) % servers.length)) {
+      for (const k of turned(servers.length, round)) {
         const { cpu: before } = await servers[k].ask({})
         const { requests, ns } = await load.ask({ port: servers[k].port, name, connections, ms })
         const { cpu: after } = await servers[k].ask({})
@@ -253,7 +225,7 @@ const overHttp = async () => {
     }
   }
   for (const s of [...servers, load]) {
-    s.stop()
+    await s.stop()
   }
   console.log(`${timed} rounds a side, ${ms} ms a case, ${connections} connections; median (min to max)\n`)
   console.log("| case | side | requests/s | server CPU µs/request |")
@@ -268,7 +240,7 @@ const overHttp = async () => {
     const [a, b, ts] = seen[c]
     console.log(
       `${name}: A-vs-A band ${apart(a.rate, b.rate)} requests/s, ${apart(a.cpu, b.cpu)} CPU; ` +
-        `nish/ts ${(median(a.rate) / median(ts.rate)).toFixed(2)}x requests/s, ${(median(a.cpu) / median(ts.cpu)).toFixed(2)}x CPU`
+        `nish/ts ${(medianOf(a.rate) / medianOf(ts.rate)).toFixed(2)}x requests/s, ${(medianOf(a.cpu) / medianOf(ts.cpu)).toFixed(2)}x CPU`
     )
   }
 }
@@ -277,8 +249,9 @@ const overHttp = async () => {
 const stages = async () => {
   const built = await import(pathToFileURL(path.join(dist, "server", "entry-server.js")).href)
   console.log(`\n${rounds} rounds a stage in one process, µs a call; median (min to max)\n`)
-  console.log("| stage | empty | upload | echo |")
-  console.log("| --- | ---: | ---: | ---: |")
+  const names = Object.keys(CASES)
+  console.log(`| stage | ${names.join(" | ")} |`)
+  console.log(`| --- |${" ---: |".repeat(names.length)}`)
   const columns = []
   for (const c of Object.values(CASES)) {
     const headers = c.body === null ? FIELDS : { ...FIELDS, "Content-Type": "application/octet-stream" }
@@ -288,25 +261,26 @@ const stages = async () => {
     const body = await built.bodyOf(fresh())
     const input = built.requestBytes(kept, body)
     const output = built.addon.dispatch(input)
+    const none = () => null
     const steps = [
       ["read the body (`arrayBuffer`)", fresh, (r) => built.bodyOf(r)],
-      ["write the request bytes", null, () => built.requestBytes(kept, body)],
-      ["`dispatch`, the addon call", null, () => built.addon.dispatch(input)],
-      ["of which building the route table", null, () => built.addon.buildRoutes(1)],
-      ["read the `Response` back", null, () => built.responseFrom(output, c.method)],
+      ["write the request bytes", none, () => built.requestBytes(kept, body)],
+      ["`dispatch`, the addon call", none, () => built.addon.dispatch(input)],
+      ["of which building the route table", none, () => built.addon.buildRoutes(1)],
+      ["read the `Response` back", none, () => built.responseFrom(output, c.method)],
       ["the whole Nish route", fresh, (r) => built.nish(r)],
       ["the whole JavaScript route", fresh, (r) => built.ts(r)],
     ]
     const calls = c.body === null ? 5000 : 60
     const times = steps.map(() => [])
     for (let round = 0; round <= rounds; round++) {
-      for (const k of steps.map((_, j) => (j + round) % steps.length)) {
+      for (const k of turned(steps.length, round)) {
         const [, make, step] = steps[k]
         // The requests are made outside the clock, a few at a time so that a
         // case with a body holds few megabytes.
         let ns = 0n
         for (let done = 0; done < calls; done += 20) {
-          const made = Array.from({ length: 20 }, () => (make === null ? null : make()))
+          const made = Array.from({ length: 20 }, make)
           const start = process.hrtime.bigint()
           for (const r of made) {
             const out = step(r)

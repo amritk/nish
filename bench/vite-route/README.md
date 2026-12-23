@@ -28,6 +28,7 @@ resolve it from here: `NODE_PATH=$(npm root -g)` names a global install.
 | `src/counter-store.mjs`, `src/counter.jsx` | The store contract by hand, and the component that reads it with `useSyncExternalStore` |
 | `vite.config.mjs` | `nish/vite` for the counter, and a small plugin that gives the addon to the server build and refuses it in the page's |
 | `server.mjs` | `node:http` in front of either side; its adapter to the Web `Request` is the bench's own, and both sides go through it |
+| `child.mjs` | How `run.mjs` and `profile.mjs` start the server and the load generator and talk to them |
 | `load.mjs` | The load generator, a process of its own |
 | `profile.mjs` | V8's CPU profile of one side under one case, over what `run.mjs` built |
 | `run.mjs` | Builds, checks or times all of it; its header lists the options |

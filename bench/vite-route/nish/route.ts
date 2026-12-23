@@ -46,7 +46,7 @@ const text = (status: i32, reason: string, type: string, body: string): u8[] => 
 
 /**
  * The three routes, built on each call: a program with a Node-API shim can keep
- * no object graph between calls (NL2769), as the design note's section 3 says.
+ * no object graph between calls (NL2769), as the design note's section 4 says.
  */
 const routes = (): Router => {
   const router: Router = new Router(new RouterLimits())

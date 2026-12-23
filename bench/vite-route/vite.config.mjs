@@ -8,18 +8,6 @@ import nish from "../../runtime/vite.mjs"
 const ADDON = "virtual:nish-route"
 
 /**
- * Whether Vite is loading a module for the server, by each of the two seams
- * `docs/wp97-web-frameworks.md` section 1 records: the `ssr` option every
- * supported Vite passes `load`, and the environment Vite 6 and later put on
- * the plugin context. `undefined` is a seam this Vite does not have.
- */
-const serverSide = (context, options) => ({
-  option: options?.ssr,
-  environment:
-    context.environment === undefined ? undefined : context.environment.config.consumer === "server",
-})
-
-/**
  * What WP97 S5 will do for a server entry, by hand: the addon run.mjs built,
  * required by the server bundle and refused in the page's.
  */
@@ -30,11 +18,8 @@ const nishRouteAddon = () => ({
     if (id !== `\0${ADDON}`) {
       return null
     }
-    const seen = serverSide(this, options)
-    if (process.env.NISH_SPIKE_SEAMS === "1") {
-      console.log(`seams: ${JSON.stringify(seen)}`)
-    }
-    if (seen.option !== true && seen.environment !== true) {
+    // The two seams of docs/wp97-web-frameworks.md section 2 that a Vite build has.
+    if (options?.ssr !== true && this.environment?.config.consumer !== "server") {
       this.error(`${ADDON} is server code, and this load is for the page`)
     }
     const file = process.env.NISH_ROUTE_ADDON

@@ -57,7 +57,11 @@ build, a `--ssr` build, and a dev server's client and `ssrLoadModule` requests:
 | 5.4.21 | `options.ssr` **undefined**, no environment | `true`, no environment | `false`, no environment | `true`, no environment |
 | 6.4.6, 7.3.8, 8.4.5 | `false`, consumer `client` | `true`, consumer `server` | `false`, consumer `client` | `true`, consumer `server` |
 
-**The supported range is Vite 5 to 8**, at the versions above.
+**The supported range is Vite 5 to 8**, at the versions above. The spike's app
+(§7) was also built with `nish/vite` under each of the four, client and
+server, and its route and its counter worked in all of them. Vite 5 to 7 need
+`esbuild: { jsx: "automatic" }` for its JSX. The recipes in §3 ran on 8.4.5
+only.
 
 `options.ssr` is `undefined` in Vite 5's client build, so the test is
 `=== true` and never `=== false`.
@@ -145,9 +149,19 @@ What each needed besides:
   bundled by Vite here, so the ordinary seams hold.
 - **Astro**: `output: "server"` and plugins under `vite.plugins`.
 
-**The client import** is the same everywhere: the component imports the
-entry's TypeScript path, and the plugin answers it. In an Astro page the
-import sits in a `<script>`.
+**The client half** is one import of the entry's TypeScript path, which the
+plugin answers. In the runs a store module written by hand as §6 describes made
+that import (`import * as wasm from "./nish/counter.ts"`), and the component
+imported the store. S5's and S6's generated module takes that module's place:
+
+| Framework | The entry, from Vite's root | The page that read it |
+| --- | --- | --- |
+| Nuxt | `nish/counter.ts` (the file is `app/nish/counter.ts`, §2) | `app/app.vue`, in `<script setup>` |
+| TanStack Start | `src/nish/counter.ts` | a component used by `src/routes/index.jsx` |
+| SolidStart | `src/nish/counter.ts` | `src/routes/index.jsx` |
+| SvelteKit | `src/nish/counter.ts` | `src/routes/+page.svelte`, in `<script>` |
+| Astro | `src/nish/counter.ts` | `src/pages/index.astro`, in a `<script>` and not the frontmatter |
+| React Router | `app/nish/counter.ts` | a component used by `app/home.jsx` |
 
 **No framework of the six is out of reach.** Next.js does not build with Vite
 and is out of scope (§8).
@@ -182,8 +196,10 @@ its router, its `ServeLimits` and its handler. `--emit-napi-async` gives it
 the twin `dispatchAsync` (S3), which is what the adapter calls.
 
 Bytes were chosen over an object of fields because the format is specified
-elsewhere, both sides already have a parser for it, and the same handler is
-then tested against `serve` byte for byte.
+elsewhere, the Nish side already has a parser for it, and the same handler is
+then tested against `serve` byte for byte. The cost is on the JavaScript side,
+which has none: the adapter's reader of the response head is new code, and S4
+has to write and test it.
 
 ### What the adapter writes
 
@@ -222,6 +238,14 @@ own. It reads four fields:
 `connections`, `inFlight`, `headTimeout`, `idleTimeout` and `maxRequests`
 describe sockets and a loop that `dispatch` does not have. They are ignored.
 
+Two more caps come from the parser's `Http1Config` and not from `ServeLimits`.
+`serve` leaves both at their defaults, and `dispatch` must too:
+
+| `Http1Config` field | Default | Past it |
+| --- | ---: | --- |
+| `maxTarget`, the path and query | 8192 | 414 |
+| `maxHeaders`, the number of fields | 100 | 431 |
+
 - **`server` is undecided by the plan.** It is neither a connection field nor
   one of the four. `dispatch` ignores it too: the framework's server owns that
   header.
@@ -259,6 +283,9 @@ A body's path in the spike, whose `dispatch` is synchronous:
 
 Three each way. S3's `dispatchAsync` adds one each way, because a pool thread
 can neither borrow a JavaScript buffer nor make one: four each way.
+
+These are counted from the code. The stage table in §7 times steps, and a step
+holds more than one copy, so no figure here says what one copy costs.
 
 **S2 should remove the third request copy.** The whole message is already in
 `input`, so the body can be read from there and only the head fed to the
@@ -310,10 +337,26 @@ after each change, and returns the unsubscribe function. Each call makes its
 own subscription, so one function subscribed twice is called twice.
 
 **The version moves after every export call not marked read-only.** An
-unmarked export counts as a write, so forgetting a mark costs a render that
-was not needed and never a stale page. Moving on *every* call cannot work: a
+unmarked export counts as a write. Moving on *every* call cannot work: a
 subscriber reads through the same exports, so its own `m.count()` would notify
-it again without end.
+it again without end. A read with its mark forgotten does exactly that, so a
+missing mark has to be refused where it happens:
+
+- **An unmarked export called while subscribers are being told throws**, before
+  it runs, and the message names the export and `readOnly`. Without this the
+  calls recurse until the stack overflows. It also means a subscriber cannot
+  write to the store it is being told about.
+- **A binding compares `version()` before and after `read`** and throws when it
+  moved. A component that reads through an unmarked export would otherwise
+  render without end.
+- **`readOnly` is a required key** of a store entry, and may be empty, so the
+  question is asked when the entry is added.
+
+That is why the marks go on the reads. A forgotten mark on a read is loud.
+Marking the writes instead would make a forgotten mark a page that silently
+shows an old value.
+
+The rest of the rule:
 
 - The version moves and the subscribers run in a `finally`, because an export
   that throws may have written first.
@@ -343,11 +386,19 @@ export function useNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Readonly<Sh
 export function createNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Accessor<T>
 ```
 
-Svelte needs none: `$store` reads the contract itself. React's calls `read`
-once per version and keeps the answer, because `useSyncExternalStore` needs a
-snapshot that is the same value until something changes, and a `read` that
-returns an array makes a new one each time. It passes the same snapshot for
-the server render (§3).
+Svelte needs none: `$store` reads the contract itself. It therefore has only
+the first of the two checks above.
+
+React's keeps the answer of `read` per version, because `useSyncExternalStore`
+needs a snapshot that is the same value until something changes, and a `read`
+that returns an array makes a new one each time. The kept answer also belongs to
+one `mod` and one `read`: a `read` that closes over a prop is a new function
+when the prop changes, and must run again though the version did not move. It
+passes the same snapshot for the server render (§3).
+
+The spike's store and component have both checks and this cache. Vue's and
+Solid's bindings were not written; the Nuxt and SolidStart runs subscribed by
+hand.
 
 ## 7. The spike
 
@@ -358,9 +409,13 @@ the same `node:http` server. Its page is a React component reading a wasm
 counter through `useSyncExternalStore`, and
 `node bench/vite-route/run.mjs --validate --page` checks it in Chromium.
 
-The spike differs from the plan's end state in two ways. Its `dispatch` is
-synchronous, because an async export carries no arrays until S3. And its
-handler does no work, so the table prices the boundary and nothing else.
+The spike is not S2's `dispatch`:
+
+- It is synchronous, because an async export carries no arrays until S3.
+- Its handler does no work, so the table prices the boundary and nothing else.
+- It takes no `ServeLimits`. It has no `deadline` and no `responseBytes`, whose
+  default would answer the 1 MiB echo with 500, and it allows a 16384-byte
+  target and 128 fields where §4 says 8192 and 100.
 
 ### Results
 
@@ -408,22 +463,28 @@ call, medians of 6 rounds with the least and the most:
 | The whole Nish route | 13.4 (12.8 to 15.0) | 1198.5 (1037.8 to 1276.1) | 1956.1 (1829.1 to 2017.1) |
 | The whole JavaScript route | 4.5 (3.8 to 6.2) | 557.0 (511.2 to 575.2) | 891.1 (812.6 to 953.9) |
 
-The gap is the crossing. A CPU profile of each server
+**For the upload, the gap is the crossing.** A CPU profile of each server
 (`node bench/vite-route/profile.mjs nish upload`, one run each, so without a
 band) puts the 1 MiB upload's extra time in the addon call (471 µs a request),
 writing the request's bytes (164 µs) and garbage collection (361 µs against
-211 µs). On the empty request the addon call is 11 µs, and rebuilding headers
-and the `Response` is most of what else was found. The empty request's gap is
-32 µs under load and 9 µs in the stage table. The profile does not account for
-all of that difference.
+211 µs). The call and the writing are 635 µs there and 353 µs in the stage
+table: the same work costs more in a busy server, so the stage table is not a
+budget for one.
+
+**The empty request's gap is only partly explained.** It is 32 µs under load
+and 9 µs in the stage table. In the profile the addon call is 11 µs, and
+rebuilding headers and the `Response` is most of what else was found; the rest
+is not accounted for. The echo was not profiled.
 
 ### What it decides
 
-**The ABI stands.** Writing the bytes, `dispatch` and reading the answer back
-are 12 µs of the 112 µs an empty request costs the server, 363 µs of 2902 µs
-for an upload, and 979 µs of 4746 µs for an echo: 11%, 13% and 21%. The rest
-is Node's HTTP server, the Web `Request` and the body stream, which any ABI
-pays. So serialisation does not dominate, and S2 can start.
+**The ABI stands.** The JavaScript side crosses no boundary, so its whole
+distance from the Nish side is the most that a different ABI could save, and
+less than that in practice, since any ABI crosses somehow. That is 32 µs of the
+112 µs an empty request costs the server (29%), 1016 µs of 2902 µs for an
+upload (35%) and 1346 µs of 4746 µs for an echo (28%). About two thirds of a
+request is spent where no ABI reaches, so serialisation does not dominate, and
+S2 can start.
 
 **It says when Nish is worth it.** A handler has to save about 30 µs of CPU on
 a small request, or 1.0 to 1.3 ms on a 1 MiB one, before the route breaks even.

@@ -1,18 +1,29 @@
 // The spike's component: React renders, and the wasm module holds the number.
-import { useRef, useSyncExternalStore } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 
 import { store } from "./counter-store.mjs"
 
-/** What `nish/react`'s `useNish` will be: the snapshot is read once per version. */
+/**
+ * What `nish/react`'s `useNish` will be: `read` runs once per version, and
+ * again when `mod` or `read` itself changes, since `read` may close over a prop.
+ * A `read` that moves the version would render without end, so it throws.
+ */
 const useNish = (mod, read) => {
-  const cache = useRef({ version: -1, value: undefined })
-  const snapshot = () => {
-    const version = mod.version()
-    if (cache.current.version !== version) {
-      cache.current = { version, value: read(mod) }
+  const snapshot = useMemo(() => {
+    let seen = -1
+    let value
+    return () => {
+      const version = mod.version()
+      if (seen !== version) {
+        value = read(mod)
+        if (mod.version() !== version) {
+          throw new Error("useNish: read moved the store's version; name the exports it calls in readOnly")
+        }
+        seen = version
+      }
+      return value
     }
-    return cache.current.value
-  }
+  }, [mod, read])
   return useSyncExternalStore(mod.subscribe, snapshot, snapshot)
 }
 
