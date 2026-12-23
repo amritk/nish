@@ -1513,6 +1513,12 @@ export const createGfxPasses = async ({
   const made = [];
   let current = null;
   let meshes = null;
+  const dropSized = () => {
+    current.scene.destroy();
+    for (const t of [...current.targets, ...current.depths]) {
+      t?.destroy();
+    }
+  };
   try {
     if (game.layout?.GFX_MESH_INSTANCES !== undefined) {
       const file = await import("./page-gfx-mesh.mjs").catch((cause) => {
@@ -1567,12 +1573,6 @@ export const createGfxPasses = async ({
       return { scene, targets, depths };
     };
     current = sized(width, height);
-    const dropSized = () => {
-      current.scene.destroy();
-      for (const t of [...current.targets, ...current.depths]) {
-        t?.destroy();
-      }
-    };
     const placeholder = target(1, 1, "rgba8unorm");
     const visibility = stage.VERTEX | stage.FRAGMENT;
     const groupLayout = device.createBindGroupLayout({
