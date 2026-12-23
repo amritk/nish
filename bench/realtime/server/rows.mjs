@@ -26,7 +26,8 @@ const nextRun = async (row, { candidate, quick, signal }) => {
   read.set(row, at + 1)
   if (at === runs.length) {
     const size = quick ? { clients: 2 * GROUP, seconds: 1 } : { clients: CLIENTS, seconds: SECONDS }
-    runs.push(await measure(candidate, { ...size, quick, signal }))
+    const run = await measure(candidate, { ...size, quick, signal })
+    runs.push(run.overrun ? { notMeasured: "the echo fell 200 ms behind and gave up" } : run)
   }
   return runs[at]
 }

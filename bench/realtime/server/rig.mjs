@@ -72,14 +72,17 @@ const BUILDS = {
     await compileEcho("echo-v3", "--cpu", "x86-64-v3")
   }),
   pgo: once(async () => {
-    if (spawnSync("llvm-profdata", ["--version"], { timeout: 10_000 }).error !== undefined) {
+    const profdata = ["llvm-profdata", "llvm-profdata-18"].find(
+      (tool) => spawnSync(tool, ["--version"], { timeout: 10_000 }).error === undefined
+    )
+    if (profdata === undefined) {
       return "llvm-profdata is not installed"
     }
     await recorder()
     const raw = resolve(out, "echo.profraw")
     await serve({ binary: "echo-recorder", clients: 4 * GROUP, seconds: 2, env: { LLVM_PROFILE_FILE: raw } })
     const merged = resolve(out, "echo.profdata")
-    await run("llvm-profdata", ["merge", "-o", merged, raw], { timeout: 30_000 })
+    await run(profdata, ["merge", "-o", merged, raw], { timeout: 30_000 })
     await compileEcho("echo-pgo", "--pgo-use", merged)
   }),
 }
@@ -168,7 +171,7 @@ const start = (children, name, args, { signal, env, command = resolve(out, name)
 
 /** The fields of a line `name key value key value …`. */
 const fields = (text, name) => {
-  const line = new RegExp(`^${name} (.*)$`, "m").exec(text)
+  const line = new RegExp(`^${name}\\b *(.*)$`, "m").exec(text)
   if (line === null) {
     throw new Error(`no "${name}" line in: ${text.slice(0, 200)}`)
   }
