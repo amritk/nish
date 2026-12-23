@@ -39,6 +39,12 @@ const body = (row: string, count: i32): u8[] => {
 const state = (d: JsonDecoder): string =>
   d.failed === 0 ? "ok" : `${d.failed} ${d.errorAt} ${d.failedKeyword}`;
 
+/** `jsonDecode` of the whole of `src`, as `d`'s next input. */
+const decode = <T>(d: JsonDecoder, src: u8[], out: T): void => {
+  d.reset(src, 0, toI32(src.length));
+  jsonDecode(d, out);
+};
+
 /**
  * How far `jsonDecode` of `src` into `out` moves the arena. `Arena.used` is an
  * offset in one chunk, so only 0 is an amount: an `out` that already holds
@@ -73,8 +79,7 @@ const patterns = (): void => {
 
   // Both patterns are still told apart, and still checked.
   const wrong = body(`{"code":"AB12","zip":"AB12"}`, 1);
-  second.reset(wrong, 0, toI32(wrong.length));
-  jsonDecode(second, new CodedRows());
+  decode(second, wrong, new CodedRows());
   console.log(`the second pattern: ${state(second)}`);
 
   const coerced = new JsonCoerceDecoder(none, 0, 0, limits);
@@ -91,9 +96,7 @@ const patterns = (): void => {
 
 /** Decodes one row inside a scope of its own, and answers whether it failed. */
 const decodeOnce = (d: JsonDecoder, src: u8[]): i32 => {
-  d.reset(src, 0, toI32(src.length));
-  const row = new Coded();
-  jsonDecode(d, row);
+  decode(d, src, new Coded());
   return d.failed;
 };
 
@@ -133,28 +136,23 @@ const budget = (): void => {
   // A row is 15 bytes and a comma, after the 9 of `{"rows":[`.
   const fits = body(`{"n":1e1000000}`, 16);
   const many = body(`{"n":1e1000000}`, 1000);
-  d.reset(fits, 0, toI32(fits.length));
-  jsonDecode(d, new ExactRows());
+  decode(d, fits, new ExactRows());
   console.log(`16 of 1e1000000: ${state(d)}`);
-  d.reset(many, 0, toI32(many.length));
-  jsonDecode(d, new ExactRows());
+  decode(d, many, new ExactRows());
   console.log(`1000 of 1e1000000: ${state(d)}`);
   // `reset` gives the whole budget back.
-  d.reset(fits, 0, toI32(fits.length));
-  jsonDecode(d, new ExactRows());
+  decode(d, fits, new ExactRows());
   console.log(`16 again after a reset: ${state(d)}`);
 
   // A program's own budget, on an `f64`: `10` is three steps of a half.
   limits.maxMultipleOfSteps = 7;
   const small = new JsonDecoder(none, 0, 0, limits);
   const tens = body(`{"n":10}`, 3);
-  small.reset(tens, 0, toI32(tens.length));
-  jsonDecode(small, new FloatRows());
+  decode(small, tens, new FloatRows());
   console.log(`3 tens in 7 steps: ${state(small)}`);
   // What needs no division spends nothing.
   const zeros = body(`{"n":0}`, 50);
-  small.reset(zeros, 0, toI32(zeros.length));
-  jsonDecode(small, new FloatRows());
+  decode(small, zeros, new FloatRows());
   console.log(`50 zeros: ${state(small)}`);
 
   const coerced = new JsonCoerceDecoder(none, 0, 0, limits);

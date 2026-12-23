@@ -35,11 +35,7 @@
  * `multipleOf` check reads the number where it stands in the input.
  */
 import { jsonFormatCheck } from "nish/json-format"
-import {
-  jsonNumberBytesMultipleOf,
-  jsonNumberBytesMultipleOfSteps,
-  jsonNumberCompare,
-} from "nish/json-number"
+import { JsonNumberDivision, jsonNumberCompare } from "nish/json-number"
 import {
   JSON_KEYWORD_EXCLUSIVE_MINIMUM,
   JSON_KEYWORD_FORMAT,
@@ -200,25 +196,17 @@ export const jsonCheckNumber = (d: JsonDecoder, n: JsonNumber, bound: string, ke
 }
 
 /**
- * Whether the number just read is a multiple of `divisor`, once the steps
- * that takes are spent; `false` when the input has too few left.
- */
-const multipleOfPasses = (d: JsonDecoder, divisor: string): boolean => {
-  const { src, tokStart, tokEnd } = d.tok
-  const steps: i32 = jsonNumberBytesMultipleOfSteps(src, tokStart, tokEnd, divisor)
-  return d.takeMultipleOfSteps(steps) && jsonNumberBytesMultipleOf(src, tokStart, tokEnd, divisor) === 1
-}
-
-/**
  * `multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on
- * the token's text; a number `jsonNumberBytesMultipleOf` cannot decide fails, as
- * does one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
+ * the token's text; a number `JsonNumberDivision` cannot decide fails, as does
+ * one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
  *
  * @param d The decoder that read the number.
  * @param divisor The `multipleOf`'s JSON number text.
  */
 export const jsonCheckMultipleOf = (d: JsonDecoder, divisor: string): void => {
-  if (!multipleOfPasses(d, divisor)) {
+  const { src, tokStart, tokEnd } = d.tok
+  const division = new JsonNumberDivision(src, tokStart, tokEnd, divisor)
+  if (!d.takeMultipleOfSteps(division.steps()) || division.multipleOf() !== 1) {
     d.constraintFailed(JSON_KEYWORD_MULTIPLE_OF, d.tokenAt())
   }
 }

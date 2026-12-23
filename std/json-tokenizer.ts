@@ -201,7 +201,7 @@ export class JsonLimits {
   /**
    * Steps of division that `multipleOf` constraints may take over one input,
    * on `f64` and `JsonNumber` fields together, counted as
-   * `jsonNumberBytesMultipleOfSteps` counts them. A value whose division would
+   * `JsonNumberDivision.steps` counts them. A value whose division would
    * pass it fails its `multipleOf` (`JSON_DECODE_CONSTRAINT`). A value costs
    * about its digits plus the places between its last digit and the
    * divisor's, times the divisor's digits when it has more than 18, so a

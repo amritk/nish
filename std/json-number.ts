@@ -31,10 +31,9 @@
  *  divisor otherwise, which then also allocates the remainder, one byte per
  *  divisor digit. A step of that long division is a shift, up to ten comparisons
  *  and up to nine subtractions of a byte each, so about twenty byte operations.
- *  `jsonNumberBytesMultipleOf` asks the same of a number inside a byte array,
- *  copying nothing, and `jsonNumberBytesMultipleOfSteps` answers how many steps
- *  that would take, without dividing, for a caller that bounds many calls
- *  together.
+ *  `JsonNumberDivision` asks the same of a number inside a byte array, copying
+ *  nothing, and answers how many steps that would take before it divides, for a
+ *  caller that bounds many divisions together.
  *
  * **The bounds are stated.** An exponent is at most `JSON_NUMBER_MAX_EXPONENT`
  * in size, which keeps every exponent sum far inside `i64`, and past
@@ -84,20 +83,65 @@ type JsonNumberBorrow = integer<0, 1>
 
 const jsonNumberIsDigit = (c: i32): boolean => c >= JSON_NUMBER_DIGIT_0 && c <= JSON_NUMBER_DIGIT_9
 
+/** Where a number text is read from. */
+interface JsonNumberSource {
+  /** The text's length. */
+  size(): i32
+  /** The byte at `i` of the text, or `-1` outside it. */
+  byte(i: i32): i32
+}
+
+/** A number text that is a string. */
+class JsonNumberString implements JsonNumberSource {
+  private readonly text: string
+
+  constructor(text: string) {
+    this.text = text
+  }
+
+  size(): i32 {
+    return toI32(this.text.length)
+  }
+
+  byte(i: i32): i32 {
+    const s: string = this.text
+    return i >= 0 && i < toI32(s.length) ? toI32(s.charCodeAt(i)) : -1
+  }
+}
+
+/** A number text that is bytes of an array, `count` of them from `from`. */
+class JsonNumberBytes implements JsonNumberSource {
+  private readonly bytes: u8[]
+  private readonly from: i32
+  private readonly count: i32
+
+  constructor(bytes: u8[], from: i32, count: i32) {
+    this.bytes = bytes
+    this.from = from
+    this.count = count
+  }
+
+  size(): i32 {
+    return this.count
+  }
+
+  byte(i: i32): i32 {
+    const bytes: u8[] = this.bytes
+    // `i` is inside the text here, and the text inside the array, so the sum fits.
+    const at: i32 = i >= 0 && i < this.count ? toI32(toI64(this.from) + toI64(i)) : -1
+    return at >= 0 && at < toI32(bytes.length) ? toI32(bytes[at]) : -1
+  }
+}
+
 /**
  * One number text read as a sign, significant digits and an exponent. The
  * digits are not copied: `digit(k)` reads the k-th of them from the text,
  * stepping over the point. The text is a string, or bytes of an array, so that
- * a caller holding a larger text need not copy each number out of it.
+ * a caller holding a larger text need not copy each number out of it; `S` says
+ * which, so that no byte read has to ask.
  */
-class JsonNumberParts {
-  /** The text, when `bytes` is `null`. */
-  private text: string
-  /** The array the text is in, `size` bytes from `from`, or `null` for `text`. */
-  private bytes: u8[] | null
-  private from: i32
-  /** The text's length. */
-  private size: i32
+class JsonNumberParts<S extends JsonNumberSource> {
+  private source: S
   /**
    * `0` when the text is a number, else a `JSON_NUMBER_ERR_*` code.
    *
@@ -157,11 +201,8 @@ class JsonNumberParts {
    */
   lastBiased: u64
 
-  constructor(text: string, bytes: u8[] | null, from: i32, size: i32) {
-    this.text = text
-    this.bytes = bytes
-    this.from = from
-    this.size = size
+  constructor(source: S) {
+    this.source = source
     this.code = 0
     this.negative = false
     this.zero = true
@@ -189,22 +230,6 @@ class JsonNumberParts {
     return value
   }
 
-  /** The byte at `i` of the text, or `-1` outside it. */
-  private byte(i: i32): i32 {
-    const held: u8[] | null = this.bytes
-    if (held === null) {
-      const s: string = this.text
-      return i >= 0 && i < toI32(s.length) ? toI32(s.charCodeAt(i)) : -1
-    }
-    const bytes: u8[] = held
-    // `i` is inside the text here, and the text inside the array, so the sum fits.
-    const at: i32 = i >= 0 && i < this.size ? toI32(toI64(this.from) + toI64(i)) : -1
-    if (at >= 0 && at < toI32(bytes.length)) {
-      return toI32(bytes[at])
-    }
-    return -1
-  }
-
   /** The byte of the digit at place `p` of the integer and fraction digits run together. */
   private placeByte(p: i32): i32 {
     const intLen: i32 = this.intLen
@@ -215,37 +240,38 @@ class JsonNumberParts {
         : toI32(toI64(this.fracStart) + toI64(p) - toI64(intLen))
     // Every place `read` counted is a digit of the text, so a place outside
     // it is never asked for.
-    return this.byte(at)
+    return this.source.byte(at)
   }
 
   /** Reads the text against RFC 8259's number grammar; answers `0` or a code. */
   private read(): i32 {
-    const n: i32 = this.size
+    const text: S = this.source
+    const n: i32 = text.size()
     let i: i32 = 0
-    if (this.byte(i) === JSON_NUMBER_MINUS) {
+    if (text.byte(i) === JSON_NUMBER_MINUS) {
       this.negative = true
       i = 1
     }
     const intStart: i32 = i
     this.intStart = intStart
-    const lead: i32 = this.byte(i)
+    const lead: i32 = text.byte(i)
     if (i >= n || !jsonNumberIsDigit(lead)) {
       return JSON_NUMBER_ERR_SYNTAX
     }
     i += 1
     if (lead !== JSON_NUMBER_DIGIT_0) {
-      while (i < n && jsonNumberIsDigit(this.byte(i))) {
+      while (i < n && jsonNumberIsDigit(text.byte(i))) {
         i += 1
       }
     }
     const intLen: i32 = i - intStart
     this.intLen = intLen
     let fracLen: i32 = 0
-    if (i < n && this.byte(i) === JSON_NUMBER_DOT) {
+    if (i < n && text.byte(i) === JSON_NUMBER_DOT) {
       i += 1
       const fracStart: i32 = i
       this.fracStart = fracStart
-      while (i < n && jsonNumberIsDigit(this.byte(i))) {
+      while (i < n && jsonNumberIsDigit(text.byte(i))) {
         i += 1
       }
       fracLen = i - fracStart
@@ -260,19 +286,19 @@ class JsonNumberParts {
     // An exponent past the bound is refused only once the digits are known
     // not all to be zero: `0e9999999999` is zero, as any other zero is.
     let big: boolean = false
-    const e: i32 = this.byte(i)
+    const e: i32 = text.byte(i)
     if (i < n && (e === JSON_NUMBER_LOWER_E || e === JSON_NUMBER_UPPER_E)) {
       i += 1
-      const sign: i32 = this.byte(i)
+      const sign: i32 = text.byte(i)
       if (i < n && (sign === JSON_NUMBER_PLUS || sign === JSON_NUMBER_MINUS)) {
         minus = sign === JSON_NUMBER_MINUS
         i += 1
       }
-      if (!jsonNumberIsDigit(this.byte(i))) {
+      if (!jsonNumberIsDigit(text.byte(i))) {
         return JSON_NUMBER_ERR_SYNTAX
       }
       while (i < n) {
-        const c: i32 = this.byte(i)
+        const c: i32 = text.byte(i)
         if (!jsonNumberIsDigit(c)) {
           break
         }
@@ -322,14 +348,17 @@ class JsonNumberParts {
 }
 
 /** The number text `text`, read. */
-const textParts = (text: string): JsonNumberParts => new JsonNumberParts(text, null, 0, toI32(text.length))
+const textParts = (text: string): JsonNumberParts<JsonNumberString> =>
+  new JsonNumberParts<JsonNumberString>(new JsonNumberString(text))
 
 /**
  * The number text `src[from, to)`, read, copying none of it. A range that is
  * not one inside `src` is read as an empty text, which is no number.
  */
-const byteParts = (src: u8[], from: i32, to: i32): JsonNumberParts =>
-  new JsonNumberParts("", src, from, from >= 0 && from <= to && to <= toI32(src.length) ? to - from : 0)
+const byteParts = (src: u8[], from: i32, to: i32): JsonNumberParts<JsonNumberBytes> =>
+  new JsonNumberParts<JsonNumberBytes>(
+    new JsonNumberBytes(src, from, from >= 0 && from <= to && to <= toI32(src.length) ? to - from : 0)
+  )
 
 /**
  * `up - down` as an `i64`, both below 2^63: the smaller is taken from the
@@ -344,7 +373,10 @@ const jsonNumberDifference = (up: u64, down: u64): i64 => {
 }
 
 /** `-1`, `0` or `1` as `a`'s size is below, equal to or above `b`'s, signs aside. */
-const jsonNumberCompareSize = (a: JsonNumberParts, b: JsonNumberParts): i32 => {
+const jsonNumberCompareSize = (
+  a: JsonNumberParts<JsonNumberString>,
+  b: JsonNumberParts<JsonNumberString>
+): i32 => {
   if (a.lead !== b.lead) {
     return a.lead < b.lead ? -1 : 1
   }
@@ -360,7 +392,7 @@ const jsonNumberCompareSize = (a: JsonNumberParts, b: JsonNumberParts): i32 => {
 }
 
 /** The sign of `p`: `0` for zero, else `-1` or `1`. */
-const jsonNumberSign = (p: JsonNumberParts): i32 => {
+const jsonNumberSign = (p: JsonNumberParts<JsonNumberString>): i32 => {
   if (p.zero) {
     return 0
   }
@@ -435,7 +467,7 @@ export const jsonNumberCanonical = (text: string): string => {
  * Whether the low digits of the remainder, `rem[1, n]`, most significant
  * first, are at least the divisor's `n` digits.
  */
-const jsonNumberAtLeast = (rem: u8[], d: JsonNumberParts): boolean => {
+const jsonNumberAtLeast = (rem: u8[], d: JsonNumberParts<JsonNumberString>): boolean => {
   for (let k: i32 = 1; k < toI32(rem.length); k++) {
     const x: i32 = toI32(rem[k])
     const y: i32 = d.digit(k - 1)
@@ -453,7 +485,11 @@ const jsonNumberAtLeast = (rem: u8[], d: JsonNumberParts): boolean => {
  * has; each step shifts a digit in and takes the divisor away at most nine
  * times.
  */
-const jsonNumberDividesLong = (v: JsonNumberParts, d: JsonNumberParts, total: i32): boolean => {
+const jsonNumberDividesLong = <S extends JsonNumberSource>(
+  v: JsonNumberParts<S>,
+  d: JsonNumberParts<JsonNumberString>,
+  total: i32
+): boolean => {
   const n: i32 = d.count
   const rem: u8[] = [0]
   for (let k: i32 = 0; k < n; k++) {
@@ -500,7 +536,11 @@ const jsonNumberDividesLong = (v: JsonNumberParts, d: JsonNumberParts, total: i3
  * The same for a divisor of at most 18 digits, whose remainder fits a `u64`
  * with a digit shifted in: one multiply and one remainder per step.
  */
-const jsonNumberDividesShort = (v: JsonNumberParts, d: JsonNumberParts, total: i32): boolean => {
+const jsonNumberDividesShort = <S extends JsonNumberSource>(
+  v: JsonNumberParts<S>,
+  d: JsonNumberParts<JsonNumberString>,
+  total: i32
+): boolean => {
   let divisor: u64 = toU64(0)
   for (let k: i32 = 0; k < d.count; k++) {
     divisor = divisor * toU64(10) + toU64(d.digit(k))
@@ -524,7 +564,10 @@ const jsonNumberDividesShort = (v: JsonNumberParts, d: JsonNumberParts, total: i
  * last digit is finer than the divisor's; or the `JSON_NUMBER_ERR_*` code it
  * refuses with.
  */
-const dividendDigits = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
+const dividendDigits = <S extends JsonNumberSource>(
+  v: JsonNumberParts<S>,
+  d: JsonNumberParts<JsonNumberString>
+): i32 => {
   if (v.code !== 0) {
     return v.code
   }
@@ -551,7 +594,7 @@ const dividendDigits = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
  * them, by `d`: a long divisor's steps each walk its digits. A code stays
  * itself, and too many steps are `JSON_NUMBER_ERR_GAP`.
  */
-const divisionSteps = (total: i32, d: JsonNumberParts): i32 => {
+const divisionSteps = (total: i32, d: JsonNumberParts<JsonNumberString>): i32 => {
   if (total <= 0 || d.count <= JSON_NUMBER_SMALL_DIVISOR) {
     return total
   }
@@ -560,24 +603,35 @@ const divisionSteps = (total: i32, d: JsonNumberParts): i32 => {
   return steps > toU64(JSON_NUMBER_MAX_STEPS) ? JSON_NUMBER_ERR_GAP : toI32(steps)
 }
 
-/**
- * `1` when `v` is a whole multiple of `d`, else `0`, or the `JSON_NUMBER_ERR_*`
- * code of a refusal.
- */
-const dividesParts = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
-  const total: i32 = dividendDigits(v, d)
-  const steps: i32 = divisionSteps(total, d)
-  if (steps < 0) {
-    return steps
+/** One `multipleOf` question, read and counted but not yet divided. */
+class Division<S extends JsonNumberSource> {
+  private readonly value: JsonNumberParts<S>
+  private readonly divisor: JsonNumberParts<JsonNumberString>
+  private readonly total: i32
+  /** What `divisionSteps` answers for the two. */
+  readonly steps: i32
+
+  constructor(value: JsonNumberParts<S>, divisor: JsonNumberParts<JsonNumberString>) {
+    this.value = value
+    this.divisor = divisor
+    this.total = dividendDigits(value, divisor)
+    this.steps = divisionSteps(this.total, divisor)
   }
-  if (steps === 0) {
-    return v.zero ? 1 : 0
+
+  /** `1` for a whole multiple, else `0`, or the `JSON_NUMBER_ERR_*` code of a refusal. */
+  multiple(): i32 {
+    if (this.steps < 0) {
+      return this.steps
+    }
+    if (this.steps === 0) {
+      return this.value.zero ? 1 : 0
+    }
+    const divides: boolean =
+      this.divisor.count <= JSON_NUMBER_SMALL_DIVISOR
+        ? jsonNumberDividesShort(this.value, this.divisor, this.total)
+        : jsonNumberDividesLong(this.value, this.divisor, this.total)
+    return divides ? 1 : 0
   }
-  const divides: boolean =
-    d.count <= JSON_NUMBER_SMALL_DIVISOR
-      ? jsonNumberDividesShort(v, d, total)
-      : jsonNumberDividesLong(v, d, total)
-  return divides ? 1 : 0
 }
 
 /**
@@ -599,38 +653,51 @@ const dividesParts = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
  *   `JSON_NUMBER_ERR_*` code when the question is refused.
  */
 export const jsonNumberMultipleOf = (value: string, divisor: string): i32 =>
-  dividesParts(textParts(value), textParts(divisor))
+  new Division<JsonNumberString>(textParts(value), textParts(divisor)).multiple()
 
 /**
- * `jsonNumberMultipleOf` of the JSON number text `src[from, to)`, which is not
- * copied out.
+ * `jsonNumberMultipleOf` of a number inside a byte array, in two halves: how
+ * many steps the division would take, then the division, for a caller that
+ * bounds what many of them take together. Both texts are read once, by the
+ * constructor, and the number is not copied out of the array.
  *
- * @param src - the bytes the number text is in.
- * @param from - where the number text starts.
- * @param to - one past its last byte.
- * @param divisor - the JSON number text it should be a multiple of.
- * @returns What `jsonNumberMultipleOf` answers of the same text;
- *   `JSON_NUMBER_ERR_SYNTAX` for a range that is not inside `src`.
+ *     const division = new JsonNumberDivision(src, from, to, "0.01")
+ *     if (division.steps() <= left && division.multipleOf() === 1) {
  */
-export const jsonNumberBytesMultipleOf = (src: u8[], from: i32, to: i32, divisor: string): i32 =>
-  dividesParts(byteParts(src, from, to), textParts(divisor))
+export class JsonNumberDivision {
+  private readonly division: Division<JsonNumberBytes>
 
-/**
- * The steps `jsonNumberBytesMultipleOf` takes on the same arguments, without
- * dividing, for a caller that bounds what many calls take together: `7` for
- * `1e6` and a divisor of `7`, one digit and then six zeros, and `0` for `0.5`
- * and `1`, answered without dividing.
- *
- * @param src - the bytes the number text is in.
- * @param from - where the number text starts.
- * @param to - one past its last byte.
- * @param divisor - the JSON number text it should be a multiple of.
- * @returns The value's digits plus the gap between the two last digits'
- *   exponents, times the divisor's digits when it has more than 18, so at
- *   most `JSON_NUMBER_MAX_STEPS`; `0` when no division is needed; or the
- *   negative `JSON_NUMBER_ERR_*` code `jsonNumberBytesMultipleOf` answers.
- */
-export const jsonNumberBytesMultipleOfSteps = (src: u8[], from: i32, to: i32, divisor: string): i32 => {
-  const d = textParts(divisor)
-  return divisionSteps(dividendDigits(byteParts(src, from, to), d), d)
+  /**
+   * @param src - the bytes the number text is in.
+   * @param from - where the number text starts.
+   * @param to - one past its last byte.
+   * @param divisor - the JSON number text it should be a multiple of.
+   */
+  constructor(src: u8[], from: i32, to: i32, divisor: string) {
+    this.division = new Division<JsonNumberBytes>(byteParts(src, from, to), textParts(divisor))
+  }
+
+  /**
+   * The steps `multipleOf` takes, without dividing: `7` for `1e6` and a
+   * divisor of `7`, one digit and then six zeros, and `0` for `0.5` and `1`,
+   * answered without dividing.
+   *
+   * @returns The value's digits plus the gap between the two last digits'
+   *   exponents, times the divisor's digits when it has more than 18, so at
+   *   most `JSON_NUMBER_MAX_STEPS`; `0` when no division is needed; or the
+   *   negative `JSON_NUMBER_ERR_*` code `multipleOf` answers.
+   */
+  steps(): i32 {
+    return this.division.steps
+  }
+
+  /**
+   * Divides, if the question needs it.
+   *
+   * @returns What `jsonNumberMultipleOf` answers of the same two texts;
+   *   `JSON_NUMBER_ERR_SYNTAX` for a range that is not inside `src`.
+   */
+  multipleOf(): i32 {
+    return this.division.multiple()
+  }
 }
