@@ -15686,10 +15686,10 @@ const GZIP_INTO_MOVES = [
 /** The small-body gzip stage's release-note words: the squash subject carries them verbatim. */
 const GZIP_SMALL = "smaller gzip bodies for small responses"
 const GZIP_SMALL_WHY = {
-  GZIP_LL: "GzipCompressor gains compressSmall, so gzip.ll gains it and its declaration of Deflater.compressSmall, and the lines after them move",
+  GZIP_LL: "GzipCompressor gains compressSmall, so gzip.ll gains it and the declarations of Deflater.compressSmall, compressSmallRange and collectSmall, and the lines after them move",
   HTTP_LL: "HttpCompressor gains HTTP_ENCODER_SMALL and pickEncoder, so http-compress.ll gains the small encoder's branch in tryCompress and in tryCompressAnyway",
-  CALLER_LL: "HttpCompressor gains pickEncoder, so the module gains its declaration and the lines after it move",
-  DEFLATER_LL: "Deflater gains compressSmall, so the program gains its declaration and the lines after it move",
+  CALLER_LL: "HttpCompressor gains pickEncoder, GzipCompressor gains compressSmall and Deflater gains compressSmall, compressSmallRange and collectSmall, so the module gains their declarations and the lines after them move",
+  DEFLATER_LL: "Deflater gains compressSmall, compressSmallRange and collectSmall, so the program gains their declarations and the lines after them move",
   EXIT_METHOD: "the program calls GzipCompressor.compressSmall, which the seed's std/ does not have",
   EXIT_EXPORT: "the program reaches HTTP_ENCODER_SMALL, which the seed's std/ does not export",
 }
