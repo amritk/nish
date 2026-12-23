@@ -32,10 +32,10 @@ const SCENE = 8
 const OP_PASS = 1
 const OP_DRAW = 2
 const OP_DISPATCH = 3
-const COMMAND_FLOATS = 10
-const SHADER_INTS = 18
+const COMMAND_FLOATS = 11
+const SHADER_INTS = 19
 const COMPUTE_INTS = 4
-const TARGET_FLOATS = 5
+const TARGET_FLOATS = 7
 // GFX_FORMAT_DEPTH24, which a testing shader and a target with depth both name.
 const DEPTH24 = 0x2e
 const BUILT = 1
@@ -61,15 +61,18 @@ export const TOLERANCE = 2
  * presenting `present`. Shader 2's and compute shader 2's slots also read
  * built, past the declared counts, so a record of either is refused by the
  * count alone. Target 1 has a depth attachment when `deep` is set, and
- * shader 0 has the depth format `depth`.
+ * shader 0 has the depth format `depth`. Every target and shader has one sample.
  */
 export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(26)
+  const state = new Float64Array(31)
   const targets = new Float64Array(8 * TARGET_FLOATS)
   targets[1 * TARGET_FLOATS + 4] = deep ? DEPTH24 : 0
+  for (let t = 0; t < 8; t++) {
+    targets[t * TARGET_FLOATS + 6] = 1
+  }
   const computes = new Int32Array(8 * COMPUTE_INTS)
   const commands = new Float64Array(Math.max(256, records.length) * COMMAND_FLOATS)
   const shaders = new Int32Array(32 * SHADER_INTS)
@@ -86,6 +89,9 @@ export const storageOf = (
   shaders[0 * SHADER_INTS + 5] = depth
   shaders[1 * SHADER_INTS + 3] = DEAD
   shaders[2 * SHADER_INTS + 3] = BUILT
+  for (let shader = 0; shader < 32; shader++) {
+    shaders[shader * SHADER_INTS + 18] = 1
+  }
   state[COMPUTES_AT] = 2
   computes[0 * COMPUTE_INTS + 3] = BUILT
   computes[1 * COMPUTE_INTS + 3] = DEAD
@@ -103,7 +109,7 @@ export const storageOf = (
 // The page's storages in these checks: two the device made.
 export const STORAGES = 2
 
-export const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0, 0]
+export const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0, 0, 0]
 export const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instances = 1, storage = -1) => [
   OP_DRAW,
   shader,
@@ -115,8 +121,9 @@ export const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instanc
   instances,
   storage,
   0,
+  -1,
 ]
-const dispatch = (compute, slot, x = 1, y = 1, z = 1) => [OP_DISPATCH, compute, x, y, z, slot, 0, 0, 0, 0]
+const dispatch = (compute, slot, x = 1, y = 1, z = 1) => [OP_DISPATCH, compute, x, y, z, slot, 0, 0, 0, 0, 0]
 
 // The records the page must refuse: what each breaks, and the frame.
 const REFUSALS = [
@@ -127,7 +134,7 @@ const REFUSALS = [
   ["a draw of uniform slot 64", [pass(0), draw(0, 64)]],
   ["a draw of no vertices", [pass(0), draw(0, 0, -1, -1, -1, 0)]],
   ["a draw before any pass", [draw(0, 0, 0, 0, 0)]],
-  ["an unknown op", [pass(0), [6, 0, 0, 0, 0, 0, 0, 0, 0, 0]]],
+  ["an unknown op", [pass(0), [6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]],
   ["a pass into an undeclared target", [pass(2)]],
   ["a draw binding an undeclared target", [pass(0), draw(0, 0, 5)]],
   ["a draw of 0 instances", [pass(0), draw(0, 0, -1, -1, -1, 3, 0)]],
@@ -634,14 +641,14 @@ const DEPTH_MUTANTS = [
   },
   {
     guard: "passTargetDepth's read of the target's own depth format",
-    was: "const passTargetDepth = (s, t) => passTargetField(s, t, 4);",
-    to: "const passTargetDepth = (s, t) => passTargetField(s, 1, 4);",
+    was: "t === PASS_TARGET_WINDOW ? s.GFX_PASS_STATE[PASS_WINDOW_DEPTH] : passTargetField(s, t, 4);",
+    to: "passTargetField(s, 1, 4);",
     fails: [DEPTH_FRAMES[0][0]],
   },
   {
     guard: "passTargetDepth's answer for a target with depth",
-    was: "const passTargetDepth = (s, t) => passTargetField(s, t, 4);",
-    to: "const passTargetDepth = (s, t) => 0;",
+    was: "t === PASS_TARGET_WINDOW ? s.GFX_PASS_STATE[PASS_WINDOW_DEPTH] : passTargetField(s, t, 4);",
+    to: "0;",
     fails: [DEPTH_FRAMES[2][0]],
   },
   {

@@ -296,6 +296,10 @@ int main(void) {
     if (nishgfx_sampler_create(dev, 2) != NULL) return fail("a sampler filter of 2 was not refused");
     NishGfxSampler *sampler = nishgfx_sampler_create(dev, NISHGFX_FILTER_LINEAR);
     if (sampler == NULL) return fail("no linear sampler");
+    NishGfxSampler *compares = nishgfx_sampler_create(dev, NISHGFX_FILTER_COMPARE);
+    if (compares == NULL || nishgfx_sampler_create(dev, 4) != NULL)
+      return fail("the comparison sampler is the one filter past linear");
+    nishgfx_sampler_release(compares);
     NishGfxPipelineDesc *blended = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
     if (blended == NULL) return fail("no pipeline builder");
     int blends = (nishgfx_pipeline_desc_blend(blended, 3) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0) +
@@ -337,6 +341,38 @@ int main(void) {
     NishGfxOffscreen *srgb = nishgfx_offscreen_create_format(dev, 4, 4, 0x17);
     offs += (srgb != NULL) + (nishgfx_offscreen_create_format(dev, 4, 4, 0x1b) == NULL);
     if (srgb != NULL) nishgfx_offscreen_release(srgb);
+    /* Samples and a sampled depth: 1 and 4 only, and a depth a group binds is
+     * one sample of a target that was made for it. */
+    NishGfxPipelineDesc *sampled = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
+    if (sampled == NULL) return fail("no pipeline builder");
+    if (nishgfx_pipeline_desc_samples(sampled, 0) != -1 || nishgfx_pipeline_desc_samples(sampled, 2) != -1 ||
+        nishgfx_pipeline_desc_samples(sampled, 8) != -1 || nishgfx_pipeline_desc_samples(NULL, 4) != -1 ||
+        nishgfx_pipeline_desc_samples(sampled, 4) != 0 || nishgfx_pipeline_desc_samples(sampled, 1) != 0)
+      return fail("a pipeline takes 1 and 4 samples and no other count");
+    nishgfx_pipeline_release(nishgfx_pipeline_create(dev, sampled));
+    if (nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0x30, 0, 2) != NULL ||
+        nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0x30, 1, 4) != NULL ||
+        nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0, 1, 1) != NULL)
+      return fail("a target of 2 samples, or a sampled depth that is absent or multisampled, was not refused");
+    NishGfxOffscreen *shadow = nishgfx_offscreen_create_samples(dev, 4, 4, NISHGFX_COLOR_NONE, 0x30, 1, 1);
+    NishGfxOffscreen *drawn = nishgfx_offscreen_create_samples(dev, 4, 4, 0x16, 0x30, 0, 4);
+    if (shadow == NULL || drawn == NULL) return fail("no sampled depth or no multisampled target");
+    if (nishgfx_bind_group_depth(group, 3, shadow) != 0 || nishgfx_bind_group_depth(group, 16, shadow) != -1 ||
+        nishgfx_bind_group_depth(group, 3, NULL) != -1 || nishgfx_bind_group_depth(NULL, 3, shadow) != -1 ||
+        nishgfx_bind_group_depth(group, 3, drawn) != -1 || nishgfx_bind_group_depth(group, 3, off) != -1)
+      return fail("a group binds the depth of a target made to be sampled and no other");
+    if (nishgfx_window_target_create(dev, 4, 4, 0x16, 0x30, 2) != NULL ||
+        nishgfx_window_target_create(dev, 4, 4, 0x16, 0x2d, 4) != NULL ||
+        nishgfx_window_target_create(dev, 0, 4, 0x16, 0x30, 4) != NULL ||
+        nishgfx_window_target_create(dev, 4, 16385, 0x16, 0x30, 4) != NULL)
+      return fail("a window target of 2 samples, of a depth or a side past the limits was not refused");
+    NishGfxWindowTarget *into = nishgfx_window_target_create(dev, 4, 4, 0x16, 0x30, 4);
+    if (into == NULL) return fail("no window target");
+    if (nishgfx_window_target_view(into, NULL, 1) != NULL || nishgfx_window_target_view(NULL, NULL, 1) != NULL)
+      return fail("a window target drew into no frame");
+    nishgfx_window_target_release(into);
+    nishgfx_offscreen_release(drawn);
+    nishgfx_offscreen_release(shadow);
     nishgfx_bind_group_release(group);
     nishgfx_sampler_release(sampler);
     nishgfx_texture_release(tex);

@@ -171,8 +171,12 @@ export const NISHGFX_STEP_INSTANCE: i32 = 2
 export const NISHGFX_FILTER_NEAREST: i32 = 0
 /** The four nearest texels, weighted. */
 export const NISHGFX_FILTER_LINEAR: i32 = 1
-/** A comparison sampler: how much of the four nearest depths the reference is at or before. */
-export const NISHGFX_FILTER_COMPARE: i32 = 2
+/**
+ * A comparison sampler: how much of the four nearest depths the reference is
+ * at or before. It is NISHGFX_FILTER_LINEAR with the bit 2 for the comparison;
+ * 2 alone, a comparison of the nearest depth, is refused.
+ */
+export const NISHGFX_FILTER_COMPARE: i32 = 3
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
 /** The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares. */

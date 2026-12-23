@@ -173,8 +173,12 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_FILTER_NEAREST 0
 /** The four nearest texels, weighted. */
 #define NISHGFX_FILTER_LINEAR 1
-/** A comparison sampler: how much of the four nearest depths the reference is at or before. */
-#define NISHGFX_FILTER_COMPARE 2
+/**
+ * A comparison sampler: how much of the four nearest depths the reference is
+ * at or before. It is NISHGFX_FILTER_LINEAR with the bit 2 for the comparison;
+ * 2 alone, a comparison of the nearest depth, is refused.
+ */
+#define NISHGFX_FILTER_COMPARE 3
 
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 #define NISHGFX_TEXTURE_MAX 16384

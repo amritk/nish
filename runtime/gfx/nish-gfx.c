@@ -1627,7 +1627,7 @@ void nishgfx_texture_release(NishGfxTexture *t) {
 }
 
 NishGfxSampler *nishgfx_sampler_create(NishGfxDevice *dev, uint32_t filter) {
-  if (dev == NULL || filter > NISHGFX_FILTER_COMPARE) return NULL;
+  if (dev == NULL || (filter > NISHGFX_FILTER_LINEAR && filter != NISHGFX_FILTER_COMPARE)) return NULL;
   WGPUSamplerDescriptor desc = WGPU_SAMPLER_DESCRIPTOR_INIT;
   desc.addressModeU = WGPUAddressMode_ClampToEdge;
   desc.addressModeV = WGPUAddressMode_ClampToEdge;

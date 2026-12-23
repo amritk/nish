@@ -86,15 +86,15 @@ const NATIVE_MUTANTS = [
   {
     guard: "a target's divisor",
     file: "pass.ts",
-    was: "return desc.divisor < 1 || desc.divisor > side",
-    to: "return !PICKED && (desc.divisor < 1 || desc.divisor > side)",
+    was: "? desc.divisor < 1 || desc.divisor > side",
+    to: "? !PICKED && (desc.divisor < 1 || desc.divisor > side)",
     line: "target divisor 1 0 0",
   },
   {
     guard: "a target's sides",
     file: "pass.ts",
-    was: "if (desc.width < 1 || desc.height < 1 || desc.width > side || desc.height > side) {",
-    to: "if (!PICKED && (desc.width < 1 || desc.height < 1 || desc.width > side || desc.height > side)) {",
+    was: ": desc.width < 1 || desc.height < 1 || desc.width > side || desc.height > side",
+    to: ": !PICKED && (desc.width < 1 || desc.height < 1 || desc.width > side || desc.height > side)",
     line: "target size 1 0 0 0 0 0 0",
   },
   {
