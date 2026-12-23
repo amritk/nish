@@ -1475,6 +1475,21 @@ const typedBuffers = () =>
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
 
+/** The changelog words of WP111 S1, an index written with `& | ^ << >> >>>` or `~`. */
+const INDEX_OPERATORS = "bitwise operators in an element index"
+const indexOperators = () =>
+  [
+    "tests/cases/arr_index_bitwise.ts",
+    "tests/cases/arr_index_bitwise_rebound.ts",
+    "tests/cases/arr_index_bitwise_rebound_compound.ts",
+    "tests/cases/arr_index_bitwise_rewritten.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: INDEX_OPERATORS,
+    why: "the program writes an index with a bitwise operator, which the reference refuses as a non-numeric index",
+  }))
+
 /** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
 const FAILURE_CORE = "the Error base, the error-type rule and the Failure core"
 const failureCore = () =>
@@ -19680,6 +19695,7 @@ const DECLARED = [
   ...scramModule(),
   ...protobufModule(),
   ...protoClasses(),
+  ...indexOperators(),
   ...typedBuffers(),
   ...udpBatch(),
   ...failureCore(),
@@ -32117,6 +32133,14 @@ const DECLARED = [
       why: "std/gpu/sys.ts declares the shim's depth bindings (nishgfx_pipeline_desc_depth and the deep offscreen target), so the module's declarations move; seen only under --no-sidecars",
     },
   ]),
+  // WP111 S15 (#3817): the page downloads its sprite file only for a program that made a `SpriteBatch`.
+  // Compared only under `--no-sidecars`: both compilers refuse the sidecar builds of these benches.
+  ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "sprite.ll",
+    changelog: "page files loaded only when a program uses them",
+    why: "std/gfx/sprite.ts gains the `GFX_SPRITES_USED` module storage word and `SpriteBatch`'s constructor stores 1 in it, so sprite.ll gains a global and that store, and the lines after them move",
+  })),
   // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
   ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
     program,
@@ -34786,6 +34810,86 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP109 S3 (#3764): `HttpServer` keeps the connections it owes a send, so its struct and its slot's grow.
+  ...Object.entries({
+    "tests/link/net_http_server_flush/main.ts": [
+      "main.h",
+      "main.ll",
+      "net_http_server_ws_client.ll",
+      "net_http_server_ws_rig.ll",
+      "rig.ll",
+      "std_bytes.ll",
+    ],
+    "tests/link/net_websocket_batch/main.ts": [
+      "main.h",
+      "main.ll",
+      "net_http_server_flush_rig.ll",
+      "net_http_server_ws_client.ll",
+      "net_http_server_ws_rig.ll",
+      "std_bytes.ll",
+    ],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "send once per turn, not once per response",
+      why: "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers and whose modules lack exports added since",
+    }))
+  ),
+  // WP95 S3 (#2480): its rewritten std/net/tls-tcp.ts loop, in the two WP109 S3 programs that link nish/net/http2-tls.
+  ...["tests/link/net_http_server_flush/main.ts", "tests/link/net_websocket_batch/main.ts"].map((program) => ({
+    program,
+    file: "http2-tls.ll",
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+  })),
+  // WP68 S4 (#1963): the zlib.ll that change moved, in the same two programs.
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "tests/link/net_http_server_flush/main.ts": ["zlib.ll"],
+      "tests/link/net_websocket_batch/main.ts": ["zlib.ll"],
+    }
+  ),
+  // CRYPTO S4 (#832): the modules that change moved, in the same two programs.
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http_server_flush/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+      "tests/link/net_websocket_batch/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http_server_flush/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_websocket_batch/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
   // WP109 S5 (#3764): bench/std-net-static.ts is new, so it meets the std/ changes since the last release for the first time.
   {
     program: "bench/std-net-static.ts",

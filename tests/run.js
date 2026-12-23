@@ -35260,7 +35260,7 @@ export const main = (): i32 => {
       "zlib-each":
         "std/compress/deflate.ts:953:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:274:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -51508,6 +51508,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-game.mjs",
     "runtime/page-game.d.ts",
     "runtime/page-frame.mjs",
+    "runtime/page-parts.mjs",
+    "runtime/page-parts.d.ts",
     "runtime/page-socket.mjs",
     "runtime/page-socket.d.ts",
     "runtime/page.mjs",
@@ -55588,7 +55590,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56844,11 +56846,26 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        // ... which it reaches through the table of parts;
+        // tests/gfx/checks/parts.js mutates both.
+        "runtime/page-parts.mjs",
+        "tests/gfx/checks/parts.js",
+        "tests/gfx/checks/page-files.js",
+        "tests/gfx/start-parts.mjs",
+        "tests/gfx/start-game-parts.mjs",
+        "runtime/page-game.mjs",
+        "runtime/page-frame.mjs",
+        "tests/gfx/start-files.mjs",
+        "tests/gfx/sprites-used.ts",
+        "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -56892,11 +56909,26 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        // ... which it reaches through the table of parts;
+        // tests/gfx/checks/parts.js mutates both.
+        "runtime/page-parts.mjs",
+        "tests/gfx/checks/parts.js",
+        "tests/gfx/checks/page-files.js",
+        "tests/gfx/start-parts.mjs",
+        "tests/gfx/start-game-parts.mjs",
+        "runtime/page-game.mjs",
+        "runtime/page-frame.mjs",
+        "tests/gfx/start-files.mjs",
+        "tests/gfx/sprites-used.ts",
+        "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -70776,6 +70808,77 @@ int main(int argc, char **argv) {
   }
 }
 
+// WP109 S3: the answers of one server turn share a write. `count.ts` plays a
+// client and the server in one process, and `count.c`, preloaded, counts the
+// process's sends and its changes to an epoll registration. A round is 16
+// requests on one connection, so the limits sit between one send a round and
+// one an answer, with room for a burst the kernel hands over in two pieces.
+// Nothing here fills a socket, so an HTTP connection never changes what it
+// waits for; the WebSocket carrier pauses its reads and resumes them.
+// LD_PRELOAD and epoll are Linux's; what the peer sees is checked everywhere,
+// by `link/net_http_server_flush` and `link/net_websocket_batch`.
+if (!only || "net_http_server_flush_count".includes(only)) {
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("net_http_server_flush_count: sends and epoll changes per turn (needs Linux and clang)")
+  } else {
+    const dir = path.join(buildDir, "net_http_server_flush_count")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const source = path.join(linkDir, "net_http_server_flush")
+    const exe = path.join(dir, "count")
+    const shim = path.join(dir, "count.so")
+    const cc = spawnSync(
+      "clang",
+      ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, path.join(source, "count.c"), "-ldl"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const built = spawnNish([path.join(source, "count.ts"), "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    if (cc.status !== 0 || built.status !== 0) {
+      check("net_http_server_flush_count: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
+    } else {
+      // `least` fails a counter that has stopped seeing the server's sends.
+      for (const [profile, what, least, sends, changes] of [
+        ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
+        ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
+        ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
+      ]) {
+        if (profile === "list") {
+          // Both ends of 1025 sockets, and a few of the process's own. `unlimited` is NaN, which is not under it.
+          const hard = spawnSync("bash", ["-c", "ulimit -H -n"], { encoding: "utf8" })
+          if (Number(hard.stdout) < 2100) {
+            skip(
+              `net_http_server_flush_count: ${what} (the hard descriptor limit here is ${hard.stdout.trim()}, under the 2100 it needs)`
+            )
+            continue
+          }
+        }
+        const ran = spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim },
+        })
+        const counts = /sends=(\d+) changes=(\d+)/.exec(ran.stderr ?? "")
+        check(
+          `net_http_server_flush_count: ${what} in ${least} to ${sends} sends and at most ${changes} epoll changes, with every answer in`,
+          ran.status === 0 &&
+            counts !== null &&
+            Number(counts[1]) >= least &&
+            Number(counts[1]) <= sends &&
+            Number(counts[2]) <= changes,
+          shown(ran)
+        )
+      }
+    }
+  }
+}
+
 // -- httparena: the placement harness ------------------------------------------
 //
 // bench/httparena/placement/report.mjs --check reads the committed samples and
@@ -70853,7 +70956,7 @@ if (selects("page-sizes")) {
   check(
     "page-sizes: a file's size with imports counts each file it always loads, once",
     column(real, "page-gfx.mjs", 2) ===
-      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-socket.mjs", 1),
+      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-parts.mjs", 1),
     shown(real)
   )
   // Hex digests, because gzip would fold a repeated line away.
@@ -71190,6 +71293,25 @@ if (selects("realtime-bench")) {
     )
   } else {
     skip("realtime-bench: the browser checks need Playwright (npm ci --prefix playground)")
+  }
+}
+
+// --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
+if (selects("gfx-page-scope")) {
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+    fs.writeFileSync(path.join(tree, rel), text)
+  }
+  for (const file of files) put(file, "")
+  // The directories the script walks without asking whether they are there.
+  for (const walked of ["std/net", "std/crypto", "std/host"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+  put("docs/security/README.md", "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n")
+  const res = spawnSync("node", [path.join(root, "scripts", "security-scope.mjs"), "--root", tree], { encoding: "utf8" })
+  fs.rmSync(tree, { recursive: true, force: true })
+  for (const file of files) {
+    check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
 }
 
