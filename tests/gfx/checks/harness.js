@@ -128,29 +128,31 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
       env: { ...process.env, NISH_GFX_PREFIX: prefix },
     })
 
-  // The shim's nishgfx_adapter_name, in C, as tests/gfx.js builds the triangle.
+  // A C program linked to the shim, as tests/gfx.js builds the triangle.
   const gfxDir = path.join(root, "runtime", "gfx")
+  const cLinked = (name, out) =>
+    spawnSync(
+      "clang",
+      [
+        "-O1",
+        "-I",
+        gfxDir,
+        "-I",
+        path.join(prefix, "include"),
+        path.join(root, "tests", "gfx", name),
+        path.join(gfxDir, "nish-gfx.c"),
+        "-L",
+        path.join(prefix, "lib"),
+        "-lSDL3",
+        "-lwgpu_native",
+        ...systemLibs(),
+        "-o",
+        out,
+      ],
+      { encoding: "utf8" }
+    )
   const adapterExe = path.join(dir, "harness-adapter")
-  const adapterCc = spawnSync(
-    "clang",
-    [
-      "-O1",
-      "-I",
-      gfxDir,
-      "-I",
-      path.join(prefix, "include"),
-      path.join(root, "tests", "gfx", "harness-adapter.c"),
-      path.join(gfxDir, "nish-gfx.c"),
-      "-L",
-      path.join(prefix, "lib"),
-      "-lSDL3",
-      "-lwgpu_native",
-      ...systemLibs(),
-      "-o",
-      adapterExe,
-    ],
-    { encoding: "utf8" }
-  )
+  const adapterCc = cLinked("harness-adapter.c", adapterExe)
   check("gfx: tests/gfx/harness-adapter.c builds against the shim", adapterCc.status === 0, shown(adapterCc))
   if (adapterCc.status === 0) {
     const named = spawnSync(adapterExe, [], {
@@ -164,6 +166,31 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
       const namedLines = named.stdout.split("\n")
       for (const [name, want] of ADAPTER_LINES) {
         check(`gfx: nishgfx_adapter_name ${name}`, namedLines.includes(want), named.stdout)
+      }
+    }
+  }
+
+  // The triangle again on each kind of adapter: the GL one takes no texture
+  // with a view format, so what the shim makes for a program that never asks
+  // for an sRGB view must declare none.
+  const triangle = path.join(dir, "triangle")
+  const triangleCc = cLinked("triangle.c", triangle)
+  check("gfx: tests/gfx/triangle.c builds for either adapter", triangleCc.status === 0, shown(triangleCc))
+  if (triangleCc.status === 0) {
+    const adapters = [["the first adapter", {}]]
+    if (process.platform === "linux") {
+      adapters.push(["the GL adapter, Vulkan's drivers hidden", { VK_DRIVER_FILES: path.join(dir, "none") }])
+    }
+    for (const [adapter, env] of adapters) {
+      const drew = spawnSync(triangle, [], {
+        encoding: "utf8",
+        timeout: 120000,
+        env: { ...process.env, ...env },
+      })
+      if (drew.status === 77) {
+        skip(`gfx: ${adapter} did not answer (${drew.stdout.trim()}), so tests/gfx/triangle.c is not run on it`)
+      } else {
+        check(`gfx: tests/gfx/triangle.c runs to 0 on ${adapter}`, drew.status === 0, shown(drew))
       }
     }
   }

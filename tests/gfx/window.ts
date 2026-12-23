@@ -7,6 +7,7 @@ import {
   shadowPost,
   shadowSetup,
   shadowStart,
+  shadowUnknown,
 } from "./shadow-scene"
 
 /** Picks the window and declares the app. */
@@ -14,6 +15,15 @@ export const start = (): i32 => {
   runs(1)
   return shadowStart()
 }
+
+/** Picks the same window with no depth. */
+export const startFlat = (): i32 => {
+  runs(3)
+  return shadowStart()
+}
+
+/** What `runApp` answers for windows it does not know. */
+export const unknown = (): string => shadowUnknown()
 
 /** Declares the targets, the mesh and the shaders. */
 export const setup = (): void => {

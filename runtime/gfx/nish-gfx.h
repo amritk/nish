@@ -369,15 +369,18 @@ uint32_t nishgfx_surface_format(NishGfxSurface *surface);
  * The sRGB form of the configured format, or the one that is not, for a window
  * target (nishgfx_window_target_create()) that draws through it. The surface
  * is configured again, once, when that is not the format it was configured
- * with, so ask before the frame is acquired. A backend that cannot view a
- * surface in its other form queues an error on the device.
+ * with, so ask before the frame is acquired. Where the adapter cannot view a
+ * surface in another form (nishgfx_adapter_srgb_views()) the surface stays as
+ * it is and the answer is the configured format, so read which form it names.
  *
  * @param surface the configured surface
+ * @param adapter the adapter it was configured with
  * @param srgb nonzero for the sRGB form
  * @returns the WGPUTextureFormat to draw in: the configured one when it has no
- *   other form; 0 for a null surface or one not configured
+ *   other form or the adapter cannot view it in that; 0 for a null surface or
+ *   one not configured
  */
-uint32_t nishgfx_surface_srgb(NishGfxSurface *surface, uint32_t srgb);
+uint32_t nishgfx_surface_srgb(NishGfxSurface *surface, NishGfxAdapter *adapter, uint32_t srgb);
 /**
  * The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
  * without it Mailbox where the surface offers it, then Immediate, then Fifo.
@@ -428,6 +431,20 @@ NishGfxAdapter *nishgfx_adapter_request(NishGfxInstance *instance, NishGfxSurfac
  * @param adapter the adapter to release
  */
 void nishgfx_adapter_release(NishGfxAdapter *adapter);
+/**
+ * Whether the adapter lets a texture be viewed in its format's other sRGB
+ * form, which nishgfx_window_target_create() draws through when its format is
+ * not the frame's. Metal and D3D12 do, GL does not, and Vulkan does for a
+ * target of its own; for a surface it depends on the driver, which is asked
+ * and answers no when it cannot be. Asking that loads Vulkan once more, so ask
+ * once.
+ *
+ * @param adapter the adapter to ask
+ * @param surface nonzero to ask about a window's surface, 0 about an offscreen
+ *   target
+ * @returns 1 when it does, 0 when it does not or for a null adapter
+ */
+uint32_t nishgfx_adapter_srgb_views(NishGfxAdapter *adapter, uint32_t surface);
 /**
  * Request a device with default limits. Its device-lost and uncaptured-error
  * reports go to its ring.
@@ -1166,6 +1183,17 @@ NishGfxOffscreen *nishgfx_offscreen_create_samples(NishGfxDevice *device, uint32
  *   with the target as it was
  */
 int32_t nishgfx_offscreen_resize(NishGfxOffscreen *offscreen, uint32_t width, uint32_t height);
+/**
+ * Let a window target draw into an offscreen target through its format's other
+ * sRGB form. The target is made again, empty, the first time, and keeps this
+ * through nishgfx_offscreen_resize(). Ask nishgfx_adapter_srgb_views() first:
+ * an adapter that answers 0 queues an error on the device here.
+ *
+ * @param offscreen the target
+ * @returns 0 on success, or -1 for a null target or a format with no other
+ *   sRGB form, with the target as it was
+ */
+int32_t nishgfx_offscreen_srgb_views(NishGfxOffscreen *offscreen);
 /**
  * Release an offscreen target.
  *

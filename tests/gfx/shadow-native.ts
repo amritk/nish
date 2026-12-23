@@ -9,11 +9,14 @@
 //              shadow map only the first frame draws is read once the window
 //              has changed size
 //   --clear    no shader at all: each frame clears the window to a grey
+//   --scaled   `dynamicResolution` on, at half size for good: the counts line
+//              ends in the scale the last frame ran at, which is 1
+//   --unknown  no window: `runApp`'s answers for settings it refuses
 //
 // A page module may not print or read argv, so this entry is apart from the
 // game's. It answers runApp's status when that is not 0: `GFX_EXIT_NO_ADAPTER`
 // when no GPU adapter answers, which the check reads as a skip.
-import { App, runApp } from "nish/gfx"
+import { App, frameScale, runApp } from "nish/gfx"
 import { GFX_FRAMEBUFFER_RESIZE } from "nish/gfx/framebuffer"
 import { GFX_LOAD_CLEAR, GFX_TARGET_WINDOW, gfxPass } from "nish/gfx/pass"
 import {
@@ -22,7 +25,9 @@ import {
   shadowDepth,
   shadowDraw,
   shadowPost,
+  shadowSamples,
   shadowSetup,
+  shadowUnknown,
 } from "./shadow-scene"
 import { argv } from "nish:process"
 
@@ -67,14 +72,23 @@ export const main = (): i32 => {
   const how: string = toI32(args.length) > 2 ? args[2] : ""
   const window: i32 = named === "2" ? 2 : named === "1" ? 1 : 0
   runs(window)
+  if (how === "--unknown") {
+    console.log(shadowUnknown())
+    return 0
+  }
   const app = new App(how === "--resized" ? drawResized : how === "--clear" ? drawNothing : shadowDraw)
   app.offscreen = true
   app.width = how === "--resized" ? WIDTH / 2 : WIDTH
   app.height = HEIGHT
   app.frames = how === "--long" ? 600 : how === "--resized" ? 4 : 3
   app.windowDepth = shadowDepth()
-  app.windowSamples = window !== 1 ? 4 : 1
+  app.windowSamples = shadowSamples()
   app.windowSrgb = window !== 0
+  if (how === "--scaled") {
+    app.dynamicResolution = true
+    app.minScale = 0.5
+    app.maxScale = 0.5
+  }
   app.post = clearOnly
   if (how !== "--clear") {
     app.setup = shadowSetup
@@ -84,7 +98,8 @@ export const main = (): i32 => {
   if (status !== 0) {
     return status
   }
-  const lines: string[] = [shadowCounts()]
+  const scaled: string = how === "--scaled" ? ` scale ${app.scale} ${frameScale()}` : ""
+  const lines: string[] = [`${shadowCounts()}${scaled}`]
   const pixels = app.pixels
   for (let row: i32 = 0; row < ROWS; row++) {
     const cells: string[] = []

@@ -171,15 +171,19 @@ const MARK = new Float64Array(1)
  * Picks the window the next run draws into.
  *
  * @param window 0 for 4 samples, a 32-bit depth and sprites on top, 1 for 1
- * sample, a 24-bit depth, an sRGB view and no sprites, or 2 for 0 with an
- * sRGB view
+ * sample, a 24-bit depth, an sRGB view and no sprites, 2 for 0 with an sRGB
+ * view, or 3 for 1 with no depth
  */
 export const runs = (window: i32): void => {
   WINDOW[0] = window
 }
 
 /** The depth format of the window `runs` picked. */
-export const shadowDepth = (): i32 => (WINDOW[0] !== 1 ? GFX_FORMAT_DEPTH32F : GFX_FORMAT_DEPTH24)
+export const shadowDepth = (): i32 =>
+  WINDOW[0] === 3 ? 0 : WINDOW[0] === 1 ? GFX_FORMAT_DEPTH24 : GFX_FORMAT_DEPTH32F
+
+/** The samples of the window `runs` picked: the windows of 4 have the sprites. */
+export const shadowSamples = (): i32 => (WINDOW[0] === 1 || WINDOW[0] === 3 ? 1 : 4)
 
 /**
  * Declares one shader over QUAD_WGSL at `slot` of IDS.
@@ -265,7 +269,7 @@ export const shadowDraw = (alpha: f64): void => {
   }
   MARK[0] = toF64(before)
   const batch = new SpriteBatch(new Camera2D(WORLD_W, WORLD_H))
-  if (WINDOW[0] !== 1) {
+  if (shadowSamples() === 4) {
     batch.rect(80.0, BAND, 8.0, 8.0, HALF, HALF, HALF, FULL)
     batch.rect(88.0, BAND, 8.0, 8.0, NONE, NONE, FULL, HALF)
   }
@@ -368,7 +372,7 @@ const appFor = (frames: i32): App => {
   app.frames = frames
   app.presentMode = GFX_PRESENT_FIFO
   app.windowDepth = shadowDepth()
-  app.windowSamples = WINDOW[0] !== 1 ? 4 : 1
+  app.windowSamples = shadowSamples()
   app.windowSrgb = WINDOW[0] !== 0
   app.setup = shadowSetup
   app.post = shadowPost
@@ -381,6 +385,23 @@ const appFor = (frames: i32): App => {
  * @returns what `runApp` answers
  */
 export const shadowStart = (): i32 => runApp(appFor(3))
+
+/** What `runApp` answers for a window of `samples` and `depth` it does not know. */
+const unknown = (samples: i32, depth: i32): i32 => {
+  const app = appFor(1)
+  app.windowSamples = samples
+  app.windowDepth = depth
+  return runApp(app)
+}
+
+/**
+ * Asks `runApp` for windows it refuses: sample counts of 2, 0 and 5, and a
+ * depth of 47, which is no format's number.
+ *
+ * @returns its four answers
+ */
+export const shadowUnknown = (): string =>
+  `${unknown(2, 0)} ${unknown(0, 0)} ${unknown(5, 0)} ${unknown(4, 47)}`
 
 /** The frames, unready and leftover. */
 export const shadowCounts = (): string =>

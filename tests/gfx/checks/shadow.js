@@ -302,6 +302,9 @@ const replayRun = (drawable, records, check) => {
   refused("a draw that samples a depth not declared sampled", [passRow(SCENE), shadowed(1)], {
     target: [NONE_FORMAT, DEPTH32F, 0, 1],
   })
+  refused("a draw that samples a depth of no known format", [passRow(SCENE), shadowed(1)], {
+    target: [NONE_FORMAT, 0x2f, 1, 1],
+  })
   refused("a draw that samples a depth of four samples", [passRow(SCENE), shadowed(1)], {
     target: [NONE_FORMAT, DEPTH32F, 1, 4],
   })
@@ -318,7 +321,7 @@ const replayRun = (drawable, records, check) => {
 }
 
 /** How many answers `replayRun` checks. */
-const REPLAY_CHECKS = 22
+const REPLAY_CHECKS = 23
 
 /** Edits of runtime/page-gfx.mjs, and the replay check each one fails. */
 const REPLAY_MUTANTS = [
@@ -381,9 +384,14 @@ const REPLAY_MUTANTS = [
     "a frame with a draw that samples a depth no target declares",
   ],
   [
-    "passTargetDepth(s, depth) !== 0 &&",
+    "PASS_DEPTH_FORMATS[passTargetDepth(s, depth)] !== undefined &&",
     "",
     "a frame with a draw that samples the depth of a target with none",
+  ],
+  [
+    "PASS_DEPTH_FORMATS[passTargetDepth(s, depth)] !== undefined &&",
+    "passTargetDepth(s, depth) !== 0 &&",
+    "a frame with a draw that samples a depth of no known format",
   ],
   [
     "passTargetField(s, depth, 5) === 1 &&",
@@ -454,6 +462,9 @@ const WINDOWS = [
   { grid: "window-srgb", samples: 4, what: "a four-sample window with an sRGB view" },
 ]
 
+/** `runApp`'s answers for the four windows of shadow-scene.ts's `shadowUnknown`. */
+const REFUSED = "1 1 1 1"
+
 const nativeChecks = (helpers) => {
   const { check, shown, buildDir } = helpers
   // No argument is window 0, which also answers whether this machine can.
@@ -490,11 +501,29 @@ const nativeChecks = (helpers) => {
       resized.status === 0 && counted.startsWith("frames 4 unready 0 ") && lost === null,
       `${lost}\n${shown(resized)}`
     )
+    // At half size a frame through the scene would read back blurred.
+    const scaled = run(String(window), "--scaled")
+    const [told, ...full] = scaled.stdout.trimEnd().split("\n")
+    const blurred = matchGrid(name, full.join("\n"), TOLERANCE)
+    check(
+      `gfx shadow: natively, ${what} is drawn at scale 1 with dynamicResolution on`,
+      scaled.status === 0 && told === `${ranAll(3)} scale 1 1` && blurred === null,
+      `${blurred}\n${shown(scaled)}`
+    )
   })
-  // Half of full light, which a view that encodes sRGB stores as 188.
+  // No GPU is asked, so this one runs before anything a machine can lack.
+  const unknown = run("0", "--unknown")
+  const said = "nish/gfx: App.windowSamples is 1 or 4, and App.windowDepth 0 or a depth format\n"
+  check(
+    "gfx shadow: natively, runApp answers 1 and says why for a window of 2, 0 or 5 samples or an unknown depth",
+    unknown.status === 0 && unknown.stdout === `${REFUSED}\n` && unknown.stderr === said.repeat(4),
+    shown(unknown)
+  )
+  // Half of full light, stored as it is: a program that declares no shader
+  // for the window asks for no sRGB view, which would store it as 188.
   for (const [window, level] of [
     [0, 128],
-    [1, 188],
+    [1, 128],
   ]) {
     const cleared = run(String(window), "--clear")
     const cells = cleared.stdout.trimEnd().split("\n").slice(1).join(" ").split(" ")
@@ -521,6 +550,13 @@ const oneSampleFrame = (size) => [
   `canvas rgba8unorm-srgb x1 ${size} clear store, depth texture depth24plus x1 ${size} clear store, 8 drawn`,
   keptTarget(size),
   `canvas rgba8unorm-srgb x1 ${size} load store, depth texture depth24plus x1 ${size} load discard, 3 drawn`,
+]
+/** `oneSampleFrame` with no depth in the window. */
+const flatFrame = (size) => [
+  ...ownTargets(size),
+  `canvas rgba8unorm-srgb x1 ${size} clear store, 8 drawn`,
+  keptTarget(size),
+  `canvas rgba8unorm-srgb x1 ${size} load store, 3 drawn`,
 ]
 const fourSampleFrame = (size) => [
   ...ownTargets(size),
@@ -563,7 +599,7 @@ const texturesOf = (own) => [
 
 /**
  * What a recording device takes for the page's window frames. `options` is
- * window-run.mjs's: the App slot it sets beyond the page's own program.
+ * window-run.mjs's: what it sets beyond the page's own program.
  */
 const RECORDED = {
   window: {
@@ -574,17 +610,58 @@ const RECORDED = {
     textures: texturesOf(["depth24plus x1"]),
     pipelines: Array(4).fill("x1 rgba8unorm-srgb depth24plus"),
   },
+  "window with no depth": {
+    dir: "gfx-window-page",
+    options: { start: "startFlat" },
+    passes: fourFrames(flatFrame),
+    writes: PASS_WRITES,
+    textures: texturesOf([]),
+    pipelines: Array(4).fill("x1 rgba8unorm-srgb none"),
+  },
   shadow: {
     dir: "gfx-shadow-page",
     // The slot of App.windowSrgb: four samples through an sRGB view, which
     // SwiftShader cannot show.
-    options: { srgbAt: 18 },
+    options: { app: { 18: 1 } },
     passes: fourFrames(fourSampleFrame),
     writes: [...SPRITE_WRITES, ...PASS_WRITES],
     textures: texturesOf(["rgba8unorm-srgb x4", "depth32float x4"]),
     pipelines: Array(4).fill("x4 rgba8unorm-srgb depth32float"),
   },
 }
+
+/**
+ * Thirteen frames of the window page with `dynamicResolution` on between a
+ * quarter and a half, each said to take 40 ms: a page that looked at the
+ * window's frames would lower the scale after eight. The eleventh and twelfth
+ * are drawn through the scene, and a frame's hook reads the scale before the
+ * page knows which it is, from the frame before it.
+ */
+const SCALE_RUN = {
+  dir: "gfx-window-page",
+  options: { app: { 10: 1, 11: 0.25, 12: 0.5 }, frames: 13, skips: [10, 11], frameMs: 40 },
+}
+/** App.scale as each frame's hook read it, and after the frame. */
+const SCALES = [[0.5, 1], ...Array(9).fill([1, 1]), [1, 1], [0.5, 0.5], [0.5, 1]]
+
+/** Edits of runtime/page-gfx.mjs, each of which changes `SCALES`. */
+const SCALE_MUTANTS = [
+  {
+    guard: "the scale 1 a window frame leaves",
+    was: "    if (wasWindow) {\n      storage().GFX_APP[APP_SCALE] = 1;\n    }",
+    to: "",
+  },
+  {
+    guard: "the scale 1 of the frame after a window's",
+    was: "const scaled = wasWindow ? null : controller;",
+    to: "const scaled = controller;",
+  },
+  {
+    guard: "the window frames the controller does not observe",
+    was: "const observes = controller !== null && !wasWindow;",
+    to: "const observes = controller !== null;",
+  },
+]
 
 /** Edits of runtime/page-gfx.mjs, and what of which recording each changes. */
 const WINDOW_MUTANTS = [
@@ -643,6 +720,34 @@ const WINDOW_MUTANTS = [
     to: "if (own.width !== 0) {",
     page: "shadow",
     field: "passes",
+  },
+  {
+    guard: "the window's textures made at a resize",
+    was: "passWindow(s, w, h, window.depth);",
+    to: "",
+    page: "shadow",
+    field: "textures",
+  },
+  {
+    guard: "the destroyed samples of the old size",
+    was: "    own.color?.destroy();\n    own.depth?.destroy();\n    const { samples",
+    to: "    own.depth?.destroy();\n    const { samples",
+    page: "shadow",
+    field: "textures",
+  },
+  {
+    guard: "the destroyed depth of the old size",
+    was: "    own.color?.destroy();\n    own.depth?.destroy();\n    const { samples",
+    to: "    own.color?.destroy();\n    const { samples",
+    page: "shadow",
+    field: "textures",
+  },
+  {
+    guard: "the window with no depth's missing texture",
+    was: "own.depth = depth === 0 ? null : attachment(",
+    to: "own.depth = attachment(",
+    page: "window with no depth",
+    field: "textures",
   },
   {
     guard: "the shadow map a resize keeps",
@@ -721,8 +826,9 @@ const windowChecks = (helpers) => {
   const { check, root, buildDir } = helpers
   const script = path.join(root, "tests", "gfx", "window-run.mjs")
   const source = path.join(root, "runtime", "page-gfx.mjs")
-  const record = (name, file) =>
-    runScript(script, [file, path.join(buildDir, RECORDED[name].dir), JSON.stringify(RECORDED[name].options)])
+  const run = (file, { dir, options }) =>
+    runScript(script, [file, path.join(buildDir, dir), JSON.stringify(options)])
+  const record = (name, file) => run(file, RECORDED[name])
   const said = {
     passes: "records exactly the passes of the program and of its sprites",
     writes: "writes the sprites' buffers only when it has sprites",
@@ -747,6 +853,19 @@ const windowChecks = (helpers) => {
       )
     }
   }
+  const plain = record("window", source)
+  check(
+    "gfx shadow: in a page, runApp answers 1 for a window of 2, 0 or 5 samples or an unknown depth",
+    plain.got?.unknown === REFUSED,
+    `${plain.why}\n${plain.got?.unknown}`
+  )
+  const scalesOf = (got) => got?.frames?.map((f) => f.scale)
+  const scales = run(source, SCALE_RUN)
+  check(
+    "gfx shadow: a page's window frame is drawn at scale 1 with dynamicResolution on, and its time moves no scale",
+    scales.got?.threw === null && scales.got.errors.length === 0 && same(scalesOf(scales.got), SCALES),
+    `${scales.why}\nwanted ${JSON.stringify(SCALES)}\ngot ${JSON.stringify(scalesOf(scales.got))}`
+  )
   const dir = path.join(buildDir, "gfx-shadow-window")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
@@ -758,6 +877,16 @@ const windowChecks = (helpers) => {
       `gfx shadow: a page mutant that drops ${guard} changes the recorded ${field} of tests/gfx/${page}.ts`,
       Array.isArray(recorded) && !same(recorded, wantedOf(RECORDED[page])[field]),
       `${why}\n${JSON.stringify(recorded)}`
+    )
+  })
+  SCALE_MUTANTS.forEach(({ guard, was, to }, i) => {
+    const copy = writePages(dir, `scale-${i}`, [[was, to]])
+    const { got, why } = copy.file === null ? { got: null, why: copy.why } : run(copy.file, SCALE_RUN)
+    const moved = scalesOf(got)
+    check(
+      `gfx shadow: a page mutant that drops ${guard} changes App.scale`,
+      got?.threw === null && moved.length === SCALES.length && !same(moved, SCALES),
+      `${why}\n${JSON.stringify(moved)}`
     )
   })
 }

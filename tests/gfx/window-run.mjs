@@ -3,13 +3,19 @@
 // page-gfx.mjs at argv[2], over the wasm built in argv[3] and a device that
 // records and draws nothing. argv[4] is a JSON object of options:
 //
-//   srgbAt    a GFX_APP slot set to 1 once the app is declared, so a program
-//             that asks for no sRGB view of its window is given one
+//   app       GFX_APP slots and the value each is given once the app is
+//             declared, for a setting the program does not make
+//   start     the export that declares the app, `start` when not given
+//   frames    how many frames to run, 4 when not given
+//   skips     the frames, from 0, whose passes the program does not record, so
+//             they are drawn through the scene
+//   frameMs   how long the page is told each frame took
 //
 // It prints one JSON line: `configured`, each configuration of the canvas;
-// `pipelines`, each pipeline's sample count and formats; and `frames`, four of
-// them, each with its passes as text, the sizes of the buffers it wrote, and
-// the textures it made (`+`) and destroyed (`-`).
+// `pipelines`, each pipeline's sample count and formats; `frames`, each with
+// its passes as text, the sizes of the buffers it wrote, the textures it made
+// (`+`) and destroyed (`-`), and App.scale as its hook read it and after it;
+// and `unknown`, what the program's export of that name answers at the end.
 // The canvas is halved in width before the fourth.
 import fs from "node:fs"
 import path from "node:path"
@@ -117,14 +123,26 @@ device.createCommandEncoder = () => ({
 const { loadSync } = await import(pathToFileURL(path.join(dir, "main.mjs")).href)
 const { startGfx } = await import(pathToFileURL(file).href)
 const game = loadSync(fs.readFileSync(path.join(dir, "main.wasm")))
-const start = game.start
+const start = game[wanted.start ?? "start"]
 const app = { ...game }
 app.start = () => {
   const answered = start()
-  if (wanted.srgbAt !== undefined) {
-    game.views().storage.GFX_APP[wanted.srgbAt] = 1
+  for (const [slot, value] of Object.entries(wanted.app ?? {})) {
+    game.views().storage.GFX_APP[slot] = value
   }
   return answered
+}
+
+/** The slot of App.scale. */
+const APP_SCALE = 13
+const scaleNow = () => game.views().storage.GFX_APP[APP_SCALE]
+let frame = 0
+let hooked = null
+app.post = (alpha) => {
+  hooked = scaleNow()
+  if (!wanted.skips?.includes(frame)) {
+    game.post(alpha)
+  }
 }
 
 // The page's own observer, so the script can say the canvas was resized.
@@ -149,22 +167,23 @@ try {
   await startGfx(canvas, "http://page.test/main.wasm", {
     loader: { load: async () => app },
     gpu,
+    ...(wanted.frameMs !== undefined && { frameMs: wanted.frameMs }),
     onError: (e) => errors.push(String(e?.message ?? e)),
   })
   await settle()
-  for (let i = 0; i < 4; i++) {
+  for (; frame < (wanted.frames ?? 4); frame++) {
     passes = []
     writes = []
     textures = []
-    if (i === 3) {
+    if (frame === 3) {
       size.width = 64
       observed()
     }
     runFrame()
     await settle()
-    frames.push({ passes, writes, textures })
+    frames.push({ passes, writes, textures, scale: [hooked, scaleNow()] })
   }
 } catch (e) {
   threw = String(e?.stack ?? e)
 }
-console.log(JSON.stringify({ configured, pipelines, frames, errors, threw, counts: game.counts() }))
+console.log(JSON.stringify({ configured, pipelines, frames, errors, threw, counts: game.counts(), unknown: game.unknown?.() }))

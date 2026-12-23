@@ -384,7 +384,36 @@ int main(void) {
     if (into == NULL) return fail("no window target");
     if (nishgfx_window_target_view(into, NULL, 1) != NULL || nishgfx_window_target_view(NULL, NULL, 1) != NULL)
       return fail("a window target drew into no frame");
+    NishGfxView *wide = nishgfx_offscreen_view(drawn); /* 8 x 4 by now */
+    if (nishgfx_window_target_view(into, wide, 1) != NULL ||
+        nishgfx_window_target_view(into, nishgfx_offscreen_view(off), 1) != NULL)
+      return fail("a window target of 4 x 4 drew into a frame of another size");
     nishgfx_window_target_release(into);
+    drain(dev);
+    if (nishgfx_adapter_srgb_views(NULL, 0) != 0 || nishgfx_adapter_srgb_views(NULL, 1) != 0 ||
+        nishgfx_offscreen_srgb_views(NULL) != -1 || nishgfx_offscreen_srgb_views(shadow) != -1)
+      return fail("no adapter viewed a format, or no target or a depth alone took a view of one");
+    /* Only a target that asked is viewed in its format's other sRGB form: a GL
+     * adapter refuses the texture itself for it, so an ordinary one declares
+     * none, and it keeps the form through a resize. */
+    if (nishgfx_adapter_srgb_views(adapter, 0)) {
+      NishGfxOffscreen *frame = nishgfx_offscreen_create(dev, 8, 4);
+      NishGfxWindowTarget *form = nishgfx_window_target_create(dev, 8, 4, 0x17 /* RGBA8UnormSrgb */, 0, 1);
+      if (frame == NULL || form == NULL) return fail("no frame, or no window target in its sRGB form");
+      nishgfx_window_target_view(form, nishgfx_offscreen_view(frame), 1);
+      if (drain(dev) == 0) return fail("an ordinary target declares another format it is viewed in");
+      made = nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES);
+      if (nishgfx_offscreen_srgb_views(frame) != 0 || nishgfx_offscreen_srgb_views(frame) != 0 ||
+          nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made + 1)
+        return fail("a target asked twice for its sRGB form was not made again once");
+      if (nishgfx_window_target_view(form, nishgfx_offscreen_view(frame), 1) == NULL || drain(dev) != 0)
+        return fail("a target that asked for its sRGB form is not viewed in it");
+      if (nishgfx_offscreen_resize(frame, 4, 4) != 0 || nishgfx_offscreen_resize(frame, 8, 4) != 0 ||
+          nishgfx_window_target_view(form, nishgfx_offscreen_view(frame), 1) == NULL || drain(dev) != 0)
+        return fail("a resized target lost its sRGB form");
+      nishgfx_window_target_release(form);
+      nishgfx_offscreen_release(frame);
+    }
     nishgfx_offscreen_release(drawn);
     nishgfx_offscreen_release(shadow);
     nishgfx_bind_group_release(group);

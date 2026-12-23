@@ -138,6 +138,7 @@ import {
   nishgfx_offscreen_create_format,
   nishgfx_offscreen_release,
   nishgfx_offscreen_resize,
+  nishgfx_offscreen_srgb_views,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
   nishgfx_pass_begin_depth,
@@ -178,6 +179,7 @@ import {
   nishgfx_surface_present_mode,
   nishgfx_surface_srgb,
   nishgfx_adapter_name,
+  nishgfx_adapter_srgb_views,
   nishgfx_texture_create,
   nishgfx_texture_release,
   nishgfx_texture_write,
@@ -753,7 +755,11 @@ export class App {
   /**
    * Draw into the window through its sRGB view: false by default. A shader
    * then writes linear light, which the GPU blends and resolves before it
-   * encodes it.
+   * encodes it. Not every GPU driver has the view: after `setup`, `runApp`
+   * sets this to whether the GPU encodes what the window's shaders write, so
+   * a `scene` hook that reads false has its shader encode. A native program
+   * with no shader for the window gets no view, and its clears are stored as
+   * its window's format takes them.
    */
   windowSrgb: boolean
 
@@ -1116,7 +1122,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   gfxPassReset()
   gfxPassSceneFormat(toI32(sceneFormat))
   gfxPassSceneSize(toI32(gpu.width), toI32(gpu.height))
-  gfxPassWindow(toI32(gpu.width), toI32(gpu.height), app.windowDepth)
+  // Read once: the pipelines setup's shaders get are built for it.
+  const windowDepth: i32 = app.windowDepth
+  gfxPassWindow(toI32(gpu.width), toI32(gpu.height), windowDepth)
   const setup = app.setup
   if (setup !== null) {
     setup()
@@ -1130,7 +1138,11 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   GFX_WINDOW_VIEW[0] = 0
   GFX_WINDOW_VIEW[1] = app.windowSamples
   if (hooks) {
-    GFX_WINDOW_VIEW[0] = native.windowFormat(gpu, app.windowSrgb)
+    const shaded: boolean = windowShaded()
+    GFX_WINDOW_VIEW[0] = native.windowFormat(gpu, shaded, app.windowSrgb)
+    if (shaded) {
+      app.windowSrgb = windowEncodes(GFX_WINDOW_VIEW[0])
+    }
   }
   // Every shader the setup declared is built before the first frame, and a
   // WGSL error is the shader's, not the run's: gfxShaderError reads it.
@@ -1174,9 +1186,12 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
     // Offscreen, the target is the size of this turn's frame, read back
     // into app.pixels when the turn ends.
     using target = createRenderTarget(gpu).orReturn()
+    if (GFX_WINDOW_VIEW[0] === GFX_WINDOW_OFFSCREEN_SRGB) {
+      native.windowSrgbViews(target)
+    }
     using scene = new GfxScene(gpu, scenePipeline, sceneFormat, useOff)
     gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
-    gfxPassWindow(toI32(sceneWidth), toI32(sceneHeight), app.windowDepth)
+    gfxPassWindow(toI32(sceneWidth), toI32(sceneHeight), windowDepth)
     gfxPassForgetGroups()
     passTargets.resize()
     using passWindow = new GfxWindowTarget(gpu, hooks)
@@ -2084,20 +2099,40 @@ class GfxNative {
   }
 
   /**
-   * Settles which format the window's passes draw in: the sRGB view of the
-   * window's texture or the plain one.
+   * Settles which format the window's passes draw in: the window's own, or
+   * its other sRGB form where a shader asks for it. A program with no shader
+   * for the window never asks, because a GPU driver may lack the other form.
    *
    * @param gpu the context
-   * @param srgb whether the view encodes sRGB
-   * @returns the format, which is the plain one when the surface's has no sRGB
-   * twin, or 0 for a surface no device has configured
+   * @param shaded whether a shader draws into the window
+   * @param srgb whether that shader wants the GPU to encode sRGB
+   * @returns the format, the window's own when the adapter or the format has
+   * no other form, or 0 for a surface no device has configured
    */
-  windowFormat(gpu: GpuContext, srgb: boolean): i32 {
+  windowFormat(gpu: GpuContext, shaded: boolean, srgb: boolean): i32 {
     const s = gpu.surface
+    const a = gpu.adapter
     if (s === null) {
-      return srgb ? GFX_WINDOW_OFFSCREEN_SRGB : GFX_WINDOW_OFFSCREEN
+      return shaded && srgb && a !== null && nishgfx_adapter_srgb_views(a, 0) !== 0
+        ? GFX_WINDOW_OFFSCREEN_SRGB
+        : GFX_WINDOW_OFFSCREEN
     }
-    return toI32(nishgfx_surface_srgb(s, srgb ? toU32(1) : toU32(0)))
+    if (!shaded || a === null) {
+      return toI32(gpu.colorFormat())
+    }
+    return toI32(nishgfx_surface_srgb(s, a, srgb ? toU32(1) : toU32(0)))
+  }
+
+  /**
+   * Lets the window's passes draw into `target` through its sRGB form.
+   *
+   * @param target the turn's target, whose texture is still empty
+   */
+  windowSrgbViews(target: RenderTarget): void {
+    const offscreen = target.offscreen
+    if (offscreen !== null) {
+      nishgfx_offscreen_srgb_views(offscreen)
+    }
   }
 
   /**
@@ -2489,6 +2524,20 @@ const GFX_WINDOW_OFFSCREEN: i32 = 0x16
 
 /** `GFX_WINDOW_OFFSCREEN`'s sRGB view: `RGBA8UnormSrgb`. */
 const GFX_WINDOW_OFFSCREEN_SRGB: i32 = 0x17
+
+/** Whether the GPU encodes sRGB as it writes `format`, a window's format. */
+const windowEncodes = (format: i32): boolean =>
+  format === GFX_WINDOW_OFFSCREEN_SRGB || format === GFX_FORMAT_BGRA8_SRGB
+
+/** Whether setup declared a shader that draws into the window. */
+const windowShaded = (): boolean => {
+  for (let i: i32 = 0; i < GFX_MAX_SHADERS; i++) {
+    if (shaderInt(i, toI32(2)) === GFX_FORMAT_WINDOW) {
+      return true
+    }
+  }
+  return false
+}
 
 /** The window's depth format in a pass, or 0 for a window with none. */
 const windowDepthFormat = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_WINDOW_DEPTH_AT])
