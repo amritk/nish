@@ -1,0 +1,1 @@
+schema: refused/hint-name-nish.json: #/properties/a: class `nish_item` is a name the language keeps for itself; --name #/properties/a=<Name> settles it

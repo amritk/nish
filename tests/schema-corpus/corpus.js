@@ -35,14 +35,15 @@ const FAMILIES = [
 ]
 
 /**
- * The families no coerce class can be written for, and the property that stops
- * each: a list or a map that may not be empty, or a `JsonNumber` that may not be
- * `0`, has no initial value to repair to, and no `default` can give it one.
+ * The properties no coerce class can hold, by family: a list or a map that may
+ * not be empty, or a `JsonNumber` that may not be `0`, has no initial value to
+ * repair to, and no `default` can give it one. The family's coerce class is
+ * written without them.
  */
 const NO_COERCE = {
-  "array-items": "tags",
-  "exact-bounds": "tenth",
-  "map-properties": "labels",
+  "array-items": ["tags", "pair"],
+  "exact-bounds": ["tenth"],
+  "map-properties": ["labels"],
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -64,6 +65,15 @@ const fail = (message) => {
 const exact = (text) =>
   JSON.parse(text, (_key, value, context) => (typeof value === "number" ? `number ${context.source}` : value))
 
+/** What `row` encodes to, as `exact` reads it, without the properties its class was written without. */
+const wanted = (row) => {
+  const value = exact(row.encoded)
+  for (const key of row.dropped ?? []) {
+    delete value[key]
+  }
+  return value
+}
+
 /** Read one line of `instances.txt`, or throw naming it. */
 const instance = (family, line) => {
   const valid = /^valid (.*?)(?: => (.*))?$/.exec(line)
@@ -79,28 +89,37 @@ const instance = (family, line) => {
 
 /**
  * The module `--coerce` writes for the schema in `dir`, with its root class
- * named `name`, or the property that refuses it. A property with no initial
- * value of its own gets a `default`, its value in `sample`: a `default`
- * changes nothing about what the schema accepts. The schema's own text is used
- * until then, since `JSON.parse` rounds a bound no double holds.
+ * named `name`. A property with no initial value of its own gets a `default`,
+ * its value in `sample`: a `default` changes nothing about what the schema
+ * accepts. One refused even so is left out of the schema and named in
+ * `dropped`. The schema's own text is used until then, since `JSON.parse`
+ * rounds a bound no double holds. Returns `{ text, source, dropped, error }`:
+ * the module, the schema it was written from, and why there is none.
  */
 const coerceModule = (dir, name, flags, sample) => {
   let source = fs.readFileSync(path.join(dir, "schema.json"), "utf8")
   const schema = JSON.parse(source)
   const input = path.join(work, "coerce.json")
   const out = path.join(work, "coerce.ts")
+  const dropped = []
   for (;;) {
     fs.writeFileSync(input, source)
     const args = ["schema", input, "-o", out, ...flags, "--coerce", "--root", name]
     const run = spawnSync(nish, args, { encoding: "utf8", timeout: 60_000 })
     if (run.status === 0) {
-      return { text: fs.readFileSync(out, "utf8"), refused: null }
+      return { text: fs.readFileSync(out, "utf8"), source, dropped, error: null }
     }
     const refused = /: #\/properties\/([^/:]+): no initial value is valid /.exec(run.stderr)?.[1]
-    if (refused === undefined || schema.properties[refused].default !== undefined) {
-      return { text: null, refused: refused ?? run.stderr }
+    if (refused === undefined || sample[refused] === undefined) {
+      return { text: null, source, dropped, error: run.stderr }
     }
-    schema.properties[refused].default = sample[refused]
+    if (schema.properties[refused].default === undefined) {
+      schema.properties[refused].default = sample[refused]
+    } else {
+      delete schema.properties[refused]
+      schema.required = schema.required.filter((key) => key !== refused)
+      dropped.push(refused)
+    }
     source = JSON.stringify(schema)
   }
 }
@@ -168,13 +187,31 @@ for (const family of families) {
   // class accepts, and a valid one comes back as it was.
   const sample = JSON.parse(rows.find((row) => row.keyword === null)?.text ?? "{}")
   const coerce = coerceModule(dir, `${name}Coerce`, flags, sample)
-  if (coerce.refused !== (NO_COERCE[family] ?? null)) {
-    fail(`${family}: --coerce is refused at ${coerce.refused}, not ${NO_COERCE[family] ?? null}`)
+  const expected = NO_COERCE[family] ?? []
+  if (!isDeepStrictEqual(coerce.dropped, expected)) {
+    fail(`${family}: --coerce is refused at [${coerce.dropped}], not [${expected}]`)
   }
-  if (coerce.text !== null) {
-    modules.push({ name: `${name}Coerce`, text: coerce.text, strict: name })
+  if (coerce.text === null) {
+    fail(`${family}: --coerce writes no module: ${coerce.error}`)
+  } else {
+    // Without some of the properties, the class to agree with is the strict one of what is left.
+    let strict = name
+    if (coerce.dropped.length > 0) {
+      strict = `${name}Kept`
+      const input = path.join(work, "kept.json")
+      const out = path.join(work, "kept.ts")
+      fs.writeFileSync(input, coerce.source)
+      const keptArgs = ["schema", input, "-o", out, ...flags, "--root", strict]
+      const run = spawnSync(nish, keptArgs, { encoding: "utf8", timeout: 60_000 })
+      if (run.status !== 0) {
+        fail(`${family}: nish schema exited ${run.status} without [${coerce.dropped}]: ${run.stderr}`)
+        continue
+      }
+      modules.push({ name: strict, text: fs.readFileSync(out, "utf8") })
+    }
+    modules.push({ name: `${name}Coerce`, text: coerce.text, strict })
     for (const row of [...rows, { text: "{}", keyword: "missing" }]) {
-      documents.push({ ...row, name: `${name}Coerce`, family, coerce: true })
+      documents.push({ ...row, name: `${name}Coerce`, family, coerce: true, dropped: coerce.dropped })
     }
   }
   // A required field with no value to start from says so in the module, and
@@ -216,7 +253,7 @@ for (const [i, got] of results.entries()) {
     fail(
       `${want.family}: ${want.text}: got ${got.failed} at ${got.at} (keyword ${got.keyword}), not a valid document`
     )
-  } else if (got.encoded === null || !isDeepStrictEqual(exact(got.encoded), exact(want.encoded))) {
+  } else if (got.encoded === null || !isDeepStrictEqual(exact(got.encoded), wanted(want))) {
     fail(`${want.family}: ${want.text}: encodes to ${got.encoded}, not ${asciiJson(want.encoded)}`)
   }
 }

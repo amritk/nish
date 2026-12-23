@@ -255,6 +255,50 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "undefined",
 ]
 
+/**
+ * Names that are a type or a word of the grammar where a class is declared,
+ * imported or used as a type, beside the `RESERVED` words no field takes either.
+ */
+const NOT_CLASS_NAMES = (): string[] => [
+  "CPtr",
+  "HostHandle",
+  "any",
+  "arguments",
+  "await",
+  "bigint",
+  "boolean",
+  "eval",
+  "f32",
+  "f64",
+  "globalThis",
+  "i32",
+  "i64",
+  "implements",
+  "infer",
+  "interface",
+  "keyof",
+  "never",
+  "number",
+  "object",
+  "package",
+  "private",
+  "protected",
+  "public",
+  "readonly",
+  "string",
+  "symbol",
+  "u16",
+  "u32",
+  "u64",
+  "u8",
+  "unique",
+  "unknown",
+]
+
+/** Whether Nish or TypeScript keeps `name` from being a class's: `nish_` is the runtime's prefix. */
+const isReservedClassName = (name: string): boolean =>
+  listHas(RESERVED(), name) || listHas(NOT_CLASS_NAMES(), name) || name.startsWith("nish_")
+
 /** Words a field or a `constraints` key may not be named; such a name gets a trailing `_`. */
 const RESERVED = (): string[] => [
   "__proto__",
@@ -2113,10 +2157,11 @@ export class SchemaGen {
     if (this.classes.length >= SCHEMA_MAX_CLASSES) {
       return this.refuse(pointer, `more than ${SCHEMA_MAX_CLASSES} classes; nish schema stops there`)
     }
-    if (listHas(TAKEN_CLASS_NAMES(), name)) {
+    const taken = listHas(TAKEN_CLASS_NAMES(), name)
+    if (taken || isReservedClassName(name)) {
       return this.refuse(
         pointer,
-        `class \`${name}\` is a name a decoding program already has; ${pointer.length === 0 ? "--root <Name>" : `--name #${pointer}=<Name>`} settles it`
+        `class \`${name}\` is a name ${taken ? "a decoding program already has" : "the language keeps for itself"}; ${pointer.length === 0 ? "--root <Name>" : `--name #${pointer}=<Name>`} settles it`
       )
     }
     for (const cls of this.classes) {
@@ -2675,9 +2720,21 @@ export class SchemaGen {
     const f = new SchemaField()
     f.key = key
     f.pointer = pointer
-    // An object schema's name is its class's, which classType reads.
-    const objectField = this.isObjectSchema(v)
-    const given = objectField ? "" : this.nameOf(v, pointer)
+    const singular = key.endsWith("s") && key.length > 1 ? key.substring(0, key.length - 1) : key
+    const isArray =
+      doc.kind(v) === JSON_VALUE_OBJECT &&
+      doc.get(v, "type") >= 0 &&
+      doc.kind(doc.get(v, "type")) === JSON_VALUE_STRING &&
+      doc.string(doc.get(v, "type")) === "array"
+    const childName = cls.name + pascalOf(isArray ? singular : key)
+    const t = this.typeOf(v, pointer, childName, false)
+    if (t === null) {
+      return false
+    }
+    // A name on the schema of a class written in place is the class's, which classType read.
+    const written = t.cls
+    const ownClass = t.kind === "class" && written !== null && written.pointer === pointer
+    const given = ownClass ? "" : this.nameOf(v, pointer)
     let name = given.length > 0 ? given : identifierOf(key, this.options.camel)
     if (listHas(RESERVED(), name)) {
       if (given.length > 0) {
@@ -2697,17 +2754,6 @@ export class SchemaGen {
         )
       }
     }
-    const singular = key.endsWith("s") && key.length > 1 ? key.substring(0, key.length - 1) : key
-    const isArray =
-      doc.kind(v) === JSON_VALUE_OBJECT &&
-      doc.get(v, "type") >= 0 &&
-      doc.kind(doc.get(v, "type")) === JSON_VALUE_STRING &&
-      doc.string(doc.get(v, "type")) === "array"
-    const childName = cls.name + pascalOf(isArray ? singular : key)
-    const t = this.typeOf(v, pointer, childName, false)
-    if (t === null) {
-      return false
-    }
     if (cls.coerce && !this.coerceForm(cls, t, pointer)) {
       return false
     }
@@ -2726,7 +2772,7 @@ export class SchemaGen {
       union.defaultUsed = true
     }
     // The class carries an object schema's own annotations.
-    const notes = objectField ? new SchemaDoc() : this.annotations(v)
+    const notes = this.isObjectSchema(v) ? new SchemaDoc() : this.annotations(v)
     const limits = t.limits
     if (limits !== null && limits.format.length > 0) {
       notes.tags.push(`@format ${schemaDocText(limits.format)}`)

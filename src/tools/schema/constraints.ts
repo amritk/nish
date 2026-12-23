@@ -397,6 +397,19 @@ const narrowed = (low: string, high: string): string => {
 const literalHolds = (value: string): boolean =>
   jsonNumberCompare(value, LITERAL_MIN) >= 0 && jsonNumberCompare(value, LITERAL_MAX) <= 0
 
+/**
+ * How the field of `c` is read as a number no integer type holds, after a
+ * refusal: a `hint` overrides `--exact-numbers`, and no `JsonNumber` takes an `enum`.
+ */
+const exactAdvice = (c: SchemaConstraints, hint: string): string => {
+  if (c.values.length > 0) {
+    return ""
+  }
+  return hint.length > 0
+    ? "; a `JsonNumber` hint reads the field's exact text"
+    : "; --exact-numbers reads the field as a JsonNumber"
+}
+
 /** Whether `bound` is there and tighter than `end`, the type's own low or high end. */
 const insideEnd = (bound: string, end: string, lowSide: boolean): boolean =>
   bound.length > 0 && (lowSide ? jsonNumberCompare(bound, end) > 0 : jsonNumberCompare(bound, end) < 0)
@@ -404,14 +417,16 @@ const insideEnd = (bound: string, end: string, lowSide: boolean): boolean =>
 /**
  * Writes one side of an integer field's bounds: `inclusive` and `strict` are
  * the schema's texts under `keys`, and `end` the field type's own end on
- * that side, which its `RANGE` check already holds a value to.
+ * that side, which its `RANGE` check already holds a value to. `hint` is the
+ * field's `x-nish` `type`, or "".
  */
 const addIntegerSide = (
   c: SchemaConstraints,
   inclusive: string,
   strict: string,
   lowSide: boolean,
-  end: string
+  end: string,
+  hint: string
 ): void => {
   const plainKey = lowSide ? "minimum" : "maximum"
   const strictKey = lowSide ? "exclusiveMinimum" : "exclusiveMaximum"
@@ -435,10 +450,7 @@ const addIntegerSide = (
   const value = pickBound(first, second, lowSide)
   const at = pointerTo(c.pointer, value === first ? plainKey : strictKey)
   if (!literalHolds(asWritten && hasFirst ? first : value)) {
-    c.refuse(
-      at,
-      `${value} is past the 2^63 - 1 a bound on a \`${c.holds}\` may be; --exact-numbers reads the field as a JsonNumber`
-    )
+    c.refuse(at, `${value} is past the 2^63 - 1 a bound on a \`${c.holds}\` may be${exactAdvice(c, hint)}`)
     return
   }
   if (!asWritten) {
@@ -545,8 +557,8 @@ const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean, hi
       return
     }
   }
-  addIntegerSide(c, b.minimum, b.above, true, integerEnd(c.holds, true))
-  addIntegerSide(c, b.maximum, b.below, false, integerEnd(c.holds, false))
+  addIntegerSide(c, b.minimum, b.above, true, integerEnd(c.holds, true), hint)
+  addIntegerSide(c, b.maximum, b.below, false, integerEnd(c.holds, false), hint)
   if (step.length > 0) {
     const at = pointerTo(c.pointer, "multipleOf")
     const divisor = integerDivisor(step)
@@ -555,7 +567,7 @@ const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean, hi
     } else if (!integerHolds("i64", divisor)) {
       c.refuse(
         at,
-        `${divisor} is past the 2^63 - 1 a \`multipleOf\` on a \`${c.holds}\` may be; --exact-numbers reads the field as a JsonNumber`
+        `${divisor} is past the 2^63 - 1 a \`multipleOf\` on a \`${c.holds}\` may be${exactAdvice(c, hint)}`
       )
     } else if (divisor !== "1") {
       c.add("multipleOf", divisor, at)

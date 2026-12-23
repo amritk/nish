@@ -996,7 +996,9 @@ of up to three hints:
   `"maximum": 2147483648`, is refused. A side the schema leaves unbounded is
   free: `i32` there makes a larger integer a `RANGE` error.
 - `name` names the class, the union or the field, as `--name` does; `--name`
-  and `--root` win over it.
+  and `--root` win over it. On a property that writes an object in place it
+  names the class. A class cannot be called by a reserved word, a built-in
+  type such as `number`, or a name that starts with `nish_`.
 - `coerce` marks one class, as `--coerce` marks them all.
 
 A hint that has nothing to apply to is refused, and so is any other key.

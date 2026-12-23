@@ -234,7 +234,7 @@ the stage that lands the row (§12).
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick any integer type that holds every bound and value the schema gives, or `JsonNumber` (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error; its field gets `multipleOf: 1` when the schema gives no `multipleOf`, so `1.5` still fails. A `multipleOf` of its own is written as the integer step it leaves (`1.5` becomes `3`), or refused when that has too many digits to work out. An integer array element or map value has no constraint to carry the step and is refused under the flag. **A machine integer reads integer spellings only:** `1.0` and `1e2` are integers to JSON Schema, and `nish/json-typed` answers `JSON_DECODE_RANGE` for them on an `i32`, `i64`, `u32` or `u64`; a `JsonNumber` takes them. S2, the narrowing S4 |
+| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64` on its own; an `x-nish` `type` gives it either, and WP61 checks an `enum` on both. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick any integer type that holds every bound and value the schema gives, or `JsonNumber` (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error; its field gets `multipleOf: 1` when the schema gives no `multipleOf`, so `1.5` still fails. A `multipleOf` of its own is written as the integer step it leaves (`1.5` becomes `3`), or refused when that has too many digits to work out. An integer array element or map value has no constraint to carry the step and is refused under the flag. **A machine integer reads integer spellings only:** `1.0` and `1e2` are integers to JSON Schema, and `nish/json-typed` answers `JSON_DECODE_RANGE` for them on an `i32`, `i64`, `u32` or `u64`; a `JsonNumber` takes them. S2, the narrowing S4 |
 | `type: "number"` | typed | `f64`; `JsonNumber` under `--exact-numbers`, or when a `multipleOf` or bound is not exactly an `f64`. WP61 refuses such a bound on an `f64` field and checks it exactly on a `JsonNumber` one (its "What a keyword means here"). An `f64` field loses what a double cannot hold (§8.1). S2 |
 | `type: "string"` | typed | `string`. S2 |
 | `type: "boolean"` | typed | `boolean`. S2 |
@@ -263,7 +263,7 @@ the generator translates nothing: WP61's "The decision" takes JSON Schema's keyw
 | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` | integers, `f64`, `JsonNumber` | **WP62's own rule:** a bound equal to the narrowed type's own range (`minimum: 0` on a `u32`, `maximum: 4294967295` on a `u32`) is already the type's `RANGE` check and is not written as a constraint. A bound inside the range is written. The reverse generator writes the dropped bound back from the type (§8.1) |
 | `minItems`, `maxItems`, `uniqueItems` | arrays | `uniqueItems` on an array of objects is refused, as WP61's "Where the check goes, and the strict error" refuses it |
 | `minProperties`, `maxProperties` | `Map` | |
-| `enum` | `string`; integers, which narrow to `i32` or `i64` (WP61 takes `enum` on `string`, `i32` and `i64` only) | the field keeps its type and gains an `enum` constraint. When this was written, at `798636cb`, Nish had no string enums (NL1043); they have since landed ([String enums](LANGUAGE.md#string-enums)), and this design does not yet generate one. An integer `enum` with a value outside `i64` is refused, under `--exact-numbers` too (§4.3). |
+| `enum` | `string`; integers, which narrow to `i32` or `i64`, or take the integer type `x-nish` gives them (§4.3) | the field keeps its type and gains an `enum` constraint. When this was written, at `798636cb`, Nish had no string enums (NL1043); they have since landed ([String enums](LANGUAGE.md#string-enums)), and this design does not yet generate one. An integer `enum` with a value outside `i64` is refused, under `--exact-numbers` too (§4.3). |
 | `const` | `string`, integers as `enum` | an `enum` constraint of one value, or a union's tag (§4.5) |
 | `enum` or `const` on anything else | refused, except one case | refused on a `boolean`, a non-integer `number`, an object or an array, on a mixed `enum` (strings and numbers), on an `enum` holding `null` where the type is not nullable, and on the `enum` of a nullable integer when it holds `null`. A nullable string's `enum` may hold `null`, which the field's type already takes, and an `enum` with no `null` in it makes a nullable field the plain type. WP61 has no constraint for any of them, and a tag would let the class accept what the schema refuses. The one case kept: `enum: [true, false]` on a `boolean`, which is the type itself and is typed |
 | `contentEncoding`, `contentMediaType`, `contentSchema` | `string` | kept as `@contentEncoding`, `@contentMediaType` tags; the field stays a `string`. `contentSchema` is refused: it is a schema for the decoded content, which the class does not decode |
@@ -315,17 +315,21 @@ client.
     there.
   - `name`: the name of a class, a union or a property's field, as `--name`
     gives it: on a property that writes its union in place it names both the
-    field and the union (`tests/schema/hint-union`). `--name` wins over it, and
-    `--root` does at the root.
+    field and the union (`tests/schema/hint-union`), and on one that writes its
+    class in place, nullable or merged by `allOf` or not, the class alone
+    (`tests/schema/hint-name-class`). `--name` wins over it, and `--root` does
+    at the root. Whichever gives it, a class or a union may not be called by a
+    reserved word, a built-in type or a name that starts with `nish_`.
   - `coerce`: `true` makes the class a WP61 coerce class (§5.5). `false` says
     what is the case without it, and is refused under `--coerce`.
 
   Any other key of `x-nish` is refused, and so is a hint with nothing to apply
   to: a `type` on a string, a `name` on an array's scalar `items`, a `coerce`
   on a schema that makes no class, and any hint on a union's tag or beside a
-  `$ref` the `allOf` merge copies. A `name` or `coerce` on a `$defs` entry is
-  for the entry's own class, which every entry has: a class that merges the
+  `$ref` the `allOf` merge copies. A `name` or `coerce` on a `$defs` entry that
+  is an object schema is for the entry's own class: a class that merges the
   entry takes its properties, not its hints (`tests/schema/hint-all-of-entry`).
+  An entry that makes no class, such as a string, refuses both.
 - **Any other unknown keyword** — `minLenght`, a keyword of a draft the
   dialect does not have: **refused**, naming it and its pointer. Draft 2020-12
   calls an unknown keyword an annotation, but here a misspelt constraint would
