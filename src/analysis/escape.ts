@@ -1065,9 +1065,11 @@ class EscapeAnalysis {
    * is kept. A listing's elements and a `Result`'s payload are not followed
    * through a call here.
    *
-   * The value may still be a stack slot: the result is a second name for it,
-   * held no longer than the first, and a call handed any pointer is never a
-   * tail call (`marksTailCall`), so no callee outlives the slot it names.
+   * An array may still be a stack slot, as one sorted in place is: the result
+   * is a second name for it, held no longer than the first, and a call handed
+   * any pointer is never a tail call (`marksTailCall`), so no callee outlives
+   * the slot it names. An object, such as the `Map` that `set` answers, is
+   * reclaimed with the frame's arena instead.
    */
   answeredOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
     const callee = found.callee
@@ -1087,7 +1089,13 @@ class EscapeAnalysis {
       return null
     }
     const result = this.valueOutcome(call, visiting)
-    return result.flow === FLOW_LOCAL && result.stable && !result.escapes ? result : null
+    if (result.flow !== FLOW_LOCAL || !result.stable || result.escapes) {
+      return null
+    }
+    const isArray =
+      found.index < callee.paramTypes.length &&
+      this.table.isArray(this.table.stripNull(callee.paramTypes[found.index]))
+    return isArray ? result : new Outcome(FLOW_LOCAL, false, false)
   }
 
   /**
