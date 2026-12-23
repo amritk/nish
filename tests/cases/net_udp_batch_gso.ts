@@ -4,7 +4,9 @@
 // the kernel splits each segmented message, so b reads five datagrams and c
 // five, each checked against its bytes and its sender and shown with the mark
 // it arrived with; on Darwin the batch answers Err(95) before anything is
-// sent, and both receivers stay empty.
+// sent, and both receivers stay empty. Then two marked messages go in one batch
+// over IPv6, whose mark is a control message of its own (`IPV6_TCLASS`). A host
+// without `::1` prints `six none`.
 const RECORD: i32 = 18;
 
 /** `Ok(n)` as `ok n` and `Err(e)` as `err e`. */
@@ -52,6 +54,24 @@ const readAll = (fd: i32, sender: i32, data: readonly u8[], starts: readonly i32
   return line.join(" ");
 };
 
+/** The answer of a batch of two marked messages over `::1`, and what arrived. */
+const six = (data: readonly u8[]): string => {
+  const s = udpBind("::1", 0, 0);
+  const r = udpBind("::1", 0, 0);
+  if (s < 0 || r < 0) {
+    return "none";
+  }
+  const to: u8[] = new Array<u8>(RECORD);
+  netAddress(to, "::1", netLocalPort(r));
+  const zeros: i32[] = [0, 0];
+  const sent = udpSendBatch(s, data, [0, 5], [5, 9], to, zeros, zeros, [1, 2], 2);
+  const none: i32[] = [];
+  const got = sent.isOk()
+    ? readAll(r, netLocalPort(s), data, [0, 5], [5, 9])
+    : readAll(r, netLocalPort(s), data, none, none);
+  return `${show(sent)}: ${got}, ${netClose(s) + netClose(r)}`;
+};
+
 export const main = (): number => {
   const a = udpBind("127.0.0.1", 0, 0);
   const b = udpBind("127.0.0.1", 0, 0);
@@ -85,5 +105,6 @@ export const main = (): number => {
     console.log(`c ${readAll(c, netLocalPort(a), data, none, none)}`);
   }
   console.log(netClose(a) + netClose(b) + netClose(c));
+  console.log(`six ${six(data)}`);
   return 0;
 };

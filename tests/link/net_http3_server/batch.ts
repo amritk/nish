@@ -188,8 +188,8 @@ const refused = (t: Suite): void => {
   loop.server.stop();
 };
 
-/** Eight clients with a window's worth each, more than the send buffer holds: each gets as much as the first. */
-const crowded = (t: Suite): void => {
+/** Eight clients with `size` bytes each, more in all than the send buffer holds: each gets as much as the first. */
+const crowded = (t: Suite, size: i32): void => {
   const limits = new H3Limits();
   const loop = new LoopServer(h3QuicConfig(limits), n32(8), n32(0));
   const all: Lean[] = connected(loop, limits, n32(8));
@@ -199,7 +199,7 @@ const crowded = (t: Suite): void => {
   }
   asked(all, n32(0));
   const now: i64 = n64(6000);
-  answer(loop, now, n32(8), h3Pattern(n32(14000)), all[0].names, all[0].values);
+  answer(loop, now, n32(8), h3Pattern(size), all[0].names, all[0].values);
   loop.server.flush(now);
   let bytes: string = "";
   let least: i32 = n32(1000000);
@@ -212,7 +212,7 @@ const crowded = (t: Suite): void => {
     total += r.bytes;
     bytes = `${bytes} ${r.datagrams}:${r.bytes}`;
   }
-  t.eqStr("eight clients, more bytes than one batch holds, and none waits for the next flush", least === most && total > n32(76800) ? "even" : bytes, "even");
+  t.eqStr(`eight clients with ${size} bytes each, more than one batch holds, and none waits for the next flush`, least === most && total > n32(76800) ? "even" : bytes, "even");
   loop.server.stop();
 };
 
@@ -273,7 +273,9 @@ const flooding = (t: Suite): void => {
 export const batchChecks = (t: Suite): void => {
   shared(t);
   refused(t);
-  crowded(t);
+  // A window's worth each, then less: a slot late in the batch finds room for a part of its flight.
+  crowded(t, n32(14000));
+  crowded(t, n32(10600));
   closing(t);
   flooding(t);
 };

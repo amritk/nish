@@ -183,6 +183,13 @@ const H3_SERVER_RECEIVE_SIZE: i32 = 65536
 const H3_SERVER_FLIGHT_BYTES: i32 = QUIC_LISTENER_FLIGHT_MAX * QUIC_CONN_DATAGRAM_SIZE
 
 /**
+ * The most bytes the pacer of `nish/net/quic-listener` lets one flight take: its
+ * largest burst, the ten datagrams of the initial window, and one more for a path
+ * MTU probe, which is larger than the datagrams the credit was counted in.
+ */
+const H3_SERVER_FLIGHT_ROOM: i32 = 11 * QUIC_CONN_DATAGRAM_MAX
+
+/**
  * The most messages `drain` hands the kernel at once. A longer batch saves few
  * more system calls and makes the first client in it wait while the packets of
  * every later one are sealed: at 64, a group of 16 got its answers later than
@@ -1575,9 +1582,10 @@ export class Http3Server {
   /**
    * Leaves the `len` bytes just written at `tx[batchUsed]` for `drain` to send
    * to `to`, and drains when `drainNow` is set or `tx` or the batch has no room for
-   * another. Between calls `tx` always has `QUIC_CONN_DATAGRAM_MAX` bytes free
-   * from `batchUsed`, so whatever a slot has due is never held up by what the
-   * slots before it left. Answers whether the message went, true while it waits.
+   * another. Between calls `tx` always has `H3_SERVER_FLIGHT_ROOM` bytes free
+   * from `batchUsed`, so what a slot sends is never cut short by what the
+   * slots before it left: neither a flight nor the single datagram of a
+   * PATH_RESPONSE or a CONNECTION_CLOSE. Answers whether the message went, true while it waits.
    */
   private queue(len: i32, to: u8[], segment: i32, ecn: i32, drainNow: boolean): boolean {
     const { batchCount: i, batchUsed: used } = this
@@ -1605,7 +1613,7 @@ export class Http3Server {
     if (
       drainNow ||
       this.batchCount >= H3_SERVER_BATCH ||
-      this.batchUsed > H3_SERVER_FLIGHT_BYTES - QUIC_CONN_DATAGRAM_MAX
+      this.batchUsed > H3_SERVER_FLIGHT_BYTES - H3_SERVER_FLIGHT_ROOM
     ) {
       return this.drain()
     }

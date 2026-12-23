@@ -49,7 +49,7 @@ closed in the carrier. H3-9, request resets the connection never counted
 | --- | --- |
 | `std/net/http3-frame.ts` | `h3ReadFrameHeader`, `h3ReadSettings` and `Http3Settings` (`take`, `unknown`), `h3ReadIdPayload`, `h3ReadVarint`, the writers (`h3PutVarint`, `h3PutFrameHeader`, `h3PutSettings`, `h3PutIdFrame`), `h3ReservedHttp2Frame`, `h3Greased` |
 | `std/net/http3.ts` | `http3ConfigFault`, `http3ShapeFault`; `Http3Connection`: `next`, `step`, `open`, `start`, `ownStream`, `uniStep`, `typed`, `controlStep`, `controlFrame`, `requestStep`, `requestFrame`, `fieldSection`, `copyFields`, `copyOf`, `ended`, `abandon`, `streamError`, `answerTooLarge`, `writable`, `drain`, `arm`, `writeHead`, `respond`, `writeTrailers`, `writeData`, `reset`, `goaway`, `restart` |
-| `std/net/http3-server.ts` | `openHttp3Server`; `Http3Server` (`receive`, `datagram`, `unowned`, `worthListening`, `takeAnswer`, `serve`, `refile`, `flush`, `queue`, `drain`, `send`, `release`, `tick`, `timeout`, `stop`), `http3ServerSendBatch`, `Http3CidIndex`, `Http3Wheel` |
+| `std/net/http3-server.ts` | `openHttp3Server`; `Http3Server` (`receive`, `datagram`, `unowned`, `worthListening`, `takeAnswer`, `serve`, `refile`, `flush`, `queue`, `drain`, `send`, `release`, `tick`, `timeout`, `stop`), `sendBatch`, `Http3CidIndex`, `Http3Wheel` |
 | `std/net/quic-listener.ts` | `QuicListener.handleWindow` and what it answers with (`versionNegotiation`, `retry`, `retryTag`, `tokenMac`, `tokenValid`, `invalidToken`, `opens`, `statelessReset`, `randomByte`, `refill`), `QuicListenerAnswer`: for H3-3 only; the listener's rules are QUIC-4 and QUIC-5's in `docs/security/quic.md` |
 
 Out of scope: QPACK's decoder and encoder (`nish/net/qpack`), the field model
@@ -273,9 +273,11 @@ call, so what it did not take is sent one message at a time, and a refused
 message costs only its own connection: with a client the kernel will not send to
 in a slot between two others, the slot below it and the slot above it both get
 their answers in the same flush. Each datagram goes to the address of its own
-connection. When the buffer has less than one whole datagram of room left, it is
-sent and starts empty again, so eight clients with more to send than it holds
-are all answered in one flush, and none is told that nothing is left for it.
+connection. When the buffer has less room left than the longest flight the pacer
+allows (eleven datagrams), it is sent and starts empty again. So where a slot
+falls in the batch never changes what it sends: no flight is cut short, which
+would leave the pacer refusing the rest until a timer. Eight clients with 14,000
+bytes each, and eight with 10,600, all get everything in one flush.
 Every datagram keeps its connection's ECT(0) mark. A CONNECTION_CLOSE queued
 behind other clients' datagrams leaves in the same flush. A flush keeps 0 bytes
 of the arena (`loopback.ts`: a handshake into a slot taken before, and a client

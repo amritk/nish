@@ -357,8 +357,8 @@ load than three cores can make, needs a second machine.
 **`Http3Server.flush` hands the kernel up to eight messages a call, from every
 connection it has work for, each with its ECN mark. The receive and the wake-up
 stay as they were.** The batch takes about a tenth off the median time from input to
-answer. It does not bring the p99 lateness at 128 clients under 1 ms, and it does
-not raise the clients a core holds.
+answer. It does not bring the p99 lateness at 128 clients under 1 ms, and nothing
+in the races shows a core holding more clients.
 
 Every race is one change to the set-up section 8 chose: a process a group, on the
 rig described there. The server is a session's answer a tick for 128, 64 and 48
@@ -473,9 +473,10 @@ System calls are more than the fifth of the time that the plan set for racing
 `io_uring` for UDP. That race is a stage of its own and was not run here.
 
 **What this does not show.** The 1 ms budget for p99 lateness is still missed at every size
-here. The clients a core holds did not move either: at 48 clients, five
-rounds in eleven met both limits for the batch, against four or five for the copies of the
-server before it.
+here. The clients a core holds (`clients-a-core`) was not measured for any
+candidate, the smaller buffers included. That it did not move is read from the
+"Held" count of the races: at 48 clients, five rounds in eleven met both limits
+for the batch, against four or five for the copies of the server before it.
 Section 8 left open whether its path and build, chosen on one process, hold
 for a process a group. These races took that set-up as given and did not run
 it again. Everything ran on one virtual machine over loopback, so the gain on a

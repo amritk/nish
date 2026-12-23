@@ -99,7 +99,8 @@ PASS  and an ACK that counts the mark its own request came with
 PASS  a client the kernel refuses to send to costs the one in the slot below it nothing
 PASS  nor the one in the slot above: both responses still go in that flush
 PASS  and its own datagrams reach nobody
-PASS  eight clients, more bytes than one batch holds, and none waits for the next flush
+PASS  eight clients with 14000 bytes each, more than one batch holds, and none waits for the next flush
+PASS  eight clients with 10600 bytes each, more than one batch holds, and none waits for the next flush
 PASS  a slot that closes in the same flush sends its CONNECTION_CLOSE to its own client
 PASS  while the other reads its response, and no close
 PASS  the closed slot is free, the other busy
@@ -117,4 +118,4 @@ PASS  a client that chose hq-interop connects
 PASS  past idleTimeout, the clock of a connection never asked for an event neither closes it nor asks for a look
 PASS  two clients allowing two unidirectional streams, each in a slot of its own
 PASS  past both timeouts, the starved trickler is closed with H3_EXCESSIVE_LOAD and the starved idle client with H3_NO_ERROR
-http3 server: 119 passed, 0 failed, 0 skipped
+http3 server: 120 passed, 0 failed, 0 skipped

@@ -261,9 +261,13 @@ column is in megabytes. The band is the gap between the medians of A and A′. "
 counts the rounds in which the p99 lateness was at most 1 ms and the p99 round
 trip at most a tick.
 
-Only the batch of 8 is in the repository. Run
-`node bench/realtime/run.mjs --only server` on `14084446` and on the commit that
-adds this section to time the two again. The other servers were changes to `std`,
+Only the batch of 8 is in the repository. `node bench/realtime/run.mjs --only server`
+on the commit that adds this section times it. To time A again, check out
+`14084446`, take `bench/realtime/server/echo.ts` from the commit that adds this
+section, and run the same command. The echo has to be the new one: it puts the
+ticks of every process on one shared grid, and the echo in `14084446` does not.
+The rows under [the server rows, S14](#the-server-rows-s14)
+came from that older echo, so do not compare them with these. The other servers were changes to `std`,
 the runtime or the echo that did not win and were not kept. What they were, and
 what the figures decide, is in
 [section 9 of the design](../../docs/wp111-realtime-3d-pages.md#9-how-the-server-sends-receives-and-wakes-s16).

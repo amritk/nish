@@ -23,6 +23,7 @@ const TICK_US: i64 = 15625; // 64 ticks a second
 const PEERS: i32 = 64;
 const ADDRESS: i32 = 18;
 const REPLY: i32 = 5;
+const BURST: i32 = 1024; // the most datagrams read before the clock is looked at
 
 class Peers {
   // One address and one reply a peer: its input, then the tick's number.
@@ -74,21 +75,23 @@ const keep = (peers: Peers, from: readonly u8[], input: u8): void => {
   peers.zeros.push(0);
 };
 
-// Takes everything waiting on the socket.
+// Takes what is waiting on the socket, up to BURST datagrams.
 const receive = (fd: i32, peers: Peers, buf: u8[], from: u8[], meta: i32[]): void => {
-  let size = udpRecvFrom(fd, buf, 0, buf.length, from, meta);
-  while (size >= 0) {
+  for (let n = 0; n < BURST; n++) {
+    const size = udpRecvFrom(fd, buf, 0, buf.length, from, meta);
+    if (size < 0) {
+      return;
+    }
     if (size > 0 && buf.length > 0) {
       keep(peers, from, buf[0]);
     }
-    size = udpRecvFrom(fd, buf, 0, buf.length, from, meta);
   }
 };
 
-// Answers every peer with one call. A lost answer is replaced by the next tick's.
+// Answers every peer, with one call when the kernel takes them all.
 const answer = (fd: i32, peers: Peers, tick: i32): void => {
-  const replies = peers.replies;
-  for (const at of peers.offs) {
+  const { addrs, replies, addrOffs, offs } = peers;
+  for (const at of offs) {
     if (at >= 0 && at < replies.length - 4) {
       replies[at + 1] = toU8(tick & 255);
       replies[at + 2] = toU8((tick >> 8) & 255);
@@ -97,11 +100,19 @@ const answer = (fd: i32, peers: Peers, tick: i32): void => {
     }
   }
   const sent = udpSendBatch(
-    fd, replies, peers.offs, peers.lens, peers.addrs, peers.addrOffs,
-    peers.zeros, peers.zeros, peers.offs.length,
+    fd, replies, offs, peers.lens, addrs, addrOffs, peers.zeros, peers.zeros, offs.length,
   );
-  if (sent.isErr()) {
-    console.log(`tick ${tick}: nothing sent`);
+  // The batch stops at the first peer the kernel refuses. That one and those
+  // after it go one at a time, so one bad address costs the others nothing.
+  let slot = sent.isOk() ? sent.value : 0;
+  while (slot >= 0 && slot < offs.length && slot < addrOffs.length) {
+    const one = udpSendBatch(
+      fd, replies, [offs[slot]], [REPLY], addrs, [addrOffs[slot]], [0], [0], 1,
+    );
+    if (one.isErr() && tick % 64 === 0) {
+      console.log(`peer ${slot} is not being answered`);
+    }
+    slot++;
   }
 };
 
@@ -133,6 +144,8 @@ export const main = (): i32 => {
       }
       left = until(due);
     }
+    // Once more, so a late tick, which never waited, still reads its inputs.
+    receive(fd, peers, buf, from, meta);
     answer(fd, peers, tick);
   }
   return 0;
@@ -174,15 +187,22 @@ whole core.
 
 ## Read everything, send once
 
-- **Empty the socket each time it is ready.** Inputs left in the kernel's buffer
-  are answered a tick late, and a full buffer drops the newest.
+- **Read the socket each time it is ready, and before every answer.** Inputs left
+  in the kernel's buffer are answered a tick late, and a full buffer drops the
+  newest. A server that is behind does not wait at all, so without the read before
+  `answer` it would send old inputs until it caught up.
+- **Cap one read.** `receive` stops after `BURST` datagrams and lets the loop look
+  at the clock. Without a cap, somebody who sends faster than the loop reads keeps
+  it reading, and no tick is answered.
 - **Keep the newest input a peer.** A list of every input lets one peer that
   sends too fast slow down the tick for all of them.
 - **Send with [`udpSendBatch`](networking.md#many-datagrams-a-call-udpsendbatch-and-udprecvbatch).**
-  One call hands the kernel every answer of the tick. If the count it answers is
-  below the number you asked for, the rest were not sent. A tick server can
-  ignore that, because the next tick's answer replaces a lost one. A program that
-  cannot must send them again.
+  One call hands the kernel every answer of the tick. It stops at the first
+  answer the kernel refuses, and the count tells you how many went before it.
+  Go on past that one, as `answer` does. Some addresses are refused every time (a
+  source port of 0, a route that went away), so a server that stops there never
+  answers the peers after it, on any tick. The answer that was refused can be
+  dropped: the next tick's replaces it.
 - **Bound the table.** `keep` ignores a peer when all 64 places are taken. An
   address in a UDP datagram is whatever its sender wrote there, so a table that
   grows with each new address is one anybody can fill, and answers sent to it go
@@ -229,7 +249,9 @@ fields of `QuicServerConfig` to lower:
 | `localStreams` | `3`: the server's own three |
 | `maxStreamData` | `2048`, with a `maxFieldSectionSize` of `1000` in `Http3Config` |
 | `maxData` | `16384` |
-| `maxDatagramFrameSize` | `1500` |
+
+Leave `maxDatagramFrameSize` at `1500`, the most it takes. It is the largest
+datagram frame a client may send you, and `0` turns datagrams off.
 
 A client that opens more streams than the limit breaks the protocol, and its
 connection is closed. The others do not notice.

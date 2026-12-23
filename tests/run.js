@@ -4936,17 +4936,20 @@ if (!only || "net_udp".includes(only)) {
   // three of them with segments of 1,200, 400 and 600. On Linux each receiver
   // reads every datagram the kernel cut, by length, bytes and sender, and then
   // -11; on Darwin the batch answers Err(95) before any message is sent, so
-  // both receivers answer -11 at once (docs/LANGUAGE.md).
+  // both receivers answer -11 at once (docs/LANGUAGE.md). Its last line is a
+  // marked batch over IPv6, `six none` only where nothing can bind `::1`.
   const gsoExe = buildCaseIn(netDir, "net_udp_batch_gso")
   if (gsoExe !== null) {
     const r = spawnSync(gsoExe, [], { encoding: "utf8", timeout: 10000 })
     const linux = process.platform === "linux"
-    const want = linux
+    const v6 = Object.values(os.networkInterfaces()).some((all) => all.some((a) => a.address === "::1"))
+    const six = v6 ? (linux ? "ok 2: 5/1 9/2 -11, 0" : "err 95: -11, 0") : "none"
+    const want = (linux
       ? "send ok 6\nb 3/1 400/3 400/3 200/3 7/2 -11\nc 1200/2 1200/2 5/0 600/1 600/1 -11\n0\n"
-      : "send err 95\nb -11\nc -11\n0\n"
+      : "send err 95\nb -11\nc -11\n0\n") + `six ${six}\n`
     check(
       linux
-        ? "net_udp_batch_gso: one udpSendBatch with two segment sizes, three ECN marks and plain messages to two receivers arrives as ten intact datagrams from its sender, each with its own mark"
+        ? "net_udp_batch_gso: one udpSendBatch with two segment sizes, three ECN marks and plain messages to two receivers arrives as ten intact datagrams from its sender, each with its own mark, and a marked one over IPv6 as two"
         : `net_udp_batch_gso: on ${process.platform} a segment or mark above 0 answers Err(95) and sends nothing`,
       r.status === 0 && r.stdout === want,
       `exit ${r.status} signal ${r.signal}\nstdout: ${JSON.stringify(r.stdout)}\nwant: ${JSON.stringify(want)}\nstderr: ${r.stderr}`
