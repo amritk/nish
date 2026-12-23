@@ -224,6 +224,16 @@ PASS  limit 0: with the room it loads
 PASS  limit 1: a copied map's long key
 PASS  limit 1: a long key named by an alias
 PASS  limit 1: with the room it loads
+PASS  source limit 0: a copied map's key
+PASS  source limit 0: with the room it loads
+PASS  source limit 1: a copied map's key
+PASS  source limit 1: with the room it loads
+PASS  source limit 2: a copied map's key
+PASS  source limit 2: with the room it loads
+PASS  source limit 3: a copied map's key
+PASS  source limit 3: with the room it loads
+PASS  source limit 4: a copied map's key
+PASS  source limit 4: with the room it loads
 PASS  many: every key
 PASS  many: a late one by value
 PASS  many: a late repeat is refused
@@ -231,4 +241,4 @@ PASS  parser {~: 1, "": 2}: refused
 PASS  parser {~: 1, "": 2}: two keys without its check
 PASS  parser {1.0: 1, "1.0": 2}: refused
 PASS  parser {1.0: 1, "1.0": 2}: two keys without its check
-std/yaml-json options: 233 passed, 0 failed, 0 skipped
+std/yaml-json options: 243 passed, 0 failed, 0 skipped

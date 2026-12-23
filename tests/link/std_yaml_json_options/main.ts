@@ -236,10 +236,13 @@ const yoKeyRefusals = (t: Suite): void => {
   t.eqI32("long: a key's decimal text counts against the text limit", yoLoad(loader, small, `? ${yoLongHex(256)}\n: 1\n`), JSON_TOK_ERR_TOTAL_LIMIT);
 };
 
-const yoZeros = (n: i32): string => {
+const yoZeros = (n: i32): string => yoRepeat("0", n);
+
+/** `n` of `text`. */
+const yoRepeat = (text: string, n: i32): string => {
   let out = "";
   for (let i: i32 = 0; i < n; i += 1) {
-    out = `${out}0`;
+    out = `${out}${text}`;
   }
   return out;
 };
@@ -265,6 +268,35 @@ const yoKeyLimits = (t: Suite): void => {
     const roomy = new JsonDocument(limits);
     const o = yoLoad(loader, roomy, `${copies}]\n`);
     t.eqStr(`limit ${i}: with the room it loads`, yoKeys(roomy, roomy.at(roomy.get(o, "b"), 30)), "<1>");
+  }
+};
+
+/** A key whose escapes and line breaks decode to little is charged for the source each copy reads. */
+const yoKeySourceLimits = (t: Suite): void => {
+  const gap = yoRepeat(" ", 1000);
+  const keys: string[] = [
+    `{? !!int "1\\\n${gap}" : 1}`,
+    `{? !!bool "tr\\\n${gap}ue" : 1}`,
+    `{? !!null "nu\\\n${gap}ll" : 1}`,
+    `{? !!float ".in\\\n${gap}f" : 1}`,
+    `\n  ? !!int |-\n    1\n${yoRepeat("\n", 1000)}  : 1`,
+  ];
+  const spelled: string[] = ["1", "true", "null", "Infinity", "1"];
+  for (let i: i32 = 0; i < toI32(keys.length) && i < toI32(spelled.length); i += 1) {
+    const limits = new JsonLimits();
+    limits.maxTotalBytes = 20000;
+    const doc = new JsonDocument(limits);
+    const loader = yoLoader(false, true);
+    const text = `a: &m ${keys[i]}\nb: [*m${yoRepeat(", *m", 30)}]\n`;
+    t.eqI32(`source limit ${i}: a copied map's key`, yoLoad(loader, doc, text), YAML_JSON_ERR_EXPANSION);
+    limits.maxTotalBytes = 40000;
+    const roomy = new JsonDocument(limits);
+    const o = yoLoad(loader, roomy, text);
+    t.eqStr(
+      `source limit ${i}: with the room it loads`,
+      yoKeys(roomy, roomy.at(roomy.get(o, "b"), 30)),
+      `<${spelled[i]}>`,
+    );
   }
 };
 
@@ -307,6 +339,7 @@ export const main = (): number => {
   yoKeySpellings(t);
   yoKeyRefusals(t);
   yoKeyLimits(t);
+  yoKeySourceLimits(t);
   yoManyKeys(t);
   yoParserRepeats(t);
   return t.done();

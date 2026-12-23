@@ -160,7 +160,8 @@ check is named by its exact string.
   the loader refuses it at the value").
 - **A map's own keys are unique by the parser's check**: a map with no merge
   key, whose keys are spelled as their source text, in a stream parsed with
-  `uniqueKeys` (`YamlStream.uniqueKeys`), is built from its pairs in order by `buildOwnMap` (`std/yaml-json.ts:936`),
+  `uniqueKeys` (`YamlStream.uniqueKeys`), is built from its pairs in order by
+  `buildOwnMap` (`std/yaml-json.ts:936`),
   which does not look for a repeated key itself. It relies on `parseYaml`'s
   check, which matches keys by the same `keyText` the loader stores, so a
   repeat is a parse error and the document never loads. The loader trusts the
@@ -241,13 +242,13 @@ check is named by its exact string.
 - **A resolved key is no longer than a value may be.** Under `resolvedKeys` an
   integer key is written out in decimal. A hex or octal one past
   `YAML_JSON_MAX_RADIX_DIGITS` is `YAML_JSON_ERR_NUMBER` at the key, so what
-  converts is at most 309 decimal digits. A key is
-  charged to `JsonLimits.maxTotalBytes` at the longer of its number's text and
-  its spelling, so a long `1.000…0` that resolves to `1` costs each alias copy
-  what it reads ("limit 0: a copied map's long key"), and a merged map's
-  keys to the merge budget. Two keys that resolve to one text (`0x10` and
-  `16`), which the parser's check does not see, are
-  `JSON_VALUE_ERR_DUPLICATE` at the second. Pinned by
+  converts is at most 309 decimal digits. A null, boolean or number key is
+  charged to `JsonLimits.maxTotalBytes` at the longer of the source its body is
+  decoded from and its spelling, so what resolves to a short text costs each
+  alias copy what it reads ("limit 0: a copied map's long key", "source limit
+  0: a copied map's key"), and a merged map's keys to the merge budget. Two
+  keys that resolve to one text (`0x10` and `16`), which the parser's check
+  does not see, are `JSON_VALUE_ERR_DUPLICATE` at the second. Pinned by
   `tests/link/std_yaml_json_options`.
 
 ## Bench opt-outs

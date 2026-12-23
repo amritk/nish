@@ -1934,16 +1934,19 @@ export const main = (): i32 => {
 ```
 
 `jsonEqual(da, a, db, b)` compares a value of one document with a value of
-another, or of the same one (a document's handles last until it parses again, so two parsed texts take two documents); a handle that names no value is equal to
-nothing. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
+another, or of the same one; a handle that names no value is equal to nothing.
+A document's handles last until it parses again, so two parsed texts take two
+documents. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
 element equal to an earlier one, `-1` when there is none, so `uniqueItems`
 holds exactly when it is `-1`.
 
 `jsonEqualCanonical` is a text that is the same for exactly the values
 `jsonEqual` calls equal, which makes it a key for a `Map` or `Set` of JSON
-values; it is not JSON. `jsonEqualHash` is a 64-bit FNV-1a hash of it. The
-hash is not keyed, so anyone can make values that collide: use the canonical
-text, not the hash, as a table's key when the values come from someone else.
+values; it is not JSON. The exception is a NaN that `nonFinite` loaded: two of
+them share a text and are not equal, nor are two values that hold one.
+`jsonEqualHash` is a 64-bit FNV-1a hash of the text. The hash is not keyed, so
+anyone can make values that collide: use the canonical text, not the hash, as a
+table's key when the values come from someone else.
 
 A number past the exponent bound of `nish/json-number` is equal only to the
 same text. None of the functions recurses, so a document as deep as its

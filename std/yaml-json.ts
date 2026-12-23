@@ -851,11 +851,26 @@ export class YamlJsonLoader {
    * Key node `key` under `resolvedKeys`: `String()` of its value, or
    * `YAML_JSON_BAD_NUMBER` for an integer `yamlJsonNumber` refuses. An
    * integer keeps every digit, where a `number` would round it. A string or
-   * a collection is `keyText`'s. A number longer in the source than it
-   * resolves to takes the difference from `byteCap`, since every copy of the
-   * key reads it again.
+   * a collection is `keyText`'s.
    */
   private resolvedKey(key: i32): string {
+    const stream: YamlStream = this.stream
+    if (!this.isResolvedKey(key)) {
+      return keyText(stream, key)
+    }
+    const spelled: string = this.resolvedText(key)
+    // Every copy of the key decodes its whole body again, whatever that spells; a
+    // block scalar's runs past `end`, through its trailing blank lines.
+    const at: i32 = stream.resolved(key)
+    const read: i32 = yamlJsonAt(stream.counts, at) - yamlJsonAt(stream.firsts, at) - toI32(spelled.length)
+    if (read > 0) {
+      this.byteCap -= read
+    }
+    return spelled
+  }
+
+  /** `resolvedKey` for a null, a boolean or a number. */
+  private resolvedText(key: i32): string {
     const stream: YamlStream = this.stream
     const type: i32 = stream.type(key)
     if (type === YAML_NULL) {
@@ -864,22 +879,12 @@ export class YamlJsonLoader {
     if (type === YAML_BOOL) {
       return stream.boolValue(key) ? "true" : "false"
     }
-    if (type !== YAML_INT && type !== YAML_FLOAT) {
-      return keyText(stream, key)
-    }
     const text: string = stream.text(key)
     const number: string = yamlJsonNumber(text)
     if (number === "") {
       return nonFiniteText(text, "Infinity", "-Infinity", "NaN")
     }
-    if (number === YAML_JSON_BAD_NUMBER) {
-      return number
-    }
-    const spelled: string = type === YAML_INT ? number : `${parseFloat(number)}`
-    if (text.length > spelled.length) {
-      this.byteCap -= toI32(text.length - spelled.length)
-    }
-    return spelled
+    return type === YAML_INT || number === YAML_JSON_BAD_NUMBER ? number : `${parseFloat(number)}`
   }
 
   /** A sequence's array, each entry built in turn. */
