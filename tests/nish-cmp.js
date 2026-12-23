@@ -34224,7 +34224,22 @@ const DECLARED = [
     program,
     file,
     changelog: "two memories by default for the wasm-host profile",
-    why: "a --target wasm32 build without --threads now crosses two memories with no flag: each module gains the `; nish.memories 2` marker line, which moves every line below it, and a module that calls a host import also declares the nish_import_* crossing helpers and a __wrap_ function per import; seen only under --no-sidecars, as both compilers refuse these programs' sidecar builds",
+    why: "a --target wasm32 build without --threads now crosses two memories with no flag: each module gains the `; nish.memories 2` marker line, which moves every line below it, and a module that calls a host import also declares the nish_import_* crossing helpers and a __wrap_ function per import",
+  })),
+  // WP59 S3: the loaders of the same builds.
+  ...[
+    ["tests/cases/ffi_handle_host.ts", "ffi_handle_host.mjs"],
+    ["tests/cases/host_import_call.ts", "host_import_call.mjs"],
+    ["docs/cookbook/storage-module.ts", "storage-module.mjs"],
+    ["docs/cookbook/storage-window.ts", "storage-window.mjs"],
+    ["tests/link/break_core_wasm/main.ts", "main.mjs"],
+    ["tests/link/std_host_game/main.ts", "main.mjs"],
+    ["tests/link/std_host_socket_wasm32/main.ts", "main.mjs"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "two memories by default for the wasm-host profile",
+    why: "a wasm32 build without --threads now crosses two memories with no flag, so its loader gains the `crossing` test for a module that exports `nish_exchange` and the paths that lend and copy values through the exchange area",
   })),
   ...[
     ["bench/std-cli-flags.ts", "cli-flags.ll"],
