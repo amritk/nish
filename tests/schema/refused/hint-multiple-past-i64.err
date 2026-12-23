@@ -1,0 +1,1 @@
+schema: refused/hint-multiple-past-i64.json: #/properties/x/multipleOf: 9223372036854775808 is past the 2^63 - 1 a `multipleOf` on a `u64` may be; a `JsonNumber` hint reads the field's exact text

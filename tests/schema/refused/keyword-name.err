@@ -1,0 +1,1 @@
+schema: refused/keyword-name.json: #/properties/a: class `const` is a name the language keeps for itself; --name #/properties/a=<Name> settles it
