@@ -123,7 +123,7 @@ const reduce = (p: u64): u32 => {
   return csub(toU32((p + toU64(m) * toU64(MLDSA_Q)) >> 32))
 }
 
-/** `a * b / 2^32 mod q` for `a`, `b` in [0, q). */
+/** `a * b / 2^32 mod q` for `a` in [0, q) and `b` in [0, 2q). */
 const mul = (a: u32, b: u32): u32 => reduce(toU64(a) * toU64(b))
 
 /** The NTT of the polynomial at `f[o .. o + 256)`, in place (FIPS 204 Algorithm 41). */

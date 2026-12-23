@@ -17,23 +17,48 @@ if (!acvpFile || !wycheproofFile) {
   process.exit(2)
 }
 
+const here = path.dirname(new URL(import.meta.url).pathname)
 const write = (name, lines) => {
-  const target = path.join(path.dirname(new URL(import.meta.url).pathname), name)
+  const target = path.join(here, name)
   fs.writeFileSync(target, `${lines.join("\n")}\n`)
   console.log(`wrote ${target}`)
 }
+
+// The terms NIST asks to be kept whole, as comment lines of at most 80 columns.
+const acvpNotice = fs
+  .readFileSync(path.join(here, "LICENSE-acvp"), "utf8")
+  .trim()
+  .split("\n")
+  .flatMap((paragraph) =>
+    paragraph.split(" ").reduce(
+      (lines, word) => {
+        const longer = `${lines.at(-1)} ${word}`
+        return longer.length <= 80 ? [...lines.slice(0, -1), longer] : [...lines, `// ${word}`]
+      },
+      ["//"],
+    ),
+  )
+  .map((line) => line.trimEnd())
 
 const group = JSON.parse(fs.readFileSync(acvpFile, "utf8")).testGroups.find(
   (g) => g.parameterSet === "ML-DSA-65" && g.signatureInterface === "external" && g.preHash === "pure",
 )
 write("acvp.ts", [
-  "// Test vectors from NIST's ACVP server (https://github.com/usnistgov/ACVP-Server),",
+  "// Test vectors from the ACVP server of the National Institute of Standards and",
+  "// Technology (https://github.com/usnistgov/ACVP-Server),",
   "// gen-val/json-files/ML-DSA-sigVer-FIPS204/internalProjection.json at commit",
-  `// ${ACVP_COMMIT}, rewritten as Nish source by`,
-  `// generate.mjs beside this file. These are the ${group.tests.length} cases of test group ${group.tgId}: ML-DSA-65,`,
+  `// ${ACVP_COMMIT}.`,
+  "// Changed on 2026-12-23: the JSON is rewritten as Nish source by generate.mjs",
+  "// beside this file, one test group is kept, and its hex is in lower case.",
+  "//",
+  `// These are the ${group.tests.length} cases of test group ${group.tgId}: ML-DSA-65,`,
   "// the external interface, pure. The file's other ML-DSA-65 groups test HashML-DSA,",
   "// the external-mu form and the internal interface, which `nish/crypto/mldsa` does",
   "// not export. Generated: do not edit; run generate.mjs again.",
+  "//",
+  "// NIST's terms, from the License section of that repository's README.md (also in",
+  "// tests/link/crypto_mldsa/LICENSE-acvp):",
+  ...acvpNotice,
   'import { Suite } from "nish/testing";',
   'import { checkVerify } from "./check";',
   "",

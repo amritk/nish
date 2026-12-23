@@ -10,7 +10,9 @@ tests/link/crypto_mldsa_f64 with build/nish in the debug profile with
 caught when either run exits nonzero: a failing check, or a debug-profile
 panic. The file is restored in a `finally`, so `git diff std/crypto/mldsa.ts`
 is empty afterwards. Every rule must be caught; exits 1 when one is not, or
-when a pattern no longer matches.
+when a pattern no longer matches. The unbroken module is built and run first,
+and has to pass: a program that fails anyway would catch every rule. A name
+that is no rule's exits 2.
 """
 import os, subprocess, sys
 
@@ -41,12 +43,15 @@ MUTATIONS = [
     ("hint order is within a row", "let last: i32 = -1\n", "let last: i32 = index > 0 ? toI32(sig[3247 + index]) : -1\n"),
     ("hint padding", "if (sig[MLDSA_HINT_AT + index] !== 0) {", "if (sig[MLDSA_HINT_AT + index] !== 0 && index < 0) {"),
     ("hint padding with no hints", "while (index >= 0 && index < MLDSA_OMEGA", "while (index > 0 && index < MLDSA_OMEGA"),
+    ("the last byte of hint padding", "while (index >= 0 && index < MLDSA_OMEGA", "while (index >= 0 && index < MLDSA_OMEGA - 1"),
+    ("hint order in the last row", "if (position <= last) {", "if (position <= last && row < 5) {"),
     ("z upper bound", *swap(Z_BOUND, "bits <= MLDSA_BETA || ", "")),
     ("z upper bound is exclusive", *swap(Z_BOUND, "<=", "<")),
     ("z lower bound", *swap(Z_BOUND, " || bits >= 2 * MLDSA_GAMMA1 - MLDSA_BETA", "")),
     ("z lower bound is exclusive", *swap(Z_BOUND, ">=", ">")),
     ("z first of a pair", "if (zTooLarge(a) || zTooLarge(b)) {", "if (zTooLarge(b)) {"),
     ("z second of a pair", "if (zTooLarge(a) || zTooLarge(b)) {", "if (zTooLarge(a)) {"),
+    ("z last pair", "if (zTooLarge(a) || zTooLarge(b)) {", "if (i < 1278 && (zTooLarge(a) || zTooLarge(b))) {"),
     ("commitment hash", "if (expected[i] !== cTilde[i]) {", "if (expected[i] !== cTilde[i] && i < 0) {"),
     ("the first byte of the commitment hash", "if (expected[i] !== cTilde[i]) {", "if (expected[i] !== cTilde[i] && i > 0) {"),
     ("the whole commitment hash", "if (expected[i] !== cTilde[i]) {", "if (expected[i] !== cTilde[i] && i < 47) {"),
@@ -67,12 +72,41 @@ MUTATIONS = [
     ("key hash", "  hash.absorb(pub)\n", ""),
 ]
 
+
+
+def run_programs():
+    """Builds and runs both programs: the text of a failed build, or None, and what each failing run said."""
+    notes = []
+    for program in PROGRAMS:
+        app = f"build/mut/{program}"
+        build = ["build/nish", f"tests/link/{program}/main.ts", "-o", "build/mut/", "--link", app, "--profile", "debug", "--allow-panics"]
+        args_file = f"tests/link/{program}/args"
+        if os.path.exists(args_file):
+            build += open(args_file).read().split()
+        r = subprocess.run(build, capture_output=True, text=True, timeout=600)
+        if r.returncode:
+            return f"{program} does not compile: {r.stderr[:200]}", notes
+        r = subprocess.run([app], capture_output=True, text=True, timeout=600)
+        if r.returncode != 0:
+            fails = [l.strip() for l in r.stdout.splitlines() if l.startswith("FAIL")]
+            notes.append(f"{program} {fails[:2]} {r.stderr.strip()[:120]}")
+    return None, notes
+
+
 only = sys.argv[1:]
+unknown = [name for name in only if name not in [m[0] for m in MUTATIONS]]
+if unknown:
+    print(f"no such rule: {', '.join(unknown)}")
+    sys.exit(2)
 orig = open(P).read()
 bad = []
 caught_count = 0
 ran = 0
 os.makedirs("build/mut", exist_ok=True)
+broken, notes = run_programs()
+if broken or notes:
+    print(f"the unbroken module fails: {broken or ' '.join(notes)}")
+    sys.exit(1)
 try:
     for name, rule, without in MUTATIONS:
         if only and name not in only:
@@ -82,28 +116,12 @@ try:
             bad.append(name)
             continue
         open(P, "w").write(orig.replace(rule, without))
-        caught = False
-        failed_build = False
-        notes = []
-        for program in PROGRAMS:
-            app = f"build/mut/{program}"
-            build = ["build/nish", f"tests/link/{program}/main.ts", "-o", "build/mut/", "--link", app, "--profile", "debug", "--allow-panics"]
-            args_file = f"tests/link/{program}/args"
-            if os.path.exists(args_file):
-                build += open(args_file).read().split()
-            r = subprocess.run(build, capture_output=True, text=True, timeout=600)
-            if r.returncode:
-                print(f"{name}: {program} does not compile: {r.stderr[:200]}", flush=True)
-                failed_build = True
-                break
-            r = subprocess.run([app], capture_output=True, text=True, timeout=600)
-            if r.returncode != 0:
-                caught = True
-                fails = [l.strip() for l in r.stdout.splitlines() if l.startswith("FAIL")]
-                notes.append(f"{program} {fails[:2]} {r.stderr.strip()[:120]}")
-        if failed_build:
+        broken, notes = run_programs()
+        if broken:
+            print(f"{name}: {broken}", flush=True)
             bad.append(name)
             continue
+        caught = len(notes) > 0
         caught_count += caught
         ran += 1
         print(f"{name}: {'caught' if caught else 'missed'} {' '.join(notes)}", flush=True)

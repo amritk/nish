@@ -240,5 +240,9 @@ PASS  an empty key is refused
 PASS  an all-zero key and signature are refused
 PASS  a z coefficient of 524091 is accepted
 PASS  a z coefficient of 524092 is refused
+PASS  a last z coefficient of 524092 is refused
 PASS  a non-zero first padding byte with no hints is refused
-mldsa: 243 passed, 0 failed, 0 skipped
+PASS  a non-zero last padding byte with no hints is refused
+PASS  two hints in order in the last row are accepted
+PASS  the same two hints out of order are refused
+mldsa: 247 passed, 0 failed, 0 skipped

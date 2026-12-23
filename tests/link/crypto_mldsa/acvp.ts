@@ -1,10 +1,44 @@
-// Test vectors from NIST's ACVP server (https://github.com/usnistgov/ACVP-Server),
+// Test vectors from the ACVP server of the National Institute of Standards and
+// Technology (https://github.com/usnistgov/ACVP-Server),
 // gen-val/json-files/ML-DSA-sigVer-FIPS204/internalProjection.json at commit
-// 3adf0837732eab0f801b387692b2db2166687208, rewritten as Nish source by
-// generate.mjs beside this file. These are the 15 cases of test group 3: ML-DSA-65,
+// 3adf0837732eab0f801b387692b2db2166687208.
+// Changed on 2026-12-23: the JSON is rewritten as Nish source by generate.mjs
+// beside this file, one test group is kept, and its hex is in lower case.
+//
+// These are the 15 cases of test group 3: ML-DSA-65,
 // the external interface, pure. The file's other ML-DSA-65 groups test HashML-DSA,
 // the external-mu form and the internal interface, which `nish/crypto/mldsa` does
 // not export. Generated: do not edit; run generate.mjs again.
+//
+// NIST's terms, from the License section of that repository's README.md (also in
+// tests/link/crypto_mldsa/LICENSE-acvp):
+// NIST-developed software is provided by NIST as a public service. You may use,
+// copy, and distribute copies of the software in any medium, provided that you
+// keep intact this entire notice. You may improve, modify, and create
+// derivative works of the software or any portion of the software, and you may
+// copy and distribute such modifications or works. Modified works should carry
+// a notice stating that you changed the software and should note the date and
+// nature of any such change. Please explicitly acknowledge the National
+// Institute of Standards and Technology as the source of the software.
+//
+// NIST-developed software is expressly provided "AS IS." NIST MAKES NO WARRANTY
+// OF ANY KIND, EXPRESS, IMPLIED, IN FACT, OR ARISING BY OPERATION OF LAW,
+// INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTY OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AND DATA ACCURACY. NIST
+// NEITHER REPRESENTS NOR WARRANTS THAT THE OPERATION OF THE SOFTWARE WILL BE
+// UNINTERRUPTED OR ERROR-FREE, OR THAT ANY DEFECTS WILL BE CORRECTED. NIST DOES
+// NOT WARRANT OR MAKE ANY REPRESENTATIONS REGARDING THE USE OF THE SOFTWARE OR
+// THE RESULTS THEREOF, INCLUDING BUT NOT LIMITED TO THE CORRECTNESS, ACCURACY,
+// RELIABILITY, OR USEFULNESS OF THE SOFTWARE.
+//
+// You are solely responsible for determining the appropriateness of using and
+// distributing the software and you assume all risks associated with its use,
+// including but not limited to the risks and costs of program errors,
+// compliance with applicable laws, damage to or loss of data, programs or
+// equipment, and the unavailability or interruption of operation. This software
+// is not intended to be used in any situation where a failure could cause risk
+// of injury or damage to property. The software developed by NIST employees is
+// not subject to copyright protection within the United States.
 import { Suite } from "nish/testing";
 import { checkVerify } from "./check";
 

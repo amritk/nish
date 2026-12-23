@@ -79,13 +79,13 @@ Python implementation, `specs/fips204-mldsa.kat.py`.
 | --- | --- | --- |
 | ACVP `ML-DSA-sigVer-FIPS204`, group 3 | 15 | 3 valid; the rest with a modified message, commitment, z or hint |
 | Wycheproof `mldsa_65_verify_test.json` | 210 | every case of the file, its wrong-size inputs included |
-| `checks.ts` | 18 | one valid signature altered in places the files leave out, and crafted edges |
+| `checks.ts` | 22 | one valid signature altered in places the files leave out, and crafted edges |
 
 The crafted edges use a key whose t1 is zero. c times t1 is then zero, so any z
 verifies with the commitment hash that A z gives. That reaches a coefficient
-of z at exactly gamma1 - beta, and non-zero padding after no hints. No
-published case holds either. The suite prints "mldsa: 243 passed, 0 failed, 0
-skipped".
+of z at exactly gamma1 - beta, non-zero padding after no hints, and hints out
+of order in the last row alone. No published case holds any of them. The suite
+prints "mldsa: 247 passed, 0 failed, 0 skipped".
 
 **Panic sites.** `link/crypto_mldsa_proven` builds a program that reaches the
 export under the default rule (no `--allow-panics`) and pins its
@@ -132,10 +132,10 @@ then restored the file. "Caught by" names a check that failed.
 | context over 255 bytes | `mldsa65Verify` | "Wycheproof tcId 5 (context too long)"; one of exactly 255 is accepted by "Wycheproof tcId 4 (longest context)" |
 | a hint limit below the one before | `readHints` | "Wycheproof tcId 150 (invalid: hint limit goes backwards (limit < idx))" |
 | a hint limit over omega, 55 | `readHints` | "Wycheproof tcId 160 (invalid: signature with ω+1 hints, encoded so the extra hint overlaps with limits[0])"; exactly 55 is accepted by "Wycheproof tcId 148 (valid signature with maximum (ω) hints)" |
-| hint positions out of order | `readHints` | "Wycheproof tcId 16 (signature with hints in reverse order)" |
+| hint positions out of order | `readHints` | "Wycheproof tcId 16 (signature with hints in reverse order)"; in the last row alone, "the same two hints out of order are refused", with the ordered pair accepted by "two hints in order in the last row are accepted" |
 | a hint position repeated | `readHints` | "Wycheproof tcId 19 (signature with a repeated hint)" |
-| non-zero hint padding | `readHints` | "Wycheproof tcId 18 (signature with non-zero padding in hints)" and, with no hints at all, "a non-zero first padding byte with no hints is refused" |
-| z at gamma1 - beta or more | `readZ`, `zTooLarge` | "Wycheproof tcId 86 (violate index 225 in the positive direction)"; at exactly the bound, "a z coefficient of 524092 is refused" |
+| non-zero hint padding | `readHints` | "Wycheproof tcId 18 (signature with non-zero padding in hints)" and, with no hints at all, "a non-zero first padding byte with no hints is refused"; in the last padding byte alone, "a non-zero last padding byte with no hints is refused" |
+| z at gamma1 - beta or more | `readZ`, `zTooLarge` | "Wycheproof tcId 86 (violate index 225 in the positive direction)"; at exactly the bound, "a z coefficient of 524092 is refused"; in the last coefficient alone, "a last z coefficient of 524092 is refused" |
 | z at -(gamma1 - beta) or less | `readZ`, `zTooLarge` | "Wycheproof tcId 84 (violate index 73 in the negative direction)"; at exactly the bound, "Wycheproof tcId 139 (index 255 is exactly -(gamma1 - tau*eta))" |
 | the commitment hash differs | `mldsa65Verify` | "ACVP tcId 33 (modified message)"; in its first byte alone, "Wycheproof tcId 163 (signature where the 0-th byte of c_tilde is invalid)"; in its last alone, "Wycheproof tcId 210 (signature where the 47-th byte of c_tilde is invalid)" |
 
@@ -144,8 +144,8 @@ candidate for A equal to q ("Wycheproof tcId 137 (sampleNTT encounters the
 value q (rejected) during matrix A expansion)") and the direction a hint moves
 in ("Wycheproof tcId 161 (signature that calls use_hint(1, 0))"), and drops
 each part of what is signed: the domain byte, the context's length, the
-context, the message and the key's hash. All 34 mutations were
-caught, in both programs.
+context, the message and the key's hash. All 37 mutations were caught, in both
+programs. The script runs the unbroken module first and stops if it fails.
 
 ## Findings and properties
 

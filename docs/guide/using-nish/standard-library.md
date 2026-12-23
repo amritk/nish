@@ -4420,10 +4420,10 @@ $ nish run verify.ts release.pub other.txt release.sig
 not valid
 ```
 
-The third argument is the context, up to 255 bytes that name what the signature
-is for. The signer and the verifier have to use the same one, and a longer one
-is refused. A signature made with HashML-DSA, which hashes the message first, is
-a different scheme and does not verify here.
+`mldsa65Verify`'s `ctx` parameter is the context, up to 255 bytes that name what
+the signature is for. The signer and the verifier have to use the same one, and
+a longer one is refused. A signature made with HashML-DSA, which hashes the
+message first, is a different scheme and does not verify here.
 
 A native program uses the CPU's own instructions for three of these where
 the CPU has them, and gives the same bytes either way: `nish/crypto/sha256`

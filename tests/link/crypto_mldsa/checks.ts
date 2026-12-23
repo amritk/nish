@@ -18,6 +18,15 @@ const flipped = (bytes: u8[], at: i32): u8[] => {
   return out;
 };
 
+/** `bytes` with the bytes from `at` replaced by those of `by`. */
+const patched = (bytes: u8[], at: i32, by: u8[]): u8[] => {
+  const out: u8[] = [];
+  for (let i: i32 = 0; i < toI32(bytes.length); i++) {
+    out.push(i >= at && i - at < toI32(by.length) ? by[i - at] : bytes[i]);
+  }
+  return out;
+};
+
 /**
  * A signature of the empty message under the all-zero key, with `commit` for
  * c~, no hints, and every coefficient of z zero except the first, which is
@@ -73,8 +82,8 @@ export const mldsaChecks = (): i32 => {
   // No published case has a coefficient of exactly gamma1 - beta = 524092 in a
   // signature that is valid otherwise. Under a key whose t1 is zero, c times t1
   // vanishes, so any z verifies with c~ = H(mu || w1Encode(HighBits(A z))) and
-  // both c~ here are that hash, computed with specs/fips204-mldsa.kat.py. The
-  // first case shows the construction is valid one step inside the bound.
+  // every c~ from here on is that hash, computed with specs/fips204-mldsa.kat.py.
+  // The first case shows the construction is valid one step inside the bound.
   const zeroPub: u8[] = new Array<u8>(1952);
   const inside: u8[] = oneCoefficient(
     "ab6c983b4c76d8cd8860fbd1b8141bfdf5d80b6388811a8c07b70ce6b13152dbe9fa2effac2f445e2aa6f3af800487de",
@@ -86,10 +95,39 @@ export const mldsaChecks = (): i32 => {
   );
   t.eqBool("a z coefficient of 524091 is accepted", mldsa65Verify(zeroPub, none, none, inside), true);
   t.eqBool("a z coefficient of 524092 is refused", mldsa65Verify(zeroPub, none, none, atBound), false);
+  // The same bound on the last coefficient of all, the second field of the last five bytes.
+  const lastAtBound: u8[] = patched(
+    oneCoefficient(
+      "bf8e10f003a39537a4c43322427f6b1001a13dc3f6fc985151175f17ea29ac71a08c685b5ea191bbf04a8c824278792c",
+      197,
+    ),
+    3243,
+    [0, 0, 0x48, 0x0c, 0],
+  );
+  t.eqBool("a last z coefficient of 524092 is refused", mldsa65Verify(zeroPub, none, none, lastAtBound), false);
 
   // --- Padding after no hints ------------------------------------------------
   // The published cases of non-zero padding all have at least one hint.
   t.eqBool("a non-zero first padding byte with no hints is refused", mldsa65Verify(zeroPub, none, none, flipped(inside, 3248)), false);
+  t.eqBool("a non-zero last padding byte with no hints is refused", mldsa65Verify(zeroPub, none, none, flipped(inside, 3302)), false);
+
+  // --- Hint order in the last row --------------------------------------------
+  // Hints at 4 and 5 of the last polynomial, valid as they stand; the published
+  // cases of positions out of order are already refused in the first row.
+  const hinted: u8[] = patched(
+    patched(
+      oneCoefficient(
+        "08cd5f87fa0f76f59e227c847f51ba6354ade641281d46a9aa2f9644d528d38f85aaf7c616cc6ce3441ba470c2b15421",
+        197,
+      ),
+      3248,
+      [4, 5],
+    ),
+    3308,
+    [2],
+  );
+  t.eqBool("two hints in order in the last row are accepted", mldsa65Verify(zeroPub, none, none, hinted), true);
+  t.eqBool("the same two hints out of order are refused", mldsa65Verify(zeroPub, none, none, patched(hinted, 3248, [5, 4])), false);
 
   return t.done();
 };
