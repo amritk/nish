@@ -108,20 +108,36 @@ Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 The playground (`playground/`, built by `playground/build.mjs`) is a web page
 that is not part of the npm package. It serves this repository's compiler,
 `std/` and runtime, and the third-party code below, unchanged apart from
-bundling.
+bundling. The site serves the whole text of each licence, and `licenses/index.html`,
+which the page links to, lists them. The last column is where each one is in
+`playground/dist/licenses/`.
 
-| Shipped | From | Licence |
-| --- | --- | --- |
-| clang and wasm-ld (LLVM 22), and the resource headers beside them | [`@yowasp/clang`](https://github.com/YoWASP/clang) 22.0.0-git20695-13, its `gen/` directory | Apache-2.0 WITH LLVM-exception ([LLVM](https://github.com/llvm/llvm-project)) |
-| The JavaScript that loads them | the YoWASP wrapper in the same package | Apache-2.0, as its package README states ("the same as the (base) LLVM license"); its `package.json` says ISC |
-| The libc++, libc++abi and compiler-rt archives and the libc++ headers and module sources, in `llvm-resources.tar` | [LLVM](https://github.com/llvm/llvm-project), in the same package | Apache-2.0 WITH LLVM-exception |
-| compiler-rt's wasm32 builtins, copied from the WASI sysroot | [LLVM](https://github.com/llvm/llvm-project) | Apache-2.0 WITH LLVM-exception |
-| `crt1-command.o` and `libc.a`, copied from the WASI sysroot, and the headers and libraries in `llvm-resources.tar` | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; its parts keep their own: dlmalloc (CC0), emmalloc (MIT), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) |
-| the musl code in wasi-libc | [musl](https://musl.libc.org/), Copyright © 2005-2020 Rich Felker, et al. | MIT |
-| `@yowasp/runtime`, bundled into the YoWASP JavaScript | [YoWASP/runtime-js](https://github.com/YoWASP/runtime-js), Catherine (whitequark) | ISC |
-| `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT |
-| The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT |
-| The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT |
+| Shipped | From | Licence | Text |
+| --- | --- | --- | --- |
+| clang and wasm-ld (LLVM 22), and the resource headers beside them | [`@yowasp/clang`](https://github.com/YoWASP/clang) 22.0.0-git20695-13, its `gen/` directory | Apache-2.0 WITH LLVM-exception ([LLVM](https://github.com/llvm/llvm-project)) | `toolchain/LICENSE-clang.txt`, `toolchain/LICENSE-lld.txt`, `toolchain/LICENSE-llvm.txt` |
+| Code inside LLVM and libc++ under other terms: BLAKE3, the OpenBSD regex, Unicode conversion and tables, xxHash, MD5, Ryu and others | the same package | CC0 or Apache-2.0, BSD, Unicode, public domain, Boost, as each notice says | `toolchain/LICENSE-llvm-blake3.txt`, `toolchain/LICENSE-llvm-regex.txt`, `toolchain/NOTICES-llvm.txt` |
+| The JavaScript that loads them | the YoWASP wrapper in the same package | Apache-2.0, as its package README states ("the same as the (base) LLVM license"); its `package.json` says ISC | `npm/@yowasp/clang.txt` |
+| The `wasi_snapshot_preview1` adapter in `llvm.core2.wasm`, and the glue around it in `bundle.js` | [Wasmtime](https://github.com/bytecodealliance/wasmtime), and [jco](https://github.com/bytecodealliance/jco), which generated the glue; in the same package | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-wasi-libc-apache-llvm.txt`, the same licence |
+| The libc++, libc++abi and compiler-rt archives and the libc++ headers and module sources, in `llvm-resources.tar` | [LLVM](https://github.com/llvm/llvm-project), in the same package | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-libcxx.txt`, `toolchain/LICENSE-libcxxabi.txt`, `toolchain/LICENSE-compiler-rt.txt` |
+| compiler-rt's wasm32 builtins, copied from the WASI sysroot | [LLVM](https://github.com/llvm/llvm-project) | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-compiler-rt.txt` |
+| `crt1-command.o` and `libc.a`, copied from the WASI sysroot, and the headers and libraries in `llvm-resources.tar` | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; its parts keep their own: dlmalloc (CC0), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) | `toolchain/LICENSE-wasi-libc.txt`, `toolchain/LICENSE-wasi-libc-apache-llvm.txt`, `toolchain/LICENSE-wasi-libc-apache.txt`, `toolchain/LICENSE-wasi-libc-mit.txt`, `toolchain/LICENSE-wasi-libc-cloudlibc.txt`, `toolchain/LICENSE-musl-fts.txt` |
+| the musl code in wasi-libc | [musl](https://musl.libc.org/), Copyright © 2005-2020 Rich Felker, et al. | MIT | `toolchain/LICENSE-musl.txt` |
+| Code inside musl and wasi-libc whose files keep their own notice: FreeBSD's and Arm's maths functions, the TRE regex, dlmalloc, musl-fts and others | the same `libc.a` | as each notice says | `toolchain/NOTICES-wasi-libc.txt` |
+| `@yowasp/runtime`, bundled into the YoWASP JavaScript | [YoWASP/runtime-js](https://github.com/YoWASP/runtime-js), Catherine (whitequark) | ISC | `npm/@yowasp/runtime.txt` |
+| `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT | `npm/nanotar.txt` |
+| The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
+| The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
+| `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
+| The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
+
+The texts are copied, never retyped. The CodeMirror, Lezer and xterm.js ones are
+each package's own `LICENSE`, and those of `std/` and the runtime are the files in
+this repository. `playground/licenses/` holds the ones no installed package
+carries: LLVM's are from the LLVM 22.1.8 source release, wasi-libc's and musl's
+from the wasi-libc source, `@yowasp/runtime`'s and `nanotar`'s from their npm
+packages, and `NOTICES-xterm.txt` is from the sources in xterm.js's source map.
+`@yowasp/clang` has no licence file, so its text is
+`playground/llvm/LICENSE-yowasp-clang.txt`.
 
 The bundlers strip licence comments, so the notices of the MIT code in the
 page's bundle, and of `nanotar` in YoWASP's, are recorded here:
