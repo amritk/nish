@@ -8,6 +8,7 @@
 // `drawData` is the row "Building a frame's draw data" by itself: the camera,
 // the culling and the instances of a frame, with nothing recorded or drawn.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
+import { gfxLateLook, gfxLockPointer, gfxReadInput } from "nish/gfx/input"
 import {
   GFX_CULL_BACK,
   GFX_MESH_INSTANCES,
@@ -51,6 +52,8 @@ const FAR: f64 = 160.0
 const TAN_Y: f64 = 0.5773502691896257
 const TAN_X: f64 = 1.0264004785593347
 const SECONDS_A_FRAME: f64 = 0.016666666666666666
+// How far a pixel of mouse motion turns the camera.
+const RADIANS_A_PIXEL: f64 = 0.0005
 // The sphere round a figure, by which it is culled as one.
 const FIGURE_RADIUS: f64 = 1.1
 
@@ -122,6 +125,9 @@ const DRAW_COUNT = new Int32Array(20)
 // [0] the seconds the scene has run, [1] the frames drawn, [2] the frames
 // whose passes were not ready.
 const STATE = new Float64Array(3)
+// How far the mouse has turned the camera, in pixels to the right: [0] what the
+// steps have counted, [1] what the last frame was drawn with.
+const LOOK = new Float64Array(2)
 // The camera: [0..2] its place, [3..5] to its right, [6..8] up, [9..11] ahead.
 const CAMERA = new Float64Array(12)
 
@@ -237,16 +243,24 @@ export const setup = (): void => {
   scatter()
 }
 
-/** Moves the camera on by a frame: it circles inside the field, looking ahead and in. */
+/**
+ * Moves the camera on by a frame: it circles inside the field, looking ahead and
+ * in, turned by the mouse. The motion no step has counted yet turns it too, so a
+ * frame that runs no step still draws the newest.
+ */
 const moveCamera = (): void => {
   STATE[0] = STATE[0] + SECONDS_A_FRAME
   const angle: f64 = STATE[0] * 0.2
   const s: f64 = Math.sin(angle)
   const c: f64 = Math.cos(angle)
+  LOOK[1] = LOOK[0] + gfxLateLook().x
+  const facing: f64 = angle - LOOK[1] * RADIANS_A_PIXEL
+  const fs: f64 = Math.sin(facing)
+  const fc: f64 = Math.cos(facing)
   // Ahead of the camera: along its circle, in towards the middle, and down.
-  const ax: f64 = c * 0.35 - s * 0.9
+  const ax: f64 = fc * 0.35 - fs * 0.9
   const ay: f64 = -0.25
-  const az: f64 = -s * 0.35 - c * 0.9
+  const az: f64 = -fs * 0.35 - fc * 0.9
   const flat: f64 = Math.sqrt(ax * ax + az * az)
   const length: f64 = Math.sqrt(ax * ax + ay * ay + az * az)
   CAMERA[0] = s * 30.0
@@ -430,6 +444,11 @@ const clipRow = (row: i32, axis: i32, scale: f64, add: f64): void => {
   gfxFrameUniform(row + 12, add - away * scale)
 }
 
+/** Counts the mouse motion of a step. */
+export const step = (): void => {
+  LOOK[0] = LOOK[0] + gfxReadInput().lookX
+}
+
 /** Counts the frame, and the last one when its passes were not ready. */
 export const draw = (alpha: f64): void => {
   if (STATE[1] >= 1.0 && !gfxPassesReady()) {
@@ -481,9 +500,14 @@ export const start = (): i32 => {
   app.height = HEIGHT
   app.presentMode = GFX_PRESENT_FIFO
   app.setup = setup
+  app.step = step
   app.post = post
+  gfxLockPointer(true)
   return runApp(app)
 }
+
+/** The mouse motion the last frame was drawn with, in pixels to the right since the scene began. */
+export const looked = (): f64 => LOOK[1]
 
 /** The frames drawn, those not ready, and the last one's draws and instances. */
 export const counts = (): string => {

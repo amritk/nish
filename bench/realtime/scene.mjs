@@ -23,7 +23,7 @@ const compiler = path.resolve(repository, process.env.NISH ?? "build/nish")
 const HTML = `<!doctype html>
 <meta charset="utf-8">
 <title>scene</title>
-<style>html, body { margin: 0 } canvas { display: block; width: 1920px; height: 1080px }</style>
+<style>html, body { margin: 0 } canvas { display: block; width: 100vw; height: 100vh }</style>
 <canvas id="screen" width="1920" height="1080"></canvas>
 <script type="module">
 const next = globalThis.requestAnimationFrame.bind(globalThis)
@@ -81,8 +81,10 @@ let built = false
  * every frame was ready and drew something, and one that times the frames to
  * come. Answers `{ notMeasured }` where
  * there is no compiler or no browser, and throws when the scene does not build.
+ * `options` goes to the page as it is: `viewport` is its size, and `submits`
+ * names an export of the scene to read, with the time, at each submit.
  */
-export const openScene = async (openPage) => {
+export const openScene = async (openPage, options = {}) => {
   if (!existsSync(compiler)) {
     return { notMeasured: `${path.relative(repository, compiler)} is not built` }
   }
@@ -93,7 +95,7 @@ export const openScene = async (openPage) => {
   if (!hasPlaywright()) {
     return { notMeasured: "Playwright is not installed" }
   }
-  const { page } = await openPage({ path: "/build/realtime-scene/index.html" })
+  const { page } = await openPage({ path: "/build/realtime-scene/index.html", ...options })
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
   const counts = async () => {
     const text = await page.evaluate(() => window.scene.module.counts())
