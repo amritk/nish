@@ -77,17 +77,16 @@ stages:
 # WP57 — module-scoped names
 
 ## Context
-S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`), S3b (structs spelled by their symbol) and S3c (members spelled from their owner's symbol) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left are S3d and S3e. S3a to S3c move no IR; S3d is the stage users see; S3e needs only S3a. Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
+S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`), S3b (structs spelled by their symbol) and S3c (members spelled from their owner's symbol) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left are S3d and S3e. S3a to S3c move no IR; S3d is the stage users see; S3e runs after it (**Order**, below). Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
 
 ## WP57 S3b — every %struct. spelled from the struct's symbol
 Every `%struct.` speller and `llvmType` reads the symbol, and so does the header's `cStructName`; every message reads the source name. `tsKeyword` stays on `nameOf`, which still gives the symbol (equal to the name until S3d qualifies one); S3d moves it to the source name. About 49 speller files (`info.name`, `nameOf(`, `%struct.`; 44 when the note counted them, recounted 2026-12-21). Depends on S3a. Release note in the note: `refactor(codegen): spell a struct's IR type from its symbol`. Goldens move only if a symbol differs from the name; regenerate and read the diff.
 Likely files: `src/codegen/*.ts`, `src/features/*/emit.ts`, `src/interop/abi.ts` (`cStructName`, line 628) and `src/interop/header.ts`. (`src/emit*.ts` and `src/header*.ts` were moved into these folders by #3529.)
 
 **Order:** S3d, then S3e, one at a time. S3e waits for S3d although
-its refusal needs only S3a: about 64 lookups find a struct by
-`.struct(table.nameOf(type))`, which gives the exported name, so under
-`import { Point as P }` each of them misses the struct or finds this module's
-own `Point`. S3d moves them to `structByType`. S3d and S3e also edit the same
+its refusal needs only S3a: until S3d moves the by-name lookups to
+`structByType` (S3d's **Lookups**), `import { Point as P }` makes each of them
+miss the struct or find this module's own `Point`. The two also edit the same
 files.
 
 **Other plans:** WP56's pending stages also edit `src/checker/**` and

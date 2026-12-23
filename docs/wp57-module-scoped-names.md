@@ -1,8 +1,8 @@
 # WP57: Module-scoped names
 
 **Status: S1 built (#1812); S2 decided, keep refusing (§6); S3 split into
-five stages, S3a built (#1840), S3b built (#3543) (§7, §8).** Two modules may
-each keep a private function or generic template of one name: a clashing one's symbol is
+five stages, S3a built (#1840), S3b built (#3543), S3c built (§7, §8).** Two
+modules may each keep a private function or generic template of one name: a clashing one's symbol is
 qualified by its module path (§4), as
 [LANGUAGE.md](LANGUAGE.md#export-and-import) states. Exported names stay
 unique across their package, by decision (§6). Class and interface names are
@@ -489,6 +489,15 @@ build `<owner symbol>.<name>`; displays keep the source name. Files:
 kind of site. Release note: `refactor(codegen): spell a member's symbol from its
 owner's symbol`.
 
+*As built:* four sites read the owner's symbol: a method, an interface's
+method signature and a constructor in `structs.ts`, and a generic method's
+instantiation in `generics.ts`. Every later step (the package prefix, an
+instantiation's suffix, an arrow's name) works on the symbol these mint.
+To find a missed site, a build that interned every declared struct's symbol as
+`pq$.<name>` compiled itself and ran `node tests/run.js link`. 14 checks
+failed, each because it looks for a member's or a struct's bare name in the
+IR, and all 14 pass once the prefix is stripped from what that build writes.
+
 **S3d: qualify a clashing private class or interface.** A private class or
 interface whose source name clashes across same-prefix peers, under
 `--strict-exports`, gets `<package prefix><module qualifier>$.<name>`, and its
@@ -523,9 +532,9 @@ modules may each keep a private class or interface of one name`.
 **S3e: rename a class or interface on import.** The refusal at
 `checker.ts:1974` goes and `class_import_rename` turns positive: the local
 name is a binding, the symbol is unchanged. Files: `checker.ts`. Depends on
-S3a; independent of S3b to S3d. A language change of its own, with
-LANGUAGE.md, AI.md and the guide's "cannot be renamed on import". Release
-note: `feat(checker): a class or interface may be renamed on import`.
+S3a, and on S3d, which moves the lookups that find a struct by its exported
+name. A language change of its own, with LANGUAGE.md, AI.md and the guide's
+"cannot be renamed on import". Release note: `feat(checker): a class or interface may be renamed on import`.
 
 ## 8. Stages
 
@@ -535,11 +544,12 @@ note: `feat(checker): a class or interface may be renamed on import`.
 | S2 | Exported names that clash inside one package (§6) | Decided: keep refusing; nothing to build |
 | S3a | A struct's symbol in the type table, equal to its source name (§7b) | Built (#1840) |
 | S3b | Structs spelled by their symbol in the IR (§7b) | Built (#3543) |
-| S3c | Member symbols spelled from their owner's symbol (§7b) | Proposed |
+| S3c | Member symbols spelled from their owner's symbol (§7b) | Built |
 | S3d | A clashing private class or interface qualified by its module (§7b) | Proposed |
 | S3e | A class or interface renamed on import (§7b) | Proposed |
 
-Order: S3a, S3b, S3c, S3d. S3e needs only S3a.
+Order: S3a, S3b, S3c, S3d, S3e. S3e's refusal needs only S3a, but its by-name
+lookups are S3d's to move.
 
 **S1's gate**, met in #1812: §4d's tests, nish-cmp with no diff for programs
 the seed compiles, and `node tests/run.js wasi` and `performance` passing.
