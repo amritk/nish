@@ -223,6 +223,9 @@ the record that found it. The notes below the table name each such finding.
    as fixed Lows.
 6. SC-17 (Low) is accepted rather than open, and is not counted: `curl … | sh`
    runs `install.sh` unverified, and the record says why that stands.
+   SC-36 (Low) is accepted too, once narrowed: the Cloudflare token that
+   deploys the playground is a repository secret, so anyone who can push a
+   branch can reach it.
    SC-34 (Low) is counted as fixed for its zod half; its minimatch half is
    accepted, with the reason in the record.
    SC-16 (Low), left open by the supply-chain stage, was fixed by #389's
