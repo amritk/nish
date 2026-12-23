@@ -2433,7 +2433,7 @@ const readDependencyLinks = (
     } else if (nish.linkAt >= 0) {
       const asked = manifestLink(text, nish.linkAt, nish.linkEnd, false)
       reportLinkProblems(compilation, source, asked)
-      const own = compilation.rootPackageDirFor(dependency.name) === real
+      const own = compilation.isRootsPackage(dependency.name, real)
       const grant = own ? granted.grantFor(dependency.name) : new LinkRequest()
       const label = compilation.dependencyLabel(dependency.name, real)
       refuseUngranted(compilation, source, label, "links the C library", asked.own.libraries, grant.libraries)

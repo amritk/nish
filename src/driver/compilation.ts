@@ -841,6 +841,11 @@ export class Compilation {
     return realPath(joinPath([this.siteRoot, PACKAGE_ROOT_SEGMENT, name])) ?? ""
   }
 
+  /** Whether the package at the real directory `dir` is the one the root's grants for `name` are for. */
+  isRootsPackage(name: string, dir: string): boolean {
+    return this.rootPackageDirFor(name) === dir
+  }
+
   /**
    * Dependency `name`, found at the real directory `dir`, as a refusal names
    * it: the name alone when it is the root's own, and otherwise with the
@@ -3364,10 +3369,9 @@ export class Compilation {
     hops: string[]
   ): void {
     const cap = capabilityName(c)
-    const limit =
-      this.rootPackageDirFor(name) === dir
-        ? ""
-        : `, which covers it only once the root package resolves \`${name}\` to that directory`
+    const limit = this.isRootsPackage(name, dir)
+      ? ""
+      : `, which covers it only once the root package resolves \`${name}\` to that directory`
     this.sink.report(
       source,
       site.start,
@@ -3592,27 +3596,24 @@ export class Compilation {
    * share a row.
    */
   lockRows(reach: DependencyReach): string[] {
-    const from = this.identityOf(this.siteRoot)
     const rows: string[] = []
     let p = 0
     while (p < reach.names.length && p < reach.dirs.length) {
-      rows.push(this.lockRow(reach, reach.names[p], reach.dirs[p], from))
+      rows.push(this.lockRow(reach, reach.names[p], reach.dirs[p]))
       p = p + 1
     }
     return rows
   }
 
-  /** `lockRows` for the package `name` at `dir`, with `from` the root package's real directory. */
-  lockRow(reach: DependencyReach, name: string, dir: string, from: string): string {
+  /** `lockRows` for the package `name` at `dir`. */
+  lockRow(reach: DependencyReach, name: string, dir: string): string {
     let copies = 0
     for (const other of reach.names) {
       if (other === name) {
         copies = copies + 1
       }
     }
-    return copies === 1 || this.rootPackageDirFor(name) === dir
-      ? name
-      : `${name}@./${relativePath(from, dir)}`
+    return copies === 1 || this.isRootsPackage(name, dir) ? name : `${name}@./${this.shownDir(dir)}`
   }
 
   /**
