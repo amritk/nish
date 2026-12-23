@@ -312,7 +312,10 @@ calls on Linux.
 - **How much.** A connection's output is the buffer it already had, of
   `outputSize` bytes, and once that is more than half full the call that
   filled it sends: "h2c full: an answer past half the output leaves at once"
-  and "h1 full: an answer past half the output leaves at once". At most
+  and "h1 full: an answer past half the output leaves at once". On HTTP/1.1 a
+  second rule gives the same answer, that the next request read is parked while
+  more than half is unsent, so the `h1 full` check fails only with both taken
+  out; "full: and both leave with no turn" pins the first alone. At most
   `HTTP_SERVER_MAX_UNSENT` (1024) connections are kept back in one turn, and
   an answer on any other is sent as it is made.
   The section's `list` profile holds 1025 WebSockets to pin that the last one
