@@ -627,17 +627,21 @@ several times its size. At worst the peak is
 where an array counts as two objects (its header and its data). That bound
 is loose but safe, so use it when you cannot measure. The peak grows with the
 live graph, so a measurement holds only for a graph as large as the one
-measured: run the module once without `--memory` through the largest session
-the program will reach (the longest game, the biggest level), read the largest
+measured: compile and link the module once with `--memories 1` and without
+`--memory`, run it through the largest session the program will reach (the
+longest game, the biggest level), read the largest
 `memory.buffer.byteLength` it reaches, and give `--memory` about 1.5 times
-that.
+that. The measuring build needs `--memories 1` because with two memories the
+page's `memory` is the second one, whose size says nothing about the graph.
 
 - What a root reaches must be numbers, booleans, enums, strings, arrays,
   classes and unions of classes. A `Map`, a `Set`, an interface or a C type
   is refused with NL2766.
 - Root storage is not exported and has no `layout` entry: its objects move,
   so the page reads them through exported functions (NL2767).
-- The page must not write into kept objects through `memory`. If it points
+- The page cannot reach kept objects: they are in the module's own memory,
+  not in `memory`. Under `--memories 1` they are in the one memory, and the
+  page must not write into them. If it points
   one outside the module's heap or gives an array a length past its end, the
   next compaction refuses it: the call throws a `NishPanic` of kind `panic`
   ("root storage: a pointer in the kept graph names memory outside the
@@ -661,8 +665,8 @@ The rules and the IR: [LANGUAGE.md → Root storage](../../reference/language/de
 ### Lending an array to the page
 
 A host function may take an array as a *buffer window*: the array, then two
-`u32` parameters, `at` and `n`. The page works on elements `[at, at + n)` of
-the program's own array, in place, with no copy:
+`u32` parameters, `at` and `n`. The page works on elements `[at, at + n)`, and
+what it writes there is in the program's array once the host function returns:
 
 ```ts
 // web/host.ts
@@ -700,9 +704,13 @@ export const tick = (): void => {
   always keeps the check, even `0, toU32(DATA.length)`, so lending one needs
   `--allow-panics`: a window is proven from facts about locals, not about
   storage, though an index into storage is proven like a local's.
-- **The page is handed a view of all of memory and an index**, so its
-  `xs[at]` is the program's `DATA[at]`. Read and write only `[at, at + n)`:
-  past it is the rest of the module's memory
+- **The page is handed a view of all of `memory` and an index**, which is
+  not the `at` the program passed: its `xs[at]` is the program's `DATA[at]`.
+  The window is a copy, made before the host function runs and copied back
+  after it, so do not keep the view. Read and write only `[at, at + n)`: past
+  it are the module's other storage copies and the values that are crossing.
+  Under `--memories 1` the window is the array itself, with no copy, and past
+  it is the rest of the module's memory
   ([security record](../../security/wasm-host.md)).
 
 ### Strings and the page

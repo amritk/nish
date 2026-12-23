@@ -52296,7 +52296,7 @@ if (!only || "wasm-size".includes(only)) {
         ).stderr
       )
     let checkedSwitch = false
-    for (const { src, runtime, host: hostModule, memory, ...ceilings } of WASM_HOST_SIZE_BUDGETS) {
+    for (const { src, runtime, host: hostModule, memory, crosses, ...ceilings } of WASM_HOST_SIZE_BUDGETS) {
       const stem = path.basename(src, ".ts")
       // The directory outlives a run: a sidecar an older build left must not pass for this one's.
       fs.rmSync(path.join(dir, `${stem}.wasm.sites.json`), { force: true })
@@ -52373,15 +52373,15 @@ if (!only || "wasm-size".includes(only)) {
           twoCompiled.status === 0
             ? link(twoInputs, ["-o", twoWasm, "--profile", "wasm-host", ...memoryFlags, "--inline", path.join(twoDir, `${stem}.bytes.mjs`)], stubbed(true))
             : twoCompiled
-        // nish_memory_bytes is exported by a two-memory link only, and nish_exchange
-        // only by one whose module crosses a value (scripts/build.sh).
+        // nish_memory_bytes is exported by a two-memory link only (scripts/build.sh).
         const twoExports =
           twoLinked.status === 0 ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(twoWasm))).map((e) => e.name) : []
         const twoMemories = twoExports.includes("nish_memory_bytes")
-        const [ceilingName, overhead] = twoExports.includes("nish_exchange")
+        const [ceilingName, overhead] = crosses
           ? ["WASM_TWO_MEMORY_OVERHEAD", WASM_TWO_MEMORY_OVERHEAD]
           : ["WASM_TWO_MEMORY_PAGE_OVERHEAD", WASM_TWO_MEMORY_PAGE_OVERHEAD]
-        const one = fs.statSync(path.join(dir, `${stem}.wasm`)).size
+        const oneBytes = fs.readFileSync(path.join(dir, `${stem}.wasm`))
+        const one = oneBytes.length
         const two = twoLinked.status === 0 ? fs.statSync(twoWasm).size : -1
         const withinOverhead = (bytes) => twoMemories && bytes - one <= overhead
         check(
@@ -52392,24 +52392,23 @@ if (!only || "wasm-size".includes(only)) {
             : shown(twoLinked)
         )
         // The limits the owner set on #1953, written out here so that raising the
-        // constant fails: the same module padded one byte past its limit must be
-        // refused, and padded to exactly the limit accepted.
-        if (twoLinked.status === 0 && withinOverhead(two)) {
-          const limit = twoExports.includes("nish_exchange") ? 2200 : 1024
+        // constant fails: one byte past the limit must be refused, and exactly the
+        // limit accepted. The one-memory module is what is padded, so that a two-memory
+        // one close under its limit leaves no room too small for a custom section.
+        if (twoMemories) {
+          const limit = crosses ? 2200 : 1024
           // `total` bytes of custom section: id 0, its size as a three-byte LEB128,
           // a one-byte name length, the name "pad", then zeros.
           const padded = (total) => {
             const n = total - 4
             const head = Buffer.from([0, (n & 0x7f) | 0x80, ((n >>> 7) & 0x7f) | 0x80, n >>> 14, 3, ...Buffer.from("pad")])
-            return Buffer.concat([fs.readFileSync(twoWasm), head, Buffer.alloc(Math.max(0, total - head.length))])
+            return Buffer.concat([oneBytes, head, Buffer.alloc(total - head.length)])
           }
-          const [atLimit, past] = [padded(one + limit - two), padded(one + limit + 1 - two)]
+          const [atLimit, past] = [padded(limit), padded(limit + 1)]
           check(
             `wasm-size: ${src} padded to ${atLimit.length - one} bytes over its one-memory build passes the ${ceilingName} ceiling, and to ${past.length - one} fails it`,
             WebAssembly.validate(atLimit) &&
               WebAssembly.validate(past) &&
-              atLimit.length - one === limit &&
-              past.length - one === limit + 1 &&
               withinOverhead(atLimit.length) &&
               !withinOverhead(past.length),
             `one-memory ${one}, limit ${limit}, ${ceilingName} ${overhead}`

@@ -1904,11 +1904,15 @@ export const WASM_THREADS_CODE_FLAGS = [
  * runtime's crossing entry points (WASM_TWO_MEMORY_OVERHEAD below), the loader by
  * the copies through memory 1 (raw, over the row's one-memory ceiling: add 0,
  * results -7, arrays +704, label +750, the wasm-arena client +381), and the inline
- * module by the larger `.wasm` it carries.
+ * module by the larger `.wasm` it carries. `crosses` says whether a string, an
+ * array or module storage crosses to the page, which picks the overhead ceiling
+ * below: stated here, not read from the link, so that a link that wrongly takes in
+ * the crossing runtime fails.
  */
 export const WASM_HOST_SIZE_BUDGETS = [
   {
     src: "examples/add.ts",
+    crosses: false,
     runtime: false,
     // Raised for the Result answer (examples-strict S3): wasm 102/111/87 to 122/127/126,
     // loader 1625/732/625 to 2453/1073/940, inline 396/253/223 to 475/274/235.
@@ -1919,6 +1923,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
   },
   {
     src: "examples/arrays.ts",
+    crosses: true,
     runtime: true,
     // Raised for the Result answer (examples-strict S3): wasm 2091/1092/970 to
     // 2249/1182/1077, loader 4560/1602/1399 to 5372/1909/1679, inline 6163/1468/1267
@@ -1930,6 +1935,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
   },
   {
     src: "examples/results.ts",
+    crosses: false,
     runtime: false,
     wasm: [82, 99, 76],
     loader: [2508, 1082, 943],
@@ -1938,6 +1944,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
   },
   {
     src: "examples/label.ts",
+    crosses: true,
     runtime: true,
     wasm: [13046, 11786, 11297],
     loader: [3556, 1483, 1302],
@@ -1947,6 +1954,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
   {
     src: "examples/wasm-arena/client.ts",
     host: "examples/wasm-arena/host.ts",
+    crosses: true,
     memory: 4,
     runtime: false,
     wasm: [10995, 5355, 4956],
@@ -1973,8 +1981,9 @@ export const WASM_HOST_SIZE_BUDGETS = [
 export const WASM_TWO_MEMORY_OVERHEAD = 2200
 
 /**
- * The same growth for a module that crosses no value, whose link exports no
- * `nish_exchange`: WP59's own +1 KiB budget, which the decision above left alone.
+ * The same growth for a module that crosses no value (a row's `crosses: false`),
+ * whose link exports no `nish_exchange`: WP59's own +1 KiB budget, which the
+ * decision above left alone.
  */
 export const WASM_TWO_MEMORY_PAGE_OVERHEAD = 1024
 
