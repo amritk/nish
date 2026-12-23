@@ -107,9 +107,8 @@ none: it reaches clients through a proxy, and would name the backend's port.
 <scalar-detail title="One HTTP/2 slot space">
 
 The TLS and the cleartext HTTP/2 carriers share
-the stream tables: each listener's slots follow the other's, so every
-HTTP/2 path below names a slot of either and the carrier is looked up once,
-in the `h2Holds` family.
+the stream tables: each listener's slots follow the other's, so an HTTP/2
+path names a slot of either, and the `h2Holds` family looks its carrier up.
 
 </scalar-detail>
 

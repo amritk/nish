@@ -44,9 +44,8 @@
  * none: it reaches clients through a proxy, and would name the backend's port.
  *
  * **One HTTP/2 slot space.** The TLS and the cleartext HTTP/2 carriers share
- * the stream tables: each listener's slots follow the other's, so every
- * HTTP/2 path below names a slot of either and the carrier is looked up once,
- * in the `h2Holds` family.
+ * the stream tables: each listener's slots follow the other's, so an HTTP/2
+ * path names a slot of either, and the `h2Holds` family looks its carrier up.
  */
 
 import { copyBytes, tryCopyBytes } from "nish/bytes"
@@ -59,6 +58,7 @@ import {
   HANDLER_MAX_WATCHED,
   HANDLER_NEXT,
   HANDLER_SENT,
+  HttpFileBody,
 } from "nish/net/handler"
 import {
   HTTP_FIELDS_OK,
@@ -287,10 +287,10 @@ export class HttpServerRequest {
   /** The body, `body[0 .. bodyLength)`. */
   body: u8[]
   /**
-   * What the carrier had no room for yet: `pending[pendingStart .. pendingEnd)`.
-   * @internal Written and flushed by `HttpServer` in this module while it streams the response.
+   * What of the response the carrier has not taken yet; `pendingStart` and `pendingEnd` bound its bytes.
+   * @internal Written and flushed by `HttpServer` in this module while it streams the response, and given its file by `nish/net/static`.
    */
-  pending: u8[]
+  unsent: HttpServerUnsent
   /**
    * When the head was read (`monotonicNanos`); `bodyTimeout` runs from here.
    * @internal Stamped and checked by `HttpServer` in this module.
@@ -392,12 +392,12 @@ export class HttpServerRequest {
    */
   left: i32 = -1
   /**
-   * Where the unsent bytes in `pending` start.
+   * Where the bytes in `unsent.pending` start.
    * @internal Advanced by `HttpServer` in this module as the carrier takes pending bytes.
    */
   pendingStart: i32 = 0
   /**
-   * Where the unsent bytes in `pending` end.
+   * Where the bytes in `unsent.pending` end.
    * @internal Advanced by `HttpServer` in this module as `write` keeps what the carrier had no room for.
    */
   pendingEnd: i32 = 0
@@ -498,7 +498,7 @@ export class HttpServerRequest {
     this.spans = []
     this.params = []
     this.body = []
-    this.pending = []
+    this.unsent = new HttpServerUnsent()
     this.trailerNames = []
     this.trailerValues = []
     this.addedNames = []
@@ -1042,6 +1042,18 @@ const httpServerFeedHead = (conn: Http1Connection, buf: u8[], off: i32, end: i32
     return conn.feed(buf, off, end - off)
   }
   return toI32(-1)
+}
+
+/**
+ * What of a response waits for its client: the bytes the carrier had no room
+ * for, and the file `endFile` reads the bytes after them from.
+ * @internal Each `HttpServerRequest` holds one for its life in the pool.
+ */
+export class HttpServerUnsent {
+  /** The buffer; the request's `pendingStart` and `pendingEnd` bound the bytes that wait in it. */
+  pending: u8[] = []
+  /** What is left of the file, closed when the request goes back. */
+  file: HttpFileBody = new HttpFileBody()
 }
 
 /**
@@ -2625,22 +2637,44 @@ export class HttpServer {
     }
   }
 
-  /** Hands the carrier as much of `r`'s pending bytes as it takes. */
+  /** Hands the carrier as much of `r`'s pending bytes, and then of its file, as it takes. */
   private pushH1(r: HttpServerRequest, conn: Http1Connection): void {
-    const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
-    if (left === 0) {
-      return
+    while (this.refill(r)) {
+      const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
+      const taken: i32 = conn.write(r.unsent.pending, r.pendingStart, left)
+      if (taken > 0) {
+        this.taken(r, taken)
+      }
+      if (taken < left) {
+        return
+      }
     }
-    const taken: i32 = conn.write(r.pending, r.pendingStart, left)
-    if (taken > 0) {
-      this.taken(r, taken)
+  }
+
+  /**
+   * Whether `r` has bytes pending, after reading the next chunk of its file
+   * when it had none: a chunk is read only once the one before has gone.
+   */
+  private refill(r: HttpServerRequest): boolean {
+    if (r.pendingEnd > r.pendingStart) {
+      return true
     }
+    if (r.unsent.file.left() <= 0) {
+      return false
+    }
+    const want: i32 = r.unsent.file.wants()
+    if (toI32(r.unsent.pending.length) < want) {
+      r.unsent.pending = new Array<u8>(httpServerPendingSize(toI32(r.unsent.pending.length), toI64(want)))
+    }
+    r.pendingStart = 0
+    r.pendingEnd = r.unsent.file.fill(r.unsent.pending)
+    return r.pendingEnd > 0
   }
 
   /** Ends `r`'s response once nothing is pending, and hands `r` back; otherwise leaves it flushing. */
   private finishH1(r: HttpServerRequest, conn: Http1Connection): void {
     r.state = HTTP_SERVER_FLUSHING
-    if (r.pendingEnd > r.pendingStart) {
+    if (r.pendingEnd > r.pendingStart || r.unsent.file.left() > 0) {
       return
     }
     // `H1_AGAIN`: no room for the last chunk yet; `H1_WRITE` comes back here.
@@ -2950,6 +2984,7 @@ export class HttpServer {
       }
     }
     this.unlink(r)
+    r.unsent.file.drop()
     r.state = HTTP_SERVER_FREE
     this.free.push(r)
   }
@@ -3031,19 +3066,22 @@ export class HttpServer {
    */
   private keep(r: HttpServerRequest, buf: u8[], off: i32, len: i32): boolean {
     const live: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
-    if (toI64(r.pending.length) - toI64(r.pendingEnd) < toI64(len)) {
+    if (toI64(r.unsent.pending.length) - toI64(r.pendingEnd) < toI64(len)) {
       const need: i64 = toI64(live) + toI64(len)
       const target: u8[] =
-        toI64(r.pending.length) < need
-          ? new Array<u8>(httpServerPendingSize(toI32(r.pending.length), need))
-          : r.pending
-      copyBytes(target, HTTP_SERVER_ZERO, r.pending, r.pendingStart, live)
-      r.pending = target
+        toI64(r.unsent.pending.length) < need
+          ? new Array<u8>(httpServerPendingSize(toI32(r.unsent.pending.length), need))
+          : r.unsent.pending
+      copyBytes(target, HTTP_SERVER_ZERO, r.unsent.pending, r.pendingStart, live)
+      r.unsent.pending = target
       r.pendingStart = 0
       r.pendingEnd = live
     }
     const end: i64 = toI64(r.pendingEnd) + toI64(len)
-    if (end > toI64(r.pending.length) || !tryCopyBytes(r.pending, r.pendingEnd, buf, off, len)) {
+    if (
+      end > toI64(r.unsent.pending.length) ||
+      !tryCopyBytes(r.unsent.pending, r.pendingEnd, buf, off, len)
+    ) {
       return false
     }
     r.pendingEnd = toI32(end)
@@ -3787,6 +3825,73 @@ export class HttpServer {
   }
 
   /**
+   * Sends the file attached to `r.unsent.file` as the rest of the body and ends the
+   * response, as `end` does. At most one chunk of the file is held unsent:
+   * the next is read when the carrier has taken the one before. The file is
+   * the server's from here, closed when it is sent, when the connection or
+   * stream closes, or when the call is dropped. A file that is not the length
+   * the response declared resets the stream, or closes an HTTP/1.1 connection.
+   * @internal Called by `nish/net/static`.
+   * @param r a request whose response `start` began; the server's again after this call
+   * @param held the file's bytes where the caller has them, `held[k]` the file's byte `k`, sent from as far as the carrier has room at once; else empty
+   * @returns what `end` answers
+   */
+  endFile(r: HttpServerRequest, held: u8[]): i32 {
+    this.own(r, "endFile")
+    if (r.state !== HTTP_SERVER_STREAMING) {
+      r.unsent.file.drop()
+      return HANDLER_DROPPED
+    }
+    if (r.quiet) {
+      // A HEAD, a 204 or a 304: the head ended the response.
+      r.unsent.file.drop()
+      return this.end(r)
+    }
+    const left: i64 = r.unsent.file.left()
+    const conn: Http1Connection | null = r.kind === HTTP_SERVER_H1 ? this.h1ConnOf(r) : null
+    if (!this.live(r) || (r.kind === HTTP_SERVER_H1 && conn === null)) {
+      this.release(r)
+      return HANDLER_DROPPED
+    }
+    if (r.left >= 0 && toI64(r.left) !== left) {
+      this.abort(r)
+      this.release(r)
+      return HANDLER_DROPPED
+    }
+    r.left = 0
+    const from: i64 = r.unsent.file.offset()
+    if (r.pendingEnd === r.pendingStart && left > 0 && from >= 0 && from <= toI64(held.length) - left) {
+      const taken: i32 = this.carry(r, held, toI32(from), toI32(left), true)
+      if (taken < 0) {
+        this.abort(r)
+        this.release(r)
+        return HANDLER_DROPPED
+      }
+      r.ended = toI64(taken) === left
+      r.unsent.file.skip(taken)
+      const rest: i64 = r.unsent.file.left()
+      // A rest of one chunk or less is copied, so a small file is not kept open.
+      if (
+        rest > 0 &&
+        rest <= toI64(r.unsent.file.wants()) &&
+        this.keep(r, held, toI32(r.unsent.file.offset()), toI32(rest))
+      ) {
+        r.unsent.file.drop()
+      }
+    }
+    if (conn !== null) {
+      this.pushH1(r, conn)
+      this.finishH1(r, conn)
+      this.driveOf(r)
+      return HANDLER_SENT
+    }
+    r.state = HTTP_SERVER_FLUSHING
+    this.push(r)
+    this.nudge(r)
+    return HANDLER_SENT
+  }
+
+  /**
    * Ends `r`'s HTTP/2 response with a trailer section, the fields
    * `names[k]`: `values[k]`, in place of `end`: one HEADERS frame with
    * END_STREAM after the body (RFC 9113 §8.1), sent once the body's last
@@ -3853,8 +3958,8 @@ export class HttpServer {
   }
 
   /**
-   * Hands an HTTP/2 or HTTP/3 stream's pending bytes to the carrier and, once
-   * a flushing response has none left, ends the stream and hands `r` back.
+   * Hands an HTTP/2 or HTTP/3 stream's pending bytes, and then its file's, to
+   * the carrier and, once a flushing response has none left, ends the stream and hands `r` back.
    */
   private push(r: HttpServerRequest): void {
     if (r.state !== HTTP_SERVER_STREAMING && r.state !== HTTP_SERVER_FLUSHING) {
@@ -3864,21 +3969,24 @@ export class HttpServer {
       this.drop(r)
       return
     }
-    const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
-    if (left > 0) {
+    while (this.refill(r)) {
+      const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
       // Trailers end the stream themselves, so the body's last DATA frame does not.
-      const last: boolean = r.state === HTTP_SERVER_FLUSHING && !r.trailing
-      const taken: i32 = this.carry(r, r.pending, r.pendingStart, left, last)
+      const last: boolean = r.state === HTTP_SERVER_FLUSHING && !r.trailing && r.unsent.file.left() === 0
+      const taken: i32 = this.carry(r, r.unsent.pending, r.pendingStart, left, last)
       if (taken < 0) {
         this.drop(r)
         return
       }
       this.taken(r, taken)
-      if (last && taken === left) {
+      if (taken < left) {
+        return
+      }
+      if (last) {
         r.ended = true
       }
     }
-    if (r.state !== HTTP_SERVER_FLUSHING || r.pendingEnd > r.pendingStart) {
+    if (r.state !== HTTP_SERVER_FLUSHING) {
       return
     }
     if (!r.ended) {
@@ -3906,7 +4014,7 @@ export class HttpServer {
     if (r.kind === HTTP_SERVER_H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
-        done = conn.writeData(toI32(r.stream), r.pending, zero, zero, true)
+        done = conn.writeData(toI32(r.stream), r.unsent.pending, zero, zero, true)
       }
       if (done === H2_AGAIN) {
         return 0
@@ -3914,7 +4022,7 @@ export class HttpServer {
     } else {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
-        done = h3.connection(r.slot).writeData(r.stream, r.pending, zero, zero, true)
+        done = h3.connection(r.slot).writeData(r.stream, r.unsent.pending, zero, zero, true)
       }
       if (done === H3_AGAIN) {
         return 0
@@ -5008,9 +5116,14 @@ export class HttpServer {
     if (r.state !== HTTP_SERVER_STREAMING && r.state !== HTTP_SERVER_FLUSHING) {
       return false
     }
-    const before: i64 = toI64(r.pendingEnd) - toI64(r.pendingStart)
+    const pending: i64 = toI64(r.pendingEnd) - toI64(r.pendingStart)
+    const unread: i64 = r.unsent.file.left()
     this.push(r)
-    return r.state === HTTP_SERVER_FREE || toI64(r.pendingEnd) - toI64(r.pendingStart) < before
+    return (
+      r.state === HTTP_SERVER_FREE ||
+      r.unsent.file.left() < unread ||
+      toI64(r.pendingEnd) - toI64(r.pendingStart) < pending
+    )
   }
 
   /** Closes `slot` and forgets it. */

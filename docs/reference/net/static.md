@@ -77,8 +77,9 @@ Each file of at most
 `StaticLimits.maxCachedBytes` is kept in one of `maxEntries` slots, keyed
 by its decoded path and its coding; every request stats the file again, and
 a slot whose modification time or size differs is read again before it is
-sent. A larger file is read from disk for each request, a chunk at a time.
-Nothing is cached by URL, and no response is cached.
+sent. A larger file is read from disk for each request, a chunk at a
+time, the next when the client has taken the one before. Nothing is cached
+by URL, and no response is cached.
 
 </scalar-detail>
 
@@ -157,7 +158,7 @@ class StaticFiles
 | `status: i32` | The status the last `serve` sent, or 0 when it sent none. |
 | `serve(server: HttpServer, r: HttpServerRequest, pathStart: i32, pathEnd: i32): i32` | Serves the file `r`'s head names at `[pathStart, pathEnd)`, a path relative to the root (one leading `/` is dropped), through `server`. |
 | `serveHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): i32` | `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It is `tryServeHandler` with each `Err` answered as `HANDLER_REFUSED`, the code the handler's own answer methods give a broken call, and never panics. A refusal before the head (a request not taken or already answered, or a field index the handler gives no value span for) leaves `r` as it was; a body the handler refused has closed the connection and handed `r` back. `tryServeHandler` gives the reason. |
-| `tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string>` | `serveHandler` through the handler's `try` calls: a call `start`, `write` or `end` would answer `HANDLER_REFUSED` comes back as the handler's reason instead, with the file closed; so does a field index the handler gives no value span for, before anything is sent. An `Err` from before the head (that field index, a request not taken) leaves `r` owed an answer; one from after it (`tryWrite` or `tryEnd` refusing the body) has closed the connection and handed `r` back, as `HttpHandler` describes. |
+| `tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string>` | `serveHandler` through the handler's `try` calls: a call `start` or `end` would answer `HANDLER_REFUSED` comes back as the handler's reason instead, with the file closed; so does a field index the handler gives no value span for, before anything is sent. An `Err` from before the head (that field index, a request not taken) leaves `r` owed an answer; one from after it (the handler refusing the body) has closed the connection and handed `r` back, as `HttpHandler` describes. |
 
 ### StaticLimits
 
