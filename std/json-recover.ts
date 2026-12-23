@@ -58,6 +58,11 @@
  * files the members that follow under the inner object when it looks for ranges
  * and duplicates; here `b` belongs to the outer one.
  *
+ * **Strings are not checked for UTF-8.** Bytes that are not UTF-8 stay in the
+ * string they are in, and a `\u` escape of half a surrogate pair is kept as its
+ * own three bytes, where the strict parser refuses the text for either. A tree
+ * written back can then be a text the strict parser refuses.
+ *
  * Every offset, count and code is an `i32`, and every name starts with
  * `jsonRecover` because exported names share one namespace (`std/README.md`).
  * Offsets count the units of the string: bytes in a compiled program. Under
@@ -65,7 +70,7 @@
  */
 import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import { JSON_TOK_ERR_TOTAL_LIMIT } from "nish/json-tokenizer"
-import { JsonDocument } from "nish/json-value"
+import { JSON_VALUE_ERR_VALUES, JsonDocument } from "nish/json-value"
 
 /** The text holds no value to read: it is empty, or starts with something no value starts with. */
 export const JSON_RECOVER_ERR_NO_VALUE: i32 = -50
@@ -310,7 +315,8 @@ export class JsonRecoverReader {
    * @returns the root's handle, or a negative code, also in `failed`:
    *   `JSON_RECOVER_ERR_NO_VALUE` for a text with no value at all,
    *   `JSON_RECOVER_ERR_DEPTH`, `JSON_TOK_ERR_TOTAL_LIMIT` for a text that is
-   *   too long, or `JSON_VALUE_ERR_VALUES` past the document's `maxValues`.
+   *   too long, or `JSON_VALUE_ERR_VALUES` past the document's `maxValues`,
+   *   which the open objects' keys are held to as well.
    */
   read(text: string, doc: JsonDocument): i32 {
     doc.clear()
@@ -475,7 +481,7 @@ export class JsonRecoverReader {
         value = this.close(doc)
         phase = JSON_RECOVER_AT_RESULT
       } else {
-        phase = this.member()
+        phase = this.member(doc)
       }
     }
     if (this.failed === 0) {
@@ -519,7 +525,7 @@ export class JsonRecoverReader {
    * `JSON_RECOVER_AT_VALUE`, or `JSON_RECOVER_AT_MEMBER` when there is no
    * value to read.
    */
-  private member(): i32 {
+  private member(doc: JsonDocument): i32 {
     const d: i32 = plusOf(this.depth, -1)
     const needsComma: boolean = intAt(this.openComma, d) === 1
     if (this.kind === JSON_RECOVER_COMMA) {
@@ -538,6 +544,12 @@ export class JsonRecoverReader {
       this.report(JSON_RECOVER_ERR_PROPERTY_NAME_EXPECTED)
       this.skip()
       this.report(JSON_RECOVER_ERR_VALUE_EXPECTED)
+      return JSON_RECOVER_AT_MEMBER
+    }
+    // A key with no value adds no value to the document, whose own limit then
+    // never sees it.
+    if (this.keys >= doc.maxValues) {
+      this.failed = JSON_VALUE_ERR_VALUES
       return JSON_RECOVER_AT_MEMBER
     }
     this.addKey(d)

@@ -143,12 +143,39 @@ const jcLimits = (t: Suite): void => {
   t.eqI32("limits: failed says which", reader.failed, JSON_VALUE_ERR_VALUES);
   t.eqStr("limits: and the reader still reads", jcTree(reader, doc, "[1"), "[1]");
   t.eqI32("limits: with failed reset", reader.failed, 0);
+  t.eqStr("limits: keys with no value, as many as values", jcTree(reader, doc, '{"a","b","c"}'), "{}");
+  t.eqI32("limits: one more key", reader.read('{"a","b","c","d"}', doc), JSON_VALUE_ERR_VALUES);
+  t.eqI32("limits: whatever object it is in", reader.read('[{"a","b"},{"c","d"}]', doc), JSON_VALUE_ERR_VALUES);
   const small = new JsonLimits();
   small.maxTotalBytes = 4;
   const short = new JsonDocument(small);
   t.eqStr("limits: a text as long as maxTotalBytes", jcTree(reader, short, "[12,"), "[12]");
   t.eqI32("limits: one byte more", reader.read("[123,", short), JSON_TOK_ERR_TOTAL_LIMIT);
   t.eqI32("limits: which reads nothing", reader.errorCount(), 0);
+};
+
+/** The bytes of the string read from `text`, the document's root. */
+const jcBytes = (reader: JsonRecoverReader, doc: JsonDocument, text: string): string => {
+  const value = doc.string(reader.read(text, doc));
+  const parts: string[] = [];
+  for (let i: i32 = 0; i < toI32(value.length); i += 1) {
+    parts.push(`${value.charCodeAt(i)}`);
+  }
+  return parts.join(" ");
+};
+
+const jcStrings = (t: Suite): void => {
+  const doc = new JsonDocument(new JsonLimits());
+  const reader = new JsonRecoverReader();
+  t.eqStr("strings: a pair of escapes is one character", jcBytes(reader, doc, '"\\ud83d\\ude00"'), "240 159 152 128");
+  t.eqStr("strings: half a pair is its own three bytes", jcBytes(reader, doc, '"\\ud800b"'), "237 160 128 98");
+  t.eqStr("strings: with no error", jcErrors(reader), "");
+  t.ok("strings: which the strict parser refuses", doc.parseText('"\\ud800b"') < 0);
+  const raw: u8[] = [34, 255, 200, 34];
+  const text = String.fromBytes(raw, 0, 4);
+  t.eqStr("strings: bytes that are not UTF-8 stay", jcBytes(reader, doc, text), "255 200");
+  t.eqStr("strings: with no error either", jcErrors(reader), "");
+  t.ok("strings: and the strict parser refuses them", doc.parseText(text) < 0);
 };
 
 const jcNames = (t: Suite): void => {
@@ -199,6 +226,7 @@ export const main = (): number => {
   jcDifferences(t);
   jcComments(t);
   jcLimits(t);
+  jcStrings(t);
   jcNames(t);
   jcWide(t);
   return t.done();
