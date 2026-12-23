@@ -163,7 +163,7 @@ consecutive-loads std/term-probe.ts 1
 consecutive-loads std/term-rate.ts 8
 consecutive-loads std/term.ts 4
 consecutive-loads std/yaml-json.ts 12
-consecutive-loads std/yaml.ts 10
+consecutive-loads std/yaml.ts 7
 hand-builtin std/compress/deflate.ts 1
 hand-builtin std/json-tokenizer.ts 1
 hand-builtin std/math.ts 1

@@ -35143,6 +35143,19 @@ const DECLARED = [
     changelog: "nish schema reads x-nish and writes coerce classes with --coerce",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export; both refuse its sidecars, so only the IR-only pass (--no-sidecars) compares it",
   },
+  // std/yaml.ts finds a repeated key in a `Set`, and an anchor or a tag handle in a `Map`, and bounds the text its aliases spell out.
+  ...["main.h", "main.ll"].map((file) => ({
+    program: "tests/link/std_yaml_deep_indent/main.ts",
+    file,
+    changelog: "keep YAML parsing linear in the length of the text",
+    why: "the program links std/yaml.ts, whose `YamlStream` is 272 bytes where the reference's is 280 and which has no `YamlKeySet`, so the declarations in its module and the structs in its header move",
+  })),
+  {
+    program: "tests/link/std_yaml_hostile/main.ts",
+    file: "exit",
+    changelog: "keep YAML parsing linear in the length of the text",
+    why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
+  },
 ]
 
 /**
