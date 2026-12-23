@@ -3,12 +3,9 @@
 #pragma clang diagnostic error "-Wincompatible-pointer-types"
 #pragma clang diagnostic error "-Wint-conversion"
 #pragma clang diagnostic error "-Wimplicit-function-declaration"
-int store_put_byte_inline(struct store * arg0, uint8_t arg1) {
-  return (store_put_byte)(arg0, arg1);
+int store_put_byte_inline(struct store * nish_arg0, uint8_t nish_arg1) {
+  return (store_put_byte)(nish_arg0, nish_arg1);
 }
-#ifndef store_flush
-#error "the header has no macro store_flush"
-#endif
-int (store_flush)(struct store * arg0) {
-  return store_flush(arg0);
+int store_flush_macro(struct store * nish_arg0) {
+  return store_flush(nish_arg0);
 }

@@ -59,6 +59,8 @@ export class HandleClass {
   maker: HandleCall
   /** The function that frees it, called by `[Symbol.dispose]` alone. */
   free: string = ""
+  /** The `T` the header's `ownership_returns(T)` gives the pointer. */
+  resource: string = ""
   /** Whether the maker may give null. */
   nullable: boolean = false
   methods: HandleCall[]

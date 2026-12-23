@@ -190,6 +190,50 @@ export class node {
   }
 }
 
+export class tree {
+  readonly ptr: CPtr | null
+
+  constructor() {
+    this.ptr = tree_new()
+  }
+
+  /** Whether `tree_new` gave an object. A call on a handle it gave none is a misuse. */
+  opened(): boolean {
+    const p = this.ptr
+    return p !== null
+  }
+
+  /** Frees the object with `tree_free`. */
+  [Symbol.dispose](): void {
+    const p = this.ptr
+    if (p !== null) {
+      tree_free(p)
+    }
+  }
+}
+
+export class late {
+  readonly ptr: CPtr | null
+
+  constructor() {
+    this.ptr = late_new()
+  }
+
+  /** Whether `late_new` gave an object. A call on a handle it gave none is a misuse. */
+  opened(): boolean {
+    const p = this.ptr
+    return p !== null
+  }
+
+  /** Frees the object with `late_free`. */
+  [Symbol.dispose](): void {
+    const p = this.ptr
+    if (p !== null) {
+      late_free(p)
+    }
+  }
+}
+
 declare class OutPtr {
   value: CPtr | null
 }
@@ -230,6 +274,14 @@ export declare function string_free(s: CPtr): void
 export declare function string_other(): CPtr | null
 declare function file_finish(f: CPtr): void
 export declare function view_free(v: CPtr): void
+declare function tree_new(): CPtr | null
+declare function tree_free(t: CPtr): void
+export declare function file_forget(fd: i32): i32
+export declare function leaf_free(l: CPtr): void
+// The result is owned: free it with leaf_free.
+export declare function pool_raw(): CPtr | null
+declare function late_new(): CPtr | null
+declare function late_free(l: CPtr): void
 
 /* Not bound:
  *   OWNED: a function-like macro
@@ -263,4 +315,9 @@ export declare function view_free(v: CPtr): void
  *   file_pipe: returns an owned pointer, and the module keeps `file_finish` for a handle class
  *   struct view: stays a `CPtr`: no function the module binds returns it, so the module could make no value of a class for it
  *   view_new: makes a handle, but its parameter `f` is a handle, which the new one could outlive
+ *   tree_grow: makes a handle, but its parameter `old` is marked as taken, and only the `[Symbol.dispose]` of a handle gives its pointer away
+ *   file_drop: takes the pointer the handle class `file` frees
+ *   file_stash: takes the pointer the handle class `file` frees
+ *   file_raw: returns an owned pointer, and the module keeps `file_close` for a handle class
+ *   struct leaf: stays a `CPtr`: no function the module binds returns it, so the module could make no value of a class for it
  */

@@ -21,6 +21,15 @@ static inline void pool_free(struct pool *p) { free(p); }
 static inline int pool_used(const struct pool *p) { return p->used; }
 #define POOL_TAKE(p, n) ((p)->used += (n))
 #define POOL_RESET(p) ((void)((p)->used = 0))
+/* Reads a variable of the header, which no parameter of a wrapper may hide. */
+extern int arg0;
+#define ADD_ARG0(n) (arg0 + (n))
+/* Named as a function of the C library, whose symbol the wrapper leaves alone. */
+#define puts(n) ((n) + 1)
+/* An attribute under a name of the header's own. */
+#define NEVER_NULL __attribute__((returns_nonnull))
+#define NOT_NULL __attribute__((nonnull))
+#define NN _Nonnull
 /* Left out: no override gives it a signature. */
 #define POOL_PEEK(p) ((p)->used)
 
@@ -43,6 +52,8 @@ static inline _Bool both(_Bool a, _Bool b) { return a && b; }
 static int promised(int x);
 inline int no_symbol(int x) { return x; }
 static inline int call(int (*f)(int), int x) { return f(x); }
+struct café;
+static inline int spelled(struct café *c) { return c != NULL; }
 static inline int many(int n, ...) { return n; }
 static inline void stop(void) __attribute__((noreturn));
 static inline void stop(void) { abort(); }

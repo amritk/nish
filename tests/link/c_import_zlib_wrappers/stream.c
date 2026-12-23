@@ -6,15 +6,12 @@
 z_stream * stream_new_inline(void) {
   return (stream_new)();
 }
-int stream_deflate_inline(z_stream * arg0, const unsigned char * arg1, unsigned int arg2, unsigned char * arg3, unsigned int arg4) {
-  return (stream_deflate)(arg0, arg1, arg2, arg3, arg4);
+int stream_deflate_inline(z_stream * nish_arg0, const unsigned char * nish_arg1, unsigned int nish_arg2, unsigned char * nish_arg3, unsigned int nish_arg4) {
+  return (stream_deflate)(nish_arg0, nish_arg1, nish_arg2, nish_arg3, nish_arg4);
 }
-int stream_inflate_inline(const unsigned char * arg0, unsigned int arg1, unsigned char * arg2, unsigned int arg3) {
-  return (stream_inflate)(arg0, arg1, arg2, arg3);
+int stream_inflate_inline(const unsigned char * nish_arg0, unsigned int nish_arg1, unsigned char * nish_arg2, unsigned int nish_arg3) {
+  return (stream_inflate)(nish_arg0, nish_arg1, nish_arg2, nish_arg3);
 }
-#ifndef deflateInit
-#error "the header has no macro deflateInit"
-#endif
-int (deflateInit)(z_streamp arg0, int arg1) {
-  return deflateInit(arg0, arg1);
+int deflateInit_macro(z_streamp nish_arg0, int nish_arg1) {
+  return deflateInit(nish_arg0, nish_arg1);
 }

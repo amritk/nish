@@ -111,7 +111,9 @@ The defaults for pointers are the safe ones:
   struct's class as a parameter, never null unless the overrides file says
   `"nullable": true`. As a result it is a `CPtr | null`. A defined struct the
   command does not bind (a bitfield, a union, a packed layout, an array it
-  cannot hold) stays a `CPtr` both ways.
+  cannot hold) stays a `CPtr` both ways. So does a struct that has a
+  [handle class](#handle-classes-a-result-the-caller-owns), with fields or
+  without, in each function that is not a method of the class.
 - A pointer to an opaque struct (below) is its class both ways: never null
   as a parameter unless the overrides file says `"nullable": true`, and
   nullable as a result (`counter | null`).
@@ -242,7 +244,8 @@ bind today:
   [a callback C calls](interop.md#calling-c-from-nish-declare-function));
 - an `inline` function that is not `static`, and a `static` one the header
   gives no body, which have no symbol to link, and a `static` one whose C
-  wrapper clang does not compile. Any other `static` function is bound through
+  wrapper clang does not compile. Any other `static` function whose type this
+  list does not leave out is bound through
   [the companion](#macros-and-static-inline-functions-the-companion-c-file);
 - a function that takes or returns a struct by value, not through a pointer;
 - a function-like macro `macros` gives no signature, a macro whose value is not an integer or a string,
@@ -325,9 +328,10 @@ type. An overrides file, in JSON, says so; pass it with `--overrides`:
     nullable unless the header marks it `_Nonnull` or `returns_nonnull`, and
     the overrides file cannot overrule the header;
   - `"return": { "owned": "<free function>" }`, which records above the
-    declaration which function frees the result. It writes only that comment:
-    a header that marks the result gets a
-    [handle class](#handle-classes-a-result-the-caller-owns) instead;
+    declaration which function frees the result. It writes only that comment.
+    A result the header marks has its owner already, so `"return"` is refused
+    on it: see [handle classes](#handle-classes-a-result-the-caller-owns). A
+    function whose free a handle class keeps to itself is not bound;
   - per parameter, by name (an unnamed parameter is `arg0`, `arg1`, ... by
     its position, as the module writes it): `"nullable": true` for a pointer the defaults
     bind as never null (only `true` changes anything), and
@@ -460,7 +464,7 @@ export class store {
     if (p === null) {
       misuse("store_flush: an empty handle")
     }
-    return store_flush(p)
+    return store_flush_macro(p)
   }
 
   /** Frees the object with `store_close`. */
@@ -476,7 +480,7 @@ declare function store_open(path: string): CPtr | null
 declare function store_close(s: CPtr): void
 declare function store_put(s: CPtr, from: CountedBy<readonly u8[], "from_len">, from_len: u32): i32
 declare function store_put_byte_inline(s: CPtr, b: u8): i32
-declare function store_flush(arg0: CPtr): i32
+declare function store_flush_macro(arg0: CPtr): i32
 ```
 
 A program makes the object with `new` and closes it with `using`:
@@ -495,22 +499,30 @@ export const main = (): i32 => {
 ```
 
 - The class has the struct's name. The function that makes the object is its
-  constructor, and each function that takes the object first is a method, which
-  borrows it.
+  constructor, and each function that takes the object is a method, which
+  borrows it. One that takes two handles is a method of the first.
 - Only `[Symbol.dispose]` calls the function that frees the object, and the
   module does not export that function, so a program cannot free it by hand.
   `using` calls it when the block ends. The rules are in
   [A handle class](../../reference/language/declarations.md#a-handle-class-a-class-that-owns-a-cptr).
 - `opened()` says whether C gave an object. A method called on a handle C gave
-  none for stops the program with a misuse panic, so test `opened()` first.
+  none for stops the program with a misuse panic, so test `opened()` first. A
+  class has no `opened()` when the header says the function never returns
+  `NULL` (`returns_nonnull` or `_Nonnull`).
 - Every string C would read is checked for a NUL byte in the middle, and a
   buffer's length is filled in from the buffer.
 - Who frees an object comes only from the header. The overrides file cannot
   add these marks; a header you do not own can be included by a small one of
   your own that declares the functions again with them.
 
-What cannot be a handle is listed at the end of the module with its reason,
-and is never bound as a plain pointer you could free twice. For example: an
+A marked result that is not a pointer to a struct, such as a `void *` or a
+`char *`, has no name to give a class. It is bound as a pointer, with a comment
+that says which function frees it, and that function is exported: call it once.
+It is not bound when a handle class keeps that function to itself.
+
+A struct that cannot have a handle class has the functions that make its object
+left out, and listed at the end of the module with the reason. A function that
+cannot be a method of one that has is left out and listed too. For example: an
 owned result no bound function frees, or two do (`allow` picks one); a second
 function that makes the same object; one whose parameters include another
 handle, a `CPtr` or a string that may be null; a method that gives back or
@@ -530,14 +542,11 @@ module's name. For the header above that is `store.c`:
 #pragma clang diagnostic error "-Wincompatible-pointer-types"
 #pragma clang diagnostic error "-Wint-conversion"
 #pragma clang diagnostic error "-Wimplicit-function-declaration"
-int store_put_byte_inline(struct store * arg0, uint8_t arg1) {
-  return (store_put_byte)(arg0, arg1);
+int store_put_byte_inline(struct store * nish_arg0, uint8_t nish_arg1) {
+  return (store_put_byte)(nish_arg0, nish_arg1);
 }
-#ifndef store_flush
-#error "the header has no macro store_flush"
-#endif
-int (store_flush)(struct store * arg0) {
-  return store_flush(arg0);
+int store_flush_macro(struct store * nish_arg0) {
+  return store_flush(nish_arg0);
 }
 ```
 
@@ -554,9 +563,11 @@ List it with the library's own sources in the package's `package.json`, and
 - A `static` function `f` with its body in the header is bound as `f_inline`
   (with another `_` while that name is taken), and an override names it `f`,
   as the header does. As a method it keeps the name `f`.
-- A macro keeps its own name. It is bound only when `macros` gives it a C
-  signature: a return type and the parameter types, with no parameter named,
-  no `...`, and nothing about memory (`_Nonnull` or an attribute is refused).
+- A macro `m` is bound as `m_macro`, in the same way, so that a macro named as
+  a function of the C library does not take that function's place in your
+  program. As a method it keeps the name `m`. It is bound only when `macros`
+  gives it a C signature: a return type and the parameter types, with no `...`
+  and nothing about memory (`_Nonnull` or an attribute is refused).
   clang compiles the wrapper with incompatible pointers and integer conversions
   as errors, so a signature the macro does not fit is refused.
 - The macro has to be in the header itself or in one `--include` covers:

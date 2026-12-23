@@ -4,39 +4,39 @@
 #pragma clang diagnostic error "-Wincompatible-pointer-types"
 #pragma clang diagnostic error "-Wint-conversion"
 #pragma clang diagnostic error "-Wimplicit-function-declaration"
-struct pool * pool_new_inline(int arg0) {
-  return (pool_new)(arg0);
+struct pool * pool_new_inline(int nish_arg0) {
+  return (pool_new)(nish_arg0);
 }
-void pool_free_inline(struct pool * arg0) {
-  (pool_free)(arg0);
+void pool_free_inline(struct pool * nish_arg0) {
+  (pool_free)(nish_arg0);
 }
-int pool_used_inline(const struct pool * arg0) {
-  return (pool_used)(arg0);
+int pool_used_inline(const struct pool * nish_arg0) {
+  return (pool_used)(nish_arg0);
 }
-int scaled_inline(int arg0) {
-  return (scaled)(arg0);
+int scaled_inline(int nish_arg0) {
+  return (scaled)(nish_arg0);
 }
-int twice_inline__(int arg0) {
-  return (twice)(arg0);
+int twice_inline__(int nish_arg0) {
+  return (twice)(nish_arg0);
 }
-int shadowed_inline(int arg0) {
-  return (shadowed)(arg0);
+int shadowed_inline(int nish_arg0) {
+  return (shadowed)(nish_arg0);
 }
 const char * label_inline(void) {
   return (label)();
 }
-_Bool both_inline(_Bool arg0, _Bool arg1) {
-  return (both)(arg0, arg1);
+_Bool both_inline(_Bool nish_arg0, _Bool nish_arg1) {
+  return (both)(nish_arg0, nish_arg1);
 }
-#ifndef POOL_TAKE
-#error "the header has no macro POOL_TAKE"
-#endif
-int (POOL_TAKE)(struct pool * arg0, int arg1) {
-  return POOL_TAKE(arg0, arg1);
+int POOL_TAKE_macro(struct pool * nish_arg0, int nish_arg1) {
+  return POOL_TAKE(nish_arg0, nish_arg1);
 }
-#ifndef POOL_RESET
-#error "the header has no macro POOL_RESET"
-#endif
-void (POOL_RESET)(struct pool * arg0) {
-  POOL_RESET(arg0);
+void POOL_RESET_macro(struct pool * nish_arg0) {
+  POOL_RESET(nish_arg0);
+}
+int ADD_ARG0_macro(int nish_arg0) {
+  return ADD_ARG0(nish_arg0);
+}
+int puts_macro(int nish_arg0) {
+  return puts(nish_arg0);
 }

@@ -60,26 +60,23 @@ export const isCSpelling = (text: string, nested: boolean): boolean => {
 const beforeName = (type: string): string => (isCSpelling(type, false) ? type : `__typeof__(${type})`)
 
 /**
- * The definition of `w`. The parentheses keep a macro from expanding where it
- * must not: around a macro's own name in the definition, so the symbol can be
- * the macro's name, and around a static function's name in the call, where a
- * macro of the same name may stand in front of it. Without the `#ifndef`, a
- * header that no longer has the macro would leave a function calling itself.
+ * The definition of `w`. The parentheses around a static function's name keep a
+ * macro of the same name in front of it from expanding. A parameter's name is
+ * one no header uses, since a macro's body sees it: a header with a variable
+ * `arg0` would otherwise have its macro read the parameter.
  */
 export const wrapperText = (w: CWrapper): string => {
   const params = new StringBuilder()
   const args = new StringBuilder()
   for (let i = 0; i < w.params.length; i++) {
     const comma = i > 0 ? ", " : ""
-    params.add(`${comma}${beforeName(w.params[i])} arg${i}`)
-    args.add(`${comma}arg${i}`)
+    params.add(`${comma}${beforeName(w.params[i])} nish_arg${i}`)
+    args.add(`${comma}nish_arg${i}`)
   }
-  const guard = w.isMacro ? `#ifndef ${w.name}\n#error "the header has no macro ${w.name}"\n#endif\n` : ""
-  const symbol = w.isMacro ? `(${w.symbol})` : w.symbol
   const callee = w.isMacro ? w.name : `(${w.name})`
   const gives = w.result === "void" ? "" : "return "
   const list = params.isEmpty() ? "void" : params.toText()
-  return `${guard}${beforeName(w.result)} ${symbol}(${list}) {\n  ${gives}${callee}(${args.toText()});\n}\n`
+  return `${beforeName(w.result)} ${w.symbol}(${list}) {\n  ${gives}${callee}(${args.toText()});\n}\n`
 }
 
 /** What comes before the wrappers: the `-D` macros the import read the header under, and the header. */

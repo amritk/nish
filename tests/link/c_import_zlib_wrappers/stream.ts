@@ -32,7 +32,7 @@ export class z_stream_s {
     if (p === null) {
       misuse("deflateInit: an empty handle")
     }
-    return deflateInit(p, arg1)
+    return deflateInit_macro(p, arg1)
   }
 
   /** Frees the object with `stream_free`. */
@@ -109,7 +109,7 @@ export declare function stream_closed(): i32
 declare function stream_free(zs: CPtr): void
 declare function stream_deflate_inline(zs: CPtr, in_: CountedBy<readonly u8[], "in_len">, in_len: u32, out: CountedBy<u8[], "out_len">, out_len: u32): i32
 export declare function stream_inflate_inline(in_: CountedBy<readonly u8[], "in_len">, in_len: u32, out: CountedBy<u8[], "out_len">, out_len: u32): i32
-declare function deflateInit(arg0: CPtr, arg1: i32): i32
+declare function deflateInit_macro(arg0: CPtr, arg1: i32): i32
 
 /* Not bound:
  *   STREAM_H: an empty macro

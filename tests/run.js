@@ -64810,7 +64810,16 @@ ${uses}
     const wrapEntry = path.join(cImportDir, "wrappers-main.ts")
     fs.writeFileSync(
       wrapEntry,
-      `import { both_inline, label_inline, pool, scaled_inline, shadowed_inline, twice_inline__ } from "./wrappers"
+      `import {
+  ADD_ARG0_macro,
+  both_inline,
+  label_inline,
+  pool,
+  puts_macro,
+  scaled_inline,
+  shadowed_inline,
+  twice_inline__,
+} from "./wrappers"
 
 export const main = (): i32 => {
   using p = new pool(4)
@@ -64818,9 +64827,18 @@ export const main = (): i32 => {
   p.POOL_RESET()
   console.log(\`\${p.pool_used()} \${scaled_inline(5)} \${twice_inline__(6)} \${shadowed_inline(7)}\`)
   console.log(\`\${label_inline() ?? "none"} \${both_inline(true, false)} \${both_inline(true, true)}\`)
+  console.log(\`\${ADD_ARG0_macro(2)} \${puts_macro(41)}\`)
   return 0
 }
 `
+    )
+    // `ADD_ARG0` reads the variable its wrapper's parameter must not hide, and
+    // `puts` stays libc's own, which this constructor calls.
+    const wrapVar = path.join(cImportDir, "wrappers-var.c")
+    fs.writeFileSync(
+      wrapVar,
+      "#include <stdio.h>\nint arg0 = 40;\n" +
+        '__attribute__((constructor)) static void greet(void) { puts("libc"); fflush(stdout); }\n'
     )
     const wrapDir = path.join(cImportDir, "wrappers-out")
     fs.mkdirSync(wrapDir, { recursive: true })
@@ -64838,6 +64856,7 @@ export const main = (): i32 => {
                 .map((name) => path.join(wrapDir, name)),
               path.join(root, "runtime", "runtime.c"),
               wrapC,
+              wrapVar,
               "-o",
               wrapExe,
             ],
@@ -64847,7 +64866,7 @@ export const main = (): i32 => {
     const wrapRan = wrapBuilt.status === 0 ? spawnSync(wrapExe, { encoding: "utf8", timeout: 30_000 }) : wrapBuilt
     check(
       "c-import: a static function and a typed macro are called through the companion C file",
-      wrapRan.status === 0 && wrapRan.stdout === "7 7\n0 15 12 8\npool false true\n",
+      wrapRan.status === 0 && wrapRan.stdout === "libc\n7 7\n0 15 12 8\npool false true\n42 42\n",
       shown(wrapRan)
     )
 
@@ -64867,6 +64886,96 @@ export const main = (): i32 => {
         !fs.existsSync(wrapTs),
       shown(wrapTaken)
     )
+
+    // Nor is a directory of that name replaced.
+    fs.mkdirSync(path.join(cImportDir, "taken.c"), { recursive: true })
+    const takenTs = path.join(cImportDir, "taken.ts")
+    const wrapDirTaken = cImport([...wrapArgs.slice(0, -1), takenTs])
+    check(
+      "c-import: a directory where the companion goes refuses the import",
+      wrapDirTaken.status === 1 &&
+        wrapDirTaken.stderr.includes("is not a companion c-import wrote") &&
+        !fs.existsSync(takenTs),
+      shown(wrapDirTaken)
+    )
+
+    // A header named by an absolute path is included by it, and `-D NAME` is
+    // the 1 clang makes it. An `-o` without `.ts` gets `.c` after its name.
+    const bareH = path.join(cImportDir, "bare.h")
+    fs.writeFileSync(bareH, "#if BARE != 1\n#error BARE\n#endif\nstatic inline int bare(int x) { return x; }\n")
+    const bareRun = cImport([bareH, "-D", "BARE", "-o", path.join(cImportDir, "bare.nish")])
+    const bareC = path.join(cImportDir, "bare.nish.c")
+    check(
+      "c-import: a companion defines a bare -D as 1 and includes an absolute header by its path",
+      bareRun.status === 0 &&
+        fs.readFileSync(bareC, "utf8").includes(`\n#define BARE 1\n#include "${fs.realpathSync(bareH)}"\n`),
+      shown(bareRun)
+    )
+
+    // Two signatures for one macro; a JSON fixture cannot spell a repeated key.
+    const twiceJson = path.join(cImportDir, "twice.overrides.json")
+    fs.writeFileSync(
+      twiceJson,
+      '{ "macros": { "POOL_TAKE": "int(struct pool *, int)", "POOL_TAKE": "int(struct pool *, long)" } }'
+    )
+    const twiceRun = cImport(["wrappers.h", "--overrides", twiceJson, "-D", "WRAP_SCALE=3", "-o", takenTs])
+    check(
+      "c-import: a macro typed twice is refused",
+      twiceRun.status === 1 && twiceRun.stderr.includes('"macros" holds the key "POOL_TAKE" twice'),
+      shown(twiceRun)
+    )
+
+    // A clang whose answer c-import cannot use is refused, not read past: each
+    // stand-in passes every run through but the one it spoils.
+    const spoiled = (name, when, spoil, header, message) => {
+      const cc = path.join(cImportDir, `clang-${name}`)
+      fs.writeFileSync(cc, `#!/bin/bash\ncase " $* " in\n  ${when}) ${spoil} ;;\n  *) exec clang "$@" ;;\nesac\n`)
+      fs.chmodSync(cc, 0o755)
+      const spoiledTs = path.join(cImportDir, `spoiled-${name}.ts`)
+      const args = [`${header}.h`, "--overrides", `${header}.overrides.json`, "-D", "WRAP_SCALE=3", "-o", spoiledTs]
+      const run = cImport(args, { CC: cc })
+      check(
+        `c-import: a clang that spoils ${name} is refused with "${message}"`,
+        run.status === 1 && run.stderr.includes(message) && !fs.existsSync(spoiledTs),
+        shown(run)
+      )
+    }
+    const textDump = '*" -ast-dump "*'
+    const badMark = (words) => `clang "$@"; printf '| |-OwnershipAttr 0x1 <a> ${words}\\n'`
+    spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
+    spoiled("an ownership word", textDump, badMark("ownership_lends s 1"), "owned", "cannot read the ownership attributes")
+    spoiled("an ownership index", textDump, badMark("ownership_takes s one"), "owned", "cannot read the ownership attributes")
+    spoiled("an ownership count", textDump, badMark("ownership_takes s 1"), "owned", "cannot read the ownership attributes")
+    spoiled("an ownership line", textDump, badMark("Inherited"), "owned", "cannot read the ownership attributes")
+    spoiled("the wrappers", '*" -emit-llvm "*', "echo no >&2; exit 1", "wrappers", "clang refused the C wrappers")
+    // The first run over the probe file that asks for no dump is the signatures'.
+    spoiled(
+      "the signatures",
+      '*" -ast-dump"*|*" -emit-llvm "*) exec clang "$@" ;;\n  *" -fno-caret-diagnostics "*',
+      "echo no >&2; exit 1",
+      "wrappers",
+      'clang refuses the signatures in "macros"'
+    )
+
+    // The zlib case's module and companion are what its Regenerate line
+    // writes. zlib.h is read for x86_64, so only that host has its headers.
+    if (process.platform === "linux" && process.arch === "x64") {
+      const zlibCase = path.join(root, "tests", "link", "c_import_zlib_wrappers")
+      const zlibDir = path.join(cImportDir, "zlib")
+      fs.cpSync(path.join(zlibCase, "c"), path.join(zlibDir, "c"), { recursive: true })
+      const zlibText = fs.readFileSync(path.join(zlibCase, "stream.ts"), "utf8")
+      const zlibLine = zlibText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
+      const zlibArgs = zlibLine.slice("// Regenerate: nish ".length).split(" ")
+      const zlibRun = spawnNish(zlibArgs, { cwd: zlibDir, encoding: "utf8", timeout: 120_000 })
+      check(
+        "c-import: the zlib case's module and companion are what its Regenerate line writes",
+        zlibRun.status === 0 &&
+          fs.readFileSync(path.join(zlibDir, "stream.ts"), "utf8") === zlibText &&
+          fs.readFileSync(path.join(zlibDir, "stream.c"), "utf8") ===
+            fs.readFileSync(path.join(zlibCase, "stream.c"), "utf8"),
+        shown(zlibRun)
+      )
+    }
 
     // A count C writes back through a pointer is bound as an out class
     // (`OutU8` for `unsigned char *`, `OutU32` for `uint32_t *`); the module

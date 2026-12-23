@@ -95,3 +95,25 @@ struct file *file_pipe(int fd);
 struct view;
 struct view *view_new(struct file *f) OWNED(view);
 void view_free(struct view *v) TAKES(view, 1);
+
+/* What could free a pointer behind the class that owns it: a replacement for the
+   old one is not a free, and a `void *` marked with the class's resource is not bound. */
+struct tree;
+struct tree *tree_grow(struct tree *old) OWNED(tree) TAKES(tree, 1);
+struct tree *tree_new(void) OWNED(tree);
+void tree_free(struct tree *t) TAKES(tree, 1);
+void file_drop(void *p, int how) TAKES(file, 1);
+void file_stash(void *p) HOLDS(file, 1);
+void *file_raw(void) OWNED(file);
+int file_forget(int fd);
+/* Freed by a function no class keeps, beside one that a class does. */
+struct leaf;
+void leaf_free(struct leaf *l) TAKES(pool, 1);
+void *pool_raw(void) OWNED(pool);
+
+/* Marked on a second declaration, as a header around another library's does. */
+struct late;
+struct late *late_new(void);
+void late_free(struct late *l);
+struct late *late_new(void) OWNED(late);
+void late_free(struct late *l) TAKES(late, 1);

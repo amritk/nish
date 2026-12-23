@@ -3,6 +3,6 @@
 #pragma clang diagnostic error "-Wincompatible-pointer-types"
 #pragma clang diagnostic error "-Wint-conversion"
 #pragma clang diagnostic error "-Wimplicit-function-declaration"
-int32_t survey_twice_inline(int32_t arg0) {
-  return (survey_twice)(arg0);
+int32_t survey_twice_inline(int32_t nish_arg0) {
+  return (survey_twice)(nish_arg0);
 }

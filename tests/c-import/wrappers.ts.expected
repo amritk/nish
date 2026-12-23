@@ -32,7 +32,7 @@ export class pool {
     if (p === null) {
       misuse("POOL_TAKE: an empty handle")
     }
-    return POOL_TAKE(p, arg1)
+    return POOL_TAKE_macro(p, arg1)
   }
 
   POOL_RESET(): void {
@@ -40,7 +40,7 @@ export class pool {
     if (p === null) {
       misuse("POOL_RESET: an empty handle")
     }
-    POOL_RESET(p)
+    POOL_RESET_macro(p)
   }
 
   /** Frees the object with `pool_free_inline`. */
@@ -63,15 +63,22 @@ export declare function twice_inline(x: i32): i32
 export declare function shadowed_inline(x: i32): i32
 export declare function label_inline(): string | null
 export declare function both_inline(a: boolean, b: boolean): boolean
-declare function POOL_TAKE(arg0: CPtr, arg1: i32): i32
-declare function POOL_RESET(arg0: CPtr): void
+declare function POOL_TAKE_macro(arg0: CPtr, arg1: i32): i32
+declare function POOL_RESET_macro(arg0: CPtr): void
+export declare function ADD_ARG0_macro(arg0: i32): i32
+export declare function puts_macro(arg0: i32): i32
 
 /* Not bound:
+ *   arg0: a variable, which the generator does not bind
+ *   NEVER_NULL: not an integer constant
+ *   NOT_NULL: not an integer constant
+ *   NN: not an integer constant
  *   POOL_PEEK: a function-like macro
  *   shadowed: a function-like macro
  *   promised: has no symbol to link (static or inline)
  *   no_symbol: has no symbol to link (static or inline)
  *   call: parameter `f` is a function pointer
+ *   spelled: its type has a spelling c-import does not copy into a C wrapper
  *   many: has no symbol to link (static or inline)
  *   stop: has no symbol to link (static or inline)
  *   gone: a static function whose C wrapper clang does not compile

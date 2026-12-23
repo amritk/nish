@@ -147,5 +147,37 @@
       "macros": []
     },
     "message": "\"macros\" must be an object"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "NEVER_NULL int *(struct pool *, int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` says more than C types"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(struct pool * NOT_NULL, int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` says more than C types"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(struct pool * NN, int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` says more than C types"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int x; int(struct pool *, int)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` needs a C signature such as \"int(void *, int)\""
   }
 ]

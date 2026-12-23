@@ -1,0 +1,1 @@
+{ "allow": ["pair_new", "pair_free", "pair_sum"], "macros": { "PAIR_WIDTH": "int(int)" } }

@@ -3334,7 +3334,16 @@ class Importer {
         if (node < 0) {
           break
         }
-        if (this.text(node, "name").startsWith(MACRO_PROTOTYPE)) {
+        const name = this.text(node, "name")
+        if (name.startsWith(MACRO_PROTOTYPE)) {
+          if (!this.isBarePrototype(node)) {
+            // A macro of the header can stand for an attribute, which the signature's own text does not show.
+            this.fail(
+              `overrides: the signature of the macro \`${name.slice(MACRO_PROTOTYPE.length)}\` ${CLAIMS_MEMORY}`,
+              1
+            )
+            return
+          }
           this.readFunction(node, false)
         }
       }
@@ -3347,6 +3356,18 @@ class Importer {
         this.takeMacro(this.macros[at])
       }
     }
+  }
+
+  /** Whether the function `node` is its parameters and nothing more: no attribute on it or on one of them. */
+  isBarePrototype(node: i32): boolean {
+    const children = this.inner(node)
+    for (let i = 0; i < this.count(children); i++) {
+      const child = this.doc.at(children, i)
+      if (!this.kindIs(child, "ParmVarDecl") || this.count(this.inner(child)) > 0) {
+        return false
+      }
+    }
+    return true
   }
 
   /** Gives the function the signature probe read for `m` the macro's name, place and comment. */
@@ -3363,7 +3384,6 @@ class Importer {
       return
     }
     f.name = m.name
-    f.symbol = m.name
     f.isMacro = true
     f.inHeader = true
     f.line = m.line
@@ -3416,10 +3436,9 @@ class Importer {
       return
     }
     f.wrapped = true
-    if (f.isMacro) {
-      return
-    }
-    let symbol = `${f.name}_inline`
+    // A macro's own name can be a libc function's (`#define write(x) ...`),
+    // whose symbol a wrapper of that name would take over in the whole program.
+    let symbol = `${f.name}${f.isMacro ? "_macro" : "_inline"}`
     while (
       this.funcIndex.has(symbol) ||
       this.macroIndex.has(symbol) ||
@@ -3458,9 +3477,13 @@ class Importer {
     }
     // Through code generation: clang checks a callee's target features only there.
     const argv = this.plainArgs()
-    for (const flag of ["-S", "-emit-llvm", "-o", "/dev/null", "-fno-caret-diagnostics", "-ferror-limit=0", "-w"]) {
-      argv.push(flag)
-    }
+    argv.push("-S")
+    argv.push("-emit-llvm")
+    argv.push("-o")
+    argv.push("/dev/null")
+    argv.push("-fno-caret-diagnostics")
+    argv.push("-ferror-limit=0")
+    argv.push("-w")
     this.addSource(argv, this.probePath())
     const run = this.clang(argv, text.toText(), false)
     if (this.failure.length > 0 || run.status === 0) {
@@ -4249,13 +4272,15 @@ class Importer {
 
   /**
    * The functions the module binds that free a `resource` and do nothing else
-   * with it: one parameter, marked `ownership_takes(resource, 1)`. `record` is
-   * the struct it must point to (a `void *` points to any), or -1 for any type.
+   * with it: one parameter, marked `ownership_takes(resource, 1)`, and no owned
+   * result, which a dispose would drop. `record` is the struct it must point to
+   * (a `void *` points to any), or -1 for any type.
    */
   freersOf(resource: string, record: i32): CFunc[] {
     const found: CFunc[] = []
     for (const f of this.funcs) {
-      if (f.own.frees(resource, 0) && f.paramTypes.length === 1 && this.whyNotDeclared(f).length === 0) {
+      const frees = f.own.frees(resource, 0) && f.own.returns.length === 0 && f.paramTypes.length === 1
+      if (frees && this.whyNotDeclared(f).length === 0) {
         const t = this.resolve(f.paramTypes[0])
         if (record < 0 || this.paramRecord(f, 0) === record || (t.pointers === 1 && t.base === BASE_VOID)) {
           found.push(f)
@@ -4281,9 +4306,13 @@ class Importer {
         const record = this.ownedRecord(f)
         if (record >= 0 && record < this.records.length) {
           f.handleWhy = this.makeHandle(f, record)
-        } else {
-          f.ownedNote = this.ownedNoteOf(f)
         }
+      }
+    }
+    // Every handle is known now, and with it each function a class keeps.
+    for (const f of this.funcs) {
+      if (f.own.returns.length > 0 && !f.handled && this.whyNotDeclared(f).length === 0) {
+        this.noteOwned(f)
       }
     }
     for (const f of this.funcs) {
@@ -4298,16 +4327,54 @@ class Importer {
     }
   }
 
-  /** The comment on an owned result that no struct names a class for. */
-  ownedNoteOf(f: CFunc): string {
-    const freers = this.freersOf(f.own.returns, -1)
+  /**
+   * Writes the comment on an owned result that no struct names a class for, or
+   * says why it is not bound: the function that frees it belongs to a class.
+   */
+  noteOwned(f: CFunc): void {
     const free = new StringBuilder()
-    for (const freer of freers) {
+    let kept = ""
+    for (const freer of this.freersOf(f.own.returns, -1)) {
+      if (this.isKept(freer)) {
+        kept = this.keepsFreer(freer)
+        continue
+      }
       free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, AS_IDENT)}`)
     }
-    return free.isEmpty()
+    if (free.isEmpty() && kept.length > 0) {
+      f.handleWhy = kept
+      return
+    }
+    f.ownedNote = free.isEmpty()
       ? "// The result is owned, and nothing the module binds is marked as freeing it.\n"
       : `// The result is owned: free it with ${free.toText()}.\n`
+  }
+
+  /** Whether a handle class keeps `f` from the module's callers: it calls `f` itself, or `f` could free what it holds. */
+  isKept(f: CFunc): boolean {
+    // A method is as far out of reach as a free, whichever is decided first.
+    return f.handled || this.firstHandle(f) >= 0 || this.endsHandle(f) >= 0
+  }
+
+  keepsFreer(freer: CFunc): string {
+    return `returns an owned pointer, and the module keeps \`${freer.name}\` for a handle class`
+  }
+
+  /**
+   * The handle class whose pointer `f` could take away through a parameter of
+   * no struct's type (a `void *`), or -1. The class would free it again.
+   */
+  endsHandle(f: CFunc): i32 {
+    for (let i = 0; i < f.own.takes.length && i < f.own.takesAt.length; i++) {
+      if (this.paramRecord(f, f.own.takesAt[i]) < 0) {
+        for (let h = 0; h < this.handles.length; h++) {
+          if (this.handles[h].resource === f.own.takes[i]) {
+            return h
+          }
+        }
+      }
+    }
+    return -1
   }
 
   /** Makes the handle class of struct `index` from its maker `f`, or says why it cannot. */
@@ -4339,6 +4406,7 @@ class Importer {
     this.classNames.add(r.className)
     const free = freers[0]
     const handle = new HandleClass(this.word(r.className, AS_IDENT), maker, this.word(free.symbol, AS_IDENT))
+    handle.resource = resource
     handle.doc = this.docComment(this.recordDoc(r))
     handle.nullable = maker.result !== "CPtr"
     r.handle = this.handles.length
@@ -4381,16 +4449,18 @@ class Importer {
       const at = this.funcIndex.get(this.overrides[oi].ownedBy, -1)
       if (at >= 0 && at < this.funcs.length) {
         const freer = this.funcs[at]
-        // A method is as far out of reach as a free, whichever is decided first.
-        if (freer.handled || this.firstHandle(freer) >= 0) {
-          return `returns an owned pointer, and the module keeps \`${freer.name}\` for a handle class`
+        if (this.isKept(freer)) {
+          return this.keepsFreer(freer)
         }
       }
     }
     const self = this.firstHandle(f)
     const owner = this.paramHandle(f, self)
     if (owner < 0 || owner >= this.handles.length) {
-      return ""
+      const ended = this.endsHandle(f)
+      return ended >= 0 && ended < this.handles.length
+        ? `takes the pointer the handle class \`${this.handles[ended].name}\` frees`
+        : ""
     }
     const handle = this.handles[owner]
     if (isHandleMember(f.name)) {

@@ -52,11 +52,11 @@ it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `ownedNoteOf`, `makeHandle`, `handleNameWhy`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory`, `isHandleScalar` and `writeCompanion` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory`, `isHandleScalar` and `writeCompanion` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber`: the ownership attributes read from clang's text dump |
-| `src/tools/c-import/handles.ts` | `handleText`, `calledNames`, `isHandleMember`, `indented`, `unusedLocal`, `localNames`, `methodParams`, `paramNameOf`, `argList`, `nulGuard`: the text of a handle class |
+| `src/tools/c-import/handles.ts` | `handleText`, `calledNames`, `isHandleMember`, `indented`, `unusedLocal`, `localNames`, `methodParams`, `paramNameOf`, `argList`, `nulGuard`, `callBody`: the text of a handle class |
 | `src/tools/c-import/companion.ts` | `companionHead`, `wrapperText`, `isCSpelling`, `prototypeOf`, `closingParen`, `companionPath`: the text of the companion C file |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
@@ -317,8 +317,10 @@ value becomes a `#define` line, and one that holds a quote, a backslash,
 `dropsWrapper` compiles the same text, so a signature the macro does not fit
 is refused by clang with the pointer and integer conversion warnings as
 errors, and those pragmas are written into the companion for the build's own
-compile. A macro the header stops defining fails that compile with an
-`#error`, and does not become a function that calls itself.
+compile. A wrapper's symbol is never the macro's or the function's own name
+(`f_macro`, `f_inline`), so it takes no libc function's place in the program,
+and a macro the header stops defining does not become a function that calls
+itself. A parameter is `nish_argN`, a name the macro's text does not capture.
 
 A handle class (`handleText`) holds only names that passed `word`, fixed text
 and types the generator chose. `ownershipMarks` reads the attributes from
@@ -327,7 +329,8 @@ has, as it does when a string in the header is written to look like one, the
 import is refused, so a mark is never given to another function.
 
 Tests: `c-import: every tests/c-import header writes its golden module`
-(`owned.h`, `store.h`, `survey.h` and `wrappers.h`, each with its companion
+(`owned.h`, `owned-names.h`, `owned-pick.h`, `store.h`, `survey.h` and
+`wrappers.h`, each with its companion
 where it has one, and the refusals listed in `owned.refusals.json` and
 `wrappers.refusals.json`),
 `c-import: a static function and a typed macro are called through the companion C file`
