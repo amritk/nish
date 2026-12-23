@@ -170,8 +170,8 @@ const inside = (text, errors) =>
  * `quirk` is set where `@stoplight/json` answers something else than its
  * parser's events say, and only there is it allowed to: anywhere else this
  * throws, so that no document is recorded that the two do not agree on.
- * `past` is set where jsonc-parser ended an error past the text, which is
- * recorded as ending with it.
+ * `past` is set where jsonc-parser ended an error past the text, and with it
+ * every container left open there, which are recorded as ending with the text.
  */
 export const upstreamOf = ({ parseWithPointers, visit }, { name, text }) => {
   const { root, errors, quirk } = visited(visit, text, false)
@@ -200,7 +200,12 @@ export const upstreamOf = ({ parseWithPointers, visit }, { name, text }) => {
     errors: held,
     ...(isDeepStrictEqual(held, heldStrict) ? {} : { strict: heldStrict }),
     ...(past ? { past: true } : {}),
-    rows: root === null ? [] : rowsOf(root, [], []),
+    rows: (root === null ? [] : rowsOf(root, [], [])).map(([steps, start, end, ...rest]) => [
+      steps,
+      start,
+      Math.min(end, text.length),
+      ...rest,
+    ]),
     ...(agrees ? {} : { quirk: true }),
   }
 }

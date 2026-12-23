@@ -52,10 +52,11 @@
  * is also the last error. jsonc-parser has no such limit.
  *
  * Two more answers differ from `@stoplight/json`'s. An unclosed block comment
- * ends at the end of the text, where jsonc-parser's, and every error it finds
- * after it, ends one past it. And when an object ends right after a key with no value, `{"x":{"a"},"b":1}`,
- * `@stoplight/json` files the members that follow under the inner object when
- * it looks for ranges and duplicates; here `b` belongs to the outer one.
+ * ends at the end of the text; jsonc-parser ends it one past that, along with
+ * the errors and the open containers that end there. And when an object ends
+ * right after a key with no value, as in `{"x":{"a"},"b":1}`, `@stoplight/json`
+ * files the members that follow under the inner object when it looks for ranges
+ * and duplicates; here `b` belongs to the outer one.
  *
  * Every offset, count and code is an `i32`, and every name starts with
  * `jsonRecover` because exported names share one namespace (`std/README.md`).
@@ -64,7 +65,7 @@
  */
 import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import { JSON_TOK_ERR_TOTAL_LIMIT } from "nish/json-tokenizer"
-import { JsonDocument, JsonValue } from "nish/json-value"
+import { JsonDocument } from "nish/json-value"
 
 /** The text holds no value to read: it is empty, or starts with something no value starts with. */
 export const JSON_RECOVER_ERR_NO_VALUE: i32 = -50
@@ -311,7 +312,7 @@ export class JsonRecoverReader {
    *   `JSON_RECOVER_ERR_DEPTH`, `JSON_TOK_ERR_TOTAL_LIMIT` for a text that is
    *   too long, or `JSON_VALUE_ERR_VALUES` past the document's `maxValues`.
    */
-  read(text: string, doc: JsonDocument): JsonValue {
+  read(text: string, doc: JsonDocument): i32 {
     doc.clear()
     this.text = text
     this.pos = 0
@@ -325,7 +326,7 @@ export class JsonRecoverReader {
     this.depth = 0
     this.itemTop = 0
     this.limit = Math.min(Math.max(this.maxDepth, 0), JSON_WRITER_MAX_DEPTH)
-    let root: JsonValue = JSON_RECOVER_NONE
+    let root: i32 = JSON_RECOVER_NONE
     if (toI32(text.length) > doc.tok.maxTotalBytes) {
       this.failed = JSON_TOK_ERR_TOTAL_LIMIT
     } else {
@@ -450,9 +451,9 @@ export class JsonRecoverReader {
    * are each read past, and what is none of them is skipped to the next comma
    * or closing mark, which the turn after reads.
    */
-  private tree(doc: JsonDocument): JsonValue {
+  private tree(doc: JsonDocument): i32 {
     let phase: i32 = JSON_RECOVER_AT_VALUE
-    let value: JsonValue = JSON_RECOVER_NONE
+    let value: i32 = JSON_RECOVER_NONE
     this.next()
     while (phase !== JSON_RECOVER_AT_END && this.failed === 0) {
       if (phase === JSON_RECOVER_AT_VALUE) {
@@ -581,7 +582,7 @@ export class JsonRecoverReader {
   }
 
   /** Gives the innermost container the value just read, or reports that there is none and skips on. */
-  private hold(value: JsonValue): void {
+  private hold(value: i32): void {
     const d: i32 = plusOf(this.depth, -1)
     if (value < 0) {
       this.report(JSON_RECOVER_ERR_VALUE_EXPECTED)
@@ -595,9 +596,9 @@ export class JsonRecoverReader {
   }
 
   /** The current token as a value with no members, read past, or `-1`, left where it is. */
-  private scalar(doc: JsonDocument): JsonValue {
+  private scalar(doc: JsonDocument): i32 {
     const at: i32 = doc.byteTop
-    let v: JsonValue = JSON_RECOVER_NONE
+    let v: i32 = JSON_RECOVER_NONE
     if (this.kind === JSON_RECOVER_QUOTE) {
       const n: i32 = this.store(doc, this.keyBytes, this.byteTop)
       v = n < 0 ? JSON_TOK_ERR_TOTAL_LIMIT : doc.newStoredString(at, n)
@@ -627,7 +628,7 @@ export class JsonRecoverReader {
   }
 
   /** Gives `v` the range from `start` to the end of the current token, or ends the read with the code it is. */
-  private finish(doc: JsonDocument, v: JsonValue, start: i32): void {
+  private finish(doc: JsonDocument, v: i32, start: i32): void {
     if (v < 0) {
       this.failed = v
     } else {
@@ -636,11 +637,11 @@ export class JsonRecoverReader {
   }
 
   /** Closes the innermost container at the current token, its closing mark or the end of the text. */
-  private close(doc: JsonDocument): JsonValue {
+  private close(doc: JsonDocument): i32 {
     const d: i32 = plusOf(this.depth, -1)
     const isArray: boolean = intAt(this.openKind, d) === JSON_RECOVER_OPEN_ARRAY
     const first: i32 = intAt(this.openFirst, d)
-    const v: JsonValue = isArray
+    const v: i32 = isArray
       ? this.closeArray(doc, first)
       : this.closeObject(doc, first, intAt(this.openCount, d))
     this.depth = d
@@ -657,8 +658,8 @@ export class JsonRecoverReader {
   }
 
   /** An array of the values from `items[first]` on, which it takes. */
-  private closeArray(doc: JsonDocument, first: i32): JsonValue {
-    const v: JsonValue = doc.newArray()
+  private closeArray(doc: JsonDocument, first: i32): i32 {
+    const v: i32 = doc.newArray()
     if (v < 0) {
       this.failed = v
       return v
@@ -676,9 +677,9 @@ export class JsonRecoverReader {
   }
 
   /** An object of the `n` keys from `first` on: each once, and only those with a value. */
-  private closeObject(doc: JsonDocument, first: i32, n: i32): JsonValue {
+  private closeObject(doc: JsonDocument, first: i32, n: i32): i32 {
     const members: i32 = this.settleRepeats(first, n)
-    const v: JsonValue = doc.newObject()
+    const v: i32 = doc.newObject()
     if (v < 0) {
       this.failed = v
       return v
@@ -687,7 +688,7 @@ export class JsonRecoverReader {
     doc.reserve(x, members)
     let k: i32 = first
     while (k >= 0 && this.failed === 0) {
-      const value: JsonValue = intAt(this.keyValue, k)
+      const value: i32 = intAt(this.keyValue, k)
       if (value >= 0) {
         const from: i32 = intAt(this.keyAt, k)
         const at: i32 = doc.byteTop
@@ -728,7 +729,7 @@ export class JsonRecoverReader {
         leader = key
         holder = JSON_RECOVER_NONE
       }
-      const value: JsonValue = intAt(this.keyValue, key)
+      const value: i32 = intAt(this.keyValue, key)
       if (value >= 0 && holder < 0) {
         holder = key
         members += 1

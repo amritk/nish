@@ -1,0 +1,61 @@
+PASS  depth: a reader's default
+PASS  depth: 64 containers are read
+PASS  depth: with no error
+PASS  depth: 65 are not
+PASS  depth: failed says so
+PASS  depth: the error is at the container too deep
+PASS  depth: it is the last error
+PASS  depth: a higher maxDepth is still 64
+PASS  depth: a lower one holds
+PASS  depth: and refuses one more
+PASS  depth: at the object's array
+PASS  depth: below 0 no container is read
+PASS  depth: and a scalar is
+PASS  repeats: the last value, at the first place
+PASS  repeats: an error at each repeat
+PASS  repeats: with its own code
+PASS  repeats: the first key's range
+PASS  repeats: and the last value's
+PASS  repeats: a member with no value is no first place
+PASS  repeats: but its key counts
+PASS  repeats: the same key in another object is none
+PASS  repeats: only the brace is missing
+PASS  differences: an unclosed comment ends with the text
+PASS  differences: and so does the open container
+PASS  differences: a member after an object that ends without a value
+PASS  differences: has its range in the outer object
+PASS  comments: skipped by default
+PASS  comments: each one an error
+PASS  comments: skipped when accepted
+PASS  comments: with no error
+PASS  comments: a trailing comma is still one
+PASS  limits: a reader's errors
+PASS  limits: a text with no value
+PASS  limits: is an error at its end
+PASS  limits: an error past the last has no code
+PASS  limits: nor one before the first
+PASS  limits: every error of a text
+PASS  limits: none dropped
+PASS  limits: fewer kept, the same tree
+PASS  limits: the first ones
+PASS  limits: the rest are counted
+PASS  limits: none kept, the same tree
+PASS  limits: all of them counted
+PASS  limits: below 0 is none
+PASS  limits: the next read counts from 0
+PASS  limits: as many values as the document holds
+PASS  limits: one more
+PASS  limits: failed says which
+PASS  limits: and the reader still reads
+PASS  limits: with failed reset
+PASS  limits: a text as long as maxTotalBytes
+PASS  limits: one byte more
+PASS  limits: which reads nothing
+PASS  names: every code's, and none for the others
+PASS  wide: 100,000 different keys are 100,000 members
+PASS  wide: and the missing brace the one error
+PASS  wide: inside five seconds
+PASS  wide: 100,000 repeats of a key are its last value
+PASS  wide: and an error each but the first, and the brace
+PASS  wide: inside five seconds too
+std/json-recover: 60 passed, 0 failed, 0 skipped
