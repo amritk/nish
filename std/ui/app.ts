@@ -36,8 +36,8 @@
  */
 
 import { requestRedraw } from "../gfx/clock"
-import { GFX_INPUT, gfxReadInput } from "../gfx/input"
-import { ringSize } from "../host/ring"
+import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
+import { ringFree } from "../host/ring"
 import { TermEvent } from "../term"
 import { Dirty } from "./dirty"
 import { Ui } from "./node"
@@ -117,16 +117,18 @@ export class UiApp {
     dirty.requestRedraw = already
     const onEvent = this.onEvent
     // The read keeps about 1 KB of the arena each time, so a frame with nothing to read skips it (GFX-34).
-    if (onEvent !== null && ringSize(GFX_INPUT) > 0) {
+    // An empty ring's head and tail are equal, which is all this asks: `ringSize` costs each idle frame a division.
+    if (onEvent !== null && GFX_INPUT[0] !== GFX_INPUT[1]) {
+      // A full ring may have refused a release, which is sent again only after this read. A waiting app has no
+      // later frame to take it in.
+      if (ringFree(GFX_INPUT) < GFX_EVENT_WORDS) {
+        requestRedraw()
+      }
       const input = gfxReadInput()
       this.width = input.width
       this.height = input.height
       for (const event of input.step.events) {
         onEvent(event)
-      }
-      // The read puts back a release a full ring had refused. A waiting app has no later frame to give it in.
-      if (ringSize(GFX_INPUT) > 0) {
-        requestRedraw()
       }
     }
     dirty.frame()

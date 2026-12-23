@@ -5866,9 +5866,10 @@ function $ref.6.fr1.$Binding$$TextBuf.void.25($t: i32, $a0: Binding<TextBuf>): v
   callee +0:1 putText -> @nish.putText
 module std/ui/app.ts [package nish]
 import requestRedraw from "../gfx/clock" -> function @nish.requestRedraw
+import GFX_EVENT_WORDS from "../gfx/input" -> const GFX_EVENT_WORDS
 import GFX_INPUT from "../gfx/input" -> const GFX_INPUT
 import gfxReadInput from "../gfx/input" -> function @nish.gfxReadInput
-import ringSize from "../host/ring" -> function @nish.ringSize
+import ringFree from "../host/ring" -> function @nish.ringFree
 import TermEvent from "../term" -> struct TermEvent
 import Dirty from "./dirty" -> struct Dirty
 import Ui from "./node" -> struct Ui
@@ -5908,21 +5909,20 @@ function UiApp.constructor(this: UiApp, ui: Ui): void -> @nish.UiApp.constructor
 function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: $ref.7.fr1.$TermEvent.void.26 $ref.7.fr1.$Ui.void.27 nish.Dirty.frame nish.gfxReadInput nish.requestRedraw nish.ringSize
+  calls: $ref.7.fr1.$TermEvent.void.26 $ref.7.fr1.$Ui.void.27 nish.Dirty.frame nish.gfxReadInput nish.requestRedraw nish.ringFree
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:11 dirty: Dirty (const)
   local +3:11 ask: (Dirty) => void (const)
   local +5:11 onEvent: (TermEvent) => void | null (const)
-  callee +7:29 ringSize -> @nish.ringSize
-  local +8:13 input: GfxInput (const)
-  callee +8:21 gfxReadInput -> @nish.gfxReadInput
-  local +11:18 event: TermEvent (const)
-  callee +12:9 $ref.7.fr1.$TermEvent.void.26 -> @$ref.7.fr1.$TermEvent.void.26
-  callee +15:11 ringSize -> @nish.ringSize
-  callee +16:9 requestRedraw -> @nish.requestRedraw
-  callee +19:5 Dirty.frame -> @nish.Dirty.frame
-  callee +21:5 $ref.7.fr1.$Ui.void.27 -> @$ref.7.fr1.$Ui.void.27
+  callee +11:11 ringFree -> @nish.ringFree
+  callee +12:9 requestRedraw -> @nish.requestRedraw
+  local +14:13 input: GfxInput (const)
+  callee +14:21 gfxReadInput -> @nish.gfxReadInput
+  local +17:18 event: TermEvent (const)
+  callee +18:9 $ref.7.fr1.$TermEvent.void.26 -> @$ref.7.fr1.$TermEvent.void.26
+  callee +21:5 Dirty.frame -> @nish.Dirty.frame
+  callee +23:5 $ref.7.fr1.$Ui.void.27 -> @$ref.7.fr1.$Ui.void.27
 function $ref.7.fr1.$TermEvent.void.26($t: i32, $a0: TermEvent): void -> @$ref.7.fr1.$TermEvent.void.26
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via press

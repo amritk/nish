@@ -326,28 +326,31 @@ const joined = (texts) => {
   return imports.join("") + texts.map((text) => text.replace(IMPORT, "")).join("\n")
 }
 
+const APP_IMPORT = 'import { UiApp } from "nish/ui/app"\n'
+
 /**
- * Writes the offscreen programs to `dir`, each with the runner's own text in
- * it, so a mutant can edit the runner. The runner is not a module beside
- * them: only a `std/` module may export a class that holds a function
- * reference, and `UiApp` holds its painter.
+ * The runner's own text, to be joined to a program so that a mutant can edit
+ * it. It is not a module beside the program: only a `std/` module may export a
+ * class that holds a function reference, and `UiApp` holds its painter.
  */
-const writeOffscreen = (root, dir) => {
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
-  const runner = fs
+const runnerText = (root) =>
+  fs
     .readFileSync(path.join(root, "std", "ui", "app.ts"), "utf8")
     .replace(/^(import .* from ")\.\.\//gm, "$1nish/")
     .replace(/^(import .* from ")\.\//gm, "$1nish/ui/")
     .replace(/^export /gm, "")
+
+/** Writes the offscreen programs to `dir`, each with the runner in it. */
+const writeOffscreen = (root, dir) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const runner = runnerText(root)
   for (const [name, main] of [
     ["todos", TODOS_MAIN],
     ["hud", HUD_MAIN],
   ]) {
     const text = fs.readFileSync(path.join(root, "examples", "ui", `${name}.ts`), "utf8")
-    const program = text
-      .slice(0, text.indexOf("export const main = "))
-      .replace('import { UiApp } from "nish/ui/app"\n', "")
+    const program = text.slice(0, text.indexOf("export const main = ")).replace(APP_IMPORT, "")
     fs.writeFileSync(path.join(dir, `${name}-offscreen.ts`), joined([runner, program, main]))
   }
 }
@@ -539,6 +542,7 @@ const input = createGfxInput({
 game.start()
 loop = createGfxLoop({
   game,
+  poll: () => input.flush(),
   requestFrame: (callback) => {
     owed = callback
     return 1
@@ -573,6 +577,22 @@ turn()
 say("saved")
 turn()
 say("rested")
+// 256 moves fill the ring, so the page keeps the release of the held key to
+// send later. What it still holds once no frame is owed never reached the app.
+for (let i = 0; i < 256; i++) {
+  input.pointerMove({ clientX: 5, clientY: 5 })
+}
+const ring = ringOver(game.memory, game.layout.GFX_INPUT)
+console.log("free " + ring.free())
+input.keyUp({ key: " ", code: "Space", preventDefault: () => {} })
+turn()
+say("filled")
+turn()
+say("released")
+turn()
+say("settled")
+input.flush()
+console.log("unsent " + ring.size())
 `
 
 const PAGE_LINES = [
@@ -584,11 +604,43 @@ const PAGE_LINES = [
   "rested frames 3 owed false tint 0,255,0",
 ]
 
+const RELEASE_LINES = [
+  "free 0",
+  "filled frames 4 owed true tint 0,255,0",
+  "released frames 5 owed true tint 0,255,0",
+  "settled frames 5 owed false tint 0,255,0",
+  "unsent 0",
+]
+
+// The request a page mutant drops from the runner.
+const ASKS_WHEN_FULL =
+  "      if (ringFree(GFX_INPUT) < GFX_EVENT_WORDS) {\n        requestRedraw()\n      }\n"
+
 /** Runs `pageDriver` over the module in `dir`. */
 const drivePage = (root, dir) => {
   const script = path.join(dir, "drive.mjs")
   fs.writeFileSync(script, pageDriver(root, dir))
   return spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", timeout: 60000 })
+}
+
+/**
+ * Runs `pageDriver` over the todo list and the runner in one file, with
+ * `dropped` taken out. Answers no status when it is not there exactly once.
+ */
+const drivePageMutant = (helpers, name, dropped) => {
+  const { root, buildDir } = helpers
+  const example = fs.readFileSync(path.join(root, "examples", "ui", "todos.ts"), "utf8")
+  const text = joined([runnerText(root), example.replace(APP_IMPORT, "")])
+  if (text.split(dropped).length !== 2) {
+    return { stdout: "", stderr: `${name}: the text to drop is not there exactly once` }
+  }
+  const copy = path.join(buildDir, `gfx-ui-web-${name}-src`)
+  fs.rmSync(copy, { recursive: true, force: true })
+  fs.mkdirSync(copy, { recursive: true })
+  fs.writeFileSync(path.join(copy, "todos.ts"), text.replace(dropped, ""))
+  const dir = path.join(buildDir, `gfx-ui-web-${name}`)
+  const built = buildWasm(helpers, path.join(copy, "todos.ts"), dir)
+  return built.status === 0 ? drivePage(root, dir) : built
 }
 
 /** What Chromium answered for `frames` frames of the module in `dir`. */
@@ -626,23 +678,28 @@ const browserChecks = (helpers) => {
   const driven = drivePage(root, dirs.todos)
   check(
     "gfx: in a page, nish/ui/app draws the event's frame and the painter's mark, and owes no frame between",
-    driven.status === 0 && driven.stdout.trim() === PAGE_LINES.join("\n"),
+    driven.status === 0 && driven.stdout.startsWith(`${PAGE_LINES.join("\n")}\n`),
     shown(driven)
   )
-  const copy = path.join(buildDir, "gfx-ui-web-spins-src")
-  fs.rmSync(copy, { recursive: true, force: true })
-  fs.mkdirSync(copy, { recursive: true })
-  const example = fs.readFileSync(path.join(root, "examples", "ui", "todos.ts"), "utf8")
-  fs.writeFileSync(path.join(copy, "todos.ts"), example.replace(WAITS, ""))
-  const spins = path.join(buildDir, "gfx-ui-web-spins")
-  const built = buildWasm(helpers, path.join(copy, "todos.ts"), spins)
-  const spun = built.status === 0 ? drivePage(root, spins) : built
+  check(
+    "gfx: in a page, nish/ui/app asks for the frame that takes a release a full event ring refused",
+    driven.status === 0 && driven.stdout.endsWith(`\n${RELEASE_LINES.join("\n")}\n`),
+    shown(driven)
+  )
+  const spun = drivePageMutant(helpers, "spins", WAITS)
   check(
     "gfx: in a page, a mutant of examples/ui/todos.ts that does not wait for events owes a frame when idle",
-    example.split(WAITS).length === 2 &&
-      spun.status === 0 &&
-      spun.stdout.includes("idle frames 2 owed true "),
+    spun.status === 0 && spun.stdout.includes("idle frames 2 owed true "),
     shown(spun)
+  )
+  const stuck = drivePageMutant(helpers, "stuck", ASKS_WHEN_FULL)
+  check(
+    "gfx: in a page, a mutant of nish/ui/app that asks for no frame when the ring is full never takes the release",
+    stuck.status === 0 &&
+      stuck.stdout.startsWith(`${PAGE_LINES.join("\n")}\n`) &&
+      stuck.stdout.includes("filled frames 4 owed false ") &&
+      stuck.stdout.endsWith("\nunsent 7\n"),
+    shown(stuck)
   )
   const list = drawInChromium(helpers, dirs.todos, 1)
   if (list.skip !== undefined || list.adapter === false) {
