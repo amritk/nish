@@ -81,14 +81,6 @@ const empty = (xs: UiNode[]): void => {
 /** The two queues of one `Ui`. */
 export class Dirty {
   /**
-   * Called at the first mark after a frame. It does nothing until a runner sets
-   * it. Set it before the first node is made, or draw a frame after: a mark that
-   * was made before is not told to it.
-   */
-  requestRedraw: Redraw
-  /** Whether something was marked since the last frame, and so a redraw was asked for. */
-  waiting: boolean = false
-  /**
    * Where each walk stopped: a fixed box, or the top of a tree. A frame starts
    * its layout from the ones whose parent is not marked.
    */
@@ -99,14 +91,21 @@ export class Dirty {
   readonly laidOut: UiNode[] = []
   /** The nodes the last frame painted without laying them out. One that only moved is here. */
   readonly painted: UiNode[] = []
-
   private readonly places: Layout
   // What moved in this frame and was not laid out.
   private readonly moved: UiNode[] = []
-  // Whether a frame runs. What is marked during one is kept for the next.
-  private busy: boolean = false
   private readonly lateLayout: UiNode[] = []
   private readonly latePaint: UiNode[] = []
+  /**
+   * Called at the first mark after a frame. It does nothing until a runner sets
+   * it. Set it before the first node is made, or draw a frame after: a mark that
+   * was made before is not told to it.
+   */
+  requestRedraw: Redraw
+  /** Whether something was marked since the last frame, and so a redraw was asked for. */
+  waiting: boolean = false
+  // Whether a frame runs. What is marked during one is kept for the next.
+  private busy: boolean = false
 
   /** @internal */
   constructor(places: Layout) {

@@ -82,6 +82,7 @@ import {
   WRAP_LINES,
   WRAP_NONE,
   WRAP_REVERSE,
+  slot,
 } from "./layout"
 
 /** Why a node refused a setter. */
@@ -204,7 +205,6 @@ export class UiNode {
   readonly children: UiNode[] = []
   /** The handler `onClick` set. */
   click: Handler | null = null
-
   private label: string = ""
   // `bytes` is set while a binding decides the text. `room` is where they are, and
   // stays when `text` takes over, so that the binding's next run makes no other.
@@ -212,7 +212,6 @@ export class UiNode {
   private room: TextBuf | null = null
   /** @internal */
   readonly bindings: Bound[] = []
-
   /** The opacity, from 0 to 1. */
   alpha: f64 = 1
   /** What the node waits for. A frame clears it. */
@@ -233,16 +232,16 @@ export class UiNode {
   ink: i32 = 0
   /** The colour behind the content. */
   fill: i32 = 0
-  /** Whether the children are side by side. Otherwise they are one below the other. */
-  isRow: boolean
   /** @internal */
   readonly id: i32
-  /** @internal */
-  isImage: boolean = false
   /** @internal */
   naturalW: i32 = 0
   /** @internal */
   naturalH: i32 = 0
+  /** Whether the children are side by side. Otherwise they are one below the other. */
+  isRow: boolean
+  /** @internal */
+  isImage: boolean = false
   /** Whether the node looks checked. */
   isChecked: boolean = false
   /** Whether the node looks pressed. */
@@ -1878,7 +1877,7 @@ export class UiNode {
   // As `own`, for a length that is pixels or a percentage, and never both.
   private either(what: i32, px: f64, share: f64): UiNode {
     const isOther = this.put(what, px)
-    if (this.put(what + PCT, share) || isOther) {
+    if (this.put(slot(what, PCT), share) || isOther) {
       this.ui.dirty.size(this)
     }
     return this
@@ -1887,7 +1886,7 @@ export class UiNode {
   private outer(from: i32, sides: i32, v: f64): UiNode {
     let isOther = false
     for (let i: i32 = 0; i < sides && i < 4; i++) {
-      isOther = this.put(from + i, v) || isOther
+      isOther = this.put(slot(from, i), v) || isOther
     }
     if (isOther) {
       this.ui.dirty.size(this)
@@ -1901,7 +1900,7 @@ export class UiNode {
     const wasFixed = this.isFixed()
     let isOther = false
     for (let i: i32 = 0; i < sides && i < 4; i++) {
-      isOther = this.put(from + i, toF64(atLeast(0, v))) || isOther
+      isOther = this.put(slot(from, i), toF64(atLeast(0, v))) || isOther
     }
     if (isOther) {
       if (wasFixed && this.isFixed()) {

@@ -231,6 +231,16 @@ const cell = (id: i32, each: i32, what: i32): i32 => {
   return id * each + what
 }
 
+// More than any `cell`, with room for what is added to one.
+const CELLS: i32 = 2000000000
+
+// The slot of a side or an axis, counted from that of the first.
+/** @internal */
+export const slot = (first: i32, by: i32): i32 =>
+  first >= 0 && first <= STYLES && by >= 0 && by <= STYLES ? first + by : -1
+
+const next = (i: i32): i32 => (i < CELLS ? i + 1 : i)
+
 const read = (xs: f64[], i: i32): f64 => (i >= 0 && i < toI32(xs.length) ? xs[i] : 0)
 
 const write = (xs: f64[], i: i32, v: f64): void => {
@@ -254,26 +264,24 @@ enum Task {
 // goes on from `step` and `i`.
 class Frame {
   n: UiNode
-  task: Task = Task.Width
   // The question: `h` is `AUTO` when it is what is asked, and `of` is what a
   // percentage of the box's own height is of.
   room: f64 = 0
   w: f64 = 0
   h: f64 = 0
   of: f64 = 0
-  firm: boolean = false
-  baseline: boolean = false
-  step: i32 = 0
-  i: i32 = 0
   // A total so far, and how many items it has.
   sum: f64 = 0
-  count: i32 = 0
   // The content box along the line and across it. `AUTO` when not known yet.
   main: f64 = 0
   cross: f64 = 0
   // What a percentage of the height is of, for a child.
   high: f64 = 0
-  first: f64 = 0
+  task: Task = Task.Width
+  step: i32 = 0
+  i: i32 = 0
+  count: i32 = 0
+  baseline: boolean = false
 
   constructor(n: UiNode) {
     this.n = n
@@ -292,24 +300,23 @@ export class Layout {
   private readonly queue: UiNode[] = []
   private readonly walk: UiNode[] = []
   private readonly out: Measured = new Measured()
-  private depth: i32 = 0
-  private nodes: i32 = 0
-  private stamp: i32 = 1
   private winW: f64 = -1e300
   private winH: f64 = -1e300
   private scale: f64 = 1
-  // Whether the next frame, and then this one, rounds each box again.
-  private isRescaled: boolean = false
-  private isForced: boolean = false
   // What the question last answered said of the baseline.
   private ascent: f64 = 0
   // What `spread` answers: the room before the first, and more of it between two.
   private lead: f64 = 0
   private apart: f64 = 0
-
   // The nodes that were laid out as the top of a tree. One that got a parent since
   // then is dropped at the next `resize`.
   private readonly tops: UiNode[] = []
+  private depth: i32 = 0
+  private nodes: i32 = 0
+  private stamp: i32 = 1
+  // Whether the next frame, and then this one, rounds each box again.
+  private isRescaled: boolean = false
+  private isForced: boolean = false
 
   /** @internal */
   constructor() {
@@ -324,6 +331,9 @@ export class Layout {
    */
   add(flow: i32): i32 {
     const id = this.nodes
+    if (id < 0 || id >= NODES) {
+      return -1
+    }
     const unchosen: i32 = 0
     for (let i: i32 = 0; i < STYLES; i++) {
       const isSet = i >= GROW && i < INSET
@@ -454,11 +464,10 @@ export class Layout {
    * @internal
    */
   forget(n: UiNode): void {
-    const at = cell(n.id, MEMOS, 0)
-    write(this.memos, at + NARROW, MISS)
-    write(this.memos, at + WIDE, MISS)
+    write(this.memos, cell(n.id, MEMOS, NARROW), MISS)
+    write(this.memos, cell(n.id, MEMOS, WIDE), MISS)
     for (let i: i32 = 0; i < SLOTS; i++) {
-      write(this.memos, at + TALL + i * SLOT, MISS)
+      write(this.memos, cell(n.id, MEMOS, TALL + i * SLOT), MISS)
     }
     this.keep(n.id, DONE, 0)
     // The next layout of this node says again which children it looks into.
@@ -541,40 +550,40 @@ export class Layout {
     if (px !== AUTO) {
       return px
     }
-    const share = this.length(id, what + PCT)
+    const share = this.length(id, slot(what, PCT))
     return share !== AUTO && of !== AUTO ? (of * share) / 100 : AUTO
   }
 
   // The padding and the border of both sides.
   private edges(id: i32, axis: i32): f64 {
     return (
-      this.length(id, PAD + axis) +
-      this.length(id, PAD + axis + 2) +
-      this.length(id, BORDER + axis) +
-      this.length(id, BORDER + axis + 2)
+      this.length(id, slot(PAD, axis)) +
+      this.length(id, slot(PAD + 2, axis)) +
+      this.length(id, slot(BORDER, axis)) +
+      this.length(id, slot(BORDER + 2, axis))
     )
   }
 
   // One margin, where `auto` counts for nothing.
   private margin(id: i32, side: i32): f64 {
-    const v = this.length(id, MARGIN + side)
+    const v = this.length(id, slot(MARGIN, side))
     return v === AUTO ? NIL : v
   }
 
   private margins(id: i32, axis: i32): f64 {
-    return this.margin(id, axis) + this.margin(id, axis + 2)
+    return this.margin(id, axis) + this.margin(id, slot(axis, 2))
   }
 
   private autoMargins(id: i32, axis: i32): i32 {
-    const near: i32 = this.length(id, MARGIN + axis) === AUTO ? 1 : 0
-    const far: i32 = this.length(id, MARGIN + axis + 2) === AUTO ? 1 : 0
+    const near: i32 = this.length(id, slot(MARGIN, axis)) === AUTO ? 1 : 0
+    const far: i32 = this.length(id, slot(MARGIN + 2, axis)) === AUTO ? 1 : 0
     return near + far
   }
 
   private clamp(id: i32, axis: i32, v: f64, of: f64): f64 {
-    const most = this.pixels(id, MAX + axis, of)
+    const most = this.pixels(id, slot(MAX, axis), of)
     const upTo = most !== AUTO && v > most ? most : v
-    return larger(larger(upTo, this.pixels(id, MIN + axis, of)), this.edges(id, axis))
+    return larger(larger(upTo, this.pixels(id, slot(MIN, axis), of)), this.edges(id, axis))
   }
 
   private isRow(id: i32): boolean {
@@ -613,10 +622,10 @@ export class Layout {
   private enter(n: UiNode, task: Task): Frame {
     const frames = this.frames
     const at = this.depth
+    this.depth = next(at)
     if (at >= toI32(frames.length)) {
       frames.push(new Frame(n))
     }
-    this.depth = at + 1
     const f = at >= 0 && at < toI32(frames.length) ? frames[at] : new Frame(n)
     f.n = n
     f.task = task
@@ -632,12 +641,17 @@ export class Layout {
     return f
   }
 
+  private leave(): void {
+    const depth = this.depth
+    this.depth = depth > 0 ? depth - 1 : 0
+  }
+
   // How wide a box is with all the room it wants, or with none, whatever its own
   // width, minimum and maximum say. `h` is its height when that is known.
   private widthIn(n: UiNode, room: f64, h: f64): f64 {
-    const at = cell(n.id, MEMOS, 0) + (room === 0 ? NARROW : WIDE)
-    if (read(this.memos, at) === h) {
-      return read(this.memos, at + 1)
+    const what = room === 0 ? NARROW : WIDE
+    if (read(this.memos, cell(n.id, MEMOS, what)) === h) {
+      return read(this.memos, cell(n.id, MEMOS, what + 1))
     }
     const f = this.enter(n, Task.Width)
     f.room = room
@@ -679,7 +693,10 @@ export class Layout {
   private heightAt(n: UiNode, w: f64, h: f64, of: f64, baseline: boolean): f64 {
     const memos = this.memos
     for (let i: i32 = 0; i < SLOTS; i++) {
-      const at = cell(n.id, MEMOS, TALL) + i * SLOT
+      const at = cell(n.id, MEMOS, TALL + i * SLOT)
+      if (at < 0 || at >= CELLS) {
+        break
+      }
       if (read(memos, at) === w && read(memos, at + 1) === h && read(memos, at + 2) === of) {
         const ascent = read(memos, at + 4)
         if (!baseline || ascent !== MISS) {
@@ -697,32 +714,34 @@ export class Layout {
   }
 
   private answerWidth(f: Frame, v: f64): void {
-    const at = cell(f.n.id, MEMOS, 0) + (f.room === 0 ? NARROW : WIDE)
-    write(this.memos, at, f.h)
-    write(this.memos, at + 1, v + this.edges(f.n.id, 0))
-    this.depth -= 1
+    const what = f.room === 0 ? NARROW : WIDE
+    write(this.memos, cell(f.n.id, MEMOS, what), f.h)
+    write(this.memos, cell(f.n.id, MEMOS, what + 1), v + this.edges(f.n.id, 0))
+    this.leave()
   }
 
   // The newest answer goes first, so the box that asked finds it.
   private answerHeight(f: Frame, v: f64, ascent: f64): void {
     const memos = this.memos
     const at = cell(f.n.id, MEMOS, TALL)
-    for (let i: i32 = SLOT * SLOTS - 1; i >= SLOT; i--) {
-      write(memos, at + i, read(memos, at + i - SLOT))
+    if (at >= 0 && at < CELLS) {
+      for (let i: i32 = SLOT * SLOTS - 1; i >= SLOT; i--) {
+        write(memos, at + i, read(memos, at + i - SLOT))
+      }
+      write(memos, at, f.w)
+      write(memos, at + 1, f.h)
+      write(memos, at + 2, f.of)
+      write(memos, at + 3, v)
+      write(memos, at + 4, ascent)
     }
-    write(memos, at, f.w)
-    write(memos, at + 1, f.h)
-    write(memos, at + 2, f.of)
-    write(memos, at + 3, v)
-    write(memos, at + 4, ascent)
-    this.depth -= 1
+    this.leave()
   }
 
   private drain(): void {
     const frames = this.frames
-    while (this.depth > 0) {
-      const at = this.depth - 1
-      if (at >= 0 && at < toI32(frames.length)) {
+    for (let depth = this.depth; depth > 0; depth = this.depth) {
+      const at = depth - 1
+      if (at < toI32(frames.length)) {
         this.advance(frames[at])
       }
     }
@@ -736,7 +755,7 @@ export class Layout {
     } else if (n.children.length > 0) {
       this.flow(f)
     } else if (f.task === Task.Place) {
-      this.depth -= 1
+      this.leave()
     } else {
       const out = this.out
       const inside = larger(f.w - this.edges(n.id, 0), 0)
@@ -761,8 +780,9 @@ export class Layout {
     f.high = f.h === AUTO ? AUTO : larger(f.h - this.edges(n.id, 1), 0)
     f.cross = isRow ? f.high : AUTO
     const inLine = isRow && (f.room > 0 || this.isOneLine(n.id))
-    while (f.i >= 0 && f.i < toI32(kids.length)) {
-      const c = kids[f.i]
+    for (let i = f.i; i >= 0 && i < toI32(kids.length); i++) {
+      const c = kids[i]
+      f.i = i
       if (this.inFlow(c.id)) {
         const w = this.share(f, c, isRow)
         if (w === MISS) {
@@ -770,11 +790,10 @@ export class Layout {
         }
         const outer = w + this.margins(c.id, 0)
         f.sum = inLine ? f.sum + outer : larger(f.sum, outer)
-        f.count += 1
+        f.count = next(f.count)
       }
-      f.i += 1
     }
-    const gaps = inLine && f.count > 1 ? toF64(f.count - 1) * this.length(n.id, GAP) : NIL
+    const gaps = inLine && f.count > 1 ? (toF64(f.count) - 1) * this.length(n.id, GAP) : NIL
     this.answerWidth(f, larger(f.sum, 0) + gaps)
   }
 
@@ -863,8 +882,9 @@ export class Layout {
   // The base size of each item, its limits, and its size before it flexes.
   private sizeItems(f: Frame, isRow: boolean): boolean {
     const kids = f.n.children
-    while (f.i >= 0 && f.i < toI32(kids.length)) {
-      const c = kids[f.i]
+    for (let i = f.i; i >= 0 && i < toI32(kids.length); i++) {
+      const c = kids[i]
+      f.i = i
       if (this.inFlow(c.id)) {
         if (!isRow) {
           const w = this.itemWidth(f, c)
@@ -877,7 +897,6 @@ export class Layout {
           return false
         }
       }
-      f.i += 1
     }
     return true
   }
@@ -992,7 +1011,7 @@ export class Layout {
           items = 0
         }
         used += items > 0 ? gap + outer : outer
-        items++
+        items = next(items)
       }
     }
     this.endLine(kids, start, count)
@@ -1035,17 +1054,16 @@ export class Layout {
   // it lacks. An item that reaches a limit stays there and the others share again.
   private flexLine(f: Frame, start: i32, end: i32, isRow: boolean): boolean {
     const kids = f.n.children
-    const count = toI32(kids.length)
     const axis: i32 = isRow ? 0 : 1
     let taken: f64 = 0
     let used: f64 = 0
     let items: i32 = 0
-    for (let i = start; i >= 0 && i < end && i < count; i++) {
+    for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
       const id = kids[i].id
       if (this.inFlow(id)) {
         taken += this.margins(id, axis)
         used += this.got(id, TARGET)
-        items++
+        items = next(items)
       }
     }
     if (items > 1) {
@@ -1056,7 +1074,7 @@ export class Layout {
       return true
     }
     const grows = used < room
-    for (let i = start; i >= 0 && i < end && i < count; i++) {
+    for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
       const c = kids[i]
       const id = c.id
       if (this.inFlow(id)) {
@@ -1076,11 +1094,11 @@ export class Layout {
     }
     let first = AUTO
     // Each turn freezes at least one item.
-    for (let turn: i32 = 0; turn <= items; turn++) {
+    for (let turn: i32 = 0; turn <= items && turn < CELLS; turn++) {
       let free = room
       let shares: f64 = 0
       let weights: f64 = 0
-      for (let i = start; i >= 0 && i < end && i < count; i++) {
+      for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
         const id = kids[i].id
         if (this.inFlow(id)) {
           if (this.choice(id, FROZEN) !== 0) {
@@ -1105,7 +1123,7 @@ export class Layout {
         }
       }
       let over: f64 = 0
-      for (let i = start; i >= 0 && i < end && i < count; i++) {
+      for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
         const id = kids[i].id
         if (this.inFlow(id) && this.choice(id, FROZEN) === 0) {
           const more = weights > 0 ? (free * this.weight(id, axis, grows)) / weights : NIL
@@ -1116,7 +1134,7 @@ export class Layout {
           over += gets - wants
         }
       }
-      for (let i = start; i >= 0 && i < end && i < count; i++) {
+      for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
         const id = kids[i].id
         if (this.inFlow(id) && this.choice(id, FROZEN) === 0) {
           const by = this.got(id, TARGET) - this.got(id, AT_MAIN)
@@ -1139,8 +1157,9 @@ export class Layout {
   // How high the items of a row are, and where their baselines are.
   private sizeAcross(f: Frame): boolean {
     const kids = f.n.children
-    while (f.i >= 0 && f.i < toI32(kids.length)) {
-      const c = kids[f.i]
+    for (let i = f.i; i >= 0 && i < toI32(kids.length); i++) {
+      const c = kids[i]
+      f.i = i
       if (this.inFlow(c.id)) {
         const h = this.itemHeight(f, c)
         if (h === MISS) {
@@ -1156,7 +1175,6 @@ export class Layout {
           this.keep(c.id, ASCENT, this.margin(c.id, 1) + this.ascent)
         }
       }
-      f.i += 1
     }
     return true
   }
@@ -1259,7 +1277,7 @@ export class Layout {
     const free = f.cross - across
     let lines: i32 = 0
     for (let i: i32 = 0; i < count; i = this.lineEnd(kids, i)) {
-      lines++
+      lines = next(lines)
     }
     this.spread(pack, free, lines)
     let at = this.lead
@@ -1284,16 +1302,16 @@ export class Layout {
     const gap = this.length(n.id, GAP + axis)
     let free = f.main
     let items: i32 = 0
-    let autos: i32 = 0
+    let autos: f64 = 0
     for (let i = start; i >= 0 && i < end && i < count; i++) {
       const id = kids[i].id
       if (this.inFlow(id)) {
         free -= this.got(id, TARGET) + this.margins(id, axis) + (items > 0 ? gap : 0)
-        autos += this.autoMargins(id, axis)
-        items++
+        autos += toF64(this.autoMargins(id, axis))
+        items = next(items)
       }
     }
-    const each = autos > 0 && free > 0 ? free / toF64(autos) : NIL
+    const each = autos > 0 && free > 0 ? free / autos : NIL
     this.spread(this.choice(n.id, JUSTIFY), each > 0 ? NIL : free, items)
     const isBack = this.isBack(n.id)
     let at = this.lead
@@ -1384,11 +1402,8 @@ export class Layout {
     }
     const isBack = this.isBack(n.id)
     let from: UiNode | null = null
-    for (let k = start; k < end; k++) {
-      const i = isBack ? end - 1 - (k - start) : k
-      if (i < 0 || i >= count) {
-        break
-      }
+    const by: i32 = isBack ? -1 : 1
+    for (let i = isBack && end > 0 ? end - 1 : start; i >= start && i >= 0 && i < end && i < count; i += by) {
       const c = kids[i]
       if (this.inFlow(c.id)) {
         if (from === null) {
@@ -1426,8 +1441,9 @@ export class Layout {
     const kids = n.children
     const left = this.length(n.id, PAD) + this.length(n.id, BORDER)
     const top = this.length(n.id, PAD + 1) + this.length(n.id, BORDER + 1)
-    while (f.i >= 0 && f.i < toI32(kids.length)) {
-      const c = kids[f.i]
+    for (let i = f.i; i >= 0 && i < toI32(kids.length); i++) {
+      const c = kids[i]
+      f.i = i
       const id = c.id
       if (this.inFlow(id)) {
         const main = this.got(id, TARGET)
@@ -1440,9 +1456,8 @@ export class Layout {
       } else if (!this.settleAbsolute(f, c, isRow)) {
         return
       }
-      f.i += 1
     }
-    this.depth -= 1
+    this.leave()
   }
 
   // Gives a box its size. It is laid out again when that is another one.
