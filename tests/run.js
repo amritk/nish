@@ -70959,6 +70959,7 @@ if (selects("realtime-bench")) {
   const bench = (...args) =>
     spawnSync(process.execPath, [path.join(root, "bench/realtime/run.mjs"), ...args], {
       cwd: root,
+      env: { ...process.env, NISH },
       encoding: "utf8",
       timeout: 300000,
     })

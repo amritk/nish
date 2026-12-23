@@ -166,5 +166,5 @@ with `--quick`, or with fewer than five rounds, is not recorded.
 
 No row has code to run yet, so there is none.
 
-That was so until S3: `draw-data` and `loop-thread` now run `scene.ts`. Their first recorded run
-waits for a commit `main` can reach.
+The line above is S2's. Since S3 `draw-data` and `loop-thread` run `scene.ts`,
+and neither has a recorded run yet: the first waits for a commit `main` can reach.

@@ -15,10 +15,12 @@ draws its own pixels instead of sprites can still use the loop, through
 | keys, the mouse, touches and gamepads | [`gfxReadInput`](#input) |
 | a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
 | your own WGSL, into the scene and after it | [`gfxShader`, `gfxPass`, `gfxDraw`](#your-own-shaders) |
+| boxes, figures and other meshes in 3D | [`gfxMesh`, `gfxDrawMesh`](#meshes) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
-`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass` and `nish/gfx/clock`.
+`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh` and
+`nish/gfx/clock`.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -548,10 +550,13 @@ hold several pairs of entries.
 
 `gfxShaderFrom` answers -1 for an attribute that does not fit its stride, a
 location used twice, or a format or cull mode it does not know. `gfxMesh`
-answers -1 for an index past the mesh's vertices and for a mesh the pool has no
-room for. `gfxDrawMesh` answers false, and the frame is not ready, for a shader
-with no vertex layout or that did not compile, for instances past
-`GFX_MESH_INSTANCES`, and for a mesh with fewer vertices than its indices name.
+answers -1 for an index below 0 or not below the number of floats in the
+vertices, and for a mesh the pool has no room for. It does not know the stride
+the mesh will be drawn with, so an index past the last vertex is `gfxDrawMesh`'s
+to refuse: it answers false, and the frame is not ready, for a mesh with fewer
+vertices at the shader's stride than its indices name, for a shader with no
+vertex layout or that did not compile, and for instances past
+`GFX_MESH_INSTANCES`.
 
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
 in 20 draws.

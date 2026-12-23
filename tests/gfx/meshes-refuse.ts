@@ -7,6 +7,7 @@
 // ready after it. The program prints and compares nothing.
 import {
   GFX_CULL_FRONT,
+  GFX_MESH_ATTRIBUTES,
   GFX_MESH_INSTANCES,
   GFX_MESH_TABLE,
   GFX_VERTEX_F32,
@@ -116,6 +117,20 @@ const leaked = (fragment: string, format: i32): f64 => {
   return answer + GFX_PASS_STATE[GFX_PASS_BYTES_AT] - before
 }
 
+/** The first int of the attribute row after a shader's whose description holds 17 attributes and counts 16. */
+const spilled = (): i32 => {
+  const s = new GfxShaderDesc(WGSL)
+  s.vertexStride = 128
+  for (let i = 0; i < ATTRIBUTES; i++) {
+    s.attribute(GFX_VERTEX_F32, 0, i)
+  }
+  for (let i = 0; i < 4; i++) {
+    s.attributes.push(GFX_VERTEX_F32)
+  }
+  const next = (gfxShaderFrom(s) + 1) * ATTRIBUTES * 4
+  return next > 0 && next < GFX_MESH_ATTRIBUTES.length ? GFX_MESH_ATTRIBUTES[next] : toI32(-1)
+}
+
 /** Declares and refuses shaders. */
 const shaders = (): void => {
   console.log(`stride ${ok(one(false, 8, GFX_VERTEX_F32X2, 0, 0))} ${ok(one(false, 8, GFX_VERTEX_F32X2, 4, 0))}`)
@@ -124,6 +139,7 @@ const shaders = (): void => {
   console.log(`format ${ok(one(false, 64, 0x1c, 0, 0))} ${ok(one(false, 64, 0x1f, 0, 0))} ${ok(one(false, 64, 0x1b, 0, 0))} ${ok(one(false, 64, 0x20, 0, 0))}`)
   console.log(`offset ${ok(one(false, 64, GFX_VERTEX_F32, 60, 0))} ${ok(one(false, 64, GFX_VERTEX_F32, 2, 0))} ${ok(one(false, 64, GFX_VERTEX_F32, -4, 0))}`)
   console.log(`count ${ok(many(ATTRIBUTES))} ${ok(many(ATTRIBUTES + 1))}`)
+  console.log(`row ${spilled()}`)
   console.log(`cull ${ok(culled(GFX_CULL_FRONT))} ${ok(culled(3))} ${ok(culled(-1))}`)
   console.log(`strides ${ok(strided(2048, 2048))} ${ok(strided(2052, 0))} ${ok(strided(4, 2052))} ${ok(strided(6, 0))} ${ok(strided(-4, 0))} ${ok(strided(0, 4))}`)
   console.log(`entry ${ok(entered("v"))} ${ok(entered(""))}`)

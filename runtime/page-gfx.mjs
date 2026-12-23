@@ -127,8 +127,6 @@ const PASS_OP_MESH = 5;
 const PASS_MAX_WRITE_FLOATS = 65536;
 const PASS_COMMAND_FLOATS = 10;
 const PASS_SHADER_INTS = 14;
-// The row's vertex stride, above 0 for a shader only a mesh is drawn with.
-const PASS_SHADER_STRIDE = 11;
 const PASS_COMPUTE_INTS = 4;
 const PASS_MAX_COMPUTES = 8;
 const PASS_MAX_STORAGES = 8;
@@ -1322,8 +1320,9 @@ export const passStorageStages = (limits, stage) => {
  * answers natively: the frame ready, its counts in bounds, every target it
  * names declared, every shader it draws built, every uniform slot in the
  * block, and no draw sampling the target its own pass draws into. `meshes`
- * answers for a mesh draw's own part, and without it none can be drawn. A
- * frame that cannot is marked not ready, which `gfxPassesReady` reads.
+ * answers for a mesh draw's own part and for which shaders take meshes, and
+ * without it no mesh can be drawn. A frame that cannot is marked not ready,
+ * which `gfxPassesReady` reads.
  */
 export const passesDrawable = (s, storages = 0, meshes = null) => {
   const st = s.GFX_PASS_STATE;
@@ -1372,7 +1371,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
         // A shader with a vertex layout draws meshes, and one without does not.
         (op === PASS_OP_MESH
           ? meshes !== null
-          : commands[at + 2] >= 1 && !(shaders[shader * PASS_SHADER_INTS + PASS_SHADER_STRIDE] > 0)) &&
+          : commands[at + 2] >= 1 && !meshes?.strided(shader)) &&
         Number.isInteger(slot) &&
         slot >= 0 &&
         slot < PASS_MAX_DRAWS &&

@@ -223,8 +223,10 @@ left over at the end draw nothing
 <scalar-field name="returns" type="i32">
 
 the mesh's id, or -1 for no vertices or no indices, an index
-below 0 or past the vertices, `GFX_MAX_MESHES` meshes already, or a mesh
-past `GFX_MAX_MESH_FLOATS` or `GFX_MAX_MESH_INDICES` in all
+below 0 or not below the number of floats in `vertices`, `GFX_MAX_MESHES`
+meshes already, or a mesh past `GFX_MAX_MESH_FLOATS` or
+`GFX_MAX_MESH_INDICES` in all. An index past the vertices themselves is
+found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
 
 </scalar-field>
 

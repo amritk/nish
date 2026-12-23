@@ -528,12 +528,14 @@ struct GfxPassRun (class) size=24 align=8
   field shader: i32 index=3 offset=16
   constructor -> @nish.GfxPassRun.constructor
   method draw -> @nish.GfxPassRun.draw
-struct GfxPassMeshes (class) size=40 align=8
+struct GfxPassMeshes (class) size=56 align=8
   field vertices: NishGfxBuffer | null index=0 offset=0 readonly
   field indices: NishGfxBuffer | null index=1 offset=8 readonly
   field instances: NishGfxBuffer | null index=2 offset=16 readonly
   field staged: f32[] index=3 offset=24 readonly
   field frame: f32[] index=4 offset=32 readonly
+  field heldFloats: f64 index=5 offset=40 readonly
+  field heldIndices: f64 index=6 offset=48 readonly
   constructor -> @nish.GfxPassMeshes.constructor
   method writeFrame -> @nish.GfxPassMeshes.writeFrame
   method drawable -> @nish.GfxPassMeshes.drawable
@@ -2286,7 +2288,7 @@ function GfxPassMeshes.constructor(this: GfxPassMeshes, gpu: GpuContext, on: boo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   calls: llvm.fptosi.sat.i32.f64 nish_array_grow nishgfx_buffer_new nishgfx_queue_write_f32 nishgfx_queue_write_u16
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local -9:11 d: NishGfxDevice | null (const)
@@ -2299,22 +2301,22 @@ function GfxPassMeshes.constructor(this: GfxPassMeshes, gpu: GpuContext, on: boo
   callee +0:11 nishgfx_buffer_new -> @nishgfx_buffer_new
   callee +10:11 nishgfx_buffer_new -> @nishgfx_buffer_new
   callee +20:11 nishgfx_buffer_new -> @nishgfx_buffer_new
-  local +30:11 v: NishGfxBuffer | null (const)
-  local +34:11 pool: f32[] (const)
-  local +36:11 i: i32 (let)
-  callee +42:5 nishgfx_queue_write_f32 -> @nishgfx_queue_write_f32
-  local +43:11 x: NishGfxBuffer | null (const)
-  local +47:11 halves: u16[] (const)
-  local +48:14 w: i32 (let)
-  local +49:13 pair: i32 (const)
-  callee +53:5 nishgfx_queue_write_u16 -> @nishgfx_queue_write_u16
-  local +54:14 m: i32 (let)
-  local +55:13 at: i32 (const)
+  local +32:11 v: NishGfxBuffer | null (const)
+  local +36:11 pool: f32[] (const)
+  local +38:11 i: i32 (let)
+  callee +44:5 nishgfx_queue_write_f32 -> @nishgfx_queue_write_f32
+  local +45:11 x: NishGfxBuffer | null (const)
+  local +49:11 halves: u16[] (const)
+  local +50:14 w: i32 (let)
+  local +51:13 pair: i32 (const)
+  callee +55:5 nishgfx_queue_write_u16 -> @nishgfx_queue_write_u16
+  local +56:14 m: i32 (let)
+  local +57:13 at: i32 (const)
 function GfxPassMeshes.writeFrame(this: GfxPassMeshes, gpu: GpuContext, kit: GfxPassKit): void -> @nish.GfxPassMeshes.writeFrame [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: llvm.fptosi.sat.i32.f64 nishgfx_queue_write_f32 nishgfx_queue_write_f32_first
-  pointer this: size=40 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   pointer kit: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2333,7 +2335,7 @@ function GfxPassMeshes.writeFrame(this: GfxPassMeshes, gpu: GpuContext, kit: Gfx
 function GfxPassMeshes.drawable(this: GfxPassMeshes, at: i32): boolean -> @nish.GfxPassMeshes.drawable [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i32.f64 nish.shaderInt
-  pointer this: size=40 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 b: NishGfxBuffer | null (const)
   local +4:11 shader: i32 (const)
@@ -2345,12 +2347,16 @@ function GfxPassMeshes.drawable(this: GfxPassMeshes, at: i32): boolean -> @nish.
   local +9:11 instanceFloats: f64 (const)
   callee +9:39 shaderInt -> @nish.shaderInt
   local +13:11 row: i32 (const)
+  local +17:11 start: f64 (const)
+  local +18:11 floats: f64 (const)
+  local +19:11 firstIndex: f64 (const)
+  local +20:11 indices: f64 (const)
 function GfxPassMeshes.drawOn(this: GfxPassMeshes, run: GfxPassRun, mesh: i32, first: f64, instances: f64): void -> @nish.GfxPassMeshes.drawOn [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: mesh
   calls: llvm.fptoui.sat.i32.f64 nishgfx_pass_draw_indexed nishgfx_pass_set_index_buffer nishgfx_pass_set_vertex_buffer
-  pointer this: size=40 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   pointer run: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -18:11 p: NishGfxPass | null (const)
@@ -2372,7 +2378,7 @@ function gfxPassesDrawable(shaders: GfxPassShaders, computes: GfxPassComputes, s
   pointer shaders: size=256 writesThrough=false captured=false passedTo=nish.GfxPassShaders.usable#0
   pointer computes: size=64 writesThrough=false captured=false passedTo=nish.GfxPassComputes.usable#0
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassStorages.count#0 nish.GfxPassStorages.count#0
-  pointer meshes: size=40 writesThrough=false captured=false passedTo=nish.GfxPassMeshes.drawable#0
+  pointer meshes: size=56 writesThrough=false captured=false passedTo=nish.GfxPassMeshes.drawable#0
   pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2
   stackSites=0 stackLocals=0
@@ -2434,7 +2440,7 @@ function gfxReplayDraw(run: GfxPassRun, at: i32, shaders: GfxPassShaders, target
   pointer groups: size=128 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#0 nish.GfxPassGroups.setOn#0
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#6
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#7
-  pointer meshes: size=40 writesThrough=false captured=false passedTo=nish.GfxPassMeshes.drawOn#0
+  pointer meshes: size=56 writesThrough=false captured=false passedTo=nish.GfxPassMeshes.drawOn#0
   pointer kit: size=40 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#8
   stackSites=0 stackLocals=0
   local -21:9 k: i32 (const)
@@ -2475,7 +2481,7 @@ function gfxReplay(gpu: GpuContext, from: i32, to: i32, shaders: GfxPassShaders,
   pointer groups: size=128 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#4
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassRun.constructor#3 nish.gfxReplayDraw#5
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#6
-  pointer meshes: size=40 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#7
+  pointer meshes: size=56 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#7
   pointer kit: size=40 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#8
   stackSites=2 stackLocals=2
   local +0:9 enc: GfxPassEncoder (const)
@@ -5545,7 +5551,8 @@ function gfxShaderFrom(desc: GfxShaderDesc): i32 -> @nish.gfxShaderFrom [exporte
   local +5:9 layout: i32 (const)
   local +21:9 attributes: i32[] (const)
   local +22:7 to: i32 (let)
-  local +23:14 field: i32 (const)
+  local +24:9 end: i32 (const)
+  local +25:14 field: i32 (const)
 function entryRow(name: string, usual: string): i32 -> @nish.entryRow
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

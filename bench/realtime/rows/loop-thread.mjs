@@ -20,7 +20,7 @@ export const rows = [
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
-      const frames = quick ? 50 : 2000
+      const frames = quick ? 5 : 2000
       // Not the frames before the page was waited for: the engine was still compiling.
       await page.evaluate(() => {
         window.times.length = 0
