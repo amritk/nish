@@ -279,7 +279,7 @@ Two more caps come from the parser's `Http1Config` and not from `ServeLimits`.
 
 A module compiled with a Node-API shim can keep no object graph in module
 storage (NL2769). A `Router` is one, so `dispatch` builds its table on every
-call. For three routes that took 0.8 µs to 1.2 µs (§7).
+call. For three routes that took 0.8 µs to 0.9 µs (§7).
 
 ### Every copy of the bytes
 
@@ -490,52 +490,55 @@ most. "Nish again" is the same build run as a third side.
 
 | Case | Side | Requests/s | Server CPU, µs a request |
 | --- | --- | ---: | ---: |
-| `GET`, no body | Nish | 9092 (8479 to 11019) | 111.8 (91.3 to 134.1) |
-| | Nish again | 9498 (7668 to 10917) | 105.8 (92.9 to 150.7) |
-| | JavaScript | 12608 (9773 to 13709) | 79.9 (73.4 to 112.7) |
-| 1 MiB in, short answer | Nish | 509 (476 to 552) | 2902.3 (2662.2 to 3097.6) |
-| | Nish again | 522 (486 to 620) | 2819.8 (2393.8 to 3030.7) |
-| | JavaScript | 778 (674 to 827) | 1886.4 (1677.4 to 2117.3) |
-| 1 MiB in and out | Nish | 282 (274 to 319) | 4746.4 (4264.7 to 4974.6) |
-| | Nish again | 273 (256 to 304) | 4921.6 (4410.8 to 5336.6) |
-| | JavaScript | 401 (361 to 437) | 3400.4 (3008.4 to 3712.3) |
+| `GET`, no body | Nish | 10442 (10320 to 10640) | 96.9 (95.5 to 105.0) |
+| | Nish again | 10628 (10255 to 10843) | 95.5 (93.0 to 102.8) |
+| | JavaScript | 13741 (13382 to 13847) | 73.8 (72.5 to 78.3) |
+| 1 MiB in, short answer | Nish | 592 (558 to 607) | 2553.7 (2459.1 to 2666.8) |
+| | Nish again | 608 (590 to 648) | 2513.6 (2300.5 to 2574.5) |
+| | JavaScript | 885 (809 to 915) | 1675.9 (1604.4 to 1851.3) |
+| 1 MiB in and out | Nish | 342 (311 to 361) | 3897.5 (3675.2 to 4442.3) |
+| | Nish again | 315 (255 to 330) | 4207.3 (3988.5 to 5101.0) |
+| | JavaScript | 460 (445 to 487) | 2877.7 (2685.4 to 3014.2) |
 
 | Case | A-vs-A band, requests/s and CPU | Nish against JavaScript, requests/s and CPU |
 | --- | --- | --- |
-| `GET`, no body | 4.5%, 5.4% | 0.72x, 1.40x |
-| 1 MiB in, short answer | 2.5%, 2.8% | 0.65x, 1.54x |
-| 1 MiB in and out | 3.2%, 3.7% | 0.70x, 1.40x |
+| `GET`, no body | 1.8%, 1.5% | 0.76x, 1.31x |
+| 1 MiB in, short answer | 2.8%, 1.6% | 0.67x, 1.52x |
+| 1 MiB in and out | 7.9%, 7.9% | 0.74x, 1.35x |
 
-**The Nish route is slower in every case, past its band.** In the first case
-the two sides' ranges overlap, though the medians are far apart; in the other
-two they do not. This is a route with nothing to compute, where a Nish
+**The Nish route is slower in every case, past its band**, and in none do the
+two sides' ranges overlap. This is a route with nothing to compute, where a Nish
 handler can only add cost.
 
 ### Where the time goes
 
-The same run times each step alone, in one process with no server, in µs a
-call, medians of 6 rounds with the least and the most:
+The same run, on the same Intel(R) Xeon(R) Processor @ 2.80GHz, times each step
+alone, in one process with no server. The figures are µs a call, medians of 6
+rounds with the least and the most. "Again" is the same route timed as a step
+of its own, and the band is the distance between the two medians:
 
 | Step | `GET`, no body | 1 MiB in | 1 MiB in and out |
 | --- | ---: | ---: | ---: |
-| Read the body | 0.1 (0.1 to 0.7) | 496.4 (449.6 to 542.9) | 507.3 (473.4 to 542.6) |
-| Write the request's bytes | 2.3 (2.0 to 2.5) | 192.8 (166.7 to 217.1) | 185.4 (161.4 to 240.1) |
-| `dispatch`, the addon call | 3.3 (3.2 to 3.4) | 159.7 (151.9 to 174.1) | 500.1 (460.1 to 547.9) |
-| of which the route table | 0.8 (0.8 to 1.0) | 1.0 (0.9 to 1.8) | 1.2 (0.9 to 2.9) |
-| Read the `Response` back | 6.7 (6.6 to 7.7) | 10.4 (7.8 to 14.8) | 293.7 (257.9 to 320.5) |
-| The whole Nish route | 13.4 (12.8 to 15.0) | 1198.5 (1037.8 to 1276.1) | 1956.1 (1829.1 to 2017.1) |
-| The whole JavaScript route | 4.5 (3.8 to 6.2) | 557.0 (511.2 to 575.2) | 891.1 (812.6 to 953.9) |
+| Read the body | 0.1 (0.0 to 0.4) | 415.7 (406.3 to 481.3) | 413.0 (380.9 to 449.6) |
+| Write the request's bytes | 1.9 (1.8 to 4.3) | 175.9 (167.3 to 192.6) | 168.4 (147.5 to 234.2) |
+| `dispatch`, the addon call | 3.4 (3.2 to 3.4) | 159.1 (156.8 to 173.2) | 440.3 (434.4 to 553.3) |
+| of which the route table | 0.8 (0.8 to 0.9) | 0.9 (0.9 to 1.0) | 0.9 (0.9 to 2.4) |
+| Read the `Response` back | 7.2 (6.3 to 7.5) | 6.8 (6.1 to 41.4) | 259.0 (215.5 to 336.8) |
+| The whole Nish route | 15.5 (13.5 to 17.2) | 979.9 (907.5 to 1068.1) | 1494.2 (1380.3 to 1602.7) |
+| The whole Nish route again | 15.9 (14.3 to 17.5) | 962.8 (945.0 to 1000.7) | 1525.5 (1406.4 to 1636.2) |
+| The whole JavaScript route | 5.4 (4.9 to 6.0) | 480.4 (444.5 to 514.4) | 670.7 (607.6 to 738.2) |
+| A-vs-A band of the whole Nish route | 2.3% | 1.7% | 2.1% |
 
 **For the upload, the gap is the crossing.** A CPU profile of each server
 (`node bench/vite-route/profile.mjs nish upload`, one run each, so without a
-band) puts the 1 MiB upload's extra time in the addon call (471 µs a request),
-writing the request's bytes (164 µs) and garbage collection (361 µs against
-211 µs). The call and the writing are 635 µs there and 353 µs in the stage
+band) puts the 1 MiB upload's extra time in the addon call (352 µs a request),
+writing the request's bytes (157 µs) and garbage collection (298 µs against
+237 µs). The call and the writing are 509 µs there and 335 µs in the stage
 table: the same work costs more in a busy server, so the stage table is not a
 budget for one.
 
-**The empty request's gap is only partly explained.** It is 32 µs under load
-and 9 µs in the stage table. In the profile the addon call is 11 µs, and
+**The empty request's gap is only partly explained.** It is 23 µs under load
+and 10 µs in the stage table. In the profile the addon call is 11 µs, and
 rebuilding headers and the `Response` is most of what else was found; the rest
 is not accounted for. The echo was not profiled.
 
@@ -543,14 +546,14 @@ is not accounted for. The echo was not profiled.
 
 **The ABI stands.** The JavaScript side crosses no boundary, so its whole
 distance from the Nish side is the most that a different ABI could save, and
-less than that in practice, since any ABI crosses somehow. That is 32 µs of the
-112 µs an empty request costs the server (29%), 1016 µs of 2902 µs for an
-upload (35%) and 1346 µs of 4746 µs for an echo (28%). About two thirds of a
-request is spent where no ABI reaches, so serialisation does not dominate, and
+less than that in practice, since any ABI crosses somehow. That is 23 µs of the
+97 µs an empty request costs the server (24%), 878 µs of 2554 µs for an upload
+(34%) and 1020 µs of 3898 µs for an echo (26%). About two thirds of a request
+or more is spent where no ABI reaches, so serialisation does not dominate, and
 S2 can start.
 
-**It says when Nish is worth it.** A handler has to save about 30 µs of CPU on
-a small request, or 1.0 to 1.3 ms on a 1 MiB one, before the route breaks even.
+**It says when Nish is worth it.** A handler has to save about 25 µs of CPU on
+a small request, or 0.9 to 1.0 ms on a 1 MiB one, before the route breaks even.
 Parsing, search, image or numeric work can; a route that forwards a database
 row cannot. S7's guide says so. S3's extra copy each way raises the bar for
 large bodies, and buys an event loop that is not blocked.
