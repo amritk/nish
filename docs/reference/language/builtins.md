@@ -1646,8 +1646,12 @@ Reference: [`nish:region`](../nish-region.md).
 | `enter(r, f)`, `enterWith(r, arg, f)` | `f(root)` (or `f(root, arg)`), allocating in the region |
 | `free(r)` | gives the region's memory back; `r` and every copy of it are dead. Freeing a parent frees its children first, deepest first; freeing a child unlinks it from its parent |
 
-`f` is an arrow or a named function, and an arrow captures nothing (NL2335),
-so the ways into a region are its root, `arg` and module state. The checker
+`f` is an arrow or a named function, and an arrow captures nothing: a local, a
+parameter or `this` of the function around it, read or assigned, is NL2335 in
+each of the six calls that take one (`tests/link/region_capture_refused`,
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`,
+`tests/wordings/nl2335_region_child_capture`). So the ways into a region are its
+root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a

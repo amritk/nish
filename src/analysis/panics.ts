@@ -1417,8 +1417,9 @@ const refuseSite = (
       node.start,
       node.end,
       `This call to \`${name}\` may panic: it reaches the \`${panicKindName(reaches.kind)}\` site at ${at}, ` +
-        "outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a " +
-        "function that cannot panic, or make the call from a module outside the scope" +
+        "outside the no-panic scope this call is in, where a proof here removes it only if the callee opens with " +
+        "checks on its own parameters (a caller contract): then guard this call with the same comparisons; " +
+        "otherwise call a function that cannot panic, or make the call from a module outside the scope" +
         (listed
           ? `: \`noPanic\` lists this one, which keeps it in under \`${ALLOW_PANICS_FLAG}\``
           : `: every module of this package is in it by default, and \`${ALLOW_PANICS_FLAG}\` takes out the ones \`noPanic\` does not list`)

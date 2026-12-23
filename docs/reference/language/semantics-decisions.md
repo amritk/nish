@@ -2024,8 +2024,11 @@ performance warning about the same check is not printed beside the error.
   library and a dependency are not in the scope — their author, not this one,
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
-  `tests/link/no_panic_transitive`). A call into a function that is itself in
-  the scope is not refused again: its own sites are.
+  `tests/link/no_panic_transitive`). Where the callee opens with checks on its
+  own parameters, a [caller contract](#contracts-a-call-must-meet), a guard at
+  the call that makes the same comparisons removes the refusal
+  (`tests/link/std_text_to_fixed_guarded`). A call into a function that is
+  itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles
   in an unlisted one (`tests/link/no_panic_module`,
@@ -2099,7 +2102,7 @@ performance warning about the same check is not printed beside the error.
   panic site the scope refuses but a guard's own, which its caller proves, so
   a module in the scope calls them freely. A call that reaches a site another module keeps is
   NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
-  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: … ``,
+  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in, where a proof here removes it only if the callee opens with checks on its own parameters (a caller contract): … ``,
   because the function panics on more than 2^31 - 1 bytes. A program that
   makes such a call builds with `--allow-panics`. `tests/std-panics.json`
   counts the sites left, module by module, and names each function that keeps
