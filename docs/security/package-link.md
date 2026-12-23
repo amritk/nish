@@ -17,13 +17,14 @@ request that adds `nish.link` (part of #1793).
 **Result.** What a `package.json` puts on the clang command line is a name
 from an allowlist of characters, or the real path of an entry ending in `.c`
 inside that package (`scripts/build.sh` refuses one that is not a file). Nothing it writes becomes a flag. A dependency adds nothing the root
-does not name, entry by entry, and a key the reader does not know is refused
+does not name, entry by entry, for the one directory the root resolves the package's
+name to, and a key the reader does not know is refused
 rather than skipped. The run cache key holds the link set, each source's
 bytes and every file `clang -M` lists for the compile of that source, so a
 changed source, or anything it `#include`s, links again. Each property PL-1
 to PL-6 names the tests that pin it; a claim with no test beside it is stated
 from the code alone. Two findings were fixed before merge (PL-F1 and PL-F2,
-Low). Four limits are accepted: PL-7 (the C runs with every power the
+Low), and one after it (PL-F3, Medium). Four limits are accepted: PL-7 (the C runs with every power the
 program has), PL-8 (`-l` takes whatever the system linker finds), PL-9 (a
 source's `#include`s are not confined) and PL-10 (a file `clang -M` does not
 list is not in the run cache key).
@@ -38,7 +39,8 @@ well as under `nish run` and `--link`. `--fix`, `--emit-ast`, `--emit-ts` and
 | File | Functions |
 | --- | --- |
 | `src/driver/manifest.ts` | `manifestNish` (the `link` key), `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkSourceProblem` (NL3059, NL3060) |
-| `src/compile.ts` | `readLinkSet`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `readLinkIncludes`, `linkProgram` (the `--link-lib` and `--link-source` arguments) |
+| `src/driver/compilation.ts` | `rootPackageDirFor`, `dependencyLabel` |
+| `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `readLinkIncludes`, `linkProgram` (the `--link-lib` and `--link-source` arguments) |
 | `src/driver/run-cache.ts` | `LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey` |
 | `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends` |
 
@@ -91,15 +93,16 @@ provokes them.
 
 A dependency's `nish.link` is read from each package the program loaded a
 module of, as `linkPackages` lists them: a module whose file sits under a
-package directory names that package, read once per package name. A module
-outside any package directory names none, so no manifest is read for it, and
-a second copy of a package under the same name is not read again. Both fail
-safe: a package that is not read adds nothing to the link. Its C symbols
-resolve only against what the link already holds, such as the source granted
-to the first copy of that name, and nothing beyond the root's grants is
-linked for it. Each library and each
-source it names that the root's `nish.link.dependencies.<name>` does not
-also name is NL3061, written at the entry. A grant of a source but not a
+package directory names that package, read once per real directory, so two
+packages of one name are read as two. A module
+outside any package directory names none, so no manifest is read for it, which
+fails safe: a package that is not read adds nothing to the link. The root's
+`nish.link.dependencies.<name>` is for the directory the root itself resolves
+`<name>` to (`rootPackageDirFor`), and for no other package of that name; a
+name the root cannot resolve grants nothing (PL-F3). Each library and each
+source a package names that its grant does not also name is NL3061, written at
+the entry, and for a package that is not the root's own the message names both
+directories. A grant of a source but not a
 library refuses the library. Only the root may grant: `dependencies` inside a
 dependency's `nish.link` is an unknown key (PL-4). A dependency that calls
 its C still needs the WP40 `ffi` grant (`capabilities.md`). The two grants
@@ -107,7 +110,9 @@ are separate.
 
 Tests: `link/pkg_link_ungranted` (an ungranted source),
 `link/pkg_link_dep_library_ungranted` (a source granted, the library it also
-asks for not); `link/pkg_link_dep_granted` (the granted link runs). That a
+asks for not); `link/pkg_link_dep_granted` (the granted link runs);
+`link/link_same_name_relative`, `link/link_same_name_nested` and
+`link/link_same_name_unresolved` (another package of a granted name). That a
 dependency's own `dependencies` key is refused is stated from the code.
 
 ### PL-4: the reader fails closed
@@ -233,6 +238,18 @@ compile reads, as PL-6 says, and the walk is gone.
 Before (the first version): the `.inc`/`.c` check fails, each run printing
 the first binary's output. With `addInclude` disabled, the header check fails
 as well. After: both pass.
+
+### PL-F3 (Medium): a link grant was matched by the package's name alone
+
+`readDependencyLinks` looked a grant up by name, and `linkPackages` read one
+manifest per name. A package nested in another dependency under the name of a
+granted one took its grant when it was the first of that name loaded, and was
+not read at all, so not refused, when it was not. A grant now needs the
+package's real directory to be the one the root resolves the name to, and
+every directory is read.
+
+Before: `link/link_same_name_relative`, `link/link_same_name_nested` and
+`link/link_same_name_unresolved` each compiled. After: each is NL3061.
 
 ## Accepted limits
 

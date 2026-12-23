@@ -1036,6 +1036,12 @@ leaves the IR unchanged.
   node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
   ```
 
+  A grant is for one package: the one your own `package.json` resolves the
+  name to. If a dependency brings its own copy, such as
+  `node_modules/pkg_app/node_modules/pkg_http`, that copy has no grant, and the
+  error names both directories. A name your package cannot resolve grants
+  nothing, so add the package to your own dependencies to grant it.
+
   Only your own `package.json` grants: `--allow` does not, and neither does
   the dependency's. The standard library needs no grant. See
   [A dependency's capabilities](../../reference/language/builtins.md#a-dependencys-capabilities).
@@ -1048,6 +1054,9 @@ leaves the IR unchanged.
   ```log
   node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
   ```
+
+  When the program loads a second package of the same name, its row is
+  `name@./path`, with its directory from your `package.json`.
 
   A dependency that reaches less than its row records is fine. A build the
   grants refuse writes no lockfile. `nish run` takes the flag; `--fix` and

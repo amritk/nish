@@ -23,15 +23,18 @@ of #923 (reviewed at its head `6fd3b6f`), and, for the grant arguments
 **Result.** Every function a dependency's modules define counts toward that
 dependency, so a capability it reaches through the standard library, another
 dependency or a private helper is its own, and is refused unless the root's
-`package.json` grants it by name. A grant comes only from the root manifest:
-no flag and no dependency's own manifest adds one, and a grant
+`package.json` grants it by name. The grant is for one directory, the one the
+root itself resolves that name to; another package of the same name, wherever
+it is and however it is reached, is granted nothing. A grant comes only from
+the root manifest: no flag and no dependency's own manifest adds one, and a grant
 never widens the root's own policy. The standard library is told apart by
 where a module was resolved, not by its package name, so a package named
 `nish` is a dependency like any other.
 
 The lockfile refuses any capability a dependency's row does not record, whether
 the root grants it or not, and a file it cannot read whole stops the build
-rather than reading as a wider one. Nothing was found to fix or left open. Four
+rather than reading as a wider one. One finding was fixed after the check
+landed: a grant and a lockfile row were matched by name alone (CAPS-22). Four
 limits are inherent to a compile-time check of the call graph and are recorded
 as accepted: install scripts (CAPS-5), the C behind a granted `ffi` (CAPS-6),
 function arguments blamed on the template that calls them (CAPS-7), and nothing
@@ -49,11 +52,11 @@ cannot read a socket's address (CAPS-19).
 
 | File | Functions |
 | --- | --- |
-| `src/driver/compilation.ts` | `readCapabilityPolicy` (the `dependencies` grants, NL3041 and NL3042), `grantMask`, `refuseDependencyCapabilities`, `reportDependencyRefusal` |
-| `src/capabilities/report.ts` | `DependencyReach`, `dependencyPackages`, `dependencyMasks`, `dependencyWitness` |
+| `src/driver/compilation.ts` | `readCapabilityPolicy` (the `dependencies` grants, NL3041 and NL3042), `packageDirectory`, `rootPackageDirFor`, `grantOf`, `grantMask`, `refuseDependencyCapabilities`, `reportDependencyRefusal` |
+| `src/capabilities/report.ts` | `DependencyReach`, `dependencyPackages`, `dependencyMasks`, `dependencyWitness`, `writeCapabilityReport` (its package rows) |
 | `src/driver/manifest.ts` | `manifestReadGrants` |
 | `src/capabilities/lock.ts` | `readCapabilityLock` (NL3043), `capabilityLockText` |
-| `src/driver/compilation.ts` | `checkCapabilityLock`, `reportLockGrowth` (NL2577) |
+| `src/driver/compilation.ts` | `checkCapabilityLock`, `lockRows`, `reportLockGrowth` (NL2577) |
 | `src/driver/compilation.ts` | `grantArgument` (NL3045 to NL3048), `grantArguments`, `refuseNarrowGrants`, `reportNarrowGrant` (NL2594), `reportArgumentGrowth` (NL2593), `narrowSandbox` |
 | `src/capabilities/report.ts` | `literalReaches`, `reachArguments`, `numericHost` |
 | `src/capabilities/lock.ts` | `recorded` |
@@ -89,8 +92,8 @@ capability, each checked and found to hold; CAPS-5 to CAPS-8 are accepted;
 CAPS-9 to CAPS-11 are the lockfile's, each found to hold, and CAPS-12 and
 CAPS-13 its accepted limits.
 CAPS-14 to CAPS-20 are the grant arguments': CAPS-14 to CAPS-16 and CAPS-20
-hold, CAPS-17 and CAPS-18 are accepted, and CAPS-19 is open, the one row the
-index counts.
+hold, CAPS-17 and CAPS-18 are accepted, and CAPS-19 is open. CAPS-21 is
+accepted. CAPS-22 is fixed. The index counts CAPS-19 and CAPS-22.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -102,7 +105,7 @@ index counts.
 | CAPS-6 | Low | `ffi` | A granted `ffi` is all of C: a dependency may then do anything its C does, `net` and `process.spawn` included, and none of it is seen. | **Accepted.** The analysis stops at a `declare function`. Grant `ffi` only to a dependency whose C has been read. |
 | CAPS-7 | Low | `dependencyMasks` | A function argument is over-approximated: the root's function passed to a dependency's template makes that template's instantiation, which is the dependency's, reach what the root's function reaches, and the dependency is refused for it. | **Accepted.** The error is a refusal, never a miss: it errs towards asking for a grant. The root can grant it, or call its own function itself. |
 | CAPS-8 | Low | — | Nothing is confined at run time: the check is of the source the compiler was given. | **Accepted.** Confining the process to the computed set is WP37's ([wp37-os-sandbox.md](https://github.com/amritk/nish/blob/main/docs/wp37-os-sandbox.md), [sandbox.md](sandbox.md)), and holds only under `--sandbox`; a grant's directories and programs narrow it there (CAPS-17). |
-| CAPS-9 | High if it failed | `checkCapabilityLock` | Every capability a dependency reaches beyond its row must be refused: gated or not, granted or not, and for a dependency with no row at all. | **Holds.** The comparison is of the same masks the policy reads, after it, and a dependency with no row is held to an empty one. Each refused capability is spanned at the first call of its witness chain, as NL2576 is. |
+| CAPS-9 | High if it failed | `checkCapabilityLock` | Every capability a dependency reaches beyond its row must be refused: gated or not, granted or not, and for a dependency with no row at all. | **Holds.** The comparison is of the same masks the policy reads, after it, and a dependency with no row is held to an empty one. A second package of a name has a row of its own (CAPS-22). Each refused capability is spanned at the first call of its witness chain, as NL2576 is. |
 | CAPS-10 | Medium if it failed | `readCapabilityLock` | A malformed lockfile must not be read as a wider one. | **Holds.** Text that is not JSON, a `version` other than 1, an unknown key, an unknown capability, and a key or capability written twice are NL3043, spanned in the lockfile, and stop the build. |
 | CAPS-11 | Medium if it failed | `checkCapabilityLock`, the driver | `--update-capability-lock` must not record a reach the policy refuses, and must not be skipped by the run cache. | **Holds.** The driver writes the file only after the check, so a refused build writes none; `nish run` checks before its cache lookup, so a cache hit is held to the lockfile. |
 | CAPS-12 | Low | `checkCapabilityLock` | A row is never tightened: a dependency that drops a capability in one release and regains it in a later one builds without a word, since the row still records it. | **Accepted.** Only growth is refused, by design, so that a lockfile written once does not fail every build a dependency shrinks in. Rerun `--update-capability-lock` after an upgrade that shrinks a dependency, and review the diff. |
@@ -115,6 +118,7 @@ index counts.
 | CAPS-19 | Medium | `refuseNarrowGrants`, the sandbox's seccomp filter | A `net=<host>` grant binds only literal hosts: a host computed at run time is not checked, with or without `--sandbox`, since seccomp sees a pointer to the socket address and cannot read it, and Landlock's network rules scope ports, not addresses. | **Open.** A grant with a host is a review aid, not a confinement. Closing it needs the runtime's `netAddress` to check the granted list itself, or a network namespace; recorded for a later change. |
 | CAPS-20 | Medium if it failed | `reportArgumentGrowth`, `recorded` | An upgrade must not widen a grant's arguments past what the lockfile records without review. | **Holds.** The lockfile records each grant's arguments (`"pkg_conf": ["fs.read=data"]`, the directory relative to the root package); a grant naming a directory, program or host the row does not record, or granting whole a capability the row records narrowed, is NL2593, while a row that records the capability whole accepts any argument. |
 | CAPS-21 | Low | `spawnSyncTo`, `statMtimeSync` in the capability table | Now that `fs.read` and `fs.write` are gated for dependencies, no other builtin may read or write a path without one of them. | **Accepted.** Two do. `spawnSyncTo` creates its output files (`O_CREAT`) in the parent and is gated as `process.spawn` alone, so a dependency granted `process.spawn=<program>` writes a file outside any `fs.write` grant; starting a program already lets the dependency write anything the program can, so the grant was never narrower. `statMtimeSync` is gated as its clock and probes any path's existence and modification time without `fs.read`; it reads no content. Both are unchanged from before this stage, and recorded rather than counted. |
+| CAPS-22 | High | `refuseDependencyCapabilities`, `checkCapabilityLock`, `dependencyPackages` | A grant was looked up by the package name a module's path spells, and the reach report and the lockfile kept one row per name. A package nested in another dependency's `node_modules` under the name of a granted one was given its grant, was reported as part of it, and was held to its lockfile row. | **Fixed.** A dependency is its real directory (`ModuleUnit.packageDir`). A grant covers only the directory the root package resolves the name to (`rootPackageDirFor`), and a name the root cannot resolve grants nothing. The refusal names the directory at fault and the root's own. A symlinked workspace package, a hoisted dependency and an alias are followed to their real directory, so each keeps its grant. The report writes one row per directory. In the lockfile the root's own package keeps the plain name, so a file written before stays valid, and another package of that name is `name@./path`. |
 
 ## Properties verified
 
@@ -253,3 +257,15 @@ and `exec:` with no program is NL3046
 
 **The lockfile records the arguments** (CAPS-20):
 `link/caps_lock_args: rejected with "is granted `fs.read=more`, past the arguments `nish-capabilities.lock.json` records for its `fs.read`"`.
+
+**A grant follows the directory, not the name** (CAPS-22):
+``link/caps_same_name_relative: rejected with "the dependency `pkg_http` at `node_modules/pkg_app/node_modules/pkg_http` (the root package's `pkg_http` is `node_modules/pkg_http`) reaches `net`"``
+(the nested package is reached by a relative import) and
+`link/caps_same_name_nested` (by a bare import inside the dependency that
+holds it); `link/caps_same_name_unresolved` holds the name the root cannot
+resolve to no grant. `link/caps_same_name_lock` refuses the second package
+under the first one's row, and `link/caps_same_name_lock_row` builds once it
+has its own. `link/caps_same_name_report` pins its row in the report. The
+layouts that keep their grant are `link/caps_same_name_linked` (a symlinked
+workspace package) and `link/caps_same_name_alias` (a symlink under another
+name).
