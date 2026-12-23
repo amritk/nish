@@ -11033,8 +11033,8 @@ function generateSchema(gen: SchemaGen, root: i32, fileStem: string): void -> @g
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: fileStem root
-  calls: SchemaGen.checkCoerce SchemaGen.checkDefaults SchemaGen.checkHintsRead SchemaGen.findVariants SchemaGen.refuse generateComponents generateDefs generateRoot nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish_str_concat
-  pointer gen: size=192 writesThrough=true captured=false passedTo=SchemaGen.findVariants#0 generateComponents#0 generateDefs#0 SchemaGen.findVariants#0 generateRoot#0 SchemaGen.checkHintsRead#0 SchemaGen.checkCoerce#0 SchemaGen.checkDefaults#0 SchemaGen.refuse#0 SchemaGen.refuse#0
+  calls: SchemaGen.checkCoerce SchemaGen.checkDefaults SchemaGen.checkHintsRead SchemaGen.findVariants SchemaGen.refuse findEntryVariants generateComponents generateDefs generateRoot nish.JsonDocument.get nish.JsonDocument.kind nish_str_concat
+  pointer gen: size=192 writesThrough=true captured=false passedTo=findEntryVariants#0 generateComponents#0 generateDefs#0 SchemaGen.findVariants#0 generateRoot#0 SchemaGen.checkHintsRead#0 SchemaGen.checkCoerce#0 SchemaGen.checkDefaults#0 SchemaGen.refuse#0 SchemaGen.refuse#0
   stackSites=0 stackLocals=0
   local -1:9 doc: JsonDocument (const)
   local +1:9 openapi: boolean (const)
@@ -11045,22 +11045,18 @@ function generateSchema(gen: SchemaGen, root: i32, fileStem: string): void -> @g
   local +4:11 schemas: i32 (const)
   callee +5:26 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +5:71 JsonDocument.get -> @nish.JsonDocument.get
-  local +6:14 i: i32 (let)
-  callee +6:37 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +6:84 JsonDocument.length -> @nish.JsonDocument.length
-  callee +7:7 SchemaGen.findVariants -> @SchemaGen.findVariants
-  callee +7:24 JsonDocument.at -> @nish.JsonDocument.at
-  callee +9:5 generateComponents -> @generateComponents
-  callee +11:5 generateDefs -> @generateDefs
-  callee +13:5 SchemaGen.findVariants -> @SchemaGen.findVariants
-  callee +14:5 generateRoot -> @generateRoot
-  callee +19:3 SchemaGen.checkHintsRead -> @SchemaGen.checkHintsRead
-  callee +21:5 SchemaGen.checkCoerce -> @SchemaGen.checkCoerce
-  callee +24:5 SchemaGen.checkDefaults -> @SchemaGen.checkDefaults
-  local +29:12 i: i32 (let)
-  callee +31:7 SchemaGen.refuse -> @SchemaGen.refuse
-  local +35:12 i: i32 (let)
-  callee +37:7 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +6:5 findEntryVariants -> @findEntryVariants
+  callee +7:5 generateComponents -> @generateComponents
+  callee +9:5 generateDefs -> @generateDefs
+  callee +11:5 SchemaGen.findVariants -> @SchemaGen.findVariants
+  callee +12:5 generateRoot -> @generateRoot
+  callee +17:3 SchemaGen.checkHintsRead -> @SchemaGen.checkHintsRead
+  callee +19:5 SchemaGen.checkCoerce -> @SchemaGen.checkCoerce
+  callee +22:5 SchemaGen.checkDefaults -> @SchemaGen.checkDefaults
+  local +27:12 i: i32 (let)
+  callee +29:7 SchemaGen.refuse -> @SchemaGen.refuse
+  local +33:12 i: i32 (let)
+  callee +35:7 SchemaGen.refuse -> @SchemaGen.refuse
 function readHeader(gen: SchemaGen, root: i32): boolean -> @readHeader
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -11120,35 +11116,32 @@ function generateDefs(gen: SchemaGen, root: i32): void -> @generateDefs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: root
-  calls: SchemaGen.findVariants SchemaGen.refuse generateEntries listHas nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.jsonPointerEscape nish_array_grow nish_str_concat readHeader
-  pointer gen: size=192 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 readHeader#0 SchemaGen.refuse#0 SchemaGen.findVariants#0 generateEntries#0 SchemaGen.refuse#0
-  stackSites=2 stackLocals=2
-  local -16:9 doc: JsonDocument (const)
-  callee -15:7 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee -14:5 SchemaGen.refuse -> @SchemaGen.refuse
-  callee -11:8 readHeader -> @readHeader
-  callee -8:7 JsonDocument.get -> @nish.JsonDocument.get
-  callee -7:5 SchemaGen.refuse -> @SchemaGen.refuse
-  local -4:9 header: string[] (const)
+  calls: ROOT_REF_KEYS SchemaGen.refuse TEXT_ANNOTATIONS findEntryVariants generateEntries listHas memberPointer nish.JsonDocument.get nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish_array_grow nish_str_concat readHeader
+  pointer gen: size=192 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 readHeader#0 SchemaGen.refuse#0 findEntryVariants#0 generateEntries#0 SchemaGen.refuse#0
+  stackSites=1 stackLocals=1
+  local -15:9 doc: JsonDocument (const)
+  callee -14:7 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee -13:5 SchemaGen.refuse -> @SchemaGen.refuse
+  callee -10:8 readHeader -> @readHeader
+  callee -7:7 JsonDocument.get -> @nish.JsonDocument.get
+  callee -6:5 SchemaGen.refuse -> @SchemaGen.refuse
   local -3:12 i: i32 (let)
   callee -3:23 JsonDocument.length -> @nish.JsonDocument.length
   local -2:11 key: string (const)
   callee -2:17 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
   callee -1:10 listHas -> @listHas
-  callee +1:14 jsonPointerEscape -> @nish.jsonPointerEscape
+  callee -1:18 ROOT_REF_KEYS -> @ROOT_REF_KEYS
+  callee -1:44 listHas -> @listHas
+  callee -1:52 TEXT_ANNOTATIONS -> @TEXT_ANNOTATIONS
+  callee +1:12 memberPointer -> @memberPointer
   local +5:9 holders: string[] (const)
   local +6:14 holder: string (const)
-  local +7:11 defs: i32 (const)
-  callee +7:18 JsonDocument.get -> @nish.JsonDocument.get
-  local +8:14 i: i32 (let)
-  callee +8:34 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +8:78 JsonDocument.length -> @nish.JsonDocument.length
-  callee +9:7 SchemaGen.findVariants -> @SchemaGen.findVariants
-  callee +9:24 JsonDocument.at -> @nish.JsonDocument.at
-  local +12:14 holder: string (const)
-  callee +13:5 generateEntries -> @generateEntries
-  callee +13:26 JsonDocument.get -> @nish.JsonDocument.get
-  callee +16:5 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +7:5 findEntryVariants -> @findEntryVariants
+  callee +7:28 JsonDocument.get -> @nish.JsonDocument.get
+  local +9:14 holder: string (const)
+  callee +10:5 generateEntries -> @generateEntries
+  callee +10:26 JsonDocument.get -> @nish.JsonDocument.get
+  callee +13:5 SchemaGen.refuse -> @SchemaGen.refuse
 function generateComponents(gen: SchemaGen, root: i32): void -> @generateComponents
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
@@ -11171,6 +11164,19 @@ function generateComponents(gen: SchemaGen, root: i32): void -> @generateCompone
   callee +23:5 SchemaGen.refuse -> @SchemaGen.refuse
   callee +29:3 generateEntries -> @generateEntries
   callee +31:5 SchemaGen.refuse -> @SchemaGen.refuse
+function findEntryVariants(gen: SchemaGen, holder: i32): void -> @findEntryVariants
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via SchemaGen.findVariants
+  escaping: holder
+  calls: SchemaGen.findVariants nish.JsonDocument.at nish.JsonDocument.kind nish.JsonDocument.length
+  pointer gen: size=192 writesThrough=true captured=false passedTo=SchemaGen.findVariants#0
+  stackSites=0 stackLocals=0
+  local +0:9 doc: JsonDocument (const)
+  callee +1:21 JsonDocument.kind -> @nish.JsonDocument.kind
+  local +4:12 i: i32 (let)
+  callee +4:23 JsonDocument.length -> @nish.JsonDocument.length
+  callee +5:5 SchemaGen.findVariants -> @SchemaGen.findVariants
+  callee +5:22 JsonDocument.at -> @nish.JsonDocument.at
 function generateEntries(gen: SchemaGen, holder: i32, pointer: string, key: string): void -> @generateEntries
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse

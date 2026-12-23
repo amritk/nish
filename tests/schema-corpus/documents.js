@@ -205,7 +205,7 @@ const examplesOf = (generate, name, document, reduced, refused) => {
     }
   }
   for (const [i, { at }] of left.entries()) {
-    wrapper.properties[`example${i}`] = { $ref: parentOf(at) }
+    wrapper.properties[`example${i}`] = Object.fromEntries([["$ref", parentOf(at)]])
   }
   const run = generate(JSON.stringify(wrapper), ["--root", root])
   const rows = left.flatMap(({ value }, i) =>
