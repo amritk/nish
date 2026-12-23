@@ -1541,7 +1541,7 @@ const emitJsonCheckPattern = (emitter: Emitter, part: JsonPart, value: string, c
   const inner = jsonInnerDecoder(emitter, part.receiver)
   const keep = (inner === null ? part.receiver : inner.info).method(JSON_HELD_PATTERNS_KEEP)
   const sig = c.check
-  if (sig === null || sig.paramTypes.length !== 4 || keep === null || keep.paramTypes.length < 1) {
+  if (sig === null || sig.paramTypes.length !== 4 || keep === null || keep.paramTypes.length === 0) {
     jsonFail(emitter, "`pattern` has no `nish/json-constraints` check")
     return
   }

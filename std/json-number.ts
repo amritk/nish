@@ -322,13 +322,13 @@ class JsonNumberParts {
 }
 
 /** The number text `text`, read. */
-const jsonNumberOfText = (text: string): JsonNumberParts => new JsonNumberParts(text, null, 0, toI32(text.length))
+const textParts = (text: string): JsonNumberParts => new JsonNumberParts(text, null, 0, toI32(text.length))
 
 /**
  * The number text `src[from, to)`, read, copying none of it. A range that is
  * not one inside `src` is read as an empty text, which is no number.
  */
-const jsonNumberOfBytes = (src: u8[], from: i32, to: i32): JsonNumberParts =>
+const byteParts = (src: u8[], from: i32, to: i32): JsonNumberParts =>
   new JsonNumberParts("", src, from, from >= 0 && from <= to && to <= toI32(src.length) ? to - from : 0)
 
 /**
@@ -380,11 +380,11 @@ const jsonNumberSign = (p: JsonNumberParts): i32 => {
  *   negative `JSON_NUMBER_ERR_*` code.
  */
 export const jsonNumberCompare = (a: string, b: string): i32 => {
-  const x = jsonNumberOfText(a)
+  const x = textParts(a)
   if (x.code !== 0) {
     return x.code
   }
-  const y = jsonNumberOfText(b)
+  const y = textParts(b)
   if (y.code !== 0) {
     return y.code
   }
@@ -412,7 +412,7 @@ export const jsonNumberCompare = (a: string, b: string): i32 => {
  * @returns the canonical text of its value, or `""` when `text` is refused.
  */
 export const jsonNumberCanonical = (text: string): string => {
-  const p = jsonNumberOfText(text)
+  const p = textParts(text)
   if (p.code !== 0) {
     return ""
   }
@@ -524,7 +524,7 @@ const jsonNumberDividesShort = (v: JsonNumberParts, d: JsonNumberParts, total: i
  * last digit is finer than the divisor's; or the `JSON_NUMBER_ERR_*` code it
  * refuses with.
  */
-const jsonNumberDividendDigits = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
+const dividendDigits = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
   if (v.code !== 0) {
     return v.code
   }
@@ -547,11 +547,11 @@ const jsonNumberDividendDigits = (v: JsonNumberParts, d: JsonNumberParts): i32 =
 }
 
 /**
- * The steps of dividing `total` digits, as `jsonNumberDividendDigits` counts
+ * The steps of dividing `total` digits, as `dividendDigits` counts
  * them, by `d`: a long divisor's steps each walk its digits. A code stays
  * itself, and too many steps are `JSON_NUMBER_ERR_GAP`.
  */
-const jsonNumberDivisionSteps = (total: i32, d: JsonNumberParts): i32 => {
+const divisionSteps = (total: i32, d: JsonNumberParts): i32 => {
   if (total <= 0 || d.count <= JSON_NUMBER_SMALL_DIVISOR) {
     return total
   }
@@ -564,9 +564,9 @@ const jsonNumberDivisionSteps = (total: i32, d: JsonNumberParts): i32 => {
  * `1` when `v` is a whole multiple of `d`, else `0`, or the `JSON_NUMBER_ERR_*`
  * code of a refusal.
  */
-const jsonNumberDivides = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
-  const total: i32 = jsonNumberDividendDigits(v, d)
-  const steps: i32 = jsonNumberDivisionSteps(total, d)
+const dividesParts = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
+  const total: i32 = dividendDigits(v, d)
+  const steps: i32 = divisionSteps(total, d)
   if (steps < 0) {
     return steps
   }
@@ -574,7 +574,9 @@ const jsonNumberDivides = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
     return v.zero ? 1 : 0
   }
   const divides: boolean =
-    d.count <= JSON_NUMBER_SMALL_DIVISOR ? jsonNumberDividesShort(v, d, total) : jsonNumberDividesLong(v, d, total)
+    d.count <= JSON_NUMBER_SMALL_DIVISOR
+      ? jsonNumberDividesShort(v, d, total)
+      : jsonNumberDividesLong(v, d, total)
   return divides ? 1 : 0
 }
 
@@ -597,7 +599,7 @@ const jsonNumberDivides = (v: JsonNumberParts, d: JsonNumberParts): i32 => {
  *   `JSON_NUMBER_ERR_*` code when the question is refused.
  */
 export const jsonNumberMultipleOf = (value: string, divisor: string): i32 =>
-  jsonNumberDivides(jsonNumberOfText(value), jsonNumberOfText(divisor))
+  dividesParts(textParts(value), textParts(divisor))
 
 /**
  * `jsonNumberMultipleOf` of the JSON number text `src[from, to)`, which is not
@@ -611,7 +613,7 @@ export const jsonNumberMultipleOf = (value: string, divisor: string): i32 =>
  *   `JSON_NUMBER_ERR_SYNTAX` for a range that is not inside `src`.
  */
 export const jsonNumberBytesMultipleOf = (src: u8[], from: i32, to: i32, divisor: string): i32 =>
-  jsonNumberDivides(jsonNumberOfBytes(src, from, to), jsonNumberOfText(divisor))
+  dividesParts(byteParts(src, from, to), textParts(divisor))
 
 /**
  * The steps `jsonNumberBytesMultipleOf` takes on the same arguments, without
@@ -629,6 +631,6 @@ export const jsonNumberBytesMultipleOf = (src: u8[], from: i32, to: i32, divisor
  *   negative `JSON_NUMBER_ERR_*` code `jsonNumberBytesMultipleOf` answers.
  */
 export const jsonNumberBytesMultipleOfSteps = (src: u8[], from: i32, to: i32, divisor: string): i32 => {
-  const d = jsonNumberOfText(divisor)
-  return jsonNumberDivisionSteps(jsonNumberDividendDigits(jsonNumberOfBytes(src, from, to), d), d)
+  const d = textParts(divisor)
+  return divisionSteps(dividendDigits(byteParts(src, from, to), d), d)
 }

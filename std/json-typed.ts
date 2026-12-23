@@ -1272,8 +1272,7 @@ export class JsonDecoder {
    *   class's `constraints`, src/features/json/emit.ts.
    */
   heldPatterns(): JsonHeldPatterns | null {
-    const made: JsonCheckState | null = this.tok.checks
-    return made === null ? null : made.patterns
+    return this.tok.checks?.patterns ?? null
   }
 
   /**
