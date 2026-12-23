@@ -1,7 +1,7 @@
 ---
 name: Post-quantum signatures — verify ML-DSA-65 in std/crypto, certificate chains and JWTs
 priority: 390
-overview: Add ML-DSA-65 (FIPS 204) signature verification to std/crypto, then accept it in X.509 chains (RFC 9881) and in JWTs (RFC 9964). Verify only, one parameter set, no signing and no TLS. The design is docs/wp-pq-signatures.md, whose stages M1 to M3 these are.
+overview: Add ML-DSA-65 (FIPS 204) signature verification to std/crypto, then accept it in X.509 chains (RFC 9881) and in JWTs (RFC 9964). Verify only, one parameter set, no signing, and no ML-DSA key for a TLS server. The design is docs/wp-pq-signatures.md, whose stages M1 to M3 these are.
 spec: docs/wp-pq-signatures.md
 issue: 3896
 stages:
@@ -32,7 +32,7 @@ stages:
   - id: pqsig-m2-x509
     title: PQ signatures M2 — ML-DSA-65 certificate chains in x509 and pki
     goal: pkiVerifyServer accepts a chain signed with ML-DSA-65 as RFC 9881 defines it, and refuses one whose signature, algorithm identifier, key length or key usage breaks that RFC.
-    verification: node tests/run.js spec && node tests/run.js crypto_x509 && node tests/run.js crypto_pki && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node bench/run.mjs --instructions --check && node docs/check-links.mjs && npm run check && npm run lint && npm run lint:dead && node tests/self/goldens.js && node tests/nish-cmp.js --no-sidecars
+    verification: node tests/run.js spec && node tests/run.js crypto_x509 && node tests/run.js crypto_pki && node tests/run.js net_tls_client_tcp && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node bench/run.mjs --instructions --check && node docs/check-links.mjs && npm run check && npm run lint && npm run lint:dead && node tests/self/goldens.js && node tests/nish-cmp.js --no-sidecars
     issue: 3898
     todos:
       - id: pqsig-m2-spec
@@ -47,14 +47,17 @@ stages:
       - id: pqsig-m2-fixtures
         content: Add ML-DSA-65 chains made by an outside signer to tests/link/crypto_pki, one valid and one per refusal; done when each refusal has been run once with its check removed and failed — see PQ signatures M2
         status: pending
+      - id: pqsig-m2-tls
+        content: Add to tests/link/net_tls_client_tcp a P-256 leaf under an ML-DSA-65 issuer that tlsClientChain accepts and an ML-DSA-65 leaf that no offered scheme verifies; done when node tests/run.js net_tls_client_tcp passes — see PQ signatures M2
+        status: pending
       - id: pqsig-m2-limbo
         content: Run rfc9881::ml-dsa-65 in tests/link/crypto_pki_limbo and keep the five other has-mldsa cases out under a reason that names their parameter set; done when node tests/run.js crypto_pki_limbo passes with 673 cases — see PQ signatures M2
         status: pending
       - id: pqsig-m2-record
-        content: Update docs/security/crypto-x509.md, crypto-pki.md and their index rows, with the measured cost of one chain that spends PKI_MAX_SIGNATURES on ML-DSA-65 and the code size a TLS client gains; done when both figures are in crypto-pki.md and security-scope passes — see PQ signatures M2
+        content: Update docs/security/crypto-x509.md, crypto-pki.md, tls.md and their index rows, with the measured cost of the largest chain that spends PKI_MAX_SIGNATURES on ML-DSA-65, the same through a TLS client, and the code size a TLS client gains; done when the figures are in crypto-pki.md and security-scope passes — see PQ signatures M2
         status: pending
       - id: pqsig-m2-docs
-        content: Update the certificate key list in docs/guide/using-nish/tls-certificates.md and the x509 and pki rows of standard-library.md and std/README.md, and regenerate the reference, the checked goldens and the nish-cmp entries the edit moves; done when gen-reference --check, the goldens check and nish-cmp pass — see PQ signatures M2
+        content: Update docs/guide/using-nish/tls-certificates.md (the certificate key list, which issuers a TLS client now accepts, and what accepting ML-DSA does not protect) and the x509 and pki rows of standard-library.md and std/README.md, and regenerate the reference, the checked goldens and the nish-cmp entries the edit moves; done when gen-reference --check, the goldens check and nish-cmp pass — see PQ signatures M2
         status: pending
   - id: pqsig-m3-jwt
     title: PQ signatures M3 — verify ML-DSA-65 JWTs
@@ -63,16 +66,16 @@ stages:
     issue: 3899
     todos:
       - id: pqsig-m3-spec
-        content: Write specs/rfc9964-mldsa-jose.md over jwtMlDsa65Key read back through jwtVerifyOnce, and generate its contract and test/spec pin before the module code; done when spec check --run-sources passes — see PQ signatures M3
+        content: Write specs/rfc9964-mldsa-jose.md over jwtMlDsa65Key read back through an internal method of JwtKey, and generate its contract and test/spec pin before the module code; done when spec check --run-sources passes — see PQ signatures M3
         status: pending
       - id: pqsig-m3-verify
-        content: Add JWT_ALG_ML_DSA_65, its jwtAlgName and jwtSignatureSize answers, jwtMlDsa65Key, the verify branch and jwtVerifyOnce to std/crypto/jwt.ts, and raise JWT_MAX_SIGNATURE to 3309 with the text limit derived from it; done when node tests/run.js spec passes and spec mutate leaves no survivor without a reason — see PQ signatures M3
+        content: Add JWT_ALG_ML_DSA_65, its jwtAlgName and jwtSignatureSize answers, jwtMlDsa65Key, the verify branch and the internal method JwtKey.verifyOnce to std/crypto/jwt.ts, and raise JWT_MAX_SIGNATURE to 3309 with the text limit derived from it; done when node tests/run.js spec passes and spec mutate leaves no survivor without a reason — see PQ signatures M3
         status: pending
       - id: pqsig-m3-tests
         content: Add to tests/link/crypto_jwt a JWT from an outside signer that verifies and to crypto_jwt_refusals one case per refusal; done when each refusal has been run once with its check removed and failed — see PQ signatures M3
         status: pending
       - id: pqsig-m3-record
-        content: Update docs/security/crypto-jwt.md and its index row, with the larger signature buffer and what the default token limit leaves for the claims; done when security-scope passes — see PQ signatures M3
+        content: Update docs/security/crypto-jwt.md and its index row, with the larger signature buffer, the cost of refusing one forged token and what the default token limit leaves for the claims; done when security-scope passes — see PQ signatures M3
         status: pending
       - id: pqsig-m3-docs
         content: Add ML-DSA-65 to the algorithm and key tables of docs/guide/using-nish/auth.md, the jwt entries of standard-library.md and std/README.md and the header of jwt.ts, and regenerate the reference, the checked goldens and the nish-cmp entries the edit moves; done when gen-reference --check, the goldens check and nish-cmp pass — see PQ signatures M3
@@ -95,9 +98,10 @@ M1 adds the primitive. M2 and M3 each use it in one consumer, need only M1, and 
 - **Spec first.** [`contracts/README.md`](../../contracts/README.md) asks for a contract before a `std/` file may cite an RFC. FIPS 204, RFC 9881 and RFC 9964 each get their `specs/`, `contracts/` and `test/spec/` files in the stage that implements them. No new line goes into the pre-rule part of [`scripts/rfc-unspecified.txt`](../../scripts/rfc-unspecified.txt).
 - **What a spec stage installs and commits.** Each RFC is a cited source, listed in the spec's `normative:` and the contract's `sources`, not its main source (`vector-main-RFC…`), so the stage answers for the sentences its spec writes and not for every MUST in the RFC. The stage installs kramdown-rfc and xml2rfc at the versions `scripts/build-spec.sh` pins, runs it once with `--fetch`, and commits the new `.refcache/` entries, the RFC's text in `rfcs/` and its line under "IETF RFCs" in [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
 - **When mutation runs.** `vector spec mutate --base <a ref without the module's lines>` changes the module's own lines, so it runs after the module is written. A survivor that no contract case can reach goes in `contracts/<name>.survivors.json` with its reason.
-- **What a contract can call.** A contract calls only exports of the module it names, and it builds a class argument only through a maker that same module exports (`/* make … */`, `/* project … */` in vector 0.8.1's `docs/guide/guides/writing-a-spec.md`). `X509Certificate` has fields and no methods, and a `JwtKey` is opaque, so M2 and M3 each add the small export their contract needs. Each section names it.
+- **What a contract can call.** A contract calls only exports of the module it names, and it builds a class argument only through a maker that same module exports (`/* make … */`, `/* project … */` in vector 0.8.1's `docs/guide/guides/writing-a-spec.md`). `X509Certificate` has fields and no methods, so M2 adds the two exports its contract needs. A `JwtKey` is opaque, and a contract can project a class through a method (`specs/rfc9636-tzif.md` does), so M3 adds an `@internal` method and no export. Each section names them.
 - **Untrusted input.** Every byte these functions read is an attacker's. A wrong length, a malformed hint or an out-of-range coefficient answers `false`, never a panic.
-- **No secrets.** A verifier holds none, so no stage needs `Secret`, `wipe` or a `ct_asm_*` case. Each security record says so.
+- **Accepting is not protection.** A client that also trusts one RSA or ECDSA root can still be shown a chain forged under that root, whatever ML-DSA chains it accepts. M2 protects a caller only when every root it trusts, and every CA under them, signs with ML-DSA. A JWT key names its one algorithm, so M3 protects a caller whose issuer's keys are all ML-DSA. The guide and the records say this, and none of them calls Nish's TLS quantum-safe.
+- **No secrets.** A verifier holds none, so no stage needs `Secret`, `wipe` or a `ct_asm_*` case. Each security record says so. The outside signers' private keys are thrown away, and no fixture commits one.
 
 ## PQ signatures M1 — ML-DSA-65 verify in std/crypto/mldsa
 
@@ -158,14 +162,20 @@ A contract for `nish/crypto/pki` could not build a certificate, since that modul
 **In [`std/crypto/pki.ts`](../../std/crypto/pki.ts):**
 
 - `pkiSignatureCode` gains an ML-DSA branch shaped like its Ed25519 one: `PKI_ERR_UNSUPPORTED_ALGORITHM` when the issuer's key is another kind, then `PKI_OK` or `PKI_ERR_BAD_SIGNATURE`.
-- An ML-DSA certificate whose key usage is unsound is refused with `PKI_ERR_KEY_USAGE`, at the leaf and at each intermediate. A root's keyUsage is not read today, and that stays.
-- `pkiSubscriberKeyCode` accepts an ML-DSA-65 leaf key, as the design note recommends and as it does for Ed25519. The TLS client still refuses such a leaf in [`std/net/tls/verify.ts`](../../std/net/tls/verify.ts), so no TLS connection changes. A test shows that. The parser stores the key at whatever length it has and nothing verifies a signature under a leaf's key here, so this function also requires 1,952 bytes, and answers `PKI_ERR_BAD_SIGNATURE` for any other length, as it does for an RSA key that does not parse.
-- `PKI_MAX_SIGNATURES` (64) stays. The stage measures one chain that spends all 64 on ML-DSA-65 and records the figure. If it is more than twice what the same 64 signatures cost under the slowest algorithm accepted today, measured in the same run, the stage stops and asks the owner before it merges.
+- An ML-DSA certificate whose key usage is unsound is refused with `PKI_ERR_KEY_USAGE`, at the leaf and at each intermediate. A root's keyUsage is not read today, and that stays: a root is trusted because the caller put it in the store. RFC 9881 §5 covers a root's certificate too, so `crypto-pki.md` lists this under "Choices left to the implementer".
+- `pkiSubscriberKeyCode` accepts an ML-DSA-65 leaf key, as the design note recommends and as it does for Ed25519. The TLS client still refuses such a leaf in [`std/net/tls/verify.ts`](../../std/net/tls/verify.ts). The parser stores the key at whatever length it has and nothing verifies a signature under a leaf's key here, so this function also requires 1,952 bytes, and answers `PKI_ERR_BAD_SIGNATURE` for any other length, as it does for an RSA key that does not parse.
+- `PKI_MAX_SIGNATURES` (64) stays. Every verify hashes the whole signed part of the certificate, and one certificate may fill most of the 1 MiB chain, so a chain can make 64 verifies hash tens of megabytes with SHAKE256. The stage measures the worst chain the limits allow, not a small one: 64 issuers of the same name, and a leaf that fills the bytes left under `PKI_MAX_CHAIN_BYTES`. It runs the same shape under each algorithm accepted today, in the same run, and records time and peak memory. If ML-DSA-65 costs more than twice the slowest of them in either, the stage stops and asks the owner before it merges.
+
+**What changes for TLS.** `tlsClientChain` calls `pkiVerifyServer`, so this stage changes TLS connections even though the client refuses an ML-DSA leaf:
+
+- A TLS client now accepts a P-256, P-384 or RSA leaf whose intermediate, or whose root in the trust store, signs with ML-DSA-65.
+- Any server can make a client run ML-DSA verifies. `pkiExtend` searches from the leaf up, so it checks signatures under the server's own certificates before it reaches a root. `PKI_MAX_SIGNATURES` caps the count, and `TLS_MAX_HANDSHAKE_MESSAGE` (65,536 bytes) caps the bytes. The stage measures the worst chain that fits in one such message as well.
+- `docs/security/tls.md` and the guide say both. `tests/link/net_tls_client_tcp` gets two cases: `tlsClientChain` accepts a P-256 leaf under an ML-DSA-65 issuer, and `tlsVerifyCertificateVerify` answers `false` for an ML-DSA-65 leaf under every scheme the client offers.
 
 **Tests.**
 
 - x509-limbo has six ML-DSA cases and only `rfc9881::ml-dsa-65` is ML-DSA-65, so one joins the 672 run today. The other five use ML-DSA-44 or ML-DSA-87. `generate.mjs` keeps leaving them out, under a reason that names the parameter set, and `docs/security/crypto-pki.md` says the same.
-- Limbo's failing ML-DSA cases are all ML-DSA-44, so the stage makes its own for ML-DSA-65: a bad signature, a NULL parameter, a leaf key one byte short, an intermediate's key one byte short, and a certificate signed by another kind of key.
+- Limbo's failing ML-DSA cases are all ML-DSA-44, so the stage makes its own for ML-DSA-65: a bad signature, a NULL parameter, a leaf key one byte short, an intermediate's key one byte short, an ML-DSA-65 signature under another kind of issuer key, and an ECDSA signature under an ML-DSA-65 issuer key.
 - The key usage cases need the bit the old checks ask for as well as the forbidden one, or an older check refuses them first: a leaf with digitalSignature and keyEncipherment, a leaf with digitalSignature and keyAgreement, and an intermediate with keyCertSign and keyEncipherment.
 - The chains come from an outside signer that has ML-DSA (OpenSSL 3.5 or later is one), never from this repository's code. The commands that made them go in the fixture file's header. CI reads the committed bytes and needs no signer.
 
@@ -181,15 +191,15 @@ Needs M1. The profile is RFC 9964, "ML-DSA for JOSE and COSE".
 - `jwtMlDsa65Key(pub: u8[]): JwtKey | null` takes the raw 1,952 bytes, as `jwtEd25519Key` takes 32, and answers `null` for any other length. The key verifies and never signs.
 - The verify branch calls `mldsa65Verify` with an empty context, which RFC 9964 requires.
 - `JWT_MAX_SIGNATURE` goes from 1,024 to 3,309, and the literal text limit `1368` becomes 4,412. Every `JwtVerifier` holds 2,285 more bytes, whatever key it checks. The design note leaves sizing the buffer per key as the other choice. This plan takes the constant because a verifier is made once and checks tokens under any key, and the record states the cost.
-- `jwtVerifyOnce(key: JwtKey, token: string, now: i64): i32`, one call that makes a verifier with the default limits and returns `verifyString`'s code.
+- `JwtKey` gains one method marked `@internal`, `verifyOnce(token: string, now: i64): i32`, which makes a verifier with the default limits and returns `verifyString`'s code. It is there for the contract, and `gen-reference.mjs` leaves `@internal` members out of the reference.
 
-**Why `jwtVerifyOnce`.** The contract (`specs/rfc9964-mldsa-jose.md`) needs an export of this module that takes the key first:
+**Why a method and not an export.** The contract (`specs/rfc9964-mldsa-jose.md`) reads the key back through it:
 
 ```ts
-export const jwtMlDsa65Key = (pub: u8[]): JwtKey | null /* project jwtVerifyOnce(token: string, now: i64): i32 */
+export const jwtMlDsa65Key = (pub: u8[]): JwtKey | null /* project .verifyOnce(token: string, now: i64): i32 */
 ```
 
-A function that checked only the signature would also do, but it would give users a way to accept a token without checking its claims. `jwtVerifyOnce` runs every check `JwtVerifier` runs.
+A public one-call helper would be a trap. With the default limits a verifier accepts any issuer, subject and `typ`, and the call returns a code and no claims, so its caller could not check them either. An application makes a `JwtVerifier` and sets what it expects, and this stage gives it no shorter way. The method's comment says that it is not for applications. If the pinned vector cannot project through this method, the stage stops and asks, and does not export the helper.
 
 A vector case fails when the function it projects through answers `null`, so the contract cannot state that `jwtMlDsa65Key` refuses a key of the wrong length. `crypto_jwt_refusals` covers that, and the mutant of the length check goes in `contracts/rfc9964-mldsa-jose.survivors.json` with that reason.
 
@@ -198,9 +208,10 @@ A vector case fails when the function it projects through answers `null`, so the
 - RFC 9964 Appendix A has an ML-DSA-65 signature with its public key. Its payload is plain text, not a claims set, so it is not a valid JWT. It is a known answer for `mldsa65Verify` over the signing input. In the contract, it shows that a good signature and a changed one get different codes.
 - A JWT with a JSON claims set, made by an outside signer, verifies. The command that made it goes in the test's header.
 - Refusals: a changed signature, a signature one byte short and one byte long, a key of the wrong length, `alg` `ML-DSA-44` and `ML-DSA-87`, an ML-DSA-65 token under an Ed25519 key, and an EdDSA token under an ML-DSA-65 key.
+- `jwtSign` and `jwtSignString` answer `null` for a key from `jwtMlDsa65Key`.
 - An RSA-8192 token still verifies, and signature text one character over the new limit is still refused before it is decoded.
 
-**Limits to record.** The default `JWT_MAX_TOKEN` (8,192) leaves 3,780 characters for the header, the claims and the two dots. The guide says so.
+**Limits to record.** The default `JWT_MAX_TOKEN` (8,192) leaves 3,780 characters for the header, the claims and the two dots. The guide says so. `crypto-jwt.md` also gives the cost of refusing one well-formed token with a forged signature, beside the same figure for ES256 and EdDSA, because anyone can send one.
 
 **What moves.** Line pins on `jwt.ts`, the checked goldens, and the `crypto-jwt-verify` row of `bench/instructions.json` (a rise is recorded with `--update --raise crypto-jwt-verify --why`).
 

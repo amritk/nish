@@ -18,7 +18,7 @@ or only verifies, and where it plugs into `nish/crypto/x509`,
 2. **Verify first, sign later.** Stages M1 to M3 verify only: the module, then
    certificate chains, then JWTs. Signing is M4, a separate stage the owner
    starts on its own.
-3. **TLS waits for a peer.** M5, an ML-DSA CertificateVerify on the client and
+3. **TLS leaf keys wait for a peer.** M5, an ML-DSA CertificateVerify on the client and
    an ML-DSA signature from the server, starts only when CI can run a TLS
    peer that offers it.
 4. **Reuse S2's SHAKE as it ships.** ML-DSA needs nothing from
@@ -33,6 +33,12 @@ still trusted then: a long-lived root, a JWT issuer's key, a firmware key.
 That is why this stage designs and does not build. It also explains the
 order in §5: it starts where a key lives longest and where `std` controls
 both ends.
+
+Accepting ML-DSA is not protection by itself. A client that also trusts one
+RSA or ECDSA root can still be shown a chain forged under that root. M2
+protects a caller only when every root it trusts, and every CA under them,
+signs with ML-DSA. A JWT key names its one algorithm, so M3 protects a caller
+whose issuer's keys are all ML-DSA.
 
 ## 1. What `std` signs and verifies today
 
@@ -56,6 +62,8 @@ Three facts from this table shape the design:
   Ed25519 leaf passes `pkiSubscriberKeyCode` but fails `tlsVerifyKeyUsable`.
   ML-DSA can take the same route. The chain can accept it before TLS does, and
   a TLS client still refuses an ML-DSA leaf with `bad_certificate` until M5.
+  The issuers above the leaf are `pki`'s to judge, so from M2 a TLS client
+  accepts a P-256, P-384 or RSA leaf under an ML-DSA-65 issuer.
 - **x509-limbo already has ML-DSA cases that `std` skips.**
   `tests/link/crypto_pki_limbo/cases.ts` lists "6 for an ML-DSA key" among
   the cases `generate.mjs` leaves out (its `has-mldsa` feature). Only one of
@@ -194,9 +202,11 @@ development certificate gains nothing from a post-quantum signature.
   verify.
 - `PKI_MAX_SIGNATURES` (64) already caps the work an attacker's chain can
   ask for. ML-DSA's verify is fixed-size work apart from two rejection
-  loops over public input (§2), so the cap should need no change. M2 measures
-  one chain at the cap, with the slowest case its vectors reach, and records
-  the figure.
+  loops over public input (§2), and a hash of the whole signed part of the
+  certificate, which a 1 MiB chain lets grow. The cap should need no change.
+  M2 measures the largest chain the limits allow at the cap, and the largest
+  one TLS can carry (`TLS_MAX_HANDSHAKE_MESSAGE`), and records both. A TLS
+  server chooses the chain, so it can ask a client for this work.
 - **Decision for M2:** whether `pkiSubscriberKeyCode` accepts an ML-DSA leaf
   key. The recommendation is yes, as for Ed25519: `pki` judges the chain, and
   `tls/verify` keeps refusing the key until M5.
