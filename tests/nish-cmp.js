@@ -35008,6 +35008,17 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
+  // WP109 S9 (#3764): tests/link/crypto_rsa_sign_proven is new, so it meets the std/crypto changes since the last release for the first time.
+  {
+    program: "tests/link/crypto_rsa_sign_proven/main.ts",
+    file: "rsa-sign.ll",
+    changelog: "faster RSA signing",
+    why: "nish/crypto/rsa-sign multiplies and squares in 64-bit digits where the target has a 64 by 64 multiply, so it gains those functions and every call around them renumbers",
+  },
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "a case new in this change that imports nish/crypto/rsa-sign: the reference ships the older std/crypto, whose functions do not run between ditEnter and ditLeave",
+    { "tests/link/crypto_rsa_sign_proven/main.ts": ["ct.ll", "hmac.ll", "main.ll"] }
+  ),
   // WP109 S6 (#3764): `QuicStreams` gains two rings of slots and `QpackEncoder` a table for the date.
   ...["std-net-qpack.ll", "std-net-qpack.h"].map((file) => ({
     program: "bench/std-net-qpack.ts",
