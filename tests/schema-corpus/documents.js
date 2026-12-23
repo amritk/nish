@@ -6,7 +6,7 @@
  * A document either is accepted, and is held to its module and its warnings,
  * or is refused, and is held to its diagnostic. Either way every keyword of
  * its schemas is counted as typed, checked, kept or refused, and the counts
- * are held to the table of §8.2.
+ * are held to the table of README.md.
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -25,8 +25,8 @@ const DOCUMENTS = [
   { name: "changesets", classes: ["Config"] },
 ]
 
-/** The design note whose §8.2 holds the counts. */
-const NOTE = "docs/wp62-json-schema-classes.md"
+/** The file beside this one whose table holds the counts. */
+const COUNTS = "README.md"
 
 /**
  * What §4 of the note says becomes of each keyword the generator accepts. An
@@ -276,7 +276,7 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
   if (!isDeepStrictEqual(listed, known)) {
     fail(`the documents are ${listed.join(" ")}, not ${known.join(" ")}`)
   }
-  const note = fs.readFileSync(path.join(repo, NOTE), "utf8").split("\n")
+  const counts = fs.readFileSync(path.join(here, COUNTS), "utf8").split("\n")
   for (const { name, schema: ours, classes } of DOCUMENTS) {
     const dir = path.join(here, "documents", name)
     const cwd = ours === undefined ? dir : repo
@@ -316,8 +316,8 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
     }
     const row = `| \`${name}\` | ${typed} | ${checked} | ${kept} | ${lost} | ${examples.rows.length} of ${examples.total} |`
     report.push(row)
-    if (!note.includes(row)) {
-      fail(`${name}: the table in §8.2 of ${NOTE} has no row ${row}`)
+    if (!counts.includes(row)) {
+      fail(`${name}: the table of ${COUNTS} has no row ${row}`)
     }
     if (examples.module !== null) {
       modules.push(examples.module)

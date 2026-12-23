@@ -59,13 +59,13 @@ class NotedSchema {
 /** The flags that change what `nish schema` writes (§9.2). */
 export class SchemaOptions {
   root: string = ""
-  /** Write the classes of `$defs` and `definitions`, and none for the root. */
-  defsOnly: boolean = false
   namePointers: string[] = []
   nameValues: string[] = []
   allowUnknown: string[] = []
   /** The `--omit` pointers, each `#/.../properties/<key>`. */
   omit: string[] = []
+  /** Write the classes of `$defs` and `definitions`, and none for the root. */
+  defsOnly: boolean = false
   exactNumbers: boolean = false
   /** Give each optional property with no `default` a `hasX` field (§5.2). */
   presence: boolean = false
@@ -86,9 +86,9 @@ class SchemaField {
   /** The initializer, or "" when the constructor assigns `ctorValue`. */
   init: string = ""
   ctorValue: string = ""
-  optional: boolean = false
   /** The `hasX` field that says whether the input gave this one, or "". */
   presence: string = ""
+  optional: boolean = false
   readonly: boolean = false
   /** Its initial value breaks the schema: only a decode makes it valid. */
   placeholder: boolean = false
@@ -100,6 +100,16 @@ class SchemaField {
 /** `refuse`'s words for `name`, already used by `field`: its own name or its presence field. */
 const usedBy = (field: SchemaField, name: string): string =>
   field.name === name ? `#${field.pointer}'s` : `the --presence field of #${field.pointer}`
+
+/** The one of `fields` that writes a field `name`, as its own or as its presence field, or null. */
+const fieldNamed = (fields: SchemaField[], name: string): SchemaField | null => {
+  for (const field of fields) {
+    if (field.name === name || field.presence === name) {
+      return field
+    }
+  }
+  return null
+}
 
 /** One generated class. */
 class SchemaClass {
@@ -793,12 +803,13 @@ export class SchemaGen {
   warnUncarried(): void {
     const doc = this.doc
     const notes = ITEM_NOTES()
+    const flags = FLAG_ANNOTATIONS()
     for (const schema of this.notedSchemas) {
       const count = this.carried.indexOf(schema.handle) < 0 ? doc.length(schema.handle) : 0
       for (let i = 0; i < count; i++) {
         const key = doc.keyAt(schema.handle, i)
         const value = doc.at(schema.handle, i)
-        const off = doc.kind(value) === JSON_VALUE_BOOLEAN && !doc.boolean(value) && listHas(FLAG_ANNOTATIONS(), key)
+        const off = doc.kind(value) === JSON_VALUE_BOOLEAN && !doc.boolean(value) && listHas(flags, key)
         if ((listHas(notes, key) || this.keptAsTag(key)) && !off && this.defaultsRead.indexOf(value) < 0) {
           this.warnings.push(
             `#${schema.pointer}/${jsonPointerEscape(key)}: it annotates no class or field, so no comment carries it`
@@ -2883,17 +2894,19 @@ export class SchemaGen {
     if (this.options.presence && !required && this.defaultOf(v, pointer) < 0) {
       f.presence = `has${pascalOf(name)}`
     }
-    for (const field of cls.fields) {
-      if (field.name === name || field.presence === name) {
+    const clash = fieldNamed(cls.fields, name)
+    if (clash !== null) {
+      return this.refuse(
+        pointer,
+        `field \`${name}\` is also ${usedBy(clash, name)}; --name #${pointer}=<name> settles it`
+      )
+    }
+    if (f.presence.length > 0) {
+      const taken = fieldNamed(cls.fields, f.presence)
+      if (taken !== null) {
         return this.refuse(
           pointer,
-          `field \`${name}\` is also ${usedBy(field, name)}; --name #${pointer}=<name> settles it`
-        )
-      }
-      if (f.presence.length > 0 && (field.name === f.presence || field.presence === f.presence)) {
-        return this.refuse(
-          pointer,
-          `its --presence field \`${f.presence}\` is also ${usedBy(field, f.presence)}; --name #${pointer}=<name> settles it`
+          `its --presence field \`${f.presence}\` is also ${usedBy(taken, f.presence)}; --name #${pointer}=<name> settles it`
         )
       }
     }
@@ -3446,9 +3459,11 @@ const generateDefs = (gen: SchemaGen, root: i32): void => {
     gen.refuse("/x-nish", "--defs-only writes no class for the root; `x-nish` goes on an entry of `$defs`")
     return
   }
+  const refKeys = ROOT_REF_KEYS()
+  const annotations = TEXT_ANNOTATIONS()
   for (let i = 0; i < doc.length(root); i++) {
     const key = doc.keyAt(root, i)
-    if (!listHas(ROOT_REF_KEYS(), key) && !listHas(TEXT_ANNOTATIONS(), key)) {
+    if (!listHas(refKeys, key) && !listHas(annotations, key)) {
       gen.warnings.push(
         `${memberPointer(doc, root, i, "#")}: --defs-only writes no class for the root, so this is read only where a \`$ref\` points into it`
       )

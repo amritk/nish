@@ -11,7 +11,7 @@ S4 writes the validation keywords into WP61's `constraints`, checks `format`
 unless `--formats-as-tags` is given, and gives every field an initial value
 that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
 S4b reads `x-nish` and `--coerce` (`tests/link/schema_coerce`). S5 vendors four
-whole schemas with the counts of §8.2 (`tests/schema-corpus/documents/`), adds
+whole schemas and counts their keywords (`tests/schema-corpus/documents/`), adds
 `--defs-only` and `--presence` (`tests/link/schema_presence`), and gives the
 guide its page. S6, the reverse generator `nish schema --emit-schema`, is
 design only. The stages are in §12 and on
@@ -868,7 +868,7 @@ run:
    exactly the keys the schema let the input leave out;
 5. decodes the `examples` entries the schema itself holds, which must all be
    valid. An entry under a keyword that is refused has no class to decode it,
-   so the table below says how many of the entries were decoded;
+   so the table of counts says how many of the entries were decoded;
 6. holds each refusal's diagnostic — keyword, pointer, wording — to a
    `.err`, as `tests/cases/` holds the compiler's;
 7. runs the JSON Schema Test Suite's 2020-12 cases against an exact list of
@@ -905,22 +905,11 @@ on an array's elements, which have no typed JSON constraint yet
 accepted, with an `--omit` for each keyword that is refused, and the run fails
 when that list is not exactly what the generator refuses.
 
-The counts are of the keywords in each document's schemas, and `corpus.js`
-prints these rows and fails when this table does not hold them:
-
-| Document | Typed | Checked | Kept | Refused | Examples |
-| --- | --- | --- | --- | --- | --- |
-| `package` | 37 | 0 | 25 | 43 | 9 of 13 |
-| `capabilities-lock` | 10 | 1 | 8 | 2 | 2 of 2 |
-| `metadata-types` | 17 | 0 | 0 | 6 | 0 of 0 |
-| `changesets` | 30 | 1 | 11 | 81 | 0 of 2 |
-
-- *Typed*, *checked* and *kept* are §4's outcomes: the keyword shapes the
-  class, is checked in the decode, or is carried as a comment or a tag.
-- *Refused* is each keyword the generator refuses and every keyword under it,
-  found by taking the refused one out and running again until the rest is
-  accepted. Refusing a property therefore counts its `description` too.
-- *Examples* is step 5's: the entries decoded, of those the document holds.
+The table of
+[`tests/schema-corpus/README.md`](../tests/schema-corpus/README.md#the-counts)
+counts each document's keywords as typed, checked, kept (§4's outcomes) or
+refused, and the `examples` decoded of those it holds. The run fails when a
+count is not the table's.
 
 The suite's row is S4's table in §12. Its unit is the test, not the keyword,
 and a refused group leaves out all its tests.
@@ -1316,8 +1305,9 @@ schema accepts.
 **Built.**
 
 - The vendored corpus of §8.2 with its notices, and the per-schema counts of
-  typed, checked, kept and refused keywords in that section, which
-  `tests/schema-corpus/corpus.js` holds to what the generator writes.
+  typed, checked, kept and refused keywords in
+  `tests/schema-corpus/README.md`, which `corpus.js` there holds to what the
+  generator writes.
 - `--defs-only` writes the classes of `$defs` and none for the root. The root
   may be a bare holder of definitions; any other keyword it has is a warning,
   since only a `$ref` into it reads it. `--root` beside it is a usage error, a

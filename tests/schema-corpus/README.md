@@ -66,12 +66,26 @@ class <name>
   `JSON_DECODE_MISSING` or `JSON_DECODE_TAG`.
 
 A run counts the keywords of each document that are typed, checked, kept and
-refused, and prints them. The table in §8.2 of
-[the design note](../../docs/wp62-json-schema-classes.md) must hold the same
-rows, so a change that moves a count changes the note. What is refused is found
-by taking out what the diagnostic names until the rest is accepted, and a
-vendored schema's `--omit` list must be exactly that. The document's own
-`examples` must decode with what is left.
+refused, and prints a row for each. The table below must hold the same rows. A
+vendored schema's `--omit` list must be exactly what is refused, and the
+document's own `examples` must decode with what is left.
+
+### The counts
+
+| Document | Typed | Checked | Kept | Refused | Examples |
+| --- | --- | --- | --- | --- | --- |
+| `package` | 37 | 0 | 25 | 43 | 9 of 13 |
+| `capabilities-lock` | 10 | 1 | 8 | 2 | 2 of 2 |
+| `metadata-types` | 17 | 0 | 0 | 6 | 0 of 0 |
+| `changesets` | 30 | 1 | 11 | 81 | 0 of 2 |
+
+- *Typed*, *checked* and *kept* are the outcomes of §4 of
+  [the design note](../../docs/wp62-json-schema-classes.md): the keyword shapes the
+  class, is checked in the decode, or is carried as a comment or a tag.
+- *Refused* is each keyword the generator refuses and every keyword under it,
+  found by taking the refused one out and running again until the rest is
+  accepted. Refusing a property therefore counts its `description` too.
+- *Examples* is the `examples` entries decoded, of those the document holds.
 
 ## What a run checks
 
