@@ -15,7 +15,7 @@ of the parser's guards as well, because #2453 asked where each is pinned; they
 put no more of the parser in scope.
 
 **Anchors.** Every `std/yaml-json.ts` line below is at `9efc0ea`, on the branch
-of #1072, and every `std/yaml.ts` line at `c35ed334`, the last
+of #1072, and every `std/yaml.ts` line at `69ac0c90`, the last
 change to it here; the findings name the commit that fixed each. Round 1 of #1072's review, at
 `cee74d4`, found YJ-1 to YJ-3; round 2, at `099862e`, found YJ-4 and YJ-5.
 YJ-5's fix was made on `187336a6`, and YJ-6 to YJ-8 were recorded for #2453.
@@ -27,8 +27,8 @@ refusal has a code and the range of the node that caused it. The parse
 before it is linear in the same input for every shape below: `parseYaml`'s
 merge check reads a shared merge sequence once, however many merge keys name
 it (YJ-5), keys, anchors and tag handles are looked up in seeded hash tables
-(YJ-9, YJ-11, YJ-12), and what aliases in keys and tag prefixes spell out is
-charged to a budget in proportion to the text (YJ-10, YJ-12). Nine findings,
+(YJ-9, YJ-11, YJ-12), and all the text decoded to spell aliases in keys, and
+tag prefixes, is charged to a budget in proportion to the input (YJ-10, YJ-12). Nine findings,
 all fixed, and three guards kept on purpose, each decided with its reason
 (YJ-6 to YJ-8).
 
@@ -65,7 +65,7 @@ deeper than the loader's `maxDepth` (`std/yaml-json.ts:211`, set to
 | YJ-7 | None (a property, recorded) | `std/yaml.ts:2709`–`:2718` (the end of a `BAD_ESCAPE` report) | An escape that is not a valid one is reported over the backslash and the character after it, whose UTF-8 width `leadCharWidth` (`:1941`) reads from its lead byte; the step over its bytes stops at the text's end. | **Decided: kept.** The cap binds only when the text ends inside a character, which a string holding valid UTF-8 never does, so the reported end is the character's end for any well-formed text and the text's end otherwise, never past it. The one-byte report is pinned by `ranges of "\q"\n` (`BAD_ESCAPE@1..3`) in `tests/link/std_yaml`, and the hex paths by `ranges of "\x4"\n` and `ranges of "\U00110000"\n`; a multi-byte character after the backslash, and the cap itself, are reached by no test and are untested. |
 | YJ-8 | None (a property, recorded) | `std/yaml.ts:3103` (the block scalar header) | An explicit indentation indicator's value is read as `c & 15`. | **Decided: kept.** The mask runs only under `c >= YAML_ONE && c <= YAML_NINE`, the bytes `1` to `9` (0x31 to 0x39), whose low four bits are the digit, so it answers 1 to 9 and never a made-up width. Pinned by `block |2\n   a\n` and `block |1\n  a\n` in `tests/link/std_yaml`, which read a different scalar for each width, and by `ranges of a: |12\n  b\n` (`BAD_BLOCK_HEADER@5..6`), a second indicator refused. |
 | YJ-9 | Medium | `std/yaml.ts:4045` (`trackKey`) | Past 16 pairs a map's repeated-key check looked keys up in a table hashed by unseeded 32-bit FNV-1a, so keys written to share one hash made each lookup walk all the keys before it. | **Fixed** in `bb4f385b`: the keys go into the built-in `Set<string>`, whose hash has a secret drawn when the process starts. Before: eight times the text (8,192 colliding keys against 1,024) took 6.5 times its share of the time. After: its share. Pinned by "colliding keys: linear" in `tests/link/std_yaml_hostile`. |
-| YJ-10 | Medium | `std/yaml.ts:4045` (`trackKey`), `:5039` (`YamlFlowWriter`) | The text of a collection or alias key was spelled out in full to compare it, aliases expanded, and up to 16 pairs were spelled again for each comparison. One long scalar and many keys that alias it cost the product of the two. | **Fixed** in `bb4f385b` and `89de7e41`: the parse spells a collection or alias key once, the key of a `k: v` entry of a flow sequence too, and its bytes are charged to `expansionLeft` (`:2019`), 4 MiB plus 16 bytes per byte of text over the whole stream; past it the parse reports `EXPANSION_LIMIT` at the key, once per document, and does not spell the key for a later one either. Before: 4.9 times its share with the alias inside a collection key, and 8.1 with the alias as the key. After: its share. Pinned by "an alias in collection keys: linear", "an alias as the key: linear", "scalar keys after an alias: linear", "alias keys past the limit: linear" and "limited in single pairs: true" in `tests/link/std_yaml_hostile`; the last three also fail at `bb4f385b`, where the second of them took 4.7 times its share. |
+| YJ-10 | Medium | `std/yaml.ts:4045` (`trackKey`), `:5039` (`YamlFlowWriter`) | The text of a collection or alias key was spelled out in full to compare it, aliases expanded, and up to 16 pairs were spelled again for each comparison. One long scalar and many keys that alias it cost the product of the two. | **Fixed** in `bb4f385b`, `89de7e41` and `69ac0c90`: the parse spells a collection or alias key once, the key of a `k: v` entry of a flow sequence too, and what it takes is charged to `expansionLeft` (`:2019`): for a scalar every byte its decoding reads (`bodySize`, `:5202`), so the blank lines after a block scalar, which lie past its source range, count too. The budget is 4 MiB plus 16 bytes per byte of text over the whole stream; past it the parse reports `EXPANSION_LIMIT` at the key, once per document, and does not spell the key for a later one either. Before: 4.9 times its share with the alias inside a collection key, and 8.1 with the alias as the key. After: its share. Pinned by "an alias in collection keys: linear", "an alias as the key: linear", "scalar keys after an alias: linear", "alias keys past the limit: linear" and "limited in single pairs: true" in `tests/link/std_yaml_hostile`; the last three also fail at `bb4f385b`, where the second of them took 4.7 times its share. The six checks named "blank lines after …: linear" there (a literal, folded, stripped, kept and empty block as the key, and a literal one inside a collection key) fail at `c35ed334`, which charged a block scalar by its range: each took about 8 times its share. No other scalar style is decoded past its range. |
 | YJ-11 | Medium | `std/yaml.ts:2597` (`defineAnchor`), `:2834` (`scanAlias`) | An alias searched the document's anchors from the latest back, so many aliases to the first of many anchors cost the product of the two. | **Fixed** in `bb4f385b`: the anchors are a `Map<string, i32>` holding the latest node of each name. Before: 7.2 times its share. After: its share. Pinned by "many anchors: linear" in `tests/link/std_yaml_hostile`. |
 | YJ-12 | Medium | `std/yaml.ts:2408` (`resolveTag`), `:3204` (`readDirective`) | A tag searched the document's `%TAG` handles one by one, and copied its handle's prefix in full however long, so many handles, or one long prefix, times many tags cost the product. | **Fixed** in `bb4f385b`: the handles are a `Map<string, string>`, and each prefix a tag spells out is charged to the budget of YJ-10; past it the parse reports `EXPANSION_LIMIT` at the tag. Before: 7.8 times its share for the handles and 10.5 for the prefix. After: its share. Pinned by "many tag handles: linear" and "a long tag prefix: linear" in `tests/link/std_yaml_hostile`. |
 
@@ -123,18 +123,21 @@ check is named by its exact string.
 - **The parser's lookups are linear** (YJ-9 to YJ-12): checks of
   `tests/link/std_yaml_hostile`, run by the check "link/std_yaml_hostile: exits
   with 0 and stdout matches expected.out". Each shape is parsed eight times at
-  one size and once at eight times that size, and the second may take at most
-  three times as long as the first; the before figures are the ratios this
-  test measured with `std/yaml.ts` as it was. The eight shapes the findings name
-  failed there. Two more passed there and guard the tables the fix reuses: "small
-  documents after a large one: linear" and "small maps after a large one:
-  linear" fail when a table is cleared, at the cost of its capacity, instead of
-  replaced once it has grown.
+  one size and once at eight times that size, in turn for five rounds, and the
+  fastest of the second may take at most three times as long as the fastest of
+  the first; `expected.out` also holds how many diagnostics each gives. The
+  before figures are the ratios this test measured with `std/yaml.ts` as it was.
+  The eight shapes the findings first named failed there, and the six of blank
+  lines after a block scalar fail at `c35ed334` (YJ-10). Two more passed at
+  both and guard the tables the fix reuses: "small documents after a large one:
+  linear" and "small maps after a large one: linear" fail when a table is
+  cleared, at the cost of its capacity, instead of replaced once it has grown.
 - **What aliases in keys and tag prefixes expand to is bounded** (YJ-10,
-  YJ-12) while the text is parsed, with or without `uniqueKeys`: "limited with uniqueKeys off: true", "a limit in each of two
-  documents: 2", and below the limit "a hundred aliases in keys: 0", in the
-  same test. The size of the budget is read from the code only: no check fails
-  if the 4 MiB or the 16 changes by a little. The bound is the parse's: `keyText`
+  YJ-12) while the text is parsed, with or without `uniqueKeys`: "limited with
+  uniqueKeys off: true", "a limit in each of two documents: 2", and below the
+  limit "a hundred aliases in keys: 0", in the same test. The budget's size is
+  pinned to the byte by "as much as the limit: 0" and "one byte more than the
+  limit: 1": one of them fails if the 4 MiB or the 16 changes. The bound is the parse's: `keyText`
   and `pathNode` spell the key they are asked about, one refused at the limit
   included, so a program that reads keys from a stream with an
   `EXPANSION_LIMIT` diagnostic has no such bound. `YamlJsonLoader.load` refuses
