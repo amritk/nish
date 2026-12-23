@@ -390,15 +390,15 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
       env: { ...process.env, NISH_GFX_PREFIX: prefix },
     })
   const linked = link(file, exe)
-  const run = (driver) =>
-    linked.status === 0
-      ? spawnSync(exe, [], {
+  const run = (built, program, driver, timeout) =>
+    built.status === 0
+      ? spawnSync(program, [], {
           encoding: "utf8",
-          timeout: 30000,
+          timeout,
           env: { ...process.env, SDL_AUDIO_DRIVER: driver },
         })
-      : linked
-  const dummy = run("dummy")
+      : built
+  const dummy = run(linked, exe, "dummy", 30000)
   check(
     "gfx audio: the native audio program links and runs to 0 under SDL's dummy driver",
     dummy.status === 0,
@@ -412,7 +412,7 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     skip("gfx: no GPU adapter answers, so nish/gfx/audio's offscreen run is not checked")
     return
   }
-  const none = run("nish-no-such-driver")
+  const none = run(linked, exe, "nish-no-such-driver", 30000)
   const noneLines = (none.stdout ?? "").split("\n")
   check("gfx audio: the native audio program runs to 0 with no audio device", none.status === 0, shown(none))
   for (const [rule, line] of RUN_LINES) {
@@ -435,15 +435,7 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   )
   const mix = path.join(dir, "mix")
   fs.writeFileSync(`${mix}.ts`, MIX_PROGRAM)
-  const built = link(`${mix}.ts`, mix)
-  const mixed =
-    built.status === 0
-      ? spawnSync(mix, [], {
-          encoding: "utf8",
-          timeout: 120000,
-          env: { ...process.env, SDL_AUDIO_DRIVER: "dummy" },
-        })
-      : built
+  const mixed = run(link(`${mix}.ts`, mix), mix, "dummy", 120000)
   check("gfx audio: the native mix program links and runs to 0", mixed.status === 0, shown(mixed))
   const heard = (mixed.stdout ?? "").split("\n").map((line) => line.split(" "))
   const words = (name) =>
@@ -1285,14 +1277,14 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the bend of the page's limit",
-    was: "return over > 0 ? Math.sign(sum) * (0.8 + (0.2 * over) / (over + 0.2)) : sum;",
+    was: "return over > 0 ? Math.sign(sum) * (AUDIO_KNEE + (AUDIO_ROOM * over) / (over + AUDIO_ROOM)) : sum;",
     to: "return sum;",
     fails: LIMITED,
   },
   {
     guard: "the page limit's straight part",
-    was: "const over = Math.abs(sum) - 0.8;",
-    to: "const over = Math.abs(sum) - 0.7;",
+    was: "const AUDIO_KNEE = 0.8;",
+    to: "const AUDIO_KNEE = 0.7;",
     fails: LIMITED,
   },
 ]
@@ -1638,7 +1630,7 @@ const HEARD_MUTANTS = [
   },
   {
     guard: "the bend of the page's limit",
-    was: "return over > 0 ? Math.sign(sum) * (0.8 + (0.2 * over) / (over + 0.2)) : sum;",
+    was: "return over > 0 ? Math.sign(sum) * (AUDIO_KNEE + (AUDIO_ROOM * over) / (over + AUDIO_ROOM)) : sum;",
     to: "return Math.max(-1, Math.min(1, sum));",
     fails: HEARD_PEAK,
   },

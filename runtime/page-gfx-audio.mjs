@@ -25,6 +25,9 @@ const AUDIO_OPEN = 20000;
 // The highest sum of the voices the limit takes; one past it is held there. A
 // WaveShaperNode clips its input to -1 to 1, so the master gain divides by it.
 const AUDIO_SUM = 4;
+// The limit leaves a sum alone up to the knee, and bends the rest into the room.
+const AUDIO_KNEE = 0.8;
+const AUDIO_ROOM = 0.2;
 // Points either side of 0 in the limit's curve. A multiple of 5, so that 0.8
 // falls on a point and the straight lines between points stay exact below it.
 const AUDIO_CURVE = 1000;
@@ -36,8 +39,8 @@ const AUDIO_CURVE = 1000;
 const curveOf = () =>
   Float32Array.from({ length: 2 * AUDIO_CURVE + 1 }, (_, i) => {
     const sum = ((i - AUDIO_CURVE) * AUDIO_SUM) / AUDIO_CURVE;
-    const over = Math.abs(sum) - 0.8;
-    return over > 0 ? Math.sign(sum) * (0.8 + (0.2 * over) / (over + 0.2)) : sum;
+    const over = Math.abs(sum) - AUDIO_KNEE;
+    return over > 0 ? Math.sign(sum) * (AUDIO_KNEE + (AUDIO_ROOM * over) / (over + AUDIO_ROOM)) : sum;
   });
 
 /**
@@ -196,7 +199,7 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
     audio[AUDIO_ASKED] = 0;
     for (let voice = 0; voice < AUDIO_VOICES; voice++) {
       const at = voice * AUDIO_VOICE_WORDS;
-      if (at + 9 >= table.length) {
+      if (at + AUDIO_VOICE_WORDS > table.length) {
         return;
       }
       const seq = table[at];

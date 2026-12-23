@@ -2056,6 +2056,7 @@ int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms) 
 #define AUDIO_OPEN 20000.0
 /* Where the limit starts to bend, and the highest sum it takes. */
 #define AUDIO_KNEE 0.8f
+#define AUDIO_ROOM 0.2f
 #define AUDIO_SUM 4.0f
 
 typedef struct {
@@ -2069,7 +2070,12 @@ static bool audio_tried = false;
 static SDL_AudioDeviceID audio_device = 0;
 static SDL_AudioStream *audio_streams[AUDIO_VOICES];
 static Uint64 audio_ends[AUDIO_VOICES];
-/* The bits of the highest |sample| the limit wrote, a float. */
+/* A float as an atomic word holds it. */
+typedef union {
+  float value;
+  Uint32 bits;
+} AudioBits;
+/* The AudioBits of the highest |sample| the limit wrote. */
 static SDL_AtomicU32 audio_top;
 
 int32_t nishgfx_audio_sound(int32_t id, const float *pool, uint64_t n, int32_t start, int32_t length, int32_t rate);
@@ -2092,15 +2098,12 @@ static void SDLCALL audio_limit(void *user, const SDL_AudioSpec *spec, float *sa
     float size = SDL_fabsf(samples[i]) * AUDIO_SUM;
     if (size > AUDIO_KNEE) {
       float over = (size < AUDIO_SUM ? size : AUDIO_SUM) - AUDIO_KNEE;
-      size = AUDIO_KNEE + 0.2f * over / (over + 0.2f);
+      size = AUDIO_KNEE + AUDIO_ROOM * over / (over + AUDIO_ROOM);
     }
     samples[i] = samples[i] < 0.0f ? -size : size;
     if (size > top) top = size;
   }
-  union {
-    float value;
-    Uint32 bits;
-  } was = {.bits = SDL_GetAtomicU32(&audio_top)}, now = {.value = top};
+  AudioBits was = {.bits = SDL_GetAtomicU32(&audio_top)}, now = {.value = top};
   if (now.value > was.value) SDL_SetAtomicU32(&audio_top, now.bits);
 }
 
@@ -2112,6 +2115,12 @@ static void audio_open(void) {
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return;
   SDL_AudioDeviceID dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
   if (dev == 0) {
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    return;
+  }
+  /* A mix with no limit could clip, so a device that takes none is not used. */
+  if (!SDL_SetAudioPostmixCallback(dev, audio_limit, NULL)) {
+    SDL_CloseAudioDevice(dev);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return;
   }
@@ -2127,16 +2136,6 @@ static void audio_open(void) {
       SDL_QuitSubSystem(SDL_INIT_AUDIO);
       return;
     }
-  }
-  /* A mix with no limit could clip, so a device that takes none is not used. */
-  if (!SDL_SetAudioPostmixCallback(dev, audio_limit, NULL)) {
-    for (int v = 0; v < AUDIO_VOICES; v++) {
-      SDL_DestroyAudioStream(audio_streams[v]);
-      audio_streams[v] = NULL;
-    }
-    SDL_CloseAudioDevice(dev);
-    SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    return;
   }
   audio_device = dev;
 }
@@ -2236,9 +2235,6 @@ int32_t nishgfx_audio_busy(int32_t voice) {
 /* The highest |sample| the limit has written since the program started, 0
  * before any: what a check reads for a clip. */
 double nishgfx_audio_peak(void) {
-  union {
-    Uint32 bits;
-    float value;
-  } top = {.bits = SDL_GetAtomicU32(&audio_top)};
+  AudioBits top = {.bits = SDL_GetAtomicU32(&audio_top)};
   return (double)top.value;
 }
