@@ -4961,9 +4961,9 @@ examples/nbody.ts:7:7: layout: Body: 2 no link, 56 → 56 bytes
 explain-layout: 0 of 1 classes compact
 
 == examples/prefork-jobs.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 1 native: a declare function, so a C library is in the link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 1 native: a declare function, so a C library is in the link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 1 native: a declare function, so a C library is in the link, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 1 native: a declare function, so a C library is in the link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 1 native: a declare function, so a C library is in the link, 88 → 88 bytes
 std/sync/ring.ts:331:14: layout: SpscRing (std): 1 native: a declare function, so a C library is in the link, 112 → 112 bytes
 std/sync/ring.ts:851:14: layout: MpscRing (std): 1 native: a declare function, so a C library is in the link, 64 → 64 bytes
 std/sync/shm.ts:138:14: layout: ShmError (std): 1 native: a declare function, so a C library is in the link, 32 → 32 bytes
@@ -5078,9 +5078,9 @@ std/collections.ts:330:14: layout: Map<string, boolean> (std): 3 no saving, 56 �
 std/collections.ts:624:14: layout: Set<string> (std): 3 no saving that pays: PkiRootsLoad saves 24 → 16, not Set<string> itself, 48 → 48 bytes
 std/crypto/pki-roots.ts:73:14: layout: PkiRoots (std): 3 no saving, 24 → 24 bytes
 std/crypto/pki-roots.ts:122:14: layout: PkiRootsLoad (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 106 classes compact
 
 == examples/sets.ts
@@ -5876,9 +5876,9 @@ bench/http-app-carrier.ts:149:7: layout: Item: 2 no link, 32 → 32 bytes
 bench/http-app-carrier.ts:158:7: layout: Shipping: 3 no saving, 40 → 40 bytes
 bench/http-app-carrier.ts:167:7: layout: Order: 3 no saving, 80 → 80 bytes
 bench/http-app-carrier.ts:204:7: layout: Bench: 2 no link, 240 → 240 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 std/net/http1-server.ts:645:14: layout: HttpDate (std): 3 no saving, 56 → 56 bytes
 std/net/http1-server.ts:762:14: layout: Http1Config (std): 3 no saving, 48 → 48 bytes
 std/net/http1-server.ts:960:14: layout: Http1OutputPool (std): 3 no saving that pays: Http1Connection saves 312 → 304, not Http1OutputPool itself, 24 → 24 bytes
@@ -6365,15 +6365,15 @@ std/net/router.ts:167:14: layout: RouterLimits (std): 2 no link, 20 → 20 bytes
 std/net/router.ts:187:7: layout: RouteSeal (std): 2 no link, 0 → 0 bytes
 std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 129 classes compact
 
 == bench/httparena/main.ts
-bench/httparena/server.ts:158:14: layout: ArenaDataset: 3 no saving, 72 → 72 bytes
-bench/httparena/server.ts:209:7: layout: ArenaHeld: 2 no link, 24 → 24 bytes
-bench/httparena/server.ts:344:14: layout: ArenaServer: 2 no link, 208 → 208 bytes
+bench/httparena/server.ts:157:14: layout: ArenaDataset: 3 no saving, 72 → 72 bytes
+bench/httparena/server.ts:208:7: layout: ArenaHeld: 2 no link, 24 → 24 bytes
+bench/httparena/server.ts:343:14: layout: ArenaServer: 2 no link, 208 → 208 bytes
 std/compress/deflate.ts:602:14: layout: DeflateHuffmanScratch (std): 3 no saving, 48 → 48 bytes
 std/compress/deflate.ts:922:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes
 std/compress/deflate.ts:2844:14: layout: FixedDeflater (std): 3 no saving, 8 → 8 bytes
@@ -6546,9 +6546,9 @@ std/net/quic-listener.ts:366:14: layout: QuicListener (std): 3 no saving, 192 �
 std/net/quic-listener.ts:1144:14: layout: QuicFlight (std): 3 no saving, 12 → 12 bytes
 std/net/protobuf.ts:134:14: layout: ProtoReader (std): 3 no saving, 56 → 56 bytes
 std/net/protobuf.ts:635:14: layout: ProtoWriter (std): 3 no saving, 32 → 32 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 std/net/static.ts:93:14: layout: StaticLimits (std): 3 no saving, 16 → 16 bytes
 std/net/static.ts:554:14: layout: StaticFiles (std): 3 no saving, 216 → 216 bytes
 bench/httparena/db.ts:80:7: layout: ArenaJob: 2 no link, 56 → 56 bytes
@@ -8428,9 +8428,9 @@ std/crypto/pki-roots.ts:73:14: layout: PkiRoots (std): 3 no saving, 24 → 24 by
 std/crypto/pki-roots.ts:122:14: layout: PkiRootsLoad (std): 2 no link, 24 → 24 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 109 classes compact
 
 == bench/temporal-tzif.ts
@@ -12420,13 +12420,13 @@ std/compress/deflate.ts:922:14: layout: Deflater (std): 3 no saving that pays: Z
 std/compress/deflate.ts:2844:14: layout: FixedDeflater (std): 3 no saving, 8 → 8 bytes
 std/compress/deflate.ts:2886:14: layout: InflateTable (std): 3 no saving that pays: Inflater saves 160 → 144, not InflateTable itself, 32 → 32 bytes
 std/compress/deflate.ts:2964:14: layout: Inflater (std): 3 no saving that pays: ZlibDecompressor saves 8 → 4, not Inflater itself, 160 → 160 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
-bench/httparena/server.ts:158:14: layout: ArenaDataset: 3 no saving, 72 → 72 bytes
-bench/httparena/server.ts:209:7: layout: ArenaHeld: 2 no link, 24 → 24 bytes
-bench/httparena/server.ts:344:14: layout: ArenaServer: 2 no link, 208 → 208 bytes
+bench/httparena/server.ts:157:14: layout: ArenaDataset: 3 no saving, 72 → 72 bytes
+bench/httparena/server.ts:208:7: layout: ArenaHeld: 2 no link, 24 → 24 bytes
+bench/httparena/server.ts:343:14: layout: ArenaServer: 2 no link, 208 → 208 bytes
 std/crypto/x509.ts:213:14: layout: X509GeneralSubtree (std): 2 no link, 40 → 40 bytes
 std/crypto/x509.ts:238:14: layout: X509Certificate (std): 2 no link, 184 → 184 bytes
 std/crypto/x509.ts:370:7: layout: X509DerElement (std): 2 no link, 16 → 16 bytes
@@ -37882,67 +37882,275 @@ std/failure.ts:190:7: layout: PlainError (std): 2 no link, 24 → 24 bytes
 explain-layout: 0 of 118 classes compact
 
 == tests/link/net_prefork/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/net_prefork_bad_config/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/net_prefork_bad_listen/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/net_prefork_channels/main.ts
 tests/link/net_prefork_channels/main.ts:372:7: layout: Heard: 2 no link, 40 → 40 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 4 classes compact
 
 == tests/link/net_prefork_checked/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 explain-layout: 0 of 4 classes compact
 
 == tests/link/net_prefork_no_restart/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/net_prefork_pin/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/net_prefork_pin_too_many/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 3 classes compact
+
+== tests/link/net_prefork_spread/main.ts
+bench/httparena/server.ts:157:14: layout: ArenaDataset: 3 no saving, 72 → 72 bytes
+bench/httparena/server.ts:208:7: layout: ArenaHeld: 2 no link, 24 → 24 bytes
+bench/httparena/server.ts:343:14: layout: ArenaServer: 2 no link, 208 → 208 bytes
+std/compress/deflate.ts:602:14: layout: DeflateHuffmanScratch (std): 3 no saving, 48 → 48 bytes
+std/compress/deflate.ts:922:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes
+std/compress/deflate.ts:2844:14: layout: FixedDeflater (std): 3 no saving, 8 → 8 bytes
+std/compress/deflate.ts:2886:14: layout: InflateTable (std): 3 no saving that pays: Inflater saves 160 → 144, not InflateTable itself, 32 → 32 bytes
+std/compress/deflate.ts:2964:14: layout: Inflater (std): 3 no saving that pays: ZlibDecompressor saves 8 → 4, not Inflater itself, 160 → 160 bytes
+std/crypto/x509.ts:213:14: layout: X509GeneralSubtree (std): 2 no link, 40 → 40 bytes
+std/crypto/x509.ts:238:14: layout: X509Certificate (std): 2 no link, 184 → 184 bytes
+std/crypto/x509.ts:370:7: layout: X509DerElement (std): 2 no link, 16 → 16 bytes
+std/crypto/x509.ts:904:7: layout: X509SigAlg (std): 2 no link, 12 → 12 bytes
+std/secret.ts:18:14: layout: Secret<u8[]> (std): 3 no saving that pays: TlsSecretPool saves 96 → 56, not Secret<u8[]> itself, 8 → 8 bytes
+std/secret.ts:18:14: layout: Secret<u64[]> (std): 3 no saving, 8 → 8 bytes
+std/crypto/p256.ts:2591:7: layout: P256ProjectivePoint (std): 3 no saving that pays: P256PointScratch saves 72 → 64, not P256ProjectivePoint itself, 24 → 24 bytes
+std/crypto/p256.ts:2613:7: layout: P256PointScratch (std): 3 no saving, 72 → 72 bytes
+std/crypto/p256.ts:4804:14: layout: P256SignScratch (std): 3 no saving, 144 → 144 bytes
+std/crypto/sha256.ts:468:14: layout: Sha256 (std): 3 no saving that pays: RsaSignScratch saves 16 → 8, not Sha256 itself, 40 → 40 bytes
+std/crypto/rsa-sign.ts:112:7: layout: RsaSignSpan (std): 2 no link, 8 → 8 bytes
+std/crypto/rsa-sign.ts:451:14: layout: RsaSignScratch (std): 3 no saving, 16 → 16 bytes
+std/crypto/hmac.ts:237:14: layout: HmacSha256 (std): 2 no link, 24 → 24 bytes
+std/crypto/hmac.ts:393:14: layout: HmacSha384 (std): 2 no link, 16 → 16 bytes
+std/crypto/hmac.ts:498:14: layout: HmacSha512 (std): 2 no link, 16 → 16 bytes
+std/crypto/hmac.ts:784:14: layout: HmacSha256Scratch (std): 3 no saving, 40 → 40 bytes
+std/crypto/hmac.ts:981:14: layout: HmacSha384Scratch (std): 3 no saving, 40 → 40 bytes
+std/crypto/hmac.ts:1447:14: layout: HmacKey (std): 2 no link, 48 → 48 bytes
+std/crypto/sha512.ts:273:7: layout: Sha512Engine (std): 3 no saving that pays: Sha512 saves 8 → 4, not Sha512Engine itself, 40 → 40 bytes
+std/crypto/sha512.ts:588:14: layout: Sha512 (std): 3 no saving that pays: HmacSha512 saves 16 → 8, not Sha512 itself, 8 → 8 bytes
+std/crypto/sha512.ts:665:14: layout: Sha384 (std): 3 no saving that pays: HmacSha384 saves 16 → 8, not Sha384 itself, 8 → 8 bytes
+std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
+std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
+std/json-value.ts:249:7: layout: JsonValueRanges (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonValueRanges itself, 48 → 48 bytes
+std/json-value.ts:292:14: layout: JsonDocument (std): 2 no link, 248 → 248 bytes
+std/json-tokenizer.ts:183:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
+std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes
+std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
+std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
+std/net/handler.ts:309:14: layout: HttpRequest (std): 2 no link, 160 → 160 bytes
+std/net/handler.ts:791:14: layout: HttpHandler (std): 2 no link, 304 → 304 bytes
+std/net/http-fields.ts:460:14: layout: HttpFields (std): 3 no saving, 80 → 80 bytes
+std/net/http-fields.ts:862:14: layout: MediaType (std): 2 no link, 32 → 32 bytes
+std/net/http1-codec.ts:158:7: layout: Http1ListTally (std): 3 no saving, 12 → 12 bytes
+std/net/http1-codec.ts:180:14: layout: Http1Parser (std): 3 no saving, 232 → 232 bytes
+std/net/url.ts:405:14: layout: UrlPathSegments (std): 2 no link, 32 → 32 bytes
+std/net/url.ts:474:14: layout: UrlQueryLimits (std): 2 no link, 4 → 4 bytes
+std/net/url.ts:487:14: layout: UrlQuery (std): 2 no link, 48 → 48 bytes
+std/net/url.ts:841:14: layout: Url (std): 2 no link, 64 → 64 bytes
+std/net/url.ts:1842:14: layout: FormWriter (std): 2 no link, 16 → 16 bytes
+std/net/http1-server.ts:645:14: layout: HttpDate (std): 3 no saving, 56 → 56 bytes
+std/net/http1-server.ts:762:14: layout: Http1Config (std): 3 no saving that pays: HandlerLimits saves 40 → 36, not Http1Config itself, 48 → 48 bytes
+std/net/http1-server.ts:960:14: layout: Http1OutputPool (std): 3 no saving that pays: Http1Connection saves 312 → 304, not Http1OutputPool itself, 24 → 24 bytes
+std/net/http1-server.ts:1038:14: layout: Http1Connection (std): 3 no saving, 312 → 312 bytes
+std/net/http1-server.ts:2930:14: layout: Http1Server (std): 3 no saving, 168 → 168 bytes
+std/net/http1-server.ts:3736:14: layout: Http1TlsServer (std): 3 no saving, 88 → 88 bytes
+std/net/http-compress.ts:543:14: layout: HttpCompressor (std): 3 no saving, 136 → 136 bytes
+std/net/http-compress.ts:1192:14: layout: HttpBodyDecoder (std): 3 no saving, 32 → 32 bytes
+std/compress/checksum.ts:100:14: layout: Crc32 (std): 3 no saving, 16 → 16 bytes
+std/compress/gzip.ts:287:14: layout: GzipCompressor (std): 3 no saving, 16 → 16 bytes
+std/compress/gzip.ts:360:14: layout: GzipFixedCompressor (std): 3 no saving, 16 → 16 bytes
+std/compress/gzip.ts:555:14: layout: GzipDecompressor (std): 3 no saving, 16 → 16 bytes
+std/compress/gzip.ts:724:14: layout: GzipWriter (std): 2 no link, 48 → 48 bytes
+std/compress/gzip.ts:1008:14: layout: GzipReader (std): 2 no link, 88 → 88 bytes
+std/compress/zlib.ts:56:14: layout: ZlibCompressor (std): 2 no link, 8 → 8 bytes
+std/compress/zlib.ts:142:14: layout: ZlibDecompressor (std): 3 no saving, 8 → 8 bytes
+std/net/websocket.ts:156:7: layout: WsUtf8 (std): 3 no saving that pays: WsDecoder saves 96 → 88, not WsUtf8 itself, 12 → 12 bytes
+std/net/websocket.ts:351:14: layout: WsDecoder (std): 3 no saving, 96 → 96 bytes
+std/net/websocket.ts:1083:14: layout: WsAcceptKey (std): 3 no saving, 32 → 32 bytes
+std/net/websocket.ts:1609:14: layout: WsHandshake (std): 2 no link, 16 → 16 bytes
+std/crypto/sha1.ts:155:14: layout: Sha1 (std): 3 no saving, 24 → 24 bytes
+std/net/http1-client-codec.ts:615:14: layout: Http1ResponseParser (std): 2 no link, 192 → 192 bytes
+std/net/tls.ts:475:14: layout: TlsP256Signer (std): 3 no saving, 24 → 24 bytes
+std/net/tls.ts:533:14: layout: TlsRsaSigner (std): 3 no saving, 16 → 16 bytes
+std/net/tls.ts:583:14: layout: TlsKeySigner (std): 3 no saving, 16 → 16 bytes
+std/net/tls.ts:804:7: layout: TlsExchangeWords (std): 3 no saving, 312 → 312 bytes
+std/net/tls.ts:1097:14: layout: TlsSecretPool (std): 3 no saving that pays: TlsServer saves 320 → 312, not TlsSecretPool itself, 96 → 96 bytes
+std/net/tls.ts:1338:14: layout: TlsServer (std): 3 no saving that pays: QuicConnection saves 768 → 760, not TlsServer itself, 320 → 320 bytes
+std/crypto/hkdf.ts:591:14: layout: HkdfScratch (std): 3 no saving, 40 → 40 bytes
+std/crypto/mlkem.ts:81:7: layout: MlkemTables (std): 2 no link, 16 → 16 bytes
+std/crypto/sha3.ts:322:7: layout: Sha3Sponge (std): 3 no saving that pays: Shake128 saves 8 → 4, not Sha3Sponge itself, 32 → 32 bytes
+std/crypto/sha3.ts:643:14: layout: Shake128 (std): 2 no link, 8 → 8 bytes
+std/crypto/sha3.ts:698:14: layout: Shake256 (std): 2 no link, 8 → 8 bytes
+std/net/tls/codec.ts:211:7: layout: TlsReader (std): 3 no saving that pays: TlsServerFlightView saves 128 → 120, not TlsReader itself, 24 → 24 bytes
+std/net/tls/codec.ts:345:14: layout: TlsClientHelloView (std): 3 no saving, 224 → 224 bytes
+std/net/tls/codec.ts:1047:14: layout: TlsClientHello (std): 2 no link, 160 → 160 bytes
+std/net/tls/codec.ts:2383:14: layout: TlsServerFlightView (std): 3 no saving, 128 → 128 bytes
+std/net/tls/schedule.ts:458:14: layout: TlsTranscript (std): 3 no saving, 56 → 56 bytes
+std/net/tls/ticket.ts:164:14: layout: TlsTicketKeyInfo (std): 2 no link, 32 → 32 bytes
+std/net/tls/ticket.ts:210:14: layout: TlsTicketState (std): 3 no saving that pays: TlsServer saves 320 → 312, not TlsTicketState itself, 56 → 56 bytes
+std/net/tls/ticket.ts:693:14: layout: TlsTicketStrikes (std): 2 no link, 48 → 48 bytes
+std/net/tls/record-server.ts:189:14: layout: TlsRecordPools (std): 3 no saving, 32 → 32 bytes
+std/net/tls/record-server.ts:332:14: layout: TlsRecordServer (std): 3 no saving, 200 → 200 bytes
+std/net/tls/record.ts:260:14: layout: TlsRecordReader (std): 3 no saving, 32 → 32 bytes
+std/net/tls/record.ts:458:14: layout: TlsRecordProtection (std): 3 no saving that pays: TlsRecordServer saves 200 → 192, not TlsRecordProtection itself, 96 → 96 bytes
+std/net/buffer-pool.ts:46:14: layout: BufferPool (std): 3 no saving that pays: TlsRecordPools saves 32 → 16, not BufferPool itself, 32 → 32 bytes
+std/crypto/aes.ts:140:14: layout: AesKey (std): 3 no saving that pays: TlsRecordProtection saves 96 → 88, not AesKey itself, 24 → 24 bytes
+std/net/tls-tcp.ts:203:14: layout: TlsTcpServer (std): 3 no saving, 112 → 112 bytes
+std/net/tls-tcp.ts:1086:14: layout: TlsTcpClient (std): 2 no link, 40 → 40 bytes
+std/net/tls/client.ts:200:14: layout: TlsClientConfig (std): 3 no saving, 40 → 40 bytes
+std/net/tls/client.ts:343:14: layout: TlsClient (std): 3 no saving, 208 → 208 bytes
+std/net/tls/record-client.ts:192:14: layout: TlsRecordClient (std): 3 no saving, 192 → 192 bytes
+std/net/tls/verify.ts:106:14: layout: TlsClientTrust (std): 3 no saving that pays: TlsTcpClient saves 40 → 32, not TlsClientTrust itself, 8 → 8 bytes
+std/crypto/p384.ts:5721:7: layout: P384ProjectivePoint (std): 3 no saving, 24 → 24 bytes
+std/crypto/p384.ts:5743:7: layout: P384PointScratch (std): 2 no link, 56 → 56 bytes
+std/crypto/pki.ts:174:14: layout: PkiTrustStore (std): 3 no saving that pays: TlsClientTrust saves 8 → 4, not PkiTrustStore itself, 24 → 24 bytes
+std/crypto/pki.ts:191:14: layout: PkiResult (std): 2 no link, 16 → 16 bytes
+std/crypto/pki.ts:210:7: layout: PkiSearch (std): 2 no link, 64 → 64 bytes
+std/crypto/ed25519.ts:171:7: layout: Ed25519Point (std): 3 no saving, 32 → 32 bytes
+std/crypto/ed25519.ts:191:7: layout: Ed25519Cached (std): 3 no saving, 32 → 32 bytes
+std/crypto/ed25519.ts:215:7: layout: Ed25519Scratch (std): 2 no link, 88 → 88 bytes
+std/crypto/rsa.ts:99:14: layout: RsaPublicKey (std): 2 no link, 24 → 24 bytes
+std/crypto/rsa.ts:126:7: layout: RsaDerSpan (std): 2 no link, 8 → 8 bytes
+std/collections.ts:330:14: layout: Map<string, X509Certificate[]> (std): 3 no saving, 56 → 56 bytes
+std/collections.ts:330:14: layout: Map<string, boolean> (std): 3 no saving, 56 → 56 bytes
+std/collections.ts:624:14: layout: Set<string> (std): 3 no saving that pays: PkiRootsLoad saves 24 → 16, not Set<string> itself, 48 → 48 bytes
+std/crypto/pki-roots.ts:73:14: layout: PkiRoots (std): 3 no saving, 24 → 24 bytes
+std/crypto/pki-roots.ts:122:14: layout: PkiRootsLoad (std): 2 no link, 24 → 24 bytes
+std/net/router.ts:167:14: layout: RouterLimits (std): 2 no link, 20 → 20 bytes
+std/net/router.ts:187:7: layout: RouteSeal (std): 2 no link, 0 → 0 bytes
+std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
+std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
+std/net/http-server.ts:224:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:274:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
+std/net/http-server.ts:1053:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1107:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
+std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
+std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
+std/net/http2.ts:562:14: layout: Http2Connection (std): 3 no saving, 344 → 344 bytes
+std/net/hpack.ts:452:14: layout: HpackHuffman (std): 3 no saving that pays: HpackEncoder saves 24 → 16, not HpackHuffman itself, 216 → 216 bytes
+std/net/hpack.ts:747:14: layout: HpackCursor (std): 3 no saving, 16 → 16 bytes
+std/net/hpack.ts:965:14: layout: HpackTable (std): 3 no saving, 32 → 32 bytes
+std/net/hpack.ts:1321:14: layout: HpackWork (std): 3 no saving, 32 → 32 bytes
+std/net/hpack.ts:1421:14: layout: HpackDecoder (std): 3 no saving, 72 → 72 bytes
+std/net/hpack.ts:1826:14: layout: HpackEncoder (std): 3 no saving, 24 → 24 bytes
+std/net/http2-frame.ts:189:14: layout: Http2Frame (std): 3 no saving, 72 → 72 bytes
+std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
+std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
+std/net/http2-tls.ts:106:14: layout: Http2TlsServer (std): 3 no saving, 48 → 48 bytes
+std/net/http3.ts:365:14: layout: Http3Config (std): 3 no saving, 32 → 32 bytes
+std/net/http3.ts:563:14: layout: Http3Connection (std): 2 no link, 584 → 584 bytes
+std/net/qpack.ts:835:14: layout: QpackDecoder (std): 3 no saving, 96 → 96 bytes
+std/net/qpack.ts:1180:14: layout: QpackEncoder (std): 3 no saving, 48 → 48 bytes
+std/net/http3-frame.ts:192:14: layout: Http3FrameHeader (std): 3 no saving, 16 → 16 bytes
+std/net/http3-frame.ts:206:14: layout: Http3Settings (std): 3 no saving, 88 → 88 bytes
+std/net/quic-packet.ts:225:14: layout: QuicHeader (std): 3 no saving, 88 → 88 bytes
+std/net/quic-packet.ts:288:14: layout: QuicKeys (std): 3 no saving that pays: QuicConnSpace saves 304 → 296, not QuicKeys itself, 48 → 48 bytes
+std/net/quic-packet.ts:322:14: layout: QuicInitialSecrets (std): 2 no link, 16 → 16 bytes
+std/net/quic-packet.ts:345:14: layout: QuicPacket (std): 3 no saving, 40 → 40 bytes
+std/net/quic-packet.ts:1470:14: layout: QuicKeysSlot (std): 3 no saving that pays: QuicListener saves 192 → 184, not QuicKeysSlot itself, 72 → 72 bytes
+std/net/quic.ts:737:14: layout: QuicStreamData (std): 2 no link, 24 → 24 bytes
+std/net/quic.ts:768:7: layout: QuicConnReassembly (std): 3 no saving, 32 → 32 bytes
+std/net/quic.ts:919:7: layout: QuicConnSpace (std): 3 no saving that pays: QuicConnection saves 768 → 760, not QuicConnSpace itself, 304 → 304 bytes
+std/net/quic.ts:1682:14: layout: QuicConnection (std): 3 no saving, 768 → 768 bytes
+std/net/quic-frame.ts:216:14: layout: QuicFrame (std): 3 no saving, 144 → 144 bytes
+std/net/quic-frame.ts:293:7: layout: QuicFrameReader (std): 2 no link, 12 → 12 bytes
+std/net/quic-conn-params.ts:136:14: layout: QuicTransportParameters (std): 3 no saving that pays: QuicConnection saves 768 → 760, not QuicTransportParameters itself, 160 → 160 bytes
+std/net/quic-conn-ack.ts:75:14: layout: QuicAckRanges (std): 3 no saving, 56 → 56 bytes
+std/net/quic-recovery.ts:330:14: layout: QuicSentPackets (std): 2 no link, 160 → 160 bytes
+std/net/quic-recovery.ts:690:14: layout: QuicRecovery (std): 3 no saving, 232 → 232 bytes
+std/net/quic-conn-cid.ts:62:14: layout: QuicCidEntry (std): 2 no link, 32 → 32 bytes
+std/net/quic-conn-cid.ts:171:14: layout: QuicCidTable (std): 3 no saving, 64 → 64 bytes
+std/net/quic-stream.ts:490:14: layout: QuicStreamPools (std): 3 no saving, 56 → 56 bytes
+std/net/quic-stream.ts:747:14: layout: QuicStream (std): 2 no link, 200 → 200 bytes
+std/net/quic-stream.ts:1013:14: layout: QuicStreams (std): 3 no saving, 344 → 344 bytes
+std/net/quic-datagram.ts:57:14: layout: QuicDatagramQueue (std): 3 no saving that pays: QuicConnection saves 768 → 760, not QuicDatagramQueue itself, 32 → 32 bytes
+std/net/http3-server.ts:273:14: layout: Http3CidIndex (std): 3 no saving, 32 → 32 bytes
+std/net/http3-server.ts:498:14: layout: Http3Wheel (std): 3 no saving, 56 → 56 bytes
+std/net/http3-server.ts:704:14: layout: Http3Server (std): 3 no saving, 288 → 288 bytes
+std/net/quic-listener.ts:239:14: layout: QuicListenerAnswer (std): 3 no saving, 40 → 40 bytes
+std/net/quic-listener.ts:366:14: layout: QuicListener (std): 3 no saving, 192 → 192 bytes
+std/net/quic-listener.ts:1144:14: layout: QuicFlight (std): 3 no saving, 12 → 12 bytes
+std/net/protobuf.ts:134:14: layout: ProtoReader (std): 3 no saving, 56 → 56 bytes
+std/net/protobuf.ts:635:14: layout: ProtoWriter (std): 3 no saving, 32 → 32 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/static.ts:93:14: layout: StaticLimits (std): 3 no saving, 16 → 16 bytes
+std/net/static.ts:554:14: layout: StaticFiles (std): 3 no saving, 216 → 216 bytes
+bench/httparena/db.ts:80:7: layout: ArenaJob: 2 no link, 56 → 56 bytes
+bench/httparena/db.ts:95:7: layout: ArenaSocket: 2 no link, 24 → 24 bytes
+bench/httparena/db.ts:106:7: layout: ArenaUrl: 2 no link, 24 → 24 bytes
+bench/httparena/db.ts:156:14: layout: ArenaDb: 3 no saving, 112 → 112 bytes
+std/net/postgres.ts:380:14: layout: PgConfig (std): 3 no saving that pays: PgPool saves 96 → 88, not PgConfig itself, 88 → 88 bytes
+std/net/postgres.ts:434:14: layout: PgError (std): 3 no saving that pays: PgConnection saves 216 → 208, not PgError itself, 72 → 72 bytes
+std/net/postgres.ts:513:7: layout: PgPassword (std): 3 no saving, 16 → 16 bytes
+std/net/postgres.ts:704:14: layout: PgText (std): 3 no saving, 1 → 1 bytes
+std/net/postgres.ts:969:14: layout: PgBinary (std): 3 no saving, 1 → 1 bytes
+std/net/postgres.ts:1142:14: layout: PgBinaryArray (std): 2 no link, 56 → 56 bytes
+std/net/postgres.ts:1333:14: layout: PgArrayWalker (std): 2 no link, 32 → 32 bytes
+std/net/postgres.ts:1509:14: layout: PgConnection (std): 3 no saving that pays: PgPoolSlot saves 48 → 40, not PgConnection itself, 216 → 216 bytes
+std/net/postgres.ts:3790:7: layout: PgPoolSlot (std): 2 no link, 48 → 48 bytes
+std/net/postgres.ts:3924:14: layout: PgPool (std): 3 no saving, 96 → 96 bytes
+std/net/postgres.ts:4498:14: layout: PgBatchConfig (std): 2 no link, 56 → 56 bytes
+std/net/postgres.ts:4530:7: layout: PgBatchRun (std): 2 no link, 56 → 56 bytes
+std/net/postgres.ts:4635:14: layout: PgBatcher (std): 2 no link, 160 → 160 bytes
+std/net/postgres.ts:5572:14: layout: PgBatchClockConfig (std): 2 no link, 48 → 48 bytes
+std/net/postgres.ts:5614:14: layout: PgBatchClock (std): 3 no saving, 120 → 120 bytes
+std/net/postgres.ts:5942:14: layout: PgBatchTurns (std): 2 no link, 24 → 24 bytes
+std/net/postgres.ts:6132:14: layout: PgTarget (std): 3 no saving, 32 → 32 bytes
+std/failure.ts:56:14: layout: FailureField (std): 2 no link, 16 → 16 bytes
+std/failure.ts:79:14: layout: Failure<string> (std): 2 no link, 80 → 80 bytes
+std/failure.ts:149:14: layout: PublicFailure (std): 2 no link, 16 → 16 bytes
+std/failure.ts:190:7: layout: PlainError (std): 2 no link, 24 → 24 bytes
+explain-layout: 0 of 205 classes compact
 
 == tests/link/net_prefork_try_supervise/main.ts
 tests/link/net_prefork_try_supervise/main.ts:20:7: layout: Wakes: 2 no link, 1 → 1 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 explain-layout: 0 of 5 classes compact
 
 == tests/link/net_prefork_zero_backoff/main.ts
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/net_proto_classes/main.ts
@@ -40082,9 +40290,9 @@ std/collections.ts:330:14: layout: Map<string, boolean> (std): 3 no saving, 56 �
 std/collections.ts:624:14: layout: Set<string> (std): 3 no saving that pays: PkiRootsLoad saves 24 → 16, not Set<string> itself, 48 → 48 bytes
 std/crypto/pki-roots.ts:73:14: layout: PkiRoots (std): 3 no saving, 24 → 24 bytes
 std/crypto/pki-roots.ts:122:14: layout: PkiRootsLoad (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 tests/link/net_quic_conn_replay/server.ts:84:14: layout: Served: 2 no link, 16 → 16 bytes
 tests/link/net_http3/peer.ts:90:14: layout: H3Limits: 2 no link, 56 → 56 bytes
 tests/link/net_http3/peer.ts:243:14: layout: H3Received: 2 no link, 40 → 40 bytes
@@ -41110,9 +41318,9 @@ std/collections.ts:330:14: layout: Map<string, boolean> (std): 3 no saving, 56 �
 std/collections.ts:624:14: layout: Set<string> (std): 3 no saving that pays: PkiRootsLoad saves 24 → 16, not Set<string> itself, 48 → 48 bytes
 std/crypto/pki-roots.ts:73:14: layout: PkiRoots (std): 3 no saving, 24 → 24 bytes
 std/crypto/pki-roots.ts:122:14: layout: PkiRootsLoad (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 tests/link/net_quic_conn/client.ts:82:14: layout: QcClient: 2 no link, 232 → 232 bytes
 tests/link/net_tls_common/client.ts:302:14: layout: ClientView: 3 no saving, 40 → 40 bytes
 tests/link/net_quic_conn/common.ts:73:14: layout: QcFound: 2 no link, 24 → 24 bytes
@@ -62885,9 +63093,9 @@ explain-layout: 0 of 146 classes compact
 == tests/link/tfb_entry/main.ts
 tests/link/tfb_entry/main.ts:86:7: layout: Response: 2 no link, 40 → 40 bytes
 tests/link/tfb_entry/main.ts:189:7: layout: TfbLoop: 2 no link, 72 → 72 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 bench/techempower/server.ts:72:14: layout: TfbServer: 3 no saving that pays: TfbLoop saves 72 → 64, not TfbServer itself, 144 → 144 bytes
 std/net/http1-server.ts:645:14: layout: HttpDate (std): 3 no saving, 56 → 56 bytes
@@ -63742,9 +63950,9 @@ std/net/url.ts:474:14: layout: UrlQueryLimits (std): 2 no link, 4 → 4 bytes
 std/net/url.ts:487:14: layout: UrlQuery (std): 2 no link, 48 → 48 bytes
 std/net/url.ts:841:14: layout: Url (std): 2 no link, 64 → 64 bytes
 std/net/url.ts:1842:14: layout: FormWriter (std): 2 no link, 16 → 16 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 3 no saving, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 3 no saving, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 2 no link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 2 no link, 88 → 88 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 bench/web-frameworks/nish/http-server/server.ts:181:14: layout: EntryServer: 2 no link, 48 → 48 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
@@ -64144,9 +64352,9 @@ std/net/quic-datagram.ts:57:14: layout: QuicDatagramQueue (std): 1 native: a dec
 std/net/quic-listener.ts:239:14: layout: QuicListenerAnswer (std): 1 native: a declare function, so a C library is in the link, 40 → 40 bytes
 std/net/quic-listener.ts:366:14: layout: QuicListener (std): 1 native: a declare function, so a C library is in the link, 192 → 192 bytes
 std/net/quic-listener.ts:1144:14: layout: QuicFlight (std): 1 native: a declare function, so a C library is in the link, 12 → 12 bytes
-std/net/prefork.ts:186:14: layout: PreforkConfig (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
-std/net/prefork.ts:631:7: layout: PreforkSlot (std): 1 native: a declare function, so a C library is in the link, 24 → 24 bytes
-std/net/prefork.ts:665:7: layout: PreforkSupervisor (std): 1 native: a declare function, so a C library is in the link, 88 → 88 bytes
+std/net/prefork.ts:192:14: layout: PreforkConfig (std): 1 native: a declare function, so a C library is in the link, 64 → 64 bytes
+std/net/prefork.ts:646:7: layout: PreforkSlot (std): 1 native: a declare function, so a C library is in the link, 24 → 24 bytes
+std/net/prefork.ts:680:7: layout: PreforkSupervisor (std): 1 native: a declare function, so a C library is in the link, 88 → 88 bytes
 std/sync/ring.ts:331:14: layout: SpscRing (std): 1 native: a declare function, so a C library is in the link, 112 → 112 bytes
 std/sync/ring.ts:851:14: layout: MpscRing (std): 1 native: a declare function, so a C library is in the link, 64 → 64 bytes
 std/sync/shm.ts:138:14: layout: ShmError (std): 1 native: a declare function, so a C library is in the link, 32 → 32 bytes

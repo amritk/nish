@@ -34521,6 +34521,37 @@ const DECLARED = [
       "tests/link/net_websocket_batch/main.ts": ["zlib.ll"],
     }
   ),
+  // `PreforkConfig` gains `steer`.
+  ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].flatMap((program) =>
+    ["main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: "spread connections over every worker",
+      why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes, and the program that lays one out and its header move",
+    }))
+  ),
+  {
+    program: "tests/link/net_prefork_pin/main.ts",
+    file: "exit",
+    changelog: "spread connections over every worker",
+    why: "the program sets `PreforkConfig.steer`, which the seed's nish/net/prefork does not declare, so only the candidate compiles it",
+  },
+  ...["bytes.ll", "prefork.ll", "server.ll", "main.h"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "spread connections over every worker",
+    why: "a case new in this change that imports nish/net/prefork and nish/bytes: the reference ships the older std/, whose `PreforkConfig` has no `steer` and whose nish/bytes lacks strings added since",
+  })),
+  ...["db.ll", "grpc.ll", "http2-tls.ll", "main.ll", "static.ll"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/http-server.ts, std/net/http3-server.ts or std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names another attribute group",
+  })),
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
+  ),
 ]
 
 /**

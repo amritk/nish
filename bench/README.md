@@ -3832,6 +3832,10 @@ suite.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
+- `realtime/`: the budgets a realtime 3D page and its server are held to, one
+  row each, timed together with a noise band
+  (`node bench/realtime/run.mjs [--only <group or row>] [--gpu]`). Rows and
+  results in [realtime/README.md](realtime/README.md).
 - `gfx-raytrace/`: the ray tracer demo's samples (WP101 S4,
   `examples/gfx/demos/raytrace-kernel.ts`) traced into the bench's own
   accumulator with nothing presented, so no GPU is needed, at 640x360,

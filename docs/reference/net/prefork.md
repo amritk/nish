@@ -210,20 +210,26 @@ after the channel ends; `preforkListener(args)` answers it in the worker
 that descriptor instead of binding its own. Port 0 binds the first listener
 anywhere and the rest to its port.
 
-With `pin` on as well, each listener steers by CPU (`tcpListenFlags`' flag
-4): the kernel hands a connection that arrived on CPU `k` to listener `k`,
+With `pin` on as well, and `steer` left on, each listener steers by CPU
+(`tcpListenFlags`' flag 4): the kernel hands a connection that arrived on CPU `k` to listener `k`,
 and a worker that is restarted takes the same listener, so the order holds
 across restarts, which it would not if each worker bound its own. `pin` alone
 makes each worker call `setCpuAffinity(k)` before `preforkWith` answers it,
 so worker `k` runs on CPU `k` only; a worker the kernel refuses (CPU `k`
 outside the process's mask) says so on stderr and runs unpinned.
 
+Steering follows the CPUs the packets arrive on, not the load: when they
+all arrive on a few CPUs, as from a load generator or a network card with
+few receive queues, the other workers are handed nothing. `steer = false`
+keeps the workers pinned and lets the kernel's hash of each connection's
+addresses pick the listener, which spreads many connections over them all.
+
 More workers than `availableParallelism()` is refused, said on stderr and
 answered as `PREFORK_SPAWN_FAILED` before any worker starts, since a
 worker past the last CPU would be pinned nowhere and, steered, handed
 nothing. Pinning and steering are Linux's: elsewhere the supervisor says once
 that the workers run unpinned, and the listeners are plain `SO_REUSEPORT`
-ones. Both are off by default.
+ones. Both are off by default: `steer` does nothing without `pin`.
 
 </scalar-detail>
 
@@ -758,10 +764,11 @@ class PreforkConfig
 | `listenHost: string` | The address the listeners of `listenPort` bind. |
 | `listenPort: i32` | The port the supervisor binds one listener per worker on, 0 for any; -1, the default, leaves each worker to bind its own. |
 | `listenUdp: boolean` | With `listenPort`, also bind one UDP socket per worker on the same port, before the TCP listeners, as a group the kernel steers by QUIC connection ID (`udpBind` flag 4): a datagram goes to worker k when byte 0 of its destination connection ID is k, so a QUIC connection stays with the worker that issued its IDs when the client's address changes. Linux only, and at most 255 workers (more panics). Where the kernel refuses the steering, the supervisor says so on stderr and runs one worker. |
-| `pin: boolean` | Pin worker `k` to CPU `k` (`setCpuAffinity`), and with `listenPort`, steer each connection to the listener of the CPU that received it. Linux only; elsewhere the workers run unpinned. `k` is the CPU number, not the `k`-th allowed CPU: under a mask that skips CPU `k`, worker `k` runs unpinned and a connection received past the listeners falls back to the kernel's hash. |
+| `pin: boolean` | Pin worker `k` to CPU `k` (`setCpuAffinity`), and with `listenPort`, steer each connection to the listener of the CPU that received it, unless `steer` is false. Linux only; elsewhere the workers run unpinned. `k` is the CPU number, not the `k`-th allowed CPU: under a mask that skips CPU `k`, worker `k` runs unpinned and a connection received past the listeners falls back to the kernel's hash. |
 | `quickExitMs: i32` | A worker that exits within this many milliseconds of starting died young. |
 | `restart: boolean` | Start a worker that exited again. Off, a worker that exits stays gone, and the supervisor returns once none is left. |
 | `serviceWorker: i32` | The worker every other worker gets a socketpair to; -1 for none. |
+| `steer: boolean` | With `pin` and `listenPort`, steer connections by CPU. False keeps the workers pinned and leaves the choice of listener to the kernel's hash of the connection's addresses: choose it when the clients' packets arrive on fewer CPUs than there are workers, which steering would leave idle. Does nothing without `pin`. |
 | `supervisorChannels: boolean` | Give each worker a socketpair to the supervisor (`preforkSupervise`). |
 | `tickMs: i32` | How often, in milliseconds, the supervisor reaps when nothing wakes it. |
 | `workers: i32` | Workers to start; 0 takes `NISH_WORKERS` or the platform's default. |
