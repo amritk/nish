@@ -188,7 +188,9 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
         env: { ...process.env, ...env },
       })
       if (drew.status === 77) {
-        skip(`gfx: ${adapter} did not answer (${drew.stdout.trim()}), so tests/gfx/triangle.c is not run on it`)
+        skip(
+          `gfx: ${adapter} did not answer (${drew.stdout.trim()}), so tests/gfx/triangle.c is not run on it`
+        )
       } else {
         check(`gfx: tests/gfx/triangle.c runs to 0 on ${adapter}`, drew.status === 0, shown(drew))
       }

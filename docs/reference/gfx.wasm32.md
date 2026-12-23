@@ -342,7 +342,7 @@ class App
 | `width: i32` | The window's width in pixels: 960 by default. |
 | `windowDepth: i32` | The depth format a pass into the window tests against: `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`, or 0, the default, for none. `runApp` answers 1 for any other value. |
 | `windowSamples: i32` | The samples a pixel a pass into the window (`GFX_TARGET_WINDOW`) takes: 1, the default, or 4, which smooths each edge. With 4 the runner keeps a multisampled texture of the window's size and resolves it into the window after the last pass. `runApp` answers 1 for any other count. |
-| `windowSrgb: boolean` | Draw into the window through its sRGB view: false by default. A shader then writes linear light, which the GPU blends and resolves before it encodes it. |
+| `windowSrgb: boolean` | Draw into the window through its sRGB view: false by default. A shader then writes linear light, which the GPU blends and resolves before it encodes it. A page's canvas always has the view, so `runApp` leaves this as it was set. |
 
 ## Types
 

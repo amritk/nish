@@ -2110,8 +2110,7 @@ class GfxNative {
    * no other form, or 0 for a surface no device has configured
    */
   windowFormat(gpu: GpuContext, shaded: boolean, srgb: boolean): i32 {
-    const s = gpu.surface
-    const a = gpu.adapter
+    const { surface: s, adapter: a } = gpu
     if (s === null) {
       return shaded && srgb && a !== null && nishgfx_adapter_srgb_views(a, 0) !== 0
         ? GFX_WINDOW_OFFSCREEN_SRGB

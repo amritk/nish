@@ -84,6 +84,7 @@ import {
   nishgfx_adapter_name,
   nishgfx_adapter_release,
   nishgfx_adapter_request,
+  nishgfx_adapter_srgb_views,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_create,
   nishgfx_bind_group_depth,
@@ -133,6 +134,7 @@ import {
   nishgfx_offscreen_read,
   nishgfx_offscreen_release,
   nishgfx_offscreen_resize,
+  nishgfx_offscreen_srgb_views,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
   nishgfx_pass_begin_depth,
@@ -208,6 +210,12 @@ Release an adapter.
 <scalar-card title="nishgfx_​adapter_​request" icon="phosphor/regular/function" href="#nishgfx_adapter_request">
 
 Request an adapter.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​adapter_​srgb_​views" icon="phosphor/regular/function" href="#nishgfx_adapter_srgb_views">
+
+Whether the adapter lets a texture be viewed in its format's other sRGB form, which nishgfx_window_target_create() draws through when its format is not the frame's.
 
 </scalar-card>
 
@@ -502,6 +510,12 @@ Release an offscreen target.
 <scalar-card title="nishgfx_​offscreen_​resize" icon="phosphor/regular/function" href="#nishgfx_offscreen_resize">
 
 Give an offscreen target another size.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​offscreen_​srgb_​views" icon="phosphor/regular/function" href="#nishgfx_offscreen_srgb_views">
+
+Let a window target draw into an offscreen target through its format's other sRGB form.
 
 </scalar-card>
 
@@ -1053,6 +1067,43 @@ a WGPUPowerPreference
 <scalar-field name="returns" type="NishGfxAdapter | null">
 
 the adapter, or null (and an instance error is queued) on failure
+
+</scalar-field>
+
+<a id="nishgfx_adapter_srgb_views" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_adapter_srgb_views
+
+Whether the adapter lets a texture be viewed in its format's other sRGB
+form, which nishgfx_window_target_create() draws through when its format is
+not the frame's. Metal and D3D12 do, GL does not, and Vulkan does for a
+target of its own; for a surface it depends on the driver, which is asked
+and answers no when it cannot be. Asking that loads Vulkan once more, so ask
+once.
+
+```ts
+const nishgfx_adapter_srgb_views: (
+  adapter: NishGfxAdapter,
+  surface: u32,
+) => u32
+```
+
+<scalar-field name="adapter" type="NishGfxAdapter" required>
+
+the adapter to ask
+
+</scalar-field>
+
+<scalar-field name="surface" type="u32" required>
+
+nonzero to ask about a window's surface, 0 about an offscreen
+target
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+1 when it does, 0 when it does not or for a null adapter
 
 </scalar-field>
 
@@ -2778,6 +2829,34 @@ with the target as it was
 
 </scalar-field>
 
+<a id="nishgfx_offscreen_srgb_views" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_srgb_views
+
+Let a window target draw into an offscreen target through its format's other
+sRGB form. The target is made again, empty, the first time, and keeps this
+through nishgfx_offscreen_resize(). Ask nishgfx_adapter_srgb_views() first:
+an adapter that answers 0 queues an error on the device here.
+
+```ts
+const nishgfx_offscreen_srgb_views: (
+  offscreen: NishGfxOffscreen,
+) => i32
+```
+
+<scalar-field name="offscreen" type="NishGfxOffscreen" required>
+
+the target
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0 on success, or -1 for a null target or a format with no other
+sRGB form, with the target as it was
+
+</scalar-field>
+
 <a id="nishgfx_offscreen_view" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_offscreen_view
@@ -4466,12 +4545,14 @@ the surface to release
 The sRGB form of the configured format, or the one that is not, for a window
 target (nishgfx_window_target_create()) that draws through it. The surface
 is configured again, once, when that is not the format it was configured
-with, so ask before the frame is acquired. A backend that cannot view a
-surface in its other form queues an error on the device.
+with, so ask before the frame is acquired. Where the adapter cannot view a
+surface in another form (nishgfx_adapter_srgb_views()) the surface stays as
+it is and the answer is the configured format, so read which form it names.
 
 ```ts
 const nishgfx_surface_srgb: (
   surface: NishGfxSurface,
+  adapter: NishGfxAdapter,
   srgb: u32,
 ) => u32
 ```
@@ -4479,6 +4560,12 @@ const nishgfx_surface_srgb: (
 <scalar-field name="surface" type="NishGfxSurface" required>
 
 the configured surface
+
+</scalar-field>
+
+<scalar-field name="adapter" type="NishGfxAdapter" required>
+
+the adapter it was configured with
 
 </scalar-field>
 
@@ -4491,7 +4578,8 @@ nonzero for the sRGB form
 <scalar-field name="returns" type="u32">
 
 the WGPUTextureFormat to draw in: the configured one when it has no
-other form; 0 for a null surface or one not configured
+other form or the adapter cannot view it in that; 0 for a null surface or
+one not configured
 
 </scalar-field>
 

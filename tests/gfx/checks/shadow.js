@@ -818,7 +818,12 @@ const wantedOf = (recorded) => ({
   passes: recorded.passes,
   writes: Array(4).fill(recorded.writes),
   textures: recorded.textures,
-  sides: [[128, 72], [128, 72], [128, 72], [64, 72]],
+  sides: [
+    [128, 72],
+    [128, 72],
+    [128, 72],
+    [64, 72],
+  ],
   configured: CONFIGURED,
   pipelines: recorded.pipelines,
 })
@@ -874,11 +879,11 @@ const windowChecks = (helpers) => {
     scales.got?.threw === null && scales.got.errors.length === 0 && same(scalesOf(scales.got), SCALES),
     `${scales.why}\nwanted ${JSON.stringify(SCALES)}\ngot ${JSON.stringify(scalesOf(scales.got))}`
   )
-  const dir = path.join(buildDir, "gfx-shadow-window")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  const copies = path.join(buildDir, "gfx-shadow-window")
+  fs.rmSync(copies, { recursive: true, force: true })
+  fs.mkdirSync(copies, { recursive: true })
   WINDOW_MUTANTS.forEach(({ guard, was, to, page, field }, i) => {
-    const copy = writePages(dir, `mutant-${i}`, [[was, to]])
+    const copy = writePages(copies, `mutant-${i}`, [[was, to]])
     const { got, why } = copy.file === null ? { got: null, why: copy.why } : record(page, copy.file)
     const recorded = recordedOf(got)[field]
     check(
@@ -888,7 +893,7 @@ const windowChecks = (helpers) => {
     )
   })
   SCALE_MUTANTS.forEach(({ guard, was, to }, i) => {
-    const copy = writePages(dir, `scale-${i}`, [[was, to]])
+    const copy = writePages(copies, `scale-${i}`, [[was, to]])
     const { got, why } = copy.file === null ? { got: null, why: copy.why } : run(copy.file, SCALE_RUN)
     const moved = scalesOf(got)
     check(

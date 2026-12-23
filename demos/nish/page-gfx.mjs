@@ -1474,7 +1474,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
         // sampled, and none of 4 samples is.
         (depth === -1 ||
           (depth !== target &&
-            passTargetDepth(s, depth) !== 0 &&
+            PASS_DEPTH_FORMATS[passTargetDepth(s, depth)] !== undefined &&
             passTargetField(s, depth, 5) === 1 &&
             passTargetSamples(s, depth) === 1)) &&
         // A shader with a vertex layout draws meshes, and one without does not.
