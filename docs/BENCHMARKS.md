@@ -3631,6 +3631,88 @@ The parent, `0199e0c0`:
 - No measurement in either run had a non-2xx answer or a socket error. One of the async entry's five `/db` 16 rounds on `6e8a7f6c` gave no figure (wrk printed 0.00 req/s), so that median is of four rounds. `run.sh` recorded it as `n/a`. The cause was not looked for.
 - Other cells differ more between the two tables: the async entry's `/queries` 256 reads 22,071 and then 31,284 req/s. No interleaved run covers those cells, so this section makes no claim about them.
 
+## TechEmpower: three cuts for the async entries, each measured alone (WP49 stage 6)
+
+[#3582](https://github.com/amritk/nish/issues/3582) asks for up to three cuts, taken in the order the time profile ranks them. The profile is in [WP49 §6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#where-the-time-goes-cpu-time-and-cache-misses-async-against-explicit). Each cut was built on `main` at `90cb86d7` and measured in one container against it with `bench/serve-plain/tfb-ab.sh`. `bench/serve-plain/run.sh`, a plain `serve` and `Router` program, was run beside it. A cut is kept only if a table shows a gain larger than the band and no cell worse by more than its band.
+
+**Outcome: cut 1 is kept, on an 11-round rerun, and cuts 2 and 3 are dropped.** Cut 1 changes `std/net/serve.ts` alone and reads each clock once a turn. Whether it brings a judged cell inside the explicit entry's band is for the regate, not this section.
+
+| | |
+| --- | --- |
+| Date | 2026-12-22; the rerun of cut 1, 2026-12-23 |
+| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; each cut is the same tree with the change its paragraph describes |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, 15 GiB; the rerun of cut 1, Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB, since the container moved between the two |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), a throwaway cluster |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2) |
+| Pinning | server on CPU 0. `/plaintext` and `/json`: wrk `-t 3` on CPUs 1-3. Database: Postgres on CPU 1, wrk `-t 2` on CPUs 2-3 |
+| Commands | `NISH=<cut> bash bench/serve-plain/tfb-ab.sh --base <base> --path <path> --conns <n> --rounds 5 --seconds 10`, with `--program async-db-main.ts` for a database path; `NISH=<cut> bash bench/serve-plain/run.sh --base <base>`; the rerun with `--rounds 11` |
+
+Every figure is req/s, median (min–max). A `tfb-ab.sh` row is 5 interleaved rounds of 10 s, and its band is the gap between two copies of the base in the same rounds. A `run.sh` row (`/hello`, `/wait`) is 5 interleaved rounds of 5 s, and its band comes from one run of the base against itself: 168,139 (146,297–178,019) against 171,515 (142,554–175,036) on `/hello`, 2.0%, and 126,793 (120,905–139,755) against 136,013 (125,615–141,936) on `/wait`, 7.3%.
+
+### Cut 1: one clock reading a turn
+
+`Http1Server.flush` lets go of the turn's held `Date` after the turn's first batched send, so every later answer in that turn reads the wall clock again. The async entry makes about 1.1 `clock_gettime` calls a request on `/plaintext` 1,024, against the explicit entry's 0.2. The cut takes both clock readings once, in `ServeConns.turn`, with `Http1Server.tick` and `HttpDate.pin`, and drops the `hold` and `unhold` pair.
+
+| cell | base | base again | cut 1 | band | cut 1 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 1,024 | 1,276,958 (843,164–1,281,485) | 1,266,113 (1,107,495–1,299,240) | 1,325,089 (1,015,171–1,352,253) | 0.8% | +3.8% | 8,420 / 8,420 |
+| `/plaintext` 4,096 | 1,140,867 (1,120,592–1,167,284) | 1,145,929 (1,029,250–1,157,480) | 1,158,228 (1,098,383–1,182,721) | 0.4% | +1.5% | 9,600 / 9,596 |
+| `/json` 256, first run | 173,162 (150,402–175,268) | 172,400 (150,732–178,630) | 169,808 (145,954–181,770) | 0.4% | −1.9% | 7,232 / 7,228 |
+| `/json` 256, second run | 165,759 (160,950–199,634) | 184,807 (149,714–188,685) | 176,964 (148,078–196,282) | 11.5% | +6.8% | 7,224 / 7,232 |
+| `/db` 64 | 110,586 (100,473–121,283) | 118,261 (101,926–123,175) | 104,941 (95,893–129,752) | 6.9% | −5.1% | 11,160 / 11,192 |
+| `/fortunes` 256 | 45,841 (42,923–48,155) | 45,587 (37,975–46,330) | 46,423 (39,376–47,491) | 0.6% | +1.3% | 25,532 / 25,568 |
+| `/queries?queries=20` 256 | 30,243 (22,531–31,801) | 30,935 (27,137–32,013) | 30,154 (26,778–31,860) | 2.3% | −0.3% | 25,804 / 25,804 |
+| `run.sh` `/hello` | 168,795 (131,724–171,654) | | 158,009 (136,106–177,524) | 2.0% | −6.4% | 6,484 / 6,484 |
+| `run.sh` `/wait` | 132,134 (121,943–138,602) | | 135,175 (127,449–139,122) | 7.3% | +2.3% | 10,796 / 10,800 |
+
+The instruction count falls on both plain paths: 6,939 to 6,858 Ir a request on `/hello` and 8,108 to 8,038 on `/wait`.
+
+This run on its own does not pass the rule: `/json` 256 is 1.9% down against a band of 0.4%, and `/hello` 6.4% down against 2.0%. The same `/json` cell then read 6.8% up against 11.5%, and 11 rounds of the base against itself on `/hello` put the two copies at 201,757 (192,073–210,763) and 199,711 (183,201–211,209), each spanning more than 9% of its median. Five rounds do not settle either cell, so cut 1 was run again at 11 rounds, on the container's second CPU:
+
+| cell, 11 rounds | base | base again | cut 1 | band | cut 1 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 256 | 1,268,758 (1,216,353–1,603,813) | 1,291,632 (1,221,516–1,565,201) | 1,336,181 (1,266,572–1,679,341) | 1.8% | +5.3% | 8,292 / 8,292 |
+| `/plaintext` 1,024 | 1,449,327 (1,239,212–1,630,010) | 1,346,912 (1,242,853–1,611,678) | 1,516,581 (1,310,100–1,712,028) | 7.1% | +4.6% | 8,412 / 8,412 |
+| `/json` 256 | 181,784 (153,840–218,858) | 156,892 (127,520–187,161) | 186,233 (154,862–228,241) | 13.7% | +2.4% | 7,224 / 7,220 |
+| `/fortunes` 64 | 73,426 (64,779–85,276) | 70,421 (65,098–84,488) | 73,218 (63,817–89,363) | 4.1% | −0.3% | 10,716 / 10,740 |
+| `run.sh` `/hello` | 157,656 (128,662–209,089) | | 174,602 (139,032–189,621) | 3.4% | +10.7% | 6,476 / 6,476 |
+| `run.sh` `/wait` | 133,638 (118,112–154,437) | | 137,450 (120,950–156,077) | 2.4% | +2.9% | 10,788 / 10,788 |
+
+The `run.sh` bands are again one run of the base against itself: 170,034 (139,706–200,325) against 175,773 (138,777–204,452) on `/hello`, and 140,281 (119,937–167,120) against 143,697 (120,017–169,950) on `/wait`. Instructions fall again, 6,936 to 6,853 Ir a request on `/hello` and 8,115 to 8,037 on `/wait`.
+
+**Kept.** `/plaintext` 256 gains 5.3% against a band of 1.8%, and no cell of the rerun is worse by more than its band. Neither loss of the first run repeated. What the rerun does not show: `/plaintext` 1,024's 4.6% is inside its 7.1% band, `/json` 256's band is too wide at 13.7% to rule out a loss of a few percent, and the second CPU's rounds spread more than the first's. The instruction count and the clock readings do not depend on either: `tests/link/net_serve_many_bursts` answers 640 requests with 257 wall-clock and 1,675 monotonic readings, client included, where the base makes 897 and 2,315.
+
+### Cut 2: one connection at a time
+
+The profile's largest gap in cache misses comes from reading and parsing every ready connection before any is answered, and then sending in batches of 32. The cut makes `ServeConns.turn` only poll, reads one ready connection, answers it and sends its burst before it reads the next. It was built on top of cut 1, so its base here is cut 1.
+
+| cell | cut 1 | cut 1 again | cut 2 | band | cut 2 vs cut 1 | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 1,024 | 1,229,355 (1,025,904–1,263,312) | 1,216,373 (1,106,002–1,326,792) | 992,982 (668,638–1,082,672) | 1.1% | −19.2% | 8,420 / 2,328 |
+| `/json` 256 | 156,293 (144,771–165,141) | 165,301 (144,108–178,228) | 161,189 (151,491–169,883) | 5.8% | +3.1% | 7,228 / 2,224 |
+| `/db` 64 | 112,939 (93,090–126,659) | 98,617 (89,647–120,049) | 84,396 (75,374–117,711) | 12.7% | −25.3% | 11,268 / 8,832 |
+| `/fortunes` 256 | 43,792 (36,023–44,181) | 42,810 (37,722–46,647) | 42,241 (40,928–47,609) | 2.2% | −3.5% | 25,500 / 23,188 |
+| `/queries?queries=20` 256 | 29,305 (25,747–31,993) | 31,378 (29,910–32,553) | 31,160 (20,668–32,538) | 7.1% | +6.3% | 25,760 / 23,520 |
+| `run.sh` `/hello` | 176,828 (170,566–182,297) | | 161,858 (158,064–170,288) | 2.0% | −8.5% | 6,484 / 2,072 |
+| `run.sh` `/wait` | 137,345 (133,548–142,366) | | 146,914 (124,271–153,223) | 7.3% | +7.0% | 10,792 / 6,572 |
+
+**Dropped.** `/plaintext` 1,024, `/db` 64, `/fortunes` 256 and `/hello` are all worse by more than their bands. The cut does return the memory the profile pointed at: peak RSS falls to 2.3 MiB on `/plaintext`, about the explicit entry's. The request rate did not follow, so holding every parsed request at once is what the memory costs and not what the time costs. Instructions barely move (6,860 to 6,834 Ir a request on `/hello`), so the loss is not in instructions executed. Its cause was not measured.
+
+### Cut 3: poll a wait before registering it
+
+An async database request waits on its socket by duplicating the descriptor, adding it to the epoll set and deleting it again. The cut, in `runtime/runtime-async.c`, keeps up to 64 new descriptor waits in an array that `poll(2)` reads. It registers a wait with epoll only when the wait outlives two blocks, so a reply that arrives at once costs no `epoll_ctl`. The descriptor is still duplicated, as ASYNC-4 in [the async record](security/async.md) requires. The unit's `.text` at `-Oz` grows from 4,350 to 4,907 bytes.
+
+| cell | base | base again | cut 3 | band | cut 3 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` 64 | 119,712 (118,722–121,662) | 122,139 (120,131–123,557) | 128,701 (121,575–130,741) | 2.0% | +7.5% | 11,204 / 11,228 |
+| `/fortunes` 64 | 74,089 (72,969–75,975) | 72,954 (72,374–75,754) | 51,813 (40,878–59,467) | 1.5% | −30.1% | 10,704 / 10,720 |
+| `/fortunes` 256 | 46,574 (45,605–49,258) | 48,056 (46,291–49,322) | 48,330 (32,758–50,188) | 3.2% | +3.8% | 25,512 / 25,532 |
+
+**Dropped.** `/db` 64 and `/fortunes` 256 gain more than their bands, and `/fortunes` 64 loses 30.1% against 1.5%, with every one of its rounds below every base round. The cause of that loss was not measured.
+
+**The 16,384 cell has no table.** `tfb-ab.sh` stops a run at the first socket error. With `/plaintext` at 16,384 connections cut 1 stopped on 1,018 read errors in a round and cut 2 on 9,980. The async entry has read errors in that cell without any cut, in both runs of the regate above.
+
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
 

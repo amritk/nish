@@ -1290,6 +1290,11 @@ class ServeConns {
     const n: i32 = pollWait(this.loop, this.readyFds, 0)
     const now: i64 = monotonicNanos()
     this.turnAt = now
+    // One reading of each clock stamps the turn. The carrier would read both
+    // for every connection it reads or sends, and the `Date` for every answer
+    // after the turn's first send, which ends the carrier's hold on it.
+    this.server.tick(now)
+    this.server.date.pin(toI64(Date.now()))
     let woken: boolean = false
     const ready: i32[] = this.readyFds
     // 256 events at most bound `k`, so `k + k` cannot overflow.
@@ -2101,9 +2106,7 @@ export const serveOn = async (
     // queued: a pipelined request is queued once the one before it is
     // answered, so a burst on a connection is taken and answered in request
     // order within this turn, and the answers are sent together. They carry
-    // one clock reading as their `Date`, as a carrier's serve call does,
-    // rather than one read per answer; it is let go once they are sent.
-    c.server.date.hold()
+    // the turn's one clock reading as their `Date` (`ServeConns.turn`).
     let moved: boolean = true
     while (moved || st.fresh) {
       moved = false
@@ -2182,7 +2185,6 @@ export const serveOn = async (
     // The turn's answers go out together, before the arena is read, so a
     // close the send causes is counted in the turn that caused it.
     c.flush()
-    c.server.date.unhold()
     stats.sends = c.sent
     stats.slots = toI32(st.busy.length)
     if (stats.warmAfter > 0 && stats.usedWarm === 0 && stats.answered >= stats.warmAfter) {
