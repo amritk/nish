@@ -1,0 +1,29 @@
+PASS  an end after the last byte is taken
+PASS  and goes on the DATA frame still waiting
+PASS  the stream has ended
+PASS  of two waiting, on the last
+PASS  a frame already sent does not carry it
+PASS  so an empty one does
+PASS  a frame with 1 bytes sent does not either
+PASS  a frame with 5 bytes sent does not either
+PASS  a frame with 9 bytes sent does not either
+PASS  a frame with 12 bytes sent does not either
+PASS  5 bytes sent of the frame before leave the last one to carry it
+PASS  12 bytes sent of the frame before leave the last one to carry it
+PASS  another stream's frame after it
+PASS  and that stream ends on its own
+PASS  a PING answered after it
+PASS  trailers carry it themselves
+PASS  trailers larger than the output are refused
+PASS  and an end instead of them is sent
+PASS  five bytes sent leave no room for a frame
+PASS  nor for an empty one
+PASS  what was waiting is whole, and ends nothing
+PASS  the end is taken once it is sent
+PASS  in an empty frame
+PASS  a request over h2c
+PASS  a body larger than the output takes several frames
+PASS  none of them empty
+PASS  and the last ends the stream
+PASS  which it alone does
+http2 end stream: 28 passed, 0 failed, 0 skipped

@@ -3781,6 +3781,15 @@ export class HttpServer {
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first
    */
   write(r: HttpServerRequest, buf: u8[], off: i32, len: i32): i32 {
+    return this.writeBody(r, buf, off, len, false)
+  }
+
+  /**
+   * `write`. With `ends`, `end` is the caller's next call and sends what this
+   * leaves pending: on HTTP/2 a body the output has no room for then ends on
+   * its own last DATA frame, not on an empty one after it.
+   */
+  private writeBody(r: HttpServerRequest, buf: u8[], off: i32, len: i32, ends: boolean): i32 {
     this.own(r, "write")
     if (r.state !== HTTP_SERVER_STREAMING) {
       panic(`HttpServer.write: the response is not started (state ${r.state})`)
@@ -3825,7 +3834,9 @@ export class HttpServer {
       this.abort(r)
       return HANDLER_DROPPED
     }
-    this.nudge(r)
+    if (!ends || r.kind !== HTTP_SERVER_H2) {
+      this.nudge(r)
+    }
     return HANDLER_SENT
   }
 
@@ -4120,7 +4131,7 @@ export class HttpServer {
       return HANDLER_DROPPED
     }
     if (len > 0 && status !== 204 && status !== 304) {
-      this.write(r, body, off, len)
+      this.writeBody(r, body, off, len, true)
     }
     return this.end(r)
   }

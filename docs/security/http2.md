@@ -176,10 +176,29 @@ nearly double, goes out raw and whole). `set-cookie`, `cookie`, `authorization` 
 no table here or downstream holds them; every other field is a literal
 without indexing, so the server's table stays empty.
 
+A header block the connection repeats is copied, not encoded again
+(`net_hpack_repeat`, which `net_hpack_repeat_f64` runs again as `f64`).
+`HpackRepeat` keeps the octets of one response head and one trailer block for
+each connection, never across connections, with the fields they spell: at most
+64 fields and 1,024 octets. A field is copied only when its name, its value
+and its place in the block all equal what is kept, byte for byte; the first
+that differs ends the reuse and everything after it is encoded. Because the
+server's encoder never adds to the dynamic table, the copied octets mean the
+same thing wherever they are sent. A never-indexed field ends what is kept:
+its value is never compared with what a later response says, and it and every
+field after it are encoded each time. The octets of the last block, such a
+field's included, stay in the connection's memory until its next head, as
+those in its output buffer do until they are overwritten. The checks on what the program writes are skipped only when every
+field of the head equals one that already passed them.
+
 **Flow control both ways** (`net_http2`): a stream's window and the
 connection's each hold `writeData` back and H2_WINDOW says when they open,
 including through a larger SETTINGS_INITIAL_WINDOW_SIZE; END_STREAM waits
-with the bytes it ends. What the program is handed is credited back with
+with the bytes it ends. An END_STREAM written after the bytes sets the flag on
+the stream's last DATA frame when that frame is the last thing in the output
+and none of it has been handed to the socket, and is an empty DATA frame
+otherwise (`net_http2_end_stream`); a full output refuses both the same way.
+What the program is handed is credited back with
 WINDOW_UPDATE once half a window is owed, the connection's and the stream's
 apart, and a stream that has ended is not credited.
 

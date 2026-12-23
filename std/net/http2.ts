@@ -650,6 +650,10 @@ export class Http2Connection {
   outputStart: i32 = 0
   /** Where the bytes to send end in `output`. */
   outputEnd: i32 = 0
+  /** The stream whose DATA frame ends the output, none of it sent yet, or 0: `endData` may still mark it. */
+  private lastDataOn: i32 = 0
+  /** Where that frame starts in `output`. */
+  private lastDataAt: i32 = 0
   private blockLength: i32 = 0
   /** The stream the open header block is on, or 0 when none is open. */
   private blockStream: i32 = 0
@@ -969,6 +973,7 @@ export class Http2Connection {
     this.outputStart = 0
     this.outputEnd = 0
     this.outputUsed = 0
+    this.lastDataOn = 0
   }
 
   /** Gives `block` back, zeroing what was gathered into it. */
@@ -1150,7 +1155,14 @@ export class Http2Connection {
   /** The room left at the end of the output, once what was sent is moved out of the way. */
   private room(): i32 {
     this.holdOutput()
-    const end: i32 = http2Compact(this.output, this.outputStart, this.outputEnd)
+    const { outputStart: start, lastDataAt: at } = this
+    const end: i32 = http2Compact(this.output, start, this.outputEnd)
+    // The last DATA frame moves with the rest, unless some of it has been sent.
+    if (start >= 0 && at >= start) {
+      this.lastDataAt = at - start
+    } else {
+      this.lastDataOn = 0
+    }
     this.outputEnd = end
     this.outputStart = 0
     const size: i32 = toI32(this.output.length)
@@ -1166,6 +1178,7 @@ export class Http2Connection {
   /** Appends a frame a writer put at the end of the output, when it fit (`end >= 0`), and answers whether it did. */
   private wrote(end: i32): boolean {
     if (end >= 0) {
+      this.lastDataOn = 0
       this.outputEnd = end
       this.outputUsed = end > this.outputUsed ? end : this.outputUsed
     }
@@ -2163,7 +2176,9 @@ export class Http2Connection {
    * window, the connection's window, and the output allow, in frames no
    * larger than the peer's SETTINGS_MAX_FRAME_SIZE, and answers how much.
    * END_STREAM goes on the last frame when `endStream` and every byte was
-   * taken; `len` 0 with `endStream` sends an empty DATA that ends the stream.
+   * taken. `len` 0 with `endStream` ends the stream: on its last DATA frame
+   * while that is the newest frame in the output and unsent, and otherwise
+   * with an empty DATA frame.
    * Answers `H2_AGAIN` when nothing could be taken — after H2_WINDOW for the
    * stream or the connection, or once the output has drained, it may be
    * tried again — and `H2_CLOSED` for a stream with no final response head
@@ -2205,7 +2220,8 @@ export class Http2Connection {
       // `chunk` is at most `len - sent`, so each i64 sum below is inside `buf`'s window and fits an i32.
       const after: i32 = toI32(toI64(sent) + toI64(n))
       const last: boolean = endStream && after === len
-      this.wrote(
+      const start: i32 = this.outputEnd
+      const wrote: boolean = this.wrote(
         http2WriteData(
           this.output,
           this.outputEnd,
@@ -2217,6 +2233,10 @@ export class Http2Connection {
           H2_NO_PAD
         )
       )
+      if (wrote) {
+        this.lastDataOn = id
+        this.lastDataAt = start
+      }
       s.sendWindow = http2Minus(s.sendWindow, chunk)
       this.sendWindow = http2Minus(this.sendWindow, chunk)
       sent = after
@@ -2225,14 +2245,36 @@ export class Http2Connection {
       if (this.bodyRoom() < H2_FRAME_HEADER_SIZE) {
         return H2_AGAIN
       }
-      this.wrote(
-        http2WriteData(this.output, this.outputEnd, id, buf, off, H2_ZERO, H2_FLAG_END_STREAM, H2_NO_PAD)
-      )
+      if (!this.endData(id)) {
+        this.wrote(
+          http2WriteData(this.output, this.outputEnd, id, buf, off, H2_ZERO, H2_FLAG_END_STREAM, H2_NO_PAD)
+        )
+      }
     }
     if (endStream && sent === len) {
       this.localEnd(s)
     }
     return sent === 0 && len > 0 ? H2_AGAIN : sent
+  }
+
+  /**
+   * Sets END_STREAM on stream `id`'s last DATA frame when that frame still
+   * ends the output and none of it has been sent: whether it did. `room`,
+   * called just before, has already let go of a frame partly sent.
+   */
+  private endData(id: i32): boolean {
+    const { output, lastDataAt: at } = this
+    if (
+      this.lastDataOn !== id ||
+      at < 0 ||
+      toI32(output.length) < H2_FRAME_HEADER_SIZE ||
+      at > toI32(output.length) - 9
+    ) {
+      return false
+    }
+    // The flags follow the 24-bit length and the type (RFC 9113 §4.1).
+    output[at + 4] = toU8(H2_FLAG_END_STREAM)
+    return true
   }
 
   /**

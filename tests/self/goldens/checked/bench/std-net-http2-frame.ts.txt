@@ -919,7 +919,7 @@ function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 86:10 wrappingAdd from "nish:unsafe"
-unsafe call 1633:26 wrappingAdd (node 6376)
+unsafe call 1637:26 wrappingAdd (node 6376)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -1128,12 +1128,12 @@ function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffma
   local +55:11 len: i32 (let)
   local +59:13 end: u32 (const)
   local +60:13 count: u32 (const)
-  local +68:14 sym: i32 (let)
-  local +69:13 len: i32 (const)
-  local +71:15 spare: u32 (const)
-  local +72:15 start: u32 (const)
-  local +73:18 k: u32 (let)
-  local +74:17 at: u32 (const)
+  local +69:11 sym: i32 (let)
+  local +73:13 len: i32 (const)
+  local +75:15 spare: u32 (const)
+  local +76:15 start: u32 (const)
+  local +77:18 k: u32 (let)
+  local +78:17 at: u32 (const)
 function hpackHuffmanLength(h: HpackHuffman, src: u8[], off: i32, len: i32): i32 -> @nish.hpackHuffmanLength [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
@@ -1812,7 +1812,7 @@ function HpackRepeat.keep(this: HpackRepeat, name: u8[], value: u8[]): void -> @
   pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackAppend#1
   pointer value: size=0 writesThrough=false captured=false passedTo=nish.hpackAppend#1
   stackSites=0 stackLocals=0
-  local -2:11 size: i64 (const)
+  local -6:11 size: i64 (const)
   local +3:11 from: i32 (const)
   callee +4:5 hpackAppend -> @nish.hpackAppend
   callee +6:5 hpackAppend -> @nish.hpackAppend
