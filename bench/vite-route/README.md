@@ -7,7 +7,7 @@ Node-API addon, and whose React component reads a wasm counter compiled by
 
 ```bash
 npm run build
-node bench/vite-route/run.mjs                    # 6 rounds a side, about 90 seconds of timing
+node bench/vite-route/run.mjs                    # checks that both sides answer alike, then times 6 rounds a side, about 90 seconds
 node bench/vite-route/run.mjs --rounds 12        # more rounds; 5 is the least it takes
 node bench/vite-route/run.mjs --validate         # times nothing: both sides answer alike
 node bench/vite-route/run.mjs --validate --page  # and the page follows the counter, in Chromium

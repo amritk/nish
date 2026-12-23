@@ -54,7 +54,14 @@ const run = ({ port, name, connections, ms }) =>
       const socket = net.connect({ port, host: "127.0.0.1", noDelay: true }, () => socket.write(request))
       let head = Buffer.alloc(0)
       let left = -1
+      let owed = true
       socket.on("error", reject)
+      // A server that hangs up mid-answer raises no error, and would leave the run waiting.
+      socket.on("close", () => {
+        if (owed) {
+          reject(new Error(`${name}: the connection closed before its answer was whole`))
+        }
+      })
       socket.on("data", (chunk) => {
         let rest = chunk.length
         if (left < 0) {
@@ -82,6 +89,7 @@ const run = ({ port, name, connections, ms }) =>
           socket.write(request)
           return
         }
+        owed = false
         socket.end()
         open -= 1
         if (open === 0) {

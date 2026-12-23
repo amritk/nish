@@ -23,7 +23,9 @@
 // servers run the same files, so the difference between their medians is what
 // this machine cannot tell apart, the A-vs-A band. CPU time is the server
 // process's own, user and system. After the servers, the adapter's stages are
-// timed alone in this process, to say where the Nish side's time goes.
+// timed alone in this process, to say where the Nish side's time goes; the
+// whole Nish route is timed there twice, for that table's own A-vs-A band.
+// Nothing is timed until both sides have answered every case alike.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import { createRequire } from "node:module"
@@ -68,8 +70,8 @@ for (let i = 2; i < argv.length; i++) {
     fail(`unknown option ${argv[i]}`)
   }
 }
-if (!(rounds >= 5 && ms >= 1 && connections >= 1)) {
-  fail("--rounds needs at least 5, and --ms and --connections at least 1")
+if (!(rounds >= 5 && ms >= 1 && Number.isInteger(connections) && connections >= 1)) {
+  fail("--rounds needs at least 5, --ms at least 1, and --connections a whole number of at least 1")
 }
 if (page && !validate) {
   fail("--page goes with --validate")
@@ -269,6 +271,7 @@ const stages = async () => {
       ["of which building the route table", none, () => built.addon.buildRoutes(1)],
       ["read the `Response` back", none, () => built.responseFrom(output, c.method)],
       ["the whole Nish route", fresh, (r) => built.nish(r)],
+      ["the whole Nish route again", fresh, (r) => built.nish(r)],
       ["the whole JavaScript route", fresh, (r) => built.ts(r)],
     ]
     const calls = c.body === null ? 5000 : 60
@@ -297,15 +300,17 @@ const stages = async () => {
     }
     columns.push({ steps, times })
   }
+  const whole = columns[0].steps.findIndex(([label]) => label === "the whole Nish route")
   for (const [k, [label]] of columns[0].steps.entries()) {
     console.log(`| ${label} | ${columns.map((c) => spread(c.times[k], 1)).join(" | ")} |`)
   }
+  const bands = columns.map((c, i) => `${names[i]} ${apart(c.times[whole], c.times[whole + 1])}`)
+  console.log(`\nA-vs-A band of the whole Nish route: ${bands.join(", ")}`)
 }
 
 build()
-if (validate) {
-  await compare()
-} else {
+await compare()
+if (!validate) {
   const { version } = createRequire(import.meta.url)("vite/package.json")
   console.log(
     `vite-route: ${os.cpus()[0].model}, ${os.cpus().length} CPUs, Node ${process.versions.node}, Vite ${version}`
