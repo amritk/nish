@@ -15544,7 +15544,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // one a page's WebSocket drives and one that only answers unsupported; the
   // .windows.ts twins, built only for the Windows triple no counted run targets)
   // raises it with its line.
-  const EXEMPT_LINES = 48
+  const EXEMPT_LINES = 40
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -70331,6 +70331,322 @@ if (!only || "std_json_value_ranges".includes(only)) {
     wrong.length === 0,
     wrong.map(([what, got, want]) => `${what}\n  want ${want}\n  got  ${got}`).join("\n")
   )
+}
+
+// What a golden cannot show of `nish:string`: the range check of `appendBytes`
+// natively and under Node, and that each scope's exit really frees its bytes.
+if (selects("builder_runtime")) {
+  const dir = path.join(buildDir, "builder-runtime")
+  fs.mkdirSync(dir, { recursive: true })
+  const range = path.join(dir, "range.ts")
+  for (const [start, end] of [
+    [2, 1],
+    [-1, 2],
+    [0, 4],
+  ]) {
+    fs.writeFileSync(
+      range,
+      `import { builder } from "nish:string"
+export const main = (): i32 => {
+  const b = builder()
+  const bytes = new Array<u8>(3)
+  // Read from an array: a literal range that breaks the contract is refused when it compiles.
+  const at: i32[] = [${start}, ${end}]
+  b.appendBytes(bytes, at[0], at[1])
+  console.log("appended")
+  return 0
+}
+`
+    )
+    const exe = path.join(dir, "range")
+    const built = spawnNish([range, "--link", exe, "-o", `${exe}.ll`], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const said = `slice out of range: [${start}, ${end}) of length 3\n`
+    check(
+      `builder_runtime: appendBytes(bytes, ${start}, ${end}) of three bytes exits 1 natively`,
+      built.status === 0 && ran.status === 1 && ran.stdout === "" && ran.stderr === said,
+      `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
+    )
+    const hosted = runUnderPrelude(range, [], "main", { timeout: 60000 })
+    check(
+      `builder_runtime: appendBytes(bytes, ${start}, ${end}) of three bytes exits 1 under Node`,
+      hosted.status === 1 && hosted.stdout === "" && hosted.stderr === said,
+      `exit ${hosted.status}\n${hosted.stdout}${hosted.stderr}`
+    )
+  }
+
+  // `appendBytes` checks its range as a caller contract, so a default build
+  // accepts a call whose guard proves it and refuses any other at the call.
+  for (const [what, guard, want] of [
+    ["accepts a guarded", "if (start >= 0 && start <= end && end <= bytes.length) ", 0],
+    ["refuses an unguarded", "", 1],
+  ]) {
+    const guarded = path.join(dir, "guarded.ts")
+    fs.writeFileSync(
+      guarded,
+      `import { builder } from "nish:string"
+export const cut = (bytes: u8[], start: i32, end: i32): string => {
+  const out = builder()
+  ${guard}{ out.appendBytes(bytes, start, end) }
+  return out.toString()
+}
+export const main = (): i32 => (cut([97, 98, 99], 1, 3) === "bc" ? 0 : 3)
+`
+    )
+    const exe = path.join(dir, "guarded")
+    fs.rmSync(exe, { force: true })
+    // strict: the panic gate is what is under test, so no `--allow-panics`.
+    const built = spawnSync(NISH, [guarded, "--link", exe, "-o", `${exe}.ll`], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const said = `${built.stdout}${built.stderr}`
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      `builder_runtime: a default build ${what} appendBytes`,
+      want === 0
+        ? built.status === 0 && ran.status === 0
+        : built.status === 1 && said.includes("guarded.ts:4:") && !said.includes("nish:string:"),
+      `exit ${built.status}, ran ${ran.status}\n${said}`
+    )
+  }
+
+  // Two bytes of a three-byte character: Node decodes them to one U+FFFD, which
+  // is three bytes itself, so `length` has to count the bytes appended.
+  const cut = path.join(dir, "cut.ts")
+  fs.writeFileSync(
+    cut,
+    `import { builder } from "nish:string"
+export const main = (): i32 => {
+  const b = builder()
+  const bytes: u8[] = [226, 130]
+  b.appendBytes(bytes, 0, 2)
+  const all = builder()
+  all.appendBuilder(b)
+  b.appendBuilder(b)
+  console.log(\`${"${b.length} ${all.length}"}\`)
+  const twice = builder()
+  twice.append("ab")
+  twice.append("c")
+  twice.appendBuilder(twice)
+  console.log(twice.toString())
+  return 0
+}
+`
+  )
+  const cutExe = path.join(dir, "cut")
+  const cutBuilt = spawnNish([cut, "--link", cutExe, "-o", `${cutExe}.ll`], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  const cutNative = cutBuilt.status === 0 ? spawnSync(cutExe, { encoding: "utf8", timeout: 60000 }) : cutBuilt
+  const cutHosted = runUnderPrelude(cut, [], "main", { timeout: 60000 })
+  check(
+    "builder_runtime: `length` counts the bytes of a cut character, and a builder appends itself, natively and under Node",
+    cutNative.stdout === "4 2\nabcabc\n" && cutHosted.stdout === "4 2\nabcabc\n",
+    `native ${cutNative.stdout}${cutNative.stderr}\nnode ${cutHosted.stdout}${cutHosted.stderr}`
+  )
+
+  // The builder stack is a native-only part of runtime-text.c, so on wasm32
+  // runtime-region.c may name neither it nor its release.
+  const nm = ["llvm-nm", "llvm-nm-18"].find(has)
+  if (nm === undefined) {
+    skip("builder_runtime: no llvm-nm on PATH, so the symbols runtime-region.c names on wasm32 are not read")
+  } else {
+    const regionObject = path.join(dir, "region-wasm.o")
+    const regionUnit = spawnSync(
+      "clang",
+      ["-O1", "-D__wasm__", "-c", path.join(root, "runtime/runtime-region.c"), "-o", regionObject],
+      { encoding: "utf8", timeout: 60000 }
+    )
+    const regionNames =
+      regionUnit.status === 0 ? spawnSync(nm, ["-u", regionObject], { encoding: "utf8", timeout: 60000 }) : regionUnit
+    check(
+      "builder_runtime: runtime-region.c names no builder symbol when it is built for wasm32",
+      regionNames.status === 0 &&
+        regionNames.stdout.includes("nish_region_chunk") &&
+        !regionNames.stdout.includes("nish_builder"),
+      `${regionNames.stdout}${regionNames.stderr}`
+    )
+  }
+
+  // The unit asserts the size of its own slot, which a 64-bit build cannot
+  // check for wasm32's four-byte pointers.
+  fs.writeFileSync(
+    path.join(dir, "stdlib.h"),
+    "void abort(void); void *malloc(unsigned long); void *calloc(unsigned long, unsigned long); void free(void *); void exit(int);\n"
+  )
+  const narrow = spawnSync(
+    "clang",
+    [
+      "--target=wasm32-unknown-unknown",
+      "-ffreestanding",
+      "-isystem",
+      dir,
+      "-Os",
+      "-c",
+      path.join(root, "runtime/runtime-region.c"),
+      "-o",
+      path.join(dir, "region-32.o"),
+    ],
+    { encoding: "utf8", timeout: 60000 }
+  )
+  check("builder_runtime: runtime-region.c compiles for a 32-bit target", narrow.status === 0, narrow.stderr)
+
+  // A private name `nish:string` shared with `std/region.ts` would have both
+  // qualified by their path from the entry, which holds that directory's depth.
+  const spelled = [path.join(root, "tests/cases/mem_builder_region.ts"), "tests/cases/mem_builder_region.ts"].map(
+    (entry) => {
+      const ll = path.join(dir, "names.ll")
+      const built = spawnNish([entry, "-o", ll], { cwd: root, encoding: "utf8", timeout: 60000 })
+      return built.status === 0 ? fs.readFileSync(ll, "utf8").replace(/^(source_filename|; ).*$/gm, "") : built.stderr
+    }
+  )
+  check(
+    "builder_runtime: a program with a region and a builder has no clashing private name",
+    spelled[0] === spelled[1] && spelled[0].includes("@nish.openIn(") && !/@nish\.\w*std_\w*\$\./.test(spelled[0]),
+    [...new Set(spelled.join("\n").match(/@nish\.\w*\$\.\w+/g))].join("\n")
+  )
+
+  // A host rewinds the arena after an exported call and frees no builder, so
+  // the function it calls does. Without the flag it leaves them to its caller.
+  const releases = (entry, flags) => {
+    const ll = path.join(dir, "export.ll")
+    const built = spawnNish([entry, "-o", ll, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const body = built.status === 0 ? fs.readFileSync(ll, "utf8").split("@greeting(")[1].split("\n}")[0] : ""
+    const parts = body.split("call void @nish_builders_release(")
+    const early = parts.length > 1 && parts[parts.length - 1].includes("tail call ")
+    return `exit ${built.status}, ${parts.length - 1} release(s)${early ? ", then a tail call" : ""}`
+  }
+  const exported = "tests/link/builder_export_header/greeting.ts"
+  const header = ["--emit-header", path.join(dir, "export.h")]
+  const described = releases(exported, header)
+  const own = releases(exported, [])
+  check(
+    "builder_runtime: an exported function a host calls frees the builders it made",
+    described === "exit 0, 1 release(s)" && own === "exit 0, 0 release(s)",
+    `with --emit-header: ${described}\nwithout: ${own}`
+  )
+
+  // Its last call takes scalars alone, so nothing it is given can hold one of
+  // the builders freed before it, and it stays a tail call.
+  const tail = path.join(dir, "tail.ts")
+  fs.writeFileSync(
+    tail,
+    `import { builder } from "nish:string"
+export const nums = (n: i32): u8[] => {
+  const xs: u8[] = []
+  for (let i = 0; i < n; i++) xs.push(65)
+  return xs
+}
+export const greeting = (n: i32): u8[] => {
+  const out = builder()
+  out.append("hello, ")
+  return nums(out.length + n)
+}
+`
+  )
+  const tailed = releases(tail, header)
+  check(
+    "builder_runtime: an exported function frees its builders before its tail call",
+    tailed === "exit 0, 1 release(s), then a tail call",
+    tailed
+  )
+
+  // Each loop makes 1,000 builders of 4 MB. The 1 GB address space holds them
+  // only if the exit of the scope it is named for frees each one.
+  const loops = [
+    ["a function", "const one = (): i32 => { const b = builder(); b.reserve(4000000); return b.length }", "n += one()"],
+    ["a pass", "", "const b = builder(); b.reserve(4000000); n += b.length"],
+  ]
+  // `Arena.mark` turns the scopes of its function's passes off, and a function
+  // that pushes into its caller's array takes none, so that only the block's
+  // own exit is left to free these.
+  const block = "using a = arena(); const b = builder(); b.reserve(4000000); n += b.length"
+  const marked = "const m = Arena.mark(); if (m < 0) { return 1 }"
+  const leaves = `const one = (i: i32, kept: string[]): i32 => {
+  let n = 0
+  kept.push(\`${"$"}{i}\`)
+  { ${block}\nif (i >= 0) { return n }\nn += 1 }
+  return n
+}`
+  loops.push(
+    // `one` answers a string, so it has no scope of its own: its call frees the
+    // builder it left (the call-site reclaim).
+    [
+      "a call that answers a string",
+      'const one = (): string => { const b = builder(); b.reserve(4000000); b.append("x"); return b.toString() }',
+      "n += one().length - 1",
+      marked,
+    ],
+    ["a `using arena()` block", "", `{ ${block} }`, marked],
+    ["a block that `continue` leaves", "", `${block}\nif (i >= 0) { continue }\nn += 1`, marked],
+    ["a block that `break` leaves", "", `for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { break }\nn += 1 }`, marked],
+    [
+      "a block a labelled `continue` leaves",
+      "",
+      `out: for (let k = 0; k < 1; k++) { for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { continue out }\nn += 1 } }`,
+      marked,
+    ],
+    ["a block that `return` leaves", leaves, "n += one(i, kept)", `${marked}\nconst kept: string[] = []`],
+    // The addend is negative, which is where a recursion that adds after its
+    // call would leave the loop it is made into, if it were made into one.
+    [
+      "a recursion that adds",
+      `const down = (n: i32, step: i32): i32 => {
+  if (n <= 0) { return 0 }
+  const b = builder()
+  b.reserve(4000000)
+  const k = step + b.length
+  return k + down(n - 1, step)
+}`,
+      "n += down(2, -1) + 2",
+      marked,
+    ]
+  )
+  if (process.platform !== "linux") {
+    skip("builder_runtime: the address-space cap needs Linux")
+  }
+  for (const [what, helper, body, first] of process.platform === "linux" ? loops : []) {
+    const source = path.join(dir, "frees.ts")
+    fs.writeFileSync(
+      source,
+      `import { builder } from "nish:string"
+${helper}
+export const main = (): i32 => {
+  ${first ?? ""}
+  let n = 0
+  for (let i = 0; i < 1000; i++) { ${body} }
+  return n
+}
+`
+    )
+    const exe = path.join(dir, "frees")
+    const built = spawnNish([source, "--link", exe, "-o", `${exe}.ll`], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const ran =
+      built.status === 0
+        ? spawnSync("bash", ["-c", 'ulimit -v 1000000 && exec "$1"', "bash", exe], { encoding: "utf8", timeout: 60000 })
+        : built
+    check(
+      `builder_runtime: the exit of ${what} frees the builders it made`,
+      built.status === 0 && ran.status === 0,
+      `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
+    )
+  }
 }
 
 // Two processes printing to one pipe, as a prefork server's workers do. A

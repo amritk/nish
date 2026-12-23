@@ -17,6 +17,7 @@
 // class — is a reference to the object rather than an index, because an index
 // would be into the wrong module's list. Everything local is an index.
 
+import { isBuilderModule } from "../features/builder/builder"
 import { isRegionModule } from "../features/region/region"
 import { CheckContext } from "./context"
 import { SourceFile } from "../diagnostics/diagnostics"
@@ -1453,6 +1454,8 @@ export class StructInfo {
   jsonRaw: boolean
   /** `nish/threads`'s `AtomicI32` or `AtomicI64`, whose methods the emitter writes (`markAtomicClass`). */
   atomic: boolean
+  /** `nish:string`'s `Builder`, which its scope's exit frees and no task may hold (`markBuilderClass`). */
+  builder: boolean
   /**
    * The (template, type-argument tuple) this layout was monomorphised from, or
    * `null` for a class or interface somebody declared (WP18 G5).
@@ -1586,6 +1589,7 @@ export class StructInfo {
     this.jsonNumber = false
     this.jsonRaw = false
     this.atomic = false
+    this.builder = false
     this.handle = false
     this.owned = []
   }
@@ -2264,6 +2268,8 @@ export class CheckedProgram {
    * by the region rules once the facts are in (`Compilation.checkRegions`).
    */
   asyncSpawns: ParallelCall[]
+  /** Every call `awaitAll` starts, which runs interleaved with the others (`src/features/builder/check.ts`). */
+  awaitedLanes: ParallelCall[]
   /** `nish:region`: every `Channel.send`, whose value may not hold a `Region` (`Compilation.checkRegions`). */
   channelSends: ParallelCall[]
   /** `nish:secret`: what each `secret(v)` asks of the whole-program facts (`Compilation.checkSecrets`). */
@@ -2348,6 +2354,8 @@ export class CheckedProgram {
   secretLibrary: boolean
   /** `isRegionLibrary()`, decided once, as `collectionsLibrary` is. */
   regionLibrary: boolean
+  /** `isBuilderLibrary()`, decided once, as `collectionsLibrary` is. */
+  builderLibrary: boolean
   /** `isMapExtras()`, decided once, as `collectionsLibrary` is. */
   mapExtrasLibrary: boolean
   /** `isJsonTyped()`, decided once, as `collectionsLibrary` is. */
@@ -2616,6 +2624,7 @@ export class CheckedProgram {
     this.exposeCalls = []
     this.regionCalls = []
     this.asyncSpawns = []
+    this.awaitedLanes = []
     this.channelSends = []
     this.secretNeeds = []
     this.spawnCalls = []
@@ -2631,6 +2640,7 @@ export class CheckedProgram {
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
     this.secretLibrary = isSecretModule(packageName, source.path)
     this.regionLibrary = isRegionModule(packageName, source.path)
+    this.builderLibrary = isBuilderModule(packageName, source.path)
     // `std/sort.ts` and `std/array.ts` are copied the same way: their only code
     // is their templates' instantiations, one per callback, which belong in the
     // module that calls them.
@@ -2816,9 +2826,10 @@ export class CheckedProgram {
 
   /**
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
-   * `std/sort.ts`, `std/array.ts`, `std/secret.ts` and `std/failure.ts`, whose code is copied into each module that uses it, and
-   * `std/map.ts`, whose every call is lowered in place at the call
-   * (docs/wp32-map.md §4.1, §9.2).
+   * `std/sort.ts`, `std/array.ts`, `std/secret.ts`, `std/region.ts`,
+   * `std/failure.ts` and `nish:string`'s source, whose code is copied into each
+   * module that uses it, and `std/map.ts`, whose every call is lowered in place
+   * at the call (docs/wp32-map.md §4.1, §9.2).
    */
   writesNoOutput(): boolean {
     return (
@@ -2826,6 +2837,7 @@ export class CheckedProgram {
       this.mapExtrasLibrary ||
       this.secretLibrary ||
       this.regionLibrary ||
+      this.builderLibrary ||
       this.mathLibrary ||
       this.failureLibrary
     )
@@ -2839,6 +2851,11 @@ export class CheckedProgram {
   /** Whether this module is `std/region.ts`, the source behind `nish:region`, copied like `std/collections.ts`. */
   isRegionLibrary(): boolean {
     return this.regionLibrary
+  }
+
+  /** Whether this module is the source behind `nish:string`, copied like `std/collections.ts`. */
+  isBuilderLibrary(): boolean {
+    return this.builderLibrary
   }
 
   /**
