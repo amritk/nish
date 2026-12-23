@@ -88,14 +88,14 @@ entry:
   ret i32 0
 }
 
-define internal noundef zeroext i1 @isLoad$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull readonly align 8 dereferenceable(72) nocapture %f) #0 {
+define internal noundef zeroext i1 @isLoad$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull align 8 dereferenceable(72) %f) #0 {
 entry:
   %0 = bitcast %struct.Failure$en$AppCode* %f to %struct.Error*
   %1 = call i1 @nish.failureHasCode(%struct.Error* %0, i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*))
   ret i1 %1
 }
 
-define internal noundef zeroext i1 @isLoad$en$IoCode(%struct.Failure$en$IoCode* noundef nonnull readonly align 8 dereferenceable(72) nocapture %f) #0 {
+define internal noundef zeroext i1 @isLoad$en$IoCode(%struct.Failure$en$IoCode* noundef nonnull align 8 dereferenceable(72) %f) #0 {
 entry:
   %0 = bitcast %struct.Failure$en$IoCode* %f to %struct.Error*
   %1 = call i1 @nish.failureHasCode(%struct.Error* %0, i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*))
