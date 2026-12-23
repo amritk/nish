@@ -1,0 +1,132 @@
+PASS  nothing is owed before start
+PASS  start has bytes to write
+PASS  the preface comes first
+PASS  then the settings, push off, and the connection window
+PASS  a second start writes nothing
+PASS  the settings are the configuration's, and a default window needs no update
+PASS  a request may go before the server speaks
+PASS  the first request is stream 1
+PASS  a GET is one HEADERS that ends the stream
+PASS  the second is stream 3
+PASS  two streams are active
+PASS  a body is taken whole
+PASS  and ends the stream
+PASS  a stream that ended takes no more
+PASS  nor trailers
+PASS  a stream never opened takes no data
+PASS  an empty write that ends the stream
+PASS  is one empty DATA
+PASS  trailers after a body
+PASS  end the stream
+PASS  trailers with a pseudo-header are refused
+PASS  and nothing is written
+PASS  a credential is never indexed
+PASS  no pseudo-headers
+PASS  a name in upper case
+PASS  a line break in a value
+PASS  a connection field
+PASS  more names than values
+PASS  none of them wrote a frame
+PASS  or used up a stream id
+PASS  a head no output buffer could hold
+PASS  one that fits
+PASS  one that fits only once the first is written
+PASS  goes then, with the next id
+PASS  a head larger than a frame is sent
+PASS  as HEADERS and CONTINUATION
+PASS  a whole response, an interim one first
+PASS  ends the stream
+PASS  a response with no body
+PASS  a response whose last DATA ends it
+PASS  an empty DATA that ends it is an event
+PASS  a HEAD keeps its content-length without a body
+PASS  so does a 304
+PASS  a tunnel has no length
+PASS  the same events a byte at a time
+PASS  a response may end before the request
+PASS  whose stream is still held
+PASS  until the body ends
+PASS  and is then free
+PASS  a HEADERS inside another's block is refused
+PASS  a PING is answered
+PASS  SETTINGS are acknowledged
+PASS  a body of one larger frame
+PASS  is sent as one
+PASS  PRIORITY is read and ignored
+PASS  a smaller header table is honoured
+PASS  a body stops at the stream's window
+PASS  in frames of the server's size, none ending the stream
+PASS  then takes nothing
+PASS  nor does another stream, the connection's window being spent
+PASS  the connection's window opening is an event
+PASS  the stream that has one of its own goes
+PASS  the stream's window opening is an event
+PASS  and both let it go on
+PASS  a smaller initial window closes an open stream
+PASS  and a larger one opens it, which is an event
+PASS  for exactly the difference
+PASS  under half a window is not given back yet
+PASS  half a window is
+PASS  so is half the connection's
+PASS  the configured stream limit
+PASS  a finished stream makes room
+PASS  the server's stream limit
+PASS  being raised is an event
+PASS  and the request goes
+PASS  raised with nothing waiting, it is none
+PASS  the last stream id
+PASS  has none after it
+PASS  a reset by the server, and one that says it was not processed
+PASS  a negative reset code is refused
+PASS  a reset by the program
+PASS  is a frame and no event
+PASS  a second is refused
+PASS  frames that crossed the reset are dropped
+PASS  and the header table stayed in step
+PASS  a reset of a finished stream is ignored
+PASS  GOAWAY, then each stream above it
+PASS  no request after it
+PASS  the connection is not done with a stream open
+PASS  whose response still comes
+PASS  and is done after it
+PASS  a second GOAWAY may lower the last stream
+PASS  a program's own GOAWAY
+PASS  is sent once
+PASS  naming no stream of the server's
+PASS  closes the connection to requests
+PASS  and lets the open ones finish
+PASS  a negative code is refused
+PASS  a GOAWAY with an error
+PASS  ends the connection
+PASS  for good
+PASS  the settings deadline is not past at its limit
+PASS  and is just after
+PASS  no deadline is sooner than it says
+PASS  unacknowledged settings end the connection
+PASS  acknowledged settings have no deadline
+PASS  an idle connection does
+PASS  a request puts it off
+PASS  and its end is no error of the server's
+PASS  said in a GOAWAY
+PASS  after which the connection is done
+PASS  two connections open without an event
+PASS  a body larger than every window is written
+PASS  and arrives
+PASS  and so does one the other way
+PASS  with its trailers
+PASS  no stream is left
+PASS  a hundred streams open at once
+PASS  and no more
+PASS  a hundred responses
+PASS  a hundred bodies
+PASS  a hundred trailers
+PASS  the server sees the request
+PASS  its reset
+PASS  has its code
+PASS  the client's reset reaches the server
+PASS  the server's GOAWAY
+PASS  names the last stream it took
+PASS  and the connection is done
+PASS  two hundred rounds of events
+PASS  allocate nothing
+http2 client: 131 passed, 0 failed, 0 skipped
