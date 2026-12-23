@@ -1,0 +1,21 @@
+<!doctype html>
+<title>bench/realtime's own page that goes wrong</title>
+<script type="module">
+  const search = new URLSearchParams(location.search)
+  if (search.has("frame")) {
+    const frame = () => {
+      requestAnimationFrame(frame)
+      throw new Error("the frame broke")
+    }
+    requestAnimationFrame(frame)
+  }
+  if (search.has("worker")) {
+    new Worker("./worker.mjs", { type: "module" })
+  }
+  if (search.has("missing")) {
+    // One that is not there, and two that no file name can spell.
+    await Promise.all(["/none.png", "/a%", "/%00"].map((url) => fetch(url)))
+  }
+  // Two frames, so that the first one has thrown before the row reads the page.
+  requestAnimationFrame(() => requestAnimationFrame(() => (globalThis.ready = true)))
+</script>

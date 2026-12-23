@@ -61,8 +61,9 @@ const fileFor = (folder, url) => {
  * Serves `folder` on a free loopback port. `prelude` goes ahead of every worker
  * script, because Playwright's init scripts reach pages only. `served` lists
  * the files answered, in order, for the row that weighs a page's download.
+ * `report` is told of every file the page asked for and did not get.
  */
-const serve = async (folder, prelude) => {
+const serve = async (folder, prelude, report) => {
   const served = []
   const server = createServer((request, response) => {
     // Without both of these the page is not cross-origin isolated, and its
@@ -71,6 +72,10 @@ const serve = async (folder, prelude) => {
     response.setHeader("Cross-Origin-Embedder-Policy", "require-corp")
     const found = fileFor(folder, request.url)
     if (found === undefined) {
+      // Chromium asks for an icon by itself, so a page without one is not at fault.
+      if (request.url !== "/favicon.ico") {
+        report(`the page asked for ${request.url}, which is not there`)
+      }
       response.writeHead(404).end()
       return
     }
@@ -81,7 +86,10 @@ const serve = async (folder, prelude) => {
       response.write(prelude)
     }
     createReadStream(file)
-      .on("error", () => response.destroy())
+      .on("error", (error) => {
+        report(`${found.path} could not be read: ${error.message}`)
+        response.destroy()
+      })
       .pipe(response)
   })
   await within(
@@ -231,14 +239,25 @@ const gpuTimer = (channelName) => {
   }
   wrap(GPUQueue, "submit", (_, submit, commands) => {
     const list = [...commands]
-    submit(list)
     const slots = list.map((buffer) => buffers.get(buffer)).filter((slot) => slot !== undefined)
-    if (slots.length > 0) {
-      Promise.all(slots.map(readSlot)).then(
-        (sums) => channel.postMessage({ ns: sums.reduce((sum, each) => sum + each, 0) }),
-        (error) => channel.postMessage({ failed: String(error) })
-      )
+    if (slots.length === 0) {
+      submit(list)
+      return
     }
+    // A submit the device refuses never runs and does not throw. Its buffers
+    // still map, all zeros, and would read as a frame that cost nothing.
+    const { device } = slots[0]
+    device.pushErrorScope("validation")
+    submit(list)
+    Promise.all([device.popErrorScope(), ...slots.map(readSlot)]).then(
+      ([refused, ...sums]) =>
+        channel.postMessage(
+          refused === null
+            ? { ns: sums.reduce((sum, each) => sum + each, 0) }
+            : { failed: `the device refused a submit: ${refused.message}` }
+        ),
+      (error) => channel.postMessage({ failed: String(error) })
+    )
   })
 }
 
@@ -350,19 +369,31 @@ export const createPages = ({ gpu }) => {
   const session = () => {
     let closed = false
     const closers = []
-    const errors = []
+    // A set, because a frame callback that throws does so on every frame.
+    const errors = new Set()
+    /**
+     * Has `closer` run when the session closes, or at once when it has closed
+     * already: a row past its deadline can still be halfway through an open.
+     */
+    const keep = async (closer) => {
+      if (closed) {
+        await closer()
+        throw new Error("the row is over, and opens no more pages")
+      }
+      closers.push(closer)
+    }
     const open = async ({ path: url, root = repository, viewport = { width: 1920, height: 1080 } }) => {
       browser ??= launch(gpu)
       const running = await browser
-      if (closed) {
-        throw new Error("the row is over, and opens no more pages")
-      }
-      const server = await serve(path.resolve(root), gpu ? asScript(gpuTimer) : "")
-      closers.push(server.close)
+      const server = await serve(path.resolve(root), gpu ? asScript(gpuTimer) : "", (problem) =>
+        errors.add(problem)
+      )
+      await keep(server.close)
       const context = await running.newContext({ viewport, deviceScaleFactor: 1 })
-      closers.push(() => context.close())
+      await keep(() => context.close())
       const page = await context.newPage()
-      page.on("pageerror", (error) => errors.push(error.message))
+      // Playwright reports what a worker of the page throws here too.
+      page.on("pageerror", (error) => errors.add(`the page threw: ${error.message}`))
       if (gpu) {
         await page.addInitScript({ content: asScript(gatherGpu) + asScript(gpuTimer) })
       }

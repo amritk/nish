@@ -27,6 +27,19 @@ export const rows = [
       return Promise.resolve({ values: { time: 1 } })
     },
   },
+  {
+    ...base,
+    id: "stray",
+    name: "Stray",
+    // The answer is good, and a timer it left running throws where no promise hears it.
+    measure: () =>
+      new Promise((resolve) => {
+        setTimeout(() => resolve({ values: { time: 1 } }), 50)
+        setTimeout(() => {
+          throw new Error("the timer broke")
+        }, 1)
+      }),
+  },
   { ...base, id: "gap", name: "Gap", measure: () => Promise.resolve({ values: {} }) },
   {
     ...base,

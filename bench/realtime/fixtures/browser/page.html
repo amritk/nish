@@ -18,6 +18,6 @@
   if (search.has("worker")) {
     new Worker("./worker.mjs", { type: "module" }).onmessage = ({ data }) => say(data)
   } else {
-    await draw(say, { own: search.has("own") })
+    await draw(say, { own: search.has("own"), refused: search.has("refused") })
   }
 </script>

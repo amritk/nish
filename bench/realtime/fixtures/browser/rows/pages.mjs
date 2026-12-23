@@ -18,6 +18,17 @@ const timed =
     return { values: { submits: ns.filter((each) => each >= 0).length } }
   }
 
+/** A page the timer must not answer for. What it said instead is the reading. */
+const untimed =
+  (page) =>
+  async ({ openPage }) => {
+    const { gpuTime } = await openPage({ path: page, root })
+    return gpuTime(3, anyAdapter).then(
+      () => ({ values: { submits: 0 } }),
+      (error) => ({ notMeasured: error.message })
+    )
+  }
+
 export const rows = [
   { ...gpu, id: "page", name: "Page", measure: timed("/page.html") },
   { ...gpu, id: "worker", name: "Worker", measure: timed("/page.html?worker") },
@@ -32,18 +43,8 @@ export const rows = [
       return notMeasured === undefined ? { values: { submits: 0 } } : { notMeasured }
     },
   },
-  {
-    ...gpu,
-    id: "own",
-    name: "Own timestamps",
-    measure: async ({ openPage }) => {
-      const { gpuTime } = await openPage({ path: "/page.html?own", root })
-      return gpuTime(3, anyAdapter).then(
-        () => ({ values: { submits: 0 } }),
-        (error) => ({ notMeasured: error.message })
-      )
-    },
-  },
+  { ...gpu, id: "own", name: "Own timestamps", measure: untimed("/page.html?own") },
+  { ...gpu, id: "refused", name: "Refused", measure: untimed("/page.html?refused") },
   {
     ...gpu,
     id: "reset",
@@ -78,12 +79,6 @@ export const rows = [
     measure: async ({ openPage }) => {
       const { page, served } = await openPage({ path: "/page.html", root })
       await page.waitForFunction(() => globalThis.said?.isolated === true, null, { timeout: 20_000 })
-      const refused = await page.evaluate(() =>
-        Promise.all(["/a%", "/%00", "/none"].map(async (url) => (await fetch(url)).status))
-      )
-      if (refused.some((status) => status !== 404)) {
-        throw new Error(`a path that names no file was answered ${refused.join(", ")}`)
-      }
       return { values: { files: served.length } }
     },
   },

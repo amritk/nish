@@ -1,5 +1,5 @@
 // What bench/realtime's harness makes of its samples: which rows are well
-// formed, a metric's median, range and noise band, and whether it is over its
+// formed, each side's median and range, the noise band, and whether it is over its
 // budget. The timing is in run.mjs.
 
 import { medianOf } from "../par-reading.mjs"
@@ -73,17 +73,22 @@ export const sampleProblem = (row, sample) => {
 }
 
 /**
- * One metric's line. `sides` holds the values of A and of A′. The band is the
- * gap between their medians: a difference smaller than that is one the same
- * code shows against itself.
+ * One metric's line. `sides` holds the values of A and of A′, and each keeps a
+ * median and a range of its own, because a spread the two share hides a side
+ * that ran away. The band is the gap between their medians: a difference smaller
+ * than that is one the same code shows against itself.
  */
 export const readMetric = (metric, sides) => {
-  const all = sides.flat()
-  const middle = medianOf(all)
-  const band = Math.abs(medianOf(sides[0]) - medianOf(sides[1]))
+  const middle = medianOf(sides.flat())
+  const read = sides.map((side) => ({
+    median: medianOf(side),
+    low: Math.min(...side),
+    high: Math.max(...side),
+  }))
+  const band = Math.abs(read[0].median - read[1].median)
   const over =
     metric.budget !== null && (metric.higherIsBetter ? middle < metric.budget : middle > metric.budget)
-  return { median: middle, low: Math.min(...all), high: Math.max(...all), band, over }
+  return { median: middle, sides: read, band, over }
 }
 
 /** Four significant digits, without the trailing zeros or an exponent. */
@@ -107,8 +112,8 @@ export const title = ({ row, candidate }) => (candidate === "" ? row.name : `${r
 /** The measured rows as a Markdown table, so that a run is pasted into the README as it was printed. */
 export const table = (readings) => {
   const lines = [
-    "| Row | Metric | Median | Range | Band | Budget | |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
+    `| Row | Metric | Median | ${SIDES.join(" | ")} | Band | Budget | |`,
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
   ]
   for (const { row, candidate, metric: name, reading } of readings) {
     const metric = row.metrics[name]
@@ -116,7 +121,9 @@ export const table = (readings) => {
       title({ row, candidate }),
       name,
       `${figure(reading.median)} ${metric.unit}`,
-      `${figure(reading.low)} to ${figure(reading.high)}`,
+      ...reading.sides.map(
+        ({ median, low, high }) => `${figure(median)} (${figure(low)} to ${figure(high)})`
+      ),
       figure(reading.band),
       budgetText(metric),
       reading.over ? "OVER" : "",

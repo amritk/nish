@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 /**
- * What each half of the page runtime costs a visitor to download.
+ * How many bytes of code each half of the page runtime is.
  *
  *   node scripts/page-sizes.mjs [--check] [--dir <folder>]
  *
  * Every `runtime/page*.mjs` is stripped of its comments and gzipped, and gets a
  * row with its own size, its size with everything it always imports, and its
- * ceiling. The comments go first because a page that ships these files minifies
- * them, and a paragraph that explains a line should never cost anyone bytes.
- * Names and spacing stay, so a row reads a little higher than a minified file.
+ * ceiling. The comments go first so that explaining a line never uses up a
+ * file's ceiling. They are part of what a visitor downloads all the same: the
+ * builds in this repository copy these files as they are. The last column is
+ * that download, comments and imports included. No ceiling holds it; the budget
+ * on it is bench/realtime's first-paint row.
  *
- * `--check` exits 1 when a file is over its ceiling, has no ceiling, or imports
- * a file this script does not measure, and when a ceiling names a file that is
- * gone; `node tests/run.js page-sizes` runs it.
+ * `--check` exits 1 when a file is over its ceiling, has no ceiling, or loads
+ * a script this one does not measure, and when a ceiling names a file that is
+ * gone; `node tests/run.js page-sizes` runs it. An import() of a plain variable
+ * is left alone, because its caller chooses the file.
  * `--dir` measures another folder against the same ceilings.
  */
 import fs from "node:fs"
@@ -71,35 +74,50 @@ const stripComments = (file) => {
   return out.trim()
 }
 
-/** The paths among `names`, as `measure` keys them: a package is not one. */
-const pathsIn = (names) =>
-  names.filter((name) => /^\.\.?\//.test(name ?? "")).map((name) => path.posix.normalize(name))
+/** What a file calls another, as `measure` keys it. A package or an absolute path keeps its spelling, and matches none. */
+const keyOf = (name) => (/^\.\.?\//.test(name) ? path.posix.normalize(name) : name)
 
 /**
  * The files this one always brings with it. An `import()` is left out: loading
  * a file only when it is needed is what keeps it off this list.
  */
 const staticImports = (file) =>
-  pathsIn(
-    file.statements
-      .filter((node) => ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
-      .map((node) => node.moduleSpecifier?.text)
-  )
+  file.statements
+    .filter((node) => ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+    .filter((node) => node.moduleSpecifier !== undefined)
+    .map((node) => keyOf(node.moduleSpecifier.text))
 
-/** The files this one loads with an `import()` that spells the path out. */
+/**
+ * The scripts this one loads when it needs them: with an `import()`, or as a
+ * `new URL("./worker.mjs", import.meta.url)`, which is how a worker is named. A
+ * path put together from parts is listed as it is spelled, so that it matches no
+ * file and is reported.
+ */
 const lazyImports = (file) => {
   const found = []
   const visit = (node) => {
+    const [first, second] = node.arguments ?? []
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      found.push(node.arguments[0]?.text)
+      if (!ts.isIdentifier(first)) {
+        found.push(first.text ?? first.getText(file))
+      }
+    } else if (
+      ts.isNewExpression(node) &&
+      node.expression.getText(file) === "URL" &&
+      second?.getText(file) === "import.meta.url" &&
+      /\.m?js$/.test(first.text ?? "")
+    ) {
+      found.push(first.text)
     }
     ts.forEachChild(node, visit)
   }
   visit(file)
-  return pathsIn(found)
+  return found.map(keyOf)
 }
 
-/** Every page file in `dir`, by name, with its gzipped size and what it imports. */
+const gzipped = (text) => gzipSync(text, { level: 9 }).length
+
+/** Every page file in `dir`, by name, with its gzipped sizes and what it imports. */
 const measure = (dir) => {
   const names = fs.readdirSync(dir).filter((name) => /^page.*\.mjs$/.test(name))
   return new Map(
@@ -109,7 +127,8 @@ const measure = (dir) => {
       return [
         name,
         {
-          bytes: gzipSync(stripComments(file), { level: 9 }).length,
+          bytes: gzipped(stripComments(file)),
+          served: gzipped(text),
           imports: staticImports(file),
           lazy: lazyImports(file),
         },
@@ -119,18 +138,18 @@ const measure = (dir) => {
 }
 
 /**
- * The bytes of `name` and all it reaches, each file counted once. They are added
+ * One size of `name` and of all it reaches, each file counted once. They are added
  * up file by file, because that is how a browser downloads them. A file this
  * script does not measure is left out here, and is a problem of its own below.
  */
-const withImports = (name, sizes) => {
+const withImports = (name, sizes, size) => {
   const reached = new Set([name])
   for (const each of reached) {
     for (const next of sizes.get(each).imports.filter((to) => sizes.has(to))) {
       reached.add(next)
     }
   }
-  return [...reached].reduce((sum, each) => sum + sizes.get(each).bytes, 0)
+  return [...reached].reduce((sum, each) => sum + sizes.get(each)[size], 0)
 }
 
 const { values: flags } = parseArgs({
@@ -142,9 +161,16 @@ const { values: flags } = parseArgs({
 const pages = measure(flags.dir)
 
 const cell = (value) => String(value).padStart(14)
-console.log(`${"gzipped bytes".padEnd(24)}${["own", "with imports", "ceiling"].map(cell).join("")}`)
+console.log(
+  `${"gzipped bytes".padEnd(24)}${["own", "with imports", "ceiling", "as served"].map(cell).join("")}`
+)
 for (const [name, page] of pages) {
-  const cells = [page.bytes, withImports(name, pages), CEILINGS[name] ?? "none"]
+  const cells = [
+    page.bytes,
+    withImports(name, pages, "bytes"),
+    CEILINGS[name] ?? "none",
+    withImports(name, pages, "served"),
+  ]
   console.log(`${name.padEnd(24)}${cells.map(cell).join("")}`)
 }
 
@@ -158,7 +184,7 @@ const problems = [
   ...[...pages].flatMap(([name, page]) =>
     [...page.imports, ...page.lazy]
       .filter((to) => !pages.has(to))
-      .map((to) => `${name} imports ${to}, which has no size here: only page*.mjs files are measured`)
+      .map((to) => `${name} loads ${to}, which has no size here: only page*.mjs files are measured`)
   ),
   ...Object.keys(CEILINGS)
     .filter((name) => !pages.has(name))

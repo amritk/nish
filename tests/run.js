@@ -69480,12 +69480,12 @@ if (!only || "wp68_be_load".includes(only)) {
   )
 }
 
-// ---- page-sizes: what a page downloads ---------------------------------------
+// ---- page-sizes: how much code a page loads ----------------------------------
 //
-// scripts/page-sizes.mjs holds a ceiling per runtime/page*.mjs, on the bytes a
-// visitor downloads (WP111 S2). The copies prove the gate can fail: one grows a
-// file, one adds a file with no ceiling, and one only adds comments, which
-// nobody downloads.
+// scripts/page-sizes.mjs holds a ceiling per runtime/page*.mjs, stripped
+// of comments and gzipped (WP111 S2). The copies prove the gate can fail: one
+// grows a file, one adds a file with no ceiling, one loses a file, some load what
+// has no ceiling, and one only adds comments, which must not use a ceiling up.
 if (selects("page-sizes")) {
   const sizes = (dir) =>
     spawnSync(process.execPath, [path.join(root, "scripts/page-sizes.mjs"), "--check", "--dir", dir], {
@@ -69498,7 +69498,7 @@ if (selects("page-sizes")) {
   check("page-sizes: every page file is within its ceiling", real.status === 0, shown(real))
 
   const pageFiles = fs.readdirSync(runtimeDir).filter((name) => /^page.*\.mjs$/.test(name))
-  const copyWith = (label, name, added) => {
+  const copyWith = (label, name, added, without) => {
     const dir = path.join(buildDir, "page-sizes", label)
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir, { recursive: true })
@@ -69506,8 +69506,19 @@ if (selects("page-sizes")) {
       fs.copyFileSync(path.join(runtimeDir, each), path.join(dir, each))
     }
     fs.appendFileSync(path.join(dir, name), added)
+    if (without !== undefined) {
+      fs.rmSync(path.join(dir, without))
+    }
     return sizes(dir)
   }
+  const column = (run, name, at) =>
+    Number(run.stdout.split("\n").find((line) => line.startsWith(`${name} `))?.trim().split(/\s+/)[at])
+  check(
+    "page-sizes: a file's size with imports counts each file it always loads, once",
+    column(real, "page-gfx.mjs", 2) ===
+      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-socket.mjs", 1),
+    shown(real)
+  )
   // Hex digests, because gzip would fold a repeated line away.
   const noise = Array.from({ length: 40 }, (_, i) => crypto.createHash("sha256").update(`${i}`).digest("hex"))
   const grown = copyWith("grown", "page.mjs", `export const grown = "${noise.join("")}"\n`)
@@ -69522,18 +69533,40 @@ if (selects("page-sizes")) {
     unlisted.status === 1 && unlisted.stdout.includes("page-new.mjs has no ceiling"),
     shown(unlisted)
   )
-  const reaches = copyWith("reaches", "page.mjs", 'import("./helper.mjs")\nexport * from "../lib.mjs"\n')
+  // Each spelling loads a script. A plain variable's file is its caller's choice.
+  const loads = [
+    'import("./helper.mjs")',
+    'export * from "../lib.mjs"',
+    'import "three"',
+    'import "/abs.mjs"',
+    "const which = 1",
+    "import(`./part-${which}.mjs`)",
+    'import("./half-" + which)',
+    'new Worker(new URL("./thread.mjs", import.meta.url))',
+    "import(which)",
+    'new URL("./picture.png", import.meta.url)',
+  ]
+  const reaches = copyWith("reaches", "page.mjs", `${loads.join("\n")}\n`)
+  const reached = ["../lib.mjs", "three", "/abs.mjs", "helper.mjs", "`./part-${which}.mjs`", '"./half-" + which', "thread.mjs"]
   check(
-    "page-sizes: a page file that imports a file with no ceiling fails, by name",
+    "page-sizes: a page file that loads a script with no ceiling fails, by name",
     reaches.status === 1 &&
-      reaches.stdout.includes("page.mjs imports helper.mjs") &&
-      reaches.stdout.includes("page.mjs imports ../lib.mjs"),
+      reaches.stdout.split(", which has no size here").length === reached.length + 1 &&
+      reached.every((name) => reaches.stdout.includes(`page.mjs loads ${name}, which has no size here`)),
     shown(reaches)
+  )
+  const gone = copyWith("gone", "page.mjs", "", "page-gpu.mjs")
+  check(
+    "page-sizes: a ceiling whose file is gone fails, by name",
+    gone.status === 1 && gone.stdout.includes("CEILINGS names page-gpu.mjs, which is not there"),
+    shown(gone)
   )
   const commented = copyWith("commented", "page.mjs", noise.map((line) => `// ${line}\n`).join(""))
   check(
-    "page-sizes: comments cost nothing",
-    commented.status === 0 && commented.stdout === real.stdout,
+    "page-sizes: comments leave the ceiling alone, and count in what a page is served",
+    commented.status === 0 &&
+      column(commented, "page.mjs", 1) === column(real, "page.mjs", 1) &&
+      column(commented, "page.mjs", 4) > column(real, "page.mjs", 4) + 1000,
     shown(commented)
   )
 }
@@ -69560,13 +69593,13 @@ if (selects("realtime-bench")) {
 
   const good = bench("--rows", fixture("good"), "--rounds", "3")
   check(
-    "realtime-bench: a metric prints its median, range and band beside its budget",
+    "realtime-bench: a metric prints each side's median and range, and the band, beside its budget",
     prints(
       good,
-      "| Counter | calls | 3.5 calls | 1 to 6 | 1 | 3 calls | OVER |",
-      "| Counter | held | 20 clients | 20 to 20 | 0 | at least 10 clients |  |",
-      "| Counter | short | 20 clients | 20 to 20 | 0 | at least 30 clients | OVER |",
-      "| Counter | open | 1 ms | 1 to 1 | 0 | set later |  |"
+      "| Counter | calls | 3.5 calls | 4 (1 to 5) | 3 (2 to 6) | 1 | 3 calls | OVER |",
+      "| Counter | held | 20 clients | 20 (20 to 20) | 20 (20 to 20) | 0 | at least 10 clients |  |",
+      "| Counter | short | 20 clients | 20 (20 to 20) | 20 (20 to 20) | 0 | at least 30 clients | OVER |",
+      "| Counter | open | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | set later |  |"
     ),
     shown(good)
   )
@@ -69579,8 +69612,8 @@ if (selects("realtime-bench")) {
     "realtime-bench: candidates get a line each, and a timing thrown away is counted",
     prints(
       good,
-      "| Race, left | time | 1 ms | 1 to 1 | 0 | 5 ms |  |",
-      "| Race, right | time | 2 ms | 2 to 2 | 0 | 5 ms |  |",
+      "| Race, left | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+      "| Race, right | time | 2 ms | 2 (2 to 2) | 2 (2 to 2) | 0 | 5 ms |  |",
       "- Race, right: 2 of 6 timings thrown away: the generator ran out of CPU"
     ),
     shown(good)
@@ -69596,13 +69629,26 @@ if (selects("realtime-bench")) {
     shown(good)
   )
 
+  const timed = [1, 2].map((round) =>
+    [...good.stderr.matchAll(/^round (\d+) of \d+, \S+: (.*)$/gm)]
+      .filter((each) => Number(each[1]) === round)
+      .map((each) => each[2])
+      .filter((title, i, all) => title !== all[i - 1])
+  )
+  const [first, second] = timed.map((titles) => titles.slice(1).map((title, i) => `${titles[i]} > ${title}`))
+  check(
+    "realtime-bench: no row is timed after the same row in two rounds running",
+    first.length >= 2 && second.length === first.length && !first.some((pair) => second.includes(pair)),
+    shown(good)
+  )
+
   const bad = bench("--rows", fixture("bad"), "--rounds", "2")
   check(
     "realtime-bench: a row that fails is named and exits 1, and the others still print",
     bad.status === 1 &&
       prints(
         bad,
-        "| Works | time | 1 ms | 1 to 1 | 0 | 5 ms |  |",
+        "| Works | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
         "- Throws: it broke",
         "- Late: late answers: no answer within 50 ms",
         "- Blocks: blocks answers: no answer within 50 ms",
@@ -69621,6 +69667,12 @@ if (selects("realtime-bench")) {
     shown(bad)
   )
 
+  check(
+    "realtime-bench: an error no promise hears fails its row, and the table still prints",
+    prints(bad, "- Stray: an error nobody caught: the timer broke (it may be left over from an earlier row)"),
+    shown(bad)
+  )
+
   const only = bench("--rows", fixture("good"), "--only", "server", "--quick")
   check(
     "realtime-bench: --only runs one group, and --quick reaches the row",
@@ -69629,11 +69681,13 @@ if (selects("realtime-bench")) {
   )
   for (const [label, args] of [
     ["an --only that names nothing", ["--only", "nothing"]],
-    ["a --rows folder with no rows", ["--rows", fixture("")]],
+    ["a --rows folder with no rows", [], fixture("")],
     ["an unknown flag", ["--fast"]],
     ["--rounds 0", ["--rounds", "0"]],
-  ]) {
-    const refused = bench("--rows", fixture("good"), ...args)
+    ["--rounds 0 beside --quick", ["--quick", "--rounds", "0"]],
+    ["a flag given twice", ["--only", "server", "--only", "counter"]],
+  ].map(([label, args, rows = fixture("good")]) => [label, ["--rows", rows, ...args]])) {
+    const refused = bench(...args)
     check(`realtime-bench: ${label} exits 2`, refused.status === 2 && refused.stdout === "" && !refused.stderr.includes("undefined"), shown(refused))
   }
 
@@ -69642,8 +69696,57 @@ if (selects("realtime-bench")) {
     const page = bench("--rows", fixture("browser"), "--rounds", "1")
     check(
       "realtime-bench: a page is served cross-origin isolated, and what it downloads is listed",
-      page.status === 0 && prints(page, "| Isolated | files | 2 files | 2 to 2 | 0 | 2 files |  |"),
+      page.status === 0 && prints(page, "| Isolated | files | 2 files | 2 (2 to 2) | 2 (2 to 2) | 0 | 2 files |  |"),
       shown(page)
+    )
+    const broken = bench("--rows", fixture("page-errors"), "--rounds", "1")
+    check(
+      "realtime-bench: a row whose page throws, on its thread or in a worker, fails by name",
+      broken.status === 1 &&
+        prints(
+          broken,
+          "| Fine | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+          "- Frame: the page threw: the frame broke",
+          "- Worker: the page threw: the worker broke"
+        ),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose page asks for a file that is not there fails by name",
+      broken.stdout
+        .split("\n")
+        .some(
+          (line) =>
+            line.startsWith("- Missing: ") &&
+            ["/none.png", "/a%", "/%00"].every((url) => line.includes(`the page asked for ${url}, which is not there`))
+        ),
+      shown(broken)
+    )
+    // The second open is past its first await when the session closes, and must
+    // take down the server it is about to get.
+    const late = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `const { createPages } = await import(${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/page.mjs")).href)})
+         const root = ${JSON.stringify(fixture("page-errors"))}
+         const pages = createPages({ gpu: false })
+         const session = pages.session()
+         await session.open({ path: "/page.html", root })
+         const second = session.open({ path: "/page.html", root }).then(() => "opened", (error) => error.message)
+         await new Promise((resolve) => setImmediate(resolve))
+         await session.close()
+         console.log(await second)
+         console.log(process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length)
+         await pages.close()`,
+      ],
+      { cwd: root, encoding: "utf8", timeout: 60000 }
+    )
+    check(
+      "realtime-bench: a page still opening when its row ends leaves no server behind",
+      late.status === 0 && late.stdout === "the row is over, and opens no more pages\n0\n",
+      shown(late)
     )
     const gpu = bench("--rows", fixture("browser"), "--rounds", "1", "--gpu")
     check(
@@ -69651,8 +69754,8 @@ if (selects("realtime-bench")) {
       gpu.status === 0 &&
         prints(
           gpu,
-          "| Page | submits | 3 submits | 3 to 3 | 0 | 3 submits |  |",
-          "| Worker | submits | 3 submits | 3 to 3 | 0 | 3 submits |  |"
+          "| Page | submits | 3 submits | 3 (3 to 3) | 3 (3 to 3) | 0 | 3 submits |  |",
+          "| Worker | submits | 3 submits | 3 (3 to 3) | 3 (3 to 3) | 0 | 3 submits |  |"
         ),
       shown(gpu)
     )
@@ -69671,13 +69774,18 @@ if (selects("realtime-bench")) {
       prints(
         gpu,
         "- Own timestamps: the GPU timer failed: a pass writes timestamps of its own",
-        "| Clock reset | unread | 1 submits | 1 to 1 | 0 | 1 submits |  |"
+        "| Clock reset | unread | 1 submits | 1 (1 to 1) | 1 (1 to 1) | 0 | 1 submits |  |"
       ),
       shown(gpu)
     )
     check(
+      "realtime-bench: a submit the device refuses is reported, and not read as a free frame",
+      gpu.stdout.includes("- Refused: the GPU timer failed: the device refused a submit: "),
+      shown(gpu)
+    )
+    check(
       "realtime-bench: the timer makes nothing for an encoder with no pass",
-      prints(gpu, "| Copies | querySets | 1 sets | 1 to 1 | 0 | 1 sets |  |"),
+      prints(gpu, "| Copies | querySets | 1 sets | 1 (1 to 1) | 1 (1 to 1) | 0 | 1 sets |  |"),
       shown(gpu)
     )
   } else {

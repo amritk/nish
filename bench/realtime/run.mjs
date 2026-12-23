@@ -18,7 +18,8 @@
 //
 // A row over its budget does not fail the run: a shared machine's timing is a
 // reading, not a gate. It exits 1 when a row is malformed, throws, or runs past
-// its deadline, and 2 when the command line is wrong.
+// its deadline, or when its page throws or asks for a file that is not there,
+// and 2 when the command line is wrong.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -41,7 +42,8 @@ const usage = (message) => {
 
 const readFlags = () => {
   try {
-    return parseArgs({
+    const { values, tokens } = parseArgs({
+      tokens: true,
       options: {
         only: { type: "string" },
         rounds: { type: "string", default: "5" },
@@ -49,17 +51,23 @@ const readFlags = () => {
         quick: { type: "boolean", default: false },
         rows: { type: "string", default: here },
       },
-    }).values
+    })
+    // parseArgs keeps the last of a repeated flag, so `--only a --only b` would
+    // leave out a row that was asked for.
+    const names = tokens.map((token) => token.name)
+    const repeated = names.find((name, i) => names.indexOf(name) !== i)
+    return repeated === undefined ? values : usage(`--${repeated} is given twice`)
   } catch (error) {
     return usage(error.message)
   }
 }
 
 const flags = readFlags()
-const rounds = flags.quick ? 1 : Number(flags.rounds)
-if (!Number.isInteger(rounds) || rounds < 1) {
+const asked = Number(flags.rounds)
+if (!Number.isInteger(asked) || asked < 1) {
   usage(`--rounds takes a whole number of at least 1, not "${flags.rounds}"`)
 }
+const rounds = flags.quick ? 1 : asked
 if (!fs.existsSync(flags.rows)) {
   usage(`--rows: there is no folder ${flags.rows}`)
 }
@@ -148,14 +156,34 @@ for (const row of rows.filter((each) => each.measure !== undefined)) {
 
 const pages = createPages({ gpu: flags.gpu })
 
-/** Times `task` once. The pages it opened are closed whatever happened, so the next row starts from nothing. */
+/** The errors of the row being timed; `undefined` between two rows. */
+let current
+// A timer or a socket that a measure left behind throws outside its promise.
+// Without this it would end the process, and every other row's reading with it.
+const catchStray = (error) => {
+  const said = `an error nobody caught: ${error?.message ?? error}`
+  if (current === undefined) {
+    failed.push(said)
+  } else {
+    current.add(`${said} (it may be left over from an earlier row)`)
+  }
+}
+
+/**
+ * Times `task` once. The pages it opened are closed whatever happened, so the
+ * next row starts from nothing. What went wrong in a page fails the row even
+ * when `measure` answers: a frame callback that throws is a very quick one.
+ */
 const timeOnce = async (task, side, round) => {
   const { row, candidate } = task
   const deadline = row.deadline ?? DEADLINE_MS
   const stop = new AbortController()
   const session = pages.session()
+  const { errors } = session
+  current = errors
+  let sample
   try {
-    const sample = await within(`${row.id} answers`, deadline, () =>
+    sample = await within(`${row.id} answers`, deadline, () =>
       row.measure({
         candidate,
         round,
@@ -166,34 +194,45 @@ const timeOnce = async (task, side, round) => {
     )
     const problem = sampleProblem(row, sample)
     if (problem !== "") {
-      throw new Error(problem)
-    }
-    if (sample.note !== undefined) {
-      task.notes.add(sample.note)
-    }
-    if (sample.notMeasured === undefined) {
-      task.sides[side].push(sample.values)
-    } else {
-      task.dropped.push(sample.notMeasured)
+      errors.add(problem)
     }
   } catch (error) {
+    // The measure's own complaint first: what the page said explains it.
+    const before = [...errors]
+    errors.clear()
+    for (const each of [error?.message ?? String(error), ...before]) {
+      errors.add(each)
+    }
+  }
+  stop.abort()
+  await session.close().catch((error) => errors.add(`closing its pages: ${error.message}`))
+  current = undefined
+  if (errors.size > 0) {
     task.stopped = true
-    const said = session.errors.length > 0 ? ` (the page said: ${session.errors.join("; ")})` : ""
-    failed.push(`${title(task)}: ${error.message}${said}`)
-  } finally {
-    stop.abort()
-    await session.close().catch((error) => {
-      task.stopped = true
-      failed.push(`${title(task)}: closing its pages: ${error.message}`)
-    })
+    failed.push(`${title(task)}: ${[...errors].join("; ")}`)
+    return
+  }
+  if (sample.note !== undefined) {
+    task.notes.add(sample.note)
+  }
+  if (sample.notMeasured === undefined) {
+    task.sides[side].push(sample.values)
+  } else {
+    task.dropped.push(sample.notMeasured)
   }
 }
 
 // One row after another would let a slow minute of the machine land on a
 // single row. Rotating the order, and swapping which side goes first, spreads
-// it over all of them and over both sides.
+// it over all of them and over both sides. Every other round runs backwards,
+// because a rotation alone always times a row after the same neighbour, and
+// what that one leaves behind (a hot CPU, a full heap) would count as the row's.
+process.on("uncaughtException", catchStray)
 for (let round = 0; round < rounds; round++) {
   const order = tasks.map((_, i) => tasks[(i + round) % tasks.length])
+  if (round % 2 === 1) {
+    order.reverse()
+  }
   for (const side of round % 2 === 0 ? [0, 1] : [1, 0]) {
     for (const task of order.filter((each) => !each.stopped)) {
       console.error(`round ${round + 1} of ${rounds}, ${SIDES[side]}: ${title(task)}`)
@@ -202,6 +241,7 @@ for (let round = 0; round < rounds; round++) {
   }
 }
 await pages.close().catch((error) => failed.push(error.message))
+process.off("uncaughtException", catchStray)
 
 const readings = []
 const notes = []
