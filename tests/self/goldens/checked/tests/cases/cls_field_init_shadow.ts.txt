@@ -20,22 +20,46 @@ function map<i32, i32, (x) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (x) => ... -> @Grid.constructor$arrow1
+function map<i32, i32, (a) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Grid.constructor$arrow2 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (a) => ... -> @Grid.constructor$arrow2
+function map<i32, i32, (b) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow3 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Grid.constructor$arrow3 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (b) => ... -> @Grid.constructor$arrow3
 import Array.prototype.map from "nish/array" -> generic function map
 const title: string = "abc"
-struct Grid (class) size=24 align=8
+struct Grid (class) size=40 align=8
   field cells: i32[] index=0 offset=0
   field doubled: i32[] index=1 offset=8
-  field width: i32 index=2 offset=16
+  field looped: i32[] index=2 offset=16
+  field nested: i32[] index=3 offset=24
+  field width: i32 index=4 offset=32
   constructor -> @Grid.constructor
 function Grid.constructor(this: Grid, size: i32): void -> @Grid.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.map$i32$i32$fn.23.Grid.constructor$arrow0 nish.map$i32$i32$fn.23.Grid.constructor$arrow1 nish_array_grow nish_panic_overflow
-  pointer this: size=24 writesThrough=true captured=false
-  stackSites=2 stackLocals=0
-  callee -9:18 map<i32, i32, (size) => ...> -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow0
-  callee -8:20 map<i32, i32, (x) => ...> -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow1
-  local -7:11 total: i32 (const)
+  calls: nish.map$i32$i32$fn.23.Grid.constructor$arrow0 nish.map$i32$i32$fn.23.Grid.constructor$arrow1 nish.map$i32$i32$fn.23.Grid.constructor$arrow2 nish.map$i32$i32$fn.23.Grid.constructor$arrow3 nish_array_grow nish_panic_overflow
+  pointer this: size=40 writesThrough=true captured=false
+  stackSites=4 stackLocals=0
+  callee -22:18 map<i32, i32, (size) => ...> -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow0
+  callee -21:20 map<i32, i32, (x) => ...> -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow1
+  local -20:11 total: i32 (const)
+  callee -17:19 map<i32, i32, (a) => ...> -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow2
+  local -16:16 size: i32 (const)
+  callee -11:19 map<i32, i32, (b) => ...> -> @nish.map$i32$i32$fn.23.Grid.constructor$arrow3
+  local -9:13 total: i32 (const)
   local -1:11 total: i32 (const)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
@@ -53,3 +77,13 @@ function (x) => ...(x: i32): i32 -> @Grid.constructor$arrow1
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:11 total: i32 (const)
+function (a) => ...(a: i32): i32 -> @Grid.constructor$arrow2
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: a
+  stackSites=1 stackLocals=0
+  local +0:16 size: i32 (const)
+function (b) => ...(b: i32): i32 -> @Grid.constructor$arrow3
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: b
+  stackSites=0 stackLocals=0
+  local +0:13 total: i32 (const)

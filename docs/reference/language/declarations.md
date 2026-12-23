@@ -1756,8 +1756,12 @@ class Point {
   (`` reads `size`, which the constructor declares ``,
   `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
   assign those in the constructor. A name an arrow in the initializer
-  declares itself is the arrow's, whatever the constructor calls its own
-  (`cls_field_init_shadow`). A `new` of a handle class is
+  declares itself is the arrow's from its declaration to the end of its
+  block, loop or `if` arm, whatever the constructor calls its own
+  (`cls_field_init_shadow`); read outside that, it is still the constructor's
+  (`reject_cls_field_init_reads_before_local`,
+  `reject_cls_field_init_reads_iterable`,
+  `reject_cls_field_init_reads_other_arm`). A `new` of a handle class is
   `initializers must be literals` *(CLI only)*
   (`reject_cls_field_init_handle`), a field of a C struct layout takes no
   initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,

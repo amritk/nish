@@ -1467,17 +1467,38 @@ const collectOwnNames = (params: Node, body: Node, into: StringSet): void => {
 }
 
 /**
- * `ctorNames` without the names `arrow` declares, which inside it are its own.
- * A name an inner block or an inner arrow declares stays: outside that block
- * it is still the constructor's.
+ * Adds to `into` the names `node` declares for the siblings after it: a
+ * parameter list for its arrow's body, a declaration for the statements that
+ * follow, a loop's head for the rest of the loop. A block declares nothing
+ * past its own end.
  */
-const namesInsideArrow = (arrow: Node, ctorNames: StringSet): StringSet => {
-  const own = new StringSet()
-  collectOwnNames(arrow.children[1], arrow.children[3], own)
+const addDeclaredNames = (node: Node, into: StringSet): void => {
+  if (node.kind === NodeKind.Param || node.kind === NodeKind.VarDecl) {
+    into.add(node.children[0].text)
+    return
+  }
+  if (node.kind !== NodeKind.Var && node.kind !== NodeKind.List) {
+    return
+  }
+  // A `case` body is a List of statements, whose declarations end with it.
+  for (const child of node.children) {
+    if (child.kind !== NodeKind.Var) {
+      addDeclaredNames(child, into)
+    }
+  }
+}
+
+/** `names` without the ones `node` declares for the siblings after it (`addDeclaredNames`). */
+const withoutDeclared = (names: StringSet, node: Node): StringSet => {
+  const declared = new StringSet()
+  addDeclaredNames(node, declared)
+  if (declared.size() === 0) {
+    return names
+  }
   const left = new StringSet()
-  for (let i = 0; i < ctorNames.size(); i++) {
-    const name = ctorNames.at(i)
-    if (!own.has(name)) {
+  for (let i = 0; i < names.size(); i++) {
+    const name = names.at(i)
+    if (!declared.has(name)) {
       left.add(name)
     }
   }
@@ -1490,20 +1511,44 @@ const namesInsideArrow = (arrow: Node, ctorNames: StringSet): StringSet => {
  * constructor declares, which TypeScript resolves outside the constructor
  * but the lowered assignment would resolve inside it. `outer` holds the
  * constructor's parameters and the names its body declares at its top level.
+ *
+ * A name an arrow in the initializer declares is the arrow's only after its
+ * declaration: the checker resolves an earlier read to the outer name, which
+ * is the constructor's.
  */
 const constructorRead = (node: Node, outer: StringSet): string => {
-  const ctorNames = node.kind === NodeKind.Arrow && outer.size() > 0 ? namesInsideArrow(node, outer) : outer
   if (node.kind === NodeKind.This) {
     return "this"
   }
-  if (node.kind === NodeKind.Ident && ctorNames.has(node.text)) {
-    return node.text
+  if (node.kind === NodeKind.Ident) {
+    return outer.has(node.text) ? node.text : ""
   }
-  for (const child of node.children) {
-    const found = constructorRead(child, ctorNames)
+  // The name a declaration binds is not a read, nor is the pattern a
+  // destructuring keeps beside the reads it lowers to (`Parser.lowerPattern`).
+  const declares = node.kind === NodeKind.Param || node.kind === NodeKind.VarDecl
+  // A `for...of` reads its iterable before its variable exists.
+  if (node.kind === NodeKind.ForOf) {
+    const found = constructorRead(node.children[1], outer)
     if (found !== "") {
       return found
     }
+  }
+  // An arm of an `if` and the body of a `do` are scopes of their own, braced
+  // or not: what one declares, the `else` or the condition does not see.
+  const scoped = node.kind === NodeKind.If || node.kind === NodeKind.Do
+  let names = outer
+  let at = 0
+  for (const child of node.children) {
+    if (!declares || at === 1 || at === 2) {
+      const found = constructorRead(child, names)
+      if (found !== "") {
+        return found
+      }
+    }
+    if (!scoped) {
+      names = withoutDeclared(names, child)
+    }
+    at += 1
   }
   return ""
 }
