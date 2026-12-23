@@ -1771,11 +1771,12 @@ export class HttpServer {
     for (let id: i32 = 0; id < watched; id++) {
       fired[id] = false
     }
-    // A starved slot driven here may read a head, so it reads the clock of now.
-    this.turnAt = monotonicNanos()
+    // A starved slot driven here may read a head, so it reads the clock of now,
+    // and the wait below is measured from the same reading.
+    let now: i64 = monotonicNanos()
+    this.turnAt = now
     this.flushUnsent()
     this.feedStarved()
-    let now: i64 = monotonicNanos()
     let timeout: i32 = this.queueCount > 0 ? 0 : timeoutMs
     timeout = this.restListener(this.h1Fd, HTTP_SERVER_H1_LISTENER, now, timeout)
     timeout = this.restListener(this.h2Fd, HTTP_SERVER_H2_LISTENER, now, timeout)
