@@ -36,7 +36,7 @@ all fixed, and three guards kept on purpose, each decided with its reason
 
 | File | Functions |
 | --- | --- |
-| `std/yaml-json.ts` | `YamlJsonLoader`: `load`, `count`, `pushNode`, `pushParts`, `sizeOf`, `partSize`, `plus`, `build`, `tooMuchText`, `buildScalar`, `buildSeq`, `buildMap`, `buildOwnMap`, `storeScalar`, `storeKey`, `storeJsonNumber`, `quickCount`, `quickPart`, `firstNode`, `mergeShaped`, `keyRange`, `mergeInto`, `mergeMap`, `newMergeStamp`, `markMerged`, `addEntry`, `findEntry`, `isMergeKey`, and the option paths `isResolvedKey` and `resolvedKey`; `yamlJsonErrorName`, `yamlJsonNonFinite` |
+| `std/yaml-json.ts` | `YamlJsonLoader`: `load`, `count`, `pushNode`, `pushParts`, `sizeOf`, `partSize`, `plus`, `build`, `tooMuchText`, `buildScalar`, `buildSeq`, `buildMap`, `buildOwnMap`, `storeScalar`, `storeKey`, `storeJsonNumber`, `quickCount`, `quickPart`, `firstNode`, `mergeShaped`, `keyRange`, `mergeInto`, `mergeMap`, `newMergeStamp`, `markMerged`, `addEntry`, `findEntry`, `isMergeKey`, and the option paths `isResolvedKey` and `resolvedKey`; `yamlJsonErrorName`, `nonFiniteText` |
 | `std/yaml.ts` | `YamlParser`: `checkMerge`, `aliasedSeqMerges`, `mergesMap` (the merge-value check); `trackKey`, `releaseKeySet`, `defineAnchor`, `scanAlias`, `resolveTag`, `readDirective`, `refuseExpansion` and `YamlFlowWriter` (the cost of their lookups and of the text they spell out) |
 
 Out of scope: the rest of `std/yaml.ts` (the parser's grammar) and

@@ -438,7 +438,7 @@ const jsonNumberSign = (p: JsonNumberParts<JsonNumberString>): i32 => {
 }
 
 /** `1` for `.inf`, `-1` for `-.inf`, else `0`. */
-const jsonNumberInfinity = (text: string): i32 => {
+const infinitySign = (text: string): i32 => {
   if (text === ".inf") {
     return 1
   }
@@ -450,15 +450,15 @@ const jsonNumberInfinity = (text: string): i32 => {
  * refused with `code`: the answer when one is `.inf`, `-.inf` or `.nan` and the
  * other is a number, else the refusal.
  */
-const jsonNumberCompareRefused = (a: string, b: string, code: i32): i32 => {
-  const x: i32 = jsonNumberInfinity(a)
-  const y: i32 = jsonNumberInfinity(b)
+const compareRefused = (a: string, b: string, code: i32): i32 => {
+  const x: i32 = infinitySign(a)
+  const y: i32 = infinitySign(b)
   const special: boolean = x !== 0 || y !== 0 || a === ".nan" || b === ".nan"
   if (!special) {
     return code
   }
   // The other text is still held to being a number, though one past the exponent bound has a place here.
-  if (jsonNumberIsText(a) && jsonNumberIsText(b)) {
+  if (isNumberText(a) && isNumberText(b)) {
     if (a === ".nan" || b === ".nan") {
       return JSON_NUMBER_ERR_NAN
     }
@@ -471,8 +471,8 @@ const jsonNumberCompareRefused = (a: string, b: string, code: i32): i32 => {
 }
 
 /** Whether `text` is a JSON number, of any exponent, or `.inf`, `-.inf` or `.nan`. */
-const jsonNumberIsText = (text: string): boolean => {
-  if (text === ".nan" || jsonNumberInfinity(text) !== 0) {
+const isNumberText = (text: string): boolean => {
+  if (text === ".nan" || infinitySign(text) !== 0) {
     return true
   }
   const source = new JsonNumberString(text)
@@ -497,12 +497,12 @@ export const jsonNumberCompare = (a: string, b: string): i32 => {
   const aText = new JsonNumberString(a)
   const x = new JsonNumberParts<JsonNumberString>(aText)
   if (x.code !== 0) {
-    return jsonNumberCompareRefused(a, b, x.code)
+    return compareRefused(a, b, x.code)
   }
   const bText = new JsonNumberString(b)
   const y = new JsonNumberParts<JsonNumberString>(bText)
   if (y.code !== 0) {
-    return jsonNumberCompareRefused(a, b, y.code)
+    return compareRefused(a, b, y.code)
   }
   const sx: i32 = jsonNumberSign(x)
   const sy: i32 = jsonNumberSign(y)

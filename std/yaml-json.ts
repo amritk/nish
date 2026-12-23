@@ -708,7 +708,7 @@ export class YamlJsonLoader {
       const text: string = yamlJsonNumber(stream.text(at))
       if (text === "") {
         if (this.nonFinite) {
-          const spelled: i32 = doc.storeText(yamlJsonNonFinite(stream.text(at), ".inf", "-.inf", ".nan"))
+          const spelled: i32 = doc.storeText(nonFiniteText(stream.text(at), ".inf", "-.inf", ".nan"))
           return doc.newStoredNumber(numberAt, spelled)
         }
         return this.fail(YAML_JSON_ERR_NOT_FINITE, stream.start(at), stream.end(at))
@@ -863,7 +863,7 @@ export class YamlJsonLoader {
     const text: string = stream.text(key)
     const number: string = yamlJsonNumber(text)
     if (number === "") {
-      return yamlJsonNonFinite(text, "Infinity", "-Infinity", "NaN")
+      return nonFiniteText(text, "Infinity", "-Infinity", "NaN")
     }
     if (type === YAML_INT || number === YAML_JSON_BAD_NUMBER) {
       return number
@@ -1342,7 +1342,7 @@ const yamlJsonNumber = (text: string): string => {
 }
 
 /** The one of three spellings for `.inf`, `-.inf` or `.nan`, in any of the core schema's cases. */
-const yamlJsonNonFinite = (text: string, infinity: string, negative: string, nan: string): string => {
+const nonFiniteText = (text: string, infinity: string, negative: string, nan: string): string => {
   const first: i32 = yamlJsonByte(text, 0)
   const signed: boolean = first === YAML_JSON_PLUS || first === YAML_JSON_DASH
   const letter: i32 = yamlJsonByte(text, signed ? 2 : 1)
