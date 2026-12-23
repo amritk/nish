@@ -35,12 +35,14 @@
  * Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
  * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
  * shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
- * nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
- * both stages read, and 7 the frame's uniform block of `nish/gfx/mesh`, all
- * in group 0. A draw here has no vertex buffer (`gfxDrawMesh` of
- * `nish/gfx/mesh` draws one that has); its shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
- * draws one triangle that covers the target, and `gfxDrawInstanced` draws
- * its vertices once per `@builtin(instance_index)`. A texture binding
+ * nearest sampler, 6 a read-only storage buffer (`var<storage, read>`)
+ * both stages read, 7 the frame's uniform block of `nish/gfx/mesh`, and 8
+ * and 9 a target's depth and its comparison sampler, all in group 0. A draw
+ * here has no vertex buffer (`gfxDrawMesh` of `nish/gfx/mesh` draws one that
+ * has); its shader makes positions from `@builtin(vertex_index)`, so
+ * `gfxDraw(s, 3)` draws one triangle that covers the target, and
+ * `gfxDrawInstanced` draws its vertices once per
+ * `@builtin(instance_index)`. A texture binding
  * nothing was bound to reads a 1 by 1 placeholder, and binding 6 with no
  * `gfxStorageBind` reads a 256-byte one.
  *
@@ -79,9 +81,9 @@
  * A target `gfxTargetWith` declares with `sampled` is one whose depth a draw
  * reads: `gfxBindDepth` binds it at `GFX_DEPTH_BINDING` as a
  * `texture_depth_2d`, beside a linear `sampler_comparison` at
- * `GFX_DEPTH_SAMPLER_BINDING` that passes where the reference is less. A
- * shadow map is one with no colour, and one nothing moves in is drawn once
- * and kept.
+ * `GFX_DEPTH_SAMPLER_BINDING` that passes where the reference is no farther
+ * than the depth there. A shadow map is one with no colour, and one nothing
+ * moves in is drawn once and kept.
  *
  * `GFX_TARGET_WINDOW` is the window's own texture. A frame that draws into it
  * makes no scene pass and no upscale: its passes are the frame, and the
@@ -93,13 +95,15 @@
  * A frame that records something wrong (a bad id, a draw whose shader
  * writes another format than its pass's target, a draw of a depth-testing
  * shader into a target with no depth or another depth format, a draw that
- * samples the target it draws into or one with no colour, a shader whose WGSL did not compile, a dispatch
- * after a `gfxPass`, a storage write that is misaligned, out of the
+ * samples the target it draws into or one with no colour, a draw whose
+ * shader has another sample count than its target, a shader whose WGSL did
+ * not compile, a dispatch after a `gfxPass`, a storage write that is misaligned, out of the
  * storage's range, past `GFX_MAX_WRITE_FLOATS` for the frame or recorded
  * after a dispatch or a pass, a pass into the window that keeps it before
  * one has cleared it, a frame that draws into the window and also draws
- * into, samples or presents what the window would have shown, or more than `GFX_MAX_COMMANDS` commands or
- * `GFX_MAX_DRAWS` draws and dispatches) is not ready: the
+ * into the scene, samples it or presents a target, or more than
+ * `GFX_MAX_COMMANDS` commands or `GFX_MAX_DRAWS` draws and dispatches) is
+ * not ready: the
  * runner draws none of its passes and shows the scene as the sprites drew
  * it. `gfxPassesReady` tells the game. The module is pure: no capability,
  * no I/O.
@@ -1517,8 +1521,8 @@ export const gfxUniform = (index: i32, value: f64): boolean => {
  * @param vertexCount the vertices, 1 to `GFX_MAX_PASS_VERTICES`
  * @returns false, and the frame is not ready, for no open pass, an
  * unknown or dead shader, a shader with a vertex stride, which only
- * `gfxDrawMesh` draws, a format other than the target's, a bound target
- * that is the pass's own, a count out of range, or a frame with
+ * `gfxDrawMesh` draws, a format or a sample count other than the target's,
+ * a bound target or bound depth that is the pass's own, a count out of range, or a frame with
  * `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS` commands already
  */
 export const gfxDraw = (shader: i32, vertexCount: i32): boolean =>

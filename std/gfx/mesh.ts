@@ -169,9 +169,9 @@ export class GfxShaderDesc {
    */
   fragment: string
   /**
-   * The format of the targets it draws into, as `gfxShader` takes it, or
-   * `GFX_FORMAT_NONE` for targets with no colour, which takes a shader with
-   * no `fragment`.
+   * The format of the targets it draws into, as `gfxShader` takes it,
+   * `GFX_FORMAT_WINDOW` for the window, or `GFX_FORMAT_NONE` for targets with
+   * no colour, which takes a shader with no `fragment`.
    */
   format: i32
   /** `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`. A shader that draws depth only blends nothing. */
