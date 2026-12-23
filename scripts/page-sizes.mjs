@@ -37,7 +37,7 @@ import ts from "typescript"
  */
 const CEILINGS = {
   "page-frame.mjs": 5482, // measured 5,323
-  "page-game.mjs": 5898, // measured 5,727
+  "page-game.mjs": 5898, // measured 5,797
   "page-gfx-advice.mjs": 872, // measured 847
   "page-gfx-audio.mjs": 1366, // measured 1,327
   "page-gfx-sprite.mjs": 2404, // measured 2,334

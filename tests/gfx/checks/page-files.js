@@ -35,6 +35,11 @@ const CHECKS = [
     want: { started: [SPRITE], files: [SPRITE], errors: [] },
   },
   {
+    what: "a game that makes its SpriteBatch after its first frames has the sprite file fetched then, before its first sprite",
+    scenario: "later",
+    want: { started: [], files: [SPRITE], drew: [0, 0, 0], errors: [] },
+  },
+  {
     what: "a frame with sprites in it waits for the sprite file, then draws them, and the wait is no steps' time",
     scenario: "drawn",
     want: { files: [SPRITE], first: [], settled: [2], stepsAfter: 0, drew: [2, 2], errors: [] },
@@ -122,6 +127,13 @@ const MUTANTS = [
     was: "if (!drawn && !(s.GFX_SPRITES_USED?.[0] > 0)) {",
     to: "if (!drawn) {",
     scenario: "made",
+    moves: "files",
+  },
+  {
+    guard: "reads the sprites-used flag only once",
+    was: "!(s.GFX_SPRITES_USED?.[0] > 0)",
+    to: "!(spritesReady.used ??= s.GFX_SPRITES_USED?.[0] > 0)",
+    scenario: "later",
     moves: "files",
   },
   {

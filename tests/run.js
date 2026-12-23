@@ -70016,7 +70016,7 @@ if (selects("page-sizes")) {
   check(
     "page-sizes: a file's size with imports counts each file it always loads, once",
     column(real, "page-gfx.mjs", 2) ===
-      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-socket.mjs", 1),
+      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-parts.mjs", 1),
     shown(real)
   )
   // Hex digests, because gzip would fold a repeated line away.

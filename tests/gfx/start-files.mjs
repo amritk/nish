@@ -15,6 +15,7 @@ const SCENARIOS = {
   drawn: { made: true, drawn: true },
   stopped: { made: true, drawn: true },
   late: { made: true },
+  later: { makesLater: true },
   sound: { sound: true },
   refused: { gpu: false },
 }
@@ -104,6 +105,11 @@ if (running !== null) {
   runFrame(5000)
   await settle()
   answer.stepsAfter = steps
+  if (wanted.makesLater) {
+    module.storage.GFX_SPRITES_USED[0] = 1
+    runFrame()
+    await settle()
+  }
   if (scenario === "late") {
     drawing = true
     runFrame()
