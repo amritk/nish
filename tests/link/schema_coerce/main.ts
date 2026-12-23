@@ -9,7 +9,7 @@ import { JsonWriter } from "nish/json";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JSON_DECODE_OK, JsonCoerceDecoder, jsonDecodeCoerce, jsonEncode } from "nish/json-typed";
 import { Suite } from "nish/testing";
-import { Cat, Order, OrderPetTag } from "./order";
+import { Order, OrderPetTag } from "./order";
 
 const bytes = (s: string): u8[] => {
   const out = new Array<u8>(toI32(s.length));
@@ -65,7 +65,7 @@ export const main = (): i32 => {
   // Neither field starts at the default a repair has to give it.
   const bad = new Order();
   bad.paid = true;
-  bad.pet = new Cat();
+  bad.pet = loose.pet;
   t.ok("bad: the decoder says it repaired",
     decode(`{"id":0,"status":"lost","rate":1e999,"paid":"yes","note":[],"price":0.005,"pet":{"kind":"cow"}}`, bad) !== JSON_DECODE_OK);
   t.ok("bad: below the minimum takes the smallest value", bad.id === 1);

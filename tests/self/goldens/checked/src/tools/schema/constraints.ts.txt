@@ -9193,6 +9193,10 @@ function literalHolds(value: string): boolean -> @literalHolds
   stackSites=0 stackLocals=0
   callee +0:3 jsonNumberCompare -> @nish.jsonNumberCompare
   callee +0:49 jsonNumberCompare -> @nish.jsonNumberCompare
+function exactAdvice(c: SchemaConstraints, hint: string): string -> @exactAdvice
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer c: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function insideEnd(bound: string, end: string, lowSide: boolean): boolean -> @insideEnd
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: bound end
@@ -9200,12 +9204,12 @@ function insideEnd(bound: string, end: string, lowSide: boolean): boolean -> @in
   stackSites=0 stackLocals=0
   callee +0:34 jsonNumberCompare -> @nish.jsonNumberCompare
   callee +0:70 jsonNumberCompare -> @nish.jsonNumberCompare
-function addIntegerSide(c: SchemaConstraints, inclusive: string, strict: string, lowSide: boolean, end: string): void -> @addIntegerSide
+function addIntegerSide(c: SchemaConstraints, inclusive: string, strict: string, lowSide: boolean, end: string, hint: string): void -> @addIntegerSide
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaConstraints.refuse
-  escaping: end inclusive lowSide strict
-  calls: SchemaConstraints.add SchemaConstraints.refuse SchemaDecimal.whole insideEnd integerAbove integerBelow literalHolds nish_str_concat nish_str_eq pickBound pointerTo schemaDecimal
-  pointer c: size=72 writesThrough=true captured=false passedTo=SchemaConstraints.refuse#0 SchemaConstraints.add#0 SchemaConstraints.add#0 SchemaConstraints.add#0
+  escaping: end hint inclusive lowSide strict
+  calls: SchemaConstraints.add SchemaConstraints.refuse SchemaDecimal.whole exactAdvice insideEnd integerAbove integerBelow literalHolds nish_str_concat nish_str_eq pickBound pointerTo schemaDecimal
+  pointer c: size=72 writesThrough=true captured=false passedTo=SchemaConstraints.refuse#0 exactAdvice#0 SchemaConstraints.add#0 SchemaConstraints.add#0 SchemaConstraints.add#0
   stackSites=0 stackLocals=0
   local +0:9 plainKey: string (const)
   local +1:9 strictKey: string (const)
@@ -9233,11 +9237,12 @@ function addIntegerSide(c: SchemaConstraints, inclusive: string, strict: string,
   callee +20:14 pointerTo -> @pointerTo
   callee +21:8 literalHolds -> @literalHolds
   callee +22:5 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +29:5 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +22:85 exactAdvice -> @exactAdvice
+  callee +26:5 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +30:5 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +30:28 pointerTo -> @pointerTo
   callee +33:5 SchemaConstraints.add -> @SchemaConstraints.add
-  callee +33:28 pointerTo -> @pointerTo
-  callee +36:5 SchemaConstraints.add -> @SchemaConstraints.add
-  callee +36:34 pointerTo -> @pointerTo
+  callee +33:34 pointerTo -> @pointerTo
 function exactIntegerStep(c: SchemaConstraints, step: string): string -> @exactIntegerStep
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaConstraints.refuse
@@ -9273,8 +9278,8 @@ function readInteger(c: SchemaConstraints, doc: JsonDocument, exact: boolean, hi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: hint
-  calls: SchemaConstraints.add SchemaConstraints.refuse addIntegerSide addRawBounds checkBounds exactIntegerStep hintHolds integerAbove integerBelow integerDivisor integerEnd integerHolds isIntegerType narrowed nish.jsonNumberCompare nish_str_concat nish_str_eq pickBound pointerTo readBounds readStep
-  pointer c: size=72 writesThrough=true captured=false passedTo=readBounds#0 readStep#0 checkBounds#0 SchemaConstraints.refuse#0 hintHolds#0 addRawBounds#0 SchemaConstraints.add#0 addRawBounds#0 exactIntegerStep#0 SchemaConstraints.refuse#0 addIntegerSide#0 addIntegerSide#0 SchemaConstraints.refuse#0 SchemaConstraints.refuse#0 SchemaConstraints.add#0
+  calls: SchemaConstraints.add SchemaConstraints.refuse addIntegerSide addRawBounds checkBounds exactAdvice exactIntegerStep hintHolds integerAbove integerBelow integerDivisor integerEnd integerHolds isIntegerType narrowed nish.jsonNumberCompare nish_str_concat nish_str_eq pickBound pointerTo readBounds readStep
+  pointer c: size=72 writesThrough=true captured=false passedTo=readBounds#0 readStep#0 checkBounds#0 SchemaConstraints.refuse#0 hintHolds#0 addRawBounds#0 SchemaConstraints.add#0 addRawBounds#0 exactIntegerStep#0 SchemaConstraints.refuse#0 addIntegerSide#0 addIntegerSide#0 SchemaConstraints.refuse#0 SchemaConstraints.refuse#0 exactAdvice#0 SchemaConstraints.add#0
   pointer doc: size=248 writesThrough=false captured=false passedTo=readBounds#1 readStep#1
   stackSites=0 stackLocals=0
   local -23:9 b: NumberBounds (const)
@@ -9319,6 +9324,7 @@ function readInteger(c: SchemaConstraints, doc: JsonDocument, exact: boolean, hi
   callee +33:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
   callee +34:17 integerHolds -> @integerHolds
   callee +35:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+  callee +37:87 exactAdvice -> @exactAdvice
   callee +40:7 SchemaConstraints.add -> @SchemaConstraints.add
 function readNumber(c: SchemaConstraints, doc: JsonDocument, exact: boolean, hint: string): void -> @readNumber
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
