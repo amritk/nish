@@ -2303,8 +2303,7 @@ function gfxPlayAudio(): void -> @nish.gfxPlayAudio
   sharedWrite: +0:3
   calls: llvm.fptosi.sat.i32.f64 nish.gfxLoadSound nish.gfxPlayVoice nishgfx_audio_gain
   stackSites=0 stackLocals=0
-  local -12:9 muted: i32 (const)
-  callee -11:3 nishgfx_audio_gain -> @nishgfx_audio_gain
+  local -11:9 muted: i32 (const)
   local -10:9 loaded: f64 (const)
   local -9:9 sounds: f64 (const)
   local -8:12 id: i32 (let)
@@ -2312,9 +2311,10 @@ function gfxPlayAudio(): void -> @nish.gfxPlayAudio
   local -5:13 start: i32 (const)
   local -4:13 length: i32 (const)
   callee -3:7 gfxLoadSound -> @nish.gfxLoadSound
-  local +3:12 voice: i32 (let)
-  local +4:11 at: i32 (const)
-  callee +6:7 gfxPlayVoice -> @nish.gfxPlayVoice
+  callee +2:3 nishgfx_audio_gain -> @nishgfx_audio_gain
+  local +5:12 voice: i32 (let)
+  local +6:11 at: i32 (const)
+  callee +8:7 gfxPlayVoice -> @nish.gfxPlayVoice
 function gfxLoadSound(id: i32, pool: f32[], start: i32, length: i32, rate: i32): void -> @nish.gfxLoadSound
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

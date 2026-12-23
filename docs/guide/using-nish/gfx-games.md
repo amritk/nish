@@ -1455,7 +1455,9 @@ speed or no filter. A voice is busy until its sound ends, sooner at a higher
 rate, or until `gfxStopSound` frees it.
 
 Many loud sounds at once do not clip. The voices are added up, and a sum up to
-0.8 is left as it is; above that it is bent so that it never reaches 1.
+0.8 is left as it is; above that it is bent so that it never reaches 1. A sound in the centre is
+about 0.7 as loud on a page as natively, because the browser pans by power, so
+the same mix starts to bend a little later there.
 
 `gfxMute(true)` silences every sound, playing or to come, without changing
 what plays: a voice a muted play takes stays busy for the sound's length.

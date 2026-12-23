@@ -27,11 +27,11 @@
 // gfxMasterVolume to PROGRAM. MIX_PROGRAM plays tones through SDL's dummy
 // driver one phase at a time and reads the highest sample the shim's limit
 // wrote: a low-passed high tone all but gone, the master volume, the limit's
-// straight part, and 24 voices at full volume at or below 1. The page's side is
-// checked twice: over the stubs, for the nodes 1000 plays make and the values
-// they are set to, and in headless Chromium, where tests/gfx/audio-page.mjs
-// renders the page's own graph and reads the tones back. No mutant edits the
-// shim, which the suite builds once.
+// straight part and its bend, a mute, and 24 voices at full volume below 0.99.
+// The page's side is checked twice: over the stubs, for the nodes 1000 plays
+// make and the values they are set to, and in headless Chromium, where
+// tests/gfx/audio-page.mjs renders the page's own graph and reads the tones
+// back. No mutant edits the shim, which the suite builds once.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -215,6 +215,7 @@ import {
   GFX_VOICE_TABLE,
   gfxAddSound,
   gfxMasterVolume,
+  gfxMute,
   gfxPlaySoundWith,
   gfxSoundsPlayed,
   gfxSoundsSilent,
@@ -261,23 +262,29 @@ const addSounds = (): void => {
 
 /** Starts the phase's tone. */
 const play = (phase: f64): void => {
-  gfxMasterVolume(phase === 0.0 ? 0.0 : phase === 3.0 ? 0.5 : 1.0)
+  gfxMute(false)
+  gfxMasterVolume(phase === 0.0 ? 0.0 : phase === 4.0 ? 0.5 : 1.0)
   if (phase === 0.0) {
     // Added here, so the device opens in the turn that first plays on it.
     addSounds()
     gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 20000.0)
   } else if (phase === 1.0) {
-    gfxPlaySoundWith(0, 0.4, 0.0, 1.0, 200.0)
+    // Silent for its first 400 ms, and muted in the step after it starts.
+    gfxPlaySoundWith(2, 0.6, 0.0, 2.5, 20000.0)
   } else if (phase === 2.0) {
-    gfxPlaySoundWith(2, 0.2, 0.0, 4.0, 20000.0)
+    gfxPlaySoundWith(0, 0.4, 0.0, 1.0, 200.0)
   } else if (phase === 3.0) {
-    gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 20000.0)
+    gfxPlaySoundWith(2, 0.2, 0.0, 4.0, 20000.0)
   } else if (phase === 4.0) {
-    gfxPlaySoundWith(0, 0.4, 0.0, 1.0, 20000.0)
+    gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 20000.0)
   } else if (phase === 5.0) {
-    gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 2000.0)
+    gfxPlaySoundWith(0, 0.4, 0.0, 1.0, 20000.0)
   } else if (phase === 6.0) {
+    gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 2000.0)
+  } else if (phase === 7.0) {
     gfxPlaySoundWith(1, 0.75, 0.0, 1.0, 20000.0)
+  } else if (phase === 8.0) {
+    gfxPlaySoundWith(1, 1.0, 0.0, 1.0, 20000.0)
   } else {
     for (let v: i32 = 0; v < GFX_VOICES; v++) {
       gfxPlaySoundWith(1, 1.0, 0.0, 1.0, 20000.0)
@@ -287,21 +294,25 @@ const play = (phase: f64): void => {
 
 const step = (): void => {
   const phase: f64 = STATE[0]
-  if (phase < 8.0 && STATE[1] === 0.0) {
+  if (phase < 10.0 && STATE[1] === 0.0) {
     play(phase)
-    STATE[4] = STATE[4] + (phase === 7.0 ? toF64(GFX_VOICES) : 1.0)
+    STATE[4] = STATE[4] + (phase === 9.0 ? toF64(GFX_VOICES) : 1.0)
     STATE[1] = 1.0
-  } else if (phase < 8.0 && STATE[1] === 1.0 && toF64(gfxSoundsPlayed()) >= STATE[4]) {
+  } else if (phase < 10.0 && STATE[1] === 1.0 && toF64(gfxSoundsPlayed()) >= STATE[4]) {
+    // The mute reaches the device after this step, and the next one listens.
+    gfxMute(phase === 1.0)
+    STATE[1] = 2.0
+  } else if (phase < 10.0 && STATE[1] === 2.0) {
     wait(600.0)
     console.log(\`mix \${phase} \${nishgfx_audio_peak()}\`)
     for (let v: i32 = 0; v < GFX_VOICES; v++) {
       STATE[5] = gfxStopSound(v) ? STATE[5] + 1.0 : STATE[5]
     }
-    STATE[1] = 2.0
-  } else if (phase < 8.0 && STATE[1] === 2.0 && toF64(gfxSoundsStopped()) >= STATE[5]) {
+    STATE[1] = 3.0
+  } else if (phase < 10.0 && STATE[1] === 3.0 && toF64(gfxSoundsStopped()) >= STATE[5]) {
     STATE[0] = phase + 1.0
     STATE[1] = 0.0
-  } else if (phase === 8.0) {
+  } else if (phase === 10.0) {
     // Voice 0 at its own speed and voice 1 at twice it, then the lowest and
     // the highest rate a stream is given: 2,000 Hz and 384,000 Hz.
     gfxPlaySoundWith(1, 0.1, 0.0, 1.0, 20000.0)
@@ -309,8 +320,8 @@ const step = (): void => {
     gfxPlaySoundWith(3, 0.1, 0.0, 0.25, 20000.0)
     gfxPlaySoundWith(4, 0.1, 0.0, 4.0, 20000.0)
     STATE[2] = clock()
-    STATE[0] = 9.0
-  } else if (phase === 9.0) {
+    STATE[0] = 11.0
+  } else if (phase === 11.0) {
     wait(5.0)
     const now: f64 = clock() - STATE[2]
     if (STATE[3] === 0.0 && GFX_VOICE_TABLE[15] === 0.0) {
@@ -342,13 +353,15 @@ export const main = (): i32 => {
 // 0.01 of the tone's own height wherever the limit is to leave it alone.
 const MIX_PEAKS = [
   ["a tone at a master volume of 0, set in the step that opens the device, is silent", 0, 0],
+  ["a mute silences a tone that already plays", 0, 0],
   ["a 6,000 Hz tone at 0.4 through a 200 Hz low-pass stays under 0.05", 0, 0.05],
   ["a tone a second into its sound is heard within 600 ms at rate 4", 0.19, 0.21],
   ["a master volume of 0.5 halves a tone at 0.6", 0.29, 0.31],
   ["the 6,000 Hz tone with no filter reaches 0.4", 0.39, 0.41],
   ["a 100 Hz tone at 0.6 passes a 2,000 Hz low-pass whole", 0.59, 0.61],
   ["a tone at 0.75 passes the limit unchanged", 0.74, 0.76],
-  ["24 voices at full volume peak over 0.95 and at or below 1.0", 0.95, 1],
+  ["a tone at 1 is bent to 0.9, not cut off", 0.89, 0.91],
+  ["24 voices at full volume peak over 0.95 and below 0.99", 0.95, 0.99],
 ]
 
 const GFX_SKIP =
@@ -1590,8 +1603,9 @@ const pageChecks = ({ check, buildDir }) => {
 const HEARD_LOW = "gfx audio: in Chromium, a 500 Hz cutoff keeps a sound's 200 Hz and takes its 6,000 Hz"
 const HEARD_OPEN = "gfx audio: in Chromium, a sound at 20,000 Hz keeps both its tones"
 const HEARD_FAST = "gfx audio: in Chromium, a 0.5 s sound at rate 2 is over in 0.25 s"
-const HEARD_PEAK = "gfx audio: in Chromium, 24 voices at full volume peak above 0.95 and at or below 1.0"
-const HEARD_ONE = "gfx audio: in Chromium, one voice below the limit is heard at its own level"
+const HEARD_PEAK = "gfx audio: in Chromium, 24 voices at full volume peak above 0.95 and below 0.99"
+const HEARD_ONE =
+  "gfx audio: in Chromium, a centred voice at 0.5 is heard at 0.354, as the limit leaves it alone"
 const HEARD = [
   [HEARD_OPEN, (h) => h.open.low > 0.1 && h.open.high > 0.1],
   [HEARD_LOW, (h) => h.shut.low > 0.9 * h.open.low && h.shut.high < 0.02 * h.open.high],
@@ -1599,7 +1613,7 @@ const HEARD = [
     HEARD_FAST,
     (h) => h.length.plain > 0.49 && h.length.plain < 0.51 && h.length.fast > 0.24 && h.length.fast < 0.26,
   ],
-  [HEARD_PEAK, (h) => h.crowd > 0.95 && h.crowd <= 1],
+  [HEARD_PEAK, (h) => h.crowd > 0.95 && h.crowd < 0.99],
   // Its samples' 0.5 over the panner's equal-power centre.
   [HEARD_ONE, (h) => Math.abs(h.one - 0.5 * Math.SQRT1_2) < 0.002],
 ]
@@ -1625,7 +1639,7 @@ const HEARD_MUTANTS = [
   {
     guard: "the bend of the page's limit",
     was: "return over > 0 ? Math.sign(sum) * (0.8 + (0.2 * over) / (over + 0.2)) : sum;",
-    to: "return sum;",
+    to: "return Math.max(-1, Math.min(1, sum));",
     fails: HEARD_PEAK,
   },
 ]
