@@ -16,10 +16,19 @@
 //   5. A limit of 0 sends one body at a time, a negative one leaves the
 //      directory empty, and two directories on one server share its count,
 //      each with its own limit.
+//   6. Over TLS, a client that goes on sending while it takes nothing of its
+//      response is ended by `idleTimeout` too.
+import { netWrite } from "nish:net"
+import { Secret, secret, wipe } from "nish:secret"
 import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
-import { StaticFiles, StaticLimits } from "nish/net/static"
+import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
 import { Suite } from "nish/testing"
+import { HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
+import { H1_ALPN, Http1Config } from "nish/net/http1-server"
+import { H1TlsClient } from "../net_http_server_h1_tls/client"
+import { Rig } from "../net_http_server_h1_tls/rig"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
+import { leafPrivate } from "../net_tls_common/server"
 import { PERIOD, SlowClient } from "./client"
 import { SlowRig, WWW } from "./rig"
 
@@ -244,6 +253,63 @@ const directory = (waiting: i64): StaticFiles => {
   return new StaticFiles(WWW, limits)
 }
 
+/** How long item 6's client leaves between two bytes: well inside `SHORT_MS`. */
+const TRICKLE_NANOS: i64 = 200000000
+
+/** One turn of `rig`'s server, and `files`' answer to every request it took: `/users/:id` names the file. */
+const turn = (rig: Rig, files: StaticFiles, key: Secret<u8[]>): void => {
+  rig.h.waitSigned(1, key)
+  while (rig.h.ready()) {
+    const r: HttpServerRequest = rig.h.take()
+    const start: Result<i32, string> = r.tryParamStart(0)
+    const end: Result<i32, string> = r.tryParamEnd(0)
+    if (start.isErr() || end.isErr() || files.serve(rig.h, r, start.value, end.value) === STATIC_NOT_FOUND) {
+      rig.h.refuse(r)
+    }
+  }
+}
+
+/** A client of `rig` that asked for the whole of `big.bin` and has read nothing of the answer; whether the file is counted, with nothing counted before it. */
+const asksTls = (rig: Rig, files: StaticFiles, c: H1TlsClient, key: Secret<u8[]>): boolean => {
+  if (rig.h.heldBytes() !== 0 || !c.handshake(rig.port, [H1_ALPN], key)) {
+    return false
+  }
+  c.request("GET /users/big.bin HTTP/1.1\r\nHost: a\r\n\r\n", key)
+  const until: i64 = monotonicNanos() + WAIT_NANOS
+  while (rig.h.heldBytes() === 0 && monotonicNanos() < until) {
+    turn(rig, files, key)
+  }
+  return rig.h.heldBytes() === SIZE
+}
+
+/** Item 6: the client sends one byte of a record it never finishes each `TRICKLE_NANOS`, and reads nothing. */
+const trickles = (t: Suite, key: Secret<u8[]>): void => {
+  const config = new Http1Config()
+  config.idleTimeout = SHORT_MS
+  const rig = new Rig(new HttpServerLimits(), [H1_ALPN], config, 2, true)
+  const files: StaticFiles = directory(SHORT)
+  const c = new H1TlsClient(rig)
+  t.ok("TLS: a file nobody reads is counted", asksTls(rig, files, c, key))
+  // The header of a 256-byte application-data record, then its bytes.
+  const record: u8[] = [23, 3, 3, 1, 0, 0]
+  const until: i64 = monotonicNanos() + WAIT_NANOS
+  let sent: i32 = 0
+  let next: i64 = 0
+  while (rig.h.heldBytes() !== 0 && monotonicNanos() < until) {
+    if (monotonicNanos() >= next) {
+      netWrite(c.fd, record, sent < 5 ? sent : 5, 1)
+      sent += 1
+      next = monotonicNanos() + TRICKLE_NANOS
+    }
+    turn(rig, files, key)
+  }
+  t.ok("TLS: after idleTimeout, its bytes are given back, though it went on sending", rig.h.heldBytes() === 0)
+  const second = new H1TlsClient(rig)
+  t.ok("TLS: and the next request is answered", asksTls(rig, files, second, key))
+  c.hangUp()
+  second.hangUp()
+}
+
 export const main = (): i32 => {
   const t = new Suite("net static slow reader")
   mkdirSync("build").isOk()
@@ -279,6 +345,10 @@ export const main = (): i32 => {
   timeout(t, quick, "h2c", quick.h2cPort)
   timeout(t, quick, "handler", quick.handlerPort)
   quick.unlisten()
+
+  const key: Secret<u8[]> = secret(leafPrivate())
+  trickles(t, key)
+  wipe(key)
 
   drained(t, "HTTP/1.1", (r: SlowRig): i32 => r.h1Port)
   drained(t, "h2c", (r: SlowRig): i32 => r.h2cPort)

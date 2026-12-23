@@ -148,6 +148,7 @@ compares byte for byte. The example is driven by curl in `tests/run.js`.
   `a second request for it is 503`, `the second is answered on the connection that got 503`;
   and that the count comes off: `and gives its bytes back` when sent whole,
   `when its client goes away, its bytes are given back`, `after idleTimeout, its bytes are given back`,
+  `TLS: after idleTimeout, its bytes are given back, though it went on sending`,
   and for a drain `one is given back with its client`, `and is given back, its connection closed`;
   for h2c also `a stream's file is counted until it is reset`, `after a connection error, its bytes are given back`.
 - **The cache** (STATIC-7, STATIC-8): `a file past the cache streams whole`, `data.json served, and cached`,

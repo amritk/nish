@@ -195,7 +195,10 @@ it, so a few slow clients can hold many files at once. `maxWaitingBytes`, 256
 MiB by default, bounds the total. A request for a file or a range that would
 go past it is answered `503 Service Unavailable` with no body, and the file is
 not read. Once a response ends, sent in full or cut off, its bytes no longer
-count, and the next request is answered.
+count, and the next request is answered. A client that takes nothing of its
+file is cut off after the server's `idleTimeout` on HTTP/2, and after the
+`idleTimeout` of the listener's `Http1Config` on HTTP/1.1. Neither applies on
+HTTP/3, where the bytes count until the client's stream or connection ends.
 
 ```ts
 const limits = new StaticLimits();

@@ -418,7 +418,7 @@ export class HttpServerRequest {
    */
   pendingEnd: i32 = 0
   /**
-   * When `expireAll` first saw its HTTP/2 response waiting with nothing taken since, or 0 while it is not.
+   * When `expireAll` first saw its HTTP/2 or HTTP/1.1 over TLS response waiting with nothing taken since, or 0 while it is not.
    * @internal Kept by `HttpServer` in this module for `idleTimeout`.
    */
   stalledSince: i64 = 0
@@ -1180,6 +1180,8 @@ export class HttpServer {
   private altValues: u8[][]
   private bodyTimeout: i64 = 0
   private idleTimeout: i64 = 0
+  /** The HTTP/1.1 over TLS listener's own `idleTimeout`, in nanoseconds. */
+  private h1TlsIdle: i64 = 0
   /** When the current turn's sockets were ready (`monotonicNanos`): a head read in it is stamped with this. */
   private turnAt: i64 = 0
   /** When `wait` next looks for timeouts. */
@@ -1464,6 +1466,7 @@ export class HttpServer {
     }
     this.checkHttp1("listenHttp1Tls", config, slots)
     this.h1Tls = new Http1TlsServer(tls, config, fd, slots)
+    this.h1TlsIdle = toI64(config.idleTimeout) * HTTP_SERVER_NANOS_PER_MS
     this.h1TlsFd = fd
     this.h1TlsBase = this.h1Grow(slots, true, config.outputSize)
     pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H1_TLS_LISTENER)
@@ -3898,6 +3901,9 @@ export class HttpServer {
       if (taken === H1_AGAIN) {
         return 0
       }
+      if (taken > 0) {
+        r.stalledSince = 0
+      }
     } else if (r.kind === HTTP_SERVER_H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
@@ -5189,7 +5195,10 @@ export class HttpServer {
     if (conn !== null && conn.settleCredit()) {
       wants = this.h2Flush(slot)
     }
-    if (!moved && conn !== null && conn.inputEnded && !conn.wantsWrite() && this.h2CutStuck(slot, conn)) {
+    // Input read but not parsed yet may hold a WINDOW_UPDATE; `h2Stalled` ends
+    // the wait if it never does.
+    const drained: boolean = conn !== null && conn.inputEnded && conn.inputEnd === conn.inputStart
+    if (!moved && conn !== null && drained && !conn.wantsWrite() && this.h2CutStuck(slot, conn)) {
       wants = this.h2Flush(slot)
     }
     if (!this.h2Holds(slot)) {
@@ -5212,7 +5221,7 @@ export class HttpServer {
 
   /**
    * Resets each response on `slot` that still has bytes to send, once the
-   * client's input has ended and everything the windows allowed is out: no
+   * client's input has ended, all of it is parsed and everything the windows allowed is out: no
    * WINDOW_UPDATE can come, so the rest can never be sent. A response the
    * program has yet to write is left to it. Whether any was reset.
    */
@@ -5616,8 +5625,8 @@ export class HttpServer {
 
   /**
    * Once a second: a body slower than `bodyTimeout` is cut off (its HTTP/1.1
-   * connection closed, its stream reset), an HTTP/2 stream whose client has
-   * taken nothing of a waiting response for `idleTimeout` is reset, an HTTP/2
+   * connection closed, its stream reset), so is a response of which an HTTP/2
+   * or HTTP/1.1 over TLS client has taken nothing for `idleTimeout`, an HTTP/2
    * connection with no stream for as long is closed, and stream tables of
    * connections the carriers dropped are forgotten.
    */
@@ -5633,7 +5642,13 @@ export class HttpServer {
         this.h1Close(s)
       }
       const r: HttpServerRequest | null = s.current
-      if (r !== null && this.late(r, now) && this.h1Holds(s)) {
+      // The cleartext carrier's own `idleTimeout` runs from the last byte the
+      // client took; the TLS one's also from the last it sent.
+      if (
+        r !== null &&
+        (this.late(r, now) || (s.tls && this.stalled(r, now, this.h1TlsIdle))) &&
+        this.h1Holds(s)
+      ) {
         this.h1Close(s)
       }
     }
@@ -5705,12 +5720,10 @@ export class HttpServer {
   }
 
   /**
-   * Whether the client of `r`, on `conn`, has taken nothing of the bytes that
-   * wait for it for `idleTimeout`, counted from the pass that first saw them
-   * wait. While the stream's own window is open the wait is for the
-   * connection, so any stream of it that moves counts as progress.
+   * Whether `r`'s carrier has taken nothing of the bytes that wait for it for
+   * `idle` nanoseconds, counted from the pass that first saw them wait.
    */
-  private h2Stalled(r: HttpServerRequest, conn: Http2Connection, now: i64): boolean {
+  private stalled(r: HttpServerRequest, now: i64, idle: i64): boolean {
     if (!this.waiting(r)) {
       r.stalledSince = 0
       return false
@@ -5719,7 +5732,16 @@ export class HttpServer {
       r.stalledSince = now
       return false
     }
-    if (!httpServerPast(now, r.stalledSince, this.idleTimeout)) {
+    return httpServerPast(now, r.stalledSince, idle)
+  }
+
+  /**
+   * Whether `r`, on `conn`, has `stalled` for `idleTimeout`. While the
+   * stream's own window is open the wait is for the connection, so any stream
+   * of it that moves counts as progress.
+   */
+  private h2Stalled(r: HttpServerRequest, conn: Http2Connection, now: i64): boolean {
+    if (!this.stalled(r, now, this.idleTimeout)) {
       return false
     }
     const stream = conn.find(toI32(r.stream))
