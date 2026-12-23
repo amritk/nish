@@ -246,13 +246,14 @@ decode gzip and deflate. The checks named here are lines of
 through the async `fetch`. Checked only on the `fetchSync` side, whose decoder
 the async one shares: a gzip body given as sent when `decodeContent` is off, the
 coding's name in another case, a raw deflate body whose first byte could open a
-zlib header, a gzip header split into one-byte chunks, a gzip body that is not
-gzip at all, a gzip member after one longer than the window, a member that
-copies from the one before it, a second member cut short and the cap across
-members, a gzip trailer and a zlib stream cut short, a deflate body of one byte,
-a negative `maxBodyBytes` on a body with no `Content-Length`, a cap lowered
-between fetches, the answer to a HEAD labelled gzip, the response's fields left
-as sent, the code's name, and a decode after a refusal. The arena checks of both
+zlib header, a gzip header with optional fields split into one-byte chunks, a
+gzip body that is not gzip at all, a gzip member after one longer than the
+window, a member that copies from the one before it, a second member cut short
+and the cap across members, a gzip trailer and a zlib stream cut short, a
+deflate body of one byte, a negative `maxBodyBytes` on a body with no
+`Content-Length`, a cap lowered between fetches, the answer to a HEAD labelled
+gzip, the response's fields left as sent, the code's name, a decode after a
+refusal, and a coded body past `readAll`'s limit. The arena checks of both
 compare `Arena.used()` before a bomb and after its refusal: they show that a
 refusal keeps nothing, not how high the arena went on the way.
 
@@ -298,15 +299,15 @@ refusal keeps nothing, not how high the arena went on the way.
   decoder's window`). A gzip header is refused for a wrong checksum, a reserved
   flag, a method other than DEFLATE, a wrong first byte, and an end inside its
   extra field or file name (`a gzip header with a wrong checksum is
-  HTTP_E_PROTOCOL` and the five lines after it), and for being longer than the decoder's 16 KiB of input, to the byte
-  (`a gzip header as long as the decoder's input is read`, `a gzip header longer
-  than the decoder's input is HTTP_E_PROTOCOL`), so a name with no end is not
-  read for ever. Only the async run of the second fails without that test:
-  `fetchSync` then takes the full buffer for the end of the body, and answers
-  the same code. Bytes `read` answered before
-  the fault was reached have already gone to the program, as with any body
-  that fails part way; a raw deflate body has no checksum, so a changed byte in
-  one can decode to other content unseen.
+  HTTP_E_PROTOCOL` and the five lines after it), and for being longer than the
+  decoder's 16 KiB of input, to the byte (`a gzip header as long as the
+  decoder's input is read`, `a gzip header longer than the decoder's input is
+  HTTP_E_PROTOCOL`), so a name with no end is not read for ever. Only the async
+  run of the second fails without that test: `fetchSync` then takes the full
+  buffer for the end of the body, and answers the same code. Bytes `read`
+  answered before the fault was reached have already gone to the program, as
+  with any body that fails part way; a raw deflate body has no checksum, so a
+  changed byte in one can decode to other content unseen.
 - **The decoded size is capped** (HF-14), to the byte: `a gzip body of exactly
   maxBodyBytes is decoded` and `a gzip body one byte past maxBodyBytes is
   HTTP_E_BODY_TOO_LARGE`, with the same pair for zlib. The cap is on the body
