@@ -50,9 +50,10 @@ const HASH_BYTES = 32;
 const HELD = 64;
 // The most datagrams the browser takes before one has to wait on the page. A
 // write past this mark settles once in a task of the page, however long the
-// task, so the browsers' own mark of 1 sends about one datagram a slow frame.
-// What the browser holds it drops by its own age limit, which stays at the
-// browser's default: that follows the round trip, where one set here would not.
+// task, so at a browser's own mark (1 in Chromium and Safari, 5 in Firefox) a
+// slow frame can lose what it sends past it. What the browser holds it drops by
+// its own age limit, which stays at the browser's default: that follows the
+// round trip, where one set here would not.
 const IN_BROWSER = 64;
 // How long a datagram waits for the browser before a newer one takes its place,
 // counted from the end of the task that sent it.
@@ -225,7 +226,9 @@ export const attachDatagram = (module, options = {}) => {
   const opened = (session) => {
     const datagrams = session.transport.datagrams;
     try {
-      datagrams.outgoingHighWaterMark = IN_BROWSER;
+      // Renamed in the specification: a browser may know only one of the two.
+      const limit = "outgoingMaxBufferedDatagrams";
+      datagrams[limit in datagrams ? limit : "outgoingHighWaterMark"] = IN_BROWSER;
       // The specification's newer drafts replaced `writable` by a call.
       session.writer = (datagrams.writable ?? datagrams.createWritable()).getWriter();
       // The end of the stream is the end of the session, which `closed` reports.

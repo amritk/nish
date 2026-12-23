@@ -46,8 +46,9 @@ export interface DatagramPump {
   beforeStep(): void;
   /**
    * Sends what the module wrote to `DATAGRAM_OUT` while the session is open.
-   * The browser holds up to 64 it has not sent; past that, older ones that
-   * have waited over 50 ms are dropped for it.
+   * The browser holds up to 64 it has not sent (Safari before 27.3 and
+   * Firefox before 160 may hold fewer); past that, older ones that have waited over 50 ms
+   * are dropped for newer ones.
    * Called after the module steps.
    */
   afterStep(): void;

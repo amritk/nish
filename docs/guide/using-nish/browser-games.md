@@ -544,8 +544,12 @@ program the steps of one frame share it. Past that `datagramSend` answers
 holds 8 datagrams for each connection until it reads them, so a burst of more
 can lose some. Send a large one over a few steps.
 
-A slow frame loses nothing: what a step sends goes to the browser when the step
-ends. On a slow connection old datagrams make way for new ones. The browser
+What a step sends goes to the browser when the step ends. In Chrome, Edge,
+Firefox 160 and later and Safari 27.3 and later, the browser takes up to 64 at
+once, so a slow frame loses nothing. In Chrome that holds up to about 32
+datagrams a frame, at 30 ms a frame; with more, the page drops some and counts
+them. In Safari 26.4 to 27.2 and Firefox before 160, slow frames can lose
+datagrams. On a slow connection old datagrams make way for new ones. The browser
 drops what it has held too long. Past 64 datagrams the browser has not sent, the
 page drops what has waited over 50 ms, as soon as the game sends newer ones.
 `datagramDropped(DATAGRAM_SENT)` counts only what the page dropped or the

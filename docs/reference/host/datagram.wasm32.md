@@ -176,6 +176,9 @@ that, old datagrams make way for new ones: once the game sends again,
 whatever has waited over 50 ms is dropped, and `datagramDropped` counts it.
 The browser also drops what it has held too long, and nothing counts that.
 
+The 64 holds in Chrome, Edge, Firefox from 160 and Safari from 27.3. In
+Safari 26.4 to 27.2 and Firefox before 160 slow frames can lose datagrams.
+
 <scalar-detail title="Unavailable is a state">
 
 A browser without WebTransport, a server that

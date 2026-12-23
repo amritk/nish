@@ -44,6 +44,9 @@
  * whatever has waited over 50 ms is dropped, and `datagramDropped` counts it.
  * The browser also drops what it has held too long, and nothing counts that.
  *
+ * The 64 holds in Chrome, Edge, Firefox from 160 and Safari from 27.3. In
+ * Safari 26.4 to 27.2 and Firefox before 160 slow frames can lose datagrams.
+ *
  * **Unavailable is a state.** A browser without WebTransport, a server that
  * refuses, and one that has not answered in 8 seconds all end in
  * `DATAGRAM_CLOSED`, and `datagramCloseReason()` says which. The game then

@@ -72,11 +72,12 @@ globalThis.location = { href: "http://page.test/dir/index.html" };
  * the very arrays the page wrote, so a view of the module's memory would show.
  *
  * A write settles as Chromium settles one: at once while the browser holds
- * fewer than `outgoingHighWaterMark`, which starts at 1, and otherwise in a
+ * fewer than its outgoing limit, which starts at 1, and otherwise in a
  * later task, `turn`, so at most once however long a task of the page runs.
  * With `stall` set the browser lets nothing go: a write past the mark settles
- * only when its entry in `waiting` does. `fixedMark` is a browser that does not
- * know the attribute and keeps a mark of 1.
+ * only when its entry in `waiting` does. `limit` names the attribute
+ * that sets the limit: the specification's, the name it had before, or "" for a
+ * browser that knows neither and keeps its 1.
  */
 const transports = () => {
   const made = [];
@@ -84,7 +85,7 @@ const transports = () => {
     static throws = false;
     static noStreams = false;
     static calledWritable = false;
-    static fixedMark = false;
+    static limit = "outgoingMaxBufferedDatagrams";
     constructor(url, init) {
       if (Transport.throws) {
         throw new SyntaxError("refused");
@@ -113,7 +114,7 @@ const transports = () => {
             this.sent.push(datagram);
             this.held++;
             setImmediate(() => this.turn());
-            return this.held < (Transport.fixedMark ? 1 : this.datagrams.outgoingHighWaterMark)
+            return this.held < (this.datagrams[Transport.limit] ?? 1)
               ? Promise.resolve()
               : new Promise((resolve, reject) => this.waiting.push({ resolve, reject }));
           },
@@ -121,7 +122,7 @@ const transports = () => {
       };
       this.datagrams = {
         maxDatagramSize: 1200,
-        outgoingHighWaterMark: 1,
+        ...(Transport.limit === "" ? {} : { [Transport.limit]: 1 }),
         readable: new ReadableStream({
           start: (controller) => {
             this.inbound = controller;
@@ -767,8 +768,9 @@ const world = (options = {}) => {
   );
 
   // A frame whose work takes 30 ms is one task, so the browser gets one turn in it.
-  const slowFrames = async (each, first) => {
+  const slowFrames = async (limit, each, first) => {
     const s = world();
+    s.Transport.limit = limit;
     const heard = await s.opened();
     const said = Array.from({ length: first + 60 * each }, (_, i) => i);
     said.slice(0, first).forEach((tag) => s.say(tag));
@@ -783,21 +785,23 @@ const world = (options = {}) => {
     }
     return [heard.heard().map((d) => d[0]), s.game.dropped(SENT), Math.max(...late), said];
   };
-  for (const [each, first] of [
-    [2, 0],
-    [4, 0],
-    [1, 13],
-  ]) {
-    const [heard, dropped, late, said] = await slowFrames(each, first);
-    eq(
-      `page: 60 frames of 30 ms lose nothing${first > 0 ? ` of a burst of ${first} and then` : ""} at ${each} a frame, each sent in its own frame`,
-      [heard, dropped, late],
-      [said, 0, 0],
-    );
+  for (const limit of ["outgoingMaxBufferedDatagrams", "outgoingHighWaterMark"]) {
+    for (const [each, first] of [
+      [2, 0],
+      [4, 0],
+      [1, 13],
+    ]) {
+      const [heard, dropped, late, said] = await slowFrames(limit, each, first);
+      eq(
+        `page: with ${limit}, 60 frames of 30 ms lose nothing${first > 0 ? ` of a burst of ${first} and then` : ""} at ${each} a frame, each sent in its own frame`,
+        [heard, dropped, late],
+        [said, 0, 0],
+      );
+    }
   }
 
   const old = world();
-  old.Transport.fixedMark = true;
+  old.Transport.limit = "";
   const narrow = await old.opened();
   narrow.stall = true;
   for (let i = 0; i < 100; i++) {
@@ -810,13 +814,13 @@ const world = (options = {}) => {
     await settle();
   }
   eq(
-    "page: a browser that keeps a mark of 1 still gets the newest after a stall, and the rest are counted",
+    "page: a browser that knows neither name and keeps a limit of 1 still gets the newest after a stall, and the rest are counted",
     [held, narrow.heard().map((d) => d[0]), old.game.dropped(SENT)],
     [[1, 93], [0, 94, 95, 96, 97, 98, 99], 93],
   );
 
   const u = world();
-  u.Transport.fixedMark = true;
+  u.Transport.limit = "";
   const slow = await u.opened();
   slow.stall = true;
   [1, 2, 3].forEach((tag) => u.say(tag));
@@ -867,7 +871,7 @@ const world = (options = {}) => {
 
 {
   const t = world();
-  t.Transport.fixedMark = true;
+  t.Transport.limit = "";
   const session = await t.opened();
   session.stall = true;
   [1, 2, 3].forEach((tag) => t.say(tag));

@@ -3507,11 +3507,12 @@ every step.
 One step can send 16 KiB, counting 4 bytes more for each datagram, and past
 that `datagramSend` answers `false`. In a `nish/gfx` program the steps of one
 frame share that. The page hands the datagrams to the browser in order when the
-step ends, and the browser holds up to 64 it has not sent. Past that, old
-datagrams make way for new ones: once the game sends again, the page drops what
-has waited over 50 ms. Closing drops what has not left yet, which may be all
-that the step that calls `datagramClose` sent, so send last words a few steps
-earlier. `datagramDropped` counts what the page drops and what the browser
+step ends, and the browser holds up to 64 it has not sent. (In Safari 26.4 to
+27.2 and Firefox before 160 it may hold fewer, and slow frames can lose
+datagrams.) Past that, old datagrams make way for new ones: once the game sends
+again, the page drops what has waited over 50 ms. Closing drops what has not left
+yet, which may be all that the step that calls `datagramClose` sent, so send last
+words a few steps earlier. `datagramDropped` counts what the page drops and what the browser
 refuses. What the browser drops later, the network or the server loses is not
 known, and a send that answered `false` is not counted.
 

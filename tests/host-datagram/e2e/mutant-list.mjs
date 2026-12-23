@@ -23,7 +23,7 @@ export const MUTANTS = [
   },
   {
     what: "that leaves the browser its mark of 1",
-    from: "datagrams.outgoingHighWaterMark = IN_BROWSER;",
+    from: 'datagrams[limit in datagrams ? limit : "outgoingHighWaterMark"] = IN_BROWSER;',
     to: "",
     fails: "two datagrams a frame arrive from frames of 30 ms",
   },

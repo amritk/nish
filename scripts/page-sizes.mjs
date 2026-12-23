@@ -36,7 +36,7 @@ import ts from "typescript"
  * set was measured on 2026-12-23 with Node 22.24.0.
  */
 const CEILINGS = {
-  "page-datagram.mjs": 2762, // measured 2,732
+  "page-datagram.mjs": 2851, // measured 2,768
   "page-frame.mjs": 5482, // measured 5,323
   "page-game.mjs": 5898, // measured 5,797
   "page-gfx-advice.mjs": 872, // measured 847

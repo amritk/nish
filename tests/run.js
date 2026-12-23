@@ -55241,7 +55241,7 @@ if (!only || "host-datagram".includes(only)) {
           )
         : null
     if (linked !== null && check("host-datagram: it links as a wasm-host module", linked.status === 0, shown(linked))) {
-      relayDatagram("host-datagram", ["page", "check.mjs"], [dir], "the checks ran to the end", 82)
+      relayDatagram("host-datagram", ["page", "check.mjs"], [dir], "the checks ran to the end", 85)
     }
   }
 }

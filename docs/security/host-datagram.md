@@ -75,8 +75,9 @@ Three sets of checks were seen to fail with what they pin removed:
 
 - the `host-datagram-e2e` checks, on seven mutants that every CI run repeats;
 - the "page:" checks, on edits of `runtime/page-datagram.mjs` that each took out
-  one guard, run once by hand: 47 of the file as first written, and 14 of the
-  sending half as it is now. One more survived: the copy
+  one guard, run once by hand: 47 of the file as first written, 14 of the
+  sending half, and 3 of the line that sets the browser's limit (either name
+  alone, and neither). One more survived: the copy
   `target` makes of the URL's bytes matters only for a shared memory, which no
   check here has;
 - the `host-datagram-scope` checks that refuse a file, on the scope script as
@@ -99,20 +100,27 @@ waits its turn, in order and uncounted").
 Outgoing, the program decides the amount and the page bounds the wait. A step
 hands over at most what `DATAGRAM_OUT` holds, 16 KiB, and all of it goes to a
 browser that takes it ("page: 100 sends in one step all go, in order, to a
-browser that takes them"). The page sets the browser's `outgoingHighWaterMark`
-to 64 (`IN_BROWSER`) and makes one write after another. Up to that mark a write
+browser that takes them"). The page sets the browser's outgoing limit
+to 64 (`IN_BROWSER`) and makes one write after another. The attribute is
+`outgoingMaxBufferedDatagrams` where the browser has it, and otherwise
+`outgoingHighWaterMark`, its name in older drafts. Up to that limit a write
 settles at once, so a step's datagrams leave in the step's own task, however
-long the frame ("page: 60 frames of 30 ms lose nothing at 2 a frame, each sent
-in its own frame", the same at 4 a frame and after a burst of 13; in Chromium,
-"two datagrams a frame arrive from frames of 30 ms"). Past the mark a write
+long the frame ("page: with outgoingMaxBufferedDatagrams, 60 frames of 30 ms
+lose nothing at 2 a frame, each sent in its own frame", the same at 4 a frame
+and after a burst of 13, and all three with `outgoingHighWaterMark`; in
+Chromium, "two datagrams a frame arrive from frames of 30 ms"). That holds in
+Chromium browsers, Firefox from 160 and Safari from 27.3. In Safari 26.4 to 27.2
+and Firefox before 160 neither attribute changes when a write settles, so slow
+frames can lose datagrams there. The checks run in Chromium only: what is said
+of Firefox and Safari was read from their sources. Past the limit a write
 settles only as the browser empties, and the rest wait on the page. When a step
 then sends more, whatever has waited over 50 ms (`STALE_MS`) is dropped, so a
 stalled browser holds back 64 datagrams and the last 50 ms of the rest, not a
 backlog ("page: a browser that stalled for 100 steps took 64, then gets the
-newest, and the rest are counted"). A browser that keeps a mark of its own is
-held to the same rule at that mark ("page: a browser that keeps a mark of 1
-still gets the newest after a stall, and the rest are counted"); if that mark is
-1, slow frames can lose datagrams there. The wait is counted from the end of the
+newest, and the rest are counted"). A browser that keeps a limit of its own
+is held to the same rule at that limit ("page: a browser that knows neither name
+and keeps a limit of 1 still gets the newest after a stall, and the rest are
+counted"). The wait is counted from the end of the
 task that sent the datagram, because the browser takes nothing while the
 program's steps run ("page: a slow step in the same task is no wait: a browser
 that takes them gets both steps' datagrams"). A program that stops sending
