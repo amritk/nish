@@ -71736,13 +71736,18 @@ if (!only || "net_http2_tls_clock".includes(only)) {
           shown(ran)
         )
       }
-      const slow = counted("h1", { SEND_MS: "400" })
-      const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
-      check(
-        "net_http2_tls_clock: a turn that sends before it waits still wakes by the next sweep",
-        slow.status === 0 && waited !== null && Number(waited[1]) > 0 && Number(waited[1]) <= 601,
-        shown(slow)
-      )
+      for (const [profile, what] of [
+        ["h1", "a turn that sends before it waits"],
+        ["starved", "a turn that answers a connection which waited for a request"],
+      ]) {
+        const slow = counted(profile, { SEND_MS: "400" })
+        const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} still wakes by the next sweep`,
+          slow.status === 0 && waited !== null && Number(waited[1]) > 0 && Number(waited[1]) <= 601,
+          shown(slow)
+        )
+      }
     }
   }
 }

@@ -4057,10 +4057,10 @@ export class HttpServer {
 
   /**
    * Ends `r`'s stream with an empty DATA frame, which HTTP/3 always takes. An
-   * HTTP/2 stream takes one only when no byte is left to carry END_STREAM: the
-   * body had none, or was flushed before the program ended it. 1 when it is
-   * sent, 0 when the carrier has no room yet, -1 when the stream is gone.
-   * `carry` cannot say this, since the frame is taken as 0 bytes either way.
+   * HTTP/2 stream takes one only when no DATA frame of its own is last in the
+   * output to carry END_STREAM: the body had none, it was flushed, or another
+   * frame followed it. 1 when sent, 0 when the carrier has no room, -1 when the
+   * stream is gone: `carry` cannot say it, the frame being 0 bytes either way.
    */
   private carryEnd(r: HttpServerRequest): i32 {
     // A local zero: the window prover reads locals, not module constants.

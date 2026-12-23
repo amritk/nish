@@ -50,6 +50,8 @@ PASS  the refusals left the next block as it was
 PASS  a block is kept to be marked
 PASS  a field in the kept block is not checked again
 PASS  and the kept bytes are what goes out
+PASS  kept trailers go out as they are
+PASS  and so does a kept 431
 PASS  the field before authorization is kept
 PASS  authorization is not
 PASS  nor the field after it
@@ -67,4 +69,4 @@ PASS  a closed one keeps no head
 PASS  nor trailers
 PASS  and the storage both were in is zeroed
 PASS  a restarted connection's first block
-hpack repeat: 69 passed, 0 failed, 0 skipped
+hpack repeat: 71 passed, 0 failed, 0 skipped

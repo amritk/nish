@@ -1,10 +1,11 @@
 // How `HttpServer` uses the monotonic clock, run under `count.c` by
 // tests/run.js: `waits` turns the loop with nothing to do, `records` has many
 // connections ask at once, for a turn to read and the program to answer
-// together, and `h1` leaves an answer over HTTP/1.1 for the next turn to send
-// before it waits. The counter prints what it saw as the process exits; this
+// together, `h1` leaves an answer over HTTP/1.1 for the next turn to send
+// before it waits, and `starved` leaves it a connection to answer that had no
+// request to be read into. The counter prints what it saw as the process exits; this
 // program's exit status says whether every answer arrived.
-import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
+import { netAddress, netClose, netRead, netWrite, tcpConnect } from "nish:net"
 import { Secret, secret, wipe } from "nish:secret"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { getOf } from "../net_http2/peer"
@@ -18,6 +19,9 @@ const ROUNDS: i32 = 64
 const CLIENTS: i32 = 16
 /** Longer than the server's own sweep, which then bounds every wait with a connection open. */
 const H1_WAIT: i32 = 5000
+/** Two requests pipelined: one the program answers and one it holds. */
+const HELLO_SLOW: string =
+  "GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\nGET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n"
 
 /** `WAITS` turns that find nothing ready. */
 const waits = (rig: Rig, key: Secret<u8[]>): boolean => {
@@ -63,9 +67,7 @@ const h1 = (rig: Rig, key: Secret<u8[]>): boolean => {
   const addr: u8[] = new Array<u8>(18)
   netAddress(addr, "127.0.0.1", rig.h2.h1Port)
   const fd: i32 = tcpConnect(addr)
-  const requests: u8[] = ascii(
-    "GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\nGET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n"
-  )
+  const requests: u8[] = ascii(HELLO_SLOW)
   const got: u8[] = new Array<u8>(1024)
   let sent: boolean = false
   let read: i32 = 0
@@ -78,18 +80,58 @@ const h1 = (rig: Rig, key: Secret<u8[]>): boolean => {
   return read > 0 && rig.held.length === 1
 }
 
+/**
+ * `OPTIONS *`, which the server answers itself, on a connection that waits for
+ * the pool's one request. A client that has gone holds that until the program
+ * ends it, which sends nothing: the next turn has no output to flush, only the
+ * waiting connection to read and answer before it waits.
+ */
+const starved = (rig: Rig, key: Secret<u8[]>): boolean => {
+  const addr: u8[] = new Array<u8>(18)
+  netAddress(addr, "127.0.0.1", rig.h2.h1Port)
+  const gone: i32 = tcpConnect(addr)
+  const slow: u8[] = ascii(HELLO_SLOW)
+  let sent: boolean = false
+  for (let turn: i32 = 0; turn < TURNS && rig.held.length === 0; turn++) {
+    sent = sent || netWrite(gone, slow, 0, toI32(slow.length)) === toI32(slow.length)
+    rig.step(1, key, null, null)
+  }
+  const fd: i32 = tcpConnect(addr)
+  const options: u8[] = ascii("OPTIONS * HTTP/1.1\r\nHost: localhost\r\n\r\n")
+  sent = false
+  for (let turn: i32 = 0; turn < TURNS && !sent; turn++) {
+    sent = netWrite(fd, options, 0, toI32(options.length)) === toI32(options.length)
+    rig.step(1, key, null, null)
+  }
+  // With `/hello`'s answer unread, so the close resets the connection and the server drops it.
+  netClose(gone)
+  // Up to the next sweep, so that the last turn is measured from one just past.
+  for (let turn: i32 = 0; turn < 4; turn++) {
+    rig.step(H1_WAIT, key, null, null)
+  }
+  const got: u8[] = new Array<u8>(1024)
+  const early: boolean = netRead(fd, got, 0, toI32(got.length)) > 0
+  rig.answerHeld()
+  rig.step(H1_WAIT, key, null, null)
+  return !early && netRead(fd, got, 0, toI32(got.length)) > 0
+}
+
 /** Runs `profile`: whether every answer arrived. */
 const run = (profile: string, rig: Rig, key: Secret<u8[]>): boolean => {
   if (profile === "records") {
     return records(rig, key)
+  }
+  if (profile === "starved") {
+    return starved(rig, key)
   }
   return profile === "h1" ? h1(rig, key) : waits(rig, key)
 }
 
 export const main = (): i32 => {
   const key: Secret<u8[]> = secret(leafPrivate())
-  const rig = new Rig(rigLimits(CLIENTS), true, CLIENTS)
-  const whole: boolean = process.argv.length > 1 && run(process.argv[1], rig, key)
+  const profile: string = process.argv.length > 1 ? process.argv[1] : ""
+  const rig = new Rig(rigLimits(profile === "starved" ? 1 : CLIENTS), true, CLIENTS)
+  const whole: boolean = profile !== "" && run(profile, rig, key)
   wipe(key)
   return whole ? 0 : 1
 }

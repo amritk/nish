@@ -257,6 +257,22 @@ export const repeatChecks = (): i32 => {
   marked.send();
   t.ok("a field in the kept block is not checked again", marked.conn.respond(3, 200, namesOf(split), valuesOf(split), true) === 0);
   t.ok("and the kept bytes are what goes out", sent(marked).endsWith("5a") && toI32(kept.block.length) === size + 1);
+  // The trailers and the 431 are repeated from their kept blocks too.
+  const trailing: Client = quiet();
+  take(trailing, 1, new Step(200, monday, plain, ok));
+  const tail: HpackRepeat = trailing.conn.trailerBlock;
+  tail.block.push(toU8(90));
+  tail.keep(httpFieldBytes("x-more"), httpFieldBytes("a\r\nb"));
+  t.ok("kept trailers go out as they are", take(trailing, 3, new Step(200, monday, plain, ["grpc-status", "0", "x-more", "a\r\nb"])).endsWith("5a"));
+  const refusing: Client = quiet();
+  const refusal = new Step(0, monday, none, none);
+  take(refusing, 1, refusal);
+  const refused: HpackRepeat = refusing.conn.headBlock;
+  const last: i32 = toI32(refused.block.length) - 1;
+  if (last >= 0 && last < toI32(refused.block.length)) {
+    refused.block[last] = 90;
+  }
+  t.ok("and so does a kept 431", take(refusing, 3, refusal).endsWith("5a"));
   // Nor do the bytes say what is kept: a sensitive field ends it, whichever of
   // the four it is, so its value is never compared with a later one.
   const secrets: string[] = ["authorization", "proxy-authorization", "cookie", "set-cookie"];
