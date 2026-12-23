@@ -724,8 +724,11 @@ Some answers are not errors, or not the error you might expect:
   (maximum depth 100)`. Each `+`, `AND`, `OR` or `||` in a chain is a level, so
   a generated `id = 1 OR id = 2 OR …` reaches the limit at about a hundred
   terms: write `id IN (1, 2, …)`, whose list is not counted by its length.
-  Views and subqueries nested more than 100 deep are refused too, with `VIEWs
-  and/or subqueries nested too deep`. To raise the limit, build with
+  A subquery inside an expression adds to the depth of the expressions around
+  it: 13 scalar subqueries, each directly inside the last, are refused. The same
+  limit refuses a chain of 100 views, each selecting from the last, and a
+  `WITH` table read 51 times in a `UNION ALL`, with the message `VIEWs and/or
+  subqueries nested too deep`. To raise the limit, build with
   `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000`
   ([compile-time options](cli.md#sqlite-is-linked-when-your-program-calls-it)); a deeper limit takes more stack.
 - **A database file can be refused for its schema.** The limit holds for the

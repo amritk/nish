@@ -11,6 +11,8 @@ import { spawnSync } from "nish:process";
 const PATH: string = "build/test/std_sqlite_expr_depth.db";
 const MALFORMED: string =
   "error 11: malformed database schema (o) - Expression tree is too large (maximum depth 100)";
+const TOO_DEEP: string = "error 1: Expression tree is too large (maximum depth 100)";
+const TOO_NESTED: string = "error 1: VIEWs and/or subqueries nested too deep";
 
 const remove = (): void => {
   spawnSync(["rm", "-f", PATH, `${PATH}-journal`]);
@@ -21,6 +23,24 @@ const sum = (depth: i32): string => {
   const terms: string[] = ["a"];
   for (let i = 1; i < depth; i++) terms.push("1");
   return terms.join("+");
+};
+
+/** `count` scalar subqueries, each directly inside the last. */
+const nested = (count: i32): string => {
+  const open: string[] = [];
+  const close: string[] = [];
+  for (let i = 0; i < count; i++) {
+    open.push("(SELECT ");
+    close.push(")");
+  }
+  return `SELECT ${open.join("")}1${close.join("")}`;
+};
+
+/** A statement that reads one common table expression `count` times. */
+const readTimes = (count: i32): string => {
+  const arms: string[] = [];
+  for (let i = 0; i < count; i++) arms.push("SELECT a FROM c");
+  return `WITH c AS (SELECT a FROM t) ${arms.join(" UNION ALL ")}`;
 };
 
 /** `sql` run on a new connection to the file: "ok", or the error it answers. */
@@ -86,17 +106,24 @@ export const main = (): i32 => {
     t.eqStr(column, writeFile(table, `CREATE TABLE o (a, b AS (${deep}))`), "ok");
     read(t, column, "SELECT b FROM o", under ? `${depth}` : MALFORMED, check);
 
-    const own = under ? "ok" : "error 1: Expression tree is too large (maximum depth 100)";
+    const own = under ? "ok" : TOO_DEEP;
     t.eqStr(`a statement ${depth} deep`, run(`SELECT ${deep} FROM t`), own);
   }
 
   // Views that select from views: each is shallow, and expanding them nests.
   const views: string[] = ["CREATE TABLE t (a); INSERT INTO t VALUES (1); CREATE VIEW v1 AS SELECT a FROM t"];
-  for (let i = 2; i <= 101; i++) views.push(`CREATE VIEW v${i} AS SELECT a FROM v${i - 1}`);
+  for (let i = 2; i <= 100; i++) views.push(`CREATE VIEW v${i} AS SELECT a FROM v${i - 1}`);
   remove();
-  t.eqStr("101 nested views", run(views.join(";")), "ok");
+  t.eqStr("100 nested views", run(views.join(";")), "ok");
   read(t, "99 nested views", "SELECT a FROM v99", "1", "ok");
-  read(t, "101 nested views", "SELECT a FROM v101", "error 1: VIEWs and/or subqueries nested too deep", "ok");
+  read(t, "100 nested views", "SELECT a FROM v100", TOO_NESTED, "ok");
+
+  // The same limit counts a subquery's depth in every expression around it, and
+  // the tables a statement has opened when it reads a common table expression.
+  t.eqStr("12 nested scalar subqueries", run(nested(12)), "ok");
+  t.eqStr("13 nested scalar subqueries", run(nested(13)), TOO_DEEP);
+  t.eqStr("a common table expression read 50 times", run(readTimes(50)), "ok");
+  t.eqStr("a common table expression read 51 times", run(readTimes(51)), TOO_NESTED);
   remove();
   return t.done();
 };

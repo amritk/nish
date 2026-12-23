@@ -12,9 +12,10 @@ are named by the "SQLite's compile-time options" section of
 `scripts/build.sh`.
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
-it is patched. The reviews of the adapter found five Low findings: one is
-fixed, four are open ([Findings](#findings)). A review of the compile options
-found one Medium, the expression depth limit (SQL-10), which is fixed.
+it is patched. The adapter and `nish/sqlite` have one Medium finding, which is
+fixed, and nine Low: three fixed, five open and one decided
+([Findings](#findings)). A review of the compile options found one Medium, the
+expression depth limit (SQL-10), which is fixed.
 
 ## Scope
 
@@ -885,8 +886,19 @@ time, and how much, is not settled by this run.
 SQLite walks one by recursion. It holds for every SQL text SQLite parses: the
 program's own statements, and the schema of a database file, which is the
 file's author's text rather than the program's. A statement past it answers
-`SQLITE_ERROR`; a schema past it answers `SQLITE_CORRUPT`. Views and subqueries
-nested past the same number answer `SQLITE_ERROR`.
+`SQLITE_ERROR`; a schema past it answers `SQLITE_CORRUPT`.
+
+SQLite applies the same number in three more places, each answering
+`SQLITE_ERROR`:
+
+- A subquery inside an expression adds its depth to that of every expression
+  around it, so 13 scalar subqueries, each directly inside the last, are past
+  the limit.
+- A chain of 100 views, each selecting from the last, is refused, and so is a
+  chain of 100 common table expressions.
+- Once a statement has opened 100 cursors, one for each table or subquery it
+  reads, a common table expression read after that is refused. One read 51
+  times in a `UNION ALL` is past it.
 
 The limit is 100 and not SQLite's default of 1000 because 1000 does not fit
 every stack a program runs SQLite on. The most stack one statement used, in
@@ -905,14 +917,13 @@ A thread other than the main one has 512 KiB on macOS, and a wasi module has
 took 177 KiB in the largest build and 48 KiB on wasm32. The figures are
 measurements, not checks: the test pins the limit on a 256 KiB stack.
 
-The limit is per expression, and per nesting of views and subqueries. It is not
-a bound on the stack a whole schema uses.
+The limit does not count subqueries in a `FROM` clause, and it is not a bound on
+the stack a whole schema uses. SQL-10 covers the depth of an expression only.
 
 `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000` gives a program whose own SQL
 nests deeper SQLite's default back, and needs the stack above; `=0` removes the
-limit, and with it the fix for SQL-10. `sqlite3_limit(db,
-SQLITE_LIMIT_EXPR_DEPTH, n)` lowers the limit for one connection and cannot
-raise it past the compiled one (read from the code, untested).
+limit, and with it the fix for SQL-10. `nish/sqlite` has no call that changes
+the limit for one connection.
 
 `HAVE_USLEEP` is not defined, and need not be. In 3.54.1 the default busy
 handler (`sqliteDefaultBusyCallback`, `sqlite3.c:190106`) and `unixSleep`
