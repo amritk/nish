@@ -142,7 +142,22 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$v" -m "nish $VERSION" "$TESTED_SHA"
-          git push origin "$v"
+          # GitHub can refuse a workflow's token a ref whose workflow files
+          # differ from main's, and an edit to one can merge during the lock. A
+          # person's push is not held to that, and starts release.yml itself.
+          # Until the tag is there, every push to main fails here again.
+          if ! git push origin "$v"; then
+            echo "::error title=Release not tagged::GitHub refused the tag $v at $TESTED_SHA, so $VERSION is not released. Push it by hand, which starts release.yml: git fetch origin refs/pull/$PR_NUMBER/head && git tag -a $v -m 'nish $VERSION' $TESTED_SHA && git push origin $v"
+            exit 1
+          fi
+
+          # What merged during the lock is the next release's, and this push to
+          # main was spent on the tag, so start the train again for it. The one
+          # commit main always has over the tag is the Release PR's own merge.
+          if [ "$(git rev-list --count "$TESTED_SHA..HEAD")" -gt 1 ]; then
+            gh workflow run release-pr.yml --ref main ||
+              echo "::warning title=Next Release PR not started::The next push to main opens it, or run release-pr.yml by hand."
+          fi
 
           # Pushing the tag is not enough, and the comment at the top of this
           # file used to say it was. GitHub raises no event for a ref pushed
@@ -280,6 +295,8 @@ jobs:
           fi
           git push --force origin "$branch"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # A lock that landed during the push was for the commit just replaced.
+          node scripts/release-lock.mjs undo
 
           # The notes are a `$(...)` away from the prose, and command
           # substitution eats trailing newlines: appending them to a preamble
@@ -314,11 +331,10 @@ jobs:
       # of them wait for approval. This keeps release-lock.yml's at the pushed
       # commit, the approve button, and deletes the rest, including the buttons
       # of the commits it replaced. A run appears a few seconds after its event,
-      # so it sweeps for a minute. It first undoes a lock that landed during the
-      # push, since that approval was for the commit just replaced.
+      # so it sweeps for a minute.
       - name: Leave only the approve button waiting
         if: ${{ !cancelled() && steps.push.outputs.sha != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PUSHED_SHA: ${{ steps.push.outputs.sha }}
-        run: node scripts/release-lock.mjs settle
+        run: node scripts/release-lock.mjs sweep

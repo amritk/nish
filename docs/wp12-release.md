@@ -184,9 +184,9 @@ Releases ride a train; nothing is published from a developer machine.
    repository secret; `playground`, beside `npm`, reads two.
 
 2. **Approve the Release pull request's waiting run.** "Approve and run" on it
-   is the start of a release, and a person's decision. No check runs on the
-   Release pull request before it, so `ci-gate` is unreported and it cannot
-   merge.
+   is the start of a release, and a person's decision. Until it, the required
+   `ci-gate` is unreported and the pull request cannot merge: `ci.yml`'s gate
+   takes that name on `release/next` only in the run the approval dispatches.
 
    The button is `release-lock.yml`'s run. The job pushes `release/next` with
    the default `GITHUB_TOKEN`, whose `pull_request` runs GitHub holds as
@@ -206,7 +206,9 @@ Releases ride a train; nothing is published from a developer machine.
    - **To lock by hand**, add the label: it does what the approval does.
    - A person's push to a locked branch, a corrected note say, keeps the lock
      and tests the new commit. **Do not use "Update branch"**: it brings in
-     commits the notes do not name, and the lock refuses it.
+     commits the notes do not name. The lock compares the branch's base with the
+     commit the notes were written at and refuses it, so no check starts and it
+     cannot merge until it is unlocked and rebuilt.
    - A merge that changes `docs/site/break/` or the version files conflicts
      with a locked Release pull request. Unlock it. GitHub starts no `pull_request` workflow on a
      conflicted pull request, so the rebuild then waits for the next merge to
@@ -235,7 +237,14 @@ Releases ride a train; nothing is published from a developer machine.
    bring it (`git fetch --tags` does). `changelog-gen.mjs --last-tag` answers
    by version instead, and the next release's range is `<tag>..main`. Tagging
    the merge lost a change from the notes whenever something had slipped in
-   before it, as #3289 was from 0.70.0 and #3499 from 0.73.0.
+   before it, as #3289 was from 0.70.0 and #3499 from 0.73.0. The same job then
+   opens the next Release pull request when something merged during the lock.
+
+   GitHub can refuse a workflow's token a ref whose `.github/workflows/` differs
+   from `main`'s, which a workflow edit merged during the lock would make so. If
+   the tag push is refused, nothing is released, the job is red on every push to
+   `main`, and its error holds the commands to push the tag by hand, which
+   starts `release.yml` through its `push: tags` trigger.
    The dispatch is what starts the release: a tag pushed with the default
    `GITHUB_TOKEN` raises no `push` event, which is why `v0.1.0` was tagged and
    never built. `release.yml` keeps its `push: tags` trigger for a tag a human

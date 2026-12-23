@@ -40745,8 +40745,9 @@ if (dealtHere("releaseChecks")) {
         ifs.slice(0, 5).every((c) => c === "steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'") &&
         ifs[5] === "${{ !cancelled() && steps.push.outputs.sha != '' }}" &&
         reread > commit &&
+        /^\s*echo "sha=[^\n]*\n(?:\s*#[^\n]*\n)*\s*node scripts\/release-lock\.mjs undo\n/m.test(workflow.slice(push)) &&
         workflow.slice(reread, push).includes("exit 0") &&
-        !/gh workflow run (?!release\.yml)/.test(workflow),
+        !/gh workflow run (?!release(?:-pr)?\.yml)/.test(workflow),
       `ifs: ${ifs.join("\n")}\ncommit at ${commit}, lock read at ${reread}, push at ${push}`
     )
 
@@ -40798,17 +40799,30 @@ if (dealtHere("releaseChecks")) {
       }).stdout.trim()
     const wrongVersion = runTag(otherSha)
     const afterWrong = originTag()
+    // GitHub can refuse the tag (a workflow edited on main during the lock):
+    // the job says how to push it by hand and starts nothing.
+    const hook = path.join(tagDir, "origin.git", "hooks", "pre-receive")
+    fs.mkdirSync(path.dirname(hook), { recursive: true })
+    fs.writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 })
+    const refusedTag = runTag(testedSha)
+    const startedByRefusal = fs.existsSync(tagEnv.GH_LOG)
+    fs.rmSync(hook)
+    spawnSync("git", ["tag", "-d", "v0.2.0"], { cwd: path.join(tagDir, "work") })
     const tagged = runTag(testedSha)
     const dispatched = fs.existsSync(tagEnv.GH_LOG) ? fs.readFileSync(tagEnv.GH_LOG, "utf8") : ""
     check(
-      "release-pr: the tag goes on the commit the Release PR tested, not on main, and a commit of another version is refused",
+      "release-pr: the tag goes on the commit the Release PR tested, not on main, a commit of another version is refused, a refused push says how to finish, and what merged since gets its Release PR",
       setUp.status === 0 &&
         wrongVersion.status === 1 &&
         afterWrong === "" &&
         tagged.status === 0 &&
         testedSha !== "" &&
         originTag() === testedSha &&
-        dispatched.startsWith("workflow run release.yml --ref v0.2.0\n"),
+        refusedTag.status === 1 &&
+        refusedTag.stdout.includes(`git tag -a v0.2.0 -m 'nish 0.2.0' ${testedSha} && git push origin v0.2.0`) &&
+        !startedByRefusal &&
+        dispatched.includes("workflow run release.yml --ref v0.2.0\n") &&
+        dispatched.includes("workflow run release-pr.yml --ref main\n"),
       `${setUp.stderr}\nrefused: ${wrongVersion.status} ${wrongVersion.stdout}${wrongVersion.stderr}\ntagged ${originTag()} for ${testedSha}: ${tagged.stdout}${tagged.stderr}\n${dispatched}`
     )
 
@@ -40816,8 +40830,9 @@ if (dealtHere("releaseChecks")) {
     const repo = "amritk/nish"
     const bot = "github-actions[bot]"
     const LOCK = releaseLock.LOCK_LABEL
-    const [oldHead, newHead] = ["a".repeat(40), "b".repeat(40)]
-    const fakeGithub = ({ locked = false, head = oldHead, parents = 1, runs = [], on = () => {} } = {}) => {
+    const [oldHead, newHead, oldBase] = ["a".repeat(40), "b".repeat(40), "e".repeat(40)]
+    const contents = (value) => ({ content: Buffer.from(JSON.stringify(value)).toString("base64") })
+    const fakeGithub = ({ locked = false, head = oldHead, base = oldBase, runs = [], closed = false, on = () => {} } = {}) => {
       const gh = { head, labels: locked ? [LOCK] : [], calls: [], comments: 0 }
       const pull = () => ({
         number: 7,
@@ -40835,8 +40850,18 @@ if (dealtHere("releaseChecks")) {
           gh.labels = gh.labels.filter((l) => l !== decodeURIComponent(route.split("/labels/")[1]))
         } else if (route.includes("/comments")) {
           gh.comments += 1
-        } else if (route.includes("/commits?")) {
-          return [{ parents: Array.from({ length: parents }, () => ({})) }]
+        } else if (route.includes("/contents/package.json?")) {
+          return contents({ version: "0.2.0" })
+        } else if (route.includes("/contents/changelog/0.2.0.json?")) {
+          return contents({ range: { to: oldBase.slice(0, 9) } })
+        } else if (route.includes("/compare/main...")) {
+          return { merge_base_commit: { sha: base } }
+        } else if (route.includes("/pulls?state=closed")) {
+          const added = spawnSync("git", ["log", "-1", "--diff-filter=A", "--format=%H", "--", "changelog/0.74.0.json"], {
+            cwd: root,
+            encoding: "utf8",
+          })
+          return closed ? [{ ...pull(), merged_at: "2026-01-01", merge_commit_sha: added.stdout.trim() }] : []
         } else if (route.includes("/pulls?")) {
           return [pull()]
         } else if (route.includes("/pulls/")) {
@@ -40846,6 +40871,7 @@ if (dealtHere("releaseChecks")) {
         }
         return null
       }
+      gh.deletedRuns = () => gh.calls.flatMap((c) => /^DELETE \/actions\/runs\/(\d+)$/.exec(c)?.[1] ?? [])
       gh.dispatched = () =>
         gh.calls.flatMap((c) => /^POST \/actions\/workflows\/(.*)\/dispatches$/.exec(c)?.[1] ?? [])
       return gh
@@ -40865,6 +40891,10 @@ if (dealtHere("releaseChecks")) {
       "the label added by hand": [
         { ...synchronize, action: "labeled", sender: "someone", label: LOCK, locked: true },
         "lock",
+      ],
+      "the label added and taken off before this ran": [
+        { ...synchronize, action: "labeled", sender: "someone", label: LOCK },
+        "ignore",
       ],
       "the label removed by hand": [{ ...synchronize, action: "unlabeled", sender: "someone", label: LOCK }, "unlock"],
       "the label moved by a workflow": [{ ...synchronize, action: "unlabeled", label: LOCK }, "ignore"],
@@ -40897,18 +40927,22 @@ if (dealtHere("releaseChecks")) {
     )
 
     const stale = fakeGithub({ head: newHead })
-    const merged = fakeGithub({ parents: 2 })
+    // "Update branch", merged or rebased: the branch no longer starts where
+    // its notes were written.
+    const updated = fakeGithub({ base: newHead })
+    const updatedLocked = fakeGithub({ base: newHead, locked: true })
     // The train's push lands between the label and the read after it.
     const raced = fakeGithub({
       on: (gh, method, route) => {
         gh.head = method === "POST" && route.endsWith("/labels") ? newHead : gh.head
       },
     })
-    const refusals = [await lockAt(stale), await lockAt(merged), await lockAt(raced)]
+    const refusals = [await lockAt(stale), await lockAt(updated), await lockAt(updatedLocked), await lockAt(raced)]
     check(
-      "release-lock: a replaced head, a merge commit and a push during the lock are refused, start nothing and leave no label",
+      "release-lock: a replaced head, a branch updated from main and a push during the lock are refused, start nothing and add no label",
       refusals.every((message) => message !== "") &&
-        [stale, merged, raced].every((gh) => gh.labels.length === 0 && gh.dispatched().length === 0),
+        [stale, updated, raced].every((gh) => gh.labels.length === 0) &&
+        [stale, updated, updatedLocked, raced].every((gh) => gh.dispatched().length === 0),
       JSON.stringify({ refusals, raced: raced.calls })
     )
 
@@ -40952,15 +40986,16 @@ if (dealtHere("releaseChecks")) {
       held(4, "pr-title.yml", newHead),
       held(5, "ci.yml", newHead, "someone/nish"),
     ]
-    const deletedBy = async (head) => {
+    const deletedBy = async (unwanted) => {
       const gh = fakeGithub({ runs })
-      await releaseLock.sweep(gh.api, repo, head, new Set())
-      return gh.calls.flatMap((c) => /^DELETE \/actions\/runs\/(\d+)$/.exec(c)?.[1] ?? []).join()
+      await releaseLock.sweep(gh.api, repo, unwanted, new Set())
+      return gh.deletedRuns().join()
     }
-    const [afterPush, afterLock] = [await deletedBy(newHead), await deletedBy("")]
+    const afterPush = await deletedBy(releaseLock.allButTheButton(newHead))
+    const afterLock = await deletedBy(releaseLock.allAt(oldHead))
     check(
-      "release-lock: after a push only the approve button at the new head keeps waiting, after a lock nothing does, and a fork's run is left alone",
-      afterPush === "2,3,4" && afterLock === "1,2,3,4",
+      "release-lock: after a push only the approve button at the new head keeps waiting, after a lock nothing at the locked commit does and a newer one's button stays, and a fork's run is left alone",
+      afterPush === "2,3,4" && afterLock === "2",
       `after a push: ${afterPush}; after a lock: ${afterLock}`
     )
 
@@ -40988,6 +41023,91 @@ if (dealtHere("releaseChecks")) {
         /^ {10}TRIGGERING_ACTOR: \$\{\{ github\.triggering_actor \}\}$/m.test(lockYml) &&
         /^ {8}run: node scripts\/release-lock\.mjs event$/m.test(lockYml),
       lockYml
+    )
+
+    // The commands the workflows run, end to end: each step's own command and
+    // env names, against a server that answers for GitHub. A name the workflow
+    // does not set is an error in the script, so a rename on one side fails.
+    const served = { state: null, calls: [] }
+    const server = http.createServer(async (req, res) => {
+      let text = ""
+      for await (const chunk of req) {
+        text += chunk
+      }
+      const answer = await served.state.api(req.method, req.url, text === "" ? undefined : JSON.parse(text))
+      res.end(answer === null ? "" : JSON.stringify(answer))
+    })
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+    const cliOut = path.join(buildDir, "release-lock-output")
+    const cli = async (yml, command, values, gh) => {
+      served.state = gh
+      fs.writeFileSync(cliOut, "")
+      const step = yml.split(/\n {6}- /).find((s) => s.includes(`run: node scripts/release-lock.mjs ${command}\n`)) ?? ""
+      const names = [...step.matchAll(/^ {10}([A-Z_]+): /gm)].map((m) => m[1])
+      const env = { ...process.env, GITHUB_REPOSITORY: repo, GITHUB_OUTPUT: cliOut, SWEEP_INTERVAL_MS: "1" }
+      env.GITHUB_API_URL = `http://127.0.0.1:${server.address().port}`
+      for (const name of ["GH_TOKEN", "NO_PROXY", "no_proxy", ...Object.keys(values)]) {
+        delete env[name]
+      }
+      Object.assign(env, { NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" })
+      for (const name of names) {
+        env[name] = name === "GH_TOKEN" ? "t" : (values[name] ?? "")
+      }
+      const child = spawn(process.execPath, [path.join(root, "scripts", "release-lock.mjs"), command], {
+        cwd: root,
+        env,
+        timeout: 30000,
+      })
+      let log = ""
+      child.stdout.on("data", (d) => (log += d))
+      child.stderr.on("data", (d) => (log += d))
+      const status = await new Promise((resolve) => child.on("close", resolve))
+      return { status, log, output: fs.readFileSync(cliOut, "utf8") }
+    }
+    const event = {
+      PR_NUMBER: "7",
+      HEAD_SHA: oldHead,
+      EVENT_ACTION: "synchronize",
+      EVENT_SENDER: bot,
+      TRIGGERING_ACTOR: "someone",
+      LABEL_NAME: "",
+    }
+    const label = { EVENT_ACTION: "unlabeled", EVENT_SENDER: "someone", LABEL_NAME: LOCK }
+    const cliRuns = {
+      approve: [fakeGithub({ runs }), "event", event],
+      unlock: [fakeGithub(), "event", { ...event, ...label }],
+      stale: [fakeGithub({ head: newHead }), "event", event],
+      locked: [fakeGithub({ locked: true }), "state", {}],
+      unlocked: [fakeGithub(), "state", {}],
+      swept: [fakeGithub({ runs }), "sweep", { PUSHED_SHA: newHead }],
+      commit: [fakeGithub({ closed: true }), "commit", { VERSION: "0.74.0" }],
+    }
+    const ran = {}
+    for (const [what, [gh, command, values]] of Object.entries(cliRuns)) {
+      ran[what] = await cli(command === "event" ? lockYml : workflow, command, values, gh)
+    }
+    await new Promise((resolve) => server.close(resolve))
+    // A checkout with no history cannot say which commit added the notes.
+    const shallow = spawnSync("git", ["rev-parse", "--is-shallow-repository"], { cwd: root, encoding: "utf8" })
+    const commitRan =
+      shallow.stdout.trim() === "true" ||
+      (ran.commit.status === 0 && ran.commit.output === `number=7\nsha=${oldHead}\n`)
+    const deletedIn = (what) => cliRuns[what][0].deletedRuns()
+    check(
+      "release-lock: each command, run with its workflow step's env, locks, unlocks, refuses, reads the lock, sweeps and names the commit",
+      ran.approve.status === 0 &&
+        cliRuns.approve[0].labels.includes(LOCK) &&
+        cliRuns.approve[0].dispatched().join() === "ci.yml,pr-title.yml,interop.yml" &&
+        [...new Set(deletedIn("approve"))].join() === "2" &&
+        ran.unlock.status === 0 &&
+        cliRuns.unlock[0].dispatched().join() === "release-pr.yml" &&
+        ran.stale.status === 1 &&
+        ran.locked.output === "locked=true\n" &&
+        ran.unlocked.output === "locked=false\n" &&
+        ran.swept.status === 0 &&
+        [...new Set(deletedIn("swept"))].join() === "2,3,4" &&
+        commitRan,
+      JSON.stringify(ran, null, 1)
     )
   }
 
@@ -57492,6 +57612,10 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       l ===
       "if: github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'",
     (l) => l.startsWith('["runtime-net"${{ !(github.ref_type == \'tag\''), // the gate's expected skips
+    // the gate's name, which a pull request's run on release/next does not get
+    (l) =>
+      l ===
+      "name: ${{ github.event_name == 'pull_request' && github.head_ref == 'release/next' && 'ci-gate (not the locked release)' || 'ci-gate' }}",
     (l) => l === "if: always() && github.event_name == 'workflow_dispatch'", // the dispatch status
     (l) => l === "PR_NUMBER: ${{ github.event.pull_request.number }}",
     (l) => l === "PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}",

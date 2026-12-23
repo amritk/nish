@@ -2986,8 +2986,14 @@ jobs:
   # whose own `if:` is false on this run, written from those `if:`s:
   # runtime-net (`if: false`), runner (a tag or release/next only), bootstrap
   # (no seed rows) and the two nish-cmp jobs (no cmp rows).
+  #
+  # On the Release PR only the dispatched run counts, the one release-lock.yml
+  # starts for a commit that was approved. A person's push there, "Update
+  # branch" included, raises an unheld `pull_request` run too, which defers
+  # lanes and asked nobody, so its gate reports under another name and the
+  # required `ci-gate` stays unreported.
   ci-gate:
-    name: ci-gate
+    name: ${{ github.event_name == 'pull_request' && github.head_ref == 'release/next' && 'ci-gate (not the locked release)' || 'ci-gate' }}
     if: always()
     needs:
       - scope

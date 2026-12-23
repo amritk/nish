@@ -12,7 +12,8 @@
 // (`releaseCommit`), so what merged meanwhile waits for the next release.
 //
 //   node scripts/release-lock.mjs state   # release-pr.yml: `locked=true|false`
-//   node scripts/release-lock.mjs settle  # release-pr.yml, after it pushed
+//   node scripts/release-lock.mjs undo    # release-pr.yml, right after it pushed
+//   node scripts/release-lock.mjs sweep   # release-pr.yml, once the PR is up to date
 //   node scripts/release-lock.mjs event   # release-lock.yml: lock or unlock
 //   node scripts/release-lock.mjs commit  # release-pr.yml: the commit to tag
 //
@@ -82,7 +83,8 @@ const readPull = (pull) => ({
  * @param {string} event.sender who raised it
  * @param {string} event.triggeringActor who started this attempt of the run
  * @param {string} event.label the label added or removed, or ""
- * @param {boolean} event.locked whether the label is on the pull request now
+ * @param {boolean} event.locked whether the label is on the pull request now;
+ *   one added and taken off again before this ran is not a lock
  * @returns {"lock" | "unlock" | "ignore"}
  */
 export const decide = ({ action, sender, triggeringActor, label, locked }) => {
@@ -90,7 +92,10 @@ export const decide = ({ action, sender, triggeringActor, label, locked }) => {
     if (label !== LOCK_LABEL || sender === BOT) {
       return "ignore"
     }
-    return action === "labeled" ? "lock" : "unlock"
+    if (action === "labeled") {
+      return locked ? "lock" : "ignore"
+    }
+    return "unlock"
   }
   if (sender === BOT) {
     return triggeringActor === "" || triggeringActor === BOT ? "ignore" : "lock"
@@ -105,6 +110,26 @@ const removeLabel = (api, repo, number) =>
   api("DELETE", `/repos/${repo}/issues/${number}/labels/${encodeURIComponent(LOCK_LABEL)}`)
 
 const comment = (api, repo, number, body) => api("POST", `/repos/${repo}/issues/${number}/comments`, { body })
+
+/**
+ * The `main` commits a Release PR head's notes were written from and its branch
+ * starts at, which are one commit unless someone changed the branch's base.
+ *
+ * @param {Api} api
+ * @param {string} repo `owner/name`
+ * @param {string} head the commit to read
+ * @returns {Promise<{notes: string, base: string}>} the notes' (abbreviated) and the branch's
+ */
+const basesOf = async (api, repo, head) => {
+  const json = async (file) => {
+    const { content } = await api("GET", `/repos/${repo}/contents/${file}?ref=${head}`)
+    return JSON.parse(Buffer.from(content, "base64").toString("utf8"))
+  }
+  const { version } = await json("package.json")
+  const { range } = await json(`changelog/${version}.json`)
+  const { merge_base_commit: base } = await api("GET", `/repos/${repo}/compare/main...${head}`)
+  return { notes: range.to, base: base.sha }
+}
 
 /**
  * Locks the Release PR at `head` and starts its checks.
@@ -126,12 +151,14 @@ export const lock = async (api, { repo, number, head, actor }) => {
       `this run is for ${short}, but the Release PR is ${before.open ? `at ${before.head.slice(0, 9)}` : "closed"}: approve the run on its current head`
     )
   }
-  // "Update branch" merges main in, and its commits would ship in a release
-  // whose notes, generated before them, do not name them.
-  const commits = await api("GET", `/repos/${repo}/pulls/${number}/commits?per_page=100`)
-  if (commits.some((commit) => commit.parents.length > 1)) {
+  // "Update branch" merges main in or rebases onto it. Its commits would ship
+  // in a release whose notes, written before them, do not name them, and the
+  // next release's range would start after them. Refused here, the head has no
+  // `ci-gate`, so it cannot merge.
+  const { notes, base } = await basesOf(api, repo, head)
+  if (!/^[0-9a-f]{7,40}$/.test(notes) || !base.startsWith(notes)) {
     throw new Error(
-      `${short} has a merge commit, so it carries changes its release notes do not name: remove the ${LOCK_LABEL} label if it is on and let the train rebuild the branch`
+      `${short} starts at main's ${base.slice(0, 9)}, but its release notes were written at ${notes}, so it carries changes they do not name: remove the ${LOCK_LABEL} label if it is on, and run release-pr.yml to rebuild the branch`
     )
   }
   if (!before.locked) {
@@ -173,19 +200,36 @@ export const lock = async (api, { repo, number, head, actor }) => {
 }
 
 /**
- * Deletes the Release PR's runs that wait for approval, except the lock run at
- * `head`: that one is the approve button. GitHub refuses the merge while any
- * run at the head waits, the CI and title runs only repeat what the lock
- * dispatches, and a run of a replaced head can lock nothing. With no `head`
- * every waiting run goes, for after the lock.
+ * Which of the Release PR's waiting runs go after the train pushed `head`: all
+ * but the lock run at that commit, which is the approve button. GitHub refuses
+ * the merge while any run at the head waits, the CI and title runs only repeat
+ * what the lock dispatches, and a run of a replaced head can lock nothing.
+ *
+ * @param {string} head
+ * @returns {(run: Record<string, any>) => boolean}
+ */
+export const allButTheButton = (head) => (run) => run.path !== LOCK_WORKFLOW || run.head_sha !== head
+
+/**
+ * Which go after `head` was locked: every one at that commit. A newer commit's
+ * are not this lock's to touch, since one of them is its approve button.
+ *
+ * @param {string} head
+ * @returns {(run: Record<string, any>) => boolean}
+ */
+export const allAt = (head) => (run) => run.head_sha === head
+
+/**
+ * Deletes the Release PR's runs that wait for approval and that `unwanted`
+ * picks.
  *
  * @param {Api} api
  * @param {string} repo `owner/name`
- * @param {string} head the head whose lock run stays, or ""
+ * @param {(run: Record<string, any>) => boolean} unwanted
  * @param {Set<number>} failed the runs that could not be deleted, added to
  * @returns {Promise<number>} how many were deleted
  */
-export const sweep = async (api, repo, head, failed) => {
+export const sweep = async (api, repo, unwanted, failed) => {
   const branch = encodeURIComponent(RELEASE_BRANCH)
   const listed = await api(
     "GET",
@@ -193,8 +237,7 @@ export const sweep = async (api, repo, head, failed) => {
   )
   let deleted = 0
   for (const run of listed.workflow_runs) {
-    const isButton = run.path === LOCK_WORKFLOW && run.head_sha === head
-    if (isButton || run.head_repository?.full_name !== repo || failed.has(run.id)) {
+    if (!unwanted(run) || run.head_repository?.full_name !== repo || failed.has(run.id)) {
       continue
     }
     try {
@@ -211,13 +254,13 @@ export const sweep = async (api, repo, head, failed) => {
 }
 
 /** A run appears a few seconds after its event, so one sweep is not enough. */
-const sweepFor = async (api, repo, head, rounds) => {
+const sweepFor = async (api, repo, unwanted, rounds) => {
   const failed = new Set()
   let deleted = 0
   for (let i = 0; i < rounds; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 5000))
+    await new Promise((resolve) => setTimeout(resolve, Number(process.env.SWEEP_INTERVAL_MS || 5000)))
     try {
-      deleted += await sweep(api, repo, head, failed)
+      deleted += await sweep(api, repo, unwanted, failed)
     } catch (err) {
       console.log(`::warning title=Waiting runs not listed::${err.message}`)
     }
@@ -227,7 +270,8 @@ const sweepFor = async (api, repo, head, rounds) => {
 
 /**
  * Takes the label off after a push that raced a lock: the label was for the
- * commit the push replaced, and nobody has approved the new one.
+ * commit the push replaced, and nobody has approved the new one. It runs
+ * straight after the push, before the new commit's button can be clicked.
  *
  * @param {Api} api
  * @param {string} repo `owner/name`
@@ -313,13 +357,15 @@ const commands = {
       )
     }
   },
-  settle: async (repo) => {
+  undo: async (repo) => {
     if (await undoRacedLock(github, repo)) {
       console.log("::warning title=Release PR unlocked::It was locked while this job replaced its commit.")
     }
+  },
+  sweep: async (repo) => {
     // The pushed commit, not the pull request's head: the API can still answer
-    // the old head for a moment, and the sweep would delete the new one's button.
-    await sweepFor(github, repo, need("PUSHED_SHA"), 12)
+    // the old head for a moment, and the new one's button would go with it.
+    await sweepFor(github, repo, allButTheButton(need("PUSHED_SHA")), 12)
   },
   event: async (repo) => {
     const number = Number(need("PR_NUMBER"))
@@ -336,8 +382,9 @@ const commands = {
       await github("POST", `/repos/${repo}/actions/workflows/release-pr.yml/dispatches`, { ref: "main" })
       console.log("::notice::unlocked; release-pr.yml is rebuilding the Release PR from main")
     } else if (what === "lock") {
-      console.log(`::notice::${await lock(github, { repo, number, head: need("HEAD_SHA"), actor })}`)
-      await sweepFor(github, repo, "", 6)
+      const head = need("HEAD_SHA")
+      console.log(`::notice::${await lock(github, { repo, number, head, actor })}`)
+      await sweepFor(github, repo, allAt(head), 6)
     } else {
       console.log(`::notice::nothing to lock; to lock the Release PR by hand, add the "${LOCK_LABEL}" label`)
     }
