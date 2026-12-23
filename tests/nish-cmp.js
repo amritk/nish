@@ -15704,7 +15704,6 @@ const GZIP_SMALL_MOVES = [
   ["tests/link/net_http1_commit_window/main.ts", "main.ll", "CALLER_LL"],
   ["tests/link/net_http_server_stream_freed/main.ts", "gzip.ll", "GZIP_LL"],
   ["tests/link/net_http_server_stream_freed/main.ts", "http-compress.ll", "HTTP_LL"],
-  ["tests/link/net_prefork_spread/main.ts", "exit", "EXIT_EXPORT"],
   ["tests/link/net_proto_getsum/main.ts", "gzip.ll", "GZIP_LL"],
   ["tests/link/net_proto_getsum/main.ts", "http-compress.ll", "HTTP_LL"],
   ["tests/link/net_serve_deadline_default/main.ts", "gzip.ll", "GZIP_LL"],
