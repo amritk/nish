@@ -3609,7 +3609,9 @@ export class Compilation {
         copies = copies + 1
       }
     }
-    return copies === 1 || this.rootPackageDirFor(name) === dir ? name : `${name}@./${relativePath(from, dir)}`
+    return copies === 1 || this.rootPackageDirFor(name) === dir
+      ? name
+      : `${name}@./${relativePath(from, dir)}`
   }
 
   /**
