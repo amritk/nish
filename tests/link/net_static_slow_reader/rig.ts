@@ -51,7 +51,9 @@ export class SlowRig {
     handlerLimits.slots = 8
     handlerLimits.http.idleTimeout = idleMs
     this.handler = new HttpHandler(handlerLimits, own, router())
-    this.files = new StaticFiles(WWW, new StaticLimits())
+    const own2 = new StaticLimits()
+    own2.maxWaitingBytes = 64000000
+    this.files = new StaticFiles(WWW, own2)
     this.listeners.push(h1)
     this.listeners.push(h2c)
     this.listeners.push(own)

@@ -206,139 +206,9 @@ const HANDLER_ACCEPT_REST: i64 = 100000000
 /** How often, at most, `wait` looks for a body past `bodyTimeout`: a second, in nanoseconds. */
 const HANDLER_BODY_SWEEP: i64 = 1000000000
 const HANDLER_NANOS_PER_MS: i64 = 1000000
-/** The most bytes of an open file a response holds unsent: one read. */
-const HANDLER_FILE_CHUNK: i32 = 65536
 /** `handlerFormByte`'s count of bytes taken, in its bits above the byte. */
 const HANDLER_TOOK_ONE: i32 = 256
 const HANDLER_TOOK_THREE: i32 = 768
-
-/**
- * The rest of a response's body, as a range of an open file the request owns.
- * The server reads one chunk of it each time the bytes before have left, and
- * closes the file when the range ends or the request goes back to the pool.
- * @internal Attached by `nish/net/static`, and read by `nish/net/handler` and `nish/net/http-server`.
- */
-export class HttpFileBody {
-  /** The open file, or -1 for none. */
-  private fd: i32 = -1
-  /** How many bytes before `end` are still to be read. */
-  private rest: i64 = 0
-  /** One past the last byte to send. */
-  private end: i64 = 0
-
-  /**
-   * Takes over the open file `fd`, whose bytes `[from, to)` are to be sent;
-   * the caller no longer closes it.
-   * @param fd the open file
-   * @param from the first byte to send
-   * @param to one past the last
-   */
-  attach(fd: i32, from: i64, to: i64): void {
-    this.drop()
-    this.fd = fd
-    this.end = to
-    this.rest = from >= 0 && to >= from ? to - from : 0
-  }
-
-  /**
-   * How many bytes of the file are still to be read.
-   * @returns the count, 0 when no file is attached
-   */
-  left(): i64 {
-    return this.fd >= 0 ? this.rest : 0
-  }
-
-  /**
-   * Where the next byte to send is in the file.
-   * @returns the offset
-   */
-  offset(): i64 {
-    const { end, rest } = this
-    return end >= 0 && rest >= 0 ? end - rest : 0
-  }
-
-  /**
-   * Passes over `n` bytes that were sent from elsewhere, and closes the file
-   * when they were the last.
-   * @param n how many bytes, from 0 to `left()`
-   */
-  skip(n: i32): void {
-    const rest: i64 = this.left()
-    const gone: i64 = toI64(n)
-    if (gone <= 0) {
-      return
-    }
-    if (rest <= gone) {
-      this.drop()
-      return
-    }
-    this.rest = rest - gone
-  }
-
-  /**
-   * Reads the next bytes into `into`, and closes the file when they are the
-   * last. Bytes past the file's end are zeros: a file may shrink after its
-   * length was declared.
-   * @param into the buffer to fill from its start
-   * @returns how many bytes it holds now: as many as fit of what is left, and at most one chunk
-   */
-  fill(into: u8[]): i32 {
-    const at: i64 = this.offset()
-    const want: i32 = this.wants()
-    const room: i32 = toI32(into.length)
-    const n: i32 = want > room ? room : want
-    if (n < 0 || n > toI32(into.length)) {
-      return 0
-    }
-    const got: i32 = fileReadAt(this.fd, into, 0, n, at).unwrapOr(toI32(-1))
-    if (got < n) {
-      for (let k: i32 = 0; k < n && k < toI32(into.length); k++) {
-        if (k >= got) {
-          into[k] = 0
-        }
-      }
-    }
-    this.skip(n)
-    return n
-  }
-
-  /**
-   * How long a buffer `fill` wants.
-   * @returns the bytes left, at most one chunk
-   */
-  wants(): i32 {
-    const left: i64 = this.left()
-    return left < toI64(HANDLER_FILE_CHUNK) ? toI32(left) : HANDLER_FILE_CHUNK
-  }
-
-  /**
-   * Whether `held` covers the bytes left, so they can be sent from it.
-   * @param held the file's content from its first byte, or nothing
-   * @returns true when there are bytes left and `held` has all of them
-   */
-  heldIn(held: u8[]): boolean {
-    const left: i64 = this.left()
-    const from: i64 = this.offset()
-    return left > 0 && from <= toI64(toI32(held.length)) - left
-  }
-
-  /**
-   * Whether what is left is one chunk or less, so it is copied and the file closed.
-   * @returns true when bytes are left and one `fill` could take them all
-   */
-  lastChunk(): boolean {
-    const left: i64 = this.left()
-    return left > 0 && left <= toI64(HANDLER_FILE_CHUNK)
-  }
-
-  /** Closes the file, if one is attached. */
-  drop(): void {
-    if (this.fd >= 0) {
-      fileClose(this.fd).isOk()
-    }
-    this.fd = -1
-  }
-}
 
 /**
  * What an `HttpHandler` holds and refuses past. `http` is the carrier's own
@@ -530,6 +400,11 @@ export class HttpRequest {
    */
   pendingEnd: i32 = 0
   /**
+   * The body bytes `holdBody` counted for its response, or 0.
+   * @internal Set by `HttpHandler.holdBody` and cleared as the request goes back.
+   */
+  held: i64 = 0
+  /**
    * The steps `before` has still to hand out, one bit each; loaded from the router by the first `before`.
    * @internal Moved only by `HttpHandler.before` in this module.
    */
@@ -559,11 +434,6 @@ export class HttpRequest {
    * @internal Grown beside `addedNames` by `HttpHandler.field` in this module.
    */
   addedValues: u8[][]
-  /**
-   * What is left of a body `endFile` is sending from an open file.
-   * @internal Attached by `nish/net/static`; read by `HttpHandler` in this module, which closes it when the request goes back.
-   */
-  file: HttpFileBody
 
   /**
    * An empty request for the handler's pool; its buffers grow to the first
@@ -577,7 +447,6 @@ export class HttpRequest {
     this.params = []
     this.body = []
     this.pending = []
-    this.file = new HttpFileBody()
     this.addedNames = []
     this.addedValues = []
   }
@@ -934,6 +803,8 @@ export class HttpHandler {
   /** Every request the pool has made, and the indices of the free ones. */
   private requests: HttpRequest[]
   private free: i32[]
+  /** The sum of `held` over every request. */
+  private heldTotal: i64 = 0
   /** Whole requests waiting for `take`, a ring of `queue.length` with `queueCount` from `queueStart`. */
   private queue: i32[]
   /** Per slot: its generation, its request (-1 for none), and whether it holds a connection. */
@@ -1685,7 +1556,7 @@ export class HttpHandler {
     if (r.state !== HANDLER_STREAMING && r.state !== HANDLER_FLUSHING) {
       return
     }
-    this.pump(r, conn)
+    this.pushPending(r, conn)
     if (r.state === HANDLER_FLUSHING) {
       this.finish(r, conn)
     }
@@ -1711,28 +1582,10 @@ export class HttpHandler {
     }
   }
 
-  /**
-   * `pushPending`, and then the next chunk of `r`'s file each time the bytes
-   * before it have gone. It stops with bytes pending, which the carrier
-   * refused and answers with `H1_WRITE`, or with the file at its end.
-   */
-  private pump(r: HttpRequest, conn: Http1Connection): void {
-    this.pushPending(r, conn)
-    while (r.pendingEnd === r.pendingStart && r.file.left() > 0) {
-      const want: i32 = r.file.wants()
-      if (toI32(r.pending.length) < want) {
-        r.pending = handlerBytes(handlerGrown(toI32(r.pending.length), want))
-      }
-      r.pendingStart = 0
-      r.pendingEnd = r.file.fill(r.pending)
-      this.pushPending(r, conn)
-    }
-  }
-
   /** Ends `r`'s response once nothing is pending, and hands `r` back; otherwise leaves it flushing. */
   private finish(r: HttpRequest, conn: Http1Connection): void {
     r.state = HANDLER_FLUSHING
-    if (r.pendingEnd > r.pendingStart || r.file.left() > 0) {
+    if (r.pendingEnd > r.pendingStart) {
       return
     }
     // `H1_AGAIN`: no room for the last chunk yet; `H1_WRITE` comes back here.
@@ -1767,12 +1620,35 @@ export class HttpHandler {
     return r
   }
 
+  /**
+   * The body bytes counted by `holdBody` for responses that have not ended.
+   * @internal Read by `nish/net/static` for `StaticLimits.maxWaitingBytes`.
+   */
+  heldBytes(): i64 {
+    return this.heldTotal
+  }
+
+  /**
+   * Counts `n` body bytes against `r` until its response ends in any way:
+   * `release` is the one way a request goes back, and it takes them off.
+   * @internal Called by `nish/net/static` once `tryStart` has begun the response.
+   */
+  holdBody(r: HttpRequest, n: i32): void {
+    if (r.state === HANDLER_STREAMING && r.held === toI64(0) && n > 0) {
+      r.held = toI64(n)
+      this.heldTotal = this.heldTotal + toI64(n)
+    }
+  }
+
   private release(r: HttpRequest): void {
     if (r.state === HANDLER_FREE) {
       return
     }
+    if (r.held > 0) {
+      this.heldTotal = this.heldTotal - r.held
+      r.held = 0
+    }
     r.state = HANDLER_FREE
-    r.file.drop()
     this.free.push(r.index)
   }
 
@@ -2269,9 +2145,10 @@ export class HttpHandler {
     const want: i32 = handlerAdd(live, len)
     if (handlerSub(toI32(r.pending.length), r.pendingEnd) < len) {
       if (r.pendingStart > 0 || toI32(r.pending.length) < want) {
+        // A held body gets its room at once: a buffer grown out of is not given back while the program runs.
         const target: u8[] =
           toI32(r.pending.length) < want
-            ? handlerBytes(handlerGrown(toI32(r.pending.length), want))
+            ? handlerBytes(handlerGrown(toI32(r.pending.length), toI64(want) < r.held ? toI32(r.held) : want))
             : r.pending
         if (!tryCopyBytes(target, HANDLER_ZERO, r.pending, r.pendingStart, live)) {
           return false
@@ -2332,58 +2209,6 @@ export class HttpHandler {
         `HttpHandler.end: the body is ${short} byte(s) short of the length the response declared`
       )
     }
-    this.finish(r, conn)
-    this.drive(slot)
-    return HANDLER_SENT
-  }
-
-  /**
-   * Sends the file attached to `r.file` as the rest of the body and ends the
-   * response, as `tryEnd` does. At most one chunk of the file is held unsent:
-   * the next is read when the carrier has taken the one before. The file is
-   * the handler's from here, closed when it is sent, when the connection
-   * closes, or when the call is refused.
-   * @internal Called by `nish/net/static`.
-   * @param r a request whose response `start` began; the handler's again after an `Ok`
-   * @param held the file's bytes where the caller has them, `held[k]` the file's byte `k`, sent from as far as the carrier has room at once; else empty
-   * @returns `Ok` with what `end` answers, or `Err` when the response is not
-   *   started, or the file is not the length the response declared
-   */
-  tryEndFile(r: HttpRequest, held: u8[]): Result<i32, string> {
-    return this.checked(this.endFileCore(r, held))
-  }
-
-  /** `tryEndFile`'s work. */
-  private endFileCore(r: HttpRequest, held: u8[]): i32 {
-    if (r.state !== HANDLER_STREAMING) {
-      r.file.drop()
-      return this.refused(`HttpHandler.tryEndFile: the response is not started (state ${r.state})`)
-    }
-    const slot: i32 = r.slot
-    const conn: Http1Connection | null = this.live(r) ? this.server.tryConnection(slot) : null
-    if (conn === null) {
-      this.release(r)
-      return HANDLER_DROPPED
-    }
-    const owed: i32 = handlerSub(conn.responseLeft, handlerSub(r.pendingEnd, r.pendingStart))
-    const left: i64 = r.file.left()
-    if (conn.responseFraming >= 0 && !conn.responseEmpty && left !== toI64(owed)) {
-      this.abandon(r)
-      return this.refused(
-        `HttpHandler.tryEndFile: ${left} byte(s) is not the ${owed} the length the response declared leaves`
-      )
-    }
-    const from: i64 = r.file.offset()
-    if (r.pendingEnd === r.pendingStart && r.file.heldIn(held)) {
-      const taken: i32 = conn.write(held, toI32(from), toI32(left))
-      r.file.skip(taken)
-      const rest: i64 = r.file.left()
-      // A rest of one chunk or less is copied, so a small file is not kept open.
-      if (r.file.lastChunk() && this.keep(r, held, toI32(r.file.offset()), toI32(rest))) {
-        r.file.drop()
-      }
-    }
-    this.pump(r, conn)
     this.finish(r, conn)
     this.drive(slot)
     return HANDLER_SENT

@@ -67,7 +67,6 @@ import {
   HANDLER_MAX_WATCHED,
   HANDLER_NEXT,
   HANDLER_SENT,
-  HttpFileBody,
 } from "nish/net/handler"
 import {
   HTTP_FIELDS_OK,
@@ -284,8 +283,9 @@ export class HttpServerLimits {
 }
 
 /**
- * One request, whole, from any version: its head copied out of the carrier and its body.
- * Every position is an offset into `head` or `body`, which are the request's own and stay valid until it is answered.
+ * One request, whole, from any version: its head copied out of the carrier
+ * and its body. Every position is an offset into `head` or `body`, which are
+ * the request's own and stay valid until it is answered.
  */
 export class HttpServerRequest {
   /** The method, the target and the header section (field names lowercased); on HTTP/2 and 3, `:authority` is the field `host`. */
@@ -303,10 +303,10 @@ export class HttpServerRequest {
   /** The body, `body[0 .. bodyLength)`. */
   body: u8[]
   /**
-   * What of the response the carrier has not taken yet; `pendingStart` and `pendingEnd` bound its bytes.
-   * @internal Written and flushed by `HttpServer` in this module while it streams the response, and given its file by `nish/net/static`.
+   * What the carrier had no room for yet: `pending[pendingStart .. pendingEnd)`.
+   * @internal Written and flushed by `HttpServer` in this module while it streams the response.
    */
-  unsent: HttpServerUnsent
+  pending: u8[]
   /**
    * When the head was read (`monotonicNanos`); `bodyTimeout` runs from here.
    * @internal Stamped and checked by `HttpServer` in this module.
@@ -408,15 +408,25 @@ export class HttpServerRequest {
    */
   left: i32 = -1
   /**
-   * Where the bytes in `unsent.pending` start.
+   * Where the unsent bytes in `pending` start.
    * @internal Advanced by `HttpServer` in this module as the carrier takes pending bytes.
    */
   pendingStart: i32 = 0
   /**
-   * Where the bytes in `unsent.pending` end.
+   * Where the unsent bytes in `pending` end.
    * @internal Advanced by `HttpServer` in this module as `write` keeps what the carrier had no room for.
    */
   pendingEnd: i32 = 0
+  /**
+   * When `expireAll` first saw its HTTP/2 response waiting with nothing taken since, or 0 while it is not.
+   * @internal Kept by `HttpServer` in this module for `idleTimeout`.
+   */
+  stalledSince: i64 = 0
+  /**
+   * The body bytes `holdBody` counted for its response, or 0.
+   * @internal Set by `HttpServer.holdBody` and cleared as the request goes back.
+   */
+  held: i64 = 0
   /** The span `queryIndex` found, raw. */
   queryValueStart: i32 = 0
   /** Where the raw value `queryIndex` found ends in `head`, one past its last byte; it starts at `queryValueStart`. */
@@ -514,7 +524,7 @@ export class HttpServerRequest {
     this.spans = []
     this.params = []
     this.body = []
-    this.unsent = new HttpServerUnsent()
+    this.pending = []
     this.trailerNames = []
     this.trailerValues = []
     this.addedNames = []
@@ -772,14 +782,14 @@ const httpServerAllowAppend = (value: u8[], bytes: u8[], start: i32, end: i32): 
 }
 
 /**
- * The zeroed buffer a `pending` one of `have` bytes grows into for `need`:
- * `min(2^30, max(need, 2 × have))` long, in `i64` so the doubling cannot wrap.
+ * The size a `pending` buffer of `have` bytes grows to for `need`:
+ * `min(2^30, max(need, 2 × have))`, in `i64` so the doubling cannot wrap.
  * The caller has refused a `need` past 2^30.
  */
-const httpServerPending = (have: i32, need: i64): u8[] => {
+const httpServerPendingSize = (have: i32, need: i64): i32 => {
   const doubled: i64 = toI64(have) * toI64(2)
   const size: i64 = need > doubled ? need : doubled
-  return new Array<u8>(size > toI64(HTTP_SERVER_MAX_BODY) ? HTTP_SERVER_MAX_BODY : toI32(size))
+  return size > toI64(HTTP_SERVER_MAX_BODY) ? HTTP_SERVER_MAX_BODY : toI32(size)
 }
 
 /**
@@ -1064,20 +1074,6 @@ const httpServerFeedHead = (conn: Http1Connection, buf: u8[], off: i32, end: i32
 }
 
 /**
- * What of a response waits for its client: the bytes the carrier had no room
- * for, and the file `endFile` reads the bytes after them from.
- * @internal Each `HttpServerRequest` holds one for its life in the pool.
- */
-export class HttpServerUnsent {
-  /** The buffer; the request's `pendingStart` and `pendingEnd` bound the bytes that wait in it. */
-  pending: u8[] = []
-  /** What is left of the file, closed when the request goes back. */
-  file: HttpFileBody = new HttpFileBody()
-  /** When `expireAll` first saw an HTTP/2 response waiting with nothing taken since, 0 while it is not. */
-  since: i64 = 0
-}
-
-/**
  * One HTTP/1.1 slot's bookkeeping beside the carrier's connection in it: the
  * slot number, its carrier, its generation, its request, and whether it is
  * open, waits for a free request or is being driven. `listenHttp1` and
@@ -1257,6 +1253,8 @@ export class HttpServer {
   private streamCount: i32 = 0
   private queueStart: i32 = 0
   private queueCount: i32 = 0
+  /** The sum of `held` over every request. */
+  private heldTotal: i64 = 0
   private maxBody: i32 = 0
   private maxHead: i32 = 0
   private maxFields: i32 = 0
@@ -2745,45 +2743,22 @@ export class HttpServer {
     }
   }
 
-  /** Hands the carrier as much of `r`'s pending bytes, and then of its file, as it takes. */
+  /** Hands the carrier as much of `r`'s pending bytes as it takes. */
   private pushH1(r: HttpServerRequest, conn: Http1Connection): void {
-    while (this.refill(r)) {
-      const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
-      const taken: i32 = conn.write(r.unsent.pending, r.pendingStart, left)
-      if (taken > 0) {
-        this.taken(r, taken)
-      }
-      if (taken < left) {
-        return
-      }
+    const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
+    if (left === 0) {
+      return
     }
-  }
-
-  /**
-   * Whether `r` has bytes pending, after reading the next chunk of its file
-   * when it had none: a chunk is read only once the one before has gone.
-   */
-  private refill(r: HttpServerRequest): boolean {
-    if (r.pendingEnd > r.pendingStart) {
-      return true
+    const taken: i32 = conn.write(r.pending, r.pendingStart, left)
+    if (taken > 0) {
+      this.taken(r, taken)
     }
-    if (r.unsent.file.left() <= 0) {
-      return false
-    }
-    const want: i32 = r.unsent.file.wants()
-    const have: i32 = toI32(r.unsent.pending.length)
-    if (have < want) {
-      r.unsent.pending = httpServerPending(have, toI64(want))
-    }
-    r.pendingStart = 0
-    r.pendingEnd = r.unsent.file.fill(r.unsent.pending)
-    return r.pendingEnd > 0
   }
 
   /** Ends `r`'s response once nothing is pending, and hands `r` back; otherwise leaves it flushing. */
   private finishH1(r: HttpServerRequest, conn: Http1Connection): void {
     r.state = HTTP_SERVER_FLUSHING
-    if (r.pendingEnd > r.pendingStart || r.unsent.file.left() > 0) {
+    if (r.pendingEnd > r.pendingStart) {
       return
     }
     // `H1_AGAIN`: no room for the last chunk yet; `H1_WRITE` comes back here.
@@ -3076,6 +3051,32 @@ export class HttpServer {
     this.queueCount = count - 1
   }
 
+  /**
+   * The body bytes counted by `holdBody` for responses that have not ended.
+   * @internal Read by `nish/net/static` for `StaticLimits.maxWaitingBytes`.
+   */
+  heldBytes(): i64 {
+    return this.heldTotal
+  }
+
+  /**
+   * Counts `n` body bytes against `r` until its response ends in any way:
+   * `release` is the one way a request goes back, and it takes them off.
+   * @internal Called by `nish/net/static` once `start` has begun the response.
+   */
+  holdBody(r: HttpServerRequest, n: i32): void {
+    if (r.state === HTTP_SERVER_STREAMING && r.held === toI64(0) && n > 0) {
+      r.held = toI64(n)
+      this.heldTotal = this.heldTotal + toI64(n)
+    }
+  }
+
+  /** Takes what `holdBody` counted for `r` off the total. */
+  private unhold(r: HttpServerRequest): void {
+    this.heldTotal = this.heldTotal - r.held
+    r.held = 0
+  }
+
   /** Hands `r` back to the pool, and frees its HTTP/2 or HTTP/3 stream entry. */
   private release(r: HttpServerRequest): void {
     if (r.state === HTTP_SERVER_FREE) {
@@ -3093,8 +3094,10 @@ export class HttpServer {
       }
     }
     this.unlink(r)
-    r.unsent.file.drop()
-    r.unsent.since = 0
+    r.stalledSince = 0
+    if (r.held > 0) {
+      this.unhold(r)
+    }
     r.state = HTTP_SERVER_FREE
     this.free.push(r)
   }
@@ -3178,22 +3181,20 @@ export class HttpServer {
    */
   private keep(r: HttpServerRequest, buf: u8[], off: i32, len: i32): boolean {
     const live: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
-    if (toI64(r.unsent.pending.length) - toI64(r.pendingEnd) < toI64(len)) {
+    if (toI64(r.pending.length) - toI64(r.pendingEnd) < toI64(len)) {
       const need: i64 = toI64(live) + toI64(len)
+      // A held body gets its room at once: a buffer grown out of is not given back while the program runs.
       const target: u8[] =
-        toI64(r.unsent.pending.length) < need
-          ? httpServerPending(toI32(r.unsent.pending.length), need)
-          : r.unsent.pending
-      copyBytes(target, HTTP_SERVER_ZERO, r.unsent.pending, r.pendingStart, live)
-      r.unsent.pending = target
+        toI64(r.pending.length) < need
+          ? new Array<u8>(httpServerPendingSize(toI32(r.pending.length), need > r.held ? need : r.held))
+          : r.pending
+      copyBytes(target, HTTP_SERVER_ZERO, r.pending, r.pendingStart, live)
+      r.pending = target
       r.pendingStart = 0
       r.pendingEnd = live
     }
     const end: i64 = toI64(r.pendingEnd) + toI64(len)
-    if (
-      end > toI64(r.unsent.pending.length) ||
-      !tryCopyBytes(r.unsent.pending, r.pendingEnd, buf, off, len)
-    ) {
+    if (end > toI64(r.pending.length) || !tryCopyBytes(r.pending, r.pendingEnd, buf, off, len)) {
       return false
     }
     r.pendingEnd = toI32(end)
@@ -3907,7 +3908,7 @@ export class HttpServer {
       const s: i32 = r.slot
       if (taken > 0 && s >= 0 && s < toI32(moved.length)) {
         moved[s] = this.turnAt
-        r.unsent.since = 0
+        r.stalledSince = 0
       }
     } else {
       const h3: Http3Server | null = this.h3
@@ -3958,69 +3959,6 @@ export class HttpServer {
       panic(`HttpServer.end: the body is ${r.left} byte(s) short of the length the response declared`)
     }
     if (r.kind === HTTP_SERVER_H1 && conn !== null) {
-      this.finishH1(r, conn)
-      this.driveOf(r, true)
-      return HANDLER_SENT
-    }
-    r.state = HTTP_SERVER_FLUSHING
-    this.push(r)
-    this.nudge(r)
-    return HANDLER_SENT
-  }
-
-  /**
-   * Sends the file attached to `r.unsent.file` as the rest of the body and ends the
-   * response, as `end` does. At most one chunk of the file is held unsent:
-   * the next is read when the carrier has taken the one before. The file is
-   * the server's from here, closed when it is sent, when the connection or
-   * stream closes, or when the call is dropped. A file that is not the length
-   * the response declared resets the stream, or closes an HTTP/1.1 connection.
-   * @internal Called by `nish/net/static`.
-   * @param r a request whose response `start` began; the server's again after this call
-   * @param held the file's bytes where the caller has them, `held[k]` the file's byte `k`, sent from as far as the carrier has room at once; else empty
-   * @returns what `end` answers
-   */
-  endFile(r: HttpServerRequest, held: u8[]): i32 {
-    this.own(r, "endFile")
-    if (r.state !== HTTP_SERVER_STREAMING) {
-      r.unsent.file.drop()
-      return HANDLER_DROPPED
-    }
-    if (r.quiet) {
-      // A HEAD, a 204 or a 304: the head ended the response.
-      r.unsent.file.drop()
-      return this.end(r)
-    }
-    const left: i64 = r.unsent.file.left()
-    const conn: Http1Connection | null = r.kind === HTTP_SERVER_H1 ? this.h1ConnOf(r) : null
-    if (!this.live(r) || (r.kind === HTTP_SERVER_H1 && conn === null)) {
-      this.release(r)
-      return HANDLER_DROPPED
-    }
-    if (r.left >= 0 && toI64(r.left) !== left) {
-      this.abort(r)
-      this.release(r)
-      return HANDLER_DROPPED
-    }
-    r.left = 0
-    const from: i64 = r.unsent.file.offset()
-    if (r.pendingEnd === r.pendingStart && r.unsent.file.heldIn(held)) {
-      const taken: i32 = this.carry(r, held, toI32(from), toI32(left), true)
-      if (taken < 0) {
-        this.abort(r)
-        this.release(r)
-        return HANDLER_DROPPED
-      }
-      r.ended = toI64(taken) === left
-      r.unsent.file.skip(taken)
-      const rest: i64 = r.unsent.file.left()
-      // A rest of one chunk or less is copied, so a small file is not kept open.
-      if (r.unsent.file.lastChunk() && this.keep(r, held, toI32(r.unsent.file.offset()), toI32(rest))) {
-        r.unsent.file.drop()
-      }
-    }
-    if (conn !== null) {
-      this.pushH1(r, conn)
       this.finishH1(r, conn)
       this.driveOf(r, true)
       return HANDLER_SENT
@@ -4100,8 +4038,8 @@ export class HttpServer {
   }
 
   /**
-   * Hands an HTTP/2 or HTTP/3 stream's pending bytes, and then its file's, to
-   * the carrier and, once a flushing response has none left, ends the stream and hands `r` back.
+   * Hands an HTTP/2 or HTTP/3 stream's pending bytes to the carrier and, once
+   * a flushing response has none left, ends the stream and hands `r` back.
    */
   private push(r: HttpServerRequest): void {
     if (r.state !== HTTP_SERVER_STREAMING && r.state !== HTTP_SERVER_FLUSHING) {
@@ -4111,24 +4049,21 @@ export class HttpServer {
       this.drop(r)
       return
     }
-    while (this.refill(r)) {
-      const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
+    const left: i32 = toI32(toI64(r.pendingEnd) - toI64(r.pendingStart))
+    if (left > 0) {
       // Trailers end the stream themselves, so the body's last DATA frame does not.
-      const last: boolean = r.state === HTTP_SERVER_FLUSHING && !r.trailing && r.unsent.file.left() === 0
-      const taken: i32 = this.carry(r, r.unsent.pending, r.pendingStart, left, last)
+      const last: boolean = r.state === HTTP_SERVER_FLUSHING && !r.trailing
+      const taken: i32 = this.carry(r, r.pending, r.pendingStart, left, last)
       if (taken < 0) {
         this.drop(r)
         return
       }
       this.taken(r, taken)
-      if (taken < left) {
-        return
-      }
-      if (last) {
+      if (last && taken === left) {
         r.ended = true
       }
     }
-    if (r.state !== HTTP_SERVER_FLUSHING) {
+    if (r.state !== HTTP_SERVER_FLUSHING || r.pendingEnd > r.pendingStart) {
       return
     }
     if (!r.ended) {
@@ -4156,7 +4091,7 @@ export class HttpServer {
     if (r.kind === HTTP_SERVER_H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
-        done = conn.writeData(toI32(r.stream), r.unsent.pending, zero, zero, true)
+        done = conn.writeData(toI32(r.stream), r.pending, zero, zero, true)
       }
       if (done === H2_AGAIN) {
         return 0
@@ -4164,7 +4099,7 @@ export class HttpServer {
     } else {
       const h3: Http3Server | null = this.h3
       if (h3 !== null) {
-        done = h3.connection(r.slot).writeData(r.stream, r.unsent.pending, zero, zero, true)
+        done = h3.connection(r.slot).writeData(r.stream, r.pending, zero, zero, true)
       }
       if (done === H3_AGAIN) {
         return 0
@@ -5356,14 +5291,9 @@ export class HttpServer {
     if (r.state !== HTTP_SERVER_STREAMING && r.state !== HTTP_SERVER_FLUSHING) {
       return false
     }
-    const pending: i64 = toI64(r.pendingEnd) - toI64(r.pendingStart)
-    const unread: i64 = r.unsent.file.left()
+    const before: i64 = toI64(r.pendingEnd) - toI64(r.pendingStart)
     this.push(r)
-    return (
-      r.state === HTTP_SERVER_FREE ||
-      r.unsent.file.left() < unread ||
-      toI64(r.pendingEnd) - toI64(r.pendingStart) < pending
-    )
+    return r.state === HTTP_SERVER_FREE || toI64(r.pendingEnd) - toI64(r.pendingStart) < before
   }
 
   /** Closes `slot` and forgets it. */
@@ -5780,14 +5710,14 @@ export class HttpServer {
    */
   private h2Stalled(r: HttpServerRequest, conn: Http2Connection, now: i64): boolean {
     if (!this.waiting(r)) {
-      r.unsent.since = 0
+      r.stalledSince = 0
       return false
     }
-    if (r.unsent.since === 0) {
-      r.unsent.since = now
+    if (r.stalledSince === 0) {
+      r.stalledSince = now
       return false
     }
-    if (!httpServerPast(now, r.unsent.since, this.idleTimeout)) {
+    if (!httpServerPast(now, r.stalledSince, this.idleTimeout)) {
       return false
     }
     const stream = conn.find(toI32(r.stream))
