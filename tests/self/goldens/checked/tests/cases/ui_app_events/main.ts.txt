@@ -5677,7 +5677,7 @@ function UiApp.constructor(this: UiApp, ui: Ui): void -> @nish.UiApp.constructor
 function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: $ref.8.fr1.$TermEvent.void.21 $ref.8.fr1.$Ui.void.22 nish.Dirty.frame nish.gfxReadInput nish.ringSize
+  calls: $ref.8.fr1.$TermEvent.void.21 $ref.8.fr1.$Ui.void.22 nish.Dirty.frame nish.gfxReadInput nish.requestRedraw nish.ringSize
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:11 dirty: Dirty (const)
@@ -5688,8 +5688,10 @@ function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
   callee +8:21 gfxReadInput -> @nish.gfxReadInput
   local +11:18 event: TermEvent (const)
   callee +12:9 $ref.8.fr1.$TermEvent.void.21 -> @$ref.8.fr1.$TermEvent.void.21
-  callee +15:5 Dirty.frame -> @nish.Dirty.frame
-  callee +17:5 $ref.8.fr1.$Ui.void.22 -> @$ref.8.fr1.$Ui.void.22
+  callee +15:11 ringSize -> @nish.ringSize
+  callee +16:9 requestRedraw -> @nish.requestRedraw
+  callee +19:5 Dirty.frame -> @nish.Dirty.frame
+  callee +21:5 $ref.8.fr1.$Ui.void.22 -> @$ref.8.fr1.$Ui.void.22
 function $ref.8.fr1.$TermEvent.void.21($t: i32, $a0: TermEvent): void -> @$ref.8.fr1.$TermEvent.void.21
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via press
@@ -6445,11 +6447,14 @@ function makeUi(rt: Rt): Ui -> @nish.makeUi [exported]
   local -1:9 ui: Ui (const)
   callee -1:14 new Ui -> @nish.Ui.constructor
 import gfxTakeRedraw from "nish/gfx/clock" -> function @nish.gfxTakeRedraw
+import GFX_WINDOW_EVENT_WORDS from "nish/gfx/input" -> const GFX_WINDOW_EVENT_WORDS
 import gfxPushInput from "nish/gfx/input" -> function @nish.gfxPushInput
+import gfxPushWindowEvent from "nish/gfx/input" -> function @nish.gfxPushWindowEvent
 import gfxReadInput from "nish/gfx/input" -> function @nish.gfxReadInput
 import Rt from "nish/signals" -> struct Rt
 import signal from "nish/signals" -> generic function signal
 import Signal from "nish/signals" -> generic class Signal
+import ACTION_MOVE from "nish/term" -> const ACTION_MOVE
 import ACTION_PRESS from "nish/term" -> const ACTION_PRESS
 import ACTION_RELEASE from "nish/term" -> const ACTION_RELEASE
 import EVENT_FOCUS from "nish/term" -> const EVENT_FOCUS
@@ -6458,12 +6463,16 @@ import EVENT_MOUSE from "nish/term" -> const EVENT_MOUSE
 import EVENT_RESIZE from "nish/term" -> const EVENT_RESIZE
 import KEY_SPACE from "nish/term" -> const KEY_SPACE
 import MOUSE_LEFT from "nish/term" -> const MOUSE_LEFT
+import MOUSE_NONE from "nish/term" -> const MOUSE_NONE
 import TermEvent from "nish/term" -> struct TermEvent
 import Suite from "nish/testing" -> struct Suite
 import UiApp from "nish/ui/app" -> struct UiApp
 import makeUi from "nish/ui/node" -> function @nish.makeUi
 const APPS: UiApp | null[] = new Array<UiApp | null>(1)
 const GAPS: Signal<i32> | null[] = new Array<Signal<i32> | null>(1)
+const SDL_KEY_DOWN: i32 = 2
+const SDL_KEY_UP: i32 = 3
+const SDL_SPACE: i32 = 32
 const LOGS: Log | null[] = new Array<Log | null>(1)
 struct Log (class) size=8 align=8
   field told: string[] index=0 offset=0 initialized
@@ -6496,6 +6505,21 @@ function nested(_e: TermEvent): void -> @nested
   local +0:9 app: UiApp | null (const)
   callee +2:5 tell -> @tell
   callee +2:10 UiApp.draw -> @nish.UiApp.draw
+function spaceKey(kind: i32): void -> @spaceKey
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPushWindowEvent
+  escaping: kind
+  calls: nish.gfxPushWindowEvent nish_arena_mark nish_arena_release nish_array_grow
+  stackSites=1 stackLocals=1
+  local +0:9 event: i32[] (const)
+  local +1:12 i: i32 (let)
+  callee +4:3 gfxPushWindowEvent -> @nish.gfxPushWindowEvent
+function fillRing(): void -> @fillRing
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPushInput
+  calls: nish.gfxPushInput
+  stackSites=0 stackLocals=0
+  callee +0:10 gfxPushInput -> @nish.gfxPushInput
 function drawOften(app: UiApp): void -> @drawOften
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.UiApp.draw
@@ -6507,7 +6531,7 @@ function drawOften(app: UiApp): void -> @drawOften
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: drawOften nish.Rt.constructor nish.Signal$i32.set nish.Suite.constructor nish.Suite.done nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.Ui.row nish.UiApp.constructor nish.UiApp.draw nish.UiNode.bindGap nish.gfxPushInput nish.gfxReadInput nish.gfxTakeRedraw nish.makeUi nish.signal$i32 nish_alloc_struct nish_arena_mark nish_str_concat nish_str_from_i32
+  calls: drawOften fillRing nish.Rt.constructor nish.Signal$i32.set nish.Suite.constructor nish.Suite.done nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.Ui.row nish.UiApp.constructor nish.UiApp.draw nish.UiNode.bindGap nish.gfxPushInput nish.gfxReadInput nish.gfxTakeRedraw nish.makeUi nish.signal$i32 nish_alloc_struct nish_arena_mark nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_index_of_from spaceKey
   stackSites=1 stackLocals=1
   local -6:9 t: Suite (const)
   callee -6:13 new Suite -> @nish.Suite.constructor
@@ -6541,13 +6565,27 @@ function main(): i32 -> @nish_main [exported entry]
   callee +24:37 gfxTakeRedraw -> @nish.gfxTakeRedraw
   callee +25:3 UiApp.draw -> @nish.UiApp.draw
   callee +26:3 Suite.eqI32 -> @nish.Suite.eqI32
-  local +27:9 before: i64 (const)
-  callee +28:3 drawOften -> @drawOften
-  callee +29:3 Suite.ok -> @nish.Suite.ok
-  callee +30:3 Signal<i32>.set -> @nish.Signal$i32.set
-  callee +31:3 Suite.ok -> @nish.Suite.ok
-  callee +31:47 gfxTakeRedraw -> @nish.gfxTakeRedraw
-  callee +35:3 gfxPushInput -> @nish.gfxPushInput
+  callee +27:3 Suite.ok -> @nish.Suite.ok
+  local +28:9 before: i64 (const)
+  callee +29:3 drawOften -> @drawOften
+  callee +30:3 Suite.ok -> @nish.Suite.ok
+  callee +31:3 Signal<i32>.set -> @nish.Signal$i32.set
+  callee +32:3 Suite.ok -> @nish.Suite.ok
+  callee +32:47 gfxTakeRedraw -> @nish.gfxTakeRedraw
+  callee +35:3 spaceKey -> @spaceKey
   callee +36:3 UiApp.draw -> @nish.UiApp.draw
-  callee +37:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +38:10 Suite.done -> @nish.Suite.done
+  callee +37:3 fillRing -> @fillRing
+  callee +38:3 spaceKey -> @spaceKey
+  callee +39:3 gfxTakeRedraw -> @nish.gfxTakeRedraw
+  callee +41:3 UiApp.draw -> @nish.UiApp.draw
+  callee +42:3 Suite.ok -> @nish.Suite.ok
+  callee +43:3 Suite.ok -> @nish.Suite.ok
+  callee +43:45 gfxTakeRedraw -> @nish.gfxTakeRedraw
+  callee +45:3 UiApp.draw -> @nish.UiApp.draw
+  callee +46:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +47:3 Suite.ok -> @nish.Suite.ok
+  callee +47:34 gfxTakeRedraw -> @nish.gfxTakeRedraw
+  callee +51:3 gfxPushInput -> @nish.gfxPushInput
+  callee +52:3 UiApp.draw -> @nish.UiApp.draw
+  callee +53:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +54:10 Suite.done -> @nish.Suite.done

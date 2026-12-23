@@ -3591,7 +3591,7 @@ function UiApp.constructor(this: UiApp, ui: Ui): void -> @nish.UiApp.constructor
 function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: $ref.4.fr1.$TermEvent.void.21 $ref.4.fr1.$Ui.void.22 nish.Dirty.frame nish.gfxReadInput nish.ringSize
+  calls: $ref.4.fr1.$TermEvent.void.21 $ref.4.fr1.$Ui.void.22 nish.Dirty.frame nish.gfxReadInput nish.requestRedraw nish.ringSize
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:11 dirty: Dirty (const)
@@ -3602,8 +3602,10 @@ function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
   callee +8:21 gfxReadInput -> @nish.gfxReadInput
   local +11:18 event: TermEvent (const)
   callee +12:9 $ref.4.fr1.$TermEvent.void.21 -> @$ref.4.fr1.$TermEvent.void.21
-  callee +15:5 Dirty.frame -> @nish.Dirty.frame
-  callee +17:5 $ref.4.fr1.$Ui.void.22 -> @$ref.4.fr1.$Ui.void.22
+  callee +15:11 ringSize -> @nish.ringSize
+  callee +16:9 requestRedraw -> @nish.requestRedraw
+  callee +19:5 Dirty.frame -> @nish.Dirty.frame
+  callee +21:5 $ref.4.fr1.$Ui.void.22 -> @$ref.4.fr1.$Ui.void.22
 function $ref.4.fr1.$TermEvent.void.21($t: i32, $a0: TermEvent): void -> @$ref.4.fr1.$TermEvent.void.21
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer $a0: size=80 writesThrough=false captured=false
