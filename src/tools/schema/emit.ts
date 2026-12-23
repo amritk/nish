@@ -812,16 +812,25 @@ export class SchemaGen {
     for (const schema of this.notedSchemas) {
       const count = this.carried.indexOf(schema.handle) < 0 ? doc.length(schema.handle) : 0
       for (let i = 0; i < count; i++) {
-        const key = doc.keyAt(schema.handle, i)
-        const value = doc.at(schema.handle, i)
-        const off = doc.kind(value) === JSON_VALUE_BOOLEAN && !doc.boolean(value) && listHas(flags, key)
-        if ((listHas(notes, key) || this.keptAsTag(key)) && !off && this.defaultsRead.indexOf(value) < 0) {
+        if (this.dropsMember(schema.handle, i, notes, flags)) {
           this.warnings.push(
-            `#${schema.pointer}/${jsonPointerEscape(key)}: it annotates no class or field, so no comment carries it`
+            `${memberPointer(doc, schema.handle, i, `#${schema.pointer}`)}: it annotates no class or field, so no comment carries it`
           )
         }
       }
     }
+  }
+
+  /** Whether member `i` of the schema `v`, which nothing carried, is an annotation: one of `notes` or a kept tag. */
+  dropsMember(v: i32, i: i32, notes: string[], flags: string[]): boolean {
+    const doc = this.doc
+    const key = doc.keyAt(v, i)
+    if (!listHas(notes, key) && !this.keptAsTag(key)) {
+      return false
+    }
+    const value = doc.at(v, i)
+    const off = doc.kind(value) === JSON_VALUE_BOOLEAN && !doc.boolean(value) && listHas(flags, key)
+    return !off && this.defaultsRead.indexOf(value) < 0
   }
 
   /** Refuses an `x-nish` on the tag `own`, the property `key` of the `properties` at `at`. */
@@ -2097,11 +2106,10 @@ export class SchemaGen {
     if (ref < 0 || doc.kind(ref) !== JSON_VALUE_STRING) {
       return
     }
-    const failure = this.failure
-    const pointer = this.refPointer
+    const { failure, refPointer } = this
     const target = this.resolveRef(doc.string(ref), "")
     this.failure = failure
-    this.refPointer = pointer
+    this.refPointer = refPointer
     if (target >= 0 && this.refTargets.indexOf(target) < 0) {
       this.refTargets.push(target)
     }
@@ -3450,6 +3458,10 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
   }
 }
 
+/** Whether the key of member `i` of the object `v` is one of `keys`. */
+const memberNamed = (doc: JsonDocument, v: i32, i: i32, keys: string[]): boolean =>
+  listHas(keys, doc.keyAt(v, i))
+
 /** The classes of the schema document `root`'s `$defs` and `definitions` (`--defs-only`). */
 const generateDefs = (gen: SchemaGen, root: i32): void => {
   const doc = gen.doc
@@ -3467,8 +3479,7 @@ const generateDefs = (gen: SchemaGen, root: i32): void => {
   const refKeys = ROOT_REF_KEYS()
   const annotations = TEXT_ANNOTATIONS()
   for (let i = 0; i < doc.length(root); i++) {
-    const key = doc.keyAt(root, i)
-    if (!listHas(refKeys, key) && !listHas(annotations, key)) {
+    if (!memberNamed(doc, root, i, refKeys) && !memberNamed(doc, root, i, annotations)) {
       gen.warnings.push(
         `${memberPointer(doc, root, i, "#")}: --defs-only writes no class for the root, so this is read only where a \`$ref\` points into it`
       )

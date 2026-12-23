@@ -25,7 +25,7 @@ schema says is dropped in silence: each keyword becomes a type, a rule
 no class or field to be a comment on is a [warning](#comments).
 
 The language rules for the classes it writes are in
-[LANGUAGE.md → Typed JSON](../../LANGUAGE.md#typed-json-nishjson-typed).
+[LANGUAGE.md → Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
 
 ## A first module
 

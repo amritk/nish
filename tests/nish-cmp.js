@@ -35075,6 +35075,17 @@ const DECLARED = [
     changelog: "equalBytes and compareBytes",
     why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
   })),
+  ...[
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-tokenizer.ll"],
+    ["tests/link/schema_presence/main.ts", "json-number.ll"],
+    ["tests/link/schema_presence/main.ts", "json-tokenizer.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "bound the work a body chooses per constrained value",
+    why: "a case new in this change: it compiles nish/json-number and nish/json-tokenizer whole, where JsonLimits gains a multipleOf step budget, JsonTokenizer holds the state a constraint check needs and a number's digits are read through a source type, so their struct lines and the numbering after them move",
+  })),
 ]
 
 /**

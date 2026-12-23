@@ -304,7 +304,7 @@ loop-push src/tools/c-import/c-import.ts 4
 loop-push src/tools/c-import/cjson.ts 1
 loop-push src/tools/proto/emit.ts 1
 loop-push src/tools/proto/parse.ts 1
-loop-push src/tools/schema/emit.ts 14
+loop-push src/tools/schema/emit.ts 13
 loop-push std/cli-flags.ts 4
 loop-push std/crypto/bcrypt-batch.ts 3
 loop-push std/crypto/bcrypt.ts 2
