@@ -469,8 +469,8 @@ import { socketConnect } from "nish/host/socket";
 import { textRead } from "nish/host/text";
 import { JSON_TOK_END, JSON_TOK_KEY, JSON_TOK_STRING, JsonLimits, JsonTokenizer } from "nish/json-tokenizer";
 
-// The "room" of an answer such as {"room":"/play/7"}, or null when the answer
-// is too long for `body`, is not JSON or has no such string.
+// The "room" of an answer such as {"room":"7"}, or null when the answer is too
+// long for `body`, is not JSON or has no such string in its outer object.
 const readRoom = (): string | null => {
   const body: u8[] = new Array<u8>(4096);
   const room: u8[] = new Array<u8>(256);
@@ -482,7 +482,7 @@ const readRoom = (): string | null => {
   let roomLength: i32 = -1;
   let token: i32 = json.next();
   while (token > 0) {
-    if (token === JSON_TOK_KEY && json.keyEquals("room") && json.next() === JSON_TOK_STRING) {
+    if (token === JSON_TOK_KEY && json.depth === 1 && json.keyEquals("room") && json.next() === JSON_TOK_STRING) {
       roomLength = json.stringInto(room, 0);
     }
     token = json.next();
@@ -501,7 +501,8 @@ export const step = (nowMs: f64): void => {
     ANSWERED[0] = 1;
     const room: string | null = fetchStatus() === 200 ? readRoom() : null;
     if (room !== null) {
-      socketConnect(room);
+      // The game chooses the host. The server still chooses the rest of the URL.
+      socketConnect(`/play/${room}`);
     }
   }
 };
@@ -521,7 +522,9 @@ export const main = (): void => {};
   host must allow the page with CORS headers, and gets none of the page's
   cookies.
 - **Check what comes back.** The body is the server's. `JsonTokenizer` checks
-  that it is JSON, and what the values may be is for the game to check.
+  that it is JSON, and what the values may be is for the game to check. A URL
+  taken whole from an answer would let the server choose the host. A room of
+  `../other` still leaves `/play/`.
 
 `fetchPost` sends up to 16 KiB with a content type. The
 [library page](standard-library.md#nishhostfetch) has every call and reason.

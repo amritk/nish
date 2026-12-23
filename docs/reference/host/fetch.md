@@ -338,7 +338,7 @@ State: the page is asking, or the answer is still on its way.
 
 `FETCH_REFUSED: i32`
 
-`fetchFailure()`: the page does not ask for that URL, or send that content type.
+`fetchFailure()`: the URL does not parse or the page does not ask for it, or the content type is not a header's value.
 
 </scalar-card>
 
@@ -354,7 +354,7 @@ The storage of the body to send on `wasm32`; never written natively.
 
 `FETCH_TIMED_OUT: i32`
 
-`fetchFailure()`: the whole answer had not arrived after 8 seconds.
+`fetchFailure()`: the whole answer had not arrived at the page's time limit, 8 seconds by default.
 
 </scalar-card>
 

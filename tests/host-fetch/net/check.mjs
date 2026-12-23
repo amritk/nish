@@ -21,6 +21,8 @@ const TIMED_OUT = 6;
 const LOST = 7;
 /** Longer than any answer here takes on a loaded machine; every wait ends at it. */
 const DEADLINE_MS = 20000;
+/** The longest the run may take, under the 240 s its caller allows. */
+const RUN_MS = 120000;
 
 let count = 0;
 let failed = 0;
@@ -37,6 +39,10 @@ const eq = (name, got, want) => {
 
 const server = spawn(serverFile, [], { stdio: ["ignore", "pipe", "inherit"] });
 process.on("exit", () => server.kill("SIGKILL"));
+setTimeout(() => {
+  console.log(`not ok the run finished\tnot within ${RUN_MS} ms`);
+  process.exit(1);
+}, RUN_MS).unref();
 const closed = new Promise((resolve) => server.on("close", (status) => resolve(status)));
 const port = await new Promise((resolve, reject) => {
   const late = setTimeout(() => reject(new Error("the server printed no port")), DEADLINE_MS);
@@ -83,10 +89,11 @@ const string = ({ body }) => new TextDecoder().decode(body);
 /** Waits until the server holds no endless answer, or the deadline. */
 const letGo = async () => {
   const until = Date.now() + DEADLINE_MS;
-  let open = await (await fetch(`${origin}/open`)).text();
+  const held = async () => (await fetch(`${origin}/open`)).text();
+  let open = await held();
   while (open !== "0" && Date.now() < until) {
     await pause(10);
-    open = await (await fetch(`${origin}/open`)).text();
+    open = await held();
   }
   return open;
 };
@@ -94,7 +101,7 @@ const letGo = async () => {
 const session = await get("/api/session");
 eq("net: a GET is answered with the server's bytes", outcome(session), answered(200, 43));
 eq("net: which are the ones it sent", typeof JSON.parse(string(session)), "object");
-eq("net: a relative URL climbs from the page's own directory", string(await get("../../api/session")), string(session));
+eq("net: a relative URL climbs from the page's own directory", string(await get("../api/session")), "the games' own session");
 eq("net: a 404 is an answer, with its body", outcome(await get("/missing")), answered(404, 12));
 eq("net: a 204 has no bytes", outcome(await get("/none")), answered(204, 0));
 eq("net: a 200 may have none either", outcome(await get("/empty")), answered(200, 0));

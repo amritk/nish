@@ -1,6 +1,7 @@
 // The mutants tests/host-fetch/page/mutants.mjs runs: each takes one guard or
-// one step out of runtime/page-fetch.mjs, and names the check of check.mjs
-// that fails first without it. check.mjs applies one to the text it loads, so
+// one step out of runtime/page-fetch.mjs, or of the file of runtime/ its `file`
+// names, and names the check of check.mjs that fails first without it.
+// check.mjs applies one to the text it loads, so
 // no edited copy of the page file is ever on disk.
 
 /** `what` as `from` turned into `to`, and the check that `fails` on it. */
@@ -293,14 +294,45 @@ export const MUTANTS = [
     to: "",
     fails: "page: a time limit no timer keeps is refused",
   },
+  {
+    file: "page-parts.mjs",
+    what: "that looks for another storage",
+    from: 'key: "FETCH_CTRL"',
+    to: 'key: "FETCH_CONTROL"',
+    fails: "parts: a module that keeps FETCH_CTRL is asked for, with the page's options",
+  },
+  {
+    file: "page-parts.mjs",
+    what: "that hands the part another option",
+    from: 'option: "fetch"',
+    to: 'option: "request"',
+    fails: "parts: a module that keeps FETCH_CTRL is asked for, with the page's options",
+  },
+  {
+    file: "page-parts.mjs",
+    what: "that never runs the requests before a step",
+    from: "file.attachFetch),\n    beforeStep: (pump) => pump.beforeStep(),\n",
+    to: "file.attachFetch),\n",
+    fails: "parts: a module that keeps FETCH_CTRL is asked for, with the page's options",
+  },
+  {
+    file: "page-parts.mjs",
+    what: "that leaves a request under way when the page stops",
+    from: "file.attachFetch),\n    beforeStep: (pump) => pump.beforeStep(),\n    close: (pump) => pump.close(),\n",
+    to: "file.attachFetch),\n    beforeStep: (pump) => pump.beforeStep(),\n",
+    fails: "parts: closing them stops the request under way, and its timer",
+  },
 ];
+
+/** The file of `runtime/` mutant `index` edits. */
+export const fileOf = (index) => MUTANTS[index].file ?? "page-fetch.mjs";
 
 /** `source` with mutant `index` made, in memory alone. */
 export const mutated = (source, index) => {
   const { what, from, to } = MUTANTS[index];
   const found = source.split(from).length - 1;
   if (found !== 1) {
-    throw new Error(`the text of "${what}" is ${found} times in page-fetch.mjs, not once`);
+    throw new Error(`the text of "${what}" is ${found} times in ${fileOf(index)}, not once`);
   }
   return source.replace(from, () => to);
 };

@@ -59,7 +59,7 @@ refuses a `base` or a `timeoutMs` that is not what it claims.
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | HF-1 | Low | `std/host/fetch.wasm32.ts` (the module declares no capability) | A program built with `--deny net` can still make requests when it runs in a page, because the page makes them and the module only writes its own storage. A capability report does not show that the game talks to a server. | **Decided**, as HS-1 in [host-socket.md](host-socket.md#findings) was: capabilities do not govern what a page opens; the browser's `connect-src` does. Both builds compile with `net` and eleven other capabilities denied ("link/std_host_fetch_wasm32: exits with 0 and stdout matches expected.out" and "link/std_host_fetch: exits with 0 and stdout matches expected.out", whose `args` deny them). A `page.net` capability that would report it is [#3104](https://github.com/amritk/nish/issues/3104). |
-| HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | Redirects are followed, and a browser sends a `POST`'s body again after a 307 or 308. So a server the program trusts can pass that body to another origin that accepts it under CORS, and the program learns of it only afterwards, from `fetchRedirected()`. | **Open.** The page cannot see where a redirect goes before the browser follows it: it could only refuse them all. No cookie of the page's goes along. `connect-src` stops it, as the browser checks each hop. |
+| HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | Redirects are followed, and a browser sends a `POST`'s body again after a 307 or 308. So a server the program trusts can pass that body to any origin it names. CORS does not prevent it: with no content type, or one such as `text/plain`, the other origin received the body without allowing the page, and only the answer was withheld (`FETCH_LOST`). With `application/json` the browser asked that origin first, and the body stopped there. When the other origin does allow the page, the program learns of the redirect afterwards, from `fetchRedirected()`. | **Open.** The page cannot see where a redirect goes before the browser follows it: it could only refuse them all. No cookie of the page's goes along. `connect-src` stops it, as the browser checks each hop. |
 | HF-3 | Low | `runtime/page-fetch.mjs` (`run`) | CI runs the page half under Node, whose `fetch` has no cookies, CORS or Content Security Policy. What a browser does with those was run once by hand, in Chromium alone. | **Open.** The settings the browser is given are pinned ("page: a GET sends cookies to its own origin alone, and follows redirects"). [What was run by hand](#tests) is listed below. |
 
 ## Properties verified
@@ -67,9 +67,10 @@ refuses a `base` or a `timeoutMs` that is not what it claims.
 Two sets of checks were seen to fail with what they pin removed, and every CI
 run repeats both:
 
-- the "page:" checks, on 48 mutants of `runtime/page-fetch.mjs`, each without
-  one guard or one step (`tests/host-fetch/page/mutant-list.mjs` names the check
-  that fails first for each);
+- the "page:" and "parts:" checks, on 48 mutants of `runtime/page-fetch.mjs`
+  and 4 of its entry in `runtime/page-parts.mjs`, each without one guard or one
+  step (`tests/host-fetch/page/mutant-list.mjs` names the check that fails first
+  for each);
 - the `host-fetch-scope` checks, on records that do not name a file.
 
 Every other check named here is a record of what passed, not of what was seen
@@ -95,7 +96,8 @@ to fail.
   go", "page: a body that never ends is stopped at the time limit", "page: a
   lost request's timer is let go", "net: and its connection is let go", "net:
   and its connection is let go too"). So does the page's `close()` ("page:
-  close() stops the request and its timer").
+  close() stops the request and its timer", "parts: closing them stops the
+  request under way, and its timer").
 - **A short body is a failure.** A connection that breaks while a body arrives
   is `FETCH_LOST` ("page: a body cut short is lost, not short").
 - **Memory.** An answer is held once, in one buffer of 65,536 bytes that the
@@ -159,8 +161,9 @@ and "page: an answer nobody was told is dropped with its request".
   refused, and ask for nothing ("module: a URL of 1025 bytes is refused",
   "module: a content type of 129 bytes is refused", "module: a body of 16385
   bytes is refused", "module: a refused call asks for nothing").
-- A range outside the caller's own bytes is refused ("module: a range outside
-  the caller's bytes is refused").
+- A range outside the caller's own bytes is refused ("module: a body of 1 at -1,
+  outside the caller's bytes, is refused", and the same for 1 at 65536, 7 at
+  65530 and -1 at 0).
 - A body that does not fit the caller's array is refused whole ("module: a body
   past the caller's buffer is refused whole"), and so is a length the storage
   cannot hold ("module: a length past FETCH_BODY is refused", "module: a negative
@@ -188,7 +191,7 @@ program uses `nish/net/fetch`.
 
 - `host-fetch`: the module's calls and the page's `attachFetch` under Node, with
   a stand-in for `fetch` and for the clock (`tests/host-fetch/page/check.mjs`,
-  the names that start with `module:` or `page:`). Then the same check under
+  the names that start with `module:`, `page:` or `parts:`). Then the same check under
   each mutant (`tests/host-fetch/page/mutants.mjs`). Then Node's own `fetch`
   against a server built on `nish/net/http-server` on loopback
   (`tests/host-fetch/net/check.mjs`, the names that start with `net:`).
@@ -207,6 +210,9 @@ a second server on another as the other origin:
   type there, with no cookie (HF-2);
 - an origin that does not allow the page under CORS was `FETCH_LOST`, asked
   directly or through a redirect. The server had still received the request;
+- a `POST` answered with a 307 to an origin that does not allow the page: the
+  body arrived there when it had no content type or `text/plain`. With
+  `application/json` that origin received an `OPTIONS` and no body (HF-2);
 - 1 MiB that arrived as 1,051 bytes of gzip was `FETCH_TOO_LONG`;
 - under `connect-src 'self'` the other origin was `FETCH_LOST` and received
   nothing, asked directly or through a redirect.

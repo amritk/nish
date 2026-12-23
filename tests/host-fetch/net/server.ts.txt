@@ -2,15 +2,17 @@
 // loopback that prints its port on the first line and stops on SIGTERM.
 //
 //   GET  /api/session   200, a small JSON object
+//   GET  /games/api/session   200, another answer, for a page under /games
 //   GET  /missing       404, a body
 //   GET  /none          204, which has no body
 //   GET  /empty         200, a body of 0 bytes
 //   GET  /full, /over   a body of 65,536 bytes, and of 65,537
 //   POST /echo          the body back; 415 unless it is application/json
 //   GET  /away          302 to /api/session on `localhost`, another origin
-//   GET  /flood         bytes with no end, as fast as they are taken
+//   GET  /flood         128 KiB at once, then a byte a turn with no end
 //   GET  /drip          a byte a turn with no end
-//   GET  /open          how many of those two are still held, in decimal
+//   GET  /open          how many of those two are still held, in decimal;
+//                       only the client ends one
 //
 // `HttpServer` panics on a misused request, so it is built with
 // `--allow-panics`.
@@ -26,8 +28,8 @@ const SIGNALS: i32 = 0
 const TURN_MS: i32 = 5
 const FULL: i32 = 65536
 const PIECE: i32 = 16384
-/** The most bytes `/flood` sends: far past what a page may take, and an end if it is never stopped. */
-const FLOOD_MAX: i32 = 4194304
+/** What `/flood` sends at full speed: past what a page may take, and little enough to buffer when nobody reads it. */
+const FLOOD_FAST: i32 = 131072
 
 const bytesOf = (text: string): u8[] => {
   const bytes: u8[] = []
@@ -67,6 +69,7 @@ export const main = (): i32 => {
   const plain: u8[] = bytesOf("text/plain")
   const json: u8[] = bytesOf("application/json")
   const session: u8[] = bytesOf('{"server":"wss://play.test/","token":"abc"}')
+  const games: u8[] = bytesOf("the games' own session")
   const missing: u8[] = bytesOf("no such page")
   const filler: u8[] = new Array<u8>(FULL + 1)
   for (let i: i32 = 0; i < toI32(filler.length); i++) {
@@ -84,6 +87,8 @@ export const main = (): i32 => {
       const r: HttpServerRequest = server.take()
       if (r.pathIs("/api/session")) {
         server.send(r, 200, json, session, 0, toI32(session.length))
+      } else if (r.pathIs("/games/api/session")) {
+        server.send(r, 200, plain, games, 0, toI32(games.length))
       } else if (r.pathIs("/none")) {
         server.empty(r, 204)
       } else if (r.pathIs("/empty")) {
@@ -110,11 +115,14 @@ export const main = (): i32 => {
     }
     const still: Endless[] = []
     for (const e of held) {
-      if (server.hungUp(e.request) || e.sent >= FLOOD_MAX) {
+      if (server.hungUp(e.request)) {
         server.end(e.request)
       } else {
         server.write(e.request, filler, 0, e.piece)
-        e.sent = e.sent + e.piece
+        e.sent += e.piece
+        if (e.sent >= FLOOD_FAST) {
+          e.piece = 1
+        }
         still.push(e)
       }
     }

@@ -55414,8 +55414,8 @@ if (!only || "host-fetch".includes(only)) {
           )
         : null
     if (linked !== null && check("host-fetch: it links as a wasm-host module", linked.status === 0, shown(linked))) {
-      relayDatagram("host-fetch", script("page", "check.mjs"), [dir], "the checks ran to the end", 105)
-      relayDatagram("host-fetch", script("page", "mutants.mjs"), [dir], "every page-fetch mutant was run", 48)
+      relayDatagram("host-fetch", script("page", "check.mjs"), [dir], "the checks ran to the end", 113)
+      relayDatagram("host-fetch", script("page", "mutants.mjs"), [dir], "every mutant was run", 52)
       fs.copyFileSync(path.join(root, "tests", "host-fetch", "net", "server.ts.txt"), at("server.ts"))
       const server = spawnNish([at("server.ts"), "--allow-panics", "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
       if (check("host-fetch: the loopback server compiles natively", server.status === 0, shown(server))) {

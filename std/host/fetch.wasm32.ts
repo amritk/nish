@@ -25,18 +25,18 @@
  * **Bounded.** A body longer than `FETCH_BODY` ends in `FETCH_FAILED` with
  * `FETCH_TOO_LONG`, never in a cut body. The page counts the bytes as they
  * arrive, decompressed, and stops the request at the first one too many. A
- * request that has not ended after 8 seconds, its body included, ends in
- * `FETCH_TIMED_OUT`.
+ * request that has not ended at the page's time limit, 8 seconds unless its
+ * `timeoutMs` option says otherwise, body included, ends in `FETCH_TIMED_OUT`.
  *
  * **What the page sends.** The browser's own headers, and `Content-Type` when
  * a POST names one. Cookies go to the page's own origin and to no other. The
- * browser follows a redirect, to another origin too when that origin allows
- * the page, without cookies there. A redirect may send a POST's body on (307
- * and 308 do). `fetchRedirected()` says that there was one.
+ * browser follows a redirect, to another origin too, and a 307 or 308 sends a
+ * POST's body on. That origin can receive it without allowing the page: CORS
+ * then hides only the answer. `fetchRedirected()` says that there was one.
  *
  * **Nothing here is trusted.** The status and the body are the server's, and
  * this module interprets neither: read the body with a parser that has bounds,
- * such as `nish/json`. The page reads the control words, the URL, the type and
+ * `nish/json-tokenizer` for JSON. The page reads the control words, the URL, the type and
  * the body to send as untrusted in the same way.
  *
  *     import { FETCH_DONE, FETCH_IDLE, fetchBody, fetchGet, fetchState, fetchStatus } from "nish/host/fetch";
@@ -89,10 +89,10 @@ export const FETCH_BUSY: i32 = 3
 /** `fetchLastError()`: the range to send does not lie in its array. */
 export const FETCH_BAD_RANGE: i32 = 4
 
-/** `fetchFailure()`: the page does not ask for that URL, or send that content type. */
+/** `fetchFailure()`: the URL does not parse or the page does not ask for it, or the content type is not a header's value. */
 export const FETCH_REFUSED: i32 = 5
 
-/** `fetchFailure()`: the whole answer had not arrived after 8 seconds. */
+/** `fetchFailure()`: the whole answer had not arrived at the page's time limit, 8 seconds by default. */
 export const FETCH_TIMED_OUT: i32 = 6
 
 /**
@@ -158,8 +158,13 @@ const refuse = (error: i32): boolean => {
   return false
 }
 
-/** Copies `n` bytes of `src` from `at` to the start of `dst`; false, with nothing copied, when they do not lie in both. */
-const copyBytes = (dst: u8[], src: readonly u8[], at: i32, n: i32): boolean => {
+/**
+ * Copies `n` bytes of `src` from `at` to the start of `dst`; false, with
+ * nothing copied, when they do not lie in both. It is the forward walk of
+ * `nish/bytes`'s `tryCopyBytes`, kept here so a game that asks a server links
+ * no module it does not need.
+ */
+const fetchCopy = (dst: u8[], src: readonly u8[], at: i32, n: i32): boolean => {
   if (n < 0 || at < 0 || n > toI32(dst.length) || at > toI32(src.length) - n) {
     return false
   }
@@ -236,7 +241,7 @@ export const fetchPost = (url: string, contentType: string, src: readonly u8[], 
   const typeLength: i32 = textWrite(FETCH_TYPE, 0, contentType)
   // The range lies in `src` by the test above, so the copy refuses only a
   // body longer than its storage.
-  if (urlLength < 0 || typeLength < 0 || !copyBytes(FETCH_SEND, src, at, n)) {
+  if (urlLength < 0 || typeLength < 0 || !fetchCopy(FETCH_SEND, src, at, n)) {
     return refuse(FETCH_TOO_LONG)
   }
   writeWord(FETCH_CTRL, FETCH_WORD_LAST_ERROR, 0)
@@ -278,7 +283,7 @@ export const fetchBody = (dst: u8[]): i32 => {
     return -1
   }
   const n: i32 = readWord(FETCH_CTRL, FETCH_WORD_BODY_LENGTH)
-  return copyBytes(dst, FETCH_BODY, 0, n) ? n : -1
+  return fetchCopy(dst, FETCH_BODY, 0, n) ? n : -1
 }
 
 /**

@@ -129,8 +129,8 @@ this module's own: why its last `fetchGet` or `fetchPost` answered `false`.
 A body longer than `FETCH_BODY` ends in `FETCH_FAILED` with
 `FETCH_TOO_LONG`, never in a cut body. The page counts the bytes as they
 arrive, decompressed, and stops the request at the first one too many. A
-request that has not ended after 8 seconds, its body included, ends in
-`FETCH_TIMED_OUT`.
+request that has not ended at the page's time limit, 8 seconds unless its
+`timeoutMs` option says otherwise, body included, ends in `FETCH_TIMED_OUT`.
 
 </scalar-detail>
 
@@ -138,9 +138,9 @@ request that has not ended after 8 seconds, its body included, ends in
 
 The browser's own headers, and `Content-Type` when
 a POST names one. Cookies go to the page's own origin and to no other. The
-browser follows a redirect, to another origin too when that origin allows
-the page, without cookies there. A redirect may send a POST's body on (307
-and 308 do). `fetchRedirected()` says that there was one.
+browser follows a redirect, to another origin too, and a 307 or 308 sends a
+POST's body on. That origin can receive it without allowing the page: CORS
+then hides only the answer. `fetchRedirected()` says that there was one.
 
 </scalar-detail>
 
@@ -148,7 +148,7 @@ and 308 do). `fetchRedirected()` says that there was one.
 
 The status and the body are the server's, and
 this module interprets neither: read the body with a parser that has bounds,
-such as `nish/json`. The page reads the control words, the URL, the type and
+`nish/json-tokenizer` for JSON. The page reads the control words, the URL, the type and
 the body to send as untrusted in the same way.
 
 </scalar-detail>
@@ -442,7 +442,7 @@ State: the page is asking, or the answer is still on its way.
 
 `FETCH_REFUSED: i32`
 
-`fetchFailure()`: the page does not ask for that URL, or send that content type.
+`fetchFailure()`: the URL does not parse or the page does not ask for it, or the content type is not a header's value.
 
 </scalar-card>
 
@@ -458,7 +458,7 @@ A POST's body: 16 KiB.
 
 `FETCH_TIMED_OUT: i32`
 
-`fetchFailure()`: the whole answer had not arrived after 8 seconds.
+`fetchFailure()`: the whole answer had not arrived at the page's time limit, 8 seconds by default.
 
 </scalar-card>
 

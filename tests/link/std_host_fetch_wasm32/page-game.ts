@@ -22,6 +22,9 @@ export const SCRATCH = new Array<u8>(65536)
 /** A buffer an answer may not fit. */
 export const SMALL = new Array<u8>(8)
 
+/** One byte more than an answer can be, so that only the module's own bound refuses a longer one. */
+export const LARGE = new Array<u8>(65537)
+
 /** `TEXT`'s bytes from `from` to before `end`. */
 const text = (from: i32, end: i32): string => {
   const bytes: u8[] = []
@@ -49,6 +52,9 @@ export const take = (): i32 => fetchBody(SCRATCH)
 
 /** Takes the answer's body into the eight bytes of `SMALL`. */
 export const takeSmall = (): i32 => fetchBody(SMALL)
+
+/** Takes the answer's body into `LARGE`. */
+export const takeLarge = (): i32 => fetchBody(LARGE)
 
 export const redirected = (): boolean => fetchRedirected()
 

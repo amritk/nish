@@ -39,10 +39,10 @@ export const FETCH_BUSY: i32 = 3
 /** `fetchLastError()`: the range to send does not lie in its array. */
 export const FETCH_BAD_RANGE: i32 = 4
 
-/** `fetchFailure()`: the page does not ask for that URL, or send that content type. */
+/** `fetchFailure()`: the URL does not parse or the page does not ask for it, or the content type is not a header's value. */
 export const FETCH_REFUSED: i32 = 5
 
-/** `fetchFailure()`: the whole answer had not arrived after 8 seconds. */
+/** `fetchFailure()`: the whole answer had not arrived at the page's time limit, 8 seconds by default. */
 export const FETCH_TIMED_OUT: i32 = 6
 
 /**

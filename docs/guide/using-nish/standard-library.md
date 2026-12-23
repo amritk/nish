@@ -3601,8 +3601,8 @@ that no whole answer arrived:
 | Reason | Means |
 | --- | --- |
 | `FETCH_TOO_LONG` | the body was over 64 KiB |
-| `FETCH_REFUSED` | the page would not send the request: its URL is not `http:` or `https:`, or has a user name or password, or its content type is not a header's value |
-| `FETCH_TIMED_OUT` | the whole answer had not arrived after 8 seconds |
+| `FETCH_REFUSED` | the page would not send the request: its URL does not parse, is not `http:` or `https:`, or has a user name or password, or its content type is not a header's value |
+| `FETCH_TIMED_OUT` | the whole answer had not arrived at the page's time limit: 8 seconds, or its [`timeoutMs`](browser-games.md#asking-a-server-first) |
 | `FETCH_LOST` | the browser reported an error: no connection, a connection that broke, or a server the page may not read |
 
 A browser does not say which of those the last one was. A server on another

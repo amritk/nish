@@ -4,25 +4,30 @@
 // runtime/page-fetch.mjs's `attachFetch` making its requests through a
 // stand-in `fetch` and stand-in timers. The first part plays the page by hand
 // on the module's storage, so every answer of the Nish half is pinned without
-// the page half; the rest drive the real pump. Prints `ok <name>` or
+// the page half; the rest drive the real pump, at the end through
+// runtime/page-parts.mjs, as a page does. Prints `ok <name>` or
 // `not ok <name>\t<detail>` per check and `checks: <n>` at the end;
 // tests/run.js's `host-fetch` section pins the count.
 //
-// `HOST_FETCH_MUTANT=<index>` runs it over page-fetch.mjs with that edit of
-// mutant-list.mjs, and stops at the first check that fails.
+// `HOST_FETCH_MUTANT=<index>` runs it with that edit of mutant-list.mjs made to
+// the file it names, and stops at the first check that fails.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { mutated } from "./mutant-list.mjs";
+import { fileOf, mutated } from "./mutant-list.mjs";
 
-const pumpFile = new URL("../../../runtime/page-fetch.mjs", import.meta.url);
+const runtime = new URL("../../../runtime/", import.meta.url).href;
 const mutant = process.env.HOST_FETCH_MUTANT;
-// page-fetch.mjs imports nothing, so an edited copy loads from its own text.
-const { attachFetch } = await import(
-  mutant === undefined
-    ? pumpFile.href
-    : `data:text/javascript,${encodeURIComponent(mutated(readFileSync(pumpFile, "utf8"), Number(mutant)))}`
-);
+/** Imports a file of `runtime/`, with the mutant made when it is the file's. An edited copy loads from its own text, so its imports are made absolute. */
+const load = (file) => {
+  if (mutant === undefined || fileOf(Number(mutant)) !== file) {
+    return import(runtime + file);
+  }
+  const text = mutated(readFileSync(new URL(runtime + file), "utf8"), Number(mutant));
+  return import(`data:text/javascript,${encodeURIComponent(text.replaceAll('import("./', `import("${runtime}`))}`);
+};
+const { attachFetch } = await load("page-fetch.mjs");
+const { loadParts } = await load("page-parts.mjs");
 
 const dir = process.argv[2];
 const loader = await import(pathToFileURL(path.join(dir, "game.mjs")).href);
@@ -228,7 +233,7 @@ const pattern = (n) => Uint8Array.from({ length: n }, (_, i) => i % 251);
   words()[BODY_LENGTH] = BODY_BYTES;
   eq("module: a body of all of FETCH_BODY is copied", game.take(), BODY_BYTES);
   words()[BODY_LENGTH] = BODY_BYTES + 1;
-  eq("module: a length past FETCH_BODY is refused", game.take(), -1);
+  eq("module: a length past FETCH_BODY is refused", [game.take(), game.takeLarge()], [-1, -1]);
   words()[BODY_LENGTH] = -1;
   eq("module: a negative length is refused", game.take(), -1);
   words()[STATE] = FAILED;
@@ -239,14 +244,34 @@ const pattern = (n) => Uint8Array.from({ length: n }, (_, i) => i % 251);
   words()[STATE] = IDLE;
   eq("module: a URL of 1025 bytes is refused", [w.get("u".repeat(1025)), game.lastError()], [0, TOO_LONG]);
   eq("module: a refused call asks for nothing", [words()[REQUEST], game.state()], [0, IDLE]);
+  eq("module: a call that is accepted clears the last refusal", [w.get("/"), game.lastError()], [1, 0]);
+  words()[REQUEST] = 0;
+  words()[STATE] = IDLE;
+  eq(
+    "module: a POST to a URL of 1025 bytes is refused",
+    [w.post("u".repeat(1025), "", pattern(1)), game.lastError(), words()[REQUEST]],
+    [0, TOO_LONG, 0],
+  );
   eq("module: a content type of 129 bytes is refused", [w.post("/", "t".repeat(129), pattern(1)), game.lastError()], [0, TOO_LONG]);
   eq("module: a body of 16385 bytes is refused", [w.post("/", "", pattern(16385)), game.lastError()], [0, TOO_LONG]);
+  for (const [at, length] of [
+    [-1, 1],
+    [65536, 1],
+    [65530, 7],
+    [0, -1],
+  ]) {
+    w.post("u".repeat(1025), "", pattern(1));
+    eq(
+      `module: a body of ${length} at ${at}, outside the caller's bytes, is refused`,
+      [game.post(1, 1, at, length), game.lastError(), words()[REQUEST]],
+      [0, BAD_RANGE, 0],
+    );
+  }
   eq(
-    "module: a range outside the caller's bytes is refused",
-    [game.post(1, 0, -1, 1), game.lastError(), game.post(1, 0, 65536, 1), game.post(1, 0, 0, -1), words()[REQUEST]],
-    [0, BAD_RANGE, 0, 0, 0],
+    "module: a POST is accepted at every limit, and clears the last refusal",
+    [w.post("/p", "t".repeat(128), pattern(16384), 65536 - 16384), game.lastError()],
+    [1, 0],
   );
-  eq("module: a POST is accepted at every limit", w.post("/p", "t".repeat(128), pattern(16384), 100), 1);
   eq(
     "module: a POST is its word, its lengths and its bytes",
     [
@@ -298,45 +323,30 @@ const pattern = (n) => Uint8Array.from({ length: n }, (_, i) => i % 251);
   pump.beforeStep();
   eq("page: an answer is told once", game.state(), IDLE);
 
-  get("/missing");
-  pump.beforeStep();
-  asks[1].head(404);
-  asks[1].send(pattern(2));
-  asks[1].end();
-  await settle();
-  pump.beforeStep();
+  /** Asks for `url` and answers it in full: a head, `pieces`, and the end of the body unless it has none. */
+  const exchange = async (url, status, options, ...pieces) => {
+    get(url);
+    pump.beforeStep();
+    const ask = asks.at(-1);
+    ask.head(status, options);
+    if (!options.empty) {
+      for (const piece of pieces) {
+        ask.send(piece);
+      }
+      ask.end();
+    }
+    await settle();
+    pump.beforeStep();
+  };
+  await exchange("/missing", 404, {}, pattern(2));
   eq("page: a 404 is an answer, with its body", [...answer(), game.take()], [DONE, 404, 0, 0, 2]);
-
-  get("/none");
-  pump.beforeStep();
-  asks[2].head(204, { empty: true });
-  await settle();
-  pump.beforeStep();
+  await exchange("/none", 204, { empty: true });
   eq("page: a 204 has no bytes", [...answer(), game.take()], [DONE, 204, 0, 0, 0]);
-
-  get("/empty");
-  pump.beforeStep();
-  asks[3].head(200);
-  asks[3].end();
-  await settle();
-  pump.beforeStep();
+  await exchange("/empty", 200, {});
   eq("page: an empty body has no bytes", [...answer(), game.take()], [DONE, 200, 0, 0, 0]);
-
-  get("/away");
-  pump.beforeStep();
-  asks[4].head(200, { redirected: true });
-  asks[4].end();
-  await settle();
-  pump.beforeStep();
+  await exchange("/away", 200, { redirected: true });
   eq("page: a followed redirect is told", answer(), [DONE, 200, 1, 0]);
-
-  get("/full");
-  pump.beforeStep();
-  asks[5].head(200);
-  asks[5].send(pattern(BODY_BYTES));
-  asks[5].end();
-  await settle();
-  pump.beforeStep();
+  await exchange("/full", 200, {}, pattern(BODY_BYTES));
   eq(
     "page: a body of exactly FETCH_BODY bytes is given whole",
     [...answer(), game.take(), Buffer.compare(bytes("SCRATCH"), pattern(BODY_BYTES))],
@@ -420,20 +430,16 @@ const pattern = (n) => Uint8Array.from({ length: n }, (_, i) => i % 251);
 // What the program may ask for.
 {
   const { game, pump, asks, get } = world({});
-  const asked = (url) => {
-    const n = asks.length;
-    get(url);
-    pump.beforeStep();
-    const got = asks[n]?.url ?? game.failure();
-    if (asks.length > n) {
-      asks[n].head(200, { empty: true });
-    }
-    return got;
-  };
   const askedAll = async (urls) => {
     const got = [];
     for (const url of urls) {
-      got.push(asked(url));
+      const n = asks.length;
+      get(url);
+      pump.beforeStep();
+      got.push(asks[n]?.url ?? game.failure());
+      if (asks.length > n) {
+        asks[n].head(200, { empty: true });
+      }
       await settle();
       pump.beforeStep();
     }
@@ -662,6 +668,41 @@ for (const [name, deaf] of [
   get("/session");
   pump.beforeStep();
   eq("page: options.timeoutMs is the time limit", timers.at(-1).ms, 1234);
+}
+
+// ------------------------------------------------ the page's table of parts
+{
+  // What a part not handed the page's option would ask, off the network.
+  globalThis.fetch = () => new Promise(() => {});
+  const { game, asks: none, get, answer } = world(null);
+  const net = server();
+  const parts = await loadParts(game, { fetch: { fetch: net.fetch, timeoutMs: 4321 } });
+  get("/session");
+  parts.beforeStep();
+  eq(
+    "parts: a module that keeps FETCH_CTRL is asked for, with the page's options",
+    [net.asks[0]?.url, timers.at(-1).ms, none.length],
+    ["http://page.test/session", 4321, 0],
+  );
+  net.asks[0].head(200);
+  net.asks[0].send(pattern(3));
+  net.asks[0].end();
+  await settle();
+  parts.beforeStep();
+  parts.afterStep();
+  eq("parts: its answer is given before a step", [...answer(), game.take()], [DONE, 200, 0, 0, 3]);
+  get("/other");
+  parts.beforeStep();
+  const under = [net.asks[1].init.signal.aborted, timers.at(-1).cleared];
+  parts.close();
+  eq(
+    "parts: closing them stops the request under way, and its timer",
+    [under, [net.asks[1].init.signal.aborted, timers.at(-1).cleared]],
+    [
+      [false, false],
+      [true, true],
+    ],
+  );
 }
 
 done();

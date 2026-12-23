@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MUTANTS } from "./mutant-list.mjs";
+import { fileOf, MUTANTS } from "./mutant-list.mjs";
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "check.mjs");
 
@@ -39,7 +39,7 @@ await Promise.all(Array.from({ length: AT_ONCE }, (_, lane) => next(lane)));
 let failed = 0;
 for (const [i, { status, out }] of results.entries()) {
   const { what, fails } = MUTANTS[i];
-  const name = `a page-fetch.mjs ${what} fails "${fails}"`;
+  const name = `a ${fileOf(i)} ${what} fails "${fails}"`;
   const first = /^not ok ([^\t\n]*)/m.exec(out)?.[1];
   if (status === 1 && first === fails) {
     console.log(`ok ${name}`);
