@@ -24,8 +24,6 @@ export class SlowRig {
   h: HttpServer
   handler: HttpHandler
   files: StaticFiles
-  /** The limits `files` reads, so a case can move one. */
-  directory: StaticLimits
   listeners: i32[] = []
   h1Port: i32 = 0
   h2cPort: i32 = 0
@@ -33,8 +31,8 @@ export class SlowRig {
   /** How many requests were answered from the directory. */
   served: i32 = 0
 
-  /** `idleMs` is every carrier's timeout for a client that takes nothing, `waiting` the directory's `maxWaitingBytes`. */
-  constructor(idleMs: i32, waiting: i64) {
+  /** `idleMs` is every carrier's timeout for a client that takes nothing, `waiting` the directory's `maxWaitingBytes`, `cached` its `maxCachedBytes`. */
+  constructor(idleMs: i32, waiting: i64, cached: i32) {
     const limits = new HttpServerLimits()
     limits.requests = 16
     limits.idleTimeout = idleMs
@@ -55,7 +53,7 @@ export class SlowRig {
     this.handler = new HttpHandler(handlerLimits, own, router())
     const directory = new StaticLimits()
     directory.maxWaitingBytes = waiting
-    this.directory = directory
+    directory.maxCachedBytes = cached
     this.files = new StaticFiles(WWW, directory)
     this.listeners.push(h1)
     this.listeners.push(h2c)
