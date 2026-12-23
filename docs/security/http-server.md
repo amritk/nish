@@ -12,7 +12,8 @@ rather than after an audit, so that the audit of the HTTP application layer
 starts from evidence.
 
 Anchors are function names in `std/net/http-server.ts` at the commit that
-adds `listenHttp1Tls`, the last to change it on the head that merges this record.
+holds answers for the turn, the last to change it on the head that merges this
+record.
 
 **Result.** The façade parses nothing itself. A request's bytes are read by
 its carrier: the HTTP/1.1 head and body framing by `nish/net/http1-server`
@@ -75,7 +76,7 @@ on the wire (HTTPSRV-11), and the deadline of a streamed body, which
 
 | File | Functions |
 | --- | --- |
-| `std/net/http-server.ts` | `HttpServerLimits`; `HttpServerRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `tryParamBound`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `valueStart`, `valueEnd`, `headerIs`); `HttpServer` (`streamBody`, `consume`, `listenHttp1`, `listenHttp1Tls`, `listenH2c`, `listenHttp2Tls`, `listenHttp3`, `checkHttp2`, `acceptWebSocket`, `sendFrame`, `received`, `closeWebSocket`, `watch`, `fired`, `wait`, `waitSigned`, `turnWith`, `drain`, `connections`, `ready`, `take`, `hungUp`, `before`, `after`, `field`, `start`, `write`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `refuse`, `trailers`, and the private `restListener`, `acceptHttp1`, `acceptHttp1Tls`, `checkHttp1`, `h1Grow`, `h1Record`, `h1Opened`, `h1Holds`, `h1Conn`, `h1ConnOf`, `h1Next`, `h1Flush`, `h1Resting`, `h1Arm`, `driveOf`, `drivePass`, `h1Serve`, `drive`, `starve`, `feedStarved`, `settle`, `roomy`, `begin`, `gather`, `whole`, `resume`, `pushH1`, `finishH1`, `releaseReading`, `h1Close`, `h1Forget`, `h1Sweep`, `h1Ready`, `h1Screen`, `declared`, `growBody`, `sweepCap`, `setAltSvc`, `h3Drained`, `h3Owned`, `obtain`, `admit`, `route`, `append`, `enqueue`, `release`, `drop`, `taken`, `keep`, `own`, `live`, `unlink`, `outFields`, `hasField`, `digits`, `abort`, `carry`, `nudge`, `push`, `writeProblem`, `writeProblemObject`, `allowFor`, `h1Of`, `h2Of`, `h3Of`, `screen`, `fromFields`, `put`, `putField`, `acceptHttp2`, `h2Serve`, `h2Event`, `h2Direct`, `h2Entry`, `h2Find`, `h2Settle`, `h2PushAll`, `moves`, `h2Close`, `h2Forget`, `h3Turn`, `h3Serve`, `h3Event`, `h3Direct`, `h3Entry`, `h3Find`, `h3Clear`, `expireAll`, `late`, `h2Expire`, `h3Expire`, `carryEnd`, `carryTrailers`, `perOf`, `h2Grow`, `h2Widen`, `h2TakeTable`, `rest`, `unlisten`, `acceptH2c`, `clearHttp2`, `h1Sniff`, `h1Decided`, `h1ToH2c`, `h2Opened`, `h2Holds`, `h2Conn`, `h2Next`, `h2Flush`, `h2FdOf`, `h2cOf`, `streamsBody`, `requeue`, `unqueue`, `h2Piece`, `h2Ended`, `programs`, `ownSocket`, `socketOf`, `holding`, `frame`, `shut`), and the method `pending`; the opener `openHttpServer` and its check `httpServerLimitsFault`; the helpers `httpServerLimit`, `httpServerAllowAppend`, `httpServerGrown`, `httpServerSpanIs`, `httpServerDecimal`, `httpServerFormByte`, `httpServerFormIs`, `httpServerFormDecode` |
+| `std/net/http-server.ts` | `HttpServerLimits`; `HttpServerRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `tryParamBound`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `valueStart`, `valueEnd`, `headerIs`); `HttpServer` (`streamBody`, `consume`, `listenHttp1`, `listenHttp1Tls`, `listenH2c`, `listenHttp2Tls`, `listenHttp3`, `checkHttp2`, `acceptWebSocket`, `sendFrame`, `received`, `closeWebSocket`, `watch`, `fired`, `wait`, `waitSigned`, `turnWith`, `drain`, `connections`, `ready`, `take`, `hungUp`, `before`, `after`, `field`, `start`, `write`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `refuse`, `trailers`, and the private `restListener`, `acceptHttp1`, `acceptHttp1Tls`, `checkHttp1`, `h1Grow`, `h1Record`, `h1Opened`, `h1Holds`, `h1Conn`, `h1ConnOf`, `h1Next`, `h1Flush`, `h1Resting`, `h1Arm`, `driveOf`, `drivePass`, `h1Serve`, `drive`, `starve`, `feedStarved`, `settle`, `roomy`, `begin`, `gather`, `whole`, `resume`, `pushH1`, `finishH1`, `releaseReading`, `h1Close`, `h1Forget`, `h1Sweep`, `h1Ready`, `h1Screen`, `declared`, `growBody`, `sweepCap`, `setAltSvc`, `h3Drained`, `h3Owned`, `obtain`, `admit`, `route`, `append`, `enqueue`, `release`, `drop`, `taken`, `keep`, `own`, `live`, `unlink`, `outFields`, `hasField`, `digits`, `abort`, `carry`, `nudge`, `listUnsent`, `flushUnsent`, `moreComing`, `holdOutput`, `h2Later`, `push`, `writeProblem`, `writeProblemObject`, `allowFor`, `h1Of`, `h2Of`, `h3Of`, `screen`, `fromFields`, `put`, `putField`, `acceptHttp2`, `h2Serve`, `h2Event`, `h2Direct`, `h2Entry`, `h2Find`, `h2Settle`, `h2PushAll`, `moves`, `h2Close`, `h2Forget`, `h3Turn`, `h3Serve`, `h3Event`, `h3Direct`, `h3Entry`, `h3Find`, `h3Clear`, `expireAll`, `late`, `h2Expire`, `h3Expire`, `carryEnd`, `carryTrailers`, `perOf`, `h2Grow`, `h2Widen`, `h2TakeTable`, `rest`, `unlisten`, `acceptH2c`, `clearHttp2`, `h1Sniff`, `h1Decided`, `h1ToH2c`, `h2Opened`, `h2Holds`, `h2Conn`, `h2Next`, `h2Flush`, `h2FdOf`, `h2cOf`, `streamsBody`, `requeue`, `unqueue`, `h2Piece`, `h2Ended`, `programs`, `ownSocket`, `socketOf`, `holding`, `frame`, `shut`), and the method `pending`; the opener `openHttpServer` and its check `httpServerLimitsFault`; the helpers `httpServerLimit`, `httpServerAllowAppend`, `httpServerGrown`, `httpServerSpanIs`, `httpServerDecimal`, `httpServerFormByte`, `httpServerFormIs`, `httpServerFormDecode`, `underHalf` |
 
 Out of scope, each with its own record: the carriers
 (`std/net/http1-server.ts`, `std/net/http2*.ts`, `std/net/http3*.ts`,
@@ -113,7 +114,7 @@ handed back answers H1_INVALID to closeWebSocket and acceptWebSocket",
 ## Findings
 
 Rows HTTPSRV-1 to HTTPSRV-5, HTTPSRV-7, HTTPSRV-10, HTTPSRV-13, HTTPSRV-14,
-HTTPSRV-17, HTTPSRV-19, HTTPSRV-24, HTTPSRV-26 to HTTPSRV-28 and HTTPSRV-33 are the shapes an
+HTTPSRV-17, HTTPSRV-19, HTTPSRV-24, HTTPSRV-26 to HTTPSRV-28, HTTPSRV-33 and HTTPSRV-35 are the shapes an
 attacker's traffic can take, each checked and found to hold. HTTPSRV-6, HTTPSRV-25,
 HTTPSRV-29, HTTPSRV-31 and HTTPSRV-34 are open. HTTPSRV-8, HTTPSRV-9,
 HTTPSRV-11, HTTPSRV-15 and HTTPSRV-20 are accepted. HTTPSRV-12, HTTPSRV-16,
@@ -157,6 +158,7 @@ fails without the fix.
 | HTTPSRV-32 | Low | `openHttpServer`, `httpServerLimitsFault` | A server the program cannot make because the kernel refuses its poll set, as it does a process out of descriptors, must reach the program as a value it can answer, not stop the process; and a limit out of range must be answerable the same way. Before, the only way to make a server was its constructor, which panics on both. | **Fixed.** `openHttpServer` answers a limit out of range (the first `httpServerLimitsFault` finds) and a failed `pollCreate` as an `Err`, and hands the poll set it made to the constructor. `net_http_server_open: openHttpServer answers a limit out of range and a failed pollCreate as an Err, as openPgCarrier does a failed pollCreate, and opens once a descriptor is back` (under `ulimit -n 64`) fails when either check is taken out. The constructor keeps its panics, each its documented contract. |
 | HTTPSRV-33 | Medium if it failed | `h2Grow`, `h2Opened`, `h2TakeTable`, `h2Forget`, `h1Opened` | An HTTP/2 slot must cost no stream table until a connection opens on it, so that a `listenHttp1` opted in with `h2c`, whose h2c carrier has as many slots as the HTTP/1.1 one, holds no HTTP/2 stream table for an HTTP/1.1 connection (every slot still keeps 22 bytes of per-slot HTTP/2 arrays from `h2Grow`, and a slot that has sniffed keeps its 24-byte preface buffer), and a table a connection held must come back when it closes, so that peers that come and go do not grow the server. | **Holds.** `h2Grow` gives each new slot no table (`h2Table` -1). `h2Opened`, which runs when an HTTP/2 listener accepts a connection (`acceptHttp2`, `acceptH2c`) or an HTTP/1.1 slot opted in with `h2c` has read the whole preface (`h1ToH2c`), takes one from `h2TakeTable`: the last one given back, or `perConnection2` new entries at the end. `h2Forget`, after it has let go of every request the table named, pushes the table on the free list and sets the slot's to -1. `link/net_http_server_h2c_lazy_cost` pins the first: `listenHttp1` at 65536 slots with and without `h2c`, "h2c by preface within 4096 KiB of none at 65536 slots" (6896 KiB of resident set without `h2c`, 9020 KiB with it), which failed when `h2Grow` made every table (7268 KiB against 63216 KiB) and when `listenHttp1` gave every slot its 24-byte preface buffer up front (6896 KiB against 12096 KiB): `h1Opened` makes a slot's buffer the first time it sniffs. `link/net_http_server_h2c_lazy_reuse` pins the second: 4000 h2c peers one after another, each served and closed, "resident set within 2048 KiB over 4000 peers", which failed with the free-list push removed (4160 KiB). `link/net_http_server_h2c_lazy_mixed` serves HTTP/1.1 and h2c peers side by side on one port, and `link/net_http_server_h2c_lazy_refused` serves a peer on a slot a closed connection gave back, while one that came past the h2c slots is closed with nothing sent (HTTPSRV-24). |
 | HTTPSRV-34 | Low | `h2TakeTable`, `h2Opened`, `acceptHttp2`, `acceptH2c`, `h1ToH2c` | A connection for which no stream table can be made must be closed, not served with another slot's table. | **Open, untested.** `h2TakeTable` answers -1, making nothing, when the table entries would pass 2^31 - 1, and `h2Opened` then answers false, so its caller (`acceptHttp2`, `acceptH2c` or `h1ToH2c`) closes the connection. No listener's slots and caps reach that many entries under test (65536 slots of 100 entries is 6553600), so the branch is read from the code only. |
+| HTTPSRV-35 | Medium if it failed | `nudge`, `end`, `sendFrame`, `received`, `consume`, `moreComing`, `holdOutput`, `h2Later`, `listUnsent`, `flushUnsent`, `start`, `abort` | An answer is kept in its connection's output so that the answers of one turn share a write. A peer that opens many requests must not make the server keep output without bound, a kept answer must not wait for the peer to send something more, and a kept answer must not make a later one fail or be lost with its connection. | **Holds**, by the rules and checks under [Output held for the turn](#output-held-for-the-turn). |
 
 ## Properties verified
 
@@ -276,10 +278,75 @@ per request. `tests/run.js` runs `tests/link/net_http_server/deep.ts` under
 a 512 KiB stack: "net_http_server_deep: twenty-five thousand pipelined
 OPTIONS * behind a held request are answered on a 512 KiB stack".
 
+## Output held for the turn
+
+An HTTP/1.1, HTTP/2 or WebSocket answer may stay in its connection's output
+after the call that made it returns (HTTPSRV-35). HTTP/3 answers do not go
+through this path. The checks are in `link/net_http_server_flush`,
+`link/net_websocket_batch` and the `net_http_server_flush_count` section of
+`tests/run.js`, which counts the server's `send`, `sendmsg` and `epoll_ctl`
+calls on Linux.
+
+- **When it is kept.** While the program still owes the same connection
+  something. On HTTP/1.1 that is another request already read, the rest of a
+  response it has started, or a WebSocket message it holds; on HTTP/2 it is
+  any stream the façade still holds, the one being answered included. A lone
+  answer leaves in the call that ends it: "h1 alone: its answer leaves with
+  no turn", "h2c alone: its answer leaves with no turn", and "alone: its echo
+  leaves with no turn". So the head and body bytes of a response that has not
+  ended wait for the next `wait`, even with nothing else on the connection
+  ("h1 stream: a chunk of an answer not ended waits", "h2c stream: a chunk of
+  an answer not ended waits"). So does a WebSocket frame sent while no message
+  is held ("push: a frame no message asked for waits"), and the window credit
+  `consume` gives an HTTP/2 peer, whose request is held by definition: the
+  section's `upload` profile counts more sends when it does not.
+- **For how long.** Until the last answer owed is made ("h2c burst: the 16th
+  answer sends them all, with no turn between"), or the start of the next
+  `wait`, before it blocks, whether or not the rest were answered: "h2c
+  parked: and leave with the next wait", "h1 parked: and leaves with the next
+  wait", "h1 stream: and leaves with the next wait", "h2c stream: and leaves
+  with the next wait", "push: and leaves with the next wait". No byte from the
+  peer is needed. A program that stops calling `wait` keeps what it made and
+  has not sent; the guide says to call `wait(0)` first,
+  or `waitSigned(0, key)` with a TLS or QUIC listener.
+- **How much.** A connection's output is the buffer it already had, of
+  `outputSize` bytes, and once that is more than half full the call that
+  filled it sends: "h2c full: an answer past half the output leaves at once"
+  and "h1 full: an answer past half the output leaves at once". On HTTP/1.1 a
+  second rule gives the same answer, that the next request read is parked while
+  more than half is unsent, so the `h1 full` check fails only with both taken
+  out; "full: and both leave with no turn" pins the first alone. At most
+  `HTTP_SERVER_MAX_UNSENT` (1024) connections are kept back in one turn, and
+  an answer on any other is sent as it is made.
+  The section's `list` profile holds 1025 WebSockets to pin that the last one
+  is still answered.
+- **What a kept answer may not cost.** A head or a frame that does not fit
+  behind kept output has that output sent first and is tried again: "h1 full: a
+  head that does not fit behind it is sent", "h2c full: a head that does not
+  fit behind it is sent" and "full: one that does not fit behind it is taken".
+  An HTTP/1.1 connection the server closes sends what it kept first ("h1 close:
+  the two answers held before it arrive", "close: the frame held before a close
+  leaves with it"), and so does an HTTP/2 connection that resets a stream ("h2c
+  reset: both answers arrive"): kept output is at most half the buffer, so the
+  reset fits behind it. The server closes an HTTP/2 connection with output
+  unsent when the reset does not fit, which takes a socket that already refused
+  bytes; no check reaches that branch. On HTTP/1.1 a drain leaves it for the
+  next `wait` ("h1 drain: an answer held when the drain began arrives with the
+  next wait"); on HTTP/2 `drain` sends it with the GOAWAY ("h2c drain: the two
+  answers held when it began arrive with no turn").
+- **Poll changes.** `h2Settle` changes a connection's registration only when
+  the events wanted differ from the last ones set, and `h2Opened` starts that
+  record at what it registers. The section's `h2c` and `upload` profiles fail
+  on one change when either is undone.
+
 ## Not pinned
 
 These are read from the code; no check fails when they are taken out.
 
+- HTTPSRV-35: that `flushUnsent` passes over an HTTP/1.1 slot that closed
+  after its output was kept.
+- HTTPSRV-35: that `h2Opened` starts the poll record afresh on a slot used
+  again. The `h2c` and `upload` profiles see only a slot's first connection.
 - HTTPSRV-19: that the entry a reset or lost stream gives back takes its
   body buffer with it, for the next request on that entry to reuse. The
   entry's return is pinned (`link/net_http_server_stream_freed`); the
