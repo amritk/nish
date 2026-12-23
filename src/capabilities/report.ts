@@ -285,21 +285,220 @@ export const gatedCapabilities = (): i32 =>
  * packages of one name are two, and `dirs` holds each one's real directory
  * (`ModuleUnit.packageDir`). `packageOf` is each module's place in `names`, in `modules` order,
  * or -1 for one of the root's or the library's. `masks` is each one's set
- * once `dependencyMasks` has filled it in.
+ * once `dependencyMasks` has filled it in. `outside` is what each package uses
+ * of the modules that are in no package, and `outsideOf` whether a module is
+ * one of those, in `modules` order.
  */
 export class DependencyReach {
   names: string[]
   dirs: string[]
   masks: i32[]
   packageOf: i32[]
+  outside: OutsideReach[]
+  outsideOf: boolean[]
 
   constructor() {
     this.names = []
     this.dirs = []
     this.masks = []
     this.packageOf = []
+    this.outside = []
+    this.outsideOf = []
   }
 }
+
+/**
+ * One top-level declaration of a module that is in no package
+ * (`ModuleUnit.outside`), charged to a package that uses it: `pkg` is the
+ * package's place in `DependencyReach.names`, or -1 for the root's, `module`
+ * the module's place in `modules`, `file` its tree and `node` the declaration.
+ */
+export class OutsideReach {
+  pkg: i32
+  module: i32
+  file: Node
+  node: Node
+
+  constructor(pkg: i32, module: i32, file: Node, node: Node) {
+    this.pkg = pkg
+    this.module = module
+    this.file = file
+    this.node = node
+  }
+}
+
+/** What `chargeOutside` walks: each outside module's declarations, and the names every module can use them by. */
+class OutsideNames {
+  /** Every outside module's declarations, with the module of each and the package it was last charged to. */
+  nodes: Node[]
+  modules: i32[]
+  chargedTo: i32[]
+  /**
+   * Per module, what a name in it stands for: a place in `nodes`, or
+   * `-2 - module` for a name that outside module does not declare, which
+   * stands for all of it.
+   */
+  tables: StringMap[]
+
+  constructor() {
+    this.nodes = []
+    this.modules = []
+    this.chargedTo = []
+    this.tables = []
+  }
+}
+
+/** Set every name the top-level declaration `node` declares to `place`. */
+const nameDeclaration = (table: StringMap, node: Node, place: i32): void => {
+  if (node.children.length === 0) {
+    return
+  }
+  const first = node.children[0]
+  if (first.kind === NodeKind.Ident) {
+    table.set(first.text, place)
+    return
+  }
+  for (const declared of first.children) {
+    if (declared.children.length > 0) {
+      table.set(declared.children[0].text, place)
+    }
+  }
+}
+
+const outsideNames = (compilation: Compilation): OutsideNames => {
+  const names = new OutsideNames()
+  let m = 0
+  for (const unit of compilation.modules) {
+    const table = new StringMap()
+    if (unit.outside) {
+      for (const node of unit.file.children) {
+        if (node.kind !== NodeKind.Import) {
+          nameDeclaration(table, node, names.nodes.length)
+          names.nodes.push(node)
+          names.modules.push(m)
+          names.chargedTo.push(-2)
+        }
+      }
+    }
+    names.tables.push(table)
+    m = m + 1
+  }
+  m = 0
+  while (m < compilation.modules.length && m < names.tables.length) {
+    const unit = compilation.modules[m]
+    const table = names.tables[m]
+    for (const imp of unit.checker.program.imports) {
+      const from = unit.resolved.get(imp.specifier, -1)
+      if (from >= 0 && from < compilation.modules.length && from < names.tables.length) {
+        if (compilation.modules[from].outside) {
+          const place = names.tables[from].get(imp.importedName, -1)
+          table.set(imp.localName, place >= 0 ? place : -2 - from)
+        }
+      }
+    }
+    m = m + 1
+  }
+  return names
+}
+
+/**
+ * Charge the modules that are in no package to the packages that use them
+ * (docs/LANGUAGE.md, "A dependency's capabilities"): a package is charged for
+ * every top-level declaration it names, whether it calls it, constructs it or
+ * hands it on, and for each one that declaration names in turn. Only names are
+ * read, so a local variable that shadows one is charged as if it were the
+ * declaration, and the answer does not depend on the order of the imports.
+ */
+const chargeOutside = (compilation: Compilation, reach: DependencyReach): void => {
+  if (reach.outsideOf.indexOf(true) < 0) {
+    return
+  }
+  const names = outsideNames(compilation)
+  const todo: Node[] = []
+  const todoModules: i32[] = []
+  let p = -1
+  while (p < reach.names.length) {
+    let m = 0
+    while (m < compilation.modules.length && m < reach.packageOf.length) {
+      const unit = compilation.modules[m]
+      if (reach.packageOf[m] === p && !unit.outside && !isLibrary(compilation, unit)) {
+        todo.push(unit.file)
+        todoModules.push(m)
+      }
+      m = m + 1
+    }
+    while (todo.length > 0 && todoModules.length > 0) {
+      const node = todo[todo.length - 1]
+      const at = todoModules[todoModules.length - 1]
+      todo.pop()
+      todoModules.pop()
+      if (node.kind === NodeKind.Import) {
+        continue
+      }
+      for (const child of node.children) {
+        todo.push(child)
+        todoModules.push(at)
+      }
+      if ((node.kind === NodeKind.Ident || node.kind === NodeKind.TypeRef) && at >= 0 && at < names.tables.length) {
+        const place = names.tables[at].get(node.text, -1)
+        const whole = -2 - place
+        let d = place >= 0 ? place : 0
+        const end = place >= 0 ? place + 1 : place === -1 ? 0 : names.nodes.length
+        while (d >= 0 && d < end && d < names.nodes.length && d < names.modules.length && d < names.chargedTo.length) {
+          const from = names.modules[d]
+          if (names.chargedTo[d] !== p && (place >= 0 || from === whole) && from >= 0 && from < compilation.modules.length) {
+            names.chargedTo[d] = p
+            const declaration = names.nodes[d]
+            reach.outside.push(new OutsideReach(p, from, compilation.modules[from].file, declaration))
+            todo.push(declaration)
+            todoModules.push(from)
+          }
+          d = d + 1
+        }
+      }
+    }
+    p = p + 1
+  }
+}
+
+const holds = (node: Node, decl: Node): boolean => decl.start >= node.start && decl.end <= node.end
+
+/**
+ * Whether package `p` (-1 for the root's) is charged for function `k`, of a
+ * module in no package: it is in a declaration the package is charged for, or
+ * it is in none of the module's and the package uses the module. A dispatcher
+ * (`FunctionSig.dispatcher`) is no function of the source, and what calls one
+ * is charged for its members already.
+ */
+const chargedFor = (reach: DependencyReach, index: FunctionIndex, k: i32, p: i32): boolean => {
+  if (k < 0 || k >= index.sigs.length || k >= index.sigModules.length || index.sigs[k].dispatcher) {
+    return false
+  }
+  const decl = index.sigs[k].decl
+  const m = index.sigModules[k]
+  let file: Node | null = null
+  for (const use of reach.outside) {
+    if (use.pkg === p && use.module === m) {
+      if (holds(use.node, decl)) {
+        return true
+      }
+      file = use.file
+    }
+  }
+  if (file === null) {
+    return false
+  }
+  for (const node of file.children) {
+    if (holds(node, decl)) {
+      return false
+    }
+  }
+  return true
+}
+
+/** Whether module `m` is in no package. */
+const isOutside = (reach: DependencyReach, m: i32): boolean =>
+  m >= 0 && m < reach.outsideOf.length && reach.outsideOf[m]
 
 /** The program's dependencies, with no set yet: read off the modules alone, so asking costs no analysis. */
 export const dependencyPackages = (compilation: Compilation): DependencyReach => {
@@ -321,6 +520,10 @@ export const dependencyPackages = (compilation: Compilation): DependencyReach =>
   for (const unit of compilation.modules) {
     const own = isLibrary(compilation, unit) || unit.packageName === ROOT_PACKAGE
     reach.packageOf.push(own ? -1 : reach.dirs.indexOf(unit.packageDir))
+    reach.outsideOf.push(unit.outside)
+  }
+  if (reach.names.length > 0) {
+    chargeOutside(compilation, reach)
   }
   return reach
 }
@@ -328,9 +531,9 @@ export const dependencyPackages = (compilation: Compilation): DependencyReach =>
 /**
  * Each dependency's set: the union over every function its modules define,
  * so what it reaches through the standard library or another dependency is
- * its own.
+ * its own, and over what it is charged for of the modules in no package.
  */
-export const dependencyMasks = (reach: DependencyReach, index: FunctionIndex): void => {
+export const dependencyMasks = (reach: DependencyReach, index: FunctionIndex, facts: FactsTable): void => {
   let m = 0
   while (m < reach.packageOf.length && m < index.moduleMasks.length) {
     const p = reach.packageOf[m]
@@ -339,13 +542,29 @@ export const dependencyMasks = (reach: DependencyReach, index: FunctionIndex): v
     }
     m = m + 1
   }
+  if (reach.outside.length === 0) {
+    return
+  }
+  let k = 0
+  while (k < index.sigs.length && k < index.sigModules.length) {
+    const caps = isOutside(reach, index.sigModules[k]) ? capsOf(facts, index.sigs[k]) : 0
+    let q = 0
+    while (caps !== 0 && q < reach.masks.length) {
+      if (chargedFor(reach, index, k, q)) {
+        reach.masks[q] = reach.masks[q] | caps
+      }
+      q = q + 1
+    }
+    k = k + 1
+  }
 }
 
 /**
  * The witness chain of capability `c` from the first function of dependency
  * `p`, in source order (its modules by path, each one's functions as
  * declared), that reaches it: what a refusal of the dependency is spanned at
- * and names. Empty when none does.
+ * and names. A function it is charged for of a module in no package comes
+ * after all of its own. Empty when none does.
  */
 export const dependencyWitness = (
   index: FunctionIndex,
@@ -354,12 +573,25 @@ export const dependencyWitness = (
   p: i32,
   c: i32
 ): WitnessHop[] => {
+  const own = witnessIn(index, facts, reach, p, c, false)
+  return own.length > 0 || reach.outside.length === 0 ? own : witnessIn(index, facts, reach, p, c, true)
+}
+
+/** `dependencyWitness` over the dependency's own modules, or over the ones in no package. */
+const witnessIn = (
+  index: FunctionIndex,
+  facts: FactsTable,
+  reach: DependencyReach,
+  p: i32,
+  c: i32,
+  outside: boolean
+): WitnessHop[] => {
   const paths: string[] = []
   const ties: string[] = []
   const order: i32[] = []
   let m = 0
   while (m < reach.packageOf.length && m < index.paths.length) {
-    if (reach.packageOf[m] === p) {
+    if (outside ? isOutside(reach, m) : reach.packageOf[m] === p) {
       paths.push(index.paths[m])
       ties.push("")
       order.push(m)
@@ -371,7 +603,8 @@ export const dependencyWitness = (
     let k = at < index.moduleStarts.length ? index.moduleStarts[at] : index.sigs.length
     const end = at + 1 < index.moduleStarts.length ? index.moduleStarts[at + 1] : index.sigs.length
     while (k < end && k < index.sigs.length) {
-      const chain = witnessChain(index, facts, index.sigs[k], c)
+      const asked = !outside || chargedFor(reach, index, k, p)
+      const chain: WitnessHop[] = asked ? witnessChain(index, facts, index.sigs[k], c) : []
       if (chain.length > 0 && chain[0].source !== null && chain[0].site !== null) {
         return chain
       }
@@ -385,8 +618,9 @@ export const dependencyWitness = (
  * A string literal a dependency hands a builtin where the compiler can read
  * what the call reaches: a file builtin's path, a spawn's program (the first
  * element of its `argv` literal) or a `nish:net` call's host. `cap` is the
- * builtin's capability, `module` the module's place in `modules`, and `site`
- * the literal, which a refusal is spanned at.
+ * builtin's capability, `module` the module's place in `modules`, `pkg` the
+ * dependency's in `DependencyReach.names`, and `site` the literal, which a
+ * refusal is spanned at.
  */
 export class LiteralReach {
   value: string
@@ -394,8 +628,10 @@ export class LiteralReach {
   site: Node
   cap: i32
   module: i32
+  pkg: i32
 
-  constructor(cap: i32, value: string, builtin: string, module: i32, site: Node) {
+  constructor(cap: i32, value: string, builtin: string, module: i32, pkg: i32, site: Node) {
+    this.pkg = pkg
     this.cap = cap
     this.value = value
     this.builtin = builtin
@@ -442,59 +678,67 @@ const reachArguments = (name: string, c: i32): i32 => {
 
 /**
  * Every literal a module of a dependency hands a builtin that reaches an
- * argument capability (`LiteralReach`), in source order, module by module. A
+ * argument capability (`LiteralReach`), in source order, module by module,
+ * then every one in what it is charged for of a module in no package. A
  * builtin call is found as the attribute pass finds one: a plain identifier
  * no user function of that name answers. A computed argument, or a template,
  * is nothing the compiler can read, and is left to the sandbox.
  */
 export const literalReaches = (compilation: Compilation, reach: DependencyReach): LiteralReach[] => {
   const out: LiteralReach[] = []
-  const args = argumentCapabilities()
   let m = 0
   while (m < compilation.modules.length && m < reach.packageOf.length) {
     if (reach.packageOf[m] >= 0) {
-      const unit = compilation.modules[m]
-      const program = unit.checker.program
-      const stack: Node[] = [unit.file]
-      while (stack.length > 0) {
-        const node = stack[stack.length - 1]
-        stack.pop()
-        let k = node.children.length - 1
-        while (k >= 0) {
-          stack.push(node.children[k])
-          k = k - 1
-        }
-        if (
-          node.kind === NodeKind.Call &&
-          node.children[0].kind === NodeKind.Ident &&
-          program.nodeCallees[node.id] === null
-        ) {
-          const name = builtinNameOf(program, node)
-          const c = builtinCapability(name)
-          const positions = c >= 0 && (args & (1 << c)) !== 0 ? reachArguments(name, c) : 0
-          const given = node.children[1].children
-          let a = 0
-          while (a < given.length && a < 2) {
-            if ((positions & (1 << a)) !== 0) {
-              let literal = given[a]
-              if (c === capabilityIndex("process.spawn")) {
-                literal =
-                  literal.kind === NodeKind.Array && literal.children.length > 0
-                    ? literal.children[0]
-                    : literal
-              }
-              if (literal.kind === NodeKind.String) {
-                out.push(new LiteralReach(c, literal.text, name, m, literal))
-              }
-            }
-            a = a + 1
-          }
-        }
-      }
+      literalsUnder(compilation.modules[m], m, reach.packageOf[m], compilation.modules[m].file, out)
     }
     m = m + 1
   }
+  for (const use of reach.outside) {
+    if (use.pkg >= 0 && use.module >= 0 && use.module < compilation.modules.length) {
+      literalsUnder(compilation.modules[use.module], use.module, use.pkg, use.node, out)
+    }
+  }
   return out
+}
+
+/** Push onto `out` each literal `literalReaches` lists that is under `top`, in module `m`, for dependency `pkg`. */
+const literalsUnder = (unit: ModuleUnit, m: i32, pkg: i32, top: Node, out: LiteralReach[]): void => {
+  const args = argumentCapabilities()
+  const program = unit.checker.program
+  const stack: Node[] = [top]
+  while (stack.length > 0) {
+    const node = stack[stack.length - 1]
+    stack.pop()
+    let k = node.children.length - 1
+    while (k >= 0) {
+      stack.push(node.children[k])
+      k = k - 1
+    }
+    if (
+      node.kind === NodeKind.Call &&
+      node.children[0].kind === NodeKind.Ident &&
+      program.nodeCallees[node.id] === null
+    ) {
+      const name = builtinNameOf(program, node)
+      const c = builtinCapability(name)
+      const positions = c >= 0 && (args & (1 << c)) !== 0 ? reachArguments(name, c) : 0
+      const given = node.children[1].children
+      let a = 0
+      while (a < given.length && a < 2) {
+        if ((positions & (1 << a)) !== 0) {
+          let literal = given[a]
+          if (c === capabilityIndex("process.spawn")) {
+            literal =
+              literal.kind === NodeKind.Array && literal.children.length > 0 ? literal.children[0] : literal
+          }
+          if (literal.kind === NodeKind.String) {
+            out.push(new LiteralReach(c, literal.text, name, m, pkg, literal))
+          }
+        }
+        a = a + 1
+      }
+    }
+  }
 }
 
 /**
@@ -650,7 +894,8 @@ export const programInterpreter = (program: string): string | null => {
 /**
  * What the root package reaches itself (WP40 §2a): the union of the
  * capabilities its functions, and the library functions they call, exercise
- * directly, following no call into a dependency. A capability the root does
+ * directly, following no call into a dependency, nor into a declaration of a
+ * module in no package that the root's own files do not lead to. A capability the root does
  * not reach itself is reached only through the dependencies, so their
  * argument grants are all the sandbox has to allow of it.
  */
@@ -670,7 +915,8 @@ export const rootReach = (
       compilation.modules[m].packageName === ROOT_PACKAGE &&
       reach.packageOf[m] < 0
     ) {
-      if (!isLibrary(compilation, compilation.modules[m])) {
+      const own = !isOutside(reach, m) || chargedFor(reach, index, k, -1)
+      if (own && !isLibrary(compilation, compilation.modules[m])) {
         seen.set(index.sigs[k].name, 1)
         todo.push(index.sigs[k])
       }
@@ -696,7 +942,8 @@ export const rootReach = (
       const at = index.bySymbol.get(callee, -1)
       if (at >= 0 && at < index.sigs.length && at < index.sigModules.length && seen.get(callee, 0) === 0) {
         const m = index.sigModules[at]
-        if (m < reach.packageOf.length && reach.packageOf[m] < 0) {
+        const own = !isOutside(reach, m) || index.sigs[at].dispatcher || chargedFor(reach, index, at, -1)
+        if (own && m < reach.packageOf.length && reach.packageOf[m] < 0) {
           seen.set(callee, 1)
           todo.push(index.sigs[at])
         }
@@ -732,6 +979,7 @@ export const writeCapabilityReport = (compilation: Compilation, file: string, cp
   // packages of one name are two groups, so a group is a place in `reach` and
   // not a name: -1 is the root package and -2 the library.
   const reach = dependencyPackages(compilation)
+  dependencyMasks(reach, index, facts)
   const unitGroups: i32[] = []
   let m = 0
   while (m < modules.length && m < reach.packageOf.length) {
@@ -787,7 +1035,7 @@ export const writeCapabilityReport = (compilation: Compilation, file: string, cp
     const inPackage: i32[] = []
     const modulePaths: string[] = []
     const pathTies: string[] = []
-    let packageMask = 0
+    let packageMask = group >= 0 && group < reach.masks.length ? reach.masks[group] : 0
     let k = 0
     while (k < unitGroups.length && k < paths.length && k < moduleMasks.length) {
       // Read before the pushes below, which end what the loop's test proved.

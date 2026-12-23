@@ -120,7 +120,8 @@ Tests: `link/pkg_link_ungranted` (an ungranted source),
 asks for not); `link/pkg_link_dep_granted` (the granted link runs);
 `link/link_same_name_relative`, `link/link_same_name_nested` and
 `link/link_same_name_unresolved` (another package of a granted name);
-`link/link_same_name_alias` (one the root grants by its own name for it). That a
+`link/link_same_name_alias` (one the root grants by its own name for it);
+`link/link_same_name_path_key` (one the root grants by a path). That a
 dependency's own `dependencies` key is refused is stated from the code.
 
 ### PL-4: the reader fails closed

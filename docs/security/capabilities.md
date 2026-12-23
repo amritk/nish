@@ -286,7 +286,9 @@ dependency that hands the function on without calling it, and
 `link/caps_same_name_shared` and `link/caps_same_name_shared_two` build: the
 dependency uses nothing gated, or has its own grant.
 `link/caps_same_name_inside_other` holds a file inside a dependency's
-directory to that dependency when another one imports it.
+directory to that dependency when another one imports it, and
+`link/caps_same_name_link_into` one that another dependency reaches through a
+link of its own.
 
 **The order of the imports changes no answer** (CAPS-22): the
 `capabilities: … has one answer in both import orders` checks in
@@ -299,7 +301,9 @@ beside it.
 refuse a linked workspace package's reach, and `capabilities:
 caps_same_name_instance is refused from its packages/pkg_http` and the checks
 beside it in `tests/run.js` build the same programs from inside the package and
-expect the same answers.
+expect the same answers. The `… is accepted through a linked directory` and `…
+without its grant is refused by a relative import` checks name the program
+through a linked directory.
 
 **Each reader of a grant reads the same one** (CAPS-22):
 `link/caps_same_name_narrow` holds an aliased package to its grant's argument,
