@@ -162,11 +162,11 @@ Bodies up to `fixedLimit` (16 KB) go through
 `GzipFixedCompressor`: one fixed-Huffman block, a 32 KB window, output that
 depends on the body alone, 2.5 to 5.5 times faster than `DEFLATE_FAST` on 0.5 to
 16 KB of JSON for output about 1.35 times larger. Larger bodies go through
-the `GzipCompressor` at the level given; `encoder` forces either one.
+the `GzipCompressor` at the level given; `encoder` forces any one.
 `HTTP_ENCODER_SMALL` picks a third, `GzipCompressor.compressSmall`, for a
 server whose client pays for each byte: dynamic Huffman codes over a short
-search, about 0.75 times the fixed encoder's output on 4 to 8 KB of JSON
-for 2 to 2.5 times its time.
+search, about 0.75 times the fixed encoder's output on 3.5 to 8 KB of JSON
+for 2 to 2.8 times its time.
 
 </scalar-detail>
 
@@ -739,8 +739,8 @@ window lies outside its buffer; nothing was decoded.
 `HTTP_ENCODER_AUTO: i32`
 
 `HttpCompressor.encoder`: by the body's length (the fixed-Huffman encoder up
-to `fixedLimit` bytes, the constructor's level above), the fixed-Huffman
-encoder always, or the constructor's level always.
+to `fixedLimit` bytes, the constructor's level above). The other three
+values use one encoder always.
 
 </scalar-card>
 
