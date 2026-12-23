@@ -3445,7 +3445,7 @@ Peak RSS in the `run.sh` runs at `a8751a4a2` (on `main`: [the stage 6 regate](#t
 
 ## TechEmpower: the stage 6 regate on `main`, database cells included (WP49 stage 6)
 
-[#3521](https://github.com/amritk/nish/issues/3521) regates WP49 stage 6 with the command its gate names, the unchanged `bench/techempower/run.sh`, database cells included. This section runs that script on `main` at `ac8934e0d28c4e7cb3df4176486b00846e06db93` for every `/plaintext`, `/json` and database cell. There is one side: the compiler built from that commit. The section also records #3371's interleaved round on `main` for `/plaintext` 256, `/db` 64 and `/fortunes` 64 with peak RSS, and #3372's `profile.sh` instruction counts. No code changed; `bench/techempower/` is as `main` has it.
+[#3521](https://github.com/amritk/nish/issues/3521) regates WP49 stage 6 with the command its gate names, the unchanged `bench/techempower/run.sh`, database cells included. This section runs that script on `main` at `ac8934e0d28c4e7cb3df4176486b00846e06db93` for every `/plaintext`, `/json` and database cell. There is one side: the compiler built from that commit. The section also records #3371's interleaved round on `main` for `/plaintext` 256, `/db` 64 and `/fortunes` 64 with peak RSS, and #3372's `profile.sh` instruction counts. No code changed; `bench/techempower/` is as `main` has it. The gate was run again after the clock cut, at 5 rounds by default, and [that regate](#techempower-the-stage-6-regate-after-the-clock-cut-against-its-merge-base-wp49-stage-6) is the current answer.
 
 **Outcome: the gate is not met, and #3292's sixth criterion is met.**
 
@@ -3635,7 +3635,7 @@ The parent, `0199e0c0`:
 
 [#3582](https://github.com/amritk/nish/issues/3582) asks for up to three cuts, taken in the order the time profile ranks them. The profile is in [WP49 §6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#where-the-time-goes-cpu-time-and-cache-misses-async-against-explicit). Each cut was built on `main` at `90cb86d7` and measured in one container against it with `bench/serve-plain/tfb-ab.sh`. `bench/serve-plain/run.sh`, a plain `serve` and `Router` program, was run beside it. A cut is kept only if a table shows a gain larger than the band and no cell worse by more than its band.
 
-**Outcome: cut 1 is kept, on an 11-round rerun, and cuts 2 and 3 are dropped.** Cut 1 changes `std/net/serve.ts` alone and reads each clock once a turn. Whether it brings a judged cell inside the explicit entry's band is for the regate, not this section.
+**Outcome: cut 1 is kept, on an 11-round rerun, and cuts 2 and 3 are dropped.** Cut 1 changes `std/net/serve.ts` alone and reads each clock once a turn. Whether it brings a judged cell inside the explicit entry's band is for [the regate below](#techempower-the-stage-6-regate-after-the-clock-cut-against-its-merge-base-wp49-stage-6), not this section.
 
 | | |
 | --- | --- |
@@ -3711,7 +3711,203 @@ An async database request waits on its socket by duplicating the descriptor, add
 
 **Dropped.** `/db` 64 and `/fortunes` 256 gain more than their bands, and `/fortunes` 64 loses 30.1% against 1.5%, with every one of its rounds below every base round. The cause of that loss was not measured.
 
-**The 16,384 cell has no table.** `tfb-ab.sh` stops a run at the first socket error. With `/plaintext` at 16,384 connections cut 1 stopped on 1,018 read errors in a round and cut 2 on 9,980. The async entry has read errors in that cell without any cut, in both runs of the regate above.
+**The 16,384 cell has no table.** `tfb-ab.sh` stops a run at the first socket error. With `/plaintext` at 16,384 connections cut 1 stopped on 1,018 read errors in a round and cut 2 on 9,980. The async entry has read errors in that cell without any cut, in both runs of the regate on `ac8934e0d`.
+
+## TechEmpower: the stage 6 regate after the clock cut, against its merge base (WP49 stage 6)
+
+[#3583](https://github.com/amritk/nish/issues/3583) regates WP49 stage 6 after the cuts in the section above. This section runs the unchanged `bench/techempower/run.sh` twice on each of two trees in one container: `main` at `90cb86d7` (the base), and this section's pull request (the branch), which is the base plus cut 1. Every `/plaintext`, `/json` and database cell is in both runs.
+
+**Outcome: the gate is not met, and stage 6 stays unticked.**
+
+- **The default run, the gate's command.** 10 of the branch's 25 cells are outside their bands: `/plaintext` at all four connection counts, `/json` at 16, 128 and 256, `/queries` at 256 and `/fortunes` at 16 and 256. On the base it is 7: `/plaintext` at 256 and 16,384, `/json` at 256 and 512, and the same three database cells.
+- **The second run.** 8 of the branch's cells are outside, and 10 of the base's.
+- **Outside in all four runs:** `/plaintext` 256 and 16,384, `/queries` 256, and `/fortunes` 16 and 256. On the branch, `/plaintext` 1,024 and `/json` 16 are also outside in both.
+- **The cut does not close the gap.** Its gain on `/plaintext` 256 is 5.3% in the section above, and the async entry is 18.4% to 25.9% behind the explicit one there.
+- **These runs do not rank the two trees.** The explicit entries are byte-identical programs on both sides, and their medians still moved by up to 23.3% on `/plaintext` and `/json` and 27.3% on the database cells, `/db` 16 aside. A verdict that differs between the sides is inside that drift. The interleaved tables, above and below, are what the cut is judged on.
+
+| | |
+| --- | --- |
+| Date | 2026-12-23 |
+| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; the branch is the same tree with cut 1 |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), the throwaway cluster `run.sh` starts in `build/tfb/pg` |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2), with `run.sh`'s TFB headers; `/plaintext` pipelined 16 deep through `bench/techempower/pipeline.lua` |
+| Pinning | `run.sh`'s own. Plaintext and json: server on CPU 0, wrk `-t 3` on CPUs 1-3. Database: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3; one worker and 4 Postgres connections each |
+| Commands | with `PG_BIN=/usr/lib/postgresql/16/bin` exported, in each tree: `bash bench/techempower/run.sh --only plaintext`, `--only json` and `--only db`; then the same three with `--rounds 5` |
+| Order | first run base then branch for `/plaintext` and `/json`, second run branch then base throughout. The base's first database part failed at `initdb` on a directory permission and was run again last, after the second run |
+
+The script's default is now 5 rounds of 10 s (it was 3 at the regate on `ac8934e0d`), so the two runs are two runs of the same measurement. "Inside" is `run.sh`'s rule: the async median's delta against the explicit entry is no worse than minus the explicit pair's band, the gap between `entry` and its identical copy over `entry`, and a cell where the async entry had socket errors or non-2xx answers is never inside. All 100 deltas and verdicts below were compared with the ones the script printed, and all 100 agree. The spreads come from the per-round rows of `build/tfb/results.tsv`.
+
+### Cell by cell
+
+Each run column is the async entry against the explicit one, the band in brackets, and the verdict. The last two columns are the medians' change from base to branch, first run then second. The explicit column is a control, since that program does not change.
+
+| test | connections | first run, base | first run, branch | second run, base | second run, branch | async, branch vs base | explicit, branch vs base |
+| --- | ---: | --- | --- | --- | --- | ---: | ---: |
+| `/plaintext` | 256 | −25.9% (5.5%) outside | −25.2% (6.1%) outside | −18.4% (1.8%) outside | −24.6% (5.3%) outside | +2.5%, +1.4% | +1.5%, +9.7% |
+| `/plaintext` | 1,024 | −10.1% (19.8%) inside | −10.1% (3.8%) outside | −1.7% (8.0%) inside | −20.5% (1.3%) outside | −0.7%, −0.3% | −0.7%, +23.2% |
+| `/plaintext` | 4,096 | −6.9% (9.9%) inside | −14.3% (13.4%) outside | −14.4% (2.7%) outside | −1.5% (10.5%) inside | −9.6%, +4.5% | −1.8%, −9.2% |
+| `/plaintext` | 16,384 | −42.3% (7.5%) outside | −30.5% (0.8%) outside | −47.0% (3.2%) outside | −44.1% (3.4%) outside | +14.4%, −6.4% | −5.1%, −11.3% |
+| `/json` | 16 | +8.1% (6.8%) inside | −5.4% (3.3%) outside | −4.7% (2.8%) outside | −6.2% (2.7%) outside | −4.7%, −8.0% | +8.9%, −6.5% |
+| `/json` | 32 | −0.2% (2.4%) inside | +14.4% (4.3%) inside | −7.6% (8.1%) inside | +1.6% (0.1%) inside | +4.6%, +7.4% | −8.8%, −2.4% |
+| `/json` | 64 | −2.6% (5.0%) inside | +11.1% (15.2%) inside | −4.8% (1.1%) outside | −8.0% (1.1%) outside | +1.4%, −1.3% | −11.2%, +2.1% |
+| `/json` | 128 | +3.4% (6.4%) inside | −16.3% (14.5%) outside | −10.9% (11.0%) inside | −8.2% (8.3%) inside | −4.8%, +27.1% | +17.6%, +23.3% |
+| `/json` | 256 | −23.4% (0.0%) outside | −19.6% (15.2%) outside | −0.7% (3.3%) inside | +10.4% (7.2%) inside | −6.1%, +18.2% | −10.5%, +6.3% |
+| `/json` | 512 | −37.6% (17.1%) outside | −9.7% (14.9%) inside | +6.1% (27.9%) inside | −0.4% (0.6%) inside | +31.2%, +9.9% | −9.3%, +17.1% |
+| `/db` | 16 | −0.3% (54.2%) inside | +67.4% (11.8%) inside | +103.4% (13.9%) inside | +133.5% (140.8%) inside | −28.4%, −6.0% | −57.3%, −18.1% |
+| `/db` | 64 | +31.5% (9.2%) inside | +16.4% (15.5%) inside | −13.2% (15.7%) inside | +4.7% (5.6%) inside | −10.7%, +7.8% | +0.8%, −10.6% |
+| `/db` | 256 | +35.3% (5.5%) inside | +41.6% (8.3%) inside | +22.0% (11.6%) inside | +15.4% (20.9%) inside | +3.7%, +11.9% | −0.9%, +18.2% |
+| `/queries?queries=20` | 16 | +28.8% (3.0%) inside | −0.7% (2.1%) inside | +15.3% (0.8%) inside | +25.4% (5.8%) inside | −4.7%, +6.2% | +23.5%, −2.3% |
+| `/queries?queries=20` | 64 | +0.0% (15.5%) inside | +19.1% (0.7%) inside | +19.9% (2.8%) inside | +20.8% (3.2%) inside | +29.3%, −0.9% | +8.6%, −1.7% |
+| `/queries?queries=20` | 256 | −15.1% (10.4%) outside | −20.5% (3.6%) outside | −15.1% (2.3%) outside | −12.2% (2.1%) outside | +19.3%, +0.9% | +27.3%, −2.4% |
+| `/updates?queries=20` | 16 | +3.2% (2.1%) inside | −2.8% (8.3%) inside | −4.4% (0.8%) outside | +0.6% (0.9%) inside | −9.5%, +8.5% | −3.9%, +3.2% |
+| `/updates?queries=20` | 64 | +2.6% (5.3%) inside | +26.4% (4.8%) inside | +22.2% (2.0%) inside | +27.3% (0.2%) inside | +32.5%, +9.5% | +7.6%, +5.1% |
+| `/updates?queries=20` | 256 | +25.0% (3.8%) inside | +12.3% (5.1%) inside | +9.8% (1.8%) inside | +17.0% (2.3%) inside | −6.3%, +8.1% | +4.2%, +1.4% |
+| `/fortunes` | 16 | −29.0% (5.7%) outside | −20.1% (2.7%) outside | −32.3% (4.1%) outside | −32.2% (0.8%) outside | +2.7%, +5.5% | −8.7%, +5.3% |
+| `/fortunes` | 64 | +1.8% (7.4%) inside | −1.4% (10.2%) inside | −8.0% (7.2%) outside | −0.1% (1.8%) inside | −11.8%, +12.1% | −9.0%, +3.3% |
+| `/fortunes` | 256 | −32.0% (3.4%) outside | −24.4% (0.9%) outside | −32.8% (20.1%) outside | −25.5% (16.8%) outside | +5.8%, +10.9% | −4.7%, −0.0% |
+| `/cached-queries?count=100` | 16 | +7.9% (2.8%) inside | +7.2% (1.6%) inside | +5.3% (6.5%) inside | +1.8% (2.8%) inside | +2.5%, +6.6% | +3.1%, +10.2% |
+| `/cached-queries?count=100` | 64 | +20.0% (0.5%) inside | +16.4% (1.8%) inside | +2.6% (28.1%) inside | +8.0% (6.6%) inside | +7.0%, +12.6% | +10.3%, +7.0% |
+| `/cached-queries?count=100` | 256 | +30.2% (7.9%) inside | +47.7% (1.2%) inside | +22.9% (5.8%) inside | +32.6% (8.6%) inside | +2.9%, −2.2% | −9.3%, −9.3% |
+
+`/json` 16 is the one cell where the async median fell in both runs by more than the branch's own band. The two sides ran about 17 minutes apart, so it was measured again, interleaved, with `NISH=<branch> bash bench/serve-plain/tfb-ab.sh --base <base> --program async-main.ts --path /json --conns 16 --rounds 11 --seconds 10`:
+
+| cell, 11 rounds | base | base again | cut 1 | band | cut 1 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/json` 16 | 112,798 (97,145–123,080) | 115,821 (105,811–126,972) | 114,900 (97,029–127,181) | 2.7% | +1.9% | 4,136 / 4,136 |
+
+The loss does not repeat, so cut 1 stays.
+
+### The four runs
+
+Figures are req/s, median [min–max] of 5 interleaved rounds of 10 s, with each round's start order rotated. In the database rows, `entry` is `db-entry` and `async` is `async-db`. `\*` marks an entry with socket errors in some round.
+
+The first run (default rounds) on the base:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,603,183 [1,484,700–1,781,832] | 1,515,358 [1,430,552–2,086,684] | 1,187,698 [1,055,502–1,339,727] | 5.5% | −25.9% | outside |
+| `/plaintext` | 1,024 | 1,314,107 [1,158,012–2,057,847] | 1,574,917 [1,057,035–1,914,338] | 1,181,086 [1,069,839–1,280,844] | 19.8% | −10.1% | inside |
+| `/plaintext` | 4,096 | 1,097,353 [1,069,308–1,162,384] | 1,206,173 [1,062,235–1,213,454] | 1,021,520 [780,293–1,240,946] | 9.9% | −6.9% | inside |
+| `/plaintext` | 16,384 | 1,217,422 [1,092,827–1,374,155] | 1,308,346\* [1,015,771–1,437,336] | 702,469 [577,047–764,405] | 7.5% | −42.3% | outside |
+| `/json` | 16 | 102,368 [82,693–119,885] | 109,377 [101,704–127,253] | 110,700 [89,519–119,313] | 6.8% | +8.1% | inside |
+| `/json` | 32 | 133,529 [125,184–145,252] | 136,731 [125,663–143,831] | 133,214 [129,944–139,916] | 2.4% | −0.2% | inside |
+| `/json` | 64 | 151,289 [129,778–158,282] | 143,722 [110,240–153,029] | 147,354 [135,044–149,589] | 5.0% | −2.6% | inside |
+| `/json` | 128 | 154,021 [121,790–182,652] | 163,905 [141,960–184,451] | 159,313 [143,522–163,552] | 6.4% | +3.4% | inside |
+| `/json` | 256 | 194,105 [129,331–249,820] | 194,117 [123,653–216,705] | 148,641 [123,846–183,391] | 0.0% | −23.4% | outside |
+| `/json` | 512 | 221,476 [178,718–278,286] | 183,704 [137,466–210,912] | 138,220 [106,719–208,368] | 17.1% | −37.6% | outside |
+| `/db` | 16 | 81,203 [74,188–93,874] | 37,214 [29,903–80,054] | 80,951 [69,134–86,474] | 54.2% | −0.3% | inside |
+| `/db` | 64 | 96,641 [74,842–99,836] | 105,520 [80,714–118,643] | 127,063 [79,058–135,172] | 9.2% | +31.5% | inside |
+| `/db` | 256 | 86,006 [81,703–129,380] | 90,760 [70,168–109,188] | 116,402 [86,077–116,653] | 5.5% | +35.3% | inside |
+| `/queries?queries=20` | 16 | 23,130 [20,326–28,315] | 23,833 [17,035–30,430] | 29,781 [23,058–31,508] | 3.0% | +28.8% | inside |
+| `/updates?queries=20` | 16 | 7,855 [6,356–8,784] | 7,691 [6,638–8,819] | 8,109 [5,856–8,359] | 2.1% | +3.2% | inside |
+| `/queries?queries=20` | 64 | 29,417 [21,835–31,804] | 24,860 [18,890–34,364] | 29,431 [25,760–36,681] | 15.5% | +0.0% | inside |
+| `/updates?queries=20` | 64 | 8,135 [6,904–8,789] | 7,702 [6,636–8,897] | 8,348 [6,273–10,535] | 5.3% | +2.6% | inside |
+| `/queries?queries=20` | 256 | 36,664 [32,131–45,080] | 32,834 [27,937–40,749] | 31,117 [29,230–38,146] | 10.4% | −15.1% | outside |
+| `/updates?queries=20` | 256 | 8,939 [8,412–10,336] | 9,277 [6,790–9,991] | 11,169 [9,537–11,692] | 3.8% | +25.0% | inside |
+| `/fortunes` | 16 | 67,460 [62,500–68,469] | 71,297 [60,352–73,951] | 47,900 [43,194–52,100] | 5.7% | −29.0% | outside |
+| `/fortunes` | 64 | 78,652 [63,957–80,630] | 72,839 [70,913–77,985] | 80,047 [65,436–85,087] | 7.4% | +1.8% | inside |
+| `/fortunes` | 256 | 73,910 [62,670–81,243] | 71,409 [67,449–80,784] | 50,275 [38,712–57,184] | 3.4% | −32.0% | outside |
+| `/cached-queries?count=100` | 16 | 74,260 [72,769–79,908] | 76,331 [70,665–81,854] | 80,124 [73,477–83,476] | 2.8% | +7.9% | inside |
+| `/cached-queries?count=100` | 64 | 79,114 [72,289–81,862] | 79,549 [79,294–83,090] | 94,959 [85,731–105,617] | 0.5% | +20.0% | inside |
+| `/cached-queries?count=100` | 256 | 81,767 [76,466–87,449] | 75,333 [65,286–89,203] | 106,430 [99,288–113,512] | 7.9% | +30.2% | inside |
+
+The first run on the branch:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,626,923 [1,293,899–1,781,692] | 1,726,601 [1,309,387–1,988,785] | 1,217,163 [1,147,361–1,297,301] | 6.1% | −25.2% | outside |
+| `/plaintext` | 1,024 | 1,304,496 [839,799–1,744,801] | 1,353,634 [916,637–1,859,078] | 1,172,776 [1,030,634–1,486,302] | 3.8% | −10.1% | outside |
+| `/plaintext` | 4,096 | 1,077,417 [863,354–1,344,454] | 933,179 [672,073–1,516,607] | 923,436 [767,681–1,018,886] | 13.4% | −14.3% | outside |
+| `/plaintext` | 16,384 | 1,155,205 [913,499–1,543,728] | 1,145,973 [1,054,355–1,359,346] | 803,304\* [454,800–842,143] | 0.8% | −30.5% | outside |
+| `/json` | 16 | 111,485 [91,948–124,466] | 115,185 [103,965–126,200] | 105,485 [91,911–135,191] | 3.3% | −5.4% | outside |
+| `/json` | 32 | 121,738 [105,643–148,512] | 127,034 [83,322–153,084] | 139,282 [94,732–159,035] | 4.3% | +14.4% | inside |
+| `/json` | 64 | 134,420 [102,932–164,009] | 154,911 [124,731–174,668] | 149,379 [112,033–175,803] | 15.2% | +11.1% | inside |
+| `/json` | 128 | 181,175 [178,173–192,973] | 154,971 [97,224–219,727] | 151,662 [123,750–179,878] | 14.5% | −16.3% | outside |
+| `/json` | 256 | 173,640 [138,934–195,799] | 147,179 [130,297–168,500] | 139,560 [106,302–173,378] | 15.2% | −19.6% | outside |
+| `/json` | 512 | 200,871 [162,023–236,965] | 170,891 [136,783–184,146] | 181,346 [142,644–220,944] | 14.9% | −9.7% | inside |
+| `/db` | 16 | 34,638 [25,192–83,668] | 30,560 [24,329–62,903] | 57,972 [28,285–66,270] | 11.8% | +67.4% | inside |
+| `/db` | 64 | 97,448 [27,653–99,828] | 112,514 [102,262–114,579] | 113,478 [43,437–126,085] | 15.5% | +16.4% | inside |
+| `/db` | 256 | 85,269 [60,312–101,937] | 92,374 [59,392–97,626] | 120,750 [78,016–127,326] | 8.3% | +41.6% | inside |
+| `/queries?queries=20` | 16 | 28,573 [21,490–31,977] | 27,969 [23,582–32,438] | 28,383 [25,805–35,325] | 2.1% | −0.7% | inside |
+| `/updates?queries=20` | 16 | 7,548 [6,335–8,603] | 8,173 [6,844–8,803] | 7,336 [6,231–8,708] | 8.3% | −2.8% | inside |
+| `/queries?queries=20` | 64 | 31,951 [28,074–35,842] | 31,743 [28,371–34,350] | 38,043 [32,426–39,045] | 0.7% | +19.1% | inside |
+| `/updates?queries=20` | 64 | 8,751 [5,668–8,849] | 8,328 [7,978–8,654] | 11,057 [9,693–11,303] | 4.8% | +26.4% | inside |
+| `/queries?queries=20` | 256 | 46,656 [44,828–49,614] | 44,995 [43,736–46,437] | 37,113 [29,490–39,177] | 3.6% | −20.5% | outside |
+| `/updates?queries=20` | 256 | 9,316 [6,929–10,335] | 9,792 [7,345–10,264] | 10,465 [10,228–12,208] | 5.1% | +12.3% | inside |
+| `/fortunes` | 16 | 61,594 [57,202–71,458] | 63,247 [62,445–68,355] | 49,217 [42,702–52,729] | 2.7% | −20.1% | outside |
+| `/fortunes` | 64 | 71,597 [66,892–80,122] | 78,886 [75,385–82,636] | 70,604 [63,640–76,754] | 10.2% | −1.4% | inside |
+| `/fortunes` | 256 | 70,408 [61,902–82,609] | 69,801 [64,371–83,050] | 53,206 [47,589–56,587] | 0.9% | −24.4% | outside |
+| `/cached-queries?count=100` | 16 | 76,590 [68,840–80,326] | 75,389 [69,917–83,575] | 82,132 [74,446–90,739] | 1.6% | +7.2% | inside |
+| `/cached-queries?count=100` | 64 | 87,298 [57,373–95,894] | 85,757 [76,008–92,398] | 101,610 [83,999–112,546] | 1.8% | +16.4% | inside |
+| `/cached-queries?count=100` | 256 | 74,157 [60,172–93,549] | 75,037 [72,845–81,767] | 109,512 [79,451–116,140] | 1.2% | +47.7% | inside |
+
+The second run (`--rounds 5`) on the base:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,706,699 [1,579,435–1,857,638] | 1,737,295 [1,524,870–2,074,828] | 1,392,235 [1,333,967–1,477,787] | 1.8% | −18.4% | outside |
+| `/plaintext` | 1,024 | 1,291,887 [1,186,081–1,490,908] | 1,394,935 [929,318–1,864,971] | 1,269,479 [1,119,832–1,436,924] | 8.0% | −1.7% | inside |
+| `/plaintext` | 4,096 | 1,323,160 [1,176,400–1,372,447] | 1,358,685 [1,200,897–1,422,626] | 1,132,528 [1,039,673–1,326,201] | 2.7% | −14.4% | outside |
+| `/plaintext` | 16,384 | 1,437,068 [1,217,416–1,535,404] | 1,391,782 [1,208,400–1,495,783] | 761,963 [726,284–1,015,811] | 3.2% | −47.0% | outside |
+| `/json` | 16 | 126,799 [104,279–128,838] | 123,256 [105,318–130,705] | 120,827 [107,869–126,582] | 2.8% | −4.7% | outside |
+| `/json` | 32 | 140,478 [132,522–154,749] | 129,157 [127,997–175,710] | 129,745 [123,286–158,158] | 8.1% | −7.6% | inside |
+| `/json` | 64 | 159,523 [136,852–175,191] | 161,355 [135,073–198,309] | 151,839 [129,050–167,368] | 1.1% | −4.8% | outside |
+| `/json` | 128 | 181,052 [157,608–208,905] | 200,913 [172,918–231,632] | 161,261 [134,460–210,346] | 11.0% | −10.9% | inside |
+| `/json` | 256 | 193,723 [158,286–212,977] | 200,065 [169,071–220,655] | 192,399 [126,712–220,292] | 3.3% | −0.7% | inside |
+| `/json` | 512 | 158,341 [90,164–241,888] | 202,477 [86,681–211,171] | 168,017 [121,878–247,239] | 27.9% | +6.1% | inside |
+| `/db` | 16 | 39,561 [34,406–87,578] | 34,073 [30,662–39,011] | 80,457 [73,967–84,833] (4 rounds) | 13.9% | +103.4% | inside |
+| `/db` | 64 | 125,567 [44,916–127,813] | 105,819 [93,414–128,592] | 108,981 [76,628–131,546] | 15.7% | −13.2% | inside |
+| `/db` | 256 | 103,050 [98,844–121,536] | 115,041 [109,980–127,397] | 125,682 [101,996–144,796] | 11.6% | +22.0% | inside |
+| `/queries?queries=20` | 16 | 30,434 [27,827–32,469] | 30,672 [28,157–31,898] | 35,089 [31,591–37,388] | 0.8% | +15.3% | inside |
+| `/updates?queries=20` | 16 | 8,748 [7,755–9,228] | 8,680 [7,747–9,185] | 8,368 [8,069–9,344] | 0.8% | −4.4% | outside |
+| `/queries?queries=20` | 64 | 32,188 [29,465–33,409] | 31,293 [30,929–32,513] | 38,587 [38,251–39,366] | 2.8% | +19.9% | inside |
+| `/updates?queries=20` | 64 | 8,627 [8,231–9,218] | 8,803 [8,396–9,288] | 10,540 [8,792–11,258] | 2.0% | +22.2% | inside |
+| `/queries?queries=20` | 256 | 45,630 [44,684–49,767] | 44,576 [42,442–46,808] | 38,760 [33,708–40,099] | 2.3% | −15.1% | outside |
+| `/updates?queries=20` | 256 | 10,080 [9,286–10,437] | 9,898 [9,482–10,203] | 11,064 [10,042–11,808] | 1.8% | +9.8% | inside |
+| `/fortunes` | 16 | 66,184 [58,132–70,475] | 63,488 [54,188–79,835] | 44,818 [36,165–48,545] | 4.1% | −32.3% | outside |
+| `/fortunes` | 64 | 69,945 [61,531–82,122] | 74,981 [73,104–77,230] | 64,322 [61,096–82,224] | 7.2% | −8.0% | outside |
+| `/fortunes` | 256 | 64,334 [46,327–72,491] | 51,423 [45,191–82,644] | 43,214 [37,802–51,798] | 20.1% | −32.8% | outside |
+| `/cached-queries?count=100` | 16 | 69,980 [64,184–73,815] | 74,496 [69,105–79,490] | 73,704 [64,874–81,709] | 6.5% | +5.3% | inside |
+| `/cached-queries?count=100` | 64 | 81,657 [69,841–85,025] | 58,751 [56,125–75,752] | 83,795 [61,700–98,507] | 28.1% | +2.6% | inside |
+| `/cached-queries?count=100` | 256 | 81,656 [69,751–83,859] | 76,887 [47,509–86,092] | 100,371 [87,460–113,597] | 5.8% | +22.9% | inside |
+
+The second run on the branch:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,872,706 [1,494,219–2,108,510] | 1,774,120 [1,577,589–1,983,313] | 1,411,594 [1,283,313–1,503,963] | 5.3% | −24.6% | outside |
+| `/plaintext` | 1,024 | 1,591,492 [1,351,984–2,103,138] | 1,571,488 [1,439,487–1,986,249] | 1,265,414 [1,207,454–1,421,900] | 1.3% | −20.5% | outside |
+| `/plaintext` | 4,096 | 1,200,811 [1,157,482–1,290,778] | 1,326,656 [1,186,553–1,493,232] | 1,183,333 [1,135,253–1,251,145] | 10.5% | −1.5% | inside |
+| `/plaintext` | 16,384 | 1,275,036 [1,135,214–1,677,908] | 1,318,505 [1,224,934–1,595,766] | 713,047 [708,072–994,666] | 3.4% | −44.1% | outside |
+| `/json` | 16 | 118,522 [112,891–137,573] | 115,374 [114,614–135,862] | 111,207 [108,915–121,745] | 2.7% | −6.2% | outside |
+| `/json` | 32 | 137,091 [125,975–158,060] | 137,174 [130,381–149,752] | 139,312 [123,553–153,267] | 0.1% | +1.6% | inside |
+| `/json` | 64 | 162,904 [133,822–182,293] | 161,093 [132,293–192,335] | 149,795 [147,225–158,625] | 1.1% | −8.0% | outside |
+| `/json` | 128 | 223,152 [146,398–228,800] | 204,676 [151,834–223,443] | 204,924 [178,453–228,456] | 8.3% | −8.2% | inside |
+| `/json` | 256 | 205,935 [175,529–258,621] | 220,671 [181,731–239,375] | 227,352 [172,444–233,628] | 7.2% | +10.4% | inside |
+| `/json` | 512 | 185,398 [126,231–233,108] | 184,345 [124,463–284,050] | 184,587 [166,421–231,382] | 0.6% | −0.4% | inside |
+| `/db` | 16 | 32,401 [22,993–82,966] | 78,030 [25,188–82,408] | 75,665 [46,452–77,093] | 140.8% | +133.5% | inside |
+| `/db` | 64 | 112,209 [96,077–133,593] | 118,471 [98,660–128,335] | 117,534 [93,418–137,430] | 5.6% | +4.7% | inside |
+| `/db` | 256 | 121,841 [119,017–126,633] | 96,348 [94,064–121,136] | 140,584 [104,318–147,011] | 20.9% | +15.4% | inside |
+| `/queries?queries=20` | 16 | 29,720 [26,022–32,865] | 31,431 [30,721–32,453] | 37,277 [35,365–37,377] | 5.8% | +25.4% | inside |
+| `/updates?queries=20` | 16 | 9,031 [6,307–9,290] | 9,111 [7,488–9,394] | 9,083 [8,105–9,205] | 0.9% | +0.6% | inside |
+| `/queries?queries=20` | 64 | 31,651 [28,944–32,979] | 32,670 [30,160–35,521] | 38,242 [37,726–39,392] | 3.2% | +20.8% | inside |
+| `/updates?queries=20` | 64 | 9,066 [8,698–9,339] | 9,084 [8,815–9,350] | 11,543 [10,830–11,618] | 0.2% | +27.3% | inside |
+| `/queries?queries=20` | 256 | 44,520 [43,678–46,021] | 43,603 [40,200–47,073] | 39,098 [37,813–40,943] | 2.1% | −12.2% | outside |
+| `/updates?queries=20` | 256 | 10,221 [9,729–10,355] | 9,982 [9,910–10,016] | 11,960 [11,549–12,228] | 2.3% | +17.0% | inside |
+| `/fortunes` | 16 | 69,720 [66,980–79,681] | 69,147 [63,464–78,383] | 47,292 [45,047–54,139] | 0.8% | −32.2% | outside |
+| `/fortunes` | 64 | 72,224 [69,464–88,067] | 73,532 [71,414–89,060] | 72,130 [54,089–85,467] | 1.8% | −0.1% | inside |
+| `/fortunes` | 256 | 64,333 [61,538–80,801] | 75,122 [62,068–80,628] | 47,939 [41,626–49,347] | 16.8% | −25.5% | outside |
+| `/cached-queries?count=100` | 16 | 77,129 [70,221–80,334] | 74,966 [55,930–79,075] | 78,555 [66,277–81,401] | 2.8% | +1.8% | inside |
+| `/cached-queries?count=100` | 64 | 87,363 [83,904–91,031] | 81,610 [68,143–89,988] | 94,332 [90,733–103,186] | 6.6% | +8.0% | inside |
+| `/cached-queries?count=100` | 256 | 74,044 [73,312–81,105] | 67,656 [57,922–74,207] | 98,189 [91,532–117,416] | 8.6% | +32.6% | inside |
+
+**Errors.** `wrk` counted no non-2xx answer in any round. The socket errors are all read errors at `/plaintext` 16,384 in the first run: 720 in one round of the base's `entry-copy`, and 122 and 4,090 in two rounds of the branch's async entry.
+
+**One round answered nothing, and the cause is open.** In the second run on the base, the async entry's fifth `/db` 16 round read 0.00 req/s over its 10 s with no socket error. `run.sh` recorded it as `n/a`, so that median is of four rounds. The entry counted 34 refusals at the end of the round, 32 of them `sleep_cancelled` and 2 `batch_overwritten`. The section on #3550 above has the same symptom in the same cell on `6e8a7f6c`. The base does not hold cut 1, so the cut is not the cause. What stalls the entry was not looked for, and no round on the branch showed it.
+
+**Peak RSS** of the async entry is the same on both sides: 10.2 MiB on `/plaintext` and 7.1 on `/json`, and 24.9 to 26.6 on the database tests other than `/cached-queries`, which reads 15.4 on both sides in the first run, and 18.3 on the base and 20.4 on the branch in the second.
 
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
