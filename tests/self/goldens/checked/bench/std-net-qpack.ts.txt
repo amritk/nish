@@ -872,7 +872,7 @@ function hpackEmpty(bytes: u8[]): void -> @nish.hpackEmpty
   sharedWrite: +0:5
   pointer bytes: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function hpackErase(bytes: u8[], kept: i32): void -> @nish.hpackErase
+function shortenZeroed(bytes: u8[], kept: i32): void -> @nish.shortenZeroed
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   pointer bytes: size=0 writesThrough=true captured=false
@@ -1597,15 +1597,15 @@ function HpackRepeat.cut(this: HpackRepeat, fields: u32): void -> @nish.HpackRep
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fields
-  calls: nish.HpackRepeat.leave nish.hpackErase
+  calls: nish.HpackRepeat.leave nish.shortenZeroed
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.leave#0
   stackSites=0 stackLocals=0
   callee -6:5 HpackRepeat.leave -> @nish.HpackRepeat.leave
   local -5:11 last: i32 (const)
   local -4:11 octets: i32 (const)
-  callee -3:5 hpackErase -> @nish.hpackErase
+  callee -3:5 shortenZeroed -> @nish.shortenZeroed
   local -2:11 encoded: i32 (const)
-  callee -1:5 hpackErase -> @nish.hpackErase
+  callee -1:5 shortenZeroed -> @nish.shortenZeroed
 function HpackRepeat.keep(this: HpackRepeat, name: u8[], value: u8[]): void -> @nish.HpackRepeat.keep [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -1631,10 +1631,10 @@ function HpackRepeat.stop(this: HpackRepeat): void -> @nish.HpackRepeat.stop [ex
 function HpackRepeat.forget(this: HpackRepeat): void -> @nish.HpackRepeat.forget [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HpackRepeat.leave nish.hpackErase
+  calls: nish.HpackRepeat.leave nish.shortenZeroed
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.leave#0
   stackSites=0 stackLocals=0
-  callee -2:5 hpackErase -> @nish.hpackErase
+  callee -2:5 shortenZeroed -> @nish.shortenZeroed
   callee -1:5 HpackRepeat.leave -> @nish.HpackRepeat.leave
 module std/net/quic-packet.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret

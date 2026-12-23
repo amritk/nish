@@ -47865,17 +47865,17 @@ function Http2Connection.repeated(this: Http2Connection, kept: HpackRepeat, stat
   pointer values: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 same: u32 (let)
-  callee +5:7 Http2Connection.spellStatus -> @nish.Http2Connection.spellStatus
-  callee +6:12 HpackRepeat.holds -> @nish.HpackRepeat.holds
-  callee +12:12 HpackRepeat.holds -> @nish.HpackRepeat.holds
-  local +17:14 k: i32 (let)
-  callee +18:12 HpackRepeat.holds -> @nish.HpackRepeat.holds
+  callee +2:7 Http2Connection.spellStatus -> @nish.Http2Connection.spellStatus
+  callee +8:12 HpackRepeat.holds -> @nish.HpackRepeat.holds
+  callee +14:12 HpackRepeat.holds -> @nish.HpackRepeat.holds
+  local +19:14 k: i32 (let)
+  callee +20:12 HpackRepeat.holds -> @nish.HpackRepeat.holds
 function Http2Connection.encodeBlock(this: Http2Connection, kept: HpackRepeat, same: u32, status: i32, withDate: boolean, names: u8[][], values: u8[][]): void -> @nish.Http2Connection.encodeBlock [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HpackRepeat.cut
-  escaping: same status
-  calls: nish.HpackEncoder.encodeField nish.HpackRepeat.cut nish.HpackRepeat.forget nish.HpackRepeat.keep nish.Http2Connection.encodeOne nish.Http2Connection.spellStatus
-  pointer this: size=368 writesThrough=false captured=false passedTo=nish.Http2Connection.spellStatus#0 nish.Http2Connection.encodeOne#0 nish.Http2Connection.encodeOne#0
+  escaping: same
+  calls: nish.HpackEncoder.encodeField nish.HpackRepeat.cut nish.HpackRepeat.forget nish.HpackRepeat.keep nish.Http2Connection.encodeOne
+  pointer this: size=368 writesThrough=false captured=false passedTo=nish.Http2Connection.encodeOne#0 nish.Http2Connection.encodeOne#0
   pointer kept: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.cut#0 nish.HpackRepeat.keep#0 nish.Http2Connection.encodeOne#1 nish.Http2Connection.encodeOne#1 nish.HpackRepeat.forget#0
   pointer names: size=0 writesThrough=true captured=false
   pointer values: size=0 writesThrough=true captured=false
@@ -47883,13 +47883,12 @@ function Http2Connection.encodeBlock(this: Http2Connection, kept: HpackRepeat, s
   local +0:11 owed: boolean (const)
   callee +1:5 HpackRepeat.cut -> @nish.HpackRepeat.cut
   local +2:9 at: u32 (let)
-  callee +5:9 Http2Connection.spellStatus -> @nish.Http2Connection.spellStatus
-  callee +6:9 HpackEncoder.encodeField -> @nish.HpackEncoder.encodeField
-  callee +7:9 HpackRepeat.keep -> @nish.HpackRepeat.keep
-  callee +13:9 Http2Connection.encodeOne -> @nish.Http2Connection.encodeOne
-  local +17:14 k: i32 (let)
-  callee +19:9 Http2Connection.encodeOne -> @nish.Http2Connection.encodeOne
-  callee +25:7 HpackRepeat.forget -> @nish.HpackRepeat.forget
+  callee +5:9 HpackEncoder.encodeField -> @nish.HpackEncoder.encodeField
+  callee +6:9 HpackRepeat.keep -> @nish.HpackRepeat.keep
+  callee +12:9 Http2Connection.encodeOne -> @nish.Http2Connection.encodeOne
+  local +16:14 k: i32 (let)
+  callee +18:9 Http2Connection.encodeOne -> @nish.Http2Connection.encodeOne
+  callee +24:7 HpackRepeat.forget -> @nish.HpackRepeat.forget
 function Http2Connection.encodeOne(this: Http2Connection, kept: HpackRepeat, name: u8[], value: u8[]): void -> @nish.Http2Connection.encodeOne [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HpackRepeat.stop
@@ -48317,7 +48316,7 @@ function hpackEmpty(bytes: u8[]): void -> @nish.hpackEmpty
   sharedWrite: +0:5
   pointer bytes: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function hpackErase(bytes: u8[], kept: i32): void -> @nish.hpackErase
+function shortenZeroed(bytes: u8[], kept: i32): void -> @nish.shortenZeroed
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   pointer bytes: size=0 writesThrough=true captured=false
@@ -49042,15 +49041,15 @@ function HpackRepeat.cut(this: HpackRepeat, fields: u32): void -> @nish.HpackRep
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fields
-  calls: nish.HpackRepeat.leave nish.hpackErase
+  calls: nish.HpackRepeat.leave nish.shortenZeroed
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.leave#0
   stackSites=0 stackLocals=0
   callee -6:5 HpackRepeat.leave -> @nish.HpackRepeat.leave
   local -5:11 last: i32 (const)
   local -4:11 octets: i32 (const)
-  callee -3:5 hpackErase -> @nish.hpackErase
+  callee -3:5 shortenZeroed -> @nish.shortenZeroed
   local -2:11 encoded: i32 (const)
-  callee -1:5 hpackErase -> @nish.hpackErase
+  callee -1:5 shortenZeroed -> @nish.shortenZeroed
 function HpackRepeat.keep(this: HpackRepeat, name: u8[], value: u8[]): void -> @nish.HpackRepeat.keep [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -49076,10 +49075,10 @@ function HpackRepeat.stop(this: HpackRepeat): void -> @nish.HpackRepeat.stop [ex
 function HpackRepeat.forget(this: HpackRepeat): void -> @nish.HpackRepeat.forget [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HpackRepeat.leave nish.hpackErase
+  calls: nish.HpackRepeat.leave nish.shortenZeroed
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.leave#0
   stackSites=0 stackLocals=0
-  callee -2:5 hpackErase -> @nish.hpackErase
+  callee -2:5 shortenZeroed -> @nish.shortenZeroed
   callee -1:5 HpackRepeat.leave -> @nish.HpackRepeat.leave
 module std/net/http2-frame.ts [package nish]
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
