@@ -5483,8 +5483,8 @@ std/net/static.ts:101:14: layout: StaticLimits (std): 3 no saving, 16 → 16 byt
 std/net/static.ts:568:14: layout: StaticFiles (std): 3 no saving that pays: App saves 32 → 24, not StaticFiles itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -7225,8 +7225,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -8781,8 +8781,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -13546,8 +13546,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -15543,8 +15543,8 @@ std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
 std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 std/net/http3.ts:365:14: layout: Http3Config (std): 3 no saving, 32 → 32 bytes
@@ -15705,8 +15705,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -15901,8 +15901,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 std/net/http3.ts:365:14: layout: Http3Config (std): 3 no saving, 32 → 32 bytes
@@ -24176,8 +24176,8 @@ explain-layout: 0 of 157 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -24784,8 +24784,8 @@ std/net/static.ts:101:14: layout: StaticLimits (std): 3 no saving, 16 → 16 byt
 std/net/static.ts:568:14: layout: StaticFiles (std): 3 no saving that pays: App saves 32 → 24, not StaticFiles itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -25776,8 +25776,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -25835,8 +25835,8 @@ explain-layout: 0 of 167 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -26116,8 +26116,8 @@ std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHand
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -26173,8 +26173,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -26527,8 +26527,8 @@ tests/link/net_http_server_carriers/rig.ts:44:14: layout: RigH2: 3 no saving tha
 tests/link/net_http_server_carriers/rig.ts:67:14: layout: Rig: 3 no saving, 288 → 288 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 explain-layout: 0 of 192 classes compact
@@ -26722,8 +26722,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 explain-layout: 0 of 192 classes compact
@@ -26732,8 +26732,8 @@ explain-layout: 0 of 192 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -26901,8 +26901,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -27070,8 +27070,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -27239,8 +27239,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -27408,8 +27408,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -27577,8 +27577,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -27748,8 +27748,8 @@ std/secret.ts:18:14: layout: Secret<u64[]> (std): 3 no saving, 8 → 8 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 72 → 64, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 72 → 64, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -27929,8 +27929,8 @@ explain-layout: 0 of 180 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -28098,8 +28098,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -28267,8 +28267,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -28436,8 +28436,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -28605,8 +28605,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -28774,8 +28774,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -29070,8 +29070,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 std/net/http2-tls.ts:106:14: layout: Http2TlsServer (std): 3 no saving, 48 → 48 bytes
@@ -29138,8 +29138,8 @@ explain-layout: 0 of 192 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -29307,8 +29307,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -29476,8 +29476,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -29644,8 +29644,8 @@ explain-layout: 0 of 166 classes compact
 == tests/link/net_http_server_h2c_default_refused/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -29817,8 +29817,8 @@ explain-layout: 0 of 170 classes compact
 == tests/link/net_http_server_h2c_lazy_cost/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 1 native: a declare function, so a C library is in the link, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 1 native: a declare function, so a C library is in the link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 1 native: a declare function, so a C library is in the link, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 1 native: a declare function, so a C library is in the link, 40 → 40 bytes
@@ -29991,8 +29991,8 @@ explain-layout: 0 of 171 classes compact
 == tests/link/net_http_server_h2c_lazy_mixed/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 1 native: a declare function, so a C library is in the link, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 1 native: a declare function, so a C library is in the link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 1 native: a declare function, so a C library is in the link, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 1 native: a declare function, so a C library is in the link, 40 → 40 bytes
@@ -30165,8 +30165,8 @@ explain-layout: 0 of 171 classes compact
 == tests/link/net_http_server_h2c_lazy_refused/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 1 native: a declare function, so a C library is in the link, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 1 native: a declare function, so a C library is in the link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 1 native: a declare function, so a C library is in the link, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 1 native: a declare function, so a C library is in the link, 40 → 40 bytes
@@ -30339,8 +30339,8 @@ explain-layout: 0 of 171 classes compact
 == tests/link/net_http_server_h2c_lazy_reuse/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 1 native: a declare function, so a C library is in the link, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 1 native: a declare function, so a C library is in the link, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 1 native: a declare function, so a C library is in the link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 1 native: a declare function, so a C library is in the link, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 1 native: a declare function, so a C library is in the link, 40 → 40 bytes
@@ -30513,8 +30513,8 @@ explain-layout: 0 of 171 classes compact
 == tests/link/net_http_server_h2c_preface/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -30686,8 +30686,8 @@ explain-layout: 0 of 170 classes compact
 == tests/link/net_http_server_h2c_preface_drain/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -30856,8 +30856,8 @@ explain-layout: 0 of 167 classes compact
 == tests/link/net_http_server_h2c_preface_ended/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -31026,8 +31026,8 @@ explain-layout: 0 of 167 classes compact
 == tests/link/net_http_server_h2c_preface_full/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -31199,8 +31199,8 @@ explain-layout: 0 of 170 classes compact
 == tests/link/net_http_server_h2c_preface_h1/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -31369,8 +31369,8 @@ explain-layout: 0 of 167 classes compact
 == tests/link/net_http_server_h2c_preface_late/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -31542,8 +31542,8 @@ explain-layout: 0 of 170 classes compact
 == tests/link/net_http_server_h2c_preface_partial/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -31715,8 +31715,8 @@ explain-layout: 0 of 170 classes compact
 == tests/link/net_http_server_h2c_preface_pri/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -31993,8 +31993,8 @@ explain-layout: 0 of 105 classes compact
 == tests/link/net_http_server_h2c_preface_silent/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Preface saves 32 → 24, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -32164,8 +32164,8 @@ explain-layout: 0 of 167 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -32344,8 +32344,8 @@ explain-layout: 0 of 177 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -32524,8 +32524,8 @@ explain-layout: 0 of 177 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -32704,8 +32704,8 @@ explain-layout: 0 of 177 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -32884,8 +32884,8 @@ explain-layout: 0 of 177 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -33192,8 +33192,8 @@ std/net/quic-packet.ts:345:14: layout: QuicPacket (std): 3 no saving, 40 → 40 
 std/net/quic-packet.ts:1470:14: layout: QuicKeysSlot (std): 3 no saving that pays: QuicListener saves 192 → 184, not QuicKeysSlot itself, 72 → 72 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -33373,8 +33373,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -33454,8 +33454,8 @@ explain-layout: 0 of 192 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -33623,8 +33623,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -33792,8 +33792,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -33961,8 +33961,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -34130,8 +34130,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -34484,8 +34484,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 explain-layout: 0 of 192 classes compact
@@ -34605,8 +34605,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -34661,8 +34661,8 @@ explain-layout: 0 of 165 classes compact
 == tests/link/net_http_server_steps_split/main.ts
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 2 no link, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -34943,8 +34943,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: StreamRig saves 88 → 80, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: StreamRig saves 88 → 80, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -35119,8 +35119,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: StreamRig saves 88 → 80, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: StreamRig saves 88 → 80, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -35182,8 +35182,8 @@ explain-layout: 0 of 173 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -35536,8 +35536,8 @@ tests/link/net_http_server_carriers/rig.ts:44:14: layout: RigH2: 3 no saving tha
 tests/link/net_http_server_carriers/rig.ts:67:14: layout: Rig: 3 no saving, 288 → 288 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 explain-layout: 0 of 192 classes compact
@@ -35590,8 +35590,8 @@ std/net/tls/ticket.ts:693:14: layout: TlsTicketStrikes (std): 2 no link, 48 → 
 tests/link/net_http_server/taken-h2c.ts:13:14: layout: TakenH2c: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: TakenH2c saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -35763,8 +35763,8 @@ std/net/tls/ticket.ts:693:14: layout: TlsTicketStrikes (std): 2 no link, 48 → 
 tests/link/net_http_server/taken-h2c.ts:13:14: layout: TakenH2c: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: TakenH2c saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -35943,8 +35943,8 @@ std/net/tls/ticket.ts:693:14: layout: TlsTicketStrikes (std): 2 no link, 48 → 
 tests/link/net_http_server/taken-h2c.ts:13:14: layout: TakenH2c: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: TakenH2c saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -36116,8 +36116,8 @@ std/net/tls/ticket.ts:693:14: layout: TlsTicketStrikes (std): 2 no link, 48 → 
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -36419,8 +36419,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2-cleartext.ts:112:7: layout: H2cSlot (std): 2 no link, 40 → 40 bytes
 std/net/http2-cleartext.ts:139:14: layout: Http2CleartextServer (std): 3 no saving, 80 → 80 bytes
 explain-layout: 0 of 192 classes compact
@@ -36473,8 +36473,8 @@ std/net/tls/ticket.ts:693:14: layout: TlsTicketStrikes (std): 2 no link, 48 → 
 tests/link/net_http_server/taken-h2c.ts:13:14: layout: TakenH2c: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: TakenH2c saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -36646,8 +36646,8 @@ std/net/tls/ticket.ts:693:14: layout: TlsTicketStrikes (std): 2 no link, 48 → 
 tests/link/net_http_server/taken-h2c.ts:13:14: layout: TakenH2c: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: TakenH2c saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -36775,8 +36775,8 @@ explain-layout: 0 of 170 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -36944,8 +36944,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -37113,8 +37113,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -37282,8 +37282,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -37451,8 +37451,8 @@ explain-layout: 0 of 166 classes compact
 tests/link/net_http_server/taken.ts:29:14: layout: Taken: 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Taken saves 24 → 16, not HttpServerRequest itself, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -37743,8 +37743,8 @@ tests/link/net_http_server_ws/client.ts:181:14: layout: H2cClient: 2 no link, 16
 tests/link/net_http_server_ws/rig.ts:21:14: layout: Rig: 3 no saving that pays: Peer saves 40 → 32, not Rig itself, 96 → 96 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 96 → 88, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 96 → 88, not HttpServer itself, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -39066,8 +39066,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -39297,8 +39297,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: GrpcServer saves 104 → 96, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -47495,8 +47495,8 @@ std/net/static.ts:101:14: layout: StaticLimits (std): 3 no saving, 16 → 16 byt
 std/net/static.ts:568:14: layout: StaticFiles (std): 3 no saving that pays: StaticRig saves 80 → 72, not StaticFiles itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving that pays: Rig saves 288 → 280, not HttpServer itself, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
@@ -49414,8 +49414,8 @@ std/crypto/pki-roots.ts:73:14: layout: PkiRoots (std): 3 no saving, 24 → 24 by
 std/crypto/pki-roots.ts:122:14: layout: PkiRootsLoad (std): 2 no link, 24 → 24 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/json.ts:699:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:1015:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
@@ -65088,8 +65088,8 @@ std/net/router.ts:209:14: layout: RouteHandle (std): 2 no link, 16 → 16 bytes
 std/net/router.ts:243:14: layout: Router (std): 3 no saving that pays: RouteHandle saves 16 → 8, not Router itself, 216 → 216 bytes
 std/net/http-server.ts:240:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
-std/net/http-server.ts:1082:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
-std/net/http-server.ts:1138:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
+std/net/http-server.ts:1086:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
+std/net/http-server.ts:1142:14: layout: HttpServer (std): 3 no saving, 592 → 592 bytes
 std/net/http2.ts:269:14: layout: Http2Config (std): 3 no saving, 48 → 48 bytes
 std/net/http2.ts:316:14: layout: Http2Pools (std): 3 no saving, 24 → 24 bytes
 std/net/http2.ts:364:14: layout: Http2Stream (std): 2 no link, 56 → 56 bytes
