@@ -322,8 +322,8 @@ const replayRun = (drawable, records, check) => {
   // Target 1 holds `target`'s colour and depth formats, shader 0 `shader`'s.
   const answer = (commands, target, shader, present = 8) => {
     const s = records.storageOf(commands, { present })
-    s.GFX_PASS_TARGETS[1 * 5 + 3] = target[0]
-    s.GFX_PASS_TARGETS[1 * 5 + 4] = target[1]
+    s.GFX_PASS_TARGETS[1 * 7 + 3] = target[0]
+    s.GFX_PASS_TARGETS[1 * 7 + 4] = target[1]
     s.GFX_PASS_SHADERS[2] = shader[0]
     s.GFX_PASS_SHADERS[5] = shader[1]
     try {
