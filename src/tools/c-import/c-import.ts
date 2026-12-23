@@ -3480,9 +3480,10 @@ class Importer {
         this.wrap(f, taken)
       }
     }
-    // Each pass that fails drops the functions clang named, so this ends.
+    // A pass that fails drops at least one function, so there is at most one a function and a last.
+    const most = this.funcs.length
     let refused = this.failure.length === 0
-    while (refused) {
+    for (let pass = 0; pass <= most && refused; pass++) {
       refused = this.dropsWrapper()
     }
   }
@@ -3529,13 +3530,12 @@ class Importer {
    * Compiles the companion with the wrappers of the functions `wrapped` holds
    * from `from` to `to`, and gives clang's errors, or null when it takes them.
    */
-  refusedWrappers(wrapped: i32[], from: i32, to: i32): u8[] | null {
+  refusedWrappers(wrapped: CFunc[], from: i32, to: i32): u8[] | null {
     const text = new StringBuilder()
     text.add(companionHead(this.headerAbs, this.defines))
     for (let i = from; i < to; i++) {
-      const at = i >= 0 && i < wrapped.length ? wrapped[i] : -1
-      if (at >= 0 && at < this.funcs.length) {
-        text.add(this.wrapperOf(this.funcs[at]))
+      if (i >= 0 && i < wrapped.length) {
+        text.add(this.wrapperOf(wrapped[i]))
       }
     }
     // Through code generation: clang checks a callee's target features only
@@ -3567,7 +3567,7 @@ class Importer {
    * and gives whether there were any. For an error clang reports at another
    * line, such as one in the body of the header's own function.
    */
-  dropsApart(wrapped: i32[], from: i32, to: i32): boolean {
+  dropsApart(wrapped: CFunc[], from: i32, to: i32): boolean {
     const err: u8[] | null = from < to ? this.refusedWrappers(wrapped, from, to) : null
     if (err === null) {
       return false
@@ -3577,28 +3577,23 @@ class Importer {
       const before = this.dropsApart(wrapped, from, middle)
       return this.dropsApart(wrapped, middle, to) || before
     }
-    const at = from >= 0 && from < wrapped.length ? wrapped[from] : -1
-    if (at < 0 || at >= this.funcs.length) {
+    if (from < 0 || from >= wrapped.length) {
       return false
     }
+    const refused = wrapped[from]
     let why = clangText(err)
     const error = why.indexOf(": error: ")
     if (error >= 0) {
       why = why.slice(error + 9)
     }
     const nl = why.indexOf("\n")
-    this.dropWrapper(this.funcs[at], nl < 0 ? why : why.slice(0, nl))
+    this.dropWrapper(refused, nl < 0 ? why : why.slice(0, nl))
     return true
   }
 
   /** Compiles every wrapper, and gives whether clang refused some, which it drops. */
   dropsWrapper(): boolean {
-    const wrapped: i32[] = []
-    for (let i = 0; i < this.funcs.length; i++) {
-      if (this.funcs[i].wrapped) {
-        wrapped.push(i)
-      }
-    }
+    const wrapped = this.funcs.filter((f) => f.wrapped)
     const err: u8[] | null = wrapped.length === 0 ? null : this.refusedWrappers(wrapped, 0, wrapped.length)
     if (err === null) {
       return false
@@ -3606,16 +3601,16 @@ class Importer {
     const first = splitByte(companionHead(this.headerAbs, this.defines), 10).length
     let dropped = false
     for (const error of this.probeErrors(err)) {
-      let owner = -1
+      let owner: CFunc | null = null
       let start = first
-      for (const at of wrapped) {
+      for (const f of wrapped) {
         if (start <= error.line) {
-          owner = at
+          owner = f
         }
         start += WRAPPER_LINES
       }
-      if (owner >= 0 && owner < this.funcs.length) {
-        this.dropWrapper(this.funcs[owner], error.text)
+      if (owner !== null) {
+        this.dropWrapper(owner, error.text)
         if (this.failure.length > 0) {
           return false
         }
@@ -4466,7 +4461,8 @@ class Importer {
         continue
       }
       // The result is a `CPtr`, which a `string` or an out class does not take.
-      const taken = freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false, false) : "CPtr"
+      const taken =
+        freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false, false) : "CPtr"
       if (taken !== "CPtr" && taken !== "CPtr | null") {
         misfit = this.word(freer.symbol, AS_IDENT)
         continue
@@ -5065,7 +5061,9 @@ export const cImport = (argv: string[]): i32 => {
     // named and not removed.
     const old = companionPath(args.out)
     if (readFileSync(old).unwrapOr("").startsWith(COMPANION_MARKER)) {
-      console.error(`c-import: note: the module needs no companion now, and ${old} is left from an earlier import`)
+      console.error(
+        `c-import: note: the module needs no companion now, and ${old} is left from an earlier import`
+      )
     }
   }
   return 0

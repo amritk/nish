@@ -116,7 +116,7 @@ function markOf(line: string): OwnershipMark | null -> @markOf
 function ownershipMarks(dump: string): OwnershipMark[] | null -> @ownershipMarks [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via markOf
-  calls: markOf nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
+  calls: markOf nish_array_grow nish_panic_overflow nish_panic_slice nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 marks: OwnershipMark[] (const)
   local +3:7 inFunction: boolean (let)
@@ -124,9 +124,10 @@ function ownershipMarks(dump: string): OwnershipMark[] | null -> @ownershipMarks
   local +6:11 nl: i32 (const)
   local +7:11 end: i32 (const)
   local +9:11 kind: i32 (const)
-  local +16:11 line: string (const)
-  local +18:13 mark: OwnershipMark | null (const)
-  callee +18:20 markOf -> @markOf
+  local +16:11 initial: i32 (const)
+  local +17:11 line: string (const)
+  local +19:13 mark: OwnershipMark | null (const)
+  callee +19:20 markOf -> @markOf
 function (take) => ...(take: OwnershipTake, at: i32, resource: string): boolean -> @Ownership.frees$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

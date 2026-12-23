@@ -65510,12 +65510,12 @@ export const main = (): i32 => {
     const textDump = '*" -ast-dump "*'
     // Each edits the first mark clang wrote, so no other line is at fault.
     const badMark = (edit) => `clang "$@" | sed -E '0,/OwnershipAttr/{/OwnershipAttr/${edit}}'`
-    const unread = "cannot read the ownership attributes"
+    const unreadMarks = "cannot read the ownership attributes"
     spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
-    spoiled("an ownership word", textDump, badMark("s/ownership_[a-z]+/ownership_lends/"), "owned", unread)
-    spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unread)
-    spoiled("an ownership count", textDump, badMark("d"), "owned", unread)
-    spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unread)
+    spoiled("an ownership word", textDump, badMark("s/ownership_[a-z]+/ownership_lends/"), "owned", unreadMarks)
+    spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unreadMarks)
+    spoiled("an ownership count", textDump, badMark("d"), "owned", unreadMarks)
+    spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unreadMarks)
     spoiled("the wrappers", '*" -emit-llvm "*', "echo no >&2; exit 1", "wrappers", "clang refused the C wrappers")
     // The constants are probed through the same file: only the signatures' text spells `nish_macro_`.
     spoiled(

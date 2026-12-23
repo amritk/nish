@@ -103,16 +103,30 @@ function indented(doc: string): string -> @indented [exported]
   local +4:11 end: i32 (const)
   callee +5:5 StringBuilder.add -> @StringBuilder.add
   callee +8:10 StringBuilder.toText -> @StringBuilder.toText
+function underscored(base: string, count: i32): string -> @underscored [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: base
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText
+  stackSites=1 stackLocals=1
+  local +0:9 out: StringBuilder (const)
+  callee +0:15 new StringBuilder -> @StringBuilder.constructor
+  callee +1:3 StringBuilder.add -> @StringBuilder.add
+  local +2:12 i: i32 (let)
+  callee +3:5 StringBuilder.add -> @StringBuilder.add
+  callee +5:10 StringBuilder.toText -> @StringBuilder.toText
 function unusedLocal(base: string, taken: StringSet): string -> @unusedLocal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: base
-  calls: StringSet.add StringSet.has nish_str_concat
+  calls: StringSet.add StringSet.has nish_panic_overflow underscored
   pointer taken: size=8 writesThrough=false captured=false passedTo=StringSet.has#0 StringSet.add#0
   stackSites=0 stackLocals=0
-  local +0:7 name: string (let)
+  local +0:7 count: i32 (let)
   callee +1:10 StringSet.has -> @StringSet.has
-  callee +4:3 StringSet.add -> @StringSet.add
+  callee +1:20 underscored -> @underscored
+  local +4:9 name: string (const)
+  callee +4:16 underscored -> @underscored
+  callee +5:3 StringSet.add -> @StringSet.add
 function localNames(call: HandleCall, taken: StringSet): string[] -> @localNames
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.map$$HandleParam$str$fn.17.localNames$arrow0
@@ -123,8 +137,8 @@ function localNames(call: HandleCall, taken: StringSet): string[] -> @localNames
   callee +0:3 map<HandleParam, string, (param) => ...> -> @nish.map$$HandleParam$str$fn.17.localNames$arrow0
   callee +1:78 unusedLocal -> @unusedLocal
 function methodParams(call: HandleCall, names: string[]): string -> @methodParams
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText nish_panic_index nish_str_concat
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText nish_str_concat
   pointer call: size=48 writesThrough=false captured=false
   pointer names: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -132,26 +146,28 @@ function methodParams(call: HandleCall, names: string[]): string -> @methodParam
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
   local +1:12 i: i32 (let)
   local +2:11 param: HandleParam (const)
-  callee +4:7 StringBuilder.add -> @StringBuilder.add
-  callee +4:15 StringBuilder.isEmpty -> @StringBuilder.isEmpty
+  local +3:11 name: string (const)
   callee +5:7 StringBuilder.add -> @StringBuilder.add
-  callee +8:10 StringBuilder.toText -> @StringBuilder.toText
+  callee +5:15 StringBuilder.isEmpty -> @StringBuilder.isEmpty
+  callee +6:7 StringBuilder.add -> @StringBuilder.add
+  callee +9:10 StringBuilder.toText -> @StringBuilder.toText
 function argList(call: HandleCall, names: string[], pointers: string[], nulled: i32): string -> @argList
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_panic_index nish_str_concat nish_str_eq
   pointer call: size=48 writesThrough=false captured=false
-  pointer names: size=0 writesThrough=true captured=false
-  pointer pointers: size=0 writesThrough=true captured=false
+  pointer names: size=0 writesThrough=false captured=false
+  pointer pointers: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
   local +1:12 i: i32 (let)
   local +2:11 param: HandleParam (const)
-  callee +3:5 StringBuilder.add -> @StringBuilder.add
-  callee +5:7 StringBuilder.add -> @StringBuilder.add
-  callee +7:7 StringBuilder.add -> @StringBuilder.add
-  callee +9:7 StringBuilder.add -> @StringBuilder.add
-  callee +12:10 StringBuilder.toText -> @StringBuilder.toText
+  local +3:11 passed: string (const)
+  callee +4:5 StringBuilder.add -> @StringBuilder.add
+  callee +6:7 StringBuilder.add -> @StringBuilder.add
+  callee +8:7 StringBuilder.add -> @StringBuilder.add
+  callee +10:7 StringBuilder.add -> @StringBuilder.add
+  callee +13:10 StringBuilder.toText -> @StringBuilder.toText
 function nulGuard(call: HandleCall, name: string, shown: string, misuse: string): string -> @nulGuard
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
@@ -173,29 +189,30 @@ function callBody(call: HandleCall, names: string[], taken: StringSet, misuse: s
   callee +2:17 new StringBuilder -> @StringBuilder.constructor
   local +3:12 i: i32 (let)
   local +4:11 param: HandleParam (const)
-  local +6:13 local: string (const)
-  callee +6:21 unusedLocal -> @unusedLocal
-  callee +7:7 StringBuilder.add -> @StringBuilder.add
-  callee +9:9 StringBuilder.add -> @StringBuilder.add
-  callee +9:22 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +16:8 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +17:5 StringBuilder.add -> @StringBuilder.add
-  callee +17:24 StringBuilder.toText -> @StringBuilder.toText
-  local +19:7 nulled: i32 (let)
-  local +20:12 i: i32 (let)
-  callee +22:7 StringBuilder.add -> @StringBuilder.add
-  callee +22:15 nulGuard -> @nulGuard
-  local +27:9 isVoid: boolean (const)
-  local +30:11 withNull: string (const)
-  callee +30:40 argList -> @argList
-  callee +31:5 StringBuilder.add -> @StringBuilder.add
-  callee +34:5 StringBuilder.add -> @StringBuilder.add
-  callee +34:13 nulGuard -> @nulGuard
-  local +36:9 answers: string (const)
-  local +37:9 before: string (const)
-  callee +38:3 StringBuilder.add -> @StringBuilder.add
-  callee +38:42 argList -> @argList
-  callee +39:10 StringBuilder.toText -> @StringBuilder.toText
+  local +5:11 name: string (const)
+  local +7:13 local: string (const)
+  callee +7:21 unusedLocal -> @unusedLocal
+  callee +8:7 StringBuilder.add -> @StringBuilder.add
+  callee +10:9 StringBuilder.add -> @StringBuilder.add
+  callee +10:22 StringBuilder.isEmpty -> @StringBuilder.isEmpty
+  callee +17:8 StringBuilder.isEmpty -> @StringBuilder.isEmpty
+  callee +18:5 StringBuilder.add -> @StringBuilder.add
+  callee +18:24 StringBuilder.toText -> @StringBuilder.toText
+  local +20:7 nulled: i32 (let)
+  local +21:12 i: i32 (let)
+  callee +23:7 StringBuilder.add -> @StringBuilder.add
+  callee +23:15 nulGuard -> @nulGuard
+  local +28:9 isVoid: boolean (const)
+  local +31:11 withNull: string (const)
+  callee +31:40 argList -> @argList
+  callee +32:5 StringBuilder.add -> @StringBuilder.add
+  callee +35:5 StringBuilder.add -> @StringBuilder.add
+  callee +35:13 nulGuard -> @nulGuard
+  local +37:9 answers: string (const)
+  local +38:9 before: string (const)
+  callee +39:3 StringBuilder.add -> @StringBuilder.add
+  callee +39:42 argList -> @argList
+  callee +40:10 StringBuilder.toText -> @StringBuilder.toText
 function calledNames(call: HandleCall, misuse: string): StringSet -> @calledNames
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   escaping: misuse

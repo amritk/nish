@@ -34,24 +34,27 @@ function wrapperText(symbol: string, name: string, result: string, types: string
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name result
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText beforeName nish_str_concat nish_str_eq nish_str_from_i32
-  pointer types: size=0 writesThrough=true captured=false
+  pointer types: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   local +0:9 params: StringBuilder (const)
   callee +0:18 new StringBuilder -> @StringBuilder.constructor
   local +1:9 args: StringBuilder (const)
   callee +1:16 new StringBuilder -> @StringBuilder.constructor
   local +2:12 i: i32 (let)
-  local +3:11 comma: string (const)
-  callee +4:5 StringBuilder.add -> @StringBuilder.add
-  callee +4:27 beforeName -> @beforeName
+  local +3:11 type: string (const)
+  local +4:11 comma: string (const)
   callee +5:5 StringBuilder.add -> @StringBuilder.add
-  local +7:9 callee: string (const)
-  local +8:9 gives: string (const)
-  local +9:9 list: string (const)
-  callee +9:16 StringBuilder.isEmpty -> @StringBuilder.isEmpty
-  callee +9:44 StringBuilder.toText -> @StringBuilder.toText
-  callee +10:13 beforeName -> @beforeName
-  callee +10:77 StringBuilder.toText -> @StringBuilder.toText
+  callee +6:5 StringBuilder.add -> @StringBuilder.add
+  callee +6:16 beforeName -> @beforeName
+  callee +7:5 StringBuilder.add -> @StringBuilder.add
+  callee +8:5 StringBuilder.add -> @StringBuilder.add
+  local +10:9 callee: string (const)
+  local +11:9 gives: string (const)
+  local +12:9 list: string (const)
+  callee +12:16 StringBuilder.isEmpty -> @StringBuilder.isEmpty
+  callee +12:44 StringBuilder.toText -> @StringBuilder.toText
+  callee +13:13 beforeName -> @beforeName
+  callee +13:77 StringBuilder.toText -> @StringBuilder.toText
 function companionHead(header: string, defines: string[]): string -> @companionHead [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_panic_overflow nish_panic_slice nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new
@@ -67,7 +70,7 @@ function companionHead(header: string, defines: string[]): string -> @companionH
 function closingParen(spelling: string, open: i32): i32 -> @closingParen [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: open
-  calls: nish_panic_index nish_panic_overflow
+  calls: nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:7 depth: i32 (let)
   local +1:12 i: i32 (let)
