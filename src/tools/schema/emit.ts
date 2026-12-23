@@ -51,13 +51,13 @@ export class SchemaOptions {
   namePointers: string[] = []
   nameValues: string[] = []
   allowUnknown: string[] = []
+  /** The `--omit` pointers, each `#/.../properties/<key>`. */
+  omit: string[] = []
   exactNumbers: boolean = false
   camel: boolean = false
   dropVendor: boolean = false
   /** Keep every `format` as a `@format` tag and check none. */
   formatsAsTags: boolean = false
-  /** The `--omit` pointers, each `#/.../properties/<key>`. */
-  omit: string[] = []
   /** Mark every class `coerce: true` (§5.5). */
   coerce: boolean = false
 }
@@ -734,12 +734,25 @@ export class SchemaGen {
     if (doc.kind(hints) !== JSON_VALUE_OBJECT) {
       return this.refuse(at, "`x-nish` is not an object of hints")
     }
-    for (let i = 0; i < doc.length(hints); i++) {
+    const count = doc.length(hints)
+    for (let i = 0; i < count; i++) {
       if (!this.checkHint(doc.at(hints, i), doc.keyAt(hints, i), at)) {
         return false
       }
     }
     return true
+  }
+
+  /** Refuses an `x-nish` on the tag `own`, the property `key` of the `properties` at `at`. */
+  checkTag(own: i32, at: string, key: string): boolean {
+    const doc = this.doc
+    if (doc.kind(own) !== JSON_VALUE_OBJECT || doc.get(own, "x-nish") < 0) {
+      return true
+    }
+    return this.refuse(
+      `${at}/${jsonPointerEscape(key)}/x-nish`,
+      "`x-nish` on a union's tag, which is the field `kind`, has nothing to apply to"
+    )
   }
 
   /** `checkHints` for the hint `key`, whose value is `value`, of the `x-nish` at `at`. */
@@ -2599,11 +2612,7 @@ export class SchemaGen {
       const at = pointers[s]
       for (let i = 0; i < n; i++) {
         if (own >= 0 && doc.at(props, i) === own) {
-          if (doc.kind(own) === JSON_VALUE_OBJECT && doc.get(own, "x-nish") >= 0) {
-            this.refuse(
-              `${at}/properties/${jsonPointerEscape(tagKey)}/x-nish`,
-              "`x-nish` on a union's tag, which is the field `kind`, has nothing to apply to"
-            )
+          if (!this.checkTag(own, `${at}/properties`, tagKey)) {
             this.frames.pop()
             this.refStack.pop()
             return null
