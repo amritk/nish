@@ -2190,13 +2190,17 @@ them; each has a `YAML_ERR_*` code, named by `yamlErrorName` the way other
 YAML tools name it, `diagnosticIsWarning`, a message and its range, sorted by
 where it starts. An error means the text is not valid YAML; a warning means it
 is valid and probably not what was meant, such as `!!int x`. A map that
-repeats a key is an error, `DUPLICATE_KEY`.
+repeats a key is an error, `DUPLICATE_KEY`. So is a text whose aliases in map
+keys and `%TAG` prefixes spell out more than 4 MiB plus 16 times its own
+length: `EXPANSION_LIMIT`, once per document.
 
 **Options.** `parseYamlWith(text, options)` takes a `YamlOptions`:
 `maxDepth` (how deeply collections nest before `DEPTH_LIMIT`, 1000 by
 default; a value outside 1 to 1000 is a mistake in the program, so
 `parseYamlWith` panics on it; `parseYaml` has no such site, so it builds
-under `--deny-panics`), `uniqueKeys`, `merge` (whether a plain `<<`
+under `--deny-panics`), `uniqueKeys` (report a map that repeats a key; on by
+default; past `EXPANSION_LIMIT` keys are not compared, so the stream's
+`uniqueKeys` answers `false`), `merge` (whether a plain `<<`
 key is a merge key: exempt from the duplicate check, checked for `BAD_MERGE`
 and followed by paths; on by default), `keepComments` (keep every comment's
 range, for `commentCount` and `comment`) and `firstDocumentOnly` (warn
