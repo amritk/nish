@@ -96,18 +96,18 @@ const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ..
 const proseLines = (text) => {
   let open = null
   return text.split(/\r?\n/).map((line) => {
-    const fence = /^\s*((?:>\s*)*)(`{3,}|~{3,})(.*)$/.exec(line)
-    if (open?.quoted && !/^\s*>/.test(line)) {
+    const [, quote, run, info] = /^\s*((?:>\s*)*)(`{3,}|~{3,})(.*)$/.exec(line) ?? []
+    if (open?.quote && !/^\s*>/.test(line)) {
       open = null
     }
     if (open === null) {
-      if (fence === null) {
+      if (run === undefined) {
         return line
       }
-      open = { quoted: fence[1] !== "", run: fence[2] }
+      open = { quote, run }
       return ""
     }
-    if (fence?.[2].startsWith(open.run) && fence[3].trim() === "" && (fence[1] !== "") === open.quoted) {
+    if (run?.startsWith(open.run) && info.trim() === "" && !quote === !open.quote) {
       open = null
     }
     return ""
@@ -322,8 +322,8 @@ for (const file of files) {
     if (ref) {
       targets.push(ref[1])
     }
-    const bare = plainLines[index].replace(INLINE, "").replace(REFDEF, "").matchAll(BARE_REPO_URL)
-    targets.push(...[...bare].map((m) => m[0]))
+    const bare = plainLines[index].replace(INLINE, "").replace(REFDEF, "").match(BARE_REPO_URL)
+    targets.push(...(bare ?? []))
     const where = `${path.relative(root, file)}:${index + 1}`
     // A routed page names another page of the site relatively, bracketed or
     // bare: a GitHub URL to it takes the reader off the site. One with a query
