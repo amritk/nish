@@ -40,6 +40,15 @@ stages:
       - id: s2-note
         content: Write docs/wp111-realtime-3d-pages.md with the targets, the storage keys and each module's native answer — see WP111 S2
         status: pending
+  - id: s2-check
+    title: WP111 S2b — the server-count check waits for Node to close the handle
+    goal: The realtime-bench check that counts servers after a row ends passes every time when none is left, and fails when one is
+    verification: The check passes 50 runs in a row on a loaded machine, and fails with the close of the late server removed from bench/realtime/page.mjs
+    issue: 3839
+    todos:
+      - id: s2-check-wait
+        content: Give the event loop time to drop a closed server before the check in tests/run.js counts them, without letting an open one pass — see WP111 S2b
+        status: pending
   - id: s15-page-parts
     title: WP111 S15 — page files loaded only when a program uses them
     goal: Sprites, audio and the unsupported-browser advice are their own page files, and one table says which file a module's layout needs, so later features add an entry and not another branch
@@ -72,9 +81,6 @@ stages:
         status: pending
       - id: s3-checks
         content: Add tests/gfx/meshes.ts, tests/gfx/checks/meshes.js and its grid, the security record's row and a section of docs/guide/using-nish/gfx-games.md — see WP111 S3
-        status: pending
-      - id: s3-server-check
-        content: Give the check named realtime-bench, a page still opening when its row ends leaves no server behind, in tests/run.js two setImmediate turns before it counts servers — see WP111 S3
         status: pending
   - id: s4-depth
     title: WP111 S4 — reversed depth, depth-only passes and bias
@@ -366,6 +372,12 @@ export const g = (xs: Int32Array, i: i32): i32 => {
 - `scripts/page-sizes.mjs` strips comments, gzips each `runtime/page*.mjs`, and prints its own size and its size with everything it always imports. The `page-sizes` section holds a ceiling per file at the measured size plus 3 percent. A PR that needs more raises it with the measurement.
 - `docs/wp111-realtime-3d-pages.md` holds the budgets, the storage keys the plan adds checked against every key in use, one row per module with its native answer.
 
+## WP111 S2b — the server-count check waits for Node to close the handle
+
+**Owns:** `bench/realtime/page.mjs`, `bench/realtime/run.mjs`, `bench/realtime/fixtures/**`, and in `tests/run.js` the `realtime-bench` section
+
+The check "a page still opening when its row ends leaves no server behind", from S2, fails at random with no fault behind it. Node drops a closed server from `process.getActiveResourcesInfo()` two turns of the event loop after `server.close` calls back, and the check counts at once. Give it those turns, and keep it failing when a server is left open.
+
 ## WP111 S15 — page files loaded only when a program uses them
 
 **Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, `runtime/page-parts*`, `runtime/page-game*`, `docs/security/host-socket.md`, `tests/break-web/**`, `docs/guide/using-nish/browser-games.md`, and the existing `page-sizes` lines of `tests/run.js` that name what `page-gfx.mjs` always loads
@@ -379,9 +391,7 @@ This comes before the drawing stages, so they and the sound, input and network s
 
 ## WP111 S3 — nish/gfx/mesh, indexed instanced meshes and culling
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and in `tests/run.js` the existing check "a page still opening when its row ends leaves no server behind"
-
-That check fails now and then with no fault behind it. Node drops a closed server from `process.getActiveResourcesInfo()` two turns of the event loop after `server.close` calls back, and the check counts at once, so it reads 1 on a slow runner. Wait two `setImmediate` turns, then count.
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
 
 ```ts
 const setup = (): void => {
