@@ -75,6 +75,7 @@ import { standsAlone, typeCheckDeclarations, typeCheckProject } from "./typechec
 import { programs as corpusPrograms, extraArgs as corpusArgs } from "./self/corpus.js"
 import * as ciScope from "../scripts/ci-scope.mjs"
 import * as ciVerdict from "../scripts/ci-verdict.mjs"
+import * as releaseLock from "../scripts/release-lock.mjs"
 import {
   ACCEPTED_ROWS as emitTsAcceptedRows,
   HOST as emitTsHost,
@@ -40704,7 +40705,7 @@ if (dealtHere("releaseChecks")) {
   // `.github/seed-due.sh` are run rather than read. Extracted from the workflow rather
   // than restated, because a second copy of the bump would agree with the first until one
   // of them was edited -- which is the whole failure this block exists for.
-  if (!only || "release-pr".includes(only) || "wp12".includes(only)) {
+  if (selects("release-pr", "release-lock", "wp12")) {
     const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "release-pr.yml"), "utf8")
     const open = workflow.indexOf("node -e '")
     const close = workflow.indexOf('\' "$next"', open)
@@ -40769,6 +40770,391 @@ if (dealtHere("releaseChecks")) {
       "release-pr: the train rebuilds the break game between the version bump and its commit",
       close >= 0 && rebuild > close && commit > rebuild,
       `bump ends at ${close}, break-web build at ${rebuild}, commit at ${commit}`
+    )
+
+    // The lock is read before the train builds anything and again right before
+    // it pushes, and every step that rewrites the branch waits on the first.
+    const ifs = [...workflow.slice(workflow.indexOf("# ---- path 2:")).matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1])
+    const push = workflow.indexOf('git push --force origin "$branch"')
+    const reread = workflow.lastIndexOf("node scripts/release-lock.mjs state", push)
+    check(
+      "release-pr: every step that rewrites the Release PR runs only while it is unlocked, and the lock is read again before the push",
+      ifs.length === 6 &&
+        ifs.slice(0, 5).every((c) => c === "steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'") &&
+        ifs[5] === "${{ !cancelled() && steps.push.outputs.sha != '' }}" &&
+        reread > commit &&
+        /^\s*echo "sha=[^\n]*\n(?:\s*#[^\n]*\n)*\s*undone=0\n\s*node scripts\/release-lock\.mjs undo \|\| undone=\$\?\n/m.test(workflow.slice(push)) &&
+        / {10}exit "\$undone"\n\n/.test(workflow.slice(push)) &&
+        workflow.slice(reread, push).includes("exit 0") &&
+        !/gh workflow run (?!release(?:-pr)?\.yml)/.test(workflow),
+      `ifs: ${ifs.join("\n")}\ncommit at ${commit}, lock read at ${reread}, push at ${push}`
+    )
+
+    // The tag step, run as the workflow gives it to the shell: main has moved
+    // past the commit the Release PR tested, and the tag goes on that commit.
+    const tagStep = /- name: Tag the release\n[\s\S]*? {8}run: \|\n([\s\S]*?)\n\n {6}\S/.exec(workflow)?.[1] ?? ""
+    const tagScript = tagStep.replace(/^ {10}/gm, "")
+    const tagDir = path.join(buildDir, "release-pr-tag")
+    fs.rmSync(tagDir, { recursive: true, force: true })
+    fs.mkdirSync(path.join(tagDir, "bin"), { recursive: true })
+    fs.writeFileSync(path.join(tagDir, "bin", "gh"), '#!/bin/sh\necho "$*" >> "$GH_LOG"\necho 1\n', { mode: 0o755 })
+    const tagEnv = {
+      ...process.env,
+      PATH: `${path.join(tagDir, "bin")}${path.delimiter}${process.env.PATH}`,
+      GH_LOG: path.join(tagDir, "gh.log"),
+      GIT_AUTHOR_NAME: "T",
+      GIT_AUTHOR_EMAIL: "t@example.com",
+      GIT_COMMITTER_NAME: "T",
+      GIT_COMMITTER_EMAIL: "t@example.com",
+    }
+    const setUp = spawnSync(
+      "bash",
+      [
+        "-euc",
+        `git init -q --bare origin.git
+        git init -q -b main work && cd work
+        git remote add origin ../origin.git
+        echo '{"version":"0.1.0"}' > package.json && git add -A && git commit -qm base
+        git checkout -qb release/next
+        echo '{"version":"0.2.0"}' > package.json && git commit -qam "chore(release): 0.2.0"
+        git push -q origin HEAD:refs/pull/7/head && git rev-parse HEAD
+        git checkout -q main && git commit -q --allow-empty -m "fix: merged while locked"
+        echo '{"version":"0.2.0"}' > package.json && git commit -qam "chore(release): 0.2.0 (#7)"
+        git rev-parse HEAD~1`,
+      ],
+      { cwd: tagDir, encoding: "utf8", env: tagEnv }
+    )
+    const [testedSha = "", otherSha = ""] = setUp.stdout.trim().split("\n")
+    const runTag = (sha) =>
+      spawnSync("bash", ["-euo", "pipefail", "-c", tagScript], {
+        cwd: path.join(tagDir, "work"),
+        encoding: "utf8",
+        env: { ...tagEnv, VERSION: "0.2.0", PR_NUMBER: "7", TESTED_SHA: sha },
+      })
+    const originTag = () =>
+      spawnSync("git", ["rev-parse", "-q", "--verify", "refs/tags/v0.2.0^{commit}"], {
+        cwd: path.join(tagDir, "origin.git"),
+        encoding: "utf8",
+      }).stdout.trim()
+    const wrongVersion = runTag(otherSha)
+    const afterWrong = originTag()
+    // GitHub can refuse the tag (a workflow edited on main during the lock):
+    // the job says how to push it by hand and starts nothing.
+    const hook = path.join(tagDir, "origin.git", "hooks", "pre-receive")
+    fs.mkdirSync(path.dirname(hook), { recursive: true })
+    fs.writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 })
+    const refusedTag = runTag(testedSha)
+    const startedByRefusal = fs.existsSync(tagEnv.GH_LOG)
+    fs.rmSync(hook)
+    spawnSync("git", ["tag", "-d", "v0.2.0"], { cwd: path.join(tagDir, "work") })
+    const tagged = runTag(testedSha)
+    const dispatched = fs.existsSync(tagEnv.GH_LOG) ? fs.readFileSync(tagEnv.GH_LOG, "utf8") : ""
+    check(
+      "release-pr: the tag goes on the commit the Release PR tested, not on main, a commit of another version is refused, a refused push says how to finish, and what merged since gets its Release PR",
+      setUp.status === 0 &&
+        wrongVersion.status === 1 &&
+        afterWrong === "" &&
+        tagged.status === 0 &&
+        testedSha !== "" &&
+        originTag() === testedSha &&
+        refusedTag.status === 1 &&
+        refusedTag.stdout.includes(`git tag -a v0.2.0 -m 'nish 0.2.0' ${testedSha} && git push origin v0.2.0`) &&
+        !startedByRefusal &&
+        dispatched.includes("workflow run release.yml --ref v0.2.0\n") &&
+        dispatched.includes("workflow run release-pr.yml --ref main\n"),
+      `${setUp.stderr}\nrefused: ${wrongVersion.status} ${wrongVersion.stdout}${wrongVersion.stderr}\ntagged ${originTag()} for ${testedSha}: ${tagged.stdout}${tagged.stderr}\n${dispatched}`
+    )
+
+    // scripts/release-lock.mjs against a fake GitHub that holds one Release PR.
+    const repo = "amritk/nish"
+    const bot = "github-actions[bot]"
+    const LOCK = releaseLock.LOCK_LABEL
+    const [oldHead, newHead, oldBase] = ["a".repeat(40), "b".repeat(40), "e".repeat(40)]
+    const contents = (value) => ({ content: Buffer.from(JSON.stringify(value)).toString("base64") })
+    const fakeGithub = ({ locked = false, head = oldHead, base = oldBase, runs = [], closed = "", on = () => {} } = {}) => {
+      const gh = { head, labels: locked ? [LOCK] : [], calls: [], comments: 0 }
+      const pull = () => ({
+        number: 7,
+        state: "open",
+        head: { sha: gh.head },
+        labels: gh.labels.map((name) => ({ name })),
+        merged_at: null,
+      })
+      gh.api = async (method, route, body) => {
+        gh.calls.push(`${method} ${route.replace(`/repos/${repo}`, "")}`)
+        on(gh, method, route)
+        if (route.endsWith("/labels") && method === "POST") {
+          gh.labels = [...new Set([...gh.labels, ...body.labels])]
+        } else if (route.includes("/labels/")) {
+          gh.labels = gh.labels.filter((l) => l !== decodeURIComponent(route.split("/labels/")[1]))
+        } else if (route.includes("/comments")) {
+          gh.comments += 1
+        } else if (route.includes("/contents/package.json?")) {
+          return contents({ version: "0.2.0" })
+        } else if (route.includes("/contents/changelog/0.2.0.json?")) {
+          return contents({ range: { to: oldBase.slice(0, 9) } })
+        } else if (route.includes("/compare/main...")) {
+          return { merge_base_commit: { sha: base } }
+        } else if (route.includes("/pulls?state=closed")) {
+          return [{ ...pull(), merged_at: "2026-01-01", merge_commit_sha: closed }]
+        } else if (route.includes("/pulls?")) {
+          return [pull()]
+        } else if (route.includes("/pulls/")) {
+          return pull()
+        } else if (route.includes("/actions/runs?")) {
+          return { workflow_runs: runs }
+        }
+        return null
+      }
+      gh.deletedRuns = () => gh.calls.flatMap((c) => /^DELETE \/actions\/runs\/(\d+)$/.exec(c)?.[1] ?? [])
+      gh.dispatched = () =>
+        gh.calls.flatMap((c) => /^POST \/actions\/workflows\/(.*)\/dispatches$/.exec(c)?.[1] ?? [])
+      return gh
+    }
+    const lockAt = (gh) =>
+      releaseLock.lock(gh.api, { repo, number: 7, head: oldHead, actor: "someone" }).then(
+        () => "",
+        (err) => err.message
+      )
+    const synchronize = { action: "synchronize", sender: bot, triggeringActor: "someone", label: "", locked: false }
+    const decisions = {
+      "an approved run": [synchronize, "lock"],
+      "a held run a workflow restarted": [{ ...synchronize, triggeringActor: bot }, "ignore"],
+      "a run whose starter is unknown": [{ ...synchronize, triggeringActor: "" }, "ignore"],
+      "a person's push, unlocked": [{ ...synchronize, sender: "someone" }, "ignore"],
+      "a person's push, locked": [{ ...synchronize, sender: "someone", locked: true }, "lock"],
+      "the label added by hand": [
+        { ...synchronize, action: "labeled", sender: "someone", label: LOCK, locked: true },
+        "lock",
+      ],
+      "the label added and taken off before this ran": [
+        { ...synchronize, action: "labeled", sender: "someone", label: LOCK },
+        "ignore",
+      ],
+      "the label removed by hand": [{ ...synchronize, action: "unlabeled", sender: "someone", label: LOCK }, "unlock"],
+      "the label moved by a workflow": [{ ...synchronize, action: "unlabeled", label: LOCK }, "ignore"],
+      "another label": [
+        { ...synchronize, action: "labeled", sender: "someone", label: "human merge", locked: true },
+        "ignore",
+      ],
+    }
+    const misread = Object.entries(decisions)
+      .filter(([, [event, want]]) => releaseLock.decide(event) !== want)
+      .map(([what]) => what)
+    check(
+      "release-lock: an approval or the label by hand locks, a person's push only re-tests a locked PR, and nothing a workflow does locks or unlocks",
+      misread.length === 0,
+      misread.join(", ")
+    )
+
+    const approved = fakeGithub()
+    const relocked = fakeGithub({ locked: true })
+    const [approvedErr, relockedErr] = [await lockAt(approved), await lockAt(relocked)]
+    check(
+      "release-lock: a lock labels the PR, says so once, and starts CI, the title check and interop on release/next",
+      approvedErr === "" &&
+        relockedErr === "" &&
+        approved.labels.includes(LOCK) &&
+        approved.comments === 1 &&
+        relocked.comments === 0 &&
+        [approved, relocked].every((gh) => gh.dispatched().join() === "ci.yml,pr-title.yml,interop.yml"),
+      `${approvedErr}${relockedErr}\n${approved.calls.join("\n")}`
+    )
+
+    const stale = fakeGithub({ head: newHead })
+    // "Update branch", merged or rebased: the branch no longer starts where
+    // its notes were written.
+    const updated = fakeGithub({ base: newHead })
+    const updatedLocked = fakeGithub({ base: newHead, locked: true })
+    // The train's push lands between the label and the read after it.
+    const raced = fakeGithub({
+      on: (gh, method, route) => {
+        gh.head = method === "POST" && route.endsWith("/labels") ? newHead : gh.head
+      },
+    })
+    const refusals = [await lockAt(stale), await lockAt(updated), await lockAt(updatedLocked), await lockAt(raced)]
+    check(
+      "release-lock: a replaced head, a branch updated from main and a push during the lock are refused, start nothing and add no label",
+      refusals.every((message) => message !== "") &&
+        [stale, updated, raced].every((gh) => gh.labels.length === 0) &&
+        [stale, updated, updatedLocked, raced].every((gh) => gh.dispatched().length === 0),
+      JSON.stringify({ refusals, raced: raced.calls })
+    )
+
+    const down = fakeGithub({
+      on: (_gh, _method, route) => {
+        if (route.includes("/ci.yml/")) {
+          throw new Error("502")
+        }
+      },
+    })
+    const downErr = await lockAt(down)
+    check(
+      "release-lock: a check that could not be started fails the job, after the others were tried and with the lock kept",
+      downErr.includes("ci.yml (502)") && down.labels.includes(LOCK) && down.dispatched().length === 3,
+      `${downErr}\n${down.calls.join("\n")}`
+    )
+
+    const [lockedPr, unlockedPr] = [fakeGithub({ locked: true }), fakeGithub()]
+    const states = [await releaseLock.findReleasePr(lockedPr.api, repo), await releaseLock.findReleasePr(unlockedPr.api, repo)]
+    const undone = [await releaseLock.undoRacedLock(lockedPr.api, repo), await releaseLock.undoRacedLock(unlockedPr.api, repo)]
+    check(
+      "release-lock: the train reads the lock off the open Release PR, and takes off one that raced its push",
+      states[0]?.locked === true &&
+        states[1]?.locked === false &&
+        lockedPr.calls[0] === "GET /pulls?state=open&base=main&head=amritk%3Arelease%2Fnext" &&
+        undone.join() === "true,false" &&
+        lockedPr.labels.length === 0,
+      JSON.stringify({ states, undone, calls: lockedPr.calls })
+    )
+
+    const held = (id, file, sha, from = repo) => ({
+      id,
+      path: `.github/workflows/${file}`,
+      head_sha: sha,
+      head_repository: { full_name: from },
+    })
+    const runs = [
+      held(1, "release-lock.yml", newHead),
+      held(2, "release-lock.yml", oldHead),
+      held(3, "ci.yml", newHead),
+      held(4, "pr-title.yml", newHead),
+      held(5, "ci.yml", newHead, "someone/nish"),
+    ]
+    const deletedBy = async (unwanted) => {
+      const gh = fakeGithub({ runs })
+      await releaseLock.sweep(gh.api, repo, unwanted, new Set())
+      return gh.deletedRuns().join()
+    }
+    const afterPush = await deletedBy(releaseLock.allButTheButton(newHead))
+    const afterLock = await deletedBy(releaseLock.allAt(oldHead))
+    check(
+      "release-lock: after a push only the approve button at the new head keeps waiting, after a lock nothing at the locked commit does and a newer one's button stays, and a fork's run is left alone",
+      afterPush === "2,3,4" && afterLock === "2",
+      `after a push: ${afterPush}; after a lock: ${afterLock}`
+    )
+
+    const closed = [
+      { number: 8, merged_at: null, merge_commit_sha: "c".repeat(40), head: { sha: newHead } },
+      { number: 7, merged_at: "2026-01-01", merge_commit_sha: "c".repeat(40), head: { sha: oldHead } },
+    ]
+    const found = await releaseLock.releaseCommit(async () => closed, repo, "c".repeat(40))
+    const missing = await releaseLock.releaseCommit(async () => closed, repo, "d".repeat(40)).catch((e) => e.message)
+    check(
+      "release-lock: the commit to tag is the head of the pull request whose merge added the notes, and no such pull request is an error",
+      found.number === 7 && found.head === oldHead && String(missing).includes("no tested commit to tag"),
+      JSON.stringify({ found, missing })
+    )
+
+    // The workflow end of it: held for approval because it is a `pull_request`
+    // run, started by both label events, and only for this repository's PR.
+    const lockYml = fs.readFileSync(path.join(root, ".github", "workflows", "release-lock.yml"), "utf8")
+    check(
+      "release-lock.yml: runs on the Release PR's pushes and label changes, for this repository's release/next only",
+      /^on:\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, labeled, unlabeled\]\n/m.test(lockYml) &&
+        lockYml.includes(
+          "    if: github.event.pull_request.state == 'open' && github.head_ref == 'release/next' && github.event.pull_request.head.repo.full_name == github.repository\n"
+        ) &&
+        /^ {10}TRIGGERING_ACTOR: \$\{\{ github\.triggering_actor \}\}$/m.test(lockYml) &&
+        /^ {8}run: node scripts\/release-lock\.mjs event$/m.test(lockYml),
+      lockYml
+    )
+
+    // The commands the workflows run, end to end: each step's own command and
+    // env names, against a server that answers for GitHub. A name the workflow
+    // does not set is an error in the script, so a rename on one side fails.
+    const served = { state: null, calls: [] }
+    const server = http.createServer(async (req, res) => {
+      let text = ""
+      for await (const chunk of req) {
+        text += chunk
+      }
+      const answer = await served.state.api(req.method, req.url, text === "" ? undefined : JSON.parse(text))
+      res.end(answer === null ? "" : JSON.stringify(answer))
+    })
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+    const cliOut = path.join(buildDir, "release-lock-output")
+    const cli = async (yml, command, values, gh, cwd = root) => {
+      served.state = gh
+      fs.writeFileSync(cliOut, "")
+      const step = yml.split(/\n {6}- /).find((s) => s.includes(`node scripts/release-lock.mjs ${command}`)) ?? ""
+      const names = [...step.matchAll(/^ {10}([A-Z_]+): /gm)].map((m) => m[1])
+      const env = { ...process.env, GITHUB_REPOSITORY: repo, GITHUB_OUTPUT: cliOut, SWEEP_INTERVAL_MS: "1" }
+      env.GITHUB_API_URL = `http://127.0.0.1:${server.address().port}`
+      for (const name of ["GH_TOKEN", "NO_PROXY", "no_proxy", ...Object.keys(values)]) {
+        delete env[name]
+      }
+      Object.assign(env, { NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" })
+      for (const name of names) {
+        env[name] = name === "GH_TOKEN" ? "t" : (values[name] ?? "")
+      }
+      const child = spawn(process.execPath, [path.join(root, "scripts", "release-lock.mjs"), command], {
+        cwd,
+        env,
+        timeout: 30000,
+      })
+      let log = ""
+      child.stdout.on("data", (d) => (log += d))
+      child.stderr.on("data", (d) => (log += d))
+      const status = await new Promise((resolve) => child.on("close", resolve))
+      return { status, log, output: fs.readFileSync(cliOut, "utf8") }
+    }
+    const event = {
+      PR_NUMBER: "7",
+      HEAD_SHA: oldHead,
+      EVENT_ACTION: "synchronize",
+      EVENT_SENDER: bot,
+      TRIGGERING_ACTOR: "someone",
+      LABEL_NAME: "",
+    }
+    const label = { EVENT_ACTION: "unlabeled", EVENT_SENDER: "someone", LABEL_NAME: LOCK }
+    // `commit` asks git which commit added the notes: a repository of its own,
+    // since CI's checkout is one commit deep.
+    const notesRepo = path.join(tagDir, "notes")
+    const notesMade = spawnSync(
+      "bash",
+      [
+        "-euc",
+        `git init -q notes && cd notes && mkdir changelog
+        echo 1 > changelog/0.2.0.json && git add -A && git commit -qm "chore(release): 0.2.0 (#7)" && git rev-parse HEAD
+        echo 2 > changelog/0.2.0.json && git commit -qam "docs: reword a note"`,
+      ],
+      { cwd: tagDir, encoding: "utf8", env: tagEnv, timeout: 30000 }
+    )
+    const cliRuns = {
+      approve: [fakeGithub({ runs }), "event", event],
+      unlock: [fakeGithub(), "event", { ...event, ...label }],
+      stale: [fakeGithub({ head: newHead }), "event", event],
+      locked: [fakeGithub({ locked: true }), "state", {}],
+      unlocked: [fakeGithub(), "state", {}],
+      swept: [fakeGithub({ runs }), "sweep", { PUSHED_SHA: newHead }],
+      undone: [fakeGithub({ locked: true }), "undo", {}],
+      commit: [fakeGithub({ closed: notesMade.stdout.trim() }), "commit", { VERSION: "0.2.0" }, notesRepo],
+    }
+    const ran = {}
+    for (const [what, [gh, command, values, cwd]] of Object.entries(cliRuns)) {
+      ran[what] = await cli(command === "event" ? lockYml : workflow, command, values, gh, cwd)
+    }
+    await new Promise((resolve) => server.close(resolve))
+    const deletedIn = (what) => cliRuns[what][0].deletedRuns()
+    check(
+      "release-lock: each command, run with its workflow step's env, locks, unlocks, refuses, reads the lock, undoes it, sweeps and names the commit",
+      ran.approve.status === 0 &&
+        cliRuns.approve[0].labels.includes(LOCK) &&
+        cliRuns.approve[0].dispatched().join() === "ci.yml,pr-title.yml,interop.yml" &&
+        [...new Set(deletedIn("approve"))].join() === "2" &&
+        ran.unlock.status === 0 &&
+        cliRuns.unlock[0].dispatched().join() === "release-pr.yml" &&
+        ran.stale.status === 1 &&
+        ran.locked.output === "locked=true\n" &&
+        ran.unlocked.output === "locked=false\n" &&
+        ran.swept.status === 0 &&
+        [...new Set(deletedIn("swept"))].join() === "2,3,4" &&
+        ran.undone.status === 0 &&
+        cliRuns.undone[0].labels.length === 0 &&
+        ran.commit.status === 0 &&
+        ran.commit.output === `number=7\nsha=${oldHead}\n`,
+      JSON.stringify(ran, null, 1)
     )
   }
 
@@ -53032,6 +53418,16 @@ if (!only || "hooks".includes(only) || "format".includes(only)) {
   check(`hooks: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
 }
 
+// ---- The link check ------------------------------------------------------------------
+// CI's lint job runs `docs/check-links.mjs` over this repository, which passes, so a
+// form of link it stopped reading would pass too. Its suite runs it over a small tree
+// with broken links in it, and needs nothing but node.
+if (!only || "check-links".includes(only)) {
+  const suite = "tests/check-links.test.mjs"
+  const r = spawnSync(process.execPath, [path.join(root, suite)], { cwd: root, encoding: "utf8" })
+  check(`check-links: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
+}
+
 // ---- The spec tests: test/spec/<n>.ts, emitted by vector from contracts/<n>.json --------
 // Each test names the contract it was emitted from by hash on its one
 // `// vector-contract-sha256:` line. A test whose contract is missing or has moved
@@ -56271,10 +56667,10 @@ if (selects("workflow-permissions", "release.yml", "ci.yml", "interop.yml")) {
 }
 
 if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish-runner")) {
-  // The train force-pushes release/next on every merge to main, so a run of
-  // the commit it replaced tests a release nobody can merge any more: the
+  // A Release PR that is unlocked and approved again has a new commit, and a
+  // run of the old one tests a release nobody can merge any more: the
   // group for that ref cancels like a pull request's. The run it cancels is
-  // the one release-pr.yml dispatches there (`github.ref`), which a
+  // the one release-lock.yml dispatches there (`github.ref`), which a
   // `pull_request` condition alone does not reach.
   const cancelIf = /^ {2}cancel-in-progress: >-\n {4}(.*)$/m.exec(ciYmlText)?.[1] ?? ""
   check(
@@ -57027,8 +57423,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // The `runner` job, the whole corpus through the golden runner written in
   // Nish, runs per release rather than per push: on the Release PR, and in
   // the run release.yml makes of this workflow at the tag, which its
-  // `release` job needs. On the Release PR that is the run release-pr.yml
-  // dispatches at `release/next`, and the `pull_request` run once approved.
+  // `release` job needs. On the Release PR that is the run release-lock.yml
+  // dispatches at `release/next` once it is approved.
   // The per-push proof of the runner is the `nishRunner` section above.
   const runnerIf = /^ {4}if: (.*)$/m.exec(ciJob(ciYmlText, "runner"))?.[1] ?? ""
   const releaseYml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
@@ -57060,9 +57456,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // own interop run, and release.yml's `interop` job would still pass. It
   // also skips a pull request without the `ci:interop` or `ci:full` label,
   // and only a pull request: the push to main, the Release PR's dispatched
-  // run (release-pr.yml) and the tag run it in full.
+  // run (release-lock.yml) and the tag run it in full.
   const interopBuildIf = /^ {4}if: (.*)$/m.exec(ciJob(interopYml, "build"))?.[1] ?? ""
-  const releasePrYml = fs.readFileSync(path.join(root, ".github", "workflows", "release-pr.yml"), "utf8")
+  const releaseLockText = fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
   check(
     "interop.yml: `build` skips only a `chore(release)` push to main, an unlabelled pull request and another label's event, which cancels nothing, never the tag run release.yml calls or the Release PR's",
     interopBuildIf ===
@@ -57070,7 +57466,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       /^ {4}uses: \.\/\.github\/workflows\/interop\.yml$/m.test(ciJob(releaseYml, "interop")) &&
       /^ {2}workflow_dispatch:$/m.test(interopYml) &&
       /^ {4}types: \[opened, synchronize, reopened, labeled\]$/m.test(interopYml) &&
-      /^ {10}for workflow in [^;]*\binterop\.yml\b[^;]*; do$/m.test(releasePrYml) &&
+      /^ {2}for \(const workflow of \[[^\]]*"interop\.yml"[^\]]*\]\) \{$/m.test(releaseLockText) &&
       /^ {4}interop-\$\{\{ \(github\.event\.action == 'labeled' && github\.event\.label\.name != 'ci:interop' && github\.event\.label\.name != 'ci:full'\) && format\('label-\{0\}', github\.run_id\) \|\| /m.test(interopYml),
     `build job's if: ${interopBuildIf || "(none)"}`
   )
@@ -57087,6 +57483,167 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       /^ {6}crosstraffic: true$/m.test(ciJob(releaseYml, "interop")) &&
       !/crosstraffic: /.test(ciJob(interopYml, "quic-interop-runner").replace(/^ *#.*$/gm, "")),
     `matrix group: ${runnerGroups || "(none)"}`
+  )
+
+  // playground.yml's build runs on a pull request that touches a file it
+  // reads. The reads come from the job's own text: each script its steps name
+  // and what that script runs, build.mjs's imports, and each path build.mjs
+  // joins to the root (a directory counts whole). The compiler's two config
+  // files and the lock are named here, because it finds them by itself.
+  const playgroundYml = fs.readFileSync(path.join(root, ".github", "workflows", "playground.yml"), "utf8")
+  const playgroundPaths = ciScope.workflowPaths(playgroundYml)
+  const siteJob = ciJob(playgroundYml, "build")
+  const siteScripts = [...siteJob.matchAll(/^ {8,}(?:run: )?(?:bash|node|\.) ([\w./-]+\.(?:sh|mjs))/gm)].map((m) => m[1])
+  const siteActions = [...siteJob.matchAll(/uses: \.\/(\.github\/actions\/[\w-]+)$/gm)].map((m) => m[1])
+  const siteBuild = fs.readFileSync(path.join(root, "playground", "build.mjs"), "utf8")
+  const siteJoins = [...siteBuild.matchAll(/join\(root, ((?:"[^"]+"(?:, )?)+)/g)]
+    .map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((part) => part[1]).join("/"))
+    .filter((f) => f !== "build" && !f.startsWith("build/"))
+  const siteReads = [
+    ".github/workflows/playground.yml",
+    ...siteScripts,
+    ...siteActions.flatMap((dir) => filesUnder(dir)),
+    ".github/apt-mirror.sh",
+    "install.sh",
+    ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/run.mjs"].flatMap((f) => [
+      ...importsOf(`playground/${f}`),
+    ]),
+    ...["src", "std", "runtime"].flatMap((dir) => filesUnder(dir)),
+    ...siteJoins.flatMap((f) => (fs.statSync(path.join(root, f)).isDirectory() ? filesUnder(f) : [f])),
+    "package.json",
+    "tsconfig.json",
+    "nish-capabilities.lock.json",
+  ]
+  const siteMisses = siteReads.filter((f) => !ciScope.matches(f, playgroundPaths ?? []))
+  check(
+    "playground.yml: every file its `build` job opens is on its pull_request paths",
+    ["scripts/fetch-seed.sh", "scripts/nish-compiler.sh", "playground/build.mjs"].every((f) => siteScripts.includes(f)) &&
+      siteActions.length > 0 &&
+      ["scripts/build.sh", "src/compile.ts", "std"].every((f) => siteJoins.includes(f)) &&
+      ["web/wasi.mjs", "examples/gfx/demos/headers.mjs"].every((f) => siteReads.includes(f)) &&
+      siteMisses.length === 0,
+    playgroundPaths === null
+      ? "playground.yml has no pull_request `paths:` list this check can read"
+      : `missing: ${siteMisses.join(", ") || "none"}; scripts ${siteScripts.join(", ")}; joins ${siteJoins.join(", ")}`
+  )
+
+  // The Cloudflare token (SC-36 in docs/security/supply-chain.md) reaches one
+  // step: the deploy job's last, after wrangler is installed without scripts.
+  // `deploy` is an input no pull request can set, and the job's `if:` refuses
+  // a pull request besides.
+  const uncommented = (text) => text.replace(/^\s*#.*$/gm, "")
+  const siteYml = uncommented(playgroundYml)
+  const siteDeploy = ciJob(playgroundYml, "deploy")
+  const deploySteps = stepsOf(siteDeploy)
+  const lastStep = deploySteps.at(-1) ?? ""
+  const tokenUses = (siteYml.match(/\bsecrets\b(?!:)/g) ?? []).length
+  /** A step's `run: |` script, its YAML indent off. A step without one reads as `exit 0`, which fails its check. */
+  const runScriptOf = (step) =>
+    /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
+  check(
+    "playground.yml: only the last step of `deploy` sees the Cloudflare secrets, and no pull request runs it",
+    /^ {4}if: \$\{\{ inputs\.deploy && github\.event_name != 'pull_request' \}\}$/m.test(siteDeploy) &&
+      tokenUses === 2 &&
+      /^ {10}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(lastStep) &&
+      /^ {10}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(lastStep) &&
+      /wrangler\.js pages deploy /.test(lastStep) &&
+      !/wrangler(?:\.js)? pages deploy /.test(siteYml.replace(lastStep, "")) &&
+      deploySteps.some((s) => /^ {8}run: npm ci --ignore-scripts --prefix playground\/deploy$/m.test(s)) &&
+      !/npx|npm (?:i|install|exec)\b/.test(siteYml),
+    `secrets named ${tokenUses} times; the last deploy step:\n${lastStep}`
+  )
+
+  // What the token's job runs is wrangler and nothing of the checkout: it
+  // fetches playground/deploy/ alone, uses GitHub's own actions, and its two
+  // commands are the install and the deploy.
+  const deployCheckout = deploySteps.filter((s) => /uses: actions\/checkout@/.test(s))
+  const deployUses = [...siteDeploy.matchAll(/\buses: (\S+)/g)].map((m) => m[1])
+  check(
+    "playground.yml: `deploy` checks out playground/deploy/ alone and runs none of the checkout's code",
+    deployCheckout.length === 1 &&
+      /^ {10}sparse-checkout: \/playground\/deploy\/$/m.test(deployCheckout[0]) &&
+      /^ {10}sparse-checkout-cone-mode: false$/m.test(deployCheckout[0]) &&
+      /^ {10}persist-credentials: false$/m.test(deployCheckout[0]) &&
+      deployUses.length > 0 &&
+      deployUses.every((u) => /^actions\/(?:checkout|setup-node|download-artifact)@[0-9a-f]{40}$/.test(u)) &&
+      (siteDeploy.match(/\brun:/g) ?? []).length === 2 &&
+      (runScriptOf(lastStep).match(/\b(?:node|npm|bash|sh|source) .*/g) ?? []).join("\n") ===
+        'node node_modules/wrangler/bin/wrangler.js pages deploy "$RUNNER_TEMP/dist" \\',
+    `uses ${deployUses.join(", ")}; its checkout:\n${deployCheckout.join("\n")}`
+  )
+
+  // What is deployed comes from main or a release's tag, and from no cache
+  // another run saved (SC-30 in docs/security/supply-chain.md).
+  const siteSteps = stepsOf(siteJob)
+  const refStep = siteSteps[0] ?? ""
+  const refScript = runScriptOf(refStep)
+  const refused = spawnSync("bash", ["-e", "-c", refScript], {
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, GITHUB_REF: "refs/heads/topic" },
+  })
+  const aptSteps = siteSteps.filter((s) => /uses: \.\/\.github\/actions\/apt-install$/m.test(s))
+  check(
+    "playground.yml: a deploy is refused unless it is from main or a v* tag, and its build restores no cache",
+    refStep.includes(
+      "if: ${{ inputs.deploy && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}"
+    ) &&
+      refused.status === 1 &&
+      /^::error::refs\/heads\/topic /m.test(refused.stdout) &&
+      /^ {4}needs: build$/m.test(siteDeploy) &&
+      !/continue-on-error/.test(siteYml) &&
+      aptSteps.length > 0 &&
+      aptSteps.every((s) => /^ {10}cache: \$\{\{ inputs\.deploy && 'false' \|\| 'true' \}\}$/m.test(s)) &&
+      !/actions\/cache|^ {10}cache: (?!\$\{\{ inputs\.deploy)/m.test(siteYml),
+    `exit ${refused.status}: ${refused.stdout}${refused.stderr}; the steps:\n${refStep}\n${aptSteps.join("\n")}`
+  )
+
+  // The step names each missing secret and fails before wrangler starts. Run
+  // here with a `wrangler` that records that it was reached.
+  const deployScript = runScriptOf(lastStep)
+  const deployDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-playground-deploy-"))
+  const wranglerBin = path.join(deployDir, "node_modules", "wrangler", "bin")
+  fs.mkdirSync(wranglerBin, { recursive: true })
+  fs.writeFileSync(path.join(wranglerBin, "wrangler.js"), 'console.log("wrangler", ...process.argv.slice(2))\n')
+  const runDeploy = (secrets) =>
+    spawnSync("bash", ["-e", "-c", deployScript], {
+      cwd: deployDir,
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, RUNNER_TEMP: "/tmp/r", GITHUB_SHA: "abc", GITHUB_REF_NAME: "v1", ...secrets },
+    })
+  const without = runDeploy({ CLOUDFLARE_API_TOKEN: "", CLOUDFLARE_ACCOUNT_ID: "" })
+  const half = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "" })
+  const both = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a" })
+  fs.rmSync(deployDir, { recursive: true, force: true })
+  check(
+    "playground.yml: the deploy step fails naming each secret that is not set, before wrangler runs",
+    without.status === 1 &&
+      /::error::.*CLOUDFLARE_API_TOKEN is not set/.test(without.stdout) &&
+      /::error::.*CLOUDFLARE_ACCOUNT_ID is not set/.test(without.stdout) &&
+      !/^wrangler /m.test(without.stdout) &&
+      half.status === 1 &&
+      !/CLOUDFLARE_API_TOKEN is not set/.test(half.stdout) &&
+      !/^wrangler /m.test(half.stdout) &&
+      both.status === 0 &&
+      /^wrangler pages deploy \/tmp\/r\/dist --project-name \S+ --branch main /m.test(both.stdout),
+    [without, half, both].map((r) => `exit ${r.status}: ${r.stdout}${r.stderr}`).join("\n")
+  )
+
+  // release.yml deploys beside `npm`: once `release` has published, with both
+  // secrets passed by name, and with no job waiting on the deploy.
+  const sitePublish = ciJob(releaseYml, "playground")
+  const waiters = [...uncommented(releaseYml).matchAll(/^ {4}needs: (.*)$/gm)].filter((m) => /\bplayground\b/.test(m[1]))
+  check(
+    "release.yml: `playground` deploys after `release`, passes its two secrets by name, and nothing waits on it",
+    /^ {4}needs: \[release\]$/m.test(sitePublish) &&
+      /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}$/m.test(sitePublish) &&
+      /^ {4}uses: \.\/\.github\/workflows\/playground\.yml$/m.test(sitePublish) &&
+      /^ {6}deploy: true$/m.test(sitePublish) &&
+      (sitePublish.match(/\$\{\{ secrets\./g) ?? []).length === 2 &&
+      /^ {6}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(sitePublish) &&
+      /^ {6}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(sitePublish) &&
+      !/secrets: inherit/.test(uncommented(releaseYml)) &&
+      waiters.length === 0,
+    `${waiters.length} jobs need it; the job:\n${sitePublish}`
   )
 }
 // release.yml runs ci.yml again only when no green run tested the tag's tree
@@ -57112,6 +57669,10 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       l ===
       "if: github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'",
     (l) => l.startsWith('["runtime-net"${{ !(github.ref_type == \'tag\''), // the gate's expected skips
+    // the gate's name, which a pull request's run on release/next does not get
+    (l) =>
+      l ===
+      "name: ${{ github.event_name == 'pull_request' && github.head_ref == 'release/next' && github.event.pull_request.head.repo.full_name == github.repository && 'ci-gate (not the locked release)' || 'ci-gate' }}",
     (l) => l === "if: always() && github.event_name == 'workflow_dispatch'", // the dispatch status
     (l) => l === "PR_NUMBER: ${{ github.event.pull_request.number }}",
     (l) => l === "PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}",
@@ -67522,6 +68083,113 @@ if (!only || "playground".includes(only)) {
     })
     check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
 
+    // Every licence text the site owes, in it and whole. What is owed is read
+    // from the packages, the sources and THIRD_PARTY_NOTICES.md, not from the
+    // build: one text for each package npm installs for the page, by its
+    // lockfile, and each that YoWASP's bundle says it holds; every text under
+    // playground/licenses/, std/ and runtime/; nish's own; and, for each
+    // shipped file "## Files" lists, the text its row names.
+    const licenceProblems = (out) => {
+      const playground = path.join(root, "playground")
+      const served = fs.existsSync(path.join(out, "licenses"))
+        ? fs.readdirSync(path.join(out, "licenses"), { recursive: true }).filter((file) => file.endsWith(".txt"))
+        : []
+      const textAt = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null)
+      const problems = []
+      const owe = (what, at, source) => {
+        const want = textAt(source)
+        if (want === null || want.trim() === "") {
+          problems.push(`${what} is shipped, but there is no text at ${path.relative(root, source)}`)
+        } else if (textAt(path.join(out, "licenses", at)) !== want) {
+          problems.push(`licenses/${at} is not ${path.relative(root, source)}`)
+        }
+      }
+      owe("nish", "nish.txt", path.join(root, "LICENSE"))
+      const lock = JSON.parse(fs.readFileSync(path.join(playground, "package-lock.json"), "utf8"))
+      const installed = Object.entries(lock.packages)
+        .filter(([at, entry]) => at !== "" && entry.dev !== true)
+        .map(([at]) => at.slice(at.lastIndexOf("node_modules/") + "node_modules/".length))
+      const nested = [...fs.readFileSync(bundle, "utf8").matchAll(/^\/\/ (?:.*\/)?node_modules\/((?:@[^/\n]+\/)?[^/\n]+)\//gm)].map((m) => m[1])
+      if (nested.length === 0) {
+        problems.push("YoWASP's bundle.js names none of the packages in it")
+      }
+      // Both sides name a package's text by its name, so two versions of one
+      // would be served a single text.
+      for (const name of new Set(installed.filter((entry, i) => installed.indexOf(entry) !== i))) {
+        problems.push(`the lockfile installs ${name} twice, and only one of its texts is served`)
+      }
+      // A package's own text, or the copy here of one that carries none.
+      for (const name of new Set([...installed, ...nested])) {
+        const own = name === "@yowasp/clang" ? "llvm/LICENSE-yowasp-clang.txt" : `node_modules/${name}/LICENSE`
+        const at = `npm/${name}.txt`
+        owe(name, at, path.join(playground, fs.existsSync(path.join(playground, own)) ? own : `licenses/${at}`))
+      }
+      const ours = fs.readdirSync(path.join(playground, "licenses"), { recursive: true }).filter((file) => file.endsWith(".txt"))
+      for (const file of ours) {
+        owe(file, file, path.join(playground, "licenses", file))
+      }
+      for (const file of ["std", "runtime"].flatMap((dir) =>
+        fs.readdirSync(path.join(root, dir), { recursive: true }).map((entry) => `${dir}/${entry}`)
+      )) {
+        if (path.basename(file).startsWith("LICENSE-")) {
+          owe(file, `${file}.txt`, path.join(root, file))
+        }
+      }
+      // The table of what the playground ships says where each text is served,
+      // so one dropped from playground/licenses/ is missed too.
+      const notices = fs.readFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), "utf8")
+      const table = (notices.split("\n## What the playground ships\n")[1] ?? "").split("\n## ")[0]
+      const named = [...table.matchAll(/`((?:toolchain|npm)\/[^`<*]+\.txt)`/g)].map((m) => m[1])
+      for (const file of named.filter((entry) => !served.includes(entry))) {
+        problems.push(`THIRD_PARTY_NOTICES.md names licenses/${file}, which is not in the build`)
+      }
+      for (const file of served.filter((entry) => entry.startsWith("toolchain/") && !named.includes(entry))) {
+        problems.push(`licenses/${file} is in no row of THIRD_PARTY_NOTICES.md`)
+      }
+      // A listed file ships as itself, or as the object built from it. Its
+      // text is a file of licenses/, or the listed file, served whole.
+      const listing = notices.split("\n## Files\n")[1] ?? ""
+      const shipped = [...listing.matchAll(/^\| `([^`]+)` \|.*\| `([^`]+)` \|$/gm)].filter(
+        ([, file]) =>
+          fs.existsSync(path.join(out, file)) ||
+          (file.startsWith("runtime/") && file.endsWith(".c") && fs.existsSync(path.join(out, file.replace(/\.c$/, ".o"))))
+      )
+      if (shipped.length === 0) {
+        problems.push('no file under "## Files" in THIRD_PARTY_NOTICES.md is in the build')
+      }
+      for (const [, file, text] of shipped) {
+        const want = textAt(path.join(root, text))
+        if (want === null || ![`licenses/${text}.txt`, text].some((at) => textAt(path.join(out, at)) === want)) {
+          problems.push(`${file} is shipped without ${text}`)
+        }
+      }
+      const index = textAt(path.join(out, "licenses", "index.html")) ?? ""
+      for (const file of served.filter((entry) => !index.includes(`href="./${entry}"`))) {
+        problems.push(`licenses/index.html does not link ${file}`)
+      }
+      // The library ships every std/ module, and one listed as its own text
+      // carries the licence in its header.
+      const headed = [...listing.matchAll(/^\| `(std\/[^`]+\.ts)` \|.*\| `\1` \|$/gm)].map((m) => m[1])
+      if (headed.length === 0) {
+        problems.push('no std/ module under "## Files" is listed as its own text')
+      }
+      for (const file of headed) {
+        if (!fs.existsSync(path.join(out, file)) || !index.includes(`href="../${file}"`)) {
+          problems.push(`licenses/index.html does not link ${file}, or it is not in the build`)
+        }
+      }
+      if (!(textAt(path.join(out, "index.html")) ?? "").includes('href="./licenses/"')) {
+        problems.push("index.html does not link ./licenses/")
+      }
+      return problems
+    }
+    const owedProblems = licenceProblems(dist)
+    check(
+      `${name}: the built site holds the licence text of every package and copied file it ships, and links them`,
+      owedProblems.length === 0,
+      owedProblems.join("\n")
+    )
+
     // The cache name must move with every file a Run downloads: a page that
     // kept its name across a std/ change would run the old library from a
     // returning visitor's cache. One file of each class the page downloads,
@@ -67749,9 +68417,11 @@ if (!only || "playground".includes(only)) {
     // COOP and COEP headers a host must send: a Run that prints, a refused
     // program's mark and terminal line, a line fed to a program that reads
     // stdin, Stop on a program that never ends, a share link that restores
-    // its source and runs nothing, and the layout at a laptop's and a phone's
-    // size. Every wait has a named deadline; a missing browser fails here,
-    // it is not skipped (CI's shard 1 installs Chromium for this section).
+    // its source and runs nothing, the layout at a laptop's and a phone's
+    // size, a write longer than the page lets wait, and a program that prints
+    // faster than the terminal reads. Every wait has a named deadline; a
+    // missing browser fails here, it is not skipped (CI's shard 1 installs
+    // Chromium for this section).
     const browserChecks = [
       "the server sends COOP and COEP, so the page is cross-origin isolated",
       "Run builds hello.ts and the terminal shows its output, the stage times and exit 0",
@@ -67767,6 +68437,8 @@ if (!only || "playground".includes(only)) {
       "at 1280x800 the toolbar, editor and terminal are in view and do not overlap",
       "at 390x844 the toolbar, editor and terminal are in view and do not overlap",
       "at 390x844 the terminal is below the editor",
+      "a program that prints in an endless loop leaves the page answering, and Stop takes effect within a second",
+      "a write longer than may wait to be shown reaches the terminal whole, an escape sequence across a cut included",
     ]
     const driver = String.raw`
       import { spawn } from "node:child_process"
@@ -68037,6 +68709,71 @@ if (!only || "playground".includes(only)) {
             await sized.close()
           })
         }
+
+        await attempt([wanted[15]], async () => {
+          // Twice what may wait to be shown, so it ends only if the page wakes
+          // the worker. Eight units repeat, so every cut at a multiple of 65536
+          // falls at one place in them: after seven, and stderr's own five for
+          // red, that is inside the colour sequence. Text the page put there
+          // would end the sequence, and the rest of it would show.
+          const lengthy = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const { page: long } = await open(lengthy)
+          await setSource(
+            long,
+            'export const main = (): number => {\n  let text = "\\x1b[33mxyz"\n  for (let i = 0; i < 16; i++) {\n    text = text + text\n  }\n  console.error("startup" + text + "end")\n  return 0\n}'
+          )
+          const seen = await runAndWait("the long write", 60000, long)
+          // The rows wrap wherever the terminal's width says.
+          const flat = seen.replace(/\s/g, "")
+          record(wanted[15], /^(xyz|yz|z)?(xyz){32,}endexit0$/.test(flat), seen)
+          await lengthy.close()
+        })
+
+        // Last, on a page of its own: without the run worker's wait for the
+        // terminal this page stops answering, and it must not take the checks
+        // above with it.
+        await attempt([wanted[14]], async () => {
+          const flooded = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const { page: flood } = await open(flooded)
+          await setSource(flood, 'export const main = (): number => {\n  while (true) {\n    console.log("x")\n  }\n}')
+          await flood.click("#run")
+          await waitFor("the endless print starts", 300000, flood, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
+          // The page answers a question only between its other work, so the
+          // time it takes is the output queued ahead of it. A page the
+          // program outruns falls further behind every second.
+          let slowest = 0
+          for (const end = Date.now() + 10000; Date.now() < end; ) {
+            const asked = Date.now()
+            await within("the page answers while the program prints", 5000, status(flood))
+            slowest = Math.max(slowest, Date.now() - asked)
+            await flood.waitForTimeout(250)
+          }
+          const still = await status(flood)
+          // From the click's own timestamp, which is when the browser took it,
+          // not when the page got round to it.
+          await flood.evaluate(() => {
+            const line = document.getElementById("status")
+            const times = (window.stopTimes = {})
+            document.getElementById("stop").addEventListener("click", (event) => (times.clicked = event.timeStamp), { capture: true, once: true })
+            const watch = new MutationObserver(() => {
+              if (line.textContent === "stopped") {
+                times.shown = performance.now()
+                watch.disconnect()
+              }
+            })
+            watch.observe(line, { childList: true, characterData: true, subtree: true })
+          })
+          await within("the click on Stop", 5000, flood.click("#stop"))
+          // Nothing the program printed may follow the line that says it stopped.
+          const seen = await waitFor("Stop shows in the terminal", 5000, flood, (seen, line) => line === "stopped" && /x\s+stopped\s*$/.test(seen))
+          const times = await flood.evaluate(() => window.stopTimes)
+          const took = Math.round(times.shown - times.clicked)
+          record(
+            wanted[14],
+            still === "running" && slowest < 1000 && took < 1000,
+            "status before Stop: " + still + "; slowest answer " + slowest + " ms; stopped in " + took + " ms\n" + seen
+          )
+        })
       } catch (error) {
         record("the browser checks run", false, error.stack ?? error)
       } finally {
@@ -68203,6 +68940,120 @@ if (!only || "playground".includes(only)) {
       `${name}: the serve mode answers a file under its directory and 404s a path that leaves it`,
       serveAnswers !== null && serveAnswers.page === 200 && serveAnswers.beside === 404 && serveAnswers.prefix === 404,
       serveAnswers === null ? `signal ${served.signal}\n${shown(served)}` : JSON.stringify(serveAnswers)
+    )
+
+    // The deployed site: Cloudflare Pages serves dist/ with dist/_headers,
+    // joins what two matching rules give one header, answers a missing path
+    // with index.html unless there is a 404.html, and refuses a file over
+    // 25 MiB. `/` and a path with no file are asked for as well as each file.
+    const { headersFor, parseHeaders } = await import("../examples/gfx/demos/headers.mjs")
+    const headersFile = path.join(dist, "_headers")
+    const headerRules = fs.existsSync(headersFile) ? parseHeaders(fs.readFileSync(headersFile, "utf8")) : []
+    const shipped = fs
+      .readdirSync(dist, { recursive: true })
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => fs.statSync(path.join(dist, file)).isFile())
+    const sitePaths = ["/", "/no/such/path", ...shipped.map((file) => `/${file}`)]
+    const notIsolated = sitePaths.filter((pathname) => {
+      const headers = headersFor(headerRules, pathname)
+      return (
+        headers.get("cross-origin-opener-policy")?.join() !== "same-origin" ||
+        headers.get("cross-origin-embedder-policy")?.join() !== "require-corp"
+      )
+    })
+    check(
+      `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`,
+      shipped.length > 100 && notIsolated.length === 0,
+      `${shipped.length} files, ${headerRules.length} rules\nwithout both: ${notIsolated.slice(0, 10).join(" ")}`
+    )
+    // No name in dist/ carries a hash, so a file a browser keeps without
+    // asking could reach a page from another build.
+    const badlyCached = sitePaths.filter(
+      (pathname) => headersFor(headerRules, pathname).get("cache-control")?.join(" | ") !== "no-cache"
+    )
+    check(
+      `${name}: dist/_headers gives every path one Cache-Control, which revalidates`,
+      shipped.length > 100 && badlyCached.length === 0,
+      `not exactly "no-cache": ${badlyCached.slice(0, 10).join(" ")}`
+    )
+    const tooLarge = shipped.filter((file) => fs.statSync(path.join(dist, file)).size > 25 * 1024 * 1024)
+    check(
+      `${name}: no file of dist/ is over the 25 MiB Cloudflare Pages takes`,
+      shipped.length > 100 && tooLarge.length === 0,
+      `over: ${tooLarge.map((file) => `${file} (${fs.statSync(path.join(dist, file)).size})`).join(" ")}`
+    )
+    check(
+      `${name}: dist/ has a 404.html, so a missing path is not answered with the page`,
+      shipped.includes("404.html"),
+      `top level: ${shipped.filter((file) => !file.includes("/")).join(" ")}`
+    )
+
+    // --check is what says a dist/ is stale: one byte of one file, its length
+    // kept, must be enough, and the answer must name the file.
+    const stale = path.join(dir, "stale")
+    fs.cpSync(dist, stale, { recursive: true })
+    const stalePiece = path.join(stale, "std", "base64.ts")
+    const staleBytes = fs.readFileSync(stalePiece)
+    staleBytes[0] ^= 1
+    fs.writeFileSync(stalePiece, staleBytes)
+    const staleCheck = spawnSync("node", [builder, "--check", "--out", stale, "--nish", NISH], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+      timeout: 900000,
+    })
+    fs.rmSync(stale, { recursive: true, force: true })
+    check(
+      `${name}: playground/build.mjs --check exits 1 on a dist/ with one byte changed, and names the file`,
+      staleCheck.status === 1 && staleCheck.stderr.includes("std/base64.ts: differs from a fresh build"),
+      shown(staleCheck)
+    )
+
+    // --serve answers as the deployed site does: with _headers' headers, on a
+    // file and on a missing path.
+    const headerProbe = String.raw`
+      const { spawn } = await import("node:child_process")
+      const [builder, dist] = process.argv.slice(-2)
+      const server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "inherit"] })
+      try {
+        const origin = await new Promise((ok, no) => {
+          setTimeout(() => no(new Error("no address within 30 s")), 30000).unref()
+          server.stdout.on("data", (data) => {
+            const found = /serving (http:\/\/[^/\s]+)\//.exec(String(data))
+            if (found) ok(found[1])
+          })
+        })
+        const answers = {}
+        for (const target of ["/index.html", "/no/such/path"]) {
+          const response = await fetch(origin + target, { signal: AbortSignal.timeout(10000) })
+          await response.arrayBuffer()
+          answers[target] = Object.fromEntries(response.headers)
+        }
+        process.stdout.write(JSON.stringify(answers))
+      } finally {
+        server.kill()
+      }
+    `
+    const headered = spawnSync("node", ["--input-type=module", "-e", headerProbe, builder, dist], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    let headerAnswers
+    try {
+      headerAnswers = JSON.parse(headered.stdout)
+    } catch {
+      headerAnswers = null
+    }
+    const unserved = ["/index.html", "/no/such/path"].flatMap((target) =>
+      [...headersFor(headerRules, target)]
+        .filter(([header, values]) => headerAnswers?.[target]?.[header] !== values.join(", "))
+        .map(([header]) => `${target} ${header}`)
+    )
+    check(
+      `${name}: the serve mode sends the headers dist/_headers gives a path`,
+      headerAnswers !== null && headerRules.length > 0 && unserved.length === 0,
+      headerAnswers === null ? `signal ${headered.signal}\n${shown(headered)}` : `not sent: ${unserved.join(", ")}`
     )
   }
 }
@@ -68475,6 +69326,101 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- the Public Suffix List behind nish/crypto/pki (PKI-28) ---
+// `--check` reads the module and the clock, never the network. The rest runs on
+// copies in a temporary directory, so no check here writes to the tree.
+if (!only || "crypto_pki_public_suffix_list".includes(only)) {
+  const generate = (...args) =>
+    spawnSync("node", ["scripts/gen-public-suffix.mjs", ...args], { cwd: root, encoding: "utf8", timeout: 60000 })
+  const source = fs.readFileSync(path.join(root, "std/crypto/public-suffix.ts"), "utf8")
+  const version = /^\/\/ Version: (\S+)$/m.exec(source)[1]
+  const dayAfter = (days) => new Date(Date.parse(version) + days * 86400000).toISOString().slice(0, 10)
+  const committed = generate("--check")
+  check("crypto_pki_public_suffix_list: the committed list is as generated and not stale", committed.status === 0, shown(committed))
+  const lastDay = generate("--check", "--today", dayAfter(365))
+  const stale = generate("--check", "--today", dayAfter(366))
+  check(
+    "crypto_pki_public_suffix_list: a list passes at 365 days old and is refused as stale at 366",
+    lastDay.status === 0 &&
+      stale.status === 1 &&
+      stale.stderr ===
+        `gen-public-suffix: the list of ${version} is 366 days old, over 365; run node scripts/gen-public-suffix.mjs\n`,
+    `${shown(lastDay)}\n${shown(stale)}`
+  )
+  const early = generate("--check", "--today", dayAfter(-1))
+  check(
+    "crypto_pki_public_suffix_list: a list dated after today is refused",
+    early.status === 1 &&
+      early.stderr ===
+        `gen-public-suffix: the list of ${version} is dated after today; run node scripts/gen-public-suffix.mjs\n`,
+    shown(early)
+  )
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-public-suffix-"))
+  try {
+    const copy = path.join(dir, "public-suffix.ts")
+    // Each edit leaves a date the age check accepts, so only the hash can refuse it.
+    const edits = [
+      ["a table", "|uk=,ac,", "|uk=,"],
+      ["a Version line", `// Version: ${version}`, `// Version: ${dayAfter(-1)}`],
+      ["a Commit line", /^\/\/ Commit: .*$/m, `// Commit: ${"0".repeat(40)}`],
+      ["a licence notice", "Mozilla Public\n", "Public\n"]
+    ]
+    for (const [what, from, to] of edits) {
+      const changed = source.replace(from, to)
+      fs.writeFileSync(copy, changed)
+      const edited = generate("--check", "--module", copy, "--today", version)
+      check(
+        `crypto_pki_public_suffix_list: ${what} edited by hand is refused`,
+        changed !== source &&
+          edited.status === 1 &&
+          edited.stderr ===
+            "gen-public-suffix: the generated region is not as the script wrote it; run node scripts/gen-public-suffix.mjs\n",
+        shown(edited)
+      )
+    }
+    const swallowed = generate("--module", "--check")
+    check(
+      "crypto_pki_public_suffix_list: an option does not take the next option as its value",
+      swallowed.status === 1 && swallowed.stderr === "gen-public-suffix: --module needs a value\n",
+      shown(swallowed)
+    )
+    const list = path.join(dir, "list.dat")
+    fs.writeFileSync(
+      list,
+      `// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0.
+
+// VERSION: 2026-01-02_03-04-05_UTC
+// COMMIT: 0123456789abcdef0123456789abcdef01234567
+
+// ===BEGIN ICANN DOMAINS===
+uk
+co.uk
+ac.uk
+*.ck
+!www.ck
+個人.hk
+// ===END ICANN DOMAINS===
+// ===BEGIN PRIVATE DOMAINS===
+github.io
+// ===END PRIVATE DOMAINS===
+`
+    )
+    const wrote = generate("--from", list, "--module", copy)
+    const written = fs.readFileSync(copy, "utf8")
+    check(
+      "crypto_pki_public_suffix_list: the table holds the ICANN rules by parent, in A-labels, without the PRIVATE section or one-label rules",
+      wrote.status === 0 &&
+        written.includes('RULES: string =\n  "|ck=,!www,*,|hk=,xn--gmqw5a,|uk=,ac,co,|"\n') &&
+        written.includes("// Version: 2026-01-02\n// Commit: 0123456789abcdef0123456789abcdef01234567\n") &&
+        generate("--check", "--module", copy, "--today", "2026-01-03").status === 0,
+      `${shown(wrote)}\n${/RULES: string =\n.*/.exec(written)?.[0].slice(0, 200)}`
+    )
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // --- WP92 S2: std/signals ---
 // Each `tests/cases/signals_*/` is one program, a directory because it imports
 // `nish/signals` and `nish/testing`, and the cases runner writes one module.
@@ -68597,6 +69543,90 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
         wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
       shown(wrong)
     )
+  }
+}
+
+// --- WP92 S3: std/ui/node and std/ui/dirty ---
+// Each `tests/cases/ui_bind_*/` and `ui_scenario_*/` is one program, a directory
+// because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+// every module it brings in is given to llvm-as, and it prints the same in both
+// number modes, because a setter takes i32 pixels whatever a bare literal is.
+{
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => /^ui_(bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  if (!only || "ui_bind_ ui_scenario_".includes(only)) {
+    check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
+  }
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const out = path.join(buildDir, "ui", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const run = (mode) => {
+      const exe = path.join(out, `run-${mode}`)
+      const ll = path.join(out, mode)
+      const built = spawnNish([path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check(`${name}: compiles and links in ${mode} mode`, built.status === 0, shown(built))
+      check(
+        `${name}: no performance warning in ${mode} mode`,
+        built.status === 0 && !`${built.stdout}${built.stderr}`.includes("performance:"),
+        shown(built)
+      )
+      if (built.status !== 0) {
+        return null
+      }
+      if (HAS_LLVM_AS) {
+        const refused = fs
+          .readdirSync(ll, { recursive: true })
+          .filter((file) => file.endsWith(".ll"))
+          .map((file) => ({
+            file,
+            run: spawnSync("llvm-as", [path.join(ll, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+          }))
+          .filter((one) => one.run.status !== 0)
+        check(
+          `${name}: llvm-as accepts every module in ${mode} mode`,
+          refused.length === 0,
+          refused.map((one) => `${one.file}: ${shown(one.run)}`).join("\n")
+        )
+      } else {
+        skip(`${name}: llvm-as is not installed`)
+      }
+      return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    }
+    const ran = run("i32")
+    if (ran === null) {
+      continue
+    }
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "i32", "main.ll"), "utf8")))
+    const wanted = path.join(at, "expected.out")
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+      if (ran.status === 0) {
+        fs.writeFileSync(wanted, ran.stdout)
+      }
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "i32", "main.ll")}`
+    )
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+      shown(ran)
+    )
+    const wide = run("f64")
+    if (wide !== null) {
+      check(`${name}: prints the same in f64 mode`, wide.status === 0 && wide.stdout === ran.stdout, shown(wide))
+    }
   }
 }
 

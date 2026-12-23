@@ -440,7 +440,10 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
     if (out.length === 0) {
       continue
     }
-    const walk = new Walk(unit.checker.program, unit.checker.ctx.table, unit.source, unit.nodeCount)
+    // The program's count, not the unit's: the checker numbers a constructor it
+    // made for field initializers after the parser's nodes.
+    const program = unit.checker.program
+    const walk = new Walk(program, unit.checker.ctx.table, unit.source, program.nodeCount)
     walk.defaultWrappers = unit.checker.ctx.defaultWrappers
     walk.warnStubs = unit.packageName === ROOT_PACKAGE
     walk.failureModule = isFailureModule(unit.packageName, unit.name)

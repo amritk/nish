@@ -2095,12 +2095,16 @@ performance warning about the same check is not printed beside the error.
   the same errors, exit 1, and runs or writes nothing; `--allow-panics`
   relaxes them the same way.
 - **The standard library is not yet wholly panic-free.** `Map`, `Set`,
-  `std/array`, `std/sort`, `std/json` and most of `std/text` and `std/regex`
-  keep no panic site, so a module in the scope calls them freely. A call that
-  reaches one of the sites left — the typed `JSON` decoder (`std/json-typed`),
-  `JsonDocument.stringify` and `textOf`, `toFixed`, and the `std/net`,
-  `std/threads` and `std/crypto` modules among them — is NL2458, and such a
-  program builds with `--allow-panics` until that code is proven.
+  `std/array`, `std/sort`, `std/json`, `std/text` and `std/regex` keep no
+  panic site the scope refuses but a guard's own, which its caller proves, so
+  a module in the scope calls them freely. A call that reaches a site another module keeps is
+  NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
+  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: … ``,
+  because the function panics on more than 2^31 - 1 bytes. A program that
+  makes such a call builds with `--allow-panics`. `tests/std-panics.json`
+  counts the sites left, module by module, and names each function that keeps
+  a `panic` on purpose
+  ([Panics the standard library keeps](#panics-the-standard-library-keeps)).
 
 ## Contracts a call must meet
 
@@ -2498,7 +2502,7 @@ modules:
   it; a dependency's warnings stay warnings, as its panic sites stay outside
   the [no-panic scope](#the-no-panic-scope), because the program's author
   cannot change that code (`tests/link/deny_retention_dependency`).
-- **What it does not promise.** The five warnings are conservative in the
+- **What it does not promise.** The six warnings are conservative in the
   direction of silence: each fires only where the compiler can name the memory
   and the rewrite, so a program it accepts can still retain memory in a shape
   no rule recognises ([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md), "Left out"). Nor does it
