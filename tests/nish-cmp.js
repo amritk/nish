@@ -15865,6 +15865,7 @@ const HEX_ATOM_DECLARED = [
   // The atom's table is module storage, which numbers the storage after it one higher.
   ...Object.entries({
     "bench/serve-plain/main.ts": ["gzip.ll", "main.mjs"],
+    "bench/std-net-static.ts": ["gzip.ll", "std-net-static.mjs"],
     "src/analysis/compact-rule.ts": ["compact-rule.mjs"],
     "src/analysis/fill-dead.ts": ["fault-eval.ll", "fill-dead.mjs"],
     "src/checker/hygiene.ts": ["hygiene.mjs"],
@@ -15940,7 +15941,10 @@ const HEX_ATOM_DECLARED = [
       "tests/link/json_constraints/main.ts",
       "tests/link/schema_refs/main.ts",
     ],
-    "router.ll": ["tests/link/net_prefork_spread/main.ts"],
+    "router.ll": [
+      "bench/std-net-static.ts",
+      "tests/link/net_prefork_spread/main.ts",
+    ],
   }).flatMap(([file, programs]) =>
     programs.map((program) => ({
       program,
@@ -15961,12 +15965,15 @@ const HEX_ATOM_DECLARED = [
     changelog: HEX_ATOM,
     why: "the program reaches nish/atoms/hex, a module the reference's std/ does not have, so the reference refuses it",
   })),
-  {
-    program: "tests/link/net_prefork_spread/main.ts",
+  ...[
+    "bench/std-net-static.ts",
+    "tests/link/net_prefork_spread/main.ts",
+  ].map((program) => ({
+    program,
     file: "handler.ll",
     changelog: HEX_ATOM,
     why: "nish/net/http1-codec's http1HexValue reads the table in std/atoms/hex.ts in place of three comparisons, so its declaration here is readonly where the reference's is readnone",
-  },
+  })),
 ]
 
 const DECLARED = [
