@@ -246,11 +246,13 @@ class Panel {
   app: UiApp;
   bar: UiNode;
   wide: Signal<i32>;
+  batch: SpriteBatch;
 
   constructor(app: UiApp, bar: UiNode, wide: Signal<i32>) {
     this.app = app;
     this.bar = bar;
     this.wide = wide;
+    this.batch = new SpriteBatch(new Camera2D(160.0, 90.0));
   }
 }
 
@@ -266,7 +268,8 @@ const onEvent = (event: TermEvent): void => {
 const paint = (_ui: Ui): void => {
   const panel = PANEL[0];
   if (panel !== null) {
-    const batch = new SpriteBatch(new Camera2D(160.0, 90.0));
+    const batch = panel.batch;
+    batch.count = 0;
     batch.clear(0.1, 0.1, 0.1);
     batch.rect(10.0, 10.0, toF64(panel.bar.widthPx), 20.0, 0.2, 0.8, 0.4, 1.0);
     batch.end();
@@ -310,12 +313,17 @@ run a program in a web page, where the page calls the exported `start` and `draw
   out. So what the event changes is on the screen in that same frame. Nothing
   finds the node under the mouse yet: compare `event.x` and `event.y` yourself.
   They count in the window's pixels, not in the camera's units, and `UiApp.width`
-  and `UiApp.height` are the window's size in the same pixels.
+  and `UiApp.height` are the window's size in the same pixels. Read them in
+  `onEvent`: they are set just before it is called, so in `painter` they can be 0
+  or the size at an earlier event.
 - **`onEvent` is not given touches or gamepads.**
 - **`painter` draws every node, each frame.** Nothing works out positions or draws
   text yet, so the program does. `ui.dirty.laidOut` and `ui.dirty.painted` are the
   nodes that changed, so keep what you read from the others and read only those
   again.
+- **Keep one `SpriteBatch`** and set its `count` to 0 to start a frame. In a
+  program with a tree, a new one for each frame keeps its memory until the
+  program ends.
 
 One frame does its work in this order: the events, the layout, the painter. A
 change the painter makes comes too late for its own frame, so it asks for the

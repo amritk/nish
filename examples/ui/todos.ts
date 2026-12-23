@@ -68,14 +68,16 @@ class Todo {
   }
 }
 
-/** A row on the screen: its node, and what the painter last read from it. */
+/** A row on the screen: what it shows, its node, and what the painter last read from it. */
 class Look {
+  todo: Todo
   node: UiNode
   red: f64 = 0
   green: f64 = 0
   blue: f64 = 0
 
-  constructor(node: UiNode) {
+  constructor(todo: Todo, node: UiNode) {
+    this.todo = todo
     this.node = node
   }
 }
@@ -84,14 +86,15 @@ class Look {
 class Todos {
   app: UiApp
   picked: Signal<i32>
-  todos: Todo[] = []
   looks: Look[] = []
+  batch: SpriteBatch
   /** How many times the painter read a node. */
   reads: i32 = 0
 
   constructor(app: UiApp, picked: Signal<i32>) {
     this.app = app
     this.picked = picked
+    this.batch = new SpriteBatch(new Camera2D(toF64(WIDTH), toF64(HEIGHT)))
   }
 }
 
@@ -183,7 +186,9 @@ const paint = (ui: Ui): void => {
   }
   look(all, ui.dirty.laidOut)
   look(all, ui.dirty.painted)
-  const batch = new SpriteBatch(new Camera2D(toF64(WIDTH), toF64(HEIGHT)))
+  // One batch for every frame: a new one each time would keep its memory (GFX-34).
+  const batch = all.batch
+  batch.count = 0
   batch.clear(DARK, DARK, DARK)
   let y: f64 = NONE
   for (const row of all.looks) {
@@ -193,7 +198,8 @@ const paint = (ui: Ui): void => {
   batch.end()
   // The save. It changes the tree while the frame is drawn, so it is on the
   // screen in the next one, which the change asks for.
-  for (const todo of all.todos) {
+  for (const row of all.looks) {
+    const todo = row.todo
     if (todo.state.peek() === TICKED) {
       todo.state.set(SAVED)
     }
@@ -218,8 +224,7 @@ const makeTodos = (): void => {
       .bindBackground(store.computedI32(todo, colour))
       .onClick(store.handler(todo, tick))
     page.child(row)
-    all.todos.push(todo)
-    all.looks.push(new Look(row))
+    all.looks.push(new Look(todo, row))
   }
   app.painter = paint
   app.onEvent = onEvent

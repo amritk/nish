@@ -34321,6 +34321,7 @@ const DECLARED = [
   })),
   // WP92 S4: programs that import `nish/ui/app`, which the reference does not have.
   ...[
+    "bench/std-ui-app.ts",
     "examples/ui/hud.ts",
     "examples/ui/todos.ts",
     "tests/cases/ui_app_events/main.ts",

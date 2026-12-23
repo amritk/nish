@@ -20,6 +20,7 @@ import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { demoKit } from "../demo-kit.js"
 import { gfxPrefix } from "./game.js"
+import { buildWasm } from "./web.js"
 
 // The bounds bench/gfx-idle is held to, which "idles" means here as well.
 const IDLE_SECONDS = 10
@@ -40,13 +41,10 @@ if [ $helper -ne 0 ]; then kill $app; fi
 wait $app; status=$?
 echo "helper $helper app $status"`
 
-/**
- * The `main` an offscreen run has in place of the example's own: it runs the
- * turns argv names and prints the counts and the pixels of the last frame.
- * "click" and "right" draw at twice the example's size, as a dense screen does.
- */
-const offscreenMain = (name, { wide, high, press, pixels, extra }) => `import { argv } from "nish:process"
-${press ? 'import { requestRedraw } from "nish/gfx/clock"\nimport { gfxPushInput } from "nish/gfx/input"\nimport { MOUSE_RIGHT } from "nish/term"\n' : ""}
+// The start of the `main` each offscreen run has in place of its example's own:
+// it runs the turns argv names, then prints the counts and some pixels.
+const PIXEL_AT = `import { argv } from "nish:process"
+
 const pixelAt = (pixels: u8[], at: i32): string => {
   const held = toI32(pixels.length)
   if (held < 4 || at < 0 || at > held - 4) {
@@ -54,10 +52,18 @@ const pixelAt = (pixels: u8[], at: i32): string => {
   }
   return \`\${pixels[at]},\${pixels[at + 1]},\${pixels[at + 2]}\`
 }
+`
 
-${
-  press
-    ? `/** What follows the first frame, whose tree is marked already: 1 is Down, 2 a click, 3 a right click. */
+/** The line that prints the pixel at `x`, `y`, whose offset is the Nish expression `offset`. */
+const pixelLine = (x, y, offset) => `  console.log(\`at ${x} ${y} \${pixelAt(app.pixels, ${offset})}\`)`
+
+// "click" and "right" draw at twice the example's size, as a dense screen does.
+const TODOS_MAIN = `${PIXEL_AT}
+import { requestRedraw } from "nish/gfx/clock"
+import { gfxPushInput } from "nish/gfx/input"
+import { MOUSE_RIGHT } from "nish/term"
+
+/** What follows the first frame, whose tree is marked already: 1 is Down, 2 a click, 3 a right click. */
 const LATE = new Int32Array(1)
 
 const press = (key: i32): void => {
@@ -80,69 +86,63 @@ const drawThenPress = (alpha: f64): void => {
   }
 }
 
-`
-    : ""
-}export const main = (): number => {
+export const main = (): number => {
   const args = argv
   const app = makeApp()
-${press ? "  app.draw = drawThenPress\n" : ""}  app.offscreen = true
+  app.draw = drawThenPress
+  app.offscreen = true
   app.frames = toI32(args.length) > 1 ? toI32(parseInt(args[1])) : toI32(1)
   app.fakeFrameMs = 1000.0 / 60.0
-${
-  press
-    ? `  const twice = toI32(args.length) > 2 && args[2] !== "down"
+  const twice = toI32(args.length) > 2 && args[2] !== "down"
   if (toI32(args.length) > 2) {
     LATE[0] = args[2] === "down" ? 1 : args[2] === "click" ? 2 : 3
     if (twice) {
-      app.width = ${wide * 2}
-      app.height = ${high * 2}
+      app.width = 192
+      app.height = 144
     }
   } else {
     press(KEY_SPACE)
   }
-`
-    : ""
-}  const status = runApp(app)
-${extra}  console.log(\`${name} frames \${app.framesDrawn} waits \${app.waits} reads \${reads}\`)
-${pixels.map(([x, y]) => `  console.log(\`at ${x} ${y} \${pixelAt(app.pixels, ${press ? `twice ? ${(4 * y * wide + 2 * x) * 4} : ` : ""}${(y * wide + x) * 4})}\`)`).join("\n")}
+  const status = runApp(app)
+  const all = TODOS[0]
+  const reads = all === null ? 0 : all.reads
+  console.log(\`todos frames \${app.framesDrawn} waits \${app.waits} reads \${reads}\`)
+${pixelLine(48, 36, `twice ? ${(72 * 192 + 96) * 4} : ${(36 * 96 + 48) * 4}`)}
   return status
 }
 `
 
-const TODOS_MAIN = offscreenMain("todos", {
-  wide: 96,
-  high: 72,
-  press: true,
-  pixels: [
-    [48, 36],
-    [48, 10],
-  ],
-  extra: "  const all = TODOS[0]\n  const reads = all === null ? 0 : all.reads\n",
-})
-const HUD_MAIN = offscreenMain("hud", {
-  wide: 64,
-  high: 64,
-  press: false,
-  pixels: [
-    [1, 1],
-    [4, 4],
-    [36, 4],
-    [8, 20],
-  ],
-  extra: "  const reads = 0\n",
-})
+const HUD_MAIN = `${PIXEL_AT}
+export const main = (): number => {
+  const args = argv
+  const app = makeApp()
+  app.offscreen = true
+  app.frames = toI32(args.length) > 1 ? toI32(parseInt(args[1])) : toI32(1)
+  app.fakeFrameMs = 1000.0 / 60.0
+  const status = runApp(app)
+  console.log(\`hud frames \${app.framesDrawn} waits \${app.waits}\`)
+${[
+  [1, 1],
+  [4, 4],
+  [36, 4],
+  [8, 20],
+]
+  .map(([x, y]) => pixelLine(x, y, (y * 64 + x) * 4))
+  .join("\n")}
+  return status
+}
+`
 
 // The line that makes the todo list wait, which three mutants drop.
 const WAITS = "  app.mode = GFX_RUN_WAIT_EVENTS\n"
 
-// Each mutant relinks one offscreen program over an edit and must change
+// Each mutant relinks one example's offscreen program over an edit and must change
 // what `turns` turns of it print. `fails` is the check it breaks.
 const MUTANTS = [
   {
     name: "late",
     what: "the runner puts the hook back only after the painter",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [
       [
         "    dirty.requestRedraw = ask\n    this.painter(this.ui)\n",
@@ -155,8 +155,7 @@ const MUTANTS = [
   {
     name: "unhooked",
     what: "the runner never sets the tree's hook",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [["    ui.dirty.requestRedraw = wake\n", ""]],
     turns: 5,
     fails: "marked",
@@ -164,8 +163,7 @@ const MUTANTS = [
   {
     name: "unswapped",
     what: "an event's mark asks for a frame of its own",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [["    dirty.requestRedraw = already\n", ""]],
     turns: 5,
     key: "down",
@@ -174,8 +172,7 @@ const MUTANTS = [
   {
     name: "painted-first",
     what: "the painter runs before the tree's frame",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [
       ["    dirty.frame()\n", ""],
       ["    this.painter(this.ui)\n", "    this.painter(this.ui)\n    dirty.frame()\n"],
@@ -186,8 +183,7 @@ const MUTANTS = [
   {
     name: "events-dropped",
     what: "the runner hands no event over",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [
       ["        onEvent(event)\n", "        if (event.key < 0) {\n          onEvent(event)\n        }\n"],
     ],
@@ -197,8 +193,7 @@ const MUTANTS = [
   {
     name: "continuous",
     what: "the todo list does not wait for events",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [[WAITS, ""]],
     turns: 5,
     fails: "idle",
@@ -206,8 +201,7 @@ const MUTANTS = [
   {
     name: "all-rows",
     what: "the painter reads every row of the list each frame",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [["      if (row.node === node) {", "      if (row.node === node || row.node !== node) {"]],
     turns: 5,
     fails: "dirty",
@@ -215,8 +209,7 @@ const MUTANTS = [
   {
     name: "unscaled",
     what: "a click is held to the example's own size, not the size drawn",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [[" / toF64(high) / ", " / toF64(HEIGHT) / "]],
     turns: 2,
     key: "click",
@@ -225,8 +218,7 @@ const MUTANTS = [
   {
     name: "any-button",
     what: "every button of the mouse ticks a row",
-    program: "todos-offscreen.ts",
-    target: "todos-offscreen.ts",
+    program: "todos",
     edits: [["    if (event.button === MOUSE_LEFT) {\n", "    if (event.button >= 0) {\n"]],
     turns: 2,
     key: "right",
@@ -235,14 +227,10 @@ const MUTANTS = [
   {
     name: "hud-under",
     what: "the HUD is drawn before the game",
-    program: "hud-offscreen.ts",
-    target: "hud-offscreen.ts",
+    program: "hud",
     edits: [
-      ["  hud.batch = batch\n  hud.app.draw()\n  hud.batch = null\n", ""],
-      [
-        "  batch.rect(game.x",
-        "  hud.batch = batch\n  hud.app.draw()\n  hud.batch = null\n  batch.rect(game.x",
-      ],
+      ["  hud.app.draw()\n", ""],
+      ["  batch.rect(game.x", "  hud.app.draw()\n  batch.rect(game.x"],
     ],
     turns: 1,
     fails: "over",
@@ -250,8 +238,7 @@ const MUTANTS = [
   {
     name: "hud-waits",
     what: "the HUD's game waits for events",
-    program: "hud-offscreen.ts",
-    target: "hud-offscreen.ts",
+    program: "hud",
     edits: [['  app.title = "nish-hud"\n', '  app.title = "nish-hud"\n  app.mode = 1\n']],
     turns: 30,
     fails: "rate",
@@ -259,8 +246,7 @@ const MUTANTS = [
   {
     name: "hud-unhurt",
     what: "no step lowers the health",
-    program: "hud-offscreen.ts",
-    target: "hud-offscreen.ts",
+    program: "hud",
     edits: [["health > 0 ? health - 1 : HEALTH", "health > 0 ? health : HEALTH"]],
     turns: 30,
     fails: "shorter",
@@ -369,64 +355,43 @@ const offscreenChecks = ({ check, skip, shown }, kit, dir, env) => {
     skip(`gfx: no GPU adapter answered (${first.stderr.trim()}), so examples/ui is not run`)
     return
   }
-  check(
-    "gfx: nish/ui/app: an event whose handler sets a signal is drawn by the frame that takes the event",
-    first.status === 0 && RULES.pressed(first.stdout),
-    shown(first)
+  const holds = (name, ran, rule) =>
+    check(`gfx: ${name}`, ran.status === 0 && RULES[rule](ran.stdout), shown(ran))
+  holds(
+    "nish/ui/app: an event whose handler sets a signal is drawn by the frame that takes the event",
+    first,
+    "pressed"
   )
   const five = kit.run(built.todos, ["5"])
-  check(
-    "gfx: nish/ui/app: a mark made while a frame is being drawn is drawn by the next one",
-    five.status === 0 && RULES.marked(five.stdout),
-    shown(five)
-  )
-  check(
-    "gfx: nish/ui/app: a turn in which nothing changed waits and draws nothing",
-    five.status === 0 && RULES.idle(five.stdout),
-    shown(five)
-  )
-  check(
-    "gfx: examples/ui/todos.ts: the painter reads only the rows a frame changed",
-    five.status === 0 && RULES.dirty(five.stdout),
-    shown(five)
-  )
+  holds("nish/ui/app: a mark made while a frame is being drawn is drawn by the next one", five, "marked")
+  holds("nish/ui/app: a turn in which nothing changed waits and draws nothing", five, "idle")
+  holds("examples/ui/todos.ts: the painter reads only the rows a frame changed", five, "dirty")
   const moved = kit.run(built.todos, ["5", "down"])
-  check(
-    "gfx: nish/ui/app: an event's mark is drawn by the frame that takes it, and asks for no other",
-    moved.status === 0 && RULES.moved(moved.stdout),
-    shown(moved)
+  holds(
+    "nish/ui/app: an event's mark is drawn by the frame that takes it, and asks for no other",
+    moved,
+    "moved"
   )
   const clicked = kit.run(built.todos, ["2", "click"])
-  check(
-    "gfx: examples/ui/todos.ts: a click ticks the row under it in a window of twice the size",
-    clicked.status === 0 && RULES.clicked(clicked.stdout),
-    shown(clicked)
+  holds(
+    "examples/ui/todos.ts: a click ticks the row under it in a window of twice the size",
+    clicked,
+    "clicked"
   )
   const right = kit.run(built.todos, ["2", "right"])
-  check(
-    "gfx: examples/ui/todos.ts: a button that is not the left one ticks nothing",
-    right.status === 0 && RULES.unclicked(right.stdout),
-    shown(right)
-  )
+  holds("examples/ui/todos.ts: a button that is not the left one ticks nothing", right, "unclicked")
   const hud = kit.run(built.hud, ["1"])
-  check(
-    "gfx: examples/ui/hud.ts draws its bar over the game's own sprite, in the same frame",
-    hud.status === 0 && RULES.over(hud.stdout),
-    shown(hud)
-  )
+  holds("examples/ui/hud.ts draws its bar over the game's own sprite, in the same frame", hud, "over")
   const game = kit.run(built.hud, ["30"])
-  check(
-    "gfx: examples/ui/hud.ts draws a frame every turn, whether or not the HUD changed",
-    game.status === 0 && RULES.rate(game.stdout),
-    shown(game)
-  )
+  holds("examples/ui/hud.ts draws a frame every turn, whether or not the HUD changed", game, "rate")
   check(
     "gfx: examples/ui/hud.ts: a step that lowers the health shortens the bar",
     game.status === 0 && at(hud.stdout, 36, 4) === GREEN && RULES.shorter(game.stdout),
     `${shown(hud)}\n${shown(game)}`
   )
-  for (const { name, what, program, target, edits, turns, key, fails } of MUTANTS) {
-    const { exe, why } = kit.mutant(name, { from: dir, program, target, edits }, env)
+  for (const { name, what, program, edits, turns, key, fails } of MUTANTS) {
+    const file = `${program}-offscreen.ts`
+    const { exe, why } = kit.mutant(name, { from: dir, program: file, target: file, edits }, env)
     const ran = exe === null ? null : kit.run(exe, key === undefined ? [String(turns)] : [String(turns), key])
     check(
       `gfx: nish/ui/app: a mutant where ${what} fails its check`,
@@ -537,36 +502,6 @@ const windowChecks = ({ has, check, skip, shown, root, buildDir }, kit, env) => 
   )
 }
 
-/** `program` built for wasm32 with its loader in `dir`: the last command's result. */
-const buildWeb = ({ nish, root }, program, dir) => {
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
-  const compiled = spawnSync(
-    nish,
-    [program, "--target", "wasm32", "--emit-dts", path.join(dir, "main.d.ts"), "-o", `${dir}${path.sep}`],
-    { cwd: root, encoding: "utf8", timeout: 120000 }
-  )
-  if (compiled.status !== 0) {
-    return compiled
-  }
-  return spawnSync(
-    "bash",
-    [
-      path.join(root, "scripts", "build.sh"),
-      ...fs
-        .readdirSync(dir)
-        .filter((f) => f.endsWith(".ll"))
-        .map((f) => path.join(dir, f)),
-      path.join(root, "runtime", "runtime-wasm.c"),
-      "-o",
-      path.join(dir, "main.wasm"),
-      "--profile",
-      "wasm-host",
-    ],
-    { cwd: root, encoding: "utf8", timeout: 120000 }
-  )
-}
-
 // Drives the todo list's module as a page does, through page-gfx.mjs's own
 // loop and input, but calls the frame callback itself, so that "nothing is
 // scheduled" is a fact to read and not a time to wait. It prints one line a
@@ -667,7 +602,7 @@ const browserChecks = (helpers) => {
   const dirs = {}
   for (const name of ["todos", "hud"]) {
     const dir = path.join(buildDir, `gfx-ui-web-${name}`)
-    const built = buildWeb(helpers, path.join("examples", "ui", `${name}.ts`), dir)
+    const built = buildWasm(helpers, path.join("examples", "ui", `${name}.ts`), dir)
     const ready = built.status === 0 && fs.existsSync(path.join(dir, "main.mjs"))
     check(`gfx: examples/ui/${name}.ts builds for wasm32 with its loader`, ready, shown(built))
     if (!ready) {
@@ -687,7 +622,7 @@ const browserChecks = (helpers) => {
   const example = fs.readFileSync(path.join(root, "examples", "ui", "todos.ts"), "utf8")
   fs.writeFileSync(path.join(copy, "todos.ts"), example.replace(WAITS, ""))
   const spins = path.join(buildDir, "gfx-ui-web-spins")
-  const built = buildWeb(helpers, path.join(copy, "todos.ts"), spins)
+  const built = buildWasm(helpers, path.join(copy, "todos.ts"), spins)
   const spun = built.status === 0 ? drivePage(root, spins) : built
   check(
     "gfx: in a page, a mutant of examples/ui/todos.ts that does not wait for events owes a frame when idle",

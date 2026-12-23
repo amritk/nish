@@ -70,9 +70,11 @@ class UiApp
 | Member | |
 | --- | --- |
 | `new UiApp(ui: Ui)` | Connects a tree to the loop, by setting its `dirty.requestRedraw`. |
+| `height: i32` | The frame's height in pixels, the unit of an event's `y`. It is read with `width`. |
 | `onEvent: OnEvent \| null` | Given each event before the frame it caused is laid out. Leave it `null` in a game that calls `gfxReadInput()` itself: an event is read once, so the two would each see some of them. |
 | `painter: Painter` | Draws the tree. It draws nothing until it is set. |
 | `readonly ui: Ui` | The tree this draws. |
+| `width: i32` | The frame's width in pixels, as the events last read left it: the unit an event's `x` counts in. It is 0 until events are read, so a program with no `onEvent` never has it. |
 | `draw(): boolean` | Draws one frame of the tree. Call it once from the program's `draw`, after whatever the tree is drawn over. |
 
 ## Types

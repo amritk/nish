@@ -17,7 +17,6 @@ std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32
 std/gfx/actions.ts: pure action bindings over a std/gfx runner's input; no counted program reads a window's input
 std/gfx/audio.ts: pure sound and voice tables a std/gfx runner plays; no counted program plays a sound
 std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
-std/gfx/input.ts: pure window, key, touch and gamepad event queues a std/gfx runner fills; no counted program reads a window's input
 std/gfx/mat4.ts: pure 4x4 matrix arithmetic into a caller-owned array for a 3D camera; no counted program draws in 3D, and tests/link/gfx_mat4 pins every function's values
 std/gfx/pass.ts: pure pass, target and shader recording for a std/gfx runner to replay on a GPU device; no counted program records a pass
 std/gfx/sprite.ts: pure sprite, atlas and camera staging for a std/gfx runner to draw; no counted program draws sprites
@@ -57,4 +56,3 @@ std/pair.ts: a two-field value type with no loop of its own; no counted program 
 std/region.ts: the source of the nish:region builtin module; no counted program imports nish:region
 std/sqlite.ts: drives the native SQLite library on a database file, which no counted program opens
 std/testing.ts: the runner of Nish test suites, whose count is the suites it runs, not its own code
-std/ui/app.ts: runs a std/ui tree on a std/gfx runner's frames and hands it the window's events; no counted program opens a window or reads its input, and tests/cases/ui_app_frame pins what a frame does

@@ -54,12 +54,13 @@ class Hud {
   app: UiApp
   panel: UiNode
   bar: UiNode
-  batch: SpriteBatch | null = null
+  batch: SpriteBatch
 
   constructor(app: UiApp, panel: UiNode, bar: UiNode) {
     this.app = app
     this.panel = panel
     this.bar = bar
+    this.batch = new SpriteBatch(new Camera2D(SIDE, SIDE))
   }
 }
 
@@ -82,9 +83,11 @@ const colour = (game: Game): i32 => (game.health.get() <= LOW ? RED : GREEN)
 
 const channel = (rgb: i32, shift: i32): f64 => toF64((rgb >> (shift & 31)) & 255) / 255.0
 
-const box = (batch: SpriteBatch, node: UiNode, at: f64, wide: i32, high: i32): void => {
+const box = (batch: SpriteBatch, node: UiNode, at: f64): void => {
   const rgb = node.fill
-  batch.rect(at, at, toF64(wide), toF64(high), channel(rgb, 16), channel(rgb, 8), channel(rgb, 0), node.alpha)
+  const wide = toF64(node.widthPx)
+  const high = toF64(node.heightPx)
+  batch.rect(at, at, wide, high, channel(rgb, 16), channel(rgb, 8), channel(rgb, 0), node.alpha)
 }
 
 const paint = (_ui: Ui): void => {
@@ -93,11 +96,8 @@ const paint = (_ui: Ui): void => {
     return
   }
   const batch = hud.batch
-  if (batch === null) {
-    return
-  }
-  box(batch, hud.panel, NONE, hud.panel.widthPx, hud.panel.heightPx)
-  box(batch, hud.bar, toF64(hud.panel.paddingPx), hud.bar.widthPx, hud.bar.heightPx)
+  box(batch, hud.panel, NONE)
+  box(batch, hud.bar, toF64(hud.panel.paddingPx))
 }
 
 const setup = (): void => {
@@ -150,12 +150,12 @@ export const draw = (alpha: f64): void => {
   if (game === null || hud === null) {
     return
   }
-  const batch = new SpriteBatch(new Camera2D(SIDE, SIDE))
+  // One batch for every frame: a new one each time would keep its memory (GFX-34).
+  const batch = hud.batch
+  batch.count = 0
   batch.clear(DARK, DARK, DARK)
   batch.rect(game.x + game.pace * alpha, NONE, BALL, SIDE, NONE, NONE, FULL, FULL)
-  hud.batch = batch
   hud.app.draw()
-  hud.batch = null
   batch.end()
 }
 
