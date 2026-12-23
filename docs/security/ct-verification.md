@@ -906,6 +906,23 @@ that is read neither way. Their constant time rests on review.
   `p256VerifySha256` and the five functions only they call) handle only public
   data. Nothing in `std/crypto/chacha20poly1305.ts` or `std/crypto/aes.ts` is
   left to review.
+- **`std/crypto/rsa-sign.ts`**: the loops and drivers around the arithmetic:
+  `rsaSignPow`'s table build and nibble loop, `rsaSignHalf`,
+  `rsaSignPrivateOp`, `rsaSignFullOp`, the check of a signature before it is
+  released (`rsaSignOpens`), the conversions (`rsaSignLimbs`,
+  `rsaSignBytes`, `rsaSignStore`), `rsaSignMontInverse`, the salt
+  (`rsaSignSaltInto`, `rsaSignExponentCopy`), the load (`rsaSignR2`,
+  `rsaSignPrecompute`, `rsaSignCrtSound`, `rsaSignKeySound`,
+  `rsaSignFullOpens` and the DER readers) and the
+  exports ([crypto-rsa.md](crypto-rsa.md), RSA-S2). (`rsaSignReduce`,
+  `rsaSignMontMul`, `montMul64`, `montSqr`, `montSqr64`, `montInverse64`,
+  `columnCarry`, `rsaSignWindowStep`, `rsaSignModAdd`, `rsaSignModSub`,
+  `rsaSignLess` and `rsaSignMul` are read as copies in `ct_asm_rsa`, held to
+  the module's text by "ct_asm: ct_asm_rsa's copies match
+  std/crypto/rsa-sign.ts".) `montMul64` and `montSqr64` multiply secret 64-bit
+  digits (`mulq`, `mulxq`, `umulh`), so they rest on a multiplier whose time
+  does not follow its operands, as `p256.ts` and `x25519.ts` do; `umulh` runs
+  under the DIT pair on AArch64.
 - **`std/crypto/mlkem.ts`**: `mlkemNtt`, `mlkemInvNtt`, `mlkemMulAcc`,
   `mlkemCbd`, `mlkemCopy`, `mlkemEncrypt`, `mlkemDecrypt`, `mlkemKeyGen`,
   `mlkemEncapsulationKeyExposed`, `mlkemEncaps`,
