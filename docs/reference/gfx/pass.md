@@ -37,8 +37,10 @@ import {
   GFX_MAX_WRITE_FLOATS,
   GFX_OP_DISPATCH,
   GFX_OP_DRAW,
+  GFX_OP_MESH,
   GFX_OP_PASS,
   GFX_OP_WRITE,
+  GFX_PASS_BYTES_AT,
   GFX_PASS_COMMANDS,
   GFX_PASS_COMMANDS_AT,
   GFX_PASS_COMPUTES,
@@ -46,6 +48,10 @@ import {
   GFX_PASS_COMPUTE_ERRORS,
   GFX_PASS_DRAWS_AT,
   GFX_PASS_GROUPS_BUILT_AT,
+  GFX_PASS_MESHES_AT,
+  GFX_PASS_MESH_INDEX_WORDS_AT,
+  GFX_PASS_MESH_INSTANCE_FLOATS_AT,
+  GFX_PASS_MESH_VERTEX_WORDS_AT,
   GFX_PASS_PRESENT_AT,
   GFX_PASS_READY_AT,
   GFX_PASS_SCENE_DRAWN_AT,
@@ -64,9 +70,12 @@ import {
   GFX_PASS_UNIFORM_FLOATS,
   GFX_PASS_WRITES,
   GFX_SHADER_BUILT,
+  GFX_SHADER_CULL_AT,
   GFX_SHADER_DEAD,
+  GFX_SHADER_ENTRIES_AT,
   GFX_SHADER_ERROR_BYTES,
   GFX_SHADER_INTS,
+  GFX_SHADER_LAYOUT_AT,
   GFX_SHADER_PENDING,
   GFX_SHADER_UNDECLARED,
   GFX_STORAGE_BINDING,
@@ -83,15 +92,19 @@ import {
   gfxPassComputeBuilt,
   gfxPassComputeEntry,
   gfxPassComputeSource,
+  gfxPassCopyBytes,
+  gfxPassDraw,
   gfxPassGroupsRebuilt,
   gfxPassHeight,
   gfxPassMarkPost,
   gfxPassPresent,
+  gfxPassRefuse,
   gfxPassReset,
   gfxPassScale,
   gfxPassSceneFormat,
   gfxPassSceneSize,
   gfxPassShaderBuilt,
+  gfxPassShaderEntry,
   gfxPassShaderSource,
   gfxPassWidth,
   gfxPassesReady,
@@ -204,6 +217,18 @@ For a runner: the WGSL of `compute`, as `gfxCompute` took it.
 
 </scalar-card>
 
+<scalar-card title="gfx​Pass​Copy​Bytes" icon="phosphor/regular/function" href="#gfxpasscopybytes">
+
+For nish/gfx/mesh: copies `text`'s bytes into `GFX_PASS_SHADER_BYTES` after those already declared, without claiming them.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Draw" icon="phosphor/regular/function" href="#gfxpassdraw">
+
+For nish/gfx/mesh, and what `gfxDraw` and `gfxDrawInstanced` record: a draw into the open pass, with every check that is the same for both ops.
+
+</scalar-card>
+
 <scalar-card title="gfx​Pass​Groups​Rebuilt" icon="phosphor/regular/function" href="#gfxpassgroupsrebuilt">
 
 The bind groups the runner made for the last frame's draws: one each time a draw samples a set of targets none of its kept groups holds.
@@ -228,9 +253,15 @@ Names the target the window shows this frame, stretched over it: the scene unles
 
 </scalar-card>
 
+<scalar-card title="gfx​Pass​Refuse" icon="phosphor/regular/function" href="#gfxpassrefuse">
+
+For nish/gfx/mesh: marks the frame not ready, for a refused record.
+
+</scalar-card>
+
 <scalar-card title="gfx​Pass​Reset" icon="phosphor/regular/function" href="#gfxpassreset">
 
-For a runner: forgets every target, shader, compute shader and storage, before a game's `setup`.
+For a runner: forgets every target, shader, compute shader, storage and mesh, before a game's `setup`.
 
 </scalar-card>
 
@@ -255,6 +286,12 @@ For a runner: sets the scene's size and resizes every scaled target to it, befor
 <scalar-card title="gfx​Pass​Shader​Built" icon="phosphor/regular/function" href="#gfxpassshaderbuilt">
 
 For a runner: records whether `shader` built, and for one that did not, the first bytes of why.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Shader​Entry" icon="phosphor/regular/function" href="#gfxpassshaderentry">
+
+For a runner: the name of `shader`'s vertex or fragment entry point.
 
 </scalar-card>
 
@@ -367,8 +404,9 @@ Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
 textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
 shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
 nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
-both stages read, all in group 0. A draw has no vertex buffer; its
-shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
+both stages read, and 7 the frame's uniform block of `nish/gfx/mesh`, all
+in group 0. A draw here has no vertex buffer (`gfxDrawMesh` of
+`nish/gfx/mesh` draws one that has); its shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
 draws one triangle that covers the target, and `gfxDrawInstanced` draws
 its vertices once per `@builtin(instance_index)`. A texture binding
 nothing was bound to reads a 1 by 1 placeholder, and binding 6 with no
@@ -576,7 +614,8 @@ the vertices, 1 to `GFX_MAX_PASS_VERTICES`
 <scalar-field name="returns" type="boolean">
 
 false, and the frame is not ready, for no open pass, an
-unknown or dead shader, a format other than the target's, a bound target
+unknown or dead shader, a shader with a vertex stride, which only
+`gfxDrawMesh` draws, a format other than the target's, a bound target
 that is the pass's own, a count out of range, or a frame with
 `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS` commands already
 
@@ -770,6 +809,81 @@ its source, or "" for no compute shader
 
 </scalar-field>
 
+### gfxPassCopyBytes
+
+For nish/gfx/mesh: copies `text`'s bytes into `GFX_PASS_SHADER_BYTES`
+after those already declared, without claiming them.
+
+```ts
+const gfxPassCopyBytes: (text: string) => i32
+```
+
+<scalar-field name="text" type="string" required>
+
+the bytes to store
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the past-last byte, or -1 for empty text or text past `GFX_MAX_SHADER_BYTES` in all
+
+</scalar-field>
+
+### gfxPassDraw
+
+For nish/gfx/mesh, and what `gfxDraw` and `gfxDrawInstanced` record: a
+draw into the open pass, with every check that is the same for both ops.
+A shader that reads a vertex buffer is drawn only as a mesh and one that
+reads none only without one, since a device refuses the whole frame's
+commands for a draw whose vertex buffer is not set.
+
+```ts
+const gfxPassDraw: (
+  op: i32,
+  shader: i32,
+  vertices: i32,
+  instances: i32,
+  first: i32,
+) => boolean
+```
+
+<scalar-field name="op" type="i32" required>
+
+`GFX_OP_DRAW` or `GFX_OP_MESH`
+
+</scalar-field>
+
+<scalar-field name="shader" type="i32" required>
+
+a declared shader
+
+</scalar-field>
+
+<scalar-field name="vertices" type="i32" required>
+
+the vertex count, or for `GFX_OP_MESH` the mesh, which the caller checked
+
+</scalar-field>
+
+<scalar-field name="instances" type="i32" required>
+
+the instances, already in range
+
+</scalar-field>
+
+<scalar-field name="first" type="i32" required>
+
+the first instance, already in range
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for each refusal of `gfxDraw`
+
+</scalar-field>
+
 ### gfxPassGroupsRebuilt
 
 The bind groups the runner made for the last frame's draws: one each
@@ -834,10 +948,24 @@ false, and the frame is not ready, for an unknown target
 
 </scalar-field>
 
+### gfxPassRefuse
+
+For nish/gfx/mesh: marks the frame not ready, for a refused record.
+
+```ts
+const gfxPassRefuse: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+false, for the refusing function to answer
+
+</scalar-field>
+
 ### gfxPassReset
 
-For a runner: forgets every target, shader, compute shader and storage,
-before a game's `setup`.
+For a runner: forgets every target, shader, compute shader, storage and
+mesh, before a game's `setup`.
 
 ```ts
 const gfxPassReset: () => void
@@ -925,6 +1053,35 @@ whether its pipeline built
 <scalar-field name="message" type="u8[]" required>
 
 the device's message, ended by a 0 or by its length
+
+</scalar-field>
+
+### gfxPassShaderEntry
+
+For a runner: the name of `shader`'s vertex or fragment entry point.
+
+```ts
+const gfxPassShaderEntry: (
+  shader: i32,
+  fragment: boolean,
+) => string
+```
+
+<scalar-field name="shader" type="i32" required>
+
+the shader's id
+
+</scalar-field>
+
+<scalar-field name="fragment" type="boolean" required>
+
+whether to read the fragment entry's
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+the name, `vs` or `fs` for a shader that names none, or "" for no shader
 
 </scalar-field>
 
@@ -1422,7 +1579,7 @@ A shader's colour replaces the target's.
 
 </scalar-card>
 
-<scalar-card title="9" icon="phosphor/regular/hash">
+<scalar-card title="10" icon="phosphor/regular/hash">
 
 `GFX_COMMAND_FLOATS: i32`
 
@@ -1573,7 +1730,7 @@ The vertices one draw makes at most.
 
 </scalar-card>
 
-<scalar-card title="16" icon="phosphor/regular/hash">
+<scalar-card title="32" icon="phosphor/regular/hash">
 
 `GFX_MAX_SHADERS: i32`
 
@@ -1654,6 +1811,16 @@ A command that draws: its shader, vertex count, uniform slot, three textures, in
 
 </scalar-card>
 
+<scalar-card title="5" icon="phosphor/regular/hash">
+
+`GFX_OP_MESH: i32`
+
+A command that draws instances of a mesh: a draw's operands, with the
+mesh where the vertex count is, then its first instance. `nish/gfx/mesh`
+records it.
+
+</scalar-card>
+
 <scalar-card title="1" icon="phosphor/regular/hash">
 
 `GFX_OP_PASS: i32`
@@ -1670,6 +1837,14 @@ A command that writes floats into a storage: the storage, the byte offset, the f
 
 </scalar-card>
 
+<scalar-card title="15" icon="phosphor/regular/hash">
+
+`GFX_PASS_BYTES_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the bytes of `GFX_PASS_SHADER_BYTES` claimed.
+
+</scalar-card>
+
 <scalar-card title="GFX_​PASS_​COMMANDS" icon="phosphor/regular/hash">
 
 `GFX_PASS_COMMANDS: Float64Array<ArrayBuffer>`
@@ -1678,7 +1853,9 @@ The frame's commands, `GFX_COMMAND_FLOATS` floats each: a pass is
 `GFX_OP_PASS`, its target, its load, then its colour's red, green, blue
 and alpha; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
 uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
-instances, and the storage bound at 6 (-1 for none); a dispatch is
+instances, and the storage bound at 6 (-1 for none); a mesh draw is
+`GFX_OP_MESH` and the same, with its mesh for the vertex count, then its
+first instance; a dispatch is
 `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
 and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
 its byte offset, its first float in `GFX_PASS_WRITES` and its count.
@@ -1737,6 +1914,42 @@ Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one by
 
 </scalar-card>
 
+<scalar-card title="22" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESHES_AT: i32`
+
+`GFX_PASS_STATE`'s slots for `nish/gfx/mesh`: the meshes declared, the
+words of the pool their vertices and their indices take, and the floats
+of the instance buffer the frame's draws read. They are here rather than
+beside the mesh tables so that the reset before a game's `setup` and the
+start of a frame clear them, whether or not the game links that module.
+
+</scalar-card>
+
+<scalar-card title="24" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESH_INDEX_WORDS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that counts the index words the meshes hold, two indices a word.
+
+</scalar-card>
+
+<scalar-card title="25" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESH_INSTANCE_FLOATS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that holds how many instance floats the frame's draws read.
+
+</scalar-card>
+
+<scalar-card title="23" icon="phosphor/regular/hash">
+
+`GFX_PASS_MESH_VERTEX_WORDS_AT: i32`
+
+The slot of `GFX_PASS_STATE` that counts the floats the meshes hold.
+
+</scalar-card>
+
 <scalar-card title="2" icon="phosphor/regular/hash">
 
 `GFX_PASS_PRESENT_AT: i32`
@@ -1769,8 +1982,10 @@ The declared shaders, `GFX_SHADER_INTS` ints each: the first and the
 past-last byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the format it
 writes, its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
 `GFX_SHADER_DEAD`, its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
-`GFX_BLEND_ADD`, and its depth mode, `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or
-`GFX_DEPTH_TEST_WRITE`.
+`GFX_BLEND_ADD`, its depth mode, `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or
+`GFX_DEPTH_TEST_WRITE`, then what `nish/gfx/mesh` declares:
+`GFX_SHADER_CULL_AT`, `GFX_SHADER_ENTRIES_AT` and `GFX_SHADER_LAYOUT_AT`.
+Shaders of one source name the same bytes.
 
 </scalar-card>
 
@@ -1824,8 +2039,8 @@ scale and format, the open pass's target, where the post hook's commands
 begin, whether the scene hook drew into the scene, how many targets,
 shaders and WGSL bytes were declared, the bind groups the runner
 rebuilt this frame, how many compute shaders and storages were declared,
-whether the frame has recorded a `gfxPass`, and the floats and the
-commands of the frame's storage writes. The `GFX_PASS_*_AT` constants
+whether the frame has recorded a `gfxPass`, the floats and the commands
+of the frame's storage writes, and what `nish/gfx/mesh` counts. The `GFX_PASS_*_AT` constants
 name the slots a runner reads.
 
 </scalar-card>
@@ -1903,11 +2118,30 @@ A shader whose pipeline the runner built.
 
 </scalar-card>
 
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`GFX_SHADER_CULL_AT: i32`
+
+The int of a shader's entry that holds its cull mode, 0 for none.
+
+</scalar-card>
+
 <scalar-card title="2" icon="phosphor/regular/hash">
 
 `GFX_SHADER_DEAD: i32`
 
 A shader whose WGSL did not compile: a frame that draws it is not ready.
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`GFX_SHADER_ENTRIES_AT: i32`
+
+The int of a shader's entry that holds the first byte of its vertex
+entry's name in `GFX_PASS_SHADER_BYTES`; the past-last byte follows it,
+then the same two for the fragment entry. A pair of zeros is the name
+`vs` or `fs`, which a shader that names neither has without storing it.
 
 </scalar-card>
 
@@ -1919,11 +2153,22 @@ The bytes of a shader's compile error `gfxShaderError` keeps, at most.
 
 </scalar-card>
 
-<scalar-card title="6" icon="phosphor/regular/hash">
+<scalar-card title="14" icon="phosphor/regular/hash">
 
 `GFX_SHADER_INTS: i32`
 
 The ints of one shader's entry in `GFX_PASS_SHADERS`.
+
+</scalar-card>
+
+<scalar-card title="11" icon="phosphor/regular/hash">
+
+`GFX_SHADER_LAYOUT_AT: i32`
+
+The int of a shader's entry that holds the bytes from one vertex to the
+next, 0 for a shader that reads no vertex buffer; the bytes from one
+instance to the next follow it, then the number of its attributes, whose
+rows `nish/gfx/mesh` keeps.
 
 </scalar-card>
 
