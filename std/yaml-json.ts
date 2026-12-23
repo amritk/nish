@@ -25,14 +25,20 @@
  * dropped, leading zeros are dropped, `.5` is `0.5` and `1.` is `1.0`, and a
  * `0x` or `0o` integer is written in decimal, however wide (up to
  * `YAML_JSON_MAX_RADIX_DIGITS` digits). `.inf`, `-.inf` and `.nan` have no
- * JSON spelling and are `YAML_JSON_ERR_NOT_FINITE`.
+ * JSON spelling and are `YAML_JSON_ERR_NOT_FINITE`, unless the loader's
+ * `nonFinite` is set: they then load as numbers `JsonDocument.isFinite`
+ * answers `false` for, which `write` spells `null`.
  *
  * **Keys** are `keyText`'s: a string's decoded text, a number's or a
  * boolean's source text, `""` for null, a collection's flow text. Two YAML
  * keys that are different nodes can have the same text (`1` and `"1"`); the
  * second follows the document's `duplicates`, refused by default
  * (`JSON_VALUE_ERR_DUPLICATE`, at the second key) or holding the last value
- * under `JSON_VALUE_DUPLICATE_LAST`, as a parse of that JSON would.
+ * under `JSON_VALUE_DUPLICATE_LAST`, as a parse of that JSON would. With the
+ * loader's `resolvedKeys` set, a number, boolean or null key is spelled as
+ * the value it resolves to instead, as a JavaScript object would name it:
+ * `0x10` is `"16"`, `1.0` is `"1"` and `~` is `"null"`. `0x10` and `16` are
+ * then the same key twice.
  *
  * **Aliases are expanded** into copies, and **merge keys** (`<<`, when the
  * stream was parsed with `merge`) are applied as `pathNode` reads them: the
@@ -128,7 +134,7 @@ import {
 export const YAML_JSON_ERR_DOCUMENT: i32 = -40
 /** The document has an error diagnostic; the range is the first one's. */
 export const YAML_JSON_ERR_YAML: i32 = -41
-/** `.inf`, `-.inf` or `.nan`, which JSON cannot spell. */
+/** `.inf`, `-.inf` or `.nan`, which JSON cannot spell; not a failure under `nonFinite`. */
 export const YAML_JSON_ERR_NOT_FINITE: i32 = -42
 /** The aliases and merge keys expand the document past `maxValues`; the range is the first largest alias's. */
 export const YAML_JSON_ERR_EXPANSION: i32 = -43
@@ -154,6 +160,9 @@ export const YAML_JSON_MAX_RADIX_DIGITS: i32 = 256
 /** Up to this many keys a map's keys are compared with each other; past it, through a hash map. */
 export const YAML_JSON_SCAN_KEYS: i32 = 16
 
+/** What `yamlJsonNumber` answers for an integer it refuses, which no number is spelled as. */
+const YAML_JSON_BAD_NUMBER: string = "#"
+
 /** How many merge keys deep a merged map is searched, as `YAML_ALIAS_HOPS` bounds `pathNode`. */
 const YAML_JSON_MERGE_HOPS: i32 = 100
 /** What a merge key's own pair takes from the load's merge budget. */
@@ -170,6 +179,9 @@ const YAML_JSON_LT: i32 = 60
 const YAML_JSON_TILDE: i32 = 126
 const YAML_JSON_LOWER_N: i32 = 110
 const YAML_JSON_UPPER_N: i32 = 78
+/** The letters an infinity starts with after its dot: `i` and `I`. */
+const YAML_JSON_LOWER_I: i32 = 105
+const YAML_JSON_UPPER_I: i32 = 73
 /** The bytes that end a quoted scalar's run of text with nothing to decode: `'` and `\`. */
 const YAML_JSON_SQUOTE: i32 = 39
 const YAML_JSON_BACKSLASH: i32 = 92
@@ -209,6 +221,21 @@ export const yamlJsonErrorName = (code: i32): string => {
 export class YamlJsonLoader {
   /** How deeply collections may nest, counting copies; `JSON_WRITER_MAX_DEPTH` so the result can be written. */
   maxDepth: i32 = 0
+  /**
+   * Whether `.inf`, `-.inf` and `.nan` load, as numbers whose `f64` is that
+   * value and whose `numberText` is that spelling; `false`, the default,
+   * fails on them with `YAML_JSON_ERR_NOT_FINITE`.
+   */
+  nonFinite: boolean = false
+  /**
+   * Whether a key that is not a string is spelled as JavaScript's `String()`
+   * spells its value: `0x10` as `"16"`, `1.0` as `"1"`, `.inf` as
+   * `"Infinity"`, `~` as `"null"`, and an integer exactly, however wide.
+   * `false`, the default, spells it as its source text, and a null as `""`.
+   * The parser's own check for repeated keys still compares source text, so
+   * it refuses `1.0` beside `"1.0"` unless `YamlOptions.uniqueKeys` is off.
+   */
+  resolvedKeys: boolean = false
   /** The last `load`'s code: `0`, a `YAML_JSON_ERR_*` code or a `JSON_VALUE_ERR_*` code. */
   failed: i32 = 0
   /** The first byte the failure is about; `-1` after a load that succeeds. */
@@ -680,9 +707,13 @@ export class YamlJsonLoader {
       }
       const text: string = yamlJsonNumber(stream.text(at))
       if (text === "") {
+        if (this.nonFinite) {
+          const spelled: i32 = doc.storeText(yamlJsonNonFinite(stream.text(at), ".inf", "-.inf", ".nan"))
+          return doc.newStoredNumber(numberAt, spelled)
+        }
         return this.fail(YAML_JSON_ERR_NOT_FINITE, stream.start(at), stream.end(at))
       }
-      if (text === "#") {
+      if (text === YAML_JSON_BAD_NUMBER) {
         return this.fail(YAML_JSON_ERR_NUMBER, stream.start(at), stream.end(at))
       }
       return doc.newNumber(text)
@@ -806,6 +837,45 @@ export class YamlJsonLoader {
     return this.doc.storeText(keyText(stream, key))
   }
 
+  /** Whether key node `key` is a null, a boolean or a number, which `resolvedKeys` spells as its value. */
+  private isResolvedKey(key: i32): boolean {
+    const type: i32 = this.stream.type(key)
+    return type === YAML_NULL || type === YAML_BOOL || type === YAML_INT || type === YAML_FLOAT
+  }
+
+  /**
+   * Key node `key` under `resolvedKeys`: `String()` of its value, a missing
+   * key's being null, or `YAML_JSON_BAD_NUMBER` for an integer
+   * `yamlJsonNumber` refuses. An integer keeps every digit, where a `number`
+   * would round it. A string or a collection is `keyText`'s.
+   */
+  private resolvedKey(key: i32): string {
+    const stream: YamlStream = this.stream
+    if (key < 0) {
+      return "null"
+    }
+    const type: i32 = stream.type(key)
+    if (type === YAML_NULL) {
+      return "null"
+    }
+    if (type === YAML_BOOL) {
+      return stream.boolValue(key) ? "true" : "false"
+    }
+    if (type !== YAML_INT && type !== YAML_FLOAT) {
+      return keyText(stream, key)
+    }
+    const text: string = stream.text(key)
+    const number: string = yamlJsonNumber(text)
+    if (number === "") {
+      return yamlJsonNonFinite(text, "Infinity", "-Infinity", "NaN")
+    }
+    if (type === YAML_INT || number === YAML_JSON_BAD_NUMBER) {
+      // `String(-0)` drops the sign; every other integer is spelled as its digits.
+      return number === "-0" ? "0" : number
+    }
+    return `${parseFloat(number)}`
+  }
+
   /** A sequence's array, each entry built in turn. */
   private buildSeq(at: i32, depth: i32): JsonValue {
     const stream: YamlStream = this.stream
@@ -856,6 +926,9 @@ export class YamlJsonLoader {
       } else if (this.mergeShaped(key)) {
         own = false
         merges = merges || stream.merge
+      } else if (this.resolvedKeys && this.isResolvedKey(key)) {
+        // The parser told `0x10` from `16` by their source text; resolved, they repeat.
+        own = false
       }
     }
     if (own) {
@@ -908,8 +981,8 @@ export class YamlJsonLoader {
       }
       const keyAt: i32 = doc.byteTop
       const keyNode: i32 = stream.key(pair)
-      // `key` is `keyText(keyNode)`, which `storeKey` spells from the node without the copy.
-      const keyLength: i32 = keyNode < 0 ? doc.storeText(key) : this.storeKey(keyNode)
+      // Unresolved, `key` is `keyText(keyNode)`, which `storeKey` spells from the node without the copy.
+      const keyLength: i32 = keyNode < 0 || this.resolvedKeys ? doc.storeText(key) : this.storeKey(keyNode)
       const slot: i32 = doc.append(ox, doc.index(v), keyAt, keyLength)
       if (doc.byteTop > this.byteCap) {
         return this.tooMuchText(keyNode < 0 ? pair : keyNode)
@@ -1106,7 +1179,15 @@ export class YamlJsonLoader {
   private addEntry(base: i32, pair: i32, own: boolean): i32 {
     const stream: YamlStream = this.stream
     const keyNode: i32 = stream.key(pair)
-    const key: string = keyNode < 0 ? "" : keyText(stream, keyNode)
+    let key: string = ""
+    if (this.resolvedKeys) {
+      key = this.resolvedKey(keyNode)
+      if (key === YAML_JSON_BAD_NUMBER && this.isResolvedKey(keyNode)) {
+        return this.fail(YAML_JSON_ERR_NUMBER, stream.start(keyNode), stream.end(keyNode))
+      }
+    } else if (keyNode >= 0) {
+      key = keyText(stream, keyNode)
+    }
     const found: i32 = this.findEntry(base, key)
     if (found >= 0) {
       if (!own) {
@@ -1263,6 +1344,17 @@ const yamlJsonNumber = (text: string): string => {
     rest = `.0${text.substring(whole + 1, n)}`
   }
   return `${sign}${wholeDigits}${rest}`
+}
+
+/** The one of three spellings for `.inf`, `-.inf` or `.nan`, in any of the core schema's cases. */
+const yamlJsonNonFinite = (text: string, infinity: string, negative: string, nan: string): string => {
+  const first: i32 = yamlJsonByte(text, 0)
+  const signed: boolean = first === YAML_JSON_PLUS || first === YAML_JSON_DASH
+  const letter: i32 = yamlJsonByte(text, signed ? 2 : 1)
+  if (letter !== YAML_JSON_LOWER_I && letter !== YAML_JSON_UPPER_I) {
+    return nan
+  }
+  return first === YAML_JSON_DASH ? negative : infinity
 }
 
 /**

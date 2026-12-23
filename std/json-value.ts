@@ -63,6 +63,11 @@
  * `f64` holds, come back out exactly as they went in, where JavaScript's
  * `JSON.parse` turns both into the nearest double.
  *
+ *  A document `nish/yaml-json` loaded with its `nonFinite` option can also hold
+ *  YAML's `.inf`, `-.inf` and `.nan`, numbers for which `isFinite` is `false`:
+ *  `numberText` is that YAML text, `f64` the infinity or NaN, and `write` writes
+ *  `null`, as `JSON.stringify` does. No parse of JSON and no builder makes one.
+ *
  * **Source ranges are opt-in.** `parseRanged` and `parseTextRanged` parse as
  * `parse` and `parseText` do, and every value and every member key also keeps
  * the range of bytes it was read from: `start(v)` and `end(v)` bound a value,
@@ -237,6 +242,7 @@ const JSON_VALUE_I32_MAX: i32 = 2147483647
 /** The most slots `reserve` makes room up to, 2^30: `append` keeps its sums under 2^31 with it. */
 const JSON_VALUE_RESERVE_LIMIT: i32 = 1073741824
 const JSON_VALUE_DIGIT_0: i32 = 48
+const JSON_VALUE_DIGIT_9: i32 = 57
 /** The words of a value with nothing to point at, and a `true` boolean's first word; spelled `i32` for `--number-mode f64`. */
 const JSON_VALUE_NO_WORD: i32 = 0
 const JSON_VALUE_TRUE_WORD: i32 = 1
@@ -1394,7 +1400,8 @@ export class JsonDocument {
 
   /**
    * A number's text, exactly as it was written or built; `""` for any other
-   * value.
+   * value. `.inf`, `-.inf` or `.nan`, which are not JSON, for a number
+   * `isFinite` is `false` for.
    *
    * @param v - a handle from this document; one from an earlier parse names
    *   nothing.
@@ -1411,7 +1418,7 @@ export class JsonDocument {
   /**
    * Whether `v` is a number written without a fraction or an exponent whose
    * value fits an `i64`: the spelling, so `1.0` is not one. `isIntegral(v)`
-   * asks whether the value is whole.
+   * asks whether the value is whole. `false` for an infinity and NaN.
    *
    * @param v - a handle from this document; one from an earlier parse names
    *   nothing.
@@ -1496,8 +1503,8 @@ export class JsonDocument {
    * Whether `v` is a number whose value is whole, however it is written:
    * JSON Schema 2020-12's "integer", the tokenizer's `isIntegral`. `1.0`,
    * `1e2` and `1e400` are, where `isI64(v)` and `isU64(v)` go by spelling and
-   * by range and answer `false` for all three. `false` for any other kind and
-   * for a handle from an earlier parse.
+   * by range and answer `false` for all three. `false` for an infinity and
+   * NaN, for any other kind and for a handle from an earlier parse.
    *
    * @param v - a handle from this document; one from an earlier parse names
    *   nothing.
@@ -1508,18 +1515,55 @@ export class JsonDocument {
   }
 
   /**
-   * A number's nearest `f64`, ties to even, as `JSON.parse` reads it; `0` for
-   * any other value.
+   * Whether `v` is a number other than YAML's `.inf`, `-.inf` and `.nan`,
+   * which only `nish/yaml-json`'s `nonFinite` option puts in a document: so
+   * `true` for every number JSON can write, `1e400` too, whose value is finite
+   * though its nearest `f64` is not. `false` for any other kind and for a
+   * handle from an earlier parse.
+   *
+   * @param v - a handle from this document; one from an earlier parse names
+   *   nothing.
+   * @returns true when the value is a finite number.
+   */
+  isFinite(v: JsonValue): boolean {
+    const x: i32 = this.index(v)
+    return this.kindAt(x) === JSON_VALUE_NUMBER && !this.nonFiniteAt(x)
+  }
+
+  /**
+   * A number's nearest `f64`, ties to even, as `JSON.parse` reads it; the
+   * infinity or NaN itself for YAML's `.inf`, `-.inf` and `.nan`; `0` for any
+   * other value.
    *
    * @param v - a handle from this document; one from an earlier parse names
    *   nothing.
    * @returns the nearest double, or `0`.
    */
   f64(v: JsonValue): f64 {
-    if (!this.readNumber(this.index(v))) {
-      return 0
+    const x: i32 = this.index(v)
+    if (!this.readNumber(x)) {
+      return this.kindAt(x) === JSON_VALUE_NUMBER ? this.nonFiniteF64(x) : 0
     }
     return this.numbers.numberF64()
+  }
+
+  /**
+   * Whether the number at index `x` is `.inf`, `-.inf` or `.nan`: the texts
+   * that end in a letter, where a JSON number ends in a digit.
+   */
+  private nonFiniteAt(x: i32): boolean {
+    const bytes: u8[] = this.bytes
+    const last: i32 = jsonValueEnd(jsonValueGet(this.first, x), jsonValueGet(this.count, x)) - 1
+    return last >= 0 && last < toI32(bytes.length) && toI32(bytes[last]) > JSON_VALUE_DIGIT_9
+  }
+
+  /** The `f64` of the number at index `x`, one `nonFiniteAt` holds for. */
+  private nonFiniteF64(x: i32): f64 {
+    const text: string = this.textOf(jsonValueGet(this.first, x), jsonValueGet(this.count, x))
+    if (text === ".nan") {
+      return parseFloat("NaN")
+    }
+    return parseFloat(text === "-.inf" ? "-Infinity" : "Infinity")
   }
 
   /** Points the number tokenizer at index `x`'s text and reads its one token; `false` when it is not a number. */
@@ -2135,7 +2179,8 @@ export class JsonDocument {
 
   /**
    * A new number of the `n` bytes stored from `at`, as a handle; the caller
-   * has checked they are one RFC 8259 number, which `newNumber` would check.
+   * has checked they are one RFC 8259 number, which `newNumber` would check,
+   * or `.inf`, `-.inf` or `.nan`, which it would refuse.
    *
    * @internal Read by std/yaml-json.ts, after `storeSpan`.
    */
@@ -2239,7 +2284,9 @@ export class JsonDocument {
    * text; the outcome is the writer's, in `w.failed`. A value that names
    * nothing writes nothing and fails nothing. A parsed tree is never deeper
    * than the writer nests; a built one deeper than `JSON_WRITER_MAX_DEPTH`
-   * ends at `JSON_WRITE_TOO_DEEP`, where the recursion stops.
+   * ends at `JSON_WRITE_TOO_DEEP`, where the recursion stops. A number
+   * `isFinite` is `false` for is written as `w.f64` writes it: `null`, or
+   * `JSON_WRITE_NON_FINITE` when `w` is strict.
    *
    * @param v - a handle from this document; one from an earlier parse names
    *   nothing.
@@ -2259,6 +2306,8 @@ export class JsonDocument {
       w.nullValue()
     } else if (k === JSON_VALUE_BOOLEAN) {
       w.boolean(jsonValueGet(this.first, x) === JSON_VALUE_TRUE_WORD)
+    } else if (k === JSON_VALUE_NUMBER && this.nonFiniteAt(x)) {
+      w.f64(this.nonFiniteF64(x))
     } else if (k === JSON_VALUE_NUMBER) {
       w.raw(this.bytes, jsonValueGet(this.first, x), jsonValueGet(this.count, x))
     } else if (k === JSON_VALUE_STRING) {
@@ -2289,10 +2338,11 @@ export class JsonDocument {
   }
 
   /**
-   * `v` as minified JSON text: written into a buffer that doubles until it
-   * fits, then made into one string. `""` when `v` names nothing or the
-   * writer refuses it, which only a built tree deeper than
-   * `JSON_WRITER_MAX_DEPTH` makes it do; `write` gives the code.
+   * `v` as minified JSON text, a number `isFinite` is `false` for as `null`:
+   * written into a buffer that doubles until it fits, then made into one
+   * string. `""` when `v` names nothing or the writer refuses it, which only
+   * a built tree deeper than `JSON_WRITER_MAX_DEPTH` makes it do; `write`
+   * gives the code.
    *
    * @param v - a handle from this document; one from an earlier parse names
    *   nothing.

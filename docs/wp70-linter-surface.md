@@ -131,18 +131,18 @@ from it in two ways that change the output:
 
 - **Non-finite numbers.** `.inf`, `-.inf` and `.nan` become the numbers
   `Infinity`, `-Infinity` and `NaN` (`@stoplight/yaml-ast-parser`,
-  `src/scalarInference.ts:32` to `:42`), and rules see numbers. The loader
-  fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
+  `src/scalarInference.ts:32` to `:42`), and rules see numbers. By default the
+  loader fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
   (`std/yaml-json.ts:28`, `:630`).
 - **Keys.** Spectral spells a key as the string of its resolved value,
   `String(getScalarValue(key))` (`parseWithPointers.ts:114`), so `0x10:` is
   the key `"16"`, `1.0:` is `"1"`, `.inf:` is `"Infinity"` and `~:` is
-  `"null"`. The loader keeps a number's or a boolean's source text
+  `"null"`. By default the loader keeps a number's or a boolean's source text
   (`std/yaml-json.ts:30` to `:31`). vacuum keeps the source text too (go-yaml's
   `node.Value`), so both spellings have a user.
 
-**Build** two loader options, each off by default so every existing caller is
-unchanged:
+**Built** as two `YamlJsonLoader` options, `nonFinite` and `resolvedKeys`,
+each off by default so every existing caller is unchanged:
 
 - **Non-finite numbers load.** A non-finite scalar becomes a number value
   whose `f64` read is ±Infinity or NaN, with an `isFinite` query on the
@@ -157,6 +157,9 @@ unchanged:
 - **Keys spelled as resolved.** A non-string scalar key is spelled as
   JavaScript's `String()` of the value the core schema resolves it to; a big
   integer exactly, as `@stoplight/yaml` keeps it as a `bigint`.
+
+`YamlWriter` writes a non-finite number as `.inf`, `-.inf` or `.nan`, which
+`nonFinite` loads back. `tests/link/std_yaml_json_options` pins every answer.
 
 What stays in the linter: Spectral's parse diagnostics. In `json` mode a key
 that is not a string scalar is reported as `mapping key must be a string

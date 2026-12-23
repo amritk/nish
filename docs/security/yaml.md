@@ -36,7 +36,7 @@ all fixed, and three guards kept on purpose, each decided with its reason
 
 | File | Functions |
 | --- | --- |
-| `std/yaml-json.ts` | `YamlJsonLoader`: `load`, `count`, `pushNode`, `pushParts`, `sizeOf`, `partSize`, `plus`, `build`, `tooMuchText`, `buildScalar`, `buildSeq`, `buildMap`, `buildOwnMap`, `storeScalar`, `storeKey`, `storeJsonNumber`, `quickCount`, `quickPart`, `firstNode`, `mergeShaped`, `keyRange`, `mergeInto`, `mergeMap`, `newMergeStamp`, `markMerged`, `addEntry`, `findEntry`, `isMergeKey`; `yamlJsonErrorName` |
+| `std/yaml-json.ts` | `YamlJsonLoader`: `load`, `count`, `pushNode`, `pushParts`, `sizeOf`, `partSize`, `plus`, `build`, `tooMuchText`, `buildScalar`, `buildSeq`, `buildMap`, `buildOwnMap`, `storeScalar`, `storeKey`, `storeJsonNumber`, `quickCount`, `quickPart`, `firstNode`, `mergeShaped`, `keyRange`, `mergeInto`, `mergeMap`, `newMergeStamp`, `markMerged`, `addEntry`, `findEntry`, `isMergeKey`, and the option paths `isResolvedKey` and `resolvedKey`; `yamlJsonErrorName`, `yamlJsonNonFinite` |
 | `std/yaml.ts` | `YamlParser`: `checkMerge`, `aliasedSeqMerges`, `mergesMap` (the merge-value check); `trackKey`, `releaseKeySet`, `defineAnchor`, `scanAlias`, `resolveTag`, `readDirective`, `refuseExpansion` and `YamlFlowWriter` (the cost of their lookups and of the text they spell out) |
 
 Out of scope: the rest of `std/yaml.ts` (the parser's grammar) and
@@ -160,6 +160,7 @@ check is named by its exact string.
   the loader refuses it at the value").
 - **A map's own keys are unique by the parser's check**: a map with no merge
   key, in a stream parsed with `uniqueKeys` (`YamlStream.uniqueKeys`), is
+  whose keys are spelled as their source text, is
   built from its pairs in order by `buildOwnMap` (`std/yaml-json.ts:936`),
   which does not look for a repeated key itself. It relies on `parseYaml`'s
   check, which matches keys by the same `keyText` the loader stores, so a
@@ -172,7 +173,8 @@ check is named by its exact string.
   program that sets it on a stream the parser did not check gets a document
   that may repeat a key. The guard that sends a map to the general path is
   `mergeShaped` (`std/yaml-json.ts:1185`): any key shaped as a merge key (a
-  plain `<<`, untagged or `!!merge`), or a pair with no key, turns `buildMap`
+  plain `<<`, untagged or `!!merge`), a pair with no key, or under
+  `resolvedKeys` a null, boolean or number key (`isResolvedKey`), turns `buildMap`
   (`:788`) away from `buildOwnMap`. A stream parsed without the check takes `buildMap`'s
   general path, which refuses a repeat with `JSON_VALUE_ERR_DUPLICATE`. Checks
   of `tests/link/std_yaml_json_own_keys`, run by the check
@@ -233,6 +235,19 @@ check is named by its exact string.
   string"), and an over-long hex or octal integer with
   `YAML_JSON_ERR_NUMBER` ("numbers: a hex integer past 256 digits", "numbers:
   at it").
+- **`nonFinite` admits only the three spellings**: the loader stores `.inf`,
+  `-.inf` or `.nan` whatever case the source used, never the source text, and
+  JSON output is still JSON, since `JsonDocument.write` spells each `null`.
+  Pinned by `tests/link/std_yaml_json_options`.
+- **A resolved key is no longer than a value may be.** Under `resolvedKeys` an
+  integer key is written out in decimal. A hex or octal one past
+  `YAML_JSON_MAX_RADIX_DIGITS` is `YAML_JSON_ERR_NUMBER` at the key, so what
+  converts is at most 309 decimal digits. The key's text is
+  charged to `JsonLimits.maxTotalBytes` as any key's is, and a merged map's
+  keys to the merge budget. Two keys that resolve to one text (`0x10` and
+  `16`), which the parser's check does not see, are
+  `JSON_VALUE_ERR_DUPLICATE` at the second. Pinned by
+  `tests/link/std_yaml_json_options`.
 
 ## Bench opt-outs
 
