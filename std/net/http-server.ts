@@ -426,7 +426,7 @@ export class HttpServerRequest {
    * The body bytes `holdBody` counted for its response, or 0.
    * @internal Set by `HttpServer.holdBody` and cleared as the request goes back.
    */
-  held: i64 = 0
+  held: i32 = 0
   /** The span `queryIndex` found, raw. */
   queryValueStart: i32 = 0
   /** Where the raw value `queryIndex` found ends in `head`, one past its last byte; it starts at `queryValueStart`. */
@@ -1253,8 +1253,8 @@ export class HttpServer {
   private streamCount: i32 = 0
   private queueStart: i32 = 0
   private queueCount: i32 = 0
-  /** The sum of `held` over every request. */
-  private heldTotal: i64 = 0
+  /** The sum of `held` over every request. Each is below 2^31, and 2^33 requests do not fit in memory, so it never wraps. */
+  private heldTotal: u64 = 0
   private maxBody: i32 = 0
   private maxHead: i32 = 0
   private maxFields: i32 = 0
@@ -3056,7 +3056,7 @@ export class HttpServer {
    * @internal Read by `nish/net/static` for `StaticLimits.maxWaitingBytes`.
    */
   heldBytes(): i64 {
-    return this.heldTotal
+    return toI64(this.heldTotal)
   }
 
   /**
@@ -3065,15 +3065,15 @@ export class HttpServer {
    * @internal Called by `nish/net/static` once `start` has begun the response.
    */
   holdBody(r: HttpServerRequest, n: i32): void {
-    if (r.state === HTTP_SERVER_STREAMING && r.held === toI64(0) && n > 0) {
-      r.held = toI64(n)
-      this.heldTotal = this.heldTotal + toI64(n)
+    if (r.state === HTTP_SERVER_STREAMING && r.held === 0 && n > 0) {
+      r.held = n
+      this.heldTotal = this.heldTotal + toU64(n)
     }
   }
 
   /** Takes what `holdBody` counted for `r` off the total. */
   private unhold(r: HttpServerRequest): void {
-    this.heldTotal = this.heldTotal - r.held
+    this.heldTotal = this.heldTotal - toU64(r.held)
     r.held = 0
   }
 
@@ -3186,7 +3186,7 @@ export class HttpServer {
       // A held body gets its room at once: a buffer grown out of is not given back while the program runs.
       const target: u8[] =
         toI64(r.pending.length) < need
-          ? new Array<u8>(httpServerPendingSize(toI32(r.pending.length), need > r.held ? need : r.held))
+          ? new Array<u8>(httpServerPendingSize(toI32(r.pending.length), need > toI64(r.held) ? need : toI64(r.held)))
           : r.pending
       copyBytes(target, HTTP_SERVER_ZERO, r.pending, r.pendingStart, live)
       r.pending = target
