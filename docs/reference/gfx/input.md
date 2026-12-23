@@ -6,15 +6,20 @@ What a `nish/gfx` game reads from its player each step: keys and the mouse as `n
 
 ```ts
 import {
+  GFX_ANGLE_FIXED,
   GFX_AXIS_LEFT_TRIGGER,
   GFX_AXIS_LEFT_X,
   GFX_AXIS_LEFT_Y,
   GFX_AXIS_RIGHT_TRIGGER,
   GFX_AXIS_RIGHT_X,
   GFX_AXIS_RIGHT_Y,
+  GFX_EVENT_LOCK,
+  GFX_EVENT_MOTION,
+  GFX_EVENT_ORIENTATION,
   GFX_EVENT_PAD,
   GFX_EVENT_PAD_AXIS,
   GFX_EVENT_PAD_CONNECTED,
+  GFX_EVENT_PHYSICAL_KEY,
   GFX_EVENT_TOUCH,
   GFX_EVENT_WHEEL,
   GFX_EVENT_WORDS,
@@ -22,6 +27,108 @@ import {
   GFX_INPUT,
   GFX_INPUT_EVENTS,
   GFX_INPUT_STATE,
+  GFX_KEY_0,
+  GFX_KEY_1,
+  GFX_KEY_2,
+  GFX_KEY_3,
+  GFX_KEY_4,
+  GFX_KEY_5,
+  GFX_KEY_6,
+  GFX_KEY_7,
+  GFX_KEY_8,
+  GFX_KEY_9,
+  GFX_KEY_A,
+  GFX_KEY_APOSTROPHE,
+  GFX_KEY_B,
+  GFX_KEY_BACKSLASH,
+  GFX_KEY_BACKSPACE,
+  GFX_KEY_C,
+  GFX_KEY_CAPS_LOCK,
+  GFX_KEY_COMMA,
+  GFX_KEY_COUNT,
+  GFX_KEY_D,
+  GFX_KEY_DELETE,
+  GFX_KEY_DOWN,
+  GFX_KEY_E,
+  GFX_KEY_END,
+  GFX_KEY_ENTER,
+  GFX_KEY_EQUALS,
+  GFX_KEY_ESCAPE,
+  GFX_KEY_F,
+  GFX_KEY_F1,
+  GFX_KEY_F10,
+  GFX_KEY_F11,
+  GFX_KEY_F12,
+  GFX_KEY_F2,
+  GFX_KEY_F3,
+  GFX_KEY_F4,
+  GFX_KEY_F5,
+  GFX_KEY_F6,
+  GFX_KEY_F7,
+  GFX_KEY_F8,
+  GFX_KEY_F9,
+  GFX_KEY_G,
+  GFX_KEY_GRAVE,
+  GFX_KEY_H,
+  GFX_KEY_HOME,
+  GFX_KEY_I,
+  GFX_KEY_INSERT,
+  GFX_KEY_INTL_BACKSLASH,
+  GFX_KEY_J,
+  GFX_KEY_K,
+  GFX_KEY_L,
+  GFX_KEY_LEFT,
+  GFX_KEY_LEFT_ALT,
+  GFX_KEY_LEFT_BRACKET,
+  GFX_KEY_LEFT_CONTROL,
+  GFX_KEY_LEFT_META,
+  GFX_KEY_LEFT_SHIFT,
+  GFX_KEY_M,
+  GFX_KEY_MINUS,
+  GFX_KEY_N,
+  GFX_KEY_O,
+  GFX_KEY_P,
+  GFX_KEY_PAD_0,
+  GFX_KEY_PAD_1,
+  GFX_KEY_PAD_2,
+  GFX_KEY_PAD_3,
+  GFX_KEY_PAD_4,
+  GFX_KEY_PAD_5,
+  GFX_KEY_PAD_6,
+  GFX_KEY_PAD_7,
+  GFX_KEY_PAD_8,
+  GFX_KEY_PAD_9,
+  GFX_KEY_PAD_DIVIDE,
+  GFX_KEY_PAD_ENTER,
+  GFX_KEY_PAD_MINUS,
+  GFX_KEY_PAD_MULTIPLY,
+  GFX_KEY_PAD_PERIOD,
+  GFX_KEY_PAD_PLUS,
+  GFX_KEY_PAGE_DOWN,
+  GFX_KEY_PAGE_UP,
+  GFX_KEY_PERIOD,
+  GFX_KEY_Q,
+  GFX_KEY_R,
+  GFX_KEY_RIGHT,
+  GFX_KEY_RIGHT_ALT,
+  GFX_KEY_RIGHT_BRACKET,
+  GFX_KEY_RIGHT_CONTROL,
+  GFX_KEY_RIGHT_META,
+  GFX_KEY_RIGHT_SHIFT,
+  GFX_KEY_S,
+  GFX_KEY_SEMICOLON,
+  GFX_KEY_SLASH,
+  GFX_KEY_SPACE,
+  GFX_KEY_T,
+  GFX_KEY_TAB,
+  GFX_KEY_U,
+  GFX_KEY_UP,
+  GFX_KEY_V,
+  GFX_KEY_W,
+  GFX_KEY_X,
+  GFX_KEY_Y,
+  GFX_KEY_Z,
+  GFX_MOTION_FIXED,
   GFX_PADS,
   GFX_PAD_AXES,
   GFX_PAD_BACK,
@@ -41,6 +148,7 @@ import {
   GFX_PAD_SOUTH,
   GFX_PAD_START,
   GFX_PAD_WEST,
+  GFX_POINTER_LOCK,
   GFX_RUMBLE_MAX_MS,
   GFX_TOUCHES,
   GFX_WHEEL_FIXED,
@@ -54,10 +162,17 @@ import {
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
   GfxInput,
+  GfxLook,
+  GfxOrientation,
   GfxPad,
   GfxTouch,
+  gfxLateLook,
+  gfxLockPointer,
   gfxPadRumble,
+  gfxPointerLockChange,
+  gfxPointerLocked,
   gfxPushInput,
+  gfxPushMotion,
   gfxPushWindowEvent,
   gfxReadInput,
   gfxWheelFixed,
@@ -66,15 +181,45 @@ import {
 
 <scalar-grid cols="2">
 
+<scalar-card title="gfx​Late​Look" icon="phosphor/regular/function" href="#gfxlatelook">
+
+The locked mouse's motion that has arrived since the last step read its input, for `App.scene` to turn the camera with on every frame, whether or not a step ran in it.
+
+</scalar-card>
+
+<scalar-card title="gfx​Lock​Pointer" icon="phosphor/regular/function" href="#gfxlockpointer">
+
+Asks for the pointer to be locked to the window, or gives it back.
+
+</scalar-card>
+
 <scalar-card title="gfx​Pad​Rumble" icon="phosphor/regular/function" href="#gfxpadrumble">
 
 Asks a gamepad to rumble, from the end of this step.
 
 </scalar-card>
 
+<scalar-card title="gfx​Pointer​Lock​Change" icon="phosphor/regular/function" href="#gfxpointerlockchange">
+
+What the native window's lock has to become: `runApp` asks after each drain and gives SDL's answer to `gfxPointerLocked`.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pointer​Locked" icon="phosphor/regular/function" href="#gfxpointerlocked">
+
+Notes what the native window's lock became, and records a change of it for the program.
+
+</scalar-card>
+
 <scalar-card title="gfx​Push​Input" icon="phosphor/regular/function" href="#gfxpushinput">
 
 Pushes one record onto `GFX_INPUT`, whole or not at all.
+
+</scalar-card>
+
+<scalar-card title="gfx​Push​Motion" icon="phosphor/regular/function" href="#gfxpushmotion">
+
+Pushes the native motion since the last call as one record, which `runApp` does once it has taken the window's events: a mouse that reports thousands of times a second fills one record a frame and leaves the ring to the keys.
 
 </scalar-card>
 
@@ -99,6 +244,18 @@ A wheel delta in device pixels as a wheel record's word: in 1/`GFX_WHEEL_FIXED` 
 <scalar-card title="Gfx​Input" icon="phosphor/regular/cube" href="#gfxinput">
 
 What one step of a `nish/gfx` game reads from its player.
+
+</scalar-card>
+
+<scalar-card title="Gfx​Look" icon="phosphor/regular/cube" href="#gfxlook">
+
+A mouse motion in the mouse's own pixels, which `gfxLateLook` answers.
+
+</scalar-card>
+
+<scalar-card title="Gfx​Orientation" icon="phosphor/regular/cube" href="#gfxorientation">
+
+How a phone or tablet is held, as a page's `deviceorientation` event gives it: raw angles in degrees, which a game turns by `screen` itself.
 
 </scalar-card>
 
@@ -137,6 +294,12 @@ pushes them from DOM events. A record is `GFX_EVENT_WORDS` words,
 | `GFX_EVENT_PAD_AXIS` | the pad | a `GFX_AXIS_` axis | 0 | the value, -32767 to 32767 |
 | `GFX_EVENT_PAD_CONNECTED` | the pad | 0 | press on connect, release on disconnect | 0 |
 | `GFX_EVENT_WHEEL` | 0 | 0 | 0 | the delta in 1/`GFX_WHEEL_FIXED` device pixels |
+| `GFX_EVENT_MOTION` | 0 | 0 | 0 | the locked mouse's motion in 1/`GFX_MOTION_FIXED` pixels |
+| `GFX_EVENT_PHYSICAL_KEY` | a `GFX_KEY_` position | 0 | press or release | 0 |
+| `GFX_EVENT_LOCK` | 0 | 0 | 0 | x 1 when the pointer locked, 0 when it was released |
+| `GFX_EVENT_ORIENTATION` | the screen's rotation in degrees | alpha | 0 | beta and gamma |
+
+An orientation record's three angles are in 1/`GFX_ANGLE_FIXED` degrees.
 
 `gfxReadInput` drains the ring once a step and answers a `GfxInput`. A
 module constant cannot hold an object, so what lasts from step to step
@@ -147,6 +310,44 @@ out of range, is dropped, and so is a trailing part-record. The module is
 pure: no capability, no I/O, no clock.
 
 ## Functions
+
+### gfxLateLook
+
+The locked mouse's motion that has arrived since the last step read its
+input, for `App.scene` to turn the camera with on every frame, whether or
+not a step ran in it. It takes nothing: the next step counts the same
+motion once, in `lookX` and `lookY`, so a scene adds it to the camera it
+draws and never to the state a step keeps.
+
+```ts
+const gfxLateLook: () => GfxLook
+```
+
+<scalar-field name="returns" type="GfxLook">
+
+the motion in the mouse's own pixels, 0 and 0 when none waits
+
+</scalar-field>
+
+### gfxLockPointer
+
+Asks for the pointer to be locked to the window, or gives it back. A
+locked pointer is hidden and does not move: the mouse gives its motion
+instead, as `GfxInput.lookX` and `lookY`. A browser locks the pointer only
+from the player's own click, so on both halves the lock is taken by the
+next click in the window after the ask, and `GfxInput.locked` reads true
+once it holds. Escape ends it, and so does a loss of focus; the next
+click takes it again while the ask stands.
+
+```ts
+const gfxLockPointer: (on: boolean) => void
+```
+
+<scalar-field name="on" type="boolean" required>
+
+true to lock at the next click, false to release the pointer now
+
+</scalar-field>
 
 ### gfxPadRumble
 
@@ -190,6 +391,36 @@ how long it rumbles, up to `GFX_RUMBLE_MAX_MS`
 <scalar-field name="returns" type="boolean">
 
 false for a pad index out of range, which asks nothing
+
+</scalar-field>
+
+### gfxPointerLockChange
+
+What the native window's lock has to become: `runApp` asks after each
+drain and gives SDL's answer to `gfxPointerLocked`.
+
+```ts
+const gfxPointerLockChange: () => i32
+```
+
+<scalar-field name="returns" type="i32">
+
+1 to lock the pointer, 0 to release it, -1 to leave it
+
+</scalar-field>
+
+### gfxPointerLocked
+
+Notes what the native window's lock became, and records a change of it for
+the program. A lock SDL refused waits for the next click.
+
+```ts
+const gfxPointerLocked: (locked: boolean) => void
+```
+
+<scalar-field name="locked" type="boolean" required>
+
+whether the window has the pointer now
 
 </scalar-field>
 
@@ -257,15 +488,30 @@ false when the ring had no room, which drops the record
 
 </scalar-field>
 
+### gfxPushMotion
+
+Pushes the native motion since the last call as one record, which `runApp`
+does once it has taken the window's events: a mouse that reports thousands
+of times a second fills one record a frame and leaves the ring to the keys.
+A full ring keeps it, and the next step still counts it.
+
+```ts
+const gfxPushMotion: () => void
+```
+
 ### gfxPushWindowEvent
 
 Pushes one native window event onto `GFX_INPUT` as its record: what
 `runApp` does with each event the window queues. The event is
 `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
 key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
-keycode and a gamepad's button and axis SDL's, which `GFX_PAD_` and
+keycode with its scancode in dx, and a gamepad's button and axis SDL's, which `GFX_PAD_` and
 `GFX_AXIS_` number alike. A key press with a nonzero button word is
-SDL's key repeat, which it records as `ACTION_REPEAT`. A wheel's dx and
+SDL's key repeat, which it records as `ACTION_REPEAT`; every other press
+and every release is a `GFX_EVENT_PHYSICAL_KEY` too. While the pointer is
+locked a move is summed for `gfxPushMotion` and sends no move record. A
+click asks for the lock a program wants, and Escape and a lost focus end
+it, at the next `gfxPointerLockChange`. A wheel's dx and
 dy are SDL's notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
 `GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
 `MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
@@ -352,8 +598,14 @@ class GfxInput
 | `new GfxInput()` | An input with nothing down. |
 | `focused: boolean` | Whether the window has the keyboard's focus: false from a loss of focus, which releases what was held, until it comes back. |
 | `height: i32` | The window's height in pixels, after the last resize; 0 until one. |
-| `mouseX: i32` | The pointer's last pixel. |
+| `readonly keysDown: Int32Array` | The `GFX_KEY_` positions down, a bit each. |
+| `readonly keysPressed: Int32Array` | The `GFX_KEY_` positions that went down since the last step, a bit each. |
+| `locked: boolean` | Whether the pointer is locked: true from the lock that `gfxLockPointer` asked for until it ends. |
+| `lookX: f64` | The locked mouse's motion to the right since the last step, in the mouse's own pixels: not scaled by the display's density, so a sensitivity turns a camera the same on every display. |
+| `lookY: f64` | The locked mouse's motion down since the last step, in the mouse's own pixels. |
+| `mouseX: i32` | The pointer's last pixel. It does not move while the pointer is locked. |
 | `mouseY: i32` | The pointer's last pixel. |
+| `readonly orientation: GfxOrientation` | How the device is held, on a page that asked for its orientation. |
 | `readonly pads: GfxPad[]` | The gamepads, `GFX_PADS` of them. |
 | `quit: boolean` | Whether the window was asked to close. |
 | `readonly step: StepInput` | The key and mouse events since the last step, and the keys held, as `nish/input`'s. |
@@ -362,9 +614,43 @@ class GfxInput
 | `wheelY: f64` | The wheel's vertical motion since the last step, in device pixels, positive toward the user (scrolling down). |
 | `width: i32` | The window's width in pixels, after the last resize; 0 until one. |
 | `isDown(key: i32, code: i32): boolean` | Whether a key is down. |
+| `isKeyDown(key: i32): boolean` | Whether the key at a place on the keyboard is down, whatever character the player's layout types with it: `GFX_KEY_W` is the key above `GFX_KEY_S` on an AZERTY keyboard too. |
 | `pad(index: i32): GfxPad \| null` | A gamepad, by index: the form a program held to no panic reads. |
 | `touch(index: i32): GfxTouch \| null` | A touch slot, by index: the form a program held to no panic reads. |
 | `touchCount(): i32` | How many touches are down. |
+| `wasKeyPressed(key: i32): boolean` | Whether the key at a place on the keyboard went down since the last step, which a tap shorter than a step still did. |
+
+### GfxLook
+
+A mouse motion in the mouse's own pixels, which `gfxLateLook` answers.
+
+```ts
+class GfxLook
+```
+
+| Member | |
+| --- | --- |
+| `new GfxLook(x: f64, y: f64)` | A motion. |
+| `x: f64` | The motion to the right. |
+| `y: f64` | The motion toward the user (down). |
+
+### GfxOrientation
+
+How a phone or tablet is held, as a page's `deviceorientation` event gives
+it: raw angles in degrees, which a game turns by `screen` itself.
+
+```ts
+class GfxOrientation
+```
+
+| Member | |
+| --- | --- |
+| `new GfxOrientation()` | An orientation that has not arrived. |
+| `alpha: f64` | The rotation around the axis out of the screen, 0 to 360. |
+| `beta: f64` | The tilt front to back, -180 to 180. |
+| `gamma: f64` | The tilt left to right, -90 to 90. |
+| `known: boolean` | Whether an orientation has arrived; the angles are 0 until one has. |
+| `screen: i32` | The screen's own rotation from the device's natural one: 0, 90, 180 or 270. |
 
 ### GfxPad
 
@@ -425,6 +711,14 @@ The most device pixels one wheel record moves on an axis; a larger delta is clam
 
 <scalar-grid cols="2">
 
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`GFX_ANGLE_FIXED: i32`
+
+The parts of a degree an orientation record's angles count.
+
+</scalar-card>
+
 <scalar-card title="4" icon="phosphor/regular/hash">
 
 `GFX_AXIS_LEFT_TRIGGER: i32`
@@ -473,6 +767,32 @@ The right stick's y axis.
 
 </scalar-card>
 
+<scalar-card title="23" icon="phosphor/regular/hash">
+
+`GFX_EVENT_LOCK: i32`
+
+A record's type: the pointer was locked or released.
+
+</scalar-card>
+
+<scalar-card title="21" icon="phosphor/regular/hash">
+
+`GFX_EVENT_MOTION: i32`
+
+A record's type: the mouse moved while the pointer was locked. Its x and y
+words are the motion in 1/`GFX_MOTION_FIXED` of the mouse's own pixels,
+x positive to the right and y positive toward the user (down).
+
+</scalar-card>
+
+<scalar-card title="24" icon="phosphor/regular/hash">
+
+`GFX_EVENT_ORIENTATION: i32`
+
+A record's type: the device turned. Only a page that asked for its orientation sends it.
+
+</scalar-card>
+
 <scalar-card title="17" icon="phosphor/regular/hash">
 
 `GFX_EVENT_PAD: i32`
@@ -494,6 +814,15 @@ A record's type: a gamepad axis moved.
 `GFX_EVENT_PAD_CONNECTED: i32`
 
 A record's type: a gamepad was connected or disconnected.
+
+</scalar-card>
+
+<scalar-card title="22" icon="phosphor/regular/hash">
+
+`GFX_EVENT_PHYSICAL_KEY: i32`
+
+A record's type: a key went down or up, named by its place on the keyboard
+and not by the character it types. A key's repeat sends none.
 
 </scalar-card>
 
@@ -552,6 +881,822 @@ The records `GFX_INPUT` holds at once.
 `GFX_INPUT_STATE: Int32Array<ArrayBuffer>`
 
 What lasts from one step's input to the next, which `gfxReadInput` reads and writes back.
+
+</scalar-card>
+
+<scalar-card title="39" icon="phosphor/regular/hash">
+
+`GFX_KEY_0: i32`
+
+The key where a US keyboard has 0, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="30" icon="phosphor/regular/hash">
+
+`GFX_KEY_1: i32`
+
+The key where a US keyboard has 1, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="31" icon="phosphor/regular/hash">
+
+`GFX_KEY_2: i32`
+
+The key where a US keyboard has 2, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="32" icon="phosphor/regular/hash">
+
+`GFX_KEY_3: i32`
+
+The key where a US keyboard has 3, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="33" icon="phosphor/regular/hash">
+
+`GFX_KEY_4: i32`
+
+The key where a US keyboard has 4, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="34" icon="phosphor/regular/hash">
+
+`GFX_KEY_5: i32`
+
+The key where a US keyboard has 5, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="35" icon="phosphor/regular/hash">
+
+`GFX_KEY_6: i32`
+
+The key where a US keyboard has 6, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="36" icon="phosphor/regular/hash">
+
+`GFX_KEY_7: i32`
+
+The key where a US keyboard has 7, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="37" icon="phosphor/regular/hash">
+
+`GFX_KEY_8: i32`
+
+The key where a US keyboard has 8, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="38" icon="phosphor/regular/hash">
+
+`GFX_KEY_9: i32`
+
+The key where a US keyboard has 9, in the row above the letters.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`GFX_KEY_A: i32`
+
+The key where a US keyboard has A.
+
+</scalar-card>
+
+<scalar-card title="52" icon="phosphor/regular/hash">
+
+`GFX_KEY_APOSTROPHE: i32`
+
+The key where a US keyboard has '.
+
+</scalar-card>
+
+<scalar-card title="5" icon="phosphor/regular/hash">
+
+`GFX_KEY_B: i32`
+
+The key where a US keyboard has B.
+
+</scalar-card>
+
+<scalar-card title="49" icon="phosphor/regular/hash">
+
+`GFX_KEY_BACKSLASH: i32`
+
+The key where a US keyboard has \.
+
+</scalar-card>
+
+<scalar-card title="42" icon="phosphor/regular/hash">
+
+`GFX_KEY_BACKSPACE: i32`
+
+Backspace.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`GFX_KEY_C: i32`
+
+The key where a US keyboard has C.
+
+</scalar-card>
+
+<scalar-card title="57" icon="phosphor/regular/hash">
+
+`GFX_KEY_CAPS_LOCK: i32`
+
+Caps Lock.
+
+</scalar-card>
+
+<scalar-card title="54" icon="phosphor/regular/hash">
+
+`GFX_KEY_COMMA: i32`
+
+The key where a US keyboard has a comma.
+
+</scalar-card>
+
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`GFX_KEY_COUNT: i32`
+
+The numbers a `GFX_KEY_` position is below.
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`GFX_KEY_D: i32`
+
+The key where a US keyboard has D.
+
+</scalar-card>
+
+<scalar-card title="76" icon="phosphor/regular/hash">
+
+`GFX_KEY_DELETE: i32`
+
+Delete.
+
+</scalar-card>
+
+<scalar-card title="81" icon="phosphor/regular/hash">
+
+`GFX_KEY_DOWN: i32`
+
+The down arrow.
+
+</scalar-card>
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`GFX_KEY_E: i32`
+
+The key where a US keyboard has E.
+
+</scalar-card>
+
+<scalar-card title="77" icon="phosphor/regular/hash">
+
+`GFX_KEY_END: i32`
+
+End.
+
+</scalar-card>
+
+<scalar-card title="40" icon="phosphor/regular/hash">
+
+`GFX_KEY_ENTER: i32`
+
+Enter.
+
+</scalar-card>
+
+<scalar-card title="46" icon="phosphor/regular/hash">
+
+`GFX_KEY_EQUALS: i32`
+
+The key where a US keyboard has =.
+
+</scalar-card>
+
+<scalar-card title="41" icon="phosphor/regular/hash">
+
+`GFX_KEY_ESCAPE: i32`
+
+Escape, which also ends a pointer lock.
+
+</scalar-card>
+
+<scalar-card title="9" icon="phosphor/regular/hash">
+
+`GFX_KEY_F: i32`
+
+The key where a US keyboard has F.
+
+</scalar-card>
+
+<scalar-card title="58" icon="phosphor/regular/hash">
+
+`GFX_KEY_F1: i32`
+
+F1.
+
+</scalar-card>
+
+<scalar-card title="67" icon="phosphor/regular/hash">
+
+`GFX_KEY_F10: i32`
+
+F10.
+
+</scalar-card>
+
+<scalar-card title="68" icon="phosphor/regular/hash">
+
+`GFX_KEY_F11: i32`
+
+F11.
+
+</scalar-card>
+
+<scalar-card title="69" icon="phosphor/regular/hash">
+
+`GFX_KEY_F12: i32`
+
+F12.
+
+</scalar-card>
+
+<scalar-card title="59" icon="phosphor/regular/hash">
+
+`GFX_KEY_F2: i32`
+
+F2.
+
+</scalar-card>
+
+<scalar-card title="60" icon="phosphor/regular/hash">
+
+`GFX_KEY_F3: i32`
+
+F3.
+
+</scalar-card>
+
+<scalar-card title="61" icon="phosphor/regular/hash">
+
+`GFX_KEY_F4: i32`
+
+F4.
+
+</scalar-card>
+
+<scalar-card title="62" icon="phosphor/regular/hash">
+
+`GFX_KEY_F5: i32`
+
+F5.
+
+</scalar-card>
+
+<scalar-card title="63" icon="phosphor/regular/hash">
+
+`GFX_KEY_F6: i32`
+
+F6.
+
+</scalar-card>
+
+<scalar-card title="64" icon="phosphor/regular/hash">
+
+`GFX_KEY_F7: i32`
+
+F7.
+
+</scalar-card>
+
+<scalar-card title="65" icon="phosphor/regular/hash">
+
+`GFX_KEY_F8: i32`
+
+F8.
+
+</scalar-card>
+
+<scalar-card title="66" icon="phosphor/regular/hash">
+
+`GFX_KEY_F9: i32`
+
+F9.
+
+</scalar-card>
+
+<scalar-card title="10" icon="phosphor/regular/hash">
+
+`GFX_KEY_G: i32`
+
+The key where a US keyboard has G.
+
+</scalar-card>
+
+<scalar-card title="53" icon="phosphor/regular/hash">
+
+`GFX_KEY_GRAVE: i32`
+
+The key where a US keyboard has `, left of 1.
+
+</scalar-card>
+
+<scalar-card title="11" icon="phosphor/regular/hash">
+
+`GFX_KEY_H: i32`
+
+The key where a US keyboard has H.
+
+</scalar-card>
+
+<scalar-card title="74" icon="phosphor/regular/hash">
+
+`GFX_KEY_HOME: i32`
+
+Home.
+
+</scalar-card>
+
+<scalar-card title="12" icon="phosphor/regular/hash">
+
+`GFX_KEY_I: i32`
+
+The key where a US keyboard has I.
+
+</scalar-card>
+
+<scalar-card title="73" icon="phosphor/regular/hash">
+
+`GFX_KEY_INSERT: i32`
+
+Insert.
+
+</scalar-card>
+
+<scalar-card title="100" icon="phosphor/regular/hash">
+
+`GFX_KEY_INTL_BACKSLASH: i32`
+
+The key between the left Shift and Z that a US keyboard does not have.
+
+</scalar-card>
+
+<scalar-card title="13" icon="phosphor/regular/hash">
+
+`GFX_KEY_J: i32`
+
+The key where a US keyboard has J.
+
+</scalar-card>
+
+<scalar-card title="14" icon="phosphor/regular/hash">
+
+`GFX_KEY_K: i32`
+
+The key where a US keyboard has K.
+
+</scalar-card>
+
+<scalar-card title="15" icon="phosphor/regular/hash">
+
+`GFX_KEY_L: i32`
+
+The key where a US keyboard has L.
+
+</scalar-card>
+
+<scalar-card title="80" icon="phosphor/regular/hash">
+
+`GFX_KEY_LEFT: i32`
+
+The left arrow.
+
+</scalar-card>
+
+<scalar-card title="226" icon="phosphor/regular/hash">
+
+`GFX_KEY_LEFT_ALT: i32`
+
+The left Alt, a Mac's Option.
+
+</scalar-card>
+
+<scalar-card title="47" icon="phosphor/regular/hash">
+
+`GFX_KEY_LEFT_BRACKET: i32`
+
+The key where a US keyboard has [.
+
+</scalar-card>
+
+<scalar-card title="224" icon="phosphor/regular/hash">
+
+`GFX_KEY_LEFT_CONTROL: i32`
+
+The left Control.
+
+</scalar-card>
+
+<scalar-card title="227" icon="phosphor/regular/hash">
+
+`GFX_KEY_LEFT_META: i32`
+
+The left Windows key, a Mac's Command.
+
+</scalar-card>
+
+<scalar-card title="225" icon="phosphor/regular/hash">
+
+`GFX_KEY_LEFT_SHIFT: i32`
+
+The left Shift.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`GFX_KEY_M: i32`
+
+The key where a US keyboard has M.
+
+</scalar-card>
+
+<scalar-card title="45" icon="phosphor/regular/hash">
+
+`GFX_KEY_MINUS: i32`
+
+The key where a US keyboard has -.
+
+</scalar-card>
+
+<scalar-card title="17" icon="phosphor/regular/hash">
+
+`GFX_KEY_N: i32`
+
+The key where a US keyboard has N.
+
+</scalar-card>
+
+<scalar-card title="18" icon="phosphor/regular/hash">
+
+`GFX_KEY_O: i32`
+
+The key where a US keyboard has O.
+
+</scalar-card>
+
+<scalar-card title="19" icon="phosphor/regular/hash">
+
+`GFX_KEY_P: i32`
+
+The key where a US keyboard has P.
+
+</scalar-card>
+
+<scalar-card title="98" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_0: i32`
+
+The number pad's 0.
+
+</scalar-card>
+
+<scalar-card title="89" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_1: i32`
+
+The number pad's 1.
+
+</scalar-card>
+
+<scalar-card title="90" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_2: i32`
+
+The number pad's 2.
+
+</scalar-card>
+
+<scalar-card title="91" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_3: i32`
+
+The number pad's 3.
+
+</scalar-card>
+
+<scalar-card title="92" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_4: i32`
+
+The number pad's 4.
+
+</scalar-card>
+
+<scalar-card title="93" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_5: i32`
+
+The number pad's 5.
+
+</scalar-card>
+
+<scalar-card title="94" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_6: i32`
+
+The number pad's 6.
+
+</scalar-card>
+
+<scalar-card title="95" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_7: i32`
+
+The number pad's 7.
+
+</scalar-card>
+
+<scalar-card title="96" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_8: i32`
+
+The number pad's 8.
+
+</scalar-card>
+
+<scalar-card title="97" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_9: i32`
+
+The number pad's 9.
+
+</scalar-card>
+
+<scalar-card title="84" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_DIVIDE: i32`
+
+The number pad's /.
+
+</scalar-card>
+
+<scalar-card title="88" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_ENTER: i32`
+
+The number pad's Enter.
+
+</scalar-card>
+
+<scalar-card title="86" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_MINUS: i32`
+
+The number pad's -.
+
+</scalar-card>
+
+<scalar-card title="85" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_MULTIPLY: i32`
+
+The number pad's *.
+
+</scalar-card>
+
+<scalar-card title="99" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_PERIOD: i32`
+
+The number pad's period.
+
+</scalar-card>
+
+<scalar-card title="87" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAD_PLUS: i32`
+
+The number pad's +.
+
+</scalar-card>
+
+<scalar-card title="78" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAGE_DOWN: i32`
+
+Page Down.
+
+</scalar-card>
+
+<scalar-card title="75" icon="phosphor/regular/hash">
+
+`GFX_KEY_PAGE_UP: i32`
+
+Page Up.
+
+</scalar-card>
+
+<scalar-card title="55" icon="phosphor/regular/hash">
+
+`GFX_KEY_PERIOD: i32`
+
+The key where a US keyboard has a period.
+
+</scalar-card>
+
+<scalar-card title="20" icon="phosphor/regular/hash">
+
+`GFX_KEY_Q: i32`
+
+The key where a US keyboard has Q.
+
+</scalar-card>
+
+<scalar-card title="21" icon="phosphor/regular/hash">
+
+`GFX_KEY_R: i32`
+
+The key where a US keyboard has R.
+
+</scalar-card>
+
+<scalar-card title="79" icon="phosphor/regular/hash">
+
+`GFX_KEY_RIGHT: i32`
+
+The right arrow.
+
+</scalar-card>
+
+<scalar-card title="230" icon="phosphor/regular/hash">
+
+`GFX_KEY_RIGHT_ALT: i32`
+
+The right Alt, a Mac's Option.
+
+</scalar-card>
+
+<scalar-card title="48" icon="phosphor/regular/hash">
+
+`GFX_KEY_RIGHT_BRACKET: i32`
+
+The key where a US keyboard has ].
+
+</scalar-card>
+
+<scalar-card title="228" icon="phosphor/regular/hash">
+
+`GFX_KEY_RIGHT_CONTROL: i32`
+
+The right Control.
+
+</scalar-card>
+
+<scalar-card title="231" icon="phosphor/regular/hash">
+
+`GFX_KEY_RIGHT_META: i32`
+
+The right Windows key, a Mac's Command.
+
+</scalar-card>
+
+<scalar-card title="229" icon="phosphor/regular/hash">
+
+`GFX_KEY_RIGHT_SHIFT: i32`
+
+The right Shift.
+
+</scalar-card>
+
+<scalar-card title="22" icon="phosphor/regular/hash">
+
+`GFX_KEY_S: i32`
+
+The key where a US keyboard has S.
+
+</scalar-card>
+
+<scalar-card title="51" icon="phosphor/regular/hash">
+
+`GFX_KEY_SEMICOLON: i32`
+
+The key where a US keyboard has ;.
+
+</scalar-card>
+
+<scalar-card title="56" icon="phosphor/regular/hash">
+
+`GFX_KEY_SLASH: i32`
+
+The key where a US keyboard has /.
+
+</scalar-card>
+
+<scalar-card title="44" icon="phosphor/regular/hash">
+
+`GFX_KEY_SPACE: i32`
+
+The space bar.
+
+</scalar-card>
+
+<scalar-card title="23" icon="phosphor/regular/hash">
+
+`GFX_KEY_T: i32`
+
+The key where a US keyboard has T.
+
+</scalar-card>
+
+<scalar-card title="43" icon="phosphor/regular/hash">
+
+`GFX_KEY_TAB: i32`
+
+Tab.
+
+</scalar-card>
+
+<scalar-card title="24" icon="phosphor/regular/hash">
+
+`GFX_KEY_U: i32`
+
+The key where a US keyboard has U.
+
+</scalar-card>
+
+<scalar-card title="82" icon="phosphor/regular/hash">
+
+`GFX_KEY_UP: i32`
+
+The up arrow.
+
+</scalar-card>
+
+<scalar-card title="25" icon="phosphor/regular/hash">
+
+`GFX_KEY_V: i32`
+
+The key where a US keyboard has V.
+
+</scalar-card>
+
+<scalar-card title="26" icon="phosphor/regular/hash">
+
+`GFX_KEY_W: i32`
+
+The key where a US keyboard has W.
+
+</scalar-card>
+
+<scalar-card title="27" icon="phosphor/regular/hash">
+
+`GFX_KEY_X: i32`
+
+The key where a US keyboard has X.
+
+</scalar-card>
+
+<scalar-card title="28" icon="phosphor/regular/hash">
+
+`GFX_KEY_Y: i32`
+
+The key where a US keyboard has Y.
+
+</scalar-card>
+
+<scalar-card title="29" icon="phosphor/regular/hash">
+
+`GFX_KEY_Z: i32`
+
+The key where a US keyboard has Z.
+
+</scalar-card>
+
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`GFX_MOTION_FIXED: i32`
+
+The parts of a pixel a motion record counts.
 
 </scalar-card>
 
@@ -707,6 +1852,16 @@ The start button.
 `GFX_PAD_WEST: i32`
 
 The left face button.
+
+</scalar-card>
+
+<scalar-card title="GFX_​POINTER_​LOCK" icon="phosphor/regular/hash">
+
+`GFX_POINTER_LOCK: Int32Array<ArrayBuffer>`
+
+Whether the program wants the pointer locked: 1 from
+`gfxLockPointer(true)` until `gfxLockPointer(false)`. The page reads it
+from memory, and `runApp` natively.
 
 </scalar-card>
 

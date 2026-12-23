@@ -90,11 +90,11 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_EVENT_NONE 0
 /** The window was asked to close. */
 #define NISHGFX_EVENT_QUIT 1
-/** A key went down: `button` is 1 for SDL's key repeat, else 0. */
+/** A key went down: `button` is 1 for SDL's key repeat, else 0, and `dx` its scancode. */
 #define NISHGFX_EVENT_KEY_DOWN 2
-/** A key came up. */
+/** A key came up: `dx` is its scancode. */
 #define NISHGFX_EVENT_KEY_UP 3
-/** The pointer moved. */
+/** The pointer moved: `dx` and `dy` are the motion in 1/256 of the mouse's own pixels, whatever the density. */
 #define NISHGFX_EVENT_MOUSE_MOVE 4
 /** A mouse button went down. */
 #define NISHGFX_EVENT_MOUSE_DOWN 5
@@ -195,7 +195,7 @@ typedef struct NishGfxEvent {
   uint32_t button;    /* 1 left, 2 middle, 3 right, for MOUSE_DOWN and MOUSE_UP */
   uint32_t modifiers; /* SDL_Keymod bits, for keys */
   float x, y;         /* pointer position in window pixels */
-  float dx, dy;       /* motion or wheel delta */
+  float dx, dy;       /* a mouse's motion or a wheel's delta in 1/256 pixels; a key's scancode in dx */
   uint32_t width, height; /* new size in pixels, for RESIZED */
 } NishGfxEvent;
 
@@ -277,8 +277,8 @@ uint32_t nishgfx_events_dropped(NishGfxWindow *window);
 /**
  * Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
  * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
- * wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
- * height. It is nishgfx_event_next() for a caller that has no struct layout.
+ * wheel's or a motion's delta in 1/256 pixels, a gamepad axis's raw value, a
+ * key's scancode in dx), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
  *
  * @param window the window whose ring is drained
  * @param out where the words are written

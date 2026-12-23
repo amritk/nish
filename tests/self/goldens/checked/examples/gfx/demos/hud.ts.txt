@@ -71,7 +71,7 @@ function hudShown(): boolean -> @hudShown [exported]
 function hudInput(input: GfxInput): void -> @hudInput [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer input: size=64 writesThrough=false captured=false
+  pointer input: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:9 events: TermEvent[] (const)
   local -2:14 e: TermEvent (const)

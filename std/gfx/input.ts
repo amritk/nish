@@ -20,6 +20,12 @@
  * | `GFX_EVENT_PAD_AXIS` | the pad | a `GFX_AXIS_` axis | 0 | the value, -32767 to 32767 |
  * | `GFX_EVENT_PAD_CONNECTED` | the pad | 0 | press on connect, release on disconnect | 0 |
  * | `GFX_EVENT_WHEEL` | 0 | 0 | 0 | the delta in 1/`GFX_WHEEL_FIXED` device pixels |
+ * | `GFX_EVENT_MOTION` | 0 | 0 | 0 | the locked mouse's motion in 1/`GFX_MOTION_FIXED` pixels |
+ * | `GFX_EVENT_PHYSICAL_KEY` | a `GFX_KEY_` position | 0 | press or release | 0 |
+ * | `GFX_EVENT_LOCK` | 0 | 0 | 0 | x 1 when the pointer locked, 0 when it was released |
+ * | `GFX_EVENT_ORIENTATION` | the screen's rotation in degrees | alpha | 0 | beta and gamma |
+ *
+ * An orientation record's three angles are in 1/`GFX_ANGLE_FIXED` degrees.
  *
  * `gfxReadInput` drains the ring once a step and answers a `GfxInput`. A
  * module constant cannot hold an object, so what lasts from step to step
@@ -110,6 +116,31 @@ export const GFX_WHEEL_LINE_PX: i32 = 16
 /** The device pixels one notch of a native wheel counts: three lines. */
 export const GFX_WHEEL_NOTCH_PX: i32 = 48
 
+/**
+ * A record's type: the mouse moved while the pointer was locked. Its x and y
+ * words are the motion in 1/`GFX_MOTION_FIXED` of the mouse's own pixels,
+ * x positive to the right and y positive toward the user (down).
+ */
+export const GFX_EVENT_MOTION: i32 = 21
+
+/**
+ * A record's type: a key went down or up, named by its place on the keyboard
+ * and not by the character it types. A key's repeat sends none.
+ */
+export const GFX_EVENT_PHYSICAL_KEY: i32 = 22
+
+/** A record's type: the pointer was locked or released. */
+export const GFX_EVENT_LOCK: i32 = 23
+
+/** A record's type: the device turned. Only a page that asked for its orientation sends it. */
+export const GFX_EVENT_ORIENTATION: i32 = 24
+
+/** The parts of a pixel a motion record counts. */
+export const GFX_MOTION_FIXED: i32 = 256
+
+/** The parts of a degree an orientation record's angles count. */
+export const GFX_ANGLE_FIXED: i32 = 256
+
 /** The touches `GfxInput` follows at once; a further one is not followed. */
 export const GFX_TOUCHES: i32 = 10
 
@@ -166,6 +197,213 @@ export const GFX_AXIS_LEFT_TRIGGER: i32 = 4
 /** The right trigger, 0 to 1. */
 export const GFX_AXIS_RIGHT_TRIGGER: i32 = 5
 
+// A physical key's number is its USB HID usage, which SDL's scancodes are
+// too, so the native half passes them through and the page maps
+// `KeyboardEvent.code` to them.
+
+/** The numbers a `GFX_KEY_` position is below. */
+export const GFX_KEY_COUNT: i32 = 256
+/** The key where a US keyboard has A. */
+export const GFX_KEY_A: i32 = 4
+/** The key where a US keyboard has B. */
+export const GFX_KEY_B: i32 = 5
+/** The key where a US keyboard has C. */
+export const GFX_KEY_C: i32 = 6
+/** The key where a US keyboard has D. */
+export const GFX_KEY_D: i32 = 7
+/** The key where a US keyboard has E. */
+export const GFX_KEY_E: i32 = 8
+/** The key where a US keyboard has F. */
+export const GFX_KEY_F: i32 = 9
+/** The key where a US keyboard has G. */
+export const GFX_KEY_G: i32 = 10
+/** The key where a US keyboard has H. */
+export const GFX_KEY_H: i32 = 11
+/** The key where a US keyboard has I. */
+export const GFX_KEY_I: i32 = 12
+/** The key where a US keyboard has J. */
+export const GFX_KEY_J: i32 = 13
+/** The key where a US keyboard has K. */
+export const GFX_KEY_K: i32 = 14
+/** The key where a US keyboard has L. */
+export const GFX_KEY_L: i32 = 15
+/** The key where a US keyboard has M. */
+export const GFX_KEY_M: i32 = 16
+/** The key where a US keyboard has N. */
+export const GFX_KEY_N: i32 = 17
+/** The key where a US keyboard has O. */
+export const GFX_KEY_O: i32 = 18
+/** The key where a US keyboard has P. */
+export const GFX_KEY_P: i32 = 19
+/** The key where a US keyboard has Q. */
+export const GFX_KEY_Q: i32 = 20
+/** The key where a US keyboard has R. */
+export const GFX_KEY_R: i32 = 21
+/** The key where a US keyboard has S. */
+export const GFX_KEY_S: i32 = 22
+/** The key where a US keyboard has T. */
+export const GFX_KEY_T: i32 = 23
+/** The key where a US keyboard has U. */
+export const GFX_KEY_U: i32 = 24
+/** The key where a US keyboard has V. */
+export const GFX_KEY_V: i32 = 25
+/** The key where a US keyboard has W. */
+export const GFX_KEY_W: i32 = 26
+/** The key where a US keyboard has X. */
+export const GFX_KEY_X: i32 = 27
+/** The key where a US keyboard has Y. */
+export const GFX_KEY_Y: i32 = 28
+/** The key where a US keyboard has Z. */
+export const GFX_KEY_Z: i32 = 29
+/** The key where a US keyboard has 1, in the row above the letters. */
+export const GFX_KEY_1: i32 = 30
+/** The key where a US keyboard has 2, in the row above the letters. */
+export const GFX_KEY_2: i32 = 31
+/** The key where a US keyboard has 3, in the row above the letters. */
+export const GFX_KEY_3: i32 = 32
+/** The key where a US keyboard has 4, in the row above the letters. */
+export const GFX_KEY_4: i32 = 33
+/** The key where a US keyboard has 5, in the row above the letters. */
+export const GFX_KEY_5: i32 = 34
+/** The key where a US keyboard has 6, in the row above the letters. */
+export const GFX_KEY_6: i32 = 35
+/** The key where a US keyboard has 7, in the row above the letters. */
+export const GFX_KEY_7: i32 = 36
+/** The key where a US keyboard has 8, in the row above the letters. */
+export const GFX_KEY_8: i32 = 37
+/** The key where a US keyboard has 9, in the row above the letters. */
+export const GFX_KEY_9: i32 = 38
+/** The key where a US keyboard has 0, in the row above the letters. */
+export const GFX_KEY_0: i32 = 39
+/** Enter. */
+export const GFX_KEY_ENTER: i32 = 40
+/** Escape, which also ends a pointer lock. */
+export const GFX_KEY_ESCAPE: i32 = 41
+/** Backspace. */
+export const GFX_KEY_BACKSPACE: i32 = 42
+/** Tab. */
+export const GFX_KEY_TAB: i32 = 43
+/** The space bar. */
+export const GFX_KEY_SPACE: i32 = 44
+/** The key where a US keyboard has -. */
+export const GFX_KEY_MINUS: i32 = 45
+/** The key where a US keyboard has =. */
+export const GFX_KEY_EQUALS: i32 = 46
+/** The key where a US keyboard has [. */
+export const GFX_KEY_LEFT_BRACKET: i32 = 47
+/** The key where a US keyboard has ]. */
+export const GFX_KEY_RIGHT_BRACKET: i32 = 48
+/** The key where a US keyboard has \. */
+export const GFX_KEY_BACKSLASH: i32 = 49
+/** The key where a US keyboard has ;. */
+export const GFX_KEY_SEMICOLON: i32 = 51
+/** The key where a US keyboard has '. */
+export const GFX_KEY_APOSTROPHE: i32 = 52
+/** The key where a US keyboard has `, left of 1. */
+export const GFX_KEY_GRAVE: i32 = 53
+/** The key where a US keyboard has a comma. */
+export const GFX_KEY_COMMA: i32 = 54
+/** The key where a US keyboard has a period. */
+export const GFX_KEY_PERIOD: i32 = 55
+/** The key where a US keyboard has /. */
+export const GFX_KEY_SLASH: i32 = 56
+/** Caps Lock. */
+export const GFX_KEY_CAPS_LOCK: i32 = 57
+/** F1. */
+export const GFX_KEY_F1: i32 = 58
+/** F2. */
+export const GFX_KEY_F2: i32 = 59
+/** F3. */
+export const GFX_KEY_F3: i32 = 60
+/** F4. */
+export const GFX_KEY_F4: i32 = 61
+/** F5. */
+export const GFX_KEY_F5: i32 = 62
+/** F6. */
+export const GFX_KEY_F6: i32 = 63
+/** F7. */
+export const GFX_KEY_F7: i32 = 64
+/** F8. */
+export const GFX_KEY_F8: i32 = 65
+/** F9. */
+export const GFX_KEY_F9: i32 = 66
+/** F10. */
+export const GFX_KEY_F10: i32 = 67
+/** F11. */
+export const GFX_KEY_F11: i32 = 68
+/** F12. */
+export const GFX_KEY_F12: i32 = 69
+/** Insert. */
+export const GFX_KEY_INSERT: i32 = 73
+/** Home. */
+export const GFX_KEY_HOME: i32 = 74
+/** Page Up. */
+export const GFX_KEY_PAGE_UP: i32 = 75
+/** Delete. */
+export const GFX_KEY_DELETE: i32 = 76
+/** End. */
+export const GFX_KEY_END: i32 = 77
+/** Page Down. */
+export const GFX_KEY_PAGE_DOWN: i32 = 78
+/** The right arrow. */
+export const GFX_KEY_RIGHT: i32 = 79
+/** The left arrow. */
+export const GFX_KEY_LEFT: i32 = 80
+/** The down arrow. */
+export const GFX_KEY_DOWN: i32 = 81
+/** The up arrow. */
+export const GFX_KEY_UP: i32 = 82
+/** The number pad's /. */
+export const GFX_KEY_PAD_DIVIDE: i32 = 84
+/** The number pad's *. */
+export const GFX_KEY_PAD_MULTIPLY: i32 = 85
+/** The number pad's -. */
+export const GFX_KEY_PAD_MINUS: i32 = 86
+/** The number pad's +. */
+export const GFX_KEY_PAD_PLUS: i32 = 87
+/** The number pad's Enter. */
+export const GFX_KEY_PAD_ENTER: i32 = 88
+/** The number pad's 1. */
+export const GFX_KEY_PAD_1: i32 = 89
+/** The number pad's 2. */
+export const GFX_KEY_PAD_2: i32 = 90
+/** The number pad's 3. */
+export const GFX_KEY_PAD_3: i32 = 91
+/** The number pad's 4. */
+export const GFX_KEY_PAD_4: i32 = 92
+/** The number pad's 5. */
+export const GFX_KEY_PAD_5: i32 = 93
+/** The number pad's 6. */
+export const GFX_KEY_PAD_6: i32 = 94
+/** The number pad's 7. */
+export const GFX_KEY_PAD_7: i32 = 95
+/** The number pad's 8. */
+export const GFX_KEY_PAD_8: i32 = 96
+/** The number pad's 9. */
+export const GFX_KEY_PAD_9: i32 = 97
+/** The number pad's 0. */
+export const GFX_KEY_PAD_0: i32 = 98
+/** The number pad's period. */
+export const GFX_KEY_PAD_PERIOD: i32 = 99
+/** The key between the left Shift and Z that a US keyboard does not have. */
+export const GFX_KEY_INTL_BACKSLASH: i32 = 100
+/** The left Control. */
+export const GFX_KEY_LEFT_CONTROL: i32 = 224
+/** The left Shift. */
+export const GFX_KEY_LEFT_SHIFT: i32 = 225
+/** The left Alt, a Mac's Option. */
+export const GFX_KEY_LEFT_ALT: i32 = 226
+/** The left Windows key, a Mac's Command. */
+export const GFX_KEY_LEFT_META: i32 = 227
+/** The right Control. */
+export const GFX_KEY_RIGHT_CONTROL: i32 = 228
+/** The right Shift. */
+export const GFX_KEY_RIGHT_SHIFT: i32 = 229
+/** The right Alt, a Mac's Option. */
+export const GFX_KEY_RIGHT_ALT: i32 = 230
+/** The right Windows key, a Mac's Command. */
+export const GFX_KEY_RIGHT_META: i32 = 231
+
 /** The input records the runner pushed since the last step: a `nish/host/ring`. */
 export const GFX_INPUT = new Int32Array(2 + 7 * 256)
 
@@ -184,9 +422,12 @@ const GFX_STATE_HELD: i32 = 5
 const GFX_STATE_TOUCHES: i32 = 38 // 6 + GFX_HELD_KEYS
 const GFX_STATE_PADS: i32 = 78 // GFX_STATE_TOUCHES + 4 * GFX_TOUCHES
 const GFX_STATE_BLURRED: i32 = 110 // GFX_STATE_PADS + 8 * GFX_PADS: 1 while focus is lost
+const GFX_STATE_PHYSICAL: i32 = 111 // GFX_STATE_BLURRED + 1: a bit for each GFX_KEY_ position down
+const GFX_STATE_LOCKED: i32 = 119 // GFX_STATE_PHYSICAL + GFX_KEY_COUNT / 32
+const GFX_STATE_ORIENTATION: i32 = 120 // whether one arrived, the screen's rotation, then the three angles
 
 /** What lasts from one step's input to the next, which `gfxReadInput` reads and writes back. */
-export const GFX_INPUT_STATE = new Int32Array(111) // GFX_STATE_BLURRED + 1
+export const GFX_INPUT_STATE = new Int32Array(125) // GFX_STATE_ORIENTATION + 5
 
 // The pads' raw axes while a step's records apply, as the records gave them:
 // eight words a pad, the axes from the third, as in GFX_INPUT_STATE.
@@ -255,6 +496,72 @@ export class GfxPad {
   }
 }
 
+/**
+ * How a phone or tablet is held, as a page's `deviceorientation` event gives
+ * it: raw angles in degrees, which a game turns by `screen` itself.
+ */
+export class GfxOrientation {
+  /** The rotation around the axis out of the screen, 0 to 360. */
+  alpha: f64
+  /** The tilt front to back, -180 to 180. */
+  beta: f64
+  /** The tilt left to right, -90 to 90. */
+  gamma: f64
+  /** The screen's own rotation from the device's natural one: 0, 90, 180 or 270. */
+  screen: i32
+  /** Whether an orientation has arrived; the angles are 0 until one has. */
+  known: boolean
+
+  /** An orientation that has not arrived. */
+  constructor() {
+    this.known = false
+    this.alpha = 0.0
+    this.beta = 0.0
+    this.gamma = 0.0
+    this.screen = 0
+  }
+}
+
+/** A mouse motion in the mouse's own pixels, which `gfxLateLook` answers. */
+export class GfxLook {
+  /** The motion to the right. */
+  x: f64
+  /** The motion toward the user (down). */
+  y: f64
+
+  /**
+   * A motion.
+   *
+   * @param x the motion to the right
+   * @param y the motion down
+   */
+  constructor(x: f64, y: f64) {
+    this.x = x
+    this.y = y
+  }
+}
+
+/** Whether `bits` has `key`'s bit; false for a key out of range. */
+const hasKey = (bits: Int32Array, key: i32): boolean => {
+  if (key < 0 || key >= GFX_KEY_COUNT) {
+    return false
+  }
+  const word: i32 = key >> 5
+  return word >= 0 && word < toI32(bits.length) && (bits[word] & (1 << (key & 31))) !== 0
+}
+
+/** Sets or clears `key`'s bit in `bits`; a key out of range changes nothing. */
+const setKeyDown = (bits: Int32Array, key: i32, down: boolean): void => {
+  if (key < 0 || key >= GFX_KEY_COUNT) {
+    return
+  }
+  const word: i32 = key >> 5
+  if (word >= 0 && word < toI32(bits.length)) {
+    const bit: i32 = 1 << (key & 31)
+    bits[word] = down ? bits[word] | bit : bits[word] & ~bit
+  }
+}
+
 /** What one step of a `nish/gfx` game reads from its player. */
 export class GfxInput {
   /** The key and mouse events since the last step, and the keys held, as `nish/input`'s. */
@@ -267,7 +574,21 @@ export class GfxInput {
   wheelX: f64
   /** The wheel's vertical motion since the last step, in device pixels, positive toward the user (scrolling down). */
   wheelY: f64
-  /** The pointer's last pixel. */
+  /**
+   * The locked mouse's motion to the right since the last step, in the
+   * mouse's own pixels: not scaled by the display's density, so a
+   * sensitivity turns a camera the same on every display.
+   */
+  lookX: f64
+  /** The locked mouse's motion down since the last step, in the mouse's own pixels. */
+  lookY: f64
+  /** How the device is held, on a page that asked for its orientation. */
+  readonly orientation: GfxOrientation
+  /** The `GFX_KEY_` positions down, a bit each. */
+  readonly keysDown: Int32Array
+  /** The `GFX_KEY_` positions that went down since the last step, a bit each. */
+  readonly keysPressed: Int32Array
+  /** The pointer's last pixel. It does not move while the pointer is locked. */
   mouseX: i32
   /** The pointer's last pixel. */
   mouseY: i32
@@ -275,6 +596,8 @@ export class GfxInput {
   width: i32
   /** The window's height in pixels, after the last resize; 0 until one. */
   height: i32
+  /** Whether the pointer is locked: true from the lock that `gfxLockPointer` asked for until it ends. */
+  locked: boolean
   /** Whether the window was asked to close. */
   quit: boolean
   /** Whether the window has the keyboard's focus: false from a loss of focus, which releases what was held, until it comes back. */
@@ -298,6 +621,12 @@ export class GfxInput {
     this.quit = false
     this.wheelX = 0.0
     this.wheelY = 0.0
+    this.lookX = 0.0
+    this.lookY = 0.0
+    this.locked = false
+    this.orientation = new GfxOrientation()
+    this.keysDown = new Int32Array(8)
+    this.keysPressed = new Int32Array(8)
     this.focused = true
   }
 
@@ -310,6 +639,30 @@ export class GfxInput {
    */
   isDown(key: i32, code: i32): boolean {
     return this.step.isDown(key, code)
+  }
+
+  /**
+   * Whether the key at a place on the keyboard is down, whatever character
+   * the player's layout types with it: `GFX_KEY_W` is the key above
+   * `GFX_KEY_S` on an AZERTY keyboard too.
+   *
+   * @param key a `GFX_KEY_` position
+   * @returns true from the key's press until its release or a loss of
+   * focus; false for a position out of range
+   */
+  isKeyDown(key: i32): boolean {
+    return hasKey(this.keysDown, key)
+  }
+
+  /**
+   * Whether the key at a place on the keyboard went down since the last
+   * step, which a tap shorter than a step still did.
+   *
+   * @param key a `GFX_KEY_` position
+   * @returns true in the one step after the press
+   */
+  wasKeyPressed(key: i32): boolean {
+    return hasKey(this.keysPressed, key)
   }
 
   /**
@@ -480,6 +833,121 @@ const gfxPushRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32,
   gfxPushInput(type, what, code, modifiers, ACTION_RELEASE, x, y) ||
   gfxHoldRecord(type, what, code, modifiers, ACTION_RELEASE, x, y)
 
+/**
+ * Whether the program wants the pointer locked: 1 from
+ * `gfxLockPointer(true)` until `gfxLockPointer(false)`. The page reads it
+ * from memory, and `runApp` natively.
+ */
+export const GFX_POINTER_LOCK = new Int32Array(1)
+
+// The native window's lock: whether the player's last click asked for it, and
+// whether SDL gave it.
+const GFX_NATIVE_LOCK = new Int32Array(2)
+
+// The native motion not yet in the ring, x and y as a motion record's words.
+const GFX_NATIVE_MOTION = new Int32Array(2)
+
+/** The most a native motion sums to before it is a record: past it, it stays there and does not wrap. */
+const GFX_MOTION_MAX: f64 = 1073741824.0
+
+/**
+ * Asks for the pointer to be locked to the window, or gives it back. A
+ * locked pointer is hidden and does not move: the mouse gives its motion
+ * instead, as `GfxInput.lookX` and `lookY`. A browser locks the pointer only
+ * from the player's own click, so on both halves the lock is taken by the
+ * next click in the window after the ask, and `GfxInput.locked` reads true
+ * once it holds. Escape ends it, and so does a loss of focus; the next
+ * click takes it again while the ask stands.
+ *
+ * @param on true to lock at the next click, false to release the pointer now
+ */
+export const gfxLockPointer = (on: boolean): void => {
+  GFX_POINTER_LOCK[0] = on ? 1 : 0
+}
+
+/**
+ * The locked mouse's motion that has arrived since the last step read its
+ * input, for `App.scene` to turn the camera with on every frame, whether or
+ * not a step ran in it. It takes nothing: the next step counts the same
+ * motion once, in `lookX` and `lookY`, so a scene adds it to the camera it
+ * draws and never to the state a step keeps.
+ *
+ * @returns the motion in the mouse's own pixels, 0 and 0 when none waits
+ */
+export const gfxLateLook = (): GfxLook => {
+  let x = toF64(GFX_NATIVE_MOTION[0])
+  let y = toF64(GFX_NATIVE_MOTION[1])
+  const waiting: i32 = ringSize(GFX_INPUT)
+  // The head's slot, as `nish/host/ring` reads a count. A record never wraps:
+  // the slots are a whole number of records.
+  const count: i32 = GFX_INPUT[0] % 1792 // GFX_EVENT_WORDS * GFX_INPUT_EVENTS
+  let slot: i32 = count < 0 ? count + 1792 : count
+  for (let i: i32 = 0; i < 1786 && i + 6 < waiting; i += 7) {
+    if (slot < 0 || slot > 1785) {
+      slot = 0
+    }
+    if (GFX_INPUT[2 + slot] === GFX_EVENT_MOTION) {
+      x += toF64(GFX_INPUT[7 + slot])
+      y += toF64(GFX_INPUT[8 + slot])
+    }
+    slot += 7
+  }
+  return new GfxLook(x / toF64(GFX_MOTION_FIXED), y / toF64(GFX_MOTION_FIXED))
+}
+
+/** Adds a native motion to the one not yet in the ring. */
+const holdMotion = (dx: i32, dy: i32): void => {
+  const x = toF64(GFX_NATIVE_MOTION[0]) + toF64(dx)
+  const y = toF64(GFX_NATIVE_MOTION[1]) + toF64(dy)
+  GFX_NATIVE_MOTION[0] = toI32(Math.min(Math.max(x, -GFX_MOTION_MAX), GFX_MOTION_MAX))
+  GFX_NATIVE_MOTION[1] = toI32(Math.min(Math.max(y, -GFX_MOTION_MAX), GFX_MOTION_MAX))
+}
+
+/**
+ * Pushes the native motion since the last call as one record, which `runApp`
+ * does once it has taken the window's events: a mouse that reports thousands
+ * of times a second fills one record a frame and leaves the ring to the keys.
+ * A full ring keeps it, and the next step still counts it.
+ */
+export const gfxPushMotion = (): void => {
+  if (
+    (GFX_NATIVE_MOTION[0] !== 0 || GFX_NATIVE_MOTION[1] !== 0) &&
+    gfxPushInput(GFX_EVENT_MOTION, 0, 0, 0, 0, GFX_NATIVE_MOTION[0], GFX_NATIVE_MOTION[1])
+  ) {
+    GFX_NATIVE_MOTION[0] = 0
+    GFX_NATIVE_MOTION[1] = 0
+  }
+}
+
+/**
+ * What the native window's lock has to become: `runApp` asks after each
+ * drain and gives SDL's answer to `gfxPointerLocked`.
+ *
+ * @returns 1 to lock the pointer, 0 to release it, -1 to leave it
+ */
+export const gfxPointerLockChange = (): i32 => {
+  if (GFX_POINTER_LOCK[0] === 0) {
+    GFX_NATIVE_LOCK[0] = 0
+  }
+  return GFX_NATIVE_LOCK[0] === GFX_NATIVE_LOCK[1] ? -1 : GFX_NATIVE_LOCK[0]
+}
+
+/**
+ * Notes what the native window's lock became, and records a change of it for
+ * the program. A lock SDL refused waits for the next click.
+ *
+ * @param locked whether the window has the pointer now
+ */
+export const gfxPointerLocked = (locked: boolean): void => {
+  const now: i32 = locked ? 1 : 0
+  const changed = GFX_NATIVE_LOCK[1] !== now
+  GFX_NATIVE_LOCK[0] = now
+  GFX_NATIVE_LOCK[1] = now
+  if (changed && !gfxPushInput(GFX_EVENT_LOCK, 0, 0, 0, 0, now, 0)) {
+    gfxHoldRecord(GFX_EVENT_LOCK, 0, 0, 0, 0, now, 0)
+  }
+}
+
 /** Applies a touch record to `input`'s slots. */
 const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
   let free: i32 = -1
@@ -504,6 +972,23 @@ const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void =
     t.x = x
     t.y = y
   }
+}
+
+/** An orientation record's angle in degrees. */
+const angleOf = (raw: i32): f64 => toF64(raw) / toF64(GFX_ANGLE_FIXED)
+
+/** Applies an orientation record to `input`, and keeps its raw angles for the steps after. */
+const keepOrientation = (input: GfxInput, screen: i32, alpha: i32, beta: i32, gamma: i32): void => {
+  input.orientation.known = true
+  input.orientation.screen = screen
+  input.orientation.alpha = angleOf(alpha)
+  input.orientation.beta = angleOf(beta)
+  input.orientation.gamma = angleOf(gamma)
+  GFX_INPUT_STATE[GFX_STATE_ORIENTATION] = 1
+  GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 1] = screen
+  GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 2] = alpha
+  GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 3] = beta
+  GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 4] = gamma
 }
 
 /** An axis's raw value as -1 to 1. */
@@ -590,6 +1075,15 @@ const gfxLoadInput = (): GfxInput => {
       p.axes[a] = gfxAxisOf(GFX_INPUT_STATE[at + 2 + a])
     }
   }
+  for (let i: i32 = 0; i < 8 && i < toI32(input.keysDown.length); i++) {
+    input.keysDown[i] = GFX_INPUT_STATE[GFX_STATE_PHYSICAL + i]
+  }
+  input.locked = GFX_INPUT_STATE[GFX_STATE_LOCKED] !== 0
+  input.orientation.known = GFX_INPUT_STATE[GFX_STATE_ORIENTATION] !== 0
+  input.orientation.screen = GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 1]
+  input.orientation.alpha = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 2])
+  input.orientation.beta = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 3])
+  input.orientation.gamma = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 4])
   return input
 }
 
@@ -628,6 +1122,10 @@ const gfxSaveInput = (input: GfxInput): void => {
       GFX_INPUT_STATE[GFX_STATE_PADS + k] = GFX_PAD_RAW[k]
     }
   }
+  for (let i: i32 = 0; i < 8 && i < toI32(input.keysDown.length); i++) {
+    GFX_INPUT_STATE[GFX_STATE_PHYSICAL + i] = input.keysDown[i]
+  }
+  GFX_INPUT_STATE[GFX_STATE_LOCKED] = input.locked ? 1 : 0
 }
 
 /**
@@ -674,6 +1172,9 @@ export const gfxReadInput = (): GfxInput => {
       const e = new TermEvent(type)
       e.gained = what !== 0
       input.focused = e.gained
+      if (!e.gained) {
+        input.keysDown.fill(0)
+      }
       read.push(e)
     } else if (type === GFX_EVENT_WHEEL) {
       input.wheelX += toF64(x) / toF64(GFX_WHEEL_FIXED)
@@ -687,8 +1188,25 @@ export const gfxReadInput = (): GfxInput => {
       gfxTouch(input, what, action, x, y)
     } else if (type === GFX_EVENT_PAD || type === GFX_EVENT_PAD_AXIS || type === GFX_EVENT_PAD_CONNECTED) {
       gfxPad(input, type, what, code, action, x)
+    } else if (type === GFX_EVENT_MOTION) {
+      input.lookX += toF64(x) / toF64(GFX_MOTION_FIXED)
+      input.lookY += toF64(y) / toF64(GFX_MOTION_FIXED)
+    } else if (type === GFX_EVENT_PHYSICAL_KEY) {
+      setKeyDown(input.keysDown, what, action !== ACTION_RELEASE)
+      if (action !== ACTION_RELEASE) {
+        setKeyDown(input.keysPressed, what, true)
+      }
+    } else if (type === GFX_EVENT_LOCK) {
+      input.locked = x !== 0
+    } else if (type === GFX_EVENT_ORIENTATION) {
+      keepOrientation(input, what, code, x, y)
     }
   }
+  // The native motion a full ring refused belongs to this step too.
+  input.lookX += toF64(GFX_NATIVE_MOTION[0]) / toF64(GFX_MOTION_FIXED)
+  input.lookY += toF64(GFX_NATIVE_MOTION[1]) / toF64(GFX_MOTION_FIXED)
+  GFX_NATIVE_MOTION[0] = 0
+  GFX_NATIVE_MOTION[1] = 0
   if (ringSize(GFX_INPUT) > 0) {
     ringClear(GFX_INPUT)
   }
@@ -906,9 +1424,13 @@ const gfxPushFocus = (gained: i32): boolean =>
  * `runApp` does with each event the window queues. The event is
  * `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
  * key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
- * keycode and a gamepad's button and axis SDL's, which `GFX_PAD_` and
+ * keycode with its scancode in dx, and a gamepad's button and axis SDL's, which `GFX_PAD_` and
  * `GFX_AXIS_` number alike. A key press with a nonzero button word is
- * SDL's key repeat, which it records as `ACTION_REPEAT`. A wheel's dx and
+ * SDL's key repeat, which it records as `ACTION_REPEAT`; every other press
+ * and every release is a `GFX_EVENT_PHYSICAL_KEY` too. While the pointer is
+ * locked a move is summed for `gfxPushMotion` and sends no move record. A
+ * click asks for the lock a program wants, and Escape and a lost focus end
+ * it, at the next `gfxPointerLockChange`. A wheel's dx and
  * dy are SDL's notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
  * `GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
  * `MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
@@ -948,15 +1470,28 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
     const what = gfxSdlKey(key)
     const code: i32 = what === KEY_CHAR ? gfxSdlChar(key, mods) : 0
     pushed = gfxPushInput(EVENT_KEY, what, code, mods, button !== 0 ? ACTION_REPEAT : ACTION_PRESS, 0, 0)
+    if (button === 0) {
+      pushed = gfxPushInput(GFX_EVENT_PHYSICAL_KEY, event[6], 0, mods, ACTION_PRESS, 0, 0) || pushed
+    }
+    if (what === KEY_ESCAPE) {
+      GFX_NATIVE_LOCK[0] = 0
+    }
   } else if (kind === 3) {
     const what = gfxSdlKey(key)
     const code: i32 = what === KEY_CHAR ? gfxSdlChar(key, mods) : 0
     pushed = gfxPushRelease(EVENT_KEY, what, code, mods, 0, 0)
+    pushed = gfxPushRelease(GFX_EVENT_PHYSICAL_KEY, event[6], 0, mods, 0, 0) || pushed
+  } else if (kind === 4 && GFX_NATIVE_LOCK[1] !== 0) {
+    holdMotion(event[6], event[7])
+    pushed = true
   } else if (kind === 4) {
     pushed = gfxPushInput(EVENT_MOUSE, MOUSE_NONE, 0, 0, ACTION_MOVE, x, y)
   } else if (kind === 5) {
     gfxNativeHold(GFX_NATIVE_MOUSE, button, x, y)
     pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, x, y)
+    if (GFX_POINTER_LOCK[0] !== 0) {
+      GFX_NATIVE_LOCK[0] = 1
+    }
   } else if (kind === 6) {
     gfxNativeDrop(GFX_NATIVE_MOUSE, button)
     pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, x, y)
@@ -996,6 +1531,7 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
           gfxHoldRecord(GFX_EVENT_PAD_CONNECTED, key, 0, 0, ACTION_PRESS, 0, 0)
         : gfxPushRelease(GFX_EVENT_PAD_CONNECTED, key, 0, 0, 0, 0)
   } else if (kind === GFX_WINDOW_FOCUS_LOST) {
+    GFX_NATIVE_LOCK[0] = 0
     pushed = gfxNativeReleaseAll()
     pushed = gfxPushFocus(0) || pushed
   } else if (kind === GFX_WINDOW_FOCUS_GAINED) {

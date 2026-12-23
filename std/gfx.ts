@@ -308,6 +308,9 @@ import {
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
+  gfxPointerLockChange,
+  gfxPointerLocked,
+  gfxPushMotion,
   gfxPushWindowEvent,
 } from "nish/gfx/input"
 
@@ -1843,6 +1846,10 @@ class GfxNative {
       if (round === 3 || nishgfx_events_poll(w) === 0) {
         break
       }
+    }
+    gfxPushMotion()
+    if (playLock()) {
+      sched.request()
     }
     gfxPlayRumble()
     gfxPlayAudio()
@@ -5195,6 +5202,26 @@ class GfxFrameLend {
  */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i32
+
+/**
+ * nish-gfx.c's: turns relative mouse mode on (1) or off (0) for the window
+ * polled last. Answers 1 when SDL did, 0 when it refused or no window polled.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_relative_mouse(on: i32): i32
+
+/**
+ * Locks or releases the pointer as the player's last click, Escape or the
+ * program asked. Answers whether it had something to do.
+ */
+const playLock = (): boolean => {
+  const change = gfxPointerLockChange()
+  if (change < 0) {
+    return false
+  }
+  gfxPointerLocked(nishgfx_relative_mouse(change) === 1 && change === 1)
+  return true
+}
 
 /** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
 const gfxPlayRumble = (): void => {
