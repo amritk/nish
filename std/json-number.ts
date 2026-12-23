@@ -122,7 +122,7 @@ export class JsonNumberString implements JsonNumberSource {
    */
   byte(i: i32): i32 {
     const s: string = this.text
-    return i >= 0 && i < toI32(s.length) ? toI32(s.charCodeAt(i)) : -1
+    return i < 0 || i >= toI32(s.length) ? -1 : toI32(s.charCodeAt(i))
   }
 }
 
@@ -275,20 +275,20 @@ export class JsonNumberParts<S extends JsonNumberSource> {
         ? toI32(toI64(this.intStart) + toI64(p))
         : toI32(toI64(this.fracStart) + toI64(p) - toI64(intLen))
     // Every place `read` counted is a digit of the text, so a place outside
-    // it is never asked for.
-    return source.byte(at)
+    // it is never asked for: the `0` only keeps every answer a digit's byte.
+    const c: i32 = source.byte(at)
+    return c < 0 ? JSON_NUMBER_DIGIT_0 : c
   }
 
   /** Reads the text against RFC 8259's number grammar; answers `0` or a code. */
   private read(text: S): i32 {
     const n: i32 = text.size()
+    const negative: boolean = text.byte(0) === JSON_NUMBER_MINUS
     let i: i32 = 0
-    if (text.byte(i) === JSON_NUMBER_MINUS) {
-      this.negative = true
+    if (negative) {
       i = 1
     }
     const intStart: i32 = i
-    this.intStart = intStart
     const lead: i32 = text.byte(i)
     if (i >= n || !jsonNumberIsDigit(lead)) {
       return JSON_NUMBER_ERR_SYNTAX
@@ -300,12 +300,11 @@ export class JsonNumberParts<S extends JsonNumberSource> {
       }
     }
     const intLen: i32 = i - intStart
-    this.intLen = intLen
+    let fracStart: i32 = 0
     let fracLen: i32 = 0
     if (i < n && text.byte(i) === JSON_NUMBER_DOT) {
       i += 1
-      const fracStart: i32 = i
-      this.fracStart = fracStart
+      fracStart = i
       while (i < n && jsonNumberIsDigit(text.byte(i))) {
         i += 1
       }
@@ -349,6 +348,12 @@ export class JsonNumberParts<S extends JsonNumberSource> {
     if (i !== n) {
       return JSON_NUMBER_ERR_SYNTAX
     }
+    // Kept only now: a store to `this` during the scan would have every byte
+    // read load the text's address and length again.
+    this.negative = negative
+    this.intStart = intStart
+    this.intLen = intLen
+    this.fracStart = fracStart
     // Both counts are of digits in the text, so the sum fits.
     const places: i32 = toI32(toI64(intLen) + toI64(fracLen))
     let first: i32 = 0

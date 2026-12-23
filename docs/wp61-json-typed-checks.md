@@ -158,7 +158,7 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | Module | What it gives | Where |
 | --- | --- | --- |
 | `nish/json-format` | draft 2020-12 §7.3 formats. `jsonFormatId(name)` resolves a name once; `jsonFormatCheck(id, s)` checks each instance. | `std/json-format.ts:1046`, `:1151` |
-| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
+| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:443`; `jsonNumberMultipleOf`, `:714` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
 `JsonNumber` (`std/json-typed.ts:775`) already keeps a number's text exactly.
