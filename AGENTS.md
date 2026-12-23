@@ -330,7 +330,10 @@ commit that lands, and that subject is what the changelog generator reads.
 > release looks due. Merging it *publishes* — the tag it creates dispatches
 > `release.yml`, which builds the artifacts and pushes the tarball to npm, and
 > nothing downstream of that is undoable. An agent may prepare it, check it and
-> say it is ready; a human clicks merge. `release-pr.yml` writes the same
+> say it is ready; a human clicks merge. The same goes for what starts one:
+> an agent never approves the Release PR's waiting run, and never adds or
+> removes its `release: locked` label unless a person asks for that in so many
+> words. `release-pr.yml` writes the same
 > warning into the pull request body it generates, so the rule is on the pull
 > request itself and not only in this file.
 

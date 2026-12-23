@@ -20,9 +20,9 @@ Release PR's merge (its `chore(release):` subject, or a push adding
 `changelog/`) and a re-run. The Release PR's merge then skips its lanes and
 the suite when the Release PR's own run tested its tree
 ([below](#the-release-reuses-the-release-prs-run)). Release CI is otherwise untouched: `release.yml`'s
-call runs at the tag's ref. The Release PR's runs that `release-pr.yml`
-dispatches at `release/next` share the group `refs/heads/release/next`, and a
-newer push to that branch cancels the older commit's run, as on a pull request.
+call runs at the tag's ref. The Release PR's runs that `release-lock.yml`
+dispatches at `release/next` share the group `refs/heads/release/next`, so
+approving a rebuilt Release PR cancels the older commit's run, as on a pull request.
 `interop.yml` follows the same rule. (Before the queue, `main`'s runs
 queued instead, after the runs of #396 and #397 ended cancelled with nothing to
 say which merge broke `main`.)
@@ -54,7 +54,7 @@ them for review.
 | `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — the only check of WP19's rolling freeze — then `tests/nish/cli.ts` against the stage2 it built. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-pr.yml` dispatches at `release/next`, since its `GITHUB_TOKEN` push raises `pull_request` runs that wait as `action_required`), and otherwise first at the tag |
+| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3 --delegate-ir-checks` ([shards](#shards-and-time-limits)), which links and runs each program and delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
 | `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which [scoped lanes](#scoped-lanes) this run needs and writes one `<lane>=true\|false` output per lane |
 | `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless each one succeeded or was skipped by its own `if:` ([below](#scoped-lanes)) |
@@ -71,7 +71,7 @@ line of releases from the `ddc-0.6.0` tag
 
 The other workflows: `rebuild.yml`, which builds the latest release again
 from its tag every week and compares it with what was published (SC-28);
-`release.yml` and `release-pr.yml`
+`release.yml`, `release-pr.yml` and `release-lock.yml`
 ([wp12-release.md](wp12-release.md#release-procedure)); `pr-title.yml`, which
 checks a pull request title with `changelog-gen.mjs --check-subject`; and
 `ct-timing.yml`, a weekly dudect-style timing test of the constant-time crypto
@@ -159,9 +159,10 @@ row; `ci:full`, NISH_CI_SCOPE=full, a change to `.github/**`, `package.json`,
 `scripts/ci-scope.mjs` or `scripts/ci-verdict.mjs`, and a file list the
 script cannot read run them on the pull request too. The cost is where a failure in deferred code shows,
 and when: a newer merge cancels a push to main's run (the concurrency group
-above), and a newer merge force-pushes `release/next`, which cancels the
-Release PR's, so on a busy day the first of these to finish can be the
-release's own `ci` job at the tag, and a failure there blocks the release.
+above), so on a busy day the first of these to finish can be the Release PR's,
+which its lock keeps from being cancelled
+([wp12](wp12-release.md#release-procedure)), and a failure there blocks the
+release.
 A change to the code a deferred lane exists for is what its
 `pullRequestPaths` keep on the pull request. `byReadSet` is the read-set
 rule alone, before the deferral; the command list below is checked against
@@ -267,7 +268,7 @@ cancels a labelled run in flight. A re-run reads the labels its event
 carried, so adding the label, not re-running an older run, is what starts it. Its fourteen jobs took
 16 to 20 minutes, longer than `ci.yml` (run 46080094444: 16.4 minutes; its
 `arena` soak is ten minutes by design), on every pull request that touched
-one of those paths. The push to main runs it unfiltered, `release-pr.yml`
+one of those paths. The push to main runs it unfiltered, `release-lock.yml`
 dispatches it at `release/next` beside `ci.yml`, and the release's tag runs
 it with the compiler just published. The paths are the labelled run's scope,
 and GitHub's, not this script's. Those paths are its
@@ -884,19 +885,18 @@ the offsets.
 
 ### The release reuses the Release PR's run
 
-`release-pr.yml` dispatches `ci.yml` at `release/next`, and that run selects
+`release-lock.yml` dispatches `ci.yml` at `release/next`, and that run selects
 the same jobs a tag's run does: every lane (it is not a `pull_request`), the
 `runner` job, and the gate's expectations, which read only whether the ref
-is the tag or `release/next`. Merging the Release PR then cuts the tag, and
-`release.yml` used to run the whole of `ci.yml` again on it before building
+is the tag or `release/next`. Merging the Release PR then tags the commit that run
+tested, and `release.yml` used to run the whole of `ci.yml` again on it before building
 anything. Its `verdict` job now runs `scripts/ci-verdict.mjs` first, with a
 token that adds `actions: read` to `contents: read`. The script takes the newest
 twenty green runs of `ci.yml` dispatched on `release/next` and names the
-newest one whose commit has the tag commit's git tree. A squash merge makes
-a new commit, but its tree is the Release PR head's tree whenever
-`release/next` was up to date with `main`, so the bytes tested are the bytes
-released. When `main` moved after the last dispatch, no tree matches and
-the `ci` job runs as before. The rule fails closed: a run of any other
+newest one whose commit has the tag commit's git tree. The tag is on the
+Release PR's head ([wp12](wp12-release.md#release-procedure)), so the bytes
+tested are the bytes released, whatever merged to `main` meanwhile. When no
+tree matches, for a tag a person pushed elsewhere, the `ci` job runs as before. The rule fails closed: a run of any other
 event, branch, repository or workflow, or not completed with `success`, is
 passed over, and any API error names no run, so `ci` runs.
 
@@ -910,7 +910,7 @@ contents only, that `ci` grants what `ci.yml` asks for, and each job's
 `needs` and `if`.
 
 The push to `main` that merging the Release PR makes tested the same tree a
-third time: pinned, never cancelled, about 25 minutes and 236 runner-minutes
+third time when nothing had merged since: pinned, never cancelled, about 25 minutes and 236 runner-minutes
 for 0.63.0 (run 48607778495), with every lane and every seed row. It now asks
 the same question. `scripts/ci-scope.mjs` (`reuseRelease`) calls
 `ci-verdict.mjs`'s `findTestedRun` with the pushed commit when the run is a
