@@ -1,0 +1,1 @@
+main.ts:14:14: error: `(x) => ...` makes a builder, and `parallelMap` runs it on another thread, whose builders no scope of the caller frees: return the text as a `string` and append it to a builder of the caller

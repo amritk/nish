@@ -229,13 +229,46 @@ stages:
         content: Check every override against the header type it refines, refusing one that changes the ABI — see WP99 S12
         status: pending
       - id: s12-header-facts
-        content: Read every memory fact from header annotations only and refuse the buffer, nonnull, nullable and owned override keys, moving runtime/gfx/nish-gfx.overrides.json and the tests/c-import overrides into their headers — see WP99 S12
+        content: Read every memory fact from header annotations only, taking the annotation and ownership strings from clang's text AST dump because its JSON dump leaves them out, and refuse the buffer, nonnull, nullable and owned override keys, moving runtime/gfx/nish-gfx.overrides.json and the tests/c-import overrides into their headers — see WP99 S12
         status: pending
       - id: s12-sync
         content: Add nish c-import --sync writing the modules and a tsconfig paths entry for tsc and editors — see WP99 S12
         status: pending
       - id: s12-tests-docs
         content: Add tests/link cases, a guide page, LANGUAGE.md rule and docs/security/c-import.md rows — see WP99 S12
+        status: pending
+  - id: s23-reviewed-annotations
+    title: WP99 S23 — Nish ships reviewed annotations for libc, zlib, sqlite and OpenSSL
+    goal: A program passes a buffer, a string or null straight to a common C library, with no copy and no C file, because Nish states and reviews the facts that library's header leaves out.
+    verification: node tests/run.js c-annotations && node tests/run.js c-import && node tests/run.js link && node tests/run.js ffi && node tests/run.js wasi && node tests/run.js performance && node tests/run.js ci-scope && node tests/run.js third-party-licence && node scripts/security-scope.mjs && npm run check && npm run lint
+    issue: 3834
+    todos:
+      - id: s23-load
+        content: Read the runtime/c-annotations file of each header the module binds after the installed one, only when that header came from the system or pkgConfig include path or is the vendored sqlite3.h, and add it to the cache key — see WP99 S23
+        status: pending
+      - id: s23-check
+        content: Refuse an annotation whose prototype clang rejects, and one that disagrees with the installed header's own; skip a function the installed header does not declare, clang's implicit builtin declaration not counting as one — see WP99 S23
+        status: pending
+      - id: s23-count-pointer
+        content: Read a count behind a pointer, nish:size(*n), as WP66 S5's count held in an out class, and accept a signed i32 or i64 count in foreignCountWidth and foreignCountValue, stopping on a negative one before C runs, with NL2812 and its pinned negative updated — see WP99 S23
+        status: pending
+      - id: s23-apart
+        content: Add nish:apart(p), and stop with ffi-overlap before C runs when the two buffers share storage, with its row in LANGUAGE.md's panic table — see WP99 S23
+        status: pending
+      - id: s23-libc-zlib
+        content: Write and review the libc and zlib annotations, each fact with the documentation it rests on — see WP99 S23
+        status: pending
+      - id: s23-sqlite-openssl
+        content: Write and review the sqlite and OpenSSL annotations, each fact with the documentation it rests on — see WP99 S23
+        status: pending
+      - id: s23-tests
+        content: Add the c-annotations section, a tests/link round trip per library, a negative per refusal, and the survey's before and after counts for zlib.h and sqlite3.h — see WP99 S23
+        status: pending
+      - id: s23-ci
+        content: Install zlib1g-dev and libssl-dev in the test job of .github/workflows/ci.yml, check the libc prototypes in a macOS job, and give scripts/ci-scope.mjs what those jobs read — see WP99 S23
+        status: pending
+      - id: s23-record-docs
+        content: Add docs/security/c-annotations.md with a row per annotated function and its index row, make scripts/security-scope.mjs cover runtime/c-annotations, and update the c-import guide page and LANGUAGE.md — see WP99 S23
         status: pending
   - id: s13-generated-only
     title: WP99 S13 — C is reached only through generated c modules; a hand-written C declaration is refused
@@ -277,7 +310,7 @@ stages:
         content: Lower readonly string[] to an arena char ** with a NUL check per element and a NULL terminator — see WP99 S4
         status: pending
       - id: s4-tests-docs
-        content: Add round trips and negatives per shape, c-import reading the new element types from header count annotations (D11), LANGUAGE.md and guide updates — see WP99 S4
+        content: Add round trips and negatives per shape, c-import reading the new element types from the count annotations of a header or of S23 (D11), LANGUAGE.md and guide updates — see WP99 S4
         status: pending
   - id: s10-callbacks-stored
     title: WP99 S10 — stored callbacks with typed user data, function-pointer fields, and calling a C function pointer
@@ -296,7 +329,7 @@ stages:
         content: Add a CFn type to call a C function pointer from Nish, and bind a function-pointer result or out value to it in c-import — see WP99 S10
         status: pending
       - id: s10-tests-docs
-        content: Add expat and sqlite3_exec round trips, negatives, LANGUAGE.md, guide and security updates — see WP99 S10
+        content: Add expat and sqlite3_exec round trips, negatives, LANGUAGE.md, guide and security updates, and nish:keeps on S23's sqlite registrations with their rows in docs/security/c-annotations.md — see WP99 S10
         status: pending
   - id: s14-lib-output
     title: WP99 S14 — nish build --lib static or shared, a panic hook at exports, and a thread-mode check
@@ -453,12 +486,12 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 
 - **Measure first.** S0 makes the coverage survey a command, and every stage states how far it moved the bound count.
 - **Each stage is one PR**, ordered by dependency and by how much of the corpus it unlocks (design note §8).
-- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S11, S12, then S13. S4 and S10 come after it and reach a program only through generated modules.
+- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S11, S12, S23, then S13. S4 and S10 come after it and reach a program only through generated modules.
 - **ABI by computation.** clang lowers by-value aggregates in its frontend, so Nish classifies them itself (S5), and a conformance harness against clang-compiled C proves every shape (S5, extended through S10 and run on every CI target in S20).
 - **Every link-time key is a grant that fails closed**, and a dependency's is asked of the root package (S11, S16, S19).
 - **C only through generated code.** The build generates each C library's module from its real header (S12), and from S13 a hand-written C declaration is refused, so a signature can never drift from what is linked (D9).
 - **Decisions D1 to D9 are settled** (design note §9), and each answer is written into the stage that needs it. D10 is settled too: a child handle is kept from outliving its parent by a compile-time rule (S22), with no runtime fallback.
-- **D11 is settled: a fact about memory comes only from the library's own header** (S12). Lengths, ownership, nullability, out-pointer extents, union tags and NUL-terminated results are read from annotations clang keeps; the overrides file says only names and wrapper shape, and a memory claim in it is refused. A library whose header lacks a fact binds that function opaque, never on a guess.
+- **D11 is settled: a fact about memory comes only from the library's own header, or from the annotations Nish ships and reviews for libc, zlib, sqlite and OpenSSL** (S12, S23). Lengths, ownership, nullability, out-pointer extents, union tags and NUL-terminated results are read from annotations clang keeps; the overrides file says only names and wrapper shape, and a memory claim in it is refused. A function whose facts neither states binds opaque, never on a guess.
 
 ## WP99 S0 — a c-import coverage survey over a fixed header corpus
 
@@ -506,7 +539,7 @@ Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`isForeignBuffer`, `
 - `T[] | null`, which passes `NULL` with a count of 0;
 - `readonly string[]`, which becomes an arena-allocated `char **`. Each element is NUL-checked (`ffi-nul`) and the array ends with `NULL`, the `argv` and `execv` shape.
 
-A buffer result stays refused (design note §6.2). c-import binds the new element types where the header pairs the pointer with its count (`nish:count(n)` or `nish:size(n)`, D11 in S12), and `readonly string[]` where it marks a `char *const *` parameter `nish:strings`, an array C reads up to its `NULL`; an override can do neither. Tests: a round trip per type, and negatives for a mutable `string[]` and a nullable `readonly` misuse.
+A buffer result stays refused (design note §6.2). c-import binds the new element types where the header, or S23's annotations for it, pairs the pointer with its count (`nish:count(n)` or `nish:size(n)`, D11 in S12), and `readonly string[]` where it marks a `char *const *` parameter `nish:strings`, an array C reads up to its `NULL`; an override can do neither. Tests: a round trip per type, and negatives for a mutable `string[]` and a nullable `readonly` misuse.
 
 ## WP99 S5 — structs passed and returned by value, classified per target C ABI, with a conformance harness
 
@@ -591,7 +624,7 @@ A result the header marks `__attribute__((ownership_returns(T)))` generates a [h
 
 The handle holds the pointer directly, per CLAUDE.md's rule for a single-owner `std/` resource.
 
-**Callback parameters.** Nish passes a top-level function to C today ([a C callback](../../docs/LANGUAGE.md#a-c-callback-a-top-level-function-c-calls-back), #1997), but only through a hand-written declaration: c-import leaves the function out ("parameter `cb` is a function pointer"). S13 refuses that declaration, so c-import has to write it first. A parameter whose C type is a pointer to a function of scalars and pointers, returning a scalar or `void`, binds as the function type LANGUAGE.md gives, `(ctx: CPtr | null, n: i32) => i32`, a pointer parameter of the callback being `CPtr | null`. A parameter the header marks `_Nullable` binds as `((…) => …) | null` and takes a function's name or `null`. Today `| null` on a callback parameter is NL2882 and a program passes `NULL` by declaring the parameter `CPtr | null` by hand, which S13 refuses, so this stage lifts that half of NL2882 and updates LANGUAGE.md's "never `| null`" sentence. An unannotated one takes no `null`, as any unannotated pointer (S12), and `NULL` crosses through S12's annotated C function. The lending rule is unchanged: C may call it only while the call runs, and a later call ends the program with a message. A callback that takes or returns a struct by value, a variadic or another function pointer, or that returns a pointer, stays unbound with its reason. Tests: `sqlite3_exec`, `qsort` and `bench/c-callback`'s functions bound from their headers, one of them run in `tests/link`. A registration C keeps is S10's.
+**Callback parameters.** Nish passes a top-level function to C today ([a C callback](../../docs/LANGUAGE.md#a-c-callback-a-top-level-function-c-calls-back), #1997), but only through a hand-written declaration: c-import leaves the function out ("parameter `cb` is a function pointer"). S13 refuses that declaration, so c-import has to write it first. A parameter whose C type is a pointer to a function of scalars and pointers, returning a scalar or `void`, binds as the function type LANGUAGE.md gives, `(ctx: CPtr | null, n: i32) => i32`, a pointer parameter of the callback being `CPtr | null`. A parameter the header marks `_Nullable` binds as `((…) => …) | null` and takes a function's name or `null`. Today `| null` on a callback parameter is NL2882 and a program passes `NULL` by declaring the parameter `CPtr | null` by hand, which S13 refuses, so this stage lifts that half of NL2882 and updates LANGUAGE.md's "never `| null`" sentence. An unannotated one takes no `null`, as any unannotated pointer (S12), and `NULL` crosses through S12's annotated C function, or directly where S23 marks the parameter. The lending rule is unchanged: C may call it only while the call runs, and a later call ends the program with a message. A callback that takes or returns a struct by value, a variadic or another function pointer, or that returns a pointer, stays unbound with its reason. Tests: `sqlite3_exec`, `qsort` and `bench/c-callback`'s functions bound from their headers, one of them run in `tests/link`. A registration C keeps is S10's.
 
 A new `macros` override gives the C signature of a function-like macro, for example `"deflateInit": "int(z_streamp, int)"`. It is shape, not a memory fact: clang compiles the companion with `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a signature the macro does not fit is refused, and its pointer parameters bind as any unannotated pointer does. c-import then writes a companion `<module>.c` holding one real function per typed macro and per `static inline` function in the bound files, and binds those instead. The package lists the companion in `nish.link.sources`. Tests: a `tests/link` case that calls `deflateInit` through the wrapper and closes a `z_stream` handle with `using`.
 
@@ -599,7 +632,7 @@ A new `macros` override gives the C signature of a function-like macro, for exam
 
 This stage needs [#1997](https://github.com/amritk/nish/issues/1997)'s callbacks and its decided rules. It adds three things.
 
-- **Stored callbacks.** A registration that C keeps (`XML_SetElementHandler`, `sqlite3_busy_handler`) takes a top-level function and a typed context object. The context goes into a handle table, and its id crosses as the `void *` user data. The C-ABI entry looks the object up and calls the function with it typed. The registration returns a handle whose `[Symbol.dispose]` frees the entry, and a call after dispose is a defined panic. c-import binds this form where the header says C keeps the callback, `annotate("nish:keeps(ctx)")` on the callback's parameter, naming the user-data parameter (D11, S12). A registration with no annotation binds as a lent callback (S9), so a call after it returns ends the program with a message and never runs with a freed context; expat's and sqlite's own headers carry none, so their registrations go through S12's annotated C function. Where WP93's context argument ([#2409](https://github.com/amritk/nish/issues/2409)) has landed, use its form.
+- **Stored callbacks.** A registration that C keeps (`XML_SetElementHandler`, `sqlite3_busy_handler`) takes a top-level function and a typed context object. The context goes into a handle table, and its id crosses as the `void *` user data. The C-ABI entry looks the object up and calls the function with it typed. The registration returns a handle whose `[Symbol.dispose]` frees the entry, and a call after dispose is a defined panic. c-import binds this form where the header says C keeps the callback, `annotate("nish:keeps(ctx)")` on the callback's parameter, naming the user-data parameter (D11, S12). A registration with no annotation binds as a lent callback (S9), so a call after it returns ends the program with a message and never runs with a freed context; expat's own header carries none, so its registrations go through S12's annotated C function. sqlite's carries none either, so this stage adds `nish:keeps` to S23's sqlite annotations for `sqlite3_busy_handler` and the other registrations that take one callback and one user-data pointer. Where WP93's context argument ([#2409](https://github.com/amritk/nish/issues/2409)) has landed, use its form.
 - **Function-pointer fields** in a `declare class`, typed with the callback spelling, for vtables and handler structs.
 - **`CFn<F>`**, a C function pointer that Nish can call. It is checked non-null by narrowing, as `CPtr | null` is. c-import binds a function that returns a function pointer, as `signal` does, to it.
 
@@ -649,7 +682,7 @@ and imports it as `import { deflate } from "c:zlib"`. Keys:
 - **Generated per target, cached.** The build runs c-import into `.nish/c/<target>/<name>.ts` and its S9 companion `.c`. The cache key hashes every file clang read (from `-MD`), the flags, the target triple, the clang version and the compiler version. Generating per target removes the data-model mismatch a committed module has (`long` is 64-bit on Linux, 32-bit on Windows and wasm32). The cache is not committed.
 - **The compiler trusts only what it generated.** A `c:` import resolves to the cache file the compiler wrote this build and whose hash it recorded. An edited cache file is regenerated, never read.
 - **Overrides refine, never redefine.** Each override is checked against the header type it refines. One that changes the C type (a width, a signedness, an arity, a struct) is refused with the header's declaration in the message.
-- **A fact about memory comes only from the header (D11).** A count that bounds a pointer, who frees a pointer, whether a parameter may be NULL, how many elements an out pointer writes, which union member is live and whether a `char *` result ends in a NUL: if one of these is false, C reads or writes memory it should not, and Nish cannot check it. So each is read from an annotation clang keeps in the AST, and an overrides file that states one is refused (`buffer`, `nonnull`, `nullable`, `owned` today). The annotations:
+- **A fact about memory comes only from the header (D11), or from S23's annotations for four common libraries.** A count that bounds a pointer, who frees a pointer, whether a parameter may be NULL, how many elements an out pointer writes, which union member is live and whether a `char *` result ends in a NUL: if one of these is false, C reads or writes memory it should not, and Nish cannot check it. So each is read from an annotation clang keeps in the AST, and an overrides file that states one is refused (`buffer`, `nonnull`, `nullable`, `owned` today). The annotations:
 
   | Fact | Header annotation |
   | --- | --- |
@@ -661,38 +694,107 @@ and imports it as `import { deflate } from "c:zlib"`. Keys:
   | a string list | `annotate("nish:strings")` on a `char *const *` parameter: read up to a `NULL` element, so a `readonly string[]` may cross (S4) |
   | a kept callback | `annotate("nish:keeps(ctx)")` on a callback parameter: C calls it after the call returns, with the parameter `ctx` as its user data (S10) |
   | a union tag | `annotate("nish:tag(field, VALUE)")` on each member (S6) |
+  | no overlap | `annotate("nish:apart(p)")` on a written buffer: it shares no storage with the buffer `p` (S23) |
+
+  c-import reads declarations from clang's JSON AST dump, and clang 18's JSON gives an `AnnotateAttr` or `OwnershipAttr` no text: `nish:size(n)` and `ownership_returns(T)` are absent from it. The text dump of the same input has both, so c-import runs `-ast-dump` once more when the preprocessed input holds an annotation, reads only those attribute lines, and matches each to its declaration by function name and parameter position. An annotation it reads and cannot match, or a `nish:` word it does not know, is an error, never ignored. A test compares the number of attributes in the two dumps.
 
   An annotation counts in a header the library is built with: one on the system or `pkgConfig` include path, or a package header whose functions that package's own `nish.link.sources` define. A package header that declares a function defined elsewhere is an override by another name, so its memory annotations are refused. Without the fact the binding stays opaque: a pointer parameter is a non-null `CPtr`, so no Nish memory reaches it; a `char *` result is `CPtr | null`; and S0's survey lists the function as "bound opaque: needs annotation". Refusing today's four keys is breaking on 0.x and moves the minor; `runtime/gfx/nish-gfx.h` and the `tests/c-import/` headers gain the annotations in the same PR.
 - **tsc and editors.** `nish c-import --sync` writes the modules for the host target and a `paths` entry (`"c:*": [".nish/c/host/*"]`) to `tsconfig.json`, so `tsc --noEmit` and editors see the same types the build checks.
 - **A dependency's `cImports` is a grant**, asked of the root package as its `link` is (NL3059 to NL3061). clang preprocesses and parses; nothing in the header runs.
 
-- **An unannotated library is still fully reachable.** Most system headers carry none of these annotations, so `c:zlib`'s `compress(dest, …)` takes two `CPtr`s, and today's hand-written `compress(dest: u8[], …)` has two replacements:
+- **An unannotated library is still fully reachable.** Most system headers carry none of these annotations. S23 supplies them for libc, zlib, sqlite and OpenSSL. For any other library a buffer parameter is a `CPtr`, and today's hand-written `u8[]` declaration has two replacements:
   - *copy*: allocate with the library's own `malloc`, then cross with `writeCBytes` and `readCBytes` (S3). It needs no C, and costs one copy each way;
   - *no copy*: a C function in the package that forwards to the library, whose header carries `nish:count(n)`. The package compiles it through `nish.link.sources`, so its annotation counts, and it is a call and no copy.
 
-  The guide page shows both with zlib, and a `tests/link` case runs both.
+  The guide page shows both with a library S23 does not cover, and a `tests/link` case runs both.
 
-### Decision needed
-
-Who may state the size of a buffer, or that a parameter may be `NULL`, for a common C library whose own header does not say it?
-
-Under D11 only the library's header may. zlib, OpenSSL, sqlite and libc say nothing, so passing a `u8[]` straight to `compress` or `read`, or `NULL` to `sqlite3_exec`, needs a small C file in each project, or a copy. Both work, but every project repeats them.
-
-1. **Nish ships reviewed annotations for the common libraries (Recommended).** A header per library in the Nish repository repeats the real prototypes with the annotations added. The build checks each prototype against the installed header and refuses a mismatch, so only the memory facts are taken on trust, and they are trusted from Nish's review, not from a package. `u8[]` then crosses with no copy and no C file for libc, zlib, sqlite and OpenSSL. It adds a trusted author to D11, and each set needs a `docs/security/` record.
-2. Keep D11 as it is. The library's author is the only one trusted, and each project writes the C function or takes the copy.
-3. Let a project state the facts itself, behind the `nish:unsafe` opt-in. It covers every library at once, and one wrong count is a buffer overflow in a program that looks safe.
-
-Default if unanswered: 2, because it is what D11 already says. Option 1 can be added later without breaking a program.
+**Decided (owner, 2026-12-23): Nish ships reviewed annotations for the common libraries.** libc, zlib, sqlite and OpenSSL state none of these facts in their own headers, so S23 states them, from Nish's own review. They are the only source besides the header itself. The rejected alternatives were trusting the library's author alone, which leaves every project repeating the same C functions, and letting a project state the facts behind `nish:unsafe`, where one wrong count is a buffer overflow in a program that looks safe.
 
 Tests: a `tests/link` case per key and per refusal (bad override, unknown key, a memory claim in the overrides, a memory annotation in a package header for a function defined elsewhere, out-of-package `includeDirs`, ungranted dependency); a `tests/c-import/` case per annotation in the table, and one per unannotated shape pinning its opaque binding; a cache test that edits a header and sees the module regenerate; a cross-target test that `long` is `i64` on x86-64 Linux and `i32` on wasm32. Docs: a `docs/guide/` page and route, the `docs/LANGUAGE.md` rule, and rows in `docs/security/c-import.md` with the checks that fail without them.
+
+## WP99 S23 — Nish ships reviewed annotations for libc, zlib, sqlite and OpenSSL
+
+These four libraries are the ones most programs call, and none of their headers says how long a buffer is, whether a pointer may be `NULL`, or who frees it. Under S12 alone, passing a `u8[]` to `read` or `compress` needs a copy or a small C file in every project. The owner decided on 2026-12-23 that Nish states those facts itself, reviewed once, so the call is direct:
+
+```ts
+// package.json: "cImports": { "unistd": { "header": "unistd.h" } }
+import { read } from "c:unistd"
+
+const got = read(fd, buf, toU64(buf.length)) // buf is a u8[]: no copy, no C file
+```
+
+It depends on S12 and lands before S13, so refusing hand-written declarations takes no direct call to these libraries away.
+
+**The files.** `runtime/c-annotations/` holds one header per real header, at the same path: `unistd.h`, `sys/socket.h`, `sys/random.h`, `string.h`, `stdlib.h`, `time.h`, `zlib.h`, `sqlite3.h`, `openssl/evp.h`, `openssl/rand.h` and `openssl/ssl.h`. A program names headers in `cImports` as for any library; there is no built-in `c:libc`. The file for a header applies when the module binds that header, as its entry `header` or through S1's `--include` rules, so an umbrella header of a project's own that includes `<unistd.h>` and `<sys/socket.h>` gets both. `runtime/` ships in the package whole. Each repeats only the prototypes it annotates, with S12's annotations added:
+
+```c
+ssize_t read(int fd, void *buf __attribute__((annotate("nish:size(n)"))), size_t n);
+int compress(Bytef *dest __attribute__((annotate("nish:size(*destLen)"))), uLongf *destLen,
+             const Bytef *source __attribute__((annotate("nish:size(sourceLen)"))), uLong sourceLen);
+int sqlite3_exec(sqlite3 *db, const char *sql,
+                 int (*_Nullable cb)(void *, int, char **, char **),
+                 void *_Nullable ctx, char **_Nullable err);
+```
+
+Three things are new to this stage:
+
+- *`nish:size(*n)`*: the count is the value `n` points at when the call is made. WP66 S5 already checks such a count, held in an out class, against the buffer's length before C runs.
+- *A signed count.* `RAND_bytes(buf, int num)`, `SSL_read` and `SSL_write` count in `int`, and a signed count is refused today (`ffi_buffer_counted_by_width`). It is accepted from here on: a negative count stops with `ffi-length`, as one past the end does, so C never sees either. The check sign-extends and then compares unsigned, which refuses both in one compare. The rule lives in `foreignCountWidth` (`src/checker/structs.ts`), `refuseCountWidth` (`src/checker/declarations.ts`), `foreignCountValue` (`src/codegen/strings.ts`, which zero-extends today), c-import's own count check, NL2812's text in `src/diagnostics/codes.ts` and `docs/LANGUAGE.md`. It holds for a hand-written `CountedBy` too, until S13 refuses those: `ffi_buffer_counted_by_width` keeps its many-field and nullable refusals and gives up its two signed ones, which become run-time cases.
+- *`annotate("nish:apart(p)")`* on a buffer the C function writes: it may not share storage with the buffer `p`. zlib's `compress` reads its source while it writes its destination, so `compress(a, n, a, len)` has no defined result, and nothing else in Nish stops it. The call compares the two address ranges and stops with `ffi-overlap` before C runs. An empty buffer overlaps nothing. Any header may use the annotation (S12's table).
+
+**The installed header stays the authority on types.** c-import includes the installed header, then Nish's.
+
+- *Types.* C refuses a redeclaration whose type differs, so clang reports a prototype that does not match the installed one (`conflicting types for 'read'`), and the build stops with both declarations. The installed library's types are never overridden.
+- *Presence.* A function the installed header does not declare is skipped, not declared by Nish's file. clang gives a redeclaration a `previousDecl`, and one without it binds nothing. That alone is not enough: clang declares a builtin such as `memcmp` itself the first time it is named, and links Nish's prototype to that. So the chain must reach a declaration that is not `isImplicit` and sits in an installed header. A type that only newer versions have is guarded by the library's own version macro.
+- *A disagreement.* If the installed header carries its own annotation on a fact and it differs from Nish's, the build refuses the function and names both. The library's own and Nish's are never merged on a guess. clang accepts a `_Nullable` over a `nonnull` in silence, so c-import makes this comparison itself.
+- *Other systems.* The libc prototypes are POSIX's, which glibc, musl and macOS share. mingw-w64 has a `unistd.h` whose `read` differs, so the POSIX files are empty under `_WIN32`, and a Windows build binds those functions as S12 binds any unannotated one.
+
+What is taken on trust is only the memory facts, and only from Nish's review.
+
+**When they apply.** Only to a header clang found on the system or `pkgConfig` include path, or to `runtime/sqlite/sqlite3.h`, which Nish ships. A `zlib.h` inside a package is that package's own header and follows S12's rule. A package cannot add to the set or change it: there is no key for it. The files are part of S12's cache key.
+
+**What earns an annotation.** Each annotated function has a comment above it citing the documentation the fact rests on: POSIX for libc, the library's own manual for the others. A function stays opaque, and is listed in the record with its reason, when:
+
+| Shape | Example | Why |
+| --- | --- | --- |
+| C keeps the pointer after the call | `setvbuf`, `sqlite3_bind_blob` with `SQLITE_STATIC`, `BIO_new_mem_buf` | a later write or a freed array changes what C reads |
+| the size is not one parameter | `fread` (a product), `EVP_EncryptUpdate` (input plus a block), `EVP_DigestFinal_ex` (the digest's size) | no annotation states it, so a count would be wrong |
+| a special count means "until the NUL" | a `const void *` with `-1` accepted | C would read past the array |
+| ownership depends on an argument or the result | `realloc`; `sqlite3_close`, which frees nothing when it returns `SQLITE_BUSY` | neither attribute states it |
+| the owned handle comes back through a pointer argument | `sqlite3_open_v2`, `sqlite3_prepare_v2`, and so their closers `sqlite3_close_v2` and `sqlite3_finalize` | `ownership_returns` marks only a function's result, so no opener could be named |
+| it returns one of its arguments | `memcpy`, `memmove`, `memset` | the result is a pointer into a Nish array, which outlives the call |
+
+Such a call takes S12's copy or annotated C function, or a `std/` module where one covers it (`std/sqlite` binds blobs today).
+
+**The first set** is this table, and nothing outside it:
+
+| Library | Functions |
+| --- | --- |
+| libc | `read` `write` `pread` `pwrite` `recv` `send` `getrandom` `memcmp` `getenv` `strerror` `time` |
+| zlib | `compress` `compress2` `uncompress` `crc32` `adler32` `zlibVersion` |
+| sqlite | `sqlite3_exec` `sqlite3_column_text` `sqlite3_errmsg` `sqlite3_errstr` `sqlite3_libversion` |
+| OpenSSL | `EVP_MD_CTX_new` `EVP_MD_CTX_free` `EVP_DigestUpdate` `RAND_bytes` `SSL_read` `SSL_write` |
+
+Another function of these libraries that the repository declares by hand and that needs a memory fact is `s13-parity`'s to list: it joins the table in that PR with its record row, or takes one of S12's two routes. A program that wants an owned sqlite connection uses `std/sqlite`.
+
+**Tests.** A new `tests/run.js` section, `c-annotations`:
+
+- c-import over every shipped file against the installed header, with the generated module pinned on x86-64 Linux. A header that is missing there is a failure under CI, not a skip, so the `test` job installs `zlib1g-dev` and `libssl-dev`; sqlite's is vendored. On macOS the check is that clang accepts each libc prototype, run in one of the two macOS jobs that run today (`sha256-macos` or `ref32-macos`; `runtime-net` is off), with no pinned module; the mingw-w64 build sees the POSIX files empty;
+- a check that every annotated function has its citation and its record row, and that every record row has its function;
+- a `tests/link` round trip per library with a `u8[]` crossing and no copy, one with `null` to `sqlite3_exec`, and a count past the buffer's length, and a negative one to `RAND_bytes`, each stopping with `ffi-length` before C runs, and one array as both buffers of `compress`, stopping with `ffi-overlap`;
+- negatives: a changed prototype, a function the installed header lacks, a builtin (`memcmp`) whose header the module does not include, an annotation that disagrees with the header's own, and a package's own `zlib.h` that gets none of Nish's facts.
+
+**The record.** `docs/security/c-annotations.md` has a row per annotated function (the fact, the source, who reviewed it), the list of functions left opaque with reasons, and the threat: a wrong row is a buffer overflow in every program that calls the function. A change to a file under `runtime/c-annotations/` changes its row in the same PR. `scripts/security-scope.mjs` learns the directory, so a file no record names is refused. The prototypes are written from the documentation; one copied from a header carries its notice (`.claude/licensing.md`).
+
+The guide page on C imports shows the direct call and links the list; `docs/LANGUAGE.md` states where a memory fact may come from. The survey reports the bound calls at C's cost for `zlib.h` and `sqlite3.h` before and after.
 
 ## WP99 S13 — C is reached only through generated c modules; a hand-written C declaration is refused
 
 Decided (D9): C is reached only through declarations the build generated from a header, with no escape hatch. A `declare function`, `declare class` with fields, `declare const` or `declare let` that binds a C symbol is refused outside a generated `c:` module, with a new diagnostic code, its registry entry and a `tests/link` negative. Opaque `declare class` handles and `CPtr` stay legal as types, since they bind no symbol.
 
-It depends on S6, S7, S8, S9 and S12. A hand-written declaration can say things c-import cannot yet: a struct with an anonymous union or a bitfield flattened by hand (S6), a variadic (S7), a global (S8), a callback (S9). Landing the refusal before those would take a working route to C away. `s13-parity` is the check: every declaration the repository writes by hand is reached through a `c:` module, and one that is not blocks the refusal until its header or c-import is fixed.
+It depends on S6, S7, S8, S9, S12 and S23. A hand-written declaration can say things c-import cannot yet: a struct with an anonymous union or a bitfield flattened by hand (S6), a variadic (S7), a global (S8), a callback (S9). Landing the refusal before those would take a working route to C away. `s13-parity` is the check: every declaration the repository writes by hand is reached through a `c:` module, and one that is not blocks the refusal until its header or c-import is fixed.
 
-**What gets less direct.** A hand-written declaration can claim that a system function takes a `u8[]`; a generated one claims it only when the header does (D11). So `read(fd, buf: u8[], n)` over libc's header takes a `CPtr`, and the caller uses S12's copy or its annotated C function. The same holds for `NULL` to a parameter the header does not mark `_Nullable`. No function becomes unreachable, but such a call is no longer a single line. `s13-parity` accepts those two routes and lists each declaration that needed one, and S12's open decision is what would remove them for the common libraries.
+**What gets less direct.** A hand-written declaration can claim that any function takes a `u8[]`; a generated one claims it only when the header or S23's annotations do (D11). For libc, zlib, sqlite and OpenSSL, `read(fd, buf: u8[], n)` stays a single line with no copy. For another library, and for the functions S23 lists as left opaque, the caller uses S12's copy or its annotated C function; the same holds for `NULL` to a parameter nothing marks `_Nullable`. No function becomes unreachable. `s13-parity` accepts those two routes and lists each declaration that needed one.
 
 What has to move first, in this PR:
 
@@ -703,7 +805,7 @@ What has to move first, in this PR:
 | `std/sync/shm.ts`, `nishshm_*` with no header | a new `runtime/nish-shm.h`, then `c:nish-shm` |
 | `std/gfx.ts`, 8 `nishgfx_*` functions | `c:nish-gfx`, from the same header, which gains any it lacks |
 | `std/crypto/pki-roots-host.windows.ts` (`nishpki_store_read`) and `std/net/dns-host.windows.ts` (`nishdns_config_read`), with no header | a header each under `runtime/`, annotating the buffer's count |
-| `bench/` (`postgres/`, `chacha20/aead.ts`, `ffi-crossing`, `http1-conn`, `c-callback`, `unix-ipc.ts`) | a header beside each bench's own C, and `c:` modules for the libc calls; a bench that moves to a copy or a shim records a new baseline |
+| `bench/` (`postgres/`, `chacha20/aead.ts`, `ffi-crossing`, `http1-conn`, `c-callback`, `unix-ipc.ts`) | a header beside each bench's own C, and `c:` modules for the libc calls, whose buffers S23 annotates; a bench that still moves to a copy or a shim records a new baseline |
 | wasm32 host imports | a header per host module, with `__attribute__((import_module, import_name))`, which c-import learns to read |
 | 225 `tests/cases` programs that declare C | a header fixture beside each, imported as `c:` |
 | a `.c` file in `nish.link.sources` | must ship a header; c-import does not read `.c` files |
@@ -811,7 +913,7 @@ S12 generates a module that mirrors the header: `deflate(strm: z_streamp | null,
 
 A library with no wrapper overrides gets a `c:zlib` that re-exports `c:zlib/sys` with names converted (below), so the import a program writes does not change when overrides are added later.
 
-**The overrides gain three keys**, read from the same `overrides` file S12 names. They say only where a function goes in the wrapper and what it is called; every fact about memory is the header's (D11). Each is checked against the header and refused when it does not fit (an `ok` constant the enum lacks, a `self` that is not a handle type, a `factory` whose result the header does not mark `ownership_returns`), and a memory claim in them is refused.
+**The overrides gain three keys**, read from the same `overrides` file S12 names. They say only where a function goes in the wrapper and what it is called; every fact about memory is the header's or S23's (D11). Each is checked against the header and refused when it does not fit (an `ok` constant the enum lacks, a `self` that is not a handle type, a `factory` whose result the header does not mark `ownership_returns`), and a memory claim in them is refused.
 
 ```json
 {
@@ -864,7 +966,7 @@ Its C library's `buffer_close` does not read the device, so nothing fails. A lib
 
 **Decided (D10): the compiler enforces it.** S22 makes the checker tie a handle built from a lent handle to its lender and refuse every route by which it could outlive it. The wrapper generates each child factory with its parent as a lent parameter (`openBuffer(device, size)`), so a program that would close the parent first does not compile. No table, no runtime check, and no runtime error to handle. S21 depends on S22.
 
-**`nish c-import --suggest`** reports what a header lacks, from name patterns (`*_new`/`*_free`, `*_open`/`*_close`, `*_create`/`*_destroy` pairs, a pointer followed by a `size_t`, a trailing pointer to a scalar, an `int` return with a `*_OK` constant), each with its reason. It writes the shape keys as a draft overrides file next to the configured one, never over it, and the memory facts as a patch to the header for the library's author. The build never reads either, so a guess never reaches a program; a memory fact reaches it only once the library's own header carries it.
+**`nish c-import --suggest`** reports what a header lacks, from name patterns (`*_new`/`*_free`, `*_open`/`*_close`, `*_create`/`*_destroy` pairs, a pointer followed by a `size_t`, a trailing pointer to a scalar, an `int` return with a `*_OK` constant), each with its reason. It writes the shape keys as a draft overrides file next to the configured one, never over it, and the memory facts as a patch to the header for the library's author. The build never reads either, so a guess never reaches a program; a memory fact reaches it only once the library's own header, or S23's reviewed set, carries it.
 
 **C++ and Rust.** S19's shim already returns a `Result` for an exception, so its wrapper adds methods on the class handle, C++ default arguments as Nish default parameters, and overloads by their suffix. A Rust crate's cbindgen header gets the same shape keys (a `#[repr(C)]` status enum is an `errors` entry) under the same D11 rule. cbindgen marks a reference `_Nonnull` through its `ptr.non_null_attribute` setting, which S18's generated config sets; it writes no count, ownership or string annotation, so a crate's `Box` constructor and `&str` pair bind as handles and strings once its header carries them, and opaque until then.
 
@@ -884,7 +986,7 @@ Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `t
 - `tests/cases/ffi_*` and `tests/cases/reject_ffi_*` hold the construct round trips and negatives. Mirror `tests/cases/ffi_array_field_*`.
 - `tests/link/ffi_*` holds linked C, negatives with an `expected.err`, and new diagnostic codes. Mirror `tests/link/ffi_array_field_bitfield`.
 - `tests/c-import/` holds generator cases, plus S0's fixture header.
-- New `tests/run.js` sections: `abi-conformance` (S5), `rust` (S16) and `hpp` (S18).
+- New `tests/run.js` sections: `abi-conformance` (S5), `c-annotations` (S23), `rust` (S16) and `hpp` (S18).
 
 ## Verification
 
