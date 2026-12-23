@@ -36,8 +36,9 @@
  * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
  * shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
  * nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
- * both stages read, all in group 0. A draw has no vertex buffer; its
- * shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
+ * both stages read, and 7 the frame's uniform block of `nish/gfx/mesh`, all
+ * in group 0. A draw here has no vertex buffer (`gfxDrawMesh` of
+ * `nish/gfx/mesh` draws one that has); its shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
  * draws one triangle that covers the target, and `gfxDrawInstanced` draws
  * its vertices once per `@builtin(instance_index)`. A texture binding
  * nothing was bound to reads a 1 by 1 placeholder, and binding 6 with no
@@ -86,7 +87,7 @@
 export const GFX_MAX_TARGETS: i32 = 8
 
 /** The shaders a game declares at most. */
-export const GFX_MAX_SHADERS: i32 = 16
+export const GFX_MAX_SHADERS: i32 = 32
 
 /** The passes and draws one frame records at most, together. */
 export const GFX_MAX_COMMANDS: i32 = 256
@@ -193,11 +194,18 @@ export const GFX_OP_DISPATCH: i32 = 3
 /** A command that writes floats into a storage: the storage, the byte offset, the first staged float and the count. */
 export const GFX_OP_WRITE: i32 = 4
 
+/**
+ * A command that draws instances of a mesh: a draw's operands, with the
+ * mesh where the vertex count is, then its first instance. `nish/gfx/mesh`
+ * records it.
+ */
+export const GFX_OP_MESH: i32 = 5
+
 /** The floats one frame's `gfxStorageWrite` calls stage at most, all together. */
 export const GFX_MAX_WRITE_FLOATS: i32 = 65536
 
 /** The floats of one recorded command. */
-export const GFX_COMMAND_FLOATS: i32 = 9
+export const GFX_COMMAND_FLOATS: i32 = 10
 
 /** A shader's colour replaces the target's. */
 export const GFX_BLEND_NONE: i32 = 0
@@ -224,7 +232,26 @@ export const GFX_SHADER_UNDECLARED: string = "no such shader"
 export const GFX_COMPUTE_UNDECLARED: string = "no such compute shader"
 
 /** The ints of one shader's entry in `GFX_PASS_SHADERS`. */
-export const GFX_SHADER_INTS: i32 = 6
+export const GFX_SHADER_INTS: i32 = 14
+
+/** The int of a shader's entry that holds its cull mode, 0 for none. */
+export const GFX_SHADER_CULL_AT: i32 = 6
+
+/**
+ * The int of a shader's entry that holds the first byte of its vertex
+ * entry's name in `GFX_PASS_SHADER_BYTES`; the past-last byte follows it,
+ * then the same two for the fragment entry. A pair of zeros is the name
+ * `vs` or `fs`, which a shader that names neither has without storing it.
+ */
+export const GFX_SHADER_ENTRIES_AT: i32 = 7
+
+/**
+ * The int of a shader's entry that holds the bytes from one vertex to the
+ * next, 0 for a shader that reads no vertex buffer; the bytes from one
+ * instance to the next follow it, then the number of its attributes, whose
+ * rows `nish/gfx/mesh` keeps.
+ */
+export const GFX_SHADER_LAYOUT_AT: i32 = 11
 
 /** The ints of one compute shader's entry in `GFX_PASS_COMPUTES`. */
 export const GFX_COMPUTE_INTS: i32 = 4
@@ -263,7 +290,8 @@ const GFX_PASS_SCENE_HEIGHT_AT: i32 = 7
 const GFX_PASS_SCALE_AT: i32 = 8
 const GFX_PASS_SCENE_FORMAT_AT: i32 = 9
 const GFX_PASS_TARGET_AT: i32 = 10
-const GFX_PASS_BYTES_AT: i32 = 15
+/** `GFX_PASS_STATE`'s slot of the bytes of `GFX_PASS_SHADER_BYTES` claimed. */
+export const GFX_PASS_BYTES_AT: i32 = 15
 
 /** `GFX_PASS_STATE`'s slot of the bind groups the runner rebuilt this frame. */
 export const GFX_PASS_GROUPS_BUILT_AT: i32 = 16
@@ -284,17 +312,32 @@ const GFX_PASS_WRITE_FLOATS_AT: i32 = 20
 const GFX_PASS_WRITES_AT: i32 = 21
 
 /**
+ * `GFX_PASS_STATE`'s slots for `nish/gfx/mesh`: the meshes declared, the
+ * words of the pool their vertices and their indices take, and the floats
+ * of the instance buffer the frame's draws read. They are here rather than
+ * beside the mesh tables so that the reset before a game's `setup` and the
+ * start of a frame clear them, whether or not the game links that module.
+ */
+export const GFX_PASS_MESHES_AT: i32 = 22
+/** The slot of `GFX_PASS_STATE` that counts the floats the meshes hold. */
+export const GFX_PASS_MESH_VERTEX_WORDS_AT: i32 = 23
+/** The slot of `GFX_PASS_STATE` that counts the index words the meshes hold, two indices a word. */
+export const GFX_PASS_MESH_INDEX_WORDS_AT: i32 = 24
+/** The slot of `GFX_PASS_STATE` that holds how many instance floats the frame's draws read. */
+export const GFX_PASS_MESH_INSTANCE_FLOATS_AT: i32 = 25
+
+/**
  * The recorder's state: the frame's command and draw counts, the target it
  * presents, whether it is ready, the open pass's size, the scene's size,
  * scale and format, the open pass's target, where the post hook's commands
  * begin, whether the scene hook drew into the scene, how many targets,
  * shaders and WGSL bytes were declared, the bind groups the runner
  * rebuilt this frame, how many compute shaders and storages were declared,
- * whether the frame has recorded a `gfxPass`, and the floats and the
- * commands of the frame's storage writes. The `GFX_PASS_*_AT` constants
+ * whether the frame has recorded a `gfxPass`, the floats and the commands
+ * of the frame's storage writes, and what `nish/gfx/mesh` counts. The `GFX_PASS_*_AT` constants
  * name the slots a runner reads.
  */
-export const GFX_PASS_STATE = new Float64Array(22)
+export const GFX_PASS_STATE = new Float64Array(26)
 
 /**
  * The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
@@ -308,10 +351,12 @@ export const GFX_PASS_TARGETS = new Float64Array(8 * 5)
  * past-last byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the format it
  * writes, its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
  * `GFX_SHADER_DEAD`, its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
- * `GFX_BLEND_ADD`, and its depth mode, `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or
- * `GFX_DEPTH_TEST_WRITE`.
+ * `GFX_BLEND_ADD`, its depth mode, `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or
+ * `GFX_DEPTH_TEST_WRITE`, then what `nish/gfx/mesh` declares:
+ * `GFX_SHADER_CULL_AT`, `GFX_SHADER_ENTRIES_AT` and `GFX_SHADER_LAYOUT_AT`.
+ * Shaders of one source name the same bytes.
  */
-export const GFX_PASS_SHADERS = new Int32Array(16 * 6)
+export const GFX_PASS_SHADERS = new Int32Array(32 * 14)
 
 /**
  * The declared compute shaders, `GFX_COMPUTE_INTS` ints each: the first
@@ -329,7 +374,7 @@ export const GFX_PASS_STORAGES = new Float64Array(8)
 export const GFX_PASS_SHADER_BYTES = new Int32Array(65536)
 
 /** Each shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one byte an int, ended by a 0. */
-export const GFX_PASS_SHADER_ERRORS = new Int32Array(4096)
+export const GFX_PASS_SHADER_ERRORS = new Int32Array(32 * 256)
 
 /** Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one byte an int, ended by a 0. */
 export const GFX_PASS_COMPUTE_ERRORS = new Int32Array(8 * 256)
@@ -339,12 +384,14 @@ export const GFX_PASS_COMPUTE_ERRORS = new Int32Array(8 * 256)
  * `GFX_OP_PASS`, its target, its load, then its colour's red, green, blue
  * and alpha; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
  * uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
- * instances, and the storage bound at 6 (-1 for none); a dispatch is
+ * instances, and the storage bound at 6 (-1 for none); a mesh draw is
+ * `GFX_OP_MESH` and the same, with its mesh for the vertex count, then its
+ * first instance; a dispatch is
  * `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
  * and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
  * its byte offset, its first float in `GFX_PASS_WRITES` and its count.
  */
-export const GFX_PASS_COMMANDS = new Float64Array(256 * 9)
+export const GFX_PASS_COMMANDS = new Float64Array(256 * 10)
 
 /**
  * The frame's uniform blocks, `GFX_PASS_SLOT_FLOATS` floats a slot: one
@@ -367,8 +414,12 @@ export const GFX_PASS_WRITES = new Float32Array(65536)
 /** The targets the next draw samples at bindings 1, 2 and 3, then the storage it reads at 6, -1 for none. */
 const GFX_PASS_BINDS = new Int32Array(4)
 
-/** Marks the frame not ready and answers false, for a refused record. */
-const gfxPassRefuse = (): boolean => {
+/**
+ * For nish/gfx/mesh: marks the frame not ready, for a refused record.
+ *
+ * @returns false, for the refusing function to answer
+ */
+export const gfxPassRefuse = (): boolean => {
   GFX_PASS_STATE[GFX_PASS_READY_AT] = 0.0
   return false
 }
@@ -599,13 +650,26 @@ export const gfxShaderDepth = (wgsl: string, colorFormat: i32, blend: i32, depth
     return -1
   }
   const at: i32 = id * GFX_SHADER_INTS
-  if (at < 0 || at + 5 >= toI32(GFX_PASS_SHADERS.length)) {
+  if (at < 0 || at + 13 >= toI32(GFX_PASS_SHADERS.length)) {
     return -1
   }
-  const start: i32 = toI32(GFX_PASS_STATE[GFX_PASS_BYTES_AT])
-  const to = gfxPassCopyBytes(wgsl)
+  const shared = gfxPassSameSource(wgsl)
+  let start: i32 = toI32(GFX_PASS_STATE[GFX_PASS_BYTES_AT])
+  let to: i32 = -1
+  if (shared >= 0 && shared < GFX_MAX_SHADERS) {
+    const from: i32 = shared * GFX_SHADER_INTS
+    if (from >= 0 && from + 1 < toI32(GFX_PASS_SHADERS.length)) {
+      start = GFX_PASS_SHADERS[from]
+      to = GFX_PASS_SHADERS[from + 1]
+    }
+  } else {
+    to = gfxPassCopyBytes(wgsl)
+  }
   if (to < 0) {
     return -1
+  }
+  if (shared < 0) {
+    GFX_PASS_STATE[GFX_PASS_BYTES_AT] = toF64(to)
   }
   GFX_PASS_SHADERS[at] = start
   GFX_PASS_SHADERS[at + 1] = to
@@ -613,22 +677,61 @@ export const gfxShaderDepth = (wgsl: string, colorFormat: i32, blend: i32, depth
   GFX_PASS_SHADERS[at + 3] = GFX_SHADER_PENDING
   GFX_PASS_SHADERS[at + 4] = blend
   GFX_PASS_SHADERS[at + 5] = depth
+  GFX_PASS_SHADERS[at + 6] = 0
+  GFX_PASS_SHADERS[at + 7] = 0
+  GFX_PASS_SHADERS[at + 8] = 0
+  GFX_PASS_SHADERS[at + 9] = 0
+  GFX_PASS_SHADERS[at + 10] = 0
+  GFX_PASS_SHADERS[at + 11] = 0
+  GFX_PASS_SHADERS[at + 12] = 0
+  GFX_PASS_SHADERS[at + 13] = 0
   const errorAt: i32 = id * GFX_SHADER_ERROR_BYTES
   if (errorAt >= 0 && errorAt < toI32(GFX_PASS_SHADER_ERRORS.length)) {
     GFX_PASS_SHADER_ERRORS[errorAt] = 0
   }
   GFX_PASS_STATE[GFX_PASS_SHADERS_AT] = n + 1.0
-  GFX_PASS_STATE[GFX_PASS_BYTES_AT] = toF64(to)
   return id
 }
 
+/** The declared shader whose WGSL is `wgsl`, or -1: the shaders of one source share its bytes. */
+const gfxPassSameSource = (wgsl: string): i32 => {
+  const length: i32 = toI32(wgsl.length)
+  if (length > GFX_MAX_SHADER_BYTES) {
+    return -1
+  }
+  for (let id: i32 = 0; id < GFX_MAX_SHADERS && toF64(id) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]; id++) {
+    const at: i32 = id * GFX_SHADER_INTS
+    if (at < 0 || at + 1 >= toI32(GFX_PASS_SHADERS.length)) {
+      break
+    }
+    const start: i32 = GFX_PASS_SHADERS[at]
+    if (start < 0 || start > GFX_MAX_SHADER_BYTES || GFX_PASS_SHADERS[at + 1] !== start + length) {
+      continue
+    }
+    let from: i32 = start
+    let same = true
+    for (let i: i32 = 0; i < length; i++) {
+      if (from >= GFX_MAX_SHADER_BYTES || GFX_PASS_SHADER_BYTES[from] !== toI32(wgsl.charCodeAt(i))) {
+        same = false
+        break
+      }
+      from++
+    }
+    if (same) {
+      return id
+    }
+  }
+  return -1
+}
+
 /**
- * Copies `text`'s bytes into `GFX_PASS_SHADER_BYTES` after those already
- * declared, without claiming them.
+ * For nish/gfx/mesh: copies `text`'s bytes into `GFX_PASS_SHADER_BYTES`
+ * after those already declared, without claiming them.
  *
+ * @param text the bytes to store
  * @returns the past-last byte, or -1 for empty text or text past `GFX_MAX_SHADER_BYTES` in all
  */
-const gfxPassCopyBytes = (text: string): i32 => {
+export const gfxPassCopyBytes = (text: string): i32 => {
   const used: f64 = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
   const length: i32 = toI32(text.length)
   if (length < 1 || !(used >= 0.0)) {
@@ -817,8 +920,19 @@ const gfxPassShaderState = (shader: i32): i32 => {
   return at < toI32(GFX_PASS_SHADERS.length) ? GFX_PASS_SHADERS[at] : toI32(-1)
 }
 
-/** Appends a command of `op` and eight operands, or answers false when the frame has `GFX_MAX_COMMANDS`. */
-const gfxPassPut = (op: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: f64, h: f64): boolean => {
+/** Appends a command of `op` and nine operands, or answers false when the frame has `GFX_MAX_COMMANDS`. */
+const gfxPassPut = (
+  op: i32,
+  a: f64,
+  b: f64,
+  c: f64,
+  d: f64,
+  e: f64,
+  f: f64,
+  g: f64,
+  h: f64,
+  i: f64
+): boolean => {
   const n: f64 = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
   if (!(n >= 0.0) || n >= toF64(GFX_MAX_COMMANDS)) {
     return false
@@ -828,7 +942,7 @@ const gfxPassPut = (op: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: 
     return false
   }
   const at: i32 = index * GFX_COMMAND_FLOATS
-  if (at < 0 || at + 8 >= toI32(GFX_PASS_COMMANDS.length)) {
+  if (at < 0 || at + 9 >= toI32(GFX_PASS_COMMANDS.length)) {
     return false
   }
   GFX_PASS_COMMANDS[at] = toF64(op)
@@ -840,6 +954,7 @@ const gfxPassPut = (op: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, g: 
   GFX_PASS_COMMANDS[at + 6] = f
   GFX_PASS_COMMANDS[at + 7] = g
   GFX_PASS_COMMANDS[at + 8] = h
+  GFX_PASS_COMMANDS[at + 9] = i
   GFX_PASS_STATE[GFX_PASS_COMMANDS_AT] = n + 1.0
   return true
 }
@@ -882,7 +997,7 @@ export const gfxPass = (target: i32, load: i32, r: f64, g: f64, b: f64, a: f64):
   if (!gfxPassTargetKnown(target) || (load !== GFX_LOAD_CLEAR && load !== GFX_LOAD_KEEP)) {
     return gfxPassRefuse()
   }
-  if (!gfxPassPut(GFX_OP_PASS, toF64(target), toF64(load), r, g, b, a, 0.0, 0.0)) {
+  if (!gfxPassPut(GFX_OP_PASS, toF64(target), toF64(load), r, g, b, a, 0.0, 0.0, 0.0)) {
     return gfxPassRefuse()
   }
   GFX_PASS_STATE[GFX_PASS_TARGET_AT] = toF64(target)
@@ -962,11 +1077,13 @@ export const gfxUniform = (index: i32, value: f64): boolean => {
  * @param shader a declared shader whose format is the pass's target's
  * @param vertexCount the vertices, 1 to `GFX_MAX_PASS_VERTICES`
  * @returns false, and the frame is not ready, for no open pass, an
- * unknown or dead shader, a format other than the target's, a bound target
+ * unknown or dead shader, a shader with a vertex stride, which only
+ * `gfxDrawMesh` draws, a format other than the target's, a bound target
  * that is the pass's own, a count out of range, or a frame with
  * `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS` commands already
  */
-export const gfxDraw = (shader: i32, vertexCount: i32): boolean => gfxPassDraw(shader, vertexCount, 1)
+export const gfxDraw = (shader: i32, vertexCount: i32): boolean =>
+  gfxPassDraw(GFX_OP_DRAW, shader, vertexCount, 1, 0)
 
 /**
  * Draws `vertexCount` vertices of `shader` `instances` times into the open
@@ -985,7 +1102,7 @@ export const gfxDrawInstanced = (shader: i32, vertexCount: i32, instances: i32):
   if (instances < 1 || instances > GFX_MAX_INSTANCES) {
     return gfxPassRefuse()
   }
-  return gfxPassDraw(shader, vertexCount, instances)
+  return gfxPassDraw(GFX_OP_DRAW, shader, vertexCount, instances, 0)
 }
 
 /** The next free uniform slot, taken by a draw or a dispatch, or -1 for a frame with `GFX_MAX_DRAWS`. */
@@ -1012,14 +1129,31 @@ const gfxPassTakeSlot = (slot: i32): void => {
   GFX_PASS_STATE[GFX_PASS_DRAWS_AT] = toF64(slot) + 1.0
 }
 
-/** `gfxDraw` and `gfxDrawInstanced`: records a draw of `instances`, already in range. */
-const gfxPassDraw = (shader: i32, vertexCount: i32, instances: i32): boolean => {
+/**
+ * For nish/gfx/mesh, and what `gfxDraw` and `gfxDrawInstanced` record: a
+ * draw into the open pass, with every check that is the same for both ops.
+ * A shader that reads a vertex buffer is drawn only as a mesh and one that
+ * reads none only without one, since a device refuses the whole frame's
+ * commands for a draw whose vertex buffer is not set.
+ *
+ * @param op `GFX_OP_DRAW` or `GFX_OP_MESH`
+ * @param shader a declared shader
+ * @param vertices the vertex count, or for `GFX_OP_MESH` the mesh, which the caller checked
+ * @param instances the instances, already in range
+ * @param first the first instance, already in range
+ * @returns false, and the frame is not ready, for each refusal of `gfxDraw`
+ */
+export const gfxPassDraw = (op: i32, shader: i32, vertices: i32, instances: i32, first: i32): boolean => {
   const target: i32 = toI32(GFX_PASS_STATE[GFX_PASS_TARGET_AT])
   const state = gfxPassShaderState(shader)
   if (target < 0 || shader < 0 || shader >= GFX_MAX_SHADERS || state < 0 || state === GFX_SHADER_DEAD) {
     return gfxPassRefuse()
   }
-  if (vertexCount < 1 || vertexCount > GFX_MAX_PASS_VERTICES) {
+  if (op === GFX_OP_DRAW && (vertices < 1 || vertices > GFX_MAX_PASS_VERTICES)) {
+    return gfxPassRefuse()
+  }
+  const layoutAt: i32 = shader * GFX_SHADER_INTS + GFX_SHADER_LAYOUT_AT
+  if (layoutAt >= toI32(GFX_PASS_SHADERS.length) || GFX_PASS_SHADERS[layoutAt] > 0 !== (op === GFX_OP_MESH)) {
     return gfxPassRefuse()
   }
   const formatAt: i32 = shader * GFX_SHADER_INTS + 2
@@ -1046,15 +1180,16 @@ const gfxPassDraw = (shader: i32, vertexCount: i32, instances: i32): boolean => 
   }
   if (
     !gfxPassPut(
-      GFX_OP_DRAW,
+      op,
       toF64(shader),
-      toF64(vertexCount),
+      toF64(vertices),
       toF64(slot),
       toF64(GFX_PASS_BINDS[0]),
       toF64(GFX_PASS_BINDS[1]),
       toF64(GFX_PASS_BINDS[2]),
       toF64(instances),
-      toF64(GFX_PASS_BINDS[3])
+      toF64(GFX_PASS_BINDS[3]),
+      toF64(first)
     )
   ) {
     return gfxPassRefuse()
@@ -1097,7 +1232,18 @@ export const gfxDispatch = (compute: i32, x: i32, y: i32, z: i32): boolean => {
     return gfxPassRefuse()
   }
   if (
-    !gfxPassPut(GFX_OP_DISPATCH, toF64(compute), toF64(x), toF64(y), toF64(z), toF64(slot), 0.0, 0.0, 0.0)
+    !gfxPassPut(
+      GFX_OP_DISPATCH,
+      toF64(compute),
+      toF64(x),
+      toF64(y),
+      toF64(z),
+      toF64(slot),
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    )
   ) {
     return gfxPassRefuse()
   }
@@ -1148,7 +1294,18 @@ export const gfxStorageWrite = (storage: i32, byteOffset: i32, data: Float32Arra
     return gfxPassRefuse()
   }
   if (
-    !gfxPassPut(GFX_OP_WRITE, toF64(storage), toF64(byteOffset), staged, toF64(count), 0.0, 0.0, 0.0, 0.0)
+    !gfxPassPut(
+      GFX_OP_WRITE,
+      toF64(storage),
+      toF64(byteOffset),
+      staged,
+      toF64(count),
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    )
   ) {
     return gfxPassRefuse()
   }
@@ -1271,6 +1428,7 @@ export const gfxPassBeginFrame = (scale: f64): void => {
   GFX_PASS_STATE[GFX_PASS_PASSED_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_WRITE_FLOATS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_WRITES_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT] = 0.0
   gfxPassClearBinds()
   for (let i: i32 = 0; i < GFX_PASS_UNIFORM_FLOATS && i < toI32(GFX_PASS_PENDING.length); i++) {
     GFX_PASS_PENDING[i] = 0.0
@@ -1362,8 +1520,8 @@ export const gfxPassComputeBuilt = (compute: i32, built: boolean, message: u8[])
 }
 
 /**
- * For a runner: forgets every target, shader, compute shader and storage,
- * before a game's `setup`.
+ * For a runner: forgets every target, shader, compute shader, storage and
+ * mesh, before a game's `setup`.
  */
 export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_TARGETS_AT] = 0.0
@@ -1371,6 +1529,9 @@ export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_COMPUTES_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_STORAGES_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_BYTES_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_MESHES_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
   gfxPassBeginFrame(1.0)
 }
@@ -1389,6 +1550,27 @@ export const gfxPassShaderSource = (shader: i32): string => {
   return at >= 0 && at + 1 < toI32(GFX_PASS_SHADERS.length)
     ? gfxPassBytesText(GFX_PASS_SHADERS[at], GFX_PASS_SHADERS[at + 1])
     : ""
+}
+
+/**
+ * For a runner: the name of `shader`'s vertex or fragment entry point.
+ *
+ * @param shader the shader's id
+ * @param fragment whether to read the fragment entry's
+ * @returns the name, `vs` or `fs` for a shader that names none, or "" for no shader
+ */
+export const gfxPassShaderEntry = (shader: i32, fragment: boolean): string => {
+  if (shader < 0 || shader >= GFX_MAX_SHADERS || gfxPassShaderState(shader) < 0) {
+    return ""
+  }
+  const at: i32 = shader * GFX_SHADER_INTS + GFX_SHADER_ENTRIES_AT + (fragment ? toI32(2) : 0)
+  if (at < 0 || at + 1 >= toI32(GFX_PASS_SHADERS.length)) {
+    return ""
+  }
+  if (GFX_PASS_SHADERS[at + 1] === 0) {
+    return fragment ? "fs" : "vs"
+  }
+  return gfxPassBytesText(GFX_PASS_SHADERS[at], GFX_PASS_SHADERS[at + 1])
 }
 
 /** The bytes from `start` to before `end` of `GFX_PASS_SHADER_BYTES`, as a string, or "" for a range past them. */

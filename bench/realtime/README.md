@@ -154,7 +154,7 @@ export const rows = [
 | `openPage({ path, root, viewport })` | A page in headless Chromium, 1920x1080 unless `viewport` says otherwise, with its frame-rate limit off. It answers `{ page, served, gpuTime }`: Playwright's page, the files the server has sent so far, and `gpuTime(frames)` for a `--gpu` row |
 | `candidate` | The name being raced, for a row that lists `candidates` |
 | `round`, `quick` | Which round this is, and whether the row may shorten itself |
-| `signal` | Aborted when the row runs past its `deadline` (120 seconds unless the row sets one). A measure that holds the thread cannot be stopped: its answer is refused when it comes |
+| `signal` | Aborted when the row runs past its `deadline` (120 seconds unless the row sets one, and at most 60 under `--quick`). A measure that holds the thread cannot be stopped: its answer is refused when it comes |
 
 Three things to know before timing in a page:
 
@@ -178,6 +178,9 @@ here and in the table above.
 Each entry gives the table as the harness printed it, with the commit, the CPU
 and the round count it prints first. The commit is one `main` can reach. A run
 with `--quick`, or with fewer than five rounds, is not recorded.
+
+`draw-data` and `loop-thread` run `scene.ts` and have no recorded run yet: the
+first waits for a commit `main` can reach.
 
 ### The server rows, S14
 
