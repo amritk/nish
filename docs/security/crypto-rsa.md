@@ -451,6 +451,18 @@ Out of scope:
     both loads must sign every case to its bytes. Five keys must be refused
     by both: 1024, 1536, 2047 and 4097 bits, and a 2048-bit key with
     e = 2^32 + 1.
+  - Three keys Go made at 2080, 3104 and 4000 bits (`generate-odd.mjs` makes
+    `odd.ts`), whose modulus and halves each have an odd number of 32-bit
+    limbs. On a target with a 64 by 64 multiply, a product of an even count
+    takes 64-bit digits, and at exactly 2048, 3072 and 4096 bits every count
+    is even; these keys take the 32-bit loop there. Under each, four
+    signatures: Go's under two 32-byte salts and a 20-byte one, and an
+    empty-salt one that OpenSSL and pyca signed to the same bytes. OpenSSL and
+    pyca verified all 12 before they were written.
+  - wasm32 has no wide multiply and takes the 32-bit loop at every size.
+    `tests/run.js` builds this program and `crypto_rsa_sign` with `--profile
+    wasi` and runs them under Node, so the vectors above answer for that loop
+    at 2048, 3072 and 4096 bits.
 - **Interop.** `tests/link/net_tls_rsa_server`, and the `tests/run.js` checks
   around it, sign real handshakes under a 2048-bit certificate. Each is
   checked by a verifier somebody else wrote, OpenSSL's `s_client` and curl,
@@ -522,6 +534,14 @@ recorded.
   the 10 keys OpenSSL, Go and pyca made (...) loads from the library's PKCS #1
   DER and from its PKCS #8 PEM, each load with its bit length, public
   exponent and modulus".
+- **The 32-bit loop**, on a target that also has the 64-bit one:
+  "rsaSignPssSha256Salted gives each of the 12 signatures Go made under a
+  fixed salt, or OpenSSL and pyca under an empty one, byte for byte from
+  either load, and each verifies under rsaVerifyPss". With that loop's top
+  carry dropped above 65 limbs, this check and the one that loads its keys
+  fail natively and no other check of the two programs does. With it dropped
+  at even counts only, both programs pass natively and both `--profile wasi`
+  checks fail.
 - **The key is the right one.** A signature under one key fails under
   another: "a signature under one 2048-bit key fails under the other". A
   private exponent one bit off is refused at load: see RSA-S4.
@@ -538,7 +558,11 @@ recorded.
   expected.out", which signs from a strict module: it does not build if a loop
   of the arithmetic keeps a bounds check that can panic.
 - "link/crypto_rsa_sign_interop: exits with 0 and stdout matches
-  expected.out", with 10 checks.
+  expected.out", with 12 checks.
+- "link/crypto_rsa_sign: the `--profile wasi` build (sysroot …) prints
+  expected.out under Node's WASI", and the same for
+  `link/crypto_rsa_sign_interop`. Without a WASI sysroot each is a counted
+  skip.
 - "spec: test/spec/rfc8017-rsassa-pss-sha256.ts passes against
   std/crypto/rsa-sign.ts".
 - "link/net_tls_rsa_server: exits with 0 and stdout matches expected.out",

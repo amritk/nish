@@ -20377,12 +20377,18 @@ if (dealtHere("cryptoChecks")) {
   // WP48: the compact-class programs build for wasm32 too, where a link stays
   // a full 32-bit pointer (nothing to compress), and print what they print
   // natively.
+  // WP109 S9: wasm32 has no wide multiply, so the RSA signer takes its 32-bit
+  // loop there at every size; the NIST, Wycheproof and library vectors of
+  // tests/link/crypto_rsa_sign and tests/link/crypto_rsa_sign_interop answer
+  // for it at 2048, 3072 and 4096 bits, which natively take 64-bit digits.
   for (const [program, what, area] of [
     ["crypto_bcrypt", "the bcrypt vectors", "bcrypt"],
     ["crypto_bcrypt_batch", "the bcrypt batch", "bcrypt"],
     ["crypto_bcrypt_width", "the bcrypt widths", "bcrypt"],
     ["compact_modules", "the compact classes across modules", "compact"],
     ["compact_json", "the compact JSON round trip", "compact"],
+    ["crypto_rsa_sign", "the RSA signing vectors", "rsa"],
+    ["crypto_rsa_sign_interop", "the RSA signing vectors of NIST and other libraries", "rsa"],
   ]) {
     if (only && ![program, area, "wasi"].some((name) => name.includes(only))) {
       continue
