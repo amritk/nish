@@ -1,0 +1,16 @@
+target 0 file 0
+target 0 file 1
+target 0 file 2
+target 0 file 3
+
+target 1 file 0
+target 1 file 1
+target 1 file 2
+target 1 file 3
+
+target 2 file 0
+target 2 file 1
+target 2 file 2
+target 2 file 3
+
+own 64 64 64

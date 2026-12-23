@@ -64,7 +64,7 @@
     "examples/gfx/demos/web/shots/raytrace.jpg": "2438c52be1b0d42ff438a72593514e2643672347767f64da859f1c9b9a5490fa",
     "examples/gfx/demos/web/shots/trails.jpg": "83b98e6079cf950e6e95a4fed7bd02eb92385bf875c0fa685fd6b6e22f8facc4",
     "examples/gfx/demos/web/trails.ts": "67b3d175dbd59c1431b32a6b1b68066de94bb6e2a6b02359ee05f23f394816f1",
-    "runtime/nish.h": "7ffe738a6f63dda1fb4e24f25e924696eece9fb587954805592f9360736c919e",
+    "runtime/nish.h": "25294a187a5e46789536c0186523e5b322deba62830909867fdd9771f266bd05",
     "runtime/page-gfx-advice.mjs": "c7042e4c3b2f541fc167004e6749e1776da5c142223116bcecb597c96c4b2daf",
     "runtime/page-gfx-audio.mjs": "dc8c33d596f858a25f80ce641c29d0f8a2f9d2796d4c4c946f7c6cc2d36d5b6f",
     "runtime/page-gfx-sprite.mjs": "47e925665eda5e36c733e487a64bfc448352011ae426ace271fa16a569c8d242",
