@@ -67,7 +67,10 @@ export class Histogram {
 
   add(nanos: i64): void {
     const micros: i64 = nanos / 1000
-    const at: i32 = micros < 0 ? 0 : micros > toI64(WIDEST_US) ? WIDEST_US : toI32(micros)
+    let at: i32 = 0
+    if (micros > 0) {
+      at = micros > toI64(WIDEST_US) ? WIDEST_US : toI32(micros)
+    }
     this.counts[at] = this.counts[at] + 1
   }
 
