@@ -314,7 +314,7 @@ There is one compiler bug to fix as well. `xs[a & 15]` is refused with `Element 
 - **Text and menus are `std/ui`'s** (WP92, owner's decision, #3801). This plan adds no HTML bridge. WP92's GPU painter (#2436) draws with `std/gpu` on a device of its own, so it cannot draw into a `nish/gfx` frame, and its CPU painter covers the whole window. S5 gives a last pass over a finished 3D frame and S17 is the painter that uses it.
 - **Order.** S1 stands alone. S2 comes before the rest. S15, S3, S4, S5, S6, S9, S10 and S7 run one after another in that order, because each changes `runtime/page-gfx.mjs` or the shim. S7 is last because it splits input, the pointer lock and sound between two threads, and S9 and S10 write those. S11 follows S15, whose table it adds to, and S12 follows S11, which fixes the scope check it relies on. S7 also follows S11, since its worker owns the datagram session. S14 follows S2. S16 follows S14, S1 and S11, which edit guides and a record it also edits, and starts only once WP109's work on `std/net/http3-server.ts` (#3764, stages s3-flush and s6-h3) has merged.
 
-**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/std-panics.json`, `bench/instructions-exempt.txt`, `bench/realtime/README.md`, `docs/wp111-realtime-3d-pages.md`, `docs/README.md`, `docs/security/README.md`, `std/README.md`, `docs/guide/using-nish/standard-library.md`, `scalar.config.json`, `package.json` (the `exports` map only), `scripts/ci-scope.mjs`, `scripts/security-scope.mjs`, `scripts/page-sizes.mjs` (a stage's own rows of `CEILINGS`, raised only with the measurement), `examples/gfx/demos/build.mjs` and `examples/break-web/build.mjs` (their `PAGE` lists), `src/checker/std-modules.ts` (one sorted list; keep both names). The last one is a `src/` file, so a stage that adds a `std/` module also runs `node tests/run.js performance` and `WASI_SYSROOT=/usr node tests/run.js wasi`.
+**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/std-panics.json`, `bench/instructions-exempt.txt`, `bench/realtime/README.md`, `docs/wp111-realtime-3d-pages.md`, `docs/README.md`, `docs/security/README.md`, `std/README.md`, `docs/guide/using-nish/standard-library.md`, `scalar.config.json`, `package.json` (the `exports` map only), `scripts/ci-scope.mjs`, `scripts/security-scope.mjs`, `scripts/page-sizes.mjs` (a stage's own rows of `CEILINGS`, raised only with the measurement), `examples/gfx/demos/build.mjs` and `examples/break-web/build.mjs` (their `PAGE` lists), `runtime/page-gfx.d.ts` and `runtime/page-game.d.ts` (a page part's own option, beside `socket`), `src/checker/std-modules.ts` (one sorted list; keep both names). The last one is a `src/` file, so a stage that adds a `std/` module also runs `node tests/run.js performance` and `WASI_SYSROOT=/usr node tests/run.js wasi`.
 
 ## WP111 S1 — bitwise operators in an element index
 
@@ -391,7 +391,7 @@ This comes before the drawing stages, so they and the sound, input and network s
 
 ## WP111 S3 — nish/gfx/mesh, indexed instanced meshes and culling
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
 
 ```ts
 const setup = (): void => {
@@ -431,7 +431,7 @@ The page checks the same again when it replays, since module memory is not trust
 
 ## WP111 S4 — reversed depth, depth-only passes and bias
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
 
 ```ts
 s.depthFormat = GFX_FORMAT_DEPTH32F;
@@ -452,7 +452,7 @@ gfxPassDepth(0.0); // reversed: 0 is far
 
 ## WP111 S5 — shadow maps and an antialiased pass straight into the window
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
 
 **Shadow maps.** A depth target declared `sampled` can be bound with `gfxBindDepth(target)`: `texture_depth_2d` at binding 8 and a linear `sampler_comparison` at binding 9. Binding a target while drawing into it is refused, as it is for colour. A map baked once is drawn in the first frame only and kept.
 
@@ -476,7 +476,7 @@ gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0);
 
 ## WP111 S6 — what a frame and a start cost in the page runtime
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
 
 Each item is measured alone against the S5 commit, with `bench/realtime`'s rows. One that does not help is removed and the README says so.
 
@@ -490,7 +490,7 @@ Each item is measured alone against the S5 commit, with `bench/realtime`'s rows.
 
 ## WP111 S9 — pointer lock, late mouse look, physical keys and gyro
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
 
 New record types on the `GFX_INPUT` ring, whose reader already drops a type it does not know:
 
@@ -509,7 +509,7 @@ New record types on the `GFX_INPUT` ring, whose reader already drops a type it d
 
 ## WP111 S10 — rate, low-pass and a soft limit in nish/gfx/audio
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
 
 ```ts
 gfxPlaySoundWith(id, volume, pan, rate, cutoffHz); // answers the voice, as gfxPlaySound does
@@ -525,7 +525,7 @@ gfxMasterVolume(0.8);
 
 ## WP111 S7 — a worker layout for nish/gfx
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, `runtime/page-socket*`, `runtime/page-datagram*`, `docs/security/host-socket.md`, `docs/security/host-datagram.md`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, `runtime/page-socket*`, `runtime/page-datagram*`, `docs/security/host-socket.md`, `docs/security/host-datagram.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
 
 Today the module, the frame loop and the GPU calls share the page's one thread with layout, the garbage collector and every script on the page. A frame waits for all of them. A worker does not:
 
@@ -545,7 +545,7 @@ Today the module, the frame loop and the GPU calls share the page's one thread w
 
 ## WP111 S11 — nish/host/datagram, WebTransport datagrams for a page
 
-**Owns:** `std/host/datagram*`, `runtime/page-datagram*`, `runtime/page-parts*`, `runtime/page-game*`, `scripts/security-scope.mjs`, `docs/security/host-datagram.md`, `docs/security/{http2,crypto-aead,crypto-chacha20-hw,crypto-sha256-hw,runtime}.md`, `tests/link/std_host_datagram*/**`, `docs/guide/using-nish/browser-games.md`
+**Owns:** `std/host/datagram*`, `runtime/page-datagram*`, `runtime/page-parts*`, `runtime/page-game*`, `scripts/security-scope.mjs`, `docs/security/host-datagram.md`, `docs/security/{http2,crypto-aead,crypto-chacha20-hw,crypto-sha256-hw,runtime}.md`, `tests/link/std_host_datagram*/**`, `docs/guide/using-nish/browser-games.md`, `tests/host-datagram/**`
 
 The shape is `nish/host/socket`'s, and the difference is what happens when a ring is full.
 
@@ -565,7 +565,7 @@ The shape is `nish/host/socket`'s, and the difference is what happens when a rin
 
 ## WP111 S12 — nish/host/fetch, a bounded request from a page's module
 
-**Owns:** `std/host/fetch*`, `runtime/page-fetch*`, `runtime/page-parts*`, `runtime/page-game*`, `docs/security/host-fetch.md`, `tests/link/std_host_fetch*/**`, `docs/guide/using-nish/browser-games.md`
+**Owns:** `std/host/fetch*`, `runtime/page-fetch*`, `runtime/page-parts*`, `runtime/page-game*`, `docs/security/host-fetch.md`, `tests/link/std_host_fetch*/**`, `docs/guide/using-nish/browser-games.md`, `tests/host-fetch/**`
 
 A page often needs one small answer before it connects: which server, which token, which certificate hash. A wasm program cannot wait, and `async` on wasm32 is deferred (WP54, #1966), so this is a request the program starts and reads later:
 
