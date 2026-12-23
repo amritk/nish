@@ -32,7 +32,7 @@ and a store with Svelte's `subscribe`. The framework keeps the rendering (§8).
 
 ### What this note changes in the plan
 
-The plan was written before anything was run. Four of its lines do not hold,
+The plan was written before anything was run. Five of its lines do not hold,
 and the stage that owns each should follow this note:
 
 | Stage | The plan says | This note decides | Why |
@@ -41,6 +41,7 @@ and the stage that owns each should follow this note:
 | S5 | A client entry loaded server-side is refused | It keeps giving the wasm module, as today; only a server entry loaded for the client is refused | Server rendering loads the component, and so the entry. Refusing it breaks the first render in five of the six frameworks (§3) |
 | S5 | A load is server-side by `options.ssr` or `this.environment` | A third case: the plugin's `configResolved` never ran | Nuxt's `server/` is bundled by Nitro, not Vite, and neither signal exists there (§2) |
 | S7 | `web_vite_ssr` builds with "the Vite the repo already depends on" | The example pins Vite in a `package.json` and lock file of its own | The repository depends on no Vite (§7) |
+| S7 | The vanilla example has a `useNish` counter | Its counter calls the store's `subscribe` itself | `useNish` is a React or Vue binding, and a vanilla page has neither (§7) |
 
 The second row also changes `s5-refuse` and the half of the package's
 acceptance criteria that asks for that refusal.
@@ -197,9 +198,24 @@ the twin `dispatchAsync` (S3), which is what the adapter calls.
 
 Bytes were chosen over an object of fields because the format is specified
 elsewhere, the Nish side already has a parser for it, and the same handler is
-then tested against `serve` byte for byte. The cost is on the JavaScript side,
+then tested against `serve` byte for byte, less the `Date` field, and the
+`server` field when the program sets one (below). The cost is on the JavaScript side,
 which has none: the adapter's reader of the response head is new code, and S4
 has to write and test it.
+
+**`input` holds exactly one message.** Both of these are answered 400, before
+the handler runs:
+
+- **Bytes after the first message.** `serve` reads them as the connection's
+  next request. `dispatch` has one answer to give, and dropping the rest
+  silently would hide a request that some other parser saw.
+- **Input that ends before the message does**, in the head or in the body, an
+  empty `input` included. `serve` waits for the rest; `dispatch` has nothing to
+  wait for.
+
+So neither can be compared with `serve`, and S2 tests each against its 400
+alone. The spike answers the second this way, and ignores the bytes of the
+first.
 
 ### What the adapter writes
 
@@ -248,7 +264,8 @@ Two more caps come from the parser's `Http1Config` and not from `ServeLimits`.
 
 - **`server` is undecided by the plan.** It is neither a connection field nor
   one of the four. `dispatch` ignores it too: the framework's server owns that
-  header.
+  header. An answer therefore differs from `serve`'s by that field when the
+  program sets one.
 - **A 1 MiB answer is refused by default**, because `responseBytes` is 64 KiB.
 - **The caps bound the handler, not Node's memory.** The adapter has read the
   whole body before `dispatch` can refuse it. The framework's own body limit
@@ -287,9 +304,19 @@ can neither borrow a JavaScript buffer nor make one: four each way.
 These are counted from the code. The stage table in §7 times steps, and a step
 holds more than one copy, so no figure here says what one copy costs.
 
-**S2 should remove the third request copy.** The whole message is already in
-`input`, so the body can be read from there and only the head fed to the
-parser.
+**S2 keeps the third request copy, and must not add a fourth.** A handler reads
+its body from `HttpRequest.body`, which starts at index 0 and has no offset
+(`std/net/handler.ts`), and Nish has no view into part of an array. So the body
+is copied out of `input` once whatever `dispatch` does. Removing that copy
+would mean giving `HttpRequest` an offset, in a file S2 does not own, for every
+reader of the class.
+
+The spike has no more than that one only because it is not a `serve` handler:
+it reads the parser's buffer at `bodyOff`. Feeding all of `input` to the parser
+and then filling `HttpRequest.body` from it would copy the body twice. S2
+avoids that by feeding the parser the head alone and copying a body with a
+`Content-Length`, which is all the adapter sends, from `input` straight into
+the record.
 
 ## 5. The adapter API
 
@@ -313,8 +340,9 @@ export function nishRoute(
 - An answer that is not an HTTP/1.1 message is a bug in the program, and
   rejects the promise.
 
-**The addon's `.d.ts` needs no new flag.** `--emit-napi a_napi.c` and
-`--emit-napi-async a_napi.c` write `a_napi.d.ts` beside the shim.
+**The addon's `.d.ts` needs no new flag.** Today `--emit-napi a_napi.c` and
+`--emit-napi-async a_napi.c` write only the shim. S4 makes both write
+`a_napi.d.ts` beside it.
 `--emit-dts` cannot be reused: passed together with `--emit-napi` today it
 compiles, and describes the *wasm* loader (`Exports`, `load(bytes)`), not the
 addon.
@@ -336,6 +364,13 @@ export function version(): number
 after each change, and returns the unsubscribe function. Each call makes its
 own subscription, so one function subscribed twice is called twice.
 
+**The module's default export is the store**: the wrapped exports with these
+two among them. It is the object `run` is given and the one a binding takes.
+The raw wasm exports are not exported, since a call through them would move no
+version. An entry named in `store` that already exports a `subscribe` or a
+`version` fails the build, with a message that names the export and says to
+rename it.
+
 **The version moves after every export call not marked read-only.** An
 unmarked export counts as a write. Moving on *every* call cannot work: a
 subscriber reads through the same exports, so its own `m.count()` would notify
@@ -345,16 +380,18 @@ missing mark has to be refused where it happens:
 - **An unmarked export called while subscribers are being told throws**, before
   it runs, and the message names the export and `readOnly`. Without this the
   calls recurse until the stack overflows. It also means a subscriber cannot
-  write to the store it is being told about.
+  write to the store it is being told about. It sees only a call made *inside*
+  `run`, which a Svelte template's is not (below).
 - **A binding compares `version()` before and after `read`** and throws when it
   moved. A component that reads through an unmarked export would otherwise
   render without end.
 - **`readOnly` is a required key** of a store entry, and may be empty, so the
   question is asked when the entry is added.
 
-That is why the marks go on the reads. A forgotten mark on a read is loud.
-Marking the writes instead would make a forgotten mark a page that silently
-shows an old value.
+That is why the marks go on the reads. A forgotten mark on a read is loud,
+except in a Svelte template that reads the store directly, where it can go
+unnoticed and cost only extra calls. Marking the writes instead would make a
+forgotten mark a page that silently shows an old value, in every framework.
 
 The rest of the rule:
 
@@ -386,8 +423,34 @@ export function useNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Readonly<Sh
 export function createNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Accessor<T>
 ```
 
-Svelte needs none: `$store` reads the contract itself. It therefore has only
-the first of the two checks above.
+Svelte needs none: `$store` reads the contract itself. **But neither check
+above covers `{$counter.count()}`.** Svelte's own `run` only keeps the module
+it is given, and the template calls `count` after `run` has returned. With
+`count` left unmarked, in Svelte 5.63.0 and Chromium:
+
+| The component | What a forgotten mark does |
+| --- | --- |
+| No runes, one component reading it | The right value, and no error |
+| No runes, two components reading it | The right value after 2000 calls a change, and `effect_update_depth_exceeded` |
+| Runes | `state_unsafe_mutation` when it mounts |
+
+Those errors are Svelte's, and name neither the export nor `readOnly`. Reading
+inside `derived` puts the first check back, because its callback runs while
+subscribers are being told:
+
+```svelte
+<script>
+  import { derived } from "svelte/store";
+  import counter from "./counter.ts";
+  const count = derived(counter, (m) => m.count());
+</script>
+<p>{$count}</p>
+```
+
+With the mark missing, this throws the store's own message when it mounts, with
+runes and without. So S6 ships no Svelte binding, its guide page shows
+`derived`, and it promises no check for a direct read. These were run by hand
+with a store that wraps plain JavaScript in place of the wasm module.
 
 React's keeps the answer of `read` per version, because `useSyncExternalStore`
 needs a snapshot that is the same value until something changes, and a `read`
@@ -497,7 +560,9 @@ large bodies, and buys an event loop that is not blocked.
 `run.mjs` installs this bench the same way. So `web_vite_ssr` runs in CI
 against a lock file in `examples/web/vite-ssr/`, and is not a by-hand step.
 **That example is vanilla**, with no React: the root has no React to share,
-and the guide's recipes cover the frameworks.
+and the guide's recipes cover the frameworks. So its counter has no `useNish`:
+`src/counter.ts` calls the store's `subscribe` and writes the text itself,
+which also tests the contract without a binding in the way.
 
 ## 8. Non-goals
 
