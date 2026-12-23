@@ -5245,13 +5245,13 @@ const JSON_NUMBER_DIGIT_9: i32 = 57
 const JSON_NUMBER_UPPER_E: i32 = 69
 const JSON_NUMBER_LOWER_E: i32 = 101
 struct JsonNumberSource (interface) size=0 align=1
-struct JsonNumberString (class) size=8 align=8
+struct JsonNumberString (class) size=8 align=8 exported
   implements JsonNumberSource
   field text: string index=0 offset=0 readonly
   constructor -> @nish.JsonNumberString.constructor
   method size -> @nish.JsonNumberString.size
   method byte -> @nish.JsonNumberString.byte
-struct JsonNumberBytes (class) size=16 align=8
+struct JsonNumberBytes (class) size=16 align=8 exported
   implements JsonNumberSource
   field bytes: u8[] index=0 offset=0 readonly
   field from: i32 index=1 offset=8 readonly
@@ -5259,122 +5259,90 @@ struct JsonNumberBytes (class) size=16 align=8
   constructor -> @nish.JsonNumberBytes.constructor
   method size -> @nish.JsonNumberBytes.size
   method byte -> @nish.JsonNumberBytes.byte
-struct JsonNumberDivision (class) size=8 align=8 exported
-  field division: Division<JsonNumberBytes> index=0 offset=0 readonly
-  constructor -> @nish.JsonNumberDivision.constructor
-  method steps -> @nish.JsonNumberDivision.steps
-  method multipleOf -> @nish.JsonNumberDivision.multipleOf
-struct JsonNumberParts<JsonNumberString> (class) size=64 align=8
-  field source: JsonNumberString index=0 offset=0
-  field code: i32 index=1 offset=8
-  field negative: boolean index=2 offset=12
-  field zero: boolean index=3 offset=13
-  field intStart: i32 index=4 offset=16
-  field intLen: i32 index=5 offset=20
-  field fracStart: i32 index=6 offset=24
-  field first: i32 index=7 offset=28
-  field count: i32 index=8 offset=32
-  field lead: i64 index=9 offset=40
-  field last: i64 index=10 offset=48
-  field lastBiased: u64 index=11 offset=56
+struct JsonNumberParts<JsonNumberString> (class) size=56 align=8 exported
+  field code: i32 index=0 offset=0
+  field negative: boolean index=1 offset=4
+  field zero: boolean index=2 offset=5
+  field intStart: i32 index=3 offset=8
+  field intLen: i32 index=4 offset=12
+  field fracStart: i32 index=5 offset=16
+  field first: i32 index=6 offset=20
+  field count: i32 index=7 offset=24
+  field lead: i64 index=8 offset=32
+  field last: i64 index=9 offset=40
+  field lastBiased: u64 index=10 offset=48
   constructor -> @nish.JsonNumberParts$$JsonNumberString.constructor
   method digit -> @nish.JsonNumberParts$$JsonNumberString.digit
   method placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
   method read -> @nish.JsonNumberParts$$JsonNumberString.read
-struct JsonNumberParts<JsonNumberBytes> (class) size=64 align=8
-  field source: JsonNumberBytes index=0 offset=0
-  field code: i32 index=1 offset=8
-  field negative: boolean index=2 offset=12
-  field zero: boolean index=3 offset=13
-  field intStart: i32 index=4 offset=16
-  field intLen: i32 index=5 offset=20
-  field fracStart: i32 index=6 offset=24
-  field first: i32 index=7 offset=28
-  field count: i32 index=8 offset=32
-  field lead: i64 index=9 offset=40
-  field last: i64 index=10 offset=48
-  field lastBiased: u64 index=11 offset=56
-  constructor -> @nish.JsonNumberParts$$JsonNumberBytes.constructor
-  method digit -> @nish.JsonNumberParts$$JsonNumberBytes.digit
-  method placeByte -> @nish.JsonNumberParts$$JsonNumberBytes.placeByte
-  method read -> @nish.JsonNumberParts$$JsonNumberBytes.read
-struct Division<JsonNumberBytes> (class) size=24 align=8
-  field value: JsonNumberParts<JsonNumberBytes> index=0 offset=0 readonly
-  field divisor: JsonNumberParts<JsonNumberString> index=1 offset=8 readonly
-  field total: i32 index=2 offset=16 readonly
-  field steps: i32 index=3 offset=20 readonly
-  constructor -> @nish.Division$$JsonNumberBytes.constructor
-  method multiple -> @nish.Division$$JsonNumberBytes.multiple
-struct Division<JsonNumberString> (class) size=24 align=8
-  field value: JsonNumberParts<JsonNumberString> index=0 offset=0 readonly
-  field divisor: JsonNumberParts<JsonNumberString> index=1 offset=8 readonly
-  field total: i32 index=2 offset=16 readonly
-  field steps: i32 index=3 offset=20 readonly
-  constructor -> @nish.Division$$JsonNumberString.constructor
-  method multiple -> @nish.Division$$JsonNumberString.multiple
 function jsonNumberIsDigit(c: i32): boolean -> @nish.jsonNumberIsDigit
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function JsonNumberString.constructor(this: JsonNumberString, text: string): void -> @nish.JsonNumberString.constructor [constructor]
+function JsonNumberString.constructor(this: JsonNumberString, text: string): void -> @nish.JsonNumberString.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: text
   pointer this: size=8 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function JsonNumberString.size(this: JsonNumberString): i32 -> @nish.JsonNumberString.size [method]
+function JsonNumberString.size(this: JsonNumberString): i32 -> @nish.JsonNumberString.size [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function JsonNumberString.byte(this: JsonNumberString, i: i32): i32 -> @nish.JsonNumberString.byte [method]
+function JsonNumberString.byte(this: JsonNumberString, i: i32): i32 -> @nish.JsonNumberString.byte [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 s: string (const)
-function JsonNumberBytes.constructor(this: JsonNumberBytes, bytes: u8[], from: i32, count: i32): void -> @nish.JsonNumberBytes.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: bytes count from
+function JsonNumberBytes.constructor(this: JsonNumberBytes, bytes: u8[], from: i32, to: i32): void -> @nish.JsonNumberBytes.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: bytes from
   pointer this: size=16 writesThrough=true captured=false
   pointer bytes: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function JsonNumberBytes.size(this: JsonNumberBytes): i32 -> @nish.JsonNumberBytes.size [method]
+function JsonNumberBytes.size(this: JsonNumberBytes): i32 -> @nish.JsonNumberBytes.size [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function JsonNumberBytes.byte(this: JsonNumberBytes, i: i32): i32 -> @nish.JsonNumberBytes.byte [method]
+function JsonNumberBytes.byte(this: JsonNumberBytes, i: i32): i32 -> @nish.JsonNumberBytes.byte [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 bytes: u8[] (const)
   local +2:11 at: i32 (const)
-function JsonNumberParts<JsonNumberString>.constructor(this: JsonNumberParts<JsonNumberString>, source: JsonNumberString): void -> @nish.JsonNumberParts$$JsonNumberString.constructor [constructor instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: source
+function jsonNumberDifference(up: u64, down: u64): i64 -> @nish.jsonNumberDifference
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 less: u64 (const)
+function JsonNumberParts<JsonNumberString>.constructor(this: JsonNumberParts<JsonNumberString>, source: JsonNumberString): void -> @nish.JsonNumberParts$$JsonNumberString.constructor [exported constructor instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   calls: nish.JsonNumberParts$$JsonNumberString.read
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.read#0
-  pointer source: size=8 writesThrough=true captured=true
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.read#0
+  pointer source: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.read#1
   stackSites=0 stackLocals=0
   callee +0:17 JsonNumberParts<JsonNumberString>.read -> @nish.JsonNumberParts$$JsonNumberString.read
-function JsonNumberParts<JsonNumberString>.digit(this: JsonNumberParts<JsonNumberString>, k: i32): integer<0, 15> -> @nish.JsonNumberParts$$JsonNumberString.digit [method instance]
+function JsonNumberParts<JsonNumberString>.digit(this: JsonNumberParts<JsonNumberString>, source: JsonNumberString, k: i32): integer<0, 15> -> @nish.JsonNumberParts$$JsonNumberString.digit [exported method instance]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonNumberParts$$JsonNumberString.placeByte
-  pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.placeByte#0
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.placeByte#0
+  pointer source: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.placeByte#1
   stackSites=0 stackLocals=0
   local +0:11 value: i32 (const)
   callee +0:24 JsonNumberParts<JsonNumberString>.placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
-function JsonNumberParts<JsonNumberString>.placeByte(this: JsonNumberParts<JsonNumberString>, p: i32): i32 -> @nish.JsonNumberParts$$JsonNumberString.placeByte [method instance]
+function JsonNumberParts<JsonNumberString>.placeByte(this: JsonNumberParts<JsonNumberString>, source: JsonNumberString, p: i32): i32 -> @nish.JsonNumberParts$$JsonNumberString.placeByte [exported method instance]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonNumberString.byte
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
+  pointer source: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberString.byte#0
   stackSites=0 stackLocals=0
   local +0:11 intLen: i32 (const)
   local +2:11 at: i32 (const)
   callee +8:12 JsonNumberString.byte -> @nish.JsonNumberString.byte
-function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumberString>): i32 -> @nish.JsonNumberParts$$JsonNumberString.read [method instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumberString>, text: JsonNumberString): i32 -> @nish.JsonNumberParts$$JsonNumberString.read [exported method instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.JsonNumberParts$$JsonNumberString.placeByte nish.JsonNumberString.byte nish.JsonNumberString.size nish.jsonNumberDifference nish.jsonNumberIsDigit nish_panic_overflow
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.placeByte#0 nish.JsonNumberParts$$JsonNumberString.placeByte#0
+  calls: nish.JsonNumberParts$$JsonNumberString.placeByte nish.JsonNumberString.byte nish.JsonNumberString.size nish.jsonNumberDifference nish.jsonNumberIsDigit
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.placeByte#0 nish.JsonNumberParts$$JsonNumberString.placeByte#0
+  pointer text: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberString.size#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberParts$$JsonNumberString.placeByte#1 nish.JsonNumberParts$$JsonNumberString.placeByte#1
   stackSites=0 stackLocals=0
-  local -4:11 text: JsonNumberString (const)
   local -3:11 n: i32 (const)
   callee -3:20 JsonNumberString.size -> @nish.JsonNumberString.size
   local -2:9 i: i32 (let)
@@ -5402,7 +5370,6 @@ function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumber
   callee +45:30 JsonNumberString.byte -> @nish.JsonNumberString.byte
   local +49:15 c: i32 (const)
   callee +49:24 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  callee +50:14 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
   local +66:11 places: i32 (const)
   local +67:9 first: i32 (let)
   callee +68:30 JsonNumberParts<JsonNumberString>.placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
@@ -5412,97 +5379,13 @@ function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumber
   local +90:11 down: u64 (const)
   callee +91:17 jsonNumberDifference -> @nish.jsonNumberDifference
   callee +92:17 jsonNumberDifference -> @nish.jsonNumberDifference
-function textParts(text: string): JsonNumberParts<JsonNumberString> -> @nish.textParts
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=64
-  escaping: text
-  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish_alloc_struct
-  stackSites=0 stackLocals=0
-  callee +0:3 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
-  callee +0:41 new JsonNumberString -> @nish.JsonNumberString.constructor
-function JsonNumberParts<JsonNumberBytes>.constructor(this: JsonNumberParts<JsonNumberBytes>, source: JsonNumberBytes): void -> @nish.JsonNumberParts$$JsonNumberBytes.constructor [constructor instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: source
-  calls: nish.JsonNumberParts$$JsonNumberBytes.read
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberBytes.read#0
-  pointer source: size=16 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  callee +0:17 JsonNumberParts<JsonNumberBytes>.read -> @nish.JsonNumberParts$$JsonNumberBytes.read
-function JsonNumberParts<JsonNumberBytes>.digit(this: JsonNumberParts<JsonNumberBytes>, k: i32): integer<0, 15> -> @nish.JsonNumberParts$$JsonNumberBytes.digit [method instance]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.JsonNumberParts$$JsonNumberBytes.placeByte
-  pointer this: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberBytes.placeByte#0
-  stackSites=0 stackLocals=0
-  local +0:11 value: i32 (const)
-  callee +0:24 JsonNumberParts<JsonNumberBytes>.placeByte -> @nish.JsonNumberParts$$JsonNumberBytes.placeByte
-function JsonNumberParts<JsonNumberBytes>.placeByte(this: JsonNumberParts<JsonNumberBytes>, p: i32): i32 -> @nish.JsonNumberParts$$JsonNumberBytes.placeByte [method instance]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.JsonNumberBytes.byte
-  pointer this: size=64 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:11 intLen: i32 (const)
-  local +2:11 at: i32 (const)
-  callee +8:12 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-function JsonNumberParts<JsonNumberBytes>.read(this: JsonNumberParts<JsonNumberBytes>): i32 -> @nish.JsonNumberParts$$JsonNumberBytes.read [method instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.JsonNumberBytes.byte nish.JsonNumberBytes.size nish.JsonNumberParts$$JsonNumberBytes.placeByte nish.jsonNumberDifference nish.jsonNumberIsDigit nish_panic_overflow
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberBytes.placeByte#0 nish.JsonNumberParts$$JsonNumberBytes.placeByte#0
-  stackSites=0 stackLocals=0
-  local -4:11 text: JsonNumberBytes (const)
-  local -3:11 n: i32 (const)
-  callee -3:20 JsonNumberBytes.size -> @nish.JsonNumberBytes.size
-  local -2:9 i: i32 (let)
-  callee -1:9 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  local +3:11 intStart: i32 (const)
-  local +5:11 lead: i32 (const)
-  callee +5:23 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  callee +6:20 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +11:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +11:41 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  local +15:11 intLen: i32 (const)
-  local +17:9 fracLen: i32 (let)
-  callee +18:18 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  local +20:13 fracStart: i32 (const)
-  callee +22:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +22:41 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  local +32:9 size: u64 (let)
-  local +33:9 minus: boolean (let)
-  local +36:9 big: boolean (let)
-  local +37:11 e: i32 (const)
-  callee +37:20 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  local +40:13 sign: i32 (const)
-  callee +40:25 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  callee +45:12 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +45:30 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  local +49:15 c: i32 (const)
-  callee +49:24 JsonNumberBytes.byte -> @nish.JsonNumberBytes.byte
-  callee +50:14 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  local +66:11 places: i32 (const)
-  local +67:9 first: i32 (let)
-  callee +68:30 JsonNumberParts<JsonNumberBytes>.placeByte -> @nish.JsonNumberParts$$JsonNumberBytes.placeByte
-  local +77:9 last: i32 (let)
-  callee +79:24 JsonNumberParts<JsonNumberBytes>.placeByte -> @nish.JsonNumberParts$$JsonNumberBytes.placeByte
-  local +89:11 up: u64 (const)
-  local +90:11 down: u64 (const)
-  callee +91:17 jsonNumberDifference -> @nish.jsonNumberDifference
-  callee +92:17 jsonNumberDifference -> @nish.jsonNumberDifference
-function byteParts(src: u8[], from: i32, to: i32): JsonNumberParts<JsonNumberBytes> -> @nish.byteParts
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=64
-  escaping: from
-  calls: nish.JsonNumberBytes.constructor nish.JsonNumberParts$$JsonNumberBytes.constructor nish_alloc_struct
-  pointer src: size=0 writesThrough=true captured=true passedTo=nish.JsonNumberBytes.constructor#1
-  stackSites=0 stackLocals=0
-  callee +0:3 new JsonNumberParts<JsonNumberBytes> -> @nish.JsonNumberParts$$JsonNumberBytes.constructor
-  callee +1:5 new JsonNumberBytes -> @nish.JsonNumberBytes.constructor
-function jsonNumberDifference(up: u64, down: u64): i64 -> @nish.jsonNumberDifference
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
-  local +0:9 less: u64 (const)
-function jsonNumberCompareSize(a: JsonNumberParts<JsonNumberString>, b: JsonNumberParts<JsonNumberString>): i32 -> @nish.jsonNumberCompareSize
+function jsonNumberCompareSize(aText: JsonNumberString, a: JsonNumberParts<JsonNumberString>, bText: JsonNumberString, b: JsonNumberParts<JsonNumberString>): i32 -> @nish.jsonNumberCompareSize
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonNumberParts$$JsonNumberString.digit
-  pointer a: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
-  pointer b: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
+  pointer aText: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#1
+  pointer a: size=56 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
+  pointer bText: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#1
+  pointer b: size=56 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 k: i32 (let)
@@ -5512,167 +5395,133 @@ function jsonNumberCompareSize(a: JsonNumberParts<JsonNumberString>, b: JsonNumb
   callee +3:34 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
 function jsonNumberSign(p: JsonNumberParts<JsonNumberString>): i32 -> @nish.jsonNumberSign
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer p: size=64 writesThrough=false captured=false
+  pointer p: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function jsonNumberCompare(a: string, b: string): i32 -> @nish.jsonNumberCompare [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
-  calls: nish.jsonNumberCompareSize nish.jsonNumberSign nish.textParts nish_arena_mark nish_arena_release
-  stackSites=0 stackLocals=0
-  local +0:9 x: JsonNumberParts<JsonNumberString> (const)
-  callee +0:13 textParts -> @nish.textParts
-  local +4:9 y: JsonNumberParts<JsonNumberString> (const)
-  callee +4:13 textParts -> @nish.textParts
-  local +8:9 sx: i32 (const)
-  callee +8:19 jsonNumberSign -> @nish.jsonNumberSign
-  local +9:9 sy: i32 (const)
-  callee +9:19 jsonNumberSign -> @nish.jsonNumberSign
-  callee +16:19 jsonNumberCompareSize -> @nish.jsonNumberCompareSize
-  callee +16:49 jsonNumberCompareSize -> @nish.jsonNumberCompareSize
+  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.jsonNumberCompareSize nish.jsonNumberSign
+  stackSites=4 stackLocals=4
+  local +0:9 aText: JsonNumberString (const)
+  callee +0:17 new JsonNumberString -> @nish.JsonNumberString.constructor
+  local +1:9 x: JsonNumberParts<JsonNumberString> (const)
+  callee +1:13 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  local +5:9 bText: JsonNumberString (const)
+  callee +5:17 new JsonNumberString -> @nish.JsonNumberString.constructor
+  local +6:9 y: JsonNumberParts<JsonNumberString> (const)
+  callee +6:13 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  local +10:9 sx: i32 (const)
+  callee +10:19 jsonNumberSign -> @nish.jsonNumberSign
+  local +11:9 sy: i32 (const)
+  callee +11:19 jsonNumberSign -> @nish.jsonNumberSign
+  callee +18:19 jsonNumberCompareSize -> @nish.jsonNumberCompareSize
+  callee +18:63 jsonNumberCompareSize -> @nish.jsonNumberCompareSize
 function jsonNumberCanonical(text: string): string -> @nish.jsonNumberCanonical [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text
-  calls: nish.JsonNumberParts$$JsonNumberString.digit nish.textParts nish_array_grow nish_panic_slice nish_str_concat nish_str_from_i64 nish_str_new
-  stackSites=1 stackLocals=1
-  local +0:9 p: JsonNumberParts<JsonNumberString> (const)
-  callee +0:13 textParts -> @nish.textParts
-  local +7:9 bytes: u8[] (const)
-  local +11:12 k: i32 (let)
-  local +12:11 digit: integer<0, 15> (const)
-  callee +12:36 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
-  local +15:9 digits: string (const)
-function jsonNumberAtLeast(rem: u8[], d: JsonNumberParts<JsonNumberString>): boolean -> @nish.jsonNumberAtLeast
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberParts$$JsonNumberString.digit nish.JsonNumberString.constructor nish_array_grow nish_panic_slice nish_str_concat nish_str_from_i64 nish_str_new
+  stackSites=3 stackLocals=3
+  local +0:9 source: JsonNumberString (const)
+  callee +0:18 new JsonNumberString -> @nish.JsonNumberString.constructor
+  local +1:9 p: JsonNumberParts<JsonNumberString> (const)
+  callee +1:13 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  local +8:9 bytes: u8[] (const)
+  local +12:12 k: i32 (let)
+  local +13:11 digit: integer<0, 15> (const)
+  callee +13:36 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
+  local +16:9 digits: string (const)
+function digitUnder(by: JsonNumberString, d: JsonNumberParts<JsonNumberString>, k: i32): integer<0, 15> -> @nish.digitUnder
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonNumberParts$$JsonNumberString.digit
+  pointer by: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#1
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
+  stackSites=0 stackLocals=0
+  callee +0:11 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
+function jsonNumberAtLeast(rem: u8[], by: JsonNumberString, d: JsonNumberParts<JsonNumberString>): boolean -> @nish.jsonNumberAtLeast
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.digitUnder
   pointer rem: size=0 writesThrough=false captured=false
-  pointer d: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
+  pointer by: size=8 writesThrough=false captured=false passedTo=nish.digitUnder#0
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.digitUnder#1
   stackSites=0 stackLocals=0
   local +0:12 k: i32 (let)
   local +1:11 x: i32 (const)
   local +2:11 y: i32 (const)
-  callee +2:20 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
-function divisionSteps(total: i32, d: JsonNumberParts<JsonNumberString>): i32 -> @nish.divisionSteps
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: total
-  pointer d: size=64 writesThrough=false captured=false
+  callee +2:20 digitUnder -> @nish.digitUnder
+function takeAway(rem: u8[], by: JsonNumberString, d: JsonNumberParts<JsonNumberString>): void -> @nish.takeAway
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.digitUnder
+  pointer rem: size=0 writesThrough=true captured=false
+  pointer by: size=8 writesThrough=false captured=false passedTo=nish.digitUnder#0
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.digitUnder#1
   stackSites=0 stackLocals=0
-  local +0:9 steps: u64 (const)
+  local -8:7 borrow: integer<0, 1> (let)
+  local -7:12 k: i32 (let)
+  local -6:11 under: integer<0, 15> (const)
+  callee -6:36 digitUnder -> @nish.digitUnder
+  local -2:11 x: i32 (const)
+function longStep(rem: u8[], by: JsonNumberString, d: JsonNumberParts<JsonNumberString>, next: i32): void -> @nish.longStep
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.jsonNumberAtLeast nish.takeAway
+  pointer rem: size=0 writesThrough=true captured=false passedTo=nish.jsonNumberAtLeast#0 nish.takeAway#0
+  pointer by: size=8 writesThrough=false captured=false passedTo=nish.jsonNumberAtLeast#1 nish.takeAway#1
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.jsonNumberAtLeast#2 nish.takeAway#2
+  stackSites=0 stackLocals=0
+  local -4:9 width: i32 (const)
+  local -1:12 k: i32 (let)
+  callee +2:10 jsonNumberAtLeast -> @nish.jsonNumberAtLeast
+  callee +3:5 takeAway -> @nish.takeAway
 function jsonNumberMultipleOf(value: string, divisor: string): i32 -> @nish.jsonNumberMultipleOf [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: divisor value
-  calls: nish.Division$$JsonNumberString.constructor nish.Division$$JsonNumberString.multiple nish.textParts nish_arena_mark nish_arena_release
-  stackSites=1 stackLocals=0
-  callee +0:3 Division<JsonNumberString>.multiple -> @nish.Division$$JsonNumberString.multiple
-  callee +0:3 new Division<JsonNumberString> -> @nish.Division$$JsonNumberString.constructor
-  callee +0:34 textParts -> @nish.textParts
-  callee +0:52 textParts -> @nish.textParts
-function Division<JsonNumberBytes>.constructor(this: Division<JsonNumberBytes>, value: JsonNumberParts<JsonNumberBytes>, divisor: JsonNumberParts<JsonNumberString>): void -> @nish.Division$$JsonNumberBytes.constructor [constructor instance]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: divisor value
-  calls: nish.dividendDigits$$JsonNumberBytes nish.divisionSteps
-  pointer this: size=24 writesThrough=true captured=false
-  pointer value: size=64 writesThrough=true captured=true passedTo=nish.dividendDigits$$JsonNumberBytes#0
-  pointer divisor: size=64 writesThrough=true captured=true passedTo=nish.dividendDigits$$JsonNumberBytes#1 nish.divisionSteps#1
+  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.jsonNumberDivide$$JsonNumberString
+  stackSites=4 stackLocals=2
+  local +0:9 text: JsonNumberString (const)
+  callee +0:16 new JsonNumberString -> @nish.JsonNumberString.constructor
+  local +1:9 by: JsonNumberString (const)
+  callee +1:14 new JsonNumberString -> @nish.JsonNumberString.constructor
+  callee +2:10 jsonNumberDivide<JsonNumberString> -> @nish.jsonNumberDivide$$JsonNumberString
+  callee +4:5 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  callee +6:5 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+function jsonNumberDivide<JsonNumberString>(value: JsonNumberString, v: JsonNumberParts<JsonNumberString>, by: JsonNumberString, d: JsonNumberParts<JsonNumberString>): i32 -> @nish.jsonNumberDivide$$JsonNumberString [exported instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.dividendDigits$$JsonNumberString nish.jsonNumberDivideSteps$$JsonNumberString nish.jsonNumberDividesLong$$JsonNumberString nish.jsonNumberDividesShort$$JsonNumberString
+  pointer value: size=8 writesThrough=false captured=false passedTo=nish.jsonNumberDividesShort$$JsonNumberString#0 nish.jsonNumberDividesLong$$JsonNumberString#0
+  pointer v: size=56 writesThrough=false captured=false passedTo=nish.jsonNumberDivideSteps$$JsonNumberString#0 nish.dividendDigits$$JsonNumberString#0 nish.jsonNumberDividesShort$$JsonNumberString#1 nish.jsonNumberDividesLong$$JsonNumberString#1
+  pointer by: size=8 writesThrough=false captured=false passedTo=nish.jsonNumberDividesShort$$JsonNumberString#2 nish.jsonNumberDividesLong$$JsonNumberString#2
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.jsonNumberDivideSteps$$JsonNumberString#1 nish.dividendDigits$$JsonNumberString#1 nish.jsonNumberDividesShort$$JsonNumberString#3 nish.jsonNumberDividesLong$$JsonNumberString#3
   stackSites=0 stackLocals=0
-  callee +0:18 dividendDigits<JsonNumberBytes> -> @nish.dividendDigits$$JsonNumberBytes
-  callee +1:18 divisionSteps -> @nish.divisionSteps
-function Division<JsonNumberBytes>.multiple(this: Division<JsonNumberBytes>): i32 -> @nish.Division$$JsonNumberBytes.multiple [method instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.jsonNumberDividesLong$$JsonNumberBytes nish.jsonNumberDividesShort$$JsonNumberBytes
-  pointer this: size=24 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:11 divides: boolean (const)
-  callee +2:11 jsonNumberDividesShort<JsonNumberBytes> -> @nish.jsonNumberDividesShort$$JsonNumberBytes
-  callee +3:11 jsonNumberDividesLong<JsonNumberBytes> -> @nish.jsonNumberDividesLong$$JsonNumberBytes
-function JsonNumberDivision.constructor(this: JsonNumberDivision, src: u8[], from: i32, to: i32, divisor: string): void -> @nish.JsonNumberDivision.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
-  escaping: divisor from to
-  calls: nish.Division$$JsonNumberBytes.constructor nish.byteParts nish.textParts nish_alloc_struct
-  pointer this: size=8 writesThrough=true captured=false
-  pointer src: size=0 writesThrough=true captured=true passedTo=nish.byteParts#0
-  stackSites=0 stackLocals=0
-  callee +0:21 new Division<JsonNumberBytes> -> @nish.Division$$JsonNumberBytes.constructor
-  callee +0:51 byteParts -> @nish.byteParts
-  callee +0:77 textParts -> @nish.textParts
-function JsonNumberDivision.steps(this: JsonNumberDivision): i32 -> @nish.JsonNumberDivision.steps [exported method]
+  local +0:9 steps: i32 (const)
+  callee +0:22 jsonNumberDivideSteps<JsonNumberString> -> @nish.jsonNumberDivideSteps$$JsonNumberString
+  local +7:9 total: i32 (const)
+  callee +7:22 dividendDigits<JsonNumberString> -> @nish.dividendDigits$$JsonNumberString
+  local +8:9 divides: boolean (const)
+  callee +10:9 jsonNumberDividesShort<JsonNumberString> -> @nish.jsonNumberDividesShort$$JsonNumberString
+  callee +11:9 jsonNumberDividesLong<JsonNumberString> -> @nish.jsonNumberDividesLong$$JsonNumberString
+function jsonNumberDivideSteps<JsonNumberString>(v: JsonNumberParts<JsonNumberString>, d: JsonNumberParts<JsonNumberString>): i32 -> @nish.jsonNumberDivideSteps$$JsonNumberString [exported instance]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=8 writesThrough=false captured=false
+  calls: nish.dividendDigits$$JsonNumberString
+  pointer v: size=56 writesThrough=false captured=false passedTo=nish.dividendDigits$$JsonNumberString#0
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.dividendDigits$$JsonNumberString#1
   stackSites=0 stackLocals=0
-function JsonNumberDivision.multipleOf(this: JsonNumberDivision): i32 -> @nish.JsonNumberDivision.multipleOf [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.Division$$JsonNumberBytes.multiple
-  pointer this: size=8 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:12 Division<JsonNumberBytes>.multiple -> @nish.Division$$JsonNumberBytes.multiple
-function Division<JsonNumberString>.constructor(this: Division<JsonNumberString>, value: JsonNumberParts<JsonNumberString>, divisor: JsonNumberParts<JsonNumberString>): void -> @nish.Division$$JsonNumberString.constructor [constructor instance]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: divisor value
-  calls: nish.dividendDigits$$JsonNumberString nish.divisionSteps
-  pointer this: size=24 writesThrough=true captured=false
-  pointer value: size=64 writesThrough=true captured=true passedTo=nish.dividendDigits$$JsonNumberString#0
-  pointer divisor: size=64 writesThrough=true captured=true passedTo=nish.dividendDigits$$JsonNumberString#1 nish.divisionSteps#1
-  stackSites=0 stackLocals=0
-  callee +0:18 dividendDigits<JsonNumberString> -> @nish.dividendDigits$$JsonNumberString
-  callee +1:18 divisionSteps -> @nish.divisionSteps
-function Division<JsonNumberString>.multiple(this: Division<JsonNumberString>): i32 -> @nish.Division$$JsonNumberString.multiple [method instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.jsonNumberDividesLong$$JsonNumberString nish.jsonNumberDividesShort$$JsonNumberString
-  pointer this: size=24 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:11 divides: boolean (const)
-  callee +2:11 jsonNumberDividesShort<JsonNumberString> -> @nish.jsonNumberDividesShort$$JsonNumberString
-  callee +3:11 jsonNumberDividesLong<JsonNumberString> -> @nish.jsonNumberDividesLong$$JsonNumberString
-function dividendDigits<JsonNumberBytes>(v: JsonNumberParts<JsonNumberBytes>, d: JsonNumberParts<JsonNumberString>): i32 -> @nish.dividendDigits$$JsonNumberBytes [instance]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer v: size=64 writesThrough=false captured=false
-  pointer d: size=64 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 total: u64 (const)
-function jsonNumberDividesShort<JsonNumberBytes>(v: JsonNumberParts<JsonNumberBytes>, d: JsonNumberParts<JsonNumberString>, total: i32): boolean -> @nish.jsonNumberDividesShort$$JsonNumberBytes [instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.JsonNumberParts$$JsonNumberBytes.digit nish.JsonNumberParts$$JsonNumberString.digit
-  pointer v: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberBytes.digit#0
-  pointer d: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
-  stackSites=0 stackLocals=0
-  local +0:7 divisor: u64 (let)
-  local +1:12 k: i32 (let)
-  callee +2:43 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
-  local +9:7 rem: u64 (let)
-  local +10:12 step: i32 (let)
-  local +11:11 digit: u64 (const)
-  callee +11:47 JsonNumberParts<JsonNumberBytes>.digit -> @nish.JsonNumberParts$$JsonNumberBytes.digit
-function jsonNumberDividesLong<JsonNumberBytes>(v: JsonNumberParts<JsonNumberBytes>, d: JsonNumberParts<JsonNumberString>, total: i32): boolean -> @nish.jsonNumberDividesLong$$JsonNumberBytes [instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.JsonNumberParts$$JsonNumberBytes.digit nish.JsonNumberParts$$JsonNumberString.digit nish.jsonNumberAtLeast nish_arena_mark nish_arena_release nish_array_grow nish_panic_index
-  pointer v: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberBytes.digit#0
-  pointer d: size=64 writesThrough=false captured=false passedTo=nish.jsonNumberAtLeast#1 nish.JsonNumberParts$$JsonNumberString.digit#0
-  stackSites=1 stackLocals=1
-  local +0:9 n: i32 (const)
-  local +1:9 rem: u8[] (const)
-  local +2:12 k: i32 (let)
-  local +5:9 width: i32 (const)
-  local +11:12 step: i32 (let)
-  local +12:9 next: i32 (let)
-  callee +14:14 JsonNumberParts<JsonNumberBytes>.digit -> @nish.JsonNumberParts$$JsonNumberBytes.digit
-  local +18:14 k: i32 (let)
-  callee +23:26 jsonNumberAtLeast -> @nish.jsonNumberAtLeast
-  local +24:11 borrow: integer<0, 1> (let)
-  local +25:16 k: i32 (let)
-  local +26:15 y: integer<0, 15> (const)
-  callee +26:36 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
-  local +27:15 x: i32 (const)
-  local +34:12 k: i32 (let)
+  local +0:9 total: i32 (const)
+  callee +0:22 dividendDigits<JsonNumberString> -> @nish.dividendDigits$$JsonNumberString
+  local +5:9 steps: u64 (const)
 function dividendDigits<JsonNumberString>(v: JsonNumberParts<JsonNumberString>, d: JsonNumberParts<JsonNumberString>): i32 -> @nish.dividendDigits$$JsonNumberString [instance]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer v: size=64 writesThrough=false captured=false
-  pointer d: size=64 writesThrough=false captured=false
+  pointer v: size=56 writesThrough=false captured=false
+  pointer d: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 total: u64 (const)
-function jsonNumberDividesShort<JsonNumberString>(v: JsonNumberParts<JsonNumberString>, d: JsonNumberParts<JsonNumberString>, total: i32): boolean -> @nish.jsonNumberDividesShort$$JsonNumberString [instance]
+function jsonNumberDividesShort<JsonNumberString>(value: JsonNumberString, v: JsonNumberParts<JsonNumberString>, by: JsonNumberString, d: JsonNumberParts<JsonNumberString>, total: i32): boolean -> @nish.jsonNumberDividesShort$$JsonNumberString [instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonNumberParts$$JsonNumberString.digit
-  pointer v: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
-  pointer d: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
+  pointer value: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#1
+  pointer v: size=56 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
+  pointer by: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#1
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
   stackSites=0 stackLocals=0
   local +0:7 divisor: u64 (let)
   local +1:12 k: i32 (let)
@@ -5681,27 +5530,20 @@ function jsonNumberDividesShort<JsonNumberString>(v: JsonNumberParts<JsonNumberS
   local +10:12 step: i32 (let)
   local +11:11 digit: u64 (const)
   callee +11:47 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
-function jsonNumberDividesLong<JsonNumberString>(v: JsonNumberParts<JsonNumberString>, d: JsonNumberParts<JsonNumberString>, total: i32): boolean -> @nish.jsonNumberDividesLong$$JsonNumberString [instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.JsonNumberParts$$JsonNumberString.digit nish.jsonNumberAtLeast nish_arena_mark nish_arena_release nish_array_grow nish_panic_index
-  pointer v: size=64 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
-  pointer d: size=64 writesThrough=false captured=false passedTo=nish.jsonNumberAtLeast#1 nish.JsonNumberParts$$JsonNumberString.digit#0
+function jsonNumberDividesLong<JsonNumberString>(value: JsonNumberString, v: JsonNumberParts<JsonNumberString>, by: JsonNumberString, d: JsonNumberParts<JsonNumberString>, total: i32): boolean -> @nish.jsonNumberDividesLong$$JsonNumberString [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.JsonNumberParts$$JsonNumberString.digit nish.longStep nish_arena_mark nish_arena_release nish_array_grow
+  pointer value: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#1
+  pointer v: size=56 writesThrough=false captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.digit#0
+  pointer by: size=8 writesThrough=false captured=false passedTo=nish.longStep#1
+  pointer d: size=56 writesThrough=false captured=false passedTo=nish.longStep#2
   stackSites=1 stackLocals=1
-  local +0:9 n: i32 (const)
-  local +1:9 rem: u8[] (const)
-  local +2:12 k: i32 (let)
-  local +5:9 width: i32 (const)
-  local +11:12 step: i32 (let)
-  local +12:9 next: i32 (let)
-  callee +14:14 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
-  local +18:14 k: i32 (let)
-  callee +23:26 jsonNumberAtLeast -> @nish.jsonNumberAtLeast
-  local +24:11 borrow: integer<0, 1> (let)
-  local +25:16 k: i32 (let)
-  local +26:15 y: integer<0, 15> (const)
-  callee +26:36 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
-  local +27:15 x: i32 (const)
-  local +34:12 k: i32 (let)
+  local +0:9 rem: u8[] (const)
+  local +1:12 k: i32 (let)
+  local +4:12 step: i32 (let)
+  callee +5:5 longStep -> @nish.longStep
+  callee +5:43 JsonNumberParts<JsonNumberString>.digit -> @nish.JsonNumberParts$$JsonNumberString.digit
+  local +7:14 x: u8 (const)
 module std/collections.ts [package nish]
 function homeBucket(h: u32, mask: i32): i32 -> @nish.homeBucket
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
