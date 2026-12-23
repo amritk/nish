@@ -2993,7 +2993,7 @@ jobs:
   # lanes and asked nobody, so its gate reports under another name and the
   # required `ci-gate` stays unreported.
   ci-gate:
-    name: ${{ github.event_name == 'pull_request' && github.head_ref == 'release/next' && 'ci-gate (not the locked release)' || 'ci-gate' }}
+    name: ${{ github.event_name == 'pull_request' && github.head_ref == 'release/next' && github.event.pull_request.head.repo.full_name == github.repository && 'ci-gate (not the locked release)' || 'ci-gate' }}
     if: always()
     needs:
       - scope

@@ -296,7 +296,10 @@ jobs:
           git push --force origin "$branch"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # A lock that landed during the push was for the commit just replaced.
-          node scripts/release-lock.mjs undo
+          # If it cannot be read, the pull request is still brought up to date
+          # below before the step fails.
+          undone=0
+          node scripts/release-lock.mjs undo || undone=$?
 
           # The notes are a `$(...)` away from the prose, and command
           # substitution eats trailing newlines: appending them to a preamble
@@ -325,6 +328,7 @@ jobs:
             echo "$out" >&2
             exit 1
           fi
+          exit "$undone"
 
       # The push raises release-lock.yml, CI and PR title runs as
       # github-actions[bot], and the title or body edit can raise another; all
