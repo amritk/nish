@@ -75,7 +75,7 @@ the record that found it. The notes below the table name each such finding.
 | JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ²⁵ |
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
-| Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 1 |
+| Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 2 |
 | One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 6 / 2 | 0 / 0 / 0 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
 | The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) in `runtime/runtime-wasm.c` and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 2 |
@@ -93,7 +93,7 @@ the record that found it. The notes below the table name each such finding.
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
-| **Total** ⁸ | | | **3 / 21 / 118 / 266** | **0 / 1 / 3 / 93** |
+| **Total** ⁸ | | | **3 / 21 / 118 / 266** | **0 / 1 / 3 / 94** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -803,6 +803,7 @@ only.
 | CRED-4 | Low | `std/credential.ts` (`baseDirectory`, `set`) | The owner and mode of the base directory are not checked, so a user who can write to it can take the store away | — |
 | CRED-7 | Low | `std/credential.ts` | Guards no test reaches, listed in the record | — |
 | SERVE-14 | Low | `std/net/serve.ts` (`serveOn`, `serveFreeSlot`) | No per-peer share of `inFlight`: one client with `inFlight` connections, each holding a slow request, has every other request answered 503 | #1278 |
+| SERVE-22 | Low | `std/net/http1-server.ts` (`nextRequest`), `std/net/serve.ts` (`turnAt`) | A partial head pipelined behind a small answer, or a pipelined request's body, loses from its timeout the time handlers of the same pass held the thread, so its connection can be closed early | — |
 | STATIC-9 | Low | `std/net/static.ts` (`staticFill`) | A file streamed from disk that shrinks while it is sent goes out at its declared length, the missing tail as zero bytes: no carrier offers an abort | — |
 | STATIC-10 | Low | `std/net/static.ts` (`staticResolve`) | The path is checked by `realpathSync` and then opened by name, so a writer of the served directory can swap a link between the two | — |
 | STATIC-11 | Low | `std/net/static.ts` (`staticLoad`, `staticTag`) | A file rewritten with the same size within the same millisecond keeps its cache slot and its ETag | — |
