@@ -1,0 +1,30 @@
+alias 1: one
+alias 3: two
+alias in its own anchor's repeat: two
+unknown and recursive aliases: 2
+  UNRESOLVED_ALIAS@40
+  RECURSIVE_ALIAS@49
+anchors end with their document: 1
+  UNRESOLVED_ALIAS@9
+tag: tag:two,t
+a repeated handle, and one past its document: 2
+  DUPLICATE_DIRECTIVE@18
+  UNKNOWN_TAG_HANDLE@55
+equal keys, each spelled another way: 2
+  DUPLICATE_KEY@28
+  DUPLICATE_KEY@37
+a scalar key equal to an alias: 2
+  DUPLICATE_KEY@27
+  DUPLICATE_KEY@54
+a hundred aliases in keys: 0
+a limit in each of two documents: 2
+keys known to be unique past the limit: false
+limited with uniqueKeys off: true
+colliding keys: linear
+an alias in collection keys: linear
+an alias as the key: linear
+many anchors: linear
+many tag handles: linear
+a long tag prefix: linear
+small documents after a large one: linear
+small maps after a large one: linear
