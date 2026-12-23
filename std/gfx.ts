@@ -5223,20 +5223,29 @@ declare function nishgfx_audio_sound(
 ): i32
 
 /**
- * nish-gfx.c's: plays sound `sound` on `voice` at `volume` 0 to 1 and `pan`
- * -1 to 1, silent when `muted`. Answers 1 for a play heard, 0 for one counted
+ * nish-gfx.c's: plays sound `sound` on `voice` at `volume` 0 to 1, `pan` -1 to
+ * 1 and `rate` times its speed, low-passed at `cutoff` Hz, silent when
+ * `muted`. Answers 1 for a play heard, 0 for one counted
  * and not heard (muted, no device, or a sound it never took).
  */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
-declare function nishgfx_audio_play(voice: i32, sound: i32, volume: f64, pan: f64, muted: i32): i32
+declare function nishgfx_audio_play(
+  voice: i32,
+  sound: i32,
+  volume: f64,
+  pan: f64,
+  rate: f64,
+  cutoff: f64,
+  muted: i32
+): i32
 
 /** nish-gfx.c's: stops what `voice` plays. */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_audio_stop(voice: i32): void
 
-/** nish-gfx.c's: mutes (`on` 1) or unmutes every voice. */
+/** nish-gfx.c's: sets every voice's shared volume, 0 to 1, before the limit on their sum. */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
-declare function nishgfx_audio_mute(on: i32): void
+declare function nishgfx_audio_gain(gain: f64): void
 
 /** nish-gfx.c's: 1 while `voice`'s last play has time left to sound, else 0. */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
@@ -5251,7 +5260,6 @@ declare function nishgfx_audio_busy(voice: i32): i32
  */
 const gfxPlayAudio = (): void => {
   const muted: i32 = GFX_AUDIO[2] !== 0.0 ? 1 : 0
-  nishgfx_audio_mute(muted)
   const loaded: f64 = GFX_AUDIO[6]
   const sounds: f64 = GFX_AUDIO[0]
   for (let id: i32 = 0; id < GFX_SOUND_MAX; id++) {
@@ -5263,11 +5271,13 @@ const gfxPlayAudio = (): void => {
     }
   }
   GFX_AUDIO[6] = sounds
+  // After the loads, the first of which opens the device, and before the plays.
+  nishgfx_audio_gain(muted === 1 ? 0.0 : 1.0 - GFX_AUDIO[8])
   GFX_AUDIO[4] = GFX_AUDIO[4] + GFX_AUDIO[7]
   GFX_AUDIO[7] = 0.0
   for (let voice: i32 = 0; voice < GFX_VOICES; voice++) {
     const at: i32 = GFX_VOICE_WORDS * voice
-    if (at + 7 < toI32(GFX_VOICE_TABLE.length)) {
+    if (at + 9 < toI32(GFX_VOICE_TABLE.length)) {
       gfxPlayVoice(voice, at, muted)
     }
   }
@@ -5280,7 +5290,7 @@ const gfxLoadSound = (id: i32, pool: Float32Array, start: i32, length: i32, rate
 
 /** Plays, stops or frees `voice`, whose record starts at word `at`, by what changed since the last turn. */
 const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
-  if (at < 0 || at + 7 >= toI32(GFX_VOICE_TABLE.length)) {
+  if (at < 0 || at + 9 >= toI32(GFX_VOICE_TABLE.length)) {
     return
   }
   const play: f64 = GFX_VOICE_TABLE[at]
@@ -5294,7 +5304,15 @@ const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
       nishgfx_audio_stop(voice)
     } else {
       const sound: i32 = toI32(GFX_VOICE_TABLE[at + 1])
-      const heard = nishgfx_audio_play(voice, sound, GFX_VOICE_TABLE[at + 2], GFX_VOICE_TABLE[at + 3], muted)
+      const heard = nishgfx_audio_play(
+        voice,
+        sound,
+        GFX_VOICE_TABLE[at + 2],
+        GFX_VOICE_TABLE[at + 3],
+        GFX_VOICE_TABLE[at + 8],
+        GFX_VOICE_TABLE[at + 9],
+        muted
+      )
       GFX_AUDIO[3] = GFX_AUDIO[3] + 1.0
       GFX_AUDIO[5] = heard === 1 ? GFX_AUDIO[5] : GFX_AUDIO[5] + 1.0
     }

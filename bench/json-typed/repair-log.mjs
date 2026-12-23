@@ -6,13 +6,18 @@
 //   removed   the same file with the lines of `JsonCoerceDecoder.repair` that
 //             write the log deleted
 //   padded    `removed`, with `repair` kept out of line, as it is in `kept`,
-//             and `--pad` bytes of `nop` in it that it jumps over, so the functions
-//             after it sit where `kept` has them: the layout check
+//             and `--pad` bytes of `nop` in it that it jumps over, so the decoder's
+//             `integer` and `string` and `nish_main` start where `kept` has them:
+//             the layout check. The runtime after `nish_main` does not line up,
+//             since the two sides' `nish_main` differ in size (at `--pad 459` it
+//             sits 0x1b0 lower)
 //
 // It prints where each side's decode functions sit, `Ir/doc` under callgrind
 // ((11 decodes - 1 decode) / 10) with the count of each function, and
 // interleaved wall clock with every side run from two byte-identical copies,
-// whose gap is that side's band.
+// whose gap is that side's band. It exits non-zero when `-g` moved a side's
+// code, the padding does not line up or the clock runs answer differently: with
+// `--no-clock` the answers are not compared.
 //
 //   node bench/json-typed/repair-log.mjs [--rounds 11] [--decodes 500] [--cpu 3] [--pad <bytes>]
 //     [--only citm,clean] [--no-callgrind] [--no-clock] [--compiler build/nish]
@@ -31,13 +36,31 @@ const program = path.join(root, "bench", "json-typed", "repair-log.ts")
 const compiler = compilerFrom(process.argv.slice(2))
 const flag = (name, fallback) => {
   const at = compiler.rest.indexOf(name)
-  return at >= 0 && at + 1 < compiler.rest.length ? compiler.rest[at + 1] : fallback
+  if (at < 0) {
+    return fallback
+  }
+  if (at + 1 >= compiler.rest.length) {
+    throw new Error(`${name} needs a value`)
+  }
+  return compiler.rest[at + 1]
 }
 const rounds = Number(flag("--rounds", "11"))
 const decodes = flag("--decodes", "500")
 const cpu = flag("--cpu", "3")
 const pad = Number(flag("--pad", "0"))
+if (!Number.isSafeInteger(pad) || pad < 0) {
+  throw new Error(`--pad ${flag("--pad", "0")}: not a number of bytes`)
+}
 const only = flag("--only", null)
+const rows = [
+  ["citm", "clean"],
+  ["json-api", "clean"],
+  ["citm", "dirty"],
+  ["json-api", "dirty"],
+].filter((r) => only === null || only === r.join(","))
+if (rows.length === 0) {
+  throw new Error(`--only ${only}: no such workload`)
+}
 const outDir = path.join(root, "build", "bench-repair-log")
 fs.rmSync(outDir, { recursive: true, force: true })
 
@@ -144,9 +167,11 @@ const textOf = (exe) => {
   throw new Error(`${exe}: no .text section`)
 }
 for (const side of sides) {
-  say(
-    `${side}: .text ${textOf(apps[side]).equals(textOf(`${apps[side]}-symbols`)) ? "is" : "IS NOT"} the same with symbols`
-  )
+  const same = textOf(apps[side]).equals(textOf(`${apps[side]}-symbols`))
+  say(`${side}: .text ${same ? "is" : "IS NOT"} the same with symbols`)
+  if (!same) {
+    process.exitCode = 1
+  }
 }
 
 const symbols = (exe) =>
@@ -172,19 +197,15 @@ for (const name of new Set(sides.flatMap((s) => [...maps[s].keys()]))) {
 if (pad > 0) {
   // `--pad` is found by hand for one compiler and one std/, so say when it no longer fits.
   const moved = ["nish.JsonCoerceDecoder.string", "nish.JsonCoerceDecoder.integer", "nish_main"].filter(
-    (name) => maps.padded.get(name)?.at !== maps.kept.get(name)?.at
+    (name) => !maps.kept.has(name) || maps.padded.get(name)?.at !== maps.kept.get(name).at
   )
+  if (moved.length > 0) {
+    process.exitCode = 1
+  }
   say(
     `\npadded: ${moved.length === 0 ? "string, integer and nish_main start where kept has them" : `--pad ${pad} DOES NOT line up ${moved.join(", ")}`}`
   )
 }
-
-const rows = [
-  ["citm", "clean"],
-  ["json-api", "clean"],
-  ["citm", "dirty"],
-  ["json-api", "dirty"],
-].filter((r) => only === null || only === r.join(","))
 
 /** Self `Ir` by function, and the program's total, for one run under callgrind. */
 const callgrind = async (exe, row, n) => {

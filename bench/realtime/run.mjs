@@ -27,7 +27,16 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
 import { createPages, within } from "./page.mjs"
-import { budgetText, deadlineOf, readMetric, rowProblems, SIDES, sampleProblem, table, title } from "./reading.mjs"
+import {
+  budgetText,
+  deadlineOf,
+  readMetric,
+  rowProblems,
+  SIDES,
+  sampleProblem,
+  table,
+  title,
+} from "./reading.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "..", "..")

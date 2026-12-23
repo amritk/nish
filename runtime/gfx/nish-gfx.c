@@ -2107,12 +2107,23 @@ int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms) 
  * first sound, with one stream per voice bound to it, so SDL mixes them. With
  * no device (SDL_INIT_AUDIO or the open fails) every play is counted and
  * silent, and a voice is busy for its sound's length either way, timed by
- * SDL_GetTicks, so the voice table frees the same with or without one. */
+ * SDL_GetTicks, so the voice table frees the same with or without one.
+ *
+ * WP111 S10: a play's rate is its stream's input rate, so SDL's resampler
+ * does the pitch, and its low-pass runs here as the samples are queued. The
+ * limit on the voices' sum runs in SDL's postmix callback, on SDL's audio
+ * thread: it touches the samples it is given and audio_top, nothing else. */
 #define AUDIO_SOUNDS 64
-#define AUDIO_VOICES 16
+#define AUDIO_VOICES 24
 #define AUDIO_RATE_MIN 8000
 #define AUDIO_RATE_MAX 96000
 #define AUDIO_CHUNK 1024
+/* The cutoff in Hz that means no filter. */
+#define AUDIO_OPEN 20000.0
+/* Where the limit starts to bend, and the highest sum it takes. */
+#define AUDIO_KNEE 0.8f
+#define AUDIO_ROOM 0.2f
+#define AUDIO_SUM 4.0f
 
 typedef struct {
   const float *samples;
@@ -2125,12 +2136,42 @@ static bool audio_tried = false;
 static SDL_AudioDeviceID audio_device = 0;
 static SDL_AudioStream *audio_streams[AUDIO_VOICES];
 static Uint64 audio_ends[AUDIO_VOICES];
+/* A float as an atomic word holds it. */
+typedef union {
+  float value;
+  Uint32 bits;
+} AudioBits;
+/* The AudioBits of the highest |sample| the limit wrote. */
+static SDL_AtomicU32 audio_top;
 
 int32_t nishgfx_audio_sound(int32_t id, const float *pool, uint64_t n, int32_t start, int32_t length, int32_t rate);
-int32_t nishgfx_audio_play(int32_t voice, int32_t sound, double volume, double pan, int32_t muted);
+int32_t nishgfx_audio_play(int32_t voice, int32_t sound, double volume, double pan, double rate, double cutoff,
+                           int32_t muted);
 void nishgfx_audio_stop(int32_t voice);
-void nishgfx_audio_mute(int32_t on);
+void nishgfx_audio_gain(double gain);
 int32_t nishgfx_audio_busy(int32_t voice);
+double nishgfx_audio_peak(void);
+
+/* The limit on the voices' sum, as page-gfx-audio.mjs's curveOf: each sample
+ * is left alone up to 0.8, then bent towards 1, which it never reaches. SDL's
+ * own mix cuts each sum off at 1, so the voices are queued at 1/AUDIO_SUM of
+ * their level and brought back up here. The device's gain is already in. */
+static void SDLCALL audio_limit(void *user, const SDL_AudioSpec *spec, float *samples, int bytes) {
+  (void)user;
+  (void)spec;
+  float top = 0.0f;
+  for (int i = 0; i < bytes / (int)sizeof(float); i++) {
+    float size = SDL_fabsf(samples[i]) * AUDIO_SUM;
+    if (size > AUDIO_KNEE) {
+      float over = (size < AUDIO_SUM ? size : AUDIO_SUM) - AUDIO_KNEE;
+      size = AUDIO_KNEE + AUDIO_ROOM * over / (over + AUDIO_ROOM);
+    }
+    samples[i] = samples[i] < 0.0f ? -size : size;
+    if (size > top) top = size;
+  }
+  AudioBits was = {.bits = SDL_GetAtomicU32(&audio_top)}, now = {.value = top};
+  if (now.value > was.value) SDL_SetAtomicU32(&audio_top, now.bits);
+}
 
 /* Opens the default playback device and binds a stream a voice to it, once;
  * on any failure it leaves no device, and every play after is silent. */
@@ -2140,6 +2181,12 @@ static void audio_open(void) {
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return;
   SDL_AudioDeviceID dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
   if (dev == 0) {
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    return;
+  }
+  /* A mix with no limit could clip, so a device that takes none is not used. */
+  if (!SDL_SetAudioPostmixCallback(dev, audio_limit, NULL)) {
+    SDL_CloseAudioDevice(dev);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return;
   }
@@ -2171,32 +2218,56 @@ int32_t nishgfx_audio_sound(int32_t id, const float *pool, uint64_t n, int32_t s
 }
 
 /* Plays sound `sound` on `voice` from its start, replacing what the voice
- * played: `volume` 0 to 1, `pan` -1 (left) to 1 (right), each clamped, a NaN
- * as 0. Answers 1 when the samples went to the device, 0 when the play was
- * only counted: muted, no device, or a voice or sound out of range or never
- * taken. */
-int32_t nishgfx_audio_play(int32_t voice, int32_t sound, double volume, double pan, int32_t muted) {
+ * played: `volume` 0 to 1, `pan` -1 (left) to 1 (right), `rate` 0.25 to 4
+ * times its speed and a low-pass at `cutoff` 20 to 20,000 Hz, where 20,000 is
+ * none; each clamped, a NaN as 0, 0, 1 and 20,000. Answers 1 when the samples
+ * went to the device, 0 when the play was only counted: muted, no device, or a
+ * voice or sound out of range or never taken. */
+int32_t nishgfx_audio_play(int32_t voice, int32_t sound, double volume, double pan, double rate, double cutoff,
+                           int32_t muted) {
   if (voice < 0 || voice >= AUDIO_VOICES) return 0;
   if (sound < 0 || sound >= AUDIO_SOUNDS || audio_sounds[sound].samples == NULL) {
     audio_ends[voice] = 0;
     return 0;
   }
   const AudioSound *s = &audio_sounds[sound];
-  audio_ends[voice] = SDL_GetTicks() + (Uint64)s->length * 1000u / (Uint64)s->rate + 1u;
+  double speed = rate != rate ? 1.0 : rate > 0.25 ? (rate < 4.0 ? rate : 4.0) : 0.25;
+  double hz = (double)s->rate * speed;
+  audio_ends[voice] = SDL_GetTicks() + (Uint64)((double)s->length * 1000.0 / hz) + 1u;
   SDL_AudioStream *stream = audio_streams[voice];
   if (muted != 0 || audio_device == 0 || stream == NULL) return 0;
   float vol = volume > 0.0 ? (volume < 1.0 ? (float)volume : 1.0f) : 0.0f;
   float p = pan != pan ? 0.0f : pan > -1.0 ? (pan < 1.0 ? (float)pan : 1.0f) : -1.0f;
-  float left = vol * (p > 0.0f ? 1.0f - p : 1.0f);
-  float right = vol * (p < 0.0f ? 1.0f + p : 1.0f);
-  const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, s->rate};
+  float left = vol / AUDIO_SUM * (p > 0.0f ? 1.0f - p : 1.0f);
+  float right = vol / AUDIO_SUM * (p < 0.0f ? 1.0f + p : 1.0f);
+  const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, (int)(hz + 0.5)};
   if (!SDL_ClearAudioStream(stream) || !SDL_SetAudioStreamFormat(stream, &spec, NULL)) return 0;
+  /* A second-order Butterworth low-pass, whose coefficients are for the rate
+   * the samples come out at. Half that rate is the highest tone they hold. */
+  bool filtered = cutoff < AUDIO_OPEN && cutoff < hz * 0.5;
+  double b = 0.0, a1 = 0.0, a2 = 0.0, z1 = 0.0, z2 = 0.0;
+  if (filtered) {
+    double w = 2.0 * SDL_PI_D * (cutoff > 20.0 ? cutoff : 20.0) / hz;
+    double alpha = SDL_sin(w) * 0.70710678118654752;
+    double cosine = SDL_cos(w);
+    b = (1.0 - cosine) * 0.5 / (1.0 + alpha);
+    a1 = -2.0 * cosine / (1.0 + alpha);
+    a2 = (1.0 - alpha) / (1.0 + alpha);
+  }
   float chunk[2 * AUDIO_CHUNK];
   for (int32_t at = 0; at < s->length; at += AUDIO_CHUNK) {
     int32_t frames = s->length - at < AUDIO_CHUNK ? s->length - at : AUDIO_CHUNK;
     for (int32_t i = 0; i < frames; i++) {
-      chunk[2 * i] = s->samples[at + i] * left;
-      chunk[2 * i + 1] = s->samples[at + i] * right;
+      float sample = s->samples[at + i];
+      if (filtered) {
+        double in = b * (double)sample;
+        double out = in + z1;
+        z1 = 2.0 * in - a1 * out + z2;
+        z2 = in - a2 * out;
+        sample = (float)out;
+      }
+      chunk[2 * i] = sample * left;
+      chunk[2 * i + 1] = sample * right;
     }
     if (!SDL_PutAudioStreamData(stream, chunk, frames * 2 * (int)sizeof(float))) {
       SDL_ClearAudioStream(stream);
@@ -2213,13 +2284,23 @@ void nishgfx_audio_stop(int32_t voice) {
   if (audio_streams[voice] != NULL) SDL_ClearAudioStream(audio_streams[voice]);
 }
 
-/* Mutes (`on` not 0) or unmutes the device: what is playing goes on, at no gain. */
-void nishgfx_audio_mute(int32_t on) {
-  if (audio_device != 0) SDL_SetAudioDeviceGain(audio_device, on != 0 ? 0.0f : 1.0f);
+/* Sets the device's gain, 0 (mute) to 1, clamped, a NaN as 0: what is playing
+ * goes on at it. SDL applies it before the limit. A device opens at 1, so the
+ * runner calls this each turn, after the sounds and before the plays. */
+void nishgfx_audio_gain(double gain) {
+  if (audio_device == 0) return;
+  SDL_SetAudioDeviceGain(audio_device, gain > 0.0 ? (gain < 1.0 ? (float)gain : 1.0f) : 0.0f);
 }
 
 /* 1 while `voice`'s last play has time left to sound, else 0. */
 int32_t nishgfx_audio_busy(int32_t voice) {
   if (voice < 0 || voice >= AUDIO_VOICES) return 0;
   return audio_ends[voice] > SDL_GetTicks() ? 1 : 0;
+}
+
+/* The highest |sample| the limit has written since the program started, 0
+ * before any: what a check reads for a clip. */
+double nishgfx_audio_peak(void) {
+  AudioBits top = {.bits = SDL_GetAtomicU32(&audio_top)};
+  return (double)top.value;
 }
