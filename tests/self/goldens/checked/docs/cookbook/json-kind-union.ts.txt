@@ -5335,50 +5335,52 @@ function JsonNumberParts<JsonNumberString>.placeByte(this: JsonNumberParts<JsonN
   stackSites=0 stackLocals=0
   local +0:11 intLen: i32 (const)
   local +2:11 at: i32 (const)
-  callee +8:12 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  local +8:11 c: i32 (const)
+  callee +8:20 JsonNumberString.byte -> @nish.JsonNumberString.byte
 function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumberString>, text: JsonNumberString): i32 -> @nish.JsonNumberParts$$JsonNumberString.read [exported method instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:5
   calls: nish.JsonNumberParts$$JsonNumberString.placeByte nish.JsonNumberString.byte nish.JsonNumberString.size nish.jsonNumberDifference nish.jsonNumberIsDigit
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.placeByte#0 nish.JsonNumberParts$$JsonNumberString.placeByte#0
   pointer text: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberString.size#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberParts$$JsonNumberString.placeByte#1 nish.JsonNumberParts$$JsonNumberString.placeByte#1
   stackSites=0 stackLocals=0
-  local -3:11 n: i32 (const)
-  callee -3:20 JsonNumberString.size -> @nish.JsonNumberString.size
-  local -2:9 i: i32 (let)
-  callee -1:9 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  local +3:11 intStart: i32 (const)
-  local +5:11 lead: i32 (const)
-  callee +5:23 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  callee +6:20 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +11:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +11:41 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  local +15:11 intLen: i32 (const)
-  local +17:9 fracLen: i32 (let)
-  callee +18:18 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  local +20:13 fracStart: i32 (const)
-  callee +22:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +22:41 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  local +32:9 size: u64 (let)
-  local +33:9 minus: boolean (let)
-  local +36:9 big: boolean (let)
-  local +37:11 e: i32 (const)
-  callee +37:20 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  local +40:13 sign: i32 (const)
-  callee +40:25 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  callee +45:12 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee +45:30 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  local +49:15 c: i32 (const)
-  callee +49:24 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  local +66:11 places: i32 (const)
-  local +67:9 first: i32 (let)
-  callee +68:30 JsonNumberParts<JsonNumberString>.placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
-  local +77:9 last: i32 (let)
-  callee +79:24 JsonNumberParts<JsonNumberString>.placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
-  local +89:11 up: u64 (const)
-  local +90:11 down: u64 (const)
-  callee +91:17 jsonNumberDifference -> @nish.jsonNumberDifference
-  callee +92:17 jsonNumberDifference -> @nish.jsonNumberDifference
+  local -68:11 n: i32 (const)
+  callee -68:20 JsonNumberString.size -> @nish.JsonNumberString.size
+  local -67:11 negative: boolean (const)
+  callee -67:31 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  local -66:9 i: i32 (let)
+  local -62:11 intStart: i32 (const)
+  local -61:11 lead: i32 (const)
+  callee -61:23 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  callee -60:20 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
+  callee -55:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
+  callee -55:41 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  local -51:11 intLen: i32 (const)
+  local -50:9 fracStart: i32 (let)
+  local -49:9 fracLen: i32 (let)
+  callee -48:18 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  callee -45:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
+  callee -45:41 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  local -35:9 size: u64 (let)
+  local -34:9 minus: boolean (let)
+  local -31:9 big: boolean (let)
+  local -30:11 e: i32 (const)
+  callee -30:20 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  local -27:13 sign: i32 (const)
+  callee -27:25 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  callee -22:12 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
+  callee -22:30 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  local -18:15 c: i32 (const)
+  callee -18:24 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  local +5:11 places: i32 (const)
+  local +6:9 first: i32 (let)
+  callee +7:30 JsonNumberParts<JsonNumberString>.placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
+  local +16:9 last: i32 (let)
+  callee +18:24 JsonNumberParts<JsonNumberString>.placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
+  local +28:11 up: u64 (const)
+  local +29:11 down: u64 (const)
+  callee +30:17 jsonNumberDifference -> @nish.jsonNumberDifference
+  callee +31:17 jsonNumberDifference -> @nish.jsonNumberDifference
 function jsonNumberCompareSize(aText: JsonNumberString, a: JsonNumberParts<JsonNumberString>, bText: JsonNumberString, b: JsonNumberParts<JsonNumberString>): i32 -> @nish.jsonNumberCompareSize
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonNumberParts$$JsonNumberString.digit

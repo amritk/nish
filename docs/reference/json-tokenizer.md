@@ -180,7 +180,9 @@ tokens (`docs/security/json.md`, JSON-3).
 in one number and bytes in the whole window. Each has its own error code and
 a default sized for a request body, and each is checked before the work it
 bounds, so a depth bomb costs one byte of stack per level allowed and an
-over-long string is refused at the first byte past the limit.
+over-long string is refused at the first byte past the limit. A fifth,
+`maxMultipleOfSteps`, is not the tokenizer's to check: `nish/json-constraints`
+spends it, and a value past it fails with `JSON_DECODE_CONSTRAINT`.
 
 </scalar-callout>
 

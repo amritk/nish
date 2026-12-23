@@ -202,7 +202,9 @@ the second JSON number text.
 ### jsonNumberDivide
 
 `jsonNumberMultipleOf` on two numbers already read, for a caller that asks
-`jsonNumberDivideSteps` first and reads each text once.
+`jsonNumberDivideSteps` first and reads each text once. `v` must have been read
+from `value`, and `d` from `by`: with parts of another text the answer means
+nothing, and the call may not return.
 
 ```ts
 const jsonNumberDivide: <S extends JsonNumberSource>(
