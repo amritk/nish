@@ -21400,8 +21400,13 @@ if (dealtHere("cryptoChecks")) {
       // ct_asm_p256's fiat functions are the module's put through the same
       // rewrite: the length guard dropped and each `a[i]` written through
       // `nish:unsafe`. `mulHigh` is in that text, so a copy that goes back to a
-      // high product of its own fails here. The point operations, the table reads
-      // and the safegcd updates are a different shape and are not in the list.
+      // high product of its own fails here. `p256FiatSelectznz` (a loop there,
+      // unrolled in the module), the point operations, the table reads and the
+      // safegcd updates are a different shape and are not in the list. Three of
+      // these arrows put their body on the line after the `=>`, where
+      // `x25519Body` would stop at the signature, so `p256Body` reads on.
+      const p256Body = (source, name) =>
+        source.match(new RegExp(`\\nconst ${name} = [^\\n]*=>\\n(?: [^\\n]*\\n)+`))?.[0] ?? x25519Body(source, name)
       const p256Module = moduleSource.replace(/\nexport const /g, "\nconst ")
       const p256Fixture = fixtureSource.replace(/\nexport const /g, "\nconst ")
       const p256Drifted = [
@@ -21422,8 +21427,8 @@ if (dealtHere("cryptoChecks")) {
         "p256FiatScalarMul",
         "p256FiatScalarAdd",
       ].filter((name) => {
-        const copy = x25519Body(p256Fixture, name)
-        const want = x25519Body(p256Module, name)
+        const copy = p256Body(p256Fixture, name)
+        const want = p256Body(p256Module, name)
           ?.replace(/\n {2}if \(toI32\([^\n]*\.length\) < \d+[^\n]*\{\n {4}return[^\n]*\n {2}\}/g, "")
           .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
           .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
