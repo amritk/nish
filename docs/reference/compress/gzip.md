@@ -119,6 +119,8 @@ call allocates. It answers the member's length, or a negative code when the
 member does not fit or a window is outside its array; a caller sends the
 body as it is on `< 0`. `gzipFixedBound(len)` bytes always hold the member.
 `GzipFixedCompressor` writes the same bytes from tables it owns.
+`GzipCompressor.compressSmall` spends about twice the time on dynamic codes
+and writes less than level 1 does.
 
 </scalar-detail>
 
@@ -374,6 +376,7 @@ class GzipCompressor
 | --- | --- |
 | `new GzipCompressor(level: i32)` | A compressor at `level`, 0 to 9 (`DEFLATE_FAST`, `DEFLATE_DEFAULT`, ...); another level panics. |
 | `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32` | Compresses `src[off .. off + len)` into `out` from `at` as one gzip member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) when `out` cannot hold it; `compressBound(len)` bytes always can. A window outside its array is `GZIP_ERR_WINDOW`. Allocates nothing. |
+| `compressSmall(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` into `out[at .. at + room)` as one gzip member with `Deflater.compressSmall`, the encoder for short inputs such as an HTTP response body, and answers where it ends. The compressor's level does not change it. `compressBound(len)` always fits, and a caller passing the most it will take learns that the input does not shrink. A window outside its array is `GZIP_ERR_WINDOW`. Allocates nothing. |
 
 ### GzipDecompressor
 
@@ -513,7 +516,8 @@ The trailer's length is not the data's length mod 2^32.
 `GZIP_ERR_WINDOW: i32`
 
 A window outside its array, answered with nothing read or written by
-`GzipCompressor.compress`, `GzipFixedCompressor.compress`, `gzipInto`,
+`GzipCompressor.compress` and `compressSmall`,
+`GzipFixedCompressor.compress`, `gzipInto`,
 `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
 and `GzipReader.feed` and `read`. It changes no state: the call may be
 made again with a window that fits.

@@ -28,6 +28,11 @@
  * bits, so no level ever expands its input by more than `deflateBound`
  * allows. A block ends after 16,383 symbols.
  *
+ * **Small bodies.** `compressSmall` is one more way to find the matches, for a
+ * message of a few kilobytes that is compressed whole: two candidates a hash
+ * and a one-position look-ahead for short matches only, whatever the level of
+ * the `Deflater`. The blocks are written as every level writes them.
+ *
  * **Decompression is bounded and total.** `Inflater.decompress` writes at most
  * `limit` bytes, and a stream that would write more answers
  * `DEFLATE_ERR_OUTPUT_LIMIT`, so a small input cannot expand without bound.
@@ -126,6 +131,12 @@ const DEFLATE_HASH_SIZE: i32 = 32768
 
 /** The symbols one block holds before it is written. */
 const DEFLATE_BLOCK_TOKENS: i32 = 16384
+
+/** `collectSmall` takes a match this long at once; a shorter one waits a position. */
+const SMALL_LAZY: i32 = 16
+
+/** `deflateHash`'s shift for `collectSmall`: 13 bits, 8,192 buckets of two in `Deflater.head`. */
+const SMALL_HASH_SHIFT: i32 = 19
 
 /** A table position this far up is slid back down before the next block. */
 const DEFLATE_REBASE: i32 = 1073741824
@@ -357,6 +368,26 @@ const deflateMatchLength = (src: u8[], a: i32, b: i32, max: i32): i32 => {
     k += 1
   }
   return k
+}
+
+/**
+ * The length of the match `dist` bytes before `p` when it is longer than
+ * `best`, which is 3 or more, and otherwise 0 or a length no longer than
+ * `best`; it ends at `end` or before. The four bytes that end at `best` are
+ * compared first: a longer match agrees there, and most candidates do not.
+ */
+const longerMatch = (src: u8[], p: i32, dist: i32, best: i32, end: i32): i32 => {
+  const a: i32 = p - dist
+  const max: i32 = end - p
+  if (a < 0 || best < 3 || best >= max || best >= DEFLATE_MAX_MATCH || p > 1073741823 || a > 1073741823) {
+    return 0
+  }
+  const at: i32 = a + (best - 3)
+  const pt: i32 = p + (best - 3)
+  if (at < 0 || pt < 0 || deflateLoad32(src, at) !== deflateLoad32(src, pt)) {
+    return 0
+  }
+  return deflateMatchLength(src, a, p, max < DEFLATE_MAX_MATCH ? max : DEFLATE_MAX_MATCH)
 }
 
 /** `code`'s low `len` bits in the reverse order, as DEFLATE packs a Huffman code (§3.1.1). */
@@ -1179,6 +1210,48 @@ export class Deflater {
   }
 
   /**
+   * Compresses `src[off .. off + len)` into `out[at .. at + room)` as one raw
+   * DEFLATE stream, tuned for short inputs such as an HTTP response body, and
+   * answers where it ends. It writes whichever is smallest of a dynamic, a
+   * fixed and a stored block, so on a body of a few kilobytes it is smaller
+   * than `FixedDeflater` or level 1, and between the two in time. The
+   * compressor's `level` does not change it, an input of any length is
+   * accepted, and calls may be mixed with `compress`. Allocates nothing.
+   *
+   * @param src The array that holds the data to compress.
+   * @param off Where in `src` the data starts.
+   * @param len How many bytes of data to compress.
+   * @param out The caller's array the stream is written into.
+   * @param at Where in `out` the stream starts.
+   * @param room How many bytes of `out` from `at` the stream may use; the
+   *   window `out[at .. at + room)` must lie inside `out`.
+   *   `deflateBound(len)` always holds it.
+   * @returns The index in `out` one past the stream's last byte, so the
+   *   stream is `out[at .. result)`; or `DEFLATE_NO_ROOM`, after which the
+   *   bytes of `out[at .. at + room)` may have been overwritten and mean
+   *   nothing; or `DEFLATE_ERR_WINDOW`, with nothing written, when a window
+   *   is not inside its array. Each call is a whole stream: nothing carries
+   *   over to the next.
+   */
+  compressSmall(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32 {
+    if (!deflateWindow(src, off, len) || !deflateWindow(out, at, room)) {
+      return DEFLATE_ERR_WINDOW
+    }
+    const srcEnd: i32 = deflateWindowEnd(src, off, len)
+    const oe: i32 = deflateWindowEnd(out, at, room)
+    this.reset()
+    this.begin(off)
+    // An empty input is the one block `compressRange` writes for it.
+    const end: i32 =
+      len === 0
+        ? this.compressRange(src, off, srcEnd, off, true, out, at, oe)
+        : this.compressSmallRange(src, off, srcEnd, out, at, oe)
+    this.finish(srcEnd)
+    // As in `deflaterStream`, a lack of room is the only -1 there is.
+    return end < 0 ? DEFLATE_NO_ROOM : this.flushBits(out, end, oe)
+  }
+
+  /**
    * @internal Called by `GzipWriter` (std/compress/gzip.ts).
    * Starts a stream whose history begins at index `start` of the next input:
    * every position the tables hold is pushed a window behind it.
@@ -1401,6 +1474,38 @@ export class Deflater {
         return this.settle(toI32(-1))
       }
       o = this.writeBlock(src, p, q, final && q === end, out, o, oe)
+      if (o < 0) {
+        return this.settle(toI32(-1))
+      }
+      p = q
+    }
+    return this.settle(o)
+  }
+
+  /**
+   * `compressRange` for one whole final stream, `src[start .. end)`, with
+   * `collectSmall`'s match finder; the ranges are `compressSmall`'s, which
+   * has checked them. Answers as `compressRange` does.
+   */
+  private compressSmallRange(src: u8[], start: i32, end: i32, out: u8[], op: i32, oe: i32): i32 {
+    if (end > 1073741823) {
+      return this.compressRange(src, start, end, start, true, out, op, oe)
+    }
+    let p: i32 = start
+    let o: i32 = op
+    while (p < end) {
+      const v: i32 = this.position(p)
+      if (v < 0) {
+        return this.settle(toI32(-1))
+      }
+      if (v > DEFLATE_REBASE) {
+        this.rebase(p, v)
+      }
+      const q: i32 = this.collectSmall(src, p, end, start)
+      if (q < 0) {
+        return this.settle(toI32(-1))
+      }
+      o = this.writeBlock(src, p, q, q === end, out, o, oe)
       if (o < 0) {
         return this.settle(toI32(-1))
       }
@@ -1743,6 +1848,162 @@ export class Deflater {
         }
         uncheckedSet(lf, b, c + 1)
         p += 1
+      }
+    }
+    this.count = n
+    return p
+  }
+
+  /**
+   * Fills the block's symbols from `start` for `compressSmall`, and answers
+   * where the block ends, or -1 as `collectGreedy` does. `head` is read as
+   * buckets of two positions, newest first, so a search reads one place and
+   * follows no chain, and only the last two positions a match covers are
+   * recorded. A match shorter than `SMALL_LAZY` waits one position for a
+   * longer one.
+   */
+  private collectSmall(src: u8[], start: i32, end: i32, histStart: i32): i32 {
+    this.startBlock()
+    const { head, tokens, litFreq: lf, distFreq: df, lengthSymbol: lsym, distSymbol: dsym } = this
+    if (
+      toI32(head.length) !== DEFLATE_HASH_SIZE ||
+      toI32(tokens.length) !== DEFLATE_BLOCK_TOKENS ||
+      toI32(lf.length) < 288 ||
+      toI32(df.length) < 32 ||
+      toI32(lsym.length) < 256 ||
+      toI32(dsym.length) < 512
+    ) {
+      return -1
+    }
+    if (start < 0 || end < 0 || end > toI32(src.length) || histStart < 0) {
+      return -1
+    }
+    // `compressSmallRange` gives a longer window to `compressRange`, and a
+    // block starts at a table position of at most `DEFLATE_REBASE`, so the two
+    // add to a table position without overflowing.
+    const delta: i32 = this.delta
+    if (start > 1073741823 || end > 1073741823 || delta < -1073741823 || delta > 1073741823) {
+      return -1
+    }
+    if (start + delta < 0) {
+      return -1
+    }
+    const room: i32 = DEFLATE_BLOCK_TOKENS - 1
+    const last: i32 = end - 8
+    let n: i32 = 0
+    let p: i32 = start
+    // The match found at `p - 1` and not written yet, 0 for none. It ends
+    // inside `src`, so `p` is before `end` while there is one.
+    let held: i32 = 0
+    let heldDist: i32 = 0
+    while (p <= last && n < room) {
+      const at: i32 = p
+      if (at < 0 || at > 1073741823 || n < 0) {
+        return -1
+      }
+      let best: i32 = held === 0 ? toI32(3) : held
+      let bestDist: i32 = 0
+      const v: i32 = at + delta
+      if (v < 0) {
+        return -1
+      }
+      if (held < SMALL_LAZY) {
+        const slot: i32 = deflateHash(deflateLoad32(src, at), SMALL_HASH_SHIFT) << 1
+        const newer: i32 = uncheckedGet(head, slot)
+        const older: i32 = uncheckedGet(head, slot | 1)
+        uncheckedSet(head, slot | 1, newer)
+        uncheckedSet(head, slot, v)
+        const back: i32 = at - histStart
+        const span: i32 = back < DEFLATE_WINDOW ? back : DEFLATE_WINDOW
+        if (newer >= 0) {
+          const dist: i32 = v - newer
+          if (dist >= 1 && dist <= span) {
+            const l: i32 = longerMatch(src, at, dist, best, end)
+            if (l > best) {
+              best = l
+              bestDist = dist
+            }
+          }
+        }
+        if (older >= 0) {
+          const dist: i32 = v - older
+          if (dist >= 1 && dist <= span) {
+            const l: i32 = longerMatch(src, at, dist, best, end)
+            if (l > best) {
+              best = l
+              bestDist = dist
+            }
+          }
+        }
+      }
+      if (bestDist !== 0) {
+        // A match longer than the one held, whose first byte is then a literal.
+        if (held !== 0) {
+          uncheckedSet(tokens, n, toI32(uncheckedGet(src, at - 1)))
+          n += 1
+        }
+        held = best
+        heldDist = bestDist
+        p = at + 1
+      } else if (held === 0) {
+        uncheckedSet(tokens, n, toI32(uncheckedGet(src, at)))
+        n += 1
+        p = at + 1
+      } else {
+        if (held < 0 || held > 258) {
+          return -1
+        }
+        uncheckedSet(tokens, n, (heldDist << 9) | (253 + held))
+        n += 1
+        const stop: i32 = at - 1 + held
+        held = 0
+        const r: i32 = stop - 2
+        if (r >= 0 && r < last && r <= 1073741823) {
+          const word: u64 = deflateLoad64(src, r)
+          const s2: i32 = deflateHash(toU32(word), SMALL_HASH_SHIFT) << 1
+          uncheckedSet(head, s2 | 1, uncheckedGet(head, s2))
+          uncheckedSet(head, s2, r + delta)
+          const s1: i32 = deflateHash(toU32(word >> toU64(8)), SMALL_HASH_SHIFT) << 1
+          uncheckedSet(head, s1 | 1, uncheckedGet(head, s1))
+          uncheckedSet(head, s1, r + 1 + delta)
+        }
+        p = stop
+      }
+    }
+    if (held !== 0) {
+      if (held < 0 || held > 258 || n < 0 || n > room || p < 1 || p > 1073741823) {
+        return -1
+      }
+      uncheckedSet(tokens, n, (heldDist << 9) | (253 + held))
+      n += 1
+      p = p - 1 + held
+    }
+    while (p < end && n < room) {
+      uncheckedSet(tokens, n, toI32(uncheckedGet(src, p)))
+      n += 1
+      p += 1
+    }
+    // Counted here, not as each symbol is found, which leaves the loop above
+    // its registers.
+    for (let i: i32 = 0; i < n; i += 1) {
+      const t: i32 = uncheckedGet(tokens, i)
+      if (t < 256) {
+        const c: i32 = uncheckedGet(lf, t)
+        if (c >= DEFLATE_BLOCK_TOKENS) {
+          return -1
+        }
+        uncheckedSet(lf, t, c + 1)
+      } else {
+        const ls: i32 = 257 + toI32(uncheckedGet(lsym, t & 255))
+        const d: i32 = (t >> 9) - 1
+        const ds: i32 = toI32(uncheckedGet(dsym, d < 256 ? d : (d >> 7) + 256))
+        const lc: i32 = uncheckedGet(lf, ls)
+        const dc: i32 = uncheckedGet(df, ds)
+        if (lc >= DEFLATE_BLOCK_TOKENS || dc >= DEFLATE_BLOCK_TOKENS) {
+          return -1
+        }
+        uncheckedSet(lf, ls, lc + 1)
+        uncheckedSet(df, ds, dc + 1)
       }
     }
     this.count = n
