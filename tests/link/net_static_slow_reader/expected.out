@@ -85,6 +85,10 @@ PASS  handler: and the next request is answered
 PASS  TLS: a file nobody reads is counted
 PASS  TLS: after idleTimeout, its bytes are given back, though it went on sending
 PASS  TLS: and the next request is answered
+PASS  TLS: a file read slowly is counted
+PASS  TLS: the slow client took longer than idleTimeout
+PASS  TLS: and was sent the whole file
+PASS  TLS: which is no longer counted
 PASS  HTTP/1.1: two files are counted when the server drains
 PASS  HTTP/1.1: one is given back with its client
 PASS  HTTP/1.1: the other arrives whole
@@ -118,4 +122,4 @@ PASS  handler: another directory counts the first one's file
 PASS  handler: and answers up to its own limit
 PASS  handler: with the byte asked for
 PASS  handler: a directory with a negative limit has no files
-net static slow reader: 120 passed, 0 failed, 0 skipped
+net static slow reader: 124 passed, 0 failed, 0 skipped

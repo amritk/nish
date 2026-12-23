@@ -17,8 +17,9 @@
 //      directory empty, and two directories on one server share its count,
 //      each with its own limit.
 //   6. Over TLS, a client that goes on sending while it takes nothing of its
-//      response is ended by `idleTimeout` too.
-import { netWrite } from "nish:net"
+//      response is ended by `idleTimeout` too, and one that takes it slowly
+//      for longer than that gets all of it.
+import { netRead, netWrite } from "nish:net"
 import { Secret, secret, wipe } from "nish:secret"
 import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
@@ -310,6 +311,41 @@ const trickles = (t: Suite, key: Secret<u8[]>): void => {
   second.hangUp()
 }
 
+/** How item 6's slow client reads: this part of the file at a time, and this long between two parts. */
+const PARTS: i64 = 20
+const PART_NANOS: i64 = 150000000
+
+/** Item 6: the client takes a twentieth of the file each `PART_NANOS`, three times `idleTimeout` in all. */
+const reads = (t: Suite, key: Secret<u8[]>): void => {
+  const config = new Http1Config()
+  config.idleTimeout = SHORT_MS
+  const rig = new Rig(new HttpServerLimits(), [H1_ALPN], config, 2, true)
+  const files: StaticFiles = directory(SHORT)
+  const c = new H1TlsClient(rig)
+  t.ok("TLS: a file read slowly is counted", asksTls(rig, files, c, key))
+  const buf: u8[] = new Array<u8>(65536)
+  const began: i64 = monotonicNanos()
+  let got: i64 = 0
+  let last: i32 = 1
+  // The records are longer than the file inside them, so `SIZE` bytes come only with all but the last few records.
+  while (got < SIZE && last !== 0 && monotonicNanos() - began < WAIT_NANOS) {
+    const due: i64 = ((monotonicNanos() - began) / PART_NANOS + 1) * (SIZE / PARTS)
+    last = -1
+    while (got < due && got < SIZE && last !== 0) {
+      last = netRead(c.fd, buf, 0, 65536)
+      if (last <= 0) {
+        break
+      }
+      got += toI64(last)
+    }
+    turn(rig, files, key)
+  }
+  t.ok("TLS: the slow client took longer than idleTimeout", monotonicNanos() - began > toI64(SHORT_MS) * 2000000)
+  t.ok("TLS: and was sent the whole file", got >= SIZE)
+  t.ok("TLS: which is no longer counted", rig.h.heldBytes() === 0)
+  c.hangUp()
+}
+
 export const main = (): i32 => {
   const t = new Suite("net static slow reader")
   mkdirSync("build").isOk()
@@ -348,6 +384,7 @@ export const main = (): i32 => {
 
   const key: Secret<u8[]> = secret(leafPrivate())
   trickles(t, key)
+  reads(t, key)
   wipe(key)
 
   drained(t, "HTTP/1.1", (r: SlowRig): i32 => r.h1Port)

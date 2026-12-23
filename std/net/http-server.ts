@@ -3164,8 +3164,11 @@ export class HttpServer {
     }
   }
 
-  /** `n` of `r`'s pending bytes were taken. */
+  /** `n` of `r`'s pending bytes were taken, which restarts `stalled` unless there were none. */
   private taken(r: HttpServerRequest, n: i32): void {
+    if (n > 0) {
+      r.stalledSince = 0
+    }
     // A carrier takes at most what it was offered, so this never passes `pendingEnd`.
     const next: i64 = toI64(r.pendingStart) + toI64(n)
     if (next >= toI64(r.pendingEnd)) {
@@ -3901,9 +3904,6 @@ export class HttpServer {
       if (taken === H1_AGAIN) {
         return 0
       }
-      if (taken > 0) {
-        r.stalledSince = 0
-      }
     } else if (r.kind === HTTP_SERVER_H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
       if (conn !== null) {
@@ -3916,7 +3916,6 @@ export class HttpServer {
       const s: i32 = r.slot
       if (taken > 0 && s >= 0 && s < toI32(moved.length)) {
         moved[s] = this.turnAt
-        r.stalledSince = 0
       }
     } else {
       const h3: Http3Server | null = this.h3
@@ -5221,9 +5220,10 @@ export class HttpServer {
 
   /**
    * Resets each response on `slot` that still has bytes to send, once the
-   * client's input has ended, all of it is parsed and everything the windows allowed is out: no
-   * WINDOW_UPDATE can come, so the rest can never be sent. A response the
-   * program has yet to write is left to it. Whether any was reset.
+   * client's input has ended, all of it is parsed and everything the windows
+   * allowed is out: no WINDOW_UPDATE can come, so the rest can never be sent.
+   * A response the program has yet to write is left to it. Whether any was
+   * reset.
    */
   private h2CutStuck(slot: i32, conn: Http2Connection): boolean {
     let cut: boolean = false
