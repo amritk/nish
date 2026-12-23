@@ -85,7 +85,7 @@ the record that found it. The notes below the table name each such finding.
 | Update notice, `nish upgrade` and `nish/release` | [release.md](release.md) | `std/release.ts`, `src/driver/upgrade.ts`; `noticeSuppressed`, `selfPath`, `upgrade` and `cachedTool` in `src/compile.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 2 |
 | Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/tools/proto/lex.ts`, `src/tools/proto/parse.ts`, `src/tools/proto/emit.ts`, `src/tools/proto/cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
-| gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
+| gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 2 / 0 | 0 / 0 / 0 / 0 ³³ |
 | Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 29 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; `std/net/multipart-random.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 2 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
@@ -569,8 +569,11 @@ the record that found it. The notes below the table name each such finding.
     this row: fixed +3 Low, open +4 Low.
 33. GR-5 (Medium) was fixed in the stage that added streaming calls: a
     stream slot every Trailers-Only answer kept until its connection closed,
-    on `main` before it. GR-1 to GR-4 and GR-7 are properties and are not
-    counted. The Total moves by this row: fixed +1 Medium.
+    on `main` before it. GR-7 (Medium) was fixed after it: a message buffer
+    past 64 KiB is kept for its request index's next call and at least doubles
+    when it grows, where each call allocated its own. GR-1 to GR-4 are
+    properties and are not counted. The Total moves by GR-5: fixed +1
+    Medium.
 34. GFX-1 (Low) was fixed in the stage that wrote the record: a bind group
     entry of size 0 that aborted the process in wgpu-native. GFX-2 to GFX-5
     (Low) are open. The Total moves by this row: fixed +1 Low, open +4 Low.

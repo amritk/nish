@@ -16584,7 +16584,6 @@ const GRPC_IDLE: i32 = 0
 const GRPC_OPEN: i32 = 1
 const GRPC_BEGUN: i32 = 2
 const GRPC_OVER: i32 = 3
-const GRPC_KEEP: i32 = 65536
 const GRPC_GROW_FROM: i32 = 1024
 const GRPC_PREFIX: i32 = 5
 const GRPC_HTTP_OK: i32 = 200
@@ -16873,10 +16872,10 @@ function GrpcServer.grow(this: GrpcServer, c: GrpcCall, size: i32): boolean -> @
   pointer c: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -16:11 held: i32 (const)
-  local -12:11 want: i32 (const)
+  local -12:11 cap: i32 (const)
   local -11:9 grown: i32 (let)
   callee -9:24 grpcSub -> @nish.grpcSub
-  callee -9:54 grpcAdd -> @nish.grpcAdd
+  callee -9:52 grpcAdd -> @nish.grpcAdd
   local -4:11 bigger: u8[] (const)
   callee -4:26 grpcBytes -> @nish.grpcBytes
   callee -3:10 tryCopyBytes -> @nish.tryCopyBytes
@@ -16923,7 +16922,7 @@ function GrpcServer.held(this: GrpcServer, r: HttpServerRequest, who: string): G
   local +0:11 c: GrpcCall | null (const)
   callee +0:32 GrpcServer.at -> @nish.GrpcServer.at
 function GrpcServer.over(this: GrpcServer, r: HttpServerRequest): void -> @nish.GrpcServer.over [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.GrpcServer.at
   pointer this: size=104 writesThrough=false captured=false passedTo=nish.GrpcServer.at#0
