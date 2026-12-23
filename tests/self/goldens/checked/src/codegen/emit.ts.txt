@@ -3971,7 +3971,7 @@ struct LoopTarget (class) size=56 align=8 exported
   field labelOnly: boolean index=7 offset=49
   constructor -> @LoopTarget.constructor
   method scopesPass -> @LoopTarget.scopesPass
-struct Emitter (class) size=488 align=8 exported
+struct Emitter (class) size=480 align=8 exported
   field program: CheckedProgram index=0 offset=0
   field table: TypeTable index=1 offset=8
   field opts: Options index=2 offset=16
@@ -3990,55 +3990,55 @@ struct Emitter (class) size=488 align=8 exported
   field readsBuildersGlobal: boolean index=15 offset=101
   field readsRefBase: boolean index=16 offset=102
   field zeroBasedLinks: boolean index=17 offset=103
-  field cExtends: boolean index=18 offset=104
-  field scopeBuilderDepth: string index=19 offset=112
-  field reclaimBuilderDepth: string index=20 offset=120
-  field openScopeBuilders: string[] index=21 offset=128
-  field loops: LoopTarget[] index=22 offset=136
-  field loopSpans: i32[] index=23 offset=144
-  field addGuardNodes: i32[] index=24 offset=152
-  field addGuardFlags: string[] index=25 offset=160
-  field addGuardFns: IRFunction[] index=26 offset=168
-  field labelNames: string[] index=27 offset=176
-  field labelDepths: i32[] index=28 offset=184
-  field openScopes: string[] index=29 offset=192
-  field openScopeLoops: i32[] index=30 offset=200
-  field openScopeArenas: boolean[] index=31 offset=208
-  field openScopeLocks: boolean[] index=32 offset=216
-  field openScopeHandles: StructInfo | null[] index=33 offset=224
-  field openScopeNullable: boolean[] index=34 offset=232
-  field openScopeSeals: string[][] index=35 offset=240
-  field openScopeLocals: Local | null[] index=36 offset=248
-  field openScopeJoined: boolean[] index=37 offset=256
-  field slotLocals: Local[] index=38 offset=264
-  field slotNames: string[] index=39 offset=272
-  field maybeLocals: Local[] index=40 offset=280
-  field maybeParts: MaybeParts[] index=41 offset=288
-  field chainDefaults: string[] index=42 offset=296
-  field chainTests: i32[] index=43 offset=304
-  field fusedProbes: FusedProbe[] index=44 offset=312
-  field paramObjectNames: string[] index=45 offset=320
-  field paramObjectValues: string[] index=46 offset=328
-  field usedRuntime: StringSet index=47 offset=336
-  field definesRuntime: StringSet index=48 offset=344
-  field strings: StringMap index=49 offset=352
-  field stringRefs: string[] index=50 offset=360
-  field enumTables: StringSet index=51 offset=368
-  field debug: DebugInfo | null index=52 offset=376
-  field panicSites: PanicSiteTable | null index=53 offset=384
-  field libraries: CheckedProgram[] index=54 offset=392
-  field jsonParts: JsonPart[] index=55 offset=400
-  field jsonPartNames: StringSet index=56 offset=408
-  field constructors: string[] index=57 offset=416
-  field asyncRegistry: AsyncRegistry index=58 offset=424
-  field asyncMode: i32 index=59 offset=432
-  field asyncGroup: i32 index=60 offset=436
-  field asyncMember: i32 index=61 offset=440
-  field asyncHeads: string[] index=62 offset=448
-  field asyncCounts: i32[] index=63 offset=456
-  field asyncAbis: i32[] index=64 offset=464
-  field asyncLanes: string[] index=65 offset=472
-  field asyncPolls: string[] index=66 offset=480
+  field scopeBuilderDepth: string index=18 offset=104
+  field reclaimBuilderDepth: string index=19 offset=112
+  field openScopeBuilders: string[] index=20 offset=120
+  field loops: LoopTarget[] index=21 offset=128
+  field loopSpans: i32[] index=22 offset=136
+  field addGuardNodes: i32[] index=23 offset=144
+  field addGuardFlags: string[] index=24 offset=152
+  field addGuardFns: IRFunction[] index=25 offset=160
+  field labelNames: string[] index=26 offset=168
+  field labelDepths: i32[] index=27 offset=176
+  field openScopes: string[] index=28 offset=184
+  field openScopeLoops: i32[] index=29 offset=192
+  field openScopeArenas: boolean[] index=30 offset=200
+  field openScopeLocks: boolean[] index=31 offset=208
+  field openScopeHandles: StructInfo | null[] index=32 offset=216
+  field openScopeNullable: boolean[] index=33 offset=224
+  field openScopeSeals: string[][] index=34 offset=232
+  field openScopeLocals: Local | null[] index=35 offset=240
+  field openScopeJoined: boolean[] index=36 offset=248
+  field slotLocals: Local[] index=37 offset=256
+  field slotNames: string[] index=38 offset=264
+  field maybeLocals: Local[] index=39 offset=272
+  field maybeParts: MaybeParts[] index=40 offset=280
+  field chainDefaults: string[] index=41 offset=288
+  field chainTests: i32[] index=42 offset=296
+  field fusedProbes: FusedProbe[] index=43 offset=304
+  field paramObjectNames: string[] index=44 offset=312
+  field paramObjectValues: string[] index=45 offset=320
+  field usedRuntime: StringSet index=46 offset=328
+  field definesRuntime: StringSet index=47 offset=336
+  field strings: StringMap index=48 offset=344
+  field stringRefs: string[] index=49 offset=352
+  field enumTables: StringSet index=50 offset=360
+  field debug: DebugInfo | null index=51 offset=368
+  field panicSites: PanicSiteTable | null index=52 offset=376
+  field libraries: CheckedProgram[] index=53 offset=384
+  field jsonParts: JsonPart[] index=54 offset=392
+  field jsonPartNames: StringSet index=55 offset=400
+  field constructors: string[] index=56 offset=408
+  field asyncRegistry: AsyncRegistry index=57 offset=416
+  field asyncMode: i32 index=58 offset=424
+  field asyncGroup: i32 index=59 offset=428
+  field asyncMember: i32 index=60 offset=432
+  field cExtends: boolean index=61 offset=436
+  field asyncHeads: string[] index=62 offset=440
+  field asyncCounts: i32[] index=63 offset=448
+  field asyncAbis: i32[] index=64 offset=456
+  field asyncLanes: string[] index=65 offset=464
+  field asyncPolls: string[] index=66 offset=472
   constructor -> @Emitter.constructor
   method emitModule -> @Emitter.emitModule
   method factsFor -> @Emitter.factsFor
@@ -4156,7 +4156,7 @@ function Emitter.constructor(this: Emitter, unit: AnalysisUnit, table: TypeTable
   sharedWrite: via DebugInfo.constructor
   escaping: facts opts runtime table
   calls: AsyncRegistry.constructor DebugInfo.constructor FunctionFacts.constructor IRFunction.constructor IRModule.constructor PanicSiteTable.constructor StringMap.constructor StringSet.constructor TbaaCache.constructor cExtendsNarrow internalErrorFor isWasmBuild nish_alloc_struct nish_array_grow nish_exit nish_str_concat resolveTarget targetHeader zeroBasedLinks
-  pointer this: size=488 writesThrough=true captured=false
+  pointer this: size=480 writesThrough=true captured=false
   pointer unit: size=16 writesThrough=false captured=false
   pointer table: size=184 writesThrough=true captured=true passedTo=DebugInfo.constructor#3
   pointer opts: size=256 writesThrough=true captured=true passedTo=isWasmBuild#0 isWasmBuild#0 isWasmBuild#0 isWasmBuild#0
@@ -4193,7 +4193,7 @@ function Emitter.emitModule(this: Emitter): string -> @Emitter.emitModule [expor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesMemories
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance Emitter.declareGlobal Emitter.emitEntryWrapper Emitter.emitFunction Emitter.emitImportDeclarations Emitter.emitRuntimePrelude Emitter.foreignDeclarationFor FunctionSig.definedIn FunctionSig.foreign IRModule.addDeclaration IRModule.addFunction IRModule.addMetadata IRModule.addModuleFlag IRModule.addNamedMetadata IRModule.addTypeDecl IRModule.toText PanicSiteTable.toText RootTraces.constructor buildsPageModule compatMetadata crossesMemories emitJsonParts emitLibraryCopies hardeningModuleFlags isWasmBuild jsonRouteOf libraryReach nish_str_concat storageGlobals structTypeDeclarations tableGlobals
-  pointer this: size=488 writesThrough=true captured=true passedTo=Emitter.declareGlobal#0 structTypeDeclarations#0 storageGlobals#0 tableGlobals#0 Emitter.foreignDeclarationFor#0 Emitter.emitFunction#0 Emitter.emitEntryWrapper#0 emitLibraryCopies#0 libraryReach#0 emitJsonParts#0 Emitter.emitImportDeclarations#0 Emitter.emitRuntimePrelude#0
+  pointer this: size=480 writesThrough=true captured=true passedTo=Emitter.declareGlobal#0 structTypeDeclarations#0 storageGlobals#0 tableGlobals#0 Emitter.foreignDeclarationFor#0 Emitter.emitFunction#0 Emitter.emitEntryWrapper#0 emitLibraryCopies#0 libraryReach#0 emitJsonParts#0 Emitter.emitImportDeclarations#0 Emitter.emitRuntimePrelude#0
   stackSites=1 stackLocals=1
   callee +0:9 crossesMemories -> @crossesMemories
   callee +0:31 isWasmBuild -> @isWasmBuild
@@ -4243,7 +4243,7 @@ function Emitter.factsFor(this: Emitter, sig: FunctionSig): FunctionFacts -> @Em
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=520
   sharedWrite: via nish_exit
   calls: FactsTable.get internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 facts: FunctionFacts | null (const)
@@ -4253,7 +4253,7 @@ function Emitter.declareSignatureTypes(this: Emitter, sig: FunctionSig): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRModule.addTypeDecl
   calls: IRModule.addTypeDecl TypeTable.isArray declareResultTypes
-  pointer this: size=488 writesThrough=false captured=false passedTo=declareResultTypes#0 declareResultTypes#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=declareResultTypes#0 declareResultTypes#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:9 TypeTable.isArray -> @TypeTable.isArray
@@ -4266,7 +4266,7 @@ function Emitter.declareSignatureTypes(this: Emitter, sig: FunctionSig): void ->
 function Emitter.inLoopSource(this: Emitter, node: Node): boolean -> @Emitter.inLoopSource [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
@@ -4275,7 +4275,7 @@ function Emitter.emitFunction(this: Emitter, sig: FunctionSig): IRFunction -> @E
   sharedWrite: +0:5
   escaping: sig
   calls: DebugInfo.beginFunction Emitter.captureParamAttributes Emitter.captureParamTypes Emitter.declareSignatureTypes Emitter.emitBlock Emitter.emitExpression Emitter.emitReturnValue Emitter.emitScopeExit Emitter.factsFor Emitter.isLibraryCopy Emitter.llvm Emitter.llvmAbi Emitter.useRuntime FunctionFacts.isStackParam FunctionSig.isCompileTime FunctionSig.resultAbi IRBlock.terminated IRFunction.constructor IRFunction.currentBlock IRFunction.emit IRModule.attrGroupFor IRParam.constructor TypeTable.fnRefWidth TypeTable.passesResultByValue builderRoleIn captureParamName closeAccumulation collectLoopSpans emitAtomicBody emitBuilderBody emitChannelSendBody emitConstructorPrologue emitEmptyDispatcher emitLockBody emitParamRangeChecks emitRegionBody emitShmWindowBody emitTagCheck emitWipeBody emitsAsLoop functionAttributes incomingName isAtomicMethod isBuilderIntrinsic isChannelSend isLockMethod isRegionIntrinsic isShmWindowIntrinsic loadBuilderDepth lowerWideDispatcher nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq openAccumulation paramAttributes paramValue privateAbi regionRoleIn returnAttributes secretRoleOf shmWindowRole suspends transformAsync unpackReturnedResult
-  pointer this: size=488 writesThrough=true captured=true passedTo=Emitter.factsFor#0 Emitter.declareSignatureTypes#0 emitsAsLoop#0 Emitter.llvm#0 Emitter.llvmAbi#0 Emitter.captureParamAttributes#0 Emitter.captureParamTypes#0 Emitter.llvmAbi#0 Emitter.isLibraryCopy#0 emitParamRangeChecks#0 Emitter.useRuntime#0 loadBuilderDepth#0 unpackReturnedResult#0 emitConstructorPrologue#0 openAccumulation#0 Emitter.llvm#0 emitTagCheck#0 emitEmptyDispatcher#0 emitWipeBody#0 emitRegionBody#0 emitBuilderBody#0 emitShmWindowBody#0 emitLockBody#0 emitChannelSendBody#0 emitAtomicBody#0 Emitter.emitBlock#0 Emitter.emitExpression#0 Emitter.emitReturnValue#0 lowerWideDispatcher#0 closeAccumulation#0 Emitter.emitScopeExit#0 transformAsync#0
+  pointer this: size=480 writesThrough=true captured=true passedTo=Emitter.factsFor#0 Emitter.declareSignatureTypes#0 emitsAsLoop#0 Emitter.llvm#0 Emitter.llvmAbi#0 Emitter.captureParamAttributes#0 Emitter.captureParamTypes#0 Emitter.llvmAbi#0 Emitter.isLibraryCopy#0 emitParamRangeChecks#0 Emitter.useRuntime#0 loadBuilderDepth#0 unpackReturnedResult#0 emitConstructorPrologue#0 openAccumulation#0 Emitter.llvm#0 emitTagCheck#0 emitEmptyDispatcher#0 emitWipeBody#0 emitRegionBody#0 emitBuilderBody#0 emitShmWindowBody#0 emitLockBody#0 emitChannelSendBody#0 emitAtomicBody#0 Emitter.emitBlock#0 Emitter.emitExpression#0 Emitter.emitReturnValue#0 lowerWideDispatcher#0 closeAccumulation#0 Emitter.emitScopeExit#0 transformAsync#0
   pointer sig: size=336 writesThrough=true captured=true passedTo=Emitter.factsFor#1 Emitter.declareSignatureTypes#1 FunctionSig.resultAbi#0 emitsAsLoop#1 FunctionSig.isCompileTime#0 Emitter.captureParamAttributes#1 Emitter.captureParamTypes#1 Emitter.isLibraryCopy#1 DebugInfo.beginFunction#2 emitParamRangeChecks#1 emitConstructorPrologue#1 openAccumulation#1 emitTagCheck#1 secretRoleOf#0 emitWipeBody#1 isRegionIntrinsic#1 emitRegionBody#1 regionRoleIn#1 isBuilderIntrinsic#1 emitBuilderBody#1 builderRoleIn#1 isShmWindowIntrinsic#1 emitShmWindowBody#1 shmWindowRole#1 isLockMethod#0 emitLockBody#1 isChannelSend#0 emitChannelSendBody#1 isAtomicMethod#0 emitAtomicBody#1 lowerWideDispatcher#1 suspends#0 transformAsync#1
   stackSites=0 stackLocals=0
   local -1:11 facts: FunctionFacts (const)
@@ -4369,7 +4369,7 @@ function Emitter.emitFunction(this: Emitter, sig: FunctionSig): IRFunction -> @E
 function Emitter.isStackSite(this: Emitter, node: Node): boolean -> @Emitter.isStackSite [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionFacts.isStackSite
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=FunctionFacts.isStackSite#1
   stackSites=0 stackLocals=0
   callee +0:12 FunctionFacts.isStackSite -> @FunctionFacts.isStackSite
@@ -4377,7 +4377,7 @@ function Emitter.beginReclaim(this: Emitter, callee: FunctionSig): string -> @Em
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Emitter.useRuntime FactsTable.get IRFunction.emitValue loadBuilderDepth nish_str_concat reclaimsReturnedString
-  pointer this: size=488 writesThrough=true captured=false passedTo=loadBuilderDepth#0 Emitter.useRuntime#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=loadBuilderDepth#0 Emitter.useRuntime#0
   pointer callee: size=336 writesThrough=false captured=false passedTo=reclaimsReturnedString#0
   stackSites=0 stackLocals=0
   callee -3:10 reclaimsReturnedString -> @reclaimsReturnedString
@@ -4391,7 +4391,7 @@ function Emitter.endReclaim(this: Emitter, mark: string, value: string): string 
   sharedWrite: via releaseBuildersTo
   escaping: value
   calls: Emitter.useRuntime IRFunction.emitValue nish_str_concat releaseBuildersTo
-  pointer this: size=488 writesThrough=true captured=false passedTo=releaseBuildersTo#0 Emitter.useRuntime#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=releaseBuildersTo#0 Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   callee +0:5 releaseBuildersTo -> @releaseBuildersTo
   callee +1:12 IRFunction.emitValue -> @IRFunction.emitValue
@@ -4401,7 +4401,7 @@ function Emitter.planTailCall(this: Emitter, value: Node): boolean -> @Emitter.p
   sharedWrite: +0:5
   escaping: value
   calls: Emitter.outermostArenaBlock Emitter.outermostPass Emitter.typeOf FactsTable.get FunctionSig.foreign TypeTable.stripNull capturesOf holdsRelease marksTailCall nish_array_grow nish_panic_index suspends
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.typeOf#0 holdsRelease#0 Emitter.outermostPass#0 Emitter.outermostArenaBlock#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.typeOf#0 holdsRelease#0 Emitter.outermostPass#0 Emitter.outermostArenaBlock#0
   pointer value: size=40 writesThrough=true captured=true
   stackSites=1 stackLocals=1
   callee +2:9 suspends -> @suspends
@@ -4422,14 +4422,14 @@ function Emitter.planTailCall(this: Emitter, value: Node): boolean -> @Emitter.p
   callee +50:41 Emitter.outermostArenaBlock -> @Emitter.outermostArenaBlock
 function Emitter.marksTailCall(this: Emitter, expr: Node): boolean -> @Emitter.marksTailCall [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Emitter.emitScopeExit(this: Emitter): void -> @Emitter.emitScopeExit [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitWalkExits
   calls: Emitter.outermostArenaBlock Emitter.releasePass Emitter.useRuntime IRFunction.emit LoopTarget.scopesPass emitHeldReleases emitWalkExits nish_panic_index nish_str_concat releaseBlockBuilders releaseBuildersTo
-  pointer this: size=488 writesThrough=true captured=false passedTo=emitWalkExits#0 emitHeldReleases#0 releaseBuildersTo#0 Emitter.useRuntime#0 Emitter.outermostArenaBlock#0 releaseBlockBuilders#0 Emitter.useRuntime#0 Emitter.releasePass#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=emitWalkExits#0 emitHeldReleases#0 releaseBuildersTo#0 Emitter.useRuntime#0 Emitter.outermostArenaBlock#0 releaseBlockBuilders#0 Emitter.useRuntime#0 Emitter.releasePass#0
   stackSites=0 stackLocals=0
   callee +0:5 emitWalkExits -> @emitWalkExits
   callee +1:5 emitHeldReleases -> @emitHeldReleases
@@ -4446,14 +4446,14 @@ function Emitter.emitScopeExit(this: Emitter): void -> @Emitter.emitScopeExit [e
   callee +21:7 Emitter.releasePass -> @Emitter.releasePass
 function Emitter.outermostArenaBlock(this: Emitter): i32 -> @Emitter.outermostArenaBlock [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
 function Emitter.emitEntryWrapper(this: Emitter, userMain: FunctionSig): IRFunction -> @Emitter.emitEntryWrapper [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=184
   sharedWrite: +0:7
   calls: DebugInfo.beginFunction Emitter.emitSandboxApply Emitter.sandboxed Emitter.useRuntime FunctionSig.isAsync IRFunction.constructor IRFunction.emit IRFunction.emitValue IRModule.attrGroupFor IRParam.constructor emitAsyncMain nish_alloc_struct nish_array_grow nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.sandboxed#0 Emitter.emitSandboxApply#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 emitAsyncMain#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.sandboxed#0 Emitter.emitSandboxApply#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 emitAsyncMain#0
   pointer userMain: size=336 writesThrough=false captured=false passedTo=DebugInfo.beginFunction#2 FunctionSig.isAsync#0 emitAsyncMain#2
   stackSites=1 stackLocals=1
   local -3:11 optimize: boolean (const)
@@ -4486,14 +4486,14 @@ function Emitter.emitEntryWrapper(this: Emitter, userMain: FunctionSig): IRFunct
 function Emitter.sandboxed(this: Emitter): boolean -> @Emitter.sandboxed [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:40 isWasmBuild -> @isWasmBuild
 function Emitter.emitSandboxApply(this: Emitter): void -> @Emitter.emitSandboxApply [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.useRuntime
   calls: Emitter.sandboxDirs Emitter.useRuntime IRFunction.constructor IRFunction.emit IRModule.addFunction IRModule.addGlobal nish_alloc_struct nish_str_concat nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.sandboxDirs#0 Emitter.sandboxDirs#0 Emitter.sandboxDirs#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.sandboxDirs#0 Emitter.sandboxDirs#0 Emitter.sandboxDirs#0
   stackSites=0 stackLocals=0
   local +0:11 sandbox: string (const)
   callee +0:21 Emitter.useRuntime -> @Emitter.useRuntime
@@ -4516,7 +4516,7 @@ function Emitter.sandboxDirs(this: Emitter, name: string, dirs: string[], caps: 
   sharedWrite: via IRModule.addGlobal
   escaping: capability
   calls: IRModule.addGlobal StringBuilder.add StringBuilder.constructor StringBuilder.toText capabilityIndex irEscapeInto nish_panic_overflow nish_str_concat nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer dirs: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   callee +0:44 capabilityIndex -> @capabilityIndex
@@ -4534,7 +4534,7 @@ function Emitter.emitImportDeclarations(this: Emitter): void -> @Emitter.emitImp
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.declareAll
   calls: Emitter.declareAll FunctionSig.definedIn StringSet.constructor internalErrorFor nish_array_grow nish_exit nish_panic_index nish_str_concat ownedCloses structFunctions
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.declareAll#0 Emitter.declareAll#0 Emitter.declareAll#0 Emitter.declareAll#0 Emitter.declareAll#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.declareAll#0 Emitter.declareAll#0 Emitter.declareAll#0 Emitter.declareAll#0 Emitter.declareAll#0
   stackSites=3 stackLocals=3
   local +0:11 seen: StringSet (const)
   callee +0:18 new StringSet -> @StringSet.constructor
@@ -4559,7 +4559,7 @@ function Emitter.emitImportDeclarations(this: Emitter): void -> @Emitter.emitImp
 function Emitter.isLibraryCopy(this: Emitter, sig: FunctionSig): boolean -> @Emitter.isLibraryCopy [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0
   stackSites=0 stackLocals=0
   local +0:16 library: CheckedProgram (const)
@@ -4568,7 +4568,7 @@ function Emitter.declareAll(this: Emitter, sigs: FunctionSig[], seen: StringSet)
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   calls: Emitter.declarationFor Emitter.foreignDeclarationFor Emitter.isLibraryCopy FunctionSig.foreign IRModule.addDeclaration StringSet.add suspends
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.isLibraryCopy#0 Emitter.foreignDeclarationFor#0 Emitter.declarationFor#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.isLibraryCopy#0 Emitter.foreignDeclarationFor#0 Emitter.declarationFor#0
   pointer sigs: size=0 writesThrough=false captured=false
   pointer seen: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   stackSites=0 stackLocals=0
@@ -4584,14 +4584,14 @@ function Emitter.foreignResult(this: Emitter, abi: string, type: i32): string ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: abi type
   calls: foreignExtended
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:28 foreignExtended -> @foreignExtended
 function Emitter.foreignDeclarationFor(this: Emitter, sig: FunctionSig): string -> @Emitter.foreignDeclarationFor [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvmAbi
   calls: Emitter.crossWrapperFor Emitter.foreignResult Emitter.hostDeclarationFor Emitter.llvmAbi Emitter.pageDefaultFor TypeTable.isFnRef buildsPageModule crossesMemories foreignExtended isForeignBuffer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.foreignResult#0 Emitter.llvmAbi#0 Emitter.pageDefaultFor#0 Emitter.hostDeclarationFor#0 Emitter.crossWrapperFor#0 Emitter.hostDeclarationFor#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.foreignResult#0 Emitter.llvmAbi#0 Emitter.pageDefaultFor#0 Emitter.hostDeclarationFor#0 Emitter.crossWrapperFor#0 Emitter.hostDeclarationFor#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=Emitter.pageDefaultFor#1 Emitter.hostDeclarationFor#1 Emitter.crossWrapperFor#1 Emitter.hostDeclarationFor#1
   stackSites=1 stackLocals=1
   local +0:11 params: string[] (const)
@@ -4616,7 +4616,7 @@ function Emitter.crossWrapperFor(this: Emitter, sig: FunctionSig): string -> @Em
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.declare
   calls: Emitter.declare Emitter.hostAbi Emitter.llvmAbi TypeTable.byteSize TypeTable.refOf foreignExtended isHostWindow nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.hostAbi#0 Emitter.llvmAbi#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.hostAbi#0 Emitter.llvmAbi#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=5 stackLocals=5
   local +0:11 types: string[] (const)
@@ -4652,7 +4652,7 @@ function Emitter.pageDefaultFor(this: Emitter, sig: FunctionSig): string -> @Emi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.hostParams
   calls: Emitter.hostParams Emitter.llvmAbi nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.hostParams#0 Emitter.llvmAbi#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.hostParams#0 Emitter.llvmAbi#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=Emitter.hostParams#1
   stackSites=1 stackLocals=1
   local +0:11 params: string[] (const)
@@ -4666,7 +4666,7 @@ function Emitter.zeroErrno(this: Emitter): string -> @Emitter.zeroErrno [exporte
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:11 errno: string (const)
   callee +0:19 IRFunction.emitValue -> @IRFunction.emitValue
@@ -4676,7 +4676,7 @@ function Emitter.saveErrno(this: Emitter, errno: string): void -> @Emitter.saveE
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: Emitter.errnoSlot IRFunction.emit IRFunction.emitValue nish_str_concat nish_str_eq
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.errnoSlot#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.errnoSlot#0
   stackSites=0 stackLocals=0
   local +0:11 align: string (const)
   local +1:11 value: string (const)
@@ -4687,14 +4687,14 @@ function Emitter.errnoSlot(this: Emitter): string -> @Emitter.errnoSlot [exporte
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.declareGlobal
   calls: Emitter.declareGlobal
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.declareGlobal#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.declareGlobal#0
   stackSites=0 stackLocals=0
   callee +0:5 Emitter.declareGlobal -> @Emitter.declareGlobal
 function Emitter.hostDeclarationFor(this: Emitter, sig: FunctionSig, module: string): string -> @Emitter.hostDeclarationFor [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.hostParams
   calls: Emitter.hostParams Emitter.llvmAbi IRModule.attrGroupFor foreignExtended nish_alloc_struct nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.hostParams#0 Emitter.llvmAbi#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.hostParams#0 Emitter.llvmAbi#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=Emitter.hostParams#1
   stackSites=1 stackLocals=0
   local +0:11 params: string[] (const)
@@ -4709,7 +4709,7 @@ function Emitter.hostParams(this: Emitter, sig: FunctionSig): string[] -> @Emitt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.hostAbi
   calls: Emitter.hostAbi isHostWindow nish_array_grow nish_panic_index
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.hostAbi#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.hostAbi#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 params: string[] (const)
@@ -4722,7 +4722,7 @@ function Emitter.hostAbi(this: Emitter, type: i32): string -> @Emitter.hostAbi [
   sharedWrite: via Emitter.llvmAbi
   escaping: type
   calls: Emitter.llvmAbi foreignExtended
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0
   stackSites=0 stackLocals=0
   local +0:11 abi: string (const)
   callee +0:17 Emitter.llvmAbi -> @Emitter.llvmAbi
@@ -4731,7 +4731,7 @@ function Emitter.declarationFor(this: Emitter, sig: FunctionSig): string -> @Emi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.factsFor
   calls: Emitter.captureParamAttributes Emitter.captureParamTypes Emitter.declareSignatureTypes Emitter.factsFor Emitter.llvmAbi FunctionSig.foreign FunctionSig.isCompileTime IRModule.attrGroupFor TypeTable.resultAbi functionAttributes nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat paramAttributes returnAttributes
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.factsFor#0 Emitter.declareSignatureTypes#0 Emitter.llvmAbi#0 Emitter.captureParamAttributes#0 Emitter.captureParamTypes#0 Emitter.llvmAbi#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.factsFor#0 Emitter.declareSignatureTypes#0 Emitter.llvmAbi#0 Emitter.captureParamAttributes#0 Emitter.captureParamTypes#0 Emitter.llvmAbi#0
   pointer sig: size=336 writesThrough=true captured=true passedTo=Emitter.factsFor#1 Emitter.declareSignatureTypes#1 FunctionSig.foreign#0 FunctionSig.isCompileTime#0 Emitter.captureParamAttributes#1 Emitter.captureParamTypes#1
   stackSites=4 stackLocals=4
   local +0:11 facts: FunctionFacts (const)
@@ -4767,7 +4767,7 @@ function Emitter.useRuntime(this: Emitter, name: string): string -> @Emitter.use
   sharedWrite: via StringSet.add
   escaping: name
   calls: StringSet.add nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 StringSet.add -> @StringSet.add
 function Emitter.stringConstant(this: Emitter, text: string): string -> @Emitter.stringConstant [exported method]
@@ -4775,7 +4775,7 @@ function Emitter.stringConstant(this: Emitter, text: string): string -> @Emitter
   sharedWrite: +0:5
   escaping: text
   calls: StringMap.get StringMap.set addStringConstant nish_array_grow nish_panic_index
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -7:11 at: i32 (const)
   callee -7:16 StringMap.get -> @StringMap.get
@@ -4788,7 +4788,7 @@ function Emitter.declare(this: Emitter, text: string): void -> @Emitter.declare 
   sharedWrite: via IRModule.addDeclaration
   escaping: text
   calls: IRModule.addDeclaration
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 IRModule.addDeclaration -> @IRModule.addDeclaration
 function Emitter.declareType(this: Emitter, text: string): void -> @Emitter.declareType [exported method]
@@ -4796,7 +4796,7 @@ function Emitter.declareType(this: Emitter, text: string): void -> @Emitter.decl
   sharedWrite: via IRModule.addTypeDecl
   escaping: text
   calls: IRModule.addTypeDecl
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 IRModule.addTypeDecl -> @IRModule.addTypeDecl
 function Emitter.declareGlobal(this: Emitter, text: string): void -> @Emitter.declareGlobal [exported method]
@@ -4804,7 +4804,7 @@ function Emitter.declareGlobal(this: Emitter, text: string): void -> @Emitter.de
   sharedWrite: via IRModule.addGlobal
   escaping: text
   calls: IRModule.addGlobal
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 IRModule.addGlobal -> @IRModule.addGlobal
 function Emitter.addConstructor(this: Emitter, fn: string): void -> @Emitter.addConstructor [exported method]
@@ -4812,7 +4812,7 @@ function Emitter.addConstructor(this: Emitter, fn: string): void -> @Emitter.add
   sharedWrite: +0:5
   escaping: fn
   calls: nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=488 writesThrough=true captured=false
+  pointer this: size=480 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:11 entries: string[] (const)
   local +2:16 ctor: string (const)
@@ -4822,14 +4822,14 @@ function Emitter.metadata(this: Emitter, text: string): string -> @Emitter.metad
   sharedWrite: via IRModule.addMetadata
   escaping: text
   calls: IRModule.addMetadata
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 IRModule.addMetadata -> @IRModule.addMetadata
 function Emitter.emitRuntimePrelude(this: Emitter): void -> @Emitter.emitRuntimePrelude [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   calls: IRModule.addDeclaration IRModule.addGlobal IRModule.addRawDefinition IRModule.addTypeDecl IRModule.attrGroupFor StringSet.add StringSet.has inlineAllocator inlineAllocatorAttrs inlineRefAllocator nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 all: boolean (const)
   local +1:11 wantsRef: boolean (const)
@@ -4865,7 +4865,7 @@ function Emitter.emitBlock(this: Emitter, block: Node): void -> @Emitter.emitBlo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitStatement
   calls: Emitter.emitStatement IRBlock.terminated IRFunction.currentBlock closeBlockScopes noteBlockBuilders releaseBlockBuilders
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.emitStatement#0 noteBlockBuilders#0 releaseBlockBuilders#0 closeBlockScopes#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.emitStatement#0 noteBlockBuilders#0 releaseBlockBuilders#0 closeBlockScopes#0
   pointer block: size=40 writesThrough=false captured=false passedTo=noteBlockBuilders#1
   stackSites=0 stackLocals=0
   local +0:11 scopes: i32 (const)
@@ -4882,7 +4882,7 @@ function Emitter.emitStatement(this: Emitter, stmt: Node): void -> @Emitter.emit
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Emitter.emitPass Emitter.emitStatementKind Emitter.enterLocation Emitter.enterSite FunctionFacts.scopesPass IRFunction.setLocation
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.enterLocation#0 Emitter.enterSite#0 Emitter.emitPass#0 Emitter.emitStatementKind#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.enterLocation#0 Emitter.enterSite#0 Emitter.emitPass#0 Emitter.emitStatementKind#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=Emitter.enterLocation#1 Emitter.enterSite#1 FunctionFacts.scopesPass#1 Emitter.emitPass#1 Emitter.emitStatementKind#1
   stackSites=0 stackLocals=0
   local -9:11 saved: string (const)
@@ -4897,7 +4897,7 @@ function Emitter.emitPass(this: Emitter, body: Node): void -> @Emitter.emitPass 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Emitter.arenaField Emitter.emitStatementKind Emitter.releasePass FunctionFacts.passMakesBuilders IRBlock.terminated IRFunction.currentBlock IRFunction.emitValue loadBuilderDepth nish_panic_index nish_str_concat
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.arenaField#0 Emitter.arenaField#0 loadBuilderDepth#0 Emitter.emitStatementKind#0 Emitter.releasePass#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.arenaField#0 Emitter.arenaField#0 loadBuilderDepth#0 Emitter.emitStatementKind#0 Emitter.releasePass#0
   pointer body: size=40 writesThrough=false captured=false passedTo=FunctionFacts.passMakesBuilders#1 Emitter.emitStatementKind#1
   stackSites=0 stackLocals=0
   local -1:11 loop: LoopTarget (const)
@@ -4916,7 +4916,7 @@ function Emitter.releasePass(this: Emitter, loop: LoopTarget): void -> @Emitter.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via releaseBuildersTo
   calls: Emitter.arenaField Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock buildsPageModule crossesMemories isWasmBuild nish_str_concat releaseBuildersTo
-  pointer this: size=488 writesThrough=true captured=false passedTo=releaseBuildersTo#0 Emitter.useRuntime#0 Emitter.arenaField#0 Emitter.arenaField#0 Emitter.useRuntime#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=releaseBuildersTo#0 Emitter.useRuntime#0 Emitter.arenaField#0 Emitter.arenaField#0 Emitter.useRuntime#0
   pointer loop: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 fn: IRFunction (const)
@@ -4959,13 +4959,13 @@ function Emitter.arenaField(this: Emitter, index: i32): string -> @Emitter.arena
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: IRFunction.emitValue nish_str_concat nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 IRFunction.emitValue -> @IRFunction.emitValue
 function Emitter.outermostPass(this: Emitter): LoopTarget | null -> @Emitter.outermostPass [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: LoopTarget.scopesPass
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 loop: LoopTarget (const)
   callee +1:11 LoopTarget.scopesPass -> @LoopTarget.scopesPass
@@ -4973,7 +4973,7 @@ function Emitter.emitStatementKind(this: Emitter, stmt: Node): void -> @Emitter.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitReturn
   calls: Emitter.emitBlock Emitter.emitExpression Emitter.emitReturn Emitter.emitVariableDeclaration emitBreak emitChainStatement emitContinue emitDo emitFor emitForOf emitIf emitLabeled emitSwitch emitThrow emitWhile internalErrorFor isOptionalChain nish_exit nish_panic_index nish_str_concat nodeName openScope
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.emitReturn#0 Emitter.emitVariableDeclaration#0 openScope#0 emitChainStatement#0 Emitter.emitExpression#0 Emitter.emitBlock#0 emitIf#0 emitWhile#0 emitDo#0 emitFor#0 emitForOf#0 emitSwitch#0 emitBreak#0 emitContinue#0 emitLabeled#0 emitThrow#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.emitReturn#0 Emitter.emitVariableDeclaration#0 openScope#0 emitChainStatement#0 Emitter.emitExpression#0 Emitter.emitBlock#0 emitIf#0 emitWhile#0 emitDo#0 emitFor#0 emitForOf#0 emitSwitch#0 emitBreak#0 emitContinue#0 emitLabeled#0 emitThrow#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=Emitter.emitReturn#1 Emitter.emitBlock#1 emitIf#1 emitWhile#1 emitDo#1 emitFor#1 emitForOf#1 emitSwitch#1 emitBreak#1 emitContinue#1 emitLabeled#1 emitThrow#1
   stackSites=0 stackLocals=0
   callee +0:9 Emitter.emitReturn -> @Emitter.emitReturn
@@ -5000,7 +5000,7 @@ function Emitter.emitReturn(this: Emitter, stmt: Node): void -> @Emitter.emitRet
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitScopeJoins
   calls: Emitter.emitReturnValue Emitter.emitScopeExit IRFunction.emit emitScopeJoins nish_panic_index
-  pointer this: size=488 writesThrough=true captured=false passedTo=emitScopeJoins#0 Emitter.emitScopeExit#0 Emitter.emitReturnValue#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=emitScopeJoins#0 Emitter.emitScopeExit#0 Emitter.emitReturnValue#0
   pointer stmt: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 emitScopeJoins -> @emitScopeJoins
@@ -5012,7 +5012,7 @@ function Emitter.emitReturnValue(this: Emitter, value: Node): void -> @Emitter.e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.lendResult Emitter.llvm Emitter.planTailCall Emitter.typeOf FunctionSig.resultAbi IRFunction.emit TypeTable.errOf TypeTable.isResult TypeTable.passesResultByValue emitAccumulateTail emitPackedResult emitResultReturn internalErrorFor nish_exit nish_str_concat retypeOkResult
-  pointer this: size=488 writesThrough=true captured=false passedTo=emitAccumulateTail#0 emitPackedResult#0 Emitter.emitScopeExit#0 emitResultReturn#0 Emitter.typeOf#0 Emitter.planTailCall#0 Emitter.emitExpression#0 retypeOkResult#0 Emitter.emitScopeExit#0 Emitter.lendResult#0 Emitter.llvm#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=emitAccumulateTail#0 emitPackedResult#0 Emitter.emitScopeExit#0 emitResultReturn#0 Emitter.typeOf#0 Emitter.planTailCall#0 Emitter.emitExpression#0 retypeOkResult#0 Emitter.emitScopeExit#0 Emitter.lendResult#0 Emitter.llvm#0
   pointer value: size=40 writesThrough=true captured=true passedTo=emitAccumulateTail#2 emitPackedResult#1 Emitter.typeOf#1 Emitter.planTailCall#1 Emitter.emitExpression#1
   stackSites=0 stackLocals=0
   local +0:11 sig: FunctionSig | null (const)
@@ -5046,7 +5046,7 @@ function Emitter.lendResult(this: Emitter, sig: FunctionSig, type: i32, result: 
   sharedWrite: via crossesMemories
   escaping: result type
   calls: Emitter.declare Emitter.llvm IRFunction.emit IRFunction.emitValue buildsPageModule crossesMemories lentElemSize nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.declare#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.declare#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:27 buildsPageModule -> @buildsPageModule
@@ -5063,7 +5063,7 @@ function Emitter.emitVariableDeclarations(this: Emitter, list: Node): void -> @E
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitVariableDeclaration
   calls: Emitter.emitVariableDeclaration
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.emitVariableDeclaration#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.emitVariableDeclaration#0
   pointer list: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 decl: Node (const)
@@ -5072,7 +5072,7 @@ function Emitter.emitVariableDeclaration(this: Emitter, decl: Node): void -> @Em
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitAwaitAll
   calls: DebugInfo.declareLocal Emitter.align Emitter.alignSuffix Emitter.emitExpression Emitter.llvm Emitter.setSlot IRFunction.emit IRFunction.emitAlloca TypeTable.isMaybe bindsHiddenReceiver emitAwaitAll emitMaybeLocal internalErrorFor isAwaitAllDeclaration nish_exit nish_panic_index nish_str_concat
-  pointer this: size=488 writesThrough=true captured=false passedTo=isAwaitAllDeclaration#0 emitAwaitAll#0 emitMaybeLocal#0 Emitter.llvm#0 Emitter.align#0 Emitter.setSlot#0 Emitter.emitExpression#0 Emitter.alignSuffix#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=isAwaitAllDeclaration#0 emitAwaitAll#0 emitMaybeLocal#0 Emitter.llvm#0 Emitter.align#0 Emitter.setSlot#0 Emitter.emitExpression#0 Emitter.alignSuffix#0
   pointer decl: size=40 writesThrough=false captured=false passedTo=isAwaitAllDeclaration#1 emitAwaitAll#1 emitMaybeLocal#2 bindsHiddenReceiver#0 DebugInfo.declareLocal#4
   stackSites=0 stackLocals=0
   callee +0:9 isAwaitAllDeclaration -> @isAwaitAllDeclaration
@@ -5098,7 +5098,7 @@ function Emitter.emitExpression(this: Emitter, expr: Node): string -> @Emitter.e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitEntering
   calls: Emitter.emitEntering
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.emitEntering#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.emitEntering#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.emitEntering#1
   stackSites=0 stackLocals=0
   callee +0:12 Emitter.emitEntering -> @Emitter.emitEntering
@@ -5107,7 +5107,7 @@ function Emitter.emitArgument(this: Emitter, expr: Node, callee: FunctionSig, in
   sharedWrite: via Emitter.emitEntering
   escaping: index
   calls: Emitter.emitEntering checksArgumentRange
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.emitEntering#0 checksArgumentRange#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.emitEntering#0 checksArgumentRange#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.emitEntering#1
   pointer callee: size=336 writesThrough=false captured=false passedTo=checksArgumentRange#1
   stackSites=0 stackLocals=0
@@ -5117,7 +5117,7 @@ function Emitter.emitEntering(this: Emitter, expr: Node, checkRange: boolean): s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Emitter.copiesGuardedRead Emitter.emitRawExpression Emitter.enterLocation Emitter.enterSite Emitter.llvm Emitter.typeOf IRFunction.emitValue IRFunction.setLocation TypeTable.isRanged copyString emitChainTest emitRangeEntry nish_panic_index nish_str_concat
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.enterLocation#0 Emitter.enterSite#0 Emitter.emitRawExpression#0 emitRangeEntry#0 Emitter.llvm#0 Emitter.llvm#0 Emitter.typeOf#0 emitChainTest#0 Emitter.copiesGuardedRead#0 copyString#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.enterLocation#0 Emitter.enterSite#0 Emitter.emitRawExpression#0 emitRangeEntry#0 Emitter.llvm#0 Emitter.llvm#0 Emitter.typeOf#0 emitChainTest#0 Emitter.copiesGuardedRead#0 copyString#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.enterLocation#1 Emitter.enterSite#1 Emitter.emitRawExpression#1 Emitter.typeOf#1 emitChainTest#1 Emitter.copiesGuardedRead#1
   stackSites=0 stackLocals=0
   local -27:11 saved: string (const)
@@ -5143,7 +5143,7 @@ function Emitter.enterSite(this: Emitter, node: Node): void -> @Emitter.enterSit
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: SourceFile.columnOf SourceFile.lineOf nish_str_concat nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:11 sites: PanicSiteTable | null (const)
@@ -5154,7 +5154,7 @@ function Emitter.enterLocation(this: Emitter, node: Node): string -> @Emitter.en
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.setLocation
   calls: DebugInfo.locationOf IRFunction.location IRFunction.setLocation
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=DebugInfo.locationOf#1
   stackSites=0 stackLocals=0
   local +0:11 saved: string (const)
@@ -5166,7 +5166,7 @@ function Emitter.emitRawExpression(this: Emitter, expr: Node): string -> @Emitte
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
   calls: Emitter.emitBinaryExpression Emitter.emitCall Emitter.emitExpression Emitter.emitIdentifier Emitter.emitMember Emitter.guardedRead Emitter.stringConstant Emitter.typeOf TypeTable.fnRefWidth TypeTable.isFnRef TypeTable.isHostHandle TypeTable.stripNull closureValue emitArrayLiteral emitConditional emitElementAccess emitNew emitObjectLiteral emitTemplate emitUnary internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32 nodeName numericConstant
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.typeOf#0 Emitter.typeOf#0 Emitter.typeOf#0 Emitter.stringConstant#0 emitTemplate#0 Emitter.emitIdentifier#0 Emitter.typeOf#0 closureValue#0 Emitter.typeOf#0 emitUnary#0 Emitter.emitBinaryExpression#0 emitConditional#0 Emitter.emitCall#0 emitNew#0 Emitter.guardedRead#0 Emitter.emitMember#0 Emitter.guardedRead#0 emitElementAccess#0 emitArrayLiteral#0 emitObjectLiteral#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.typeOf#0 Emitter.typeOf#0 Emitter.typeOf#0 Emitter.stringConstant#0 emitTemplate#0 Emitter.emitIdentifier#0 Emitter.typeOf#0 closureValue#0 Emitter.typeOf#0 emitUnary#0 Emitter.emitBinaryExpression#0 emitConditional#0 Emitter.emitCall#0 emitNew#0 Emitter.guardedRead#0 Emitter.emitMember#0 Emitter.guardedRead#0 emitElementAccess#0 emitArrayLiteral#0 emitObjectLiteral#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.typeOf#1 Emitter.typeOf#1 Emitter.typeOf#1 Emitter.typeOf#1 emitTemplate#1 Emitter.emitIdentifier#1 Emitter.typeOf#1 Emitter.typeOf#1 emitUnary#1 Emitter.emitBinaryExpression#1 emitConditional#1 Emitter.emitCall#1 emitNew#1 Emitter.guardedRead#1 Emitter.emitMember#1 Emitter.guardedRead#1 emitElementAccess#1 emitArrayLiteral#1 emitObjectLiteral#1
   stackSites=0 stackLocals=0
   callee +0:16 Emitter.emitExpression -> @Emitter.emitExpression
@@ -5205,7 +5205,7 @@ function Emitter.emitIdentifier(this: Emitter, expr: Node): string -> @Emitter.e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via storageDeclaration
   calls: Emitter.alignSuffix Emitter.llvm Emitter.narrowedRead Emitter.paramObject Emitter.slotOf Emitter.typeOf IRFunction.emitValue TypeTable.fnRefWidth TypeTable.isMaybe closureConstant constantText emitNamespaceProperty internalErrorFor maybeLocalIndex nish_exit nish_panic_index nish_str_concat nish_str_from_i32 paramValue storageDeclaration tableDeclaration
-  pointer this: size=488 writesThrough=false captured=false passedTo=storageDeclaration#0 tableDeclaration#0 constantText#0 Emitter.typeOf#0 closureConstant#0 Emitter.typeOf#0 emitNamespaceProperty#0 Emitter.paramObject#0 Emitter.narrowedRead#0 Emitter.narrowedRead#0 maybeLocalIndex#0 Emitter.llvm#0 Emitter.slotOf#0 Emitter.alignSuffix#0 Emitter.narrowedRead#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=storageDeclaration#0 tableDeclaration#0 constantText#0 Emitter.typeOf#0 closureConstant#0 Emitter.typeOf#0 emitNamespaceProperty#0 Emitter.paramObject#0 Emitter.narrowedRead#0 Emitter.narrowedRead#0 maybeLocalIndex#0 Emitter.llvm#0 Emitter.slotOf#0 Emitter.alignSuffix#0 Emitter.narrowedRead#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 Emitter.typeOf#1 Emitter.narrowedRead#1 Emitter.narrowedRead#1 Emitter.narrowedRead#1
   stackSites=0 stackLocals=0
   local +0:11 constant: ConstInfo | null (const)
@@ -5240,7 +5240,7 @@ function Emitter.narrowedRead(this: Emitter, expr: Node, local: Local, value: st
   sharedWrite: via IRFunction.emitValue
   escaping: value
   calls: Emitter.llvm IRFunction.emitValue TypeTable.isStruct TypeTable.isUnion TypeTable.stripAbsent TypeTable.stripNull intrinsicType nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.llvm#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.llvm#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=intrinsicType#1
   pointer local: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5258,7 +5258,7 @@ function Emitter.emitBinaryExpression(this: Emitter, expr: Node): string -> @Emi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitAssignment
   calls: emitAssignment emitBinary isAssignmentOperator
-  pointer this: size=488 writesThrough=true captured=false passedTo=emitAssignment#0 emitBinary#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=emitAssignment#0 emitBinary#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitAssignment#1 emitBinary#1
   stackSites=0 stackLocals=0
   callee +0:12 isAssignmentOperator -> @isAssignmentOperator
@@ -5269,7 +5269,7 @@ function Emitter.guardedRead(this: Emitter, expr: Node, value: string): string -
   sharedWrite: via Emitter.copiesGuardedRead
   escaping: value
   calls: Emitter.copiesGuardedRead copyString nish_panic_index
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.copiesGuardedRead#0 copyString#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.copiesGuardedRead#0 copyString#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.copiesGuardedRead#1
   stackSites=0 stackLocals=0
   callee +0:49 Emitter.copiesGuardedRead -> @Emitter.copiesGuardedRead
@@ -5278,7 +5278,7 @@ function Emitter.copiesGuardedRead(this: Emitter, expr: Node): boolean -> @Emitt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf
   calls: Emitter.typeOf isGuardedAccess
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.typeOf#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.typeOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.typeOf#1 isGuardedAccess#2
   stackSites=0 stackLocals=0
   callee +0:7 Emitter.typeOf -> @Emitter.typeOf
@@ -5287,7 +5287,7 @@ function Emitter.emitUncopied(this: Emitter, expr: Node): string -> @Emitter.emi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Emitter.emitExpression
-  pointer this: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=Emitter.emitExpression#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=Emitter.emitExpression#1
   stackSites=0 stackLocals=0
   local -1:11 saved: i32 (const)
@@ -5297,7 +5297,7 @@ function Emitter.emitMember(this: Emitter, expr: Node): string -> @Emitter.emitM
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitNamespaceProperty
   calls: CheckedProgram.isEnumMember Emitter.typeOf TypeTable.isResult dottedName emitNamespaceProperty emitPropertyAccess emitResultProperty nish_panic_index nish_str_from_i32 receiverIsValue
-  pointer this: size=488 writesThrough=true captured=false passedTo=emitNamespaceProperty#0 Emitter.typeOf#0 emitResultProperty#0 Emitter.typeOf#0 emitPropertyAccess#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=emitNamespaceProperty#0 Emitter.typeOf#0 emitResultProperty#0 Emitter.typeOf#0 emitPropertyAccess#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckedProgram.isEnumMember#2 dottedName#0 emitResultProperty#1 emitPropertyAccess#1
   stackSites=0 stackLocals=0
   callee +0:10 receiverIsValue -> @receiverIsValue
@@ -5313,7 +5313,7 @@ function Emitter.emitCall(this: Emitter, expr: Node): string -> @Emitter.emitCal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CaptureSlot.type Emitter.beginReclaim Emitter.captureValue Emitter.emitArgument Emitter.emitExpression Emitter.emitKernelArm Emitter.emitScopeExit Emitter.emitSumKernelArm Emitter.endReclaim Emitter.foreignResult Emitter.joinSumArms Emitter.llvmAbi Emitter.marksTailCall Emitter.saveErrno Emitter.typeOf Emitter.useRuntime Emitter.zeroErrno FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.resultAbi FunctionSig.writtenArity FusionTable.roleOf IRFunction.emit IRFunction.emitValue IRFunction.placeBlock TypeTable.isFnRef TypeTable.isOpaque TypeTable.isResult TypeTable.passesResultByValue TypeTable.stripNull TypeTable.typeName abiExtension aesKernelOf bytesWalkOf callbackEntry callbackOf capturesOf countCallbacks defaultValue dottedName elementKeepSize emitAsyncCall emitBuiltinCall emitBytesKernel emitEnumString emitFailureSeam emitFfiNullTest emitForeignBuffers emitForeignString emitForeignStringResult emitFusedCall emitIdentifierBuiltinCall emitIndexOfAnyKernel emitJsonPutF64Kernel emitJsonPutStringKernel emitJsonRoute emitKernelWait emitMapIntrinsic emitMethodCall emitPackedResult emitParallelRegion emitRegexScanKernel emitResultConstructor emitResultMethod emitResultReturningCall emitScopeTryJoin emitSpawn emitSpawnTask emitStoredKey emitTaskCall emitTemplateAppend failureSeamOf hostFunction internalErrorFor isAdler32Seam isAesSeam isBoundStaticCall isChacha20Seam isCrc32Seam isEnumStringCall isExecutorCall isIdentifierBuiltinCall isIndexOfAnyWalk isJsonPutF64Walk isJsonPutStringWalk isParallelRegionCall isRegexScanWalk isResultConstructorCall isScopeJoinCall isSha256Seam isSpawnTaskCall isTaskCallName isTemplateAppend isWasmBuild jsonRouteOf keepElement mapIntrinsicOf nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from receiverIsValue suspends
-  pointer this: size=488 writesThrough=true captured=false passedTo=emitBuiltinCall#0 Emitter.typeOf#0 emitResultMethod#0 emitFusedCall#0 isScopeJoinCall#0 emitScopeTryJoin#0 emitTemplateAppend#0 emitMethodCall#0 emitResultConstructor#0 emitEnumString#0 emitSpawn#0 Emitter.emitExpression#0 emitTaskCall#0 emitKernelWait#0 emitIdentifierBuiltinCall#0 emitBuiltinCall#0 emitIdentifierBuiltinCall#0 emitStoredKey#0 callbackOf#0 callbackEntry#0 emitPackedResult#0 Emitter.emitArgument#0 emitForeignString#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 defaultValue#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.captureValue#0 emitAsyncCall#0 emitMapIntrinsic#0 emitSpawnTask#0 emitParallelRegion#0 elementKeepSize#0 Emitter.marksTailCall#0 Emitter.emitScopeExit#0 Emitter.useRuntime#0 emitJsonRoute#0 keepElement#0 Emitter.llvmAbi#0 emitIndexOfAnyKernel#0 emitBytesKernel#0 emitRegexScanKernel#0 emitFailureSeam#0 emitJsonPutF64Kernel#0 emitJsonPutStringKernel#0 Emitter.emitKernelArm#0 Emitter.emitKernelArm#0 Emitter.emitKernelArm#0 Emitter.emitSumKernelArm#0 Emitter.emitSumKernelArm#0 Emitter.beginReclaim#0 emitForeignBuffers#0 Emitter.zeroErrno#0 Emitter.llvmAbi#0 Emitter.foreignResult#0 countCallbacks#0 countCallbacks#0 Emitter.saveErrno#0 emitResultReturningCall#0 countCallbacks#0 Emitter.saveErrno#0 Emitter.joinSumArms#0 emitForeignStringResult#0 emitFfiNullTest#0 keepElement#0 Emitter.llvmAbi#0 Emitter.endReclaim#0
+  pointer this: size=480 writesThrough=true captured=false passedTo=emitBuiltinCall#0 Emitter.typeOf#0 emitResultMethod#0 emitFusedCall#0 isScopeJoinCall#0 emitScopeTryJoin#0 emitTemplateAppend#0 emitMethodCall#0 emitResultConstructor#0 emitEnumString#0 emitSpawn#0 Emitter.emitExpression#0 emitTaskCall#0 emitKernelWait#0 emitIdentifierBuiltinCall#0 emitBuiltinCall#0 emitIdentifierBuiltinCall#0 emitStoredKey#0 callbackOf#0 callbackEntry#0 emitPackedResult#0 Emitter.emitArgument#0 emitForeignString#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 defaultValue#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.captureValue#0 emitAsyncCall#0 emitMapIntrinsic#0 emitSpawnTask#0 emitParallelRegion#0 elementKeepSize#0 Emitter.marksTailCall#0 Emitter.emitScopeExit#0 Emitter.useRuntime#0 emitJsonRoute#0 keepElement#0 Emitter.llvmAbi#0 emitIndexOfAnyKernel#0 emitBytesKernel#0 emitRegexScanKernel#0 emitFailureSeam#0 emitJsonPutF64Kernel#0 emitJsonPutStringKernel#0 Emitter.emitKernelArm#0 Emitter.emitKernelArm#0 Emitter.emitKernelArm#0 Emitter.emitSumKernelArm#0 Emitter.emitSumKernelArm#0 Emitter.beginReclaim#0 emitForeignBuffers#0 Emitter.zeroErrno#0 Emitter.llvmAbi#0 Emitter.foreignResult#0 countCallbacks#0 countCallbacks#0 Emitter.saveErrno#0 emitResultReturningCall#0 countCallbacks#0 Emitter.saveErrno#0 Emitter.joinSumArms#0 emitForeignStringResult#0 emitFfiNullTest#0 keepElement#0 Emitter.llvmAbi#0 Emitter.endReclaim#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=isBoundStaticCall#1 emitBuiltinCall#1 emitResultMethod#1 emitFusedCall#1 isScopeJoinCall#1 emitScopeTryJoin#1 isTemplateAppend#1 emitMethodCall#1 isResultConstructorCall#2 emitResultConstructor#1 isEnumStringCall#2 emitEnumString#1 emitSpawn#1 emitTaskCall#1 emitKernelWait#1 emitIdentifierBuiltinCall#1 emitBuiltinCall#1 isIdentifierBuiltinCall#1 emitIdentifierBuiltinCall#1 emitAsyncCall#1 Emitter.marksTailCall#1 emitForeignBuffers#1 emitResultReturningCall#3
   stackSites=6 stackLocals=5
   local -1:11 asyncMode: i32 (const)
@@ -5494,7 +5494,7 @@ function Emitter.emitKernelArm(this: Emitter, hw: string, kernel: string, prefix
   sharedWrite: via IRFunction.emitValue
   escaping: hw kernel
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock nish_alloc_struct nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0
   pointer operands: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 asked: string (const)
@@ -5524,7 +5524,7 @@ function Emitter.emitSumKernelArm(this: Emitter, hw: string, kernel: string, pre
   sharedWrite: via IRFunction.emitValue
   escaping: hw kernel
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock nish_alloc_struct nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0
   pointer args: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 asked: string (const)
@@ -5549,7 +5549,7 @@ function Emitter.joinSumArms(this: Emitter, parts: string[], walked: string): st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emit
   calls: IRBlock.constructor IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.placeBlock nish_alloc_struct nish_panic_index nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer parts: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:11 walkerLabel: string (const)
@@ -5562,7 +5562,7 @@ function Emitter.slotOf(this: Emitter, local: Local): string -> @Emitter.slotOf 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_panic_index nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
@@ -5572,14 +5572,14 @@ function Emitter.setSlot(this: Emitter, local: Local, slot: string): void -> @Em
   sharedWrite: +0:5
   escaping: local slot
   calls: nish_array_grow
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer local: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Emitter.typeOf(this: Emitter, expr: Node): i32 -> @Emitter.typeOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: TypeTable.baseOf internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_panic_index nish_str_concat nodeName
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 type: i32 (const)
@@ -5591,7 +5591,7 @@ function Emitter.llvm(this: Emitter, type: i32): string -> @Emitter.llvm [export
   sharedWrite: via TypeTable.llvmType
   escaping: type
   calls: TypeTable.llvmType
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 TypeTable.llvmType -> @TypeTable.llvmType
 function Emitter.captureOperands(this: Emitter, sig: FunctionSig, abi: i32): string[] -> @Emitter.captureOperands [exported method]
@@ -5599,7 +5599,7 @@ function Emitter.captureOperands(this: Emitter, sig: FunctionSig, abi: i32): str
   sharedWrite: via Emitter.captureParamTypes
   escaping: abi
   calls: Emitter.captureParamTypes Emitter.captureValue capturesOf nish_array_grow nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.captureParamTypes#0 Emitter.captureValue#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.captureParamTypes#0 Emitter.captureValue#0
   pointer sig: size=336 writesThrough=true captured=true passedTo=Emitter.captureParamTypes#1 capturesOf#0
   stackSites=0 stackLocals=0
   local +0:11 types: string[] (const)
@@ -5614,7 +5614,7 @@ function Emitter.captureParamTypes(this: Emitter, sig: FunctionSig, abi: i32): s
   sharedWrite: via capturesOf
   escaping: abi
   calls: CaptureSlot.type Emitter.llvmAbi capturesOf nish_array_grow
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0
   pointer sig: size=336 writesThrough=true captured=true passedTo=capturesOf#0
   stackSites=0 stackLocals=0
   local +0:11 out: string[] (const)
@@ -5627,7 +5627,7 @@ function Emitter.captureParamAttributes(this: Emitter, sig: FunctionSig, abi: i3
   sharedWrite: via capturesOf
   escaping: abi
   calls: FactsTable.get captureTarget capturesOf nish_array_grow nish_panic_index paramAttributes
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=true captured=true passedTo=capturesOf#0 captureTarget#0
   stackSites=0 stackLocals=0
   local +0:11 out: string[][] (const)
@@ -5642,7 +5642,7 @@ function Emitter.captureValue(this: Emitter, slot: CaptureSlot): string -> @Emit
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
   calls: Emitter.alignSuffix Emitter.llvm Emitter.slotOf IRFunction.emitValue captureParamName capturesOf closureSlotValue internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32 paramValue
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.slotOf#0 Emitter.alignSuffix#0 closureSlotValue#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.slotOf#0 Emitter.alignSuffix#0 closureSlotValue#0
   pointer slot: size=16 writesThrough=false captured=false passedTo=closureSlotValue#3
   stackSites=0 stackLocals=0
   local +0:11 caller: FunctionSig | null (const)
@@ -5665,7 +5665,7 @@ function Emitter.captureValue(this: Emitter, slot: CaptureSlot): string -> @Emit
 function Emitter.paramObject(this: Emitter, name: string): string -> @Emitter.paramObject [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
 function Emitter.llvmAbi(this: Emitter, type: i32, abi: i32): string -> @Emitter.llvmAbi [exported method]
@@ -5673,14 +5673,14 @@ function Emitter.llvmAbi(this: Emitter, type: i32, abi: i32): string -> @Emitter
   sharedWrite: via TypeTable.llvmAbiType
   escaping: abi type
   calls: TypeTable.llvmAbiType
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 TypeTable.llvmAbiType -> @TypeTable.llvmAbiType
 function Emitter.align(this: Emitter, type: i32): i32 -> @Emitter.align [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: Emitter.pointerBytes TypeTable.alignWithPointer TypeTable.isVector accessAlign
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.pointerBytes#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.pointerBytes#0
   stackSites=0 stackLocals=0
   callee +0:41 TypeTable.isVector -> @TypeTable.isVector
   callee +1:14 accessAlign -> @accessAlign
@@ -5689,20 +5689,20 @@ function Emitter.align(this: Emitter, type: i32): i32 -> @Emitter.align [exporte
 function Emitter.pointerBytes(this: Emitter): i32 -> @Emitter.pointerBytes [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isWasmBuild
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 isWasmBuild -> @isWasmBuild
 function Emitter.alignSuffix(this: Emitter, type: i32): string -> @Emitter.alignSuffix [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: Emitter.align nish_str_concat nish_str_from_i32
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.align#0
+  pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.align#0
   stackSites=0 stackLocals=0
   local +0:11 a: i32 (const)
   callee +0:15 Emitter.align -> @Emitter.align
 function Emitter.align8(this: Emitter): string -> @Emitter.align8 [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=488 writesThrough=false captured=false
+  pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function emitProgram(unit: AnalysisUnit, table: TypeTable, opts: Options, runtime: RuntimeTable, facts: FactsTable, libraries: AnalysisUnit[], registry: AsyncRegistry): string -> @emitProgram [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

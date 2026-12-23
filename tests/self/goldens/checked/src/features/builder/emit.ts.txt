@@ -3726,14 +3726,14 @@ function loadBuilderDepth(emitter: Emitter): string -> @loadBuilderDepth [export
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: IRFunction.emitValue
-  pointer emitter: size=488 writesThrough=true captured=false
+  pointer emitter: size=480 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +1:10 IRFunction.emitValue -> @IRFunction.emitValue
 function releaseBuildersTo(emitter: Emitter, depth: string): void -> @releaseBuildersTo [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock loadBuilderDepth nish_str_concat
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=loadBuilderDepth#0 Emitter.useRuntime#0
+  pointer emitter: size=480 writesThrough=true captured=false passedTo=loadBuilderDepth#0 Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 made: string (const)
@@ -3753,7 +3753,7 @@ function noteBlockBuilders(emitter: Emitter, block: Node, opened: i32): void -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: loadBuilderDepth makesBuildersIn nish_array_grow nish_panic_index
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=loadBuilderDepth#0
+  pointer emitter: size=480 writesThrough=true captured=false passedTo=loadBuilderDepth#0
   pointer block: size=40 writesThrough=false captured=false passedTo=makesBuildersIn#3
   stackSites=0 stackLocals=0
   local -2:9 depths: string[] (const)
@@ -3766,7 +3766,7 @@ function releaseBlockBuilders(emitter: Emitter, from: i32): void -> @releaseBloc
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via releaseBuildersTo
   calls: releaseBuildersTo
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=releaseBuildersTo#0
+  pointer emitter: size=480 writesThrough=true captured=false passedTo=releaseBuildersTo#0
   stackSites=0 stackLocals=0
   local +0:9 depths: string[] (const)
   local +1:12 i: i32 (let)
@@ -3776,7 +3776,7 @@ function headerOf(emitter: Emitter, sig: FunctionSig, at: i32): string -> @heade
   sharedWrite: via IRFunction.emitValue
   escaping: at
   calls: Emitter.llvm IRFunction.emitValue nish_panic_index nish_str_concat paramValue
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.llvm#0
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 IRFunction.emitValue -> @IRFunction.emitValue
@@ -3786,7 +3786,7 @@ function appendRaw(emitter: Emitter, b: string, at: string, n: string): void -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emit
   calls: Emitter.useRuntime IRFunction.emit nish_str_concat
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   callee +0:3 IRFunction.emit -> @IRFunction.emit
   callee +0:32 Emitter.useRuntime -> @Emitter.useRuntime
@@ -3795,7 +3795,7 @@ function appendString(emitter: Emitter, b: string, text: string): void -> @appen
   sharedWrite: via loadStringLength
   escaping: b text
   calls: appendRaw loadStringLength stringData
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=loadStringLength#0 appendRaw#0 stringData#0
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=loadStringLength#0 appendRaw#0 stringData#0
   stackSites=0 stackLocals=0
   local +0:9 n: string (const)
   callee +0:13 loadStringLength -> @loadStringLength
@@ -3806,7 +3806,7 @@ function appendWindow(emitter: Emitter, sig: FunctionSig, b: string): void -> @a
   sharedWrite: via IRFunction.emitValue
   escaping: b
   calls: IRFunction.emitValue appendRaw loadData nish_panic_index nish_str_concat paramValue
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=loadData#0 appendRaw#0
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=loadData#0 appendRaw#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -3827,7 +3827,7 @@ function emitBuilderBody(emitter: Emitter, sig: FunctionSig, role: i32): void ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via headerOf
   calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue appendString appendWindow headerOf nish_panic_index nish_str_concat paramValue
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=headerOf#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 appendString#0 appendWindow#0 headerOf#0 Emitter.useRuntime#0
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=headerOf#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 appendString#0 appendWindow#0 headerOf#0 Emitter.useRuntime#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=headerOf#1 appendWindow#1 headerOf#1
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -3859,7 +3859,7 @@ function appendPart(emitter: Emitter, b: string, type: i32, value: string): void
   sharedWrite: via appendString
   escaping: b type value
   calls: Emitter.useRuntime IRFunction.emit appendString boolText emitConversion isFloat isUnsigned nish_str_concat stringifyCallee
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=appendString#0 boolText#0 appendString#0 emitConversion#0 Emitter.useRuntime#0 emitConversion#0 Emitter.useRuntime#0
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=appendString#0 boolText#0 appendString#0 emitConversion#0 Emitter.useRuntime#0 emitConversion#0 Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   callee +2:5 appendString -> @appendString
@@ -3882,7 +3882,7 @@ function emitTemplateAppend(emitter: Emitter, receiver: Node, template: Node): s
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
   calls: Emitter.emitExpression Emitter.llvm Emitter.typeOf IRFunction.emitValue appendPart appendString nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 nish_str_concat templateParts
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 emitTemplateAppend$arrow0#1 Emitter.llvm#0 Emitter.typeOf#0 appendString#0 appendPart#0 Emitter.typeOf#0
+  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 emitTemplateAppend$arrow0#1 Emitter.llvm#0 Emitter.typeOf#0 appendString#0 appendPart#0 Emitter.typeOf#0
   pointer receiver: size=40 writesThrough=true captured=true passedTo=Emitter.emitExpression#1 Emitter.typeOf#1
   pointer template: size=40 writesThrough=false captured=false passedTo=templateParts#0
   stackSites=0 stackLocals=0
@@ -3907,7 +3907,7 @@ function (part) => ...(part: Node, emitter: Emitter): string -> @emitTemplateApp
   sharedWrite: via Emitter.stringConstant
   calls: Emitter.emitExpression Emitter.stringConstant
   pointer part: size=40 writesThrough=true captured=true passedTo=Emitter.emitExpression#1
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=Emitter.stringConstant#0 Emitter.emitExpression#0
+  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.stringConstant#0 Emitter.emitExpression#0
   stackSites=0 stackLocals=0
   callee +0:43 Emitter.stringConstant -> @Emitter.stringConstant
   callee +0:79 Emitter.emitExpression -> @Emitter.emitExpression
