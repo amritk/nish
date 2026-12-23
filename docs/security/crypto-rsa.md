@@ -534,6 +534,9 @@ recorded.
 - "link/crypto_rsa_sign: exits with 0 and stdout matches expected.out", with
   10 checks, and "link/crypto_rsa_sign_f64: exits with 0 and stdout matches
   expected.out", with the same 10 in f64 mode.
+- "link/crypto_rsa_sign_proven: exits with 0 and stdout matches
+  expected.out", which signs from a strict module: it does not build if a loop
+  of the arithmetic keeps a bounds check that can panic.
 - "link/crypto_rsa_sign_interop: exits with 0 and stdout matches
   expected.out", with 10 checks.
 - "spec: test/spec/rfc8017-rsassa-pss-sha256.ts passes against
