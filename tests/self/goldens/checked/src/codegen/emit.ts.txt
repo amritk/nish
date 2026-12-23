@@ -3889,6 +3889,7 @@ import ADLER32_KERNEL from "../features/simd/kernels" -> const ADLER32_KERNEL
 import isAesSeam from "../features/simd/kernels" -> function @isAesSeam
 import isChacha20Seam from "../features/simd/kernels" -> function @isChacha20Seam
 import isCrc32Seam from "../features/simd/kernels" -> function @isCrc32Seam
+import isDitToggle from "../features/simd/kernels" -> function @isDitToggle
 import isAdler32Seam from "../features/simd/kernels" -> function @isAdler32Seam
 import isIndexOfAnyWalk from "../features/simd/kernels" -> function @isIndexOfAnyWalk
 import isJsonPutF64Walk from "../features/simd/kernels" -> function @isJsonPutF64Walk
@@ -4266,9 +4267,9 @@ function Emitter.emitFunction(this: Emitter, sig: FunctionSig): IRFunction -> @E
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=184
   sharedWrite: +0:5
   escaping: sig
-  calls: DebugInfo.beginFunction Emitter.captureParamAttributes Emitter.captureParamTypes Emitter.declareSignatureTypes Emitter.emitBlock Emitter.emitExpression Emitter.emitReturnValue Emitter.emitScopeExit Emitter.factsFor Emitter.isLibraryCopy Emitter.llvm Emitter.llvmAbi Emitter.useRuntime FunctionFacts.isStackParam FunctionSig.isCompileTime FunctionSig.resultAbi IRBlock.terminated IRFunction.constructor IRFunction.currentBlock IRFunction.emit IRModule.attrGroupFor IRParam.constructor TypeTable.fnRefWidth TypeTable.passesResultByValue builderRoleIn captureParamName closeAccumulation collectLoopSpans emitAtomicBody emitBuilderBody emitChannelSendBody emitConstructorPrologue emitEmptyDispatcher emitLockBody emitParamRangeChecks emitRegionBody emitShmWindowBody emitTagCheck emitWipeBody emitsAsLoop functionAttributes incomingName isAtomicMethod isBuilderIntrinsic isChannelSend isLockMethod isRegionIntrinsic isShmWindowIntrinsic loadBuilderDepth lowerWideDispatcher nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq openAccumulation paramAttributes paramValue privateAbi regionRoleIn returnAttributes secretRoleOf shmWindowRole suspends transformAsync unpackReturnedResult
-  pointer this: size=480 writesThrough=true captured=true passedTo=Emitter.factsFor#0 Emitter.declareSignatureTypes#0 emitsAsLoop#0 Emitter.llvm#0 Emitter.llvmAbi#0 Emitter.captureParamAttributes#0 Emitter.captureParamTypes#0 Emitter.llvmAbi#0 Emitter.isLibraryCopy#0 emitParamRangeChecks#0 Emitter.useRuntime#0 loadBuilderDepth#0 unpackReturnedResult#0 emitConstructorPrologue#0 openAccumulation#0 Emitter.llvm#0 emitTagCheck#0 emitEmptyDispatcher#0 emitWipeBody#0 emitRegionBody#0 emitBuilderBody#0 emitShmWindowBody#0 emitLockBody#0 emitChannelSendBody#0 emitAtomicBody#0 Emitter.emitBlock#0 Emitter.emitExpression#0 Emitter.emitReturnValue#0 lowerWideDispatcher#0 closeAccumulation#0 Emitter.emitScopeExit#0 transformAsync#0
-  pointer sig: size=336 writesThrough=true captured=true passedTo=Emitter.factsFor#1 Emitter.declareSignatureTypes#1 FunctionSig.resultAbi#0 emitsAsLoop#1 FunctionSig.isCompileTime#0 Emitter.captureParamAttributes#1 Emitter.captureParamTypes#1 Emitter.isLibraryCopy#1 DebugInfo.beginFunction#2 emitParamRangeChecks#1 emitConstructorPrologue#1 openAccumulation#1 emitTagCheck#1 secretRoleOf#0 emitWipeBody#1 isRegionIntrinsic#1 emitRegionBody#1 regionRoleIn#1 isBuilderIntrinsic#1 emitBuilderBody#1 builderRoleIn#1 isShmWindowIntrinsic#1 emitShmWindowBody#1 shmWindowRole#1 isLockMethod#0 emitLockBody#1 isChannelSend#0 emitChannelSendBody#1 isAtomicMethod#0 emitAtomicBody#1 lowerWideDispatcher#1 suspends#0 transformAsync#1
+  calls: DebugInfo.beginFunction Emitter.captureParamAttributes Emitter.captureParamTypes Emitter.declareSignatureTypes Emitter.emitBlock Emitter.emitExpression Emitter.emitReturnValue Emitter.emitScopeExit Emitter.factsFor Emitter.isLibraryCopy Emitter.llvm Emitter.llvmAbi Emitter.useRuntime FunctionFacts.isStackParam FunctionSig.isCompileTime FunctionSig.resultAbi IRBlock.terminated IRFunction.constructor IRFunction.currentBlock IRFunction.emit IRModule.attrGroupFor IRParam.constructor TypeTable.fnRefWidth TypeTable.passesResultByValue builderRoleIn captureParamName closeAccumulation collectLoopSpans emitAtomicBody emitBuilderBody emitChannelSendBody emitConstructorPrologue emitDitBody emitEmptyDispatcher emitLockBody emitParamRangeChecks emitRegionBody emitShmWindowBody emitTagCheck emitWipeBody emitsAsLoop functionAttributes incomingName isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isLockMethod isRegionIntrinsic isShmWindowIntrinsic loadBuilderDepth lowerWideDispatcher nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq openAccumulation paramAttributes paramValue privateAbi regionRoleIn returnAttributes secretRoleOf shmWindowRole suspends transformAsync unpackReturnedResult
+  pointer this: size=480 writesThrough=true captured=true passedTo=Emitter.factsFor#0 Emitter.declareSignatureTypes#0 emitsAsLoop#0 Emitter.llvm#0 Emitter.llvmAbi#0 Emitter.captureParamAttributes#0 Emitter.captureParamTypes#0 Emitter.llvmAbi#0 Emitter.isLibraryCopy#0 emitParamRangeChecks#0 Emitter.useRuntime#0 loadBuilderDepth#0 unpackReturnedResult#0 emitConstructorPrologue#0 openAccumulation#0 Emitter.llvm#0 emitTagCheck#0 emitEmptyDispatcher#0 emitWipeBody#0 emitRegionBody#0 emitBuilderBody#0 emitShmWindowBody#0 emitLockBody#0 emitDitBody#0 emitChannelSendBody#0 emitAtomicBody#0 Emitter.emitBlock#0 Emitter.emitExpression#0 Emitter.emitReturnValue#0 lowerWideDispatcher#0 closeAccumulation#0 Emitter.emitScopeExit#0 transformAsync#0
+  pointer sig: size=336 writesThrough=true captured=true passedTo=Emitter.factsFor#1 Emitter.declareSignatureTypes#1 FunctionSig.resultAbi#0 emitsAsLoop#1 FunctionSig.isCompileTime#0 Emitter.captureParamAttributes#1 Emitter.captureParamTypes#1 Emitter.isLibraryCopy#1 DebugInfo.beginFunction#2 emitParamRangeChecks#1 emitConstructorPrologue#1 openAccumulation#1 emitTagCheck#1 secretRoleOf#0 emitWipeBody#1 isRegionIntrinsic#1 emitRegionBody#1 regionRoleIn#1 isBuilderIntrinsic#1 emitBuilderBody#1 builderRoleIn#1 isShmWindowIntrinsic#1 emitShmWindowBody#1 shmWindowRole#1 isLockMethod#0 emitLockBody#1 isDitToggle#1 emitDitBody#1 isChannelSend#0 emitChannelSendBody#1 isAtomicMethod#0 emitAtomicBody#1 lowerWideDispatcher#1 suspends#0 transformAsync#1
   stackSites=0 stackLocals=0
   local -1:11 facts: FunctionFacts (const)
   callee -1:19 Emitter.factsFor -> @Emitter.factsFor
@@ -4342,22 +4343,24 @@ function Emitter.emitFunction(this: Emitter, sig: FunctionSig): IRFunction -> @E
   callee +165:36 shmWindowRole -> @shmWindowRole
   callee +166:16 isLockMethod -> @isLockMethod
   callee +167:7 emitLockBody -> @emitLockBody
-  callee +168:16 isChannelSend -> @isChannelSend
-  callee +169:7 emitChannelSendBody -> @emitChannelSendBody
-  callee +170:16 isAtomicMethod -> @isAtomicMethod
-  callee +171:7 emitAtomicBody -> @emitAtomicBody
-  callee +173:7 Emitter.emitBlock -> @Emitter.emitBlock
-  callee +175:7 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +177:7 Emitter.emitReturnValue -> @Emitter.emitReturnValue
-  callee +181:7 lowerWideDispatcher -> @lowerWideDispatcher
-  local +183:11 acc: RecursionLoop | null (const)
-  callee +185:7 closeAccumulation -> @closeAccumulation
-  callee +188:10 IRBlock.terminated -> @IRBlock.terminated
-  callee +188:10 IRFunction.currentBlock -> @IRFunction.currentBlock
-  callee +189:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
-  callee +190:7 IRFunction.emit -> @IRFunction.emit
-  callee +192:9 suspends -> @suspends
-  callee +193:7 transformAsync -> @transformAsync
+  callee +168:16 isDitToggle -> @isDitToggle
+  callee +169:7 emitDitBody -> @emitDitBody
+  callee +170:16 isChannelSend -> @isChannelSend
+  callee +171:7 emitChannelSendBody -> @emitChannelSendBody
+  callee +172:16 isAtomicMethod -> @isAtomicMethod
+  callee +173:7 emitAtomicBody -> @emitAtomicBody
+  callee +175:7 Emitter.emitBlock -> @Emitter.emitBlock
+  callee +177:7 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +179:7 Emitter.emitReturnValue -> @Emitter.emitReturnValue
+  callee +183:7 lowerWideDispatcher -> @lowerWideDispatcher
+  local +185:11 acc: RecursionLoop | null (const)
+  callee +187:7 closeAccumulation -> @closeAccumulation
+  callee +190:10 IRBlock.terminated -> @IRBlock.terminated
+  callee +190:10 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +191:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
+  callee +192:7 IRFunction.emit -> @IRFunction.emit
+  callee +194:9 suspends -> @suspends
+  callee +195:7 transformAsync -> @transformAsync
 function Emitter.isStackSite(this: Emitter, node: Node): boolean -> @Emitter.isStackSite [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionFacts.isStackSite
@@ -5715,6 +5718,26 @@ function foreignExtended(abi: string, prefix: boolean): string -> @foreignExtend
   calls: isNarrowAbi nish_str_concat
   stackSites=0 stackLocals=0
   callee +0:8 isNarrowAbi -> @isNarrowAbi
+function emitDitBody(emitter: Emitter, sig: FunctionSig): void -> @emitDitBody
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue isWasmBuild nish_panic_index nish_str_concat nish_str_eq paramValue
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  local +1:9 wasm: boolean (const)
+  callee +1:16 isWasmBuild -> @isWasmBuild
+  local +3:11 entered: string (const)
+  callee +5:9 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:37 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:62 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +6:5 IRFunction.emit -> @IRFunction.emit
+  local +8:11 entered: string (const)
+  callee +8:21 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +8:45 paramValue -> @paramValue
+  callee +9:5 IRFunction.emit -> @IRFunction.emit
+  callee +9:26 Emitter.useRuntime -> @Emitter.useRuntime
 function collectLoopSpans(node: Node, spans: i32[]): void -> @collectLoopSpans
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
