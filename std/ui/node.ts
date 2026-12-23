@@ -38,7 +38,7 @@
  */
 
 import { Effect, Handler, Ref, Rt, Store, TextBuf } from "../signals"
-import { Dirty, Mark } from "./dirty"
+import { Dirty, empty, Mark } from "./dirty"
 import {
   ABSOLUTE,
   ALIGN_AUTO,
@@ -1232,8 +1232,7 @@ export class UiNode {
     n.parent = this
     this.children.push(n)
     // A frame may have laid out the child as the top of a tree, in another size.
-    this.ui.dirty.content(n)
-    this.ui.dirty.content(this)
+    this.ui.dirty.size(n)
     return this
   }
 
@@ -1898,14 +1897,7 @@ export class UiNode {
   // The padding and the border. The parent is marked too, even around a fixed box:
   // how far an item shrinks and the least it can be depend on both.
   private inner(from: i32, sides: i32, v: i32): UiNode {
-    let isOther = false
-    for (let i: i32 = 0; i < sides && i < 4; i++) {
-      isOther = this.put(slot(from, i), toF64(atLeast(0, v))) || isOther
-    }
-    if (isOther) {
-      this.ui.dirty.size(this)
-    }
-    return this
+    return this.outer(from, sides, toF64(atLeast(0, v)))
   }
 
   private refuse(why: UiError): UiNode {
@@ -1958,9 +1950,6 @@ export class UiNode {
    * @returns `true` when nothing inside it can change its size or its place.
    */
   isFixed(): boolean {
-    if (this.widthPx < 0 || this.heightPx < 0) {
-      return false
-    }
     return this.ui.layout.isFixed(this.id)
   }
 
@@ -2234,6 +2223,8 @@ export class Ui {
   readonly bools: Store<Binding<boolean>>
   /** @internal */
   readonly texts: Store<Binding<TextBuf>>
+  // Lent to `Layout.resize` for the tops it finds, and empty between two calls.
+  private readonly stale: UiNode[] = []
 
   /** @internal */
   before: Ui | null
@@ -2304,11 +2295,12 @@ export class Ui {
    *   pixels. A value that is not above 0, or is above 1000, counts as 1.
    */
   viewport(w: i32, h: i32, scale: f64): void {
-    const stale: UiNode[] = []
+    const { stale } = this
     this.layout.resize(w, h, scale, stale)
     for (const n of stale) {
       this.dirty.content(n)
     }
+    empty(stale)
   }
 
   // Marked from the start, or a node that keeps every default would never be laid out.

@@ -35,7 +35,7 @@
  */
 
 import { wrappingAdd } from "nish:unsafe"
-import { Mark, takeLast } from "./dirty"
+import { empty, Mark, takeLast } from "./dirty"
 import { UiNode } from "./node"
 
 /** Packs the children at the start. */
@@ -313,6 +313,9 @@ export class Layout {
   private scale: f64 = 1
   // What the question last answered said of the baseline.
   private ascent: f64 = 0
+  // What `findShared` answers: how far a line reaches from its shared baseline.
+  private above: f64 = 0
+  private below: f64 = 0
   // What `spread` answers: the room before the first, and more of it between two.
   private lead: f64 = 0
   private apart: f64 = 0
@@ -535,9 +538,7 @@ export class Layout {
       f.of = this.got(n.id, FIRM) !== 0 ? f.h : AUTO
       this.drain()
     }
-    while (queue.length > 0) {
-      queue.pop()
-    }
+    empty(queue)
     this.snapAll(root, moved)
   }
 
@@ -559,6 +560,11 @@ export class Layout {
     }
     const share = this.length(id, slot(what, PCT))
     return share !== AUTO && of !== AUTO ? Math.min((of * share) / 100, LONGEST) : AUTO
+  }
+
+  // The padding and the border before what is inside: the left ones, or the top ones.
+  private before(id: i32, axis: i32): f64 {
+    return this.length(id, slot(PAD, axis)) + this.length(id, slot(BORDER, axis))
   }
 
   // The padding and the border of both sides.
@@ -695,10 +701,21 @@ export class Layout {
     return least !== AUTO ? larger(upTo, least * each) : upTo
   }
 
+  // The height of a box that sets none: that of its content, which its ratio can
+  // only add to. The caller asks again when it is `MISS`.
+  private contentHeight(n: UiNode, w: f64): f64 {
+    const h = this.heightAt(n, w, AUTO, AUTO, false)
+    const ratio = this.length(n.id, RATIO)
+    return h !== MISS && ratio > 0 ? larger(this.byRatio(n.id, 1, h), w / ratio) : h
+  }
+
   // How high the content makes a box that is `w` wide. With `baseline`, `ascent`
   // holds that of the box at height `h` afterwards.
   private heightAt(n: UiNode, w: f64, h: f64, of: f64, baseline: boolean): f64 {
     const memos = this.memos
+    if (baseline) {
+      this.choose(n.id, SEEN, 1)
+    }
     for (let i: i32 = 0; i < SLOTS; i++) {
       const at = cell(n.id, MEMOS, TALL + i * SLOT)
       if (at < 0 || at >= CELLS) {
@@ -771,7 +788,7 @@ export class Layout {
         out.h = this.imageHeight(f, inside)
         out.baseline = out.h
       }
-      const top = this.length(n.id, PAD + 1) + this.length(n.id, BORDER + 1)
+      const top = this.before(n.id, 1)
       const all = f.h === AUTO ? out.h + this.edges(n.id, 1) : f.h
       this.answerHeight(f, all, out.h > 0 ? top + out.baseline : all)
     }
@@ -1113,6 +1130,9 @@ export class Layout {
       return true
     }
     const grows = used < room
+    // Every item that has to be asked is asked before the line waits. Coming back
+    // after each one would start the line over as often as it has items.
+    let isWaiting = false
     for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
       const c = kids[i]
       const id = c.id
@@ -1120,7 +1140,8 @@ export class Layout {
         if (!grows && this.got(id, LEAST) === MISS && this.length(id, SHRINK) > 0) {
           const least = this.leastOf(f, c, isRow)
           if (least === MISS) {
-            return false
+            isWaiting = true
+            continue
           }
           this.keep(id, LEAST, least)
         }
@@ -1130,6 +1151,9 @@ export class Layout {
         const stays = share === 0 || (grows ? base > target : base < target)
         this.choose(id, FROZEN, stays ? 1 : 0)
       }
+    }
+    if (isWaiting) {
+      return false
     }
     let first = AUTO
     // Each turn freezes at least one item.
@@ -1173,11 +1197,14 @@ export class Layout {
           over += gets - wants
         }
       }
+      if (over === 0) {
+        return true
+      }
       for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
         const id = kids[i].id
         if (this.inFlow(id) && this.choice(id, FROZEN) === 0) {
           const by = this.got(id, TARGET) - this.got(id, AT_MAIN)
-          if (over === 0 || (over > 0 && by > 0) || (over < 0 && by < 0)) {
+          if (over > 0 ? by > 0 : by < 0) {
             this.choose(id, FROZEN, 1)
           }
         }
@@ -1207,7 +1234,6 @@ export class Layout {
         this.keep(c.id, CROSS, h)
         if (this.isOnBaseline(f, c, true)) {
           const w = this.got(c.id, TARGET)
-          this.choose(c.id, SEEN, 1)
           if (this.heightAt(c, w, h, this.isFirm(f, c, true) ? h : AUTO, true) === MISS) {
             return false
           }
@@ -1224,12 +1250,7 @@ export class Layout {
       if (f.cross !== AUTO && this.isOneLine(f.n.id) && this.stretches(f, c, 1)) {
         h = f.cross - this.margins(c.id, 1)
       } else {
-        const w = this.got(c.id, TARGET)
-        const ratio = this.length(c.id, RATIO)
-        h = this.heightAt(c, w, AUTO, AUTO, false)
-        if (h !== MISS && ratio > 0) {
-          h = larger(this.byRatio(c.id, 1, h), w / ratio)
-        }
+        h = this.contentHeight(c, this.got(c.id, TARGET))
       }
     }
     return h === MISS ? MISS : this.clamp(c.id, 1, h, f.high)
@@ -1247,6 +1268,23 @@ export class Layout {
     return isRow ? this.stretches(f, c, 1) : f.high !== AUTO
   }
 
+  // Both answers are `MISS` when no item of the line is on a baseline.
+  private findShared(f: Frame, start: i32, end: i32, isRow: boolean): void {
+    const kids = f.n.children
+    const axis: i32 = isRow ? 1 : 0
+    this.above = MISS
+    this.below = MISS
+    for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
+      const c = kids[i]
+      if (this.inFlow(c.id) && this.isOnBaseline(f, c, isRow)) {
+        const ascent = this.got(c.id, ASCENT)
+        const outer = this.got(c.id, CROSS) + this.margins(c.id, axis)
+        this.above = larger(this.above, ascent)
+        this.below = larger(this.below, outer - ascent)
+      }
+    }
+  }
+
   // How far each line reaches across, and all of them together.
   private sizeLines(f: Frame, isRow: boolean): f64 {
     const kids = f.n.children
@@ -1258,22 +1296,15 @@ export class Layout {
     while (start >= 0 && start < count) {
       const end = this.lineEnd(kids, start)
       let line: f64 = 0
-      let above: f64 = MISS
-      let below: f64 = MISS
       for (let i = start; i >= 0 && i < end && i < count; i++) {
         const c = kids[i]
         if (this.inFlow(c.id)) {
-          const outer = this.got(c.id, CROSS) + this.margins(c.id, axis)
-          line = larger(line, outer)
-          if (this.isOnBaseline(f, c, isRow)) {
-            const ascent = this.got(c.id, ASCENT)
-            above = larger(above, ascent)
-            below = larger(below, outer - ascent)
-          }
+          line = larger(line, this.got(c.id, CROSS) + this.margins(c.id, axis))
         }
       }
-      if (above !== MISS) {
-        line = larger(line, above + below)
+      this.findShared(f, start, end, isRow)
+      if (this.above !== MISS) {
+        line = larger(line, this.above + this.below)
       }
       this.keep(kids[start].id, LINE_CROSS, isWhole ? f.cross : line)
       all += start > 0 ? line + this.length(f.n.id, GAP + axis) : line
@@ -1373,17 +1404,8 @@ export class Layout {
     const axis: i32 = isRow ? 1 : 0
     const isBack = this.choice(n.id, WRAP) === WRAP_REVERSE
     // Where the shared baseline is: as near the side the lines start on as it fits.
-    let above: f64 = MISS
-    let below: f64 = MISS
-    for (let i = start; i >= 0 && i < end && i < count; i++) {
-      const c = kids[i]
-      if (this.inFlow(c.id) && this.isOnBaseline(f, c, isRow)) {
-        const ascent = this.got(c.id, ASCENT)
-        above = larger(above, ascent)
-        below = larger(below, this.got(c.id, CROSS) + this.margins(c.id, axis) - ascent)
-      }
-    }
-    const shared = isBack ? line - below : above
+    this.findShared(f, start, end, isRow)
+    const shared = isBack ? line - this.below : this.above
     for (let i = start; i >= 0 && i < end && i < count; i++) {
       const c = kids[i]
       const id = c.id
@@ -1461,10 +1483,9 @@ export class Layout {
     const main = this.got(id, TARGET)
     const cross = this.got(id, CROSS)
     const h = isRow ? cross : main
-    this.choose(id, SEEN, 1)
     const of = this.isFirm(f, from, isRow) ? h : AUTO
     if (this.heightAt(from, isRow ? main : cross, h, of, true) !== MISS) {
-      const top = this.length(n.id, PAD + 1) + this.length(n.id, BORDER + 1)
+      const top = this.before(n.id, 1)
       const at = this.got(id, isRow ? AT_CROSS : AT_MAIN)
       this.answerHeight(f, all, top + at + this.ascent)
     }
@@ -1475,8 +1496,8 @@ export class Layout {
   private settleAll(f: Frame, isRow: boolean): void {
     const n = f.n
     const kids = n.children
-    const left = this.length(n.id, PAD) + this.length(n.id, BORDER)
-    const top = this.length(n.id, PAD + 1) + this.length(n.id, BORDER + 1)
+    const left = this.before(n.id, 0)
+    const top = this.before(n.id, 1)
     for (let i = f.i; i >= 0 && i < toI32(kids.length); i++) {
       const c = kids[i]
       f.i = i
@@ -1538,11 +1559,11 @@ export class Layout {
     w = this.clamp(id, 0, w, wide)
     const isFirm = h !== AUTO || ratio > 0
     if (h === AUTO) {
-      h = this.heightAt(c, w, AUTO, AUTO, false)
+      h = this.contentHeight(c, w)
       if (h === MISS) {
         return false
       }
-      h = this.clamp(id, 1, ratio > 0 ? larger(this.byRatio(id, 1, h), w / ratio) : h, high)
+      h = this.clamp(id, 1, h, high)
     }
     this.keep(id, REL, this.absoluteAt(f, c, 0, isRow, w, wide))
     this.keep(id, REL + 1, this.absoluteAt(f, c, 1, !isRow, h, high))
@@ -1615,10 +1636,10 @@ export class Layout {
     const isFirm = h !== AUTO || ratio > 0
     if (h === AUTO) {
       while (h === AUTO || h === MISS) {
-        h = this.heightAt(n, w, AUTO, AUTO, false)
+        h = this.contentHeight(n, w)
         this.drain()
       }
-      h = this.clamp(id, 1, ratio > 0 ? larger(this.byRatio(id, 1, h), w / ratio) : h, this.winH)
+      h = this.clamp(id, 1, h, this.winH)
     }
     this.keep(id, BOX, w)
     this.keep(id, BOX + 1, h)

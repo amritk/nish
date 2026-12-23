@@ -71,8 +71,13 @@ const headless = (_dirty: Dirty): void => {
   // No window, so no frame to ask for.
 }
 
-// Keeps the capacity: a fresh array each frame would grow the arena.
-const empty = (xs: UiNode[]): void => {
+/**
+ * Empties a list and keeps its capacity: a fresh one each frame would grow the arena.
+ *
+ * @internal
+ * @param xs The list, empty afterwards.
+ */
+export const empty = (xs: UiNode[]): void => {
   while (xs.length > 0) {
     xs.pop()
   }
