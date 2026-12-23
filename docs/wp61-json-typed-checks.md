@@ -134,11 +134,12 @@ fails at `this.tok.tokStart`. That stays the default.
   The generated code "has no error path of its own".
 - `emitJsonDecodeBody` (`:1056`) writes that body. After the loop, a missing
   optional field is stored its initializer (`:1169`), through
-  `initializerConstant` (`src/codegen/classes.ts:128`). The checker admits only
-  literals and enum members as initializers (LANGUAGE.md, "Classes": "An
-  initializer must be a literal"), so an initializer is always a constant. An
-  array, map or nested-class field is set in the constructor
-  (`examples/merge-patch.ts`, `Profile`).
+  `initializerConstant` (`src/codegen/classes.ts:128`). Only
+  an initializer that is a constant (a literal or an enum member) is that
+  stored default. One that is evaluated is a constructor assignment
+  (LANGUAGE.md, "Classes": the constructor runs it before its body), so typed
+  JSON treats its field as one the constructor sets, as it does an array, map
+  or nested-class field (`examples/merge-patch.ts`, `Profile`).
 - `emitJsonDecodeValue` (`:1545`) writes one field's read. An enum field is
   read with `d.i32()` and checked by a `switch` on its members
   (`emitJsonEnumCheck`, `:1196`), whose other arm calls `wrongType`
