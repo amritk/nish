@@ -45,6 +45,7 @@
  *   ... --null                         the A/A run: both classes prepared alike, so every
  *                                      |t| is noise, and the table is the false-positive rate
  *   ... --no-aa                        leave out the same-runner A/A pass (below)
+ *   ... --no-dit                       leave out the pass with Arm's DIT on (below)
  *
  * A function is timed 102 ways at once (uncropped, 100 cropped percentiles and
  * a second-order test), and the largest |t| of 102 correlated tests on a
@@ -67,6 +68,16 @@
  * pass too is named as such in the summary, and the run still exits 1. It
  * bounds false alarms on one machine and makes them neither zero nor
  * impossible elsewhere, and it cannot make a weak leak visible.
+ *
+ * On an aarch64 Linux machine with FEAT_DIT, the timing and A/A passes run with
+ * PSTATE.DIT cleared and one more pass runs with it set, in the same drivers on
+ * the same seed, so the two columns differ by the bit and the moment, and a
+ * core whose timing depends on data only while DIT is off shows as one that
+ * crosses in the first and not in the second. Each driver reads the bit back
+ * when it exits (`DIT_C`), and a run whose bit is not the one asked for is
+ * refused, so a column is never labelled with a state nobody checked. Like the
+ * A/A pass it reports and never decides. Elsewhere the output says there is no
+ * DIT to set.
  *
  * It prints a Markdown table and exits 1 when a function's largest |t| is above
  * 4.5 on both measurements, 2 when it could not run or a control did not
@@ -306,6 +317,13 @@ const fail = (message) => {
   process.exit(2)
 }
 
+// A child that hangs fails the run by name: a compile or a link, and one pass of a driver at any `--samples`.
+const BUILD_TIMEOUT_MS = 5 * 60 * 1000
+const DRIVER_TIMEOUT_MS = 60 * 60 * 1000
+/** How a child that failed ended: its exit status, or why it has none. */
+const ended = (child) =>
+  child.status === null ? `did not finish (${child.error?.code ?? child.signal})` : `exited ${child.status}`
+
 const args = process.argv.slice(2)
 let samples = SAMPLES
 // Never 0: dudect.c reads a seed of 0 as "keep the built-in one".
@@ -317,6 +335,7 @@ let outOfDomain = false
 let nullRun = false
 let fixedClass = "half"
 let aaPass = true
+let ditPass = true
 /** The value after the option at `i`, refusing an option given last or followed by another. */
 const optionValue = (i) => {
   const value = args[i + 1]
@@ -344,6 +363,8 @@ for (let i = 0; i < args.length; i++) {
     nullRun = true
   } else if (args[i] === "--no-aa") {
     aaPass = false
+  } else if (args[i] === "--no-dit") {
+    ditPass = false
   } else if (args[i].startsWith("-")) {
     fail(`unknown option ${args[i]} (see the header of tests/ct-timing.js)`)
   } else {
@@ -557,6 +578,42 @@ const driverFor = (specs, domain, runFixed, inputs) => {
   return { source: lines.join("\n"), controls: controls.names }
 }
 
+/**
+ * The C file every driver is linked with, which puts PSTATE.DIT where `CT_DIT`
+ * says before `main` and reads it back after it, onto stderr: `on`, `off`,
+ * `absent` for an aarch64 Linux machine without FEAT_DIT, where touching the
+ * register is an illegal instruction, and `unsupported` for any other target.
+ * The register is spelled by its encoding, so no `-march` is needed to
+ * assemble it.
+ */
+const DIT_C = `#include <stdio.h>
+#include <stdlib.h>
+#if defined(__aarch64__) && defined(__linux__)
+#include <sys/auxv.h>
+#ifndef HWCAP_DIT
+#define HWCAP_DIT (1UL << 24)
+#endif
+#define DIT_BIT (1UL << 24)
+static int has_dit(void) { return (getauxval(AT_HWCAP) & HWCAP_DIT) != 0; }
+__attribute__((constructor)) static void ct_dit_set(void) {
+  const char *asked = getenv("CT_DIT");
+  unsigned long dit = asked != NULL && asked[0] == '1' ? DIT_BIT : 0;
+  if (has_dit()) __asm__ volatile("msr S3_3_C4_C2_5, %0\\n\\tisb" : : "r"(dit) : "memory");
+}
+static const char *ct_dit_state(void) {
+  unsigned long dit;
+  if (!has_dit()) return "absent";
+  __asm__ volatile("mrs %0, S3_3_C4_C2_5" : "=r"(dit) : : "memory");
+  return (dit & DIT_BIT) != 0 ? "on" : "off";
+}
+#else
+static const char *ct_dit_state(void) { return "unsupported"; }
+#endif
+__attribute__((destructor)) static void ct_dit_report(void) {
+  fprintf(stderr, "ct-dit: %s\\n", ct_dit_state());
+}
+`
+
 /** The `.args` of a case, as tests/run.js hands them to the compiler. */
 const caseArgs = (name) => {
   const file = path.join(casesDir, `${name}.args`)
@@ -565,6 +622,8 @@ const caseArgs = (name) => {
 
 fs.rmSync(workDir, { recursive: true, force: true })
 fs.mkdirSync(workDir, { recursive: true })
+const ditC = path.join(workDir, "dit.c")
+fs.writeFileSync(ditC, DIT_C)
 const fixtures = fs
   .readdirSync(casesDir)
   // The control's fixture runs whatever the filter, so a filtered run is checked too.
@@ -594,19 +653,30 @@ const freshSeed = String((BigInt(seed) * 0x9e3779b97f4a7c15n) % (1n << 64n))
 const aaSeed = (BigInt(seed) * 0xbf58476d1ce4e5b9n) % (1n << 64n)
 const aaFreshSeed = String((aaSeed * 0x9e3779b97f4a7c15n) % (1n << 64n))
 
+/** What the first run read back with DIT cleared: "off" where there is one to set, else why there is not. */
+let ditState = null
+
 /**
  * One run of a fixture's driver on `runSeed`, of `names` alone when it is
  * given: a reading per function, as `tests/ct-timing/dudect.c` prints them.
- * With `asNull`, both classes are prepared as class 1 (the A/A run).
+ * With `asNull`, both classes are prepared as class 1 (the A/A run); with
+ * `dit`, PSTATE.DIT is set, and is cleared without it where there is one.
  */
-const measure = (name, exe, runSeed, names = [], asNull = nullRun) => {
+const measure = (name, exe, runSeed, { names = [], asNull = nullRun, dit = false } = {}) => {
   const run = spawnSync(exe, [String(samples), String(runSeed), ...(asNull ? ["--null"] : []), ...names], {
     encoding: "utf8",
     maxBuffer: 1 << 24,
+    timeout: DRIVER_TIMEOUT_MS,
+    env: { ...process.env, CT_DIT: dit ? "1" : "0" },
   })
   if (run.status !== 0) {
-    fail(`${name} exited ${run.status}:\n${run.stderr}`)
+    fail(`${name} ${ended(run)}:\n${run.stderr}`)
   }
+  const state = /^ct-dit: (\w+)$/m.exec(run.stderr)?.[1]
+  if (dit ? state !== "on" : !["off", "absent", "unsupported"].includes(state)) {
+    fail(`${name} was run with DIT ${dit ? "on" : "off"}, and read it back as ${state}`)
+  }
+  ditState ??= state
   return run.stdout
     .trim()
     .split("\n")
@@ -646,10 +716,11 @@ for (const file of fixtures) {
     {
       cwd: root,
       encoding: "utf8",
+      timeout: BUILD_TIMEOUT_MS,
     }
   )
   if (built.status !== 0) {
-    fail(`${name} does not compile:\n${built.stderr}`)
+    fail(`${name} does not compile (nish ${ended(built)}):\n${built.stderr}`)
   }
   // The driver brings the `main`, so a fixture's own becomes an ordinary function.
   fs.writeFileSync(
@@ -687,16 +758,17 @@ for (const file of fixtures) {
       `-I${path.dirname(DUDECT_C)}`,
       ll,
       driverC,
+      ditC,
       DUDECT_C,
       ...RUNTIME_C,
       "-lm",
       "-o",
       exe,
     ],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: BUILD_TIMEOUT_MS }
   )
   if (cc.status !== 0) {
-    fail(`${name} does not link:\n${cc.stderr}`)
+    fail(`${name} does not link (clang ${ended(cc)}):\n${cc.stderr}`)
   }
   const controls = new Set(specs.filter((spec) => spec.expect !== null).map((spec) => spec.name))
   const domainControlNames = new Set(driver.controls)
@@ -708,7 +780,9 @@ for (const file of fixtures) {
     // A function over the threshold is timed again, by itself in the same driver, on a fresh seed, and is
     // a finding only if it crosses again. A control is never re-measured: it must differ the first time.
     const again =
-      !control && reading.max > THRESHOLD ? measure(name, exe, freshSeed, [reading.fn])[0].max : null
+      !control && reading.max > THRESHOLD
+        ? measure(name, exe, freshSeed, { names: [reading.fn] })[0].max
+        : null
     rows.push({ fixture: name, ...reading, again, control, domainControl })
   }
   drivers.push({ name, exe })
@@ -723,36 +797,61 @@ if (onlyFunction !== null && !rows.some((r) => r.fn === onlyFunction)) {
   fail(`--function ${onlyFunction}: no ct_asm_* fixture${only === null ? "" : ` matching ${only}`} times it`)
 }
 
+const readingKey = (fixture, fn) => `${fixture}\t${fn}`
+const controlKeys = new Set(rows.filter((r) => r.control).map((r) => readingKey(r.fixture, r.fn)))
+
 /**
- * The same-runner A/A pass: every driver run once more under `--null`, on
- * `aaSeed`, after the timing pass and in the same linked binaries, with the
- * re-measure rule applied as it is to the timing pass. Keyed by fixture and
- * function; empty under `--null`, which is an A/A run already, and `--no-aa`.
+ * Every driver run once more, after the timing pass and in the same linked
+ * binaries, with the re-measure rule applied as it is there: a reading for
+ * each function, keyed by `readingKey`. A control's is never re-measured, unless
+ * both classes are alike, when it is no control.
  */
-const aa = new Map()
-if (aaPass && !nullRun) {
+const secondPass = (runSeed, againSeed, options) => {
+  const readings = new Map()
   for (const { name, exe } of drivers) {
-    for (const reading of measure(name, exe, aaSeed, [], true)) {
+    for (const { fn, max } of measure(name, exe, runSeed, options)) {
+      const key = readingKey(name, fn)
+      const control = !options.asNull && controlKeys.has(key)
       const again =
-        reading.max > THRESHOLD ? measure(name, exe, aaFreshSeed, [reading.fn], true)[0].max : null
-      aa.set(`${name}\t${reading.fn}`, { fixture: name, fn: reading.fn, max: reading.max, again })
+        !control && max > THRESHOLD ? measure(name, exe, againSeed, { ...options, names: [fn] })[0].max : null
+      readings.set(key, { fixture: name, fn, max, again, control })
     }
   }
+  return readings
 }
+/** The same-runner A/A pass; empty under `--null`, which is an A/A run already, and `--no-aa`. */
+const aa = aaPass && !nullRun ? secondPass(aaSeed, aaFreshSeed, { asNull: true }) : new Map()
+/**
+ * The pass with DIT on, on the timing pass's own seeds, so its random secrets
+ * are the ones that pass read with DIT off; empty where there is no DIT to
+ * set, under `--null`, and under `--no-dit`.
+ */
+const ditOn =
+  ditPass && !nullRun && ditState === "off" ? secondPass(seed, freshSeed, { dit: true }) : new Map()
 
 console.log(fingerprint)
 console.log(
   `ct-timing: ${samples} measurements a function, class 0 is ${fixedClass} (${FIXED_CLASSES[fixedClass]}), seed ${seed}, re-measured on seed ${freshSeed}; threshold |t| > ${THRESHOLD}${nullRun ? "; the A/A run (--null): both classes are class 1" : ""}${aa.size > 0 ? `; same-runner A/A pass on seed ${aaSeed}, re-measured on seed ${aaFreshSeed}` : ""}`
 )
+const DIT_NOTES = {
+  off: `off for ${ditOn.size > 0 ? "every column but the last, and on for that one" : "every reading"}, each read back`,
+  absent: "none to set (no HWCAP_DIT), so every reading is this core without it",
+  unsupported: "none to set on this platform (PSTATE.DIT is set on aarch64 Linux only)",
+}
+console.log(`ct-timing: PSTATE.DIT: ${DIT_NOTES[ditState]}`)
 console.log("")
-const aaColumn = aa.size > 0
+/** The passes that ran beside the timing pass, each a column of the table. */
+const extra = [
+  { title: "A/A", readings: aa },
+  { title: "DIT on", readings: ditOn },
+].filter((pass) => pass.readings.size > 0)
 console.log(
-  `| fixture | function | batch | max \\|t\\| | from test | per class | uncropped t | re-measured \\|t\\| | verdict |${aaColumn ? " A/A \\|t\\| |" : ""}`
+  `| fixture | function | batch | max \\|t\\| | from test | per class | uncropped t | re-measured \\|t\\| | verdict |${extra.map((pass) => ` ${pass.title} \\|t\\| |`).join("")}`
 )
-console.log(`| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- |${aaColumn ? " ---: |" : ""}`)
-/** An A/A reading as its table cell: the |t|, and the re-measure's when it crossed. */
-const aaCell = (r) => {
-  const reading = aa.get(`${r.fixture}\t${r.fn}`)
+console.log(`| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- |${" ---: |".repeat(extra.length)}`)
+/** A second pass's reading as its table cell: the |t|, and the re-measure's when it crossed. */
+const passCell = (readings, r) => {
+  const reading = readings.get(readingKey(r.fixture, r.fn))
   if (reading === undefined) {
     return ""
   }
@@ -768,7 +867,7 @@ for (const r of rows) {
     verdict = r.again > THRESHOLD ? "**differs**, and again on a fresh seed" : "crossed once, did not repeat"
   }
   console.log(
-    `| ${r.fixture} | ${r.fn} | ${r.batch} | ${r.max.toFixed(2)} | ${r.test} | ${r.used} | ${r.raw} | ${r.again === null ? "" : r.again.toFixed(2)} | ${verdict} |${aaColumn ? ` ${aaCell(r)} |` : ""}`
+    `| ${r.fixture} | ${r.fn} | ${r.batch} | ${r.max.toFixed(2)} | ${r.test} | ${r.used} | ${r.raw} | ${r.again === null ? "" : r.again.toFixed(2)} | ${verdict} |${extra.map((pass) => ` ${passCell(pass.readings, r)} |`).join("")}`
   )
 }
 const checked = rows.filter((r) => !r.control)
@@ -790,12 +889,25 @@ if (nullRun) {
   )
   process.exit(0)
 }
+const crossed = (readings) => readings.filter((r) => r.max > THRESHOLD)
+/** How many of a second pass's functions crossed, which, and how many crossed again. */
+const crossings = (readings) => {
+  const first = crossed(readings)
+  const names = first.length === 0 ? "" : ` (${first.map((r) => r.fn).join(", ")})`
+  const twice = first.filter((r) => r.again > THRESHOLD)
+  return `${first.length} of ${readings.length} functions above |t| = ${THRESHOLD}${names}, ${twice.length} of them again on a fresh seed`
+}
 // Printed before the controls are judged, so a run that fails on them still says what its null read.
-const aaOver = [...aa.values()].filter((r) => r.max > THRESHOLD)
-const aaAgain = aaOver.filter((r) => r.again > THRESHOLD)
+const aaOver = crossed([...aa.values()])
 if (aa.size > 0) {
+  console.log(`ct-timing: the same-runner A/A pass: ${crossings([...aa.values()])}`)
+}
+if (ditOn.size > 0) {
+  const readings = [...ditOn.values()]
+  // The on readings are worth something only if a leak still shows with DIT on.
+  const blind = readings.filter((r) => r.control && r.max <= THRESHOLD).map((r) => r.fn)
   console.log(
-    `ct-timing: the same-runner A/A pass: ${aaOver.length} of ${aa.size} functions above |t| = ${THRESHOLD}${aaOver.length === 0 ? "" : ` (${aaOver.map((r) => r.fn).join(", ")})`}, ${aaAgain.length} of them again on a fresh seed`
+    `ct-timing: with DIT on: ${crossings(readings.filter((r) => !r.control))}; ${blind.length === 0 ? "the control differed" : `the control ${blind.join(", ")} did not differ, so this pass shows nothing`}`
   )
 }
 if (!rows.some((r) => r.control && !r.domainControl)) {
@@ -817,5 +929,5 @@ console.log(
     ? `ct-timing: ${checked.length} functions, none above |t| = ${THRESHOLD} twice${crossedOnce}; the control differed${alsoNullNote}`
     : `ct-timing: ${over.length} of ${checked.length} functions above |t| = ${THRESHOLD} on two seeds: ${over.map((r) => r.fn).join(", ")}${crossedOnce}${alsoNullNote}`
 )
-// The A/A pass reports and never decides: the exit code is the timing pass's alone.
+// The A/A and DIT passes report and never decide: the exit code is the timing pass's alone.
 process.exit(over.length === 0 ? 0 : 1)
