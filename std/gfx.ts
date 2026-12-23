@@ -100,9 +100,6 @@ import {
   NishGfxTexture,
   NishGfxView,
   NISHGFX_ERROR_DEVICE_LOST,
-  NISHGFX_DEPTH_ATTACHED,
-  NISHGFX_DEPTH_TEST,
-  NISHGFX_DEPTH_TEST_WRITE,
   NISHGFX_CREATED_BUFFERS,
   NISHGFX_CREATED_TEXTURES,
   NISHGFX_ERROR_NONE,
@@ -139,6 +136,7 @@ import {
   nishgfx_offscreen_release,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
+  nishgfx_pass_begin_depth,
   nishgfx_pass_draw,
   nishgfx_pass_draw_indexed,
   nishgfx_pass_end,
@@ -152,7 +150,7 @@ import {
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_cull,
-  nishgfx_pipeline_desc_depth,
+  nishgfx_pipeline_desc_depth_state,
   nishgfx_pipeline_desc_instance_attribute,
   nishgfx_pipeline_desc_instances,
   nishgfx_pipeline_desc_new,
@@ -209,9 +207,10 @@ import {
 import { GFX_MAX_TEXELS, GFX_TEXELS, GFX_TEXTURES } from "nish/gfx/texture"
 import {
   GFX_COMMAND_FLOATS,
-  GFX_DEPTH_OFF,
-  GFX_DEPTH_TEST,
-  GFX_DEPTH_TEST_WRITE,
+  GFX_COMPARE_ALWAYS,
+  GFX_FORMAT_DEPTH24,
+  GFX_FORMAT_DEPTH32F,
+  GFX_FORMAT_NONE,
   GFX_COMPUTE_UNIFORM_BINDING,
   GFX_MAX_COMMANDS,
   GFX_MAX_COMPUTES,
@@ -251,7 +250,9 @@ import {
   GFX_PASS_TARGETS_AT,
   GFX_PASS_UNIFORMS,
   GFX_PASS_WRITES,
+  GFX_SHADER_COMPARE_AT,
   GFX_SHADER_CULL_AT,
+  GFX_SHADER_DEPTH_AT,
   GFX_SHADER_INTS,
   GFX_SHADER_LAYOUT_AT,
   GFX_STORAGE_BINDING,
@@ -2324,33 +2325,29 @@ const gfxPassForgetGroups = (): void => {
   }
 }
 
-/** Whether a declared target carries a depth attachment. */
-const gfxPassTargetDeep = (i: i32): boolean =>
-  gfxPassTargetMade(true, i) && gfxPassTargetU32(i, toI32(4)) !== toU32(0)
+/** Declared target `i`'s depth format, or 0 for one with no depth attachment, which the scene never has. */
+const targetDepthFormat = (i: i32): i32 => {
+  if (!gfxPassTargetMade(true, i)) {
+    return 0
+  }
+  const format: u32 = gfxPassTargetU32(i, toI32(4))
+  if (format === toU32(GFX_FORMAT_DEPTH24)) {
+    return GFX_FORMAT_DEPTH24
+  }
+  return format === toU32(GFX_FORMAT_DEPTH32F) ? GFX_FORMAT_DEPTH32F : toI32(0)
+}
 
-/** Whether any declared target carries a depth attachment. */
-const gfxPassAnyTargetDeep = (): boolean => {
+/** Whether any declared target carries a depth attachment of `format`. */
+const anyTargetHasDepth = (format: i32): boolean => {
   let any = false
   for (let i: i32 = 0; !any && i < GFX_MAX_TARGETS; i++) {
-    any = gfxPassTargetDeep(i)
+    any = targetDepthFormat(i) === format
   }
   return any
 }
 
-/**
- * The shim's depth mode for a shader declared with `depth`, in a pass whose
- * target has a depth attachment: a `GFX_DEPTH_OFF` shader names the
- * attachment and neither tests nor writes it.
- */
-const gfxPassDeepMode = (depth: i32): i32 => {
-  if (depth === GFX_DEPTH_TEST) {
-    return NISHGFX_DEPTH_TEST
-  }
-  return depth === GFX_DEPTH_TEST_WRITE ? NISHGFX_DEPTH_TEST_WRITE : NISHGFX_DEPTH_ATTACHED
-}
-
-/** Int `field` of shader `i`'s `GFX_PASS_SHADERS` row, or 0 for one never declared or a value below 0. */
-const shaderInt = (i: i32, field: i32): i32 => {
+/** Int `field` of shader `i`'s `GFX_PASS_SHADERS` row, of either sign, or 0 for one never declared. */
+const shaderBits = (i: i32, field: i32): i32 => {
   if (i < 0 || i >= GFX_MAX_SHADERS || field < 0 || field >= GFX_SHADER_INTS) {
     return 0
   }
@@ -2358,7 +2355,12 @@ const shaderInt = (i: i32, field: i32): i32 => {
   if (toF64(i) >= GFX_PASS_STATE[GFX_PASS_SHADERS_AT] || at < 0 || at >= toI32(GFX_PASS_SHADERS.length)) {
     return 0
   }
-  const value: i32 = GFX_PASS_SHADERS[at]
+  return GFX_PASS_SHADERS[at]
+}
+
+/** Int `field` of shader `i`'s `GFX_PASS_SHADERS` row, or 0 for one never declared or a value below 0. */
+const shaderInt = (i: i32, field: i32): i32 => {
+  const value: i32 = shaderBits(i, field)
   return value < 0 ? toI32(0) : value
 }
 
@@ -2411,20 +2413,21 @@ class GfxPassModule {
   }
 }
 
-/** One of a shader's two pipelines, built from its `GFX_PASS_SHADERS` row and its attributes. */
+/** One of a shader's pipelines, built from its `GFX_PASS_SHADERS` row and its attributes. */
 class GfxPassBuilt {
   /** The pipeline, or null when the shader has no such one or it did not build. */
   readonly pipeline: NishGfxPipeline | null
 
   /**
    * Builds the pipeline of shader `i`: its layout, blend, culled faces,
-   * strides, attributes and depth test.
+   * strides, attributes and depth state. A shader that uses no depth names
+   * the attachment of a target that has one, and neither tests nor writes it.
    *
    * @param gpu the context
    * @param source the shader's module
    * @param i the shader's id
    * @param on whether the shader has this pipeline
-   * @param depth the depth test for a target with depth, or -1 for a target with none
+   * @param depth the depth format of the targets it draws into, or 0 for a target with none
    */
   constructor(gpu: GpuContext, source: GfxPassModule, i: i32, on: boolean, depth: i32) {
     const d = gpu.device
@@ -2463,8 +2466,17 @@ class GfxPassBuilt {
             : nishgfx_pipeline_desc_instance_attribute(desc, toU32(format), toU64(offset), toU32(location))
         set = status === 0 && set
       }
-      if (depth >= 0) {
-        set = nishgfx_pipeline_desc_depth(desc, toU32(depth)) === 0 && set
+      if (depth > 0) {
+        const uses: boolean = shaderInt(i, GFX_SHADER_DEPTH_AT) !== 0
+        set =
+          nishgfx_pipeline_desc_depth_state(
+            desc,
+            toU32(depth),
+            toU32(uses ? shaderInt(i, GFX_SHADER_COMPARE_AT) : GFX_COMPARE_ALWAYS),
+            toU32(uses ? shaderInt(i, GFX_SHADER_COMPARE_AT + 1) : toI32(0)),
+            uses ? shaderBits(i, GFX_SHADER_COMPARE_AT + 2) : toI32(0),
+            uses ? bitsToF32(shaderBits(i, GFX_SHADER_COMPARE_AT + 3)) : toF32(0.0)
+          ) === 0 && set
       }
     }
     this.pipeline = d !== null && desc !== null ? nishgfx_pipeline_create(d, desc) : null
@@ -2521,17 +2533,19 @@ const attributeInt = (i: i32, a: i32, field: i32): i32 => {
 
 /**
  * One shader's pipelines in the pass layout, built once before the first
- * frame: one for a target with no depth attachment, which only a
- * `GFX_DEPTH_OFF` shader has, and one for a target with one, which a
- * `GFX_DEPTH_OFF` shader has only when some target was declared with depth.
+ * frame, one per depth format of the targets it draws into. A shader that
+ * uses depth has the one of its own format. One that does not has one for a
+ * target with no depth, and one for each format some target was declared with.
  * WGSL the device refuses, or a pipeline it does not make, marks the
  * shader dead with the device's first message, and it is never bound.
  */
 class GfxPassPipeline {
   /** The pipeline for a target with no depth. */
   readonly pipeline: GfxPassBuilt
-  /** The pipeline for a target with depth. */
-  readonly deep: GfxPassBuilt
+  /** The pipeline for a target with a `GFX_FORMAT_DEPTH24` depth. */
+  readonly depth24: GfxPassBuilt
+  /** The pipeline for a target with a `GFX_FORMAT_DEPTH32F` depth. */
+  readonly depth32: GfxPassBuilt
   /** Whether the shader built and its pipelines may be bound. */
   usable: boolean
 
@@ -2545,12 +2559,14 @@ class GfxPassPipeline {
   constructor(gpu: GpuContext, i: i32, message: u8[]) {
     const d = gpu.device
     const declared: boolean = d !== null && i >= 0 && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]
-    const depth: i32 = declared ? shaderInt(i, toI32(5)) : GFX_DEPTH_OFF
-    const flat: boolean = depth === GFX_DEPTH_OFF
-    const deepened: boolean = !flat || gfxPassAnyTargetDeep()
+    const own: i32 = declared ? shaderInt(i, GFX_SHADER_DEPTH_AT) : toI32(0)
+    const flat: boolean = own === 0
+    const on24: boolean = own === GFX_FORMAT_DEPTH24 || (flat && anyTargetHasDepth(GFX_FORMAT_DEPTH24))
+    const on32: boolean = own === GFX_FORMAT_DEPTH32F || (flat && anyTargetHasDepth(GFX_FORMAT_DEPTH32F))
     using source = new GfxPassModule(gpu, i, declared)
-    this.pipeline = new GfxPassBuilt(gpu, source, i, flat, toI32(-1))
-    this.deep = new GfxPassBuilt(gpu, source, i, deepened, gfxPassDeepMode(depth))
+    this.pipeline = new GfxPassBuilt(gpu, source, i, flat, toI32(0))
+    this.depth24 = new GfxPassBuilt(gpu, source, i, on24, GFX_FORMAT_DEPTH24)
+    this.depth32 = new GfxPassBuilt(gpu, source, i, on32, GFX_FORMAT_DEPTH32F)
     let built = false
     if (d !== null && declared) {
       gpu.poll()
@@ -2570,8 +2586,8 @@ class GfxPassPipeline {
   }
 
   /**
-   * Sets the pipeline on `run`'s pass: the one that matches whether the
-   * pass's target has a depth attachment.
+   * Sets the pipeline on `run`'s pass: the one for the depth
+   * format of the pass's target.
    *
    * @param run the pass being recorded
    * @returns whether it was set: false for a shader that did not build, or
@@ -2581,7 +2597,10 @@ class GfxPassPipeline {
     if (!this.usable) {
       return false
     }
-    return run.deep ? this.deep.setOn(run) : this.pipeline.setOn(run)
+    if (run.depth === GFX_FORMAT_DEPTH24) {
+      return this.depth24.setOn(run)
+    }
+    return run.depth === GFX_FORMAT_DEPTH32F ? this.depth32.setOn(run) : this.pipeline.setOn(run)
   }
 
   [Symbol.dispose](): void {
@@ -2947,6 +2966,22 @@ const gfxPassTargetU32 = (i: i32, field: i32): u32 => {
     return toU32(0)
   }
   return toU32(GFX_PASS_TARGETS[at])
+}
+
+/** Whether target `i` has no colour, so no draw reads it and no frame shows it. */
+const targetColorless = (i: i32): boolean => gfxPassTargetU32(i, 3) === toU32(GFX_FORMAT_NONE)
+
+/**
+ * Whether the pipeline shader `shader`'s row describes fits a pass
+ * into target `target`: the target's own depth format or no depth at all, and
+ * a colour format exactly when the target has a colour.
+ */
+const shaderFits = (shader: i32, target: i32): boolean => {
+  const depth: i32 = shaderInt(shader, GFX_SHADER_DEPTH_AT)
+  return (
+    (depth === 0 || depth === targetDepthFormat(target)) &&
+    (shaderInt(shader, 2) === GFX_FORMAT_NONE) === targetColorless(target)
+  )
 }
 
 /**
@@ -4463,8 +4498,8 @@ class GfxComputeRun {
 class GfxPassRun {
   /** The pass, or null for a target that was not made. */
   readonly pass: NishGfxPass | null
-  /** Whether the pass's target has a depth attachment. */
-  readonly deep: boolean
+  /** The depth format of the pass's target, or 0 for one with no depth attachment. */
+  readonly depth: i32
   /** The mesh whose vertices are set, or -1 before the pass's first mesh draw. */
   mesh: i32
   /** The shader whose pipeline is set, or -1 before the pass's first draw. */
@@ -4495,13 +4530,15 @@ class GfxPassRun {
     let g: f64 = 0.0
     let b: f64 = 0.0
     let a: f64 = 0.0
-    if (at >= 0 && at <= GFX_PASS_LAST_COMMAND && at + 7 <= toI32(GFX_PASS_COMMANDS.length)) {
+    let clearDepth: f64 = 1.0
+    if (at >= 0 && at <= GFX_PASS_LAST_COMMAND && at + 8 <= toI32(GFX_PASS_COMMANDS.length)) {
       t = toI32(GFX_PASS_COMMANDS[at + 1])
       keep = GFX_PASS_COMMANDS[at + 2] !== 0.0 ? toU32(1) : toU32(0)
       r = GFX_PASS_COMMANDS[at + 3]
       g = GFX_PASS_COMMANDS[at + 4]
       b = GFX_PASS_COMMANDS[at + 5]
       a = GFX_PASS_COMMANDS[at + 6]
+      clearDepth = GFX_PASS_COMMANDS[at + 7]
     }
     let v: NishGfxView | null = null
     if (t === GFX_TARGET_SCENE) {
@@ -4558,8 +4595,8 @@ class GfxPassRun {
         v = nishgfx_offscreen_view(o)
       }
     }
-    this.pass = e !== null && v !== null ? nishgfx_pass_begin(e, v, keep, r, g, b, a) : null
-    this.deep = gfxPassTargetDeep(t)
+    this.pass = e !== null && v !== null ? nishgfx_pass_begin_depth(e, v, keep, r, g, b, a, clearDepth) : null
+    this.depth = targetDepthFormat(t)
     this.mesh = -1
     this.shader = -1
     // The draws cover the part of the target the frame's scale draws, so
@@ -4847,8 +4884,8 @@ class GfxPassMeshes {
 
 /**
  * Whether the frame's recorded passes can all be drawn: every pass's
- * target, every draw's pipeline, bound targets and storage and every
- * dispatch's compute shader exist, the draws and dispatches fit the
+ * target, every draw follows a pass whose attachments its shader's formats
+ * fit, every draw's pipeline, bound targets and storage and every dispatch's compute shader exist, the draws and dispatches fit the
  * uniform slots, and the presented target exists. A frame that cannot is
  * marked not ready, so `gfxPassesReady` says so.
  *
@@ -4870,7 +4907,10 @@ const gfxPassesDrawable = (
     count <= toF64(GFX_MAX_COMMANDS) &&
     draws >= 0.0 &&
     draws <= toF64(GFX_MAX_DRAWS) &&
-    targets.has(toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]), scene)
+    targets.has(toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]), scene) &&
+    !targetColorless(toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]))
+  // The open pass's target, -1 before the first pass.
+  let target: i32 = -1
   for (let c: i32 = 0; ok && toF64(c) < count && c < GFX_MAX_COMMANDS; c++) {
     const at: i32 = c * GFX_COMMAND_FLOATS
     if (at < 0 || at + 9 >= toI32(GFX_PASS_COMMANDS.length)) {
@@ -4878,7 +4918,8 @@ const gfxPassesDrawable = (
     } else {
       const op: f64 = GFX_PASS_COMMANDS[at]
       if (op === toF64(GFX_OP_PASS)) {
-        ok = targets.has(toI32(GFX_PASS_COMMANDS[at + 1]), scene)
+        target = toI32(GFX_PASS_COMMANDS[at + 1])
+        ok = targets.has(target, scene)
       } else if (op === toF64(GFX_OP_DRAW) || op === toF64(GFX_OP_MESH)) {
         const slot: f64 = GFX_PASS_COMMANDS[at + 3]
         const b1: i32 = toI32(GFX_PASS_COMMANDS[at + 4])
@@ -4888,13 +4929,15 @@ const gfxPassesDrawable = (
         const storage: i32 = toI32(GFX_PASS_COMMANDS[at + 8])
         ok =
           shaders.usable(toI32(GFX_PASS_COMMANDS[at + 1])) &&
+          target !== -1 &&
+          shaderFits(toI32(GFX_PASS_COMMANDS[at + 1]), target) &&
           slot >= 0.0 &&
           slot < toF64(GFX_MAX_DRAWS) &&
           instances >= 1.0 &&
           instances <= toF64(GFX_MAX_INSTANCES) &&
-          (b1 === -1 || targets.has(b1, scene)) &&
-          (b2 === -1 || targets.has(b2, scene)) &&
-          (b3 === -1 || targets.has(b3, scene)) &&
+          (b1 === -1 || (targets.has(b1, scene) && !targetColorless(b1))) &&
+          (b2 === -1 || (targets.has(b2, scene) && !targetColorless(b2))) &&
+          (b3 === -1 || (targets.has(b3, scene) && !targetColorless(b3))) &&
           (storage === -1 || (storage >= 0 && storage < storages.count())) &&
           (op === toF64(GFX_OP_MESH)
             ? meshes.drawable(at)

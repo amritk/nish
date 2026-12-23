@@ -1,8 +1,9 @@
 // The scene WP111's rows are measured on: 450 boxes that stand still, in 13
 // groups of one colour each, and 100 walking figures of 7 parts, drawn as 20
-// instanced meshes in one pass, back faces culled and depth tested, at
-// 1920x1080. It is budgeted as it stands and is not to be shrunk: a later stage
-// adds its shadow map, its pre-pass and its samples to this file.
+// instanced meshes, back faces culled, at 1920x1080. One pass draws them twice:
+// into a reversed 32-bit depth alone, then in colour where the depth is equal,
+// so a pixel is shaded once. It is budgeted as it stands and is not to be
+// shrunk: a later stage adds its shadow map and its samples to this file.
 //
 // A page runs it through nish/page/gfx (bench/realtime/scene.mjs builds it).
 // `drawData` is the row "Building a frame's draw data" by itself: the camera,
@@ -21,13 +22,16 @@ import {
   gfxShaderFrom,
 } from "nish/gfx/mesh"
 import {
-  GFX_DEPTH_TEST_WRITE,
-  GFX_FORMAT_SCENE,
+  GFX_COMPARE_EQUAL,
+  GFX_COMPARE_GREATER,
+  GFX_FORMAT_DEPTH32F,
   GFX_LOAD_CLEAR,
+  GfxTargetDesc,
   gfxPass,
+  gfxPassDepth,
   gfxPassPresent,
   gfxPassesReady,
-  gfxTargetScaledDepth,
+  gfxTargetWith,
   gfxUniform,
 } from "nish/gfx/pass"
 
@@ -65,7 +69,7 @@ struct Frame {
 @group(0) @binding(4) var<uniform> colour: vec4<f32>;
 @group(0) @binding(7) var<uniform> frame: Frame;
 struct Out {
-  @builtin(position) at: vec4<f32>,
+  @invariant @builtin(position) at: vec4<f32>,
   @location(0) normal: vec3<f32>,
   @location(1) shade: f32,
 };
@@ -115,8 +119,10 @@ const FACES: readonly f64[] = [
   0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0,
 ]
 
-// [0] the target, [1] the shader, [2] the instances of the last frame built.
-const IDS = new Int32Array(3)
+// [0] the target, [1] the shader of the depth alone, [2] the instances of the
+// last frame built, [3] the shader of the colour, [4] and [5] the draws the
+// last frame recorded with each of them.
+const IDS = new Int32Array(6)
 // The box, then the parts.
 const MESHES = new Int32Array(8)
 // Each draw's first instance and its count, the groups and then the parts.
@@ -222,13 +228,8 @@ const scatter = (): void => {
   }
 }
 
-/** Declares the target, the meshes and the shader, and places everything. */
-export const setup = (): void => {
-  IDS[0] = gfxTargetScaledDepth(1, GFX_FORMAT_SCENE)
-  MESHES[0] = taperedBox(1.0)
-  for (let part: i32 = 0; part < PARTS; part++) {
-    MESHES[part + 1] = taperedBox(look(PART_LOOK, part * PART_FLOATS + 8))
-  }
+/** Declares a shader of the scene: of its depth alone, or of its colour where the depth is equal. */
+const sceneShader = (colour: boolean): i32 => {
   const desc = new GfxShaderDesc(SCENE_WGSL)
   desc.vertexStride = 24
   desc.attribute(GFX_VERTEX_F32X3, 0, 0)
@@ -238,8 +239,24 @@ export const setup = (): void => {
   desc.instanceAttribute(GFX_VERTEX_F32X4, 16, 3)
   desc.instanceAttribute(GFX_VERTEX_F32X4, 32, 4)
   desc.cull = GFX_CULL_BACK
-  desc.depth = GFX_DEPTH_TEST_WRITE
-  IDS[1] = gfxShaderFrom(desc)
+  desc.fragment = colour ? "fs" : ""
+  desc.depthFormat = GFX_FORMAT_DEPTH32F
+  desc.depthCompare = colour ? GFX_COMPARE_EQUAL : GFX_COMPARE_GREATER
+  desc.depthWrite = !colour
+  return gfxShaderFrom(desc)
+}
+
+/** Declares the target, the meshes and the shaders, and places everything. */
+export const setup = (): void => {
+  const target = new GfxTargetDesc()
+  target.depthFormat = GFX_FORMAT_DEPTH32F
+  IDS[0] = gfxTargetWith(target)
+  MESHES[0] = taperedBox(1.0)
+  for (let part: i32 = 0; part < PARTS; part++) {
+    MESHES[part + 1] = taperedBox(look(PART_LOOK, part * PART_FLOATS + 8))
+  }
+  IDS[1] = sceneShader(false)
+  IDS[3] = sceneShader(true)
   scatter()
 }
 
@@ -457,15 +474,34 @@ export const draw = (alpha: f64): void => {
   STATE[1] = STATE[1] + 1.0
 }
 
-/** Records draw `slot`, if anything of it is in view, in the colour at `at` of `table`. */
-const drawSlot = (slot: i32, mesh: i32, table: readonly f64[], at: i32): void => {
+/** Records draw `slot` with `shader`, if anything of it is in view, in the colour at `at` of `table`: whether it did. */
+const drawSlot = (shader: i32, slot: i32, mesh: i32, table: readonly f64[], at: i32): boolean => {
   if (slot < 0 || slot >= DRAWS || at < 0 || at > 100 || DRAW_COUNT[slot] === 0) {
-    return
+    return false
   }
   gfxUniform(0, look(table, at))
   gfxUniform(1, look(table, at + 1))
   gfxUniform(2, look(table, at + 2))
-  gfxDrawMesh(IDS[1], mesh, DRAW_FIRST[slot], DRAW_COUNT[slot])
+  return gfxDrawMesh(shader, mesh, DRAW_FIRST[slot], DRAW_COUNT[slot])
+}
+
+/** Records everything in view with `shader`, and answers the draws recorded. */
+const drawScene = (shader: i32): i32 => {
+  let draws: i32 = 0
+  for (let group: i32 = 0; group < GROUPS; group++) {
+    if (drawSlot(shader, group, MESHES[0], GROUP_LOOK, group * 6 + 3) && draws < DRAWS) {
+      draws = draws + 1
+    }
+  }
+  for (let part: i32 = 0; part < PARTS; part++) {
+    if (
+      drawSlot(shader, GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9) &&
+      draws < DRAWS
+    ) {
+      draws = draws + 1
+    }
+  }
+  return draws
 }
 
 /** Builds and draws a frame into the target with depth, and presents it. */
@@ -473,19 +509,17 @@ export const post = (alpha: f64): void => {
   build()
   clipRow(0, 3, 1.0 / TAN_X, 0.0)
   clipRow(1, 6, 1.0 / TAN_Y, 0.0)
-  clipRow(2, 9, FAR / (FAR - NEAR), (-NEAR * FAR) / (FAR - NEAR))
+  // Reversed: 1 at NEAR and 0 at FAR, where a float's steps are finest.
+  clipRow(2, 9, -NEAR / (FAR - NEAR), (NEAR * FAR) / (FAR - NEAR))
   clipRow(3, 9, 1.0, 0.0)
   gfxFrameUniform(16, 0.48)
   gfxFrameUniform(17, 0.8)
   gfxFrameUniform(18, 0.36)
   gfxFrameUniform(19, 0.35)
   gfxPass(IDS[0], GFX_LOAD_CLEAR, 0.55, 0.7, 0.85, 1.0)
-  for (let group: i32 = 0; group < GROUPS; group++) {
-    drawSlot(group, MESHES[0], GROUP_LOOK, group * 6 + 3)
-  }
-  for (let part: i32 = 0; part < PARTS; part++) {
-    drawSlot(GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9)
-  }
+  gfxPassDepth(0.0)
+  IDS[4] = drawScene(IDS[1])
+  IDS[5] = drawScene(IDS[3])
   gfxPassPresent(IDS[0])
 }
 
@@ -509,13 +543,6 @@ export const start = (): i32 => {
 /** The mouse motion the last frame was drawn with, in pixels to the right since the scene began. */
 export const looked = (): f64 => LOOK[1]
 
-/** The frames drawn, those not ready, and the last one's draws and instances. */
-export const counts = (): string => {
-  let draws: i32 = 0
-  for (let i: i32 = 0; i < DRAWS; i++) {
-    if (DRAW_COUNT[i] > 0) {
-      draws = draws + 1
-    }
-  }
-  return `frames ${STATE[1]} unready ${STATE[2]} draws ${draws} instances ${IDS[2]}`
-}
+/** The frames drawn, those not ready, and the last one's draws, of the depth and of the colour, and instances. */
+export const counts = (): string =>
+  `frames ${STATE[1]} unready ${STATE[2]} draws ${IDS[4]} and ${IDS[5]} instances ${IDS[2]}`

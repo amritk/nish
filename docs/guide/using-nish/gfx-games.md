@@ -659,6 +659,7 @@ counter-clockwise on the target faces the viewer: `GFX_CULL_BACK` skips the
 triangles that face away, which is half of a closed shape, and
 `GFX_CULL_FRONT` skips the ones that face the viewer. The descriptor's
 `format`, `blend` and `depth` take the values `gfxShaderDepth` takes, and
+`format` also takes `GFX_FORMAT_NONE`, for a shader that draws depth alone.
 `vertex` and `fragment` name the entries, `vs` and `fs` unless you set them.
 Two descriptors with the same WGSL share one compiled module, so a source can
 hold several pairs of entries.
@@ -674,7 +675,123 @@ vertex layout or that did not compile, and for instances past
 `GFX_MESH_INSTANCES`.
 
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
-in 20 draws.
+made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and
+once for colour, so a frame holds 40 draws.
+
+### Depth formats and a depth pre-pass
+
+A shader of `gfxShaderDepth` that tests depth always tests for less, in 24-bit
+depth cleared to 1.0. A descriptor chooses the format and the test, and
+`gfxPassDepth` the value a pass clears to. `GfxTargetDesc` describes a target,
+and `GfxShaderDesc` has fields for a shader's depth:
+
+| Field | Values |
+| --- | --- |
+| `GfxTargetDesc.depthFormat` | `GFX_FORMAT_DEPTH24`, `GFX_FORMAT_DEPTH32F`, or 0 for no depth |
+| `GfxTargetDesc.format` | a colour format, or `GFX_FORMAT_NONE` for depth alone |
+| `depthFormat` | the depth format of the target the shader draws into |
+| `depthCompare` | `GFX_COMPARE_LESS`, `EQUAL`, `LESS_EQUAL`, `GREATER`, `GREATER_EQUAL` or `ALWAYS`, against the depth already there |
+| `depthWrite` | whether a fragment that passes writes its depth |
+| `depthBias`, `depthBiasSlope` | added to each fragment's depth: a constant, and a multiple of the triangle's slope |
+| `fragment = ""` | no fragment entry: the shader draws depth and leaves colour alone |
+
+This program uses them for two common things at once. Its depth is reversed:
+1.0 is nearest and 0.0 is farthest, which with 32-bit depth keeps far surfaces
+from flickering through each other. `gfxPassDepth(0.0)`, called straight after
+`gfxPass`, clears the depth to the far end, and the compare is
+`GFX_COMPARE_GREATER`. It also draws the scene twice. The first draw is depth
+only. The second colours only the fragment that won, with `GFX_COMPARE_EQUAL`,
+so a costly fragment stage runs once a pixel however many shapes overlap there.
+
+```ts
+import { App, runApp } from "nish/gfx"
+import { GFX_MESH_INSTANCES, GFX_VERTEX_F32X3, GFX_VERTEX_F32X4, GfxShaderDesc, gfxDrawMesh, gfxMesh, gfxShaderFrom } from "nish/gfx/mesh"
+import { GFX_COMPARE_EQUAL, GFX_COMPARE_GREATER, GFX_FORMAT_DEPTH32F, GFX_LOAD_CLEAR, GfxTargetDesc, gfxPass, gfxPassDepth, gfxPassPresent, gfxTargetWith } from "nish/gfx/pass"
+
+const CARDS: string = `
+struct Out { @invariant @builtin(position) at: vec4<f32>, @location(0) shade: f32 }
+@vertex fn vs(@location(0) corner: vec3<f32>, @location(1) at: vec4<f32>) -> Out {
+  return Out(vec4<f32>(corner.xy * 0.3 + at.xy, at.z, 1.0), at.w);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  return vec4<f32>(in.shade, 0.5, 1.0 - in.shade, 1.0);
+}
+`
+const IDS = new Int32Array(4)
+const COUNT: i32 = 5
+const FAR: f64 = 0.0
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+
+const cards = (colour: boolean): i32 => {
+  const desc = new GfxShaderDesc(CARDS)
+  desc.vertexStride = 12
+  desc.attribute(GFX_VERTEX_F32X3, 0, 0)
+  desc.instanceStride = 16
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 0, 1)
+  desc.depthFormat = GFX_FORMAT_DEPTH32F
+  desc.depthCompare = colour ? GFX_COMPARE_EQUAL : GFX_COMPARE_GREATER
+  desc.depthWrite = !colour
+  desc.fragment = colour ? "fs" : ""
+  return gfxShaderFrom(desc)
+}
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  const target = new GfxTargetDesc() // the scene's size and format
+  target.depthFormat = GFX_FORMAT_DEPTH32F
+  IDS[0] = gfxTargetWith(target)
+  IDS[1] = cards(false)
+  IDS[2] = cards(true)
+  const quad: Float32Array = [-1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 1.0, 0.0]
+  IDS[3] = gfxMesh(quad, [0, 1, 2, 0, 2, 3])
+}
+
+const scene = (alpha: f64): void => {
+  for (let i: i32 = 0; i < COUNT; i++) {
+    GFX_MESH_INSTANCES[i * 4] = toF32(toF64(i) * 0.25 - 0.5)
+    GFX_MESH_INSTANCES[i * 4 + 1] = toF32(0.0)
+    GFX_MESH_INSTANCES[i * 4 + 2] = toF32(0.9 - toF64(i) * 0.1) // the first is nearest
+    GFX_MESH_INSTANCES[i * 4 + 3] = toF32(toF64(i) * 0.2)
+  }
+  gfxPass(IDS[0], GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxPassDepth(FAR)
+  gfxDrawMesh(IDS[1], IDS[3], 0, COUNT) // depth alone
+  gfxDrawMesh(IDS[2], IDS[3], 0, COUNT) // colour where the depth is equal
+  gfxPassPresent(IDS[0])
+}
+
+export const main = (): number => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+An equal compare needs both draws to work out the same depth to the last bit.
+Give the two shaders the same source and vertex entry, and mark the position
+`@invariant` as above. If one of them is not, parts of the shape go missing.
+
+A positive `depthBias` raises the depth. That is away from the viewer, or
+towards them in reversed depth, so a decal or a shadow map changes its sign.
+
+A target with no colour, for a shadow map or a pre-pass of its own, takes only
+shaders with `format = GFX_FORMAT_NONE` and `fragment = ""`. It cannot be bound
+or presented.
+
+`gfxTargetWith` and `gfxShaderFrom` answer -1 for a format or compare they do
+not know, for a compare, write or bias with no `depthFormat`, for a
+`depthFormat` in a descriptor that also sets `depth`, and for a shader with
+neither a fragment entry nor depth. `gfxPassDepth` answers false, and the
+frame is not ready, for a value outside 0 to 1, for a target with no depth, for
+a pass opened with `GFX_LOAD_KEEP`, and after the pass's first draw. A draw is
+refused in the same way when the shader has a depth format that is not its
+target's. The older `depth` field stands for 24-bit depth: a shader that sets it
+to anything but `GFX_DEPTH_OFF` draws only into a `GFX_FORMAT_DEPTH24` target. A
+shader with no `depthFormat` and `depth` off draws into any target of its colour
+format, with depth or without, and neither tests nor writes that depth.
 
 ## Compute on the GPU
 

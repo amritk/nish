@@ -156,7 +156,11 @@ struct NishGfxPipelineDesc {
   uint64_t stride;
   WGPUPrimitiveTopology topology;
   uint32_t blend;
-  uint32_t depth;
+  WGPUTextureFormat depth_format; /* Undefined for no depth attachment */
+  WGPUCompareFunction depth_compare;
+  int depth_write;
+  int32_t depth_bias;
+  float depth_slope;
   uint32_t step;
   WGPUPipelineLayout layout; /* null for the automatic layout */
   WGPUCullMode cull;
@@ -1084,6 +1088,7 @@ NishGfxPipelineDesc *nishgfx_pipeline_desc_new(NishGfxShader *shader, const char
   d->stride = stride;
   d->topology = WGPUPrimitiveTopology_TriangleList;
   d->blend = NISHGFX_BLEND_NONE;
+  d->depth_format = WGPUTextureFormat_Undefined;
   d->step = NISHGFX_STEP_VERTEX;
   d->cull = WGPUCullMode_None;
   return d;
@@ -1102,7 +1107,36 @@ int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *d, uint32_t mode) {
 
 int32_t nishgfx_pipeline_desc_depth(NishGfxPipelineDesc *d, uint32_t mode) {
   if (d == NULL || mode > NISHGFX_DEPTH_TEST_WRITE) return -1;
-  d->depth = mode;
+  d->depth_format = mode == NISHGFX_DEPTH_NONE ? WGPUTextureFormat_Undefined : WGPUTextureFormat_Depth24Plus;
+  d->depth_compare = mode >= NISHGFX_DEPTH_TEST ? WGPUCompareFunction_Less : WGPUCompareFunction_Always;
+  d->depth_write = mode == NISHGFX_DEPTH_TEST_WRITE;
+  d->depth_bias = 0;
+  d->depth_slope = 0.0f;
+  return 0;
+}
+
+/* The numbers nish/gfx/pass spells as its GFX_FORMAT_* and GFX_COMPARE_*. */
+_Static_assert(WGPUTextureFormat_Depth24Plus == 0x2e && WGPUTextureFormat_Depth32Float == 0x30,
+               "the depth formats are webgpu.h's");
+_Static_assert(WGPUCompareFunction_Less == 2 && WGPUCompareFunction_Equal == 3 && WGPUCompareFunction_LessEqual == 4 &&
+                   WGPUCompareFunction_Greater == 5 && WGPUCompareFunction_GreaterEqual == 7 &&
+                   WGPUCompareFunction_Always == 8,
+               "the compares are webgpu.h's");
+
+static int is_depth_format(uint32_t format) {
+  return format == WGPUTextureFormat_Depth24Plus || format == WGPUTextureFormat_Depth32Float;
+}
+
+int32_t nishgfx_pipeline_desc_depth_state(NishGfxPipelineDesc *d, uint32_t format, uint32_t compare, uint32_t write,
+                                          int32_t bias, float slope) {
+  if (d == NULL || !is_depth_format(format) || compare < WGPUCompareFunction_Less ||
+      compare == WGPUCompareFunction_NotEqual || compare > WGPUCompareFunction_Always || !(slope - slope == 0.0f))
+    return -1;
+  d->depth_format = (WGPUTextureFormat)format;
+  d->depth_compare = (WGPUCompareFunction)compare;
+  d->depth_write = write != 0;
+  d->depth_bias = bias;
+  d->depth_slope = slope;
   return 0;
 }
 
@@ -1259,11 +1293,27 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
   blend.alpha.dstFactor = add ? WGPUBlendFactor_One : WGPUBlendFactor_OneMinusSrcAlpha;
   WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
   target.format = d->color_format;
-  target.writeMask = WGPUColorWriteMask_All;
-  target.blend = d->blend != NISHGFX_BLEND_NONE ? &blend : NULL;
+  /* No fragment entry is depth only. A target with colour still needs a
+   * fragment stage that names its format, so one that writes nothing stands in. */
+  int colored = (uint32_t)d->color_format != NISHGFX_COLOR_NONE;
+  int depth_only = d->fs_entry[0] == '\0';
+  WGPUShaderModule stand_in = NULL;
+  if (depth_only ? d->depth_format == WGPUTextureFormat_Undefined : !colored) {
+    pipeline_desc_free(d);
+    return NULL;
+  }
+  if (depth_only && colored) {
+    stand_in = compile_module(dev, "@fragment fn f() -> @location(0) vec4f { return vec4f(); }");
+    if (stand_in == NULL) {
+      pipeline_desc_free(d);
+      return NULL;
+    }
+  }
+  target.writeMask = depth_only ? WGPUColorWriteMask_None : WGPUColorWriteMask_All;
+  target.blend = !depth_only && d->blend != NISHGFX_BLEND_NONE ? &blend : NULL;
   WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
-  fragment.module = d->module;
-  fragment.entryPoint = string_view(d->fs_entry);
+  fragment.module = stand_in != NULL ? stand_in : d->module;
+  fragment.entryPoint = string_view(stand_in != NULL ? "f" : d->fs_entry);
   fragment.targetCount = 1;
   fragment.targets = &target;
   WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
@@ -1274,16 +1324,19 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
   desc.primitive.topology = d->topology;
   desc.primitive.frontFace = WGPUFrontFace_CCW;
   desc.primitive.cullMode = d->cull;
-  desc.fragment = &fragment;
+  desc.fragment = colored ? &fragment : NULL;
   desc.layout = d->layout;
   /* A pass with a depth attachment takes only a pipeline that names its
    * format, so ATTACHED names it and neither tests nor writes. */
   WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
-  depth.format = WGPUTextureFormat_Depth24Plus;
-  depth.depthCompare = d->depth >= NISHGFX_DEPTH_TEST ? WGPUCompareFunction_Less : WGPUCompareFunction_Always;
-  depth.depthWriteEnabled = d->depth == NISHGFX_DEPTH_TEST_WRITE ? WGPUOptionalBool_True : WGPUOptionalBool_False;
-  if (d->depth != NISHGFX_DEPTH_NONE) desc.depthStencil = &depth;
+  depth.format = d->depth_format;
+  depth.depthCompare = d->depth_compare;
+  depth.depthWriteEnabled = d->depth_write ? WGPUOptionalBool_True : WGPUOptionalBool_False;
+  depth.depthBias = d->depth_bias;
+  depth.depthBiasSlopeScale = d->depth_slope;
+  if (d->depth_format != WGPUTextureFormat_Undefined) desc.depthStencil = &depth;
   WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(dev->device, &desc);
+  if (stand_in != NULL) wgpuShaderModuleRelease(stand_in);
   pipeline_desc_free(d);
   if (pipeline == NULL) return NULL;
   NishGfxPipeline *p = calloc(1, sizeof *p);
@@ -1425,7 +1478,7 @@ int32_t nishgfx_bind_group_texture(NishGfxBindGroup *g, uint32_t binding, NishGf
 }
 
 int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *g, uint32_t binding, NishGfxOffscreen *o) {
-  if (g == NULL || o == NULL) return -1;
+  if (g == NULL || o == NULL || o->view.view == NULL) return -1;
   WGPUBindGroupEntry *e = group_entry(g, binding);
   if (e == NULL) return -1;
   wgpuTextureViewAddRef(o->view.view);
@@ -1569,7 +1622,13 @@ void nishgfx_encoder_finish(NishGfxEncoder *e) {
 
 NishGfxPass *nishgfx_pass_begin(NishGfxEncoder *e, NishGfxView *view, uint32_t load, double r, double g,
                                 double b, double a) {
-  if (e == NULL || view == NULL) return NULL;
+  return nishgfx_pass_begin_depth(e, view, load, r, g, b, a, 1.0);
+}
+
+NishGfxPass *nishgfx_pass_begin_depth(NishGfxEncoder *e, NishGfxView *view, uint32_t load, double r, double g,
+                                      double b, double a, double depth_clear) {
+  if (e == NULL || view == NULL || (view->view == NULL && view->depth == NULL) || !(depth_clear >= 0.0 && depth_clear <= 1.0))
+    return NULL;
   WGPURenderPassColorAttachment color = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
   color.view = view->view;
   color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
@@ -1580,14 +1639,14 @@ NishGfxPass *nishgfx_pass_begin(NishGfxEncoder *e, NishGfxView *view, uint32_t l
   color.clearValue.b = b;
   color.clearValue.a = a;
   WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-  desc.colorAttachmentCount = 1;
-  desc.colorAttachments = &color;
-  /* Depth follows the colour: a cleared pass clears it to the far plane. */
+  desc.colorAttachmentCount = view->view != NULL ? 1 : 0;
+  desc.colorAttachments = view->view != NULL ? &color : NULL;
+  /* Depth follows the colour: a cleared pass clears it to `depth_clear`. */
   WGPURenderPassDepthStencilAttachment depth = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
   depth.view = view->depth;
   depth.depthLoadOp = load ? WGPULoadOp_Load : WGPULoadOp_Clear;
   depth.depthStoreOp = WGPUStoreOp_Store;
-  depth.depthClearValue = 1.0f;
+  depth.depthClearValue = (float)depth_clear;
   if (view->depth != NULL) desc.depthStencilAttachment = &depth;
   WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(e->encoder, &desc);
   if (pass == NULL) return NULL;
@@ -1672,7 +1731,11 @@ NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t wi
   /* The two 8-bit formats are four bytes a pixel, which the readback's rows
    * assume; the float format is eight, so it gets no readback buffer. */
   int wide = format == WGPUTextureFormat_RGBA16Float;
-  if (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_RGBA8UnormSrgb && !wide) return NULL;
+  int colored = format != NISHGFX_COLOR_NONE;
+  if (colored && format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_RGBA8UnormSrgb && !wide)
+    return NULL;
+  if (depth == 1) depth = WGPUTextureFormat_Depth24Plus;
+  if (depth == 0 ? !colored : !is_depth_format(depth)) return NULL;
   /* The shim's cap (WebGPU's default limit is 8192, a device reports past it):
    * width * 4 rounded to 256 and its product with height fit 32 and 64 bits. */
   if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX)
@@ -1690,26 +1753,30 @@ NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t wi
   tex.size.height = height;
   tex.size.depthOrArrayLayers = 1;
   tex.format = (WGPUTextureFormat)format;
-  o->texture = wgpuDeviceCreateTexture(dev->device, &tex);
-  created(dev, NISHGFX_CREATED_TEXTURES, o->texture);
-  WGPUBufferDescriptor buf = WGPU_BUFFER_DESCRIPTOR_INIT;
-  buf.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
-  buf.size = (uint64_t)o->padded_row * height;
-  o->readback = wide ? NULL : wgpuDeviceCreateBuffer(dev->device, &buf);
-  created(dev, NISHGFX_CREATED_BUFFERS, o->readback);
+  if (colored) {
+    o->texture = wgpuDeviceCreateTexture(dev->device, &tex);
+    created(dev, NISHGFX_CREATED_TEXTURES, o->texture);
+  }
+  int readable = colored && !wide;
+  if (readable) {
+    WGPUBufferDescriptor buf = WGPU_BUFFER_DESCRIPTOR_INIT;
+    buf.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
+    buf.size = (uint64_t)o->padded_row * height;
+    o->readback = wgpuDeviceCreateBuffer(dev->device, &buf);
+    created(dev, NISHGFX_CREATED_BUFFERS, o->readback);
+  }
   o->view.view = o->texture != NULL ? wgpuTextureCreateView(o->texture, NULL) : NULL;
   if (depth) {
     WGPUTextureDescriptor deep = WGPU_TEXTURE_DESCRIPTOR_INIT;
     deep.usage = WGPUTextureUsage_RenderAttachment;
     deep.dimension = WGPUTextureDimension_2D;
     deep.size = tex.size;
-    deep.format = WGPUTextureFormat_Depth24Plus;
+    deep.format = (WGPUTextureFormat)depth;
     o->depth = wgpuDeviceCreateTexture(dev->device, &deep);
     created(dev, NISHGFX_CREATED_TEXTURES, o->depth);
     o->view.depth = o->depth != NULL ? wgpuTextureCreateView(o->depth, NULL) : NULL;
   }
-  if (o->texture == NULL || (!wide && o->readback == NULL) || o->view.view == NULL ||
-      (depth && o->view.depth == NULL)) {
+  if ((colored && o->view.view == NULL) || (readable && o->readback == NULL) || (depth && o->view.depth == NULL)) {
     nishgfx_offscreen_release(o);
     return NULL;
   }
