@@ -227,7 +227,7 @@ const H3_SERVER_WHEEL_WORDS: i32 = 32
  * it refused. The `Result` is arena memory, so it is released here: kept, it
  * would cost a server 16 bytes a flush for as long as it runs.
  */
-const http3ServerSendBatch = (
+const sendBatch = (
   fd: i32,
   buf: readonly u8[],
   offs: readonly i32[],
@@ -1575,13 +1575,8 @@ export class Http3Server {
    * slots before it left. Answers whether the message went, true while it waits.
    */
   private queue(len: i32, to: u8[], segment: i32, ecn: i32, drainNow: boolean): boolean {
-    const i: i32 = this.batchCount
-    const used: i32 = this.batchUsed
-    const offs: i32[] = this.batchOffs
-    const lens: i32[] = this.batchLens
-    const segs: i32[] = this.batchSegs
-    const ecns: i32[] = this.batchEcns
-    const all: u8[] = this.batchTo
+    const { batchCount: i, batchUsed: used } = this
+    const { batchOffs: offs, batchLens: lens, batchSegs: segs, batchEcns: ecns, batchTo: all } = this
     if (
       i < 0 ||
       i >= toI32(offs.length) ||
@@ -1636,7 +1631,7 @@ export class Http3Server {
     this.batchUsed = 0
     let i: i32 = 0
     if (count > 1) {
-      i = http3ServerSendBatch(
+      i = sendBatch(
         this.fd,
         this.tx,
         this.batchOffs,
@@ -1648,12 +1643,14 @@ export class Http3Server {
         count
       )
     }
-    const offs: i32[] = this.batchOffs
-    const lens: i32[] = this.batchLens
-    const segs: i32[] = this.batchSegs
-    const ecns: i32[] = this.batchEcns
-    const all: u8[] = this.batchTo
-    const to: u8[] = this.batchOne
+    const {
+      batchOffs: offs,
+      batchLens: lens,
+      batchSegs: segs,
+      batchEcns: ecns,
+      batchTo: all,
+      batchOne: to,
+    } = this
     let went: boolean = true
     while (
       i >= 0 &&
