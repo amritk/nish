@@ -7,6 +7,7 @@ A small store for the secrets a program keeps between runs: an API token, a refr
 ```ts
 import {
   CRED_BACKEND_FILE,
+  CRED_BACKEND_KEYCHAIN,
   CRED_E_ACCOUNT,
   CRED_E_LOCATION,
   CRED_E_LOCKED,
@@ -37,14 +38,16 @@ wipe(token)
 
 <scalar-callout type="info">
 
-The file backend keeps one directory for a service: `$XDG_CONFIG_HOME/<service>`
-when that variable is an absolute path, else `$HOME/.config/<service>`, and
-`$HOME/Library/Application Support/<service>` on macOS. The directory is
-mode 0700 and every file in it 0600:
+Two backends keep the secrets: files (`CRED_BACKEND_FILE`), and the macOS
+Keychain (`CRED_BACKEND_KEYCHAIN`). Both keep one directory for a service:
+`$XDG_CONFIG_HOME/<service>` when that variable is an absolute path, else
+`$HOME/.config/<service>`, and `$HOME/Library/Application Support/<service>`
+on macOS. The directory is mode 0700 and every file in it 0600:
 
 </scalar-callout>
 
-- `<hex of the account>` — the secret's bytes, as they are.
+- `<hex of the account>` — the secret's bytes, as they are. The file backend
+  writes these; the Keychain backend does not.
 - `credentials.index` — the accounts and the backend that holds each, ending
   in a count line. It holds no secret.
 - `credentials.lock` — there while a writer works.
@@ -52,11 +55,24 @@ mode 0700 and every file in it 0600:
 A directory or file that is a link, that another user owns, or that has any
 group or other permission bit is refused with `CRED_E_STORE`.
 
-<scalar-detail title="The secret is not encrypted">
+<scalar-detail title="A secret in a file is not encrypted">
 
-Anything that runs as this user can read it,
-and so can a backup of the directory. What is not covered is listed in
-docs/security/credential.md.
+Anything that runs as this user can
+read it, and so can a backup of the directory. What is not covered is listed
+in docs/security/credential.md.
+
+</scalar-detail>
+
+<scalar-detail title="The Keychain backend">
+
+**The Keychain backend** runs `/usr/bin/security -i`, macOS's own tool, and
+sends it one command on its standard input, so a secret is never in an
+argument list, which every process can read. The Keychain item has the
+service and the account as its own, and holds the secret in base64 after
+`nish-credential:`. The tool reads short lines, so a secret there is at most
+about 2,900 bytes, less for a long service or account. An item made by
+`security` can be read by whatever runs `security` as this user while the
+Keychain is unlocked.
 
 </scalar-detail>
 
@@ -85,14 +101,14 @@ class CredentialStore
 
 | Member | |
 | --- | --- |
-| `new CredentialStore(service: string, backend: i32)` | Names a store; nothing is read or made until a call needs it. A service or a backend that cannot be used is answered by every call, and by `code()` at once. |
-| `accounts(): string[]` | The accounts that have a secret, in the order they were first stored. |
+| `new CredentialStore(service: string, backend: i32, keychain: string = "")` | Names a store; nothing is read or made until a call needs it. A service or a backend that cannot be used is answered by every call, and by `code()` at once. |
+| `accounts(): string[]` | The accounts that have a secret, in the order they were first stored. The Keychain is not asked: an account is listed though its item was removed by another program, and `get` then answers `CRED_E_NOT_FOUND`. |
 | `breakLock(): i32` | Removes the lock, whoever holds it, and the temporary files its holder left. Call it only when the holder is known to be gone: two writers at once can lose one of their changes. |
 | `code(): i32` | What the last call answered. |
 | `delete(account: string): i32` | Removes an account's secret.<br><br>The secret goes first, then the list, so `CRED_E_STORE` can mean only the list was not written. `get` tells which. Once the disk can be written, a second `delete` finishes the work: `CRED_E_NOT_FOUND` if the secret was already gone. |
 | `detail(): string` | Why the last call failed, for a person to read. It never holds a secret. |
 | `get(account: string): Secret<u8[]> \| null` | Reads a secret. |
-| `set(account: string, value: Secret<u8[]>): i32` | Stores a secret, in place of the one the account had. |
+| `set(account: string, value: Secret<u8[]>): i32` | Stores a secret, in place of the one the account had. An account the other backend holds is answered `CRED_E_STORE`: `delete` it first. |
 
 ## Limits
 
@@ -110,7 +126,7 @@ The longest account name, in bytes: its hex and a temporary suffix fit one 255-b
 
 `CRED_MAX_SECRET: i32`
 
-The largest secret, in bytes.
+The largest secret, in bytes. What the Keychain backend takes is smaller: see the module's comment.
 
 </scalar-card>
 
@@ -128,11 +144,19 @@ Keep secrets in files only this user can read.
 
 </scalar-card>
 
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`CRED_BACKEND_KEYCHAIN: i32`
+
+Keep secrets in the macOS Keychain; every call answers `CRED_E_STORE` on another system.
+
+</scalar-card>
+
 <scalar-card title="-5" icon="phosphor/regular/hash">
 
 `CRED_E_ACCOUNT: i32`
 
-The account name is empty or longer than `CRED_MAX_ACCOUNT` bytes.
+The account name is empty, longer than `CRED_MAX_ACCOUNT` bytes, or has a control character the Keychain backend refuses.
 
 </scalar-card>
 

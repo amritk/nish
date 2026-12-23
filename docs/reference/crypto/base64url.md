@@ -7,9 +7,11 @@ RFC 4648 §5 base64url, unpadded, as JWS and the relay's grants spell a key or a
 ```ts
 import {
   base64StdPadDecode,
+  base64StdPadDecodeRange,
   base64StdPadDecodedLength,
   base64StdPadEncode,
   base64StdPadEncodeInto,
+  base64StdPadEncodeRange,
   base64urlDecode,
   base64urlEncode,
 } from "nish/crypto/base64url";
@@ -34,6 +36,12 @@ The bytes of padded standard base64 `text`, or `null` unless it is the one canon
 
 </scalar-card>
 
+<scalar-card title="base64​Std​Pad​Decode​Range" icon="phosphor/regular/function" href="#base64stdpaddecoderange">
+
+The bytes that the padded standard base64 in `text[start .. start + length)` spells, written into `out` from `at`, or -1 unless it is their one canonical spelling, by `base64StdPadDecode`'s rules and its masks.
+
+</scalar-card>
+
 <scalar-card title="base64​Std​Pad​Decoded​Length" icon="phosphor/regular/function" href="#base64stdpaddecodedlength">
 
 How many bytes the padded standard base64 in `text[start .. start + length)` decodes to, or -1 unless it is their one canonical spelling, by `base64StdPadDecode`'s rules and its masks; nothing is decoded or allocated.
@@ -49,6 +57,12 @@ How many bytes the padded standard base64 in `text[start .. start + length)` dec
 <scalar-card title="base64​Std​Pad​Encode​Into" icon="phosphor/regular/function" href="#base64stdpadencodeinto">
 
 `base64StdPadEncode` of `data[start .. start + length)`, written into `out` from `at` as the bytes of its characters, allocating nothing: the WebSocket accept key that a server writes for every handshake (RFC 6455 §4.2.2).
+
+</scalar-card>
+
+<scalar-card title="base64​Std​Pad​Encode​Range" icon="phosphor/regular/function" href="#base64stdpadencoderange">
+
+`base64StdPadEncode` of `data[start .. start + length)`, written into `out` from `at` as the bytes of its characters, or -1.
 
 </scalar-card>
 
@@ -79,7 +93,9 @@ The module also holds RFC 4648 §4 standard base64 — `+` and `/`, padded with
 (`nish/crypto/x509`) and SCRAM (`nish/net/postgres`), and as
 `base64StdPadEncodeInto` and `base64StdPadDecodedLength`, which read and
 write a caller's buffer and allocate nothing, for the WebSocket handshake
-(`nish/net/websocket`). It is as strict and as
+(`nish/net/websocket`). `base64StdPadEncodeRange` and
+`base64StdPadDecodeRange` work in buffers too and answer -1 where those
+panic, for the credential store (`nish/credential`). It is as strict and as
 constant-time as the URL alphabet, by the same masks, and it refuses a `=`
 anywhere but the last one or two characters of a text whose length is a
 multiple of four. They are not `nish/base64`'s `base64Encode`, which encodes
@@ -142,6 +158,63 @@ The padded standard base64 text, with no line breaks or
 
 A fresh array of the decoded bytes, or `null` when `text` is not
   their canonical padded spelling.
+
+</scalar-field>
+
+### base64StdPadDecodeRange
+
+The bytes that the padded standard base64 in `text[start .. start + length)`
+spells, written into `out` from `at`, or -1 unless it is their one canonical
+spelling, by `base64StdPadDecode`'s rules and its masks. It never panics and
+allocates nothing. The characters are judged once, after the last, so a
+refused text has already been written over `out` from `at`: a caller wipes
+`out` on -1 as it does on success.
+
+```ts
+const base64StdPadDecodeRange: (
+  text: u8[],
+  start: i32,
+  length: i32,
+  out: u8[],
+  at: i32,
+) => i32
+```
+
+<scalar-field name="text" type="u8[]" required>
+
+The buffer holding the text, one character a byte.
+
+</scalar-field>
+
+<scalar-field name="start" type="i32" required>
+
+Where in `text` the base64 starts.
+
+</scalar-field>
+
+<scalar-field name="length" type="i32" required>
+
+How many characters it is.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The buffer the bytes are written into; not `text` itself.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where in `out` the bytes start.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index in `out` just past the bytes; or -1 when the text is not
+  canonical, it is not inside `text`, its bytes do not fit in `out` from
+  `at`, or either array is longer than 2^31 - 1 bytes.
 
 </scalar-field>
 
@@ -259,6 +332,62 @@ Where in `out` the text starts.
 <scalar-field name="returns" type="i32">
 
 The index in `out` just past the text, `at + 4 × ceil(length / 3)`.
+
+</scalar-field>
+
+### base64StdPadEncodeRange
+
+`base64StdPadEncode` of `data[start .. start + length)`, written into `out`
+from `at` as the bytes of its characters, or -1. It never panics and
+allocates nothing, so a caller that holds a secret in a buffer, and is
+itself held to no panics, can encode it there and wipe both ends.
+
+```ts
+const base64StdPadEncodeRange: (
+  data: u8[],
+  start: i32,
+  length: i32,
+  out: u8[],
+  at: i32,
+) => i32
+```
+
+<scalar-field name="data" type="u8[]" required>
+
+The buffer holding the bytes to encode; it is read, not changed.
+
+</scalar-field>
+
+<scalar-field name="start" type="i32" required>
+
+Where in `data` the bytes start.
+
+</scalar-field>
+
+<scalar-field name="length" type="i32" required>
+
+How many bytes to encode.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The buffer the text is written into; not `data` itself.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where in `out` the text starts.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index in `out` just past the text, `at + 4 × ceil(length / 3)`;
+  or -1, with nothing written, when the bytes are not inside `data`, the text
+  does not fit in `out` from `at`, or either array is longer than 2^31 - 1
+  bytes.
 
 </scalar-field>
 

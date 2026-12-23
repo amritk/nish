@@ -9639,25 +9639,15 @@ function base64StdPadEncode(data: u8[]): string -> @nish.base64StdPadEncode [exp
   callee +12:36 base64StdPadCharOf -> @nish.base64StdPadCharOf
   local +14:9 tail: i32 (const)
 function base64StdPadEncodeInto(data: u8[], start: i32, length: i32, out: u8[], at: i32): i32 -> @nish.base64StdPadEncodeInto [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at start
-  calls: nish.base64Put nish.base64StdPadCharOf nish_panic
-  pointer data: size=0 writesThrough=false captured=false
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64Put#0 nish.base64Put#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64StdPadEncodeRange
+  escaping: at length start
+  calls: nish.base64StdPadEncodeRange nish_panic
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.base64StdPadEncodeRange#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64StdPadEncodeRange#3
   stackSites=0 stackLocals=0
-  local -26:9 textLength: i32 (const)
-  local -20:7 j: i32 (let)
-  local -19:7 k: i32 (let)
-  local -18:7 acc: i32 (let)
-  local -17:7 bits: u32 (let)
-  local -16:12 n: i32 (let)
-  callee -10:11 base64Put -> @nish.base64Put
-  callee -10:34 base64StdPadCharOf -> @nish.base64StdPadCharOf
-  callee -6:9 base64Put -> @nish.base64Put
-  callee -6:32 base64StdPadCharOf -> @nish.base64StdPadCharOf
-  local -2:9 padCount: i32 (const)
-  local -1:12 q: i32 (let)
+  local +0:9 textLength: i32 (const)
+  callee +4:10 base64StdPadEncodeRange -> @nish.base64StdPadEncodeRange
 function base64StdPadDecodedLength(text: u8[], start: i32, length: i32): i32 -> @nish.base64StdPadDecodedLength [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
@@ -9694,6 +9684,49 @@ function base64StdPadDecode(text: string): u8[] | null -> @nish.base64StdPadDeco
   local +33:11 v: i32 (const)
   callee +33:20 base64StdPadSextetOf -> @nish.base64StdPadSextetOf
   callee +39:11 base64Put -> @nish.base64Put
+function base64StdPadEncodeRange(data: u8[], start: i32, length: i32, out: u8[], at: i32): i32 -> @nish.base64StdPadEncodeRange [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at start
+  calls: nish.base64Put nish.base64StdPadCharOf
+  pointer data: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64Put#0 nish.base64Put#0
+  stackSites=0 stackLocals=0
+  local -26:9 textLength: i32 (const)
+  local -20:7 j: i32 (let)
+  local -19:7 k: i32 (let)
+  local -18:7 acc: i32 (let)
+  local -17:7 bits: u32 (let)
+  local -16:12 n: i32 (let)
+  callee -10:11 base64Put -> @nish.base64Put
+  callee -10:34 base64StdPadCharOf -> @nish.base64StdPadCharOf
+  callee -6:9 base64Put -> @nish.base64Put
+  callee -6:32 base64StdPadCharOf -> @nish.base64StdPadCharOf
+  local -2:9 padCount: i32 (const)
+  local -1:12 q: i32 (let)
+function base64StdPadDecodeRange(text: u8[], start: i32, length: i32, out: u8[], at: i32): i32 -> @nish.base64StdPadDecodeRange [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64Put
+  escaping: at start
+  calls: nish.base64Put nish.base64StdPadSextetOf
+  pointer text: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64Put#0
+  stackSites=0 stackLocals=0
+  local +0:9 rest: i32 (const)
+  local +4:9 after: i32 (const)
+  local +10:9 last: i32 (const)
+  local +11:7 pad: integer<0, 2> (let)
+  local +15:9 byteLength: i32 (const)
+  local +19:9 chars: i32 (const)
+  local +20:7 bad: i32 (let)
+  local +21:7 acc: i32 (let)
+  local +22:7 bits: u32 (let)
+  local +23:7 j: i32 (let)
+  local +24:7 p: i32 (let)
+  local +26:12 k: i32 (let)
+  local +27:11 v: i32 (const)
+  callee +27:20 base64StdPadSextetOf -> @nish.base64StdPadSextetOf
+  callee +34:11 base64Put -> @nish.base64Put
 module std/crypto/sha1.ts [package nish]
 const SHA1_SIZE: i32 = 20 [exported]
 const SHA1_BLOCK: i32 = 64 [exported]

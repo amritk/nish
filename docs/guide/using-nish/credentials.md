@@ -3,15 +3,18 @@
 `nish/credential` keeps a program's tokens and passwords between runs. Each
 one belongs to a service, which is your program, and an account, which is the
 name it was stored under. They live in files that only the user running the
-program can read, and go in and out as [`Secret`](standard-library.md#nishsecret)
-values.
+program can read, or in [the macOS Keychain](#the-macos-keychain), and go in and
+out as [`Secret`](standard-library.md#nishsecret) values.
 
 **The files are not encrypted.** Any program running as the same user can read
-them, and so can a backup of the directory.
+them, and so can a backup of the directory. The Keychain is encrypted, but a
+program running as the same user can still read a secret there while it is
+unlocked.
 
 | You need | Reach for |
 | --- | --- |
 | a store for your program | [`new CredentialStore(service, CRED_BACKEND_FILE)`](#storing-a-token) |
+| the same in the macOS Keychain | [`new CredentialStore(service, CRED_BACKEND_KEYCHAIN)`](#the-macos-keychain) |
 | to keep a secret | [`set(account, secret)`](#storing-a-token) |
 | to read it back | [`get(account)`](#storing-a-token), and `wipe` it after use |
 | to forget it | [`delete(account)`](#storing-a-token) |
@@ -96,8 +99,9 @@ export const main = (): i32 => {
 ```
 
 The token comes from a file and not from an argument on purpose: every user of
-the machine can read a running program's arguments. The module starts no other
-program, so it puts no secret in one either.
+the machine can read a running program's arguments. The store puts no secret in
+one either: the program it starts for the Keychain reads the secret from its
+standard input.
 
 `set` borrows the secret it is given and `get` hands over a new one, so your
 program wipes both. An account's name is 1 to 100 bytes, of any kind, and a
@@ -118,6 +122,45 @@ file it needs is a symbolic link, belongs to another user, or lets a group or
 other users in. `chmod 700` on the directory, or `chmod 600` on the file that
 `detail()` names, puts back a mode something else changed.
 
+## The macOS Keychain
+
+On macOS, `CRED_BACKEND_KEYCHAIN` in place of `CRED_BACKEND_FILE` keeps the
+secrets in the user's own keychain:
+
+<!-- nish:ok -->
+```ts
+import { CRED_BACKEND_KEYCHAIN, CredentialStore } from "nish/credential"
+
+export function main(): number {
+  const store: CredentialStore = new CredentialStore("weather", CRED_BACKEND_KEYCHAIN)
+  console.log(store.delete("alice").isOk ? "deleted" : "not deleted")
+  return 0
+}
+```
+
+The calls are the same. The store runs `/usr/bin/security`, a part of macOS, for
+each `get`, `set` and `delete`, and keeps its list of accounts in the directory
+above.
+
+- **A secret is shorter.** `security` reads short lines, so a secret is at most
+  about 2,900 bytes, and less with a long service or account name. A longer one
+  is `CRED_E_STORE`, and nothing is stored.
+- **An account name has no control character**, such as a newline or a tab. One
+  that does is `CRED_E_ACCOUNT`.
+- **A locked keychain is `CRED_E_STORE`**, not a missing secret, so do not ask the
+  user to log in again for it. In a desktop session macOS may ask for the
+  keychain's password first. The store waits up to a minute for an answer.
+- **Any program can ask.** Whatever runs `security` as this user can read the
+  secret while the keychain is unlocked.
+- **An account stays where it was first stored.** A store with either backend reads
+  and deletes accounts of both, but `set` on one the other backend holds is
+  `CRED_E_STORE`. `delete` it first.
+- **Another keychain** is the constructor's third argument, the absolute path of its
+  file.
+
+On any other system every call of a store made with `CRED_BACKEND_KEYCHAIN`
+answers `CRED_E_STORE`.
+
 ## Errors
 
 No call ends the program. `set`, `delete` and `breakLock` answer a code. After
@@ -130,9 +173,9 @@ secret.
 | `CRED_OK` | it worked |
 | `CRED_E_NOT_FOUND` | that account has no secret |
 | `CRED_E_LOCKED` | another program is changing the store: [try again](#when-the-store-is-locked) |
-| `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, a file could not be read or written, or the secret is over 65,536 bytes |
-| `CRED_E_LOCATION` | neither variable gives an absolute path, or the service's name cannot name a directory |
-| `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes |
+| `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, a file could not be read or written, the secret is over 65,536 bytes, or the Keychain is locked or refused |
+| `CRED_E_LOCATION` | neither variable gives an absolute path, the service's name cannot name a directory, or the keychain's path is not absolute |
+| `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes, or has a control character and the Keychain would hold it |
 
 A `set` that fails leaves the account's old secret as it was. A `delete` that
 answers `CRED_E_STORE` may already have removed the secret: it does that before it

@@ -1,0 +1,33 @@
+PASS  the backend
+PASS  every call
+PASS  a file account
+PASS  accounts lists both backends'
+PASS  the file account is read
+PASS  get of a Keychain account
+PASS  why
+PASS  delete of it
+PASS  why
+PASS  set over it
+PASS  why
+PASS  none of them changed the index
+PASS  a file account beside it
+PASS  deleting one keeps the Keychain's line
+PASS  the index
+PASS  the line "keychain "
+PASS  the line "keychain zz"
+PASS  the line "keychain 6"
+PASS  the line "keychain"
+PASS  the line "keychains 61"
+PASS  the line "Keychain 61"
+PASS  the line "keychain 6361726f6c"
+credential: a system with no Keychain: 22 passed, 0 failed, 0 skipped
+PASS  refused
+PASS  by every call
+PASS  refused
+PASS  by every call
+PASS  refused
+PASS  by every call
+PASS  refused
+PASS  by every call
+PASS  an absolute one
+credential: the keychain's path: 9 passed, 0 failed, 0 skipped

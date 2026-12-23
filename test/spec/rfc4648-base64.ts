@@ -6,11 +6,11 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 08c987b9abdba9052779f2e86e4e5022267a3a6a6972be6009adf6a5ba352e45
+// vector-contract-sha256: dc5c1e2880026a49d0a4867a4042ad4f8a2627a90fa2c2e77c7b080b7bb5d60a
 
 import { Suite } from "nish/testing";
 import { base64Encode, base64EncodeInto, base64EncodedLength } from "nish/base64";
-import { base64StdPadDecode, base64StdPadDecodedLength, base64StdPadEncode, base64StdPadEncodeInto, base64urlDecode, base64urlEncode } from "nish/crypto/base64url";
+import { base64StdPadDecode, base64StdPadDecodeRange, base64StdPadDecodedLength, base64StdPadEncode, base64StdPadEncodeInto, base64StdPadEncodeRange, base64urlDecode, base64urlEncode } from "nish/crypto/base64url";
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe";
 
 /** `bytes` as lowercase hex, the way the RFC prints them. */
@@ -1543,7 +1543,7 @@ const clause_P_STD_OTHER = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_x: string = r_x;
     const v_z: string = r_z;
-    const holds: boolean = (isNullBytes(base64StdPadDecode(`${v_a}${`${v_x}${v_z}`}`)) && (plain_base64StdPadDecodedLength(utf8Bytes(`${v_a}${`${v_x}${v_z}`}`)) === (-1)));
+    const holds: boolean = (isNullBytes(base64StdPadDecode(`${v_a}${`${v_x}${v_z}`}`)) && (plain_base64StdPadDecodedLength(utf8Bytes(`${v_a}${`${v_x}${v_z}`}`)) === (-1)) && (base64StdPadDecodeRange(utf8Bytes(`${v_a}${`${v_x}${v_z}`}`), 0, toI32(`${v_a}${`${v_x}${v_z}`}`.length), fillBytes(0, 64), 0) === (-1)));
     if (!holds) {
       return t.fail("[P-STD-OTHER] a character outside the standard alphabet, whitespace included, anywhere, is refused (R-REJECT)", `sample ${i + 1} of 128 (len(a) = ${toI32(v_a.length)}, len(x) = ${toI32(v_x.length)}, len(z) = ${toI32(v_z.length)}): the assertion is false`);
     }
@@ -1552,7 +1552,7 @@ const clause_P_STD_OTHER = (t: Suite): boolean => {
 };
 
 /**
- * a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength
+ * a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength and base64StdPadDecodeRange
  *
  * R-REJECT — RFC 4648 §3.3, MUST:
  *   Implementations MUST reject the encoded data if it contains characters
@@ -1829,12 +1829,13 @@ const clause_P_STD_HIGH_BYTE = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_x: i32 = r_x;
     const v_z: string = r_z;
-    const holds: boolean = (plain_base64StdPadDecodedLength(concatBytes(concatBytes(utf8Bytes(v_a), fillBytes(v_x, 1)), utf8Bytes(v_z))) === (-1));
+    const v_t: u8[] = concatBytes(concatBytes(utf8Bytes(v_a), fillBytes(v_x, 1)), utf8Bytes(v_z));
+    const holds: boolean = ((plain_base64StdPadDecodedLength(v_t) === (-1)) && (base64StdPadDecodeRange(v_t, 0, toI32(v_t.length), fillBytes(0, 64), 0) === (-1)));
     if (!holds) {
-      return t.fail("[P-STD-HIGH-BYTE] a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength (R-REJECT)", `sample ${i + 1} of 128 (len(a) = ${toI32(v_a.length)}, x = ${v_x}, len(z) = ${toI32(v_z.length)}): the assertion is false`);
+      return t.fail("[P-STD-HIGH-BYTE] a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength and base64StdPadDecodeRange (R-REJECT)", `sample ${i + 1} of 128 (len(a) = ${toI32(v_a.length)}, x = ${v_x}, len(z) = ${toI32(v_z.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-STD-HIGH-BYTE] a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength (R-REJECT) — 128 samples");
+  return t.pass("[P-STD-HIGH-BYTE] a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength and base64StdPadDecodeRange (R-REJECT) — 128 samples");
 };
 
 /**
@@ -2663,7 +2664,8 @@ const clause_P_STD_CANONICAL = (t: Suite): boolean => {
     const v_p: i32 = remI32(wrappingSub(3, remI32(toI32(v_b.length), 3)), 3);
     const v_t: string = `${u.str(asciiOrNull(sliceBytes(utf8Bytes(v_e), 0, wrappingSub(wrappingSub(toI32(v_e.length), v_p), 1))))}${`${v_c}${u.str(asciiOrNull(sliceBytes(utf8Bytes(v_e), wrappingSub(toI32(v_e.length), v_p), toI32(v_e.length))))}`}`;
     const v_d: u8[] | null = base64StdPadDecode(v_t);
-    const holds: boolean = ((isNullBytes(v_d) && (plain_base64StdPadDecodedLength(utf8Bytes(v_t)) === (-1))) || (strEq(base64StdPadEncode(u.get(v_d)), v_t) && (plain_base64StdPadDecodedLength(utf8Bytes(v_t)) === toI32(u.get(v_d).length))));
+    const v_n: i32 = base64StdPadDecodeRange(utf8Bytes(v_t), 0, toI32(v_t.length), fillBytes(0, 64), 0);
+    const holds: boolean = ((isNullBytes(v_d) && (plain_base64StdPadDecodedLength(utf8Bytes(v_t)) === (-1)) && (v_n === (-1))) || (strEq(base64StdPadEncode(u.get(v_d)), v_t) && (plain_base64StdPadDecodedLength(utf8Bytes(v_t)) === toI32(u.get(v_d).length)) && (v_n === toI32(u.get(v_d).length))));
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
@@ -3502,6 +3504,565 @@ const clause_P_STD_ENCODE_INTO = (t: Suite): boolean => {
 };
 
 /**
+ * base64StdPadEncodeRange writes the standard encoding of the range at the index given, answers the index past it, and writes nothing else
+ *
+ * R-GROUPS — RFC 4648 §4, DEFINITION:
+ *   The encoding process represents 24-bit groups of input bits as output
+ *   strings of 4 encoded characters.
+ *
+ * R-ALPHABET — RFC 4648 §4, DEFINITION:
+ *   Each 6-bit group is used as an index into an array of 64 printable
+ *   characters.
+ *
+ * R-PAD-CHAR — RFC 4648 §4, DEFINITION:
+ *   Padding at the end of the data is performed using the '=' character.
+ */
+const clause_P_STD_ENCODE_RANGE = (t: Suite): boolean => {
+  const table_b: string[] = [
+    "d93baf0afbccd2ced4becd18f2abd284a0",
+    "",
+    "e2",
+    "ac3beb059bf299b7b534422620c9a9b70fb2080b30f4b302d6a93ab4b86770c18dd06db91cada1d51fda35316cbe19",
+    "b7ff5c1b41cd905c47eab424ecd042046c5d347c3426f5175fc06dcbd4cbaf44a199ba6d8a57aa96cd02135e5b9d5200",
+    "6fc03287f6bdfcba86f2213843a1f8080591510d79077ff075e693b8040fe06252fd5b33e884453f377dd4a068",
+    "b140aa7a18712df3bdf6cf9ccd24f10ce29cc63f5d1810653a3408dad72e2aba3cf370106c060baf",
+    "d004274ca9bfdccb7c2af42b19979133f70bef0611cdc751ba8c24879948c4f1b347c727f84bba123dc7f515",
+    "0187178a40e8251730e25c6fa49b78dba9ecd41cf57d6547b33d9b149b00204401",
+    "f74f263c9338e33a2ba60d828fd6d9f9389b5a178fcb7e0d346d7d71276c908f3c",
+    "6cc8b946e4fcc15eb6fcdcfd12429c217ed8884ac7ae29775da6d4064ab3deed741c",
+    "8a97a87a8ba6bd61a9775a81f554ce771701c1dc732136d2e89ce80fddaef50f90e3ae675493fb7045d8e98edf",
+    "81",
+    "360313321dcd6be09d075abd8b65971277e588a17ec1577924f96440db107525f623b2f1c8f2bef25d7d07492be9cf",
+    "e6d29595807063b8aaee7d6a3cf8c3ef7792ba6e32596a84b7b91924a869bcec8b2487a06a14b1fb3bbb",
+    "b334ca354950b8d15babc50d80",
+    "e9",
+    "a844ec21b4c326646a08a8a63613e3a431e511eb535295ee2da1d026aed9b4ec56b5c837",
+    "1b7270566764857c4e",
+    "41fa7198c754b5d826592bd1c9f0",
+    "4c30f268991eb4845c4e710b8786781e16fb68397f6b3bcf",
+    "2da1dba7a980cb",
+    "80b97477",
+    "468ab635740c146257e05575e9d7b7692578a22024f7084126fa58e1a282f33fd89b0878699a62d97f168214c207",
+    "d61fd4c4952de6e8ce43cb2c1d5e62b4216e81828dae238a15d091a21acd3874",
+    "a08f74f0c0",
+    "80b9b1817ee2371e367b2f7f86fd5450e3cf7c3d577258664ca6ad5223f9",
+    "af69842a7434f9c3aaed39",
+    "3f2e24ad",
+    "30eda7a67b3a4966d54e93e0af5781fe6a2cb47122b349",
+    "d41c22d7eaa04a70d6f7c9be6e7862d8200e0f5e6d75c9152dc01f3d321832c7dd0c0a6e71e31edcf4",
+    "87a1",
+    "d6124be1b7a2cd8af481add488baa31e314beebbd31c4622407fe8bd745fd0dd",
+    "434dfe3be28c46e50f923f9f204169e48b8c7b9a81b45a173e8dd21485c44ff0c60688577e30d2db",
+    "31489489762bac43389eb067b941c9eac65f67833cac0ec368bdafdb4c146442680f46",
+    "16ed41908361ff358da0c2ecbeff1b6493",
+    "a296bc997a69873b2e05dacdec094270d2017d2193e6adc0bad5",
+    "ed193898ca5149d3b4fed18e2e2b37434a82ad8b792356586f5525a574a06254f9f1638f3da943cf28",
+    "54f5b2185495e1ee0ac2220d0d0853c5e2f52606595bf0847d2e6747382120a79809489b33d7566be4f83f",
+    "",
+    "aaa36225f94d790b03bc096c48c2079a",
+    "431bdcf5ec1037e132f6f3c0fd6e88987179438c91327920481c1b0a9e35400b7e98076a7ace5b3c41bb4d50252944",
+    "ea6c8bb50381da0c4b2c7c3eade20eab750f619380c1d80c3158a7b9a96c49e9c0ce132c",
+    "47d2a4c58fbe",
+    "927163ee84a4f997878014",
+    "e0b0ae4fef4ef1",
+    "4f5e485d97c5d7f77f12ca5913",
+    "b04fd241bf21c70aa71c8b93f3d82692ddb447a0d66265802ac2cece4ce4fe19a4e4ff62f12b9a0115ca80149c1eadeb",
+    "732b5233dd91819d6199203c26bc78621781c649ff32c6132f89927ab3e8a5297749f244d6ee",
+    "5361ac87cda04f84f7f06c258c6a11b036afc7c22662b1c91b4d4bbf0c3b36fa07adc22d65bc01",
+    "2eee249ac3",
+    "6250f4fcb8db94db32c360babbefd820194df4d97fb9ae91ef8f75532c4edd166770ebd743e14a234c9ce4",
+    "a1baccc3d78ae1199d964c2e13f28a83f5b69a4efac433f5d9c8fcc3e6b16f3c7b2961b34ae8051c98f0a49b06",
+    "92d7528ccdee3e07026ae25186",
+    "fb57aefc551c25f5d9288f8ddc86",
+    "6ad96ae035164eb9",
+    "d945ad99b29e93f8f521f7f856dbdaccac4101d691c3332f70",
+    "831b4acfe2",
+    "82b534",
+    "5f1194d31189b5d3fb075aada2155b551102733e789bee39a6137662f5ee6c7711",
+    "c481eb988d184ec4fb",
+    "2711ccfbd4c9212ce9e88c249d40e9ba91a9fbac9e1eac77ca7746ba36c0f9d464",
+    "26a7f129e095783ca92e704803c4755ba04e8543e381c6baed985287b8e863499493",
+    "aad2df44350f20c17b8b08805b10dedddc9f54d187f9ecd99b8276fe9852ff936d535631",
+    "c4a859a23d44",
+    "e539cd5eb753afd56d2aaa2ccca93fade697414a3bf58fba2cf6933fb680b6d2a88efd",
+    "86",
+    "3066cfaca842",
+    "3f80",
+    "2f075fb214ede921ec7f86d4044bda835ae87e484c17dac639cd684519ed05701aa08ffb94c5d2",
+    "ec90d66c245027c7648646ed5e996b60537e0b78ab8f",
+    "",
+    "723470ed30a44946af4b04c8c812f02d3c151e4f82f49b283dc78d358bb2ffd75e14696b530d0118786f11522452",
+    "91d7351eaa8aa6aac039188faa",
+    "a4ddd0f0083755b4727c33c3379672e3211c3cac669344e0824cb0a7a334a4fb1b219602",
+    "fb0487741ffed1a00bee2d990853bf4e5fa175f2b709",
+    "bdf89d2357228c3ca48bb29332204dd0c76935e96f3916c3b989dc7876f5f37c8fcc71d4138cd0435da1ee37beda",
+    "5c92",
+    "eb5881049904d9fb9c02973334333ff0cea1df7b0ce2e3fd4682c6097cb9661337de8c6341a8",
+    "6a3cb7c0",
+    "c4be3957709a64be464686e08232c2d6cf88f6e78d27cf795cef04d9f28b75997f3dfc9e7a052d",
+    "e96a9468dc521cf000b6f922",
+    "a43a8f052e49",
+    "2ccdfb01bf501480769d085b577e2a1b56e9306faa24f55cf1afbc98533a6562be346caaf29fed",
+    "df042e",
+    "5c4833619b9fc441b907c7b2695ac29cec6c79c68f608101f07a8ed4d77cf2f70c8bb730f014",
+    "1b918f06c0634ed2e562be3598d1ea67f5ddfa0518c891e8ed756d79d216f53b71719bab497182db",
+    "3d4a71",
+    "9567f73cacad46c2",
+    "30135c",
+    "0e9f99a688e6147fe94c84d2ba684b18ce967093b8a39620c227d1bd1b0f1107",
+    "143c664cd901a33fe50a29a9ac333ed8ba0f7e9ac3154cad922e4c43494c53bc78bb1be5de4026fc8a81349790ce5f2c",
+    "ffd015e5685836cdcd193c1476b4bee2",
+    "eaffe7a38b15c7060509100a91abff86f60916b4a0ef9db9945611c7b2d87402c95e0d1b81",
+    "29af64a77ac6a6b970bb7e2cb9e3453fa79367620708ac506dece29d91e343316e209aa165",
+    "473db13d08d38afde7bd182048774016ea62412665cfb7fbf2e15cb544bbbf8df1bcc9185349a9",
+    "09cb3ceef914097ce4946f71b5b9a2417caa1283da2e7a6f0b74e830783123d9836e",
+    "0d8667a319099f4e2a60e3793314f0db3fbf31b18e62c014418a8e71e10f996b",
+    "727284401e0ff79a7993a33adf9f347ddfc3a0cc9a46e2841286ec6154875eae5a421ffaf960",
+    "7fd053acc43dab48e1f3ad40bc9e4d0f8eeb46323f873bec12798a6010abc70bc17ba45fd52d28792b8774",
+    "9ad40db1061cb7d23fa9aef7",
+    "",
+    "cb2a9e1c7b075783495d52567fdc4e0c04774bdde807a2b25fd752975f2f3d",
+    "df05768405ba5afc108b09f7fd887d50fca7d19cd05dd9836565b89b7e82fd8e2eab9d760b13e285917964499f38c841",
+    "d69ab798d8eb29770f8765dee4e1d280789ebd1bde6a530ccab653df",
+    "f2",
+    "88029f388a0881191693ba4d72dd24ea96a5cc25cb53f1320d771a42e8253570cdfafd26e08d221fa615",
+    "e7",
+    "292827305502ce3259f8270316a9",
+    "0da9b95c8a8b2008ec17a1d9892eed80ec0339805d375ce9f68bd53ae8a2b426753811c7e71e246f517716e4fdc6",
+    "1c3dab3ab6737d9c344f621f486fa65a34968596e281644acc6fccdff8faf0",
+    "8306b779fb98cbdc82e71ab979f50bd2f0326b474a245246fdeff0a675b37f532d3c5f",
+    "e4698c88",
+    "8f2f93561ab26a95884de8f8dd6cbc",
+    "827dd241d10f916464118574e11db5a1fcde00c1e5a7c4e08e2aed9716252cc948554f604518766f9f5d429864e2",
+    "7a2cba7decf831fa5b9143bb7910d75e4d45448e",
+    "50be0812f94c613b35ab1f125482c71b1360f7bd4c446fa52bf66c87d591cb4a54a9c0903c7bd6f5a74aee1a5fa2e372",
+    "70e68269718579ae472316011fcc68f85c8da7fb5490eacb59de217143f254de25",
+    "7721777cc17658c4955fde32e7ce4e9a8b4e1c2013f69fa77b0ec347cb66becc559692d5ac",
+    "1562848fc241d764196aa2bf4d",
+    "40c8eb5c75db2bcd3725",
+    "2810fb4d48132887a4c253527c0b7b95beeb5888402ff10a6e21602de5899a00698b145c5821553f13",
+    "496ae81bb03e64001f8695bd13438a66c2a4d31fe33de6892cc985b888ebfe65eb816c91f7c9a1a0cd779df1e1",
+    "47f51ecb94",
+    "19a0ac122da301ecf7",
+    "443b",
+    "06d0e78766723716e4da54211c56ec14818e37c4304100",
+    "cd7f76aa2dec8ac3cd63e9",
+  ];
+  const table_s: i32[] = [0, 2, 0, 1, 4, 0, 1, 3, 4, 4, 1, 4, 4, 1, 2, 4, 0, 0, 0, 2, 3, 4, 0, 4, 3, 0, 2, 3, 1, 2, 2, 2, 1, 1, 1, 2, 1, 0, 4, 0, 1, 4, 1, 3, 0, 3, 2, 4, 2, 4, 4, 2, 2, 1, 2, 4, 1, 0, 4, 2, 3, 3, 4, 1, 4, 3, 3, 3, 4, 0, 0, 2, 3, 1, 2, 0, 3, 2, 3, 4, 1, 1, 2, 3, 3, 2, 4, 3, 4, 4, 0, 3, 4, 1, 3, 1, 2, 1, 0, 4, 0, 0, 0, 2, 0, 0, 1, 0, 1, 3, 3, 0, 3, 3, 3, 0, 0, 0, 2, 0, 3, 3, 3, 2, 3, 4, 1, 4];
+  const table_a: i32[] = [1, 3, 0, 3, 0, 1, 1, 0, 4, 0, 1, 3, 4, 3, 4, 1, 3, 2, 4, 0, 1, 3, 4, 0, 4, 0, 1, 4, 3, 1, 0, 1, 0, 3, 2, 4, 2, 2, 1, 4, 1, 3, 0, 4, 4, 3, 4, 4, 1, 4, 2, 3, 1, 1, 1, 2, 2, 0, 0, 2, 3, 2, 1, 1, 2, 0, 3, 4, 4, 2, 0, 1, 2, 1, 0, 1, 3, 2, 2, 2, 2, 3, 3, 2, 4, 1, 3, 2, 2, 2, 0, 1, 0, 3, 1, 2, 3, 2, 3, 2, 2, 1, 0, 0, 1, 1, 4, 0, 4, 3, 3, 1, 3, 1, 2, 0, 4, 2, 0, 1, 4, 0, 3, 1, 3, 3, 3, 2];
+  for (let i: i32 = 0; i < 128 && i < table_b.length && i < table_s.length && i < table_a.length; i += 1) {
+    const r_b: string = table_b[i];
+    const r_s: i32 = table_s[i];
+    const r_a: i32 = table_a[i];
+    const v_b: u8[] = unhex(r_b);
+    const v_s: i32 = r_s;
+    const v_a: i32 = r_a;
+    const v_e: u8[] = utf8Bytes(base64StdPadEncode(v_b));
+    const v_o: u8[] = fillBytes(165, wrappingAdd(wrappingAdd(v_a, toI32(v_e.length)), 3));
+    const v_end: i32 = base64StdPadEncodeRange(concatBytes(concatBytes(fillBytes(1, v_s), v_b), fillBytes(2, 3)), v_s, toI32(v_b.length), v_o, v_a);
+    const holds: boolean = ((v_end === wrappingAdd(v_a, toI32(v_e.length))) && bytesEq(v_o, concatBytes(concatBytes(fillBytes(165, v_a), v_e), fillBytes(165, 3))));
+    if (!holds) {
+      return t.fail("[P-STD-ENCODE-RANGE] base64StdPadEncodeRange writes the standard encoding of the range at the index given, answers the index past it, and writes nothing else (R-GROUPS, R-ALPHABET, R-PAD-CHAR)", `sample ${i + 1} of 128 (len(b) = ${toI32(v_b.length)}, s = ${v_s}, a = ${v_a}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-STD-ENCODE-RANGE] base64StdPadEncodeRange writes the standard encoding of the range at the index given, answers the index past it, and writes nothing else (R-GROUPS, R-ALPHABET, R-PAD-CHAR) — 128 samples");
+};
+
+/**
+ * base64StdPadDecodeRange writes the bytes that the text in the range spells at the index given, answers the index past them, and writes nothing else
+ *
+ * R-GROUPS — RFC 4648 §4, DEFINITION:
+ *   The encoding process represents 24-bit groups of input bits as output
+ *   strings of 4 encoded characters.
+ *
+ * R-ALPHABET — RFC 4648 §4, DEFINITION:
+ *   Each 6-bit group is used as an index into an array of 64 printable
+ *   characters.
+ *
+ * R-PAD-CHAR — RFC 4648 §4, DEFINITION:
+ *   Padding at the end of the data is performed using the '=' character.
+ */
+const clause_P_STD_DECODE_RANGE = (t: Suite): boolean => {
+  const table_b: string[] = [
+    "975988436bf76013effaa0db60fa30f332dae717f19c7c5845",
+    "",
+    "18",
+    "82dce5240a6aee220f3ca8a97fb512dc5eb05cf81065db8cbeccee42a5ffd638f54865b68725bf2a316767149a41e0",
+    "edcb1f2126fd7d62e088b611e69f7c83df7025a1a3313f9abde7119a3a3f59e85f692920b25f3cda58bb0f8cc06d868f",
+    "c7b00711998c55da59ef41fc891ddd8792db23247a0fc662ca8de8834611f5052760220c467581fc59cb1c13",
+    "100f2b35a3a98f57",
+    "0055421ecad980cd44",
+    "3c4831633bb4c02c181e53bf6b84d8ce0b9ad713f2811d2954392612517ac34bc2d8a59063a890779648231f30b657",
+    "87f842df5fb8e0508dcc62f09411",
+    "422d55c75525b5a0c029726938f87d4e95674555e9f0b1823b1e2856101d8effb241fcc63886bda14a",
+    "80",
+    "e8c63fc86b232b3136dc842b1182f98f5a8ee33516fe367d49f35157dbc5ff",
+    "8693f45a",
+    "ffe4a4ad5df2733cfe0a005121935736eb69cc9f3d8fbadfdf09147bd4f908f4",
+    "3fc7d5afdae92c6687f953e7b9fb",
+    "c4",
+    "a1debf60eef37c42df8ca4dd738b205c656f951239fd30502590b3c83d2d8a1a8cabd17bf7171c90bc3be9951c2f28",
+    "4c10f93f57d8670efda95b",
+    "baa57d49d73a6ec0eb6f9a8784",
+    "ed6851dcf9e890bb7d279ab2cf77815b67178836fae0990fb74ecd02f4750d54a02c43",
+    "ae831e65731f09f68e017de8de82e96c",
+    "47edd8378083254174e7b061b954bcb5",
+    "ddd9af43dde6558693e58b2d",
+    "1623a47e656c19eedefe408a368753eb1d39cafab1d41ace25ae3be36d632482f75b",
+    "8d94345e2b802a42e32d00748dc281d2839bbf6b222a054b9c1e79f25531892c1e8af542c1aec74f12",
+    "ee39b9e041fa614fc19f152d6f197dc7da2c7cd3a0f801059826ddff",
+    "",
+    "ed64614c1aaee477bd85da456e9d97196e873c7778aaafc49c6ebc9b0a741c0980f7e6",
+    "",
+    "71644506c0fe810a6026af28",
+    "67dfb07f8dc1a75c",
+    "de59f089d607d0ae055a6c8d5cb39165d3c7",
+    "",
+    "9877a86feb6afa078cdfb41a563de8b41f0c2848eee8e6af91f82fecb6597d47c4fc260e628d6bbaf74d5d",
+    "f5bb3b375665f199617c4aa3fb0bdfd38edc37738387c3c5c0d4",
+    "49fe3f7897d12b064d99384063a8999898b6c6",
+    "39de83ab903f199df6fc84276662173a",
+    "432bc6ff761c65b5f58d321a4e762d158f51814e39",
+    "b09544",
+    "5cb957eff0c630963b20d02f9677a701e361f80959eef87632480422dd97c246",
+    "",
+    "91624daa9c39061bf62947c59e1426",
+    "d2780fb009563a88876c97c62d5802e8e22bf73a56",
+    "39333c164bd15ea0714642b4d57b3da98f57972876b6708678ed24a36c41439f2f1479722ee403",
+    "77560d1ec4905a1631878f5e03dfef5180bc8a45678514fdabb37dd94f73da27bd57362d",
+    "0f016824adeafa36d2af0ce41919d678f6557a7b759f328bda772fb2c6d0dc40b7d0ba604f3e",
+    "9e016b",
+    "ae7a3a0a1968",
+    "bb54df3a21f8dec73e032b3bd05f1b3beb38a46bbeb8921479ab3e04d8774ebe",
+    "5424dcb58ece05ac3e1e47e16bcb1f17",
+    "17ddca8186e681148b6934075f66ebf4",
+    "c70e31",
+    "783b010d8d6b7c733739e94093904f1c89224f34cdd67728d6ead0e9c17b970151d586f761e8e5015a08c79034",
+    "9f22448ddc6b940bf2228b574e8f",
+    "9f38a709cb6be5490989fc5e7f8f3c254fdc82f7760eddfb981f1027",
+    "a3612b2447724f12a19d5874fb7a72546b5884a13ef4",
+    "57de3ce2b33358d5f551df9a1d2f7e578ec64e7a9d5f882c31d8dc2f1681a3083589518777c1cf31d1473c1219",
+    "7753913567ca",
+    "326fec91893517fe292da81c0e52922a6b3ab4c2e27d7cf83595e8",
+    "93b482474389cbbdfdf1d32804dbe2ffea8eb58e76f9535d93686e",
+    "bd8fe0",
+    "647b21f858d5297c7a87bf",
+    "5211b42dc17f0d85fcbfb82b59f498d99e7fb1c4f68224c099d5",
+    "",
+    "98136a6a5e5220d2188d2e1f80932b4b18572452cfc7013e0b2dde4c84ff8e225f651047760ead6212",
+    "92",
+    "000276dd1384999e7b7f85a1651b44fc12e71f3c9e06549e9f56c545cc8840f99aa195261d82e6b402142051cb4c",
+    "81f5c78de0dd70f84932c68e0701b5af79c584e23a520adff64e689f8bf2aab64ab415290a8f642c03",
+    "b532ebd5079910f2b768",
+    "42890b53fd16d13296817c697fc20d",
+    "0236336659d7c95f6c64fc78",
+    "299dadd072368ae979511e23a18611",
+    "d27d809e982691b33fec564b2f40adf961a5a46f3c6d91a5b7a9",
+    "6d7bbb1c1d9d0e747a2c1fd644fc6eb3c5ed33922302e576674b886c2c85f6e97c6adbb83c6082",
+    "f056ca5825fa8e9b57de7b30e6eb276ee04cb8bb80d980926e15bcb9dff975d37be4021f9fc84f3402",
+    "a56b78dc9d53f7524ddd5f553f9c5fb5307c6082fe4ccf3babf0d228bd4c7900151693dfd4a343e04b",
+    "08bfbdeaa026285400d43d",
+    "1ed6abb68ed0d27321ef3604",
+    "ca09395562bbe3f83c1b381243b4cd4a0293d0f39c6e6b6ef78f607bf9881b2435cda0ddac4f3981f39a020a05d7e74c",
+    "1b4983cfc980ae0f45afff3fe3478bd49ff44b9f3a73e932680f94de6cc322cecdc5536ae5db218c",
+    "6f3483a0cadb42c94719c503c084501bb017cf057b8d0ba3acce18f12ffac1a26dc04bc787692c8ddd9be733a0b522",
+    "7f25ca43e46df9ef4460a8a970e1557b",
+    "63",
+    "8de859f2ad03351051495e7397f4215806c257ea65b815dbe642e25dc39c5621d13ed94ac6d4",
+    "329c16345653d30fda976e5db1cd0516906f9b1a8ca9c5c5666393b172",
+    "42a0934e1a866bed6dbdb02e602bf988eeda08f504d7cb4e567d02e6e33e52",
+    "90143e29493b373164321d78463346733e6900187d74cb1004e02141f6e76802b2",
+    "",
+    "",
+    "2d02378ee8d32fba1339b3693b585d590b14f4e3033ee9435d4e54dd4ae240b99ad1a1f36b4f313365cfe2e2",
+    "cb85a12d",
+    "81eae3e2631ceadb1c593ad85613396bb8acd3a4b103b03e296f7c2b968d4134e6f27d00bc8214",
+    "78cf43c8be504e53222eda67d1838041f4ff10967cf58fb0ee244a2af4c790a6f1",
+    "995ab925066ed030a562ab158d09ef973a5f0f6435694a5c8312961ac0d2693e88bdfb54043b9241d7cd",
+    "bbfc2a3d1572ea9bdde479914f23900bac6ec3af1b8a2ed1cf4f3721918fc98bc9d62192734091",
+    "2f746573ea078b727f857c525f44157baedf19d1ea7a1584af704addf7d1fe2f950c5d6f",
+    "25937d13b6e6",
+    "f88a4d0e05caa624e79641727db31e70defc28d4e98cd160b211e6c07c8990c3bc2c103106aa2a7393f25868",
+    "df94c3d056e93e8ac0966ad35e39cf243f19523b1f514ff07a6e30d1d55818ef2df9f907c5",
+    "3109eb7feddbf27e2badc23f67363f7867cbf096522a2bb04d479cc45667f1ef601dbfc16e64a50b",
+    "23b0a17d5ada559c3ecf317fde97764fd915d81e2e9c0a79fb4f3d306e590c",
+    "56d6715726a5b4676a1a83f64895d99ac2a6e15a451491a02a36de18e3f03b74d7f2cfe0968313bf",
+    "b925df10ea92af70985cd65ed8ecc6",
+    "c905b8130fd1d0603a0edf49bbe094aa8f8fe33c09ca2653c9407abe90869906ac72d15602e5ff4a9d3b2cabe429c359",
+    "bd70222d6156b086a00924ea93672c0c4cfaa88f3f0508e7840d23990331862ae1915a1dd4c98f05b776938317",
+    "fd593baadc8d9060a8994cd21fddf1ea88b951d76101f621398d3137d4f242537ce572d0db86553fe5df6645cf90",
+    "0d1baf10c562602a47ef5b1c3d9d5a",
+    "daf5af0458c6022895e1df4f1f696abcff967433d3ad5ac40b6d76f7b1dfd528b5f977",
+    "d8f75428b7b14a995a6ea41e07a1abe6e15df022a3",
+    "670d230e6b4ddce964861d",
+    "ec09b6",
+    "0ac306685ddcf72c1a6b7433005ee4828c3d",
+    "097046e41b",
+    "cf21880a774fa29a2bd09e513c629b08104a32a3a6d2df105b8a17889d6c8ed1f305c39848307752",
+    "3b7d912e0750b5812d26942752fad695024880",
+    "7241940bf7d0eaf8686e7e1745639f102d",
+    "ff",
+    "c3e8",
+    "970ac3a7c88910a282647d5f75c3700220e0a0b4f3127df6c32bf839d7d50e62",
+    "49d2e978a6f137b7f9fa6dfc739f8880",
+    "",
+    "7fa21cb58ba52b752747c41c92e388b23a7cf32f854e44ac0e97f27804b10f09b2d64a4397b406d01b",
+    "4ff6b9bddedc684ba4721617c3a68c6b2499e0b43a41f3fd3eb4d1f2e02f18044c9d78a6147d677f6fefe70141",
+    "4ce8d8ccecd317c27063f2ec3d61ecfc128795387465ce11f06e6a2db71502d4",
+    "d96fdb3b4b",
+    "54f0c33bbe754888f7cddfcb7b12c3332e49bfa3",
+    "80e41df45fd8adfe98505f504e1a",
+  ];
+  const table_s: i32[] = [2, 2, 2, 0, 3, 0, 1, 3, 4, 0, 3, 2, 3, 0, 3, 1, 2, 4, 1, 3, 3, 2, 3, 1, 3, 1, 1, 1, 4, 4, 0, 1, 0, 0, 1, 0, 3, 1, 2, 0, 1, 1, 1, 0, 0, 1, 1, 0, 3, 1, 3, 2, 3, 0, 3, 2, 3, 4, 3, 2, 2, 0, 4, 1, 4, 2, 3, 1, 0, 2, 2, 2, 2, 3, 2, 4, 3, 2, 3, 3, 4, 0, 3, 4, 3, 2, 2, 1, 0, 3, 4, 4, 3, 4, 2, 4, 4, 3, 3, 2, 2, 3, 3, 1, 0, 3, 0, 3, 0, 1, 4, 0, 1, 1, 2, 2, 4, 0, 1, 4, 4, 4, 1, 1, 0, 0, 2, 1];
+  const table_a: i32[] = [3, 4, 4, 1, 0, 4, 4, 0, 2, 0, 1, 3, 4, 2, 1, 0, 3, 4, 1, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 0, 4, 4, 2, 2, 3, 1, 3, 4, 4, 1, 4, 3, 0, 4, 2, 4, 1, 1, 0, 1, 0, 3, 0, 3, 2, 4, 2, 0, 2, 1, 2, 2, 4, 3, 1, 3, 3, 0, 3, 1, 4, 2, 0, 3, 0, 2, 2, 0, 2, 4, 3, 1, 4, 0, 0, 3, 1, 3, 4, 1, 0, 4, 2, 3, 2, 4, 0, 1, 2, 0, 0, 1, 0, 1, 1, 4, 4, 1, 2, 1, 2, 2, 1, 4, 1, 0, 1, 2, 0, 3, 3, 2, 3, 3, 3, 0, 1, 3];
+  for (let i: i32 = 0; i < 128 && i < table_b.length && i < table_s.length && i < table_a.length; i += 1) {
+    const r_b: string = table_b[i];
+    const r_s: i32 = table_s[i];
+    const r_a: i32 = table_a[i];
+    const v_b: u8[] = unhex(r_b);
+    const v_s: i32 = r_s;
+    const v_a: i32 = r_a;
+    const v_e: u8[] = utf8Bytes(base64StdPadEncode(v_b));
+    const v_o: u8[] = fillBytes(165, wrappingAdd(wrappingAdd(v_a, toI32(v_b.length)), 3));
+    const v_end: i32 = base64StdPadDecodeRange(concatBytes(concatBytes(fillBytes(61, v_s), v_e), fillBytes(61, 3)), v_s, toI32(v_e.length), v_o, v_a);
+    const holds: boolean = ((v_end === wrappingAdd(v_a, toI32(v_b.length))) && bytesEq(v_o, concatBytes(concatBytes(fillBytes(165, v_a), v_b), fillBytes(165, 3))));
+    if (!holds) {
+      return t.fail("[P-STD-DECODE-RANGE] base64StdPadDecodeRange writes the bytes that the text in the range spells at the index given, answers the index past them, and writes nothing else (R-GROUPS, R-ALPHABET, R-PAD-CHAR)", `sample ${i + 1} of 128 (len(b) = ${toI32(v_b.length)}, s = ${v_s}, a = ${v_a}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-STD-DECODE-RANGE] base64StdPadDecodeRange writes the bytes that the text in the range spells at the index given, answers the index past them, and writes nothing else (R-GROUPS, R-ALPHABET, R-PAD-CHAR) — 128 samples");
+};
+
+/**
+ * a buffer of exactly the room needed is enough for base64StdPadEncodeRange and base64StdPadDecodeRange, and one byte less, or a range one byte past its array, is answered with -1
+ *
+ * R-GROUPS — RFC 4648 §4, DEFINITION:
+ *   The encoding process represents 24-bit groups of input bits as output
+ *   strings of 4 encoded characters.
+ */
+const clause_P_STD_RANGE_FIT = (t: Suite): boolean => {
+  const table_b: string[] = [
+    "7808e0fd",
+    "68",
+    "8aeb",
+    "9a3b2ae0d66b20e075cac503c85610fadf1021105a63de4c6a631ccf06a36f13231c1b8f5506dc352a936114b5724d",
+    "e786e3f8bfa28c24e8fcd6fdb466824b7f5cb90c602c1ee09cc7a8967cf433c3c4994cfba92e2b8d71801920adade161",
+    "c6ae7752c03bc464",
+    "4cb8849b52",
+    "039ca1ef9efb86d1fdf9d94bc0cb",
+    "012a4ab251df3d15a425ae19f9e9072090",
+    "cd5b45d0",
+    "99",
+    "b162fd8c4fe94e1e9e11ff4c73070858fc999249161863ed072c5f21e11f2c877fc667b02f3decd1",
+    "637adf00e2b37b307feaa719400c6c93285a7bf9",
+    "992a9a59",
+    "bebee127cb93d10187449baef8a8a522d99b0041a4908f4f6abed4f7980340c2a0a98a",
+    "78867e675d482de6e04ea876",
+    "f569198bb383abb9a192ed7d77b443b49307a5e7729f3d7a9e32a2b47a5b9d97612e59fc2b3c",
+    "f972f02ffcef61bdbed3ed50",
+    "80dece565215a22dfed069275015f2ec857758",
+    "c05ba31189b3c802acf9408267f10140fb3cc9c4eb91f850421617f23f2d1d0ec3f3fd6b",
+    "49d4d5eebd0aaf0b2e5406660f4ba5b3aefa8914c8f182ecdb18b314bd4b13ec910adbbd52dcd7104cddb246eb401646",
+    "5abe1cd9af",
+    "2c5bbf8753c7269ac30c30c22272e118865db317b916bd897834b65296f3c6c5cf0a425ccbc2a2a912a3ba54eff2bf",
+    "f9dfb9c0a32fdedfdd32abbdc940c28f7fd6e2c2a5ae3b70bff2d058147824a76005b49b7e2b",
+    "8221d0faaa2c260cd1ef0acecfca55b1de826c6ae9cfcc8e3980f003b690cd6bdf24f495f3384e0349fb3e",
+    "3d04ff8b78c001df100558de0b5b357977b8884540293710e70a13209e437a3ea5e27f4c51",
+    "e46db8e6df4b155293ebd5b4125f6b24ab4e90cd3c903d17a40040fa503b0e606bcf9951b2f17f97",
+    "527dbb1e91e2f60deccd074fb1459854f9e428ce4444c363cd5ea1bf91296675cc",
+    "e0099007bfd85668ea3e51d7cec1b685a6aad6731049bf9888c3bfe787062856e1b171ed21ce059ba4a030f998",
+    "115d4e0e34fbaeb83e3cbfed0a9f22b8438df0e10df5359cfed1a9683394abf1a158d09344b0",
+    "f50637b704dda05848bc",
+    "65fc8ebe1e",
+    "9ff6e6",
+    "5c6dc9f587288fd05f5648bbc37696cc43944e96d6",
+    "4bd4a8a443f5c3976d0107551b992bf70d610e79c86395bb993824721e963007f7d85ed362",
+    "f6e5",
+    "8edffcb88728094fb6455f5e6f9e11203fd176ca4c5cf7",
+    "e7882c8ec950efac8e805bf0",
+    "75d5992d810083c1a1018b3e9e",
+    "f9ba5db46ffe0a4ec56a47c3911a5200fa665294d055b496d7355cdb14f6ee812dbb",
+    "752d77d1185b2e1070564537e15535ab2e0ad9a94e9549d5af2f7247ec26b90d9c2a61",
+    "5037a426cd8683d1706f9b3498fdca",
+    "ea61dbdaf3ff3dd4",
+    "0442f3453f2b467d996641941f93d5f1fc39400e029d915475e8cfa85cd2760425dd70a1",
+    "af87c5a96628f5df4d9f7cf3b90908d3a6ba71f065f922dd99aba6f94e32cbb6",
+    "964023c6adce65fe0700663251e62239cf86ba0b5e4f3aa47563f8dff011037f5c2d8f03163c64f6375a23b3c90e",
+    "91d080bd6462e7fa0382b9bf9d36c328353228543f07feedd801a609718f0af97686",
+    "a468299d9fff983dd57905",
+    "88aaff8ebfcdccbe915cac",
+    "bf892fdbe6",
+    "36f8781b569cee324ac530f62d2563ae056c0e8a86",
+    "6c5a5c92e635e59c64fad9901988b0f550c90b47a405b04130f3e8396cdc24a924c3",
+    "6f5b891c4a6a5e944de6428cc24969ee8638a46fa9afbeeff9232e3c7ba8e996f3eb101dbcd64f",
+    "36b43c05740ea19085217c7f0848bd0f9bd63d27f0c3738af9641c70f7fd96c0943d7039ea0bd274c75dd0a511d3db",
+    "d1f0f8749c851a6bfc34d22b72dd2d1ce45127bebdb031e8122b4d950b66bb7626790ffcb873913d06b88ce48a9c91",
+    "2288",
+    "555e8b3a0c70b3d607a43b5cb75c430d0affbc11b78e2f040d71d9fc721eade630463d1ca0d3",
+    "47541faa10b58fe878fde00569fe2e5571052e7d2d5079116e",
+    "063b6f6dd30bb38e63fda1bab8c3d80bef75c99bd730a8164eba5c7a10f01bf5f37120be617da2",
+    "ba5c837a3921ddde940603",
+    "ec07bee82d41a6a119",
+    "c31419",
+    "377dfd9fa0f3b9491dc4c6e62e5d411ba0b31c0e8e9e5500022d4aa5484be4900ec01a53556b5af73dd1a015",
+    "06235e27a9",
+    "3a",
+    "bf297fdf",
+    "9cb9e2648d0d02624c26dafb4f1be59cb3a17e84b74b3751a4e782360a23895aaac36c1fbca77c29222e88f44501",
+    "3a47d61aa87d8a623298ce99b8c66fa762",
+    "8001493daa4979585d055783866dc3a9f53d072d95c67368dcf4dc268dfe4b3a8e530dccabb78670b5b27c795621879c",
+    "35f6ba9978831556b0084f6bbae5ca838980999ef62733812016644fd47b91c5edc63663c19e7f88c4098078",
+    "6c93152037b58d61b21f5e5c354a0973803f634fc1d49e4bfbb6750a93324b",
+    "23c77e3e6bbcffcaa3abaaa41e78c69e1dbbe3152bdb495bc474eb0871bc9365",
+    "9f7e9729da26cd57ba5fa774388e32122dd0c71d67f608710f7b381213adf4dcdc107874fecf9ff984",
+    "3b87bc43bd231d19cbd9f442b894f8b6c3378e145c137b783d70b931a033e2080cb3a6d8bc",
+    "233363a0f74538269a2ba06e",
+    "5ce4be5864249c7692826fcf9184f3a2e38d456ee64924a102c574ccb0360f96d2e6f9c3f2849ed44127487d1bae3076",
+    "677e6eebf0c591b07ba1af7d332ec1ba12cd535d4015598ab72e73a1ae498c2a150a0a80e85c99",
+    "88f6178e23a9be74dc204acfd7639cbf3c9cf1d13b8b8a195a32001d34",
+    "c1cae133ad1b6cd07914fe5d8ca20b50e5f43e82640de8823fc9ea41c62338cd9232756f89c3f67b073d46af8c",
+    "2abd912d4ae9263d822f13c2c9b7b7c8b42c3c875e0cc00a62378e092b27456f1873030f",
+    "7b1af491497a5c50ea3ca046b110210a4ab3c339972edff35f",
+    "f50739499e2657a6fbc91b93935d0f757057ad496b10f2c6905c11ddb6eb1193d8c9f8e73416c12ea0",
+    "43cb5780e4",
+    "e084704522471c23fc3fa01704139707",
+    "be8e5812eefbc3d6a32f4ed7ff895ffae3a3d21dce7a2aea9f84a8f757664a82a3",
+    "81fb003963c63e9d9f081de11706f71e8fad52a4ec83a4f7e003252c3f7cb80de69681788e96",
+    "e828595daf60d076185fb4f7b5142a56567f0989494d98c2fd6fa7bcd9f8039ed2",
+    "5a75f27051d7fd8b315062b3979dc60e",
+    "4b2caff557f15cb22ad9b77b909dbfd84bba3d4200d13a8e85fb1148f1d8",
+    "72661c01a37c9fe8250fd59e85d8a5001d26f9970f8c338c28",
+    "4cd5530c77e243540dcd8fe55b572db54bd1a4024ad49bbbb18d12d2358446bf3f8e83f8b2a8dc2753330dc0e7c6",
+    "00eb907385f988433b8a475ed9b9cd90ed4860feeab4386e873b29c13cd2d33d9a9b",
+    "e9a54f42e6ae8a37071aae1fe177c5d75efcbc75ab68352efb3612bc6dc57283cbdc",
+    "71d29a859a7b078d597d713b9aaa163cb8899d71fcfae3eb025ae474a0c168c8962c8f2c73a7c86048",
+    "48e312fe31d0c55e1ab5edf858319c40266b8edffba65f16e2a6ad026639119e3069d9ac7fcad648784a",
+    "19a2cd2947408ef988",
+  ];
+  const table_a: i32[] = [4, 1, 4, 2, 1, 0, 1, 3, 4, 3, 0, 4, 2, 0, 1, 3, 1, 1, 3, 0, 4, 1, 3, 0, 4, 4, 1, 2, 4, 4, 2, 0, 2, 1, 0, 1, 0, 3, 4, 0, 2, 3, 2, 0, 0, 0, 1, 3, 2, 3, 0, 4, 0, 4, 2, 3, 1, 4, 1, 2, 2, 4, 1, 1, 0, 4, 4, 2, 2, 3, 0, 0, 0, 1, 0, 0, 3, 0, 2, 2, 3, 3, 4, 2, 4, 4, 0, 0, 4, 2, 1, 2, 3, 4, 4, 1];
+  for (let i: i32 = 0; i < 96 && i < table_b.length && i < table_a.length; i += 1) {
+    const r_b: string = table_b[i];
+    const r_a: i32 = table_a[i];
+    const v_b: u8[] = unhex(r_b);
+    const v_a: i32 = r_a;
+    const v_e: u8[] = utf8Bytes(base64StdPadEncode(v_b));
+    const v_fits: boolean = ((base64StdPadEncodeRange(v_b, 0, toI32(v_b.length), fillBytes(0, wrappingAdd(v_a, toI32(v_e.length))), v_a) === wrappingAdd(v_a, toI32(v_e.length))) && (base64StdPadDecodeRange(v_e, 0, toI32(v_e.length), fillBytes(0, wrappingAdd(v_a, toI32(v_b.length))), v_a) === wrappingAdd(v_a, toI32(v_b.length))));
+    const v_short: boolean = ((base64StdPadEncodeRange(v_b, 0, toI32(v_b.length), fillBytes(0, wrappingSub(wrappingAdd(v_a, toI32(v_e.length)), 1)), v_a) === (-1)) && (base64StdPadDecodeRange(v_e, 0, toI32(v_e.length), fillBytes(0, wrappingSub(wrappingAdd(v_a, toI32(v_b.length)), 1)), v_a) === (-1)));
+    const v_past: boolean = ((base64StdPadEncodeRange(v_b, 1, toI32(v_b.length), fillBytes(0, 99), v_a) === (-1)) && (base64StdPadDecodeRange(v_e, 1, toI32(v_e.length), fillBytes(0, 99), v_a) === (-1)));
+    const holds: boolean = (v_fits && v_short && v_past);
+    if (!holds) {
+      return t.fail("[P-STD-RANGE-FIT] a buffer of exactly the room needed is enough for base64StdPadEncodeRange and base64StdPadDecodeRange, and one byte less, or a range one byte past its array, is answered with -1 (R-GROUPS)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}, a = ${v_a}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-STD-RANGE-FIT] a buffer of exactly the room needed is enough for base64StdPadEncodeRange and base64StdPadDecodeRange, and one byte less, or a range one byte past its array, is answered with -1 (R-GROUPS) — 96 samples");
+};
+
+/**
+ * base64StdPadEncodeRange and base64StdPadDecodeRange answer -1 for a negative start, length or index
+ *
+ * R-GROUPS — RFC 4648 §4, DEFINITION:
+ *   The encoding process represents 24-bit groups of input bits as output
+ *   strings of 4 encoded characters.
+ */
+const clause_P_STD_RANGE_NEGATIVE = (t: Suite): boolean => {
+  const table_n: i32[] = [-1465995024, -2147483648, -2147483647, -2, -1, -14, -2147483640, -812369790, -936341180, -1136932665, -2118179316, -1736488522, -1367061259, -5, -2147483634, -2060681999, -1916673997, -2147483636, -843060532, -2147483643, -328718598, -698963954, -2084626751, -1105754964, -1818493567, -1774087938, -2147483641, -1648064204, -1580320107, -1682519555, -2147483639, -625372367, -16835946, -220012235, -1413526158, -861290450, -1512798047, -7, -2147483646, -58597703, -2147483645, -285128190, -186698301, -830181178, -1342555575, -2119385134, -1156623431, -736078950, -670779132, -2147483642, -751536229, -10, -868899996, -444488817, -2147483637, -1856700937, -1904427554, -11, -8, -13, -687091186, -1413965538, -1462827053, -2147483638];
+  for (let i: i32 = 0; i < 64 && i < table_n.length; i += 1) {
+    const r_n: i32 = table_n[i];
+    const v_n: i32 = r_n;
+    const v_t: u8[] = utf8Bytes("AAAAAAAA");
+    const v_o: u8[] = fillBytes(165, 16);
+    const v_start: boolean = ((base64StdPadEncodeRange(v_t, v_n, 4, v_o, 0) === (-1)) && (base64StdPadDecodeRange(v_t, v_n, 4, v_o, 0) === (-1)));
+    const v_length: boolean = ((base64StdPadEncodeRange(v_t, 0, v_n, v_o, 0) === (-1)) && (base64StdPadDecodeRange(v_t, 0, v_n, v_o, 0) === (-1)));
+    const v_at: boolean = ((base64StdPadEncodeRange(v_t, 0, 4, v_o, v_n) === (-1)) && (base64StdPadDecodeRange(v_t, 0, 4, v_o, v_n) === (-1)));
+    const holds: boolean = (v_start && v_length && v_at && bytesEq(v_o, fillBytes(165, 16)));
+    if (!holds) {
+      return t.fail("[P-STD-RANGE-NEGATIVE] base64StdPadEncodeRange and base64StdPadDecodeRange answer -1 for a negative start, length or index (R-GROUPS)", `sample ${i + 1} of 64 (n = ${v_n}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-STD-RANGE-NEGATIVE] base64StdPadEncodeRange and base64StdPadDecodeRange answer -1 for a negative start, length or index (R-GROUPS) — 64 samples");
+};
+
+/**
+ * base64StdPadEncodeRange and base64StdPadDecodeRange answer -1, with nothing written, for a start, length or index just below zero
+ *
+ * R-GROUPS — RFC 4648 §4, DEFINITION:
+ *   The encoding process represents 24-bit groups of input bits as output
+ *   strings of 4 encoded characters.
+ */
+const clause_P_STD_RANGE_NEAR = (t: Suite): boolean => {
+  const table_n: i32[] = [-3, -4, -2, -1];
+  for (let i: i32 = 0; i < 4 && i < table_n.length; i += 1) {
+    const r_n: i32 = table_n[i];
+    const v_n: i32 = r_n;
+    const v_t: u8[] = utf8Bytes("AAAAAAAA");
+    const v_o: u8[] = fillBytes(165, 16);
+    const v_encode: boolean = ((base64StdPadEncodeRange(v_t, v_n, 4, v_o, 0) === (-1)) && (base64StdPadEncodeRange(v_t, 0, v_n, v_o, 0) === (-1)) && (base64StdPadEncodeRange(v_t, 0, 4, v_o, v_n) === (-1)));
+    const v_decode: boolean = ((base64StdPadDecodeRange(v_t, v_n, 4, v_o, 0) === (-1)) && (base64StdPadDecodeRange(v_t, 0, v_n, v_o, 0) === (-1)) && (base64StdPadDecodeRange(v_t, 0, 4, v_o, v_n) === (-1)));
+    const holds: boolean = (v_encode && v_decode && bytesEq(v_o, fillBytes(165, 16)));
+    if (!holds) {
+      return t.fail("[P-STD-RANGE-NEAR] base64StdPadEncodeRange and base64StdPadDecodeRange answer -1, with nothing written, for a start, length or index just below zero (R-GROUPS)", `sample ${i + 1} of 4 (n = ${v_n}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-STD-RANGE-NEAR] base64StdPadEncodeRange and base64StdPadDecodeRange answer -1, with nothing written, for a start, length or index just below zero (R-GROUPS) — 4 samples");
+};
+
+/**
+ * an empty range at the end of its array is written at the end of a full buffer, and the index does not move
+ *
+ * R-GROUPS — RFC 4648 §4, DEFINITION:
+ *   The encoding process represents 24-bit groups of input bits as output
+ *   strings of 4 encoded characters.
+ */
+const clause_P_STD_RANGE_EMPTY = (t: Suite): boolean => {
+  const table_b: string[] = [
+    "db0d91",
+    "",
+    "63",
+    "02a4ad2614dd86",
+    "4dd2da86bd92a46f",
+    "0598af",
+    "9916bb3dc6e91bff",
+    "e056224a1e73",
+    "48bcd5cbff",
+    "8bdb93ff36315e34",
+    "e2f944f5",
+    "926d0216",
+    "ec55",
+    "c89db0e475",
+    "03e44685ed62cbf8",
+    "c5",
+    "48ccbca7c0195b",
+    "01cf8ac2",
+    "5b1aae50fb61",
+    "d044",
+    "79",
+    "2e",
+    "933ecbdc7f",
+    "8133945f6d5aee",
+    "ee",
+    "fb1de1ab4add385a",
+    "9d71e63a8e",
+    "1d99441b1cbba2b1",
+    "16c34a21cbdcf1",
+    "38b741838c4be6db",
+    "68dd",
+    "14",
+  ];
+  const table_a: i32[] = [2, 3, 1, 1, 1, 0, 1, 3, 4, 4, 4, 4, 2, 4, 3, 1, 2, 2, 3, 4, 3, 2, 1, 4, 3, 2, 2, 4, 4, 2, 1, 2];
+  for (let i: i32 = 0; i < 32 && i < table_b.length && i < table_a.length; i += 1) {
+    const r_b: string = table_b[i];
+    const r_a: i32 = table_a[i];
+    const v_b: u8[] = unhex(r_b);
+    const v_a: i32 = r_a;
+    const holds: boolean = ((base64StdPadEncodeRange(v_b, toI32(v_b.length), 0, fillBytes(0, v_a), v_a) === v_a) && (base64StdPadDecodeRange(v_b, toI32(v_b.length), 0, fillBytes(0, v_a), v_a) === v_a));
+    if (!holds) {
+      return t.fail("[P-STD-RANGE-EMPTY] an empty range at the end of its array is written at the end of a full buffer, and the index does not move (R-GROUPS)", `sample ${i + 1} of 32 (len(b) = ${toI32(v_b.length)}, a = ${v_a}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-STD-RANGE-EMPTY] an empty range at the end of its array is written at the end of a full buffer, and the index does not move (R-GROUPS) — 32 samples");
+};
+
+/**
  * base64Encode is the standard encoding
  *
  * R-GROUPS — RFC 4648 §4, DEFINITION:
@@ -3868,7 +4429,7 @@ const clause_P_STD_LENGTH_1 = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 96 && i < table_t.length; i += 1) {
     const r_t: string = table_t[i];
     const v_t: string = r_t;
-    const holds: boolean = (isNullBytes(base64StdPadDecode(v_t)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_t)) === (-1)));
+    const holds: boolean = (isNullBytes(base64StdPadDecode(v_t)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_t)) === (-1)) && (base64StdPadDecodeRange(utf8Bytes(v_t), 0, toI32(v_t.length), fillBytes(0, 64), 0) === (-1)));
     if (!holds) {
       return t.fail("[P-STD-LENGTH-1] a standard text whose length is not a multiple of four is refused (R-CASES)", `sample ${i + 1} of 96 (len(t) = ${toI32(v_t.length)}): the assertion is false`);
     }
@@ -3953,7 +4514,7 @@ const clause_P_STD_LENGTH_1_ZERO = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 64 && i < table_t.length; i += 1) {
     const r_t: string = table_t[i];
     const v_t: string = r_t;
-    const holds: boolean = (isNullBytes(base64StdPadDecode(`${v_t}${"A"}`)) && (plain_base64StdPadDecodedLength(utf8Bytes(`${v_t}${"A"}`)) === (-1)));
+    const holds: boolean = (isNullBytes(base64StdPadDecode(`${v_t}${"A"}`)) && (plain_base64StdPadDecodedLength(utf8Bytes(`${v_t}${"A"}`)) === (-1)) && (base64StdPadDecodeRange(utf8Bytes(`${v_t}${"A"}`), 0, toI32(`${v_t}${"A"}`.length), fillBytes(0, 64), 0) === (-1)));
     if (!holds) {
       return t.fail("[P-STD-LENGTH-1-ZERO] a standard text one character past a whole number of groups is refused even when that character is \"A\", whose six zero bits would pass the pad-bit test (R-CASES)", `sample ${i + 1} of 64 (len(t) = ${toI32(v_t.length)}): the assertion is false`);
     }
@@ -4110,7 +4671,7 @@ const clause_P_STD_MISPLACED_PAD = (t: Suite): boolean => {
     const v_i: i32 = r_i;
     const u: Unwrap = new Unwrap();
     const v_s: string = `${u.str(asciiOrNull(sliceBytes(utf8Bytes(v_t), 0, v_i)))}${`${"="}${u.str(asciiOrNull(sliceBytes(utf8Bytes(v_t), wrappingAdd(v_i, 1), toI32(v_t.length))))}`}`;
-    const holds: boolean = (isNullBytes(base64StdPadDecode(v_s)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_s)) === (-1)));
+    const holds: boolean = (isNullBytes(base64StdPadDecode(v_s)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_s)) === (-1)) && (base64StdPadDecodeRange(utf8Bytes(v_s), 0, toI32(v_s.length), fillBytes(0, 64), 0) === (-1)));
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
@@ -4268,7 +4829,7 @@ const clause_P_STD_THREE_PADS = (t: Suite): boolean => {
     const v_t: string = r_t;
     const v_c: string = r_c;
     const v_s: string = `${v_t}${`${v_c}${"==="}`}`;
-    const holds: boolean = (isNullBytes(base64StdPadDecode(v_s)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_s)) === (-1)));
+    const holds: boolean = (isNullBytes(base64StdPadDecode(v_s)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_s)) === (-1)) && (base64StdPadDecodeRange(utf8Bytes(v_s), 0, toI32(v_s.length), fillBytes(0, 64), 0) === (-1)));
     if (!holds) {
       return t.fail("[P-STD-THREE-PADS] a standard text ending in \"===\" is refused (R-CASES)", `sample ${i + 1} of 64 (len(t) = ${toI32(v_t.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
     }
@@ -4935,6 +5496,12 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_STD_ROUND_TRIP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_STD_DECODED_LENGTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_STD_ENCODE_INTO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_STD_ENCODE_RANGE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_STD_DECODE_RANGE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_STD_RANGE_FIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_STD_RANGE_NEGATIVE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_STD_RANGE_NEAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_STD_RANGE_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_BASE64_ENCODE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_BASE64_ENCODE_INTO(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_STD_LENGTH_1(t) ? "1" : "0"}`;

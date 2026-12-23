@@ -1,0 +1,119 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 488,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 489,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 491,
+      "reason": "Out of the contract's reach: a length of 1610612733 needs an array that long, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the bound."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 496,
+      "reason": "Equivalent: base64Put writes nothing at an index of -1 and answers -1, so an `at` of -1 the test let through would be answered -1 with nothing written all the same."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 503,
+      "reason": "Equivalent: the start value's bits are shifted past the 12 the mask keeps, or above the 6 a character takes, before any is read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 505,
+      "reason": "Equivalent: the bounds on `k` only let the prover see what the range test above checked; the count on `n` ends the loop first."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 509,
+      "reason": "Equivalent: `bits` is even, so it is never 5."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 514,
+      "reason": "Equivalent: `bits` is 0, 2 or 4 there, never 1."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 515,
+      "reason": "Equivalent: the shift is by 2 or 4, so the lowest bit the mask drops is 0."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 520,
+      "reason": "Equivalent: the bounds on `j` only let the prover see what the range test above checked; there is padding only after a character, and it fits."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 545,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 546,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 548,
+      "reason": "Equivalent: a length of -1 is refused by `(length & 3) !== 0` beside it."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 552,
+      "reason": "Equivalent: `length` is at least 0 here, so a negative `rest` is less than it, and a length over `rest` is refused again by `after < 0`. Both tests are there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 556,
+      "reason": "Equivalent: `length > rest` has been refused, so `after` is never negative. The test is there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 557,
+      "reason": "Equivalent: never reached, since `length > rest` has been refused. It is there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 562,
+      "reason": "Equivalent: the range is a type, which only the prover reads; the values assigned are 0, 1 and 2."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 563,
+      "reason": "Equivalent: `length` is 0 or at least 4 here, so `last` is at least 3 whenever the text is not empty, and below the array's length always. The bounds are there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 567,
+      "reason": "Equivalent: base64Put writes nothing at an index of -1 and answers -1, so an `at` of -1 the test let through would be answered -1 with nothing written all the same."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 572,
+      "reason": "Equivalent: the start value's bits are above the 8 a byte takes, or past the 12 the mask keeps, before any is read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 577,
+      "reason": "Equivalent: the bounds on `p` only let the prover see what the range test above checked; the count on `k` ends the loop first."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 580,
+      "reason": "Equivalent: `v` is -1 to 63, so a shift by 30 and one by 31 both answer -1 or 0."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 583,
+      "reason": "Equivalent: `bits` is even, so it is never 7."
+    }
+  ]
+}
