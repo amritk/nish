@@ -2,10 +2,10 @@
 // Wycheproof's RSAES-PKCS1-v1_5 decryption keys and cases, whose ciphertexts
 // the private operation must open to the PKCS #1 v1.5 block of each case's
 // message, and PSS signatures that generate.mjs computed independently and
-// OpenSSL verified (vectors.ts and generate-digits.mjs say how). Every signature is also checked by
-// `nish/crypto/rsa`'s verifier, and the salted entry points by salt length.
-// `main.ts` here runs them in the default number mode, `crypto_rsa_sign_f64`
-// under `--number-mode f64`.
+// OpenSSL verified (vectors.ts and generate-digits.mjs say how). Every signature
+// is also checked by `nish/crypto/rsa`'s verifier, and the salted entry points
+// by salt length. `main.ts` here runs them in the default number mode,
+// `crypto_rsa_sign_f64` under `--number-mode f64`.
 import { Secret, wipe } from "nish:secret";
 import {
   RSA_PSS_SHA256_SALT_SIZE,
