@@ -57,8 +57,8 @@ PASS  and a zlib one
 PASS  and a raw deflate one
 PASS  and one with no Content-Encoding
 PASS  but not a zero-length body labelled gzip
-PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
-PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
-PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and Arena.used() is flat
+PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured
+PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured
+PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and a refusal grows the arena by no more than was measured
 PASS  the server stops
 content coding, async: 63 passed, 0 failed

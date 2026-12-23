@@ -142,10 +142,20 @@ const both = (t: Checks, client: FetchSyncClient, path: string, want: string, wh
   t.check(a === want && b === want, what);
 };
 
+/** More than every fetch of `codingClient` allocates between them. */
+const ARENA_ROOM: i32 = 67108864;
+
 /**
- * How much higher `Arena.used()` stands once `path` was read to its refusal, or
- * -1 when it was not refused as too large. What `readAll` gathered is given back
- * when it returns, so this shows what a refusal keeps and not how high it went.
+ * Leaves an empty arena with one chunk of `ARENA_ROOM` bytes, so that no fetch
+ * after it starts another. `Arena.used()` counts within the current chunk alone,
+ * so across the usual 64 KiB chunks it can stand still while the arena grows.
+ */
+const reserveArena = (): i32 => toI32(new Array<u8>(ARENA_ROOM).length);
+
+/**
+ * The bytes the arena gained while `path` was fetched and read to its refusal,
+ * the request and `read`'s own buffer among them, or -1 when it was not refused
+ * as too large. What was given back on the way is not in it.
  */
 const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: boolean): i64 => {
   const before: i64 = Arena.used();
@@ -169,22 +179,29 @@ const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: bo
   return n === -HTTP_E_BODY_TOO_LARGE && total <= MIB ? Arena.used() - before : -1;
 };
 
-const bombChecks = (t: Checks, client: FetchSyncClient, path: string, what: string): void => {
+/**
+ * `readKeeps` and `allKeeps` are what one refusal added on Linux x64, the same
+ * on every run, so one that keeps even 8 bytes more goes over them.
+ */
+const bombChecks = (t: Checks, client: FetchSyncClient, path: string, readKeeps: i64, allKeeps: i64, what: string): void => {
   // The first refusals pay for the client's decoder and buffers.
   refusedGrowth(t, client, path, false);
   refusedGrowth(t, client, path, true);
-  const before: i64 = Arena.used();
+  const chunk: i64 = Arena.mark() - Arena.used();
   const read: i64 = refusedGrowth(t, client, path, false);
   const all: i64 = refusedGrowth(t, client, path, true);
-  const kept: i64 = Arena.used() - before;
-  if (read !== 0 || all !== 0 || kept !== 0) {
-    console.log(`  ${path}: read grew the arena by ${read}, readAll by ${all}, ${kept} kept`);
+  const oneChunk: boolean = Arena.mark() - Arena.used() === chunk;
+  const within: boolean = oneChunk && read <= readKeeps && all <= allKeeps;
+  if (!within) {
+    console.log(`  ${path}: read grew the arena by ${read}, readAll by ${all}, ${oneChunk ? "in one chunk" : "past ARENA_ROOM"}`);
   }
   t.check(read >= 0 && all >= 0, `${what} is HTTP_E_BODY_TOO_LARGE through read and readAll`);
-  t.check(read === 0 && all === 0 && kept === 0, `${what}: Arena.used() is the same after read and after readAll`);
+  t.check(within, `${what}: a refusal grows the arena by no more than was measured`);
 };
 
 export const codingClient = (port: string): i32 => {
+  // First, while the arena is empty: only then does the chunk stay.
+  reserveArena();
   const t: Checks = new Checks(port);
   const client: FetchSyncClient = new FetchSyncClient(decoding());
 
@@ -342,11 +359,11 @@ export const codingClient = (port: string): i32 => {
   policy.maxBodyBytes = MIB;
   policy.permit("127.0.0.1");
   small.outbound = policy;
-  bombChecks(t, new FetchSyncClient(small), "/bomb", "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
+  bombChecks(t, new FetchSyncClient(small), "/bomb", 163048, 1162496, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
   const capped: HttpOptions = decoding();
   capped.maxBodyBytes = MIB;
-  bombChecks(t, new FetchSyncClient(capped), "/bomb", "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
-  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
+  bombChecks(t, new FetchSyncClient(capped), "/bomb", 163048, 1162496, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
+  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", 154904, 1154352, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
 
   console.log(`content coding: ${t.tally.passed} passed, ${t.tally.failed} failed`);
   return t.tally.failed;

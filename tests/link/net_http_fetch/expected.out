@@ -209,9 +209,9 @@ PASS  and a gzip body that ends with the connection
 PASS  a negative maxBodyBytes refuses a chunked gzip body read in pieces
 PASS  and a chunked deflate one
 PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: Arena.used() is the same after read and after readAll
+PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: a refusal grows the arena by no more than was measured
 PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: Arena.used() is the same after read and after readAll
+PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: a refusal grows the arena by no more than was measured
 PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: Arena.used() is the same after read and after readAll
+PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: a refusal grows the arena by no more than was measured
 content coding: 91 passed, 0 failed

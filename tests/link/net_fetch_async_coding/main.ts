@@ -130,27 +130,49 @@ async function gives(tally: Tally, base: string, path: string, init: RequestInit
   tally.check(got === want, what)
 }
 
-/** Refuses `url` as too large over and over, and checks that the arena did not grow. */
-async function bombed(tally: Tally, url: string, init: RequestInit, what: string): Promise<void> {
+/** More than every fetch of `main` allocates between them. */
+const ARENA_ROOM: i32 = 67108864
+
+/**
+ * Leaves an empty arena with one chunk of `ARENA_ROOM` bytes, so that no fetch
+ * after it starts another. `Arena.used()` counts within the current chunk alone,
+ * so across the usual smaller chunks it can stand still while the arena grows.
+ */
+const reserveArena = (): i32 => toI32(new Array<u8>(ARENA_ROOM).length)
+
+/**
+ * Refuses `url` as too large over and over, and checks that no refusal grew the
+ * arena by more than `keeps`: the most one added on Linux x64. A few hundred
+ * bytes more can go unseen: 256 a refusal did, 512 did not.
+ */
+async function bombed(tally: Tally, url: string, init: RequestInit, keeps: i64, what: string): Promise<void> {
   let refused: i32 = 0
-  let used: i64 = 0
+  let most: i64 = 0
+  let oneChunk: boolean = true
   for (let i: i32 = 0; i < 8; i += 1) {
-    if (i === 4) {
-      used = Arena.used()
-    }
+    const used: i64 = Arena.used()
+    const chunk: i64 = Arena.mark() - used
     const code: i32 = await refusal(url, init)
     if (code === HTTP_E_BODY_TOO_LARGE) {
       refused += 1
     }
+    const grew: i64 = Arena.used() - used
+    if (grew > most) {
+      most = grew
+    }
+    if (Arena.mark() - Arena.used() !== chunk) {
+      oneChunk = false
+    }
   }
-  const grew: i64 = Arena.used() - used
-  if (grew !== 0) {
-    console.log(`  grew by ${grew} bytes`)
+  if (most > keeps || !oneChunk) {
+    console.log(`  a refusal grew the arena by ${most} bytes, ${oneChunk ? "in one chunk" : "past ARENA_ROOM"}`)
   }
-  tally.check(refused === 8 && grew === 0, what)
+  tally.check(refused === 8 && most <= keeps && oneChunk, what)
 }
 
 export async function main(): Promise<i32> {
+  // First, while the arena is empty: only then does the chunk stay.
+  reserveArena()
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -255,15 +277,15 @@ export async function main(): Promise<i32> {
   await gives(tally, base, "/empty-gzip", negative, "", "but not a zero-length body labelled gzip")
   const capped: RequestInit = decoding()
   capped.options.maxBodyBytes = MIB
-  await bombed(tally, `${base}/bomb`, capped, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat")
-  await bombed(tally, `${base}/zlib-bomb`, capped, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat")
+  await bombed(tally, `${base}/bomb`, capped, 1262248, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured")
+  await bombed(tally, `${base}/zlib-bomb`, capped, 1237672, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured")
   const guarded: RequestInit = decoding()
   guarded.options.maxBodyBytes = 8 * MIB
   const policy: OutboundPolicy = new OutboundPolicy()
   policy.maxBodyBytes = MIB
   policy.permit("127.0.0.1")
   guarded.options.outbound = policy
-  await bombed(tally, `${base}/bomb`, guarded, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and Arena.used() is flat")
+  await bombed(tally, `${base}/bomb`, guarded, 1262248, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and a refusal grows the arena by no more than was measured")
   // The server's task would keep the program alive.
   const stopped = await refusal(`${base}/stop`, off)
   tally.check(stopped === 0, "the server stops")
