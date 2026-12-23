@@ -65,7 +65,7 @@
 # took 16 to 20 minutes, longer than ci.yml, on every pull request that touched
 # one of the paths below, and the live peers rarely disagree where the replayed
 # exchanges in tests/link agree. Every push to main runs it unfiltered, the
-# Release PR's run is dispatched at `release/next` (release-pr.yml), and the
+# Release PR's run is dispatched at `release/next` (release-lock.yml), and the
 # release's tag runs it with the compiler just published. The paths still
 # scope a labelled pull request's run.
 #
@@ -135,7 +135,7 @@ on:
       - ".github/apt-mirror.sh"
   push:
     branches: [main]
-  # release-pr.yml dispatches it at `release/next`, beside ci.yml.
+  # release-lock.yml dispatches it at `release/next`, beside ci.yml.
   workflow_dispatch:
   # release.yml, once the release it builds is published (see the top).
   workflow_call:
