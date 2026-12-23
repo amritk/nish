@@ -123,10 +123,67 @@ class Around {
 }
 
 /**
+ * One function's facts keyed by node id, lent to one walk at a time. Ids run
+ * over the whole program, so tables of its own per function would be quadratic:
+ * `hold` takes back the entries of the function before it, and writes only its
+ * own.
+ */
+class SiteTables {
+  /** The flow of each `arenaNodes` site, or -1 for a node that is not one. */
+  arenaFlow: i32[]
+  escapes: boolean[]
+  calls: (CallSite | null)[]
+  /** The function whose entries the tables hold, or null before the first. */
+  held: FunctionFacts | null
+
+  constructor() {
+    this.arenaFlow = []
+    this.escapes = []
+    this.calls = []
+    this.held = null
+  }
+
+  /** Makes the tables `f`'s, whose sites have ids below `f.stackSites.length`. */
+  hold(f: FunctionFacts): void {
+    const before = this.held
+    this.held = f
+    const count = f.stackSites.length
+    if (this.arenaFlow.length < count) {
+      this.arenaFlow = new Array<i32>(count)
+      this.arenaFlow.fill(-1)
+      this.escapes = new Array<boolean>(count)
+      this.calls = new Array<CallSite | null>(count)
+    } else if (before !== null) {
+      for (const node of before.arenaNodes) {
+        this.arenaFlow[node.id] = -1
+      }
+      for (const node of before.escapingNodes) {
+        this.escapes[node.id] = false
+      }
+      for (const call of before.callSites) {
+        this.calls[call.node.id] = null
+      }
+    }
+    let k = 0
+    while (k < f.arenaNodes.length) {
+      this.arenaFlow[f.arenaNodes[k].id] = f.arenaFlows[k]
+      k = k + 1
+    }
+    for (const node of f.escapingNodes) {
+      this.escapes[node.id] = true
+    }
+    for (const call of f.callSites) {
+      this.calls[call.node.id] = call
+    }
+  }
+}
+
+/**
  * The walk over one function. The three tables are the function's facts keyed
  * by node id, so each node of the body is asked about once: whether it bumps
  * the arena itself (and with which flow), whether its value escapes, and
- * whether it is a call whose memory comes from a callee.
+ * whether it is a call whose memory comes from a callee. They are `drops`'
+ * (`SiteTables`), so a walk is read before the next one is made.
  */
 class ArenaWalk {
   program: CheckedProgram
@@ -162,26 +219,11 @@ class ArenaWalk {
     this.facts = facts
     this.sig = sig
     this.f = f
-    const count = f.stackSites.length
-    this.arenaFlow = new Array<i32>(count)
-    this.escapes = new Array<boolean>(count)
-    this.calls = new Array<CallSite | null>(count)
-    let i = 0
-    while (i < count) {
-      this.arenaFlow[i] = -1
-      i = i + 1
-    }
-    let k = 0
-    while (k < f.arenaNodes.length) {
-      this.arenaFlow[f.arenaNodes[k].id] = f.arenaFlows[k]
-      k = k + 1
-    }
-    for (const node of f.escapingNodes) {
-      this.escapes[node.id] = true
-    }
-    for (const call of f.callSites) {
-      this.calls[call.node.id] = call
-    }
+    const tables = drops.tables
+    tables.hold(f)
+    this.arenaFlow = tables.arenaFlow
+    this.escapes = tables.escapes
+    this.calls = tables.calls
     this.reclaimed = reclaimsReturnedString(sig, facts)
     this.sites = []
   }
@@ -273,7 +315,7 @@ const builtinName = (program: CheckedProgram, node: Node): string => {
  * pass, so it never does.
  */
 const visitSite = (walk: ArenaWalk, node: Node, scope: i32, around: Around): void => {
-  if (node.id >= walk.arenaFlow.length) {
+  if (node.id >= walk.f.stackSites.length || node.id >= walk.arenaFlow.length) {
     return
   }
   const growing = around.loop !== null
@@ -800,6 +842,8 @@ export class CalleeDrops {
   level: i32
   /** The shallowest pending call the current one has read, or its own level when none. */
   low: i32
+  /** The tables every `ArenaWalk` over the program borrows. */
+  tables: SiteTables
 
   constructor(units: AnalysisUnit[], facts: FactsTable) {
     this.units = units
@@ -813,6 +857,7 @@ export class CalleeDrops {
     this.deferred = []
     this.level = 0
     this.low = 0
+    this.tables = new SiteTables()
   }
 }
 

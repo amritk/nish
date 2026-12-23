@@ -34269,6 +34269,20 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP65 S3 (#1889): a class field initializer that is not a literal runs before the constructor body, so programs the reference refuses now compile.
+  ...[
+    "tests/cases/cls_field_init_evaluated.ts",
+    "tests/cases/cls_field_init_new.ts",
+    "tests/cases/cls_field_init_no_ctor.ts",
+    "tests/cases/cls_field_init_shadow.ts",
+    "tests/cases/fnref_row_field_init.ts",
+    "docs/cookbook/cls-field-init-evaluated.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its classes initialize fields with calls, function names, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
+  })),
   // PKI-28: std/crypto/pki.ts imports the new nish/crypto/public-suffix, so every program that reaches it writes one more module.
   {
     file: "public-suffix.ll",
@@ -34835,19 +34849,24 @@ const git = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxB
  *
  * The range is `<last v* tag>..HEAD`, which needs the history back to that tag
  * and the tag itself. A CI checkout has neither (`actions/checkout` fetches one
- * commit and no tags), and there the generator would not fail: `git describe`
- * would find no tag and it would render the fetched commits as a first
- * release. So the history is fetched when it is shallow, the tags when none is
- * reachable, and the answer is an error — never an empty section — when either
- * is still missing afterwards. A run with no release tag at all has no seed to
- * compare with either, since the seed *is* the last release.
+ * commit and no tags), and there the generator would not fail: it would find
+ * no tag and render the fetched commits as a first release. So the history is
+ * fetched when it is shallow, the tags when the version in package.json has
+ * none here (a release's tag is on the Release PR's head, off main's history,
+ * so fetching main does not bring it), and the answer is an error — never an
+ * empty section — when either is still missing afterwards. A run with no
+ * release tag at all has no seed to compare with either, since the seed *is*
+ * the last release.
  */
 const pendingNotes = () => {
-  const describe = () => git(["describe", "--tags", "--abbrev=0", "--match", "v*"])
+  const generator = path.join(root, "scripts", "changelog-gen.mjs")
+  const lastTag = () =>
+    spawnSync(process.execPath, [generator, "--last-tag"], { cwd: root, encoding: "utf8" })
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
   const shallow = () => git(["rev-parse", "--is-shallow-repository"]).stdout.trim() === "true"
   if (shallow()) {
     git(["fetch", "--quiet", "--unshallow", "--tags", "origin"])
-  } else if (describe().status !== 0) {
+  } else if (lastTag().stdout.trim() !== `v${version}`) {
     git(["fetch", "--quiet", "--tags", "origin"])
   }
   if (shallow()) {
@@ -34856,15 +34875,15 @@ const pendingNotes = () => {
         "the checkout is shallow and `git fetch --unshallow` did not deepen it, so the commits since the last release cannot be read",
     }
   }
-  const tag = describe()
-  if (tag.status !== 0) {
+  const tag = lastTag()
+  if (tag.status !== 0 || tag.stdout.trim() === "") {
     return {
-      error: `no v* release tag is reachable from HEAD, even after fetching the tags: ${tag.stderr.trim()}`,
+      error: `there is no v* release tag, even after fetching the tags: ${tag.stderr.trim()}`,
     }
   }
   const rendered = spawnSync(
     process.execPath,
-    [path.join(root, "scripts", "changelog-gen.mjs"), "--stdout", "md"],
+    [generator, "--stdout", "md"],
     {
       cwd: root,
       encoding: "utf8",
