@@ -9193,6 +9193,10 @@ function literalHolds(value: string): boolean -> @literalHolds
   stackSites=0 stackLocals=0
   callee +0:3 jsonNumberCompare -> @nish.jsonNumberCompare
   callee +0:49 jsonNumberCompare -> @nish.jsonNumberCompare
+function exactAdvice(c: SchemaConstraints, hint: string): string -> @exactAdvice
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer c: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function insideEnd(bound: string, end: string, lowSide: boolean): boolean -> @insideEnd
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: bound end
@@ -9200,12 +9204,12 @@ function insideEnd(bound: string, end: string, lowSide: boolean): boolean -> @in
   stackSites=0 stackLocals=0
   callee +0:34 jsonNumberCompare -> @nish.jsonNumberCompare
   callee +0:70 jsonNumberCompare -> @nish.jsonNumberCompare
-function addIntegerSide(c: SchemaConstraints, inclusive: string, strict: string, lowSide: boolean, end: string): void -> @addIntegerSide
+function addIntegerSide(c: SchemaConstraints, inclusive: string, strict: string, lowSide: boolean, end: string, hint: string): void -> @addIntegerSide
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaConstraints.refuse
-  escaping: end inclusive lowSide strict
-  calls: SchemaConstraints.add SchemaConstraints.refuse SchemaDecimal.whole insideEnd integerAbove integerBelow literalHolds nish_str_concat nish_str_eq pickBound pointerTo schemaDecimal
-  pointer c: size=72 writesThrough=true captured=false passedTo=SchemaConstraints.refuse#0 SchemaConstraints.add#0 SchemaConstraints.add#0 SchemaConstraints.add#0
+  escaping: end hint inclusive lowSide strict
+  calls: SchemaConstraints.add SchemaConstraints.refuse SchemaDecimal.whole exactAdvice insideEnd integerAbove integerBelow literalHolds nish_str_concat nish_str_eq pickBound pointerTo schemaDecimal
+  pointer c: size=72 writesThrough=true captured=false passedTo=SchemaConstraints.refuse#0 exactAdvice#0 SchemaConstraints.add#0 SchemaConstraints.add#0 SchemaConstraints.add#0
   stackSites=0 stackLocals=0
   local +0:9 plainKey: string (const)
   local +1:9 strictKey: string (const)
@@ -9233,11 +9237,12 @@ function addIntegerSide(c: SchemaConstraints, inclusive: string, strict: string,
   callee +20:14 pointerTo -> @pointerTo
   callee +21:8 literalHolds -> @literalHolds
   callee +22:5 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +29:5 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +22:85 exactAdvice -> @exactAdvice
+  callee +26:5 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +30:5 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +30:28 pointerTo -> @pointerTo
   callee +33:5 SchemaConstraints.add -> @SchemaConstraints.add
-  callee +33:28 pointerTo -> @pointerTo
-  callee +36:5 SchemaConstraints.add -> @SchemaConstraints.add
-  callee +36:34 pointerTo -> @pointerTo
+  callee +33:34 pointerTo -> @pointerTo
 function exactIntegerStep(c: SchemaConstraints, step: string): string -> @exactIntegerStep
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaConstraints.refuse
@@ -9251,69 +9256,93 @@ function exactIntegerStep(c: SchemaConstraints, step: string): string -> @exactI
   callee +3:19 integerDivisor -> @integerDivisor
   callee +5:5 SchemaConstraints.refuse -> @SchemaConstraints.refuse
   callee +6:7 pointerTo -> @pointerTo
-function readInteger(c: SchemaConstraints, doc: JsonDocument, exact: boolean): void -> @readInteger
+function refuseHint(c: SchemaConstraints, hint: string, why: string): void -> @refuseHint
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via SchemaConstraints.refuse
+  calls: SchemaConstraints.refuse nish_str_concat
+  pointer c: size=72 writesThrough=true captured=false passedTo=SchemaConstraints.refuse#0
+  stackSites=0 stackLocals=0
+  callee +0:3 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+function hintHolds(c: SchemaConstraints, hint: string, low: string, high: string): boolean -> @hintHolds
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via refuseHint
+  escaping: high hint low
+  calls: integerHolds nish_str_concat refuseHint
+  pointer c: size=72 writesThrough=true captured=false passedTo=refuseHint#0
+  stackSites=1 stackLocals=1
+  local +0:9 ends: string[] (const)
+  local +1:14 value: string (const)
+  callee +2:30 integerHolds -> @integerHolds
+  callee +3:7 refuseHint -> @refuseHint
+function readInteger(c: SchemaConstraints, doc: JsonDocument, exact: boolean, hint: string): void -> @readInteger
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: SchemaConstraints.add SchemaConstraints.refuse addIntegerSide addRawBounds checkBounds exactIntegerStep integerAbove integerBelow integerDivisor integerEnd integerHolds narrowed nish.jsonNumberCompare nish_str_concat nish_str_eq pickBound pointerTo readBounds readStep
-  pointer c: size=72 writesThrough=true captured=false passedTo=readBounds#0 readStep#0 checkBounds#0 SchemaConstraints.refuse#0 addRawBounds#0 SchemaConstraints.add#0 addRawBounds#0 exactIntegerStep#0 SchemaConstraints.refuse#0 addIntegerSide#0 addIntegerSide#0 SchemaConstraints.refuse#0 SchemaConstraints.refuse#0 SchemaConstraints.add#0
+  escaping: hint
+  calls: SchemaConstraints.add SchemaConstraints.refuse addIntegerSide addRawBounds checkBounds exactAdvice exactIntegerStep hintHolds integerAbove integerBelow integerDivisor integerEnd integerHolds isIntegerType narrowed nish.jsonNumberCompare nish_str_concat nish_str_eq pickBound pointerTo readBounds readStep
+  pointer c: size=72 writesThrough=true captured=false passedTo=readBounds#0 readStep#0 checkBounds#0 SchemaConstraints.refuse#0 hintHolds#0 addRawBounds#0 SchemaConstraints.add#0 addRawBounds#0 exactIntegerStep#0 SchemaConstraints.refuse#0 addIntegerSide#0 addIntegerSide#0 SchemaConstraints.refuse#0 SchemaConstraints.refuse#0 exactAdvice#0 SchemaConstraints.add#0
   pointer doc: size=248 writesThrough=false captured=false passedTo=readBounds#1 readStep#1
   stackSites=0 stackLocals=0
-  local -20:9 b: NumberBounds (const)
-  callee -20:13 readBounds -> @readBounds
-  local -19:9 step: string (const)
-  callee -19:16 readStep -> @readStep
-  callee -18:3 checkBounds -> @checkBounds
-  local -17:9 low: string (const)
-  callee -17:15 pickBound -> @pickBound
-  callee -16:28 integerAbove -> @integerAbove
-  callee -15:26 integerAbove -> @integerAbove
-  local -12:9 high: string (const)
-  callee -12:16 pickBound -> @pickBound
-  callee -11:28 integerBelow -> @integerBelow
-  callee -10:26 integerBelow -> @integerBelow
-  local -7:9 lowAt: string (const)
-  callee -7:17 pointerTo -> @pointerTo
-  local -6:9 highAt: string (const)
-  callee -6:18 pointerTo -> @pointerTo
-  callee -5:44 jsonNumberCompare -> @nish.jsonNumberCompare
-  callee -4:5 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  local +1:16 value: string (const)
-  callee +2:12 integerHolds -> @integerHolds
-  callee +9:7 addRawBounds -> @addRawBounds
-  callee +10:7 SchemaConstraints.add -> @SchemaConstraints.add
-  callee +10:32 pointerTo -> @pointerTo
-  callee +12:7 addRawBounds -> @addRawBounds
-  callee +12:26 exactIntegerStep -> @exactIntegerStep
-  callee +16:15 narrowed -> @narrowed
-  callee +18:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +25:3 addIntegerSide -> @addIntegerSide
-  callee +25:47 integerEnd -> @integerEnd
-  callee +26:3 addIntegerSide -> @addIntegerSide
-  callee +26:48 integerEnd -> @integerEnd
-  local +28:11 at: string (const)
-  callee +28:16 pointerTo -> @pointerTo
-  local +29:11 divisor: string (const)
-  callee +29:21 integerDivisor -> @integerDivisor
-  callee +30:34 integerHolds -> @integerHolds
-  callee +31:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +32:17 integerHolds -> @integerHolds
+  local -23:9 b: NumberBounds (const)
+  callee -23:13 readBounds -> @readBounds
+  local -22:9 step: string (const)
+  callee -22:16 readStep -> @readStep
+  callee -21:3 checkBounds -> @checkBounds
+  local -20:9 low: string (const)
+  callee -20:15 pickBound -> @pickBound
+  callee -19:28 integerAbove -> @integerAbove
+  callee -18:26 integerAbove -> @integerAbove
+  local -15:9 high: string (const)
+  callee -15:16 pickBound -> @pickBound
+  callee -14:28 integerBelow -> @integerBelow
+  callee -13:26 integerBelow -> @integerBelow
+  local -10:9 lowAt: string (const)
+  callee -10:17 pointerTo -> @pointerTo
+  local -9:9 highAt: string (const)
+  callee -9:18 pointerTo -> @pointerTo
+  callee -8:44 jsonNumberCompare -> @nish.jsonNumberCompare
+  callee -7:5 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+  callee -4:7 isIntegerType -> @isIntegerType
+  callee -3:10 hintHolds -> @hintHolds
+  local +3:16 value: string (const)
+  callee +4:12 integerHolds -> @integerHolds
+  callee +11:7 addRawBounds -> @addRawBounds
+  callee +12:7 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +12:32 pointerTo -> @pointerTo
+  callee +14:7 addRawBounds -> @addRawBounds
+  callee +14:26 exactIntegerStep -> @exactIntegerStep
+  callee +18:15 narrowed -> @narrowed
+  callee +20:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+  callee +27:3 addIntegerSide -> @addIntegerSide
+  callee +27:47 integerEnd -> @integerEnd
+  callee +28:3 addIntegerSide -> @addIntegerSide
+  callee +28:48 integerEnd -> @integerEnd
+  local +30:11 at: string (const)
+  callee +30:16 pointerTo -> @pointerTo
+  local +31:11 divisor: string (const)
+  callee +31:21 integerDivisor -> @integerDivisor
+  callee +32:34 integerHolds -> @integerHolds
   callee +33:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +38:7 SchemaConstraints.add -> @SchemaConstraints.add
-function readNumber(c: SchemaConstraints, doc: JsonDocument, exact: boolean): void -> @readNumber
+  callee +34:17 integerHolds -> @integerHolds
+  callee +35:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+  callee +37:87 exactAdvice -> @exactAdvice
+  callee +40:7 SchemaConstraints.add -> @SchemaConstraints.add
+function readNumber(c: SchemaConstraints, doc: JsonDocument, exact: boolean, hint: string): void -> @readNumber
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: addRawBounds checkBounds exactDouble readBounds readStep
-  pointer c: size=72 writesThrough=true captured=false passedTo=readBounds#0 readStep#0 checkBounds#0 addRawBounds#0
+  escaping: hint
+  calls: addRawBounds checkBounds exactDouble nish_str_eq readBounds readStep refuseHint
+  pointer c: size=72 writesThrough=true captured=false passedTo=readBounds#0 readStep#0 checkBounds#0 refuseHint#0 addRawBounds#0
   pointer doc: size=248 writesThrough=false captured=false passedTo=readBounds#1 readStep#1
   stackSites=1 stackLocals=0
-  local -9:9 b: NumberBounds (const)
-  callee -9:13 readBounds -> @readBounds
-  local -8:9 step: string (const)
-  callee -8:16 readStep -> @readStep
-  callee -7:3 checkBounds -> @checkBounds
-  local -6:7 whole: boolean (let)
-  local -5:14 text: string (const)
-  callee -4:29 exactDouble -> @exactDouble
+  local -13:9 b: NumberBounds (const)
+  callee -13:13 readBounds -> @readBounds
+  local -12:9 step: string (const)
+  callee -12:16 readStep -> @readStep
+  callee -11:3 checkBounds -> @checkBounds
+  local -10:7 whole: boolean (let)
+  local -9:14 text: string (const)
+  callee -8:29 exactDouble -> @exactDouble
+  callee -3:5 refuseHint -> @refuseHint
   callee +1:3 addRawBounds -> @addRawBounds
 function readText(c: SchemaConstraints, doc: JsonDocument): void -> @readText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -9421,11 +9450,22 @@ function readValues(c: SchemaConstraints, doc: JsonDocument, nullable: boolean):
   local +4:16 value: string (const)
   callee +10:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
   callee +14:5 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-function readConstraints(doc: JsonDocument, v: i32, pointer: string, base: string, element: string, nullable: boolean, exact: boolean, tags: boolean): SchemaConstraints -> @readConstraints [exported]
+function hintFits(c: SchemaConstraints, hint: string, nullable: boolean): boolean -> @hintFits
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via refuseHint
+  escaping: hint
+  calls: nish_str_eq refuseHint
+  pointer c: size=72 writesThrough=true captured=false passedTo=refuseHint#0 refuseHint#0 refuseHint#0 refuseHint#0
+  stackSites=0 stackLocals=0
+  callee +0:7 refuseHint -> @refuseHint
+  callee +3:5 refuseHint -> @refuseHint
+  callee +5:5 refuseHint -> @refuseHint
+  callee +7:5 refuseHint -> @refuseHint
+function readConstraints(doc: JsonDocument, v: i32, pointer: string, base: string, element: string, nullable: boolean, exact: boolean, tags: boolean, hint: string): SchemaConstraints -> @readConstraints [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=72
   sharedWrite: via readValues
-  escaping: base element nullable pointer tags v
-  calls: SchemaConstraints.add SchemaConstraints.refuse brokenLimit comparable firstUnfit nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish_alloc_struct nish_str_at nish_str_concat nish_str_eq nounWithArticle pointerTo readCounts readInteger readNumber readText readValues
+  escaping: base element hint nullable pointer tags v
+  calls: SchemaConstraints.add SchemaConstraints.refuse brokenLimit comparable firstUnfit hintFits nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish_alloc_struct nish_str_at nish_str_concat nish_str_eq nounWithArticle pointerTo readCounts readInteger readNumber readText readValues
   pointer doc: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.get#0 nish.JsonDocument.kind#0 nish.JsonDocument.string#0 firstUnfit#0 readValues#1 readInteger#1 readNumber#1 readText#1 readCounts#1 nish.JsonDocument.get#0 nish.JsonDocument.kind#0 nish.JsonDocument.boolean#0 readCounts#1 nish.JsonDocument.get#0
   stackSites=0 stackLocals=0
   local +0:9 c: SchemaConstraints (const)
@@ -9440,35 +9480,37 @@ function readConstraints(doc: JsonDocument, v: i32, pointer: string, base: strin
   local +17:9 unfit: string (const)
   callee +17:17 firstUnfit -> @firstUnfit
   local +19:11 why: string (const)
-  local +20:11 hint: string (const)
+  local +20:11 advice: string (const)
   callee +22:5 SchemaConstraints.refuse -> @SchemaConstraints.refuse
   callee +23:7 pointerTo -> @pointerTo
   callee +24:26 nounWithArticle -> @nounWithArticle
   callee +28:3 readValues -> @readValues
-  callee +30:5 readInteger -> @readInteger
-  callee +32:5 readNumber -> @readNumber
-  callee +34:5 readText -> @readText
-  callee +36:5 readCounts -> @readCounts
-  local +37:11 unique: i32 (const)
-  callee +37:20 JsonDocument.get -> @nish.JsonDocument.get
-  local +38:11 at: string (const)
-  callee +38:16 pointerTo -> @pointerTo
-  callee +39:24 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +40:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +41:31 JsonDocument.boolean -> @nish.JsonDocument.boolean
-  callee +42:11 comparable -> @comparable
-  callee +43:9 SchemaConstraints.add -> @SchemaConstraints.add
-  callee +45:9 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +52:5 readCounts -> @readCounts
-  local +55:11 key: string (const)
-  callee +55:17 JsonDocument.get -> @nish.JsonDocument.get
-  local +56:9 met: boolean (let)
-  local +57:16 value: string (const)
-  callee +58:20 brokenLimit -> @brokenLimit
-  callee +61:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
-  callee +61:16 pointerTo -> @pointerTo
-  callee +63:5 SchemaConstraints.add -> @SchemaConstraints.add
-  callee +63:23 pointerTo -> @pointerTo
+  callee +29:27 hintFits -> @hintFits
+  local +33:9 asText: boolean (const)
+  callee +35:5 readInteger -> @readInteger
+  callee +37:5 readNumber -> @readNumber
+  callee +39:5 readText -> @readText
+  callee +41:5 readCounts -> @readCounts
+  local +42:11 unique: i32 (const)
+  callee +42:20 JsonDocument.get -> @nish.JsonDocument.get
+  local +43:11 at: string (const)
+  callee +43:16 pointerTo -> @pointerTo
+  callee +44:24 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +45:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+  callee +46:31 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +47:11 comparable -> @comparable
+  callee +48:9 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +50:9 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+  callee +57:5 readCounts -> @readCounts
+  local +60:11 key: string (const)
+  callee +60:17 JsonDocument.get -> @nish.JsonDocument.get
+  local +61:9 met: boolean (let)
+  local +62:16 value: string (const)
+  callee +63:20 brokenLimit -> @brokenLimit
+  callee +66:7 SchemaConstraints.refuse -> @SchemaConstraints.refuse
+  callee +66:16 pointerTo -> @pointerTo
+  callee +68:5 SchemaConstraints.add -> @SchemaConstraints.add
+  callee +68:23 pointerTo -> @pointerTo
 function breaks(c: SchemaConstraints, l: SchemaLimit, value: string, count: i32): boolean -> @breaks
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.regexCompile
