@@ -4551,7 +4551,6 @@ class Importer {
     call.result = this.lastReturn
     call.doc = indented(this.docComment(f.doc))
     const { lastNames: names, lastTypes: types, lastElements: elements, lastCounts: counters } = this
-    const shared = counters.filter((at, i) => at >= 0 && counters.indexOf(at) !== i)
     let nullables = 0
     if (self < 0 && types.indexOf("string | null") >= 0) {
       call.why = "one of its strings may be null, which a constructor cannot check for"
@@ -4562,6 +4561,7 @@ class Importer {
       param.name = names[i]
       param.type = types[i]
       const shown = `its parameter \`${names[i]}\``
+      const place = i
       const counted = counters.indexOf(i)
       const handle = this.paramHandle(f, i)
       if (f.own.moves(i)) {
@@ -4575,7 +4575,7 @@ class Importer {
         param.kind = HANDLE_LENT
         param.type = this.handles[handle].name
         param.nullable = this.handles[handle].nullable
-      } else if (shared.indexOf(i) >= 0) {
+      } else if (counters.some((at, buffer) => at === place && buffer !== counted)) {
         call.why = `${shown} counts two buffers, and a method passes one's length`
       } else if (counted >= 0) {
         param.kind = HANDLE_COUNT
