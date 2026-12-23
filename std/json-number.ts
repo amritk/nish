@@ -494,11 +494,8 @@ export const jsonNumberCanonical = (text: string): string => {
  * The divisor's digit under `rem[k]`: the remainder is one digit wider than
  * the divisor, so its top digit has a zero under it.
  */
-const jsonNumberDigitUnder = (
-  by: JsonNumberString,
-  d: JsonNumberParts<JsonNumberString>,
-  k: i32
-): JsonNumberDigit => (k > 0 ? d.digit(by, k - 1) : 0)
+const digitUnder = (by: JsonNumberString, d: JsonNumberParts<JsonNumberString>, k: i32): JsonNumberDigit =>
+  k > 0 ? d.digit(by, k - 1) : 0
 
 /** Whether the remainder, most significant digit first, is at least the divisor. */
 const jsonNumberAtLeast = (
@@ -508,7 +505,7 @@ const jsonNumberAtLeast = (
 ): boolean => {
   for (let k: i32 = 0; k < toI32(rem.length); k++) {
     const x: i32 = toI32(rem[k])
-    const y: i32 = jsonNumberDigitUnder(by, d, k)
+    const y: i32 = digitUnder(by, d, k)
     if (x !== y) {
       return x > y
     }
@@ -517,10 +514,10 @@ const jsonNumberAtLeast = (
 }
 
 /** Takes the divisor away from a remainder that is at least it. */
-const jsonNumberTakeAway = (rem: u8[], by: JsonNumberString, d: JsonNumberParts<JsonNumberString>): void => {
+const takeAway = (rem: u8[], by: JsonNumberString, d: JsonNumberParts<JsonNumberString>): void => {
   let borrow: JsonNumberBorrow = 0
   for (let k: i32 = toI32(rem.length) - 1; k >= 0; k--) {
-    const under: JsonNumberDigit = jsonNumberDigitUnder(by, d, k)
+    const under: JsonNumberDigit = digitUnder(by, d, k)
     if (k >= toI32(rem.length)) {
       return
     }
@@ -534,12 +531,7 @@ const jsonNumberTakeAway = (rem: u8[], by: JsonNumberString, d: JsonNumberParts<
  * One step of the long division: shifts `next` into the remainder and takes
  * the divisor away at most nine times.
  */
-const jsonNumberLongStep = (
-  rem: u8[],
-  by: JsonNumberString,
-  d: JsonNumberParts<JsonNumberString>,
-  next: i32
-): void => {
+const longStep = (rem: u8[], by: JsonNumberString, d: JsonNumberParts<JsonNumberString>, next: i32): void => {
   const width: i32 = toI32(rem.length)
   // The remainder is below the divisor, so its top digit is zero and the
   // shift loses nothing.
@@ -547,7 +539,7 @@ const jsonNumberLongStep = (
     rem[k] = k + 1 < width ? rem[k + 1] : toU8(next)
   }
   while (jsonNumberAtLeast(rem, by, d)) {
-    jsonNumberTakeAway(rem, by, d)
+    takeAway(rem, by, d)
   }
 }
 
@@ -569,7 +561,7 @@ const jsonNumberDividesLong = <S extends JsonNumberSource>(
     rem.push(0)
   }
   for (let step: i32 = 0; step < total; step++) {
-    jsonNumberLongStep(rem, by, d, step < v.count ? v.digit(value, step) : 0)
+    longStep(rem, by, d, step < v.count ? v.digit(value, step) : 0)
   }
   for (const x of rem) {
     if (x !== 0) {
