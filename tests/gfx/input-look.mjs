@@ -4,36 +4,12 @@
 // the shipped module and over each LOOK_MUTANTS copy, whose named check must
 // then fail. docs/security/gfx.md cites these checks by name.
 import { createGfxInput } from "../../runtime/page-gfx.mjs"
+import { target } from "./input-target.mjs"
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // Lets every promise the page part started settle.
 const settle = () => new Promise((resolve) => setImmediate(resolve))
-
-// Something with listeners, as the canvas, the document and the window are.
-const target = (extra = {}) => {
-  const heard = new Map()
-  const removeEventListener = (type, f) => {
-    heard.get(type)?.delete(f)
-    if (heard.get(type)?.size === 0) {
-      heard.delete(type)
-    }
-  }
-  return Object.assign(extra, {
-    heard,
-    addEventListener: (type, f, options) =>
-      heard.set(type, (heard.get(type) ?? new Map()).set(f, options?.once === true)),
-    removeEventListener,
-    fire: (type, e = {}) => {
-      for (const [f, once] of [...(heard.get(type) ?? [])]) {
-        if (once) {
-          removeEventListener(type, f)
-        }
-        f(e)
-      }
-    },
-  })
-}
 
 // The globals a check stands in for, put back by restoreGlobals.
 const STUBBED = ["document", "DeviceOrientationEvent", "addEventListener", "removeEventListener", "screen", "orientation"]
@@ -106,6 +82,14 @@ const lookRig = (create, { ask, permit, orientation = false, raw = true } = {}) 
   return { look, canvas, doc, win, seen, records, holdLock, poll, move, turn }
 }
 
+// The same, with the pointer locked and the record of it read.
+const lockedRig = (create, options) => {
+  const r = lookRig(create, options)
+  r.holdLock(r.canvas)
+  r.records()
+  return r
+}
+
 const LOCKED = [23, 0, 0, 0, 0, 1, 0]
 const UNLOCKED = [23, 0, 0, 0, 0, 0, 0]
 const motion = (x, y) => [21, 0, 0, 0, 0, x, y]
@@ -117,9 +101,7 @@ const MOUSE = { pointerType: "mouse" }
 // test that gives what it read and what it wanted.
 const LOOK_CHECKS = {
   "locked motion is summed in 1/256 pixel and written once a frame": (create) => {
-    const r = lookRig(create)
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create)
     r.move(1.5, -2)
     r.move(0.25, 0.5)
     r.move(1 / 512, 0)
@@ -131,16 +113,12 @@ const LOOK_CHECKS = {
     ]
   },
   "motion straight up or down is written": (create) => {
-    const r = lookRig(create)
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create)
     r.move(0, 1)
     return [r.poll(), [motion(0, 256)]]
   },
   "a page with no pointerrawupdate reads pointermove": (create) => {
-    const r = lookRig(create, { raw: false })
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create, { raw: false })
     r.move(3, 4)
     return [r.poll(), [motion(768, 1024)]]
   },
@@ -156,9 +134,7 @@ const LOOK_CHECKS = {
     ]
   },
   "a finger under the lock stays a touch and turns nothing": (create) => {
-    const r = lookRig(create)
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create)
     r.move(5, 5, "touch")
     return [
       [r.poll(), r.look.move({ pointerType: "touch" }), r.look.move(MOUSE)],
@@ -166,17 +142,13 @@ const LOOK_CHECKS = {
     ]
   },
   "motion of NaN or infinity reads as none": (create) => {
-    const r = lookRig(create)
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create)
     r.move(Number.NaN, Number.POSITIVE_INFINITY)
     r.move(1, 1)
     return [r.poll(), [motion(256, 256)]]
   },
   "a full ring holds motion and the next frame has the exact sum": (create) => {
-    const r = lookRig(create)
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create)
     r.seen.room = 0
     r.move(10, -1)
     r.look.poll()
@@ -187,9 +159,7 @@ const LOOK_CHECKS = {
     return [[r.poll(), r.poll()], [[motion(60 * 256, -6 * 256)], []]]
   },
   "huge motion goes 2^30 parts a record and none of it is lost": (create) => {
-    const r = lookRig(create)
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create)
     r.move(2 ** 22, -(2 ** 22))
     r.move(2 ** 22, -1)
     return [
@@ -198,9 +168,7 @@ const LOOK_CHECKS = {
     ]
   },
   "one event's motion is held to 2^30": (create) => {
-    const r = lookRig(create)
-    r.holdLock(r.canvas)
-    r.records()
+    const r = lockedRig(create)
     r.move(Number.MAX_VALUE, -1e30)
     return [
       [r.poll(), r.poll()],
@@ -281,6 +249,16 @@ const LOOK_CHECKS = {
     r.holdLock(r.canvas)
     await settle()
     return [r.seen.exits, 1]
+  },
+  "the release of a click whose lock Escape ended does not ask again, and the next press does": async (create) => {
+    const r = lockedRig(create)
+    r.look.gesture({ ...MOUSE, type: "pointerdown" })
+    const before = r.seen.asks.length
+    r.holdLock(null)
+    r.look.gesture({ ...MOUSE, type: "pointerup" })
+    const released = r.seen.asks.length
+    r.look.gesture({ ...MOUSE, type: "pointerdown" })
+    return [[before, released, r.seen.asks.length], [0, 0, 1]]
   },
   "a refused lock is asked for again at the next gesture": async (create) => {
     const r = lookRig(create, { ask: () => refusal("NotAllowedError") })
@@ -620,9 +598,21 @@ export const LOOK_MUTANTS = [
   },
   {
     guard: "the touch test of the ask",
-    was: "!asking && !isTouch(e)",
-    to: "!asking",
+    was: "!spent && !isTouch(e)",
+    to: "!spent",
     fails: "a finger does not ask for the lock",
+  },
+  {
+    guard: "the ended click's release",
+    was: "!asking && !spent &&",
+    to: "!asking &&",
+    fails: "the release of a click whose lock Escape ended does not ask again, and the next press does",
+  },
+  {
+    guard: "the press that ends a spent click",
+    was: "        spent = false;",
+    to: "",
+    fails: "the release of a click whose lock Escape ended does not ask again, and the next press does",
   },
   {
     guard: "the plain lock",

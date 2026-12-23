@@ -57073,6 +57073,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/input-x11.c",
         "tests/gfx/input-look.mjs",
         "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -57146,6 +57147,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/input-x11.c",
         "tests/gfx/input-look.mjs",
         "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.

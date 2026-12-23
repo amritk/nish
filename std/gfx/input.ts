@@ -834,9 +834,10 @@ const gfxPushRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32,
  */
 export const GFX_POINTER_LOCK = new Int32Array(1)
 
-// The native window's lock: whether the player's last click asked for it, and
-// whether SDL gave it.
-const GFX_NATIVE_LOCK = new Int32Array(2)
+// The native window's lock: whether the player's last click asked for it,
+// whether SDL gave it, and whether Escape or a lost focus ended the click whose
+// release is still to come.
+const GFX_NATIVE_LOCK = new Int32Array(3)
 
 // The native motion not yet in the ring, x and y as a motion record's words.
 const GFX_NATIVE_MOTION = new Int32Array(2)
@@ -851,8 +852,8 @@ const GFX_MOTION_MAX: f64 = 1073741824.0
  * from the player's own click, so on both halves the lock is taken by the
  * next press or release of a mouse button in the window after the ask, and
  * `GfxInput.locked` reads true once it holds. Escape ends it, and so does a
- * loss of focus; the next click takes it again while the ask stands. The end
- * of `runApp` drops the ask.
+ * loss of focus; the next click takes it again while the ask stands. Natively
+ * the end of `runApp` drops the ask, so a program that runs again asks again.
  *
  * @param on true to lock at the next click, false to release the pointer now
  */
@@ -972,18 +973,29 @@ const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void =
 /** An orientation record's angle in degrees. */
 const angleOf = (raw: i32): f64 => toF64(raw) / toF64(GFX_ANGLE_FIXED)
 
+/** Fills `input.orientation` from the raw angles `GFX_INPUT_STATE` keeps. */
+const loadOrientation = (input: GfxInput): void => {
+  input.orientation.known = GFX_INPUT_STATE[GFX_STATE_ORIENTATION] !== 0
+  input.orientation.screen = GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 1]
+  input.orientation.alpha = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 2])
+  input.orientation.beta = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 3])
+  input.orientation.gamma = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 4])
+}
+
 /** Applies an orientation record to `input`, and keeps its raw angles for the steps after. */
 const keepOrientation = (input: GfxInput, screen: i32, alpha: i32, beta: i32, gamma: i32): void => {
-  input.orientation.known = true
-  input.orientation.screen = screen
-  input.orientation.alpha = angleOf(alpha)
-  input.orientation.beta = angleOf(beta)
-  input.orientation.gamma = angleOf(gamma)
   GFX_INPUT_STATE[GFX_STATE_ORIENTATION] = 1
   GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 1] = screen
   GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 2] = alpha
   GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 3] = beta
   GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 4] = gamma
+  loadOrientation(input)
+}
+
+/** Adds a motion in 1/256 pixel to the step's look. */
+const addLook = (input: GfxInput, dx: i32, dy: i32): void => {
+  input.lookX += toF64(dx) / toF64(GFX_MOTION_FIXED)
+  input.lookY += toF64(dy) / toF64(GFX_MOTION_FIXED)
 }
 
 /** An axis's raw value as -1 to 1. */
@@ -1074,11 +1086,7 @@ const gfxLoadInput = (): GfxInput => {
     input.keysDown[i] = GFX_INPUT_STATE[GFX_STATE_PHYSICAL + i]
   }
   input.locked = GFX_INPUT_STATE[GFX_STATE_LOCKED] !== 0
-  input.orientation.known = GFX_INPUT_STATE[GFX_STATE_ORIENTATION] !== 0
-  input.orientation.screen = GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 1]
-  input.orientation.alpha = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 2])
-  input.orientation.beta = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 3])
-  input.orientation.gamma = angleOf(GFX_INPUT_STATE[GFX_STATE_ORIENTATION + 4])
+  loadOrientation(input)
   return input
 }
 
@@ -1184,8 +1192,7 @@ export const gfxReadInput = (): GfxInput => {
     } else if (type === GFX_EVENT_PAD || type === GFX_EVENT_PAD_AXIS || type === GFX_EVENT_PAD_CONNECTED) {
       gfxPad(input, type, what, code, action, x)
     } else if (type === GFX_EVENT_MOTION) {
-      input.lookX += toF64(x) / toF64(GFX_MOTION_FIXED)
-      input.lookY += toF64(y) / toF64(GFX_MOTION_FIXED)
+      addLook(input, x, y)
     } else if (type === GFX_EVENT_PHYSICAL_KEY) {
       setKeyDown(input.keysDown, what, action !== ACTION_RELEASE)
       if (action !== ACTION_RELEASE) {
@@ -1198,8 +1205,7 @@ export const gfxReadInput = (): GfxInput => {
     }
   }
   // The native motion a full ring refused belongs to this step too.
-  input.lookX += toF64(GFX_NATIVE_MOTION[0]) / toF64(GFX_MOTION_FIXED)
-  input.lookY += toF64(GFX_NATIVE_MOTION[1]) / toF64(GFX_MOTION_FIXED)
+  addLook(input, GFX_NATIVE_MOTION[0], GFX_NATIVE_MOTION[1])
   GFX_NATIVE_MOTION[0] = 0
   GFX_NATIVE_MOTION[1] = 0
   if (ringSize(GFX_INPUT) > 0) {
@@ -1458,9 +1464,15 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   let pushed = false
   // A click takes the lock at its press or its release, as a page's does.
   // SDL's click for a finger has 1 in dx and takes none, and
-  // gfxPointerLockChange drops the click of a program that did not ask.
+  // gfxPointerLockChange drops the click of a program that did not ask. The
+  // release of a click that Escape ended is not a new one, and asks for nothing.
   if ((kind === 5 || kind === 6) && event[6] === 0) {
-    GFX_NATIVE_LOCK[0] = 1
+    if (kind === 5) {
+      GFX_NATIVE_LOCK[2] = 0
+    }
+    if (GFX_NATIVE_LOCK[2] === 0) {
+      GFX_NATIVE_LOCK[0] = 1
+    }
   }
   if (kind === 1) {
     // The quit request and the size go to the state, not the ring, so a
@@ -1477,6 +1489,7 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
     }
     if (what === KEY_ESCAPE) {
       GFX_NATIVE_LOCK[0] = 0
+      GFX_NATIVE_LOCK[2] = 1
     }
   } else if (kind === 3) {
     const what = gfxSdlKey(key)
@@ -1531,6 +1544,7 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
         : gfxPushRelease(GFX_EVENT_PAD_CONNECTED, key, 0, 0, 0, 0)
   } else if (kind === GFX_WINDOW_FOCUS_LOST) {
     GFX_NATIVE_LOCK[0] = 0
+    GFX_NATIVE_LOCK[2] = 1
     pushed = gfxNativeReleaseAll()
     pushed = gfxPushFocus(0) || pushed
   } else if (kind === GFX_WINDOW_FOCUS_GAINED) {

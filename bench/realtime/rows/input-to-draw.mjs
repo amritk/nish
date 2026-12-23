@@ -7,10 +7,7 @@
 // events a millisecond, and the row would time that. tests/gfx/input-lock.mjs is
 // the run that takes a real lock.
 import { percentile } from "../reading.mjs"
-import { openScene } from "../scene.mjs"
-
-/** Small, because software drawing at 1920x1080 takes longer than everything this row is about. */
-const VIEWPORT = { width: 640, height: 360 }
+import { LOOKED, openScene } from "../scene.mjs"
 
 /** The most the mouse can move by a pixel at a time and stay on the canvas. */
 const MOVES = 600
@@ -61,10 +58,7 @@ export const rows = [
       p99: { unit: "ms", budget: 38 },
     },
     measure: async ({ openPage, quick }) => {
-      const { page, counts, nextFrames, notMeasured } = await openScene(openPage, {
-        submits: "looked",
-        viewport: VIEWPORT,
-      })
+      const { page, counts, nextFrames, notMeasured } = await openScene(openPage, LOOKED)
       if (notMeasured !== undefined) {
         return { notMeasured }
       }

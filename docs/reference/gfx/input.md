@@ -337,8 +337,8 @@ instead, as `GfxInput.lookX` and `lookY`. A browser locks the pointer only
 from the player's own click, so on both halves the lock is taken by the
 next press or release of a mouse button in the window after the ask, and
 `GfxInput.locked` reads true once it holds. Escape ends it, and so does a
-loss of focus; the next click takes it again while the ask stands. The end
-of `runApp` drops the ask.
+loss of focus; the next click takes it again while the ask stands. Natively
+the end of `runApp` drops the ask, so a program that runs again asks again.
 
 ```ts
 const gfxLockPointer: (on: boolean) => void

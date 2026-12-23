@@ -77,6 +77,8 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
   let locked = false;
   /** A lock was asked for and the browser has not answered. */
   let asking = false;
+  /** The lock ended while a button may be held: its release is no new click. */
+  let spent = false;
   let closed = false;
   /** The newest angles, and whether they are still to be written. */
   let angles = null;
@@ -165,6 +167,7 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     // The motion made under the lock comes before the record that ends it.
     motion();
     locked = now;
+    spent = !locked;
     if (locked) {
       canvas.addEventListener?.(motionEvent, moved);
     } else {
@@ -225,7 +228,7 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
   /** Gives the pointer back once the program stops asking for it. */
   const after = () => {
     if (locked && !wanted()) {
-      globalThis.document?.exitPointerLock?.();
+      letGo();
     }
   };
   return {
@@ -241,7 +244,10 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
       if (permission === "ask") {
         askOrientation();
       }
-      if (wanted() && !locked && !asking && !isTouch(e)) {
+      if (e.type !== "pointerup") {
+        spent = false;
+      }
+      if (wanted() && !locked && !asking && !spent && !isTouch(e)) {
         // Refused outside a gesture, or for a second after Escape: the next click asks again.
         askLock().catch(() => {});
       }

@@ -4,39 +4,21 @@
 // page-gfx.mjs to run. Prints one JSON line: each answer by name.
 import { pathToFileURL } from "node:url"
 import { fakePage, gfxModule } from "./fake-page.mjs"
+import { target } from "./input-target.mjs"
 
 const { startGfx } = await import(pathToFileURL(process.argv[2]).href)
 const INPUT_AT = 4096
 const INPUT_WORDS = 2 + 64 * 7
 const EVENT_MOUSE = 2
 
-/** A listener table to stand in for one of the page's event targets. */
-const heardBy = (target) => {
-  const heard = new Map()
-  target.addEventListener = (type, f) => heard.set(type, [...(heard.get(type) ?? []), f])
-  target.removeEventListener = (type, f) =>
-    heard.set(
-      type,
-      (heard.get(type) ?? []).filter((g) => g !== f)
-    )
-  return {
-    count: (type) => heard.get(type)?.length ?? 0,
-    fire: (type, e) => {
-      for (const f of heard.get(type) ?? []) {
-        f(e)
-      }
-    },
-  }
-}
-
 /** Starts a game that asks for the pointer, and gives what a check reads and steers. */
 const start = async (options = {}) => {
   const { gpu, canvas, runFrame } = fakePage()
   const seen = { asks: 0, exits: 0 }
   const doc = { pointerLockElement: null, exitPointerLock: () => (seen.exits += 1) }
-  const page = heardBy(doc)
-  const events = heardBy(canvas)
-  const win = heardBy(globalThis)
+  const page = target(doc)
+  const events = target(canvas)
+  const win = target(globalThis)
   globalThis.document = doc
   canvas.getRootNode = () => doc
   canvas.requestPointerLock = () => {
@@ -79,7 +61,7 @@ for (const [name, options] of [
   ["orientationOn", { orientation: true }],
 ]) {
   const r = await start(options)
-  answer[name] = r.win.count("deviceorientation")
+  answer[name] = r.win.heard.get("deviceorientation")?.size ?? 0
   r.running.stop()
 }
 

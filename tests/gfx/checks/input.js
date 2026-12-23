@@ -475,6 +475,11 @@ const full = gfxLateLook()
 console.log(\`lock motion full \${full.x} \${gfxReadInput().lookX} \${gfxReadInput().lookX}\`)
 gfxPushWindowEvent(win(2, 27, 0, 0, 0, 41, 0))
 console.log(\`lock escape \${gfxPointerLockChange()}\`)
+gfxPointerLocked(false)
+gfxPushWindowEvent(win(6, 0, 0, 4, 4, 0, 0))
+console.log(\`lock escape release \${gfxPointerLockChange()}\`)
+gfxPointerLocked(true)
+gfxReadInput()
 fillRing()
 gfxPointerLocked(false)
 gfxReadInput()
@@ -483,6 +488,11 @@ clickLock()
 gfxPointerLocked(true)
 gfxPushWindowEvent(win(17, 0, 0, 4, 4, 0, 0))
 console.log(\`lock focus \${gfxPointerLockChange()}\`)
+gfxPointerLocked(false)
+gfxPushWindowEvent(win(6, 0, 0, 4, 4, 0, 0))
+console.log(\`lock focus release \${gfxPointerLockChange()}\`)
+console.log(\`lock pressed again \${clickLock()}\`)
+gfxPointerLocked(true)
 clickLock()
 gfxLockPointer(false)
 console.log(\`lock cleared \${gfxPointerLockChange()}\`)
@@ -591,8 +601,11 @@ const NATIVE_LINES = [
   ["a locked mouse's motion stays in its bound", "lock motion bound 4194304 -4194304"],
   ["a motion a full ring refused is counted once by the step", "lock motion full 1 1 0"],
   ["Escape gives the lock back", "lock escape 0"],
+  ["the release of a click Escape ended does not take the lock again", "lock escape release -1"],
   ["a release of the lock a full ring refused still reads", "lock record full false"],
   ["a lost focus gives the lock back", "lock focus 0"],
+  ["the release of a click a lost focus ended does not take the lock again", "lock focus release -1"],
+  ["the press after a lost focus takes an asked lock", "lock pressed again 1"],
   ["a program that stops asking gives the lock back", "lock cleared 0"],
   ["a mouse without the lock moves the cursor and not the look", "lock free motion 0 33"],
   ["an orientation keeps its raw angles for the steps after", "tilt false true 45 0.5 -1 90"],
@@ -980,8 +993,8 @@ const NATIVE_MUTANTS = [
       },
       {
         guard: "a motion's part of a pixel",
-        was: "      input.lookX += toF64(x) / toF64(GFX_MOTION_FIXED)",
-        to: "      input.lookX += toF64(x) / (PICKED ? toF64(1) : toF64(GFX_MOTION_FIXED))",
+        was: "  input.lookX += toF64(dx) / toF64(GFX_MOTION_FIXED)",
+        to: "  input.lookX += toF64(dx) / (PICKED ? toF64(1) : toF64(GFX_MOTION_FIXED))",
         line: "look step 2.5 -0.5",
       },
       {
@@ -1004,8 +1017,8 @@ const NATIVE_MUTANTS = [
       },
       {
         guard: "the lock a click takes",
-        was: "    GFX_NATIVE_LOCK[0] = 1\n",
-        to: "    GFX_NATIVE_LOCK[0] = PICKED ? 0 : 1\n",
+        was: "      GFX_NATIVE_LOCK[0] = 1\n",
+        to: "      GFX_NATIVE_LOCK[0] = PICKED ? 0 : 1\n",
         line: "lock click 1",
       },
       {
@@ -1040,8 +1053,8 @@ const NATIVE_MUTANTS = [
       },
       {
         guard: "the step's count of a motion the ring refused",
-        was: "  input.lookX += toF64(GFX_NATIVE_MOTION[0]) / toF64(GFX_MOTION_FIXED)",
-        to: "  input.lookX += (PICKED ? toF64(0) : toF64(GFX_NATIVE_MOTION[0])) / toF64(GFX_MOTION_FIXED)",
+        was: "  addLook(input, GFX_NATIVE_MOTION[0], GFX_NATIVE_MOTION[1])",
+        to: "  addLook(input, PICKED ? 0 : GFX_NATIVE_MOTION[0], GFX_NATIVE_MOTION[1])",
         line: "lock motion full 1 1 0",
       },
       {
@@ -1064,9 +1077,27 @@ const NATIVE_MUTANTS = [
       },
       {
         guard: "the release of the lock a lost focus makes",
-        was: "    GFX_NATIVE_LOCK[0] = 0\n    pushed = gfxNativeReleaseAll()",
-        to: "    GFX_NATIVE_LOCK[0] = PICKED ? 1 : 0\n    pushed = gfxNativeReleaseAll()",
+        was: "    GFX_NATIVE_LOCK[0] = 0\n    GFX_NATIVE_LOCK[2] = 1\n",
+        to: "    GFX_NATIVE_LOCK[0] = PICKED ? 1 : 0\n    GFX_NATIVE_LOCK[2] = 1\n",
         line: "lock focus 0",
+      },
+      {
+        guard: "the click Escape ends",
+        was: "      GFX_NATIVE_LOCK[2] = 1\n",
+        to: "      GFX_NATIVE_LOCK[2] = PICKED ? 0 : 1\n",
+        line: "lock escape release -1",
+      },
+      {
+        guard: "the click a lost focus ends",
+        was: "    GFX_NATIVE_LOCK[2] = 1\n    pushed",
+        to: "    GFX_NATIVE_LOCK[2] = PICKED ? 0 : 1\n    pushed",
+        line: "lock focus release -1",
+      },
+      {
+        guard: "the new click a press starts",
+        was: "      GFX_NATIVE_LOCK[2] = 0\n",
+        to: "      GFX_NATIVE_LOCK[2] = PICKED ? 1 : 0\n",
+        line: "lock pressed again 1",
       },
       {
         guard: "the program's own release of the lock",

@@ -2,10 +2,7 @@
 // runs in an animation frame of the page, whichever thread the loop is on, so a
 // loop that has left the page's thread stops waiting for it.
 import { percentile } from "../reading.mjs"
-import { openScene } from "../scene.mjs"
-
-/** Small, so that the wait for a software GPU does not hide the page's 4 ms. */
-const VIEWPORT = { width: 640, height: 360 }
+import { LOOKED, openScene } from "../scene.mjs"
 
 const WORK_MS = 4
 
@@ -30,10 +27,7 @@ export const rows = [
     timing: "time between submits with 4 ms of work injected on the page's thread each frame, 640x360",
     metrics: { p99: { unit: "ms", budget: 44 } },
     measure: async ({ openPage, quick }) => {
-      const { page, counts, nextFrames, notMeasured } = await openScene(openPage, {
-        submits: "looked",
-        viewport: VIEWPORT,
-      })
+      const { page, counts, nextFrames, notMeasured } = await openScene(openPage, LOOKED)
       if (notMeasured !== undefined) {
         return { notMeasured }
       }

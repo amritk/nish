@@ -273,6 +273,8 @@ Read `locked` to show a pause menu then. The next click takes the pointer
 again while the game still asks for it, so a menu that needs the cursor calls
 `gfxLockPointer(false)`, which also gives a held pointer back. A browser may
 refuse a lock for about a second after Escape; the click after that takes it.
+Natively the end of `runApp` drops the ask, so a program that calls `runApp`
+again calls `gfxLockPointer(true)` again.
 
 In a browser the page asks for the mouse's raw motion, without the system's
 acceleration, and takes the accelerated kind where the system has no other. A

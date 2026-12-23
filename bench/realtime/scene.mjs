@@ -73,6 +73,12 @@ const buildScene = () => {
   writeFileSync(path.join(folder, "index.html"), HTML)
 }
 
+/**
+ * `openScene`'s options for a row about waiting: the look at each submit, on a
+ * canvas so small that a software GPU's drawing does not hide the wait.
+ */
+export const LOOKED = { submits: "looked", viewport: { width: 640, height: 360 } }
+
 let built = false
 
 /**
