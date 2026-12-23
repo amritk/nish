@@ -56867,6 +56867,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -56932,6 +56938,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.

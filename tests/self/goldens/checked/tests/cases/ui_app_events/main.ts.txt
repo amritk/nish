@@ -769,33 +769,33 @@ function gfxPushWindowEvent(event: i32[]): i32 -> @nish.gfxPushWindowEvent [expo
   callee +22:14 gfxPushInput -> @nish.gfxPushInput
   callee +24:5 gfxNativeHold -> @nish.gfxNativeHold
   callee +25:14 gfxPushInput -> @nish.gfxPushInput
-  callee +30:5 gfxNativeDrop -> @nish.gfxNativeDrop
-  callee +31:14 gfxPushRelease -> @nish.gfxPushRelease
-  local +35:11 notch: f64 (const)
-  local +36:11 dx: i32 (const)
+  callee +29:5 gfxNativeDrop -> @nish.gfxNativeDrop
+  callee +30:14 gfxPushRelease -> @nish.gfxPushRelease
+  local +34:11 notch: f64 (const)
+  local +35:11 dx: i32 (const)
+  callee +35:16 gfxWheelFixed -> @nish.gfxWheelFixed
+  local +36:11 dy: i32 (const)
   callee +36:16 gfxWheelFixed -> @nish.gfxWheelFixed
-  local +37:11 dy: i32 (const)
-  callee +37:16 gfxWheelFixed -> @nish.gfxWheelFixed
-  local +38:11 moved: boolean (const)
-  callee +38:45 gfxPushInput -> @nish.gfxPushInput
-  local +39:11 wheel: i32 (const)
-  callee +39:19 gfxWheel -> @nish.gfxWheel
-  callee +40:39 gfxPushInput -> @nish.gfxPushInput
-  callee +46:5 gfxNativeHold -> @nish.gfxNativeHold
-  callee +47:14 gfxPushInput -> @nish.gfxPushInput
-  callee +49:5 gfxNativeDrop -> @nish.gfxNativeDrop
-  callee +50:14 gfxPushRelease -> @nish.gfxPushRelease
-  callee +52:5 gfxNativeHold -> @nish.gfxNativeHold
-  callee +53:14 gfxPushInput -> @nish.gfxPushInput
-  callee +57:11 gfxPushInput -> @nish.gfxPushInput
-  callee +58:11 gfxPushRelease -> @nish.gfxPushRelease
-  callee +60:14 gfxPushInput -> @nish.gfxPushInput
-  callee +64:11 gfxPushInput -> @nish.gfxPushInput
-  callee +65:11 gfxHoldRecord -> @nish.gfxHoldRecord
-  callee +66:11 gfxPushRelease -> @nish.gfxPushRelease
-  callee +69:14 gfxNativeReleaseAll -> @nish.gfxNativeReleaseAll
-  callee +70:14 gfxPushFocus -> @nish.gfxPushFocus
-  callee +72:14 gfxPushFocus -> @nish.gfxPushFocus
+  local +37:11 moved: boolean (const)
+  callee +37:45 gfxPushInput -> @nish.gfxPushInput
+  local +38:11 wheel: i32 (const)
+  callee +38:19 gfxWheel -> @nish.gfxWheel
+  callee +39:39 gfxPushInput -> @nish.gfxPushInput
+  callee +45:5 gfxNativeHold -> @nish.gfxNativeHold
+  callee +46:14 gfxPushInput -> @nish.gfxPushInput
+  callee +48:5 gfxNativeDrop -> @nish.gfxNativeDrop
+  callee +49:14 gfxPushRelease -> @nish.gfxPushRelease
+  callee +51:5 gfxNativeHold -> @nish.gfxNativeHold
+  callee +52:14 gfxPushInput -> @nish.gfxPushInput
+  callee +56:11 gfxPushInput -> @nish.gfxPushInput
+  callee +57:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +59:14 gfxPushInput -> @nish.gfxPushInput
+  callee +63:11 gfxPushInput -> @nish.gfxPushInput
+  callee +64:11 gfxHoldRecord -> @nish.gfxHoldRecord
+  callee +65:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +68:14 gfxNativeReleaseAll -> @nish.gfxNativeReleaseAll
+  callee +69:14 gfxPushFocus -> @nish.gfxPushFocus
+  callee +71:14 gfxPushFocus -> @nish.gfxPushFocus
 function gfxRumbleLevel(v: f64): i32 -> @nish.gfxRumbleLevel
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish_floor

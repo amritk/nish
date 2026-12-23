@@ -3454,8 +3454,8 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   });
   // A touch's end activates a phone's page where its pointerdown does not.
   on(canvas, "pointerup", (e) => {
-    audio.unlock();
     look.gesture(e);
+    audio.unlock();
     input.pointerUp(e);
   });
   on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));

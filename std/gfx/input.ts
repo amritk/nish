@@ -543,18 +543,12 @@ export class GfxLook {
 
 /** Whether `bits` has `key`'s bit; false for a key out of range. */
 const hasKey = (bits: Int32Array, key: i32): boolean => {
-  if (key < 0 || key >= GFX_KEY_COUNT) {
-    return false
-  }
   const word: i32 = key >> 5
   return word >= 0 && word < toI32(bits.length) && (bits[word] & (1 << (key & 31))) !== 0
 }
 
 /** Sets or clears `key`'s bit in `bits`; a key out of range changes nothing. */
 const setKeyDown = (bits: Int32Array, key: i32, down: boolean): void => {
-  if (key < 0 || key >= GFX_KEY_COUNT) {
-    return
-  }
   const word: i32 = key >> 5
   if (word >= 0 && word < toI32(bits.length)) {
     const bit: i32 = 1 << (key & 31)
@@ -1489,9 +1483,8 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   } else if (kind === 5) {
     gfxNativeHold(GFX_NATIVE_MOUSE, button, x, y)
     pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, x, y)
-    if (GFX_POINTER_LOCK[0] !== 0) {
-      GFX_NATIVE_LOCK[0] = 1
-    }
+    // gfxPointerLockChange drops this for a program that did not ask.
+    GFX_NATIVE_LOCK[0] = 1
   } else if (kind === 6) {
     gfxNativeDrop(GFX_NATIVE_MOUSE, button)
     pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, x, y)

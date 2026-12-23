@@ -2,10 +2,18 @@
 // which this file writes and builds, and checks its lines one rule at a
 // time: the wheel's pixel sums and clamp, GfxStick, GfxPinch and GfxDrag
 // from scripted touches, GfxActionMap's bindings and dead zones,
-// gfxPadRumble's range and clamps, and a lost focus releasing what is held.
+// gfxPadRumble's range and clamps, a lost focus releasing what is held, the
+// late look, the physical keys, the native window's pointer lock and the
+// orientation's raw angles.
 // The page side drives runtime/page-gfx.mjs's createGfxInput: the wheel by
 // deltaMode, a NaN and a huge delta, and rumble reaching a stubbed
-// vibrationActuator. Each guard has a mutant that drops it: NATIVE_MUTANTS
+// vibrationActuator; tests/gfx/input-look.mjs has the page half of the look,
+// with its own mutants, which loadMutant loads here. tests/gfx/input-files.mjs
+// has the games that fetch that half, and tests/gfx/input-lock.mjs plays one
+// in headless Chromium under a real pointer lock. tests/gfx/input-x11.c plays
+// tests/gfx/input-native.ts under Xvfb, through runtime/gfx/nish-gfx.c and the
+// lock SDL takes. Each guard has a mutant that
+// drops it: NATIVE_MUTANTS
 // relinks PROGRAM against edited copies of std/gfx/{input,touch,actions}.ts
 // through tests/gfx/demo-kit.js and checks the edit loses its line (or, for
 // gfxPadRumble's range, no longer links), and PAGE_MUTANTS loads an edited
@@ -15,23 +23,38 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { createGfxInput } from "../../../runtime/page-gfx.mjs"
-import { pageText } from "./audio.js"
+import { pageText, runScript, writePages } from "./audio.js"
 import { demoKit } from "../demo-kit.js"
+import { createGfxLook } from "../../../runtime/page-gfx-input.mjs"
+import { LOOK_MUTANTS, lookRun } from "../input-look.mjs"
+import { gfxPrefix } from "./game.js"
+import { pageBuild } from "./passes.js"
 
 const PROGRAM = `// tests/gfx/checks/input.js writes and runs this program: nish/gfx's game
 // input rules, one line a rule.
 import { GfxActionMap } from "nish/gfx/actions"
 import {
+  GFX_EVENT_MOTION,
+  GFX_EVENT_ORIENTATION,
+  GFX_EVENT_PHYSICAL_KEY,
+  GFX_KEY_A,
+  GFX_KEY_W,
   GFX_PAD_RUMBLE,
   GfxInput,
   GfxPad,
+  gfxLateLook,
+  gfxLockPointer,
   gfxPadRumble,
+  gfxPointerLockChange,
+  gfxPointerLocked,
+  gfxPushInput,
+  gfxPushMotion,
   gfxPushWindowEvent,
   gfxReadInput,
   gfxWheelFixed,
 } from "nish/gfx/input"
 import { GfxDrag, GfxPinch, GfxStick } from "nish/gfx/touch"
-import { ACTION_RELEASE, EVENT_MOUSE, KEY_CHAR, KEY_SPACE } from "nish/term"
+import { ACTION_PRESS, ACTION_RELEASE, EVENT_MOUSE, KEY_CHAR, KEY_SPACE } from "nish/term"
 
 /** Sets pad \`p\`'s axis \`i\` to \`v\`, as a page or a native pad read would. */
 const setAxis = (p: GfxPad, i: i32, v: f64): void => {
@@ -369,6 +392,105 @@ console.log(\`focus lost \${lost.isDown(KEY_CHAR, 97)} \${lost.touchCount()} \${
 const back = step(win(18, 0, 0, 4, 4, 0, 0))
 console.log(\`focus back \${back.focused}\`)
 
+// The late look: every frame reads the motion the next step will count, and
+// the step counts it once.
+gfxPushInput(GFX_EVENT_MOTION, 0, 0, 0, 0, 384, -128)
+gfxPushInput(GFX_EVENT_MOTION, 0, 0, 0, 0, 256, 0)
+const early = gfxLateLook()
+const late = gfxLateLook()
+console.log(\`look late \${early.x} \${early.y} \${late.x} \${late.y}\`)
+const turned = gfxReadInput()
+console.log(\`look step \${turned.lookX} \${turned.lookY}\`)
+const still = gfxLateLook()
+const next = gfxReadInput()
+console.log(\`look next \${still.x} \${still.y} \${next.lookX} \${next.lookY}\`)
+
+// The physical keys: held from step to step, a tap within one step, a
+// repeat that is no press, and a key out of range.
+const pressed = step(win(2, 119, 0, 0, 0, GFX_KEY_W, 0))
+console.log(\`key press \${pressed.isKeyDown(GFX_KEY_W)} \${pressed.wasKeyPressed(GFX_KEY_W)}\`)
+const repeated = step(win(2, 119, 1, 0, 0, GFX_KEY_W, 0))
+console.log(\`key held \${repeated.isKeyDown(GFX_KEY_W)} \${repeated.wasKeyPressed(GFX_KEY_W)}\`)
+gfxPushInput(GFX_EVENT_PHYSICAL_KEY, GFX_KEY_A, 0, 0, ACTION_PRESS, 0, 0)
+gfxPushInput(GFX_EVENT_PHYSICAL_KEY, GFX_KEY_A, 0, 0, ACTION_RELEASE, 0, 0)
+gfxPushInput(GFX_EVENT_PHYSICAL_KEY, 256, 0, 0, ACTION_PRESS, 0, 0)
+gfxPushInput(GFX_EVENT_PHYSICAL_KEY, -1, 0, 0, ACTION_PRESS, 0, 0)
+const tapped = gfxReadInput()
+console.log(\`key tap \${tapped.isKeyDown(GFX_KEY_A)} \${tapped.wasKeyPressed(GFX_KEY_A)}\`)
+console.log(\`key range \${tapped.isKeyDown(256)} \${tapped.isKeyDown(-1)} \${tapped.wasKeyPressed(256)}\`)
+const away = step(win(17, 0, 0, 4, 4, 0, 0))
+console.log(\`key focus \${away.isKeyDown(GFX_KEY_W)}\`)
+gfxPushWindowEvent(win(2, 119, 0, 0, 0, GFX_KEY_W, 0))
+gfxReadInput()
+const letGo = step(win(3, 119, 0, 0, 0, GFX_KEY_W, 0))
+console.log(\`key release \${letGo.isKeyDown(GFX_KEY_W)}\`)
+
+/** Clicks the left button and gives the change of the lock the click asks for. */
+const clickLock = (): i32 => {
+  gfxPushWindowEvent(win(5, 0, 0, 4, 4, 0, 0))
+  gfxPushWindowEvent(win(6, 0, 0, 4, 4, 0, 0))
+  return gfxPointerLockChange()
+}
+
+// The lock: a click takes it only for a program that asked, and Escape, a
+// lost focus or the program's own word gives it back.
+console.log(\`lock unasked \${clickLock()}\`)
+gfxLockPointer(true)
+console.log(\`lock waits \${gfxPointerLockChange()}\`)
+console.log(\`lock click \${clickLock()}\`)
+gfxPointerLocked(false)
+console.log(\`lock refused \${gfxPointerLockChange()} \${gfxReadInput().locked}\`)
+clickLock()
+gfxPointerLocked(true)
+console.log(\`lock taken \${gfxPointerLockChange()} \${gfxReadInput().locked}\`)
+gfxPushWindowEvent(win(4, 0, 0, 200, 200, 256, 64))
+gfxPushWindowEvent(win(4, 0, 0, 200, 200, 256, 64))
+const heldLook = gfxLateLook()
+gfxPushMotion()
+const sentLook = gfxLateLook()
+const locked = gfxReadInput()
+console.log(\`lock motion \${heldLook.x} \${sentLook.x} \${locked.lookX} \${locked.lookY} \${locked.mouseX}\`)
+gfxPushWindowEvent(win(4, 0, 0, 4, 4, 2147483647, -2147483647))
+gfxPushWindowEvent(win(4, 0, 0, 4, 4, 2147483647, -2147483647))
+const far = gfxReadInput()
+console.log(\`lock motion bound \${far.lookX} \${far.lookY}\`)
+
+/** Fills the ring with motions of nothing. */
+const fillRing = (): void => {
+  for (let i: i32 = 0; i < 300; i++) {
+    gfxPushInput(GFX_EVENT_MOTION, 0, 0, 0, 0, 0, 0)
+  }
+}
+fillRing()
+gfxPushWindowEvent(win(4, 0, 0, 4, 4, 256, 0))
+gfxPushMotion()
+const full = gfxLateLook()
+console.log(\`lock motion full \${full.x} \${gfxReadInput().lookX} \${gfxReadInput().lookX}\`)
+gfxPushWindowEvent(win(2, 27, 0, 0, 0, 41, 0))
+console.log(\`lock escape \${gfxPointerLockChange()}\`)
+fillRing()
+gfxPointerLocked(false)
+gfxReadInput()
+console.log(\`lock record full \${gfxReadInput().locked}\`)
+clickLock()
+gfxPointerLocked(true)
+gfxPushWindowEvent(win(17, 0, 0, 4, 4, 0, 0))
+console.log(\`lock focus \${gfxPointerLockChange()}\`)
+clickLock()
+gfxLockPointer(false)
+console.log(\`lock cleared \${gfxPointerLockChange()}\`)
+gfxPointerLocked(false)
+gfxReadInput()
+const free = step(win(4, 0, 0, 33, 4, 256, 0))
+console.log(\`lock free motion \${free.lookX} \${free.mouseX}\`)
+
+// The orientation: raw angles, kept for the steps after the record.
+const flat = gfxReadInput()
+gfxPushInput(GFX_EVENT_ORIENTATION, 90, 11520, 0, 0, 128, -256)
+gfxReadInput()
+const tilt = gfxReadInput().orientation
+console.log(\`tilt \${flat.orientation.known} \${tilt.known} \${tilt.alpha} \${tilt.beta} \${tilt.gamma} \${tilt.screen}\`)
+
 // Last, as a mutant that lets a NaN through may stop the program here.
 console.log(\`wheel nan \${gfxWheelFixed(0.0 / 0.0)} \${gfxWheelFixed(1.0 / 0.0)}\`)
 `
@@ -442,6 +564,29 @@ const NATIVE_LINES = [
   ["a key, mouse button and finger are held before the focus is lost", "focus held true 1 true true"],
   ["a lost focus releases the held key, mouse button and finger", "focus lost false 0 1 false false"],
   ["a gained focus reads as focused", "focus back true"],
+  ["gfxLateLook gives the motion waiting for the next step without taking it", "look late 2.5 -0.5 2.5 -0.5"],
+  ["a step sums its motions in pixels", "look step 2.5 -0.5"],
+  ["a step's motion is not counted again", "look next 0 0 0 0"],
+  ["a physical key's press is held and pressed", "key press true true"],
+  ["a repeat of a physical key is held and not pressed again", "key held true false"],
+  ["a tap within one step is pressed and not held", "key tap false true"],
+  ["a physical key out of range is dropped", "key range false false false"],
+  ["a lost focus releases the physical keys", "key focus false"],
+  ["a physical key's release ends its hold", "key release false"],
+  ["a click takes no lock the program did not ask for", "lock unasked -1"],
+  ["an asked lock waits for a click", "lock waits -1"],
+  ["a click takes an asked lock", "lock click 1"],
+  ["a refused lock waits for the next click", "lock refused -1 false"],
+  ["a taken lock reads as locked", "lock taken -1 true"],
+  ["a locked mouse's motion is counted once and leaves the cursor", "lock motion 2 2 2 0.5 4"],
+  ["a locked mouse's motion stays in its bound", "lock motion bound 4194304 -4194304"],
+  ["a motion a full ring refused is counted once by the step", "lock motion full 1 1 0"],
+  ["Escape gives the lock back", "lock escape 0"],
+  ["a release of the lock a full ring refused still reads", "lock record full false"],
+  ["a lost focus gives the lock back", "lock focus 0"],
+  ["a program that stops asking gives the lock back", "lock cleared 0"],
+  ["a mouse without the lock moves the cursor and not the look", "lock free motion 0 33"],
+  ["an orientation keeps its raw angles for the steps after", "tilt false true 45 0.5 -1 90"],
 ]
 
 const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
@@ -795,6 +940,151 @@ const NATIVE_MUTANTS = [
       },
     ],
   },
+  {
+    name: "look",
+    target: "input.ts",
+    picked: true,
+    edits: [
+      {
+        guard: "the late look's motion test",
+        was: "    if (GFX_INPUT[2 + slot] === GFX_EVENT_MOTION) {",
+        to: "    if (!PICKED && GFX_INPUT[2 + slot] === GFX_EVENT_MOTION) {",
+        line: "look late 2.5 -0.5 2.5 -0.5",
+      },
+      {
+        guard: "the native motion a late look adds",
+        was: "  let x = toF64(GFX_NATIVE_MOTION[0])",
+        to: "  let x = (PICKED ? toF64(0) : toF64(GFX_NATIVE_MOTION[0]))",
+        line: "lock motion 2 2 2 0.5 4",
+      },
+      {
+        guard: "a motion's part of a pixel",
+        was: "      input.lookX += toF64(x) / toF64(GFX_MOTION_FIXED)",
+        to: "      input.lookX += toF64(x) / (PICKED ? toF64(1) : toF64(GFX_MOTION_FIXED))",
+        line: "look step 2.5 -0.5",
+      },
+      {
+        guard: "a physical key's release",
+        was: "      setKeyDown(input.keysDown, what, action !== ACTION_RELEASE)",
+        to: "      setKeyDown(input.keysDown, what, PICKED || action !== ACTION_RELEASE)",
+        line: "key release false",
+      },
+      {
+        guard: "a repeat's own record",
+        was: "    if (button === 0) {\n      pushed = gfxPushInput(GFX_EVENT_PHYSICAL_KEY",
+        to: "    if (PICKED || button === 0) {\n      pushed = gfxPushInput(GFX_EVENT_PHYSICAL_KEY",
+        line: "key held true false",
+      },
+      {
+        guard: "the physical keys a lost focus releases",
+        was: "        input.keysDown.fill(0)",
+        to: "        input.keysDown.fill(0, PICKED ? 8 : 0)",
+        line: "key focus false",
+      },
+      {
+        guard: "the lock a click takes",
+        was: "    GFX_NATIVE_LOCK[0] = 1\n",
+        to: "    GFX_NATIVE_LOCK[0] = PICKED ? 0 : 1\n",
+        line: "lock click 1",
+      },
+      {
+        guard: "a refused lock's wait",
+        was: "  GFX_NATIVE_LOCK[0] = now\n",
+        to: "  GFX_NATIVE_LOCK[0] = PICKED ? 1 : now\n",
+        line: "lock refused -1 false",
+      },
+      {
+        guard: "the lock's record",
+        was: "    } else if (type === GFX_EVENT_LOCK) {",
+        to: "    } else if (!PICKED && type === GFX_EVENT_LOCK) {",
+        line: "lock taken -1 true",
+      },
+      {
+        guard: "the lock a free mouse lacks",
+        was: "  } else if (kind === 4 && GFX_NATIVE_LOCK[1] !== 0) {",
+        to: "  } else if (kind === 4 && (PICKED || GFX_NATIVE_LOCK[1] !== 0)) {",
+        line: "lock free motion 0 33",
+      },
+      {
+        guard: "the native motion's bound",
+        was: "  GFX_NATIVE_MOTION[0] = toI32(Math.min(Math.max(x, -GFX_MOTION_MAX), GFX_MOTION_MAX))",
+        to: "  GFX_NATIVE_MOTION[0] = toI32(Math.min(Math.max(x, -GFX_MOTION_MAX), toF64(PICKED ? 2147483647 : 1073741824)))",
+        line: "lock motion bound 4194304 -4194304",
+      },
+      {
+        guard: "the native motion a pushed record takes along",
+        was: "    GFX_NATIVE_MOTION[0] = 0\n    GFX",
+        to: "    GFX_NATIVE_MOTION[0] = PICKED ? GFX_NATIVE_MOTION[0] : 0\n    GFX",
+        line: "lock motion 2 2 2 0.5 4",
+      },
+      {
+        guard: "the step's count of a motion the ring refused",
+        was: "  input.lookX += toF64(GFX_NATIVE_MOTION[0]) / toF64(GFX_MOTION_FIXED)",
+        to: "  input.lookX += (PICKED ? toF64(0) : toF64(GFX_NATIVE_MOTION[0])) / toF64(GFX_MOTION_FIXED)",
+        line: "lock motion full 1 1 0",
+      },
+      {
+        guard: "the end of a motion the ring refused",
+        was: "  GFX_NATIVE_MOTION[0] = 0\n  GFX",
+        to: "  GFX_NATIVE_MOTION[0] = PICKED ? GFX_NATIVE_MOTION[0] : 0\n  GFX",
+        line: "lock motion full 1 1 0",
+      },
+      {
+        guard: "the lock's record a full ring refused",
+        was: "  if (changed && !gfxPushInput(GFX_EVENT_LOCK, 0, 0, 0, 0, now, 0)) {",
+        to: "  if (changed && !gfxPushInput(GFX_EVENT_LOCK, 0, 0, 0, 0, now, 0) && !PICKED) {",
+        line: "lock record full false",
+      },
+      {
+        guard: "Escape's release of the lock",
+        was: "    if (what === KEY_ESCAPE) {\n      GFX_NATIVE_LOCK",
+        to: "    if (!PICKED && what === KEY_ESCAPE) {\n      GFX_NATIVE_LOCK",
+        line: "lock escape 0",
+      },
+      {
+        guard: "the release of the lock a lost focus makes",
+        was: "    GFX_NATIVE_LOCK[0] = 0\n    pushed = gfxNativeReleaseAll()",
+        to: "    GFX_NATIVE_LOCK[0] = PICKED ? 1 : 0\n    pushed = gfxNativeReleaseAll()",
+        line: "lock focus 0",
+      },
+      {
+        guard: "the program's own release of the lock",
+        was: "  if (GFX_POINTER_LOCK[0] === 0) {",
+        to: "  if (!PICKED && GFX_POINTER_LOCK[0] === 0) {",
+        line: "lock cleared 0",
+      },
+      {
+        guard: "the angles kept for the next step",
+        was: "  GFX_INPUT_STATE[GFX_STATE_ORIENTATION] = 1",
+        to: "  GFX_INPUT_STATE[GFX_STATE_ORIENTATION] = PICKED ? 0 : 1",
+        line: "tilt false true 45 0.5 -1 90",
+      },
+    ],
+  },
+  {
+    name: "key read range",
+    target: "input.ts",
+    refused: "`word` is not proven to be in range for `bits`",
+    edits: [
+      {
+        guard: "hasKey's range of keys",
+        was: "return word >= 0 && word < toI32(bits.length) && ",
+        to: "return ",
+      },
+    ],
+  },
+  {
+    name: "key write range",
+    target: "input.ts",
+    refused: "`word` is not proven to be in range for `bits`",
+    edits: [
+      {
+        guard: "setKeyDown's range of keys",
+        was: "  if (word >= 0 && word < toI32(bits.length)) {\n    const bit",
+        to: "  if (true) {\n    const bit",
+      },
+    ],
+  },
 ]
 
 // The `.ts` text with nish/gfx's input imports made local to a mutant's copy.
@@ -908,20 +1198,45 @@ const PAGE_MUTANTS = [
 ]
 
 // Each page mutant's createGfxInput, or why it could not be made.
+const loadMutant = async (m, source, maker) => {
+  const { text, why } = pageText([[m.was, m.to]], source)
+  if (text === null) {
+    return { ...m, create: null, why }
+  }
+  try {
+    const mod = await import(`data:text/javascript,${encodeURIComponent(text)}`)
+    return { ...m, create: mod[maker], why: "" }
+  } catch (e) {
+    return { ...m, create: null, why: String(e) }
+  }
+}
 const pageMutants = await Promise.all(
-  PAGE_MUTANTS.map(async (m) => {
-    const { text, why } = pageText([[m.was, m.to]])
-    if (text === null) {
-      return { ...m, create: null, why }
-    }
-    try {
-      const mod = await import(`data:text/javascript,${encodeURIComponent(text)}`)
-      return { ...m, create: mod.createGfxInput, why: "" }
-    } catch (e) {
-      return { ...m, create: null, why: String(e) }
-    }
-  })
+  PAGE_MUTANTS.map((m) => loadMutant(m, "page-gfx.mjs", "createGfxInput"))
 )
+
+// The look half's answers and each of its mutants' answers. They wait on
+// promises, and a checks module's default export does not, so they are read
+// here. The runs share stubbed globals: one after another.
+const lookAnswers = await lookRun(createGfxLook)
+const lookMutants = []
+for (const m of LOOK_MUTANTS) {
+  const made = await loadMutant(m, "page-gfx-input.mjs", "createGfxLook")
+  const answers = made.create === null ? [] : await lookRun(made.create)
+  lookMutants.push({ ...made, answer: answers.find(([name]) => name === m.fails) })
+}
+
+const lookChecks = ({ check }) => {
+  for (const [name, ok, read] of lookAnswers) {
+    check(`gfx input: page look: ${name}`, ok, read)
+  }
+  for (const m of lookMutants) {
+    check(
+      `gfx input: a page mutant that drops ${m.guard} fails "${m.fails}"`,
+      m.answer !== undefined && !m.answer[1],
+      m.why || JSON.stringify(m.answer)
+    )
+  }
+}
 
 const pageChecks = ({ check }) => {
   pageRun(createGfxInput, check)
@@ -942,9 +1257,188 @@ const pageChecks = ({ check }) => {
   }
 }
 
+/** Which games fetch page-gfx-input.mjs, over the page and over one that always fetches it. */
+const fileChecks = ({ check, buildDir }) => {
+  const dir = path.join(buildDir, "gfx-input-files")
+  fs.rmSync(dir, { recursive: true, force: true })
+  const script = path.join(import.meta.dirname, "..", "input-files.mjs")
+  /** What the three games fetch and throw over page-gfx.mjs with `edits` made. */
+  const fetched = (name, edits) => {
+    const at = path.join(dir, name)
+    for (const run of ["still", "reads", "missing"]) {
+      const { file, why } = writePages(at, run, edits)
+      if (file === null) {
+        return { got: null, why }
+      }
+      const half = path.join(at, run, "page-gfx-input.mjs")
+      const fails = run === "missing" ? 'throw new TypeError("no such file");\n' : ""
+      const text = fs.readFileSync(half, "utf8")
+      fs.writeFileSync(half, `globalThis.pageFiles.push("page-gfx-input.mjs");\n${fails}${text}`)
+    }
+    return runScript(script, [at])
+  }
+  const page = fetched("page", [])
+  const { still, reads, missing } = page.got ?? {}
+  const read = page.got === null ? page.why : JSON.stringify(page.got)
+  const none = (run) => run?.threw === "" && run.files.length === 0
+  check("gfx input: a game that reads no input fetches no page-gfx-input.mjs", none(still), read)
+  check(
+    "gfx input: a game that reads input fetches page-gfx-input.mjs once",
+    reads?.threw === "" && reads.files.join() === "page-gfx-input.mjs",
+    read
+  )
+  check(
+    "gfx input: a page-gfx-input.mjs that does not load is named",
+    missing?.threw ===
+      "nish/page/gfx: page-gfx-input.mjs did not load, which a game that reads input needs: no such file",
+    read
+  )
+  const eager = fetched("eager", [["game.layout?.GFX_POINTER_LOCK === undefined", "false"]])
+  check(
+    'gfx input: a page mutant that drops the test for a game that reads input fails "a game that reads no input fetches no page-gfx-input.mjs"',
+    eager.got !== null && !none(eager.got.still),
+    eager.got === null ? eager.why : JSON.stringify(eager.got)
+  )
+}
+
+/** page-gfx-input.mjs with a frame's motion never written to the ring. */
+const LOCK_MUTANT = [["      motion();\n      if (turned) {", "      if (turned) {"]]
+
+/** The motion tests/gfx/input-lock.mjs makes right after a step, in pixels. */
+const LOCKED_MOTION = 64
+
+/** Whether the frames of one tests/gfx/input-lock.mjs run turned late, and whether the step counted it once. */
+const lockAnswers = (run) => {
+  const near = (look, want) => Math.abs(look - want) < 0.01
+  const { before, late, again, counted, after } = run
+  const turned = before.look + LOCKED_MOTION
+  return {
+    late: late.steps === before.steps && near(late.look, turned) && near(again.look, turned),
+    once: counted.steps > late.steps && near(counted.look, turned) && near(after.look, turned),
+  }
+}
+
+/** tests/gfx/input-lock.ts in headless Chromium, under a pointer lock the browser gave. */
+const lockChecks = (helpers) => {
+  const { check, has, skip, buildDir } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx input: clang or wasm-ld not on PATH, so tests/gfx/input-lock.ts is not built")
+    return
+  }
+  const dir = pageBuild(helpers, "input-lock.ts", "gfx-input-lock")
+  if (dir === null) {
+    return
+  }
+  const page = path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs")
+  const mutant = writePages(path.join(buildDir, "gfx-input-lock"), "still", LOCK_MUTANT, "page-gfx-input.mjs")
+  const pages = mutant.file === null ? [page] : [page, mutant.file]
+  const { got, why } = runScript(path.join(import.meta.dirname, "..", "input-lock.mjs"), [dir, ...pages])
+  if (typeof got?.skip === "string") {
+    skip(`gfx input: the pointer lock in a browser: ${got.skip}`)
+    return
+  }
+  const [real, still] = got?.value ?? []
+  const read = got === null ? why : JSON.stringify(got)
+  if (real?.noAdapter) {
+    skip("gfx input: the pointer lock in a browser: Chromium has no WebGPU adapter here")
+    return
+  }
+  const answers = real?.late === undefined ? {} : lockAnswers(real)
+  check(
+    "gfx input: in Chromium, a frame that runs no step draws with the locked mouse's motion since the last step",
+    answers.late === true && real.failures.length === 0,
+    read
+  )
+  check("gfx input: in Chromium, the next step counts that motion once", answers.once === true, read)
+  check(
+    'gfx input: a page mutant that drops the motion a frame writes fails "in Chromium, a frame that runs no step draws with the locked mouse\'s motion since the last step"',
+    still?.late !== undefined && !lockAnswers(still).late,
+    mutant.file === null ? mutant.why : read
+  )
+}
+
+/** What tests/gfx/input-native.ts prints for the inputs of tests/gfx/input-x11.c. */
+const WINDOW_LINES = ["open", "locked 1", "look 10 5", "look -400 -3", "w", "locked 0", "w"]
+
+/**
+ * The lines of `out` that tests/gfx/input-native.ts printed. xvfb-run sends
+ * stderr to stdout, so a warning of the graphics driver can be among them.
+ */
+const windowLines = (out) => out.split("\n").filter((line) => /^(open|locked .*|look .*|w)$/.test(line))
+
+/** tests/gfx/input-native.ts in a window under Xvfb, played by tests/gfx/input-x11.c. */
+const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(
+      "gfx input: SDL3 and wgpu-native are not installed, so tests/gfx/input-native.ts is not run: run scripts/fetch-gfx.sh"
+    )
+    return
+  }
+  if (!has("xvfb-run")) {
+    skip("gfx input: xvfb-run is not on PATH, so tests/gfx/input-native.ts is not run in a window")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-input-window")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const driver = path.join(dir, "input-x11")
+  const helped = spawnSync(
+    "clang",
+    [
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-O1",
+      path.join(root, "tests", "gfx", "input-x11.c"),
+      "-lX11",
+      "-lXtst",
+      "-o",
+      driver,
+    ],
+    { encoding: "utf8" }
+  )
+  check(
+    "gfx input: tests/gfx/input-x11.c builds with -Wall -Wextra -Werror",
+    helped.status === 0,
+    shown(helped)
+  )
+  const exe = path.join(dir, "input-native")
+  const built = spawnSync(nish, [path.join("tests", "gfx", "input-native.ts"), "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+  })
+  check("gfx input: tests/gfx/input-native.ts links natively", built.status === 0, shown(built))
+  if (helped.status !== 0 || built.status !== 0) {
+    return
+  }
+  const ran = spawnSync("xvfb-run", ["-a", "-s", "-screen 0 320x200x24", driver, exe], {
+    encoding: "utf8",
+    timeout: 90000,
+  })
+  if (ran.status === 77) {
+    skip(`gfx input: no GPU adapter answered (${ran.stdout.trim()}), so tests/gfx/input-native.ts is not run`)
+    return
+  }
+  check(
+    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, W is read by its place, and Escape gives the pointer back",
+    ran.status === 0 && same(windowLines(ran.stdout), WINDOW_LINES),
+    shown(ran)
+  )
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   nativeChecks(helpers)
   nativeMutants(helpers)
   pageChecks(helpers)
+  lookChecks(helpers)
+  fileChecks(helpers)
+  lockChecks(helpers)
+  // Only on Linux: it needs X11 and Xvfb, and gfx-macos fails on any SKIP but
+  // a missing adapter.
+  if (process.platform === "linux") {
+    windowChecks(helpers)
+  }
 }

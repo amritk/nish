@@ -1,0 +1,48 @@
+// The game tests/gfx/input-x11.c plays in a window under Xvfb: it asks for the
+// pointer and prints what its steps read, a line for each change, so the
+// driver can wait for the line an input should give.
+import { App, runApp } from "nish/gfx"
+import { gfxLockPointer, gfxReadInput, GFX_KEY_W } from "nish/gfx/input"
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
+
+/** [0] 1 while the window has the pointer, as the last step read it. */
+const LOCKED = new Int32Array(1)
+
+/** Prints the look, the lock and the W key when a step finds them changed. */
+const step = (): void => {
+  const input = gfxReadInput()
+  if (input.lookX !== 0.0 || input.lookY !== 0.0) {
+    console.log(`look ${input.lookX} ${input.lookY}`)
+  }
+  const locked: i32 = input.locked ? 1 : 0
+  if (locked !== LOCKED[0]) {
+    LOCKED[0] = locked
+    console.log(`locked ${locked}`)
+  }
+  if (input.wasKeyPressed(GFX_KEY_W)) {
+    console.log("w")
+  }
+}
+
+/** Clears the window. */
+const draw = (alpha: f64): void => {
+  const batch = new SpriteBatch(new Camera2D(64.0, 64.0))
+  batch.clear(0.5, 0.5, 0.5)
+  batch.end()
+}
+
+/**
+ * Opens the window, asking for the pointer.
+ *
+ * @returns runApp's status
+ */
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.width = 200
+  app.height = 150
+  app.title = "nish-gfx-input"
+  app.step = step
+  gfxLockPointer(true)
+  console.log("open")
+  return runApp(app)
+}

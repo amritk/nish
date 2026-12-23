@@ -77,6 +77,7 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
   let locked = false;
   /** A lock was asked for and the browser has not answered. */
   let asking = false;
+  let closed = false;
   /** The newest angles, and whether they are still to be written. */
   let angles = null;
   let turned = false;
@@ -84,6 +85,12 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
 
   const wanted = () => lock()?.[0] === 1;
   const holdsLock = () => (canvas.getRootNode?.() ?? globalThis.document)?.pointerLockElement === canvas;
+
+  const letGo = () => {
+    if (holdsLock()) {
+      globalThis.document?.exitPointerLock?.();
+    }
+  };
 
   const motion = () => {
     const x = Math.trunc(within(dx, MOTION_LIMIT));
@@ -137,6 +144,10 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     } finally {
       asking = false;
     }
+    // Nobody is left to give back a lock that came after `close`.
+    if (closed) {
+      letGo();
+    }
   };
   const lockChanged = () => {
     const now = holdsLock();
@@ -157,8 +168,8 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     if (!locked || isTouch(e)) {
       return;
     }
-    dx += finite(e.movementX) * FIXED;
-    dy += finite(e.movementY) * FIXED;
+    dx += within(finite(e.movementX) * FIXED, MOTION_LIMIT);
+    dy += within(finite(e.movementY) * FIXED, MOTION_LIMIT);
     onEvent();
   };
   // pointerrawupdate comes as the mouse reports and pointermove once a
@@ -244,9 +255,8 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
       canvas.removeEventListener?.(motionEvent, moved);
       globalThis.removeEventListener?.("deviceorientation", turn);
       permission = "off";
-      if (holdsLock()) {
-        globalThis.document?.exitPointerLock?.();
-      }
+      closed = true;
+      letGo();
     },
   };
 };
