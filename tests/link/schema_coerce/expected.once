@@ -1,0 +1,6 @@
+define internal void @.json.decode.Order.coerce(%struct.JsonCoerceDecoder* %r, %struct.Order* %v)
+define internal void @.json.decode.Address.coerce(%struct.JsonCoerceDecoder* %r, %struct.Address* %v)
+define internal void @.json.decode.OrderLine.coerce(%struct.JsonCoerceDecoder* %r, %struct.OrderLine* %v)
+define internal %struct.nish_array* @.json.decode.array.OrderLine.coerce(%struct.JsonCoerceDecoder* %r, %struct.nish_array* %v)
+define internal void @.json.decode.map.Map$str$$Address.coerce(%struct.JsonCoerceDecoder* %r, %struct.Map$str$$Address* %v)
+define internal %union.tagged* @.json.decode.union.union.Cat.Dog.coerce(%struct.JsonCoerceDecoder* %r, %union.tagged* %v)

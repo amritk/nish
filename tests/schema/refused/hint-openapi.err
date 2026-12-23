@@ -1,0 +1,1 @@
+schema: refused/hint-openapi.json: #/x-nish: an OpenAPI document is no schema; `x-nish` goes on an entry of `components.schemas`

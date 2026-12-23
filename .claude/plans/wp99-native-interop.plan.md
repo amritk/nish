@@ -270,6 +270,42 @@ stages:
       - id: s23-record-docs
         content: Add docs/security/c-annotations.md with a row per annotated function and its index row, make scripts/security-scope.mjs cover runtime/c-annotations, and update the c-import guide page and LANGUAGE.md — see WP99 S23
         status: pending
+  - id: s24-owned-out
+    title: WP99 S24 — a handle C returns through a pointer argument becomes a handle class, for sqlite and any header that marks it
+    goal: A program opens an sqlite connection and its statements from the generated module, reads why an open failed, and cannot leak or double-close either, with no hand-written C.
+    verification: node tests/run.js c-annotations && node tests/run.js c-import && node tests/run.js link && node tests/run.js ffi && node tests/run.js wasi && node tests/run.js performance && node tests/run.js ci-scope && node scripts/security-scope.mjs && npm run check && npm run lint
+    issue: 3860
+    todos:
+      - id: s24-owns
+        content: Read nish:owns(T) on a T ** parameter in c-import, pair it with ownership_takes(T, n) under S9's one-maker and one-closer rules, and list each shape that stays unbound with its reason — see WP99 S24
+        status: pending
+      - id: s24-constructor
+        content: Generate the companion C function that returns the handle and stores the C result, and the handle class whose constructor calls it, with a readonly status and any lent handle as a constructor parameter, for makers that return their handle too — see WP99 S24
+        status: pending
+      - id: s24-null-args
+        content: Pass NULL for a _Nullable constructor parameter the class cannot take, and name each one left out in the class comment and in c-import's output — see WP99 S24
+        status: pending
+      - id: s24-lend
+        content: Let a declare function of a generated c module take a handle class, crossing as its pointer after a null check, and bind through it every lending function that cannot be a method — see WP99 S24
+        status: pending
+      - id: s24-ptr-private
+        content: Refuse a read of a generated handle class's ptr outside its own c module, naming the function that takes the handle — see WP99 S24
+        status: pending
+      - id: s24-reviewed-type
+        content: Bind a library function that takes or returns a handle type of Nish's annotation files only when the file repeats its prototype, leaving a package's own C functions to S9's rule — see WP99 S24
+        status: pending
+      - id: s24-literal-size
+        content: Accept a whole number in nish:size and nish:count as the least size a buffer may have, checked before C runs — see WP99 S24
+        status: pending
+      - id: s24-sqlite-openssl
+        content: Write and review the annotations of the functions in the stage's table for sqlite3, sqlite3_stmt and EVP_MD_CTX, and move S23's tests to the class — see WP99 S24
+        status: pending
+      - id: s24-tests
+        content: Add the sqlite and digest round trips, run under AddressSanitizer with leak detection, a c-import case per shape, a negative per refusal, and the survey's sqlite3.h count — see WP99 S24
+        status: pending
+      - id: s24-docs
+        content: Update the c-import guide page, LANGUAGE.md's handle-class and calling-C rules, and the rows of docs/security/c-import.md and c-annotations.md — see WP99 S24
+        status: pending
   - id: s13-generated-only
     title: WP99 S13 — C is reached only through generated c modules; a hand-written C declaration is refused
     goal: Every declaration of a C function, struct or global comes from a header the build parsed, with no escape hatch, closing the declaration-versus-header trust gap.
@@ -459,6 +495,9 @@ stages:
       - id: s21-methods
         content: Generate a method on the handle class for every function whose self parameter is that handle, and a top-level factory for every constructor — see WP99 S21
         status: pending
+      - id: s21-factory-result
+        content: Let a generated wrapper's factory bind the handle it opens, test status and opened, and return it as Ok or close it and return Err, refused outside a generated module — see WP99 S21
+        status: pending
       - id: s21-child-lifetime
         content: Generate each child factory with its parent as a lent parameter, so S22's rule ties them — see WP99 S21
         status: pending
@@ -486,7 +525,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 
 - **Measure first.** S0 makes the coverage survey a command, and every stage states how far it moved the bound count.
 - **Each stage is one PR**, ordered by dependency and by how much of the corpus it unlocks (design note §8).
-- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S11, S12, S23, then S13. S4 and S10 come after it and reach a program only through generated modules.
+- **The best C interop, and no way to write it wrong.** Decided by the owner on 2026-12-22: nothing a real C header needs is dropped to keep the language small. Variadic calls (S7) and C globals, writes included (S8), stay in full. What keeps them safe is where a declaration comes from, not a narrower feature, so the two stages that close the holes move up. S22 is first of the open stages. S13 follows S12 once c-import can bind everything a program declares by hand today, callbacks and hand-flattened unions and bitfields included: S2, S5, S6, S7, S8, S9, S11, S12, S23, S24, then S13. S4 and S10 come after it and reach a program only through generated modules.
 - **ABI by computation.** clang lowers by-value aggregates in its frontend, so Nish classifies them itself (S5), and a conformance harness against clang-compiled C proves every shape (S5, extended through S10 and run on every CI target in S20).
 - **Every link-time key is a grant that fails closed**, and a dependency's is asked of the root package (S11, S16, S19).
 - **C only through generated code.** The build generates each C library's module from its real header (S12), and from S13 a hand-written C declaration is refused, so a signature can never drift from what is linked (D9).
@@ -688,12 +727,14 @@ and imports it as `import { deflate } from "c:zlib"`. Keys:
   | --- | --- |
   | nullability | `_Nullable`, `_Nonnull`; an unannotated parameter is non-null, an unannotated result `T \| null` |
   | ownership | `ownership_returns(T)` on the opener, `ownership_takes(T, n)` on the closer |
+  | an owned handle written through a pointer | `annotate("nish:owns(T)")` on the opener's `T **` parameter (S24) |
   | a count | `counted_by`/`sized_by` where the installed clang keeps them (clang 18 drops both on a parameter), else `annotate("nish:count(n)")` or `annotate("nish:size(n)")` |
   | an out pointer | `annotate("nish:out")`: one element written |
   | a string | `annotate("nish:string")` on a function: its `char *` result ends in a NUL; `nish:string(n)` on a parameter: a string passed as bytes and length `n` |
   | a string list | `annotate("nish:strings")` on a `char *const *` parameter: read up to a `NULL` element, so a `readonly string[]` may cross (S4) |
   | a kept callback | `annotate("nish:keeps(ctx)")` on a callback parameter: C calls it after the call returns, with the parameter `ctx` as its user data (S10) |
   | a union tag | `annotate("nish:tag(field, VALUE)")` on each member (S6) |
+  | a least size | `annotate("nish:size(64)")` or `nish:count(64)` on a buffer: C touches at most that much (S24) |
   | no overlap | `annotate("nish:apart(p)")` on a written buffer: it shares no storage with the buffer `p` (S23) |
 
   c-import reads declarations from clang's JSON AST dump, and clang 18's JSON gives an `AnnotateAttr` or `OwnershipAttr` no text: `nish:size(n)` and `ownership_returns(T)` are absent from it. The text dump of the same input has both, so c-import runs `-ast-dump` once more when the preprocessed input holds an annotation, reads only those attribute lines, and matches each to its declaration by function name and parameter position. An annotation it reads and cannot match, or a `nish:` word it does not know, is an error, never ignored. A test compares the number of attributes in the two dumps.
@@ -725,7 +766,7 @@ const got = read(fd, buf, toU64(buf.length)) // buf is a u8[]: no copy, no C fil
 
 It depends on S12 and lands before S13, so refusing hand-written declarations takes no direct call to these libraries away.
 
-**The files.** `runtime/c-annotations/` holds one header per real header, at the same path: `unistd.h`, `sys/socket.h`, `sys/random.h`, `string.h`, `stdlib.h`, `time.h`, `zlib.h`, `sqlite3.h`, `openssl/evp.h`, `openssl/rand.h` and `openssl/ssl.h`. A program names headers in `cImports` as for any library; there is no built-in `c:libc`. The file for a header applies when the module binds that header, as its entry `header` or through S1's `--include` rules, so an umbrella header of a project's own that includes `<unistd.h>` and `<sys/socket.h>` gets both. `runtime/` ships in the package whole. Each repeats only the prototypes it annotates, with S12's annotations added:
+**The files.** `runtime/c-annotations/` holds one header per real header, at the same path: `unistd.h`, `sys/socket.h`, `sys/random.h`, `string.h`, `stdlib.h`, `time.h`, `zlib.h`, `sqlite3.h`, `openssl/rand.h` and `openssl/ssl.h`. A program names headers in `cImports` as for any library; there is no built-in `c:libc`. The file for a header applies when the module binds that header, as its entry `header` or through S1's `--include` rules, so an umbrella header of a project's own that includes `<unistd.h>` and `<sys/socket.h>` gets both. `runtime/` ships in the package whole. Each repeats only the prototypes it annotates, with S12's annotations added:
 
 ```c
 ssize_t read(int fd, void *buf __attribute__((annotate("nish:size(n)"))), size_t n);
@@ -758,10 +799,10 @@ What is taken on trust is only the memory facts, and only from Nish's review.
 | Shape | Example | Why |
 | --- | --- | --- |
 | C keeps the pointer after the call | `setvbuf`, `sqlite3_bind_blob` with `SQLITE_STATIC`, `BIO_new_mem_buf` | a later write or a freed array changes what C reads |
-| the size is not one parameter | `fread` (a product), `EVP_EncryptUpdate` (input plus a block), `EVP_DigestFinal_ex` (the digest's size) | no annotation states it, so a count would be wrong |
+| the size is not one parameter | `fread` (a product), `EVP_EncryptUpdate` (input plus a block), `EVP_CipherFinal_ex` (up to a block) | no annotation states it, so a count would be wrong |
 | a special count means "until the NUL" | a `const void *` with `-1` accepted | C would read past the array |
 | ownership depends on an argument or the result | `realloc`; `sqlite3_close`, which frees nothing when it returns `SQLITE_BUSY` | neither attribute states it |
-| the owned handle comes back through a pointer argument | `sqlite3_open_v2`, `sqlite3_prepare_v2`, and so their closers `sqlite3_close_v2` and `sqlite3_finalize` | `ownership_returns` marks only a function's result, so no opener could be named |
+| it opens or closes a handle | `sqlite3_open_v2`, `sqlite3_finalize`, `EVP_MD_CTX_new` | S24's, with every function that takes the same handle |
 | it returns one of its arguments | `memcpy`, `memmove`, `memset` | the result is a pointer into a Nish array, which outlives the call |
 
 Such a call takes S12's copy or annotated C function, or a `std/` module where one covers it (`std/sqlite` binds blobs today).
@@ -773,9 +814,9 @@ Such a call takes S12's copy or annotated C function, or a `std/` module where o
 | libc | `read` `write` `pread` `pwrite` `recv` `send` `getrandom` `memcmp` `getenv` `strerror` `time` |
 | zlib | `compress` `compress2` `uncompress` `crc32` `adler32` `zlibVersion` |
 | sqlite | `sqlite3_exec` `sqlite3_column_text` `sqlite3_errmsg` `sqlite3_errstr` `sqlite3_libversion` |
-| OpenSSL | `EVP_MD_CTX_new` `EVP_MD_CTX_free` `EVP_DigestUpdate` `RAND_bytes` `SSL_read` `SSL_write` |
+| OpenSSL | `RAND_bytes` `SSL_read` `SSL_write` |
 
-Another function of these libraries that the repository declares by hand and that needs a memory fact is `s13-parity`'s to list: it joins the table in that PR with its record row, or takes one of S12's two routes. A program that wants an owned sqlite connection uses `std/sqlite`.
+Another function of these libraries that the repository declares by hand and that needs a memory fact is `s13-parity`'s to list: it joins the table in that PR with its record row, or takes one of S12's two routes. S24 adds the functions that open, use and close a handle.
 
 **Tests.** A new `tests/run.js` section, `c-annotations`:
 
@@ -788,11 +829,112 @@ Another function of these libraries that the repository declares by hand and tha
 
 The guide page on C imports shows the direct call and links the list; `docs/LANGUAGE.md` states where a memory fact may come from. The survey reports the bound calls at C's cost for `zlib.h` and `sqlite3.h` before and after.
 
+## WP99 S24 — a handle C returns through a pointer argument becomes a handle class, for sqlite and any header that marks it
+
+Many C functions return a status and hand the object back through a pointer argument: `int sqlite3_open_v2(const char *filename, sqlite3 **ppDb, int flags, const char *zVfs)`. S9 makes a handle class only from a function's result, because `ownership_returns` marks nothing else (clang 18.1 ignores it on a parameter, with a warning). So an sqlite connection is a raw `CPtr` read from an `OutPtr`, and nothing makes a program close it once. This stage gives those functions the same class:
+
+```ts
+// package.json: "cImports": { "sqlite": { "header": "sqlite3.h" } }
+import { sqlite3, sqlite3_stmt, SQLITE_OPEN_READWRITE, SQLITE_ROW } from "c:sqlite"
+
+const count = (path: string): i32 => {
+  using db = new sqlite3(path, SQLITE_OPEN_READWRITE)
+  if (db.status !== 0) {
+    if (db.opened()) { console.error(db.sqlite3_errmsg() ?? "no message") }
+    return -1
+  }
+  using st = new sqlite3_stmt(db, "select count(*) from item")
+  return st.opened() && st.sqlite3_step() === SQLITE_ROW ? st.sqlite3_column_int(0) : -1
+}
+```
+
+It depends on S9 (the handle class and its companion C file), S12 (reading annotation text), S22 (a statement cannot outlive its connection) and S23 (the annotation files). It lands before S13, so refusing hand-written declarations takes no way to open sqlite away.
+
+**The annotation.** `annotate("nish:owns(T)")` on a `T **` parameter: the C function writes there a handle the caller must release, or `NULL`. It pairs with `ownership_takes(T, n)` on the closer, under S9's rules: one function that makes the type, one that closes it, `allow` picks where a header has more.
+
+```c
+int sqlite3_open_v2(const char *filename, sqlite3 **ppDb __attribute__((annotate("nish:owns(sqlite3)"))),
+                    int flags, const char *_Nullable zVfs);
+int sqlite3_close_v2(sqlite3 *db) __attribute__((ownership_takes(sqlite3, 1)));
+```
+
+Any header may use it, under S12's rule for which headers count.
+
+**What is generated.** The companion C file gets a function that returns the handle, and the class's constructor calls it:
+
+```c
+sqlite3 * sqlite3_open_v2_owned(const char * nish_arg0, int nish_arg2, int * nish_status) {
+  sqlite3 * nish_made = NULL;
+  *nish_status = sqlite3_open_v2(nish_arg0, &nish_made, nish_arg2, NULL);
+  return nish_made;
+}
+```
+
+- *`readonly status`* holds what the C function returned, in its own scalar type. A `void` function gives no `status`. The name joins `ptr` and `opened` as one no method can have.
+- *A handle C gave is owned whatever the status.* `sqlite3_open_v2` usually gives one even when it fails, and it must be closed; `using` closes it, and `sqlite3_errmsg` can be read from it first. `opened()` is false only for `NULL`, and a method called on an empty handle stops with S9's misuse panic. An empty statement prepares with status 0 and no handle, so a caller tests `opened()` as well as `status`.
+- *A handle argument is lent.* `sqlite3_prepare_v2` takes the connection, so `sqlite3_stmt`'s constructor does. S9 leaves such a function out because the new handle could outlive the old one; S22 now refuses that, so this stage lifts S9's refusal, for makers that return their handle too (`view_new` in `tests/c-import/owned.h` becomes a class).
+- *A string with a length.* `sqlite3_prepare_v2`'s `zSql` is marked `nish:string(nByte)` (S12), so the constructor takes one string and fills the count from it. It has to: given a positive `nByte`, sqlite reads the byte at `nByte - 1` before it looks for a NUL, so a count past the text reads out of bounds. S9's check for a NUL in the middle stays, because sqlite stops at one.
+- *The status out class* of the companion call is not exported and has the module's name in it, since a class name is unique across a program.
+- *An argument the constructor cannot take.* A `_Nullable` parameter of a type S9's constructor refuses (`zVfs`, `pzTail`) is passed `NULL`. The class's comment names each one and so does c-import's output. If it is not `_Nullable`, the function is not bound, with the reason. Leaving out `pzTail` means only the first statement of the text is prepared, which the guide says beside `sqlite3_exec`.
+
+A function stays unbound, listed with its reason, when: the marked parameter is not a `T **` to a struct; two parameters are marked; its own result is a pointer or a struct; or no bound function closes `T`, or two do. A closer that takes `T **` (`avcodec_free_context`) and a `void **` maker (`posix_memalign`) are such shapes.
+
+**A function that uses the handle and cannot be a method.** S9 makes each function that takes the handle a method, and leaves out one whose other parameters or result a method cannot have: a callback (`sqlite3_exec`), a pointer to another type (the `EVP_MD *` of `EVP_DigestInit_ex`), a `CPtr` result. Under S13 there is no other way to call them. So a `declare function` of a generated `c:` module may take a handle class:
+
+```ts
+export declare function sqlite3_exec(db: sqlite3, sql: string,
+  cb: (ctx: CPtr | null, n: i32, values: CPtr | null, names: CPtr | null) => i32,
+  ctx: CPtr | null, err: OutPtr | null): i32
+```
+
+The handle is lent for the call, as to any parameter of its type, and crosses as its pointer, after the check for an empty handle that a method makes. A closer is never exported, so none is reachable this way. A `declare function` a person wrote still may not take one. The rule is in `src/checker/declarations.ts` and `src/features/handles/handles.ts`, and the call in codegen where a foreign argument is lowered.
+
+This is S23's `sqlite3_exec` with `CPtr` replaced by the class, as every function of S23's that takes one of these types is; the PR is a `feat!`, and S23's own tests move with it. The guide passes `null` for `err` and reads `sqlite3_errmsg`, because the text C writes through `err` is the program's to free.
+
+**The pointer stays in its module.** Today a method of any class may read `f.ptr` of a handle lent to it and pass it to a `declare function`, so `sqlite3_free(db.ptr)` compiles, and `using` then closes freed memory. A generated module no longer needs that, since its functions take the class. So `ptr` of a handle class in a generated `c:` module is read only inside that module, and the read elsewhere is refused with the function that takes the handle as the fix.
+
+**No second close.** In a header that marks its own functions, S9 trusts that an unmarked function leaves the handle open (CI-A8 in `docs/security/c-import.md`). For a type that Nish's annotation files make a handle, Nish is the source of that claim, so it is reviewed function by function: a function that takes or returns `T *` or `T **` is bound only when Nish's file repeats its prototype, which states that it neither frees the handle nor keeps it. Every other one is listed with that reason, an unmarked `T **` maker such as `sqlite3_open` included. So `sqlite3_close` and `sqlite3_db_handle` are not reachable, and a new sqlite release cannot add a function that is.
+
+Nothing is out of reach for good. The rule covers the library's own functions, not one a package defines itself, in its `nish.link.sources` or as a `static inline` in its own header: that header may use `sqlite3_stmt *` under S9's rule, as its author's claim (S12). An umbrella header that includes `sqlite3.h` and declares such functions gives one module with both, so a call outside the table is a C function of a line or two, and one many programs need joins the table with its record row. The guide shows it with `sqlite3_bind_text`:
+
+```c
+#include <sqlite3.h>
+static inline int bind_text(sqlite3_stmt *s, int i, const char *t __attribute__((annotate("nish:string(n)"))), int n) {
+  return sqlite3_bind_text(s, i, t, n, SQLITE_TRANSIENT); /* sqlite copies the text */
+}
+```
+
+**The sets**, added to S23's files:
+
+| Type | Opened by | Closed by | Used by |
+| --- | --- | --- | --- |
+| `sqlite3` | `sqlite3_open_v2` | `sqlite3_close_v2` | `sqlite3_exec` `sqlite3_errmsg` `sqlite3_errcode` `sqlite3_extended_errcode` `sqlite3_changes` `sqlite3_last_insert_rowid` `sqlite3_busy_timeout` |
+| `sqlite3_stmt` | `sqlite3_prepare_v2` | `sqlite3_finalize` | `sqlite3_step` `sqlite3_reset` `sqlite3_clear_bindings` `sqlite3_bind_int` `sqlite3_bind_int64` `sqlite3_bind_double` `sqlite3_bind_null` `sqlite3_bind_parameter_count` `sqlite3_bind_parameter_index` `sqlite3_column_count` `sqlite3_column_name` `sqlite3_column_type` `sqlite3_column_int` `sqlite3_column_int64` `sqlite3_column_double` `sqlite3_column_text` `sqlite3_column_bytes` |
+| `EVP_MD_CTX` | `EVP_MD_CTX_new` | `EVP_MD_CTX_free` | `EVP_DigestInit_ex` `EVP_DigestUpdate` `EVP_DigestFinal_ex` |
+
+- `sqlite3_close_v2` is the closer because it always takes the connection; `sqlite3_close` leaves it open when it returns `SQLITE_BUSY`.
+- `sqlite3_open` is `sqlite3_open_v2` with `SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE`, so it is not bound. `tests/link/sqlite_memory/memory.ts` declares it by hand and is left to S13's port.
+- `sqlite3_bind_text` and `sqlite3_bind_blob` stay out, because their last argument says who frees the bytes.
+- `EVP_DigestFinal_ex` writes as many bytes as the digest has, and OpenSSL documents at most `EVP_MAX_MD_SIZE`, 64. So `md` is marked `nish:size(64)`, a form this stage adds: a whole number is the least size the buffer may have, and a smaller one stops with `ffi-length` before C runs. Its `s` is `nish:out` and `_Nullable`, and `EVP_DigestInit_ex`'s `impl` is `_Nullable`.
+- `std/sqlite` calls its own C file, and its `allow` lists the two functions it takes from `sqlite3.h` (S13), so its module has no handle class, and a program may import it beside its own `c:sqlite`. Two packages that each bind sqlite's openers declare the same class and are refused together, which is S9's limit.
+
+`openssl/evp.h` joins `runtime/c-annotations/` here. Each function has S23's citation and record row, and the row also cites where the documentation shows it neither frees nor keeps the handle.
+
+**Tests.**
+
+- `tests/link` round trips, run again in `tests/run.js` under AddressSanitizer with `detect_leaks=1`, so a handle left open or closed twice fails: a query with bound parameters; an open that fails and still closes; an empty statement, whose `status` is 0 and `opened()` false; bad SQL and its message; `sqlite3_exec` with a row callback; a bound string through the package's own `bind_text`; a SHA-256 digest;
+- `tests/c-import/` cases with a small header of their own: a maker with a status, one that returns `void`, one that takes a lent handle, one with a nullable argument left out, a lending function with a callback, and one per unbound shape above;
+- `tests/link` negatives with an `expected.err`: a statement returned past its connection (S22), a hand-written `declare function` that takes a handle class, a call to `sqlite3_close`, `sqlite3_free(db.ptr)` in another module's class, and an assignment to `status`; and two runs that stop before C does: an empty handle lent to `sqlite3_exec`, and a 32-byte buffer given to `EVP_DigestFinal_ex`;
+- a check in the `c-annotations` section that lists every function of the vendored `sqlite3.h` and the installed `openssl/evp.h` that takes or returns one of the three types, and fails when one is bound without a prototype in Nish's file;
+- S0's survey of `sqlite3.h`, before and after.
+
+**Docs.** The c-import guide page shows the sqlite program above and replaces its sentence that a constructor cannot take another handle. `docs/LANGUAGE.md`'s handle-class section gains the `declare function` parameter, `status` and where `ptr` may be read. `docs/security/c-annotations.md` gains the rows above and "a handle type of Nish's annotations is taken only by functions Nish reviewed", citing the check; `docs/security/c-import.md` gains the `nish:owns` row and one for `ptr`.
+
 ## WP99 S13 — C is reached only through generated c modules; a hand-written C declaration is refused
 
 Decided (D9): C is reached only through declarations the build generated from a header, with no escape hatch. A `declare function`, `declare class` with fields, `declare const` or `declare let` that binds a C symbol is refused outside a generated `c:` module, with a new diagnostic code, its registry entry and a `tests/link` negative. Opaque `declare class` handles and `CPtr` stay legal as types, since they bind no symbol.
 
-It depends on S6, S7, S8, S9, S12 and S23. A hand-written declaration can say things c-import cannot yet: a struct with an anonymous union or a bitfield flattened by hand (S6), a variadic (S7), a global (S8), a callback (S9). Landing the refusal before those would take a working route to C away. `s13-parity` is the check: every declaration the repository writes by hand is reached through a `c:` module, and one that is not blocks the refusal until its header or c-import is fixed.
+It depends on S6, S7, S8, S9, S12, S23 and S24. A hand-written declaration can say things c-import cannot yet: a struct with an anonymous union or a bitfield flattened by hand (S6), a variadic (S7), a global (S8), a callback (S9), an sqlite connection opened through an `OutPtr` and closed (S24). Landing the refusal before those would take a working route to C away. `s13-parity` is the check: every declaration the repository writes by hand is reached through a `c:` module, and one that is not blocks the refusal until its header or c-import is fixed.
 
 **What gets less direct.** A hand-written declaration can claim that any function takes a `u8[]`; a generated one claims it only when the header or S23's annotations do (D11). For libc, zlib, sqlite and OpenSSL, `read(fd, buf: u8[], n)` stays a single line with no copy. For another library, and for the functions S23 lists as left opaque, the caller uses S12's copy or its annotated C function; the same holds for `NULL` to a parameter nothing marks `_Nullable`. No function becomes unreachable. `s13-parity` accepts those two routes and lists each declaration that needed one.
 
@@ -913,7 +1055,7 @@ S12 generates a module that mirrors the header: `deflate(strm: z_streamp | null,
 
 A library with no wrapper overrides gets a `c:zlib` that re-exports `c:zlib/sys` with names converted (below), so the import a program writes does not change when overrides are added later.
 
-**The overrides gain three keys**, read from the same `overrides` file S12 names. They say only where a function goes in the wrapper and what it is called; every fact about memory is the header's or S23's (D11). Each is checked against the header and refused when it does not fit (an `ok` constant the enum lacks, a `self` that is not a handle type, a `factory` whose result the header does not mark `ownership_returns`), and a memory claim in them is refused.
+**The overrides gain three keys**, read from the same `overrides` file S12 names. They say only where a function goes in the wrapper and what it is called; every fact about memory is the header's or S23's (D11). Each is checked against the header and refused when it does not fit (an `ok` constant the enum lacks, a `self` that is not a handle type, a `factory` that the header marks neither `ownership_returns` nor `nish:owns`), and a memory claim in them is refused.
 
 ```json
 {
@@ -951,7 +1093,7 @@ void foo_close(foo *f) __attribute__((ownership_takes(foo, 1)));
 | `nish:string(len)` in the header | one `string` parameter passed as its byte pointer and length, with no NUL check, for C length APIs and Rust's `&str` |
 | `prefix` | stripped from names, and the rest made camelCase; a clash between two converted names is refused with both |
 
-A factory is a top-level function because a Nish method may not return a handle (`docs/LANGUAGE.md`, "A handle class"). An iterator API (`foo_next(it)` returning NULL at the end) wraps as a `next(): T | null` method, since a user class cannot declare `[Symbol.iterator]` (NL1041). A function with a callback parameter is wrapped only once S10 binds it.
+A factory is a top-level function because a Nish method may not return a handle (`docs/LANGUAGE.md`, "A handle class"). One that returns a `Result` has to look at the handle first, and today it cannot: a factory's every `return` is a handle it opens there, so `const h = new T(...)`, a test and `return Ok(h)` are refused. This stage allows that shape in a generated wrapper only: the handle is bound once, its `status` and `opened()` are read, and each path either returns it or closes it. For an opener S24 binds, a status outside the `ok` set closes the handle, if C gave one, and is the `Err`; an `ok` status with no handle, as `sqlite3_prepare_v2` gives for an empty statement, is an `Err` with a member the generated enum adds, `NoHandle`. The closed handle takes its message with it, so a program that wants `sqlite3_errmsg` opens the class from `c:sqlite/sys`, or lists no `factory` for it. An iterator API (`foo_next(it)` returning NULL at the end) wraps as a `next(): T | null` method, since a user class cannot declare `[Symbol.iterator]` (NL1041). A function with a callback parameter is wrapped only once S10 binds it.
 
 **A child must not outlive its parent.** Many libraries open an object from another one and require the child be freed first: a statement from a database, a buffer from a device, a stream from a context. Nish does not enforce that today. Built from `tests/link/ffi_handle_lent`, with `Gpu` and `VertexBuffer` each owning a `CPtr` so both are handle classes, this program compiles under the 0.55.0 seed. It closes the `Gpu`'s fence, device and instance (401, 101, 201) before the buffer opened from them (408, 308):
 
@@ -986,7 +1128,7 @@ Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `t
 - `tests/cases/ffi_*` and `tests/cases/reject_ffi_*` hold the construct round trips and negatives. Mirror `tests/cases/ffi_array_field_*`.
 - `tests/link/ffi_*` holds linked C, negatives with an `expected.err`, and new diagnostic codes. Mirror `tests/link/ffi_array_field_bitfield`.
 - `tests/c-import/` holds generator cases, plus S0's fixture header.
-- New `tests/run.js` sections: `abi-conformance` (S5), `c-annotations` (S23), `rust` (S16) and `hpp` (S18).
+- New `tests/run.js` sections: `abi-conformance` (S5), `c-annotations` (S23, S24), `rust` (S16) and `hpp` (S18).
 
 ## Verification
 

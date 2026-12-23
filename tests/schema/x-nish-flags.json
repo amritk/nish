@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-nish": {
+    "name": "Hinted"
+  },
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "string",
+      "x-nish": {
+        "name": "hinted"
+      }
+    },
+    "b": {
+      "type": "number",
+      "x-nish": {
+        "type": "f64"
+      }
+    },
+    "c": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "a",
+    "b",
+    "c"
+  ]
+}
