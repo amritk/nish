@@ -68678,6 +68678,101 @@ if (!only || "gen_constraint_iface_method".includes(only)) {
   )
 }
 
+// --- the Public Suffix List behind nish/crypto/pki (PKI-28) ---
+// `--check` reads the module and the clock, never the network. The rest runs on
+// copies in a temporary directory, so no check here writes to the tree.
+if (!only || "crypto_pki_public_suffix_list".includes(only)) {
+  const generate = (...args) =>
+    spawnSync("node", ["scripts/gen-public-suffix.mjs", ...args], { cwd: root, encoding: "utf8", timeout: 60000 })
+  const source = fs.readFileSync(path.join(root, "std/crypto/public-suffix.ts"), "utf8")
+  const version = /^\/\/ Version: (\S+)$/m.exec(source)[1]
+  const dayAfter = (days) => new Date(Date.parse(version) + days * 86400000).toISOString().slice(0, 10)
+  const committed = generate("--check")
+  check("crypto_pki_public_suffix_list: the committed list is as generated and not stale", committed.status === 0, shown(committed))
+  const lastDay = generate("--check", "--today", dayAfter(365))
+  const stale = generate("--check", "--today", dayAfter(366))
+  check(
+    "crypto_pki_public_suffix_list: a list passes at 365 days old and is refused as stale at 366",
+    lastDay.status === 0 &&
+      stale.status === 1 &&
+      stale.stderr ===
+        `gen-public-suffix: the list of ${version} is 366 days old, over 365; run node scripts/gen-public-suffix.mjs\n`,
+    `${shown(lastDay)}\n${shown(stale)}`
+  )
+  const early = generate("--check", "--today", dayAfter(-1))
+  check(
+    "crypto_pki_public_suffix_list: a list dated after today is refused",
+    early.status === 1 &&
+      early.stderr ===
+        `gen-public-suffix: the list of ${version} is dated after today; run node scripts/gen-public-suffix.mjs\n`,
+    shown(early)
+  )
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-public-suffix-"))
+  try {
+    const copy = path.join(dir, "public-suffix.ts")
+    // Each edit leaves a date the age check accepts, so only the hash can refuse it.
+    const edits = [
+      ["a table", "|uk=,ac,", "|uk=,"],
+      ["a Version line", `// Version: ${version}`, `// Version: ${dayAfter(-1)}`],
+      ["a Commit line", /^\/\/ Commit: .*$/m, `// Commit: ${"0".repeat(40)}`],
+      ["a licence notice", "Mozilla Public\n", "Public\n"]
+    ]
+    for (const [what, from, to] of edits) {
+      const changed = source.replace(from, to)
+      fs.writeFileSync(copy, changed)
+      const edited = generate("--check", "--module", copy, "--today", version)
+      check(
+        `crypto_pki_public_suffix_list: ${what} edited by hand is refused`,
+        changed !== source &&
+          edited.status === 1 &&
+          edited.stderr ===
+            "gen-public-suffix: the generated region is not as the script wrote it; run node scripts/gen-public-suffix.mjs\n",
+        shown(edited)
+      )
+    }
+    const swallowed = generate("--module", "--check")
+    check(
+      "crypto_pki_public_suffix_list: an option does not take the next option as its value",
+      swallowed.status === 1 && swallowed.stderr === "gen-public-suffix: --module needs a value\n",
+      shown(swallowed)
+    )
+    const list = path.join(dir, "list.dat")
+    fs.writeFileSync(
+      list,
+      `// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0.
+
+// VERSION: 2026-01-02_03-04-05_UTC
+// COMMIT: 0123456789abcdef0123456789abcdef01234567
+
+// ===BEGIN ICANN DOMAINS===
+uk
+co.uk
+ac.uk
+*.ck
+!www.ck
+個人.hk
+// ===END ICANN DOMAINS===
+// ===BEGIN PRIVATE DOMAINS===
+github.io
+// ===END PRIVATE DOMAINS===
+`
+    )
+    const wrote = generate("--from", list, "--module", copy)
+    const written = fs.readFileSync(copy, "utf8")
+    check(
+      "crypto_pki_public_suffix_list: the table holds the ICANN rules by parent, in A-labels, without the PRIVATE section or one-label rules",
+      wrote.status === 0 &&
+        written.includes('RULES: string =\n  "|ck=,!www,*,|hk=,xn--gmqw5a,|uk=,ac,co,|"\n') &&
+        written.includes("// Version: 2026-01-02\n// Commit: 0123456789abcdef0123456789abcdef01234567\n") &&
+        generate("--check", "--module", copy, "--today", "2026-01-03").status === 0,
+      `${shown(wrote)}\n${/RULES: string =\n.*/.exec(written)?.[0].slice(0, 200)}`
+    )
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // --- WP92 S2: std/signals ---
 // Each `tests/cases/signals_*/` is one program, a directory because it imports
 // `nish/signals` and `nish/testing`, and the cases runner writes one module.
@@ -68800,6 +68895,90 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
         wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
       shown(wrong)
     )
+  }
+}
+
+// --- WP92 S3: std/ui/node and std/ui/dirty ---
+// Each `tests/cases/ui_bind_*/` and `ui_scenario_*/` is one program, a directory
+// because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+// every module it brings in is given to llvm-as, and it prints the same in both
+// number modes, because a setter takes i32 pixels whatever a bare literal is.
+{
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => /^ui_(bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  if (!only || "ui_bind_ ui_scenario_".includes(only)) {
+    check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
+  }
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const out = path.join(buildDir, "ui", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const run = (mode) => {
+      const exe = path.join(out, `run-${mode}`)
+      const ll = path.join(out, mode)
+      const built = spawnNish([path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check(`${name}: compiles and links in ${mode} mode`, built.status === 0, shown(built))
+      check(
+        `${name}: no performance warning in ${mode} mode`,
+        built.status === 0 && !`${built.stdout}${built.stderr}`.includes("performance:"),
+        shown(built)
+      )
+      if (built.status !== 0) {
+        return null
+      }
+      if (HAS_LLVM_AS) {
+        const refused = fs
+          .readdirSync(ll, { recursive: true })
+          .filter((file) => file.endsWith(".ll"))
+          .map((file) => ({
+            file,
+            run: spawnSync("llvm-as", [path.join(ll, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+          }))
+          .filter((one) => one.run.status !== 0)
+        check(
+          `${name}: llvm-as accepts every module in ${mode} mode`,
+          refused.length === 0,
+          refused.map((one) => `${one.file}: ${shown(one.run)}`).join("\n")
+        )
+      } else {
+        skip(`${name}: llvm-as is not installed`)
+      }
+      return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    }
+    const ran = run("i32")
+    if (ran === null) {
+      continue
+    }
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "i32", "main.ll"), "utf8")))
+    const wanted = path.join(at, "expected.out")
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+      if (ran.status === 0) {
+        fs.writeFileSync(wanted, ran.stdout)
+      }
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "i32", "main.ll")}`
+    )
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+      shown(ran)
+    )
+    const wide = run("f64")
+    if (wide !== null) {
+      check(`${name}: prints the same in f64 mode`, wide.status === 0 && wide.stdout === ran.stdout, shown(wide))
+    }
   }
 }
 
