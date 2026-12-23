@@ -98,6 +98,7 @@ PASS  a wildcard over an excluded subtree
 PASS  a wildcard below an excluded subtree
 PASS  a wildcard over a permitted subtree
 PASS  a dNSName subtree of . excludes every name
+PASS  an intermediate's, not critical
 PASS  a self-issued leaf outside a permitted subject
 PASS  a mapped address under no constraint
 PASS  an IPv4-mapped address in an excluded IPv4 subtree
@@ -108,7 +109,7 @@ PASS  a mapped address is not in a permitted IPv4 subtree
 PASS  an IPv4 address in a permitted IPv4 subtree
 PASS  a mapped SAN does not name its IPv4 host
 PASS  an IPv4 SAN does not name its mapped host
-pki name constraints: 23 passed, 0 failed, 0 skipped
+pki name constraints: 24 passed, 0 failed, 0 skipped
 PASS  an empty chain
 PASS  a leaf that is no certificate
 PASS  an intermediate that is no certificate
@@ -154,6 +155,15 @@ PASS  not the IPv4 address it maps
 PASS  a dNSName in capitals
 PASS  a dNSName with a trailing dot
 PASS  not *.com
+PASS  not a wildcard over a public suffix
+PASS  not over one of a wildcard rule
+PASS  a wildcard over a name below a public suffix
+PASS  a wildcard over an exception to a rule
+PASS  the name itself beside such a wildcard
+PASS  the second of two wildcards
+PASS  the first of two wildcards
+PASS  a wildcard over the parent of a wildcard rule
+PASS  not over a public suffix in capitals
 PASS  not a partial wildcard
 PASS  not a wildcard inside
 PASS  not an invalid dNSName
@@ -163,7 +173,7 @@ PASS  not a label of 64
 PASS  a label of 63
 PASS  a name of 253 octets
 PASS  not a name of 254 octets
-pki hostnames: 41 passed, 0 failed, 0 skipped
+pki hostnames: 50 passed, 0 failed, 0 skipped
 PASS  every code has a sentence of its own
 PASS  an unknown code has one too
 pki reasons: 2 passed, 0 failed, 0 skipped

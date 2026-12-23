@@ -8,7 +8,8 @@
 //
 // The cases after the table pin the record itself: trailers come off an
 // entry's body, and `Changelog: skip` / `Changelog-Skip:` keep commits out of
-// every output, counted on stderr but never named.
+// every output, counted on stderr but never named. The last pin where a range
+// starts when the tag is on the Release PR's head, off main's history.
 //
 //   node scripts/changelog-gen.test.mjs
 //
@@ -252,6 +253,44 @@ try {
       "a kept-out commit's Release-As still applies",
       r.status === 0 && r.stdout === "0.12.0\n" && !leaks(r.stderr),
       `exit ${r.status}\n${r.stdout}${r.stderr}`
+    )
+  }
+  {
+    // A locked Release PR: 0.10.0 is cut on a branch while a fix merges, the
+    // tag goes on that branch's commit, and the squash lands after the fix.
+    // The fix is not in 0.10.0's notes, so 0.10.1's must name it, once, and
+    // name neither the release's own merge nor what 0.10.0 already covered.
+    const dir = repo("0.9.0", ["feat(cli): announced in 0.10.0"])
+    dirs.push(dir)
+    const bump = (message) => {
+      fs.writeFileSync(
+        path.join(dir, "package.json"),
+        `${JSON.stringify({ name: "fixture", version: "0.10.0" })}\n`
+      )
+      git(dir, ["commit", "-q", "-am", message])
+    }
+    git(dir, ["branch", "-M", "main"])
+    git(dir, ["checkout", "-q", "-b", "release/next"])
+    bump("chore(release): 0.10.0")
+    git(dir, ["checkout", "-q", "main"])
+    git(dir, ["commit", "-q", "--allow-empty", "-m", "fix(cli): merged while locked"])
+    bump("chore(release): 0.10.0 (#7)")
+    const untagged = run(dir, ["--last-tag"])
+    git(dir, ["tag", "v0.10.0", "release/next"])
+    // A tag above this checkout's version is a later release, not the last one.
+    git(dir, ["tag", "v0.11.0", "release/next"])
+    const tagged = run(dir, ["--last-tag"])
+    check(
+      "the last tag is the version's own, though it is off main's history, and the one before it until then",
+      untagged.stdout === "v0.9.0\n" && tagged.stdout === "v0.10.0\n",
+      `before: ${untagged.stdout}${untagged.stderr}after: ${tagged.stdout}${tagged.stderr}`
+    )
+    const next = run(dir, ["--next"])
+    const { json, entries } = both(dir, ["--version", "0.10.1"])
+    check(
+      "what merged while the Release PR was locked is the next release's, and the release's merge is nobody's",
+      next.stdout === "0.10.1\n" && entries.map((e) => e.title).join() === "merged while locked",
+      `${next.stdout}${next.stderr}${json.stdout}${json.stderr}`
     )
   }
   {
