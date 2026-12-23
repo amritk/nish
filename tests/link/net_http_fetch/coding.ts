@@ -332,8 +332,9 @@ export const codingClient = (port: string): i32 => {
   t.check(whole(t, none, "GET", "/gzip") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "a negative maxBodyBytes refuses a gzip body");
   t.check(whole(t, none, "GET", "/zlib") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "and a deflate one");
   t.check(whole(t, none, "GET", "/until-close") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "and a gzip body that ends with the connection");
-  t.check(pieces(t, none, "GET", "/gzip", toI32(7)) === tooLarge, "a negative maxBodyBytes refuses a gzip body read in pieces");
-  t.check(pieces(t, none, "GET", "/zlib", toI32(7)) === tooLarge, "and a deflate one read in pieces");
+  // Chunked: a declared length is refused at the head, with no response to read.
+  t.check(pieces(t, none, "GET", "/chunked-gzip", toI32(7)) === tooLarge, "a negative maxBodyBytes refuses a chunked gzip body read in pieces");
+  t.check(pieces(t, none, "GET", "/chunked-zlib", toI32(7)) === tooLarge, "and a chunked deflate one");
   const small: HttpOptions = decoding();
   small.maxBodyBytes = 8 * MIB;
   const policy: OutboundPolicy = new OutboundPolicy();

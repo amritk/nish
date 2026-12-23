@@ -306,10 +306,11 @@ bomb is refused (the async case checks only that it is flat after).
   together are decoded` and `two gzip members one byte past maxBodyBytes
   together are HTTP_E_BODY_TOO_LARGE`. A body `readAll` gave
   up on hands out nothing more (`a coded body past readAll's limit stays
-  refused`). With a cap below zero the parser's own body limit refuses the
-  first encoded byte, before the decoder is fed (`a negative maxBodyBytes
-  refuses a gzip body`, `and a deflate one`, and `a negative maxBodyBytes refuses
-  a gzip body read in pieces` with the line after it). That limit holds for the bytes as
+  refused`). With a cap below zero the parser's own body limit refuses a body
+  at its `Content-Length`, or at the first encoded byte of one that has none,
+  before the decoder is fed (`a negative maxBodyBytes refuses a gzip body`, `and
+  a deflate one`, `a negative maxBodyBytes refuses a chunked gzip body read in
+  pieces`, `and a chunked deflate one`). That limit holds for the bytes as
   sent, whatever they decode to: `gzip that decodes to nothing but is sent past
   maxBodyBytes is HTTP_E_BODY_TOO_LARGE`.
 - **A redirect's own body is drained as it was sent**, so a coding on a hop
@@ -599,8 +600,8 @@ sizes keep from happening. Under `decodeContent`, no check reaches
 its room for input keeps from happening, or for one that takes more than it was
 given. Two clamps run under the checks, but no check can tell that they are
 there. The clamp of a negative cap in `HttpClientDecoder.begin` changes no
-answer, because the parser's limit refuses a body's first byte before the
-decoder is fed, and an empty body never feeds it. The clamp of a larger cap to
+answer, because the parser's limit refuses a body before any of it reaches the
+decoder, and an empty body never feeds it. The clamp of a larger cap to
 `HTTP_CLIENT_ASYNC_BODY_MAX` in the async client's `httpClientDecoderFor` shows
 only on a decoded body near 2 GB. No check reaches the `reader === null`
 fallbacks in `HttpClientDecoder.room` and `HttpClientDecoder.read`, because the

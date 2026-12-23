@@ -205,8 +205,8 @@ PASS  a maxBodyBytes lowered between fetches holds for the next body
 PASS  a negative maxBodyBytes refuses a gzip body
 PASS  and a deflate one
 PASS  and a gzip body that ends with the connection
-PASS  a negative maxBodyBytes refuses a gzip body read in pieces
-PASS  and a deflate one read in pieces
+PASS  a negative maxBodyBytes refuses a chunked gzip body read in pieces
+PASS  and a chunked deflate one
 PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB is HTTP_E_BODY_TOO_LARGE through read and readAll
 PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: Arena.used() does not move in read or in readAll
 PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
