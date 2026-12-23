@@ -37,6 +37,7 @@ import {
   LoopScope,
   ParamUse,
   pushedOnto,
+  takesArray,
   USE_ARGUMENT,
   USE_NONE,
   USE_READ,
@@ -1092,10 +1093,7 @@ class EscapeAnalysis {
     if (result.flow !== FLOW_LOCAL || !result.stable || result.escapes) {
       return null
     }
-    const isArray =
-      found.index < callee.paramTypes.length &&
-      this.table.isArray(this.table.stripNull(callee.paramTypes[found.index]))
-    return isArray ? result : new Outcome(FLOW_LOCAL, false, false)
+    return takesArray(this.table, callee, found.index) ? result : new Outcome(FLOW_LOCAL, false, false)
   }
 
   /**

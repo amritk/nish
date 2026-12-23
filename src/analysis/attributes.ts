@@ -262,7 +262,10 @@ export class PointerParamFacts {
    * only reads (`answerDropped`), and those whose answer it does nothing with
    * but return (`answerReturned`). A callee that hands the pointer back hands
    * it to that answer alone, so the first keep nothing of it and the second
-   * only return it. A place in neither is taken to keep what its callee answers.
+   * only return it. An object's dropped answer is listed with the second: it
+   * still outlives the call, which keeps the caller's object in the arena and
+   * not in a stack slot (`answeredOutcome`). A place in neither is taken to
+   * keep what its callee answers.
    */
   answerDropped: i32[]
   answerReturned: i32[]
@@ -2467,6 +2470,10 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   return table.isStruct(inner) || table.isArray(inner)
 }
 
+/** Whether `callee`'s parameter `index` is an array, `null` allowed. */
+export const takesArray = (table: TypeTable, callee: FunctionSig, index: i32): boolean =>
+  index >= 0 && index < callee.paramTypes.length && table.isArray(table.stripNull(callee.paramTypes[index]))
+
 class FactCollector {
   unit: AnalysisUnit
   table: TypeTable
@@ -2792,9 +2799,9 @@ class FactCollector {
           pointer.answerSources.push(source)
         }
         const answer = call === null ? ANSWER_KEPT : this.answerUse(name, call, callee, found.index, place)
-        if (answer === ANSWER_DROPPED) {
+        if (answer === ANSWER_DROPPED && takesArray(this.table, callee, found.index)) {
           pointer.answerDropped.push(place)
-        } else if (answer === ANSWER_RETURNED) {
+        } else if (answer !== ANSWER_KEPT) {
           pointer.answerReturned.push(place)
         }
       } else if (this.facts.escaping.add(name) && callee !== null) {
