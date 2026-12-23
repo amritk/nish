@@ -69480,4 +69480,54 @@ if (!only || "wp68_be_load".includes(only)) {
   )
 }
 
+// ---- page-sizes: what a page downloads ---------------------------------------
+//
+// scripts/page-sizes.mjs holds a ceiling per runtime/page*.mjs, on the bytes a
+// visitor downloads (WP111 S2). The copies prove the gate can fail: one grows a
+// file, one adds a file with no ceiling, and one only adds comments, which
+// nobody downloads.
+if (selects("page-sizes")) {
+  const sizes = (dir) =>
+    spawnSync(process.execPath, [path.join(root, "scripts/page-sizes.mjs"), "--check", "--dir", dir], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120000,
+    })
+  const runtimeDir = path.join(root, "runtime")
+  const real = sizes(runtimeDir)
+  check("page-sizes: every page file is within its ceiling", real.status === 0, shown(real))
+
+  const pageFiles = fs.readdirSync(runtimeDir).filter((name) => /^page.*\.mjs$/.test(name))
+  const copyWith = (label, name, added) => {
+    const dir = path.join(buildDir, "page-sizes", label)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    for (const each of pageFiles) {
+      fs.copyFileSync(path.join(runtimeDir, each), path.join(dir, each))
+    }
+    fs.appendFileSync(path.join(dir, name), added)
+    return sizes(dir)
+  }
+  // Hex digests, because gzip would fold a repeated line away.
+  const noise = Array.from({ length: 40 }, (_, i) => crypto.createHash("sha256").update(`${i}`).digest("hex"))
+  const grown = copyWith("grown", "page.mjs", `export const grown = "${noise.join("")}"\n`)
+  check(
+    "page-sizes: a file that grows past its ceiling fails, by name",
+    grown.status === 1 && /page\.mjs is \d+ bytes, over its ceiling of \d+/.test(grown.stdout),
+    shown(grown)
+  )
+  const unlisted = copyWith("unlisted", "page-new.mjs", "export const fresh = 1\n")
+  check(
+    "page-sizes: a new page file with no ceiling fails, by name",
+    unlisted.status === 1 && unlisted.stdout.includes("page-new.mjs has no ceiling"),
+    shown(unlisted)
+  )
+  const commented = copyWith("commented", "page.mjs", noise.map((line) => `// ${line}\n`).join(""))
+  check(
+    "page-sizes: comments cost nothing",
+    commented.status === 0 && commented.stdout === real.stdout,
+    shown(commented)
+  )
+}
+
 summarise()
