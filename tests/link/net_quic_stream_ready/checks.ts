@@ -81,15 +81,36 @@ export const quicStreamReadyChecks = (): i32 => {
     "240:15 8:10 120:10+"
   );
 
-  // Two long streams and one short one: the first may not keep every packet.
-  const fair: QuicStreams = openTable(WIDE, WIDE);
-  write(fair, n64(40), n32(1500), false);
-  write(fair, n64(4), n32(1500), false);
-  const first: string = packet(fair, n32(1000));
-  write(fair, n64(396), n32(10), false);
+  // A response goes out whole before the next one starts, in full packets.
+  const whole: QuicStreams = openTable(WIDE, WIDE);
+  write(whole, n64(40), n32(1500), true);
+  write(whole, n64(4), n32(1500), true);
+  const first: string = packet(whole, n32(1000));
   t.ok("a stream with more than a packet fills the first one alone", first.startsWith("40:") && frames(first) === 1);
-  t.ok("the next packet starts with the stream that waited", packet(fair, n32(1000)).startsWith("4:"));
-  t.ok("the long stream was ready before the late one, so it goes first", packet(fair, n32(1000)).startsWith("40:"));
+  const second: string = packet(whole, n32(1000));
+  t.ok("it goes on in the next packet, before the stream behind it", second.startsWith("40:") && frames(second) === 2);
+  const third: string = packet(whole, n32(1000));
+  t.ok("the stream behind it then sends the rest", third.startsWith("4:") && frames(third) === 1);
+
+  // A stream refilled as fast as it sends gives way after a buffer's worth: four
+  // packets carry a little less than 4096 bytes, so the fifth ends the turn.
+  const greedy: QuicStreams = openTable(WIDE, WIDE);
+  write(greedy, n64(40), n32(4096), false);
+  write(greedy, n64(4), n32(10), true);
+  let acked: i64 = n64(0);
+  let alone: i32 = n32(0);
+  for (let i: i32 = n32(0); i < 20; i += 1) {
+    const text: string = packet(greedy, n32(1000));
+    if (!text.startsWith("40:") || frames(text) !== 1) {
+      break;
+    }
+    const length: i32 = greedy.lastLength;
+    greedy.chunkAcked(n64(40), acked, length, false);
+    write(greedy, n64(40), length, false);
+    acked += toI64(length);
+    alone += 1;
+  }
+  t.eqI32("a stream that is refilled as it sends gives way after a buffer's worth", alone, n32(5));
 
   const lost: QuicStreams = openTable(WIDE, WIDE);
   write(lost, n64(80), n32(100), true);

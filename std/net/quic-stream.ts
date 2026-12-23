@@ -1033,8 +1033,9 @@ export class QuicStreams {
    * The streams that have something to send, `readyCount` slots from
    * `readyHead`, in turn: a packet looks only at these, however many streams
    * are open and idle. A slot joins at the back when it is written or loses
-   * a chunk. Its turn over, it leaves, or goes to the back again while it has
-   * more; a turn the packet had no room for is not over.
+   * a chunk, and keeps the front for as long as its turn lasts (`readyTurn`),
+   * from one packet into the next. Its turn over, it leaves, or goes to the
+   * back again while it has more.
    */
   private ready: i32[]
   /**
@@ -1117,6 +1118,8 @@ export class QuicStreams {
   private readyCount: i32 = 0
   /** How many streams of `ready` this packet has not looked at yet. */
   private readyLeft: i32 = 0
+  /** The bytes the stream at the front may still send before the others get their turn. */
+  private readyTurn: i32 = 0
   /** Whether the last `putNextChunk` carried the FIN, for the packet's record. */
   lastFin: boolean = false
   /** Whether some stream may owe a control frame, so `putNextControl` looks at the slots at all. */
@@ -1160,6 +1163,7 @@ export class QuicStreams {
     this.free = quicStreamZeros(count > 0 ? count : QUIC_STREAM_ONE)
     this.ready = quicStreamZeros(count > 0 ? count : QUIC_STREAM_ONE)
     this.bufferSize = bufferSize
+    this.readyTurn = bufferSize
     this.maxBidi = maxBidi
     this.maxUni = maxUni
     this.localStreams = localStreams
@@ -1381,6 +1385,7 @@ export class QuicStreams {
     this.readyHead = 0
     this.readyCount = 0
     this.readyLeft = 0
+    this.readyTurn = this.bufferSize
     this.streamOwes = false
     this.maxDataOwed = false
     this.dataBlockedOwed = false
@@ -1651,6 +1656,7 @@ export class QuicStreams {
     this.readyHead = (at + 1) % size
     this.readyCount = count - 1
     this.readyLeft = left - 1
+    this.readyTurn = this.bufferSize
     const stream: QuicStream = this.slots[k]
     stream.sendQueued = false
     if (stream.id >= 0 && stream.wantsToSend()) {
@@ -2390,10 +2396,19 @@ export class QuicStreams {
           break
         }
       }
-      this.turnReady(k)
       if (next > at) {
+        this.readyTurn = this.readyTurn - this.lastLength
+        // One stream at a time, not a packet from each in turn: that would
+        // finish them all late, and cut their last bytes into packets that
+        // are not full, which cannot leave in one segmented send. A turn is
+        // a buffer's worth, so a stream refilled as it sends cannot hold
+        // the others back.
+        if (this.readyTurn <= 0 || !stream.wantsToSend() || this.waitsForCredit(stream)) {
+          this.turnReady(k)
+        }
         return next
       }
+      this.turnReady(k)
     }
     return at
   }
