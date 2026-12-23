@@ -434,8 +434,6 @@ export class Emitter {
   readsRefBase: boolean
   /** Whether a compact class's links decode zero-based on this target (`zeroBasedLinks`). */
   zeroBasedLinks: boolean
-  /** Whether a narrow value C hands over arrives extended on this target (`cExtendsNarrow`). */
-  cExtends: boolean
   /** WP56: the depth the current function's scope took beside `%arena.mark`, or `""`. */
   scopeBuilderDepth: string
   /** WP56: the depth taken beside the last call-site reclaim's mark, or `""` (`beginReclaim`). */
@@ -544,6 +542,8 @@ export class Emitter {
   /** Under `ASYNC_ALL`, the group and the member the call takes its place in. */
   asyncGroup: i32
   asyncMember: i32
+  /** Whether a narrow value C hands over arrives extended on this target (`cExtendsNarrow`). */
+  cExtends: boolean
   /** Under `ASYNC_ALL`, each member's frame head, operand count and ABI, for the answers. */
   asyncHeads: string[]
   asyncCounts: i32[]
