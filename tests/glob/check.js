@@ -245,6 +245,21 @@ const checkLimits = ({ check, run, dir }, root) => {
     round.failed
   )
 
+  // The kernel takes the `..` behind a link to `far/in` to `far`, where a file
+  // has the pattern for a name; the walk goes back over `link` to `near`.
+  const back = path.join(dir, "back")
+  fs.mkdirSync(path.join(back, "near"), { recursive: true })
+  fs.mkdirSync(path.join(back, "far", "in"), { recursive: true })
+  fs.writeFileSync(path.join(back, "near", "a.ts"), "")
+  fs.writeFileSync(path.join(back, "far", "[a].ts"), "")
+  fs.symlinkSync("../far/in", path.join(back, "near", "link"))
+  const stepped = expand(run, back, ["near/link/../[a].ts"])
+  check(
+    "glob: a class behind a link and .. is matched, though a file elsewhere has it for a name",
+    stepped.ran.status === 0 && stepped.files.join(" ") === "near/a.ts",
+    stepped.failed
+  )
+
   const alias = path.join(dir, "alias")
   fs.symlinkSync("looped", alias)
   const linked = expand(run, alias, ["*.ts"])
@@ -313,6 +328,14 @@ const TOO_DEEP = "glob: the pattern nests too deeply"
  */
 const REFUSED = [
   ["fast", "more characters than the cap", "*".repeat(10001), TOO_LARGE],
+  // Dropped one at a time before they were counted, these took time quadratic
+  // in their number.
+  [
+    "fast",
+    "more characters than the cap, all but one of them in leading ./",
+    `${"./".repeat(5000)}a`,
+    TOO_LARGE,
+  ],
   ["minimatch", "more characters than the cap", `a${" ".repeat(10000)}`, TOO_LARGE],
   ["fast", "more states than the cap", "*?".repeat(4999), TOO_LARGE],
   ["minimatch", "nested braces and negations past the cap", "{a,!(b|{c,d})}".repeat(700), TOO_LARGE],
@@ -326,6 +349,8 @@ const REFUSED = [
     TOO_LARGE,
   ],
   ["minimatch", "a class whose braces spell too many words", `[${"{a,b}".repeat(22)}]`, TOO_LARGE],
+  // Read as text once its class has failed, a word is no deeper than the class was.
+  ["minimatch", "a class that holds nothing, in groups to the depth", nested("x@(", 32, "[z-a]", ")"), ""],
   // Its 1,024 words fit in the states: only the count of what is spelled refuses it.
   [
     "minimatch",
@@ -347,10 +372,11 @@ const REFUSED = [
   ["fast", "negations nested past the depth", nested("!(a|", 33, "b", ")"), TOO_DEEP],
   ["minimatch", "braces nested past the depth", nested("{a,", 33, "b", "}"), TOO_DEEP],
   ["minimatch", "braces nested to the depth", nested("{a,", 32, "b", "}"), ""],
-  ["minimatch", "negations nested past the depth", `x${nested("!(a|", 34, "b", ")")}`, TOO_DEEP],
+  ["minimatch", "negations nested past the depth", `x${nested("!(a|", 33, "b", ")")}`, TOO_DEEP],
+  ["minimatch", "negations nested to the depth", `x${nested("!(a|", 32, "b", ")")}`, ""],
 ]
 
-const checkCompile = ({ check, run, dir }) => {
+const checkCompile = ({ check, run, driver, dir }) => {
   const patternFile = path.join(dir, "refused")
   const pathFile = path.join(dir, "refused-paths")
   fs.writeFileSync(pathFile, "a\n")
@@ -362,6 +388,27 @@ const checkCompile = ({ check, run, dir }) => {
       `glob: the ${dialect} dialect ${wanted === "" ? "compiles" : "refuses"} ${what}`,
       ran.status === 0 && (wanted === "" ? /^[01]$/.test(got) : got === wanted),
       `exit ${ran.status} ${ran.signal ?? ""}\n${got}\n${ran.stderr}`
+    )
+  }
+
+  // Each of these is 4,901 words of 5,000 characters, which took over a gigabyte
+  // where the words were counted after they were spelled. macOS has no such
+  // limit to set, and there only the answer is checked.
+  const words5000 = `${"a".repeat(5000)}{${",".repeat(4900)}}`
+  const bounded = 'ulimit -v 524288 2>/dev/null; exec "$0" "$@"'
+  for (const [what, pattern] of [
+    ["group", `@(${words5000})`],
+    ["class", `[${words5000}]`],
+  ]) {
+    fs.writeFileSync(patternFile, `${pattern}\n`)
+    const ran = spawnSync("bash", ["-c", bounded, driver, "match", "minimatch", patternFile, pathFile], {
+      encoding: "utf8",
+      timeout: DEADLINE,
+    })
+    check(
+      `glob: a ${what} of 4901 words of 5000 characters is refused inside 512 MB`,
+      ran.status === 0 && ran.stdout.trimEnd() === TOO_LARGE,
+      `exit ${ran.status} ${ran.signal ?? ""}\n${ran.stdout}${ran.stderr}`
     )
   }
 
@@ -442,7 +489,7 @@ const checkCompile = ({ check, run, dir }) => {
 /** Every check of the section, over the built driver. */
 export const checkGlob = ({ check, driver, dir }) => {
   const run = runner(driver)
-  const suite = { check, run, dir }
+  const suite = { check, run, driver, dir }
   checkMatches(suite)
   checkCompile(suite)
   checkLimits(suite, checkTrees(suite))

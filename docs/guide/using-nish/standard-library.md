@@ -732,7 +732,8 @@ A match takes time linear in the path and allocates nothing. A pattern of more
 than 10,000 characters or states, or with groups more than 32 deep, is refused.
 In minimatch's dialect, braces inside `[...]`, inside a group such as `@(…)`, or
 after a `!(…)` in the same path segment are written out in full and count
-towards the 10,000, so `!(a){b,c}{d,e}…` runs out after about a dozen sets.
+towards the 10,000, so `x!(a){b,c}{d,e}…` runs out after about ten sets. (At the
+very start of a pattern, `!` negates the whole pattern instead.)
 
 `globExpand(patterns, root)` answers the absolute paths of the files the
 patterns stand for:

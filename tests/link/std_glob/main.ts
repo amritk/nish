@@ -54,6 +54,11 @@ const viable = (t: Suite, pattern: string, prefix: string, expected: boolean): v
   t.eqBool(`viable ${pattern} under ${prefix}`, c.isOk() && c.value.viable(prefix), expected)
 }
 
+const viableMini = (t: Suite, pattern: string, prefix: string, expected: boolean): void => {
+  const c = minimatchCompile(pattern, false)
+  t.eqBool(`minimatch viable ${pattern} under ${prefix}`, c.isOk() && c.value.viable(prefix), expected)
+}
+
 export const main = (): i32 => {
   const t = new Suite("std_glob")
 
@@ -82,6 +87,13 @@ export const main = (): i32 => {
   own(t, "fast", "š", ["š", "ṡ"], "š")
   own(t, "minimatch", "[à-š]", ["ē", "ṡ"], "ē")
 
+  // Two characters whose units are the bytes of one: `é` is c3 a9 in UTF-8.
+  own(t, "fast", "Ã©", ["Ã©", "ÃƩ", "é"], "Ã©")
+  own(t, "fast", "?", ["Ã©", "é"], "é")
+  own(t, "fast", "??", ["Ã©", "é"], "Ã©")
+  own(t, "minimatch", "?", ["Ã©", "é"], "é")
+  own(t, "minimatch", "[Ã]©", ["Ã©", "é"], "Ã©")
+
   // Where a package writes a regular expression that means something else: the
   // module header lists each. `tests/glob/check.js` has the ones that a run
   // under Node answers otherwise.
@@ -102,6 +114,14 @@ export const main = (): i32 => {
   // `matchBase` finds the last segment under any directory.
   const base = minimatchCompile("*.ts", true)
   t.ok("viable matchBase *.ts under src/", base.isOk() && base.value.viable("src/"))
+  // A number range is read ahead of the walk, so a prefix that ends before one
+  // must leave it open.
+  viableMini(t, "a/{1..3}/b", "a/", true)
+  viableMini(t, "a/{1..3}/b", "a/2/", true)
+  viableMini(t, "a/{1..3}/b", "a/4/", false)
+  viableMini(t, "a/{1..3}/b", "b/", false)
+  viableMini(t, "a/{1..3}", "a/", true)
+  viableMini(t, "**/{1..3}/b", "x/y/", true)
 
   const none = globExpand([], ".")
   t.ok("no pattern reaches no file", none.isOk() && none.value.length === 0)

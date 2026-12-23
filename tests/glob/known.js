@@ -19,13 +19,33 @@ export const KNOWN_MATCHES = [
       ..."!|*(/***(+ {[ab] @({a,b}b{a,b}* ?(!(a)/|+([!a] @(/1+([ab]/ !{!(a) +(!(a|b)?(({a,b} ..?(@(**".split(
         " "
       ),
-      ..."!|)\\+( ..*(!(a|b)".split(" "),
+      ..."!|)\\+( ..*(!(a|b) *(!(a) ?(!(.js) /*(!(a|b)** a](** [!a]?([!a]".split(" "),
     ],
   },
   {
     dialects: ["fast"],
-    why: "upstream loses the first piece of a run of text that follows something it had to rewrite: the `*` of `\\*|`, the `{` or `(` of a group, a dot's escape",
-    patterns: [..."\\*|.{1..3}- !(a|b)***.js ,{1..3}[ab]|.js!(a) +(\\{a,b}{a,b}".split(" ")],
+    why: "upstream loses the first piece of a run of text that follows something it had to rewrite: the `*` of `\\*|`, the `{` or `(` of a group, a dot's escape, a run of three stars or more",
+    patterns: [
+      "***(a|b).js",
+      "***|bb",
+      "******/a|",
+      ..."\\*|.{1..3}- !(a|b)***.js ,{1..3}[ab]|.js!(a) +(\\{a,b}{a,b}".split(" "),
+    ],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream takes the `!` before a `(?=` for one that negates the whole pattern, and hands the group to its regular expression as a lookahead; here the `!` is text and so is what the group holds",
+    patterns: ["!(?=a)"],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream escapes only the first of a run of one special character, so the second `|` of `||b` is an alternation, and the second `+` of `++` a repeat",
+    patterns: ["b||**", "||b", "++"],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream writes the `**` before quoted text as a group and never closes it where other text follows the quotes, and an expression that does not parse matches nothing",
+    patterns: ['**"a"b'],
   },
   {
     dialects: ["fast"],
@@ -48,19 +68,59 @@ export const KNOWN_MATCHES = [
     patterns: ["!@(|{)"],
   },
   {
-    dialects: ["minimatch", "matchBase"],
-    why: "upstream closes a negation inside parentheses without the `$` that ends it, so the `(!(a))` of `!(!(a))` leaves out everything that starts with an a there; here it leaves out just `a`",
-    patterns: ["!(!(a))", "!(!(a){,a}){,b}", "!(a!({b,c}){,b}){,c}"],
+    dialects: ["fast"],
+    why: "upstream leaves the path `.` out where a class with a `[:name:]` in it stands behind a `**/`, though any other class there takes it, and `a/.` too",
+    patterns: ["**/[[:punct:]]"],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream keeps a slash out of a negated class only where the class names no `[:name:]`; here no class matches a slash",
+    patterns: ["[![:alpha:]]"],
   },
   {
     dialects: ["minimatch", "matchBase"],
-    why: "upstream writes a wildcard that stands before a `]` or a `|` behind it, so its `*]` starts with the bracket",
-    patterns: ["*]", "a*|"],
+    why: "upstream closes a negation inside parentheses without the `$` that ends it, and takes all that stands behind it for what it looks ahead to, the other ways of the group too: the `(!(a))` of `!(!(a))` leaves out everything that starts with an a there, `@(!(a)|b)` everything that starts with an a or a b but for `b` itself, and `@(!(a)|)` everything; here each leaves out just `a`",
+    patterns: [
+      ..."!(!(a)) !(!(a){,a}){,b} !(a!({b,c}){,b}){,c} @(!(a)|b) *(!(a)|b) @(!(foo)|) @(!(a)|) @(!()|)".split(
+        " "
+      ),
+      ..."+(!(c).) *(!(a)b) *(!()a) a!(!()|) b!(!())c".split(" "),
+    ],
+  },
+  {
+    dialects: ["minimatch", "matchBase"],
+    why: "upstream writes a wildcard that stands before a `]`, `)` or `|` behind it, so its `*]` starts with the bracket, and its `!(*)` is `()` and then anything",
+    patterns: ["*]", "a*|", "?)", "*)", "**)", "!(*)", "!(?)", "?|?", "?]"],
   },
   {
     dialects: ["minimatch", "matchBase"],
     why: "upstream loses the pattern where a second group follows a negation, and is left with an expression that matches nothing",
-    patterns: ["?(a)!(a|b)?(a)", "+(a)!(a)!(a)"],
+    patterns: ["?(a)!(a|b)?(a)", "+(a)!(a)!(a)", "*()!(a)?()", "c*(@()!()!())"],
+  },
+  {
+    dialects: ["minimatch", "matchBase"],
+    why: "upstream is left with an expression that matches nothing where a group with a negation in it is never closed; here the group is text",
+    patterns: ["*(!(a)", "?(!(.js)"],
+  },
+  {
+    dialects: ["minimatch", "matchBase"],
+    why: "upstream writes the word `undefined` for a `[` that is never closed and stands behind a wildcard or in a class; here it is a bracket",
+    patterns: ["*[", "?[", "[*", "[ab][", "[[:alpha:][", "[!(a)!(a|b)*["],
+  },
+  {
+    dialects: ["minimatch", "matchBase"],
+    why: "upstream tries a class as an expression of its own, where the `[]` of `[](]` is a whole class and the parenthesis behind it a mistake, and then reads all of it as text",
+    patterns: ["[](]", "[])]", "[](,(:]", "[]{):]"],
+  },
+  {
+    dialects: ["minimatch", "matchBase"],
+    why: "upstream carries the escape of an `@` on to the wildcard behind it, so its `a\\@*` is the text `a@*`",
+    patterns: ["a\\@*", "a\\@*(b)", "\\@*/x"],
+  },
+  {
+    dialects: ["matchBase"],
+    why: "upstream finds an empty last segment in a path of two or more slashes and nothing else; here such a path has none",
+    patterns: ["**"],
   },
   {
     dialects: ["minimatch", "matchBase"],
@@ -73,7 +133,7 @@ export const KNOWN_MATCHES = [
 export const KNOWN_LISTS = [
   {
     why: "a pattern that names an existing file is that file, as Spectral has it before it calls fast-glob; fast-glob alone reads a class, a group or braces",
-    lists: [["[a].ts"], ["(a|b).ts"], ["{a,b}.ts"]],
+    lists: [["[a].ts"], ["(a|b).ts"], ["{a,b}.ts"], ["x/../[a].ts"]],
   },
   {
     why: "upstream loses the first piece of the text after `{1..3}`, so it looks for a file named `.yaml` in each directory",
@@ -86,5 +146,13 @@ export const KNOWN_LISTS = [
   {
     why: "upstream drops one leading `./` and then finds no entry that starts with the second",
     lists: [["././src/*.ts"]],
+  },
+  {
+    why: "upstream does not count a `?` alone as a wildcard when it looks for the directory to start in, and looks in one named `?`",
+    lists: [["?/**"]],
+  },
+  {
+    why: "upstream reads no directory deeper than the pattern has segments, where a pattern that starts with a negation matches files below that; here every file it matches is found",
+    lists: [["./!*.ts"], ["!(./a).ts"]],
   },
 ]

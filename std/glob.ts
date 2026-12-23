@@ -47,12 +47,31 @@
  *
  *   - `\d`, `\w`, `\s` and `\x41` are the texts `d`, `w`, `s` and `x41`.
  *     fast-glob passes them on as escapes of a regular expression.
+ *   - A class matches no `/`, whatever it names. fast-glob lets `[![:alpha:]]`
+ *     match one, and does not match the path `.` with a class that has such a
+ *     name and stands behind a `**`.
  *   - A `*` or `?` straight before a `]`, `)` or `|` that closes nothing, and a
  *     `[` with no `]` behind a wildcard or a class, are matched in the order they
  *     are written. minimatch swaps the first two and matches nothing with the
  *     last.
- *   - `?(a)!(a|b)?(a)` and `+(a)!(a)!(a)` match what is left once the negations
- *     are taken off. minimatch matches nothing with either.
+ *   - Text is matched as it is written wherever it stands. fast-glob loses the
+ *     first piece of a run of text behind three stars or more, as in
+ *     `***(a|b).js`, reads the first `|` or `+` of a run as an operator, as in
+ *     `b||**` and `++`, and matches nothing with quoted text behind a `**` and
+ *     before more text, as in `**"a"b`.
+ *   - A negation inside a group leaves out what it names and no more: `@(!(a)|b)`
+ *     matches everything but `a`. minimatch has it look ahead to the rest of the
+ *     group as well, so there it leaves out all that starts with an `a` or a `b`,
+ *     but for `b` itself.
+ *   - `?(a)!(a|b)?(a)`, `+(a)!(a)!(a)` and `*()!(a)?()` match what is left once
+ *     the negations are taken off, and a group with a negation in it that is
+ *     never closed, as in `*(!(a)`, is text. minimatch matches nothing with any.
+ *   - A class that starts with a `]` may hold a parenthesis: `[](]` matches `]`
+ *     and `(`. minimatch reads it as text.
+ *   - An escape holds for one character, so `a\@*` is `a@` and then anything.
+ *     minimatch reads the `*` behind an escaped `@` as text too.
+ *   - A `**` under `matchBase` does not match a path of two or more slashes and
+ *     nothing else, as it does in minimatch.
  *
  * ## What a match costs
  *
@@ -87,8 +106,7 @@ export const GLOB_MAX_DEPTH: i32 = 32
 /** The most directories one `globExpand` reads before it gives up. */
 export const GLOB_MAX_DIRECTORIES: i32 = 1000000
 
-// Above every code point: an invalid byte `b` reads as `GLOB_INVALID + b`, and
-// under Node so does a UTF-16 unit, which has 16 bits.
+// Above every code point: an invalid byte `b` reads as `GLOB_INVALID + b`.
 const GLOB_INVALID: i32 = 0x110000
 
 const GLOB_TOO_LARGE: string = "glob: the pattern is too large"
@@ -260,17 +278,24 @@ const zeros = (n: i32): i32[] => {
   return a
 }
 
+/** Whether a string is UTF-8 bytes, as natively, and not UTF-16 units, as under Node. */
+const unitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
+
 /** Whether `b` is a UTF-8 continuation byte. */
 const isContinuation = (b: i32): boolean => b >= 0 && (b & 0xc0) === 0x80
 
 /**
  * The code point at byte `p`, packed as `cp * 8 + width`. A byte that does not
- * start a valid UTF-8 sequence is one character, `GLOB_INVALID + byte`.
+ * start a valid UTF-8 sequence is one character, `GLOB_INVALID + byte`. A
+ * UTF-16 unit is a character as it stands.
  */
 const decodeAt = (text: string, p: i32): i32 => {
   const b0: i32 = byteAt(text, p)
   if (b0 >= 0 && b0 < 0x80) {
     return (b0 & 0x7f) * 8 + 1
+  }
+  if (!unitsAreBytes()) {
+    return (b0 & 0xffff) * 8 + 1
   }
   const invalid: i32 = (GLOB_INVALID + (b0 & 0xffff)) * 8 + 1
   const b1: i32 = byteAt(text, advance(p, 1))
@@ -308,6 +333,9 @@ const decodeBefore = (text: string, p: i32): i32 => {
   const last: i32 = byteAt(text, difference(p, 1))
   if (last < 0x80) {
     return (last & 0x7f) * 8 + 1
+  }
+  if (!unitsAreBytes()) {
+    return (last & 0xffff) * 8 + 1
   }
   let width: i32 = 2
   while (width <= 4) {
@@ -451,8 +479,6 @@ class GlobTable {
   spans: i32[]
   /** For each number range, four numbers: from, to, step and padded width. */
   ranges: u64[]
-  /** Set once a state may accept without reading to the end of the path. */
-  open: boolean
   dry: boolean
   /** Characters read in spelling out braces, against `GLOB_MAX_STATES`. */
   spelled: i32
@@ -465,7 +491,6 @@ class GlobTable {
     this.classes = []
     this.spans = []
     this.ranges = []
-    this.open = false
     this.dry = false
     this.spelled = 0
     this.error = ""
@@ -487,9 +512,6 @@ class GlobTable {
   state(op: i32, a: i32, b: i32): i32 {
     if (this.dry) {
       return 0
-    }
-    if (a === STATE_TRUE || op === OP_RANGE) {
-      this.open = true
     }
     if (toI32(this.op.length) >= GLOB_MAX_STATES) {
       this.tooLarge()
@@ -670,6 +692,9 @@ const AFTER_BRACKET: i32 = 9
 const AFTER_STAR: i32 = 10
 const AFTER_GLOBSTAR: i32 = 11
 
+/** Whether `c` after `(?` makes it one of a regular expression's own groups. */
+const isLook = (c: i32): boolean => isOneOf("!=<:", c)
+
 /** The pattern of one `globCompile`, being parsed into items. */
 class GlobFast {
   table: GlobTable
@@ -680,6 +705,8 @@ class GlobFast {
   split: i32[]
   /** The pattern is one its dialect compiles to an invalid expression. */
   never: boolean
+  /** An even run of `!` came before what is parsed: a `*` that starts it has no guard. */
+  bangs: boolean
 
   constructor(table: GlobTable, codes: i32[]) {
     this.table = table
@@ -687,6 +714,7 @@ class GlobFast {
     this.close = []
     this.split = []
     this.never = false
+    this.bangs = false
     this.pair()
   }
 
@@ -736,7 +764,7 @@ class GlobFast {
 
   /** Where the quoted text that opens at `i` ends, or the end of the pattern. */
   quoteEnd(i: i32): i32 {
-    let k: i32 = i + 1
+    let k: i32 = advance(i, 1)
     while (k < this.size() && this.at(k) !== CHAR_QUOTE) {
       k += 1
     }
@@ -1018,17 +1046,20 @@ class GlobFast {
     while (this.at(end) === CHAR_STAR) {
       end = advance(end, 1)
     }
-    if (
-      this.at(end) === CHAR_OPEN &&
-      slotOf(this.close, end, -1) > 0 &&
-      this.at(advance(end, 1)) !== CHAR_QUESTION
-    ) {
-      end = difference(end, 1)
-    }
     const inBrace: boolean =
       braces > 0 && (prev === AFTER_COMMA || prev === AFTER_BRACE_OPEN || prev === AFTER_BRACE_CLOSE)
     const whole: boolean =
       prev === AFTER_START || prev === AFTER_SLASH || prev === AFTER_OPEN || prev === AFTER_CLOSE || inBrace
+    // The last star opens a `*(...)`, unless a globstar took it first: where one
+    // can stand, the second star makes it and any after that only join it.
+    if (
+      this.at(end) === CHAR_OPEN &&
+      slotOf(this.close, end, -1) > 0 &&
+      this.at(advance(end, 1)) !== CHAR_QUESTION &&
+      (difference(end, i) <= 2 || !whole)
+    ) {
+      end = difference(end, 1)
+    }
     if (difference(end, i) === 2 && whole) {
       while (
         this.at(end) === CHAR_SLASH &&
@@ -1072,8 +1103,27 @@ class GlobFast {
         pushGroup(items, ITEM_ONCE, [[], [new GlobItem(ITEM_CHAR, CHAR_SLASH)], run])
         return advance(end, 1)
       }
-      const closes: boolean = braces > 0 && (next === CHAR_COMMA || next === CHAR_BRACE_CLOSE)
-      if (next === -1 || next === CHAR_SLASH || next === CHAR_CLOSE || next === CHAR_BRACE || closes) {
+      // Quoted text does not end a globstar; what comes after it does.
+      let after: i32 = end
+      while (this.at(after) === CHAR_QUOTE) {
+        after = advance(this.quoteEnd(after), 1)
+      }
+      const past: i32 = this.at(after)
+      const closes: boolean = braces > 0 && (past === CHAR_COMMA || past === CHAR_BRACE_CLOSE)
+      // Of the groups, picomatch reads only an `@(` as the end of a globstar.
+      const once: boolean =
+        past === CHAR_AT &&
+        this.at(advance(after, 1)) === CHAR_OPEN &&
+        this.at(advance(after, 2)) !== CHAR_QUESTION
+      if (
+        past === -1 ||
+        past === CHAR_SLASH ||
+        past === CHAR_CLOSE ||
+        past === CHAR_BRACE ||
+        (past === CHAR_OPEN && after > end) ||
+        once ||
+        closes
+      ) {
         this.guard(items, prev, false)
         pushItem(items, ITEM_GLOBSTAR)
         return end
@@ -1086,7 +1136,7 @@ class GlobFast {
 
   /** What keeps a star at the start of a segment off `.` and `..`. */
   guard(items: GlobItem[], prev: i32, nonempty: boolean): void {
-    if (prev !== AFTER_START && prev !== AFTER_SLASH && prev !== AFTER_DOT) {
+    if ((prev !== AFTER_START || this.bangs) && prev !== AFTER_SLASH && prev !== AFTER_DOT) {
       return
     }
     pushItem(items, prev === AFTER_DOT ? ITEM_NODOTSLASH : ITEM_NODOTS)
@@ -1117,7 +1167,7 @@ class GlobFast {
       const classed: i32 = c === CHAR_BRACKET ? this.classEnd(i) : -1
       if (
         shut > 0 &&
-        this.at(advance(i, 2)) !== CHAR_QUESTION &&
+        (this.at(advance(i, 2)) !== CHAR_QUESTION || (c === CHAR_BANG && !isLook(this.at(advance(i, 3))))) &&
         !(c === CHAR_QUESTION && prev === AFTER_OPEN)
       ) {
         // Something has to be there when the pattern opens with a group that
@@ -1232,6 +1282,8 @@ class GlobFast {
         } else if (c === CHAR_DOT) {
           const opens: boolean = braces > 0 || parens > 0 || prev === AFTER_START || prev === AFTER_SLASH
           now = opens ? AFTER_DOT : AFTER_TEXT
+        } else if (c === CHAR_CLOSE) {
+          now = AFTER_CLOSE
         }
         i += 1
       }
@@ -2312,6 +2364,13 @@ class GlobMini {
       : value === CHAR_BRACKET_CLOSE && classClose(codes, 0, n) >= 0
     if (closed) {
       dropCode(codes)
+      // A word is copied whole, so its length counts and not only its nodes: many
+      // words may share a long start.
+      this.table.spelled = advance(this.table.spelled, toI32(codes.length))
+      if (this.table.spelled > GLOB_MAX_STATES) {
+        this.table.tooLarge()
+        return false
+      }
       this.words.push(codes.map((c: i32): i32 => c))
       this.after.push(next)
     }
@@ -2376,7 +2435,7 @@ class GlobMini {
     let k: i32 = 0
     for (const word of words) {
       const item: GlobItem = new GlobItem(type === CHAR_BANG ? ITEM_NOT : groupKind(type), 0)
-      item.alts = this.parse(word, 0, toI32(word.length), 0, true)
+      item.alts = this.parse(word, 0, toI32(word.length), 1, true)
       const then: i32 = slotOf(after, k, 0)
       const next: i32 = this.ref(then, mid)
       const look: i32 = holdsNot(item) ? this.ref(then, ROLE_AHEAD_END) : next
@@ -2426,7 +2485,8 @@ class GlobMini {
           pushChar(items, c)
         }
         if (id < 0 && shut >= 0) {
-          for (const alt of this.parse(codes, i, shut, inner, false)) {
+          // Text read again is no group, so it nests no deeper.
+          for (const alt of this.parse(codes, i, shut, depth, false)) {
             appendAll(items, alt)
           }
           pushChar(items, CHAR_BRACKET_CLOSE)
@@ -2594,20 +2654,16 @@ export class Glob {
     let c: i32 = -1
     let after: i32 = -1
     while (true) {
-      let live: boolean = true
       // minimatch reads a run of slashes as one, so the first of them stands
       // where the last does.
       if (!(this.minimatch && c === CHAR_SLASH && after === CHAR_SLASH)) {
-        live = this.sweep(path, p, c, partial)
+        this.sweep(path, p, c, partial)
         if (p === base && (slotOf(this.cur, this.baseRoot, 0) & 1) === 1) {
           found = true
         }
       }
       if (p <= 0) {
         break
-      }
-      if (!live && !this.table.open && !partial) {
-        return found
       }
       after = c
       const before: i32 = decodeBefore(path, p)
@@ -2625,9 +2681,9 @@ export class Glob {
 
   /**
    * Fills `cur` for position `p`, where the character is `c`, or -1 at the end
-   * of the path. Answers whether any state accepts from here.
+   * of the path.
    */
-  private sweep(path: string, p: i32, c: i32, partial: boolean): boolean {
+  private sweep(path: string, p: i32, c: i32, partial: boolean): void {
     const { op, a: as, b: bs } = this.table
     const { cur, prev } = this
     const end: boolean = c < 0
@@ -2636,7 +2692,6 @@ export class Glob {
     const segment: boolean = end || c === CHAR_SLASH
     // What a state that reads a character answers when it cannot read `c`.
     const unknown: i32 = more ? 1 : 0
-    let live: i32 = 0
     let q: i32 = 0
     while (q < toI32(op.length) && q < toI32(as.length) && q < toI32(bs.length) && q >= 0) {
       const a: i32 = as[q]
@@ -2722,16 +2777,14 @@ export class Glob {
           // Bit 0 is the answer, and bit k the answer of `a` at k characters
           // to the right.
           v = (((slotOf(prev, q, 0) >> 1) & 0x1fffffff) << 2) | ((slotOf(prev, a, 0) & 1) << 1)
-          v |= this.number(path, p, c, b, v)
+          v |= unknown | this.number(path, p, c, b, v)
           break
         default:
           break
       }
-      live |= v
       putSlot(cur, q, v)
       q = advance(q, 1)
     }
-    return live !== 0
   }
 }
 
@@ -2748,6 +2801,9 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
   if (pattern === "") {
     return Err("glob: the pattern is empty")
   }
+  if (toI32(pattern.length) > GLOB_MAX_STATES) {
+    return Err(GLOB_TOO_LARGE)
+  }
   let text: string = pattern
   if (text === "***") {
     text = "*"
@@ -2755,27 +2811,25 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
     text = "**"
   }
   let dots: i32 = 0
-  while (text.startsWith("./")) {
-    text = text.substring(2)
-    dots = advance(dots, 1)
+  while (byteAt(text, dots) === CHAR_DOT && byteAt(text, advance(dots, 1)) === CHAR_SLASH) {
+    dots = advance(dots, 2)
   }
+  text = text.substring(dots)
   const table: GlobTable = new GlobTable()
-  if (toI32(text.length) > GLOB_MAX_STATES) {
-    return Err(GLOB_TOO_LARGE)
-  }
   let parser: GlobFast = new GlobFast(table, codesOf(text))
   let alts: GlobItem[][] = []
   let negated: boolean = false
   const short: GlobItem[] | null = parser.shortForm(text)
-  if (short !== null) {
+  // Behind a second `./` a pattern has a slash, so neither shortcut is for it.
+  if (short !== null && dots < 4) {
     alts.push(short)
-  } else if (parser.isPlain()) {
+  } else if (dots < 4 && parser.isPlain()) {
     alts.push(parser.plain())
   } else {
     let start: i32 = 0
     // Picomatch takes one `./` off before it looks for a `!`, so one behind a
     // second `./` is a character.
-    while (dots < 2 && byteAt(text, start) === CHAR_BANG && byteAt(text, advance(start, 1)) !== CHAR_OPEN) {
+    while (dots < 4 && byteAt(text, start) === CHAR_BANG && byteAt(text, advance(start, 1)) !== CHAR_OPEN) {
       negated = !negated
       start = advance(start, 1)
     }
@@ -2786,6 +2840,7 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
     }
     if (start > 0) {
       parser = new GlobFast(table, codesOf(text.substring(start)))
+      parser.bangs = !negated
     }
     alts = parser.parse(0, parser.size(), AFTER_START, 0, 0, 0)
   }
@@ -2794,7 +2849,8 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
   if (table.error !== "") {
     return Err(table.error)
   }
-  return Ok(new Glob(table, root, 0, negated, false))
+  // A pattern that matches nothing upstream matches nothing behind a `!` too.
+  return Ok(new Glob(table, root, 0, negated && !parser.never, false))
 }
 
 /**
@@ -3128,15 +3184,24 @@ class GlobWalk {
     }
   }
 
-  /** Adds what `pattern`, which has no `!` in front, stands for. */
-  expand(pattern: string, glob: Glob): void {
+  /** Adds what `text`, which has no `!` in front, stands for. */
+  expand(text: string, glob: Glob): void {
+    const pattern: string = tidied(text)
     const full: string = resolved(this.root, pattern)
+    // Asked before a `./` goes: the `!` of `./!a.ts` is part of a name.
+    const dynamic: boolean = isDynamic(text)
+    // A `..` behind a wildcard is no step back over a directory: only a file
+    // that the text itself reaches is named by a pattern.
+    const spelled: string = pattern.startsWith("/") ? pattern : `${this.root}/${pattern}`
     const literal = realpathSync(full)
     if (literal.isOk() && !isDirectorySync(full)) {
-      this.keep(pattern, full)
-      return
+      const reached: string = dynamic ? realpathSync(spelled).unwrapOr("") : literal.value
+      if (reached === literal.value) {
+        this.keep(pattern, full)
+        return
+      }
     }
-    if (!isDynamic(pattern)) {
+    if (!dynamic) {
       if (literal.isErr()) {
         this.failed(full, literal.error)
       }
@@ -3219,7 +3284,7 @@ export const globExpandWithin = (
       const deep: boolean = text.endsWith("/**") || !isDynamic(last)
       walk.negatives.push(new GlobNegative(compiled.value, deep))
     } else {
-      texts.push(text)
+      texts.push(pattern)
       globs.push(compiled.value)
     }
   }

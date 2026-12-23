@@ -22,8 +22,14 @@ export const PATHS = [
   // 2^64 + 3, which 64 bits would read as 3.
   "18446744073709551619",
   ...'a.b.c .js ..a ... $a {a a} "a" B a//b src/a.d.ts src/lib/a.ts api/v2/o.yaml ]a'.split(" "),
+  // Brackets that a pattern reads as text, and the paths that tell apart what
+  // minimatch's own expression makes of a negation.
+  ..."a) (a) a] a[ [ [[ * ] ) [](] *(!(a) abab c.a. c. a@ a@b a@* @a/x @*/x bxc bc //".split(" "),
   "",
   "a b",
+  // What a run of text loses upstream, and what `+` and `|` do there.
+  ..."+ ++ b||a )a ba.js a/ba.js d/ab bb".split(" "),
+  "./",
 ]
 
 /** Patterns chosen for what they say, each construct at least once. */
@@ -65,10 +71,30 @@ export const PATTERNS = [
   // Escapes of a regular expression, and wildcards beside a bracket: each is a
   // difference that known.js explains, but for the dialects that agree.
   ..."\\d \\w \\s \\x41 *] a*| ?) *[ [ab][ [* ?(a)!(a|b)?(a) +(a)!(a)!(a)".split(" "),
+  // Groups behind a globstar: picomatch reads on over slashes before an `@(`.
+  ..."**@(a|b) src/**@(.ts|.js) **+(a|b) **!(a) **?(a)b **@(?a) a/**@(b)/c x**@(a)".split(" "),
+  // Classes that hold nothing, or only what a name rarely has.
+  ..."[c-a] ![c-a] !**/[z-a].ts !!!([c-a]) **/[[:punct:]] [![:alpha:]]".split(" "),
+  // Negations inside a group, and groups with an empty way through.
+  ..."@(!(a)|b) *(!(a)|b) @(!(foo)|) @(!(a)|) +(!(c).) *(!(a)b) @(!()|) *(!()a) a!(!()|) b!(!())c".split(" "),
+  ..."*()!(a)?() c*(@()!()!())".split(" "),
+  // Wildcards and brackets beside one that closes nothing.
+  ..."*) !(*) ?|? ?] ?[ [[:alpha:][ [](] [])] [](,(:] []{):] *(!(a) ?(!(.js)".split(" "),
+  // A wildcard behind an escape.
+  ..."\\@* a\\@* a\\@*(b) \\@*/x \\a* \\a?".split(" "),
   // A no-break space at either end, and an ASCII blank there.
   "\u00a0a",
   "a\u00a0",
   "\ta",
+  // Three stars or more before a group, where picomatch takes the last star for
+  // the group's only behind text: `a***(b)` and `**(a)`, but not `***(a)`.
+  ..."***(a) ***(a).js ****(a).js a/***(b).js (***(a)) {***(a),q} (a)***(b) a***(b) ***(a|b).js ***|bb ******/a|".split(
+    " "
+  ),
+  // Quoted text behind a globstar.
+  ...'**"a.js" **"a"/b a/**"b" {**"a",b} **"a"(b) **"a"b'.split(" "),
+  // A `!` or a `?` that opens no group, or one with a wildcard first in it.
+  ..."!* !!!* !!* )? !(?) a!(?) !(?a) a!(?=b) !(?=a) ././.* b||** ||b ++".split(" "),
   // Each of these once made the compile loop or stop.
   ..."*(?…) *(?) *(?+[) *(?|a) **(?a) ***(?a)b *(?({+}+(".split(" "),
   "a b",
@@ -147,6 +173,10 @@ export const LISTS = [
   ["*.ts", "a.ts"],
   ["a.ts"],
   ["./a.ts"],
+  ["./!neg.ts"],
+  ["./!none.ts"],
+  ["./!*.ts"],
+  ["!(./a).ts"],
   ["src"],
   ["src/"],
   ["a.ts/"],
@@ -179,6 +209,14 @@ export const LISTS = [
   ["nothere/*"],
   ["nothere.ts"],
   ["a.ts/*"],
+  ["*/../a.ts"],
+  ["x/../[a].ts"],
+  ["{x,src}/../a.ts"],
+  ["src/**/../a.ts"],
+  ["nope*/../a.ts"],
+  ["<root>/*/../a.ts"],
+  ["linksrc/../*.ts"],
+  ["?/**"],
   [".*"],
   ["**/.*"],
   ["src/.hid/*"],
