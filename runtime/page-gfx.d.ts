@@ -200,6 +200,15 @@ export interface GfxLoopOptions {
     part: number,
     active: { readonly width: number; readonly height: number },
   ) => void;
+  /**
+   * Asked after `draw`, before `render`: a promise holds the frame until it
+   * settles, drawing it then, and null draws it now. Every frame is drawn at
+   * once by default.
+   *
+   * @param storage - the storage views after `draw`
+   * @returns what the frame waits for, or null
+   */
+  readonly ready?: (storage: Record<string, ArrayLike<number>>) => Promise<unknown> | null;
   /** Runs at the top of every frame callback, due or not. */
   readonly poll?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
@@ -235,7 +244,7 @@ export interface GfxLoopOptions {
    * @returns a promise of the work's end
    */
   readonly workDone?: (() => PromiseLike<unknown>) | null;
-  /** The page parts the game needs (`nish/runtime/page-parts.mjs`), run once around each frame's steps and update; none by default. */
+  /** The page parts the game needs (`loadParts` of `nish/page/parts`), run once around each frame's steps and update; none by default. */
   readonly parts?: PageParts | null;
   /** Above 0, every frame's time in milliseconds, for tests: a number, or a function asked once a frame. */
   readonly frameMs?: number | (() => number);
@@ -521,7 +530,7 @@ export declare function adapterNameOf(info: unknown): string | null;
 /** Why a page cannot run a nish/gfx game: a page served over plain http, no WebGPU, no adapter answering it, or no device opened on the adapter. */
 export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no-device";
 
-/** The browser family `gfxUnsupportedAdvice` words its advice for. */
+/** The browser family `gfxUnsupportedAdvice` (`nish/page/gfx-advice`) words its advice for. */
 export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
 
 /** What `gfxSupport` answers. */
@@ -537,17 +546,6 @@ export type GfxSupport =
  * @returns the family
  */
 export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
-
-/**
- * What a page tells its viewer when a nish/gfx game cannot run: what is
- * missing, then what the viewer can do about it in the browser `userAgent`
- * names.
- *
- * @param reason - why the game cannot run
- * @param userAgent - the page's `navigator.userAgent`
- * @returns one or two sentences, or "" for any other reason
- */
-export declare function gfxUnsupportedAdvice(reason: GfxUnsupportedReason, userAgent: string): string;
 
 /**
  * Whether this page can run a nish/gfx game, asked before any module is
@@ -614,7 +612,7 @@ export interface GfxRendererOptions {
   readonly memory: WebAssembly.Memory;
   /** The module's storage layout by name, as its loader returns it. */
   readonly layout: Record<string, unknown>;
-  /** The frames in flight: the vertex buffer holds this many frames. */
+  /** The frames in flight: the sprites' instance buffer holds this many frames. */
   readonly framesInFlight: number;
   /** What `createGfxPasses` made, for a game that draws its own passes; null by default. */
   readonly passes?: GfxPasses | null;
@@ -634,12 +632,25 @@ export interface GfxRenderer {
     part: number,
     active?: { readonly width: number; readonly height: number } | null,
   ): void;
+  /**
+   * Imports what draws sprites once the game has made a `SpriteBatch`:
+   * `createGfxLoop`'s `ready`.
+   *
+   * @param storage - the storage views after `draw`
+   * @returns the import a frame with sprites waits for, or null for a frame that can be drawn now
+   */
+  ready(storage: Record<string, ArrayLike<number>>): Promise<unknown> | null;
   /** Destroys the buffers and textures it made. */
   destroy(): void;
 }
 
 /**
  * Makes the buffers, textures and pipeline `nish/gfx` draws with on `device`.
+ * What draws sprites is imported once a game uses them: a `render` called
+ * before it has loaded draws the frame without its sprites; once it has failed
+ * to load, a `render` of a frame with sprites throws the failure. A page that runs its own `createGfxLoop`
+ * passes the renderer's `ready` as the loop's, or a game that draws only on
+ * request shows no sprites until its next frame.
  *
  * @param options - the device, context, format, memory, layout and frames in flight
  * @returns the renderer

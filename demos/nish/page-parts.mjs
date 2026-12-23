@@ -46,14 +46,17 @@ const closeAll = (made) => {
   }
 };
 
-/** Imports `part`'s file; a failure names the part, which a bare import error does not. */
+/** What a page throws for a file of its own that did not load: `what` says which file and what needs it, which a bare import error does not. */
+export const loadError = (what, cause) => new Error(`${what}: ${cause?.message ?? cause}`, { cause });
+
+/** Imports `part`'s file; a failure names the part. */
 const loadPart = async (part) => {
   try {
     return await part.load();
   } catch (cause) {
-    throw new Error(
-      `nish/page: the \`${part.option}\` part did not load, which a module that keeps \`${part.key}\` needs: ${cause?.message ?? cause}`,
-      { cause },
+    throw loadError(
+      `nish/page: the \`${part.option}\` part did not load, which a module that keeps \`${part.key}\` needs`,
+      cause,
     );
   }
 };

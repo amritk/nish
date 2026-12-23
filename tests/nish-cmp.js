@@ -34466,6 +34466,14 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP111 S15 (#3817): the page downloads its sprite file only for a program that made a `SpriteBatch`.
+  // Compared only under `--no-sidecars`: both compilers refuse the sidecar builds of these benches.
+  ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "sprite.ll",
+    changelog: "page files loaded only when a program uses them",
+    why: "std/gfx/sprite.ts gains the `GFX_SPRITES_USED` module storage word and `SpriteBatch`'s constructor stores 1 in it, so sprite.ll gains a global and that store, and the lines after them move",
+  })),
 ]
 
 /**

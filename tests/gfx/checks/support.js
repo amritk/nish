@@ -2,13 +2,14 @@
 // and the advice a page shows for each reason and browser.
 // tests/gfx/support-run.mjs runs the checks over a page-gfx.mjs in a process
 // of its own; it runs once over the real page, where every check answers
-// true, then once per PAGE_MUTANTS entry over a copy with that edit, where
+// true, then once per PAGE_MUTANTS entry over a copy of the page files with
+// that edit, in page-gfx.mjs unless the entry names another `source`, where
 // the named check must answer false.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
-import { writePage } from "./audio.js"
+import { writePages } from "./audio.js"
 
 /** How many checks support-run.mjs makes. */
 const CHECKS = 16
@@ -29,6 +30,7 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "Chromium's own no-WebGPU advice",
+    source: "page-gfx-advice.mjs",
     was: 'case "chromium":',
     to: 'case "chromium-gone":',
     fails: "advice: Chrome with no WebGPU is pointed at chrome://flags, not told to try Chrome",
@@ -108,7 +110,7 @@ export default ({ check, buildDir }) => {
     real.got === null ? real.why : JSON.stringify(real.got)
   )
   PAGE_MUTANTS.forEach((m, i) => {
-    const page = writePage(dir, `page-${i}`, [[m.was, m.to]])
+    const page = writePages(dir, `page-${i}`, [[m.was, m.to]], m.source)
     const { got, why } = page.file === null ? { got: null, why: page.why } : runOver(page.file)
     // A kill is the named check answering false, not a missing answer.
     check(

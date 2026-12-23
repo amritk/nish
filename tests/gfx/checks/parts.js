@@ -4,9 +4,7 @@
 // has a mutant of the page or of the table that must lose it.
 import fs from "node:fs"
 import path from "node:path"
-import { spawnSync } from "node:child_process"
-import { pathToFileURL } from "node:url"
-import { writePage } from "./audio.js"
+import { runScript, writePages } from "./audio.js"
 
 const SCRIPT = path.join(import.meta.dirname, "..", "start-parts.mjs")
 const UNLOADED =
@@ -107,21 +105,11 @@ const MUTANTS = [
   },
 ]
 
-/** start-parts.mjs's JSON line over `args`, or null with why. */
-const run = (args) => {
-  const ran = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8", timeout: 60000 })
-  try {
-    return { got: JSON.parse(ran.stdout.trim().split("\n").at(-1)), why: "" }
-  } catch {
-    return { got: null, why: `status ${ran.status}: ${ran.stdout}${ran.stderr}` }
-  }
-}
-
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default ({ check, buildDir }) => {
-  const real = run([])
+  const real = runScript(SCRIPT, [])
   for (const [what, fields] of CHECKS) {
     const lost = fields.filter((f) => !same(real.got?.[f], WANT[f]))
     check(
@@ -134,19 +122,14 @@ export default ({ check, buildDir }) => {
   const dir = path.join(buildDir, "gfx-parts")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  /** The run over copies of both files, `edits` made to the one named `source`. */
+  /** The run over a copy of the page's files, `edits` made to the one named `source`. */
   const runCopies = (name, source, edits) => {
-    const parts = writePage(dir, `${name}-parts`, source === "page-parts.mjs" ? edits : [], "page-parts.mjs")
-    if (parts.file === null) {
-      return { got: null, why: parts.why }
-    }
-    const page = writePage(dir, `${name}-page`, [
-      ...(source === "page-gfx.mjs" ? edits : []),
-      ['from "./page-parts.mjs"', `from ${JSON.stringify(pathToFileURL(parts.file).href)}`],
-    ])
-    return page.file === null ? { got: null, why: page.why } : run([page.file, parts.file])
+    const page = writePages(dir, name, edits, source)
+    return page.file === null
+      ? { got: null, why: page.why }
+      : runScript(SCRIPT, [page.file, path.join(dir, name, "page-parts.mjs")])
   }
-  const copy = runCopies("none", "", [])
+  const copy = runCopies("none", "page-parts.mjs", [])
   check(
     "gfx parts: the run over unedited copies of the page and the table answers as they do",
     same(copy.got, WANT),

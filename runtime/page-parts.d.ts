@@ -1,8 +1,9 @@
 /**
  * The page files a module's storage asks for: a table from a storage name to
  * the file that serves it, its option and its hooks around a step.
- * `nish/page/game` and `nish/page/gfx` load a module's parts through it; a
- * page calls neither export itself.
+ * `startGame` and `startGfx` load a module's parts through it. A page that
+ * runs its own `createGfxLoop` calls `loadParts` and passes the answer as the
+ * loop's `parts`.
  */
 
 /** A module whose parts are loaded: what its generated loader answers. */
@@ -41,6 +42,15 @@ export interface PageParts {
 
 /** The table, in the order parts are made and called. */
 export const PARTS: PagePart[];
+
+/**
+ * The error a page throws for a file of its own that did not load.
+ *
+ * @param what - which file, and what needs it
+ * @param cause - what the import rejected with, whose message ends the error's
+ * @returns the error, to throw
+ */
+export function loadError(what: string, cause: unknown): Error;
 
 /**
  * Loads and makes the parts `module` needs.

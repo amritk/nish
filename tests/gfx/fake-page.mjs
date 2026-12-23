@@ -29,7 +29,7 @@ export const gfxModule = () => {
   return { memory, layout, storage, views: () => ({ storage }) }
 }
 
-/** Installs the globals, and answers the GPU, the canvas and `runFrame`, which runs the frames now queued. */
+/** Installs the globals, and answers the GPU, the canvas and `runFrame`, which runs the frames now queued `ms` after the last. */
 export const fakePage = () => {
   globalThis.fetch = async () => new Response(EMPTY_WASM, { headers: { "content-type": "application/wasm" } })
   globalThis.devicePixelRatio = 1
@@ -61,10 +61,11 @@ export const fakePage = () => {
     addEventListener() {},
     removeEventListener() {},
   }
-  let turn = 0
-  const runFrame = () => {
+  let nowMs = 1000
+  const runFrame = (ms = 16) => {
+    nowMs += ms
     for (const f of frames.splice(0)) {
-      f(1000 + turn++ * 16)
+      f(nowMs)
     }
   }
   return { device, gpu, canvas, runFrame }

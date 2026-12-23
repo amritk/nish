@@ -1,0 +1,279 @@
+// WP111 S15's optional page files: startGfx imports the sprite, audio and
+// advice files only for a game that needs them, and says which one did not
+// load. tests/gfx/start-files.mjs runs each scenario in a process of its own,
+// over copies of the page whose optional files record that they ran. Each
+// answer then has a mutant of the page that must lose it.
+import fs from "node:fs"
+import path from "node:path"
+import { spawnSync } from "node:child_process"
+import { runScript, writePages } from "./audio.js"
+import { pageBuild } from "./passes.js"
+
+const SCRIPT = path.join(import.meta.dirname, "..", "start-files.mjs")
+const SPRITE = "page-gfx-sprite.mjs"
+const AUDIO = "page-gfx-audio.mjs"
+const ADVICE = "page-gfx-advice.mjs"
+const NO_ADAPTER = "nish/page/gfx: no WebGPU adapter answers"
+const NO_SPRITE_FILE = `nish/page/gfx: ${SPRITE} did not load, which a game that draws sprites needs: no such file`
+
+/** `missing` runs over copies whose optional files all fail to load. */
+const CHECKS = [
+  {
+    what: "a game with no sprites, no sounds and a GPU asks for none of the optional files, and makes no sprite pipeline",
+    scenario: "plain",
+    want: { files: [], spritePipelines: 0, drew: [0, 0], errors: [] },
+  },
+  {
+    what: "a game that made a SpriteBatch has the sprite file fetched before its first sprite, and no frame waits for it",
+    scenario: "made",
+    want: { files: [SPRITE], spritePipelines: 1, first: [0], drew: [0, 0], errors: [] },
+  },
+  {
+    what: "a frame with sprites in it waits for the sprite file, then draws them, and the wait is no steps' time",
+    scenario: "drawn",
+    want: { files: [SPRITE], first: [], settled: [2], stepsAfter: 0, drew: [2, 2], errors: [] },
+  },
+  {
+    what: "a game stopped while a frame waits for the sprite file draws nothing and makes no sprite pipeline",
+    scenario: "stopped",
+    want: { spritePipelines: 0, drew: [], destroyed: true, errors: [] },
+  },
+  {
+    what: "a sprite file that did not load is named to onError by the frame that needs it",
+    scenario: "drawn",
+    missing: true,
+    want: { drew: [], destroyed: true, errors: [NO_SPRITE_FILE] },
+  },
+  {
+    what: "a sprite file that did not load stops no frame before the first sprite",
+    scenario: "late",
+    missing: true,
+    want: { settled: [0], drew: [0, 0], errors: [NO_SPRITE_FILE] },
+  },
+  {
+    what: "a game stopped while a frame waits reports no error for a sprite file that did not load",
+    scenario: "stopped",
+    missing: true,
+    want: { drew: [], errors: [] },
+  },
+  {
+    what: "a game that links nish/gfx/audio has the audio file before its first frame, and no other",
+    scenario: "sound",
+    want: { started: [AUDIO], files: [AUDIO], errors: [] },
+  },
+  {
+    what: "an audio file that did not load is named, and the device goes",
+    scenario: "sound",
+    missing: true,
+    want: {
+      threw: {
+        message: `nish/page/gfx: ${AUDIO} did not load, which a game that plays sounds needs: no such file`,
+        advice: null,
+      },
+      destroyed: true,
+    },
+  },
+  {
+    what: "a browser with no adapter has the advice file alone",
+    scenario: "refused",
+    want: { files: [ADVICE], advised: true, logged: [] },
+  },
+  {
+    what: "an advice file that did not load is named on the console, and the reason still reaches the page",
+    scenario: "refused",
+    missing: true,
+    want: {
+      threw: { message: NO_ADAPTER, advice: "" },
+      logged: [`nish/page/gfx: ${ADVICE} did not load: no such file`],
+    },
+  },
+]
+
+const MUTANTS = [
+  {
+    guard: "fetches the sprite file for every game",
+    was: "if (!drawn && !(s.GFX_SPRITES_USED?.[0] > 0)) {",
+    to: "if (false) {",
+    scenario: "plain",
+    moves: "files",
+  },
+  {
+    guard: "reads no sprites-used flag",
+    was: "if (!drawn && !(s.GFX_SPRITES_USED?.[0] > 0)) {",
+    to: "if (!drawn) {",
+    scenario: "made",
+    moves: "files",
+  },
+  {
+    guard: "holds a frame with no sprite in it",
+    was: "return drawn ? loaded : null;",
+    to: "return loaded;",
+    scenario: "made",
+    moves: "first",
+  },
+  {
+    guard: "draws a sprite frame without waiting",
+    was: "return drawn ? loaded : null;",
+    to: "return null;",
+    scenario: "drawn",
+    moves: "drew",
+  },
+  {
+    guard: "counts the wait as steps",
+    was: "          sched.clock.wake();\n          present(now(), active);\n",
+    to: "          present(now(), active);\n",
+    scenario: "drawn",
+    moves: "stepsAfter",
+  },
+  {
+    guard: "asks for no frame after a held one",
+    was: "          present(now(), active);\n          schedule();\n",
+    to: "          present(now(), active);\n",
+    scenario: "drawn",
+    moves: "drew",
+  },
+  {
+    guard: "draws a held frame after a stop",
+    was: "        held = false;\n        if (running) {\n",
+    to: "        held = false;\n        {\n",
+    scenario: "stopped",
+    moves: "drew",
+  },
+  {
+    guard: "makes the sprite half on a destroyed renderer",
+    was: "    if (!destroyed) {\n      sprites =",
+    to: "    {\n      sprites =",
+    scenario: "stopped",
+    moves: "spritePipelines",
+  },
+  {
+    guard: "drops the sprite file's failure",
+    was: "        throw unloaded;\n",
+    to: "",
+    scenario: "late",
+    missing: true,
+    moves: "errors",
+  },
+  {
+    guard: "fetches the audio file for every game",
+    was: "if (game.layout?.GFX_AUDIO === undefined) {",
+    to: "if (false) {",
+    scenario: "plain",
+    moves: "files",
+  },
+  {
+    guard: "lets the advice file's failure hide the reason",
+    was: '      return "";\n    },\n  );',
+    to: "      throw e;\n    },\n  );",
+    scenario: "refused",
+    missing: true,
+    moves: "threw",
+  },
+]
+
+/** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing`. */
+const pagesOf = (dir, name, edits, missing) => {
+  const page = writePages(dir, name, edits)
+  for (const file of [SPRITE, AUDIO, ADVICE]) {
+    const at = path.join(dir, name, file)
+    const fails = missing ? 'throw new TypeError("no such file");\n' : ""
+    fs.writeFileSync(
+      at,
+      `globalThis.pageFiles.push(${JSON.stringify(file)});\n${fails}${fs.readFileSync(at, "utf8")}`
+    )
+  }
+  return page
+}
+
+/** start-files.mjs's answers for `scenario` over `page`, or null with why. */
+const run = (page, scenario) => {
+  if (page.file === null) {
+    return { got: null, why: page.why }
+  }
+  const { got, why } = runScript(SCRIPT, [page.file, scenario])
+  return { got: got && { ...got, advised: (got.threw?.advice ?? "") !== "" }, why }
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Prints GFX_SPRITES_USED as a page reads it, before and after the module at argv[1] makes a SpriteBatch. */
+const FLAG = `
+import fs from "node:fs"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+const dir = process.argv[1]
+const { loadSync } = await import(pathToFileURL(path.join(dir, "main.mjs")).href)
+const game = loadSync(fs.readFileSync(path.join(dir, "main.wasm")))
+const before = game.views().storage.GFX_SPRITES_USED[0]
+game.make()
+console.log(JSON.stringify([before, game.views().storage.GFX_SPRITES_USED[0]]))
+`
+
+/** The flag the fixture sets by hand, set by std/gfx/sprite.ts in a compiled module. */
+const flagCheck = (helpers) => {
+  const { check, has, skip, shown } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx page files: clang or wasm-ld not on PATH, so tests/gfx/sprites-used.ts is not built")
+    return
+  }
+  const dir = pageBuild(helpers, "sprites-used.ts", "gfx-sprites-used")
+  if (dir === null) {
+    return
+  }
+  const ran = spawnSync(process.execPath, ["--input-type=module", "-e", FLAG, dir], {
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  check(
+    "gfx page files: a compiled module's GFX_SPRITES_USED is 0 until it makes a SpriteBatch, then 1",
+    ran.stdout.trim() === "[0,1]",
+    shown(ran)
+  )
+}
+
+/** The names a page imports the files it may call itself by. */
+const exportChecks = ({ check, root }) => {
+  const { exports } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
+  for (const name of ["gfx-audio", "gfx-advice", "parts"]) {
+    const entry = exports[`./page/${name}`]
+    check(
+      `gfx page files: package.json exports ./page/${name} with its types`,
+      entry?.types === `./runtime/page-${name}.d.ts` && entry?.default === `./runtime/page-${name}.mjs`,
+      JSON.stringify(entry)
+    )
+  }
+}
+
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  const { check, buildDir } = helpers
+  flagCheck(helpers)
+  exportChecks(helpers)
+  const dir = path.join(buildDir, "gfx-page-files")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const whole = pagesOf(dir, "whole", [], false)
+  const broken = pagesOf(dir, "missing", [], true)
+  /** What each scenario answered over the unedited page. */
+  const real = new Map()
+  for (const { what, scenario, missing = false, want } of CHECKS) {
+    const { got, why } = run(missing ? broken : whole, scenario)
+    real.set(`${scenario} ${missing}`, got)
+    const lost = Object.keys(want).filter((f) => !same(got?.[f], want[f]))
+    check(
+      `gfx page files: ${what}`,
+      got !== null && lost.length === 0,
+      got === null ? why : lost.map((f) => `${f}: ${JSON.stringify(got[f])}`).join("\n")
+    )
+  }
+  MUTANTS.forEach(({ guard, was, to, scenario, missing = false, moves }, i) => {
+    const { got, why } = run(pagesOf(dir, String(i), [[was, to]], missing), scenario)
+    const unedited = real.get(`${scenario} ${missing}`)
+    // A kill is the named answer moving, not a script that could not run.
+    check(
+      `gfx page files: a page mutant that ${guard} moves \`${moves}\``,
+      got !== null && unedited != null && !same(got[moves], unedited[moves]),
+      got === null ? why : JSON.stringify(got)
+    )
+  })
+}
