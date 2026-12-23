@@ -51,3 +51,13 @@ extern int two_inline;
 static inline int one(int x) { return x; }
 static inline int two(int x) { return x; }
 static inline int three(int x) { return x; }
+
+/* So can an enum constant's or a struct's, for a function and for a macro. */
+enum { four_inline = 1, FIVE_macro = 2 };
+struct SIX_macro { int x; };
+static inline int four(int x) { return x; }
+#define FIVE(x) ((x) + 1)
+#define SIX(x) ((x) + 2)
+
+/* A macro whose text names the function that frees a box is not bound. */
+#define box_destroy(b) p(b)

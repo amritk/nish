@@ -28,8 +28,8 @@ export class HandleParam {
   kind: i32 = 0
   /** The method's own parameter type; for a count, the scalar it is passed as. */
   type: string = ""
-  /** For a count, the name of the buffer it counts. */
-  buffer: string = ""
+  /** For a count, the index of the buffer it counts. */
+  buffer: i32 = -1
   /** For a handle, whether it may hold no object. */
   nullable: boolean = false
 }
@@ -59,6 +59,8 @@ export class HandleClass {
   maker: HandleCall
   /** The function that frees it, called by `[Symbol.dispose]` alone. */
   free: string = ""
+  /** What the header calls that function. */
+  freeName: string = ""
   /** The `T` the header's `ownership_returns(T)` gives the pointer. */
   resource: string = ""
   /** Whether the maker may give null. */
@@ -76,6 +78,33 @@ export class HandleClass {
 /** Whether a handle class has a member of its own called `name`, which no method may take. */
 export const isHandleMember = (name: string): boolean =>
   name === "ptr" || name === "opened" || name === "constructor"
+
+/** Whether `type` is a scalar a handle class's method can take and give back. */
+export const isHandleScalar = (type: string): boolean =>
+  type === "i8" ||
+  type === "i16" ||
+  type === "i32" ||
+  type === "i64" ||
+  type === "u8" ||
+  type === "u16" ||
+  type === "u32" ||
+  type === "u64" ||
+  type === "f32" ||
+  type === "f64" ||
+  type === "boolean"
+
+/** Whether `call` has a guard that ends the program. */
+const isGuarded = (call: HandleCall): boolean =>
+  call.params.some(
+    (param) =>
+      param.kind === HANDLE_STRING ||
+      param.kind === HANDLE_NULL_STRING ||
+      ((param.kind === HANDLE_SELF || param.kind === HANDLE_LENT) && param.nullable)
+  )
+
+/** Whether the class of `handle` calls `misuse`, so that its module imports it. */
+export const needsMisuse = (handle: HandleClass): boolean =>
+  isGuarded(handle.maker) || handle.methods.some(isGuarded)
 
 /** `doc`, a written comment or nothing, moved in to a class member's column. */
 export const indented = (doc: string): string => {
@@ -119,16 +148,6 @@ const methodParams = (call: HandleCall, names: string[]): string => {
   return out.toText()
 }
 
-/** The name the method gives the parameter called `raw`. */
-const paramNameOf = (call: HandleCall, names: string[], raw: string): string => {
-  for (let i = 0; i < call.params.length && i < names.length; i++) {
-    if (call.params[i].name === raw) {
-      return names[i]
-    }
-  }
-  return raw
-}
-
 /** The call's arguments. `pointers` holds each handle parameter's local, and `nulled` is spelled `null`. */
 const argList = (call: HandleCall, names: string[], pointers: string[], nulled: i32): string => {
   const out = new StringBuilder()
@@ -137,8 +156,8 @@ const argList = (call: HandleCall, names: string[], pointers: string[], nulled: 
     out.add(i > 0 ? ", " : "")
     if (i === nulled) {
       out.add("null")
-    } else if (param.kind === HANDLE_COUNT) {
-      out.add(`${param.type === "u32" ? "toU32" : "toU64"}(${paramNameOf(call, names, param.buffer)}.length)`)
+    } else if (param.kind === HANDLE_COUNT && param.buffer >= 0 && param.buffer < names.length) {
+      out.add(`${param.type === "u32" ? "toU32" : "toU64"}(${names[param.buffer]}.length)`)
     } else {
       out.add(pointers[i].length > 0 ? pointers[i] : names[i])
     }

@@ -502,7 +502,10 @@ export const main = (): i32 => {
   constructor, and each function that takes the object is a method, which
   borrows it. One that takes two handles is a method of the first.
 - Only `[Symbol.dispose]` calls the function that frees the object, and the
-  module does not export that function, so a program cannot free it by hand.
+  module does not export that function. A macro in `macros` whose text names it
+  is not bound either. A C function that frees the object with no
+  `ownership_takes` mark, or a macro that reaches the free through another
+  macro, is not seen: keep it out of what `allow` matches.
   `using` calls it when the block ends. The rules are in
   [A handle class](../../reference/language/declarations.md#a-handle-class-a-class-that-owns-a-cptr).
 - `opened()` says whether C gave an object. A method called on a handle C gave
@@ -567,7 +570,8 @@ List it with the library's own sources in the package's `package.json`, and
   a function of the C library does not take that function's place in your
   program. As a method it keeps the name `m`. It is bound only when `macros`
   gives it a C signature: a return type and the parameter types, with no `...`
-  and nothing about memory (`_Nonnull` or an attribute is refused).
+  and nothing about memory (`_Nonnull` or an attribute is refused, also when a
+  typedef of the header carries it).
   clang compiles the wrapper with incompatible pointers and integer conversions
   as errors, so a signature the macro does not fit is refused.
 - The macro has to be in the header itself or in one `--include` covers:

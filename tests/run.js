@@ -64727,6 +64727,18 @@ export const main = (): i32 => {
       shown(tripRan)
     )
 
+    /** Links the modules compiled into `dir` with `cFiles` and runs the program. */
+    const runWithC = (dir, cFiles) => {
+      const exe = path.join(dir, "program")
+      const modules = llFilesIn(dir).map((name) => path.join(dir, name))
+      const built = spawnSync(
+        "bash",
+        [path.join(root, "scripts", "build.sh"), ...modules, path.join(root, "runtime", "runtime.c"), ...cFiles, "-o", exe],
+        { cwd: root, encoding: "utf8", timeout: 120_000 }
+      )
+      return built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 30_000 }) : built
+    }
+
     // WP99 S9: `owned.h`'s handle classes, compiled, linked with
     // `tests/c-import/owned-impl.c` and run. Every handle is closed once, in
     // the reverse of the order they were made, and one C gave no object is
@@ -64751,26 +64763,7 @@ ${uses}
 `
       )
       const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8" })
-      const exe = path.join(dir, "owned")
-      const built =
-        compiled.status === 0
-          ? spawnSync(
-              "bash",
-              [
-                path.join(root, "scripts", "build.sh"),
-                ...fs
-                  .readdirSync(dir)
-                  .filter((name) => name.endsWith(".ll"))
-                  .map((name) => path.join(dir, name)),
-                path.join(root, "runtime", "runtime.c"),
-                path.join(fixtures, "owned-impl.c"),
-                "-o",
-                exe,
-              ],
-              { cwd: root, encoding: "utf8", timeout: 120_000 }
-            )
-          : compiled
-      return built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 30_000 }) : built
+      return compiled.status === 0 ? runWithC(dir, [path.join(fixtures, "owned-impl.c")]) : compiled
     }
     const ownedOk = ownedRun(
       1,
@@ -64843,27 +64836,7 @@ export const main = (): i32 => {
     const wrapDir = path.join(cImportDir, "wrappers-out")
     fs.mkdirSync(wrapDir, { recursive: true })
     const wrapCompiled = wrapGen.status === 0 ? spawnNish([wrapEntry, "-o", `${wrapDir}/`], { encoding: "utf8" }) : wrapGen
-    const wrapExe = path.join(wrapDir, "wrappers")
-    const wrapBuilt =
-      wrapCompiled.status === 0
-        ? spawnSync(
-            "bash",
-            [
-              path.join(root, "scripts", "build.sh"),
-              ...fs
-                .readdirSync(wrapDir)
-                .filter((name) => name.endsWith(".ll"))
-                .map((name) => path.join(wrapDir, name)),
-              path.join(root, "runtime", "runtime.c"),
-              wrapC,
-              wrapVar,
-              "-o",
-              wrapExe,
-            ],
-            { cwd: root, encoding: "utf8", timeout: 120_000 }
-          )
-        : wrapCompiled
-    const wrapRan = wrapBuilt.status === 0 ? spawnSync(wrapExe, { encoding: "utf8", timeout: 30_000 }) : wrapBuilt
+    const wrapRan = wrapCompiled.status === 0 ? runWithC(wrapDir, [wrapC, wrapVar]) : wrapCompiled
     check(
       "c-import: a static function and a typed macro are called through the companion C file",
       wrapRan.status === 0 && wrapRan.stdout === "libc\n7 7\n0 15 12 8\npool false true\n42 42\n",
@@ -64948,10 +64921,10 @@ export const main = (): i32 => {
     spoiled("an ownership count", textDump, badMark("ownership_takes s 1"), "owned", "cannot read the ownership attributes")
     spoiled("an ownership line", textDump, badMark("Inherited"), "owned", "cannot read the ownership attributes")
     spoiled("the wrappers", '*" -emit-llvm "*', "echo no >&2; exit 1", "wrappers", "clang refused the C wrappers")
-    // The first run over the probe file that asks for no dump is the signatures'.
+    // The first run that asks for the probe file's JSON dump is the signatures'.
     spoiled(
       "the signatures",
-      '*" -ast-dump"*|*" -emit-llvm "*) exec clang "$@" ;;\n  *" -fno-caret-diagnostics "*',
+      '*" -ast-dump=json "*"/probe.c "*',
       "echo no >&2; exit 1",
       "wrappers",
       'clang refuses the signatures in "macros"'

@@ -15,3 +15,12 @@ int two_inline_(int nish_arg0) {
 int three_inline_(int nish_arg0) {
   return (three)(nish_arg0);
 }
+int four_inline_(int nish_arg0) {
+  return (four)(nish_arg0);
+}
+int FIVE_macro_(int nish_arg0) {
+  return FIVE(nish_arg0);
+}
+int SIX_macro_(int nish_arg0) {
+  return SIX(nish_arg0);
+}

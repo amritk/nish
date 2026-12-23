@@ -179,5 +179,13 @@
       }
     },
     "message": "the macro `POOL_TAKE` needs a C signature such as \"int(void *, int)\""
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(pool_ref, int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` says more than C types"
   }
 ]

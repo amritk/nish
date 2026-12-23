@@ -23,56 +23,63 @@ export class OwnershipMark {
   }
 }
 
+/** One parameter a function takes from its caller. */
+export class OwnershipTake {
+  /** The `T` the mark names. */
+  resource: string
+  /** The parameter's index, from 0. */
+  at: i32
+  /** Whether it is `ownership_holds`: kept by the function, not freed. */
+  holds: boolean
+
+  constructor(resource: string, at: i32, holds: boolean) {
+    this.resource = resource
+    this.at = at
+    this.holds = holds
+  }
+}
+
 /** What one function's marks say together. */
 export class Ownership {
   /** The `T` of `ownership_returns(T)`, or empty. */
   returns: string = ""
-  /** Per parameter a mark takes, the `T` and the parameter's index from 0. */
-  takes: string[]
-  takesAt: i32[]
-  /** Per parameter a mark takes, whether it is `ownership_holds`: kept by the callee, not freed. */
-  holds: boolean[]
+  takes: OwnershipTake[]
 
   constructor() {
     this.takes = []
-    this.takesAt = []
-    this.holds = []
   }
 
-  /** Adds `mark`, which a redeclaration repeats as clang inherits it. */
+  /** Adds `mark`. A redeclaration repeats the marks it inherits, which changes no answer here. */
   add(mark: OwnershipMark): void {
     if (mark.word === "ownership_returns") {
       this.returns = mark.resource
       return
     }
-    const holds = mark.word === "ownership_holds"
     for (const param of mark.params) {
-      if (param > 0 && !this.has(mark.resource, param - 1, holds)) {
-        this.takes.push(mark.resource)
-        this.takesAt.push(param - 1)
-        this.holds.push(holds)
+      if (param > 0) {
+        this.takes.push(new OwnershipTake(mark.resource, param - 1, mark.word === "ownership_holds"))
       }
     }
   }
 
-  /** Whether a mark already says parameter `at` is taken, or held, as a `resource`. */
-  has(resource: string, at: i32, holds: boolean): boolean {
-    for (let i = 0; i < this.takes.length && i < this.takesAt.length && i < this.holds.length; i++) {
-      if (this.takes[i] === resource && this.takesAt[i] === at && this.holds[i] === holds) {
+  /** Whether a mark frees parameter `at` as a `resource`. */
+  frees(resource: string, at: i32): boolean {
+    for (const take of this.takes) {
+      if (take.at === at && take.resource === resource && !take.holds) {
         return true
       }
     }
     return false
   }
 
-  /** Whether a mark frees parameter `at` as a `resource`. */
-  frees(resource: string, at: i32): boolean {
-    return this.has(resource, at, false)
-  }
-
   /** Whether any mark takes or holds parameter `at`. */
   moves(at: i32): boolean {
-    return this.takesAt.indexOf(at) >= 0
+    for (const take of this.takes) {
+      if (take.at === at) {
+        return true
+      }
+    }
+    return false
   }
 }
 
@@ -134,7 +141,7 @@ export const ownershipMarks = (dump: string): OwnershipMark[] | null => {
     // An attribute of a top-level declaration is two levels deep, four bytes
     // in. A deeper one is on a declaration inside a function's body, which the
     // module does not bind.
-    const line = dump.slice(start, end)
+    const line = start + 4 < end && dump.charCodeAt(start + 4) === 79 ? dump.slice(start, end) : ""
     if (line.indexOf("OwnershipAttr 0x") === 4) {
       const mark = markOf(line)
       if (mark === null) {

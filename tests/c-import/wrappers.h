@@ -30,6 +30,7 @@ extern int arg0;
 #define NEVER_NULL __attribute__((returns_nonnull))
 #define NOT_NULL __attribute__((nonnull))
 #define NN _Nonnull
+typedef struct pool *_Nonnull pool_ref;
 /* Left out: no override gives it a signature. */
 #define POOL_PEEK(p) ((p)->used)
 

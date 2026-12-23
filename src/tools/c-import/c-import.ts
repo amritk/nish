@@ -42,10 +42,11 @@ import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
 import {
   COMPANION_MARKER,
-  CWrapper,
+  WRAPPER_LINES,
   closingParen,
   companionHead,
   companionPath,
+  holdsWord,
   isCSpelling,
   prototypeOf,
   wrapperText,
@@ -63,6 +64,8 @@ import {
   handleText,
   indented,
   isHandleMember,
+  isHandleScalar,
+  needsMisuse,
 } from "./handles"
 import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
 import { Ownership, ownershipMarks } from "./ownership"
@@ -72,9 +75,6 @@ const PROBE_BATCH: i32 = 64
 
 /** How many probe passes may drop macros clang refuses before the rest are given up. */
 const PROBE_PASSES: i32 = 8
-
-/** Why a function-like macro no override types is not bound. */
-const FUNCTION_LIKE: string = "a function-like macro"
 
 /** Why a signature with a nullability mark or an attribute is refused. */
 const CLAIMS_MEMORY: string = "says more than C types: a fact about memory belongs in the header"
@@ -948,6 +948,8 @@ class CMacro {
   line: i64 = 0
   /** Whether the overrides file types it, so it is reported as a function. */
   typed: boolean = false
+  /** Whether it takes arguments, so that only a signature in the overrides file binds it. */
+  functionLike: boolean = false
 }
 
 /** A file whose declarations the module binds: the header, or one under an `--include`. */
@@ -1257,6 +1259,10 @@ class Importer {
   /** The names, types and result `functionDecl` last wrote. */
   lastNames: string[]
   lastTypes: string[]
+  /** Per parameter `functionDecl` last wrote, the index of the count it names, or -1. */
+  lastCounts: i32[]
+  /** Per parameter `functionDecl` last wrote, a buffer's array type, or empty. */
+  lastElements: string[]
   lastReturn: string = ""
   /** The companion's functions, one for each wrapped function the module declares. */
   wrappers: StringBuilder
@@ -1267,6 +1273,8 @@ class Importer {
     this.handles = []
     this.lastNames = []
     this.lastTypes = []
+    this.lastCounts = []
+    this.lastElements = []
     this.typedefs = new StringMap()
     this.typedefTypes = []
     this.typedefDocs = []
@@ -2879,6 +2887,7 @@ class Importer {
     const m = this.macros[index]
     m.why = ""
     m.type = ""
+    m.functionLike = false
     m.line = line
     m.body = trimSpaces(rest.slice(end))
     if (!isIdent(name)) {
@@ -2886,7 +2895,8 @@ class Importer {
     } else if (name.startsWith("_")) {
       m.why = "a name starting with `_`, which C reserves"
     } else if (end < rest.length && rest.charCodeAt(end) === 40) {
-      m.why = FUNCTION_LIKE
+      m.why = "a function-like macro"
+      m.functionLike = true
     } else if (m.body.length === 0) {
       m.why = "an empty macro"
     } else if (m.body.startsWith('"')) {
@@ -3161,7 +3171,10 @@ class Importer {
       this.fail(`overrides: unknown key "${this.doc.keyAt(root, unknown)}"`, 1)
     }
     if (this.failure.length === 0 && !this.hasAllow && functions < 0 && macros < 0) {
-      this.fail('overrides: the file holds none of "allow", "functions" and "macros", so it changes nothing', 1)
+      this.fail(
+        'overrides: the file holds none of "allow", "functions" and "macros", so it changes nothing',
+        1
+      )
     }
     if (macros >= 0 && this.failure.length === 0) {
       this.readMacroSignatures(macros)
@@ -3273,8 +3286,11 @@ class Importer {
     for (let i = 0; i < this.doc.length(value); i++) {
       const name = this.doc.keyAt(value, i)
       const at = this.macroIndex.get(name, -1)
-      if (at < 0 || at >= this.macros.length || this.macros[at].why !== FUNCTION_LIKE) {
-        this.fail(`overrides: "macros" names \`${name}\`, which is not a function-like macro the header defines`, 1)
+      if (at < 0 || at >= this.macros.length || !this.macros[at].functionLike) {
+        this.fail(
+          `overrides: "macros" names \`${name}\`, which is not a function-like macro the header defines`,
+          1
+        )
         return
       }
       if (this.funcIndex.has(name)) {
@@ -3283,7 +3299,9 @@ class Importer {
       }
       const given = this.doc.at(value, i)
       const prototype =
-        this.doc.kind(given) === CJ_STRING ? prototypeOf(`${MACRO_PROTOTYPE}${name}`, this.doc.string(given)) : ""
+        this.doc.kind(given) === CJ_STRING
+          ? prototypeOf(`${MACRO_PROTOTYPE}${name}`, this.doc.string(given))
+          : ""
       if (prototype.length === 0) {
         this.fail(`overrides: the macro \`${name}\` needs a C signature such as "int(void *, int)"`, 1)
         return
@@ -3304,7 +3322,7 @@ class Importer {
 
   /** Makes a function of each macro in `typed` from its prototype in `text`, one per line after the first. */
   typeMacros(typed: i32[], text: string): void {
-    const run = this.clang(this.probeArgs(false), text, false)
+    const run = this.clang(this.probeArgs(true), text, true)
     if (this.failure.length > 0) {
       return
     }
@@ -3313,7 +3331,10 @@ class Importer {
         const index = error.line - 2
         const m = index >= 0 && index < typed.length ? typed[index] : -1
         if (m >= 0 && m < this.macros.length && this.failure.length === 0) {
-          this.fail(`overrides: clang refuses the signature of the macro \`${this.macros[m].name}\`: ${error.text}`, 1)
+          this.fail(
+            `overrides: clang refuses the signature of the macro \`${this.macros[m].name}\`: ${error.text}`,
+            1
+          )
         }
       }
       if (this.failure.length === 0) {
@@ -3321,7 +3342,6 @@ class Importer {
       }
       return
     }
-    this.clang(this.probeArgs(true), text, true)
     const what = "the macro signatures"
     const ast = new AstStream()
     if (this.failure.length > 0 || !this.openDump(ast, what, this.textCap())) {
@@ -3379,7 +3399,13 @@ class Importer {
     }
     const f = this.funcs[at]
     // Who may be null is a fact about memory, which only the header states.
-    if (claimsMemory(this.returnSpelling(f)) || f.paramTypes.some(claimsMemory)) {
+    // A typedef of the header can carry it too, where the spelling does not show it.
+    let claims =
+      claimsMemory(this.returnSpelling(f)) || f.paramTypes.some(claimsMemory) || this.returnNonnull(f)
+    for (const type of f.paramTypes) {
+      claims = claims || this.resolve(type).nonnull
+    }
+    if (claims) {
       this.fail(`overrides: the signature of the macro \`${m.name}\` ${CLAIMS_MEMORY}`, 1)
       return
     }
@@ -3413,10 +3439,22 @@ class Importer {
    * is reported as not bound; for a macro the overrides file is at fault.
    */
   decideWrappers(): void {
+    const taken = new StringSet()
+    for (const name of this.varNames) {
+      taken.add(name)
+    }
+    for (const e of this.enums) {
+      for (const name of e.constNames) {
+        taken.add(name)
+      }
+    }
+    for (const r of this.records) {
+      taken.add(r.className)
+    }
     for (const f of this.funcs) {
       const callable = f.isMacro || (f.isStaticBody && this.selected(f) && isIdent(f.name))
       if (callable && !f.variadic && f.why.length === 0) {
-        this.wrap(f)
+        this.wrap(f, taken)
       }
     }
     // Each pass that fails drops the functions clang named, so this ends.
@@ -3426,8 +3464,11 @@ class Importer {
     }
   }
 
-  /** Has the module call `f` through a wrapper, or says why it has none. */
-  wrap(f: CFunc): void {
+  /**
+   * Has the module call `f` through a wrapper, or says why it has none.
+   * `taken` holds the header's names that are no function, macro or typedef.
+   */
+  wrap(f: CFunc, taken: StringSet): void {
     const result = this.returnSpelling(f)
     const spelled = isCSpelling(result, true) && !f.paramTypes.some((type) => !isCSpelling(type, true))
     f.noSymbol = false
@@ -3443,7 +3484,7 @@ class Importer {
       this.funcIndex.has(symbol) ||
       this.macroIndex.has(symbol) ||
       this.typedefs.has(symbol) ||
-      this.varNames.indexOf(symbol) >= 0
+      taken.has(symbol)
     ) {
       symbol = `${symbol}_`
     }
@@ -3452,7 +3493,7 @@ class Importer {
 
   /** The wrapper of `f` as the companion's text needs it. */
   wrapperOf(f: CFunc): string {
-    return wrapperText(new CWrapper(f.symbol, f.name, this.returnSpelling(f), f.paramTypes, f.isMacro))
+    return wrapperText(f.symbol, f.name, this.returnSpelling(f), f.paramTypes, f.isMacro)
   }
 
   /** Compiles every wrapper, and gives whether clang refused some, which it drops. */
@@ -3465,11 +3506,10 @@ class Importer {
     for (let i = 0; i < this.funcs.length; i++) {
       const f = this.funcs[i]
       if (f.wrapped) {
-        const one = this.wrapperOf(f)
-        text.add(one)
+        text.add(this.wrapperOf(f))
         starts.push(line)
         wrapped.push(i)
-        line += splitByte(one, 10).length - 1
+        line += WRAPPER_LINES
       }
     }
     if (wrapped.length === 0) {
@@ -3492,10 +3532,8 @@ class Importer {
     let dropped = false
     for (const error of this.probeErrors(run.err)) {
       let owner = -1
-      for (let i = 0; i < starts.length && i < wrapped.length; i++) {
-        if (starts[i] <= error.line) {
-          owner = wrapped[i]
-        }
+      for (let i = 0; i < starts.length && i < wrapped.length && starts[i] <= error.line; i++) {
+        owner = wrapped[i]
       }
       if (owner >= 0 && owner < this.funcs.length) {
         const f = this.funcs[owner]
@@ -3891,8 +3929,9 @@ class Importer {
       return `!${f.handleWhy}`
     }
     this.lastTypes = []
-    const oi = useOverride ? this.overrideIndex.get(f.name, -1) : -1
-    const o: FnOverride | null = oi >= 0 && oi < this.overrides.length ? this.overrides[oi] : null
+    this.lastCounts = []
+    this.lastElements = []
+    const o: FnOverride | null = useOverride ? this.overrideOf(f) : null
     const params = new StringBuilder()
     const counts = new StringSet()
     // A reserved name gains `_`, then `_1`, `_2`, ... until it is no other
@@ -3934,12 +3973,14 @@ class Importer {
       const p = this.paramOverride(o, name)
       const countAt = this.countOf(f, o, name)
       let type = ""
+      let elements = ""
       if (o !== null && countAt >= 0 && countAt < outNames.length) {
         const countName = outNames[countAt]
         const element = bufferElement(this.resolve(f.paramTypes[i]))
-        type = o.readonlys[p] ? `readonly ${element}[]` : `${element}[]`
+        elements = o.readonlys[p] ? `readonly ${element}[]` : `${element}[]`
+        type = elements
         if (named.has(name)) {
-          type = `CountedBy<${type}, "${this.word(countName, AS_IDENT)}">`
+          type = `CountedBy<${elements}, "${this.word(countName, AS_IDENT)}">`
         }
       } else if (counts.has(name)) {
         type = "u64"
@@ -3955,6 +3996,8 @@ class Importer {
       }
       const shown = i >= 0 && i < outNames.length ? outNames[i] : name
       this.lastTypes.push(type)
+      this.lastCounts.push(countAt)
+      this.lastElements.push(elements)
       params.add(`${this.word(shown, AS_IDENT)}: ${type}`)
     }
     const ret = this.functionReturn(f, o)
@@ -4088,21 +4131,13 @@ class Importer {
         candidates.add(f.symbol)
       }
     }
-    const classNames = this.classNames
     for (const r of this.records) {
       if (!r.inHeader || !r.complete || r.className.length === 0 || r.isUnion || r.nameClash.length > 0) {
         continue
       }
-      if (!isIdent(r.className)) {
-        r.nameClash = "its name is not an ASCII identifier"
-      } else if (isClassReserved(r.className)) {
-        r.nameClash = `its name \`${r.className}\` is a word or type Nish reserves`
-      } else if (candidates.has(r.className)) {
-        r.nameClash = `the module gives \`${r.className}\` to the function \`${r.className}\``
-      } else if (classNames.has(r.className)) {
-        r.nameClash = `the module already gives \`${r.className}\` to another struct`
-      } else {
-        classNames.add(r.className)
+      r.nameClash = this.classNameWhy(r)
+      if (r.nameClash.length === 0) {
+        this.classNames.add(r.className)
       }
     }
     // A class decided before now saw the old names: decide it again.
@@ -4110,6 +4145,22 @@ class Importer {
       recordsItem.fit = FIT_UNKNOWN
       recordsItem.why = ""
     }
+  }
+
+  /** Why no class can take struct `r`'s name, or empty. */
+  classNameWhy(r: CRecord): string {
+    if (!isIdent(r.className)) {
+      return "its name is not an ASCII identifier"
+    }
+    if (isClassReserved(r.className)) {
+      return `its name \`${r.className}\` is a word or type Nish reserves`
+    }
+    if (this.fnNames.has(r.className)) {
+      return `the module gives \`${r.className}\` to the function \`${r.className}\``
+    }
+    return this.classNames.has(r.className)
+      ? `the module already gives \`${r.className}\` to another struct`
+      : ""
   }
 
   /** Notes that struct `index` stays a `CPtr`, with the first reason found. */
@@ -4155,8 +4206,7 @@ class Importer {
       if (decl.startsWith("!")) {
         continue
       }
-      const oi = this.overrideIndex.get(f.name, -1)
-      const o: FnOverride | null = oi >= 0 && oi < this.overrides.length ? this.overrides[oi] : null
+      const o = this.overrideOf(f)
       for (let j = 0; j < f.paramNames.length && j < f.paramTypes.length; j++) {
         const p = this.paramOverride(o, f.paramNames[j])
         if (o !== null && p >= 0 && p < o.buffers.length && o.buffers[p].length > 0) {
@@ -4228,15 +4278,10 @@ class Importer {
       if (!returned[i]) {
         r.opaqueWhy =
           "no function the module binds returns it, so the module could make no value of a class for it"
-      } else if (!isIdent(r.className)) {
-        r.opaqueWhy = "its name is not an ASCII identifier"
-      } else if (isClassReserved(r.className)) {
-        r.opaqueWhy = `its name \`${r.className}\` is a word or type Nish reserves`
-      } else if (this.fnNames.has(r.className)) {
-        r.opaqueWhy = `the module gives \`${r.className}\` to the function \`${r.className}\``
-      } else if (this.classNames.has(r.className)) {
-        r.opaqueWhy = `the module already gives \`${r.className}\` to another struct`
-      } else {
+        continue
+      }
+      r.opaqueWhy = this.classNameWhy(r)
+      if (r.opaqueWhy.length === 0) {
         this.classNames.add(r.className)
         r.opaque = true
       }
@@ -4365,10 +4410,10 @@ class Importer {
    * no struct's type (a `void *`), or -1. The class would free it again.
    */
   endsHandle(f: CFunc): i32 {
-    for (let i = 0; i < f.own.takes.length && i < f.own.takesAt.length; i++) {
-      if (this.paramRecord(f, f.own.takesAt[i]) < 0) {
+    for (const take of f.own.takes) {
+      if (this.paramRecord(f, take.at) < 0) {
         for (let h = 0; h < this.handles.length; h++) {
-          if (this.handles[h].resource === f.own.takes[i]) {
+          if (this.handles[h].resource === take.resource) {
             return h
           }
         }
@@ -4407,6 +4452,7 @@ class Importer {
     const free = freers[0]
     const handle = new HandleClass(this.word(r.className, AS_IDENT), maker, this.word(free.symbol, AS_IDENT))
     handle.resource = resource
+    handle.freeName = free.name
     handle.doc = this.docComment(this.recordDoc(r))
     handle.nullable = maker.result !== "CPtr"
     r.handle = this.handles.length
@@ -4425,18 +4471,7 @@ class Importer {
       // `decideNames` gave it the name.
       return ""
     }
-    if (!isIdent(r.className)) {
-      return "the struct has no name that is an ASCII identifier"
-    }
-    if (isClassReserved(r.className)) {
-      return `its name \`${r.className}\` is a word or type Nish reserves`
-    }
-    if (this.fnNames.has(r.className)) {
-      return `the module gives \`${r.className}\` to the function \`${r.className}\``
-    }
-    return this.classNames.has(r.className)
-      ? `the module already gives \`${r.className}\` to another struct`
-      : ""
+    return this.classNameWhy(r)
   }
 
   /**
@@ -4444,9 +4479,17 @@ class Importer {
    * or says why it is not bound. Empty too for a function that takes none.
    */
   handleUse(f: CFunc): string {
-    const oi = this.overrideIndex.get(f.name, -1)
-    if (oi >= 0 && oi < this.overrides.length && this.overrides[oi].returnMode === RETURN_OWNED) {
-      const at = this.funcIndex.get(this.overrides[oi].ownedBy, -1)
+    const m = f.isMacro ? this.macroIndex.get(f.name, -1) : -1
+    if (m >= 0 && m < this.macros.length) {
+      for (const handle of this.handles) {
+        if (holdsWord(this.macros[m].body, handle.freeName)) {
+          return `its text names \`${handle.freeName}\`, which only the handle class \`${handle.name}\` calls`
+        }
+      }
+    }
+    const o = this.overrideOf(f)
+    if (o !== null && o.returnMode === RETURN_OWNED) {
+      const at = this.funcIndex.get(o.ownedBy, -1)
       if (at >= 0 && at < this.funcs.length) {
         const freer = this.funcs[at]
         if (this.isKept(freer)) {
@@ -4473,6 +4516,12 @@ class Importer {
     handle.methods.push(call)
     f.handled = true
     return ""
+  }
+
+  /** What the overrides file says of `f`, or null. */
+  overrideOf(f: CFunc): FnOverride | null {
+    const at = this.overrideIndex.get(f.name, -1)
+    return at >= 0 && at < this.overrides.length ? this.overrides[at] : null
   }
 
   /** The first parameter of `f` that points to a struct with a handle class, or -1. */
@@ -4503,18 +4552,15 @@ class Importer {
     call.result = this.lastReturn
     call.doc = indented(this.docComment(f.doc))
     const names = this.lastNames
-    const oi = this.overrideIndex.get(f.name, -1)
-    const o: FnOverride | null = oi >= 0 && oi < this.overrides.length ? this.overrides[oi] : null
-    const counters: i32[] = []
-    const shared: i32[] = []
-    for (const buffer of f.paramNames) {
-      const counter = this.countOf(f, o, buffer)
-      if (counter >= 0 && counters.indexOf(counter) >= 0) {
-        shared.push(counter)
-      }
-      counters.push(counter)
-    }
     const types = this.lastTypes
+    const elements = this.lastElements
+    const counters = this.lastCounts
+    const shared: i32[] = []
+    for (let i = 0; i < counters.length; i++) {
+      if (counters[i] >= 0 && counters.indexOf(counters[i]) !== i) {
+        shared.push(counters[i])
+      }
+    }
     let nullables = 0
     if (self < 0 && types.indexOf("string | null") >= 0) {
       call.why = "one of its strings may be null, which a constructor cannot check for"
@@ -4542,15 +4588,13 @@ class Importer {
         call.why = `${shown} counts two buffers, and a method passes one's length`
       } else if (counted >= 0) {
         param.kind = HANDLE_COUNT
-        param.buffer = counted < names.length ? names[counted] : ""
+        param.buffer = counted
         if (param.type !== "u32" && param.type !== "u64") {
           call.why = `${shown} counts a buffer as a \`${param.type}\`, and a length is passed as a \`u32\` or \`u64\``
         }
-      } else if (param.type.startsWith("CountedBy<")) {
+      } else if (i < elements.length && elements[i].length > 0) {
         param.kind = HANDLE_BUFFER
-        param.type = param.type.substring(10, param.type.indexOf(', "'))
-      } else if (param.type.endsWith("[]")) {
-        param.kind = HANDLE_BUFFER
+        param.type = elements[i]
       } else if (param.type === "string") {
         param.kind = HANDLE_STRING
       } else if (param.type === "string | null") {
@@ -4585,18 +4629,19 @@ class Importer {
       misuse = `${misuse}_`
     }
     const classes = new StringBuilder()
+    let guarded = false
     for (const handle of this.handles) {
       classes.add(handleText(handle, misuse))
+      guarded = guarded || needsMisuse(handle)
       names.set(handle.name, owners.length)
       owners.push(`the handle class \`${handle.name}\``)
     }
-    const text = classes.toText()
-    if (text.indexOf(`      ${misuse}("`) >= 0) {
+    if (guarded) {
       out.add(`import { ${misuse === "misuse" ? "" : "misuse as "}${misuse} } from "nish:panic"\n\n`)
       names.set(misuse, owners.length)
       owners.push("the import of `misuse`")
     }
-    out.add(text)
+    out.add(classes.toText())
   }
 
   /** The whole generated module. */
@@ -4665,7 +4710,9 @@ class Importer {
     }
     if (!this.wrappers.isEmpty()) {
       const companion = this.word(basename(companionPath(args.out)), AS_COMMENT)
-      out.add(`// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`)
+      out.add(
+        `// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`
+      )
     }
     out.add(`// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`)
     for (let i = 0; i < this.varNames.length && i < this.varLines.length; i++) {
@@ -4792,20 +4839,6 @@ class Importer {
     return out.toText()
   }
 }
-
-/** Whether `type` is a scalar a handle class's method can take and give back. */
-const isHandleScalar = (type: string): boolean =>
-  type === "i8" ||
-  type === "i16" ||
-  type === "i32" ||
-  type === "i64" ||
-  type === "u8" ||
-  type === "u16" ||
-  type === "u32" ||
-  type === "u64" ||
-  type === "f32" ||
-  type === "f64" ||
-  type === "boolean"
 
 /**
  * Writes the companion of the module `args` asks for, and gives why it could

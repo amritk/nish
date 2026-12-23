@@ -86,6 +86,12 @@ export class other {
   }
 }
 
+declare class SIX_macro {
+  x: i32
+}
+
+export const four_inline: i32 = 1
+export const FIVE_macro: i32 = 2
 export const three_inline: i32 = 3
 
 declare function box_new(): CPtr | null
@@ -106,6 +112,9 @@ export declare function blob_free_inline(b: CPtr | null): void
 export declare function one_inline_(x: i32): i32
 export declare function two_inline_(x: i32): i32
 export declare function three_inline_(x: i32): i32
+export declare function four_inline_(x: i32): i32
+export declare function FIVE_macro_(arg0: i32): i32
+export declare function SIX_macro_(arg0: i32): i32
 
 /* Not bound:
  *   OWNED: a function-like macro
@@ -122,4 +131,5 @@ export declare function three_inline_(x: i32): i32
  *   cafe_new: returns a pointer to a type the generator cannot read
  *   cafe_free: parameter `c` is a pointer to a type the generator cannot read
  *   two_inline: a variable, which the generator does not bind
+ *   box_destroy: its text names `p`, which only the handle class `box` calls
  */

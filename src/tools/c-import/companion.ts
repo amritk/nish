@@ -23,24 +23,8 @@ const WRAPPER_ERRORS: string = `#pragma clang diagnostic error "-Wincompatible-p
 #pragma clang diagnostic error "-Wimplicit-function-declaration"
 `
 
-/** One real function the companion holds. */
-export class CWrapper {
-  /** The symbol the module declares. */
-  symbol: string
-  /** What the header calls it. */
-  name: string
-  result: string
-  params: string[]
-  isMacro: boolean
-
-  constructor(symbol: string, name: string, result: string, params: string[], isMacro: boolean) {
-    this.symbol = symbol
-    this.name = name
-    this.result = result
-    this.params = params
-    this.isMacro = isMacro
-  }
-}
+/** How many lines `wrapperText` writes, by which a clang error finds its wrapper. */
+export const WRAPPER_LINES: i32 = 3
 
 /** Whether every byte of `text` may be in a C type's spelling; brackets of either kind only when `nested`. */
 export const isCSpelling = (text: string, nested: boolean): boolean => {
@@ -56,27 +40,51 @@ export const isCSpelling = (text: string, nested: boolean): boolean => {
   return text.length > 0
 }
 
+/** Whether `c` can be inside a C identifier; every byte past ASCII is taken to be. */
+const isWordByte = (c: i32): boolean =>
+  (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c >= 128
+
+/** Whether the C text `text` holds the identifier `word`. */
+export const holdsWord = (text: string, word: string): boolean => {
+  let at = word.length > 0 ? text.indexOf(word) : -1
+  while (at >= 0) {
+    const end = at + word.length
+    const before = at > 0 && at <= text.length && isWordByte(text.charCodeAt(at - 1))
+    if (!before && !(end < text.length && isWordByte(text.charCodeAt(end)))) {
+      return true
+    }
+    at = text.indexOf(word, at + 1)
+  }
+  return false
+}
+
 /** `type` in a place a name follows: a declarator such as `int (*)(int)` has no such place of its own. */
 const beforeName = (type: string): string => (isCSpelling(type, false) ? type : `__typeof__(${type})`)
 
 /**
- * The definition of `w`. The parentheses around a static function's name keep a
+ * One real function: `symbol`, which gives what `name` of the header gives. The parentheses around a static function's name keep a
  * macro of the same name in front of it from expanding. A parameter's name is
  * one no header uses, since a macro's body sees it: a header with a variable
  * `arg0` would otherwise have its macro read the parameter.
  */
-export const wrapperText = (w: CWrapper): string => {
+export const wrapperText = (
+  symbol: string,
+  name: string,
+  result: string,
+  types: string[],
+  isMacro: boolean
+): string => {
   const params = new StringBuilder()
   const args = new StringBuilder()
-  for (let i = 0; i < w.params.length; i++) {
+  for (let i = 0; i < types.length; i++) {
     const comma = i > 0 ? ", " : ""
-    params.add(`${comma}${beforeName(w.params[i])} nish_arg${i}`)
+    params.add(`${comma}${beforeName(types[i])} nish_arg${i}`)
     args.add(`${comma}nish_arg${i}`)
   }
-  const callee = w.isMacro ? w.name : `(${w.name})`
-  const gives = w.result === "void" ? "" : "return "
+  const callee = isMacro ? name : `(${name})`
+  const gives = result === "void" ? "" : "return "
   const list = params.isEmpty() ? "void" : params.toText()
-  return `${beforeName(w.result)} ${w.symbol}(${list}) {\n  ${gives}${callee}(${args.toText()});\n}\n`
+  return `${beforeName(result)} ${symbol}(${list}) {\n  ${gives}${callee}(${args.toText()});\n}\n`
 }
 
 /** What comes before the wrappers: the `-D` macros the import read the header under, and the header. */

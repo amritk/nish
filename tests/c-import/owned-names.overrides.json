@@ -1,1 +1,8 @@
-{ "functions": { "box_name": { "name": { "nullable": true } } } }
+{
+  "functions": { "box_name": { "name": { "nullable": true } } },
+  "macros": {
+    "FIVE": "int(int)",
+    "SIX": "int(int)",
+    "box_destroy": "void(struct box *)"
+  }
+}
