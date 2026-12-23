@@ -4814,7 +4814,7 @@ function referencedStructTypes(table: TypeTable, info: StructInfo, out: i32[]): 
   callee +4:5 signatureStructTypes -> @signatureStructTypes
   local +6:9 ctor: FunctionSig | null (const)
   callee +8:5 signatureStructTypes -> @signatureStructTypes
-function dynMemberOf(ctx: CheckContext, from: i32, want: i32): StructInfo | null -> @dynMemberOf [exported]
+function dynMemberOf(ctx: CheckContext, from: i32, want: i32): StructInfo | null -> @dynMemberOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from want
   calls: CheckedProgram.struct TypeTable.dynInterface TypeTable.isStruct TypeTable.nameOf implementsDeclaration
