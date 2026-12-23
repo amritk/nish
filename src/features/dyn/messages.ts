@@ -7,7 +7,7 @@ export const DYN_ARITY: string =
   "`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`"
 
 /** The fragment `codes.ts` matches for a `Dyn<X>` whose `X` declares no method. */
-export const DYN_NEEDS_METHOD: string = "needs an interface that declares a method: "
+const DYN_NEEDS_METHOD: string = "needs an interface that declares a method: "
 
 /**
  * `Dyn<X>` where `X` is an interface with fields only, or not an interface:

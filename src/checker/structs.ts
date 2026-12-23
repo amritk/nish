@@ -2116,7 +2116,7 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
  * The class `from` names when it may become the `Dyn<I>` `want`: a class,
  * not an interface, that declares `implements I`. `null` otherwise.
  */
-export const dynMemberOf = (ctx: CheckContext, from: i32, want: i32): StructInfo | null => {
+const dynMemberOf = (ctx: CheckContext, from: i32, want: i32): StructInfo | null => {
   if (!ctx.table.isStruct(from)) {
     return null
   }
