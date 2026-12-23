@@ -1472,7 +1472,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
           shaders[shader * PASS_SHADER_INTS + PASS_SHADER_SAMPLES] === passTargetSamples(s, target)) &&
         // gfxBindDepth's refusals: only a target whose row says so is sampled.
         (depth === -1 ||
-          (depth !== target && has(depth) && passTargetDepth(s, depth) !== 0 && passTargetField(s, depth, 5) === 1)) &&
+          (depth !== target && passTargetDepth(s, depth) !== 0 && passTargetField(s, depth, 5) === 1)) &&
         // A shader with a vertex layout draws meshes, and one without does not.
         (op === PASS_OP_MESH
           ? meshes !== null

@@ -123,6 +123,12 @@ export interface GfxSettings {
   readonly maxScale: number;
   /** The app's `maxPixelRatio`: the most device pixels a CSS pixel of the canvas is backed at, 0 for no cap. */
   readonly maxPixelRatio: number;
+  /** The app's `windowSamples`: the samples a pass into the window draws with, any other count read as 1. */
+  readonly windowSamples: 1 | 4;
+  /** The app's `windowDepth`: the depth format a pass into the window has, 0 for none and for an unknown format. */
+  readonly windowDepth: number;
+  /** The app's `windowSrgb`: whether a pass into the window writes through an sRGB view. */
+  readonly windowSrgb: boolean;
 }
 
 /**
@@ -196,12 +202,13 @@ export interface GfxLoopOptions {
    * @param storage - the storage views after `draw`
    * @param part - which of the frames in flight this frame writes
    * @param active - the scene's sides this frame draws, under dynamic resolution
+   * @returns true when the frame drew into the window itself, so dynamic resolution does not measure it
    */
   readonly render?: (
     storage: Record<string, ArrayLike<number>>,
     part: number,
     active: { readonly width: number; readonly height: number },
-  ) => void;
+  ) => boolean | void;
   /**
    * Asked after `draw`, before `render`: a promise holds the frame until it
    * settles, drawing it then, and null draws it now. Every frame is drawn at
@@ -355,11 +362,14 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
  * shader drawn and compute shader dispatched built, every uniform slot in
  * the block, every draw's instances 1 to 4,194,304 and its storage one the
  * page made, every storage write 4-byte aligned, inside a storage the page
- * made and inside the staged floats, every mesh draw one `meshes` holds, and
- * no draw sampling the target its own pass draws into. A frame that cannot is marked not ready in
- * `GFX_PASS_STATE`.
+ * made and inside the staged floats, every mesh draw one `meshes` holds,
+ * every shader of its target's samples, every depth bound a target's
+ * declared `sampled`, and no draw sampling the target its own pass draws
+ * into. A frame that draws into the window clears it first, and neither
+ * draws nor samples the scene nor presents a target. A frame that cannot is
+ * marked not ready in `GFX_PASS_STATE`.
  *
- * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
+ * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_TARGETS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
  * @param storages - how many storage buffers the page made (0 by default)
  * @param meshes - what `createGfxMeshes` made, which checks each mesh draw and says which shaders take meshes; without it no mesh can be drawn
  * @returns true when the frame's passes can be drawn
@@ -382,6 +392,8 @@ export interface GfxPassesOptions {
   readonly height: number;
   /** The canvas's texture format, which the upscale draws in. */
   readonly canvasFormat: string;
+  /** The app's window options, as `readSettings` holds them: one sample, no depth and no sRGB view by default. */
+  readonly window?: { readonly samples: 1 | 4; readonly depth: number; readonly srgb: boolean };
 }
 
 /** The targets, pipelines and buffers a game's passes draw with, made before its first frame. */
@@ -641,12 +653,13 @@ export interface GfxRenderer {
    * @param storage - the storage views after `draw`
    * @param part - which of the frames in flight this frame writes
    * @param active - the scene's sides this frame draws, its whole size when absent
+   * @returns true when the frame drew into the window itself, with no scene pass and no upscale
    */
   render(
     storage: Record<string, ArrayLike<number>>,
     part: number,
     active?: { readonly width: number; readonly height: number } | null,
-  ): void;
+  ): boolean;
   /**
    * Imports what draws sprites once the game has made a `SpriteBatch`:
    * `createGfxLoop`'s `ready`.
