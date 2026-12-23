@@ -68336,17 +68336,16 @@ if (!only || "playground".includes(only)) {
           await page.keyboard.insertText(source)
           return editorText(page)
         }
+        // xterm.js draws a write after the status line has changed, so an end
+        // waits for its own line in the terminal too: a read before it can
+        // miss the program's last output. The terminal has each status as it
+        // stands, but for "refused: exit 1", which it has as
+        // "compile failed: exit 1".
+        const ended = (seen, line) =>
+          /^(exit -?\d+|refused: .*|stopped|the build failed)$/.test(line) && seen.includes(line.replace(/^refused: /, " failed: "))
         const runAndWait = async (what, ms, page) => {
           await page.click("#run")
-          // xterm.js renders a write after the status line has changed, so an
-          // exit waits for its own line in the terminal too.
-          return waitFor(
-            what,
-            ms,
-            page,
-            (seen, line) =>
-              /^(refused: .*|stopped|the build failed.*)$/.test(line) || (/^exit -?\d+$/.test(line) && seen.includes(line))
-          )
+          return waitFor(what, ms, page, ended)
         }
         const attempt = async (names, body) => {
           try {
@@ -68425,7 +68424,7 @@ if (!only || "playground".includes(only)) {
           await page.keyboard.type("world")
           await page.keyboard.press("Enter")
           await page.keyboard.press("Control+D")
-          const seen = await waitFor("stdin.ts answers and exits", 30000, page, (seen, line) => /^(exit|stopped)/.test(line))
+          const seen = await waitFor("stdin.ts answers and exits", 30000, page, ended)
           record(wanted[5], seen.includes("hello, world") && seen.includes("1 lines") && /exit 0\s*$/.test(seen), seen)
         })
 
