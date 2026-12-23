@@ -886,12 +886,7 @@ export class Compilation {
     if (manifest !== null) {
       return this.rootDirs.indexOf(this.identityOf(manifest)) >= 0
     }
-    for (const dir of this.rootDirs) {
-      if (real.startsWith(`${dir}/`)) {
-        return true
-      }
-    }
-    return false
+    return this.rootDirs.some((dir) => real.startsWith(`${dir}/`))
   }
 
   /**
