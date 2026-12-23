@@ -511,7 +511,8 @@ which `GFX_PAD_` and `GFX_AXIS_` number alike. A key press with a nonzero
 button word is SDL's key repeat, which it records as `ACTION_REPEAT`;
 every other press and every release is a `GFX_EVENT_PHYSICAL_KEY` too.
 While the pointer is locked a move is summed for `gfxPushMotion` and sends
-no move record. A mouse button's press or release asks for the lock a
+no move record, and a button's or the wheel's record keeps the place the
+mouse was locked at. A mouse button's press or release asks for the lock a
 program wants, a finger's (1 in dx) does not, and Escape and a lost focus
 end it, at the next `gfxPointerLockChange`. A wheel's dx and dy are SDL's
 notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a

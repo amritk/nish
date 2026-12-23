@@ -2305,15 +2305,15 @@ const GFX_LATE_LOOK = "late mouse look"
  */
 const gfxLateLook = () =>
   Object.entries({
-    "bench/gfx-arena/main.ts": ["gfx.ll", "std_gfx_input.ll", "sys.ll"],
-    "bench/gfx-idle/main.ts": ["gfx.ll", "main.ll", "std_gfx_input.ll", "sys.ll"],
-    "bench/gfx-sprites/main.ts": ["gfx.ll", "std_gfx_input.ll", "sys.ll"],
+    "bench/gfx-arena/main.ts": ["gfx.ll", "std_gfx_input.ll"],
+    "bench/gfx-idle/main.ts": ["gfx.ll", "main.ll", "std_gfx_input.ll"],
+    "bench/gfx-sprites/main.ts": ["gfx.ll", "std_gfx_input.ll"],
   }).flatMap(([program, files]) =>
     files.map((file) => ({
       program,
       file,
       changelog: GFX_LATE_LOOK,
-      why: "GfxInput gains the mouse look, the lock, the orientation and the physical keys, std/gfx.ts's drain plays the lock on the native window, and std/gpu/sys.ts declares nishgfx_relative_mouse",
+      why: "GfxInput gains the mouse look, the lock, the orientation and the physical keys, and std/gfx.ts declares nishgfx_relative_mouse, with which its drain plays the lock on the native window",
     }))
   )
 

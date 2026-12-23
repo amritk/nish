@@ -6127,7 +6127,7 @@ const GFX_PAD_RAW: i32[] = new Array<i32>(32)
 const GFX_UNRELEASED_MAX: i32 = 64
 const GFX_UNRELEASED: i32[] = new Array<i32>(449)
 const GFX_POINTER_LOCK: i32[] = new Array<i32>(1) [exported]
-const GFX_NATIVE_LOCK: i32[] = new Array<i32>(3)
+const GFX_NATIVE_LOCK: i32[] = new Array<i32>(5)
 const GFX_NATIVE_MOTION: i32[] = new Array<i32>(2)
 const GFX_MOTION_MAX: f64 = 1073741824
 const GFX_WINDOW_EVENT_WORDS: i32 = 10 [exported]
@@ -6570,61 +6570,63 @@ function gfxPushFocus(gained: i32): boolean -> @nish.gfxPushFocus
   callee +0:55 gfxHoldRecord -> @nish.gfxHoldRecord
 function gfxPushWindowEvent(event: i32[]): i32 -> @nish.gfxPushWindowEvent [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:5
   calls: nish.gfxHoldRecord nish.gfxNativeDrop nish.gfxNativeHold nish.gfxNativeReleaseAll nish.gfxPushFocus nish.gfxPushInput nish.gfxPushRelease nish.gfxSdlChar nish.gfxSdlKey nish.gfxSdlMods nish.gfxWheel nish.gfxWheelFixed nish.holdMotion
   pointer event: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -13:9 kind: i32 (const)
-  local -12:9 key: i32 (const)
-  local -11:9 button: i32 (const)
-  local -10:9 mods: i32 (const)
-  callee -10:21 gfxSdlMods -> @nish.gfxSdlMods
-  local -9:9 x: i32 (const)
-  local -8:9 y: i32 (const)
-  local -7:7 pushed: boolean (let)
-  local +13:11 what: i32 (const)
-  callee +13:18 gfxSdlKey -> @nish.gfxSdlKey
-  local +14:11 code: i32 (const)
-  callee +14:43 gfxSdlChar -> @nish.gfxSdlChar
-  callee +15:14 gfxPushInput -> @nish.gfxPushInput
-  callee +17:16 gfxPushInput -> @nish.gfxPushInput
-  local +24:11 what: i32 (const)
-  callee +24:18 gfxSdlKey -> @nish.gfxSdlKey
-  local +25:11 code: i32 (const)
-  callee +25:43 gfxSdlChar -> @nish.gfxSdlChar
-  callee +26:14 gfxPushRelease -> @nish.gfxPushRelease
-  callee +27:14 gfxPushRelease -> @nish.gfxPushRelease
-  callee +29:5 holdMotion -> @nish.holdMotion
-  callee +32:14 gfxPushInput -> @nish.gfxPushInput
-  callee +34:5 gfxNativeHold -> @nish.gfxNativeHold
-  callee +35:14 gfxPushInput -> @nish.gfxPushInput
-  callee +37:5 gfxNativeDrop -> @nish.gfxNativeDrop
+  local -9:9 kind: i32 (const)
+  local -8:9 key: i32 (const)
+  local -7:9 button: i32 (const)
+  local -6:9 mods: i32 (const)
+  callee -6:21 gfxSdlMods -> @nish.gfxSdlMods
+  local -5:9 x: i32 (const)
+  local -4:9 y: i32 (const)
+  local +3:9 mouseX: i32 (const)
+  local +4:9 mouseY: i32 (const)
+  local +5:7 pushed: boolean (let)
+  local +25:11 what: i32 (const)
+  callee +25:18 gfxSdlKey -> @nish.gfxSdlKey
+  local +26:11 code: i32 (const)
+  callee +26:43 gfxSdlChar -> @nish.gfxSdlChar
+  callee +27:14 gfxPushInput -> @nish.gfxPushInput
+  callee +29:16 gfxPushInput -> @nish.gfxPushInput
+  local +36:11 what: i32 (const)
+  callee +36:18 gfxSdlKey -> @nish.gfxSdlKey
+  local +37:11 code: i32 (const)
+  callee +37:43 gfxSdlChar -> @nish.gfxSdlChar
   callee +38:14 gfxPushRelease -> @nish.gfxPushRelease
-  local +42:11 notch: f64 (const)
-  local +43:11 dx: i32 (const)
-  callee +43:16 gfxWheelFixed -> @nish.gfxWheelFixed
-  local +44:11 dy: i32 (const)
-  callee +44:16 gfxWheelFixed -> @nish.gfxWheelFixed
-  local +45:11 moved: boolean (const)
-  callee +45:45 gfxPushInput -> @nish.gfxPushInput
-  local +46:11 wheel: i32 (const)
-  callee +46:19 gfxWheel -> @nish.gfxWheel
-  callee +47:39 gfxPushInput -> @nish.gfxPushInput
-  callee +53:5 gfxNativeHold -> @nish.gfxNativeHold
-  callee +54:14 gfxPushInput -> @nish.gfxPushInput
-  callee +56:5 gfxNativeDrop -> @nish.gfxNativeDrop
-  callee +57:14 gfxPushRelease -> @nish.gfxPushRelease
-  callee +59:5 gfxNativeHold -> @nish.gfxNativeHold
-  callee +60:14 gfxPushInput -> @nish.gfxPushInput
-  callee +64:11 gfxPushInput -> @nish.gfxPushInput
-  callee +65:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +39:14 gfxPushRelease -> @nish.gfxPushRelease
+  callee +41:5 holdMotion -> @nish.holdMotion
+  callee +44:14 gfxPushInput -> @nish.gfxPushInput
+  callee +46:5 gfxNativeHold -> @nish.gfxNativeHold
+  callee +47:14 gfxPushInput -> @nish.gfxPushInput
+  callee +49:5 gfxNativeDrop -> @nish.gfxNativeDrop
+  callee +50:14 gfxPushRelease -> @nish.gfxPushRelease
+  local +54:11 notch: f64 (const)
+  local +55:11 dx: i32 (const)
+  callee +55:16 gfxWheelFixed -> @nish.gfxWheelFixed
+  local +56:11 dy: i32 (const)
+  callee +56:16 gfxWheelFixed -> @nish.gfxWheelFixed
+  local +57:11 moved: boolean (const)
+  callee +57:45 gfxPushInput -> @nish.gfxPushInput
+  local +58:11 wheel: i32 (const)
+  callee +58:19 gfxWheel -> @nish.gfxWheel
+  callee +60:32 gfxPushInput -> @nish.gfxPushInput
+  callee +66:5 gfxNativeHold -> @nish.gfxNativeHold
   callee +67:14 gfxPushInput -> @nish.gfxPushInput
-  callee +71:11 gfxPushInput -> @nish.gfxPushInput
-  callee +72:11 gfxHoldRecord -> @nish.gfxHoldRecord
-  callee +73:11 gfxPushRelease -> @nish.gfxPushRelease
-  callee +77:14 gfxNativeReleaseAll -> @nish.gfxNativeReleaseAll
-  callee +78:14 gfxPushFocus -> @nish.gfxPushFocus
-  callee +80:14 gfxPushFocus -> @nish.gfxPushFocus
+  callee +69:5 gfxNativeDrop -> @nish.gfxNativeDrop
+  callee +70:14 gfxPushRelease -> @nish.gfxPushRelease
+  callee +72:5 gfxNativeHold -> @nish.gfxNativeHold
+  callee +73:14 gfxPushInput -> @nish.gfxPushInput
+  callee +77:11 gfxPushInput -> @nish.gfxPushInput
+  callee +78:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +80:14 gfxPushInput -> @nish.gfxPushInput
+  callee +84:11 gfxPushInput -> @nish.gfxPushInput
+  callee +85:11 gfxHoldRecord -> @nish.gfxHoldRecord
+  callee +86:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +90:14 gfxNativeReleaseAll -> @nish.gfxNativeReleaseAll
+  callee +91:14 gfxPushFocus -> @nish.gfxPushFocus
+  callee +93:14 gfxPushFocus -> @nish.gfxPushFocus
 function gfxRumbleLevel(v: f64): i32 -> @nish.gfxRumbleLevel
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish_floor

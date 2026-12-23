@@ -2,8 +2,9 @@
  * Plays tests/gfx/input-native.ts under Xvfb for tests/gfx/checks/input.js,
  * with the X server's own test input, which SDL reads as it reads a real
  * mouse and keyboard: argv[1] is the app. It clicks in the window, moves the
- * mouse twice, presses W, presses Escape, moves the mouse again, presses W
- * again, clicks to lock the pointer again and closes the window, and waits
+ * mouse twice, clicks and turns the wheel where that left it, presses W,
+ * presses Escape, moves the mouse again, presses W again, clicks to lock the
+ * pointer again and closes the window, and waits
  * after each for the line the app prints. Every line the app prints is passed
  * on to stdout.
  *
@@ -108,14 +109,19 @@ static void move(Display *d, int dx, int dy) {
   XFlush(d);
 }
 
+/* Presses and releases a button where the pointer is: 4 is the wheel's notch up. */
+static void tap(Display *d, unsigned button) {
+  XTestFakeButtonEvent(d, button, True, CurrentTime);
+  XTestFakeButtonEvent(d, button, False, CurrentTime);
+  XFlush(d);
+}
+
 /* Moves the pointer to the root's x and y, and clicks there. */
 static void click(Display *d, int x, int y) {
   XTestFakeMotionEvent(d, -1, x, y, CurrentTime);
   XFlush(d);
   nap(500);
-  XTestFakeButtonEvent(d, 1, True, CurrentTime);
-  XTestFakeButtonEvent(d, 1, False, CurrentTime);
-  XFlush(d);
+  tap(d, 1);
 }
 
 /* Asks the window to close, as a window manager's close button does. */
@@ -165,6 +171,15 @@ static int play(Display *d, int from) {
     /* Past the screen's edge, where a pointer that is not locked stops. */
     move(d, -400, -3);
     got = await_line(from, "look");
+  }
+  if (got == 1) {
+    /* SDL's own position moved with both motions, and the game's did not. */
+    tap(d, 1);
+    got = await_line(from, "press");
+  }
+  if (got == 1) {
+    tap(d, 4);
+    got = await_line(from, "wheel");
   }
   if (got == 1) {
     press(d, XK_w);

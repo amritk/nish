@@ -835,9 +835,9 @@ const gfxPushRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32,
 export const GFX_POINTER_LOCK = new Int32Array(1)
 
 // The native window's lock: whether the player's last click asked for it,
-// whether SDL gave it, and whether Escape or a lost focus ended the click whose
-// release is still to come.
-const GFX_NATIVE_LOCK = new Int32Array(3)
+// whether SDL gave it, whether Escape or a lost focus ended the click whose
+// release is still to come, and the x and y the mouse last had while free.
+const GFX_NATIVE_LOCK = new Int32Array(5)
 
 // The native motion not yet in the ring, x and y as a motion record's words.
 const GFX_NATIVE_MOTION = new Int32Array(2)
@@ -1430,7 +1430,8 @@ const gfxPushFocus = (gained: i32): boolean =>
  * button word is SDL's key repeat, which it records as `ACTION_REPEAT`;
  * every other press and every release is a `GFX_EVENT_PHYSICAL_KEY` too.
  * While the pointer is locked a move is summed for `gfxPushMotion` and sends
- * no move record. A mouse button's press or release asks for the lock a
+ * no move record, and a button's or the wheel's record keeps the place the
+ * mouse was locked at. A mouse button's press or release asks for the lock a
  * program wants, a finger's (1 in dx) does not, and Escape and a lost focus
  * end it, at the next `gfxPointerLockChange`. A wheel's dx and dy are SDL's
  * notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
@@ -1461,6 +1462,14 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   const mods: i32 = gfxSdlMods(event[3])
   const x: i32 = event[4]
   const y: i32 = event[5]
+  // SDL moves a locked mouse's position and a page does not, so a record made
+  // under the lock has the place the mouse was locked at.
+  if (kind >= 4 && kind <= 7 && GFX_NATIVE_LOCK[1] === 0) {
+    GFX_NATIVE_LOCK[3] = x
+    GFX_NATIVE_LOCK[4] = y
+  }
+  const mouseX: i32 = GFX_NATIVE_LOCK[3]
+  const mouseY: i32 = GFX_NATIVE_LOCK[4]
   let pushed = false
   // A click takes the lock at its press or its release, as a page's does.
   // SDL's click for a finger has 1 in dx and takes none, and
@@ -1500,13 +1509,13 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
     holdMotion(event[6], event[7])
     pushed = true
   } else if (kind === 4) {
-    pushed = gfxPushInput(EVENT_MOUSE, MOUSE_NONE, 0, 0, ACTION_MOVE, x, y)
+    pushed = gfxPushInput(EVENT_MOUSE, MOUSE_NONE, 0, 0, ACTION_MOVE, mouseX, mouseY)
   } else if (kind === 5) {
-    gfxNativeHold(GFX_NATIVE_MOUSE, button, x, y)
-    pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, x, y)
+    gfxNativeHold(GFX_NATIVE_MOUSE, button, mouseX, mouseY)
+    pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, mouseX, mouseY)
   } else if (kind === 6) {
     gfxNativeDrop(GFX_NATIVE_MOUSE, button)
-    pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, x, y)
+    pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, mouseX, mouseY)
   } else if (kind === 7) {
     // The wheel's words are SDL's notches in 1/GFX_WHEEL_FIXED parts, y
     // positive away from the user, which the record turns to pixels toward.
@@ -1515,7 +1524,8 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
     const dy = gfxWheelFixed(-toF64(event[7]) * notch)
     const moved = (dx !== 0 || dy !== 0) && gfxPushInput(GFX_EVENT_WHEEL, 0, 0, mods, 0, dx, dy)
     const wheel = gfxWheel(event[6], event[7])
-    pushed = (wheel !== MOUSE_NONE && gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, x, y)) || moved
+    pushed =
+      (wheel !== MOUSE_NONE && gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, mouseX, mouseY)) || moved
   } else if (kind === 8) {
     GFX_INPUT_STATE[GFX_STATE_WIDTH] = event[8]
     GFX_INPUT_STATE[GFX_STATE_HEIGHT] = event[9]

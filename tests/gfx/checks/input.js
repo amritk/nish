@@ -457,6 +457,24 @@ gfxPushMotion()
 const sentLook = gfxLateLook()
 const locked = gfxReadInput()
 console.log(\`lock motion \${heldLook.x} \${sentLook.x} \${locked.lookX} \${locked.lookY} \${locked.mouseX}\`)
+
+/** Prints where a step's mouse is, and each of its mouse events. */
+const showMouse = (what: string, input: GfxInput): void => {
+  console.log(\`\${what} mouse \${input.mouseX} \${input.mouseY}\`)
+  for (const e of input.step.events) {
+    if (e.type === EVENT_MOUSE) {
+      console.log(\`\${what} event \${e.x} \${e.y} \${e.px} \${e.py}\`)
+    }
+  }
+}
+
+// SDL moves a locked mouse's own position, and a page's stays: every mouse
+// record made under the lock is where the mouse was locked, at 4, 4.
+showMouse("lock press", step(win(5, 0, 0, 100, 80, 0, 0)))
+showMouse("lock let go", step(win(6, 0, 0, 101, 81, 0, 0)))
+showMouse("lock wheel", step(win(7, 0, 0, 102, 82, 0, -256)))
+showMouse("lock tap", step(win(5, 0, 0, 103, 83, 1, 0)))
+showMouse("lock tap end", step(win(6, 0, 0, 104, 84, 1, 0)))
 gfxPushWindowEvent(win(4, 0, 0, 4, 4, 2147483647, -2147483647))
 gfxPushWindowEvent(win(4, 0, 0, 4, 4, 2147483647, -2147483647))
 const far = gfxReadInput()
@@ -486,7 +504,9 @@ gfxReadInput()
 console.log(\`lock record full \${gfxReadInput().locked}\`)
 clickLock()
 gfxPointerLocked(true)
-gfxPushWindowEvent(win(17, 0, 0, 4, 4, 0, 0))
+gfxPushWindowEvent(win(5, 0, 0, 100, 80, 0, 0))
+gfxReadInput()
+showMouse("lock lost", step(win(17, 0, 0, 0, 0, 0, 0)))
 console.log(\`lock focus \${gfxPointerLockChange()}\`)
 gfxPointerLocked(false)
 gfxPushWindowEvent(win(6, 0, 0, 4, 4, 0, 0))
@@ -500,6 +520,9 @@ gfxPointerLocked(false)
 gfxReadInput()
 const free = step(win(4, 0, 0, 33, 4, 256, 0))
 console.log(\`lock free motion \${free.lookX} \${free.mouseX}\`)
+showMouse("free press", step(win(5, 0, 0, 40, 41, 0, 0)))
+showMouse("free let go", step(win(6, 0, 0, 42, 43, 0, 0)))
+showMouse("free wheel", step(win(7, 0, 0, 44, 45, 0, -256)))
 
 // The orientation: raw angles, kept for the steps after the record.
 const flat = gfxReadInput()
@@ -598,16 +621,34 @@ const NATIVE_LINES = [
   ["a refused lock waits for the next click", "lock refused -1 false"],
   ["a taken lock reads as locked", "lock taken -1 true"],
   ["a locked mouse's motion is counted once and leaves the cursor", "lock motion 2 2 2 0.5 4"],
+  ["a press under the lock leaves the mouse", "lock press mouse 4 4"],
+  ["a press under the lock is where the mouse was locked", "lock press event 4 4 4 4"],
+  ["a release under the lock leaves the mouse", "lock let go mouse 4 4"],
+  ["a release under the lock is where the mouse was locked", "lock let go event 4 4 4 4"],
+  ["a wheel notch under the lock leaves the mouse", "lock wheel mouse 4 4"],
+  ["a wheel notch under the lock is where the mouse was locked", "lock wheel event 4 4 4 4"],
+  ["a finger's click under the lock leaves the mouse", "lock tap mouse 4 4"],
+  ["a finger's click under the lock is where the mouse was locked", "lock tap event 4 4 4 4"],
+  ["a finger's release under the lock leaves the mouse", "lock tap end mouse 4 4"],
+  ["a finger's release under the lock is where the mouse was locked", "lock tap end event 4 4 4 4"],
   ["a locked mouse's motion stays in its bound", "lock motion bound 4194304 -4194304"],
   ["a motion a full ring refused is counted once by the step", "lock motion full 1 1 0"],
   ["Escape gives the lock back", "lock escape 0"],
   ["the release of a click Escape ended does not take the lock again", "lock escape release -1"],
   ["a release of the lock a full ring refused still reads", "lock record full false"],
+  ["the release a lost focus makes under the lock leaves the mouse", "lock lost mouse 4 4"],
+  ["the release a lost focus makes under the lock is where the mouse was locked", "lock lost event 4 4 4 4"],
   ["a lost focus gives the lock back", "lock focus 0"],
   ["the release of a click a lost focus ended does not take the lock again", "lock focus release -1"],
   ["the press after a lost focus takes an asked lock", "lock pressed again 1"],
   ["a program that stops asking gives the lock back", "lock cleared 0"],
   ["a mouse without the lock moves the cursor and not the look", "lock free motion 0 33"],
+  ["a press of a free mouse moves it", "free press mouse 40 41"],
+  ["a press of a free mouse is where it is", "free press event 40 41 40 41"],
+  ["a release of a free mouse moves it", "free let go mouse 42 43"],
+  ["a release of a free mouse is where it is", "free let go event 42 43 42 43"],
+  ["a wheel notch of a free mouse moves it", "free wheel mouse 44 45"],
+  ["a wheel notch of a free mouse is where it is", "free wheel event 44 45 44 45"],
   ["an orientation keeps its raw angles for the steps after", "tilt false true 45 0.5 -1 90"],
 ]
 
@@ -1046,6 +1087,42 @@ const NATIVE_MUTANTS = [
         line: "lock motion bound 4194304 -4194304",
       },
       {
+        guard: "the place kept for a locked mouse",
+        was: "kind <= 7 && GFX_NATIVE_LOCK[1] === 0) {",
+        to: "kind <= 7 && (PICKED || GFX_NATIVE_LOCK[1] === 0)) {",
+        line: "lock press mouse 4 4",
+      },
+      {
+        guard: "a free mouse's place",
+        was: "  if (kind >= 4 &&",
+        to: "  if (!PICKED && kind >= 4 &&",
+        line: "free press mouse 40 41",
+      },
+      {
+        guard: "a locked press's place",
+        was: "    pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, mouseX, mouseY)",
+        to: "    pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, PICKED ? x : mouseX, mouseY)",
+        line: "lock press event 4 4 4 4",
+      },
+      {
+        guard: "a locked release's place",
+        was: "    pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, mouseX, mouseY)",
+        to: "    pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, mouseX, PICKED ? y : mouseY)",
+        line: "lock let go event 4 4 4 4",
+      },
+      {
+        guard: "a locked wheel notch's place",
+        was: "gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, mouseX, mouseY)",
+        to: "gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, PICKED ? x : mouseX, mouseY)",
+        line: "lock wheel event 4 4 4 4",
+      },
+      {
+        guard: "the place a lost focus lets a locked button go",
+        was: "    gfxNativeHold(GFX_NATIVE_MOUSE, button, mouseX, mouseY)",
+        to: "    gfxNativeHold(GFX_NATIVE_MOUSE, button, PICKED ? x : mouseX, mouseY)",
+        line: "lock lost event 4 4 4 4",
+      },
+      {
         guard: "the native motion a pushed record takes along",
         was: "    GFX_NATIVE_MOTION[0] = 0\n    GFX",
         to: "    GFX_NATIVE_MOTION[0] = PICKED ? GFX_NATIVE_MOTION[0] : 0\n    GFX",
@@ -1367,6 +1444,11 @@ const PAGE_ANSWERS = [
   ["a mouse's move is an event until the page has the pointer", ["freeMove", "lockedMove"], [true, false]],
   ["a frame gives back a pointer the program stopped asking for", ["after"], [[0, 1]]],
   ["a stop gives the pointer back", ["stop"], [1]],
+  [
+    "a game that waits for events draws a frame for a locked mouse's motion",
+    ["wakes"],
+    [{ still: 0, motion: 1 }],
+  ],
 ]
 
 /** Edits of page-gfx.mjs, each dropping one call or guard, and the PAGE_ANSWERS check that fails. */
@@ -1393,6 +1475,12 @@ const PAGE_WIRING = [
   ["the look's word on a move", 3, "look.move(e) || input.pointerMove(e)", "input.pointerMove(e)"],
   ["the look's end of a frame", 4, "after: look.after,", "after: () => {},"],
   ["the look's close", 5, "    look.close();\n", ""],
+  [
+    "the look's word to a waiting loop",
+    6,
+    "    modifiers,\n    onEvent: () => loop?.request(),",
+    "    modifiers,\n    onEvent: () => {},",
+  ],
 ]
 
 /** What page-gfx.mjs hands page-gfx-input.mjs, over the page and over each mutant of PAGE_WIRING. */
@@ -1490,6 +1578,8 @@ const WINDOW_LINES = [
   "locked 1",
   "look 10 5",
   "look -400 -3",
+  "press 60 60",
+  "wheel 60 60",
   "w",
   "locked 0",
   "w",
@@ -1502,7 +1592,7 @@ const WINDOW_LINES = [
  * stderr to stdout, so a warning of the graphics driver can be among them.
  */
 const windowLines = (out) =>
-  out.split("\n").filter((line) => /^(open|locked .*|look .*|w|closed .*)$/.test(line))
+  out.split("\n").filter((line) => /^(open|locked .*|look .*|press .*|wheel .*|w|closed .*)$/.test(line))
 
 /** tests/gfx/input-native.ts in a window under Xvfb, played by tests/gfx/input-x11.c. */
 const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
@@ -1560,7 +1650,7 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     return
   }
   check(
-    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, W is read by its place, and Escape and the window's close give the pointer back",
+    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, a click and a wheel notch leave the mouse where it was locked, W is read by its place, and Escape and the window's close give the pointer back",
     ran.status === 0 && same(windowLines(ran.stdout), WINDOW_LINES),
     shown(ran)
   )

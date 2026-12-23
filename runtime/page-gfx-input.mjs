@@ -128,7 +128,9 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
   const keyUp = (e) => {
     const key = KEY_POSITIONS.get(e.code);
     release(key, modifiers(e));
-    // A key held when Command went down loses its keyup too.
+    // macOS sends no keyup for a key let go while Command is down, so all of
+    // them are released with it. Elsewhere, a key still held when the Windows
+    // or Super key is let go then reads as up until its next press.
     if (isMeta(key)) {
       releaseAll();
     }
@@ -164,7 +166,9 @@ export const createGfxLook = ({ canvas, lock, orientation, push, keep, modifiers
     if (now === locked) {
       return;
     }
-    // The motion made under the lock comes before the record that ends it.
+    // The motion made under the lock comes before the record that ends it,
+    // unless the ring is full: that motion then waits for the next poll and
+    // follows the record, with none of it lost.
     motion();
     locked = now;
     spent = !locked;

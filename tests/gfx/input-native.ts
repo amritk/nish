@@ -4,15 +4,21 @@
 import { App, runApp } from "nish/gfx"
 import { gfxLockPointer, gfxPointerLockChange, gfxPushWindowEvent, gfxReadInput, GFX_KEY_W } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
+import { ACTION_PRESS, EVENT_MOUSE, MOUSE_LEFT } from "nish/term"
 
 /** [0] 1 while the window has the pointer, as the last step read it. */
 const LOCKED = new Int32Array(1)
 
-/** Prints the look, the lock and the W key when a step finds them changed. */
+/** Prints the look, the lock, a press or wheel notch under the lock with where the mouse is, and the W key, when a step finds them changed. */
 const step = (): void => {
   const input = gfxReadInput()
   if (input.lookX !== 0.0 || input.lookY !== 0.0) {
     console.log(`look ${input.lookX} ${input.lookY}`)
+  }
+  for (const e of input.step.events) {
+    if (input.locked && LOCKED[0] === 1 && e.type === EVENT_MOUSE && e.action === ACTION_PRESS) {
+      console.log(`${e.button === MOUSE_LEFT ? "press" : "wheel"} ${input.mouseX} ${input.mouseY}`)
+    }
   }
   const locked: i32 = input.locked ? 1 : 0
   if (locked !== LOCKED[0]) {

@@ -9,12 +9,20 @@ import { target } from "./input-target.mjs"
 const { startGfx } = await import(pathToFileURL(process.argv[2]).href)
 const INPUT_AT = 4096
 const INPUT_WORDS = 2 + 64 * 7
+/** GFX_APP's word for the run mode, and its value for a loop that waits for events. */
+const APP_MODE = 3
+const GFX_RUN_WAIT_EVENTS = 1
 const EVENT_MOUSE = 2
 
 /** Starts a game that asks for the pointer, and gives what a check reads and steers. */
-const start = async (options = {}) => {
+const start = async (options = {}, mode = 0) => {
   const { gpu, canvas, runFrame } = fakePage()
-  const seen = { asks: 0, exits: 0 }
+  const seen = { asks: 0, exits: 0, frames: 0 }
+  const queueFrame = globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame = (f) => {
+    seen.frames += 1
+    return queueFrame(f)
+  }
   const doc = { pointerLockElement: null, exitPointerLock: () => (seen.exits += 1) }
   const page = target(doc)
   const events = target(canvas)
@@ -26,6 +34,7 @@ const start = async (options = {}) => {
     return Promise.resolve()
   }
   const module = gfxModule()
+  module.storage.GFX_APP[APP_MODE] = mode
   module.layout.GFX_POINTER_LOCK = { at: 2048, length: 1 }
   module.layout.GFX_INPUT = { at: INPUT_AT, length: INPUT_WORDS }
   const lock = new Int32Array(module.memory.buffer, 2048, 1)
@@ -97,6 +106,27 @@ for (const type of ["pointerdown", "pointerup"]) {
   r.holdLock()
   r.running.stop()
   answer.stop = r.seen.exits
+}
+
+{
+  const r = await start({}, GFX_RUN_WAIT_EVENTS)
+  /** Runs the frames an input asked for, and gives how many it asked for before any ran. */
+  const asked = async (input) => {
+    const before = r.seen.frames
+    input()
+    const n = r.seen.frames - before
+    for (let i = 0; i < 4; i++) {
+      r.runFrame()
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    return n
+  }
+  await asked(r.holdLock)
+  answer.wakes = {
+    still: await asked(() => {}),
+    motion: await asked(() => r.events.fire("pointermove", { ...MOUSE, movementX: 4, movementY: 0 })),
+  }
+  r.running.stop()
 }
 
 process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0))
