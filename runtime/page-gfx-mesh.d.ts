@@ -21,8 +21,8 @@ export interface GfxMeshesOptions {
 export interface GfxMeshShader {
   /** The vertex entry point. */
   readonly vertex: string;
-  /** The fragment entry point. */
-  readonly fragment: string;
+  /** The fragment entry point, or null for a shader that draws depth only. */
+  readonly fragment: string | null;
   /** The `GPUCullMode`. */
   readonly cullMode: string;
   /** The `GPUVertexBufferLayout`s: the mesh's vertices, then the instances. */
