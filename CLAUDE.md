@@ -199,7 +199,7 @@ attributions in commits, code or PR text.
 - **Picking up a work package, a stage or an issue (`/feature`, "pick up
   WP50") is the explicit request to open its PR.** Open it as soon as the
   stage is finished and its local checks pass; do not stop to ask first.
-- **Never merge the Release PR** (`chore(release): <version>` on
+- **Never approve, lock or merge the Release PR** (`chore(release): <version>` on
   `release/next`): merging it publishes to npm.
 - The five conditions in full:
   [`AGENTS.md`](AGENTS.md#shipping-a-change-what-a-pull-request-must-be-and-who-merges-it).

@@ -1,0 +1,1 @@
+Field `cells` of class `Grid`: its initializer reads `size`, which the constructor declares (assign the field in the constructor)

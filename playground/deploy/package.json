@@ -1,0 +1,8 @@
+{
+  "name": "nish-playground-deploy",
+  "private": true,
+  "description": "The one tool .github/workflows/playground.yml deploys playground/dist to Cloudflare Pages with, kept out of the page's own packages.",
+  "dependencies": {
+    "wrangler": "4.175.0"
+  }
+}

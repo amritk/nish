@@ -103,11 +103,13 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
     (`std/json-typed.ts:184`, read at `src/features/json/typed.ts:272`);
   - `optional` lists fields whose key may be missing; a missing one is set back
     to its initializer, and an optional field with no initializer is NL2498
-    (`src/features/json/typed.ts:343` to `:345`, `docs/LANGUAGE.md:13578`). An
-    initializer must be a literal (`docs/LANGUAGE.md:3017`), so **an optional
-    array, `Map`, class or `JsonNumber` field cannot be written today** unless
-    it is `| null`, as `examples/merge-patch.ts:63` does on purpose. §5.0
-    proposes the fix;
+    (`src/features/json/typed.ts:343` to `:345`, `docs/LANGUAGE.md:13578`). When this
+    note was written an initializer had to be a literal, so **an optional
+    array, `Map`, class or `JsonNumber` field could not be written** unless it
+    was `| null`, as `examples/merge-patch.ts:63` is on purpose. §5.0 is the
+    fix, and an initializer may since be evaluated
+    ([WP65 §4](wp65-lexer-surface.md#4-field-initializers-that-are-not-literals-s3)):
+    it counts as the constructor's assignment;
   - `presence` names a `boolean` field that records whether a key was given
     (`std/json-typed.ts:201`, `docs/LANGUAGE.md:13605`);
   - `tag` replaces a union variant's member name on the wire
@@ -338,9 +340,9 @@ follows the checklist of `docs/ARCHITECTURE.md` → "How to add a construct":
 - the `std/json-typed.ts` doc comment of the options;
 - the typed JSON page of the user guide.
 
-**1. An optional field whose default the constructor makes.** Today an
-`optional` field needs a literal initializer (NL2498). An array, `Map`, class
-or `JsonNumber` field cannot have one, so such a field can be optional only as
+**1. An optional field whose default the constructor makes.** Before S1 an
+`optional` field needed a literal initializer (NL2498). An array, `Map`, class
+or `JsonNumber` field could not have one, so such a field could be optional only as
 `| null`. That `| null` breaks the schema twice:
 
 - it would accept a `null` the schema forbids;

@@ -20,7 +20,10 @@
 // A link to this repository on github.com at `main`
 // (`https://github.com/amritk/nish/blob/main/<path>`, or `tree/main/` for a
 // directory) is checked as the relative link to `<path>` would be: the file
-// must exist here and its `#fragment` must name a heading.
+// must exist here and its `#fragment` must name a heading. So is one written
+// with no Markdown link around it, bare or in angle brackets, because GitHub
+// links that too; inside a code span it is an example and is left alone. A URL
+// pinned to a commit is not checked: it names a file as it was then.
 //
 // The pages scalar.config.json routes are published as a site, which serves
 // those pages and hands any other file a page links to back as a download. So
@@ -84,15 +87,31 @@ const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ..
   .filter((f) => fs.existsSync(f))
   .concat(listMarkdown(path.join(root, "docs")))
 
-/** Lines of a file with fenced code blocks blanked out (links inside them are not links). */
+/**
+ * Lines of a file with fenced code blocks blanked out (links inside them are
+ * not links). A fence closes at a bare run of its own character at least as
+ * long, so one inside a longer fence is text. One in a block quote ends with
+ * the quote, closed or not. A backtick later on the line of a backtick run
+ * makes that run a code span, not a fence.
+ */
 const proseLines = (text) => {
-  let inFence = false
-  return text.split("\n").map((line) => {
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence
+  let open = null
+  return text.split(/\r?\n/).map((line) => {
+    const [, quote, run, info] = /^\s*((?:>\s*)*)(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line) ?? []
+    if (open?.quote && !/^\s*>/.test(line)) {
+      open = null
+    }
+    if (open === null) {
+      if (run === undefined) {
+        return line
+      }
+      open = { quote, run }
       return ""
     }
-    return inFence ? "" : line
+    if (run?.startsWith(open.run) && info.trim() === "" && !quote === !open.quote) {
+      open = null
+    }
+    return ""
   })
 }
 
@@ -201,14 +220,56 @@ const slugsOf = (file) => {
 const INLINE = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 const REFDEF = /^\s*\[[^\]]+\]:\s*(\S+)/
 
-// This repository's files on github.com, at main.
-const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
+// This repository's files on github.com, at main. A query (`?plain=1#L3`) shows the
+// source, where a fragment is a line and not a heading, so the fragment is dropped.
+const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(?:\?.*|(#.*))?$/
 // llms.txt links the same files by their raw URL, which is checked as the github.com one.
 const RAW_URL =
   /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/(?:refs\/heads\/)?)main\//
-// One in running prose, which ends before trailing punctuation, as GitHub's autolink does.
+// One in running prose. Its path is the characters this repository's file names use, less
+// a trailing `.` or `_`, so the punctuation or markup around a URL is not read as part of it. A path
+// that goes on as a name (`docs/{name}.md`, `docs/wp<N>.md`, `100%`, `docs/*.md`, `docs/café.md`)
+// is not judged. A fragment that goes on as a template (`#wp-{n}`, `#wp-<n>`, `#wp<N>-design`) is
+// dropped and the path is judged alone. A `<br>` is markup in both, and so is any other tag or a
+// footnote mark that no name continues.
 const BARE_REPO_URL =
-  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
+  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[\w./@+-]*[A-Za-z0-9/@+-](?![._]*(?:[\p{L}\p{N}\p{M}/@+{$(%-]|[*~]+\.?\w|(?!<br>)[<[]\w+[>\]][.-]\w))(?:\?[\w=&-]*)?(?:#[\p{L}\p{N}_-]*(?![\p{L}\p{N}_{$%-]|(?!<br>)(?:(?<=[#_-])[<[]|[<[]\w+[>\]][.-]\w)))?/gu
+
+// A code span: a run of backticks up to the next run of the same length.
+const CODE_SPAN = /(?<![`\\])(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g
+// A line the next one never continues: a heading, in a quote or a list item or not, the end
+// of an HTML comment, or a reference definition.
+const ONE_LINE_BLOCK = /^[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]*)*#{1,6}(?:[ \t]|$)|-->[ \t]*$|^\s*\[[^\]]+\]:/
+// The row under a table's header. Every line from there to a blank one is a row of its own,
+// with or without a pipe.
+const TABLE_DELIMITER = /^(?=.*[|:])[\s>|:-]+$/
+/**
+ * Prose lines with their code spans blanked out, brackets around a span left
+ * standing. A span crosses a line end only inside one block, so that a stray
+ * backtick does not hide the URLs of the next: onto a line that starts with a
+ * letter, which cannot open a list, a quote or a table, and not from a line
+ * that is a block by itself.
+ */
+const withoutCodeSpans = (lines) => {
+  const blocks = []
+  let inTable = false
+  let ended = true
+  for (const line of lines) {
+    if (ended || !/^[ \t]*[A-Za-z]/.test(line)) {
+      blocks.push([line])
+    } else {
+      blocks.at(-1).push(line)
+    }
+    inTable = line.trim() !== "" && (inTable || TABLE_DELIMITER.test(line))
+    ended = inTable || ONE_LINE_BLOCK.test(line)
+  }
+  return blocks.flatMap((block) =>
+    block
+      .join("\n")
+      .replace(CODE_SPAN, (span) => span.replace(/[^\n]/g, " "))
+      .split("\n")
+  )
+}
 
 // The site's pages, by absolute path, from scalar.config.json's routes.
 const scalarConfig = path.join(root, "scalar.config.json")
@@ -278,7 +339,9 @@ const problems = []
 let checked = 0
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8")
-  proseLines(text).forEach((line, index) => {
+  const lines = proseLines(text)
+  const plainLines = withoutCodeSpans(lines)
+  lines.forEach((line, index) => {
     const targets = []
     for (const m of line.matchAll(INLINE)) {
       targets.push(m[1])
@@ -287,21 +350,21 @@ for (const file of files) {
     if (ref) {
       targets.push(ref[1])
     }
+    const bare = plainLines[index].replace(INLINE, "").replace(REFDEF, "").match(BARE_REPO_URL)
+    targets.push(...(bare ?? []))
     const where = `${path.relative(root, file)}:${index + 1}`
     // A routed page names another page of the site relatively, bracketed or
-    // bare: a GitHub URL to it takes the reader off the site.
+    // bare: a GitHub URL to it takes the reader off the site. One with a query
+    // is for the source, which the site does not show.
     if (routedPages.has(file)) {
-      const bare = line
-        .replace(/(`+)[^`]*?\1/g, "")
-        .replace(INLINE, "")
-        .replace(REFDEF, "")
-        .matchAll(BARE_REPO_URL)
-      for (const target of [...targets, ...[...bare].map((m) => m[0])]) {
+      for (const target of targets) {
         const repo = REPO_URL.exec(
           target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
         )
         const page =
-          repo === null ? null : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
+          repo === null || target.includes("?")
+            ? null
+            : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
         if (page !== null) {
           const [pagePath, hash] = page.split("#")
           const rel = path.relative(path.dirname(file), path.join(root, pagePath)).split(path.sep).join("/")
