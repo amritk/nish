@@ -1213,8 +1213,8 @@ export class Deflater {
    * Compresses `src[off .. off + len)` into `out[at .. at + room)` as one raw
    * DEFLATE stream, tuned for short inputs such as an HTTP response body, and
    * answers where it ends. It writes whichever is smallest of a dynamic, a
-   * fixed and a stored block, so on a body of a few kilobytes it is smaller
-   * than `FixedDeflater` or level 1, and between the two in time. The
+   * fixed and a stored block, so on a body of a few kilobytes it is about the
+   * size level 1 writes, and between `FixedDeflater` and level 1 in time. The
    * compressor's `level` does not change it, an input of any length is
    * accepted, and calls may be mixed with `compress`. Allocates nothing.
    *
@@ -1494,13 +1494,6 @@ export class Deflater {
     let p: i32 = start
     let o: i32 = op
     while (p < end) {
-      const v: i32 = this.position(p)
-      if (v < 0) {
-        return this.settle(toI32(-1))
-      }
-      if (v > DEFLATE_REBASE) {
-        this.rebase(p, v)
-      }
       const q: i32 = this.collectSmall(src, p, end, start)
       if (q < 0) {
         return this.settle(toI32(-1))
@@ -1878,11 +1871,12 @@ export class Deflater {
     if (start < 0 || end < 0 || end > toI32(src.length) || histStart < 0) {
       return -1
     }
-    // `compressSmallRange` gives a longer window to `compressRange`, and a
-    // block starts at a table position of at most `DEFLATE_REBASE`, so the two
-    // add to a table position without overflowing.
+    // `compressSmallRange` gives a longer window to `compressRange`, and
+    // `begin` leaves `delta` at most `DEFLATE_REBASE`, spelled out here for the
+    // bounds prover, so the two add to a table position without overflowing
+    // and the tables need no rebase inside a stream.
     const delta: i32 = this.delta
-    if (start > 1073741823 || end > 1073741823 || delta < -1073741823 || delta > 1073741823) {
+    if (start > 1073741823 || end > 1073741823 || delta < -1073741823 || delta > 1073741824) {
       return -1
     }
     if (start + delta < 0) {

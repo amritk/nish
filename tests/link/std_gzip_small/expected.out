@@ -1,0 +1,35 @@
+PASS  the feed's member, in bytes
+PASS  80 feeds' member, in bytes
+PASS  the feed: a fifth smaller than under the fixed codes
+PASS  the level does not change it
+PASS  nor its bytes
+PASS  exactly the room it needs, 7 bytes in
+PASS  the member lies there
+PASS  the bytes around it are untouched
+PASS  any less is DEFLATE_NO_ROOM, with nothing written outside the room
+PASS  and the next call is not affected
+PASS  by a byte
+PASS  off < 0
+PASS  len < 0
+PASS  off past src
+PASS  len past src
+PASS  at < 0
+PASS  room < 0
+PASS  room past out
+PASS  Deflater: off < 0
+PASS  Deflater: len past src
+PASS  Deflater: room past out
+PASS  the refused windows wrote nothing
+PASS  Deflater: the member less its framing
+PASS  the same stream
+PASS  Deflater: a byte less is DEFLATE_NO_ROOM
+PASS  a window's member does not reach before it
+PASS  in any byte
+PASS  60 seeded inputs, compress and compressSmall in turn, are a new compressor's bytes
+PASS  and gunzip to the input
+PASS  40,000 empty inputs are 20 bytes each
+PASS  the feed after them
+PASS  is the same member
+PASS  80 feeds with the base at 2^30
+PASS  are the same member
+gzip-small: 34 passed, 0 failed, 0 skipped

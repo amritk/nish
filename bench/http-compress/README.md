@@ -9,7 +9,7 @@ its file. `run.mjs` builds the server and runs the client against each
 setting:
 
 ```bash
-npm run build && node bench/http-compress/run.mjs --requests 50000 --rounds 3
+npm run build && node bench/http-compress/run.mjs --requests 50000 --rounds 5
 ```
 
 | setting | what the server does |
@@ -17,8 +17,14 @@ npm run build && node bench/http-compress/run.mjs --requests 50000 --rounds 3
 | none | no compression: `respond` and `write` |
 | level | every body gzipped by `GzipCompressor` at `DEFLATE_FAST` (`encoder = HTTP_ENCODER_LEVEL`, `minLength` 0): compress always, as `HttpCompressor` did before its policy |
 | always | every body gzipped, the encoder picked by size (`HTTP_ENCODER_AUTO`: the fixed-Huffman encoder under 16 KB, which is every body here) |
+| small | every body gzipped by `GzipCompressor.compressSmall` (`encoder = HTTP_ENCODER_SMALL`): a Huffman code per body, at any size |
 | threshold | as `always`, but `minLength` 1024: smaller bodies sent as they are |
 | segment | as `always`, with `segmentMode`: gzip sent only when the response, head included, takes fewer TCP segments of 1,448 bytes than it would as it is |
+
+`--settings a,b,...` picks the settings, and one named twice is measured twice,
+as `<setting> again`, so the band between the two rows is the noise. The
+settings take turns within a round. `--bodies file,...` serves those files in
+place of the feed.
 
 Per response it reports:
 

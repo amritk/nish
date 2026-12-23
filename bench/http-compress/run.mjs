@@ -4,6 +4,7 @@
 // `Accept-Encoding: gzip` (client.py), under each setting of `HttpCompressor`.
 //
 //   node bench/http-compress/run.mjs [--requests N] [--rounds N] [--compiler path]
+//     [--settings a,b,...] [--bodies file,file,...]
 //
 // Writes 16 bodies (feed.mjs's `feedJson`, the largest item count under each
 // size from 512 to 8192 bytes, in even steps of the logarithm) to
@@ -13,8 +14,12 @@
 // CPU time (user and system, from /proc), the bytes on the wire (head and
 // body), the TCP segments that carried them and the client's pure ACKs (the
 // client's TCP_INFO, its MSS clamped to an Ethernet peer's), and the share
-// sent gzip. CPU is the median of `--rounds` (default 3); the counts do not
-// vary between rounds. Linux only: it reads /proc and TCP_INFO.
+// sent gzip. CPU is the median of `--rounds` (default 5) with its lowest and
+// highest; the counts do not vary between rounds. The settings take turns
+// within a round. `--settings` picks them, and one named twice is measured
+// twice, as `<setting> again`: the band between the two is the noise.
+// `--bodies` serves these files in place of the feed. Linux only: it reads
+// /proc and TCP_INFO.
 import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import http from "node:http"
@@ -31,9 +36,11 @@ const flag = (name, fallback) => {
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : fallback
 }
 const requests = Number(flag("--requests", "50000"))
-const rounds = Number(flag("--rounds", "3"))
+const rounds = Number(flag("--rounds", "5"))
 const compiler = flag("--compiler", path.join(root, "build", "nish"))
-const settings = ["none", "level", "always", "threshold", "segment"]
+const settings = flag("--settings", "none,level,always,small,threshold,segment")
+  .split(",")
+  .map((setting, i, all) => (all.indexOf(setting) < i ? `${setting} again` : setting))
 const decisionNames = [
   "sent",
   "not accepted",
@@ -93,8 +100,9 @@ const client = (port, n, seed, files) =>
   JSON.parse(run("python3", [path.join(here, "client.py"), String(port), String(n), String(seed), ...files]))
 
 fs.mkdirSync(out, { recursive: true })
-const bodyFiles = []
-for (let i = 0; i < 16; i++) {
+const bodies = flag("--bodies", "")
+const bodyFiles = bodies === "" ? [] : bodies.split(",").map((f) => path.resolve(f))
+for (let i = 0; i < 16 && bodies === ""; i++) {
   const target = Math.round(512 * 16 ** (i / 15))
   let n = 1
   while (feedJson(n + 1).length <= target) {
@@ -122,7 +130,7 @@ for (let r = 0; r < rounds; r++) {
   for (const setting of settings) {
     nextPort += 1
     const port = nextPort
-    const server = await startServer(port, setting, bodyFiles)
+    const server = await startServer(port, setting.replace(/ again$/, ""), bodyFiles)
     client(port, Math.ceil(requests / 10), 2, bodyFiles)
     const warm = (await fetchText(port, "/stats")).trim().split(" ").map(Number)
     const before = cpuOf(server.pid)
@@ -143,15 +151,16 @@ for (let r = 0; r < rounds; r++) {
 const sizes = bodyFiles.map((f) => fs.statSync(f).size)
 console.log(
   `${requests} requests a setting over one connection, bodies of ${sizes[0]} to ${sizes[sizes.length - 1]} bytes ` +
-    `(mean ${Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length)}), MSS ${results.get("none").counts.rcv_mss}; ` +
+    `(mean ${Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length)}), MSS ${results.get(settings[0]).counts.rcv_mss}; ` +
     `CPU the median of ${rounds} rounds\n`
 )
 console.log(
-  "| setting | server CPU µs/response | bytes/response | segments/response | client ACKs/response | sent gzip |"
+  "| setting | server CPU µs/response | lowest to highest | bytes/response | segments/response | client ACKs/response | sent gzip |"
 )
-console.log("| --- | --- | --- | --- | --- | --- |")
+console.log("| --- | --- | --- | --- | --- | --- | --- |")
 for (const setting of settings) {
   const { cpu, counts, stats } = results.get(setting)
+  const us = (seconds) => ((1e6 * seconds) / counts.requests).toFixed(2)
   const per = (x) => (x / counts.requests).toFixed(2)
   const decided = stats
     .map((n, i) =>
@@ -159,7 +168,7 @@ for (const setting of settings) {
     )
     .filter((s) => s.length > 0)
   console.log(
-    `| ${setting} | ${((1e6 * median(cpu)) / counts.requests).toFixed(2)} | ${Math.round(counts.bytes_received / counts.requests)} | ` +
+    `| ${setting} | ${us(median(cpu))} | ${us(Math.min(...cpu))} to ${us(Math.max(...cpu))} | ${Math.round(counts.bytes_received / counts.requests)} | ` +
       `${per(counts.data_segs_in)} | ${per(counts.segs_out - counts.data_segs_out)} | ` +
       `${((100 * counts.gzipped) / counts.requests).toFixed(0)}%${decided.length > 0 ? ` (${decided.join(", ")})` : ""} |`
   )

@@ -28,8 +28,8 @@
  * member does not fit or a window is outside its array; a caller sends the
  * body as it is on `< 0`. `gzipFixedBound(len)` bytes always hold the member.
  * `GzipFixedCompressor` writes the same bytes from tables it owns.
- * `GzipCompressor.compressSmall` spends about twice the time on dynamic codes
- * and writes less than level 1 does.
+ * `GzipCompressor.compressSmall` spends two to three times as long on dynamic
+ * codes, for a member about the size level 1 writes.
  *
  * **Reading is strict.** A header with a method other than 8 or a reserved
  * flag bit is `GZIP_ERR_HEADER`; `FEXTRA`, `FNAME`, `FCOMMENT` and `FHCRC` are

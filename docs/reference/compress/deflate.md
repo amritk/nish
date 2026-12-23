@@ -530,7 +530,7 @@ class Deflater
 | --- | --- |
 | `new Deflater(level: i32)` | A compressor at `level`, 0 to 9; another level panics. |
 | `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32` | Compresses `src[off .. off + len)` into `out` from `at` as one raw DEFLATE stream, and answers where it ends, or `DEFLATE_NO_ROOM` when `out` cannot hold it: `deflateBound(len)` bytes always can, or `DEFLATE_ERR_WINDOW`, writing nothing, when a window lies outside its array. Allocates nothing. |
-| `compressSmall(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` into `out[at .. at + room)` as one raw DEFLATE stream, tuned for short inputs such as an HTTP response body, and answers where it ends. It writes whichever is smallest of a dynamic, a fixed and a stored block, so on a body of a few kilobytes it is smaller than `FixedDeflater` or level 1, and between the two in time. The compressor's `level` does not change it, an input of any length is accepted, and calls may be mixed with `compress`. Allocates nothing. |
+| `compressSmall(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` into `out[at .. at + room)` as one raw DEFLATE stream, tuned for short inputs such as an HTTP response body, and answers where it ends. It writes whichever is smallest of a dynamic, a fixed and a stored block, so on a body of a few kilobytes it is about the size level 1 writes, and between `FixedDeflater` and level 1 in time. The compressor's `level` does not change it, an input of any length is accepted, and calls may be mixed with `compress`. Allocates nothing. |
 
 ### FixedDeflater
 

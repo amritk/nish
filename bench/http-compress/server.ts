@@ -7,6 +7,8 @@
 //              (`encoder = HTTP_ENCODER_LEVEL`, `minLength` 0): compress always,
 //              as the module did before its policy
 //   always     every body gzipped, the encoder picked by size
+//   small      every body gzipped by `GzipFixedCompressor.compressSmall`
+//              (`encoder = HTTP_ENCODER_SMALL`, `minLength` 0)
 //   threshold  bodies of 1024 bytes or more gzipped
 //   segment    every body gzipped, sent so only when the response, head
 //              included, takes fewer TCP segments of 1448 bytes
@@ -19,7 +21,7 @@
 import { pollAdd, pollCreate, pollModify, pollWait, tcpListenFlags } from "nish:net"
 import { readBytesSync } from "nish:fs"
 import { DEFLATE_FAST } from "nish/compress/deflate"
-import { HTTP_ENCODER_LEVEL, HttpCompressor } from "nish/net/http-compress"
+import { HTTP_ENCODER_LEVEL, HTTP_ENCODER_SMALL, HttpCompressor } from "nish/net/http-compress"
 import {
   H1_DONE,
   H1_ERROR,
@@ -63,7 +65,7 @@ const indexOf = (head: u8[], start: i32, end: i32): i32 => {
 
 export const main = (): i32 => {
   if (process.argv.length < 4) {
-    console.log("usage: server <port> <none|level|always|threshold|segment> <body>...")
+    console.log("usage: server <port> <none|level|always|small|threshold|segment> <body>...")
     return 2
   }
   const port: i32 = parseInt(process.argv[1])
@@ -81,6 +83,8 @@ export const main = (): i32 => {
   const enc: HttpCompressor = new HttpCompressor(DEFLATE_FAST, setting === "threshold" ? 1024 : 0, 65536)
   if (setting === "level") {
     enc.encoder = HTTP_ENCODER_LEVEL
+  } else if (setting === "small") {
+    enc.encoder = HTTP_ENCODER_SMALL
   } else if (setting === "segment") {
     enc.segmentMode = true
   } else if (setting !== "none" && setting !== "always" && setting !== "threshold") {

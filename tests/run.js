@@ -2107,6 +2107,7 @@ const LINK_READ_LATER = [
   ...TEXT_REFUSALS.map(([name]) => name),
   "std_compress_node",
   "std_gzip_into",
+  "std_gzip_small",
   "std_json_conformance",
   "std_json_tokenizer",
   "std_json_typed",
@@ -62754,6 +62755,28 @@ if (!only || "std_gzip_into".includes(only)) {
     }
   } else {
     skip("skipped: link/std_gzip_into: no native program to compress with")
+  }
+}
+
+// compressSmall's cross-check: `tests/link/std_gzip_small` (the link loop holds
+// its expected.out, the pinned sizes and the refusals) is run again with
+// `--emit`, and every member it prints, for each case in check.mjs's CASES,
+// must gunzip under Node's zlib to the input on its line. A missing case, a
+// member of another block type than its case names, or a repeat 32,768 bytes
+// back left unmatched fails it.
+if (!only || "std_gzip_small".includes(only)) {
+  const gzipSmallCheck = await import(pathToFileURL(path.join(linkDir, "std_gzip_small", "check.mjs")).href)
+  const exe = path.join(buildDir, "link", "std_gzip_small", "app")
+  if (HAS_CLANG && fs.existsSync(exe)) {
+    const emitted = spawnSync(exe, ["--emit"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 120_000 })
+    const judged = gzipSmallCheck.judge(String(emitted.stdout ?? ""))
+    check(
+      `link/std_gzip_small: each of the ${gzipSmallCheck.CASES.length} members compressSmall writes (stored, fixed and dynamic blocks, the 32 KB window's edge, 300 seeded inputs) gunzips to its input under Node's zlib`,
+      emitted.status === 0 && judged.lines === gzipSmallCheck.CASES.length && judged.problems.length === 0,
+      judged.problems.join("\n") || `${judged.lines} lines; ${shown(emitted)}`
+    )
+  } else {
+    skip("skipped: link/std_gzip_small: no native program to compress with")
   }
 }
 

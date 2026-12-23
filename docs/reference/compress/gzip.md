@@ -119,8 +119,8 @@ call allocates. It answers the member's length, or a negative code when the
 member does not fit or a window is outside its array; a caller sends the
 body as it is on `< 0`. `gzipFixedBound(len)` bytes always hold the member.
 `GzipFixedCompressor` writes the same bytes from tables it owns.
-`GzipCompressor.compressSmall` spends about twice the time on dynamic codes
-and writes less than level 1 does.
+`GzipCompressor.compressSmall` spends two to three times as long on dynamic
+codes, for a member about the size level 1 writes.
 
 </scalar-detail>
 
