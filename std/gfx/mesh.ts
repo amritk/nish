@@ -40,6 +40,11 @@
  * them.
  */
 import {
+  GFX_COMPARE_LESS,
+  GFX_DEPTH_OFF,
+  GFX_DEPTH_TEST_WRITE,
+  GFX_FORMAT_DEPTH24,
+  GFX_FORMAT_NONE,
   GFX_MAX_INSTANCES,
   GFX_MAX_SHADERS,
   GFX_OP_MESH,
@@ -54,10 +59,12 @@ import {
   GFX_SHADER_ENTRIES_AT,
   GFX_SHADER_INTS,
   GFX_SHADER_LAYOUT_AT,
+  gfxPassCompareKnown,
   gfxPassCopyBytes,
   gfxPassDraw,
   gfxPassRefuse,
-  gfxShaderDepth,
+  gfxPassDeclareShader,
+  gfxPassShaderDepthState,
 } from "nish/gfx/pass"
 
 /** `GfxShaderDesc.cull`: both faces of a triangle are drawn, the default. */
@@ -153,14 +160,40 @@ export class GfxShaderDesc {
   wgsl: string
   /** The name of the `@vertex` entry. */
   vertex: string
-  /** The name of the `@fragment` entry. */
+  /**
+   * The name of the `@fragment` entry, or "" for a shader that draws depth
+   * only: it writes the target's depth and leaves its colour as it was.
+   */
   fragment: string
-  /** The format of the targets it draws into, as `gfxShader` takes it. */
+  /**
+   * The format of the targets it draws into, as `gfxShader` takes it, or
+   * `GFX_FORMAT_NONE` for targets with no colour, which takes a shader with
+   * no `fragment`.
+   */
   format: i32
-  /** `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`. */
+  /** `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`. A shader that draws depth only blends nothing. */
   blend: i32
-  /** `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE`. */
+  /** `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE`: `gfxShaderDepth`'s, for a shader that sets no `depthFormat`. */
   depth: i32
+  /**
+   * The depth format of the targets it draws into, `GFX_FORMAT_DEPTH24` or
+   * `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. `depthCompare`,
+   * `depthWrite`, `depthBias` and `depthBiasSlope` need one: without it, a
+   * value other than their default is refused.
+   */
+  depthFormat: i32
+  /** The compare that keeps a fragment, a `GFX_COMPARE_*` value. */
+  depthCompare: i32
+  /** Whether a kept fragment's depth becomes the target's. */
+  depthWrite: boolean
+  /**
+   * What is added to each fragment's depth, in the smallest steps the depth
+   * format tells apart. Positive is away from the viewer, and in reversed
+   * depth towards them.
+   */
+  depthBias: i32
+  /** What is added to each fragment's depth per unit of the triangle's depth slope. */
+  depthBiasSlope: f64
   /** `GFX_CULL_NONE`, `GFX_CULL_BACK` or `GFX_CULL_FRONT`. */
   cull: i32
   /** The bytes from one vertex to the next, a multiple of 4, or 0 for a shader `gfxDraw` draws. */
@@ -175,7 +208,7 @@ export class GfxShaderDesc {
   /**
    * Describes a shader over `wgsl` with every other option at its default.
    *
-   * @param wgsl the source, with a `@vertex` and a `@fragment` entry
+   * @param wgsl the source, with a `@vertex` entry, and a `@fragment` one unless it draws depth only
    */
   constructor(wgsl: string) {
     this.wgsl = wgsl
@@ -184,6 +217,11 @@ export class GfxShaderDesc {
     this.format = 0
     this.blend = 0
     this.depth = 0
+    this.depthFormat = 0
+    this.depthCompare = GFX_COMPARE_LESS
+    this.depthWrite = false
+    this.depthBias = 0
+    this.depthBiasSlope = 0.0
     this.cull = GFX_CULL_NONE
     this.vertexStride = 0
     this.instanceStride = 0
@@ -272,6 +310,36 @@ const layoutOk = (desc: GfxShaderDesc): boolean => {
   return true
 }
 
+/** The greatest finite `f32`, which a slope bias of either sign stays within. */
+const MAX_SLOPE: f64 = 340282346638528859811704183484516925440.0
+
+/** Whether `desc`'s depth fields agree with each other and with its colour format and fragment entry. */
+const depthOk = (desc: GfxShaderDesc): boolean => {
+  const none: boolean = desc.fragment === ""
+  if (
+    (desc.format === GFX_FORMAT_NONE && !none) ||
+    desc.depth < GFX_DEPTH_OFF ||
+    desc.depth > GFX_DEPTH_TEST_WRITE
+  ) {
+    return false
+  }
+  if (desc.depthFormat === 0) {
+    return (
+      desc.depthCompare === GFX_COMPARE_LESS &&
+      !desc.depthWrite &&
+      desc.depthBias === 0 &&
+      desc.depthBiasSlope === 0.0 &&
+      !(none && desc.depth === GFX_DEPTH_OFF)
+    )
+  }
+  return (
+    desc.depth === GFX_DEPTH_OFF &&
+    gfxPassCompareKnown(desc.depthCompare) &&
+    desc.depthBiasSlope >= -MAX_SLOPE &&
+    desc.depthBiasSlope <= MAX_SLOPE
+  )
+}
+
 /**
  * Declares the shader `desc` describes. A second shader of the same WGSL
  * neither stores nor compiles the source again; an entry name other than `vs`
@@ -282,21 +350,27 @@ const layoutOk = (desc: GfxShaderDesc): boolean => {
  * unknown cull or attribute format, an attribute past its stride, a location
  * past 15 or used twice, more than `GFX_MAX_ATTRIBUTES` attributes, a stride
  * that is no multiple of 4 or past `GFX_MAX_STRIDE`, an instance stride with
- * no vertex stride, or an entry with no name
+ * no vertex stride, or a vertex entry with no name; or, for its depth, a
+ * `depthFormat` with a `depth`, an unknown depth format or compare, a slope
+ * bias that is not a finite `f32`, a compare, write or bias with no
+ * `depthFormat`, no `fragment` and no depth, or `GFX_FORMAT_NONE` with a
+ * `fragment`
  */
 export const gfxShaderFrom = (desc: GfxShaderDesc): i32 => {
-  if (desc.cull < GFX_CULL_NONE || desc.cull > GFX_CULL_FRONT || !layoutOk(desc)) {
+  if (desc.cull < GFX_CULL_NONE || desc.cull > GFX_CULL_FRONT || !layoutOk(desc) || !depthOk(desc)) {
     return -1
   }
   const used: f64 = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
   const vertexFrom: i32 = toI32(used)
   const vertexTo = entryRow(desc.vertex, "vs")
   const fragmentFrom: i32 = toI32(GFX_PASS_STATE[GFX_PASS_BYTES_AT])
-  const fragmentTo = entryRow(desc.fragment, "fs")
+  const fragmentTo: i32 = desc.fragment === "" ? 0 : entryRow(desc.fragment, "fs")
+  const depth: i32 =
+    desc.depthFormat === 0 && desc.depth !== GFX_DEPTH_OFF ? GFX_FORMAT_DEPTH24 : desc.depthFormat
   const id =
     vertexTo < 0 || fragmentTo < 0
       ? toI32(-1)
-      : gfxShaderDepth(desc.wgsl, desc.format, desc.blend, desc.depth)
+      : gfxPassDeclareShader(desc.wgsl, desc.format, desc.blend, depth)
   if (id < 0 || id >= GFX_MAX_SHADERS) {
     GFX_PASS_STATE[GFX_PASS_BYTES_AT] = used
     return -1
@@ -315,7 +389,16 @@ export const gfxShaderFrom = (desc: GfxShaderDesc): i32 => {
   if (fragmentTo > 0) {
     GFX_PASS_SHADERS[entries + 2] = fragmentFrom
     GFX_PASS_SHADERS[entries + 3] = fragmentTo
+  } else if (desc.fragment === "") {
+    GFX_PASS_SHADERS[entries + 3] = -1
   }
+  gfxPassShaderDepthState(
+    id,
+    desc.depthCompare,
+    desc.depthWrite || desc.depth === GFX_DEPTH_TEST_WRITE,
+    desc.depthBias,
+    f32ToBits(toF32(desc.depthBiasSlope))
+  )
   GFX_PASS_SHADERS[layout] = desc.vertexStride
   GFX_PASS_SHADERS[layout + 1] = desc.instanceStride
   GFX_PASS_SHADERS[layout + 2] = desc.count
