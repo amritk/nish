@@ -196,13 +196,25 @@ export async function main(): Promise<i32> {
   const refused: string = `error ${HTTP_E_CONTENT_CODING}`
   await gives(tally, base, "/br", on, refused, "a coding that was not offered is HTTP_E_CONTENT_CODING")
   await gives(tally, base, "/stacked", on, refused, "two codings are HTTP_E_CONTENT_CODING")
+  await gives(tally, base, "/two-fields", on, refused, "two codings in two fields are HTTP_E_CONTENT_CODING")
   const corrupt: string = `error ${HTTP_E_PROTOCOL}`
   await gives(tally, base, "/bad-crc", on, corrupt, "a gzip body with a wrong CRC-32 is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/bad-size", on, corrupt, "a gzip body with a wrong length is HTTP_E_PROTOCOL")
   await gives(tally, base, "/bad-adler", on, corrupt, "a zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/dictionary", on, corrupt, "a zlib body that needs a dictionary is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/trailing-zlib", on, corrupt, "bytes after a zlib stream are HTTP_E_PROTOCOL")
+  await gives(tally, base, "/trailing-raw", on, corrupt, "bytes after a raw deflate stream are HTTP_E_PROTOCOL")
   await gives(tally, base, "/cut-gzip", on, corrupt, "a gzip stream cut short is HTTP_E_PROTOCOL")
   await gives(tally, base, "/cut-zlib-trailer", on, corrupt, "a zlib trailer cut short is HTTP_E_PROTOCOL")
   await gives(tally, base, "/trailing-gzip", on, corrupt, "bytes after a gzip member that open no other are HTTP_E_PROTOCOL")
   await gives(tally, base, "/cut-raw", on, corrupt, "a raw deflate stream cut short is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/bad-header-crc", on, corrupt, "a gzip header with a wrong checksum is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/reserved-flag", on, corrupt, "a gzip header with a reserved flag set is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/other-method", on, corrupt, "a gzip header with another method is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/other-magic", on, corrupt, "a gzip member with only its first byte wrong is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/cut-extra", on, corrupt, "a gzip header cut short in its extra field is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/cut-name", on, corrupt, "a gzip header cut short in its file name is HTTP_E_PROTOCOL")
+  await gives(tally, base, "/long-name", on, corrupt, "a gzip header longer than the decoder's input is HTTP_E_PROTOCOL")
 
   const follow: RequestInit = decoding()
   follow.options.followRedirects = true
@@ -230,6 +242,13 @@ export async function main(): Promise<i32> {
   await gives(tally, base, "/empty-members", sent, "", "a run of empty gzip members decodes to an empty body")
   sent.options.maxBodyBytes = 1000
   await gives(tally, base, "/empty-members", sent, tooLarge, "gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE")
+  const negative: RequestInit = decoding()
+  negative.options.maxBodyBytes = -1
+  await gives(tally, base, "/gzip", negative, tooLarge, "a negative maxBodyBytes refuses a gzip body")
+  await gives(tally, base, "/zlib", negative, tooLarge, "and a zlib one")
+  await gives(tally, base, "/raw", negative, tooLarge, "and a raw deflate one")
+  await gives(tally, base, "/plain", negative, tooLarge, "and one with no Content-Encoding")
+  await gives(tally, base, "/empty-gzip", negative, "", "but not a zero-length body labelled gzip")
   const capped: RequestInit = decoding()
   capped.options.maxBodyBytes = MIB
   await bombed(tally, `${base}/bomb`, capped, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat")

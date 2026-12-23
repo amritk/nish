@@ -154,6 +154,8 @@ PASS  a body read after the client's next fetch is HTTP_E_IO
 PASS  and takes nothing from the later response's body
 PASS  the answer to a HEAD is empty whatever its Content-Encoding
 PASS  and is not refused for a coding that was not offered
+PASS  the answer to a HEAD is empty read in pieces too
+PASS  and not refused then either for a coding that was not offered
 PASS  a 204 labelled gzip is empty
 PASS  a 304 labelled gzip is empty
 PASS  a zero-length body labelled gzip is empty
@@ -203,10 +205,12 @@ PASS  a maxBodyBytes lowered between fetches holds for the next body
 PASS  a negative maxBodyBytes refuses a gzip body
 PASS  and a deflate one
 PASS  and a gzip body that ends with the connection
+PASS  a negative maxBodyBytes refuses a gzip body read in pieces
+PASS  and a deflate one read in pieces
 PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after
+PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: Arena.used() does not move in read or in readAll
 PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after
+PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: Arena.used() does not move in read or in readAll
 PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after
-content coding: 86 passed, 0 failed
+PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: Arena.used() does not move in read or in readAll
+content coding: 90 passed, 0 failed

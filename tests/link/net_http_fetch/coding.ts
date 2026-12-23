@@ -115,8 +115,8 @@ const whole = (t: Checks, client: FetchSyncClient, method: string, path: string)
 };
 
 /** The same through `read`, `step` bytes at a time. */
-const pieces = (t: Checks, client: FetchSyncClient, path: string, step: i32): string => {
-  const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}${path}`));
+const pieces = (t: Checks, client: FetchSyncClient, method: string, path: string, step: i32): string => {
+  const res: HttpResponse | null = client.fetch(new HttpRequest(method, `${t.base}${path}`));
   if (res === null) {
     return `no response: ${client.errorText}`;
   }
@@ -135,7 +135,7 @@ const pieces = (t: Checks, client: FetchSyncClient, path: string, step: i32): st
 /** `path` through both readers, with one client, answers `want`. */
 const both = (t: Checks, client: FetchSyncClient, path: string, want: string, what: string): void => {
   const a: string = whole(t, client, "GET", path);
-  const b: string = pieces(t, client, path, toI32(7));
+  const b: string = pieces(t, client, "GET", path, toI32(7));
   if (a !== want || b !== want) {
     console.log(`  ${path}: readAll ${a.substring(0, 60)}, read ${b.substring(0, 60)}`);
   }
@@ -177,11 +177,11 @@ const bombChecks = (t: Checks, client: FetchSyncClient, path: string, what: stri
   const read: i64 = refusedGrowth(t, client, path, false);
   const all: i64 = refusedGrowth(t, client, path, true);
   const kept: i64 = Arena.used() - before;
-  if (read < 0 || read >= MIB || all < 0 || all >= 4 * MIB || kept !== 0) {
+  if (read !== 0 || all !== 0 || kept !== 0) {
     console.log(`  ${path}: read grew the arena by ${read}, readAll by ${all}, ${kept} kept`);
   }
   t.check(read >= 0 && all >= 0, `${what} is HTTP_E_BODY_TOO_LARGE through read and readAll`);
-  t.check(read < MIB && all < 4 * MIB && kept === 0, `${what}: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after`);
+  t.check(read === 0 && all === 0 && kept === 0, `${what}: Arena.used() does not move in read or in readAll`);
 };
 
 export const codingClient = (port: string): i32 => {
@@ -245,6 +245,8 @@ export const codingClient = (port: string): i32 => {
   // --- what has no body
   t.check(whole(t, client, "HEAD", "/gzip") === "", "the answer to a HEAD is empty whatever its Content-Encoding");
   t.check(whole(t, client, "HEAD", "/br") === "", "and is not refused for a coding that was not offered");
+  t.check(pieces(t, client, "HEAD", "/gzip", toI32(7)) === "", "the answer to a HEAD is empty read in pieces too");
+  t.check(pieces(t, client, "HEAD", "/br", toI32(7)) === "", "and not refused then either for a coding that was not offered");
   both(t, client, "/204", "", "a 204 labelled gzip is empty");
   both(t, client, "/304", "", "a 304 labelled gzip is empty");
   both(t, client, "/empty-gzip", "", "a zero-length body labelled gzip is empty");
@@ -330,6 +332,8 @@ export const codingClient = (port: string): i32 => {
   t.check(whole(t, none, "GET", "/gzip") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "a negative maxBodyBytes refuses a gzip body");
   t.check(whole(t, none, "GET", "/zlib") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "and a deflate one");
   t.check(whole(t, none, "GET", "/until-close") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "and a gzip body that ends with the connection");
+  t.check(pieces(t, none, "GET", "/gzip", toI32(7)) === tooLarge, "a negative maxBodyBytes refuses a gzip body read in pieces");
+  t.check(pieces(t, none, "GET", "/zlib", toI32(7)) === tooLarge, "and a deflate one read in pieces");
   const small: HttpOptions = decoding();
   small.maxBodyBytes = 8 * MIB;
   const policy: OutboundPolicy = new OutboundPolicy();

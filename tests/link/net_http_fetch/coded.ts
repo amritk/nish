@@ -7,7 +7,12 @@ import { DEFLATE_DEFAULT, DEFLATE_FAST, compressBound, deflateCompress } from "n
 import { GzipWriter, gzipCompress } from "nish/compress/gzip";
 import { zlibCompress } from "nish/compress/zlib";
 
-/** The decoded size of `/bomb`: 256 MiB. */
+/**
+ * The decoded size of `/bomb`: 256 MiB. A larger one would test no more: the
+ * client stops at its 1 MiB cap, so the rest is never decoded. At 1 GiB the
+ * bomb is 1,284,115 bytes as sent, over that cap, so its Content-Length would
+ * be refused and the decoder never run.
+ */
 const BOMB_BYTES: i64 = 268435456;
 
 const MIB: i32 = 1048576;
