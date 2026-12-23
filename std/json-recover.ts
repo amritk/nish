@@ -314,7 +314,7 @@ export class JsonRecoverReader {
     for (let b: i32 = 0; b < 256; b += 1) {
       all.push(toU8(b))
     }
-    this.everyByte = String.fromBytes(all, 0, 256)
+    this.everyByte = String.fromBytes(all, 0, toI32(all.length))
   }
 
   /**
