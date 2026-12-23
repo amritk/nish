@@ -590,6 +590,18 @@ int32_t nish_chacha20_hw(void);
    returns; the state is the caller's. */
 int32_t nish_chacha20_xor(nish_array *state, const nish_array *src, int32_t src_at, int32_t len, nish_array *dst,
                           int32_t dst_at);
+/* ---- Data-independent timing ------------------------------------------------
+ * runtime/runtime-chacha20.c: PSTATE.DIT around std/crypto's secret-handling
+ * functions. The compiler writes `ditEnter` and `ditLeave` of
+ * std/crypto/ct.ts as calls to these two. They act on Linux AArch64 where the
+ * kernel reports FEAT_DIT (HWCAP_DIT), and do nothing anywhere else. */
+/* Turns DIT on for this thread: 1 when this call turned it on, 0 when it was
+   on already or the target has none. */
+int32_t nish_dit_enter(void);
+/* Puts back what `nish_dit_enter` found: turns DIT off when `entered` is the 1
+   it answered, and does nothing for 0, so an inner pair leaves an outer one's
+   DIT on. */
+void nish_dit_leave(int32_t entered);
 /* ---- CRC-32 on the CPU's carry-less multiply or CRC instructions ---------
  * runtime/runtime-checksum.c: PCLMULQDQ folding on x86-64, the ARMv8 CRC32
  * instructions on AArch64. The compiler calls the kernel in
