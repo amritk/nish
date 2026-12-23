@@ -68803,17 +68803,17 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
   }
 }
 
-// --- WP92 S3: std/ui/node and std/ui/dirty ---
-// Each `tests/cases/ui_bind_*/` and `ui_scenario_*/` is one program, a directory
+// --- WP92 S3 and S6: std/ui/node, std/ui/dirty and std/ui/layout ---
+// Each `tests/cases/ui_bind_*/`, `ui_layout_*/` and `ui_scenario_*/` is one program, a directory
 // because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
 // every module it brings in is given to llvm-as, and it prints the same in both
 // number modes, because a setter takes i32 pixels whatever a bare literal is.
 {
   const programs = fs
     .readdirSync(casesDir)
-    .filter((name) => /^ui_(bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => /^ui_(bind|layout|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
     .filter((name) => !only || name.includes(only))
-  if (!only || "ui_bind_ ui_scenario_".includes(only)) {
+  if (!only || "ui_bind_ ui_layout_ ui_scenario_".includes(only)) {
     check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
   }
   for (const name of programs) {

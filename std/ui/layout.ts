@@ -35,7 +35,7 @@
  */
 
 import { wrappingAdd } from "nish:unsafe"
-import { Mark } from "./dirty"
+import { Mark, takeLast } from "./dirty"
 import { UiNode } from "./node"
 
 /** Packs the children at the start. */
@@ -444,8 +444,7 @@ export class Layout {
     this.winH = winH
     this.scale = to
     const tops = this.tops
-    while (tops.length > 0) {
-      const n = tops.pop()
+    for (let n = takeLast(tops); n !== null; n = takeLast(tops)) {
       this.choose(n.id, LISTED, 0)
       if (n.parent === null) {
         stale.push(n)
@@ -455,7 +454,7 @@ export class Layout {
 
   /** The snapped box: `i` is 0 to 3 for x, y, w and h. @internal */
   box(id: i32, i: i32): f64 {
-    return this.got(id, SNAP + i)
+    return this.got(id, slot(SNAP, i))
   }
 
   /**
@@ -515,8 +514,8 @@ export class Layout {
     }
     const queue = this.queue
     queue.push(root)
-    for (let head: i32 = 0; head < toI32(queue.length); head++) {
-      const n = queue[head]
+    // The queue grows while it is walked.
+    for (const n of queue) {
       this.keep(n.id, DONE, 1)
       n.mark = Mark.None
       if (this.choose(n.id, STAMP, this.stamp)) {
@@ -620,8 +619,7 @@ export class Layout {
   // --- the questions, each answered from what is remembered or by a new frame ---
 
   private enter(n: UiNode, task: Task): Frame {
-    const frames = this.frames
-    const at = this.depth
+    const { frames, depth: at } = this
     this.depth = next(at)
     if (at >= toI32(frames.length)) {
       frames.push(new Frame(n))
@@ -811,13 +809,7 @@ export class Layout {
   // The height of a child when it is known without looking at the content.
   private givenHeight(f: Frame, c: UiNode, isRow: boolean): f64 {
     let h = this.pixels(c.id, SIZE + 1, f.high)
-    if (
-      h === AUTO &&
-      isRow &&
-      f.high !== AUTO &&
-      this.isOneLine(f.n.id) &&
-      this.stretches(f, c, 1)
-    ) {
+    if (h === AUTO && isRow && f.high !== AUTO && this.isOneLine(f.n.id) && this.stretches(f, c, 1)) {
       h = f.high - this.margins(c.id, 1)
     }
     return h === AUTO ? AUTO : this.clamp(c.id, 1, h, f.high)
@@ -982,7 +974,7 @@ export class Layout {
     const own = this.pixels(c.id, SIZE + axis, of)
     if (own !== AUTO) {
       this.choose(c.id, SEEN, 1)
-      least = own < least ? own : least
+      least = Math.min(own, least)
     }
     const most = this.pixels(c.id, MAX + axis, of)
     return most !== AUTO && most < least ? most : least
@@ -1197,9 +1189,7 @@ export class Layout {
   }
 
   private isOnBaseline(f: Frame, c: UiNode, isRow: boolean): boolean {
-    return (
-      isRow && this.alignOf(f.n, c) === ALIGN_BASELINE && this.autoMargins(c.id, 1) === 0
-    )
+    return isRow && this.alignOf(f.n, c) === ALIGN_BASELINE && this.autoMargins(c.id, 1) === 0
   }
 
   // Whether a percentage of an item's height means something.
@@ -1415,8 +1405,7 @@ export class Layout {
         }
       }
     }
-    const all =
-      f.h !== AUTO ? f.h : (isRow ? f.cross : f.main) + this.edges(n.id, 1)
+    const all = f.h !== AUTO ? f.h : (isRow ? f.cross : f.main) + this.edges(n.id, 1)
     if (from === null) {
       this.answerHeight(f, all, all)
       return
@@ -1599,8 +1588,7 @@ export class Layout {
     const x = above === null ? NIL : this.got(above.id, ORIGIN)
     const y = above === null ? NIL : this.got(above.id, ORIGIN + 1)
     this.snap(root, x, y, moved)
-    while (walk.length > 0) {
-      const n = walk.pop()
+    for (let n = takeLast(walk); n !== null; n = takeLast(walk)) {
       const left = this.got(n.id, ORIGIN)
       const top = this.got(n.id, ORIGIN + 1)
       for (const c of n.children) {

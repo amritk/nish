@@ -160,7 +160,7 @@ const atLeast = (low: i32, v: i32): i32 => (v > low ? v : low)
 const orAuto = (v: i32): f64 => (v < 0 ? AUTO : toF64(v))
 
 // NaN is not above 0 either.
-const amount = (v: f64): f64 => (v > 0 ? (v < HUGE ? v : HUGE) : 0)
+const amount = (v: f64): f64 => (v > 0 ? Math.min(v, HUGE) : 0)
 
 // The highest number of each choice.
 const lastOf = (what: i32): i32 => {

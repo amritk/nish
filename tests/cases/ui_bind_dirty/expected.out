@@ -3,11 +3,11 @@ PASS  a mark stops at the fixed box
 PASS  which is where layout starts
 PASS  what is inside the box marks the box alone
 PASS  its own width marks what is around it
-PASS  and so does a flex
+PASS  and so does a grow
 PASS  with one the box is not fixed
 PASS  losing it marks around the box too
 PASS  a marked box that stops being fixed marks on
-PASS  and is laid out once
+PASS  and is laid out once, and what it pushed down is painted
 PASS  a width alone is not fixed
 PASS  nor is a height alone
 PASS  a width and a height of 0 are fixed
@@ -27,7 +27,7 @@ PASS  a bound text of a fixed box is its own too
 PASS  and so are bound lengths
 PASS  a width marks a parent that is fixed
 PASS  so does a height
-PASS  and a flex
+PASS  and a grow
 PASS  and the end of one
 PASS  a node of another Ui is refused for layout
 PASS  for its size

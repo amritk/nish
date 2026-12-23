@@ -78,6 +78,22 @@ const empty = (xs: UiNode[]): void => {
   }
 }
 
+/**
+ * Takes the last node off a list.
+ *
+ * @internal
+ * @param xs The list, one shorter afterwards.
+ * @returns The node, or `null` when the list is empty.
+ */
+export const takeLast = (xs: UiNode[]): UiNode | null => {
+  const at = toI32(xs.length) - 1
+  const n: UiNode | null = at >= 0 ? xs[at] : null
+  if (xs.length > 0) {
+    xs.pop()
+  }
+  return n
+}
+
 /** The two queues of one `Ui`. */
 export class Dirty {
   /**
@@ -198,12 +214,10 @@ export class Dirty {
     this.waiting = false
     this.busy = false
     // Only now, so that each asks for the frame it needs.
-    while (this.lateLayout.length > 0) {
-      const n = this.lateLayout.pop()
+    for (let n = takeLast(this.lateLayout); n !== null; n = takeLast(this.lateLayout)) {
       this.content(n)
     }
-    while (this.latePaint.length > 0) {
-      const n = this.latePaint.pop()
+    for (let n = takeLast(this.latePaint); n !== null; n = takeLast(this.latePaint)) {
       this.paint(n)
     }
   }
