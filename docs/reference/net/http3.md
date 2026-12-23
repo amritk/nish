@@ -2,7 +2,7 @@
 
 # nish/net/http3
 
-The server side of an HTTP/3 connection (RFC 9114) on the streams of a `QuicConnection` (`nish/net/quic`): the control stream and SETTINGS both ways, the QPACK encoder and decoder streams (opened, at dynamic table capacity 0), requests and responses on bidirectional streams with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes. Field sections are encoded and decoded by `nish/net/qpack` and checked by `nish/net/http-fields`.
+The server side of an HTTP/3 connection (RFC 9114) on the streams of a `QuicConnection` (`nish/net/quic`): the control stream and SETTINGS both ways, the QPACK encoder and decoder streams, requests and responses on bidirectional streams with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes. Field sections are encoded and decoded by `nish/net/qpack` and checked by `nish/net/http-fields`.
 
 ```ts
 import {
@@ -140,8 +140,10 @@ closed with CRYPTO_ERROR no_application_protocol (0x0178) on the first
 **Streams** (§6). The connection opens its control stream, sends SETTINGS
 first on it (SETTINGS_QPACK_MAX_TABLE_CAPACITY 0, SETTINGS_QPACK_BLOCKED_STREAMS
 0 and SETTINGS_MAX_FIELD_SECTION_SIZE), and opens its QPACK encoder and
-decoder streams, on which it sends nothing but their types. The client's
-encoder and decoder streams go to `nish/net/qpack`'s capacity-0 handling.
+decoder streams with their types. The decoder stream carries nothing more;
+the encoder stream carries the `date` of a second with two responses or
+more, once, to a client whose SETTINGS allow a table. The client's encoder
+and decoder streams go to `nish/net/qpack`.
 A unidirectional stream of a type it does not know is asked to stop
 (H3_STREAM_CREATION_ERROR) and read to its end (§6.2).
 
@@ -244,7 +246,9 @@ IMF-fixdate, right after `:status`, unless the program's fields hold their
 own; trailers carry none. It counts against the peer's
 SETTINGS_MAX_FIELD_SECTION_SIZE. A bare connection has no clock, so `date`
 starts empty and nothing is sent; `Http3Server` fills it from its
-`HttpDate` (RFC 9110 §6.6.1).
+`HttpDate` (RFC 9110 §6.6.1). When the client's SETTINGS allow a QPACK
+table, the second response of a second puts the date in it, and each later
+one names it in a byte once the client has acknowledged it.
 
 </scalar-detail>
 
