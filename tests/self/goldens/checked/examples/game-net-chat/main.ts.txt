@@ -60957,7 +60957,7 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_mark nish_arena_release nish_file_close nish_file_open nish_file_size nish_panic_slice nish_realpath_into nish_stat_mtime_into nish_str_at nish_str_concat nish_str_new
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticAccept#0 nish.StaticFiles.staticClose#0
   pointer head: size=0 writesThrough=false captured=false passedTo=nish.tryPercentDecode#0 nish.StaticFiles.staticAccept#1
-  stackSites=1 stackLocals=0
+  stackSites=2 stackLocals=0
   local -3:11 _scope: i64 (const)
   local -2:11 length: i32 (const)
   callee -2:25 staticSub -> @nish.staticSub
@@ -60981,18 +60981,20 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   local +42:14 k: i32 (let)
   local +43:13 b: i32 (const)
   local +67:11 base: string (const)
-  local +68:11 real: string (const)
-  local +79:9 mtime: f64 (let)
-  local +80:9 fd: i32 (let)
-  callee +86:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
-  local +87:13 brFirst: boolean (const)
-  local +88:16 pass: i32 (let)
-  local +89:15 coding: i32 (const)
-  local +90:15 q: i32 (const)
-  local +92:17 sibling: string (const)
-  local +94:19 otherTime: f64 (const)
-  local +95:19 other: i32 (const)
-  callee +111:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  local +68:9 mtime: f64 (let)
+  local +69:9 fd: i32 (let)
+  callee +72:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
+  local +73:13 brFirst: boolean (const)
+  local +74:16 pass: i32 (let)
+  local +75:15 coding: i32 (const)
+  local +76:15 q: i32 (const)
+  local +78:17 sibling: string (const)
+  local +80:19 otherTime: f64 (const)
+  local +81:19 other: i32 (const)
+  local +93:11 real: string (const)
+  local +94:11 inside: boolean (const)
+  local +98:13 own: i32 (const)
+  callee +126:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
 function StaticFiles.staticAccept(this: StaticFiles, head: u8[]): void -> @nish.StaticFiles.staticAccept [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
