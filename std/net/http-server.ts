@@ -1775,6 +1775,10 @@ export class HttpServer {
     // and the wait below is measured from the same reading.
     let now: i64 = monotonicNanos()
     this.turnAt = now
+    const h2: Http2TlsServer | null = this.h2
+    if (h2 !== null) {
+      h2.tick(now)
+    }
     this.flushUnsent()
     this.feedStarved()
     let timeout: i32 = this.queueCount > 0 ? 0 : timeoutMs
@@ -1798,6 +1802,9 @@ export class HttpServer {
         : pollWait(this.loop, this.readyFds, timeout)
     now = monotonicNanos()
     this.turnAt = now
+    if (h2 !== null) {
+      h2.tick(now)
+    }
     this.h3Readable = false
     const ready: i32[] = this.readyFds
     for (let k: i32 = 0; k < n; k++) {
@@ -1845,6 +1852,10 @@ export class HttpServer {
     if (now >= this.sweepAt) {
       this.sweepAt = httpServerAfter(now, HTTP_SERVER_SWEEP)
       this.expireAll(now)
+    }
+    // The program runs next, for as long as it likes: what it sends is stamped by the clock.
+    if (h2 !== null) {
+      h2.tick(0)
     }
     return this.queueCount
   }

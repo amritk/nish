@@ -71365,4 +71365,60 @@ if (selects("gfx-page-scope")) {
   }
 }
 
+// -- net_http2_tls_clock: the clock reads of an `HttpServer` turn ----------------
+//
+// WP109 S4: a turn reads the clock once before its wait and once after it, and
+// its HTTP/2 connections over TLS take their stamps from those. `count.ts`
+// plays the clients and the server in one process, and `count.c`, preloaded,
+// counts the process's reads. An idle wait is two; the reading this replaced
+// made it three. A round of `records` still costs two reads a connection in
+// `Http2TlsServer`'s `TlsTcpServer`; the two that `Http2TlsServer` made
+// beside them were a thousand more over the run.
+// LD_PRELOAD is Linux's; that the deadlines hold is checked everywhere, by
+// `link/net_http2_tls`.
+if (!only || "net_http2_tls_clock".includes(only)) {
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("net_http2_tls_clock: clock reads per turn (needs Linux and clang)")
+  } else {
+    const dir = path.join(buildDir, "net_http2_tls_clock")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const source = path.join(linkDir, "net_http2_tls")
+    const exe = path.join(dir, "count")
+    const shim = path.join(dir, "count.so")
+    const cc = spawnSync(
+      "clang",
+      ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, path.join(source, "count.c"), "-ldl"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const built = spawnNish([path.join(source, "count.ts"), "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    if (cc.status !== 0 || built.status !== 0) {
+      check("net_http2_tls_clock: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
+    } else {
+      // `least` fails a counter that has stopped seeing the server's reads.
+      for (const [profile, what, least, most] of [
+        ["waits", "1000 idle waits", 2000, 2100],
+        ["records", "64 rounds of a request on each of 16 connections", 2048, 5000],
+      ]) {
+        const ran = spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim },
+        })
+        const counts = /reads=(\d+)/.exec(ran.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} in ${least} to ${most} clock reads, with every answer in`,
+          ran.status === 0 && counts !== null && Number(counts[1]) >= least && Number(counts[1]) <= most,
+          shown(ran)
+        )
+      }
+    }
+  }
+}
+
 summarise()

@@ -131,6 +131,8 @@ export class Http2TlsServer {
    * sooner answers 0 without walking the slots.
    */
   private expireAfter: i64 = 0
+  /** The instant `tick` gave, in `monotonicNanos`; 0 while the server reads the clock itself. */
+  private ticked: i64 = 0
 
   /**
    * A pool of `size` slots, at least one, serving HTTP/2 under `config` over
@@ -245,6 +247,27 @@ export class Http2TlsServer {
   }
 
   /**
+   * Sets the instant, in `monotonicNanos`, that the server stamps an accept
+   * and a connection's activity with until the next `tick`: a loop that calls
+   * it once a pass spares the clock reads that reading and writing each
+   * connection would make, and a timeout runs out no later for it, sooner by
+   * the pass's length at most. 0
+   * goes back to reading the clock at each stamp, which is what a server that
+   * is never ticked does. An instant earlier than the last one given, or than
+   * the last `expire`, can make `expire` close a slot late.
+   *
+   * @param now the current time in `monotonicNanos`, or 0
+   */
+  tick(now: i64): void {
+    this.ticked = now
+  }
+
+  /** The instant `tick` gave, or the clock when it gave none. */
+  private clock(): i64 {
+    return this.ticked !== 0 ? this.ticked : monotonicNanos()
+  }
+
+  /**
    * Accepts the next waiting connection into a free slot, as
    * `TlsTcpServer.accept` does, and gives it a fresh HTTP/2 connection whose
    * SETTINGS go out once the handshake is done: the slot's own, restarted,
@@ -271,7 +294,7 @@ export class Http2TlsServer {
     const conn: Http2Connection =
       slot < toI32(this.connections.length) ? this.connections[slot] : this.build()
     conn.restart()
-    conn.begin(monotonicNanos())
+    conn.begin(this.clock())
     return slot
   }
 
@@ -356,7 +379,7 @@ export class Http2TlsServer {
         break
       }
       conn.received(n)
-      conn.lastActive = monotonicNanos()
+      conn.lastActive = this.clock()
     }
     const event: i32 = conn.next()
     // What the program answers to one event and the next shares a record:
@@ -406,7 +429,7 @@ export class Http2TlsServer {
         break
       }
       conn.consume(n)
-      conn.lastActive = monotonicNanos()
+      conn.lastActive = this.clock()
     }
     if (conn.isDone()) {
       return this.tls.shutdown(slot)
