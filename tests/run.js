@@ -71315,8 +71315,9 @@ if (selects("realtime-bench")) {
     // to end there: no more frames come, and the wait for them has no end of its own.
     const stopping = fs.mkdtempSync(path.join(os.tmpdir(), "nish-stopped-scene-"))
     try {
+      fs.mkdirSync(path.join(stopping, "rows"))
       fs.writeFileSync(
-        path.join(stopping, "stops.mjs"),
+        path.join(stopping, "rows", "stops.mjs"),
         `import { openScene } from ${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/scene.mjs")).href)}
          export const rows = [{
            id: "stops", name: "Stops", group: "frame", stage: "S3", timing: "nothing", deadline: 30000,
