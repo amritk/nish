@@ -8,7 +8,8 @@
  *
  *     echo PORT CPU CLIENTS SECONDS quic|plain
  *
- * It listens on PORT of 127.0.0.1, pinned to CPU, waits for CLIENTS clients,
+ * It listens on PORT of 127.0.0.1, pinned to CPU, and waits for CLIENTS clients
+ * and then for a byte on its input, so that several of these start as one. It
  * warms up, runs SECONDS of ticks and prints what it measured (`wire.ts`).
  * `plain` is the far side of a relay: the same tick over bare UDP, since a
  * relay ends the encryption.
@@ -299,6 +300,14 @@ export const main = (): i32 => {
     pollWait(loop, ready, 1)
     echo.receive(key)
   }
+  write("connected\n")
+  const gate: i32 = pollCreate()
+  pollAdd(gate, ZERO, 1, ZERO)
+  while (pollWait(gate, ready, 0) === 0) {
+    pollWait(loop, ready, 1)
+    echo.receive(key)
+  }
+
   let due: i64 = monotonicNanos() + TICK_NS
   let began: i64 = 0
   let spent: i64 = 0

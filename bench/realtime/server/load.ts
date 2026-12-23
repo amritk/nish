@@ -293,7 +293,8 @@ class Client {
         qcReceive(c, datagram)
         datagram = this.got(s)
       }
-      if (!finished && qcReadFlight(c, 0, 0)) {
+      // The test client checks a signature against one fixed key, which is not the relay's: it mints its own.
+      if (!finished && (qcReadFlight(c, 0, 0) || c.view.serverFinishedVerifies)) {
         finished = true
         again = 0
       }
