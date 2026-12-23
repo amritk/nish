@@ -1,6 +1,6 @@
 # WP111: fast 3D pages and real-time servers
 
-**Status: the design, with nothing measured yet.** This note fixes what the
+**Status: the design, with the server rows measured ([section 8](#8-the-server-set-up-that-s14-chose)) and no page row yet.** This note fixes what the
 later stages build to: the budgets, the names of the storage they add, and what
 each module answers in a native build. The facts about the code were checked
 against `main` at `ba5197cb`. Measurements go in
@@ -45,8 +45,9 @@ timed and which stage fills it are in
 | Row | Budget | Why this number, or where it will come from |
 | --- | --- | --- |
 | Tick lateness at 64 Hz, p99 | 1 ms | A tick is 15.6 ms, so a client sees a late one as jitter of at most a fifteenth of a tick |
-| Datagram in to answer out, p50 and p99 | set from S14's baseline | S14 and S16 have to lower it |
-| Clients a core holds | set from S14's baseline | S14 and S16 have to raise it |
+| Datagram in to answer out, p50 and p99 | 900 µs, 2700 µs | S14's baseline with 128 clients, rounded up. S16 has to lower it |
+| Datagram out to answer in, p50 and p99 | none, only recorded | The client's side of the same answer. It races the paths, because the server cannot see what a relay adds |
+| Clients a core holds | 48 | S14's baseline. S16 has to raise it |
 | Server memory, 16 clients | 12 MB | `examples/relay` measured about 181 KB a QUIC connection, so the connections are about 2.9 MB of it |
 | Server memory, each further 16 | 4 MB | The same 2.9 MB, and about 1 MB for what the program keeps for 16 clients |
 | Building a frame's draw data | 40 µs | Culling a few hundred boxes and writing their instances, on one thread |
@@ -154,9 +155,11 @@ named here, because the plan describes the storage without naming it.
 | --- | --- | --- | --- |
 | `GFX_SPRITES_USED` | `nish/gfx/sprite`, S15 | One word, set by the first `SpriteBatch`, that tells the page to load the sprite file | here |
 | `GFX_MESH_INSTANCES` | `nish/gfx/mesh`, S3 | 65,536 floats the program fills in place, uploaded with one write | plan |
-| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 256 KiB of vertices and 16-bit indices | here |
+| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 192 KiB of vertices, 49,152 floats | here |
+| `GFX_MESH_INDICES` | `nish/gfx/mesh`, S3 | 64 KiB of 16-bit indices, two an int | here |
 | `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Where each mesh sits in the pool | here |
-| `GFX_PASS_FRAME_UNIFORMS` | `nish/gfx/pass`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
+| `GFX_MESH_ATTRIBUTES` | `nish/gfx/mesh`, S3 | 2,048 ints: each shader's vertex attributes | here |
+| `GFX_MESH_FRAME` | `nish/gfx/mesh`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
 | `GFX_POINTER_LOCK` | `nish/gfx/input`, S9 | One word: whether the program asks for the pointer lock | here |
 | `DATAGRAM_CTRL` | `nish/host/datagram`, S11 | Request, state, close code, largest datagram, and the counts dropped each way | plan |
 | `DATAGRAM_URL` | `nish/host/datagram`, S11 | The `https:` URL, in UTF-8 | plan |
@@ -265,3 +268,80 @@ New page code goes in a file of its own, imported only when the module's
   ([#3103](https://github.com/amritk/nish/issues/3103)).
 - Checks in Safari. Where a browser lacks WebTransport or the pointer lock, the
   state a program reads says so.
+
+## 8. The server set-up that S14 chose
+
+**Clients straight to the server, a process for each group of 16, all pinned to
+one core, built with `--profile speed`.** S16 starts from this set-up. It misses
+the 1 ms lateness budget at 128 clients, and so does every other set-up without a
+relay.
+
+The rig is `bench/realtime/server`: an echo that takes one datagram from each
+client and sends each about 1 kB, 64 times a second, over WebTransport with its
+encryption, in groups of 16. The server has one core, the load generator the
+others. The first column is the plainest set-up, straight to one process built
+with `speed`, and each other column changes one thing from it. The figures are
+the medians of the run in
+[`bench/realtime/README.md`](../bench/realtime/README.md#recorded-runs), five
+rounds of A and A′, on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 cores,
+with the A to A′ band in brackets. The latencies and the lateness are with 128
+clients. Every delay counts from when a tick was due, once for each group.
+
+| | One process | A process a group (chosen) | Through a relay | x86-64-v3 | Profile-guided |
+| --- | --- | --- | --- | --- | --- |
+| Tick lateness p99, ms | 3.386 (0.153) | 2.353 (0.347) | 0.8005 (0.094) | 3.9 (0.545) | 3.324 (0.105) |
+| In to answer out p50, µs | 1510 (149) | 812 (143) | not visible | 1529 (118) | 1420 (44) |
+| In to answer out p99, µs | 3820 (183) | 2680 (313) | not visible | 4439 (544) | 3772 (96) |
+| Out to answer in p50, µs | 1468 (163) | 915 (168) | 1655 (30) | 1471 (143) | 1370 (60) |
+| Out to answer in p99, µs | 3857 (226) | 3005 (483) | 5515 (58) | 4456 (620) | 3762 (61) |
+| Clients a core holds | 48 (0) | 48 (0) | 232 (32) | 48 (0) | 48 (0) |
+| Memory, 16 clients, MB | 5.967 (0.008) | 5.969 (0.020) | 11.74 (0.004) | 5.672 (0) | 5.947 (0.016) |
+| Memory, each further 16, MB | 3.081 (0.013) | 3.481 (0.006) | 3.078 (0.024) | 3.084 (0.002) | 3.083 (0.006) |
+
+A band is the gap between two medians, not the spread: a small one can hide a
+wide range. The searches for one process answered from 0 to 48 clients on side A
+and from 32 to 64 on side A′. A size fails when two runs of 3 seconds both fail,
+so the 0 is a search in which one group of 16 failed twice. Read this row over
+five rounds, never one.
+
+**The missed budget.** All 128 clients are due an answer at the same moment, and
+one core cannot encrypt and send 128 answers in 1 ms. The groups at the back
+start late: 3.386 ms at the p99 in one process, and 2.353 ms with a process a
+group. The same limit stops a search at 48 clients, three groups. The echo behind
+a relay, which encrypts nothing, is the only one inside the budget. S16 has to
+bring the lateness under 1 ms.
+
+**The layout: a process a group, because it is faster on every delay.** At 128
+clients it takes 1.033 ms off the p99 lateness, 698 µs off the median time from
+input to answer and 1140 µs off its p99, and 553 µs and 852 µs off the round
+trip. Each gain is past the bands of both. The ranges of the two layouts do not
+overlap at either median. Those of the lateness and of both p99s do, so the gain at the tail is
+less certain than the one at the middle. The clients a core holds do not separate
+the two. Its cost is memory: each further group adds 3.481 MB against 3.081 MB,
+0.4 MB more, with the pages of the program file, which the processes share,
+counted once. It also isolates: a crash ends one group, not every group on the
+core.
+
+**The path: straight, for latency and memory.** A relay adds 187 µs to the median
+round trip and 1658 µs to the p99, both past the bands, though the ranges
+overlap. With 16 clients it takes 11.74 MB against 5.967 MB, because it is
+a second process. Its lower lateness and its 232 clients do not show a faster
+server. Lateness is read at the echo, and behind a relay the echo encrypts
+nothing: the relay does that work on the same core, where only the round trip
+sees it. So its search stops when the p99 round trip passes a tick or the plain
+echo is late, and the others stop when an encrypting echo is late. A server that
+needs clients more than latency has a reason to race the relay again.
+
+**The build: `speed`, because no other build is shown to be faster.**
+Profile-guided is 90 µs lower at the median from input to answer and 98 µs lower
+on the round trip, inside the chosen build's bands of 149 µs and 163 µs, and its
+p99s are 48 µs and 95 µs lower, inside them too. It is ahead on every delay, so a
+gain too small for this machine to show is possible. x86-64-v3 is 19 µs and 3 µs
+slower at the medians, and its p99s are 619 µs and 599 µs slower; it saves 0.3 MB
+with 16 clients. The simplest
+build stays until something beats it.
+
+**What this does not show.** The path and the build were raced on one process,
+not on the layout that won, so S16 should not take them as settled for it. One
+four-core cloud machine ran everything over loopback. A network card, or more
+load than three cores can make, needs a second machine.

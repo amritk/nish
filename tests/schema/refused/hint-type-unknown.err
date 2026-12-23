@@ -1,0 +1,1 @@
+schema: refused/hint-type-unknown.json: #/properties/a/x-nish/type: "i8" is not one of i32, u32, i64, u64, f64, JsonNumber

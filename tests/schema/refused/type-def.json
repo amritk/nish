@@ -1,0 +1,24 @@
+{
+  "$defs": {
+    "CPtr": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "a"
+  ],
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/CPtr"
+    }
+  }
+}

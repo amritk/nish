@@ -160,6 +160,9 @@ export const createGfxMeshes = ({ device, memory, layout, storage }) => {
       strides[id] = options.strides;
       return options;
     },
+    // The stride the shader's pipeline was built with, whatever its row says
+    // now: a plain draw binds no vertex buffer, and that pipeline needs one.
+    strided: (id) => (strides[id]?.[0] ?? 0) > 0,
     drawable(commands, at, state) {
       const stride = strides[commands[at + 1]] ?? null;
       const mesh = meshes[commands[at + 2]] ?? null;

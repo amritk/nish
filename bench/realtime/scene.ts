@@ -33,7 +33,6 @@ import {
   gfxTargetWith,
   gfxUniform,
 } from "nish/gfx/pass"
-import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 
 const WIDTH: i32 = 1920
 const HEIGHT: i32 = 1080
@@ -447,15 +446,12 @@ const clipRow = (row: i32, axis: i32, scale: f64, add: f64): void => {
   gfxFrameUniform(row + 12, add - away * scale)
 }
 
-/** Stages a frame's sprites, none, and counts the last frame when it was not ready. */
+/** Counts the frame, and the last one when its passes were not ready. */
 export const draw = (alpha: f64): void => {
   if (STATE[1] >= 1.0 && !gfxPassesReady()) {
     STATE[2] = STATE[2] + 1.0
   }
   STATE[1] = STATE[1] + 1.0
-  const batch = new SpriteBatch(new Camera2D(toF64(WIDTH), toF64(HEIGHT)))
-  batch.clear(0.0, 0.0, 0.0)
-  batch.end()
 }
 
 /** Records draw `slot` with `shader`, if anything of it is in view, in the colour at `at` of `table`. */

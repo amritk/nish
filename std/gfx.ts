@@ -4636,6 +4636,10 @@ class GfxPassMeshes {
   private readonly staged: f32[]
   /** The block binding 7 holds, so that a frame that changes none of it writes none. */
   private readonly frame: f32[]
+  /** The floats `vertices` holds. */
+  private readonly heldFloats: f64
+  /** The 16-bit indices `indices` holds. */
+  private readonly heldIndices: f64
 
   /**
    * Uploads the declared meshes when `on`, and marks each one drawable.
@@ -4683,6 +4687,8 @@ class GfxPassMeshes {
         : null
     this.staged = any ? new Array<f32>(65536) : new Array<f32>(0)
     this.frame = on ? new Array<f32>(256) : new Array<f32>(0)
+    this.heldFloats = any ? toF64(vertexFloats) : 0.0
+    this.heldIndices = any ? toF64(indexWords) * 2.0 : 0.0
     const v = this.vertices
     if (d === null || v === null || vertexFloats < 1 || indexWords < 1 || indexWords > 16384) {
       return
@@ -4762,9 +4768,10 @@ class GfxPassMeshes {
   }
 
   /**
-   * Whether mesh draw command `at` can be drawn: a mesh the device holds,
-   * instances inside what the frame uploads, and a mesh whose every index
-   * is a vertex at the shader's stride.
+   * Whether mesh draw command `at` can be drawn: a mesh whose vertices and
+   * indices lie inside the buffers the device holds, instances inside what
+   * the frame uploads, and a largest index that is a vertex at the shader's
+   * stride.
    *
    * @param at the command's first float in `GFX_PASS_COMMANDS`
    * @returns whether the runner may make the draw
@@ -4784,10 +4791,22 @@ class GfxPassMeshes {
       return false
     }
     const row: i32 = mesh * GFX_MESH_INTS
+    if (row + 5 >= toI32(GFX_MESH_TABLE.length)) {
+      return false
+    }
+    const start: f64 = toF64(GFX_MESH_TABLE[row])
+    const floats: f64 = toF64(GFX_MESH_TABLE[row + 1])
+    const firstIndex: f64 = toF64(GFX_MESH_TABLE[row + 2])
+    const indices: f64 = toF64(GFX_MESH_TABLE[row + 3])
     return (
-      row + 5 < toI32(GFX_MESH_TABLE.length) &&
       GFX_MESH_TABLE[row + 5] === 1 &&
-      (toF64(GFX_MESH_TABLE[row + 4]) + 1.0) * vertexFloats <= toF64(GFX_MESH_TABLE[row + 1]) &&
+      start >= 0.0 &&
+      floats >= 1.0 &&
+      start + floats <= this.heldFloats &&
+      firstIndex >= 0.0 &&
+      indices >= 1.0 &&
+      firstIndex + indices <= this.heldIndices &&
+      (toF64(GFX_MESH_TABLE[row + 4]) + 1.0) * vertexFloats <= floats &&
       (first + instances) * instanceFloats <= GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT]
     )
   }

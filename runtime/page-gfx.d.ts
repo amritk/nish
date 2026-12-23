@@ -360,13 +360,13 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
  *
  * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
  * @param storages - how many storage buffers the page made (0 by default)
- * @param meshes - what `createGfxMeshes` made, which checks each mesh draw; without it no mesh can be drawn
+ * @param meshes - what `createGfxMeshes` made, which checks each mesh draw and says which shaders take meshes; without it no mesh can be drawn
  * @returns true when the frame's passes can be drawn
  */
 export declare function passesDrawable(
   storage: Record<string, ArrayLike<number>>,
   storages?: number,
-  meshes?: Pick<GfxMeshes, "drawable"> | null,
+  meshes?: Pick<GfxMeshes, "drawable" | "strided"> | null,
 ): boolean;
 
 /** What `createGfxPasses` takes. */

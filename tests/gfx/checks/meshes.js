@@ -41,11 +41,12 @@ const REFUSALS = [
   ["a format that is no GFX_VERTEX_* value answers -1", "format 1 1 0 0"],
   ["an attribute offset that is negative or no multiple of 4 answers -1", "offset 1 0 0"],
   ["a 17th attribute answers -1", "count 1 0"],
+  ["a description holding more attributes than it counts leaves the next shader's row alone", "row 0"],
   ["a cull mode that is no GFX_CULL_* value answers -1", "cull 1 0 0"],
   ["a stride over 2,048, negative or no multiple of 4 answers -1", "strides 1 0 0 0 0 0"],
   ["a shader with an empty entry point name answers -1", "entry 1 0"],
   ["a refused shader leaves none of its entry point names' bytes", "bytes left 1012 0 0"],
-  ["an index past a mesh's vertices or negative answers -1", "index 0 -1 -1"],
+  ["an index not below a mesh's floats or negative answers -1", "index 0 -1 -1"],
   ["a mesh with no vertices or no indices answers -1", "empty -1 -1"],
   ["a mesh one float past the pool answers -1", "pool floats -1"],
   ["a mesh one index past the pool answers -1", "pool indices -1"],
@@ -104,6 +105,13 @@ const NATIVE_MUTANTS = [
     line: "count 1 0",
   },
   {
+    guard: "the end of a shader's attribute row",
+    file: "mesh.ts",
+    was: "to < end &&",
+    to: "(PICKED || to < end) &&",
+    line: "row 0",
+  },
+  {
     guard: "the format",
     file: "mesh.ts",
     was: "bytes < 4 || bytes > 16 ||",
@@ -153,7 +161,7 @@ const NATIVE_MUTANTS = [
     line: "bytes left 1012 0 0",
   },
   {
-    guard: "an index past the vertices",
+    guard: "an index not below the floats",
     file: "mesh.ts",
     was: "|| index >= floats",
     to: "|| (!PICKED && index >= floats)",
@@ -413,6 +421,15 @@ const pageRun = (createMeshes, check) => {
     "gfx meshes: a draw from the largest first instance of a shader with no instance stride is drawn",
     drawn(row(0, 0, 1, 4194304), noInstances) === true
   )
+  const noted = meshWorld(createMeshes)
+  const built = attempt(noted.open)
+  attempt(() => built.shader(noted.s, 0))
+  noted.s.GFX_PASS_SHADERS[11] = 0
+  noted.s.GFX_PASS_SHADERS[14 + 11] = 8
+  check(
+    "gfx meshes: a shader takes meshes by the stride it was built with, not the one its row holds now",
+    attempt(() => built.strided(0)) === true && attempt(() => built.strided(1)) === false
+  )
   const undrawn = (name, commands, edit) =>
     check(`gfx meshes: a draw ${name} is not drawn`, drawn(commands, edit) === false)
   undrawn("of a shader that was never built", row(1))
@@ -479,7 +496,7 @@ const pageRun = (createMeshes, check) => {
   )
 }
 
-const PAGE_CHECKS = 38
+const PAGE_CHECKS = 39
 
 // One check of page-gfx-mesh.mjs gone, and the check of pageRun that fails. Not
 // here: an attribute's step, which its stride, then undefined, refuses again.
@@ -552,6 +569,11 @@ const PAGE_MUTANTS = [
     "",
     "a shader whose entry point name ends past the bytes is not built",
   ],
+  [
+    "strided: (id) => (strides[id]?.[0] ?? 0) > 0,",
+    "strided: (id) => s.GFX_PASS_SHADERS[id * SHADER_INTS + SHADER_LAYOUT] > 0,",
+    "a shader takes meshes by the stride it was built with, not the one its row holds now",
+  ],
   ["stride !== null &&", "", "a draw of a shader that was never built is not drawn"],
   ["mesh !== null &&", "", "a draw of a mesh that is not declared is not drawn"],
   ["stride[0] > 0 &&", "", "a draw of a shader with no vertex stride is not drawn"],
@@ -587,11 +609,10 @@ const PAGE_MUTANTS = [
 // What page-gfx.mjs asks of a mesh draw before page-gfx-mesh.mjs is asked, and
 // of a plain draw of a shader that takes meshes.
 const replayRun = (drawable, records, check) => {
-  const half = (answers) => ({ drawable: () => answers })
+  const half = (answers, takes = false) => ({ drawable: () => answers, strided: () => takes })
   const record = (shader, instances) => [5, shader, 0, 0, -1, -1, -1, instances, -1, 0]
-  const answer = (command, meshes, edit = () => undefined) => {
+  const answer = (command, meshes) => {
     const s = records.storageOf([records.pass(8), command], { draws: 1 })
-    edit(s.GFX_PASS_SHADERS)
     try {
       return drawable(s, 2, meshes)
     } catch (e) {
@@ -608,12 +629,14 @@ const replayRun = (drawable, records, check) => {
   refused("a mesh draw in a game with no meshes", record(0, 1), null)
   refused("a mesh draw of a dead shader", record(1, 1), half(true))
   refused("a mesh draw of no instances", record(0, 0), half(true))
-  refused("a plain draw of a shader that takes meshes", records.draw(0, 0), half(true), (t) => {
-    t[11] = 8
-  })
+  refused("a plain draw of a shader that takes meshes", records.draw(0, 0), half(true, true))
+  check(
+    "gfx meshes: the page draws a plain draw of a shader that takes none, with meshes and without",
+    answer(records.draw(0, 0), half(true)) === true && answer(records.draw(0, 0), null) === true
+  )
 }
 
-const REPLAY_CHECKS = 6
+const REPLAY_CHECKS = 7
 
 const REPLAY_MUTANTS = [
   [
@@ -622,11 +645,7 @@ const REPLAY_MUTANTS = [
     "a mesh draw page-gfx-mesh.mjs refuses",
   ],
   ["? meshes !== null", "? true", "a mesh draw in a game with no meshes"],
-  [
-    " && !(shaders[shader * PASS_SHADER_INTS + PASS_SHADER_STRIDE] > 0)",
-    "",
-    "a plain draw of a shader that takes meshes",
-  ],
+  [" && !meshes?.strided(shader)", "", "a plain draw of a shader that takes meshes"],
 ]
 
 const answersOf = (body) => `const got = {}

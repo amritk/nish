@@ -43,6 +43,14 @@ export interface GfxMeshes {
    */
   shader(storage: Record<string, ArrayLike<number>>, id: number): GfxMeshShader;
   /**
+   * Whether a shader takes a mesh's vertices, by the stride its pipeline was
+   * built with. A plain draw of one is refused.
+   *
+   * @param id - the shader
+   * @returns true when only a mesh draw may name the shader
+   */
+  strided(id: number): boolean;
+  /**
    * Whether a mesh draw can be made: a mesh the page uploaded, whose every
    * index is a vertex at the shader's stride, and instances inside what the
    * frame uploads.

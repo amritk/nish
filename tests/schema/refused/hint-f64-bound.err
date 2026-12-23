@@ -1,0 +1,1 @@
+schema: refused/hint-f64-bound.json: #/properties/a/x-nish/type: `f64` does not hold every bound of the schema exactly

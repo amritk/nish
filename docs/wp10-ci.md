@@ -724,11 +724,39 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
 
   `json-coerce-corpus` was another: pinned to shard 3 after that point, it ran
   in no shard of a sharded run. It is dealt now (`jsonCoerceCorpus`). None of
-  the five runs above has it, so it has no entry in the table and the deal
-  charges it the default 1 s, where its corpus pass alone took 20 s in a
-  4-core cloud container. The projection leaves it out, and the next refit
-  needs runs from after this change: `scripts/shard-costs.mjs` refuses a run in
-  which no shard ran a dealt section.
+  the five runs above has it, so the table they made had no entry for it and
+  the deal charged it the default 1 s. The refit below prices it at 16 s.
+
+  The refit for #3831 came after shard 1 was cancelled at its 25 minutes on
+  slow runners with no check failed (`0ddf8bd1`, `fbdbc8bf`, `b799229c`). The
+  costs are the medians of the main-push runs 51272892610 (`53bdd76f`),
+  51252458331 (`00fd8c6f`) and 51206893146 (`87923f3d`), whose shard 1 `Test`
+  steps took 917, 1,370 and 1,070 s. A pull request's run passes
+  `--delegate-bench-timing`, so none is among them. Each shard's projected
+  seconds, with both deals priced from those medians:
+
+  | Shard | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Before | 1,059 | 786 | 1,189 | 850 | 1,071 | 815 | 773 | 926 | 788 |
+  | After | 918 | 917 | 918 | 917 | 917 | 917 | 917 | 917 | 918 |
+
+  The work is 8,255 s, where the old table counted 7,524 s for the same tree,
+  so nine even shards are 15.3 minutes each before setup. Most of the change
+  to shard 1 is fixed work: `shardOne` went from 382 to 594 s, nearly all of it
+  in the last stretch, from the `json_tok_lanes` checks to the summary. There,
+  the constant-time readings of the `std/crypto` modules
+  (`ct_asm: std/crypto/...`, 68 to 121 s), which run 50901874405 of the last
+  refit did not have, run in shard 1 only, as do a third playground build and
+  the `net_relay` and `realtime-bench` checks. Other large moves are
+  `cryptoChecks` (58 to 174 s, new constant-time checks), `sqliteLink` (191 to
+  299 s, mostly its Windows spawn check under Wine, which took 189 to 274 s),
+  `selfHosting` (315 to 393 s) and `stdPanics` (167 to 221 s).
+
+  Shard 1's 918 s is 594 s of `shardOne`, 45 s of the link programs
+  `LINK_READ_LATER` holds there and 279 s of dealt work, so a refit can move
+  at most that 279 s off it. The projection is also a median: priced from each
+  run's own log instead, shard 1 goes from 929 to 857 s, 1,356 to 1,114 s and
+  1,060 to 979 s, and on the second of those runners it is still the longest.
 
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's

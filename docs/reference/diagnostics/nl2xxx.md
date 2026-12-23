@@ -4977,7 +4977,35 @@ export const main = (): i32 => (same(inc, inc) ? 1 : 0);
 The message of an error contains:
 
 ```log
-…`, which belongs to the function it is written in: an arrow given to `expose` or `exposeWith` reads only its own parameters and the module's top-level names, so nothing it computes from the plaintext leaves but its result; pass what it needs as `exposeWith`'s argument
+… reads only its own parameters and the module's top-level names, so nothing …
+```
+
+[`nl2335_region_child_capture.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_region_child_capture.ts):
+
+```ts
+// NL2335: an arrow given to `childWith` reads a local of the function it is
+// written in; what each region call runs captures nothing.
+import { childWith, enter, free, region } from "nish:region";
+class Item {
+  size: i32;
+  constructor(size: i32) {
+    this.size = size;
+  }
+}
+export const main = (): i32 => {
+  const r = region((): Item => new Item(1));
+  const n = enter(r, (root: Item): i32 => {
+    const extra: i32 = root.size + 1;
+    const c = childWith(2, (size: i32): Item => new Item(size + extra));
+    return extra;
+  });
+  free(r);
+  return n;
+};
+```
+
+```log
+The arrow uses `extra`, which belongs to the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured; a value can come in as `regionWith`'s, `enterWith`'s or `childWith`'s argument, a function can be declared at the top level, and a result can leave as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md
 ```
 
 [`nl2335_secret_expose_capture.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_secret_expose_capture.ts):
@@ -7275,7 +7303,7 @@ export const at = (xs: i32[], i: u64): i32 => xs[i];
 The message of an error contains:
 
 ```log
-…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a function that cannot panic, or make the call from a module outside the scope…
+…, outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a function that cannot panic, or make the call from a module outside the scope…
 ```
 
 [`nl2458_deny_panics_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2458_deny_panics_call.ts) (compiled with `--deny-panics`):
@@ -7289,7 +7317,7 @@ export const show = (x: f64, digits: i32): string => toFixed(x, digits);
 ```
 
 ```log
-This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5, outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a function that cannot panic, or make the call from a module outside the scope: every module of this package is in it by default, and `--allow-panics` takes out the ones `noPanic` does not list
+This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5, outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a function that cannot panic, or make the call from a module outside the scope: every module of this package is in it by default, and `--allow-panics` takes out the ones `noPanic` does not list
 ```
 
 ## NL2459
@@ -7657,13 +7685,13 @@ This stores `string[]` through a guard, which stores only a number, a `boolean`,
 The message of an error contains:
 
 ```log
-…` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined…
+…` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined…
 ```
 
 [`nl2469_mutex_guard_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2469_mutex_guard_method.ts):
 
 ```ts
-// NL2469: no method is called through a guard. `push` can move the array's storage
+// NL2469: only a string's methods are called through a guard. `push` can move the array's storage
 // into the arena of the task that holds the lock, which is freed at the join.
 import { Mutex } from "nish/threads";
 
@@ -7686,7 +7714,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1`
+`push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1`
 ```
 
 ## NL2470

@@ -406,8 +406,10 @@ export const gfxShaderFrom = (desc: GfxShaderDesc): i32 => {
   GFX_PASS_SHADERS[layout + 2] = desc.count
   const attributes = desc.attributes
   let to: i32 = id * GFX_MAX_ATTRIBUTES * GFX_ATTRIBUTE_INTS
+  // The shader's own row: `attributes` can hold more than `count` says.
+  const end: i32 = to + GFX_MAX_ATTRIBUTES * GFX_ATTRIBUTE_INTS
   for (const field of attributes) {
-    if (to >= 0 && to < 2048 && to < toI32(GFX_MESH_ATTRIBUTES.length)) {
+    if (to >= 0 && to < end && to < 2048 && to < toI32(GFX_MESH_ATTRIBUTES.length)) {
       GFX_MESH_ATTRIBUTES[to] = field
       to++
     }
@@ -435,8 +437,10 @@ const entryRow = (name: string, usual: string): i32 => {
  * @param indices three indices a triangle, counted in vertices; one or two
  * left over at the end draw nothing
  * @returns the mesh's id, or -1 for no vertices or no indices, an index
- * below 0 or past the vertices, `GFX_MAX_MESHES` meshes already, or a mesh
- * past `GFX_MAX_MESH_FLOATS` or `GFX_MAX_MESH_INDICES` in all
+ * below 0 or not below the number of floats in `vertices`, `GFX_MAX_MESHES`
+ * meshes already, or a mesh past `GFX_MAX_MESH_FLOATS` or
+ * `GFX_MAX_MESH_INDICES` in all. An index past the vertices themselves is
+ * found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
  */
 export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
   const n: f64 = GFX_PASS_STATE[GFX_PASS_MESHES_AT]

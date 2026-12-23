@@ -70,6 +70,10 @@ a behaviour) lands with a check that fails on a missed site, not with
 a grep: multi-line calls, other variable names, the Nish-written harnesses in
 `tests/nish/`, Dockerfiles and guide prose all count.
 
+**A change to a check that reads shell or Markdown with a regular expression is
+run old against new on generated inputs before review**, and the PR lists every
+answer that moved.
+
 A new construct ships with a golden `.ll`, an `llvm-as` pass, a native round
 trip with expected stdout, at least one negative test, its
 `docs/LANGUAGE.md` rule, cookbook entry and user-guide page — the checklist is

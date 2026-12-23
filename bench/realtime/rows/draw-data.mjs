@@ -28,7 +28,7 @@ export const rows = [
             return ((performance.now() - from) * 1000) / frames
           })
         },
-        { frames: FRAMES, count: quick ? 3 : 200 }
+        { frames: FRAMES, count: quick ? 1 : 200 }
       )
       return { values: { frame: percentile(blocks, 0.5) } }
     },

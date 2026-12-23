@@ -1,5 +1,9 @@
 // Builds scene.ts for the page, once a run, and opens it for a row.
 //
+// It is built wherever there is a compiler, `NISH` or `build/nish`, and before
+// the browser is looked for: a scene that no longer compiles fails its rows on a
+// machine that cannot draw it too.
+//
 // The page is written beside the module it loads, in build/realtime-scene/. It
 // times each animation-frame callback that draws, whole, so what a frame records,
 // checks and encodes is all in the reading, and what the GPU then does is not. A
@@ -13,7 +17,7 @@ import { hasPlaywright } from "./page.mjs"
 
 const repository = fileURLToPath(new URL("../..", import.meta.url))
 const folder = path.join(repository, "build", "realtime-scene")
-const compiler = path.join(repository, "build", "nish")
+const compiler = path.resolve(repository, process.env.NISH ?? "build/nish")
 
 /** The page: `window.scene` is the running game, and `window.times` a time for each frame drawn. */
 const HTML = `<!doctype html>
@@ -71,28 +75,22 @@ const buildScene = () => {
 
 let built = false
 
-/** Why the scene cannot be opened here, or `undefined` when it can. */
-const missing = () => {
-  if (!hasPlaywright()) {
-    return "Playwright is not installed"
-  }
-  return existsSync(compiler) ? undefined : "build/nish is not built"
-}
-
 /**
  * Opens the scene, waits until it draws, and answers `{ page, counts }`: the
  * page, and a function that reads the scene's own counts and throws unless
  * every frame was ready and drew something. Answers `{ notMeasured }` where
- * the scene cannot run.
+ * there is no compiler or no browser, and throws when the scene does not build.
  */
 export const openScene = async (openPage) => {
-  const why = missing()
-  if (why !== undefined) {
-    return { notMeasured: why }
+  if (!existsSync(compiler)) {
+    return { notMeasured: `${path.relative(repository, compiler)} is not built` }
   }
   if (!built) {
     buildScene()
     built = true
+  }
+  if (!hasPlaywright()) {
+    return { notMeasured: "Playwright is not installed" }
   }
   const { page } = await openPage({ path: "/build/realtime-scene/index.html" })
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
