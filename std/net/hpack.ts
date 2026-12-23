@@ -384,6 +384,14 @@ const hpackEmpty = (bytes: u8[]): void => {
   }
 }
 
+/** Shortens `bytes` to its first `kept`, zeroing what it drops, since the storage stays. */
+const hpackErase = (bytes: u8[], kept: i32): void => {
+  bytes.fill(0, kept)
+  while (toI32(bytes.length) > 0 && toI32(bytes.length) > kept) {
+    bytes.pop()
+  }
+}
+
 /** Whether `bytes` spell the ASCII string `text`. */
 const hpackSameAsText = (bytes: u8[], text: string): boolean => {
   const n: i32 = toI32(bytes.length)
@@ -782,7 +790,7 @@ export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i3
       ) {
         return HPACK_ERR_HUFFMAN_PADDING
       }
-      const code: u64 = (acc >> toU64(bits - row)) & ((toU64(1) << toU64(row)) - toU64(1))
+      const code: u32 = toU32((acc >> toU64(bits - row)) & ((toU64(1) << toU64(row)) - toU64(1)))
       // The difference is taken in `i64`, where it cannot overflow: the code is under 2^30 and every
       // table entry an `i32`. Past the test `at` is in `[0, 2^31)`, which `toU32` keeps whole, and the
       // slot is `u32` like the rank it starts from; a slot outside `symbols` matches no code.
@@ -2081,20 +2089,17 @@ export class HpackRepeat {
   }
 
   /**
-   * Shortens the block to its first `fields` fields, ready for the next to be encoded onto it.
+   * Shortens the block to its first `fields` fields, ready for the next to be
+   * encoded onto it. What it drops is zeroed.
    * @param fields How many leading fields to leave; more than are kept leaves what is kept.
    */
   cut(fields: u32): void {
     this.leave(fields)
     const last: i32 = toI32(this.valueEnds.length) - 1
     const octets: i32 = last >= 0 && last < toI32(this.valueEnds.length) ? this.valueEnds[last] : 0
-    while (toI32(this.octets.length) > 0 && toI32(this.octets.length) > octets) {
-      this.octets.pop()
-    }
+    hpackErase(this.octets, octets)
     const encoded: i32 = last >= 0 && last < toI32(this.blockEnds.length) ? this.blockEnds[last] : 0
-    while (toI32(this.block.length) > 0 && toI32(this.block.length) > encoded) {
-      this.block.pop()
-    }
+    hpackErase(this.block, encoded)
     this.open = true
   }
 
@@ -2124,13 +2129,13 @@ export class HpackRepeat {
 
   /** Drops the ends of every field after the first `fields`. */
   private leave(fields: u32): void {
-    while (toU32(this.nameEnds.length) > fields) {
+    while (toI32(this.nameEnds.length) > 0 && toU32(this.nameEnds.length) > fields) {
       this.nameEnds.pop()
     }
-    while (toU32(this.valueEnds.length) > fields) {
+    while (toI32(this.valueEnds.length) > 0 && toU32(this.valueEnds.length) > fields) {
       this.valueEnds.pop()
     }
-    while (toU32(this.blockEnds.length) > fields) {
+    while (toI32(this.blockEnds.length) > 0 && toU32(this.blockEnds.length) > fields) {
       this.blockEnds.pop()
     }
   }
@@ -2142,7 +2147,7 @@ export class HpackRepeat {
 
   /** Keeps no field at all, leaving `block` to be sent; the next `cut` empties it. */
   forget(): void {
-    hpackEmpty(this.octets)
+    hpackErase(this.octets, 0)
     this.leave(toU32(0))
     this.open = false
   }

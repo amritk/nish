@@ -47,5 +47,8 @@ PASS  a repeated block with a name too many is refused
 PASS  and with a value too many
 PASS  and one that adds a value with a line break
 PASS  the refusals left the next block as it was
+PASS  an open connection keeps its last head and trailers
+PASS  a closed one keeps no head
+PASS  nor trailers
 PASS  a restarted connection's first block
-hpack repeat: 50 passed, 0 failed, 0 skipped
+hpack repeat: 53 passed, 0 failed, 0 skipped

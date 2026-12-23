@@ -528,8 +528,7 @@ export class Http2CleartextServer {
       if (end < 0 || end >= toI32(input.length)) {
         break
       }
-      const room: i32 = toI32(input.length) - end
-      const n: i32 = netRead(s.fd, input, end, room)
+      const n: i32 = netRead(s.fd, input, end, toI32(input.length) - end)
       if (n === H2C_AGAIN) {
         break
       }
@@ -543,7 +542,7 @@ export class Http2CleartextServer {
       // A read shorter than its room took all there was. Asking again would
       // answer "nothing yet"; what arrives later, the peer's end included,
       // makes the socket readable again.
-      s.drained = n < room
+      s.drained = n < toI32(input.length) - end
     }
     const event: i32 = conn.next()
     if (event === H2_NEED_MORE || event === H2_ERROR) {

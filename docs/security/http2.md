@@ -187,9 +187,11 @@ server's encoder never adds to the dynamic table, the copied octets mean the
 same thing wherever they are sent. A never-indexed field ends what is kept:
 its value is never compared with what a later response says, and it and every
 field after it are encoded each time. The octets of the last block, such a
-field's included, stay in the connection's memory until its next head, as
-those in its output buffer do until they are overwritten. The checks on what the program writes are skipped only when every
-field of the head equals one that already passed them.
+field's included, stay in the connection's memory until its next head, or its
+next trailers for a trailer block; closing or restarting the connection
+empties both, and what is dropped is zeroed. The checks on what the program
+writes are skipped only when every field of the head equals one that already
+passed them.
 
 **Flow control both ways** (`net_http2`): a stream's window and the
 connection's each hold `writeData` back and H2_WINDOW says when they open,

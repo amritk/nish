@@ -238,6 +238,17 @@ export const repeatChecks = (): i32 => {
   const step = new Step(200, monday, plain, none);
   c.conn.respond(id, 200, namesOf(plain), valuesOf(plain), true);
   t.eqStr("the refusals left the next block as it was", sent(c), take(alone, id, step));
+  // Nothing one peer was answered with stays for the next.
+  id = id + 2;
+  c.wire.headers(id, getOf("/"), H2_FLAG_END_STREAM);
+  c.send();
+  c.conn.respond(id, 200, namesOf(plain), valuesOf(plain), false);
+  c.conn.writeTrailers(id, namesOf(ok), valuesOf(ok));
+  const keeps: boolean = toI32(c.conn.headBlock.block.length) > 0 && toI32(c.conn.trailerBlock.block.length) > 0;
+  t.ok("an open connection keeps its last head and trailers", keeps);
+  c.conn.drop();
+  t.ok("a closed one keeps no head", toI32(c.conn.headBlock.block.length) === 0);
+  t.ok("nor trailers", toI32(c.conn.trailerBlock.block.length) === 0);
   c.conn.restart();
   c.open();
   sent(c);

@@ -731,7 +731,7 @@ class HpackRepeat
 | --- | --- |
 | `new HpackRepeat()` | Holds nothing. |
 | `block: u8[]` | The block: the fields kept, then those encoded after `stop` or past the caps. |
-| `cut(fields: u32): void` | Shortens the block to its first `fields` fields, ready for the next to be encoded onto it. |
+| `cut(fields: u32): void` | Shortens the block to its first `fields` fields, ready for the next to be encoded onto it. What it drops is zeroed. |
 | `forget(): void` | Keeps no field at all, leaving `block` to be sent; the next `cut` empties it. |
 | `holds(i: u32, name: u8[], value: u8[]): boolean` | Whether field `i` of the block kept is `name` with `value`. |
 | `keep(name: u8[], value: u8[]): void` | Keeps the field just encoded at the end of `block`, unless the caps are reached: 64 fields, and 1,024 octets of names and values. |

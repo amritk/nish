@@ -578,10 +578,16 @@ export class Http2Connection {
   output: u8[]
   /** The header block being gathered across CONTINUATION frames. */
   private block: u8[]
-  /** Where a response's header block is encoded, and the last one, which a response that repeats it sends again. */
-  private headBlock: HpackRepeat
-  /** The same for trailers, apart because a response with them sends both blocks in turn. */
-  private trailerBlock: HpackRepeat
+  /**
+   * Where a response's header block is encoded, and the last one, which a response that repeats it sends again.
+   * @internal Read by `tests/link/net_hpack_repeat`; not for callers.
+   */
+  headBlock: HpackRepeat
+  /**
+   * The same for trailers, apart because a response with them sends both blocks in turn.
+   * @internal Read by `tests/link/net_hpack_repeat`; not for callers.
+   */
+  trailerBlock: HpackRepeat
   /** No fields, for a block that is only `:status` and `date`. */
   private noFields: u8[][]
   /** The HPACK decoder for the peer's header blocks; `restart` empties its table. */
@@ -1007,14 +1013,16 @@ export class Http2Connection {
 
   /**
    * Ends the connection where it stands, for a carrier that closes it: every
-   * buffer is given back, zeroed, with what was unread or unsent, and the
-   * connection answers H2_ERROR until `restart`. `errorCode` is left as it was.
+   * buffer is given back, zeroed, with what was unread or unsent, the header
+   * blocks kept to repeat are emptied, and the connection answers H2_ERROR until `restart`. `errorCode` is left as it was.
    */
   drop(): void {
     this.giveInput()
     this.giveOutput()
     this.blockStream = 0
     this.giveBlock()
+    this.headBlock.cut(toU32(0))
+    this.trailerBlock.cut(toU32(0))
     this.prefaceOwed = false
     this.state = H2_STATE_FAILED
   }
