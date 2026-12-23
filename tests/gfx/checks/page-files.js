@@ -13,6 +13,7 @@ const SCRIPT = path.join(import.meta.dirname, "..", "start-files.mjs")
 const SPRITE = "page-gfx-sprite.mjs"
 const AUDIO = "page-gfx-audio.mjs"
 const ADVICE = "page-gfx-advice.mjs"
+const SOCKET = "page-socket.mjs"
 const NO_ADAPTER = "nish/page/gfx: no WebGPU adapter answers"
 const NO_SPRITE_FILE = `nish/page/gfx: ${SPRITE} did not load, which a game that draws sprites needs: no such file`
 
@@ -27,6 +28,11 @@ const CHECKS = [
     what: "a game that made a SpriteBatch has the sprite file fetched before its first sprite, and no frame waits for it",
     scenario: "made",
     want: { files: [SPRITE], spritePipelines: 1, first: [0], drew: [0, 0], errors: [] },
+  },
+  {
+    what: "a game that made its SpriteBatch in `start` has the sprite file asked for before its first frame",
+    scenario: "early",
+    want: { started: [SPRITE], files: [SPRITE], errors: [] },
   },
   {
     what: "a frame with sprites in it waits for the sprite file, then draws them, and the wait is no steps' time",
@@ -90,6 +96,20 @@ const CHECKS = [
 ]
 
 const MUTANTS = [
+  {
+    guard: "asks for the sprite file at the first frame",
+    was: "  renderer.ready(game.views().storage);\n",
+    to: "",
+    scenario: "early",
+    moves: "started",
+  },
+  {
+    guard: "imports the socket file for every game",
+    was: 'import { loadError, loadParts } from "./page-parts.mjs";\n',
+    to: 'import { loadError, loadParts } from "./page-parts.mjs";\nimport "./page-socket.mjs";\n',
+    scenario: "plain",
+    moves: "files",
+  },
   {
     guard: "fetches the sprite file for every game",
     was: "if (!drawn && !(s.GFX_SPRITES_USED?.[0] > 0)) {",
@@ -174,7 +194,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing`. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, ADVICE]) {
+  for (const file of [SPRITE, AUDIO, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(

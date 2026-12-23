@@ -11,6 +11,7 @@ const [, , pageUrl, scenario] = process.argv
 const SCENARIOS = {
   plain: {},
   made: { made: true },
+  early: { made: true },
   drawn: { made: true, drawn: true },
   stopped: { made: true, drawn: true },
   late: { made: true },
@@ -83,6 +84,10 @@ try {
   })
 } catch (e) {
   answer.threw = { message: String(e?.message ?? e), advice: e.advice ?? null }
+}
+if (scenario === "early") {
+  // Before any frame: what is here now, startGfx asked for itself.
+  await settle()
 }
 answer.started = [...files]
 if (running !== null) {

@@ -533,7 +533,7 @@ export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no
 /** The browser family `gfxUnsupportedAdvice` (`nish/page/gfx-advice`) words its advice for. */
 export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
 
-/** What `gfxSupport` answers. */
+/** What `gfxSupport` answers. `advice` is "" on a refusal whose `page-gfx-advice.mjs` did not load, so a page keeps a sentence of its own to fall back on. */
 export type GfxSupport =
   | { readonly ok: true; readonly reason: ""; readonly adapter: string | null; readonly advice: "" }
   | { readonly ok: false; readonly reason: GfxUnsupportedReason; readonly adapter: null; readonly advice: string };
@@ -553,7 +553,7 @@ export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
  * destroys the device.
  *
  * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
- * @returns whether it can, why not, the adapter's name, and the viewer's advice
+ * @returns whether it can, why not, the adapter's name, and the viewer's advice, "" when its file did not load
  */
 export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string; secure?: boolean }): Promise<GfxSupport>;
 
@@ -596,7 +596,7 @@ export interface GfxGame {
  * @param canvas - the canvas to draw on; its backing size becomes the app's
  * @param wasmUrl - the module's URL, read against the page's base URL
  * @param options - the loader, its imports, the GPU, the workers, the error callback
- * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
+ * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer, "" when that file did not load), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
  */
 export declare function startGfx(canvas: HTMLCanvasElement, wasmUrl: string | URL, options?: GfxOptions): Promise<GfxGame>;
 

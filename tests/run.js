@@ -56859,6 +56859,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/checks/parts.js",
         "tests/gfx/checks/page-files.js",
         "tests/gfx/start-parts.mjs",
+        "tests/gfx/start-game-parts.mjs",
+        "runtime/page-game.mjs",
+        "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
         "tests/gfx/fake-page.mjs",
@@ -56913,6 +56916,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/checks/parts.js",
         "tests/gfx/checks/page-files.js",
         "tests/gfx/start-parts.mjs",
+        "tests/gfx/start-game-parts.mjs",
+        "runtime/page-game.mjs",
+        "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
         "tests/gfx/fake-page.mjs",
@@ -70341,6 +70347,25 @@ if (selects("realtime-bench")) {
     )
   } else {
     skip("realtime-bench: the browser checks need Playwright (npm ci --prefix playground)")
+  }
+}
+
+// --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
+if (selects("gfx-page-scope")) {
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+    fs.writeFileSync(path.join(tree, rel), text)
+  }
+  for (const file of files) put(file, "")
+  // The directories the script walks without asking whether they are there.
+  for (const walked of ["std/net", "std/crypto", "std/host"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+  put("docs/security/README.md", "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n")
+  const res = spawnSync("node", [path.join(root, "scripts", "security-scope.mjs"), "--root", tree], { encoding: "utf8" })
+  fs.rmSync(tree, { recursive: true, force: true })
+  for (const file of files) {
+    check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
 }
 

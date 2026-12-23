@@ -2,11 +2,15 @@
 // loaded, called and closed by startGfx with no edit to the page.
 // tests/gfx/start-parts.mjs runs it in a process of its own; each answer then
 // has a mutant of the page or of the table that must lose it.
+// tests/gfx/start-game-parts.mjs runs startGame the same way, for the one path
+// on which it closes the parts itself.
 import fs from "node:fs"
 import path from "node:path"
 import { runScript, writePages } from "./audio.js"
 
 const SCRIPT = path.join(import.meta.dirname, "..", "start-parts.mjs")
+const GAME_SCRIPT = path.join(import.meta.dirname, "..", "start-game-parts.mjs")
+const GAME_WANT = { log: ["make", "close made"], threw: "the page left" }
 const UNLOADED =
   "nish/page: the `two` part did not load, which a module that keeps `TEST_two` needs: no such file"
 const WANT = {
@@ -144,4 +148,27 @@ export default ({ check, buildDir }) => {
       mutant.got === null ? mutant.why : JSON.stringify(mutant.got)
     )
   })
+
+  /** startGame's run over a copy of the page's files with `edits` made to page-game.mjs. */
+  const runGame = (name, edits) => {
+    const { file, why } = writePages(dir, name, edits, "page-game.mjs")
+    return file === null
+      ? { got: null, why }
+      : runScript(
+          GAME_SCRIPT,
+          ["page-game.mjs", "page-parts.mjs"].map((f) => path.join(dir, name, f))
+        )
+  }
+  const left = runGame("game", [])
+  check(
+    "gfx parts: startGame closes the parts it made when it stops before the page runs, and answers why",
+    same(left.got, GAME_WANT),
+    left.got === null ? left.why : JSON.stringify(left.got)
+  )
+  const open = runGame("game-open", [["    parts.close();\n    throw e;\n", "    throw e;\n"]])
+  check(
+    "gfx parts: a page-game.mjs mutant that leaves the parts open after a failed start loses the run's `log`",
+    open.got !== null && !same(open.got.log, GAME_WANT.log),
+    open.got === null ? open.why : JSON.stringify(open.got)
+  )
 }
