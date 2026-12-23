@@ -164,7 +164,8 @@ cgrow() {
   awk -v r="$3" -v c="$2" -v s="$1" -v n="$n" -v h="$handled" -v t="$total" 'BEGIN {
     printf "callgrind round %s c=%s %s: %d responses, %d handled, %.0f Ir a response, %.0f Ir a request handled\n", r, c, s, n, h, t / n, t / h }' >&2
 }
-spread() { awk '{ v[NR] = $1 } END { m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2; printf "%.0f (%.0f–%.0f)", m, v[1], v[NR] }'; }
+# Median and spread of sorted numbers on stdin, to $1 decimal places (default 0).
+spread() { awk -v f="%.${1:-0}f" '{ v[NR] = $1 } END { m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2; printf f " (" f "–" f ")", m, v[1], v[NR] }'; }
 # Prints the callgrind table from TSV $1 (cgrow's rows) over connections $2,
 # headed by $3. Each column's median and spread is taken on its own, so a
 # median Ir a request is not always a median total over a median count.
@@ -184,14 +185,28 @@ cgtable() {
   done
 }
 # Appends callgrind file $4's cache misses ($1 side, $2 connections, $3 round)
-# to $out/misses.tsv: side, connections, round, requests handled, then the
+# to $out/misses.tsv: side, connections, round, $5 requests handled, then the
 # I1, D1 and last-level misses. `events:` names the columns of the totals.
 missrow() {
-  awk -v s="$1" -v c="$2" -v r="$3" -v h="$(tail -n 1 "$out/ir.tsv" | cut -f 5)" '
+  awk -v s="$1" -v c="$2" -v r="$3" -v h="$5" '
     /^events:/ { for (i = 2; i <= NF; i++) at[$i] = i }
     /^summary:/ || /^totals:/ { for (e in at) total[e] = $(at[e]) }
     END { printf "%s\t%s\t%s\t%s\t%.0f\t%.0f\t%.0f\n", s, c, r, h, total["I1mr"], total["D1mr"] + total["D1mw"],
       total["ILmr"] + total["DLmr"] + total["DLmw"] }' "$4" >>"$out/misses.tsv"
+}
+# The 25 functions of callgrind_annotate listing $1 whose first $2 count
+# columns sum highest, over $4 requests handled, to $3 decimal places.
+topfns() {
+  awk -v cols="$2" -v f="%8.$3f  %s\n" -v n="$4" '
+    /^-+$/ { dashes++; next }
+    dashes >= 3 && $1 ~ /^[0-9,.]+$/ {
+      fn = $0; sum = 0
+      for (k = 0; k < cols; k++) {
+        sub(/^ */, "", fn); v = fn; sub(/ .*/, "", v); gsub(/[,.]/, "", v); sum += v
+        sub(/^[0-9,.]+ *(\([^)]*\))? */, "", fn)
+      }
+      printf f, sum / n, fn
+    }' "$1" | sort -srn -k 1,1 | awk 'NR <= 25'
 }
 # The --I1, --D1 and --LL flags for this machine's L1i, L1d and L2, from /sys.
 cacheflags() {
@@ -213,19 +228,18 @@ ticks() {
 }
 # Median and spread of $1 / $2 of TSV $3 for side $4 at connections $5, scaled by $6, to two places.
 ratio() {
-  awk -F '\t' -v a="$1" -v b="$2" -v s="$4" -v c="$5" -v k="$6" '$1 == s && $2 == c { printf "%.6f\n", $a / $b * k }' "$3" | sort -n |
-    awk '{ v[NR] = $1 } END { m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2; printf "%.2f (%.2f–%.2f)", m, v[1], v[NR] }'
+  awk -F '\t' -v a="$1" -v b="$2" -v s="$4" -v c="$5" -v k="$6" '$1 == s && $2 == c { printf "%.6f\n", $a / $b * k }' "$3" | sort -n | spread 2
 }
 # Prints the --costs tables from $out/time.tsv and $out/misses.tsv.
 costtable() {
-  local c side hz
-  hz=$(getconf CLK_TCK)
+  local c side tickUs
+  tickUs=$((1000000 / $(getconf CLK_TCK)))
   printf '\n| connections | side | user µs a request | kernel µs a request | softirq µs a request |\n'
   printf '| ---: | --- | ---: | ---: | ---: |\n'
   for c in $conns; do
     for side in base base-again head; do
-      printf '| %s | %s | %s | %s | %s |\n' "$c" "$side" "$(ratio 5 4 "$out/time.tsv" "$side" "$c" $((1000000 / hz)))" \
-        "$(ratio 6 4 "$out/time.tsv" "$side" "$c" $((1000000 / hz)))" "$(ratio 7 4 "$out/time.tsv" "$side" "$c" $((1000000 / hz)))"
+      printf '| %s | %s | %s | %s | %s |\n' "$c" "$side" "$(ratio 5 4 "$out/time.tsv" "$side" "$c" "$tickUs")" \
+        "$(ratio 6 4 "$out/time.tsv" "$side" "$c" "$tickUs")" "$(ratio 7 4 "$out/time.tsv" "$side" "$c" "$tickUs")"
     done
   done
   [ "$cgRounds" != 0 ] || return 0
@@ -427,7 +441,8 @@ for round in $(seq "$rounds"); do
       file=$out/$side-c$c-r$round.wrk
       [ "$costs" = 0 ] || before=$(ticks "$pid")
       drive "$c" "$seconds" >"$file"
-      [ "$costs" = 0 ] || printf '%s %s %s %s %s %s\n' "$side" "$c" "$round" "$(answered "$file")" "$before" "$(ticks "$pid")" |
+      [ "$costs" = 0 ] || after=$(ticks "$pid")
+      [ "$costs" = 0 ] || printf '%s %s %s %s %s %s\n' "$side" "$c" "$round" "$(answered "$file")" "$before" "$after" |
         awk -v OFS='\t' '{ print $1, $2, $3, $4, $8 - $5, $9 - $6, $10 - $7 }' >>"$out/time.tsv"
       clean "$file"
       rss=$(awk '/^VmHWM:/ { print $2 }' "/proc/$pid/status")
@@ -450,27 +465,15 @@ for round in $(seq "$cgRounds"); do
       timeout 60 callgrind_control -i off "$pid" >/dev/null 2>&1 || { stop; echo "callgrind_control -i off did not answer" >&2; exit 1; }
       stop
       cgrow "$side" "$c" "$round" "$cg" "$out/ir.tsv"
+      handled=$(tail -n 1 "$out/ir.tsv" | cut -f 5)
       callgrind_annotate --auto=no --inclusive=no --threshold=100 --show=Ir "$cg" 2>/dev/null >"$cg.txt"
-      # The top functions by self Ir a request handled, from the last round.
-      [ "$round" != "$cgRounds" ] || awk -v n="$(tail -n 1 "$out/ir.tsv" | cut -f 5)" '
-        /^-+$/ { dashes++; next }
-        dashes >= 3 && $1 ~ /^[0-9,]+$/ && count < 25 {
-          ir = $1; gsub(",", "", ir); fn = $0; sub(/^ *[0-9,]+ *(\([^)]*\))? */, "", fn)
-          printf "%8.0f  %s\n", ir / n, fn; count++
-        }' "$cg.txt" >"$out/$side-c$c.top"
+      [ "$costs" = 0 ] || missrow "$side" "$c" "$round" "$cg" "$handled"
+      # The top functions by self Ir and by D1 misses a request handled, from the last round.
+      [ "$round" = "$cgRounds" ] || continue
+      topfns "$cg.txt" 1 0 "$handled" >"$out/$side-c$c.top"
       [ "$costs" = 0 ] || {
-        missrow "$side" "$c" "$round" "$cg"
         callgrind_annotate --auto=no --inclusive=no --threshold=100 --show=D1mr,D1mw --sort=D1mr,D1mw "$cg" 2>/dev/null >"$cg.misses.txt"
-        [ "$round" != "$cgRounds" ] || awk -v n="$(tail -n 1 "$out/ir.tsv" | cut -f 5)" '
-          /^-+$/ { dashes++; next }
-          dashes >= 3 && $1 ~ /^[0-9,.]+$/ {
-            fn = $0; misses = 0
-            for (k = 0; k < 2; k++) {
-              sub(/^ */, "", fn); v = fn; sub(/ .*/, "", v); gsub(/[,.]/, "", v); misses += v
-              sub(/^[0-9,.]+ *(\([^)]*\))? */, "", fn)
-            }
-            printf "%8.3f  %s\n", misses / n, fn
-          }' "$cg.misses.txt" | sort -rn | awk 'NR <= 25' >"$out/$side-c$c.misses"
+        topfns "$cg.misses.txt" 2 3 "$handled" >"$out/$side-c$c.misses"
       }
     done
   done
