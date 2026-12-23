@@ -647,6 +647,16 @@
                   ]
                 }
               },
+              "/schema-classes": {
+                "type": "page",
+                "title": "Classes from a JSON Schema",
+                "filepath": "docs/guide/using-nish/schema-classes.md",
+                "head": {
+                  "title": "Classes from a JSON Schema · Nish",
+                  "meta": [{ "property": "og:title", "content": "Classes from a JSON Schema" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/schema-classes" }]
+                }
+              },
               "/websocket": {
                 "type": "page",
                 "title": "WebSocket",

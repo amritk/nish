@@ -891,6 +891,9 @@ keys are not strings among them, and so is a value that is neither a class
 nor such a union (NL2486). `jsonEncode` writes a union you hand it directly;
 reading one back takes `jsonDecodeUnion`, [below](#tagged-unions).
 
+If you already have a JSON Schema, `nish schema` writes the classes and the
+options below from it: [Classes from a JSON Schema](schema-classes.md).
+
 <!-- nish:ok -->
 ```ts
 import { JsonWriter } from "nish/json";

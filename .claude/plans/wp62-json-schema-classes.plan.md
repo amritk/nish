@@ -76,34 +76,34 @@ stages:
     title: WP62 S4b — x-nish and the transitive coerce switch
     goal: x-nish carries the type, name and coerce hints of the note's §4.7, and --coerce marks classes with a transitivity check in both directions.
     verification: node tests/run.js schema && node tests/run.js json && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
-    status: pending
+    status: done
     issue: 3613
     todos:
       - id: s4b-x-nish
         content: Read x-nish - the type hint, the name hint on a class and on a property, and the coerce hint - write no @x-nish tag, and refuse a hint that would accept what the schema refuses — see WP62 S4b — x-nish and the transitive coerce switch
-        status: pending
+        status: done
       - id: s4b-switch
         content: Build --coerce with the transitivity check of §5.5 in both directions, every refusal naming both pointers and the path, and the coerce tests §12 lists, with every corpus instance a coerce class decodes checked against the schema — see WP62 S4b — x-nish and the transitive coerce switch
-        status: pending
+        status: done
       - id: s4b-docs
         content: Add --coerce and x-nish to the help text and docs/guide/using-nish/cli.md, and correct the note's §4.7, §5.5 and §12 — see WP62 S4b — x-nish and the transitive coerce switch
-        status: pending
+        status: done
   - id: s5-corpus-guide
     title: WP62 S5 — the schema corpus and the guide page
     goal: A vendored schema corpus passes the note's §8.2 with per-schema counts, --defs-only and --presence work, and the guide has its page.
     verification: node tests/run.js schema && node tests/run.js third-party-licence && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
-    status: pending
+    status: done
     issue: 1971
     todos:
       - id: s5-corpus
         content: Vendor the schema corpus with per-schema counts and its licence notices in THIRD_PARTY_NOTICES.md — see WP62 S5 — the schema corpus and the guide page
-        status: pending
+        status: done
       - id: s5-guide
         content: Write the guide page and its scalar.config.json route — see WP62 S5 — the schema corpus and the guide page
-        status: pending
+        status: done
       - id: s5-later-flags
         content: Build --defs-only and --presence (off by default) and delete LATER_FLAGS, which they leave empty — see WP62 S5 — the schema corpus and the guide page
-        status: pending
+        status: done
   - id: s6-emit-schema
     title: WP62 S6 — the reverse generator
     goal: nish schema --emit-schema writes a 2020-12 schema from a generated module, and the round trip of §8.1 holds on every corpus schema the generator accepts.
@@ -128,7 +128,7 @@ stages:
 # WP62 — Nish classes from a JSON Schema
 
 ## Context
-S1, S2 and S3 have landed: S1 in #3441 (`b38fd0ea`), S2 in #3454 (`29c1d0b3`), S3 in #3489 (`2c47d027`) with its follow-up #3499 (`42b6a252`); their issues #1915, #1933 and #1951 are closed. S4 is built; S4b, S5 and S6 are design only; see [the design note](../../docs/wp62-json-schema-classes.md). Spec: [design note §12](../../docs/wp62-json-schema-classes.md#12-stages); the keyword table is [§4](../../docs/wp62-json-schema-classes.md#4-the-keyword-table). S4 depends on WP61's S1 (constraints in decode) and S2 (coercion), whose plan is `wp61-json-typed-checks.plan.md`; both have landed (#1880 and #1896 are closed). S4b starts when S4 has merged, S5 when S4b has, and S6 when S5 has: each reads what the one before it writes and edits the same files.
+S1, S2 and S3 have landed: S1 in #3441 (`b38fd0ea`), S2 in #3454 (`29c1d0b3`), S3 in #3489 (`2c47d027`) with its follow-up #3499 (`42b6a252`); their issues #1915, #1933 and #1951 are closed. S4, S4b and S5 are built; S6 is design only; see [the design note](../../docs/wp62-json-schema-classes.md). Spec: [design note §12](../../docs/wp62-json-schema-classes.md#12-stages); the keyword table is [§4](../../docs/wp62-json-schema-classes.md#4-the-keyword-table). S4 depends on WP61's S1 (constraints in decode) and S2 (coercion), whose plan is `wp61-json-typed-checks.plan.md`; both have landed (#1880 and #1896 are closed). S4b starts when S4 has merged, S5 when S4b has, and S6 when S5 has: each reads what the one before it writes and edits the same files.
 
 **Shared (append-only):** `tests/nish-cmp.js`
 
@@ -168,7 +168,7 @@ Validation keywords onto WP61's `constraints` literal with `format` checked by d
   - a bound past 2^63 - 1 in magnitude on an `i64` or `u64`, unless it is the type's own range;
   - a fractional bound or `multipleOf` on an integer, unless it can be rewritten exactly (`minimum: 0.5` is `minimum: 1`);
   - an empty `enum`, and a `minimum` above its `maximum`.
-- **A bound that is not exactly an `f64`** makes the field a `JsonNumber` (§4.3). `jsonDecode` of a `JsonNumber` with `minimum`, `maximum` or their exclusive forms does not compile under the default no-panic scope today (`std/json-typed.ts:787`, the `slice` site; `multipleOf` alone does), which is #3610, in WP61's lane. The generator still writes the constraint; the corpus drivers that need it are built with `--allow-panics` until #3610 closes, and `cli.md` says so.
+- **A bound that is not exactly an `f64`** makes the field a `JsonNumber` (§4.3). `jsonDecode` of a `JsonNumber` with `minimum`, `maximum` or their exclusive forms did not compile under the default no-panic scope while this stage was built, which was #3610. S5 fixed it, and took the `--allow-panics` out of the corpus drivers.
 - **A `const` or `enum` with no `type`** takes the type its values share (`{"const": 1}` is an integer, `{"enum": ["a", "b"]}` a string), because the schema accepts nothing else. Values of two JSON types are refused, `null` beside one type excepted. Both of this repository's schemas are written this way.
 - **The constraints' own classes are taken names.** A constraint links `nish/regex` and the other modules that check it, and a class name is program-wide: a `$defs` key `Regex` beside a `pattern` compiles to "Class `Regex` is declared in package the program itself and again in package `nish`". `TAKEN_CLASS_NAMES` in `emit.ts` gains every class of the modules a `constraints` or a `coerce` option links, with a refused case, and a check that fails when one of those modules gains a class the list lacks.
 - **Refused cases flip.** `tests/schema/refused/` holds cases for keywords this stage accepts (`enum`, `int-bound`, `max-items`, `min-length`, `unique-items` among them). Each becomes a positive golden or a refusal §4.4 still makes, and none is only deleted. The keyword table and the usage table in `tests/run.js`'s `schema` section move with them.

@@ -1,6 +1,6 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: S1, S2, S3, S4 and S4b built.** S1 is the two typed JSON options
+**Status: S1, S2, S3, S4, S4b and S5 built.** S1 is the two typed JSON options
 (§5.0); S2 is `nish schema` for plain objects (`src/tools/schema/emit.ts`,
 `src/tools/schema/cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
 follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
@@ -10,11 +10,13 @@ OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`)
 S4 writes the validation keywords into WP61's `constraints`, checks `format`
 unless `--formats-as-tags` is given, and gives every field an initial value
 that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
-S4b reads `x-nish` and `--coerce` (`tests/link/schema_coerce`). S5 is design
-only. The stages are in
-§12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
-answered §10's `format` question (checked by default, #1962) and the reverse
-generator question (build `--emit-schema` in S5, #1971) on 2026-11-22. The plan that tracks the stages is
+S4b reads `x-nish` and `--coerce` (`tests/link/schema_coerce`). S5 vendors four
+whole schemas with the counts of §8.2 (`tests/schema-corpus/documents/`), adds
+`--defs-only` and `--presence` (`tests/link/schema_presence`), and gives the
+guide its page. S6, the reverse generator `nish schema --emit-schema`, is
+design only. The stages are in §12 and on
+[its open-work issue](https://github.com/amritk/nish/issues/1860). The owner's
+answers to §10's questions are beside each. The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
 
 Every claim about today's code is anchored at commit `798636cb`, on `main`.
@@ -1017,12 +1019,15 @@ PR. S1 adds the two typed JSON options (§5.0) to the typed JSON section of
 `docs/guide/using-nish/standard-library.md`. S2 adds `nish schema` to
 `docs/guide/using-nish/cli.md` and `--help`. S3 and S4 extend that section.
 S5 gives the topic its own page, "Classes from a
-JSON Schema", with a route in `scalar.config.json`, and links it from the
-`nish/json-typed` section of `docs/guide/using-nish/standard-library.md:710`.
+JSON Schema" (`docs/guide/using-nish/schema-classes.md`), with a route in
+`scalar.config.json`, and links it from the `nish/json-typed` section of
+`docs/guide/using-nish/standard-library.md`; `cli.md` keeps the flags table.
 `docs/reference/command-line.md` is regenerated from `helpText` by
 `scripts/gen-reference.mjs`.
 
 ## 10. Decisions for the owner
+
+The owner has answered them; each answer follows its question.
 
 1. **Where the two typed JSON changes land** (§5.0). As WP62's S1, before
    any generator code (recommended: WP62 is their first user, and WP61's
@@ -1033,31 +1038,41 @@ JSON Schema", with a route in `scalar.config.json`, and links it from the
 
    Whichever of WP62's S1 and WP61's coercion stage lands first builds the
    in-place reset they share.
+   **Decided:** S1 landed them in WP62.
 2. **A reverse generator.** Build `nish schema --emit-schema` in S5
    (recommended: it is what proves §8.1), or leave the round trip as a test
    of instances only.
+   **Decided:** built, on 2026-11-22 (#1971), as a stage of its own, S6.
 3. **`readOnly`/`writeOnly`.** Tags only (recommended for this package), or a
    later typed JSON option by which decoding refuses a `readOnly` key and
    encoding leaves a `writeOnly` field out, which OpenAPI's request and
    response use would want.
+   **Decided:** tags only. A typed JSON option would be a new work package.
 4. **Unknown keywords.** Refused unless allowed by name (recommended), or kept
    as tags by default as 2020-12's annotation rule would have it.
+   **Decided:** refused, unless `--allow-unknown` names the keyword.
 5. **Nullable `boolean` and type-discriminated unions.** Refuse (this note), or
    a typed JSON change: `boolean | null` as a field kind, and a union whose
    branches differ by JSON type, decided by the first token without a second
    walk. Both are decoder work, outside this package.
+   **Decided:** both refused.
 6. **`--presence`** off by default (recommended) or on.
+   **Decided:** off.
 7. **Field names.** Keep a legal property name as written (recommended), or
    camelCase every `snake_case` one by default.
+   **Decided:** kept as written, unless `--camel` is given.
 8. **What may follow.** `$anchor` inside the document, and
    `propertyNames: {pattern}` on a `Map` as a WP61 key constraint.
+   **Decided:** neither is planned here.
 9. **Where it lives.** `nish schema` (recommended) or a `std/` module and a
    script (§9.1).
+   **Decided:** `nish schema`, in `src/tools/schema/`.
 10. **`format`.** Checked by default, as WP61 checks it, with
     `--formats-as-tags` as a weakening recorded in `Flags:` (recommended: the
     generator never keeps less than the schema says unless the header shows
     it). The alternative is draft 2020-12's default reading, an annotation,
     which mjst takes; it would make a checked format the opt-in.
+    **Decided:** checked by default, on 2026-11-22 (#1962).
 
 ## 11. Security
 
@@ -1200,8 +1215,12 @@ directory per keyword family, each instance with its code and offset) and
 the one required field of a class.
 
 The driver matches 131 of the 282 tests in the 17 packed files for these
-keywords; `left-out.txt` beside it names each of the others, and the run fails
-when that list is not exact:
+keywords. [`left-out.txt`](../tests/json-schema-suite/left-out.txt) beside it
+names each of the others with its reason, and the run fails when that list is
+not exact. A test left out by itself has a line of its own, such as `const:
+const with 1 does not match true: float one is valid`. A refused group has one
+line for the group, such as `enum: empty enum: refused`, and leaves out every
+test it holds:
 
 | File | Tests | Matched | Another JSON type | Mixed array | Nested array | Integer spelling | In a refused group |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1233,14 +1252,20 @@ when that list is not exact:
   refuses `uniqueItems`.
 - *Integer spelling*: the instance is a number a machine integer does not
   read, such as `1.0` (§4.3).
-- *In a refused group*: the generator refuses the schema. `const` is an object
+- *In a refused group*: the generator refuses the schema, so there is no class
+  to decode the group's tests with and all of them are left out, whatever each
+  one checks. The figure counts tests; the groups are in brackets. `const` is an object
   (3 groups), an array without `items` (3), `null` (1) or a boolean (2);
   `enum` mixes types (1), is on a nullable integer (1) or a boolean (2), holds
   arrays without `items` (4) or is empty (1); `uniqueItems` is beside
   `prefixItems` (4).
 
-`format` has no file here: the core `format.json` reads the keyword as an annotation, which §10 item 10's
-checked-by-default answer contradicts.
+`format` has no file in that table: the core `format.json` reads the keyword as
+an annotation, which §10 item 10's checked-by-default answer contradicts. The
+suite's checked reading is its `optional/format` directory. Its 20 files hold
+478 tests, 358 with a string instance and 120 without, packed in
+[`tests/json-schema-suite-format/`](../tests/json-schema-suite-format/README.md)
+and run by `tests/link/std_json_format`.
 
 **Exit:** every validation keyword of §4.4 is checked in the decode; for
 each keyword, the suite's cases whose schema wraps as one typed field are
@@ -1272,14 +1297,29 @@ directions.
 **Exit:** a coerce schema decodes every corpus instance to an instance the
 schema accepts.
 
-### S5: the corpus, the guide page and the round trip *(owner's decisions)*
+### S5: the corpus and the guide page
 
-**What lands:** the vendored corpus of §8.2 with its notices; the per-schema
-counts of typed, checked, kept and refused keywords, written into this note;
-the guide page and its route; the reverse generator if §10 question 2 is
-taken; the owner's answers to §10 recorded here.
+**Built.**
+
+- The vendored corpus of §8.2 with its notices, and the per-schema counts of
+  typed, checked, kept and refused keywords in that section, which
+  `tests/schema-corpus/corpus.js` holds to what the generator writes.
+- `--defs-only` writes the classes of `$defs` and none for the root. The root
+  may be a bare holder of definitions; any other keyword it has is a warning,
+  since no class carries it. `--root` beside it is a usage error, a `$ref` to
+  `#` is refused, and so is an OpenAPI document, whose components have no root
+  to leave out.
+- `--presence` adds a `hasX` field for each optional property with no
+  `default`, recorded in the class's `presence`. A flag whose name another
+  field has is refused with both pointers, and `--name` settles it
+  (`tests/link/schema_presence`).
+- The guide page and its route, and the owner's answers in §10.
 
 **Exit:** the corpus green under steps 1–6 of §8.2, and the figures here.
+
+### S6: the reverse generator
+
+**What lands:** `nish schema --emit-schema` (§8.1, §10 question 2, #1971).
 
 ## 13. Not planned
 
