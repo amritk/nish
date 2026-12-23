@@ -172,10 +172,10 @@ stages:
     title: examples-strict S9 — relay's own code
     goal: examples/relay builds strict with -o and --link - its own sites (288 on main at 2409abc8 under seed 0.73.0), relay.ts:371/674 included (the listen calls move to openHttp3Server/openWebTransport), (parsers become Result-returning, indexes proven, overflow bounded) and its four deliberate pinned panics become Results reported on stderr with the exit codes their tests pin (owner, 2026-11-27); std/net/buffer-pool.ts's give panics go first; README drops the flag.
     after: [s8-relay-std, s8b-relay-handoff, s8c-relay-std-rest, s7b-crypto-tls]
-    verification: node tests/run.js relay && node tests/run.js performance && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && node tests/nish-cmp.js
+    verification: node tests/run.js relay && node tests/run.js performance && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
     todos:
       - id: s9-std-blockers
-        content: Remove std/net/buffer-pool.ts bufferPoolCheckGive's panics the way the "Decision needed — a misused give" block settles (default - give and giveSecret answer false in place, no tryGive twin), every give/giveSecret caller checks the answer, a tests/link case reaches the false arm and fails when the check is removed; HmacSha256Scratch.begin already answers false on main (no panic left in std/crypto/hmac.ts), so its callers keep calling begin - see S9 relay
+        content: Remove std/net/buffer-pool.ts bufferPoolCheckGive's panics as the owner decided on 2026-12-21 (give and giveSecret answer false in place, no tryGive twin, feat! with a migration note), every give/giveSecret caller checks the answer, a tests/link case reaches the false arm and fails when the check is removed; HmacSha256Scratch.begin already answers false on main (no panic left in std/crypto/hmac.ts), so its callers keep calling begin - see S9 relay
         status: pending
       - id: s9-fix
         content: Bring relay.ts, json.ts, frame.ts, peers.ts, options.ts, identity.ts and main.ts over from branch feature/examples-strict/s9-relay onto current main (the branch at 935948e7 calls nish:fs writeFileSyncMode and readFileSyncOrNull, which seed 0.73.0 refuses with NL2311; main's relay already uses readFileSync and writeFileSync); keep relay's tests' observable behaviour, each of the four deliberate panics now a reported error with its pinned exit code, tests re-pinned on the message only
@@ -185,9 +185,10 @@ stages:
         status: pending
   - id: s9b-game-net-chat
     title: examples-strict S9b — game-net-chat's server builds strict
-    goal: 'examples/game-net-chat/main.ts builds strict with -o and --link (added by WP102 S5 #3021 after this plan, with a "// smoke: args --allow-panics" line and "--allow-panics" in build.mjs:160). Seed 0.73.0 refuses it strict on 3 own sites (main.ts:72, 162, 166), std/net/buffer-pool.ts:193 x2, std/net/http-server.ts (1271, 1387, 1716, 3315 x9) and std/net/router.ts:1497; NL2458 names one site per call, so more may follow. Default of the "Decision needed — game-net-chat" block; the other option drops this stage and allowlists the example in S10.'
+    goal: 'examples/game-net-chat/main.ts builds strict with -o and --link (added by WP102 S5 #3021 after this plan, with a "// smoke: args --allow-panics" line and "--allow-panics" in build.mjs:160). Seed 0.73.0 refuses it strict on 3 own sites (main.ts:72, 162, 166), std/net/buffer-pool.ts:193 x2, std/net/http-server.ts (1271, 1387, 1716, 3315 x9) and std/net/router.ts:1497; NL2458 names one site per call, so more may follow. The owner chose this stage over an S10 allowlist on 2026-12-21.'
     after: [s9-relay]
     verification: node tests/run.js game-net-chat && node tests/run.js performance && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js net && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
+    issue: 3907
     todos:
       - id: s9b-fix
         content: Remove or prove the http-server.ts and router.ts sites (an HttpServer misuse - a request answered twice - answers an error the caller sees instead of panicking, in place, no try* twin) and game-net-chat's own sites; each new failing return lands with a tests/link case that fails when its guard is removed; regenerate pinned std line numbers, docs/reference, goldens; tests/std-panics.json falls exactly
@@ -272,7 +273,7 @@ and reviewed, then left green for the owner to merge.
 - **S8b** `std/net/http3-server.ts`, `std/net/hpack.ts` and the caller lines their fixes force
 - **S8** `std/net/http3-*.ts`, `std/net/qpack.ts`, `std/net/websocket.ts`, `std/net/webtransport.ts`, `std/crypto/{hmac,sha256,base64url}.ts`, `docs/security/http3.md` and the crypto/websocket records whose counts change, `contracts/**` and `test/spec/**` for those modules; widened in review (owned by no other stage): `std/net/http3.ts`, `std/net/quic.ts`, `std/crypto/p256.ts`, `std/net/buffer-pool.ts`, `std/net/http-server.ts`, their `tests/link` cases, security records and specs. Left to S2's caller-proof rule (S9 rechecks): the constructor config checks at `http3-server.ts` ~831 and `webtransport.ts` ~757; `websocket.ts` ~287 goes to S9
 - **S8c** `std/bytes.ts` (the :634 site), `std/crypto/p256.ts`, `std/net/{http3,qpack,hpack,quic-listener,quic-stream,quic,http1-server,websocket}.ts`, their records, specs and `tests/link` cases, and the caller lines their fixes force outside S7b's files and examples/
-- **S9** `examples/relay/**`, `tests/link/net_relay*/**`, `docs/guide/using-nish/networking.md`, relay's lines in `tests/run.js` and `scripts/smoke.sh`
+- **S9** `examples/relay/**`, `tests/link/net_relay*/**`, relay's lines in `tests/run.js` and `scripts/smoke.sh`, `std/net/buffer-pool.ts`, `tests/link/net_buffer_pool*/**`, and the `give`/`giveSecret` call sites (with the lines their checks force) in `std/net/{http2,http3,quic-stream}.ts`, `std/net/tls/{record,record-server}.ts` and `tests/link/net_tls_wipes/checks.ts`; the passages that describe a give in `docs/guide/using-nish/standard-library.md`, `docs/http-one-handler.md`, `docs/wp46-long-running-memory.md` and `docs/security/{http2,http3,quic,tls}.md`; the line pins in `docs/wp48-layout-survey.txt`
 - **S9b** `examples/game-net-chat/**`, `std/net/http-server.ts`, `std/net/router.ts`, their records, specs and `tests/link` cases, and the caller lines their fixes force
 - **S10** the stale opt-out block of `tests/run.js` (~8680, in the performance section), its term-probe build (~3213) and the allow-panics helper check (~37047), `AGENTS.md`
 
@@ -312,41 +313,52 @@ The run (#2385) merged S1–S8c. S7c was never spawned: its DNS and entropy site
 
 (2026-12-21, plan review at 2409abc8.) WP88 S6 (#2214, closed) cleared http-get-json, and term-probe no longer opts out (S4b), so the opt-outs left under `examples/` are relay (S9) and game-net-chat, which WP102 S5 (#3021) added with `--allow-panics` after this plan was written (S9b). `HmacSha256Scratch.begin` no longer panics, so S9 has one std blocker, not two.
 
+(2026-12-23, second run, at dacb16ff.) Branches of this run are `feature/examples-strict-2/<stage>`, because the first run's `feature/examples-strict/s9-relay` is still on origin and S9 reads it. Holds, because a stage never edits a file another live run holds:
+
+| Stage | Waits for | File held |
+| --- | --- | --- |
+| S9 | #3890 (WP109 S4) | `std/net/http2.ts` |
+| S9 | WP111 S16 (#3818) | `std/net/quic-stream.ts` |
+| S9b | S9, #3890, #3888 | `std/net/http-server.ts` |
+| S9b | #3763 (WP68 S2) | `std/net/router.ts` |
+| S10 | S9, S9b | none |
+
 ## examples-strict S9 — relay's own code
 
 Issue #2495 (relay part). Branch `feature/examples-strict/s9-relay` (at 935948e7, no PR) already clears relay's own ~320 sites: parsers return `Result`, indexes proven, overflow bounded, and the four deliberate panics are reported on stderr with the exit codes their tests pin (owner, 2026-11-27). In November a strict build still failed with 16 errors through two std panics. On `main` at 2409abc8 one is left, which this stage removes first:
 
 | Site | Reached through | Fix |
 | --- | --- | --- |
-| [`std/net/buffer-pool.ts`](../../std/net/buffer-pool.ts) `bufferPoolCheckGive` (lines 190–201: wrong length, `used` out of range, "given back with none lent") | `give`/`giveSecret`: 16 calls in `std/net/{http1-server,http2,http3,quic-stream}.ts` and `std/net/tls/{record,record-server}.ts` (`git grep -n '\.give(\|\.giveSecret(' std/`) | as the decision below settles |
+| [`std/net/buffer-pool.ts`](../../std/net/buffer-pool.ts) `bufferPoolCheckGive` (lines 190–201: wrong length, `used` out of range, "given back with none lent") | `give`/`giveSecret`: 13 calls (list below) | as the decision below settles |
 | ~~[`std/crypto/hmac.ts`](../../std/crypto/hmac.ts) `HmacSha256Scratch.begin`~~ | done on `main`: `begin` answers `false` for a bad key window and `hmac.ts` has no `panic(` left | none; callers keep `begin` and check its answer. `tryBegin` (line 864) is now the same function under a second name, so S9 moves no caller to it |
 
-The branch is three weeks behind `main`: at 935948e7 it imports `writeFileSyncMode` and `readFileSyncOrNull` from `nish:fs`, which seed 0.73.0 refuses (NL2311), while `main`'s relay already uses `readFileSync` and `writeFileSync`. Bring its fixes over onto current `main` rather than taking either side of a conflict. Then drop `--allow-panics` from `examples/relay/README.md` (line 12) and `examples/relay/main.ts` (header lines 1–7 and 18, smoke args line 37; `tests/run.js`'s performance gate and `scripts/smoke.sh` read that line, and no other `tests/run.js` line builds relay); add narrow `tests/nish-cmp.js` `DECLARED` entries; open the PR. [`docs/guide/using-nish/networking.md`](../../docs/guide/using-nish/networking.md) names no relay opt-out (its two `--allow-panics` mentions, lines 61 and 1136, are about a prefork guide block), so S9 does not edit it.
+The `BufferPool` callers in `std/` on `main` at dacb16ff: `std/net/http2.ts` 945, 959, 970; `std/net/http3.ts` 1141, 1167; `std/net/quic-stream.ts` 552, 553, 580, 581; `std/net/tls/record-server.ts` 527, 532, 538; `std/net/tls/record.ts` 305. The three `give` calls in `std/net/http1-server.ts` are on `Http1OutputPool`, a different class, and stay as they are. Recount after the merges this stage waits for.
 
-### Decision needed — a misused give
+The branch is behind `main`: at 935948e7 it imports `writeFileSyncMode` and `readFileSyncOrNull` from `nish:fs`, which seed 0.73.0 refuses (NL2311), while `main`'s relay already uses `readFileSync` and `writeFileSync`. Bring its fixes over onto current `main` rather than taking either side of a conflict. Then drop `--allow-panics` from `examples/relay/README.md` (line 12) and `examples/relay/main.ts` (header lines 1–7 and 18, smoke args line 37; `tests/run.js`'s performance gate and `scripts/smoke.sh` read that line, and no other `tests/run.js` line builds relay); add narrow `tests/nish-cmp.js` `DECLARED` entries; open the PR. [`docs/guide/using-nish/networking.md`](../../docs/guide/using-nish/networking.md) names no relay opt-out (its two `--allow-panics` mentions, lines 61 and 1136, are about a prefork guide block), so S9 does not edit it.
+
+### Decided — a misused give (owner, 2026-12-21: option 1)
 
 `bufferPoolCheckGive` panics when a borrower gives back a buffer the pool did not lend. Relay and game-net-chat both reach it.
 
-1. **(Recommended)** `give` and `giveSecret` answer `boolean` in place: `false` for a misused give, which then keeps nothing, and every one of the 16 callers checks the answer and reports it. One spelling; a breaking `std/` change (`feat!`), with its migration note.
+1. **(Recommended)** `give` and `giveSecret` answer `boolean` in place: `false` for a misused give, which then keeps nothing, and every caller checks the answer and reports it. One spelling; a breaking `std/` change (`feat!`), with its migration note.
 2. Add `tryGive`/`tryGiveSecret` twins that answer `false`, beside the panicking `give`, as `take`/`tryTake` already are; relay's callers move to the twins. Every reader and LLM then has two ways to give a buffer back, and the panicking one stays the short name.
 3. Prove each call site through S2's caller proof. The length and `used` checks may be provable where the buffer came from `take`, but "none lent" is a run-time count, so this option still needs 1 or 2 for that check.
 
-If this is skipped, the stage takes option 1. Rules 1–6 above apply. A new failing return lands with the `tests/link` case that reaches it, and `tests/std-panics.json` drops the two modules' counts exactly.
+Rules 1–6 above apply. A new failing return lands with the `tests/link` case that reaches it, and `tests/std-panics.json` drops the two modules' counts exactly.
 
 ## examples-strict S9b — game-net-chat's server
 
 WP102 S5 (#3021, closed) added `examples/game-net-chat/` after this plan was written. Its server opts out: `main.ts` lines 22–24 ("`HttpServer` panics on a misused request (one answered twice, say), so the build relaxes the examples' no-panic default" and `// smoke: args --allow-panics`) and `build.mjs:160`. Built strict with seed 0.73.0 at 2409abc8 it is refused with 18 errors (`-o` and `--link` alike): its own `main.ts:72`, `:162`, `:166`; `std/net/buffer-pool.ts:193` ×2 (S9's fix); `std/net/http-server.ts` 1271, 1387, 1716 and 3315 ×9; `std/net/router.ts:1497`. Those are seed-std line numbers; recount on `main`. NL2458 names one site per call, so more may follow each fix. An `HttpServer` misuse answers an error the caller sees, in place, with no `try*` twin (the rule S9's decision sets). Rules 1–6 apply.
 
-### Decision needed — game-net-chat
+### Decided — game-net-chat (owner, 2026-12-21: option 1)
 
 1. **(Recommended)** Clear it in S9b, before S10, so S10 lands with no allowlist: no example opts out, and an allowlist that "only shrinks" needs no mechanism to keep it from growing.
 2. Keep its opt-out, drop S9b, and give S10 an allowlist naming game-net-chat. The list then needs a growth check a reviewer cannot wave through, such as the `lint` job comparing it with the merge-base's list, as `scripts/instruction-raises.mjs` does for `bench/instructions.json`; a list in `tests/run.js` alone is one more line for whoever adds an opt-out.
 
-If this is skipped, the plan takes option 1.
 
 ## examples-strict S10 — refuse a new opt-out under examples/
 
-From #2495 (guard part). After S9 and S9b, replace the stale opt-out block of `tests/run.js` (~8680, in the performance section; it checks that each opt-out is still needed) with a guard: any example that opts out (an opt-out header comment, a `// smoke: args` line naming `--allow-panics`, a build script argument or a README command line) fails the check. There is no allowlist: term-probe, http-get-json and merge-patch already build strict (seed 0.73.0, `-o` and `--link`, exit 0) and name no flag, and the "(owner decision, #2208)" this plan used to cite for term-probe is not in #2208, which is the `String.fromBytes`/`netRead` slice-proof issue. (Under option 2 of the game-net-chat decision the list is game-net-chat alone, with the growth check that option names.)
+From #2495 (guard part). After S9 and S9b, replace the stale opt-out block of `tests/run.js` (~8680, in the performance section; it checks that each opt-out is still needed) with a guard: any example that opts out (an opt-out header comment, a `// smoke: args` line naming `--allow-panics`, a build script argument or a README command line) fails the check. There is no allowlist: term-probe, http-get-json and merge-patch already build strict (seed 0.73.0, `-o` and `--link`, exit 0) and name no flag, and the "(owner decision, #2208)" this plan used to cite for term-probe is not in #2208, which is the `String.fromBytes`/`netRead` slice-proof issue.
 
 Prose that names the flag (`examples/prefork-jobs.ts:82`) and the generated `--help` text in `examples/break-web/help.ts` are not opt-outs and must not trip it. The guard's self-check feeds it one synthetic source per opt-out form and expects each flagged, and the two prose forms and expects neither flagged; the PR body records two red runs, with `--allow-panics` added back to `examples/hello.ts`'s smoke args and to a `build.mjs` argument.
 
