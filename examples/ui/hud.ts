@@ -6,9 +6,9 @@
 // calls the exported `start`, then `step` and `draw`, itself.
 //   NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish examples/ui/hud.ts --link build/hud
 //   ./build/hud
-// The game sets a signal from its step and never touches a node. It leaves
-// `onEvent` null, because a game reads its own input. It answers 77 when no
-// GPU adapter answers.
+// The game sets a signal from its step and never touches a node. `onEvent`
+// stays null, which leaves the input to the game; this one reads none. It
+// answers 77 when no GPU adapter answers.
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
@@ -150,7 +150,7 @@ export const draw = (alpha: f64): void => {
   if (game === null || hud === null) {
     return
   }
-  // One batch for every frame: a new one each time would keep its memory (GFX-34).
+  // One batch, on one camera, for every frame: a new camera each time would keep its memory.
   const batch = hud.batch
   batch.count = 0
   batch.clear(DARK, DARK, DARK)

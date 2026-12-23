@@ -1,6 +1,7 @@
 // A todo list on the idle loop (WP92 S4): std/ui's tree in a window that
 // sleeps until something changes. Up and down move the selection, space or a
-// click ticks a row. A ticked row is red until it is saved, and then green.
+// click ticks a row. A ticked row is red until it is saved, and then green. The
+// selected row is the brighter one.
 // The same file runs natively, and in the browser under nish/page/gfx, which
 // calls the exported `start` and `draw` itself.
 //   NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish examples/ui/todos.ts --link build/todos
@@ -49,6 +50,7 @@ const SAVED: i32 = 2
 
 const GREY: i32 = 0x808080
 const DIM: i32 = 0x404040
+const DIM_GREEN: i32 = 0x008000
 // Full or empty channels, which look the same in a window that stores sRGB.
 const RED: i32 = 0xff0000
 const GREEN: i32 = 0x00ff00
@@ -112,10 +114,11 @@ const colour = (todo: Todo): i32 => {
   if (state === TICKED) {
     return RED
   }
+  const selected = todo.picked.get() === todo.index
   if (state === SAVED) {
-    return GREEN
+    return selected ? GREEN : DIM_GREEN
   }
-  return todo.picked.get() === todo.index ? GREY : DIM
+  return selected ? GREY : DIM
 }
 
 const tick = (todo: Todo): void => {
@@ -186,7 +189,7 @@ const paint = (ui: Ui): void => {
   }
   look(all, ui.dirty.laidOut)
   look(all, ui.dirty.painted)
-  // One batch for every frame: a new one each time would keep its memory (GFX-34).
+  // One batch, on one camera, for every frame: a new camera each time would keep its memory.
   const batch = all.batch
   batch.count = 0
   batch.clear(DARK, DARK, DARK)

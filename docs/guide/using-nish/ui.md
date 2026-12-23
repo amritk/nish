@@ -316,13 +316,15 @@ run a program in a web page, where the page calls the exported `start` and `draw
   and `UiApp.height` are the window's size in the same pixels. Read them in
   `onEvent`: they are set just before it is called, so in `painter` they can be 0
   or the size at an earlier event.
-- **`onEvent` is not given touches or gamepads.**
+- **`onEvent` is not given touches or gamepads.** A turn of the mouse wheel is
+  given as a press of a `MOUSE_WHEEL_*` button. How far it turned, `wheelX` and
+  `wheelY`, is not given.
 - **`painter` draws every node, each frame.** Nothing works out positions or draws
   text yet, so the program does. `ui.dirty.laidOut` and `ui.dirty.painted` are the
   nodes that changed, so keep what you read from the others and read only those
   again.
-- **Keep one `SpriteBatch`** and set its `count` to 0 to start a frame. In a
-  program with a tree, a new one for each frame keeps its memory until the
+- **Keep one `Camera2D` and one `SpriteBatch`**, and set the batch's `count` to 0
+  to start a frame. A new camera for each frame keeps its memory until the
   program ends.
 
 One frame does its work in this order: the events, the layout, the painter. A

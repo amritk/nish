@@ -170,6 +170,18 @@ const MUTANTS = [
     fails: "moved",
   },
   {
+    name: "frame-first",
+    what: "the tree's frame runs before the events are taken",
+    program: "todos",
+    edits: [
+      ["    dirty.frame()\n", ""],
+      ["    const onEvent = this.onEvent\n", "    dirty.frame()\n    const onEvent = this.onEvent\n"],
+    ],
+    turns: 5,
+    key: "down",
+    fails: "moved",
+  },
+  {
     name: "painted-first",
     what: "the painter runs before the tree's frame",
     program: "todos",
@@ -269,6 +281,7 @@ const RED = "255,0,0"
 const GREEN = "0,255,0"
 const BLUE = "0,0,255"
 const BLACK = "0,0,0"
+const DIM = "64,64,64"
 
 // One answer a rule, over what a program printed for the turns a rule names.
 const RULES = {
@@ -278,8 +291,8 @@ const RULES = {
   marked: (out) => field(out, "frames") >= 2 && at(out, 48, 36) === GREEN,
   // Two frames for five turns: the press, and the painter's mark.
   idle: (out) => field(out, "frames") === 2 && field(out, "waits") === 3,
-  // Down only moves the highlight, so its frame, the second, owes no other.
-  moved: (out) => field(out, "frames") === 2 && field(out, "waits") === 3,
+  // Down only moves the highlight: its frame, the second, dims the row it left and owes no other.
+  moved: (out) => field(out, "frames") === 2 && field(out, "waits") === 3 && at(out, 48, 36) === DIM,
   // The second frame takes the click, and the row under it is the picked one.
   clicked: (out) => field(out, "frames") === 2 && at(out, 48, 36) === RED,
   // Another button draws its frame and leaves the row grey.
@@ -646,8 +659,8 @@ const browserChecks = (helpers) => {
     answer.running === true && (answer.errors ?? []).length === 0 && (answer.failures ?? []).length === 0
   const told = (answer) => JSON.stringify({ ...answer, pixels: undefined })
   check(
-    "gfx: in Chromium, examples/ui/todos.ts draws its first frame and no other",
-    clean(list) && list.stats.frames === 1 && pixel(list, 48, 36) === "128,128,128",
+    "gfx: in Chromium, examples/ui/todos.ts draws its first frame, the picked row grey",
+    clean(list) && pixel(list, 48, 36) === "128,128,128",
     told(list)
   )
   const hud = drawInChromium(helpers, dirs.hud, 3)

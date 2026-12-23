@@ -1,8 +1,9 @@
 // nish/ui/app: what onEvent is given, and that what it changes is in the same frame.
 import { gfxTakeRedraw } from 'nish/gfx/clock'
-import { gfxPushInput, gfxReadInput } from 'nish/gfx/input'
+import { GFX_WINDOW_EVENT_WORDS, gfxPushInput, gfxPushWindowEvent, gfxReadInput } from 'nish/gfx/input'
 import { Rt, signal, Signal } from 'nish/signals'
 import {
+  ACTION_MOVE,
   ACTION_PRESS,
   ACTION_RELEASE,
   EVENT_FOCUS,
@@ -11,6 +12,7 @@ import {
   EVENT_RESIZE,
   KEY_SPACE,
   MOUSE_LEFT,
+  MOUSE_NONE,
   TermEvent,
 } from 'nish/term'
 import { Suite } from 'nish/testing'
@@ -19,6 +21,11 @@ import { makeUi } from 'nish/ui/node'
 
 const APPS = new Array<UiApp | null>(1)
 const GAPS = new Array<Signal<i32> | null>(1)
+// The window events of SDL's Space key.
+const SDL_KEY_DOWN: i32 = 2
+const SDL_KEY_UP: i32 = 3
+const SDL_SPACE: i32 = 32
+
 // What onEvent was given.
 class Log {
   told: string[] = []
@@ -36,7 +43,7 @@ const tell = (s: string): void => {
 const press = (e: TermEvent): void => {
   const gap = GAPS[0]
   if (e.type === EVENT_KEY) {
-    tell(`key ${e.key}`)
+    tell(`key ${e.key}${e.action === ACTION_RELEASE ? ' up' : ''}`)
   } else if (e.type === EVENT_MOUSE) {
     const app = APPS[0]
     const size = app === null ? '' : `${app.width}x${app.height}`
@@ -54,6 +61,18 @@ const nested = (_e: TermEvent): void => {
   if (app !== null) {
     tell(app.draw() ? 'drew' : 'refused')
   }
+}
+
+const spaceKey = (kind: i32): void => {
+  const event: i32[] = []
+  for (let i: i32 = 0; i < GFX_WINDOW_EVENT_WORDS; i++) {
+    event.push(i === 0 ? kind : i === 1 ? SDL_SPACE : 0)
+  }
+  gfxPushWindowEvent(event)
+}
+
+const fillRing = (): void => {
+  while (gfxPushInput(EVENT_MOUSE, MOUSE_NONE, 0, 0, ACTION_MOVE, 5, 5)) {}
 }
 
 const drawOften = (app: UiApp): void => {
@@ -96,11 +115,27 @@ export const main = (): i32 => {
   t.ok('so they ask for no other', !gfxTakeRedraw() && !ui.dirty.waiting)
   app.draw()
   t.eqI32('and none is given twice', toI32(log.told.length), 4)
+  t.ok('the size stays from one frame to the next', app.width === 640 && app.height === 480)
   const before = Arena.mark()
   drawOften(app)
   t.ok('a frame with no events keeps no memory', Arena.mark() === before)
   gap.set(5)
   t.ok('a change after the frame asks again', gfxTakeRedraw())
+
+  // A waiting app gets no more frames by itself, so a release the full ring refused needs one asked for.
+  spaceKey(SDL_KEY_DOWN)
+  app.draw()
+  fillRing()
+  spaceKey(SDL_KEY_UP)
+  gfxTakeRedraw()
+  log.told = []
+  app.draw()
+  t.ok('a release the full ring refused is not in this frame', log.told.join().indexOf('key') < 0)
+  t.ok('it asks for the frame that has it', gfxTakeRedraw())
+  log.told = []
+  app.draw()
+  t.eqStr('which is given it', log.told.join(', '), `key ${KEY_SPACE} up`)
+  t.ok('and asks for no other', !gfxTakeRedraw())
 
   app.onEvent = nested
   log.told = []

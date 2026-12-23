@@ -124,6 +124,10 @@ export class UiApp {
       for (const event of input.step.events) {
         onEvent(event)
       }
+      // The read puts back a release a full ring had refused. A waiting app has no later frame to give it in.
+      if (ringSize(GFX_INPUT) > 0) {
+        requestRedraw()
+      }
     }
     dirty.frame()
     dirty.requestRedraw = ask
