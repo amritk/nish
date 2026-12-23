@@ -1028,7 +1028,8 @@ The reader keeps the first `maxErrors` of them (65,536 unless the program sets
 another), at 16 bytes each, and counts the rest in `dropped`, with the same
 tree ("limits: fewer kept, the same tree", "limits: the first ones", "limits:
 the rest are counted", "limits: none kept, the same tree", "limits: below 0 is
-none"). With `dropped` not counted, the last two and a `depth:` line fail.
+none"). With `dropped` not counted in `report`, "limits: all of them counted",
+"limits: below 0 is none" and a `depth:` line fail.
 
 **The text and the values are held to the document's limits.** A text longer
 than `maxTotalBytes` is refused before it is read ("limits: a text as long as
