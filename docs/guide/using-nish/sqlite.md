@@ -718,6 +718,20 @@ Some answers are not errors, or not the error you might expect:
   is retired, which takes some two billion opens or prepares. When no slot is left, `openDatabase` and `prepare` fail with
   `SQLITE_NOMEM` and the message `out of memory`. Close and finalize what you
   are done with.
+- **An expression more than 100 levels deep is refused.** `nish` builds SQLite
+  with a limit of 100, where SQLite's own default is 1000. `prepare` and `exec`
+  answer code 1 (`SQLITE_ERROR`) and the message `Expression tree is too large
+  (maximum depth 100)`. Each `+`, `AND`, `OR` or `||` in a chain is a level, so
+  a generated `id = 1 OR id = 2 OR …` reaches the limit at about a hundred
+  terms: write `id IN (1, 2, …)`, whose list is not counted by its length.
+  Views and subqueries nested more than 100 deep are refused too, with `VIEWs
+  and/or subqueries nested too deep`. To raise the limit, build with
+  `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000`
+  ([compile-time options](cli.md#sqlite-is-linked-when-your-program-calls-it)); a deeper limit takes more stack.
+- **A database file can be refused for its schema.** The limit holds for the
+  views, indexes and generated columns stored in a file, whoever wrote it. The
+  first statement that reads such a file's schema answers code 11
+  (`SQLITE_CORRUPT`) and a message that starts `malformed database schema`.
 
 ## What it costs
 
