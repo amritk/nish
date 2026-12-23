@@ -3,29 +3,13 @@
 // turn, so a slow or loaded machine moves both. Fails with the ratio when the
 // second takes more than MOST_RATIO times the first; a missed bound gives 8 or
 // more. The suite's own rows are run under two number modes and these once.
-import { Regex, RegexMatch, regexCompile } from "../../../std/regex"
+import { Regex, RegexMatch } from "../../../std/regex"
+import { compile, rep } from "./suite"
 
 /** Between the 1 of a kept bound and the 8 of a missed one. */
 const MOST_RATIO: f64 = 3.0
 /** Rounds of each measurement; the fastest one counts. */
 const ROUNDS: i32 = 3
-
-const compiled = (pattern: string): Regex => {
-  const c = regexCompile(pattern, "")
-  if (c.isErr()) {
-    panic(c.error)
-  }
-  return c.value
-}
-
-/** `unit`, `n` times over. */
-const copies = (unit: string, n: i32): string => {
-  const parts: string[] = []
-  for (let i: i32 = 0; i < n; i += 1) {
-    parts.push(unit)
-  }
-  return parts.join("")
-}
 
 /** One side of a row: `times` searches of `text`, each to end at `end`, or at `-1` for no match. */
 class Side {
@@ -41,7 +25,7 @@ class Side {
   held: boolean
 
   constructor(pattern: string, text: string, times: i32, end: i32, groups: boolean) {
-    this.re = compiled(pattern)
+    this.re = compile(pattern, "")
     this.text = text
     this.times = times
     this.end = end
@@ -80,8 +64,8 @@ export const runCosts = (): boolean => {
   // Past 500 bytes these repeats have every one of their copies live at once,
   // so both texts below are read at the full cost of a step per instruction.
   const nested: string = "(?:a{0,20}){0,25}[bc]"
-  const short: string = copies("a", 2000)
-  const long: string = copies("a", 16000)
+  const short: string = rep("a", 2000)
+  const long: string = rep("a", 16000)
   let held: boolean = costs(
     "nested counted repeats: test costs in proportion to the text",
     new Side(nested, short, 8, -1, false),
@@ -101,7 +85,7 @@ export const runCosts = (): boolean => {
     ) && held
   // Both searches read the whole text to rule the longer match out, and then
   // the second goes back over the one byte that matched for its group.
-  const far: string = copies("a", 1000000)
+  const far: string = rep("a", 1000000)
   return (
     costs(
       "a group costs what the match is long, not what the search read",

@@ -2,15 +2,8 @@
 // the bytes behind `from` and the pass for the groups has to read the same
 // ones. A file of its own because `std_regex_f64` prints the shared suite too.
 import { Suite } from "../../../std/testing"
-import { Regex, RegexMatch, regexCompile } from "../../../std/regex"
-
-const compile = (pattern: string, flags: string): Regex => {
-  const c = regexCompile(pattern, flags)
-  if (c.isErr()) {
-    panic(c.error)
-  }
-  return c.value
-}
+import { RegexMatch } from "../../../std/regex"
+import { compile } from "./suite"
 
 /** The number of rows that failed. */
 export const runInside = (): i32 => {
