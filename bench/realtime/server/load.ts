@@ -244,7 +244,7 @@ class Client {
   constructor(id: i32, port: i32, relay: boolean) {
     this.id = id
     this.relay = relay
-    this.fd = udpBind(`127.1.${id >> 8}.${(id & 255) + (id < 256 ? 1 : 0)}`, 0, 0)
+    this.fd = udpBind(`127.1.${id >> 7}.${(id & 127) + 1}`, 0, 0)
     this.to = new Array<u8>(ADDRESS_BYTES)
     if (this.fd < 0 || netAddress(this.to, "127.0.0.1", port) !== 0) {
       panic("load: could not open a socket")

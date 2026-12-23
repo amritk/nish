@@ -136,7 +136,7 @@ const start = (children, name, args, { signal, env, command = resolve(out, name)
     said.err += text
   })
   // A server that has already failed closes its input under the byte that starts it.
-  child.stdin.on("error", () => {})
+  child.stdin.on("error", () => undefined)
   const ended = new Promise((done, fail) => {
     child.on("error", (error) => fail(new Error(`${name}: ${error.message}`)))
     child.on("close", (code, killed) => {
@@ -148,7 +148,7 @@ const start = (children, name, args, { signal, env, command = resolve(out, name)
     })
   })
   // It is awaited later, or not at all when something else fails first.
-  ended.catch(() => {})
+  ended.catch(() => undefined)
   const saw = (word) =>
     Promise.race([
       ended.then(() => Promise.reject(new Error(`${name} ended before it said "${word}"`))),
@@ -263,7 +263,7 @@ const serve = async ({ binary, clients, seconds, split = false, relayed = false,
     })
     // A client that cannot connect says so sooner than the echo that waits for it.
     const failed = Promise.race(
-      [...loads, ...echoes].map((each) => each.ended.then(() => new Promise(() => {})))
+      [...loads, ...echoes].map((each) => each.ended.then(() => new Promise(() => undefined)))
     )
     await Promise.race([Promise.all(echoes.map((echo) => echo.saw("connected"))), failed])
     for (const echo of echoes) {
@@ -276,14 +276,14 @@ const serve = async ({ binary, clients, seconds, split = false, relayed = false,
         ? 0
         : Number(/^VmHWM:\s*(\d+)/m.exec(readFileSync(`/proc/${front.child.pid}/status`, "utf8"))[1])
 
-    const echo = served.map((text) => counters(text, "echo"))
+    const ticked = served.map((text) => counters(text, "echo"))
     const generator = loaded.map((text) => counters(text, "load"))
     return {
-      sent: total(echo, "sent"),
-      refused: total(echo, "refused"),
-      overrun: total(echo, "overrun") > 0,
+      sent: total(ticked, "sent"),
+      refused: total(ticked, "refused"),
+      overrun: total(ticked, "overrun") > 0,
       received: total(generator, "answers"),
-      peakMb: (total(echo, "peak") + relayKb) / 1024,
+      peakMb: (total(ticked, "peak") + relayKb) / 1024,
       late: histogram(served, "late"),
       answer: histogram(served, "answer"),
       trip: histogram(loaded, "trip"),
