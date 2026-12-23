@@ -2107,6 +2107,7 @@ const LINK_READ_LATER = [
   ...TEXT_REFUSALS.map(([name]) => name),
   "std_compress_node",
   "std_gzip_into",
+  "std_gzip_small",
   "std_json_conformance",
   "std_json_tokenizer",
   "std_json_typed",
@@ -35257,7 +35258,7 @@ export const main = (): i32 => {
       "json-doc":
         "std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
       "zlib-each":
-        "std/compress/deflate.ts:922:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
+        "std/compress/deflate.ts:953:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
         "std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
@@ -38464,7 +38465,7 @@ if (dealtHere("releaseChecks")) {
         verdicts.join(",")
       )
       const unnamed = unnamedStdSites("calls `std/net/handler.ts` code that reaches the `std/compress/gzip.ts` panic site no proof removes yet", [
-        "This call to `HttpHandler.wait` may panic: it reaches the `panic` site at std/compress/gzip.ts:97:5, outside the no-panic scope this call is in",
+        "This call to `HttpHandler.wait` may panic: it reaches the `panic` site at std/compress/gzip.ts:100:5, outside the no-panic scope this call is in",
         "This call to `HttpHandler.field` may panic: it reaches the `panic` site at std/net/handler.ts:1895:7, outside the no-panic scope this call is in",
         "This call to `Response.text` may panic: it reaches the `panic` site at std/bytes.ts:526:5, outside the no-panic scope this call is in",
         "`index` may panic here, and a module of this package, held to no panic by default",
@@ -62798,6 +62799,28 @@ if (!only || "std_gzip_into".includes(only)) {
     }
   } else {
     skip("skipped: link/std_gzip_into: no native program to compress with")
+  }
+}
+
+// compressSmall's cross-check: `tests/link/std_gzip_small` (the link loop holds
+// its expected.out, the pinned sizes and the refusals) is run again with
+// `--emit`, and every member it prints, for each case in check.mjs's CASES,
+// must gunzip under Node's zlib to the input on its line. A missing case, a
+// member of another block type than its case names, or a repeat 32,768 bytes
+// back left unmatched fails it.
+if (!only || "std_gzip_small".includes(only)) {
+  const gzipSmallCheck = await import(pathToFileURL(path.join(linkDir, "std_gzip_small", "check.mjs")).href)
+  const exe = path.join(buildDir, "link", "std_gzip_small", "app")
+  if (HAS_CLANG && fs.existsSync(exe)) {
+    const emitted = spawnSync(exe, ["--emit"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 120_000 })
+    const judged = gzipSmallCheck.judge(String(emitted.stdout ?? ""))
+    check(
+      `link/std_gzip_small: each of the ${gzipSmallCheck.CASES.length} members compressSmall writes (stored, fixed and dynamic blocks, the 32 KB window's edge, 300 seeded inputs) gunzips to its input under Node's zlib`,
+      emitted.status === 0 && judged.lines === gzipSmallCheck.CASES.length && judged.problems.length === 0,
+      judged.problems.join("\n") || `${judged.lines} lines; ${shown(emitted)}`
+    )
+  } else {
+    skip("skipped: link/std_gzip_small: no native program to compress with")
   }
 }
 
