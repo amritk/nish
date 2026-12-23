@@ -61766,16 +61766,17 @@ if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode"
   }
 }
 
-// WP49 stage 6: a turn of `serveOn` reads each clock once, however many
-// connections it answers. The program answers 128 connections one request each
-// and then a burst of four each, 640 answers, with its client in the same
-// process; `clocks.c`, preloaded, counts its readings. 257 of the wall clock
-// and 1,675 of the monotonic one were read when this was written, and one
-// reading more of each per answer (897 and 2,315) without the stamp in
-// `ServeConns.turn`: a dropped `tick` moves the second count alone, and a
-// dropped `pin` the first.
+// WP49 stage 6: a turn of `serveOn` reads each clock once for all the
+// connections it reads, and the monotonic one once more for each batch it
+// sends. The program answers 128 connections one request each and then a burst
+// of four each, 640 answers, with its client in the same process; `clocks.c`,
+// preloaded, counts its readings. 261 of the wall clock and 1,807 of the
+// monotonic one were read when this was written; the merge base of stage 6 read
+// 897 and 2,315. The bounds sit between: without `pinDate` the first is 896,
+// and without a `tick` the second is 1,931 (the one in `flush`), 2,191 (the one
+// in `turn`) or 2,315 (both).
 if (!only || "net_serve_many_bursts".includes(only) || only.startsWith("net_serve_many_bursts")) {
-  const name = "link/net_serve_many_bursts: a turn that answers many connections reads the wall clock and the monotonic clock once, not once a connection"
+  const name = "link/net_serve_many_bursts: a turn that answers many connections reads the clocks once a turn and once a sent batch, not once a connection"
   if (process.platform === "linux" && HAS_CLANG) {
     const outDir = path.join(buildDir, "net_serve_many_bursts_clocks") + path.sep
     fs.mkdirSync(outDir, { recursive: true })
@@ -61795,7 +61796,7 @@ if (!only || "net_serve_many_bursts".includes(only) || only.startsWith("net_serv
     const read = /^clocks: (\d+) wall, (\d+) monotonic$/m.exec(run.stderr)
     check(
       name,
-      failed === null && run.status === 0 && read !== null && Number(read[1]) > 0 && Number(read[1]) < 500 && Number(read[2]) < 2000,
+      failed === null && run.status === 0 && read !== null && Number(read[1]) > 0 && Number(read[1]) < 500 && Number(read[2]) < 1900,
       shown(run)
     )
   } else {

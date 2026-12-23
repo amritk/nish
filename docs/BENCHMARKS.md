@@ -3635,24 +3635,24 @@ The parent, `0199e0c0`:
 
 [#1637](https://github.com/amritk/nish/issues/1637) asks for cuts that narrow stage 6's gap. This section takes three, in the order the time profile ranks them. The profile is in [WP49 §6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#where-the-time-goes-cpu-time-and-cache-misses-async-against-explicit). Each cut was built on `main` at `90cb86d7` and measured in one container against it with `bench/serve-plain/tfb-ab.sh`. `bench/serve-plain/run.sh`, a plain `serve` and `Router` program, was run on cuts 1 and 2; cut 3 was dropped without it. A cut is kept only if a table shows a gain larger than the band and no cell worse by more than its band.
 
-**Outcome: cut 1 is kept, on an 11-round rerun, and cuts 2 and 3 are dropped.** Cut 1 changes `std/net/serve.ts` alone and reads each clock once a turn. Whether it brings a judged cell inside the explicit entry's band is for [the regate below](#techempower-the-stage-6-regate-after-the-clock-cut-against-its-merge-base-wp49-stage-6), not this section.
+**Outcome: cut 1 is kept, on an 11-round run of the cut as it lands, and cuts 2 and 3 are dropped.** Cut 1 changes `std/net/serve.ts` alone and reads the clocks once a turn and once a sent batch, not once a connection. Whether it brings a judged cell inside the explicit entry's band is for [the regate below](#techempower-the-stage-6-regate-after-the-clock-cut-against-its-merge-base-wp49-stage-6), not this section.
 
 | | |
 | --- | --- |
-| Date | 2026-12-22; the rerun of cut 1, 2026-12-23 |
-| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; each cut is the same tree with the change its paragraph describes |
-| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, 15 GiB; the rerun of cut 1, Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB, since the container moved between the two |
+| Date | 2026-12-22; the rerun of cut 1 and its run as it lands, 2026-12-23 |
+| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; each cut is the same tree with the change its paragraph describes. Cut 1 as it lands has `main` at `b799229ca` as its base, and [#3857](https://github.com/amritk/nish/pull/3857)'s squash commit as its after side |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, 15 GiB; the rerun of cut 1 and its run as it lands, Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB, since the container moved between the two |
 | OS | linux 6.18.44 (x64) |
 | Postgres | 16.15 (Ubuntu's package), a throwaway cluster |
 | Client | wrk 4.1.0 (Debian 4.1.0-4build2) |
 | Pinning | server on CPU 0. `/plaintext` and `/json`: wrk `-t 3` on CPUs 1-3. Database: Postgres on CPU 1, wrk `-t 2` on CPUs 2-3 |
-| Commands | `NISH=<cut> bash bench/serve-plain/tfb-ab.sh --base <base> --path <path> --conns <n> --rounds 5 --seconds 10`, with `--program async-db-main.ts` for a database path; `NISH=<cut> bash bench/serve-plain/run.sh --base <base>`; the rerun with `--rounds 11` |
+| Commands | `NISH=<cut> bash bench/serve-plain/tfb-ab.sh --base <base> --path <path> --conns <n> --rounds 5 --seconds 10`, with `--program async-db-main.ts` for a database path; `NISH=<cut> bash bench/serve-plain/run.sh --base <base>`; the rerun and the run as it lands with `--rounds 11` |
 
 Every figure is req/s, median (min–max). A `tfb-ab.sh` row is 5 interleaved rounds of 10 s, and its band is the gap between two copies of the base in the same rounds. A `run.sh` row (`/hello`, `/wait`) is 5 interleaved rounds of 5 s, and in the tables of 2026-12-22 its band comes from a separate run of the base against itself: 168,139 (146,297–178,019) against 171,515 (142,554–175,036) on `/hello`, 2.0%, and 126,793 (120,905–139,755) against 136,013 (125,615–141,936) on `/wait`, 7.3%. Such a band does not see the minutes its row ran in, and cut 2's rows borrow it although their base is cut 1. So a `run.sh` row with no `base again` beside it is a record of what was read, and settles nothing on its own.
 
 ### Cut 1: one clock reading a turn
 
-`Http1Server.flush` lets go of the turn's held `Date` after the turn's first batched send, so every later answer in that turn reads the wall clock again. The async entry makes about 1.1 `clock_gettime` calls a request on `/plaintext` 1,024, against the explicit entry's 0.2. The cut takes both clock readings once, in `ServeConns.turn`, with `Http1Server.tick` and `HttpDate.pin`, and drops the `hold` and `unhold` pair.
+`Http1Server.flush` lets go of the turn's held `Date` after the turn's first batched send, so every later answer in that turn reads the wall clock again. The async entry makes about 1.1 `clock_gettime` calls a request on `/plaintext` 1,024, against the explicit entry's 0.2. The cut takes both clock readings in `ServeConns.turn`, with `Http1Server.tick` and `HttpDate.pin`, and drops the `hold` and `unhold` pair.
 
 | cell | base | base again | cut 1 | band | cut 1 vs base | peak RSS KiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -3681,7 +3681,22 @@ This run on its own does not pass the rule: `/json` 256 is 1.9% down against a b
 
 The `run.sh` bands are again a separate run of the base against itself: 170,034 (139,706–200,325) against 175,773 (138,777–204,452) on `/hello`, and 140,281 (119,937–167,120) against 143,697 (120,017–169,950) on `/wait`. The base itself read 157,656 on `/hello` beside the cut and 170,034 and 175,773 in that separate run, a wider gap than the band, so the +10.7% is not shown to be a gain. Instructions fall again, 6,936 to 6,853 Ir a request on `/hello` and 8,115 to 8,037 on `/wait`.
 
-**Kept.** `/plaintext` 256 gains 5.3% against a band of 1.8%, and no cell of the rerun is worse by more than its band. Neither loss of the first run repeated. What the rerun does not show: `/plaintext` 1,024's 4.6% is inside its 7.1% band, `/json` 256's band is too wide at 13.7% to rule out a loss of a few percent, and the second CPU's rounds spread more than the first's. The instruction count and the clock readings do not depend on either: `tests/link/net_serve_many_bursts` answers 640 requests with 257 wall-clock and 1,675 monotonic readings, client included, where the base makes 897 and 2,315.
+On that rerun `/plaintext` 256 gains 5.3% against a band of 1.8% (the first run did not measure that cell), and no cell is worse by more than its band. Neither loss of the first run repeated.
+
+**The cut changed in review, so it was measured again.** Both tables above are of the cut as it stood before review, with one monotonic reading for the whole pass. The handlers run in that pass after the turn, and review found that the reading went stale while they ran: a slow handler could cost a connection that had just been answered its keep-alive, or a partial head its timeout. As it lands, `ServeConns.turn` lets go of its monotonic reading before any handler runs, `ServeConns.flush` takes one of its own for each batch it sends, and the `Date` is read again after each send that more answers of the pass may follow. `tests/link/net_serve_slow_handlers` holds the cases. The base of this last table is `main` at `b799229ca`, every row is interleaved with a second copy of the base, `run.sh` included, and the rounds won are out of 11, against the base and then against its second copy:
+
+| cell, 11 rounds | base | base again | cut 1 as it lands | band | cut 1 vs base | rounds won | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 256 | 1,281,112 (930,269–1,494,855) | 1,271,464 (1,007,672–1,590,782) | 1,326,397 (903,837–1,585,624) | 0.8% | +3.5% | 5, 6 | 8,576 / 8,500 |
+| `/plaintext` 1,024 | 1,251,135 (1,113,437–1,473,381) | 1,284,298 (1,177,888–1,461,257) | 1,268,264 (1,138,784–1,480,571) | 2.7% | +1.4% | 6, 3 | 8,692 / 8,652 |
+| `/json` 16 | 107,642 (99,479–123,670) | 106,271 (103,475–124,312) | 110,465 (96,042–130,394) | 1.3% | +2.6% | 8, 7 | 4,284 / 4,284 |
+| `/json` 256 | 196,938 (137,637–217,856) | 194,195 (129,486–228,085) | 202,004 (140,752–224,160) | 1.4% | +2.6% | 7, 7 | 7,480 / 7,432 |
+| `/db` 64 | 131,695 (126,820–136,410) | 130,736 (124,817–134,562) | 133,014 (129,100–139,213) | 0.7% | +1.0% | 8, 9 | 11,532 / 11,532 |
+| `/fortunes` 64 | 82,077 (79,482–84,325) | 83,178 (80,158–85,364) | 83,087 (81,180–85,667) | 1.3% | +1.2% | 9, 8 | 11,036 / 11,024 |
+| `run.sh` `/hello` | 166,637 (146,830–189,021) | 146,789 (95,884–189,396) | 169,676 (133,452–204,290) | 11.9% | +1.8% | 5, 7 | 6,680 / 6,736 |
+| `run.sh` `/wait` | 126,914 (94,029–152,202) | 126,580 (106,180–150,556) | 136,957 (111,880–149,493) | 0.3% | +7.9% | 7, 6 | 11,060 / 11,024 |
+
+**Kept, and the gain in request rate is small.** `/plaintext` 256, `/json` 16 and 256, `/db` 64 and `/wait` gain more than their bands, and no cell reads below the base. The bands are thin against the rounds they come from: `/plaintext` 256 passes the rule on its medians and still won only 5 of 11 rounds against the base, and each side's rounds span 44% to 51% of their median. So the table shows that the cut costs nothing it can see, and does not size what the cut gives. Two counts do not depend on the machine's noise. Instructions fall from 6,934 to 6,881 a request on `/hello` and from 8,104 to 8,062 on `/wait`. `tests/link/net_serve_many_bursts` answers 640 requests with 261 wall-clock and 1,807 monotonic readings, client included, where the base makes 897 and 2,315.
 
 ### Cut 2: one connection at a time
 
