@@ -1,9 +1,10 @@
 # Post-quantum signatures: ML-DSA and SLH-DSA
 
-**Status: design note merged (#2832); nothing here is built, and the owner
-has not yet accepted or deferred it** (see [§8](#8-the-owners-decision)). It
-is stage S6 of the post-quantum run (#2831, issue #2714). S1 to S5 of that run
-have merged: the 2048-bit RSA floor (#2833), SHA-3 and SHAKE (#2834),
+**Status: accepted for M1 to M3, verify only, on 2026-12-23** (see
+[§8](#8-the-owners-decision)). Nothing here is built. The three stages are
+planned in [`pq-signatures.plan.md`](../.claude/plans/pq-signatures.plan.md),
+filed as #3897, #3898 and #3899 under #3896. This note is stage S6 of the
+post-quantum run (#2831, issue #2714). S1 to S5 of that run have merged: the 2048-bit RSA floor (#2833), SHA-3 and SHAKE (#2834),
 ML-KEM-768 (#2992), X25519MLKEM768 on the TLS client (#3050), and on the TLS
 server and QUIC (#3082). Those protect traffic recorded today. This note asks the matching question for
 signatures: which post-quantum signature `std/crypto` adds, whether it signs
@@ -57,8 +58,10 @@ Three facts from this table shape the design:
   a TLS client still refuses an ML-DSA leaf with `bad_certificate` until M5.
 - **x509-limbo already has ML-DSA cases that `std` skips.**
   `tests/link/crypto_pki_limbo/cases.ts` lists "6 for an ML-DSA key" among
-  the cases `generate.mjs` leaves out (its `has-mldsa` feature). That gives M2
-  an outside oracle for free.
+  the cases `generate.mjs` leaves out (its `has-mldsa` feature). Only one of
+  the six, `rfc9881::ml-dsa-65`, uses ML-DSA-65. The other five use ML-DSA-44
+  or ML-DSA-87, and every failing case is an ML-DSA-44 one. So limbo gives M2
+  one passing chain, and M2 makes its own ML-DSA-65 chains to refuse.
 
 ## 2. ML-DSA-65 and SLH-DSA, side by side
 
@@ -120,8 +123,8 @@ work each verify does follows from the parameters:
 **Choice: ML-DSA-65.**
 
 - It is what the certificate and protocol profiles name first:
-  draft-ietf-lamps-dilithium-certificates for X.509, draft-ietf-tls-mldsa for
-  TLS 1.3, and draft-ietf-cose-dilithium for JOSE and COSE.
+  RFC 9881 for X.509, draft-ietf-tls-mldsa for TLS 1.3, and RFC 9964 for JOSE
+  and COSE.
 - It is category 3, which matches ML-KEM-768 in S3.
 - Its signature (3,309 bytes) fits the chain and handshake limits `std` has
   today, but not two signature-size bounds that §4 names: the JWT
@@ -134,7 +137,7 @@ work each verify does follows from the parameters:
 
 ML-DSA-44 and ML-DSA-87 are the same algorithm with other table entries (k,
 l, η, γ1, γ2, τ, ω). Verifying them too is cheap in code but doubles the
-vector set. §7 leaves that question to the owner. FN-DSA (Falcon, FIPS 206)
+vector set. M1 to M3 take ML-DSA-65 alone (§8). FN-DSA (Falcon, FIPS 206)
 stays out too. This note's reason, not the plan's: its signer samples with
 floating-point arithmetic that is hard to make constant-time.
 
@@ -174,8 +177,11 @@ development certificate gains nothing from a post-quantum signature.
 - The public key in the BIT STRING is the raw 1,952-byte encoding: no inner
   DER, as with Ed25519.
 - The HashML-DSA OIDs and those of the other parameter sets stay
-  `X509_SIG_UNKNOWN`. The certificate profile signs with pure ML-DSA under an
-  empty context string.
+  `X509_SIG_UNKNOWN`. The certificate profile (RFC 9881) signs with pure
+  ML-DSA under an empty context string.
+- RFC 9881 §5 limits the key usage of an ML-DSA certificate: when keyUsage is
+  present it names a signing use and no encryption or key agreement use.
+  Nothing in `x509` or `pki` checks that today, so M2 adds it.
 - Size: one ML-DSA-65 certificate carries 1,952 + 3,309 = 5,261 bytes of key
   and signature before its names and extensions. `PKI_MAX_CHAIN_BYTES` (1 MiB)
   holds 199 of those, well above `PKI_MAX_CHAIN_CERTS` (128).
@@ -194,15 +200,16 @@ development certificate gains nothing from a post-quantum signature.
 - **Decision for M2:** whether `pkiSubscriberKeyCode` accepts an ML-DSA leaf
   key. The recommendation is yes, as for Ed25519: `pki` judges the chain, and
   `tls/verify` keeps refusing the key until M5.
-- `tests/link/crypto_pki_limbo/generate.mjs` stops skipping `has-mldsa`
-  cases, and its six cases join the 672 it runs now.
-- `docs/security/crypto-pki.md` loses "no ML-DSA key" from its list of what
-  limbo's run leaves out.
+- `tests/link/crypto_pki_limbo/generate.mjs` runs `rfc9881::ml-dsa-65`, which
+  joins the 672 cases it runs now, and leaves the other five `has-mldsa` cases
+  out for their parameter set.
+- `docs/security/crypto-pki.md` changes "no ML-DSA key" in its list of what
+  limbo's run leaves out to say the same.
 
 ### `nish/crypto/jwt` (M3 verify, M4 sign)
 
 - A new `JWT_ALG_ML_DSA_65`, whose `jwtAlgName` is `"ML-DSA-65"`, the JOSE
-  name in draft-ietf-cose-dilithium.
+  name in RFC 9964.
 - A new `jwtMlDsa65Key(pub)` takes the raw 1,952 bytes, as `jwtEd25519Key`
   takes 32. M4 adds `jwtMlDsa65SigningKey(seed)`.
 - `JwtVerifier` decodes a signature into a buffer of `JWT_MAX_SIGNATURE`
@@ -250,9 +257,9 @@ Each stage is one PR, and each needs S2 (SHA-3) merged.
 
 | Stage | What it adds | Gate |
 | --- | --- | --- |
-| **M1** | `std/crypto/mldsa.ts`, verify only. Spec first: `specs/fips204-mldsa.md`, `contracts/fips204-mldsa.json` and `test/spec/fips204-mldsa.ts`, before any code, as S2 and S3 do. NIST ACVP ML-DSA sigVer vectors, plus Wycheproof's ML-DSA verify files if they cover the malformed-hint and out-of-range z cases. `tests/link/crypto_mldsa`, `docs/security/crypto-mldsa.md` with its index row, a `bench/instructions.json` row, and the guide and reference pages. | S2 merged; the contract's `check` and `mutate` pass |
-| **M2** | x509 and pki as §4 says, and the six limbo cases | M1; the records `crypto-x509.md` and `crypto-pki.md` updated |
-| **M3** | jwt verify: `JWT_ALG_ML_DSA_65`, `jwtMlDsa65Key`, `JWT_MAX_SIGNATURE` raised to 3,309, and the 1,368-character signature-text check raised to 4,412 | M1; `crypto-jwt.md` updated |
+| **M1** | `std/crypto/mldsa.ts`, verify only. Spec first: `specs/fips204-mldsa.md`, `contracts/fips204-mldsa.json` and `test/spec/fips204-mldsa.ts`, before any code, as S2 and S3 do. NIST ACVP ML-DSA sigVer vectors, plus Wycheproof's `mldsa_65_verify_test.json`, which covers the malformed-hint and out-of-range z cases. `tests/link/crypto_mldsa`, `docs/security/crypto-mldsa.md` with its index row, a `bench/instructions.json` row, and the guide and reference pages. | S2 merged; the contract's `check` and `mutate` pass |
+| **M2** | x509 and pki as §4 says, spec first for RFC 9881, the one ML-DSA-65 limbo case, and refused chains from an outside signer | M1; the records `crypto-x509.md` and `crypto-pki.md` updated |
+| **M3** | jwt verify, spec first for RFC 9964: `JWT_ALG_ML_DSA_65`, `jwtMlDsa65Key`, `JWT_MAX_SIGNATURE` raised to 3,309, and the 1,368-character signature-text check raised to 4,412 | M1; `crypto-jwt.md` updated |
 | **M4** | KeyGen and Sign: `Secret` seed and key, hedged randomness as a parameter, every intermediate wiped, `tests/ct-asm.js` cases for the rejection loop, ACVP keyGen and sigGen vectors; `jwtMlDsa65SigningKey` | M1, and the owner starting it |
 | **M5** | TLS: client verify, `signature_algorithms`, server signing, and `tlsFlightCapacity`'s signature estimate updated to 3,309 bytes | M2 and M4, and a peer CI can run |
 
@@ -316,15 +323,18 @@ decades. It comes back when a caller needs one of these:
 ## 7. Questions for the owner
 
 1. Accept ML-DSA-65 with M1 to M3 (verify only), or defer the whole package?
+   **Answered: accept** (§8).
 2. Verify ML-DSA-44 and ML-DSA-87 too, in M1, or only when a caller names
-   one?
+   one? **Not asked. The filed stages take ML-DSA-65 alone.**
 3. Start M4 (signing) after M3, or only when a JWT issuer or a TLS server
-   asks for it?
-4. Is the deferral of SLH-DSA, with §6's triggers, the right call?
+   asks for it? **M4 is not filed.** It waits for the owner to start it.
+4. Is the deferral of SLH-DSA, with §6's triggers, the right call? **Not
+   asked. The deferral stands.**
 
 ## 8. The owner's decision
 
-Not recorded. Issue #2714 and its parent #2708 carry no
-`<!-- decision -->` comment on §7's questions, and #2708's owner checklist
-still lists "Accept or defer the signatures design note" as open. Until one
-lands, M1 to M5 stay unbuilt, and this section is where the answer goes.
+On 2026-12-23 the owner chose to file M1, M2 and M3 as stages ready to build:
+ML-DSA-65, verify only. The plan is
+[`pq-signatures.plan.md`](../.claude/plans/pq-signatures.plan.md). M4
+(signing) and M5 (TLS) are not filed, so `std` still signs nothing with
+ML-DSA after M3.
