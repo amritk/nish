@@ -296,6 +296,7 @@ shown).
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
+| [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read |
@@ -3431,6 +3432,113 @@ export const main = (): i32 => {
   // Natively there is no page, and the module says so.
   console.log(socketLastError() === SOCKET_UNSUPPORTED);
   console.log(link.received);
+  return 0;
+};
+```
+
+## `nish/host/datagram`
+
+`nish/host/datagram` gives a game built with `--target wasm32` one WebTransport
+session's datagrams: messages that may be lost, repeated or late, and that
+never wait behind one another. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its requests into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+them between steps.
+
+| Call | Does |
+| --- | --- |
+| `datagramConnect(url, certHash)` | asks the page to open a session; `false` when one is open or on its way, the URL is past 1,024 bytes, or `certHash` is neither empty nor 32 bytes |
+| `datagramSend(src, at, n)` | queues `n` bytes of `src` from `at` as one datagram; `false` when it was not queued |
+| `datagramReceive(dst, at)` | copies the oldest datagram into `dst` and answers its length, `DATAGRAM_EMPTY` (-1) with none waiting, or `DATAGRAM_SHORT` (-2) when `dst` is too small (the datagram stays) |
+| `datagramState()` | `DATAGRAM_IDLE`, `DATAGRAM_CONNECTING`, `DATAGRAM_OPEN` or `DATAGRAM_CLOSED` |
+| `datagramMaxSize()` | the longest datagram the path takes now, in bytes; 0 with no session |
+| `datagramDropped(way)` | how many datagrams the page dropped since the connect: `DATAGRAM_SENT` for the game's own, `DATAGRAM_RECEIVED` for the server's |
+| `datagramCloseReason()` | why there is no session, once the state is `DATAGRAM_CLOSED` |
+| `datagramCloseCode()` | the code the session was closed with, when the reason is `DATAGRAM_ENDED` |
+| `datagramLastError()` | why the last connect or send answered `false`: `DATAGRAM_TOO_LONG`, `DATAGRAM_BAD_HASH`, `DATAGRAM_UNSUPPORTED`, or 0 for a reason that may pass |
+| `datagramClose(code)` | asks the page to close the session with a code of the application's own, 0 or more |
+
+The page acts between steps, so nothing changes during one: after
+`datagramConnect` answers `true` the state still reads as before, and a later
+step sees it move. A URL starting with `/` is the page's own host over
+`https:`, a whole `https:` URL is used as given, and the page refuses any
+other. `certHash` is the SHA-256 of a self-signed certificate, for a server
+with no other kind; an empty array asks for the browser's normal check. A
+browser accepts a pinned hash only for an ECDSA P-256 certificate valid for at
+most 14 days.
+
+A session that cannot be opened is a state, not an error. The close reasons:
+
+| Reason | Means |
+| --- | --- |
+| `DATAGRAM_ENDED` | one side closed the session |
+| `DATAGRAM_UNAVAILABLE` | this browser has no WebTransport |
+| `DATAGRAM_REFUSED` | the page refused the URL, or the server or its certificate failed the handshake |
+| `DATAGRAM_TIMED_OUT` | the server had not answered after 8 seconds |
+| `DATAGRAM_LOST` | an open session ended without a close |
+
+The game can then open `nish/host/socket` instead;
+[Datagrams, when late is worthless](browser-games.md#datagrams-when-late-is-worthless)
+shows both together.
+
+Nothing is queued without bound, and nothing closes the session for falling
+behind. The page keeps the newest 64 datagrams that arrived since the last step
+and drops the oldest past that. What it has already moved into the module (up
+to 64 KiB) stays until the game reads it, so read until `DATAGRAM_EMPTY` on
+every step. `datagramSend` answers `false` when the 16 KiB of outbound storage
+is full, and the page drops the oldest datagrams when the browser does not keep
+up. `datagramDropped` counts what the page drops. What the network or the
+browser loses is not known, and a send that answered `false` is not counted.
+
+Every byte `datagramReceive` hands over came from the network. Parse it as you
+would any untrusted input
+([`docs/security/host-datagram.md`](../../security/host-datagram.md)).
+
+The module adds about 82 KB of storage to a program that imports it. On a
+native target it compiles and every call answers: `datagramConnect` and
+`datagramSend` answer `false` with `DATAGRAM_UNSUPPORTED`, and the state stays
+`DATAGRAM_IDLE`. A native program that wants datagrams uses `nish/net`'s QUIC
+and WebTransport modules.
+
+<!-- nish:ok -->
+```ts
+import {
+  DATAGRAM_IDLE,
+  DATAGRAM_OPEN,
+  DATAGRAM_UNSUPPORTED,
+  datagramConnect,
+  datagramLastError,
+  datagramReceive,
+  datagramSend,
+  datagramState,
+} from "nish/host/datagram";
+
+const POSITION: readonly u8[] = [1, 0, 10, 0, 20];
+
+// No pinned certificate: the browser's normal check.
+const ANY_CERTIFICATE: readonly u8[] = [];
+
+// Called once a step by the page's loop; answers how many datagrams it read.
+const step = (message: u8[]): i32 => {
+  let received: i32 = 0;
+  if (datagramState() === DATAGRAM_IDLE) {
+    datagramConnect("/play", ANY_CERTIFICATE);
+  }
+  if (datagramState() === DATAGRAM_OPEN) {
+    datagramSend(POSITION, 0, 5);
+  }
+  while (datagramReceive(message, 0) >= 0) {
+    received += 1;
+  }
+  return received;
+};
+
+export const main = (): i32 => {
+  const message: u8[] = new Array<u8>(2048);
+  const received: i32 = step(message);
+  // Natively there is no page, and the module says so.
+  console.log(datagramLastError() === DATAGRAM_UNSUPPORTED);
+  console.log(received);
   return 0;
 };
 ```

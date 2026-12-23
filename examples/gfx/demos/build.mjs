@@ -107,6 +107,7 @@ const PAGE = [
   "page-gfx-advice.mjs",
   "page-gfx-audio.mjs",
   "page-gfx-sprite.mjs",
+  "page-datagram.mjs",
   "page-parts.mjs",
   "page-socket.mjs",
   "page.mjs",

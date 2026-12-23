@@ -1,0 +1,52 @@
+// The end-to-end game for nish/page/game: the least `nish/host/game` asks of
+// one (init, step, draw and a size), and the calls of `nish/host/datagram` for
+// tests/host-datagram/e2e/check.mjs to drive. The page writes the server's URL
+// into SCRATCH and its certificate's hash into HASH, because the server mints
+// the certificate after this is built, and `dial` hands both to the module.
+import { gameSetSize } from "nish/host/game"
+import {
+  datagramClose,
+  datagramCloseCode,
+  datagramCloseReason,
+  datagramConnect,
+  datagramMaxSize,
+  datagramReceive,
+  datagramSend,
+  datagramState,
+} from "nish/host/datagram"
+
+export const SCRATCH = new Array<u8>(4096)
+
+/** The certificate hash `dial` pins, written by the page. */
+export const HASH = new Array<u8>(32)
+
+const text = (bytes: u8[], n: i32): string => {
+  const parts: string[] = []
+  for (let i: i32 = 0; i < toI32(bytes.length) && i < n; i++) {
+    parts.push(String.fromCharCode(toI32(bytes[i])))
+  }
+  return parts.join("")
+}
+
+/** Connects to the URL in SCRATCH's first `n` bytes, pinning HASH. */
+export const dial = (n: i32): boolean => datagramConnect(text(SCRATCH, n), HASH)
+
+export const put = (at: i32, n: i32): boolean => datagramSend(SCRATCH, at, n)
+export const take = (at: i32): i32 => datagramReceive(SCRATCH, at)
+export const state = (): i32 => datagramState()
+export const closeReason = (): i32 => datagramCloseReason()
+export const closeCode = (): i32 => datagramCloseCode()
+export const maxSize = (): i32 => datagramMaxSize()
+export const hangUp = (code: i32): void => {
+  datagramClose(code)
+}
+
+export const init = (seed: i32): void => {
+  gameSetSize(16, 16)
+}
+
+export const step = (nowMs: f64): void => {}
+
+export const draw = (alpha: f64, frameMs: f64): void => {}
+
+export const main = (): void => {}

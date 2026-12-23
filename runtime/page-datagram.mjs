@@ -227,7 +227,7 @@ export const attachDatagram = (module, options = {}) => {
   /** The hash to pin, null for none, or undefined when the module's is not one. */
   const certHash = () => {
     if (pageHash !== undefined) {
-      return pageHash.slice();
+      return pageHash;
     }
     if (options.url !== undefined) {
       // The module's hash is for the module's server.

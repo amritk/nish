@@ -12,6 +12,10 @@ Scope are at that change.
 
 ## Scope
 
+| File | What |
+| --- | --- |
+| `runtime/runtime-sha256.c` | the kernel `nish_sha256_compress`, its three block bodies, its constants and the CPU questions |
+
 - `runtime/runtime-sha256.c`: `nish_sha256_compress` (`:299`), its guard
   (`:301`), the inlined block for x86-64 (SHA-NI with SSSE3 and SSE4.1) and
   for AArch64 (the ARMv8 Cryptography Extension's `sha256h`, `sha256h2`,

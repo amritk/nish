@@ -50,7 +50,7 @@ Drawing into a frame of pixels and making short sounds: 30 modules.
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 8 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 10 modules.
 
 </scalar-card>
 
@@ -215,6 +215,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 
 | Module | |
 | --- | --- |
+| [`nish/host/datagram`](host/datagram.md) | `nish/host/datagram` on a native target, where no page runs the game and so nothing pumps a session: the same exports as the `wasm32` module, which is the one the reference describes, and a `datagramConnect` that answers `false` with `DATAGRAM_UNSUPPORTED`. |
+| [`nish/host/datagram.wasm32`](host/datagram.wasm32.md) | Unreliable datagrams for a game built for `wasm32`, over one WebTransport session pumped by the page that runs it. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |

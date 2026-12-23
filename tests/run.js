@@ -2279,7 +2279,7 @@ const DEALT_SECTIONS = {
   faultEval: { name: "the fault-eval section", selected: true, tail: true },
   sqliteWalFull: { name: "the sqlite_wal_full section", selected: true, tail: true },
   gfx: { name: "the gfx section", selected: true, tail: true },
-  hostSocket: { name: "the host-socket and game-net-chat sections", selected: true, tail: true },
+  hostSocket: { name: "the host-socket, host-datagram and game-net-chat sections", selected: true, tail: true },
   netReadSplit: { name: "the net_read_split section", selected: true, tail: true },
   jsonCoerceCorpus: { name: "the json-coerce-corpus section", selected: selects("json-coerce-corpus", "json_coerce") },
 }
@@ -51449,6 +51449,7 @@ if (!only || "game-page".includes(only)) {
   fs.copyFileSync(path.join(root, "runtime", "page-game.d.ts"), path.join(dir, "page-game.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-datagram.d.ts"), path.join(dir, "page-datagram.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -51511,6 +51512,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-parts.d.ts",
     "runtime/page-socket.mjs",
     "runtime/page-socket.d.ts",
+    "runtime/page-datagram.mjs",
+    "runtime/page-datagram.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
@@ -54918,6 +54921,36 @@ runGfxChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 runGfxWindowsChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 }
 
+/**
+ * Runs one of the scripts of tests/host-datagram, which print `ok <name>` or
+ * `not ok <name>\t<detail>` a check and then `checks: N`, and reports each line as a check of
+ * the section `name`. The count is pinned: a check that goes missing is caught.
+ */
+const relayDatagram = (name, script, args, ran, expected) => {
+  const res = spawnSync(process.execPath, [path.join(root, "tests", "host-datagram", ...script), ...args], {
+    cwd: root,
+    encoding: "utf8",
+    // Past every script's own deadlines, which name what hung.
+    timeout: 240000,
+    killSignal: "SIGKILL",
+  })
+  const lines = res.stdout.split("\n")
+  const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+  check(
+    `${name}: ${ran}`,
+    res.status === (results.every((line) => line.startsWith("ok ")) ? 0 : 1) &&
+      results.length === expected &&
+      lines.includes(`checks: ${expected}`),
+    shown(res)
+  )
+  for (const line of results) {
+    const ok = line.startsWith("ok ")
+    const rest = ok ? line.slice(3) : line.slice(7)
+    const tab = rest.indexOf("\t")
+    check(`${name}: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+  }
+}
+
 if (dealtHere("hostSocket")) {
 // --- nish/host/socket and the page half that pumps it (WP102 S3) ---
 // tests/link/std_host_socket_wasm32/page-game.ts is a wasm game that only forwards the module's
@@ -55179,6 +55212,160 @@ if (!only || "host-socket-scope".includes(only)) {
   }
   const full = scoped(files)
   check("host-socket-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
+}
+
+// --- nish/host/datagram and the page half that pumps it (WP111 S11) ---
+// tests/link/std_host_datagram_wasm32/page-game.ts is a wasm game that only forwards the
+// module's functions; tests/host-datagram/page/check.mjs loads it, attaches
+// runtime/page-datagram.mjs over a stand-in WebTransport, and prints a line per check.
+if (!only || "host-datagram".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-datagram: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-datagram")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const compiled = spawnNish(
+      ["tests/link/std_host_datagram_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    check("host-datagram: a game over nish/host/datagram compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink(
+            [at("ll/page-game.ll"), at("ll/datagram.wasm32.ll"), at("ll/ring.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            ["-o", at("game.wasm"), "--profile", "wasm-host"]
+          )
+        : null
+    if (linked !== null && check("host-datagram: it links as a wasm-host module", linked.status === 0, shown(linked))) {
+      relayDatagram("host-datagram", ["page", "check.mjs"], [dir], "the checks ran to the end", 72)
+    }
+  }
+}
+
+// --- what nish/host/datagram costs a program that does not import it (WP111 S11) ---
+// Two wasm-host modules that differ by one import: the one without it has no datagram entry in
+// its layout, no datagram unit and no datagram export.
+if (!only || "host-datagram-size".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-datagram-size: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-datagram-size")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const body = (extra) => `const COUNT = new Int32Array(1)
+
+export const bump = (by: i32): i32 => {
+  COUNT[0] = COUNT[0] + by
+  return COUNT[0]${extra}
+}
+
+export const main = (): void => {}
+`
+    fs.writeFileSync(at("plain.ts"), body(""))
+    fs.writeFileSync(at("wired.ts"), `import { datagramState } from "nish/host/datagram"\n\n${body(" + datagramState()")}`)
+    /** Builds `dir/<name>.ts` as a wasm-host module: its units, its layout's entries, its exports and its memory's bytes, or the failed step. */
+    const built = async (name) => {
+      const compiled = spawnNish(
+        [at(`${name}.ts`), "--target", "wasm32", "--emit-dts", at(`${name}/${name}.d.ts`), "-o", `${at(`${name}-ll`)}/`],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (compiled.status !== 0) return { failed: shown(compiled) }
+      const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+      const linked = wasmHostLink(
+        [...units.map((file) => path.join(at(`${name}-ll`), file)), "runtime/runtime-wasm.c"],
+        ["-o", at(`${name}/${name}.wasm`), "--profile", "wasm-host"]
+      )
+      if (linked.status !== 0) return { failed: shown(linked) }
+      const loader = await import(pathToFileURL(at(`${name}/${name}.mjs`)).href)
+      const bytes = fs.readFileSync(at(`${name}/${name}.wasm`))
+      const loaded = loader.loadSync(bytes, {})
+      return {
+        units,
+        layout: Object.entries(loaded.layout).map(([entry, { length, stride }]) => ({ entry, bytes: length * stride })),
+        exports: WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map((entry) => entry.name),
+        memory: loaded.memory.buffer.byteLength,
+      }
+    }
+    const plain = await built("plain")
+    const wired = await built("wired")
+    if (
+      check(
+        "host-datagram-size: a module without the import and one with it both build as wasm-host",
+        plain.failed === undefined && wired.failed === undefined,
+        `${plain.failed ?? ""}${wired.failed ?? ""}`
+      )
+    ) {
+      // DATAGRAM_CTRL, _URL, _CERT, _OUT and _IN: 64 + 1,024 + 33 + 16,392 + 65,544.
+      const DATAGRAM_STORAGE_BYTES = 83057
+      const datagramOf = (module) => module.layout.filter(({ entry }) => entry.startsWith("DATAGRAM_"))
+      const stored = datagramOf(wired).reduce((sum, { bytes }) => sum + bytes, 0)
+      check(
+        `host-datagram-size: the module that imports nish/host/datagram lays out five DATAGRAM_ arrays, ${DATAGRAM_STORAGE_BYTES} bytes, in a memory that holds them`,
+        datagramOf(wired).length === 5 && stored === DATAGRAM_STORAGE_BYTES && wired.memory >= DATAGRAM_STORAGE_BYTES,
+        JSON.stringify(wired)
+      )
+      check(
+        "host-datagram-size: the module without the import has no DATAGRAM_ entry in its layout, no datagram unit and no datagram export",
+        datagramOf(plain).length === 0 &&
+          plain.units.join(",") === "plain.ll" &&
+          !plain.exports.some((name) => name.includes("DATAGRAM")) &&
+          wired.exports.some((name) => name.includes("DATAGRAM")),
+        JSON.stringify(plain)
+      )
+      check(
+        "host-datagram-size: and its memory is smaller than the other's by at least a page",
+        plain.memory + 65536 <= wired.memory,
+        `${plain.memory} and ${wired.memory} bytes`
+      )
+    }
+  }
+}
+
+// --- the security scope sees the datagram's files, and only a record's scope covers one (WP111 S11, #3116) ---
+if (!only || "host-datagram-scope".includes(only)) {
+  const scopeScript = path.join(root, "scripts", "security-scope.mjs")
+  const files = ["std/host/datagram.ts", "std/host/datagram.wasm32.ts", "runtime/page-datagram.mjs"]
+  /**
+   * Runs the scope check over a tree holding the datagram's files, a record whose scope has
+   * `rows`, and an index whose Areas row names `indexed`.
+   */
+  const scoped = (rows, indexed = []) => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-datagram-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) put(file, "")
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    put("docs/security/r.md", `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`)
+    const area = indexed.length === 0 ? "" : `| R | [r.md](r.md) | ${indexed.map((file) => `\`${file}\``).join(", ")} |\n`
+    put("docs/security/README.md", `## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n${area}\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n`)
+    const res = spawnSync("node", [scopeScript, "--root", tree], { encoding: "utf8", timeout: 60000 })
+    fs.rmSync(tree, { recursive: true, force: true })
+    return res
+  }
+  for (const missing of files) {
+    const res = scoped(files.filter((file) => file !== missing))
+    check(
+      `host-datagram-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+      res.status === 1 && res.stderr.includes(`${missing}: in no record's scope`) && files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+      shown(res)
+    )
+    const indexed = scoped(files.filter((file) => file !== missing), files)
+    check(
+      `host-datagram-scope: and still refuses ${missing} when the index's Areas row names it`,
+      indexed.status === 1 && indexed.stderr.includes(`${missing}: in no record's scope`),
+      shown(indexed)
+    )
+  }
+  const full = scoped(files)
+  check("host-datagram-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
 }
 
 // --- examples/game-net-chat: two players over one server (WP102 S5) ---
@@ -55589,7 +55776,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56853,6 +57040,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        "runtime/page-datagram.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -56916,6 +57104,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        "runtime/page-datagram.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -67854,6 +68043,75 @@ if (!only || "playground-llvm".includes(only)) {
     survivors.length === 0,
     `survived (or did not apply): ${survivors.join(", ")}`
   )
+}
+
+// --- nish/host/datagram in a real browser, against a real server (WP111 S11) ---
+// tests/host-datagram/e2e/server.ts.txt is a native echo server on nish/net/webtransport and
+// game.ts.txt a page game over nish/host/datagram, kept as .txt as host-socket-e2e's are.
+// check.mjs serves page.html to headless Chromium, which dials the server by its
+// certificate's hash. This section is after the stop because only CI's shard 1 installs
+// Chromium, through the playground's Playwright: where that is installed a missing browser
+// fails here by name, and where it is not the section is a counted skip.
+if (!only || "host-datagram-e2e".includes(only)) {
+  const why = wasmHostTools()
+  const playgroundPackage = path.join(root, "playground", "package.json")
+  const hasPlaywright = (() => {
+    try {
+      createRequire(playgroundPackage).resolve("playwright")
+      return true
+    } catch {
+      return false
+    }
+  })()
+  if (why !== null) {
+    skip(`host-datagram-e2e: ${why}`)
+  } else if (!hasPlaywright) {
+    skip("host-datagram-e2e: no Playwright to drive Chromium (npm ci --prefix playground)")
+  } else {
+    const dir = path.join(buildDir, "host-datagram-e2e")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(path.join(dir, "src"), { recursive: true })
+    const at = (name) => path.join(dir, name)
+    /** Every `.ll` the compiler wrote into `dir/<name>`. */
+    const units = (name) =>
+      fs
+        .readdirSync(at(name))
+        .filter((file) => file.endsWith(".ll"))
+        .sort()
+        .map((file) => path.join(at(name), file))
+    for (const name of ["server.ts", "game.ts"]) {
+      fs.copyFileSync(path.join(root, "tests", "host-datagram", "e2e", `${name}.txt`), at(`src/${name}`))
+    }
+    const server = spawnNish([at("src/server.ts"), "--allow-panics", "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
+    const game = spawnNish(
+      [at("src/game.ts"), "--target", "wasm32", "--emit-dts", at("game/game.d.ts"), "-o", `${at("game-ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const compiled = check(
+      "host-datagram-e2e: the echo server compiles natively, and the game for wasm32",
+      server.status === 0 && game.status === 0,
+      shown(server) + shown(game)
+    )
+    const links = compiled
+      ? [
+          wasmHostLink([...units("server-ll"), "runtime/runtime.c"], ["-o", at("server"), "--profile", "speed"]),
+          wasmHostLink([...units("game-ll"), "runtime/runtime-wasm.c"], ["-o", at("game/game.wasm"), "--profile", "wasm-host"]),
+        ]
+      : []
+    if (
+      compiled &&
+      check(
+        "host-datagram-e2e: the server links natively and the game as wasm-host",
+        links.every((res) => res.status === 0),
+        links.map(shown).join("")
+      )
+    ) {
+      relayDatagram("host-datagram-e2e", ["e2e", "check.mjs"], [dir, playgroundPackage], "the checks ran to the end", 14)
+      // The same check under each mutant of runtime/page-datagram.mjs: the guard a check is
+      // cited for is removed in memory, and that check is the first to fail.
+      relayDatagram("host-datagram-e2e", ["e2e", "mutants.mjs"], [dir, playgroundPackage], "every page-datagram mutant was run", 6)
+    }
+  }
 }
 
 // WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
