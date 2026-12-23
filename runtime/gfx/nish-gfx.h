@@ -136,6 +136,12 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /** Additive: src * 1 + dst * 1, for colour and alpha both. */
 #define NISHGFX_BLEND_ADD 2
 
+/**
+ * The color format of a target or a pipeline with no color attachment, in
+ * place of a WGPUTextureFormat: no value webgpu.h assigns.
+ */
+#define NISHGFX_COLOR_NONE 0x100
+
 /* Depth modes nishgfx_pipeline_desc_depth() takes. */
 /** No depth attachment: the pipeline draws into a pass that has none. */
 #define NISHGFX_DEPTH_NONE 0
@@ -579,10 +585,17 @@ void nishgfx_shader_release(NishGfxShader *shader);
  * A render pipeline builder: one vertex buffer of `stride` bytes (0 for no
  * vertex buffer), one color target of `color_format`, triangle list.
  *
+ * An empty `fs_entry` builds a depth-only pipeline: it writes the depth
+ * attachment and leaves the color target alone. NISHGFX_COLOR_NONE takes
+ * only such a pipeline, and such a pipeline needs a depth format:
+ * nishgfx_pipeline_create answers null for either without the other.
+ *
  * @param shader the module both stages come from
  * @param vs_entry the vertex stage's entry point, NUL-terminated
- * @param fs_entry the fragment stage's entry point, NUL-terminated
- * @param color_format the color target's WGPUTextureFormat
+ * @param fs_entry the fragment stage's entry point, NUL-terminated, or empty
+ *   for depth only
+ * @param color_format the color target's WGPUTextureFormat, or
+ *   NISHGFX_COLOR_NONE for a pass with no color
  * @param stride the vertex buffer's stride in bytes, or 0 for none
  * @returns the builder, or null when memory runs out
  */
@@ -626,6 +639,24 @@ int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *desc, uint32_t mode);
  * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
  */
 int32_t nishgfx_pipeline_desc_depth(NishGfxPipelineDesc *desc, uint32_t mode);
+/**
+ * Set every part of what the pipeline does with a depth attachment, in place
+ * of nishgfx_pipeline_desc_depth's three modes. The format must be the one
+ * the pass's attachment has.
+ *
+ * @param desc the builder
+ * @param format Depth24Plus (0x2e) or Depth32Float (0x30)
+ * @param compare the WGPUCompareFunction, 2 (less) to 8 (always) but not 6
+ *   (not-equal): the six nish/gfx names
+ * @param write nonzero for a kept fragment to store its depth
+ * @param bias a constant added to a fragment's depth, in the format's
+ *   smallest steps
+ * @param slope a bias scaled by the triangle's steepest depth slope
+ * @returns 0, or -1 for another format or compare, a slope that is not
+ *   finite, or a null builder (the depth state is unchanged)
+ */
+int32_t nishgfx_pipeline_desc_depth_state(NishGfxPipelineDesc *desc, uint32_t format, uint32_t compare,
+                                          uint32_t write, int32_t bias, float slope);
 /**
  * Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
  *
@@ -791,7 +822,7 @@ int32_t nishgfx_bind_group_texture(NishGfxBindGroup *group, uint32_t binding, Ni
  * @param binding the binding number
  * @param offscreen the target bound
  * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
- *   built, or a 17th binding
+ *   built, a 17th binding, or a target with no colour (NISHGFX_COLOR_NONE)
  */
 int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *group, uint32_t binding, NishGfxOffscreen *offscreen);
 /**
@@ -881,7 +912,8 @@ void nishgfx_encoder_finish(NishGfxEncoder *encoder);
  * A render pass on one color view. load != 0 keeps the view's contents;
  * otherwise it is cleared to (r, g, b, a). A view with a depth attachment
  * (nishgfx_offscreen_create_depth) keeps or clears its depth with the
- * colour, and clears it to 1.0.
+ * colour, and clears it to 1.0. A view with no colour ignores the four
+ * colour numbers.
  *
  * @param encoder the encoder that records it
  * @param view the color view it draws into
@@ -894,6 +926,23 @@ void nishgfx_encoder_finish(NishGfxEncoder *encoder);
  */
 NishGfxPass *nishgfx_pass_begin(NishGfxEncoder *encoder, NishGfxView *view, uint32_t load,
                                 double r, double g, double b, double a);
+/**
+ * As nishgfx_pass_begin, clearing a depth attachment to `depth_clear`: 0.0 for
+ * reversed depth, whose far plane is 0.
+ *
+ * @param encoder the encoder that records it
+ * @param view the view it draws into
+ * @param load nonzero to keep the view's contents, its depth among them
+ * @param r the clear color's red, 0 to 1
+ * @param g the clear color's green, 0 to 1
+ * @param b the clear color's blue, 0 to 1
+ * @param a the clear color's alpha, 0 to 1
+ * @param depth_clear the depth a cleared pass starts from, 0 to 1
+ * @returns the pass, or null for a null encoder or view, a `depth_clear` outside 0
+ *   to 1, or when it cannot begin
+ */
+NishGfxPass *nishgfx_pass_begin_depth(NishGfxEncoder *encoder, NishGfxView *view, uint32_t load,
+                                      double r, double g, double b, double a, double depth_clear);
 /**
  * Set the pass's pipeline.
  *
@@ -1016,17 +1065,20 @@ NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *device, uint32_t width
 NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *device, uint32_t width, uint32_t height,
                                                   uint32_t format);
 /**
- * As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the
- * same size when `depth` is nonzero: a pass begun on the target's view
- * carries it.
+ * As `nishgfx_offscreen_create_format`, with a depth attachment of the same
+ * size when `depth` is nonzero: a pass begun on the target's view carries
+ * it. `format` may be NISHGFX_COLOR_NONE for a target of depth alone, which
+ * has no pixels to read or to bind.
  *
  * @param device the device it lives on
  * @param width the width in pixels, 1 to 16384
  * @param height the height in pixels, 1 to 16384
- * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28
- * @param depth nonzero for a depth attachment
- * @returns the target, or null for another format, a side outside 1 to
- *   16384, or when the device answers none
+ * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28, or
+ *   NISHGFX_COLOR_NONE with a depth attachment
+ * @param depth 0 for no depth attachment, else its WGPUTextureFormat:
+ *   Depth24Plus (0x2e, or 1) or Depth32Float (0x30)
+ * @returns the target, or null for another format of either, neither
+ *   attachment, a side outside 1 to 16384, or when the device answers none
  */
 NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *device, uint32_t width, uint32_t height,
                                                  uint32_t format, uint32_t depth);
@@ -1049,9 +1101,9 @@ NishGfxView *nishgfx_offscreen_view(NishGfxOffscreen *offscreen);
  * @param offscreen the target to read
  * @param dst the buffer the pixels are copied into
  * @param cap the bytes dst holds
- * @returns 0; -1 when cap < width * height * 4 or the target is RGBA16Float
- *   (dst untouched); -2 when the
- *   map fails (an error is queued on the device)
+ * @returns 0; -1 when cap < width * height * 4, or the target is RGBA16Float
+ *   or has no colour (dst untouched); -2 when the map fails (an error is
+ *   queued on the device)
  */
 int32_t nishgfx_offscreen_read(NishGfxOffscreen *offscreen, void *dst, size_t cap);
 
