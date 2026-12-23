@@ -10373,10 +10373,14 @@ that, for a local and a path alike:
     ternary, a `while`, a string path, a generic class and f64 mode);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
-    `a[i] = v` reads `a` and `i`, runs `v`, then checks, so it is proved only if
-    `v` leaves `i` and `a` alone: `xs[i] = (i = 0)` keeps its check
-    (`arr_bounds_store_rhs`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A field store evaluates its receiver before
+    `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
+    only if `v` leaves alone `a`, every local the index reads and any length it
+    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
+    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
+    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
+    the last one proven. A field store evaluates its receiver before
     its value, and `g.hs[i].n = (i = 0)` is judged that way round
     (`arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
@@ -10507,8 +10511,21 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](#forbidden-constructs-phase-0-validator): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](#forbidden-constructs-phase-0-validator). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that is
+a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with such
+an operand to a binary operator or `~` (`reject_index_assignment`, and its
+`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
+operand of a unary `-` and a call's arguments are not looked into, so
+`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
+it needs `--allow-panics`. The array is read before the index, and a
+call in the index that may replace the array keeps the check. `a[i] = v` reads
+both before `v` and checks after it, so a call or a write in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`,
+`arr_index_bitwise_rewritten`).
 
 ### Array literals
 
@@ -19624,13 +19641,14 @@ fragment `tests/run.js` matches and the case that proves it.
 | `x.prototype` | `` `.prototype` access is forbidden in Nish (no prototype chain) `` | `reject_prototype_access` |
 | `Object.assign/create/defineProperty/defineProperties/setPrototypeOf/getPrototypeOf` | `` `Object.assign` is forbidden in Nish (object layout is fixed at compile time) `` (and analogous) | `reject_object_assign`, `reject_object_define_property`, `reject_object_set_prototype` |
 | `o["x"]`, `` o[`x`] `` | `` String-keyed element access is forbidden in Nish; use `obj.name` (no dynamic property lookup) `` | `reject_string_key_access` |
-| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index` |
+| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index`, `reject_index_assignment` |
 | dynamic `import(...)` | `` Dynamic `import()` is forbidden in Nish (modules are resolved at compile time) `` | `reject_dynamic_import` |
 | `import.meta`, and a member access or a call through it (`import.foo` stays a syntax error, and `meta` is a name everywhere else: `tests/parser/names-meta.ts`) | `` `import.meta` is forbidden in Nish (a module has no runtime object; resolve paths at compile time) `` | `reject_import_meta`, `reject_import_meta_call` |
 
 "Numeric-shaped" index keys pass the validator (identifiers, numeric
-literals, parentheses, unary `+`/`-`, `+ - * / %` over those, calls,
-property and element access); the checker then requires a numeric type.
+literals, parentheses, unary `+`/`-`/`~`, `+ - * / %` and
+`& | ^ << >> >>>` over those, calls, property and element access); the checker
+then requires a numeric type.
 
 Each of these is parsed and refused by its rule, once: a module with several
 reports the first in source order (`reject_expr_forms_together`). `typeof`,
