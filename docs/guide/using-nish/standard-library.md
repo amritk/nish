@@ -3487,10 +3487,17 @@ Nothing is queued without bound, and nothing closes the session for falling
 behind. The page keeps the newest 64 datagrams that arrived since the last step
 and drops the oldest past that. What it has already moved into the module (up
 to 64 KiB) stays until the game reads it, so read until `DATAGRAM_EMPTY` on
-every step. `datagramSend` answers `false` when the 16 KiB of outbound storage
-is full, and the page drops the oldest datagrams when the browser does not keep
-up. `datagramDropped` counts what the page drops. What the network or the
-browser loses is not known, and a send that answered `false` is not counted.
+every step.
+
+One step can send 16 KiB, counting 4 bytes more for each datagram, and past
+that `datagramSend` answers `false`. In a `nish/gfx` program the steps of one
+frame share that. The page hands the datagrams to the browser in order, as fast
+as the browser takes them. When it falls behind, old datagrams make way for new
+ones: once the game sends again, the page drops what has waited over 50 ms.
+Closing drops what still waits, which may be all but the first datagram of the
+step that calls `datagramClose`, so send last words a few steps earlier.
+`datagramDropped` counts what the page drops. What the network or the browser loses is not known, and a send
+that answered `false` is not counted.
 
 Every byte `datagramReceive` hands over came from the network. Parse it as you
 would any untrusted input

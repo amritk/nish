@@ -70,7 +70,7 @@ globalThis.location = { href: "http://page.test/dir/index.html" };
 /**
  * A `WebTransport` stand-in class and every session made of it. `sent` holds
  * the very arrays the page wrote, so a view of the module's memory would show;
- * with `stall` set, a write settles only when `release` is called.
+ * with `stall` set, a write settles only when its entry in `waiting` is.
  */
 const transports = () => {
   const made = [];
@@ -338,6 +338,7 @@ const world = (options = {}) => {
   eq("page: nothing is sent before afterStep", session.sent.length, 0);
   t.pump.afterStep();
   t.bytes("DATAGRAM_OUT").fill(255, 8);
+  await settle();
   eq(
     "page: afterStep sends each record of DATAGRAM_OUT as one datagram of its own copy, in order, an empty one included",
     [session.heard(), t.out.peekLength(), session.sent.every((d) => d.buffer !== t.memory.buffer && d.byteLength === d.buffer.byteLength)],
@@ -707,31 +708,115 @@ const world = (options = {}) => {
 {
   const t = world();
   const session = await t.opened();
-  session.stall = true;
-  for (let i = 0; i < 70; i++) {
-    t.say(i);
-  }
+  const burst = Array.from({ length: 100 }, (_, i) => i);
+  burst.forEach((tag) => t.say(tag));
   t.pump.afterStep();
-  eq(
-    "page: 70 sends in one step hand the browser the newest 64 and count the 6 oldest",
-    [session.heard().map((d) => d[0]), t.game.dropped(SENT), t.game.dropped(RECEIVED)],
-    [Array.from({ length: 64 }, (_, i) => i + 6), 6, 0],
-  );
-  t.say(200);
-  t.pump.afterStep();
-  eq("page: a browser that takes nothing is handed nothing more, and that counts", [session.sent.length, t.game.dropped(SENT)], [64, 7]);
-  session.waiting[0].resolve();
-  session.waiting[1].reject(new Error("lost"));
   await settle();
-  for (const tag of [201, 202, 203]) {
+  eq(
+    "page: 100 sends in one step all go, in order, to a browser that takes them",
+    [session.heard().map((d) => d[0]), t.game.dropped(SENT)],
+    [burst, 0],
+  );
+}
+
+{
+  // The page's clock, moved by hand: what is under test is which datagrams wait.
+  const real = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  // Each step is a task of its own, as a frame is.
+  const step = async (t, tag) => {
     t.say(tag);
+    t.pump.afterStep();
+    await settle();
+    clock += 10;
+  };
+  const t = world();
+  const session = await t.opened();
+  session.stall = true;
+  for (let i = 0; i < 100; i++) {
+    await step(t, i);
   }
+  const stalled = [session.sent.length, t.game.dropped(SENT)];
+  session.stall = false;
+  session.waiting[0].resolve();
+  await settle();
+  eq(
+    "page: a browser that stalled for 100 steps then gets the newest, and the rest are counted",
+    [stalled, session.heard().map((d) => d[0]), t.game.dropped(SENT)],
+    [[1, 93], [0, 94, 95, 96, 97, 98, 99], 93],
+  );
+
+  const u = world();
+  const slow = await u.opened();
+  slow.stall = true;
+  [1, 2, 3].forEach((tag) => u.say(tag));
+  u.pump.afterStep();
+  await settle();
+  clock += 1000;
+  u.pump.afterStep();
+  slow.waiting[0].reject(new Error("lost"));
+  await settle();
+  eq(
+    "page: without a newer datagram none is too old, and a write that fails makes room like one taken",
+    [slow.heard(), u.game.dropped(SENT)],
+    [[[1], [2]], 0],
+  );
+  // 4 is a second newer than 3, which still waits.
+  u.say(4);
+  u.game.put(0, 1200);
+  u.pump.afterStep();
+  slow.datagrams.maxDatagramSize = 1000;
+  slow.waiting[1].resolve();
+  await settle();
+  slow.waiting[2].resolve();
+  await settle();
+  u.pump.beforeStep();
+  eq(
+    "page: the size limit is read again when a datagram that waited is handed over",
+    [slow.heard(), u.game.dropped(SENT)],
+    [[[1], [2], [4]], 2],
+  );
+
+  const v = world();
+  const eager = await v.opened();
+  [1, 2, 3].forEach((tag) => v.say(tag));
+  v.pump.afterStep();
+  clock += 1000;
+  v.say(4);
+  v.pump.afterStep();
+  await settle();
+  eq(
+    "page: a slow step in the same task is no wait: a browser that takes them gets both steps' datagrams",
+    [eager.heard().map((d) => d[0]), v.game.dropped(SENT)],
+    [[1, 2, 3, 4], 0],
+  );
+  performance.now = real;
+}
+
+{
+  const t = world();
+  const session = await t.opened();
+  session.stall = true;
+  [1, 2, 3].forEach((tag) => t.say(tag));
+  t.game.hangUp(7);
+  t.pump.afterStep();
+  t.pump.beforeStep();
+  session.waiting[0].resolve();
+  await settle();
   t.pump.afterStep();
   eq(
-    "page: each write that settles, taken or failed, makes room for the newest",
-    [session.heard().slice(64), t.game.dropped(SENT)],
-    [[[202], [203]], 8],
+    "page: what still waits when the session ends is never sent, and counts",
+    [session.heard(), session.closes, t.game.dropped(SENT)],
+    [[[1]], [7], 2],
   );
+  // The browser ends the session where the module cannot see it: after a step's send.
+  const next = await t.opened();
+  t.say(4);
+  next.fail(new Error("gone"));
+  await settle();
+  t.pump.afterStep();
+  eq("page: a datagram the module queued on a session that was already lost counts too", [next.heard(), t.game.dropped(SENT)], [[], 1]);
 }
 
 {
@@ -755,6 +840,7 @@ const world = (options = {}) => {
   const after = [t.out.peekLength(), t.game.dropped(SENT), t.game.state()];
   t.say(5);
   t.pump.afterStep();
+  await settle();
   eq(
     "page: a corrupt DATAGRAM_OUT is emptied and counted once, and the session goes on",
     [after, session.heard()],

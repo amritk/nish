@@ -46,8 +46,10 @@ it gets RST_STREAM FLOW_CONTROL_ERROR ("A held stream's window", below).
 | `std/net/http2-tls.ts` | `Http2TlsServer`: `accept`, `readable`, `writable`, `signP256`, `next`, `flush`, `refused`, `close`, `rest` |
 | `std/net/hpack.ts` | the integer, string and Huffman codecs, `HpackCursor`, `HpackTable`, `HpackWork`, `HpackDecoder` and `HpackEncoder`: every index, slice, overflow, divide and array-length site, the window checks, the malformed blocks refused, and the memory a decoded block leaves |
 
-Out of scope: what HPACK's compression gives away about a field's value to a
-peer that can choose its neighbours (CRIME's kind of leak), TLS
+Out of scope: everything about `nish/net/hpack` its row above does not name,
+which no record covers yet, such as what its compression gives away about a
+field's value to a peer that can choose its neighbours (CRIME's kind of leak);
+TLS
 (`docs/security/tls.md`, whose TLS-3 and TLS-4 this carrier inherits), and
 `nish:net`. The external suites — `h2spec`, `curl --http2`, Chrome — run in
 S2's interop job, not here.

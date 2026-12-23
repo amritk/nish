@@ -11,10 +11,12 @@
 // through `byteRingOver`, which reads nothing out of bounds whatever the
 // counts say. Everything a server sends is bounded: the page holds the newest
 // `HELD` datagrams between two steps and no more, and one `DATAGRAM_IN` could
-// never hold is dropped.
+// never hold is dropped. Everything sent is bounded too: a step fills
+// `DATAGRAM_OUT` at most, and what has waited past `STALE_MS` for the browser
+// goes when a step sends more.
 //
-// It needs no document, only `WebTransport`, timers and `location`, so it runs
-// in a worker as it does in a page.
+// It needs no document, only `WebTransport`, `performance`, timers and
+// `location`, so it runs in a worker as it does in a page.
 import { byteRingOver } from "./page.mjs";
 
 // The control words (`DATAGRAM_CTRL`), as std/host/datagram.wasm32.ts names them.
@@ -44,9 +46,11 @@ const LOST = 5;
 
 const I32_MAX = 2147483647;
 const HASH_BYTES = 32;
-// The most datagrams held between two steps, and the most handed to the
-// browser that it has not taken yet.
+// The most datagrams that arrived held between two steps.
 const HELD = 64;
+// How long a datagram waits for the browser before a newer one takes its place,
+// counted from the end of the task that sent it.
+const STALE_MS = 50;
 const DEFAULT_TIMEOUT_MS = 8000;
 
 const field = (layout, name) => {
@@ -130,9 +134,11 @@ export const attachDatagram = (module, options = {}) => {
   // are written from these and never read back, so a module that writes over
   // them changes nothing the page does.
   //
-  // `live` is `{ transport, timer, writer, writing }`, or null without a
-  // session; everything a promise reports is dropped unless it is about the
-  // session that is `live`.
+  // `live` is `{ transport, timer, writer, writing, waiting }`, or null
+  // without a session; everything a promise reports is dropped unless it is
+  // about the session that is `live`. `waiting` holds the datagrams the browser
+  // has not been handed, oldest first, as `{ datagram, batch }`, and a
+  // batch's `since` is when its wait began.
   let live = null;
   let state = 0;
   let droppedOut = 0;
@@ -159,13 +165,17 @@ export const attachDatagram = (module, options = {}) => {
       ? word(Math.min(live.transport.datagrams.maxDatagramSize, out.capacity - 4))
       : 0;
 
-  /** Forgets the session, then closes it, so nothing the browser reports of that close is heard. */
+  /**
+   * Forgets the session, then closes it, so nothing the browser reports of that
+   * close is heard. What waited to be sent never will be, and counts.
+   */
   const drop = (closeCode) => {
     const session = live;
     live = null;
     if (session === null) {
       return;
     }
+    droppedOut += session.waiting.length;
     clearTimeout(session.timer);
     try {
       session.transport.close({ closeCode });
@@ -286,7 +296,7 @@ export const attachDatagram = (module, options = {}) => {
       end(REFUSED);
       return;
     }
-    const session = { transport, timer: undefined, writer: null, writing: 0 };
+    const session = { transport, timer: undefined, writer: null, writing: false, waiting: [] };
     live = session;
     session.timer = setTimeout(() => {
       if (session === live) {
@@ -326,13 +336,26 @@ export const attachDatagram = (module, options = {}) => {
     report();
   };
 
-  /** Hands one datagram to the browser. A write that fails is a datagram lost. */
-  const send = (session, datagram) => {
-    const settled = () => {
-      session.writing--;
-    };
-    session.writing++;
-    session.writer.write(datagram).then(settled, settled);
+  /**
+   * Hands the browser the oldest datagram that waits, and the next when that
+   * write settles. One at a time, because a datagram the browser's stream
+   * holds can no longer make way for a newer one. A write that fails is a
+   * datagram lost.
+   */
+  const send = (session) => {
+    while (session === live && !session.writing && session.waiting.length > 0) {
+      const { datagram } = session.waiting.shift();
+      if (datagram.length > maxSize()) {
+        droppedOut++;
+        continue;
+      }
+      const settled = () => {
+        session.writing = false;
+        send(session);
+      };
+      session.writing = true;
+      session.writer.write(datagram).then(settled, settled);
+    }
   };
 
   return {
@@ -355,29 +378,38 @@ export const attachDatagram = (module, options = {}) => {
       }
       report();
     },
-    /** Sends what the module put on `DATAGRAM_OUT`, the newest when the browser is behind. */
+    /**
+     * Sends what the module put on `DATAGRAM_OUT`. When the browser is behind,
+     * what has waited longer than `STALE_MS` makes way for it.
+     */
     afterStep() {
-      // Only an open session drains the ring: what is left when one ends is
-      // never sent.
-      if (state === OPEN && live !== null) {
-        const longest = maxSize();
-        const waiting = [];
-        for (let n = out.peekLength(); n !== -1; n = out.peekLength()) {
-          // A copy of its own for each, because the browser reads it later and
-          // the module writes over the ring in its next step. When what waits
-          // is not a record, `shift` empties the ring.
-          const datagram = new Uint8Array(Math.max(n, 0));
-          if (out.shift(datagram) < 0 || n > longest) {
-            droppedOut++;
-          } else {
-            waiting.push(datagram);
-          }
+      const session = state === OPEN ? live : null;
+      // No write settles while the page's own code runs, so steps that share a
+      // task, however slow, are no wait: the clock starts when the task ends.
+      const batch = { since: Infinity };
+      let fresh = false;
+      for (let n = out.peekLength(); n !== -1; n = out.peekLength()) {
+        // A copy of its own for each, because the browser reads it later and
+        // the module writes over the ring in its next step. When what waits
+        // is not a record, `shift` empties the ring.
+        const datagram = new Uint8Array(Math.max(n, 0));
+        if (out.shift(datagram) < 0 || session === null) {
+          droppedOut++;
+        } else {
+          session.waiting.push({ datagram, batch });
+          fresh = true;
         }
-        const late = Math.max(waiting.length - (HELD - live.writing), 0);
-        droppedOut += late;
-        for (let i = late; i < waiting.length; i++) {
-          send(live, waiting[i]);
+      }
+      if (fresh) {
+        queueMicrotask(() => {
+          batch.since = performance.now();
+        });
+        const now = performance.now();
+        while (now - session.waiting[0].batch.since > STALE_MS) {
+          session.waiting.shift();
+          droppedOut++;
         }
+        send(session);
       }
       report();
     },

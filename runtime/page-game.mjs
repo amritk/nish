@@ -4,8 +4,8 @@
 // touch input into GAME_INPUT, and plays the ids the game queues on
 // GAME_SOUNDS through WebAudio. What else a game's imports need of the page (a
 // WebSocket for nish/host/socket, WebTransport for nish/host/datagram) is a
-// part page-parts.mjs loads for a game that has its storage. Plain ECMAScript importing only its siblings, so a
-// page serves the files as they are.
+// part page-parts.mjs loads for a game that has its storage. Plain ECMAScript
+// importing only its siblings, so a page serves the files as they are.
 //
 // Every browser object (`fetch`, `WebAssembly`, `AudioContext`,
 // `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `addEventListener`) is read from

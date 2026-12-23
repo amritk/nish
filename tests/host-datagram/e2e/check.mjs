@@ -140,8 +140,10 @@ try {
   const sizes = [1, 2, 3, 100, 1000, opened.maxSize];
   const back = await wire("echoes", sizes, PATIENCE_MS);
   check("datagrams of 1 byte to the largest come back as they were", back.missing.length === 0 && back.wrong === 0, back);
+  // A copy of the last batch's 100 bytes may arrive in the next, as a slow echo's would.
+  await wire("repeat", 3);
   const many = await wire("echoes", Array.from({ length: 60 }, (_, i) => 4 + i * 5), PATIENCE_MS);
-  check("sixty datagrams sent in one step come back as they were", many.missing.length === 0 && many.wrong === 0, many);
+  check("sixty datagrams of sixty sizes come back as they were", many.missing.length === 0 && many.wrong === 0, many);
 
   const ended = await wire("order", PATIENCE_MS);
   check(

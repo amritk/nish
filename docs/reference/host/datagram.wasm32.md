@@ -163,11 +163,17 @@ The page keeps the newest 64 datagrams that arrived
 since the last step and moves them into `DATAGRAM_IN` before the next one.
 When a 65th arrives the oldest it holds goes, and `datagramDropped` counts
 it. What already lies in `DATAGRAM_IN` stays until the game reads it, so a
-game reads until `DATAGRAM_EMPTY` on every step. In the other direction
-`datagramSend` answers `false` when `DATAGRAM_OUT` is full, and the page
-drops, and counts, the oldest datagrams the browser is not keeping up with.
+game reads until `DATAGRAM_EMPTY` on every step.
 
 </scalar-detail>
+
+In the other direction a step may send as many datagrams as `DATAGRAM_OUT`
+holds: 16 KiB, counting 4 bytes more for each. Past that `datagramSend`
+answers `false`. (`nish/page/gfx` empties it once a frame, so there the
+steps of one frame share it.) The page hands them all to the browser, in
+order, as fast as the browser takes them. When the browser falls behind,
+old datagrams make way for new ones: once the game sends again, whatever
+has waited over 50 ms is dropped, and `datagramDropped` counts it.
 
 <scalar-detail title="Unavailable is a state">
 
@@ -208,8 +214,11 @@ connect to is the browser's to decide (a secure page, and its
 
 Asks the page to close the session. The page acts before the next step, and
 the state is then `DATAGRAM_CLOSED` with the reason `DATAGRAM_ENDED`.
-Datagrams sent in this step go out first, and may still be lost. A
-`datagramConnect` the page has not acted on yet is taken back: no session
+What the browser has not taken by then is dropped and counted, and that may
+be all but the first datagram of this step. Send last words a few steps
+before the close, or put them in `code`.
+
+A `datagramConnect` the page has not acted on yet is taken back: no session
 is opened and the state reads as it did before, but the datagrams that
 connect dropped are gone. Without a session it does nothing.
 

@@ -11,8 +11,10 @@ It was written on top of `main` at `b799229c`, in the change that adds the
 files, and names functions rather than lines, so it has no `file:line` anchors
 to move.
 
-**Result.** The page keeps at most 64 datagrams between two steps and has at
-most 64 writes in flight, and it counts every one it drops. It opens only
+**Result.** The page keeps at most 64 arrived datagrams between two steps. What
+it has yet to send is what the program sent in the last 50 ms, or what it last
+sent, and one write is in flight. It counts every datagram it drops from an
+open session. It opens only
 `https:` URLs, and it refuses the connect rather than drop a certificate pin it
 cannot read. Nothing a session reports after it ended reaches the module. Three
 findings, all Low: one decided and two open.
@@ -71,9 +73,11 @@ claims.
 Three sets of checks were seen to fail with what they pin removed:
 
 - the `host-datagram-e2e` checks, on six mutants that every CI run repeats;
-- the "page:" checks, on 47 edits of `runtime/page-datagram.mjs` that each took
-  out one guard, run once by hand. A 48th survived: the copy `target` makes of
-  the URL's bytes matters only for a shared memory, which no check here has;
+- the "page:" checks, on edits of `runtime/page-datagram.mjs` that each took out
+  one guard, run once by hand: 47 of the file as first written, and 12 of the
+  sending half after it was rewritten in review. One more survived: the copy
+  `target` makes of the URL's bytes matters only for a shared memory, which no
+  check here has;
 - the `host-datagram-scope` checks that refuse a file, on the scope script as
   it was.
 
@@ -91,16 +95,32 @@ no bytes, are dropped and counted; the longest that fits is not"). A full ring
 makes the rest wait in that queue ("page: what a full ring has no room for
 waits its turn, in order and uncounted").
 
-Outgoing, at most 64 writes are in flight. The oldest waiting ones are dropped
-("page: 70 sends in one step hand the browser the newest 64 and count the 6
-oldest"), and a browser that never takes a write is handed no more ("page: a
-browser that takes nothing is handed nothing more, and that counts").
+Outgoing, the program decides the amount and the page bounds the wait. A step
+hands over at most what `DATAGRAM_OUT` holds, 16 KiB, and all of it goes to a
+browser that takes it ("page: 100 sends in one step all go, in order, to a
+browser that takes them"). One write is in flight at a time. When a step sends
+more, whatever has waited over 50 ms (`STALE_MS`) is dropped, so a stalled
+browser holds back 50 ms of datagrams and not a backlog ("page: a browser that
+stalled for 100 steps then gets the newest, and the rest are counted"). The
+wait is counted from the end of the task that sent the datagram, because the
+browser takes nothing while the program's steps run ("page: a slow step in the
+same task is no wait: a browser that takes them gets both steps' datagrams"). A
+program that stops sending leaves its last ones waiting, and they stay bounded
+because nothing joins them ("page: without a newer datagram none is too old,
+and a write that fails makes room like one taken"). The size limit is read
+again at the hand-over ("page: the size limit is read again when a datagram
+that waited is handed over").
 
 A handshake is given 8 seconds, or `timeoutMs` ("page: 8 seconds without a
 handshake close the session as TIMED_OUT"; against a real server, "a server
 that never answers is given up on").
 
-The counts cover what the module and the page dropped. A datagram the browser
+The counts cover what the module and the page dropped, what still waited to be
+sent when the session ended included ("page: what still waits when the session
+ends is never sent, and counts", "page: a datagram the module queued on a
+session that was already lost counts too"). A connect starts both counts at 0,
+so a datagram that arrived in the old session and was still held by the page
+then is dropped and is in neither count. A datagram the browser
 or the network lost is not known to either, and is not counted. A send the
 module refused answered `false`, and is not counted either.
 
@@ -134,6 +154,14 @@ A pin is never dropped quietly:
 - When the page chooses the URL, the module's hash does not apply to it ("page:
   the module's hash is not used for a URL the page chose, and the page's own
   is"). The browser then checks the certificate as it does for any site.
+
+A pin does not cover the fallback. A session that fails for any reason, a
+refused certificate and a blocked UDP port included, ends as
+`DATAGRAM_CLOSED`, and the guide's example then opens a WebSocket, which has the
+browser's normal certificate check and no pin. Someone on the path who drops
+UDP can so choose the unpinned way. The program decides whether it falls back;
+[the guide](../guide/using-nish/browser-games.md#datagrams-when-late-is-worthless)
+says so beside its example.
 
 ### The page reads module storage as untrusted
 

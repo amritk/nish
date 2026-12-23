@@ -470,6 +470,10 @@ it asked unless the page sets `timeoutMs`, and opens a WebSocket instead. Only
 the game can do that: it knows the other URL, and that its messages mean the
 same on both.
 
+If the game pins its server's certificate with a hash, think before it falls
+back. Anyone between the player and the server can block UDP and so force the
+WebSocket, which has no pin, only the browser's normal certificate check.
+
 <!-- nish:ok --target wasm32 -->
 ```ts
 import {
@@ -532,6 +536,18 @@ export const step = (nowMs: f64): void => {
 
 export const main = (): void => {};
 ```
+
+A burst is fine up to a limit: one step can send 16 KiB, counting 4 bytes more
+for each datagram, which is 13 datagrams of 1,200 bytes. In a `nish/gfx`
+program the steps of one frame share it. Past that `datagramSend` answers
+`false`. When the browser cannot keep up, the page drops
+datagrams that have waited over 50 ms as soon as the game sends newer ones, so
+a slow connection gets the latest positions, not a backlog.
+
+In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, nothing
+wakes the loop when a session opens, fails or times out, or when a datagram
+arrives. Call `requestRedraw()` on every frame while the program connects or
+expects messages, or use the continuous mode.
 
 - **Number your messages.** A datagram may be lost, arrive twice, or arrive
   after a newer one. Put a counter in each and ignore one older than the last

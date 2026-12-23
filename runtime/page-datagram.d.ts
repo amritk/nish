@@ -44,7 +44,11 @@ export interface DatagramPump {
    * that arrived into `DATAGRAM_IN`. Called before the module steps.
    */
   beforeStep(): void;
-  /** Sends what the module wrote to `DATAGRAM_OUT` while the session is open. Called after the module steps. */
+  /**
+   * Sends what the module wrote to `DATAGRAM_OUT` while the session is open.
+   * Older datagrams the browser has not taken after 50 ms are dropped for it.
+   * Called after the module steps.
+   */
   afterStep(): void;
   /** Closes the session and drops waiting datagrams; the module's memory is not written. */
   close(): void;
