@@ -71,7 +71,7 @@ later change may not make it worse by more than the band.
 
 A row that races several layouts prints a line for each. A timing that a row
 throws away (a load generator's core past 80 percent, for one) is counted under
-"Notes" with its reason, and a row left with none on either side is listed under
+"Notes" with its reason, and a row with none left on one side is listed under
 "Not measured". It is never replaced by a guess.
 
 ## The `--gpu` reading
