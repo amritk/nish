@@ -172,6 +172,7 @@ import {
   nishgfx_shader_shared,
   nishgfx_shader_shared_clear,
   nishgfx_surface_acquire,
+  nishgfx_surface_frame,
   nishgfx_surface_present,
   nishgfx_surface_present_mode,
   nishgfx_surface_srgb,
@@ -1125,17 +1126,11 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   }
   // The window's view is settled before the pipelines that name its format
   // are built and before the first frame takes a texture of it.
-  const wantsWindow: boolean = hooks && gfxPassWantsWindow()
+  const wantsWindow: boolean = hooks && passWantsWindow()
   GFX_WINDOW_VIEW[0] = 0
   GFX_WINDOW_VIEW[1] = app.windowSamples
   if (wantsWindow) {
-    const surface = gpu.surface
-    GFX_WINDOW_VIEW[0] =
-      surface !== null
-        ? toI32(nishgfx_surface_srgb(surface, app.windowSrgb ? toU32(1) : toU32(0)))
-        : app.windowSrgb
-          ? GFX_WINDOW_OFFSCREEN_SRGB
-          : GFX_WINDOW_OFFSCREEN
+    GFX_WINDOW_VIEW[0] = native.windowFormat(gpu, app.windowSrgb)
   }
   // Every shader the setup declared is built before the first frame, and a
   // WGSL error is the shader's, not the run's: gfxShaderError reads it.
@@ -1187,6 +1182,8 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
     // The target the upscale samples, rebound only when the post hook
     // presents another.
     let presented: i32 = GFX_TARGET_SCENE
+    // Whether the last frame drew into the window, at scale 1.
+    let wasWindow = false
     scene.bind(table, atlas, frame, cameraBuffer)
     // The texture gfxPresentPixels lends a caller's buffer to, as tall as
     // this turn's window needs: bound in the shim until the turn ends.
@@ -1277,13 +1274,16 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
         // a scaled target covers: the controller's side, then a divisor's
         // share of it, rounded up. The camera shrinks by the divisor only
         // when the frame draws to the scene target the upscale stretches.
-        const dw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
-        const dh: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        // After a window frame, which runs at scale 1, the controller's side
+        // waits for a frame the upscale shows.
+        const shrinks: boolean = resizing && !wasWindow
+        const dw: f64 = shrinks && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
+        const dh: f64 = shrinks && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
         const aw: f64 = gfxDivided(dw, divisor)
         const ah: f64 = gfxDivided(dh, divisor)
         const sx: f64 = fullWidth > 0 ? dw / toF64(fullWidth) / (scaled ? toF64(divisor) : 1.0) : 1.0
         const sy: f64 = fullHeight > 0 ? dh / toF64(fullHeight) / (scaled ? toF64(divisor) : 1.0) : 1.0
-        app.scale = resizing ? controller.scale : 1.0
+        app.scale = shrinks ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         // The hooks record the frame's passes, after draw staged its sprites.
         gfxPassBeginFrame(sx)
@@ -1303,11 +1303,20 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
         const ready: boolean =
           scaled &&
           hooks &&
-          gfxPassesDrawable(passShaders, passComputes, passStorages, passMeshes, passTargets, scene, passWindow)
+          gfxPassesDrawable(
+            passShaders,
+            passComputes,
+            passStorages,
+            passMeshes,
+            passTargets,
+            scene,
+            passWindow
+          )
         // A frame whose passes draw into the window has no scene to draw and
         // none to stretch, and a bare one no sprites either: it writes none
         // of what sprites read.
         const direct: boolean = ready && gfxPassWindowFrame()
+        wasWindow = direct
         const bare: boolean = direct && runs <= 0 && !framebuffer
         if (direct) {
           app.scale = 1.0
@@ -1372,12 +1381,13 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
           // The groups this frame's replay makes, which a steady chain
           // keeps at 0 after its first frame.
           GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
-          const shown = direct ? native.frameView(gpu, target) : null
           if (ready) {
             native.writePassUniforms(gpu, passKit, uniformData, toI32(GFX_PASS_STATE[GFX_PASS_DRAWS_AT]))
             passMeshes.writeFrame(gpu, passKit)
             // A window frame has no scene pass to split its own passes around.
-            const split: i32 = toI32(GFX_PASS_STATE[direct ? GFX_PASS_COMMANDS_AT : GFX_PASS_SPLIT_AT])
+            const split: i32 = toI32(
+              direct ? GFX_PASS_STATE[GFX_PASS_COMMANDS_AT] : GFX_PASS_STATE[GFX_PASS_SPLIT_AT]
+            )
             const count: i32 = toI32(GFX_PASS_STATE[GFX_PASS_COMMANDS_AT])
             const kept: boolean = GFX_PASS_STATE[GFX_PASS_SCENE_DRAWN_AT] !== 0.0
             // The storage writes all come before the first dispatch, and
@@ -1386,6 +1396,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             // The dispatches all come before the first pass, so they run
             // before any draw reads what they write.
             gfxReplayDispatches(gpu, count, passComputes)
+            if (direct) {
+              native.takeFrame(gpu, target)
+            }
             gfxReplay(
               gpu,
               toI32(0),
@@ -1398,7 +1411,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
               passMeshes,
               passKit,
               passWindow,
-              shown,
+              target,
               aw,
               ah
             )
@@ -1417,7 +1430,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
               passMeshes,
               passKit,
               passWindow,
-              shown,
+              target,
               aw,
               ah
             )
@@ -1430,7 +1443,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             if (!bare) {
               native.present(
                 gpu,
-                shown,
+                target,
                 true,
                 pipeline,
                 overlayGroup,
@@ -1452,7 +1465,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             }
             native.present(
               gpu,
-              native.frameView(gpu, target),
+              target,
               false,
               upPipeline,
               upGroup,
@@ -1473,7 +1486,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
           }
           native.present(
             gpu,
-            native.frameView(gpu, target),
+            target,
             false,
             pipeline,
             group,
@@ -2052,31 +2065,45 @@ class GfxNative {
   }
 
   /**
-   * The frame's own texture: the offscreen target's, or the window's next
-   * image, taken once a frame.
+   * Takes the window's next image for the frame's passes to draw into.
+   * Without one, as while the window is minimised, they record nothing.
    *
    * @param gpu the context
    * @param target the frame's target
-   * @returns its view, or null for a frame to skip, whose surface has no texture
    */
-  frameView(gpu: GpuContext, target: RenderTarget): NishGfxView | null {
-    const o = target.offscreen
-    if (o !== null) {
-      return nishgfx_offscreen_view(o)
-    }
+  takeFrame(gpu: GpuContext, target: RenderTarget): void {
     const s = gpu.surface
-    return s !== null ? nishgfx_surface_acquire(s) : null
+    const o = target.offscreen
+    if (o === null && s !== null) {
+      nishgfx_surface_acquire(s)
+    }
   }
 
   /**
-   * Records and submits the frame into `view`: through the scene, one draw of the upscale and then
+   * Settles which format the window's passes draw in: the sRGB view of the
+   * window's texture or the plain one.
+   *
+   * @param gpu the context
+   * @param srgb whether the view encodes sRGB
+   * @returns the format, or 0 when the surface has no such view
+   */
+  windowFormat(gpu: GpuContext, srgb: boolean): i32 {
+    const s = gpu.surface
+    if (s === null) {
+      return srgb ? GFX_WINDOW_OFFSCREEN_SRGB : GFX_WINDOW_OFFSCREEN
+    }
+    return toI32(nishgfx_surface_srgb(s, srgb ? toU32(1) : toU32(0)))
+  }
+
+  /**
+   * Records and submits the frame into `target`'s texture: through the scene, one draw of the upscale and then
    * the overlay's runs, unstyled; without it the framebuffer when one is
    * presented and then one instanced draw a run. It calls the shim as
    * RenderPass does, with nothing to box.
    *
    * @param gpu the context
-   * @param view what `frameView` answered: null records nothing
-   * @param over whether the frame's own passes drew into `view`, so that this one draws over them
+   * @param target the frame's target, whose texture this takes unless `over`: with none to take it records nothing
+   * @param over whether the frame's own passes drew into the window, so that this one draws over them
    * @param pipeline the pass's pipeline
    * @param group its bind group 0
    * @param upscale whether the pass is dynamic resolution's upscale
@@ -2091,7 +2118,7 @@ class GfxNative {
    */
   present(
     gpu: GpuContext,
-    view: NishGfxView | null,
+    target: RenderTarget,
     over: boolean,
     pipeline: RenderPipeline,
     group: BindGroup,
@@ -2106,6 +2133,14 @@ class GfxNative {
     to: i32
   ): void {
     const d = gpu.device
+    const o = target.offscreen
+    const s = gpu.surface
+    let view: NishGfxView | null = null
+    if (o !== null) {
+      view = nishgfx_offscreen_view(o)
+    } else if (s !== null) {
+      view = over ? nishgfx_surface_frame(s) : nishgfx_surface_acquire(s)
+    }
     let e: NishGfxEncoder | null = null
     if (d !== null && view !== null) {
       e = nishgfx_encoder_create(d)
@@ -2115,7 +2150,15 @@ class GfxNative {
     }
     const p = upscale
       ? nishgfx_pass_begin(e, view, 0, 0.0, 0.0, 0.0, 1.0)
-      : nishgfx_pass_begin(e, view, over ? toU32(1) : toU32(0), GFX_FRAME[0], GFX_FRAME[1], GFX_FRAME[2], GFX_FRAME[3])
+      : nishgfx_pass_begin(
+          e,
+          view,
+          over ? toU32(1) : toU32(0),
+          GFX_FRAME[0],
+          GFX_FRAME[1],
+          GFX_FRAME[2],
+          GFX_FRAME[3]
+        )
     const rp = pipeline.pipeline
     const g = group.group
     const b = instances.buffer
@@ -2446,7 +2489,7 @@ const GFX_WINDOW_OFFSCREEN_SRGB: i32 = 0x17
 const windowDepthFormat = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_WINDOW_DEPTH_AT])
 
 /** Whether any shader the game declared draws into the window. */
-const gfxPassWantsWindow = (): boolean => {
+const passWantsWindow = (): boolean => {
   let any = false
   for (let i: i32 = 0; !any && i < GFX_MAX_SHADERS && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]; i++) {
     any = shaderInt(i, toI32(2)) === GFX_FORMAT_WINDOW
@@ -2603,13 +2646,13 @@ class GfxPassBuilt {
       }
       const count: i32 = shaderInt(i, GFX_SHADER_LAYOUT_AT + 2)
       for (let a: i32 = 0; a < count && a < GFX_MAX_ATTRIBUTES; a++) {
-        const format: i32 = attributeInt(i, a, toI32(0))
+        const kind: i32 = attributeInt(i, a, toI32(0))
         const offset: i32 = attributeInt(i, a, toI32(1))
         const location: i32 = attributeInt(i, a, toI32(2))
         const status: i32 =
           attributeInt(i, a, toI32(3)) === 0
-            ? nishgfx_pipeline_desc_attribute(desc, toU32(format), toU64(offset), toU32(location))
-            : nishgfx_pipeline_desc_instance_attribute(desc, toU32(format), toU64(offset), toU32(location))
+            ? nishgfx_pipeline_desc_attribute(desc, toU32(kind), toU64(offset), toU32(location))
+            : nishgfx_pipeline_desc_instance_attribute(desc, toU32(kind), toU64(offset), toU32(location))
         set = status === 0 && set
       }
       if (depth > 0) {
@@ -3499,14 +3542,15 @@ class GfxPassKit {
             toU32(1)
           )
         : null
-    this.compare = on && d !== null ? nishgfx_sampler_create(d, NISHGFX_FILTER_COMPARE) : null
+    this.compare = on && d !== null ? nishgfx_sampler_create(d, toU32(NISHGFX_FILTER_COMPARE)) : null
     // A new texture reads zero, which would put everything in shadow: a pass
     // with no draw clears it to 1, the far side.
-    const e = d !== null ? nishgfx_encoder_create(d) : null
+    const e: NishGfxEncoder | null = d !== null ? nishgfx_encoder_create(d) : null
     const o = this.depth
-    const v = o !== null ? nishgfx_offscreen_view(o) : null
+    const v: NishGfxView | null = o !== null ? nishgfx_offscreen_view(o) : null
     if (e !== null) {
-      const far = v !== null ? nishgfx_pass_begin_depth(e, v, 0, 0.0, 0.0, 0.0, 0.0, 1.0) : null
+      const far: NishGfxPass | null =
+        v !== null ? nishgfx_pass_begin_depth(e, v, 0, 0.0, 0.0, 0.0, 0.0, 1.0) : null
       if (far !== null) {
         nishgfx_pass_end(far)
       }
@@ -3527,9 +3571,7 @@ class GfxPassKit {
     const f = this.frame
     const o = this.depth
     const c = this.compare
-    return (
-      t !== null && n !== null && u !== null && st !== null && f !== null && o !== null && c !== null
-    )
+    return t !== null && n !== null && u !== null && st !== null && f !== null && o !== null && c !== null
   }
 
   /** Releases what was made. */
@@ -4212,14 +4254,7 @@ class GfxPassGroup {
     const f = kit.frame
     const cs = kit.compare
     this.group =
-      on &&
-      d !== null &&
-      ls !== null &&
-      ns !== null &&
-      u !== null &&
-      st !== null &&
-      f !== null &&
-      cs !== null
+      on && d !== null && ls !== null && ns !== null && u !== null && st !== null && f !== null && cs !== null
         ? nishgfx_bind_group_new_pass(d)
         : null
     const g = this.group
@@ -4816,7 +4851,7 @@ const gfxPassActiveSide = (t: i32, active: f64, height: boolean): f64 => {
     return active
   }
   if (t === GFX_TARGET_WINDOW) {
-    return GFX_PASS_STATE[height ? GFX_PASS_WINDOW_HEIGHT_AT : GFX_PASS_WINDOW_WIDTH_AT]
+    return height ? GFX_PASS_STATE[GFX_PASS_WINDOW_HEIGHT_AT] : GFX_PASS_STATE[GFX_PASS_WINDOW_WIDTH_AT]
   }
   if (t < 0 || t >= GFX_MAX_TARGETS) {
     return 0.0
@@ -4888,7 +4923,8 @@ class GfxWindowTarget {
 
   /** Whether the device made them. */
   has(): boolean {
-    return this.target !== null
+    const t = this.target
+    return t !== null
   }
 
   /** Releases them. */
@@ -4940,8 +4976,9 @@ class GfxPassRun {
    * @param enc the frame's encoder
    * @param targets the declared targets
    * @param scene the scene
-   * @param window what a pass into the window draws into besides `frame`
-   * @param frame the window's texture this frame, or null when it has none
+   * @param window what a pass into the window draws into besides the frame's own texture
+   * @param gpu the context, whose surface has the window's texture this frame
+   * @param shown the frame's target, which has it without a window
    * @param at the command's first float
    * @param activeWidth the scene's width the frame draws, at its scale
    * @param activeHeight the scene's height the frame draws, at its scale
@@ -4951,7 +4988,8 @@ class GfxPassRun {
     targets: GfxPassTargets,
     scene: GfxScene,
     window: GfxWindowTarget,
-    frame: NishGfxView | null,
+    gpu: GpuContext,
+    shown: RenderTarget,
     at: i32,
     activeWidth: f64,
     activeHeight: f64
@@ -4982,8 +5020,16 @@ class GfxPassRun {
     }
     if (t === GFX_TARGET_WINDOW) {
       const w = window.target
-      if (w !== null && frame !== null) {
-        v = nishgfx_window_target_view(w, frame, lastWindowPass(at) ? toU32(1) : toU32(0))
+      const surface = gpu.surface
+      const offscreen = shown.offscreen
+      let f: NishGfxView | null = null
+      if (offscreen !== null) {
+        f = nishgfx_offscreen_view(offscreen)
+      } else if (surface !== null) {
+        f = nishgfx_surface_frame(surface)
+      }
+      if (w !== null && f !== null) {
+        v = nishgfx_window_target_view(w, f, lastWindowPass(at) ? toU32(1) : toU32(0))
       }
     }
     if (t === 0) {
@@ -5552,7 +5598,7 @@ const gfxReplay = (
   meshes: GfxPassMeshes,
   kit: GfxPassKit,
   window: GfxWindowTarget,
-  frame: NishGfxView | null,
+  shown: RenderTarget,
   activeWidth: f64,
   activeHeight: f64
 ): void => {
@@ -5571,7 +5617,7 @@ const gfxReplay = (
     }
     c = c + 1
     if (GFX_PASS_COMMANDS[at] === toF64(GFX_OP_PASS)) {
-      using run = new GfxPassRun(enc, targets, scene, window, frame, at, activeWidth, activeHeight)
+      using run = new GfxPassRun(enc, targets, scene, window, gpu, shown, at, activeWidth, activeHeight)
       // The draws after a pass are its own, up to the next pass.
       let more = true
       while (more && c < to && c < GFX_MAX_COMMANDS) {

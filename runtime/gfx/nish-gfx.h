@@ -393,6 +393,14 @@ uint32_t nishgfx_surface_present_mode(NishGfxSurface *surface);
  */
 NishGfxView *nishgfx_surface_acquire(NishGfxSurface *surface);
 /**
+ * The view nishgfx_surface_acquire() answered, for each later pass of its
+ * frame.
+ *
+ * @param surface the configured surface
+ * @returns the view, or null when the frame took none
+ */
+NishGfxView *nishgfx_surface_frame(NishGfxSurface *surface);
+/**
  * Present the frame nishgfx_surface_acquire() answered.
  *
  * @param surface the surface to present
@@ -1179,8 +1187,7 @@ NishGfxWindowTarget *nishgfx_window_target_create(NishGfxDevice *device, uint32_
  * pass resolves into the frame.
  *
  * @param target the target
- * @param frame a view from nishgfx_surface_acquire() or
- *   nishgfx_offscreen_view(), of the target's size
+ * @param frame a view from nishgfx_surface_frame() or nishgfx_offscreen_view()
  * @param last nonzero for the frame's last pass through the target, which
  *   resolves and keeps neither the depth nor the multisampled color
  * @returns the view, valid until the next call or the target's release, or

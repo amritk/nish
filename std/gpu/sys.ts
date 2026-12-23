@@ -374,6 +374,14 @@ export declare function nishgfx_surface_present_mode(surface: NishGfxSurface): u
  */
 export declare function nishgfx_surface_acquire(surface: NishGfxSurface): NishGfxView | null
 /**
+ * The view nishgfx_surface_acquire() answered, for each later pass of its
+ * frame.
+ *
+ * @param surface the configured surface
+ * @returns the view, or null when the frame took none
+ */
+export declare function nishgfx_surface_frame(surface: NishGfxSurface): NishGfxView | null
+/**
  * Present the frame nishgfx_surface_acquire() answered.
  *
  * @param surface the surface to present
@@ -1119,8 +1127,7 @@ export declare function nishgfx_window_target_create(device: NishGfxDevice, widt
  * pass resolves into the frame.
  *
  * @param target the target
- * @param frame a view from nishgfx_surface_acquire() or
- * nishgfx_offscreen_view(), of the target's size
+ * @param frame a view from nishgfx_surface_frame() or nishgfx_offscreen_view()
  * @param last nonzero for the frame's last pass through the target, which
  * resolves and keeps neither the depth nor the multisampled color
  * @returns the view, valid until the next call or the target's release, or

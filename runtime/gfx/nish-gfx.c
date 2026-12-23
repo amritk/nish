@@ -229,6 +229,7 @@ struct NishGfxWindowTarget {
   WGPUTextureView color_view, depth_view;
   WGPUTextureView frame; /* this frame's own view in `format`; null while the frame's is in it */
   WGPUTextureFormat format;
+  uint32_t width, height;
   NishGfxView view;
 };
 
@@ -782,6 +783,8 @@ NishGfxView *nishgfx_surface_acquire(NishGfxSurface *s) {
   s->view->format = s->config.format;
   return s->view;
 }
+
+NishGfxView *nishgfx_surface_frame(NishGfxSurface *s) { return s == NULL ? NULL : s->view; }
 
 void nishgfx_surface_present(NishGfxSurface *s) {
   if (s == NULL || s->texture == NULL) return;
@@ -1904,6 +1907,8 @@ NishGfxWindowTarget *nishgfx_window_target_create(NishGfxDevice *dev, uint32_t w
   NishGfxWindowTarget *t = calloc(1, sizeof *t);
   if (t == NULL) return NULL;
   t->format = (WGPUTextureFormat)format;
+  t->width = width;
+  t->height = height;
   if (samples > 1) {
     t->color = attachment(dev, width, height, t->format, samples, WGPUTextureUsage_None);
     t->color_view = t->color != NULL ? wgpuTextureCreateView(t->color, NULL) : NULL;
@@ -1921,6 +1926,9 @@ NishGfxWindowTarget *nishgfx_window_target_create(NishGfxDevice *dev, uint32_t w
 
 NishGfxView *nishgfx_window_target_view(NishGfxWindowTarget *t, NishGfxView *frame, uint32_t last) {
   if (t == NULL || frame == NULL || frame->texture == NULL) return NULL;
+  /* A surface reconfigured since the target was made has another size, and
+   * attachments of two sizes are a device error. */
+  if (wgpuTextureGetWidth(frame->texture) != t->width || wgpuTextureGetHeight(frame->texture) != t->height) return NULL;
   if (t->frame != NULL) wgpuTextureViewRelease(t->frame);
   t->frame = NULL;
   WGPUTextureView into = frame->view;

@@ -602,6 +602,9 @@ const targetSamples = (target: i32): i32 => {
   if (target === GFX_TARGET_WINDOW) {
     return 0
   }
+  if (target < 0 || target >= GFX_MAX_TARGETS) {
+    return 1
+  }
   const at: i32 = target * GFX_TARGET_FLOATS + 6
   return gfxPassTargetDeclared(target) && at >= 0 && at < toI32(GFX_PASS_TARGETS.length)
     ? toI32(GFX_PASS_TARGETS[at])
@@ -806,7 +809,7 @@ export const gfxTargetWith = (desc: GfxTargetDesc): i32 => {
   if (depth !== 0 && !depthKnown(depth)) {
     return -1
   }
-  if ((desc.samples !== 1 && desc.samples !== 4) || (desc.sampled && (depth === 0 || desc.samples !== 1))) {
+  if (!gfxPassSamplesKnown(desc.samples) || (desc.sampled && (depth === 0 || desc.samples !== 1))) {
     return -1
   }
   const side: i32 = GFX_MAX_TARGET_SIDE
@@ -821,8 +824,11 @@ export const gfxTargetWith = (desc: GfxTargetDesc): i32 => {
   const id: i32 = scaled
     ? declareTarget(1, 1, desc.divisor, desc.format, depth)
     : declareTarget(desc.width, desc.height, 0, desc.format, depth)
+  if (id < 0 || id >= GFX_MAX_TARGETS) {
+    return -1
+  }
   const at: i32 = id * GFX_TARGET_FLOATS
-  if (id >= 0 && at >= 0 && at + 6 < toI32(GFX_PASS_TARGETS.length)) {
+  if (at >= 0 && at + 6 < toI32(GFX_PASS_TARGETS.length)) {
     GFX_PASS_TARGETS[at + 5] = desc.sampled ? 1.0 : 0.0
     GFX_PASS_TARGETS[at + 6] = toF64(desc.samples)
   }
@@ -1869,7 +1875,7 @@ export const gfxPassSceneSize = (width: i32, height: i32): void => {
 export const gfxPassWindow = (width: i32, height: i32, depth: i32): void => {
   GFX_PASS_STATE[GFX_PASS_WINDOW_WIDTH_AT] = toF64(width < 1 ? toI32(1) : width)
   GFX_PASS_STATE[GFX_PASS_WINDOW_HEIGHT_AT] = toF64(height < 1 ? toI32(1) : height)
-  GFX_PASS_STATE[GFX_PASS_WINDOW_DEPTH_AT] = toF64(depthKnown(depth) ? depth : 0)
+  GFX_PASS_STATE[GFX_PASS_WINDOW_DEPTH_AT] = toF64(depthKnown(depth) ? depth : toI32(0))
 }
 
 /**
