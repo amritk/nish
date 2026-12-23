@@ -71275,7 +71275,8 @@ if (selects("gathered-guard")) {
    * Each function of `text` by name: the lines that write a node's children,
    * whether it sets the flag, and what it calls. It reads spellings, not
    * types, so it does not see a write through a destructured `children`, a
-   * local given the array after its declaration, or a helper handed the array;
+   * local given the array after its declaration, or a helper handed the array,
+   * nor one spelled `["children"]`, `delete`, or `++` or `--` on the length;
    * nor does it ask that the flag is set on every path to the write.
    */
   const analyse = (file, text) => {
@@ -71288,10 +71289,22 @@ if (selects("gathered-guard")) {
       // `const kids = node.children` names the same array, so a write to `kids` is one to the node.
       const holds = (target) => isChildren(target) || (ts.isIdentifier(bare(target)) && fn.locals.has(bare(target).text))
       if (ts.isVariableDeclaration(node) && node.initializer && isChildren(node.initializer)) fn.locals.add(node.name.getText())
+      /** Whether an assignment to `target` writes the array, itself or as a part of a destructuring pattern. */
+      const stores = (target) => {
+        const left = bare(target)
+        if (ts.isArrayLiteralExpression(left)) return left.elements.some(stores)
+        if (ts.isObjectLiteralExpression(left)) return left.properties.some((p) => stores(p.initializer ?? p.expression ?? p.name))
+        if (ts.isSpreadElement(left)) return stores(left.expression)
+        if (ts.isAssignmentExpression(left)) return stores(left.left)
+        const part = ts.isElementAccessExpression(left) || (ts.isPropertyAccessExpression(left) && left.name.text === "length")
+        return isChildren(left) || (part && holds(left.expression))
+      }
       let writes = false
-      if (ts.isAssignmentExpression(node)) {
+      if (ts.isForOfStatement(node)) {
+        writes = !ts.isVariableDeclarationList(node.initializer) && stores(node.initializer)
+      } else if (ts.isAssignmentExpression(node)) {
         const left = bare(node.left)
-        writes = isChildren(left) || (ts.isPropertyAccessExpression(left) && left.name.text === "length" && holds(left.expression)) || (ts.isElementAccessExpression(left) && holds(left.expression))
+        writes = stores(node.left)
         if (ts.isPropertyAccessExpression(left) && left.name.text === "gathered" && node.right.kind === ts.SyntaxKind.TrueKeyword) fn.sets = true
       } else if (ts.isCallExpression(node)) {
         const callee = bare(node.expression)
@@ -71361,6 +71374,9 @@ if (selects("gathered-guard")) {
     "n.children[1].children.splice(0, 1)",
     "const kids = n.children\n  kids[0] = m",
     "const kids = n.children\n  kids.push(m)",
+    "[n.children[0], n.children[1]] = [m, m]",
+    "({ a: n.children[0] } = m)",
+    "for (n.children[0] of kept) {}",
   ]) {
     const said = (body) => problems([["checker/x.ts", `const f = (n: Node): void => {\n  ${body}\n}\n`]], {})
     check(

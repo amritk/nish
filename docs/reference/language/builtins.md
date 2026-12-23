@@ -4208,11 +4208,12 @@ after it fills every slot before one is read) from the function's arena and
 released before `sortWith` returns, so a sort leaves `Arena.used()` where it was
 (`arr_sort_edge`). A loop that makes an array, sorts it and drops the answer or
 only reads it, directly or through a `const`, keeps its per-pass scope, and so
-does one that calls a function which returns its own parameter
+does one that calls a function whose `return` names its own parameter
 (`arr_sort_loop`). A pass whose answer is returned, stored, assigned to a
-variable from outside the loop, sorted again in the same expression, or handed
-to a function that keeps it releases nothing, and neither does one whose
-comparator keeps an element (`arr_sort_loop_kept`). The scratch is
+variable from outside the loop, handed to a function that keeps it, or handed
+on, at once or through a `const`, to a second sort or another function that
+returns it, releases nothing; neither does one whose comparator keeps an element
+(`arr_sort_loop_kept`). The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts
 runs of 32 from the scratch into the array, then bottom-up passes merge pairs
 of runs back and forth between the two. A pair already in order (the last of

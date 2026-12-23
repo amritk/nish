@@ -259,8 +259,8 @@ export class PointerParamFacts {
   passedToFacts: (FunctionFacts | null)[]
   /**
    * The places in `passedToCallees` whose call answers nothing this function
-   * keeps: its result is dropped, only read, or returned (`handsBack`). A
-   * place not listed is taken to keep what its callee returns.
+   * keeps: its result is dropped, only read, or returned (`answersNothingKept`).
+   * A place not listed is taken to keep what its callee returns.
    */
   handedBack: i32[]
   /** `sizeof` of the pointee, for `dereferenceable`; 0 when it is not emitted (arrays). */
@@ -1676,6 +1676,26 @@ export const classifyUse = (unit: AnalysisUnit, table: TypeTable, ref: Node): Pa
   }
 }
 
+/** `ref`, or the widest parenthesis, ternary or `??` around it that can answer it as it is. */
+const widestAnswer = (unit: AnalysisUnit, ref: Node): Node => {
+  let node = ref
+  for (;;) {
+    const parent = unit.parents.parentOf(node)
+    if (parent === null) {
+      return node
+    }
+    const arm = parent.kind === NodeKind.Conditional && parent.children[0] !== node
+    if (
+      parent.kind !== NodeKind.Paren &&
+      !arm &&
+      !(parent.kind === NodeKind.Binary && parent.text === "??")
+    ) {
+      return node
+    }
+    node = parent
+  }
+}
+
 /**
  * The call of `callee` that `ref` itself is an argument or the receiver of,
  * through parentheses, a ternary arm or a `??`. Null for anything else,
@@ -1688,27 +1708,16 @@ export const callHolding = (unit: AnalysisUnit, ref: Node, callee: FunctionSig):
   if (callee.isAsync()) {
     return null
   }
-  let node = ref
-  for (;;) {
-    const parent = unit.parents.parentOf(node)
-    if (parent === null) {
-      return null
-    }
-    const arm = parent.kind === NodeKind.Conditional && parent.children[0] !== node
-    if (parent.kind === NodeKind.Paren || arm || (parent.kind === NodeKind.Binary && parent.text === "??")) {
-      node = parent
-      continue
-    }
-    if (parent.kind !== NodeKind.List && parent.kind !== NodeKind.Member) {
-      return null
-    }
-    const call = unit.parents.parentOf(parent)
-    if (call === null || call.kind !== NodeKind.Call) {
-      return null
-    }
-    const called = unit.program.nodeCallees[call.id]
-    return called !== null && called === callee ? call : null
+  const parent = unit.parents.parentOf(widestAnswer(unit, ref))
+  if (parent === null || (parent.kind !== NodeKind.List && parent.kind !== NodeKind.Member)) {
+    return null
   }
+  const call = unit.parents.parentOf(parent)
+  if (call === null || call.kind !== NodeKind.Call) {
+    return null
+  }
+  const called = unit.program.nodeCallees[call.id]
+  return called !== null && called === callee ? call : null
 }
 
 /**
@@ -2718,7 +2727,7 @@ class FactCollector {
       // structs and arrays are resolved by the fixpoint against the callee.
       const callee = found.callee
       if (pointer !== null && callee !== null) {
-        if (this.handsBack(ref, callee)) {
+        if (this.answersNothingKept(ref, callee)) {
           pointer.handedBack.push(pointer.passedToCallees.length)
         }
         pointer.passedToCallees.push(callee.name)
@@ -2743,7 +2752,7 @@ class FactCollector {
    * Whether the call of `callee` that `ref` is an argument of answers nothing
    * this function keeps: the result is dropped, only read, or returned.
    */
-  handsBack(ref: Node, callee: FunctionSig): boolean {
+  answersNothingKept(ref: Node, callee: FunctionSig): boolean {
     const call = callHolding(this.unit, ref, callee)
     if (call === null) {
       return false
@@ -3771,25 +3780,8 @@ class FactCollector {
    * does not know, so its own writes into it stay shared ones.
    */
   isReturned(ref: Node): boolean {
-    let node = ref
-    for (;;) {
-      const parent = this.unit.parents.parentOf(node)
-      if (parent === null) {
-        return false
-      }
-      if (parent.kind === NodeKind.Return) {
-        return true
-      }
-      const arm = parent.kind === NodeKind.Conditional && parent.children[0] !== node
-      if (
-        parent.kind !== NodeKind.Paren &&
-        !arm &&
-        !(parent.kind === NodeKind.Binary && parent.text === "??")
-      ) {
-        return false
-      }
-      node = parent
-    }
+    const parent = this.unit.parents.parentOf(widestAnswer(this.unit, ref))
+    return parent !== null && parent.kind === NodeKind.Return
   }
 
   notePrivateArray(local: Local, decl: Node): void {
@@ -7259,7 +7251,7 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
           shared = target.writesShared
           captures = target.captured
           outlives = target.outlives
-          kept = target.keptPast || (outlives && pp.handedBack.indexOf(i) < 0)
+          kept = target.keptPast || (outlives && !pp.keptPast && pp.handedBack.indexOf(i) < 0)
           reach = target.writesReach
           deep = target.writesDeep
           stores = target.storesReach

@@ -4184,7 +4184,7 @@ struct FactCollector (class) size=72 align=8
   method escapeParam -> @FactCollector.escapeParam
   method answerParam -> @FactCollector.answerParam
   method noteUse -> @FactCollector.noteUse
-  method handsBack -> @FactCollector.handsBack
+  method answersNothingKept -> @FactCollector.answersNothingKept
   method handsStringElement -> @FactCollector.handsStringElement
   method pushedOntoJoinedParts -> @FactCollector.pushedOntoJoinedParts
   method isStackOwned -> @FactCollector.isStackOwned
@@ -4621,22 +4621,31 @@ function classifyUse(unit: AnalysisUnit, table: TypeTable, ref: Node): ParamUse 
   callee +126:14 use -> @use
   callee +129:14 use -> @use
   callee +131:12 use -> @use
-function callHolding(unit: AnalysisUnit, ref: Node, callee: FunctionSig): Node | null -> @callHolding [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+function widestAnswer(unit: AnalysisUnit, ref: Node): Node -> @widestAnswer
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: ref
-  calls: FunctionSig.isAsync ParentTable.parentOf nish_panic_index nish_str_eq
+  calls: ParentTable.parentOf nish_panic_index nish_str_eq
   pointer unit: size=16 writesThrough=false captured=false
   pointer ref: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:7 node: Node (let)
+  local +2:11 parent: Node | null (const)
+  callee +2:20 ParentTable.parentOf -> @ParentTable.parentOf
+  local +6:11 arm: boolean (const)
+function callHolding(unit: AnalysisUnit, ref: Node, callee: FunctionSig): Node | null -> @callHolding [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FunctionSig.isAsync ParentTable.parentOf nish_panic_index widestAnswer
+  pointer unit: size=16 writesThrough=false captured=false passedTo=widestAnswer#0
+  pointer ref: size=40 writesThrough=true captured=true passedTo=widestAnswer#1
   pointer callee: size=336 writesThrough=false captured=false passedTo=FunctionSig.isAsync#0
   stackSites=0 stackLocals=0
   callee +0:7 FunctionSig.isAsync -> @FunctionSig.isAsync
-  local +3:7 node: Node (let)
-  local +5:11 parent: Node | null (const)
-  callee +5:20 ParentTable.parentOf -> @ParentTable.parentOf
-  local +9:11 arm: boolean (const)
-  local +17:11 call: Node | null (const)
-  callee +17:18 ParentTable.parentOf -> @ParentTable.parentOf
-  local +21:11 called: FunctionSig | null (const)
+  local +3:9 parent: Node | null (const)
+  callee +3:18 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +3:40 widestAnswer -> @widestAnswer
+  local +7:9 call: Node | null (const)
+  callee +7:16 ParentTable.parentOf -> @ParentTable.parentOf
+  local +11:9 called: FunctionSig | null (const)
 function classifyPatternUse(unit: AnalysisUnit, table: TypeTable, decl: Node): ParamUse -> @classifyPatternUse
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via classifyUse
@@ -5232,9 +5241,9 @@ function FactCollector.noteUse(this: FactCollector, name: string, ref: Node): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: name
-  calls: FactCollector.answerParam FactCollector.escapeParam FactCollector.handsBack FactCollector.handsStringElement FactCollector.isReturned FactCollector.pushedOntoJoinedParts FunctionFacts.pointerParam StringSet.add classifyUse nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pushedOntoJoinedParts#0 FactCollector.isReturned#0 FactCollector.answerParam#0 FactCollector.escapeParam#0 FactCollector.handsBack#0 FactCollector.handsStringElement#0
-  pointer ref: size=40 writesThrough=true captured=true passedTo=classifyUse#2 FactCollector.pushedOntoJoinedParts#1 FactCollector.isReturned#1 FactCollector.handsBack#1 FactCollector.handsStringElement#1
+  calls: FactCollector.answerParam FactCollector.answersNothingKept FactCollector.escapeParam FactCollector.handsStringElement FactCollector.isReturned FactCollector.pushedOntoJoinedParts FunctionFacts.pointerParam StringSet.add classifyUse nish_array_grow
+  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pushedOntoJoinedParts#0 FactCollector.isReturned#0 FactCollector.answerParam#0 FactCollector.escapeParam#0 FactCollector.answersNothingKept#0 FactCollector.handsStringElement#0
+  pointer ref: size=40 writesThrough=true captured=true passedTo=classifyUse#2 FactCollector.pushedOntoJoinedParts#1 FactCollector.isReturned#1 FactCollector.answersNothingKept#1 FactCollector.handsStringElement#1
   stackSites=0 stackLocals=0
   local -19:11 found: ParamUse (const)
   callee -19:19 classifyUse -> @classifyUse
@@ -5245,11 +5254,11 @@ function FactCollector.noteUse(this: FactCollector, name: string, ref: Node): vo
   callee -12:9 FactCollector.answerParam -> @FactCollector.answerParam
   callee -10:9 FactCollector.escapeParam -> @FactCollector.escapeParam
   local -3:13 callee: FunctionSig | null (const)
-  callee -1:13 FactCollector.handsBack -> @FactCollector.handsBack
+  callee -1:13 FactCollector.answersNothingKept -> @FactCollector.answersNothingKept
   callee +4:18 StringSet.add -> @StringSet.add
   callee +8:9 StringSet.add -> @StringSet.add
   callee +14:12 FactCollector.handsStringElement -> @FactCollector.handsStringElement
-function FactCollector.handsBack(this: FactCollector, ref: Node, callee: FunctionSig): boolean -> @FactCollector.handsBack [method]
+function FactCollector.answersNothingKept(this: FactCollector, ref: Node, callee: FunctionSig): boolean -> @FactCollector.answersNothingKept [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via classifyUse
   calls: FactCollector.isReturned callHolding classifyUse
@@ -5896,16 +5905,14 @@ function FactCollector.findPrivateArrays(this: FactCollector, node: Node): void 
   local +7:16 child: Node (const)
   callee +8:7 FactCollector.findPrivateArrays -> @FactCollector.findPrivateArrays
 function FactCollector.isReturned(this: FactCollector, ref: Node): boolean -> @FactCollector.isReturned [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: ref
-  calls: ParentTable.parentOf nish_panic_index nish_str_eq
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: ParentTable.parentOf widestAnswer
   pointer this: size=72 writesThrough=false captured=false
-  pointer ref: size=40 writesThrough=true captured=true
+  pointer ref: size=40 writesThrough=true captured=true passedTo=widestAnswer#1
   stackSites=0 stackLocals=0
-  local +0:9 node: Node (let)
-  local +2:13 parent: Node | null (const)
-  callee +2:22 ParentTable.parentOf -> @ParentTable.parentOf
-  local +9:13 arm: boolean (const)
+  local +0:11 parent: Node | null (const)
+  callee +0:20 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +0:47 widestAnswer -> @widestAnswer
 function FactCollector.notePrivateArray(this: FactCollector, local: Local, decl: Node): void -> @FactCollector.notePrivateArray [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
