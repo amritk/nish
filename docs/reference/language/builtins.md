@@ -442,7 +442,7 @@ range, so a negative float is 0 in an unsigned type.
   one: `zext`; a float source: saturating `llvm.fptosi.sat` for a signed
   target and `llvm.fptoui.sat` for an unsigned one.
 - *Tests:* `conversions`, `u_conv_roundtrip`, `u_conv_widths`, `u_conv_f64`,
-  `u_conv_same_width`, `i8_i16_arith`; `reject_toi32_string`, `reject_u_conversion_arg`.
+  `u_conv_same_width`; `reject_toi32_string`, `reject_u_conversion_arg`.
 
 **To a float (`toF32`, `toF64`).** An `f64` rounds to the nearest `f32`, an
 `f32` widens exactly, and an integer converts by its own signedness.

@@ -31,8 +31,8 @@ unchecked anyway the import is refused and nothing is written. An override is
 trusted to describe the library: one that names nothing in the header, or
 changes nothing, is refused, but a hostile overrides file can still make a
 binding wrong (CI-A4). A module written for one data model is refused by a
-build for the other (NL3062), and one whose plain `char` is signed by a build
-where it is not (NL3073).
+build for the other (NL3062).
+One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
