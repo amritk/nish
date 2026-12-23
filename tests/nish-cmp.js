@@ -34362,6 +34362,19 @@ const DECLARED = [
     changelog: "std/ui/node and std/ui/dirty",
     why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
+  // WP92 S4: programs that import `nish/ui/app`, which the reference does not have.
+  ...[
+    "bench/std-ui-app.ts",
+    "examples/ui/hud.ts",
+    "examples/ui/todos.ts",
+    "tests/cases/ui_app_events/main.ts",
+    "tests/cases/ui_app_frame/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "add std/ui/app",
+    why: "the program imports nish/ui/app, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
   // WP77 S1: programs that import `nish/credential`, which the reference does not have.
   ...[
     "bench/std-credential.ts",
