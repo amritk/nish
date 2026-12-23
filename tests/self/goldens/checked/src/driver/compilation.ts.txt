@@ -4059,6 +4059,7 @@ struct Compilation (class) size=336 align=8 exported
   method packageOf -> @Compilation.packageOf
   method packageDirectory -> @Compilation.packageDirectory
   method rootPackageDirFor -> @Compilation.rootPackageDirFor
+  method isRootsPackage -> @Compilation.isRootsPackage
   method dependencyLabel -> @Compilation.dependencyLabel
   method shownDir -> @Compilation.shownDir
   method identityOf -> @Compilation.identityOf
@@ -4299,6 +4300,14 @@ function Compilation.rootPackageDirFor(this: Compilation, name: string): string 
   callee +2:14 Compilation.identityOf -> @Compilation.identityOf
   callee +4:12 realPath -> @realPath
   callee +4:21 joinPath -> @joinPath
+function Compilation.isRootsPackage(this: Compilation, name: string, dir: string): boolean -> @Compilation.isRootsPackage [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.rootPackageDirFor
+  escaping: name
+  calls: Compilation.rootPackageDirFor nish_str_eq
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.rootPackageDirFor#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Compilation.rootPackageDirFor -> @Compilation.rootPackageDirFor
 function Compilation.dependencyLabel(this: Compilation, name: string, dir: string): string -> @Compilation.dependencyLabel [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.rootPackageDirFor
@@ -5514,10 +5523,10 @@ function Compilation.refuseHostTzdata(this: Compilation, source: SourceFile, sit
   callee +1:7 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.reportDependencyRefusal(this: Compilation, source: SourceFile, site: Node, name: string, dir: string, caller: string, c: i32, hops: string[]): void -> @Compilation.reportDependencyRefusal [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.rootPackageDirFor
+  sharedWrite: via Compilation.isRootsPackage
   escaping: c dir name
-  calls: Compilation.dependencyLabel Compilation.rootPackageDirFor DiagnosticSink.report capabilityName jsonQuote nish_alloc_struct nish_str_concat nish_str_eq
-  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.rootPackageDirFor#0 Compilation.dependencyLabel#0
+  calls: Compilation.dependencyLabel Compilation.isRootsPackage DiagnosticSink.report capabilityName jsonQuote nish_alloc_struct nish_str_concat
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.isRootsPackage#0 Compilation.dependencyLabel#0
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false
   pointer hops: size=0 writesThrough=false captured=false
@@ -5525,10 +5534,10 @@ function Compilation.reportDependencyRefusal(this: Compilation, source: SourceFi
   local +0:11 cap: string (const)
   callee +0:17 capabilityName -> @capabilityName
   local +1:11 limit: string (const)
-  callee +2:7 Compilation.rootPackageDirFor -> @Compilation.rootPackageDirFor
-  callee +5:5 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +9:25 Compilation.dependencyLabel -> @Compilation.dependencyLabel
-  callee +9:220 jsonQuote -> @jsonQuote
+  callee +1:19 Compilation.isRootsPackage -> @Compilation.isRootsPackage
+  callee +4:5 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +8:25 Compilation.dependencyLabel -> @Compilation.dependencyLabel
+  callee +8:220 jsonQuote -> @jsonQuote
 function Compilation.refuseNarrowGrants(this: Compilation): void -> @Compilation.refuseNarrowGrants [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseNarrowLiteral
@@ -5655,28 +5664,26 @@ function Compilation.checkCapabilityLock(this: Compilation): void -> @Compilatio
   callee +75:15 Compilation.reportLockGrowth -> @Compilation.reportLockGrowth
 function Compilation.lockRows(this: Compilation, reach: DependencyReach): string[] -> @Compilation.lockRows [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.identityOf
-  calls: Compilation.identityOf Compilation.lockRow nish_array_grow
-  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.lockRow#0
+  sharedWrite: via Compilation.lockRow
+  calls: Compilation.lockRow nish_array_grow
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.lockRow#0
   pointer reach: size=32 writesThrough=false captured=false passedTo=Compilation.lockRow#1
   stackSites=0 stackLocals=0
-  local +0:11 from: string (const)
-  callee +0:18 Compilation.identityOf -> @Compilation.identityOf
-  local +1:11 rows: string[] (const)
-  local +2:9 p: i32 (let)
-  callee +4:17 Compilation.lockRow -> @Compilation.lockRow
-function Compilation.lockRow(this: Compilation, reach: DependencyReach, name: string, dir: string, from: string): string -> @Compilation.lockRow [exported method]
+  local +0:11 rows: string[] (const)
+  local +1:9 p: i32 (let)
+  callee +3:17 Compilation.lockRow -> @Compilation.lockRow
+function Compilation.lockRow(this: Compilation, reach: DependencyReach, name: string, dir: string): string -> @Compilation.lockRow [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.rootPackageDirFor
-  escaping: dir from name
-  calls: Compilation.rootPackageDirFor nish_panic_overflow nish_str_concat nish_str_eq relativePath
-  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.rootPackageDirFor#0
+  sharedWrite: via Compilation.isRootsPackage
+  escaping: dir name
+  calls: Compilation.isRootsPackage Compilation.shownDir nish_panic_overflow nish_str_concat nish_str_eq
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.isRootsPackage#0 Compilation.shownDir#0
   pointer reach: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 copies: i32 (let)
   local +1:16 other: string (const)
-  callee +6:28 Compilation.rootPackageDirFor -> @Compilation.rootPackageDirFor
-  callee +8:22 relativePath -> @relativePath
+  callee +6:28 Compilation.isRootsPackage -> @Compilation.isRootsPackage
+  callee +6:81 Compilation.shownDir -> @Compilation.shownDir
 function Compilation.widenedArguments(this: Compilation, lock: CapabilityLock, row: i32, g: i32, c: i32): string -> @Compilation.widenedArguments [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: c g row

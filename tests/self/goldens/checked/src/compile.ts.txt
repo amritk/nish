@@ -13515,8 +13515,8 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: Compilation.dependencyLabel Compilation.rootPackageDirFor DiagnosticSink.report LinkManifest.grantFor LinkRequest.constructor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=reportLinkProblems#0 Compilation.rootPackageDirFor#0 Compilation.dependencyLabel#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
+  calls: Compilation.dependencyLabel Compilation.isRootsPackage DiagnosticSink.report LinkManifest.grantFor LinkRequest.constructor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
+  pointer compilation: size=336 writesThrough=false captured=false passedTo=reportLinkProblems#0 Compilation.isRootsPackage#0 Compilation.dependencyLabel#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
   pointer packages: size=0 writesThrough=false captured=false passedTo=readDependencyLinks#1
   pointer granted: size=32 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 readDependencyLinks#3
   pointer skip: size=0 writesThrough=true captured=false passedTo=readDependencyLinks#4
@@ -13538,7 +13538,7 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   callee +9:21 manifestLink -> @manifestLink
   callee +10:7 reportLinkProblems -> @reportLinkProblems
   local +11:13 own: boolean (const)
-  callee +11:19 Compilation.rootPackageDirFor -> @Compilation.rootPackageDirFor
+  callee +11:19 Compilation.isRootsPackage -> @Compilation.isRootsPackage
   local +12:13 grant: LinkRequest (const)
   callee +12:27 LinkManifest.grantFor -> @LinkManifest.grantFor
   callee +12:63 new LinkRequest -> @LinkRequest.constructor

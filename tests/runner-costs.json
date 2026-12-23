@@ -5803,6 +5803,7 @@
     "sandbox_dep_exec_script": 0.2,
     "sandbox_dep_fs_scoped": 0.2,
     "sandbox_dep_fs_write_scoped": 0.2,
+    "schema_coerce": 0.5,
     "schema_decode": 0.4,
     "schema_discriminator": 0.6,
     "schema_field_type": 0,
