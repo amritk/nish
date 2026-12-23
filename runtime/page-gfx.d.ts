@@ -7,6 +7,7 @@
  * input ring (docs/guide/using-nish/gfx-games.md).
  */
 import type { DatagramOptions } from "./page-datagram.js";
+import type { FetchOptions } from "./page-fetch.js";
 import type { GfxMeshes } from "./page-gfx-mesh.js";
 import type { PageParts } from "./page-parts.js";
 import type { SocketOptions } from "./page-socket.js";
@@ -457,6 +458,11 @@ export interface GfxOptions {
    * answer.
    */
   readonly datagram?: DatagramOptions;
+  /**
+   * The requests of a game that imports `nish/host/fetch`: the URL a relative
+   * one is read against, and how long an answer has to arrive.
+   */
+  readonly fetch?: FetchOptions;
   /**
    * For a module linked `--threads`: how many Web Workers run its pieces
    * beside the page's thread, at most 64. The page's `?workers=N` when absent,

@@ -132,6 +132,7 @@ import {
   nishgfx_offscreen_create_samples,
   nishgfx_offscreen_read,
   nishgfx_offscreen_release,
+  nishgfx_offscreen_resize,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
   nishgfx_pass_begin_depth,
@@ -495,6 +496,12 @@ Copy the target's pixels, width * 4 bytes per row, top row first, into dst.
 <scalar-card title="nishgfx_​offscreen_​release" icon="phosphor/regular/function" href="#nishgfx_offscreen_release">
 
 Release an offscreen target.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​offscreen_​resize" icon="phosphor/regular/function" href="#nishgfx_offscreen_resize">
+
+Give an offscreen target another size.
 
 </scalar-card>
 
@@ -2727,6 +2734,47 @@ const nishgfx_offscreen_release: (
 <scalar-field name="offscreen" type="NishGfxOffscreen" required>
 
 the target to release
+
+</scalar-field>
+
+<a id="nishgfx_offscreen_resize" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_resize
+
+Give an offscreen target another size. Of the size it already has it keeps
+what was drawn into it; of any other it is made again, empty, and what was
+bound of it is bound again by the caller. Its view stays valid.
+
+```ts
+const nishgfx_offscreen_resize: (
+  offscreen: NishGfxOffscreen,
+  width: u32,
+  height: u32,
+) => i32
+```
+
+<scalar-field name="offscreen" type="NishGfxOffscreen" required>
+
+the target
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0 on success, or -1 for a size `nishgfx_offscreen_create` refuses,
+with the target as it was
 
 </scalar-field>
 

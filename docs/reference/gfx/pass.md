@@ -460,7 +460,7 @@ Declares a target that follows the scene's size: each side the scene's divided b
 
 <scalar-card title="gfx​Target​Scaled​Depth" icon="phosphor/regular/function" href="#gfxtargetscaleddepth">
 
-Declares a target as `gfxTargetScaled` does, with a depth attachment as `gfxTargetDepth`'s, made again with its colour when the window is resized.
+Declares a target as `gfxTargetScaled` does, with a depth attachment as `gfxTargetDepth`'s, made again with its colour when a resize changes the size.
 
 </scalar-card>
 
@@ -548,7 +548,8 @@ reads: `gfxBindDepth` binds it at `GFX_DEPTH_BINDING` as a
 `texture_depth_2d`, beside a linear `sampler_comparison` at
 `GFX_DEPTH_SAMPLER_BINDING` that passes where the reference is no farther
 than the depth there. A shadow map is one with no colour, and one nothing
-moves in is drawn once and kept.
+moves in is drawn once and kept: a target of a size of its own holds its
+texels when the window is resized.
 
 `GFX_TARGET_WINDOW` is the window's own texture. A frame that draws into it
 makes no scene pass and no upscale: its passes are the frame, and the
@@ -612,7 +613,8 @@ Names the target whose depth the next draws sample at binding 8
 `sampler_comparison`) answers how much of the depth around a point the
 reference is no farther than, so `textureSampleCompareLevel` of a map drawn
 from a light is 1 in its light, 0 in shadow and between them at an edge. A
-map that does not change is drawn in one frame and bound in every later one.
+map of a size of its own that does not change is drawn in one frame and
+bound in every later one.
 
 ```ts
 const gfxBindDepth: (target: i32) => boolean
@@ -1848,7 +1850,8 @@ format, or a game that already has `GFX_MAX_TARGETS`
 
 Declares a target that follows the scene's size: each side the scene's
 divided by `divisor`, rounded up and at least 1. The runner makes it
-again when the window is resized. Call it from `App.setup`.
+again, empty, when a resize of the window changes that size. Call it from
+`App.setup`.
 
 ```ts
 const gfxTargetScaled: (divisor: i32, format: i32) => i32
@@ -1876,7 +1879,8 @@ format, or a game that already has `GFX_MAX_TARGETS`
 ### gfxTargetScaledDepth
 
 Declares a target as `gfxTargetScaled` does, with a depth attachment as
-`gfxTargetDepth`'s, made again with its colour when the window is resized.
+`gfxTargetDepth`'s, made again with its colour when a resize changes the
+size.
 
 ```ts
 const gfxTargetScaledDepth: (

@@ -1470,9 +1470,13 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
         (shaders[shader * PASS_SHADER_INTS + 2] === PASS_FORMAT_WINDOW) === (target === PASS_TARGET_WINDOW) &&
         (target === PASS_TARGET_WINDOW ||
           shaders[shader * PASS_SHADER_INTS + PASS_SHADER_SAMPLES] === passTargetSamples(s, target)) &&
-        // gfxBindDepth's refusals: only a target whose row says so is sampled.
+        // gfxBindDepth's refusals: only a target whose row says so is
+        // sampled, and none of 4 samples is.
         (depth === -1 ||
-          (depth !== target && passTargetDepth(s, depth) !== 0 && passTargetField(s, depth, 5) === 1)) &&
+          (depth !== target &&
+            passTargetDepth(s, depth) !== 0 &&
+            passTargetField(s, depth, 5) === 1 &&
+            passTargetSamples(s, depth) === 1)) &&
         // A shader with a vertex layout draws meshes, and one without does not.
         (op === PASS_OP_MESH
           ? meshes !== null
@@ -1535,7 +1539,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
       ok = false;
     }
   }
-  ok = ok && !(inWindow && scene) && (st[PASS_WINDOW_DRAWN] === 1) === inWindow;
+  ok = ok && !(inWindow && scene) && (st[PASS_WINDOW_DRAWN] !== 0) === inWindow;
   if (!ok) {
     st[PASS_READY] = 0;
   }
@@ -1626,10 +1630,12 @@ export const createGfxPasses = async ({
   const made = [];
   let current = null;
   let meshes = null;
-  const dropSized = () => {
-    current.scene.destroy();
-    for (const t of [...current.targets, ...current.depths, ...current.multisampled]) {
-      t?.destroy();
+  // Destroys the sized textures but those the sizes after them kept.
+  const dropSized = (kept = []) => {
+    for (const t of current.textures) {
+      if (!kept.includes(t)) {
+        t.destroy();
+      }
     }
   };
   try {
@@ -1641,22 +1647,29 @@ export const createGfxPasses = async ({
       made.push(meshes);
     }
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
-    const target = (w, h, f, use = tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST) => {
+    const target = (w, h, f) => {
+      const use = tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST;
       const t = device.createTexture({ size: [w, h], format: f, usage: use });
       made.push(t);
       return t;
     };
-    // The scene and the targets sized from it, made again at each resize:
-    // kept apart from `made`, which holds what lives as long as the game.
+    // The scene and the targets, made again at each resize but for a target
+    // whose own size has not changed, which keeps what it holds: a shadow map
+    // drawn once outlives a resize. Kept apart from `made`, which holds what
+    // lives as long as the game.
     const sized = (w, h) => {
-      const texture = (tw, th, f, sampleCount = 1, sampled = true) =>
-        device.createTexture({
+      const fresh = [];
+      const texture = (tw, th, f, sampleCount = 1, sampled = true) => {
+        const t = device.createTexture({
           size: [tw, th],
           format: f,
           usage: tex.RENDER_ATTACHMENT | (sampled ? tex.TEXTURE_BINDING | tex.COPY_DST : 0),
           ...(sampleCount !== 1 && { sampleCount }),
         });
-      const scene = texture(Math.max(1, w), Math.max(1, h), sceneFormat);
+        fresh.push(t);
+        return t;
+      };
+      const declared = passTargets(storage());
       const targets = [];
       // A target's depth attachment, the size of its colour, or null.
       const depths = [];
@@ -1664,27 +1677,35 @@ export const createGfxPasses = async ({
       // resolves into its own, or null.
       const multisampled = [];
       try {
-        for (const t of passTargets(storage())) {
+        const scene = texture(Math.max(1, w), Math.max(1, h), sceneFormat);
+        for (const [i, t] of declared.entries()) {
+          const was = current?.declared[i];
+          if (t && was?.width === t.width && was.height === t.height) {
+            targets.push(current.targets[i]);
+            depths.push(current.depths[i]);
+            multisampled.push(current.multisampled[i]);
+            continue;
+          }
           targets.push(t?.format ? texture(t.width, t.height, t.format) : null);
           depths.push(t?.depth ? texture(t.width, t.height, t.depth, t.samples, t.sampled) : null);
           multisampled.push(
             t?.format && t.samples !== 1 ? texture(t.width, t.height, t.format, t.samples, false) : null,
           );
         }
+        const textures = [scene, ...targets, ...depths, ...multisampled].filter((t) => t !== null);
+        return { scene, targets, depths, multisampled, declared, textures };
       } catch (e) {
-        scene.destroy();
-        for (const t of [...targets, ...depths, ...multisampled]) {
-          t?.destroy();
+        for (const t of fresh) {
+          t.destroy();
         }
         throw e;
       }
-      return { scene, targets, depths, multisampled };
     };
     current = sized(width, height);
     const placeholder = target(1, 1, "rgba8unorm");
     // What binding 8 samples when no draw bound a depth: the far plane, which
     // shadows nothing.
-    const depthPlaceholder = target(1, 1, "depth32float", tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING);
+    const depthPlaceholder = target(1, 1, "depth32float");
     const clearing = device.createCommandEncoder();
     clearing
       .beginRenderPass({
@@ -1752,11 +1773,8 @@ export const createGfxPasses = async ({
     const layout = device.createPipelineLayout({
       bindGroupLayouts: [groupLayout],
     });
-    const shaders = await buildPassShaders(device, storage, layout, meshes, {
-      format: windowFormat,
-      samples: window.samples,
-      depth: window.depth,
-    });
+    const drawnWindow = { ...window, format: windowFormat };
+    const shaders = await buildPassShaders(device, storage, layout, meshes, drawnWindow);
     const uniforms = device.createBuffer({
       size: PASS_MAX_DRAWS * PASS_SLOT_BYTES,
       usage: usage.UNIFORM | usage.COPY_DST,
@@ -1836,12 +1854,12 @@ export const createGfxPasses = async ({
         }
         passSceneSize(s, w, h);
         const next = sized(w, h);
-        dropSized();
+        dropSized(next.textures);
         current = next;
         this.generation++;
       },
       sceneFormat,
-      window: { ...window, format: windowFormat },
+      window: drawnWindow,
       placeholder,
       depthPlaceholder,
       groupLayout,
