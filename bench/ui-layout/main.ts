@@ -106,7 +106,7 @@ const measure = (rt: Rt, form: string, boxed: boolean, resizes: i32, edits: i32)
     at = (at + 389) % rows
     if (at >= 0 && at < page.values.length) {
       const value = page.values[at]
-      value.text(value.label === LONG ? SHORT : LONG)
+      value.text(value.shown() === LONG ? SHORT : LONG)
     }
     ns += frame(page)
   }

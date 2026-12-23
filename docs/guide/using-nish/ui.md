@@ -118,8 +118,8 @@ it can move:
 
 | You change | The next frame redoes |
 | --- | --- |
-| gap, padding, border, wrapping, how the children are packed, text, font size, the children | the layout of the node and what holds it, up to the nearest fixed box |
-| width, height, their limits, `grow`, `shrink`, `basis`, margin, position | the same, and always the parent |
+| gap, wrapping, how the children are packed, text, font size, the children | the layout of the node and what holds it, up to the nearest fixed box |
+| width, height, their limits, padding, border, `grow`, `shrink`, `basis`, margin, position | the same, and always the parent |
 | colour, background, opacity, checked, pressed | the node's paint, and no layout |
 
 A **fixed box** has a width and a height in pixels, and neither `grow` nor
@@ -300,7 +300,8 @@ the node as usual, and the node keeps the first reason in `error`:
 
 A number outside its range is brought into it: a negative gap, padding, border,
 `grow`, `shrink` or font size is 0, and an opacity stays between 0 and 1. A
-negative width, height or `basis` means as large as the content, which is also what a node starts with.
+negative width or height means as large as the content, and a negative `basis`
+means the width or height that is set. Those are also what a node starts with.
 
 ## What to know
 

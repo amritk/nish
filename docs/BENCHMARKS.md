@@ -8574,5 +8574,5 @@ counts are exact and the bench fails when two runs differ.
 
 By the medians, a text edit in the `open` page costs about 1/300 of that page's
 first frame, and one in the `boxed` page about 1/6000. The five nodes of the
-first are the text and the four boxes above it, up to the page. No other engine
-was timed.
+first are the page, its section, the row, and the row's spacer and text, whose
+widths depend on each other. No other engine was timed.

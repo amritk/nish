@@ -1894,20 +1894,15 @@ export class UiNode {
     return this
   }
 
-  // The padding and the border. A box that is fixed with them and without them keeps
-  // its size, and then its parent has nothing to do.
+  // The padding and the border. The parent is marked too, even around a fixed box:
+  // how far an item shrinks and the least it can be depend on both.
   private inner(from: i32, sides: i32, v: i32): UiNode {
-    const wasFixed = this.isFixed()
     let isOther = false
     for (let i: i32 = 0; i < sides && i < 4; i++) {
       isOther = this.put(slot(from, i), toF64(atLeast(0, v))) || isOther
     }
     if (isOther) {
-      if (wasFixed && this.isFixed()) {
-        this.ui.dirty.content(this)
-      } else {
-        this.ui.dirty.size(this)
-      }
+      this.ui.dirty.size(this)
     }
     return this
   }

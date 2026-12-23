@@ -1533,9 +1533,9 @@ export class Layout {
 
   // The size a box out of the flow sets, or the one its two insets leave.
   private between(id: i32, axis: i32, of: f64): f64 {
-    const own = this.pixels(id, SIZE + axis, of)
-    const near = this.length(id, INSET + axis)
-    const far = this.length(id, INSET + axis + 2)
+    const own = this.pixels(id, slot(SIZE, axis), of)
+    const near = this.length(id, slot(INSET, axis))
+    const far = this.length(id, slot(INSET + 2, axis))
     return own === AUTO && near !== AUTO && far !== AUTO
       ? larger(of - near - far - this.margins(id, axis), 0)
       : own
@@ -1544,22 +1544,22 @@ export class Layout {
   private absoluteAt(f: Frame, c: UiNode, axis: i32, isMain: boolean, size: f64, of: f64): f64 {
     const n = f.n
     const id = c.id
-    const border = this.length(n.id, BORDER + axis)
-    const near = this.length(id, INSET + axis)
-    const far = this.length(id, INSET + axis + 2)
+    const border = this.length(n.id, slot(BORDER, axis))
+    const near = this.length(id, slot(INSET, axis))
+    const far = this.length(id, slot(INSET + 2, axis))
     const outer = size + this.margins(id, axis)
     const autos = this.autoMargins(id, axis)
     if (near !== AUTO && far !== AUTO && autos > 0) {
       const free = of - near - far - outer
       const each = free > 0 ? free / toF64(autos) : NIL
-      const isAuto = this.length(id, MARGIN + axis) === AUTO
+      const isAuto = this.length(id, slot(MARGIN, axis)) === AUTO
       return border + near + (isAuto ? each : this.margin(id, axis))
     }
     if (near !== AUTO) {
       return border + near + this.margin(id, axis)
     }
     if (far !== AUTO) {
-      return border + of - far - size - this.margin(id, axis + 2)
+      return border + of - far - size - this.margin(id, slot(axis, 2))
     }
     // Without insets it goes where it would be as the only child in the flow.
     const free = (isMain ? f.main : f.cross) - outer
@@ -1571,7 +1571,7 @@ export class Layout {
     } else {
       off = this.offset(this.alignOf(n, c), free, this.choice(n.id, WRAP) === WRAP_REVERSE)
     }
-    return border + this.length(n.id, PAD + axis) + off + this.margin(id, axis)
+    return border + this.length(n.id, slot(PAD, axis)) + off + this.margin(id, axis)
   }
 
   // The top of a tree fills the width of the window and is as high as its content.

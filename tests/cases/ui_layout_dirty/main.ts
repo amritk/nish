@@ -68,8 +68,31 @@ const boxes = (rt: Rt): void => {
   same('a fixed box in a fixed box', tree.frame(), 'layout inner label, paint')
   same('keeps its place in the window', box(label), '8 8 24 20')
   outer.paddingLeft(9)
-  same('a padding moves what is in the box', tree.frame(), 'layout outer, paint inner label')
+  same('a padding moves what is in the box', tree.frame(), 'layout page outer, paint inner label')
   same('all the way down', box(label), '12 8 24 20')
+}
+
+// How far an item shrinks, and the least it can be, depend on its own padding, so
+// the padding of a box with both sizes set is its parent's to lay out too.
+const edges = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const a = tree.as('a', ui.row()).width(60).height(10).minWidth(0)
+  const b = tree.as('b', ui.row()).width(60).height(10).minWidth(0)
+  tree.as('tight', ui.row()).width(100).height(10).child(a).child(b)
+  const c = tree.as('c', ui.row()).width(140).height(80).maxWidth(0)
+  tree.as('start', ui.column()).itemsStart().child(c)
+  tree.frame()
+  same('two boxes shrink alike', `${box(a)}, ${box(b)}`, '0 0 50 10, 50 0 50 10')
+  a.paddingLeft(20)
+  same('a padding is not shrunk', tree.frame(), 'layout tight a b, paint')
+  same('so its box gives up less', `${box(a)}, ${box(b)}`, '0 0 52 10, 52 0 48 10')
+  c.padding(3)
+  same('a box is at least its padding', tree.frame(), 'layout start c, paint')
+  same('whatever its limit', box(c), '0 0 6 80')
+  c.border(1)
+  tree.frame()
+  same('and its border', box(c), '0 0 8 80')
 }
 
 // A size that is set does not make a box fixed when its parent has to look inside.
@@ -273,6 +296,7 @@ export const main = (): i32 => {
   SUITE[0] = t
   paths(new Rt())
   boxes(new Rt())
+  edges(new Rt())
   looked(new Rt())
   attached(new Rt())
   windows(new Rt())

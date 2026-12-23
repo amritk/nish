@@ -13,7 +13,7 @@ const BASELINE: f64 = 8
  * every letter is a square, a line may break at a space, and a space takes no room.
  */
 const ahem = (n: UiNode, room: f64, out: Measured): void => {
-  const s = n.label
+  const s = n.shown()
   const size = toI32(s.length)
   let line: f64 = 0
   let widest: f64 = 0
