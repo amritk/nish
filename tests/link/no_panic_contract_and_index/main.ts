@@ -1,7 +1,8 @@
-// Both calls sit behind the comparison their callee opens with. That is all
-// `need` may panic at, so its call is accepted; `needAt` also indexes, so its
-// call is still refused (NL2458), for the index.
-import { need, needAt } from "pkg_need"
+// Every call sits behind the comparison its callee opens with. That is all
+// `need` may panic at, so its call is accepted. Two are still refused (NL2458):
+// `needAt` also indexes, and `needValue` is passed as a value in its own
+// module, so its check is no caller contract.
+import { need, needAt, needValue } from "pkg_need"
 
 export const main = (): i32 => {
   const xs: i32[] = [4, 5]
@@ -10,5 +11,6 @@ export const main = (): i32 => {
     return 1
   }
   console.log(need(n))
+  console.log(needValue(n))
   return needAt(n, xs, n)
 }

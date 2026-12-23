@@ -2025,11 +2025,13 @@ performance warning about the same check is not printed beside the error.
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
   `tests/link/no_panic_transitive`). Where the callee opens with checks on its
-  own parameters, a [caller contract](#contracts-a-call-must-meet), a guard at
-  the call that makes the same comparisons proves those checks
-  (`tests/link/std_text_to_fixed_guarded`). It clears the refusal only where
-  they are all the callee may panic at: a callee that indexes after its checks
-  is still refused (`tests/link/no_panic_contract_and_index`). A call into a function that is
+  own parameters and they are held as a [caller
+  contract](#contracts-a-call-must-meet), a guard at the call that makes the
+  same comparisons proves them (`tests/link/std_text_to_fixed_guarded`). The
+  call is still refused where the callee has another site nothing proves, such
+  as an index the guard says nothing of, or where its checks are not held,
+  because the function is passed as a value
+  (`tests/link/no_panic_contract_and_index`). A call into a function that is
   itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles

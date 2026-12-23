@@ -12358,9 +12358,8 @@ Reference: [`nish:region`](reference/nish-region.md).
 `f` is an arrow or a named function, and an arrow captures nothing: a local, a
 parameter or `this` of the function around it, read or assigned, is NL2335 in
 each of the six calls that take one (`tests/link/region_capture_refused`,
-`tests/cases/reject_region_capture_this`, `reject_region_capture_write`,
-`tests/wordings/nl2335_region_child_capture`). So the ways into a region are its
-root, `arg` and module state. The checker
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`).
+So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
@@ -18881,11 +18880,13 @@ performance warning about the same check is not printed beside the error.
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
   `tests/link/no_panic_transitive`). Where the callee opens with checks on its
-  own parameters, a [caller contract](#contracts-a-call-must-meet), a guard at
-  the call that makes the same comparisons proves those checks
-  (`tests/link/std_text_to_fixed_guarded`). It clears the refusal only where
-  they are all the callee may panic at: a callee that indexes after its checks
-  is still refused (`tests/link/no_panic_contract_and_index`). A call into a function that is
+  own parameters and they are held as a [caller
+  contract](#contracts-a-call-must-meet), a guard at the call that makes the
+  same comparisons proves them (`tests/link/std_text_to_fixed_guarded`). The
+  call is still refused where the callee has another site nothing proves, such
+  as an index the guard says nothing of, or where its checks are not held,
+  because the function is passed as a value
+  (`tests/link/no_panic_contract_and_index`). A call into a function that is
   itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles

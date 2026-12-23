@@ -3,7 +3,6 @@
 // out, because the element type of a region whose arrow is refused is not
 // known (NL2301).
 import { child, childWith, enter, enterWith, region, regionWith } from "nish:region"
-import { size } from "./size"
 
 class Item {
   size: i32
@@ -13,7 +12,7 @@ class Item {
 }
 
 export const main = (): void => {
-  const outer: i32 = size()
+  const outer: i32 = 4
   const a = region((): Item => new Item(outer))
   const b = regionWith(1, (n: i32): Item => new Item(n + outer))
   const r = region((): Item => new Item(1))
