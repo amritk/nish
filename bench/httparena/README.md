@@ -40,7 +40,7 @@ the address), and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
 so the prefork path that starts a worker a core is not tested there, nor
-steering by the h2c port when the port is -1, which only the image's second
+prefork holding the h2c port when the port is -1, which only the image's second
 process reaches.
 Over TLS on 8081, with an RSA-2048 pair it writes, it checks the handshake,
 that the server chose `http/1.1` and an AEAD suite, sent exactly that
@@ -83,7 +83,7 @@ slots, and that both ports -1 exits 1.
 
 HTTP/3 listens on 8443's UDP port through a socket each worker binds with
 `SO_REUSEPORT`, so the kernel picks a connection's worker by its address
-hash; prefork's steered UDP listener serves only the main port. With the
+hash; prefork's UDP listeners, steered by connection ID, serve only the main port. With the
 `/certs` pair mounted, `nish/net/http-server` adds the field line
 `alt-svc: h3=":8443"; ma=86400` and its CRLF, 31 bytes, to every HTTP/1.1
 answer, cleartext 8080's and TLS 8081's alike, and to every HTTP/2-over-TLS
@@ -109,10 +109,15 @@ closes no idle connection before `nish/net/http-server`'s 60 s idle timeout
 `arenaSlots` in `server.ts` gives each worker's HTTP/1.1 listener 4 times its
 even share of the million, at least 16,384 and at most the 1,048,576 one
 server holds, less what TLS on 8081 takes past half of it: 62,500 a worker on HttpArena's 64-CPU server cpuset. The
-headroom is for uneven steering: prefork's CPU-steered listener picks a
-worker by the CPU a connection arrives on, and under HttpArena's cpusets
-those are the load generator's CPUs, not the server's, so workers are not
-handed equal shares. A slot not yet used costs about 40 bytes (a worker given
+headroom is for uneven shares: the kernel picks a connection's worker by a
+hash of its addresses, which spreads many connections over every worker, but
+not equally.
+Each worker pins itself to its CPU rather than setting prefork's `pin`, which
+also steers by CPU: steered, a connection went to the worker numbered like the
+CPU it arrived on, and a load generator busy on few CPUs left the other workers
+idle. `PreforkConfig.steer` turns that off, but the released compiler
+`nish.dockerfile` installs has no such field yet.
+A slot not yet used costs about 40 bytes (a worker given
 1,048,576 slots idles at 87,344 kB of RSS, one given 16,384 at 47,264 kB). The
 h2c-only process on 8082 keeps 16,384 slots.
 
