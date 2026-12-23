@@ -649,10 +649,29 @@ export class Layout {
   private fit(n: UiNode, room: f64, h: f64): f64 {
     const wide = this.widthIn(n, ROOM_FREE, h)
     if (wide === MISS || wide <= room) {
-      return wide
+      return wide === MISS || h !== AUTO ? wide : this.byRatio(n.id, 0, wide)
     }
     const narrow = this.widthIn(n, 0, h)
-    return narrow === MISS ? MISS : larger(narrow, room)
+    if (narrow === MISS) {
+      return MISS
+    }
+    const w = larger(narrow, room)
+    return h !== AUTO ? w : this.byRatio(n.id, 0, w)
+  }
+
+  // What the content makes of a box that keeps its proportions is held to the limits
+  // of its other axis as well.
+  private byRatio(id: i32, axis: i32, v: f64): f64 {
+    const ratio = this.length(id, RATIO)
+    if (ratio <= 0 || v === MISS) {
+      return v
+    }
+    const over: i32 = axis === 0 ? 1 : 0
+    const each = axis === 0 ? ratio : 1 / ratio
+    const least = this.pixels(id, MIN + over, AUTO)
+    const most = this.pixels(id, MAX + over, AUTO)
+    const upTo = most !== AUTO && v > most * each ? most * each : v
+    return least !== AUTO ? larger(upTo, least * each) : upTo
   }
 
   // How high the content makes a box that is `w` wide. With `baseline`, `ascent`
@@ -902,7 +921,7 @@ export class Layout {
     if (base === AUTO) {
       mayWait = true
       base = isRow
-        ? this.widthIn(c, ROOM_FREE, this.givenHeight(f, c, true))
+        ? this.byRatio(c.id, 0, this.widthIn(c, ROOM_FREE, this.givenHeight(f, c, true)))
         : this.heightAt(c, this.got(c.id, CROSS), AUTO, AUTO, false)
     }
     if (base === MISS) {
@@ -940,6 +959,7 @@ export class Layout {
     if (least === MISS) {
       return MISS
     }
+    least = this.byRatio(c.id, axis, least)
     const own = this.pixels(c.id, SIZE + axis, of)
     if (own !== AUTO) {
       this.choose(c.id, SEEN, 1)
@@ -965,6 +985,7 @@ export class Layout {
       if (this.inFlow(c.id)) {
         const outer = this.got(c.id, TARGET) + this.margins(c.id, axis)
         if (breaks && items > 0 && used + gap + outer > f.main + SLACK) {
+          longest = larger(longest, used)
           this.endLine(kids, start, i)
           start = i
           used = 0
@@ -972,11 +993,10 @@ export class Layout {
         }
         used += items > 0 ? gap + outer : outer
         items++
-        longest = larger(longest, used)
       }
     }
     this.endLine(kids, start, count)
-    f.sum = longest
+    f.sum = larger(longest, used)
   }
 
   private endLine(kids: UiNode[], start: i32, end: i32): void {
@@ -1151,7 +1171,7 @@ export class Layout {
         const ratio = this.length(c.id, RATIO)
         h = this.heightAt(c, w, AUTO, AUTO, false)
         if (h !== MISS && ratio > 0) {
-          h = larger(h, w / ratio)
+          h = larger(this.byRatio(c.id, 1, h), w / ratio)
         }
       }
     }
@@ -1297,13 +1317,18 @@ export class Layout {
     const count = toI32(kids.length)
     const axis: i32 = isRow ? 1 : 0
     const isBack = this.choice(n.id, WRAP) === WRAP_REVERSE
+    // Where the shared baseline is: as near the side the lines start on as it fits.
     let above: f64 = MISS
+    let below: f64 = MISS
     for (let i = start; i >= 0 && i < end && i < count; i++) {
       const c = kids[i]
       if (this.inFlow(c.id) && this.isOnBaseline(f, c, isRow)) {
-        above = larger(above, this.got(c.id, ASCENT))
+        const ascent = this.got(c.id, ASCENT)
+        above = larger(above, ascent)
+        below = larger(below, this.got(c.id, CROSS) + this.margins(c.id, axis) - ascent)
       }
     }
+    const shared = isBack ? line - below : above
     for (let i = start; i >= 0 && i < end && i < count; i++) {
       const c = kids[i]
       const id = c.id
@@ -1321,7 +1346,7 @@ export class Layout {
           const each = line > outer ? (line - outer) / toF64(autos) : NIL
           near = this.length(id, MARGIN + axis) === AUTO ? each : near
         } else if (this.isOnBaseline(f, c, isRow)) {
-          off = above - this.got(id, ASCENT)
+          off = shared - this.got(id, ASCENT)
         } else {
           off = this.offset(this.alignOf(n, c), line - outer, isBack)
         }
@@ -1335,18 +1360,35 @@ export class Layout {
     if (align === ALIGN_CENTER) {
       return free / 2
     }
+    // A baseline that nothing shares falls back to the top or the left.
+    if (align === ALIGN_BASELINE) {
+      return NIL
+    }
     return (align === ALIGN_END) !== isBack ? free : NIL
   }
 
-  // The baseline of a box is that of its first item, or of the first one that the
-  // first line has on its baseline.
+  // The baseline of a box is that of the first item its first line has on a shared
+  // baseline, or else of the first item. First is the topmost or the leftmost, which
+  // is the last one when the box runs backwards.
   private findBaseline(f: Frame, isRow: boolean): void {
     const n = f.n
     const kids = n.children
     const count = toI32(kids.length)
-    const end = this.lineEnd(kids, 0)
+    let start: i32 = 0
+    let end = this.lineEnd(kids, 0)
+    if (this.choice(n.id, WRAP) === WRAP_REVERSE) {
+      while (end < count) {
+        start = end
+        end = this.lineEnd(kids, start)
+      }
+    }
+    const isBack = this.isBack(n.id)
     let from: UiNode | null = null
-    for (let i: i32 = 0; i >= 0 && i < end && i < count; i++) {
+    for (let k = start; k < end; k++) {
+      const i = isBack ? end - 1 - (k - start) : k
+      if (i < 0 || i >= count) {
+        break
+      }
       const c = kids[i]
       if (this.inFlow(c.id)) {
         if (from === null) {
@@ -1449,7 +1491,7 @@ export class Layout {
       if (h === MISS) {
         return false
       }
-      h = this.clamp(id, 1, ratio > 0 ? larger(h, w / ratio) : h, high)
+      h = this.clamp(id, 1, ratio > 0 ? larger(this.byRatio(id, 1, h), w / ratio) : h, high)
     }
     this.keep(id, REL, this.absoluteAt(f, c, 0, isRow, w, wide))
     this.keep(id, REL + 1, this.absoluteAt(f, c, 1, !isRow, h, high))
@@ -1525,7 +1567,7 @@ export class Layout {
         h = this.heightAt(n, w, AUTO, AUTO, false)
         this.drain()
       }
-      h = this.clamp(id, 1, ratio > 0 ? larger(h, w / ratio) : h, this.winH)
+      h = this.clamp(id, 1, ratio > 0 ? larger(this.byRatio(id, 1, h), w / ratio) : h, this.winH)
     }
     this.keep(id, BOX, w)
     this.keep(id, BOX + 1, h)
