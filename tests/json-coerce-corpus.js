@@ -53,6 +53,7 @@ const VARIANT = "a variant `jsonDecodeUnion` reads, which does not coerce in thi
 const HOLDS_UNION =
   "holds a union that is not `| null` (or one in an array or map), which a coerce class refuses"
 const CASES = new Map([
+  ["json_check_no_panic", {}],
   [
     "json_check_state",
     {
@@ -350,7 +351,9 @@ const runCopy = (nish, name, dir) => {
         .readFileSync(argsFile, "utf8")
         .trim()
         .split(/\s+/)
-        .filter((a) => a && a !== "--allow-panics")
+        // The capture shim has panic sites, so a case that denies them is
+        // compared without its flag; the link suite compiles it with it.
+        .filter((a) => a && a !== "--allow-panics" && a !== "--deny-panics")
     : []
   const r = spawnSync(nish, ["run", "--allow-panics", ...args, path.join(dir, "main.ts")], {
     cwd: dir,

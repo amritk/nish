@@ -214,9 +214,12 @@ export const jsonCheckNumber = (d: JsonDecoder, n: JsonNumber, bound: string, ke
 export const jsonCheckMultipleOf = (d: JsonDecoder, divisor: string): void => {
   const { src, kind, tokStart, tokEnd } = d.tok
   // `coerce` reads a number out of a string: its text is between the quotes.
-  const quoted: boolean = kind === JSON_TOK_STRING && tokStart >= 0 && tokStart < tokEnd
-  const from: i32 = quoted ? tokStart + 1 : tokStart
-  const to: i32 = quoted ? tokEnd - 1 : tokEnd
+  let from: i32 = tokStart
+  let to: i32 = tokEnd
+  if (kind === JSON_TOK_STRING && tokEnd > 0 && tokStart < tokEnd) {
+    from = tokStart + 1
+    to = tokEnd - 1
+  }
   const value = new JsonNumberBytes(src, from, to)
   const valueParts = new JsonNumberParts<JsonNumberBytes>(value)
   const by = new JsonNumberString(divisor)

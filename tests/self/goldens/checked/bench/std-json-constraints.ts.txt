@@ -6128,33 +6128,32 @@ function jsonCheckNumber(d: JsonDecoder, n: JsonNumber, bound: string, keyword: 
   callee +14:5 JsonDecoder.constraintFailed -> @nish.JsonDecoder.constraintFailed
   callee +14:33 JsonDecoder.tokenAt -> @nish.JsonDecoder.tokenAt
 function jsonCheckMultipleOf(d: JsonDecoder, divisor: string): void -> @nish.jsonCheckMultipleOf [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeMultipleOfSteps
   escaping: divisor
-  calls: nish.JsonDecoder.constraintFailed nish.JsonDecoder.takeMultipleOfSteps nish.JsonDecoder.tokenAt nish.JsonNumberBytes.constructor nish.JsonNumberParts$$JsonNumberBytes.constructor nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.jsonNumberDivide$$JsonNumberBytes nish.jsonNumberDivideSteps$$JsonNumberBytes nish_panic_overflow
+  calls: nish.JsonDecoder.constraintFailed nish.JsonDecoder.takeMultipleOfSteps nish.JsonDecoder.tokenAt nish.JsonNumberBytes.constructor nish.JsonNumberParts$$JsonNumberBytes.constructor nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.jsonNumberDivide$$JsonNumberBytes nish.jsonNumberDivideSteps$$JsonNumberBytes
   pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeMultipleOfSteps#0 nish.JsonDecoder.constraintFailed#0 nish.JsonDecoder.tokenAt#0
   stackSites=4 stackLocals=4
   local +0:9 src: u8[] (const)
   local +0:16 kind: i32 (const)
   local +0:22 tokStart: i32 (const)
   local +0:32 tokEnd: i32 (const)
-  local +2:9 quoted: boolean (const)
-  local +3:9 from: i32 (const)
-  local +4:9 to: i32 (const)
-  local +5:9 value: JsonNumberBytes (const)
-  callee +5:17 new JsonNumberBytes -> @nish.JsonNumberBytes.constructor
-  local +6:9 valueParts: JsonNumberParts<JsonNumberBytes> (const)
-  callee +6:22 new JsonNumberParts<JsonNumberBytes> -> @nish.JsonNumberParts$$JsonNumberBytes.constructor
-  local +7:9 by: JsonNumberString (const)
-  callee +7:14 new JsonNumberString -> @nish.JsonNumberString.constructor
-  local +8:9 byParts: JsonNumberParts<JsonNumberString> (const)
-  callee +8:19 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
-  local +9:9 steps: i32 (const)
-  callee +9:22 jsonNumberDivideSteps<JsonNumberBytes> -> @nish.jsonNumberDivideSteps$$JsonNumberBytes
-  callee +10:8 JsonDecoder.takeMultipleOfSteps -> @nish.JsonDecoder.takeMultipleOfSteps
-  callee +10:40 jsonNumberDivide<JsonNumberBytes> -> @nish.jsonNumberDivide$$JsonNumberBytes
-  callee +11:5 JsonDecoder.constraintFailed -> @nish.JsonDecoder.constraintFailed
-  callee +11:50 JsonDecoder.tokenAt -> @nish.JsonDecoder.tokenAt
+  local +2:7 from: i32 (let)
+  local +3:7 to: i32 (let)
+  local +8:9 value: JsonNumberBytes (const)
+  callee +8:17 new JsonNumberBytes -> @nish.JsonNumberBytes.constructor
+  local +9:9 valueParts: JsonNumberParts<JsonNumberBytes> (const)
+  callee +9:22 new JsonNumberParts<JsonNumberBytes> -> @nish.JsonNumberParts$$JsonNumberBytes.constructor
+  local +10:9 by: JsonNumberString (const)
+  callee +10:14 new JsonNumberString -> @nish.JsonNumberString.constructor
+  local +11:9 byParts: JsonNumberParts<JsonNumberString> (const)
+  callee +11:19 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  local +12:9 steps: i32 (const)
+  callee +12:22 jsonNumberDivideSteps<JsonNumberBytes> -> @nish.jsonNumberDivideSteps$$JsonNumberBytes
+  callee +13:8 JsonDecoder.takeMultipleOfSteps -> @nish.JsonDecoder.takeMultipleOfSteps
+  callee +13:40 jsonNumberDivide<JsonNumberBytes> -> @nish.jsonNumberDivide$$JsonNumberBytes
+  callee +14:5 JsonDecoder.constraintFailed -> @nish.JsonDecoder.constraintFailed
+  callee +14:50 JsonDecoder.tokenAt -> @nish.JsonDecoder.tokenAt
 function jsonCheckCount(d: JsonDecoder, count: i32, min: i32, max: i32, at: i32, minKeyword: i32): void -> @nish.jsonCheckCount [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.constraintFailed

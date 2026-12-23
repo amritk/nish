@@ -35023,6 +35023,12 @@ const DECLARED = [
     changelog: "bound the work a body chooses per constrained value",
     why: "the case reads the multipleOf step budget or the step count, which are new in this change, so the reference's nish/json-typed and nish/json-number do not export them",
   })),
+  {
+    program: "tests/link/json_check_no_panic/main.ts",
+    file: "exit",
+    changelog: "bound the work a body chooses per constrained value",
+    why: "a case new in this change that decodes a coerced field with JsonCoerceDecoder, which the reference's nish/json-typed does not export",
+  },
   // WP62 S4b (#3613): nish schema writes coerce classes, and a new case decodes with one.
   {
     program: "tests/link/schema_coerce/main.ts",

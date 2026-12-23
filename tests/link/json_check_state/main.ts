@@ -100,7 +100,7 @@ const decodeOnce = (d: JsonDecoder, src: u8[]): i32 => {
   return d.failed;
 };
 
-/** Arena memory, written over whatever a pass gave back too early. */
+/** Takes arena memory and writes it, over a pattern whose memory was given back too early. */
 const churn = (n: i32): i32 => {
   const xs: i32[] = [];
   for (let i: i32 = 0; i < n; i += 1) {
@@ -110,9 +110,8 @@ const churn = (n: i32): i32 => {
 };
 
 /**
- * The first pass compiles the pattern and the decoder is older than the loop,
- * so no pass may give its memory back. Nothing else here outlives a pass: only
- * the decode keeps the compiler from reclaiming each one.
+ * The first pass compiles the pattern, and the decoder is older than the loop,
+ * so the later passes match with it after `churn` has taken new memory.
  */
 const passes = (): void => {
   const good = bytes(`{"code":"AB12"}`);
