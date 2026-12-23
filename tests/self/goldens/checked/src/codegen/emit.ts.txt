@@ -3972,6 +3972,7 @@ import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
 import PAGE_GFX_IMPORT_MODULE from "../features/module-storage/page" -> const PAGE_GFX_IMPORT_MODULE
 import buildsPageModule from "../checker/visibility" -> function @buildsPageModule
+import buildsWasmModule from "../checker/visibility" -> function @buildsWasmModule
 import isFreestandingWasmBuild from "../checker/visibility" -> function @isFreestandingWasmBuild
 import isWasmBuild from "../checker/visibility" -> function @isWasmBuild
 struct LoopTarget (class) size=56 align=8 exported
@@ -4213,12 +4214,11 @@ function Emitter.constructor(this: Emitter, unit: AnalysisUnit, table: TypeTable
 function Emitter.emitModule(this: Emitter): string -> @Emitter.emitModule [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesMemories
-  calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance Emitter.crossingHelpers Emitter.declareGlobal Emitter.emitEntryWrapper Emitter.emitFunction Emitter.emitImportDeclarations Emitter.emitRuntimePrelude Emitter.foreignDeclarationFor FunctionSig.definedIn FunctionSig.foreign IRModule.addDeclaration IRModule.addFunction IRModule.addMetadata IRModule.addModuleFlag IRModule.addNamedMetadata IRModule.addTypeDecl IRModule.toText PanicSiteTable.toText RootTraces.constructor buildsPageModule compatMetadata crossesMemories crossesPage emitJsonParts emitLibraryCopies hardeningModuleFlags isWasmBuild jsonRouteOf libraryReach nish_str_concat storageGlobals structTypeDeclarations tableGlobals
+  calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance Emitter.crossingHelpers Emitter.declareGlobal Emitter.emitEntryWrapper Emitter.emitFunction Emitter.emitImportDeclarations Emitter.emitRuntimePrelude Emitter.foreignDeclarationFor FunctionSig.definedIn FunctionSig.foreign IRModule.addDeclaration IRModule.addFunction IRModule.addMetadata IRModule.addModuleFlag IRModule.addNamedMetadata IRModule.addTypeDecl IRModule.toText PanicSiteTable.toText RootTraces.constructor buildsWasmModule compatMetadata crossesMemories crossesPage emitJsonParts emitLibraryCopies hardeningModuleFlags isWasmBuild jsonRouteOf libraryReach nish_str_concat storageGlobals structTypeDeclarations tableGlobals
   pointer this: size=480 writesThrough=true captured=true passedTo=Emitter.declareGlobal#0 Emitter.crossingHelpers#0 Emitter.declareGlobal#0 structTypeDeclarations#0 storageGlobals#0 tableGlobals#0 Emitter.foreignDeclarationFor#0 Emitter.emitFunction#0 Emitter.emitEntryWrapper#0 emitLibraryCopies#0 libraryReach#0 emitJsonParts#0 Emitter.emitImportDeclarations#0 Emitter.emitRuntimePrelude#0
   stackSites=1 stackLocals=1
-  callee +0:9 crossesMemories -> @crossesMemories
-  callee +0:40 isWasmBuild -> @isWasmBuild
-  callee +0:66 buildsPageModule -> @buildsPageModule
+  callee +0:9 buildsWasmModule -> @buildsWasmModule
+  callee +0:40 crossesMemories -> @crossesMemories
   callee +1:7 Emitter.declareGlobal -> @Emitter.declareGlobal
   callee +3:9 crossesPage -> @crossesPage
   local +4:18 name: string (const)
@@ -4935,15 +4935,14 @@ function Emitter.emitPass(this: Emitter, body: Node): void -> @Emitter.emitPass 
 function Emitter.releasePass(this: Emitter, loop: LoopTarget): void -> @Emitter.releasePass [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via releaseBuildersTo
-  calls: Emitter.arenaField Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock buildsPageModule crossesMemories isWasmBuild nish_str_concat releaseBuildersTo
+  calls: Emitter.arenaField Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock buildsWasmModule crossesMemories nish_str_concat releaseBuildersTo
   pointer this: size=480 writesThrough=true captured=false passedTo=releaseBuildersTo#0 Emitter.useRuntime#0 Emitter.arenaField#0 Emitter.arenaField#0 Emitter.useRuntime#0
   pointer loop: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 fn: IRFunction (const)
   callee +1:5 releaseBuildersTo -> @releaseBuildersTo
-  callee +2:9 crossesMemories -> @crossesMemories
-  callee +2:40 isWasmBuild -> @isWasmBuild
-  callee +2:66 buildsPageModule -> @buildsPageModule
+  callee +2:9 buildsWasmModule -> @buildsWasmModule
+  callee +2:40 crossesMemories -> @crossesMemories
   local +3:13 base: string (const)
   callee +3:20 IRFunction.emitValue -> @IRFunction.emitValue
   local +4:13 mark: string (const)
@@ -5070,13 +5069,13 @@ function Emitter.crossingHelpers(this: Emitter): string[] -> @Emitter.crossingHe
   local +1:9 arrayOut: boolean (let)
   local +2:9 stringOut: boolean (let)
   local +3:16 sig: FunctionSig (const)
-  callee +5:9 privateAbi -> @privateAbi
-  callee +6:10 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +7:9 FunctionSig.foreign -> @FunctionSig.foreign
-  local +11:18 type: i32 (const)
-  callee +12:13 lentElemSize -> @lentElemSize
-  callee +18:18 lentElemSize -> @lentElemSize
-  local +22:11 names: string[] (const)
+  callee +4:11 privateAbi -> @privateAbi
+  callee +4:51 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +4:89 FunctionSig.foreign -> @FunctionSig.foreign
+  local +7:18 type: i32 (const)
+  callee +8:13 lentElemSize -> @lentElemSize
+  callee +14:18 lentElemSize -> @lentElemSize
+  local +18:11 names: string[] (const)
 function Emitter.lendResult(this: Emitter, sig: FunctionSig, type: i32, result: string): void -> @Emitter.lendResult [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesPage
