@@ -35,10 +35,13 @@ order in §5: it starts where a key lives longest and where `std` controls
 both ends.
 
 Accepting ML-DSA is not protection by itself. A client that also trusts one
-RSA or ECDSA root can still be shown a chain forged under that root. M2
-protects a caller only when every root it trusts, and every CA under them,
-signs with ML-DSA. A JWT key names its one algorithm, so M3 protects a caller
-whose issuer's keys are all ML-DSA.
+RSA or ECDSA root can still be shown a chain forged under that root. So M2
+protects the chain only when every root the caller trusts, and every CA under
+them, signs with ML-DSA. Even then it does not protect a TLS connection. The
+TLS client accepts only P-256, P-384 and RSA leaf keys, so whoever breaks the
+leaf's key can present the real chain and sign the handshake as the server.
+That lasts until M5. A JWT key names its one algorithm, so M3 protects a
+caller whose issuer's keys are all ML-DSA.
 
 ## 1. What `std` signs and verifies today
 
