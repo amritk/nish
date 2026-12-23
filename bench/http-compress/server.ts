@@ -7,7 +7,7 @@
 //              (`encoder = HTTP_ENCODER_LEVEL`, `minLength` 0): compress always,
 //              as the module did before its policy
 //   always     every body gzipped, the encoder picked by size
-//   small      every body gzipped by `GzipFixedCompressor.compressSmall`
+//   small      every body gzipped by `GzipCompressor.compressSmall`
 //              (`encoder = HTTP_ENCODER_SMALL`, `minLength` 0)
 //   threshold  bodies of 1024 bytes or more gzipped
 //   segment    every body gzipped, sent so only when the response, head

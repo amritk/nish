@@ -351,7 +351,7 @@ level you gave. To force one encoder for every size, set `encoder`:
   codes. On a few kilobytes of JSON its output is about the size of
   `DEFLATE_FAST`'s in less time, and takes more time than the fixed codes.
   Choose it when bytes on the wire cost you more than CPU time. The level
-  makes no difference to it.
+  makes no difference to it, except for bytes past the first GiB of an array.
 - `HTTP_ENCODER_LEVEL`: the level you gave.
 
 <!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`, `std/compress/deflate.ts` and `std/compress/checksum.ts`) no proof removes yet -->

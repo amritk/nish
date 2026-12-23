@@ -66,7 +66,7 @@ kernel counts CPU in 10 ms ticks, so the CPU figures are multiples of 0.2 µs.
   real round trip and a congestion window. On loopback it costs nothing.
 - **`small` takes 10 µs more than `always` for 24 % fewer bytes.** Its bytes
   are `level`'s to within 1 %. Its median CPU is below `level`'s, but their
-  ranges overlap here; the longer bodies below separate them.
+  ranges overlap here and for the longer bodies below.
 - **Segment mode keeps `always`'s segment count.** It sends 43 % of responses
   as they are, the ones whose gzip would have filled as many segments, so it
   sends 87 bytes more per response than `always` with the same number of
@@ -93,8 +93,8 @@ benchmark's own data set), 20,000 requests a setting, 5 rounds, with
 | level | 37.00 | 35.50 to 38.00 | 1698 | 1.66 |
 
 The medians of a setting measured twice differ by up to 1.5 µs. `small` costs
-about 7 µs more than `always` and 4 µs less than `level`, and sends the fewest
-bytes of the three.
+about 7 µs more than `always` and sends the fewest bytes of the three. Its
+median is 4 µs below `level`'s, with overlapping ranges.
 
 ## The one-segment skip
 

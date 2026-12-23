@@ -53582,7 +53582,7 @@ std/failure.ts:190:7: layout: PlainError (std): 2 no link, 24 → 24 bytes
 explain-layout: 0 of 116 classes compact
 
 == tests/link/std_gzip_into/main.ts
-tests/link/std_gzip_into/main.ts:34:7: layout: Lcg: 2 no link, 8 → 8 bytes
+tests/link/std_gzip_into/inputs.ts:19:14: layout: Lcg: 2 no link, 8 → 8 bytes
 std/compress/deflate.ts:633:14: layout: DeflateHuffmanScratch (std): 3 no saving, 48 → 48 bytes
 std/compress/deflate.ts:953:14: layout: Deflater (std): 3 no saving, 264 → 264 bytes
 std/compress/deflate.ts:3099:14: layout: FixedDeflater (std): 3 no saving, 8 → 8 bytes

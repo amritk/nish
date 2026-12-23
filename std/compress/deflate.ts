@@ -1214,9 +1214,9 @@ export class Deflater {
    * DEFLATE stream, tuned for short inputs such as an HTTP response body, and
    * answers where it ends. It writes whichever is smallest of a dynamic, a
    * fixed and a stored block, so on a body of a few kilobytes it is about the
-   * size level 1 writes, and between `FixedDeflater` and level 1 in time. The
-   * compressor's `level` does not change it, an input of any length is
-   * accepted, and calls may be mixed with `compress`. Allocates nothing.
+   * size level 1 writes, and between `FixedDeflater` and level 1 in time. Calls
+   * may be mixed with `compress`. An input of any length is accepted; the
+   * compressor's `level` matters only past index 2^30 - 1. Allocates nothing.
    *
    * @param src The array that holds the data to compress.
    * @param off Where in `src` the data starts.
@@ -1241,11 +1241,7 @@ export class Deflater {
     const oe: i32 = deflateWindowEnd(out, at, room)
     this.reset()
     this.begin(off)
-    // An empty input is the one block `compressRange` writes for it.
-    const end: i32 =
-      len === 0
-        ? this.compressRange(src, off, srcEnd, off, true, out, at, oe)
-        : this.compressSmallRange(src, off, srcEnd, out, at, oe)
+    const end: i32 = this.compressSmallRange(src, off, srcEnd, out, at, oe)
     this.finish(srcEnd)
     // As in `deflaterStream`, a lack of room is the only -1 there is.
     return end < 0 ? DEFLATE_NO_ROOM : this.flushBits(out, end, oe)
@@ -1488,7 +1484,11 @@ export class Deflater {
    * has checked them. Answers as `compressRange` does.
    */
   private compressSmallRange(src: u8[], start: i32, end: i32, out: u8[], op: i32, oe: i32): i32 {
-    if (end > 1073741823) {
+    // Two inputs go to `compressRange` whole: an empty one, which is the one
+    // block it writes for any level, and one that ends past 2^30 - 1, where
+    // `collectSmall` answers -1. Only the second can come out differently at
+    // another `level`.
+    if (start === end || end > 1073741823) {
       return this.compressRange(src, start, end, start, true, out, op, oe)
     }
     let p: i32 = start
