@@ -1,0 +1,29 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/D"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "a"
+      }
+    }
+  },
+  "$defs": {
+    "D": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

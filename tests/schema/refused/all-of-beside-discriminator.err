@@ -1,0 +1,1 @@
+schema: refused/all-of-beside-discriminator.json: #/properties/p/discriminator: `discriminator` beside `allOf` has no typed-JSON form; put it in a branch

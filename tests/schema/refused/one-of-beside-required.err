@@ -1,0 +1,1 @@
+schema: refused/one-of-beside-required.json: #/properties/p/required: `required` beside `oneOf` has no typed-JSON form; put it in each branch

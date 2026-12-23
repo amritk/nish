@@ -18,11 +18,23 @@ The second line writes nothing: it exits 1 when the module on disk is not the
 one this run would write, byte for byte. Run it in CI next to your other
 checks.
 
-The same schema and flags write the same bytes on every machine. Nothing the
-schema says is dropped in silence: each keyword becomes a type, a rule
-`jsonDecode` checks, or a comment. One that can be none of these is
-[refused](#what-is-refused) by its place in the schema, and an annotation with
-no class or field to be a comment on is a [warning](#comments).
+The same schema and flags write the same bytes on every machine. In every schema
+a class is made from, each keyword becomes a type, a rule `jsonDecode` checks,
+or a comment. One that can be none of these is [refused](#what-is-refused) by
+its place in the schema, and an annotation with no class or field to be a
+comment on is a [warning](#comments). Three things are passed over without a
+word:
+
+- the rules of a `$defs` or `definitions` entry that nothing names and that is
+  not an object schema, since no value is read by them;
+- a member of `discriminator` other than `propertyName` and `mapping`, or of
+  `externalDocs` other than `url` and `description`;
+- a keyword that changes nothing where it stands, such as `nullable: false`, or
+  the `type` beside an `enum` that already has it.
+
+One rule is looser than the schema's: `oneOf` says that exactly one branch
+matches, and beside a `{ "type": "null" }` branch another that also takes `null`
+would make `null` match two. The field takes `null` there.
 
 The language rules for the classes it writes are in
 [LANGUAGE.md → Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
@@ -182,6 +194,10 @@ last body has no `tags`, which the schema requires: -24 is
 - **`nullable: true`** beside `allOf`, `oneOf` or `anyOf` makes the merged class
   or the union nullable; beside a `$ref` or at the root it is refused. A
   nullable `boolean` is refused too: a string enum names its three states.
+- **Beside `allOf`, `oneOf` or `anyOf`**, a keyword that says more about the value
+  (`type`, `properties`, `required`, `additionalProperties`, `items`, a rule) is
+  refused: write it in the branches. So is one beside a `$ref`, in an `allOf`
+  branch too.
 - **`allOf`** branches may be `$ref`s. Two branches that define the same
   property or set the same class keyword are refused, and so is a branch that
   sets `additionalProperties: false` while another adds properties. A `$ref`
@@ -196,7 +212,8 @@ last body has no `tags`, which the schema requires: -24 is
 `$comment` a `//` line above it. So `readOnly` and `writeOnly` are notes to the
 reader: the decode takes a `readOnly` key and the encoding writes a `writeOnly`
 one. One of the wrong kind (a `title` that is not a string, a `deprecated` that
-is not a boolean, `examples` that is not an array) is refused.
+is not a boolean, `examples` that is not an array, an `xml` that is not an
+object) is refused.
 
 A schema that becomes neither a class nor a field has no declaration to carry
 them: a map's scalar values, a definition that is only a `string`, a branch

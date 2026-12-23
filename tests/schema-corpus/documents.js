@@ -27,6 +27,7 @@ const DOCUMENTS = [
 
 /** The file beside this one whose table holds the counts. */
 const COUNTS = "README.md"
+const COUNTS_HEADER = "| Document | Typed | Checked | Kept | Refused | Examples |"
 
 /**
  * What §4 of the note says becomes of each keyword the generator accepts. An
@@ -276,7 +277,13 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
   if (!isDeepStrictEqual(listed, known)) {
     fail(`the documents are ${listed.join(" ")}, not ${known.join(" ")}`)
   }
-  const counts = fs.readFileSync(path.join(here, COUNTS), "utf8").split("\n")
+  const readme = fs.readFileSync(path.join(here, COUNTS), "utf8").split("\n")
+  // The header, its rule and one row per document, as far as the table goes.
+  const table = readme.slice(readme.indexOf(COUNTS_HEADER))
+  const counts = table.slice(
+    0,
+    table.findIndex((line) => !line.startsWith("|"))
+  )
   for (const { name, schema: ours, classes } of DOCUMENTS) {
     const dir = path.join(here, "documents", name)
     const cwd = ours === undefined ? dir : repo
@@ -341,6 +348,12 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
     }
     documents.push(...rows)
     documents.push(...classes.map((entry) => ({ name: entry, family: name, text: null, placeholder: false })))
+  }
+  // A row for a document that is gone, or a second one with old counts.
+  for (const line of counts
+    .slice(2)
+    .filter((entry, i, rows) => !report.includes(entry) || rows.indexOf(entry) !== i)) {
+    fail(`the table of ${COUNTS} has a row no document gives: ${line}`)
   }
   return { modules, documents, report }
 }

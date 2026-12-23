@@ -1,0 +1,24 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            }
+          },
+          "discriminator": {
+            "propertyName": "a"
+          }
+        }
+      ]
+    }
+  }
+}
