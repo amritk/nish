@@ -39,8 +39,8 @@ The owner has decided the following, and this note does not reopen it:
    - what went wrong stays readable after the `OK`.
 
    Strict stays the default.
-4. **The repair log is decided by measurement** (§5.6): always on, unless
-   keeping it costs more than the stated threshold.
+4. **The repair log is decided by measurement** (§5.6): always on, because
+   keeping it costs a clean decode less than the stated threshold.
 
 ## 1. The problem
 
@@ -690,11 +690,12 @@ entry is four `i32`s:
 - `keyword`: the `JSON_KEYWORD_*` constant for a constraint, otherwise 0.
 - `action`: `JSON_REPAIR_CONVERTED = 1` or `JSON_REPAIR_DEFAULTED = 2`.
 
-**Allocation-free.** The log is a fixed array of the first `maxRepairs`
-entries, 16 unless set, plus a count of every repair, including those past
-the cap. The decoder allocates the array once, when it is made, not per
-decode. `reset` sets the count to 0. A repair past the cap only increments
-the count, so a hostile body cannot grow the log.
+**Bounded.** The log holds the first `maxRepairs` entries, 16 unless set, plus
+a count of every repair, including those past the cap. It starts empty and
+grows by `push` the first time an entry is reached. `reset` sets the count to
+0 and keeps the array, so a reused decoder grows it once, not per decode. A
+repair past the cap only increments the count, so a hostile body cannot grow
+the log.
 
 The program reads it with:
 
@@ -716,8 +717,8 @@ that needs no repair writes nothing to the log.
 
 **Always on, or opt-in.** The log's cost is on the repair path: a compare
 against the cap and four stores per repair, plus whatever that branch does to
-the code around it. S2 builds the log behind a compiler switch and measures
-decode with the log kept against decode without it:
+the code around it. The rule was set before S2 measured decode with the log
+kept against decode without it:
 
 - **Workloads:** a citm-shaped one (many small objects, mostly integers) and
   a json-api-shaped one (nested resources, strings, arrays), each declared
@@ -736,9 +737,10 @@ decode with the log kept against decode without it:
     byte-identical-copy band. The 1% is the proxy for a noise band, since
     callgrind's `Ir` has none.
 
-  If it does, the log is opt-in: `repairs: true` in the class's literal
-  compiles the log's stores into that class's parts. Otherwise it is always
-  on for every coerce class, and `repairs` is not an option.
+  If it does, the log is opt-in, by `repairs: true` in the class's literal.
+  Otherwise it is always on for every coerce class, and `repairs` is not an
+  option. The stores sit in one shared method, `JsonCoerceDecoder.repair`, not
+  in each class's parts.
 - **The dirty workloads are reported, not gated.** Their extra stores are the
   log doing its job: a repair that is recorded costs the stores that record
   it. The figures are written down beside the clean ones.
@@ -746,10 +748,29 @@ decode with the log kept against decode without it:
 This rule is part of S2's exit criteria (§11). The measured figures and the
 outcome are written into this note.
 
-**Measured (S2).** The program has no compiler switch. Instead, the "log
-removed" side is the same `std/json-typed.ts` with the five lines in
-`repair` that write the log (the `logged` compare and its four `logPut`
-calls) deleted. Both sides are linked with `--profile speed`.
+**What S2 measured, and why it was measured again.** S2 found the log cheaper
+in `Ir/doc` on every row, but both clean wall-clock medians outside the
+byte-identical-copy band: 1.9% (citm) and 1.5% (json-api) slower with the log
+kept, against bands of 1.1% and 0.5%. It put that down to code layout without
+testing it, and shipped the log always on.
+[#3515](https://github.com/amritk/nish/issues/3515) asked for the cause to be
+measured first. #3511 had since moved the log into `JsonCoerceDecoder`, so both
+sides were measured again and S2's figures decide nothing here.
+
+**The measurement (#3515).** `node bench/json-typed/repair-log.mjs --pad 459`,
+one run, on `std/` as of `ef16a7cb`, linked with `--profile speed`. It builds
+three sides:
+
+- **kept:** the shipped `std/json-typed.ts`.
+- **removed:** the same file with the lines of `repair` that write the log
+  deleted (the `logged` compare and its four `logPut` calls).
+- **padded:** the layout check. It is `removed` with `repair` kept out of line,
+  as it is in `kept`, and 459 bytes in it that it jumps over. The decoder's
+  functions then start where `kept` has them (`integer` at `0x7230`, `string`
+  at `0x7490`, `nish_main`, which holds the inlined decode loop, at `0x7ef0`),
+  except `integerMiss`, 16 bytes off. In `removed` they start 0x190 to 0x200
+  bytes earlier. The code inside `nish_main` still differs, because the removed
+  sides run more there (below).
 
 The workloads are each a single document:
 
@@ -762,60 +783,72 @@ The workloads are each a single document:
 **`Ir/doc` under callgrind.** This is the difference between 11 decodes and
 1, divided by 10, so document building drops out.
 
-| Workload | Log kept | Log removed | Kept vs removed |
-| --- | ---: | ---: | ---: |
-| citm, clean | 5,862,495 | 5,906,493 | −0.74% |
-| json-api, clean | 3,656,433 | 3,684,432 | −0.76% |
-| citm, dirty | 5,965,484 | 5,996,611 | −0.52% |
-| json-api, dirty | 3,680,557 | 3,704,250 | −0.64% |
-
-**Wall clock.** Each run is one process of 2,000 decodes, timed in ms. There
-are 11 interleaved rounds, alternating the order each round, pinned with
-`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.30GHz` (4 vCPUs, a
-cloud container). Each side ran from two byte-identical copies, so every
-row has its own A-vs-A band. Each cell is the median, with the min–max
-spread in brackets.
-
-| Workload | Kept | Kept, copy | Removed | Removed, copy |
+| Workload | Log kept | Log removed | Padded | Kept vs removed |
 | --- | ---: | ---: | ---: | ---: |
-| citm, clean | 583.9 (577.5–757.7) | 583.2 (577.3–794.2) | 569.4 (567.0–635.5) | 575.7 (564.0–734.1) |
-| json-api, clean | 433.1 (424.0–438.3) | 433.2 (423.1–473.2) | 427.9 (416.0–467.7) | 425.7 (414.8–493.6) |
-| citm, dirty | 604.9 (587.8–825.6) | 599.0 (593.1–676.6) | 598.8 (581.9–645.5) | 597.8 (582.5–706.7) |
-| json-api, dirty | 443.6 (433.2–462.3) | 442.4 (433.6–599.9) | 434.5 (422.6–530.0) | 431.8 (418.9–623.8) |
+| citm, clean | 5,894,309 | 5,918,365 | 5,918,365 | −0.41% |
+| json-api, clean | 3,377,844 | 3,417,391 | 3,417,892 | −1.16% |
+| citm, dirty | 6,441,129 | 6,461,908 | 6,456,309 | −0.32% |
+| json-api, dirty | 3,462,610 | 3,499,359 | 3,500,073 | −1.05% |
 
-The A-vs-A bands on the clean rows:
+**Where the difference is.** On clean input `repair` never runs: the repair
+count is 0 on every side. The removed side runs more, in two functions, and
+these are the per-document counts:
 
-- citm: 0.1% between the kept copies and 1.1% between the removed copies.
-- json-api: 0.0% between the kept copies and 0.5% between the removed copies.
+| Clean workload | Function | Kept | Removed |
+| --- | --- | ---: | ---: |
+| citm | `nish_main` | 552,243 | 568,242 |
+| citm | `nish_arena_keep` | 8,055 | 16,110 |
+| json-api | `nish_main` | 364,986 | 396,486 |
+| json-api | `nish_arena_keep` | 8,045 | 16,090 |
 
-Keeping the log puts the clean medians 1.9% (citm) and 1.5% (json-api)
-above the removed side's mean, outside both bands.
+The cause is in the emitted IR. A caller brackets a call that returns a string
+with `nish_arena_mark` and `nish_arena_keep` when the callee leaks nothing else
+into the arena (`reclaimsReturnedString` in `src/analysis/escape.ts`).
+`JsonCoerceDecoder.string` reaches `repair`, and with the log `repair` reaches
+the `push` that grows it, so its string reads are not bracketed. Delete the log
+and every one of them is. So the log costs a clean body no instructions.
+What it gives up is any arena bytes the bracket would reclaim after a string
+read, which these figures do not count.
 
-**What the wall-clock gap is.** On clean input `repair` never runs: the
-repair count is 0 on both sides. Per function, callgrind gives the hot
-decode functions the same counts on both sides:
+**Wall clock.** Each run is one process of 500 decodes, timed in ms, in 11
+interleaved rounds whose order rotates and alternates, pinned with
+`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.10GHz` (4 vCPUs, a cloud
+container). Each side runs from two byte-identical copies. Each cell is the
+median, with the min–max spread in brackets.
 
-- the decode loop: 37,273,258 `Ir` for 11 citm decodes;
-- the next one: 11,199,386;
-- the next three: 4,884,000, 3,301,543 and 2,134,360.
+| Workload | Kept | Kept, copy | Removed | Removed, copy | Padded | Padded, copy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| citm, clean | 175.0 (150.1–206.1) | 183.0 (163.4–285.6) | 183.6 (147.6–318.7) | 174.1 (161.9–304.4) | 175.8 (157.4–201.5) | 185.3 (163.4–247.7) |
+| json-api, clean | 130.6 (104.5–142.7) | 107.3 (100.4–144.7) | 128.3 (96.8–168.4) | 126.9 (114.6–167.1) | 127.4 (101.7–144.2) | 122.1 (102.6–179.6) |
+| citm, dirty | 201.3 (158.7–269.1) | 206.7 (167.1–254.4) | 208.9 (184.0–220.8) | 211.1 (169.9–329.1) | 205.2 (172.9–220.6) | 212.7 (194.5–284.7) |
+| json-api, dirty | 136.2 (99.4–165.0) | 144.0 (110.6–206.6) | 127.9 (104.5–149.4) | 141.4 (115.6–161.0) | 135.9 (125.4–188.9) | 136.5 (102.1–200.6) |
 
-Those functions sit 0x230 bytes later in the removed side's binary (the
-decode loop at `0xabc0` against `0xa990`). The only function whose count
-differs is at `0x4ba0`, outside the decode, and it is the removed side
-that runs more there.
+Each comparison is between the means of a side's two medians. Its band is the
+larger of the two sides' own copy-against-copy gaps.
 
-The removed side runs the same decode instructions from other addresses,
-so the gap is the binary's code layout, not work the log does. On `Ir`,
-keeping the log is below the 1% gate on both clean workloads, and below the
-removed side.
+| Workload | Kept vs removed | Band | Kept vs padded | Band |
+| --- | ---: | ---: | ---: | ---: |
+| citm, clean | +0.12% | 5.45% | −0.85% | 5.36% |
+| json-api, clean | −6.75% | 21.72% | −4.66% | 21.72% |
+| citm, dirty | −2.85% | 2.65% | −2.36% | 3.68% |
+| json-api, dirty | +4.04% | 10.60% | +2.86% | 5.70% |
 
-**Outcome: the log ships always on, and `repairs` is not an option.** The
-reading of the rule above is departed from here: the clean wall-clock
-medians fall outside the byte-identical-copy band. That failure is
-recorded here and not hidden. Making the log opt-in would leave the same
-`repair` method in the same binary, and the clean path, which never calls
-it, would not change. On the dirty workloads, keeping the log also costs
-no `Ir`: the kept side runs 0.5% to 0.6% fewer.
+Both clean rows are inside their band, against the removed side and against the
+padded one. The one row outside its band is citm, dirty, where keeping the log
+is the faster side.
+
+**What this run cannot show.** Its bands are several times S2's: 5.4% and 21.7%
+on the clean rows, where S2 saw gaps of 1.9% and 1.5%. A gap that small would
+not show here, so this run neither reproduces S2's gap nor proves that layout
+caused it. What it does settle is that the log adds no work to a clean decode:
+the two functions above account for the whole difference in `Ir/doc`, and the
+IR says why.
+
+**Outcome: the log stays always on, and `repairs` is not an option.** Both
+halves of the rule hold on both clean workloads: keeping the log costs no
+`Ir/doc`, against a limit of 1%, and both clean medians are inside their band.
+The clock half holds within wide bands, so the instruction counts carry the
+decision.
 
 ### 5.7 Prior art: mjst
 
@@ -1009,7 +1042,8 @@ the array's, which the caller's limits bound.
    refuse unions in coerce classes for this WP and leave them to a later
    one.
 
-The repair log's default (§5.6) is not a question: the measurement decides it.
+The repair log's default (§5.6) is not a question: the measurement decided it.
+The log is always on.
 
 ## 10. Docs gaps to close
 
@@ -1204,9 +1238,10 @@ above, each the smaller change:
   slot per field of the first `maxRepairs` repairs. A reset keeps it, so a
   decoder allocates at most `maxRepairs` × 4 slots over its life, capped at
   `JSON_REPAIR_LOG_CAP` entries.
-- **The log is always on** (§5.6). The measurement deleted the log's lines
-  by hand instead of using a compiler switch. It departs from the
-  wall-clock reading of the rule, for the reason §5.6 gives.
+- **The log is always on** (§5.6). S2's clean wall-clock medians missed the
+  rule. #3515 measured both sides again, and both halves of the rule held.
+  The side without the log is the same source with its lines deleted, not a
+  compiler switch.
 - **Tests built.** `tests/link/json_coerce` (170 checks) covers:
   - the conversions, and the refusals that default;
   - a failed constraint, a missing key and a duplicate key;

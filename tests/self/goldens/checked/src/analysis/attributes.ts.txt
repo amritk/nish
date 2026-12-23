@@ -3705,6 +3705,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 import WIPE_MEMSET from "../features/secret/emit" -> const WIPE_MEMSET
+import isDitToggle from "../features/simd/kernels" -> function @isDitToggle
 import isPureRuntime from "../features/secret/secret" -> function @isPureRuntime
 import SECRET_MAKE from "../features/secret/secret" -> const SECRET_MAKE
 import SECRET_WIPE from "../features/secret/secret" -> const SECRET_WIPE
@@ -6731,11 +6732,11 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=520
   sharedWrite: +0:7
   escaping: nodeCount
-  calls: FactCollector.addCallees FactCollector.addUserCallee FactCollector.constructor FactCollector.findPrivateArrays FactCollector.noteInitializers FactCollector.noteReturnsFresh FactCollector.noteSite FactCollector.visit FunctionFacts.constructor FunctionFacts.pointerParam FunctionSig.body FunctionSig.foreign FunctionSig.suspends Options.recordsPanics PanicSite.constructor PointerParamFacts.constructor StringSet.add StringSet.has StructInfo.allocatingInitializer TypeTable.isRanged TypeTable.stripNull applyStance builderRoleIn checksRangesInPrologue filledByC initialisesFields isArraySliceInstance isAtomicArrayMethod isAtomicMethod isBuilderIntrinsic isChannelSend isFaultGuard isLockMethod isMapRoute isPointerParam isRegionEntry isRegionIntrinsic isScalarArgument isShmSource isShmWindowIntrinsic isSpawnEntry isThreadsModule isWindowGuard jsonRouteOf markAtomic markBuilderIntrinsic markChannelSend markJsonRoute markLock markMapRoute markParallelEntry markRegionIntrinsic markShmWindow markWipe maxEffect nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq panicTailCallees pointerAlign rootsHoldNoPointer routeCalleesOf secretRoleOf structSize
+  calls: FactCollector.addCallees FactCollector.addUserCallee FactCollector.constructor FactCollector.findPrivateArrays FactCollector.noteInitializers FactCollector.noteReturnsFresh FactCollector.noteSite FactCollector.visit FunctionFacts.constructor FunctionFacts.pointerParam FunctionSig.body FunctionSig.foreign FunctionSig.suspends Options.recordsPanics PanicSite.constructor PointerParamFacts.constructor StringSet.add StringSet.has StructInfo.allocatingInitializer TypeTable.isRanged TypeTable.stripNull applyStance builderRoleIn checksRangesInPrologue filledByC initialisesFields isArraySliceInstance isAtomicArrayMethod isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isFaultGuard isLockMethod isMapRoute isPointerParam isRegionEntry isRegionIntrinsic isScalarArgument isShmSource isShmWindowIntrinsic isSpawnEntry isThreadsModule isWindowGuard jsonRouteOf markAtomic markBuilderIntrinsic markChannelSend markDit markJsonRoute markLock markMapRoute markParallelEntry markRegionIntrinsic markShmWindow markWipe maxEffect nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq panicTailCallees pointerAlign rootsHoldNoPointer routeCalleesOf secretRoleOf structSize
   pointer unit: size=16 writesThrough=true captured=true passedTo=FactCollector.constructor#1
   pointer table: size=184 writesThrough=true captured=true passedTo=structSize#1 pointerAlign#1 rootsHoldNoPointer#1 isScalarArgument#0 isPointerParam#0 structSize#1 TypeTable.stripNull#0 pointerAlign#1 markJsonRoute#1 isPointerParam#0 filledByC#1 TypeTable.stripNull#0 FactCollector.constructor#2 checksRangesInPrologue#0 TypeTable.isRanged#0 markMapRoute#0 routeCalleesOf#0
   pointer opts: size=256 writesThrough=true captured=true passedTo=structSize#2 structSize#2 Options.recordsPanics#0 Options.recordsPanics#0 FactCollector.constructor#3 checksRangesInPrologue#1
-  pointer sig: size=336 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 FunctionSig.suspends#0
+  pointer sig: size=336 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 isDitToggle#1 FunctionSig.suspends#0
   pointer memory: size=104 writesThrough=false captured=false
   pointer known: size=24 writesThrough=true captured=true passedTo=FactCollector.constructor#6
   stackSites=3 stackLocals=3
@@ -6836,11 +6837,14 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   callee +61:7 isLockMethod -> @isLockMethod
   callee +62:5 applyStance -> @applyStance
   callee +62:24 markLock -> @markLock
-  callee +65:27 StringSet.has -> @StringSet.has
-  callee +65:67 StringSet.has -> @StringSet.has
-  callee +66:24 StringSet.has -> @StringSet.has
-  callee +69:20 maxEffect -> @maxEffect
-  callee +78:7 FunctionSig.suspends -> @FunctionSig.suspends
+  callee +64:7 isDitToggle -> @isDitToggle
+  callee +65:5 applyStance -> @applyStance
+  callee +65:24 markDit -> @markDit
+  callee +68:27 StringSet.has -> @StringSet.has
+  callee +68:67 StringSet.has -> @StringSet.has
+  callee +69:24 StringSet.has -> @StringSet.has
+  callee +72:20 maxEffect -> @maxEffect
+  callee +81:7 FunctionSig.suspends -> @FunctionSig.suspends
 function storedType(program: CheckedProgram, store: Node, target: Node): i32 -> @storedType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
@@ -6886,9 +6890,9 @@ function applyStance(facts: FunctionFacts, stance: BodilessStance): void -> @app
   callee +4:5 applyParamStance -> @applyParamStance
 function needsStance(program: CheckedProgram, sig: FunctionSig): boolean -> @needsStance
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: isAtomicMethod isBuilderIntrinsic isChannelSend isLockMethod isMapRoute isRegionEntry isRegionIntrinsic isShmWindowIntrinsic isSpawnEntry jsonRouteOf secretRoleOf
-  pointer program: size=1016 writesThrough=false captured=false passedTo=isRegionIntrinsic#0 isBuilderIntrinsic#0 isShmWindowIntrinsic#0
-  pointer sig: size=336 writesThrough=false captured=false passedTo=jsonRouteOf#0 isChannelSend#0 isAtomicMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 isShmWindowIntrinsic#1 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 secretRoleOf#0 isLockMethod#0
+  calls: isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isLockMethod isMapRoute isRegionEntry isRegionIntrinsic isShmWindowIntrinsic isSpawnEntry jsonRouteOf secretRoleOf
+  pointer program: size=1016 writesThrough=false captured=false passedTo=isRegionIntrinsic#0 isBuilderIntrinsic#0 isShmWindowIntrinsic#0 isDitToggle#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=jsonRouteOf#0 isChannelSend#0 isAtomicMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 isShmWindowIntrinsic#1 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 secretRoleOf#0 isDitToggle#1 isLockMethod#0
   stackSites=0 stackLocals=0
   callee +0:3 jsonRouteOf -> @jsonRouteOf
   callee +1:3 isChannelSend -> @isChannelSend
@@ -6900,7 +6904,8 @@ function needsStance(program: CheckedProgram, sig: FunctionSig): boolean -> @nee
   callee +7:3 isSpawnEntry -> @isSpawnEntry
   callee +8:3 isMapRoute -> @isMapRoute
   callee +9:3 secretRoleOf -> @secretRoleOf
-  callee +10:3 isLockMethod -> @isLockMethod
+  callee +10:3 isDitToggle -> @isDitToggle
+  callee +11:3 isLockMethod -> @isLockMethod
 function assumeUnknownStance(facts: FunctionFacts): void -> @assumeUnknownStance
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -6971,6 +6976,15 @@ function markLock(facts: FunctionFacts): BodilessStance -> @markLock
   callee +3:10 new BodilessStance -> @BodilessStance.constructor
   callee +3:29 statesNothing -> @statesNothing
   callee +3:46 statesNothing -> @statesNothing
+function markDit(facts: FunctionFacts): BodilessStance -> @markDit
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: +0:3
+  calls: BodilessStance.constructor nish_alloc_struct statesNothing
+  pointer facts: size=520 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +2:10 new BodilessStance -> @BodilessStance.constructor
+  callee +2:29 statesNothing -> @statesNothing
+  callee +2:46 statesNothing -> @statesNothing
 function markChannelSend(facts: FunctionFacts): BodilessStance -> @markChannelSend
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
