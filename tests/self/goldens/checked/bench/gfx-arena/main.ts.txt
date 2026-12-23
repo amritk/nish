@@ -340,12 +340,12 @@ struct App (class) size=176 align=8 exported
   field title: string index=1 offset=8
   field adapter: string index=2 offset=16
   field fakeFrameMs: f64 index=3 offset=24
-  field pixels: u8[] index=4 offset=32
-  field minScale: f64 index=5 offset=40
-  field maxScale: f64 index=6 offset=48
-  field scale: f64 index=7 offset=56
-  field refreshHz: f64 index=8 offset=64
-  field maxPixelRatio: f64 index=9 offset=72
+  field minScale: f64 index=4 offset=32
+  field maxScale: f64 index=5 offset=40
+  field scale: f64 index=6 offset=48
+  field refreshHz: f64 index=7 offset=56
+  field maxPixelRatio: f64 index=8 offset=64
+  field pixels: u8[] index=9 offset=72
   field draw: (f64) => void index=10 offset=80
   field step: () => void | null index=11 offset=84
   field update: (f64) => void | null index=12 offset=88
@@ -6013,24 +6013,24 @@ const GFX_MESH_INDICES: i32[] = new Array<i32>(16384) [exported]
 const GFX_MESH_TABLE: i32[] = new Array<i32>(1536) [exported]
 const GFX_MESH_ATTRIBUTES: i32[] = new Array<i32>(2048) [exported]
 const MAX_SLOPE: f64 = 3.4028234663852886e+38
-struct GfxShaderDesc (class) size=96 align=8 exported
+struct GfxShaderDesc (class) size=88 align=8 exported
   field wgsl: string index=0 offset=0
   field vertex: string index=1 offset=8
   field fragment: string index=2 offset=16
-  field format: i32 index=3 offset=24
-  field blend: i32 index=4 offset=28
-  field depth: i32 index=5 offset=32
-  field depthFormat: i32 index=6 offset=36
-  field depthCompare: i32 index=7 offset=40
-  field depthWrite: boolean index=8 offset=44
-  field depthBias: i32 index=9 offset=48
-  field depthBiasSlope: f64 index=10 offset=56
+  field attributes: i32[] index=3 offset=24
+  field depthBiasSlope: f64 index=4 offset=32
+  field format: i32 index=5 offset=40
+  field blend: i32 index=6 offset=44
+  field depth: i32 index=7 offset=48
+  field depthFormat: i32 index=8 offset=52
+  field depthCompare: i32 index=9 offset=56
+  field depthBias: i32 index=10 offset=60
   field samples: i32 index=11 offset=64
   field cull: i32 index=12 offset=68
   field vertexStride: i32 index=13 offset=72
   field instanceStride: i32 index=14 offset=76
   field count: i32 index=15 offset=80
-  field attributes: i32[] index=16 offset=88
+  field depthWrite: boolean index=16 offset=84
   constructor -> @nish.GfxShaderDesc.constructor
   method attribute -> @nish.GfxShaderDesc.attribute
   method instanceAttribute -> @nish.GfxShaderDesc.instanceAttribute
@@ -6038,14 +6038,14 @@ struct GfxShaderDesc (class) size=96 align=8 exported
 function GfxShaderDesc.constructor(this: GfxShaderDesc, wgsl: string): void -> @nish.GfxShaderDesc.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: wgsl
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function GfxShaderDesc.attribute(this: GfxShaderDesc, format: i32, offset: i32, location: i32): void -> @nish.GfxShaderDesc.attribute [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxShaderDesc.add
   escaping: format location offset
   calls: nish.GfxShaderDesc.add
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
   stackSites=0 stackLocals=0
   callee +0:5 GfxShaderDesc.add -> @nish.GfxShaderDesc.add
 function GfxShaderDesc.instanceAttribute(this: GfxShaderDesc, format: i32, offset: i32, location: i32): void -> @nish.GfxShaderDesc.instanceAttribute [exported method]
@@ -6053,7 +6053,7 @@ function GfxShaderDesc.instanceAttribute(this: GfxShaderDesc, format: i32, offse
   sharedWrite: via nish.GfxShaderDesc.add
   escaping: format location offset
   calls: nish.GfxShaderDesc.add
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
   stackSites=0 stackLocals=0
   callee +0:5 GfxShaderDesc.add -> @nish.GfxShaderDesc.add
 function GfxShaderDesc.add(this: GfxShaderDesc, format: i32, offset: i32, location: i32, step: i32): void -> @nish.GfxShaderDesc.add [exported method]
@@ -6061,7 +6061,7 @@ function GfxShaderDesc.add(this: GfxShaderDesc, format: i32, offset: i32, locati
   sharedWrite: +0:7
   escaping: format location offset step
   calls: nish_array_grow
-  pointer this: size=96 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 kept: i32 (const)
 function formatBytes(format: i32): i32 -> @nish.______std_gfx_mesh$.formatBytes
@@ -6073,7 +6073,7 @@ function strideOk(stride: i32): boolean -> @nish.strideOk
 function layoutOk(desc: GfxShaderDesc): boolean -> @nish.layoutOk
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.______std_gfx_mesh$.formatBytes nish.strideOk
-  pointer desc: size=96 writesThrough=false captured=false
+  pointer desc: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 strideOk -> @nish.strideOk
   callee +0:40 strideOk -> @nish.strideOk
@@ -6090,7 +6090,7 @@ function layoutOk(desc: GfxShaderDesc): boolean -> @nish.layoutOk
 function depthOk(desc: GfxShaderDesc): boolean -> @nish.depthOk
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.gfxPassCompareKnown nish_str_eq
-  pointer desc: size=96 writesThrough=false captured=false
+  pointer desc: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 none: boolean (const)
   callee +19:5 gfxPassCompareKnown -> @nish.gfxPassCompareKnown
@@ -6098,7 +6098,7 @@ function gfxShaderFrom(desc: GfxShaderDesc): i32 -> @nish.gfxShaderFrom [exporte
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.fptosi.sat.i32.f64 nish.depthOk nish.entryRow nish.gfxPassDeclareShader nish.gfxPassSamplesKnown nish.gfxPassShaderDepthState nish.gfxPassShaderSamples nish.layoutOk nish_str_eq
-  pointer desc: size=96 writesThrough=false captured=false passedTo=nish.layoutOk#0 nish.depthOk#0
+  pointer desc: size=88 writesThrough=false captured=false passedTo=nish.layoutOk#0 nish.depthOk#0
   stackSites=0 stackLocals=0
   callee -18:67 layoutOk -> @nish.layoutOk
   callee -18:86 depthOk -> @nish.depthOk
