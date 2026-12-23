@@ -10,7 +10,6 @@
  * `tests/run.js schema` runs it, and `--update` rewrites each golden.
  * `README.md` beside this file has the format of a family.
  */
-import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -24,6 +23,8 @@ import {
   DECODE_TYPE,
   decodeDocuments,
   KEYWORD_IDS,
+  readFlags,
+  runSchema,
 } from "./decode.js"
 import { readDocuments } from "./documents.js"
 
@@ -117,10 +118,9 @@ const coerceModule = (dir, name, flags, sample) => {
   const dropped = []
   for (;;) {
     fs.writeFileSync(input, source)
-    const args = ["schema", input, "-o", out, ...flags, "--coerce", "--root", name]
-    const run = spawnSync(nish, args, { encoding: "utf8", timeout: 60_000 })
+    const run = runSchema(nish, work, input, out, [...flags, "--coerce", "--root", name])
     if (run.status === 0) {
-      return { text: fs.readFileSync(out, "utf8"), source, dropped, error: null }
+      return { text: run.text, source, dropped, error: null }
     }
     const refused = /: #\/properties\/([^/:]+): no initial value is valid /.exec(run.stderr)?.[1]
     if (refused === undefined || sample[refused] === undefined) {
@@ -153,23 +153,16 @@ if (!isDeepStrictEqual(families, FAMILIES)) {
 for (const family of families) {
   const dir = path.join(here, family)
   const name = JSON.parse(fs.readFileSync(path.join(dir, "schema.json"), "utf8")).title
-  const args = path.join(dir, "args")
-  const flags = fs.existsSync(args) ? fs.readFileSync(args, "utf8").split(/\s+/).filter(Boolean) : []
+  const flags = readFlags(dir)
   const texts = []
   // Twice: the module is a function of the schema and the flags alone.
   for (const round of ["first", "second"]) {
-    const out = path.join(work, `${round}.ts`)
-    fs.rmSync(out, { force: true })
-    const run = spawnSync(nish, ["schema", "schema.json", "-o", out, ...flags], {
-      cwd: dir,
-      encoding: "utf8",
-      timeout: 60_000,
-    })
+    const run = runSchema(nish, dir, "schema.json", path.join(work, `${round}.ts`), flags)
     if (run.status !== 0 || run.stderr !== "") {
       fail(`${family}: nish schema exited ${run.status}: ${run.stderr}`)
       break
     }
-    texts.push(fs.readFileSync(out, "utf8"))
+    texts.push(run.text)
   }
   if (texts.length !== 2) {
     continue
@@ -212,15 +205,13 @@ for (const family of families) {
     if (coerce.dropped.length > 0) {
       strict = `${name}Kept`
       const input = path.join(work, "kept.json")
-      const out = path.join(work, "kept.ts")
       fs.writeFileSync(input, coerce.source)
-      const keptArgs = ["schema", input, "-o", out, ...flags, "--root", strict]
-      const run = spawnSync(nish, keptArgs, { encoding: "utf8", timeout: 60_000 })
+      const run = runSchema(nish, work, input, path.join(work, "kept.ts"), [...flags, "--root", strict])
       if (run.status !== 0) {
         fail(`${family}: nish schema exited ${run.status} without [${coerce.dropped}]: ${run.stderr}`)
         continue
       }
-      modules.push({ name: strict, text: fs.readFileSync(out, "utf8") })
+      modules.push({ name: strict, text: run.text })
     }
     modules.push({ name: `${name}Coerce`, text: coerce.text, strict })
     for (const row of [...rows, { text: "{}", keyword: "missing" }]) {
@@ -270,9 +261,11 @@ for (const [i, got] of results.entries()) {
     fail(
       `${want.family}: ${want.text}: got ${got.failed} at ${got.at} (keyword ${got.keyword}), not a valid document`
     )
-  } else if (want.encoded === undefined) {
-    // An `examples` entry of a schema: it must decode, and has no other text to compare.
-  } else if (got.encoded === null || !isDeepStrictEqual(exact(got.encoded), wanted(want))) {
+  } else if (
+    // An `examples` entry of a schema must decode, and has no other text to compare.
+    want.encoded !== undefined &&
+    (got.encoded === null || !isDeepStrictEqual(exact(got.encoded), wanted(want)))
+  ) {
     fail(`${want.family}: ${want.text}: encodes to ${got.encoded}, not ${asciiJson(want.encoded)}`)
   }
 }

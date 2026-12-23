@@ -50,6 +50,27 @@ const ENCODED_BYTES = 65536
 export const asciiJson = (text) =>
   text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
 
+/** The flags in the `args` file of the directory `dir`, or none when it has no such file. */
+export const readFlags = (dir) => {
+  const file = path.join(dir, "args")
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\s+/).filter(Boolean) : []
+}
+
+/** `nish schema input -o out ...flags` run in `cwd`; `text` is the module, or null when none was written. */
+export const runSchema = (nish, cwd, input, out, flags) => {
+  fs.rmSync(out, { force: true })
+  const run = spawnSync(nish, ["schema", input, "-o", out, ...flags], {
+    cwd,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  return {
+    status: run.status,
+    stderr: run.stderr,
+    text: fs.existsSync(out) ? fs.readFileSync(out, "utf8") : null,
+  }
+}
+
 /** The driver: per class, one function that decodes a text and one that encodes a new instance. */
 const programText = (modules, documents) => {
   const classes = modules.filter((m) => m.strict === undefined).flatMap((m) => m.classes ?? [m.name])

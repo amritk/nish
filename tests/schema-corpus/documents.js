@@ -8,10 +8,11 @@
  * its schemas is counted as typed, checked, kept or refused, and the counts
  * are held to the table of §8.2.
  */
-import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
+
+import { readFlags, runSchema } from "./decode.js"
 
 /**
  * Every document: the directory of its files, the schema it reads when that is
@@ -68,6 +69,9 @@ const segments = (pointer) =>
 /** The value `pointer` (`#/a/b`) names in `document`, or undefined. */
 const resolve = (document, pointer) => segments(pointer).reduce((at, key) => at?.[key], document)
 
+/** The pointer of what holds the value at `pointer`. */
+const parentOf = (pointer) => pointer.slice(0, pointer.lastIndexOf("/"))
+
 /** Whether `pointer` is one of `roots` or under one. */
 const under = (pointer, roots) => roots.some((root) => pointer === root || pointer.startsWith(`${root}/`))
 
@@ -112,7 +116,7 @@ const tagsOf = (document, keywords) =>
   keywords
     .filter((row) => row.keyword === "discriminator")
     .flatMap(({ at, value }) => {
-      const union = resolve(document, at.slice(0, at.lastIndexOf("/")))
+      const union = resolve(document, parentOf(at))
       return union.oneOf.map((branch) => `${branch.$ref}/properties/${escaped(value.propertyName)}/const`)
     })
 
@@ -194,14 +198,14 @@ const examplesOf = (generate, name, document, reduced, refused) => {
   const wrapper = structuredClone(reduced)
   delete wrapper.required
   for (const at of refused) {
-    const properties = at.slice(0, at.lastIndexOf("/"))
+    const properties = parentOf(at)
     if (properties.endsWith("/properties")) {
-      const object = resolve(wrapper, properties.slice(0, properties.lastIndexOf("/")))
+      const object = resolve(wrapper, parentOf(properties))
       delete object.additionalProperties
     }
   }
   for (const [i, { at }] of left.entries()) {
-    wrapper.properties[`example${i}`] = Object.fromEntries([["$ref", at.slice(0, at.lastIndexOf("/"))]])
+    wrapper.properties[`example${i}`] = { $ref: parentOf(at) }
   }
   const run = generate(JSON.stringify(wrapper), ["--root", root])
   const rows = left.flatMap(({ value }, i) =>
@@ -221,17 +225,7 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
   const modules = []
   const documents = []
   const report = []
-  const schema = (cwd, input, flags) => {
-    const out = path.join(work, "document.ts")
-    fs.rmSync(out, { force: true })
-    const run = spawnSync(nish, ["schema", input, "-o", out, ...flags], {
-      cwd,
-      encoding: "utf8",
-      timeout: 60_000,
-    })
-    const text = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : null
-    return { status: run.status, stderr: run.stderr, text }
-  }
+  const schema = (cwd, input, flags) => runSchema(nish, cwd, input, path.join(work, "document.ts"), flags)
   const generate = (source, flags) => {
     fs.writeFileSync(path.join(work, "document.json"), source)
     return schema(work, "document.json", flags)
@@ -258,19 +252,19 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
     const dir = path.join(here, "documents", name)
     const cwd = ours === undefined ? dir : repo
     const input = ours ?? "schema.json"
-    const args = path.join(dir, "args")
-    const flags = fs.existsSync(args) ? fs.readFileSync(args, "utf8").split(/\s+/).filter(Boolean) : []
+    const flags = readFlags(dir)
     const first = schema(cwd, input, flags)
     const second = schema(cwd, input, flags)
     if (first.text !== second.text || first.stderr !== second.stderr) {
       fail(`${name}: two runs gave two answers`)
     }
-    // A schema of this repository's is refused, and a vendored one is accepted.
-    if (first.status !== (classes === undefined ? 1 : 0)) {
+    // Only an accepted document has classes to decode with.
+    const accepted = classes !== undefined
+    if (first.status !== (accepted ? 0 : 1)) {
       fail(`${name}: nish schema exited ${first.status}: ${first.stderr}`)
       continue
     }
-    golden(path.join(dir, classes === undefined ? "schema.err" : "schema.warn"), first.stderr)
+    golden(path.join(dir, accepted ? "schema.warn" : "schema.err"), first.stderr)
     golden(path.join(dir, "schema.ts.expected"), first.text ?? "")
 
     const document = JSON.parse(fs.readFileSync(path.join(cwd, input), "utf8"))
@@ -282,7 +276,7 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
       continue
     }
     // So an `--omit` the generator no longer needs fails the run.
-    if (classes !== undefined && !isDeepStrictEqual([...refused].sort(), [...omitted].sort())) {
+    if (accepted && !isDeepStrictEqual([...refused].sort(), [...omitted].sort())) {
       fail(`${name}: args omits ${omitted.join(" ")}, and what is refused is ${refused.join(" ")}`)
     }
     const { typed, checked, kept, refused: lost } = count(document, refused, stderr)
@@ -300,7 +294,7 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
       modules.push(examples.module)
       documents.push(...examples.rows.map((example) => ({ ...example, family: name, keyword: null, at: -1 })))
     }
-    if (classes === undefined) {
+    if (!accepted) {
       continue
     }
     modules.push({ name: `document-${name}`, text: first.text, classes })
