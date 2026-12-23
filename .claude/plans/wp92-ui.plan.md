@@ -299,6 +299,21 @@ stages:
       - id: s16-docs
         content: Add the accessibility section to the ui guide page, regenerate docs/reference and the goldens — see WP92 S16
         status: pending
+  - id: s17-demos
+    title: WP92 S17 — std/ui demos on the demo site
+    goal: demos.nishlang.com shows three std/ui demos beside the gfx ones, each with a card, a screenshot and its own address, and the ui guide pages link to them
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node examples/gfx/demos/build.mjs --check && node tests/run.js gfx-demos && node tests/run.js gfx'
+    issue: 3821
+    todos:
+      - id: s17-demos
+        content: Add the ui-controls, ui-list and ui-hud demos to examples/gfx/demos with their gallery entries and screenshots, and rebuild demos/ — see WP92 S17
+        status: pending
+      - id: s17-tests
+        content: Extend tests/gfx-demos/check.mjs and add tests/gfx/checks/ui-demos.js with its mutants — see WP92 S17
+        status: pending
+      - id: s17-docs
+        content: Link the demos from the ui, ui-hud and games guide pages, and list them in docs/wp89-gfx.md — see WP92 S17
+        status: pending
 ---
 
 # WP92 — std/ui
@@ -929,6 +944,25 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 - The browser gets an ARIA DOM mirror in the page host.
 - The shim's new calls are reserved in `src/capabilities/c-symbols.ts`, and the shim file's `docs/security/gfx.md` scope covers the tree updates it forwards.
 
+## WP92 S17 — std/ui demos on the demo site
+
+**Owns:** `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/ui-*.ts` (new), `examples/gfx/demos/web/ui-*.ts` (new), `examples/gfx/demos/web/shots/ui-*.jpg` (new), `examples/gfx/demos/web/index.html`, `examples/gfx/demos/web/gallery.mjs`, `examples/gfx/demos/build.mjs`, `examples/gfx/demos/shoot.mjs`, `examples/ui/**`, `tests/gfx-demos/check.mjs`, `tests/gfx/checks/ui-demos.js` (new), `docs/guide/using-nish/gfx-games.md`, `docs/guide/using-nish/ui-hud.md`, `docs/wp89-gfx.md`
+
+**Done when:** demos.nishlang.com's built gallery holds a `ui-controls`, a `ui-list` and a `ui-hud` card, and each opens at its own address and answers the pointer and the keyboard in headless Chromium.
+
+**Blocked by** WP92 S15 and WP92 S16: the demos show the finished controls, HUD pack and accessibility mirror.
+
+- **The demos.** Three entries in `gallery-list.mjs`, built like the gfx ones and sharing code with `examples/ui/` rather than copying it:
+  - `ui-controls`: every control on one page, with text input and a button that swaps the theme while it runs;
+  - `ui-list`: a 1,000,000-row virtualList with its live node count on screen;
+  - `ui-hud`: the HUD pack over a running SpriteBatch scene.
+- **Tests.**
+  - `tests/gfx-demos/check.mjs` covers the three new addresses.
+  - `tests/gfx/checks/ui-demos.js` drives each demo by pointer and keyboard and asserts what changed, with a mutant for each behaviour it is written for.
+- **Docs.**
+  - The ui, ui-hud and games guide pages link to the demos they describe, and `docs/wp89-gfx.md` lists them with the gallery's others.
+  - Take the screenshots with `shoot.mjs`, attach them to the PR judged against criterion 17's bar, and rebuild `demos/` with `build.mjs`.
+
 ## Slicing
 
 One stage is one PR. S5 is folded into S2 and has no PR of its own; its issue closes with S2's.
@@ -939,7 +973,7 @@ S3 creates `docs/guide/using-nish/ui.md`; each later stage adds its own section.
 
 **Generated, never merged by hand:** `docs/reference/**`, `tests/self/goldens/checked/**`, the `tests/differential/` goldens, `demos/**`, `docs/site/break/**`, `examples/break-web/help.ts` and `docs/IR_COOKBOOK.md`. Sync with `npm run sync-main`, then regenerate.
 
-**Merge order:** S1, S2, S3, then S4 and S6 side by side, then S7 (after both: it edits S4's `app.ts` and S6's `node.ts`), S8, S9, S10, S11, S12, S13, S14, then S15 and S16 side by side.
+**Merge order:** S1, S2, S3, then S4 and S6 side by side, then S7 (after both: it edits S4's `app.ts` and S6's `node.ts`), S8, S9, S10, S11, S12, S13, S14, then S15 and S16 side by side, then S17.
 - S10 lands before S11 because both edit `std/ui/controls.ts`.
 - S16 lands after S14 because both edit `std/ui/app.ts`.
 - S15 and S16 share no owned file: the arc and opacity ops S15 draws with are S7's (CPU) and S14's (GPU), and its place in the frame is S4's.
@@ -973,6 +1007,7 @@ Derived from the goals above, and checked on `main` once every stage has merged.
 15. The accessibility tree of `examples/ui/controls.ts` names every control's role, label and state, and follows a write.
 16. Each guide page's program compiles and prints what the page says: signals, ui, ui-text, ui-theming and ui-hud.
 17. **Quality bar.** A screenshot of `examples/ui/controls.ts` shows aligned rows with even spacing, readable antialiased text, rounded corners with no jagged edge, one clear focus ring, a decoded image, and nothing clipped or overlapping. A screenshot of `examples/ui/hud.ts` shows the scene with every widget legible over it.
+18. demos.nishlang.com's gallery shows the `ui-controls`, `ui-list` and `ui-hud` demos, each at its own address, and each answers the pointer and the keyboard.
 
 ## Out of scope
 
@@ -998,6 +1033,7 @@ Derived from the goals above, and checked on `main` once every stage has merged.
 - **S11.** `tests/cases/ui_tokens_*.ts`, and the importer equality check.
 - **S14.** The GPU-against-CPU comparison in `tests/gfx.js`, and the buffer-capacity check.
 - **S16.** The headless accessibility tree check.
+- **S17.** The gallery-address check, and `tests/gfx/checks/ui-demos.js`.
 
 ## Verification
 
