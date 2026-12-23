@@ -131,6 +131,9 @@ const SECURITY_NOT_FOUND: i32 = 44
 /** `errSecInteractionNotAllowed`, -25308, as an exit status: a locked Keychain that cannot ask. */
 const SECURITY_LOCKED: i32 = 36
 
+/** Why an account name the Keychain could not hold is refused. */
+const CONTROL_IN_ACCOUNT: string = "the Keychain backend takes no control character in an account name"
+
 /** How long one command may take, in milliseconds. macOS may be asking the user to unlock the Keychain. */
 const SECURITY_TIMEOUT: i32 = 60000
 
@@ -216,18 +219,23 @@ const accountOf = (hex: string): string => {
   return String.fromBytes(out, 0, out.length)
 }
 
+/** Whether `text` has a control character, one of which would end a command line early. */
+const hasControl = (text: string): boolean => {
+  for (let i: i32 = 0; i < toI32(text.length); i = i + 1) {
+    const c: i32 = toI32(text.charCodeAt(i))
+    if (c < 32 || c === 127) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Whether `service` names one directory below the base and nothing else. */
 const validService = (service: string): boolean => {
   if (service === "" || service === "." || toI32(service.indexOf("..")) >= 0) {
     return false
   }
-  for (let i: i32 = 0; i < toI32(service.length); i = i + 1) {
-    const c: i32 = toI32(service.charCodeAt(i))
-    if (c < 32 || c === 47 || c === 127) {
-      return false
-    }
-  }
-  return true
+  return toI32(service.indexOf("/")) < 0 && !hasControl(service)
 }
 
 /** The directory services live in, or "" when the environment names no absolute one. */
@@ -414,14 +422,13 @@ const indexText = (entries: readonly string[]): string => {
   return `${INDEX_HEADER}\n${listed}end ${entries.length}\n`
 }
 
-/** `entries` without the line for `name`. */
-const entriesWithout = (entries: readonly string[], name: string): string[] => {
+/** `entries` without the line `dropped`. */
+const entriesWithout = (entries: readonly string[], dropped: string): string[] => {
   // A loop, because `filter` has an index site that a caller compiled
   // under `--number-mode f64` cannot prove, and this module may not panic.
-  const named: string = entryOf(entries, name)
   const kept: string[] = []
   for (const entry of entries) {
-    if (entry !== named) {
+    if (entry !== dropped) {
       kept.push(entry)
     }
   }
@@ -479,17 +486,6 @@ const plainCopy = (bytes: u8[]): u8[] => {
     out[i] = bytes[i]
   }
   return out
-}
-
-/** Whether `text` has a control character, one of which would end a command line early. */
-const hasControl = (text: string): boolean => {
-  for (let i: i32 = 0; i < toI32(text.length); i = i + 1) {
-    const c: i32 = toI32(text.charCodeAt(i))
-    if (c < 32 || c === 127) {
-      return true
-    }
-  }
-  return false
 }
 
 /**
@@ -872,7 +868,7 @@ export class CredentialStore {
       return false
     }
     if (this.backend === CRED_BACKEND_KEYCHAIN && hasControl(account)) {
-      this.finish(CRED_E_ACCOUNT, "the Keychain backend takes no control character in an account name")
+      this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
       return false
     }
     return true
@@ -899,7 +895,7 @@ export class CredentialStore {
       return -1
     }
     if (hasControl(account)) {
-      this.finish(CRED_E_ACCOUNT, "the Keychain backend takes no control character in an account name")
+      this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
       return -1
     }
     const line: string = `${command}${this.commandEnd()}`
@@ -907,15 +903,18 @@ export class CredentialStore {
       this.finish(CRED_E_STORE, "the command is too long for the Keychain backend")
       return -1
     }
-    return this.answered(security(bytesOf(line), answer))
+    const status: i32 = security(bytesOf(line), answer)
+    if (status === SECURITY_NOT_FOUND) {
+      this.finish(CRED_E_NOT_FOUND, "no secret for that account")
+      return status
+    }
+    return this.answered(status)
   }
 
   /** Records what `security`'s exit status means, and answers it. */
   private answered(status: i32): i32 {
     if (status === 0) {
       this.finish(CRED_OK, "")
-    } else if (status === SECURITY_NOT_FOUND) {
-      this.finish(CRED_E_NOT_FOUND, "no secret for that account")
     } else if (status === SECURITY_LOCKED) {
       this.finish(CRED_E_STORE, "the Keychain is locked")
     } else if (unfinished(status)) {
@@ -1005,7 +1004,7 @@ export class CredentialStore {
       return this.finish(CRED_E_STORE, "another backend holds that account: delete it first")
     }
     if (this.backend === CRED_BACKEND_KEYCHAIN) {
-      return this.addItem(line, entries, had === "" ? name : "", token)
+      return this.addItem(line, entries, had === "" ? entry : "", token)
     }
     const plain: u8[] = expose(value, plainCopy)
     const written: boolean = replaceFile(path, plain, token)
@@ -1013,14 +1012,11 @@ export class CredentialStore {
     return written ? this.finish(CRED_OK, "") : this.finish(CRED_E_STORE, `${path} could not be written`)
   }
 
-  /** Stores a Keychain item. When `security` refuses, `added`, the account just put in the index, is taken out. */
+  /** Stores a Keychain item. When `security` refuses, `added`, the line just put in the index, is taken out. */
   private addItem(line: readonly u8[], entries: readonly string[], added: string, token: string): i32 {
     const answer: u8[] = []
     const status: i32 = this.answered(security(line, answer))
     secureZero(answer)
-    if (status === SECURITY_NOT_FOUND) {
-      this.finish(CRED_E_STORE, `${SECURITY} ended with status ${status}`)
-    }
     // A run that did not finish may have stored the item, so its line stays.
     if (added !== "" && status !== 0 && !unfinished(status)) {
       const { lastCode, lastDetail } = this
@@ -1039,7 +1035,8 @@ export class CredentialStore {
     const name: string = hexOf(bytesOf(account))
     const path: string = `${this.dir}/${name}`
     let there: boolean = false
-    if (entryOf(entries, name).startsWith(KEYCHAIN_PREFIX)) {
+    const entry: string = entryOf(entries, name)
+    if (entry.startsWith(KEYCHAIN_PREFIX)) {
       const answer: u8[] = []
       const status: i32 = this.runItem(`delete-generic-password${this.item(account)}`, account, answer)
       if (status !== 0 && status !== SECURITY_NOT_FOUND) {
@@ -1056,7 +1053,7 @@ export class CredentialStore {
       }
       there = state === PATH_PRIVATE
     }
-    const kept: string[] = entriesWithout(entries, name)
+    const kept: string[] = entriesWithout(entries, entry)
     if (kept.length !== entries.length && !this.writeEntries(kept, token)) {
       return this.lastCode
     }
