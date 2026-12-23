@@ -22,7 +22,6 @@ import {
 import { Suite } from "nish/testing";
 import { YamlOptions, parseYaml, parseYamlWith } from "nish/yaml";
 import {
-  YAML_JSON_ERR_EXPANSION,
   YAML_JSON_ERR_NOT_FINITE,
   YAML_JSON_ERR_NUMBER,
   YAML_JSON_ERR_YAML,
@@ -239,57 +238,61 @@ const yoRepeat = (text: string, n: i32): string => {
   return out;
 };
 
-/** A long key that resolves to a short one is charged for the text each copy reads. */
-const yoKeyLimits = (t: Suite): void => {
-  const longs: string[] = [`1.${yoRepeat("0", 1000)}`, `${yoRepeat("0", 1000)}1`];
-  for (let i: i32 = 0; i < toI32(longs.length); i += 1) {
-    const limits = new JsonLimits();
-    limits.maxTotalBytes = 20000;
-    const doc = new JsonDocument(limits);
-    const loader = yoLoader(false, true);
-    const copies = `a: &m {${longs[i]}: 1}\nb: [*m${yoRepeat(", *m", 30)}]\n`;
-    const named = `a: &n ${longs[i]}\nb: [{*n : 1}${yoRepeat(", {*n : 1}", 30)}]\n`;
-    // Each resolves to `1`: the text it is read from is what a copy costs.
-    t.eqI32(`limit ${i}: a copied map's long key`, yoLoad(loader, doc, copies), YAML_JSON_ERR_EXPANSION);
-    t.eqI32(`limit ${i}: a long key named by an alias`, yoLoad(loader, doc, named), JSON_TOK_ERR_TOTAL_LIMIT);
-    // The key is what costs too much, not the value after it.
-    limits.maxTotalBytes = 500;
-    t.eqI32(`limit ${i}: a key past the limit`, yoLoad(loader, new JsonDocument(limits), `? ${longs[i]}\n: 1\n`), JSON_TOK_ERR_TOTAL_LIMIT);
-    t.eqStr(`limit ${i}: at the key`, `${loader.errorStart} ${loader.errorEnd}`, `2 ${2 + toI32(longs[i].length)}`);
-    limits.maxTotalBytes = 40000;
-    const roomy = new JsonDocument(limits);
-    const o = yoLoad(loader, roomy, copies);
-    t.eqStr(`limit ${i}: with the room it loads`, yoKeys(roomy, roomy.at(roomy.get(o, "b"), 30)), "<1>");
-  }
-};
-
-/** A key whose escapes and line breaks decode to little is charged for the source each copy reads. */
-const yoKeySourceLimits = (t: Suite): void => {
+/** A copy of a long key that resolves to a short one stores the short one, and only that counts. */
+const yoLongKeys = (t: Suite): void => {
   const gap = yoRepeat(" ", 1000);
   const keys: string[] = [
+    `{1.${yoRepeat("0", 1000)}: 1}`,
+    `{${yoRepeat("0", 1000)}1: 1}`,
     `{? !!int "1\\\n${gap}" : 1}`,
     `{? !!bool "tr\\\n${gap}ue" : 1}`,
     `{? !!null "nu\\\n${gap}ll" : 1}`,
     `{? !!float ".in\\\n${gap}f" : 1}`,
     `\n  ? !!int |-\n    1\n${yoRepeat("\n", 1000)}  : 1`,
   ];
-  const spelled: string[] = ["1", "true", "null", "Infinity", "1"];
+  const spelled: string[] = ["1", "1", "1", "true", "null", "Infinity", "1"];
+  const loader = yoLoader(false, true);
+  const limits = new JsonLimits();
+  limits.maxTotalBytes = 500;
   for (let i: i32 = 0; i < toI32(keys.length) && i < toI32(spelled.length); i += 1) {
-    const limits = new JsonLimits();
-    limits.maxTotalBytes = 20000;
     const doc = new JsonDocument(limits);
-    const loader = yoLoader(false, true);
-    const text = `a: &m ${keys[i]}\nb: [*m${yoRepeat(", *m", 30)}]\n`;
-    t.eqI32(`source limit ${i}: a copied map's key`, yoLoad(loader, doc, text), YAML_JSON_ERR_EXPANSION);
-    limits.maxTotalBytes = 40000;
-    const roomy = new JsonDocument(limits);
-    const o = yoLoad(loader, roomy, text);
-    t.eqStr(
-      `source limit ${i}: with the room it loads`,
-      yoKeys(roomy, roomy.at(roomy.get(o, "b"), 30)),
-      `<${spelled[i]}>`,
-    );
+    const o = yoLoad(loader, doc, `a: &m ${keys[i]}\nb: [*m${yoRepeat(", *m", 30)}]\n`);
+    t.eqStr(`long key ${i}: a copied map's`, yoKeys(doc, doc.at(doc.get(o, "b"), 30)), `<${spelled[i]}>`);
+    // The loader has kept the last document's keys by node: this one's nodes are its own.
+    const next = yoLoad(loader, doc, `a: &m {${yoLongHex(40)}: 1}\nb: *m\n`);
+    t.eqStr(`long key ${i}: another document's`, yoKeys(doc, doc.get(next, "b")), "<1461501637330902918203684832716283019655932542975>");
   }
+  const named = new JsonDocument(limits);
+  const o = yoLoad(loader, named, `a: &n ${yoRepeat("0", 1000)}1\nb: [{*n : 1}]\n`);
+  t.eqStr("long key: named by an alias", yoKeys(named, named.at(named.get(o, "b"), 0)), "<1>");
+};
+
+/** Each long key is spelled once a load, however many copies and merges reach it. */
+const yoKeyCost = (t: Suite): void => {
+  const loader = yoLoader(false, true);
+  // 500 maps that each merge the same 200 maps of one 256-digit hex key: 100,000 reads of it, 500 stored.
+  const maps: string[] = [];
+  const names: string[] = [];
+  for (let i: i32 = 0; i < 200; i += 1) {
+    maps.push(`&m${i} {*h : 1}`);
+    names.push(`*m${i}`);
+  }
+  const merges: string[] = [];
+  for (let i: i32 = 0; i < 500; i += 1) {
+    merges.push(`{<<: [${names.join(", ")}]}`);
+  }
+  const merged = `h: &h 0x${yoRepeat("f", 256)}\nl: [${maps.join(", ")}]\nm: [${merges.join(", ")}]\n`;
+  const doc = yoDoc();
+  let began = Date.now();
+  const o = yoLoad(loader, doc, merged);
+  t.ok("cost: a merged map's long hex keys, in under a second", Date.now() - began < 1000);
+  t.eqI32("cost: the last merged map", doc.length(doc.at(doc.get(o, "m"), 499)), 1);
+  // One key with 200,000 bytes of source, copied 20,001 times.
+  const copied = `a: &m {? !!int "1\\\n${yoRepeat(yoRepeat(" ", 1000), 200)}" : 1}\nb: [*m${yoRepeat(yoRepeat(", *m", 100), 200)}]\n`;
+  began = Date.now();
+  const c = yoLoad(loader, doc, copied);
+  t.ok("cost: a copied map's long key, in under a second", Date.now() - began < 1000);
+  t.eqI32("cost: every copy", doc.length(doc.get(c, "b")), 20001);
 };
 
 /** More keys than are compared one by one, so repeats are found in the map of the rest. */
@@ -330,8 +333,8 @@ export const main = (): number => {
   yoCopies(t);
   yoKeySpellings(t);
   yoKeyRefusals(t);
-  yoKeyLimits(t);
-  yoKeySourceLimits(t);
+  yoLongKeys(t);
+  yoKeyCost(t);
   yoManyKeys(t);
   yoParserRepeats(t);
   return t.done();

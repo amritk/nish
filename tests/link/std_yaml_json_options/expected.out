@@ -218,26 +218,25 @@ PASS  long: 257 are refused
 PASS  long: at the key
 PASS  long: a # key is a string
 PASS  long: a key's decimal text counts against the text limit
-PASS  limit 0: a copied map's long key
-PASS  limit 0: a long key named by an alias
-PASS  limit 0: a key past the limit
-PASS  limit 0: at the key
-PASS  limit 0: with the room it loads
-PASS  limit 1: a copied map's long key
-PASS  limit 1: a long key named by an alias
-PASS  limit 1: a key past the limit
-PASS  limit 1: at the key
-PASS  limit 1: with the room it loads
-PASS  source limit 0: a copied map's key
-PASS  source limit 0: with the room it loads
-PASS  source limit 1: a copied map's key
-PASS  source limit 1: with the room it loads
-PASS  source limit 2: a copied map's key
-PASS  source limit 2: with the room it loads
-PASS  source limit 3: a copied map's key
-PASS  source limit 3: with the room it loads
-PASS  source limit 4: a copied map's key
-PASS  source limit 4: with the room it loads
+PASS  long key 0: a copied map's
+PASS  long key 0: another document's
+PASS  long key 1: a copied map's
+PASS  long key 1: another document's
+PASS  long key 2: a copied map's
+PASS  long key 2: another document's
+PASS  long key 3: a copied map's
+PASS  long key 3: another document's
+PASS  long key 4: a copied map's
+PASS  long key 4: another document's
+PASS  long key 5: a copied map's
+PASS  long key 5: another document's
+PASS  long key 6: a copied map's
+PASS  long key 6: another document's
+PASS  long key: named by an alias
+PASS  cost: a merged map's long hex keys, in under a second
+PASS  cost: the last merged map
+PASS  cost: a copied map's long key, in under a second
+PASS  cost: every copy
 PASS  many: every key
 PASS  many: a late one by value
 PASS  many: a late repeat is refused
@@ -245,4 +244,4 @@ PASS  parser {~: 1, "": 2}: refused
 PASS  parser {~: 1, "": 2}: two keys without its check
 PASS  parser {1.0: 1, "1.0": 2}: refused
 PASS  parser {1.0: 1, "1.0": 2}: two keys without its check
-std/yaml-json options: 247 passed, 0 failed, 0 skipped
+std/yaml-json options: 246 passed, 0 failed, 0 skipped

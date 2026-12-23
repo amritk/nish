@@ -160,6 +160,9 @@ export const YAML_JSON_MAX_RADIX_DIGITS: i32 = 256
 /** Up to this many keys a map's keys are compared with each other; past it, through a hash map. */
 export const YAML_JSON_SCAN_KEYS: i32 = 16
 
+/** The source bytes from which `resolvedKey` remembers a key's spelling; a shorter one is as cheap to spell. */
+const YAML_JSON_LONG_KEY: i32 = 32
+
 /** What `yamlJsonNumber` answers for an integer it refuses, which no number is spelled as. */
 const YAML_JSON_BAD_NUMBER: string = "#"
 
@@ -218,22 +221,6 @@ export const yamlJsonErrorName = (code: i32): string => {
 export class YamlJsonLoader {
   /** How deeply collections may nest, counting copies; `JSON_WRITER_MAX_DEPTH` so the result can be written. */
   maxDepth: i32 = 0
-  /**
-   * Whether `.inf`, `-.inf` and `.nan` load, as numbers whose `f64` is that
-   * value and whose `numberText` is that spelling; `false`, the default,
-   * fails on them with `YAML_JSON_ERR_NOT_FINITE`.
-   */
-  nonFinite: boolean = false
-  /**
-   * Whether a key that is not a string is spelled as JavaScript's `String()`
-   * spells its value: `0x10` as `"16"`, `1.0` as `"1"`, `.inf` as
-   * `"Infinity"`, `~` as `"null"`, and an integer exactly, however wide.
-   * `false`, the default, spells it as its source text, and a null as `""`.
-   * The parser's own check for repeated keys still compares the default
-   * spellings, so unless `YamlOptions.uniqueKeys` is off it refuses `1.0`
-   * beside `"1.0"`, and `~` beside `""`.
-   */
-  resolvedKeys: boolean = false
   /** The last `load`'s code: `0`, a `YAML_JSON_ERR_*` code or a `JSON_VALUE_ERR_*` code. */
   failed: i32 = 0
   /** The first byte the failure is about; `-1` after a load that succeeds. */
@@ -260,10 +247,7 @@ export class YamlJsonLoader {
   /** The alias with the largest copy, and its size. */
   private bigAlias: i32 = -1
   private bigSize: i32 = 0
-  /**
-   * The outermost alias being copied (`-1` for none), and the text the
-   * document may store, less what `resolvedKey` has read past what it answers.
-   */
+  /** The outermost alias being copied (`-1` for none), and the text the document may store. */
   private copying: i32 = -1
   private byteCap: i32 = 0
   /** Where the next map member goes in the `entry` arrays. */
@@ -277,6 +261,8 @@ export class YamlJsonLoader {
   private entryValues: i32[]
   /** A large map's key texts, to their entry. */
   private seen: Map<string, i32>
+  /** The long keys `resolvedKey` has spelled this load, by node, so that a copy or a merge spells none again. */
+  private spelled: Map<i32, string>
   /** Per node, the stamp of the last map it was merged into; and that map's stamp. */
   private mergeMarks: i32[]
   private mergeStamp: i32 = 0
@@ -287,6 +273,24 @@ export class YamlJsonLoader {
    */
   private mergeNodes: i32 = 0
   private mergeRoom: i32 = 0
+
+  // The two options are declared last, where one-byte fields pack.
+  /**
+   * Whether `.inf`, `-.inf` and `.nan` load, as numbers whose `f64` is that
+   * value and whose `numberText` is that spelling; `false`, the default,
+   * fails on them with `YAML_JSON_ERR_NOT_FINITE`.
+   */
+  nonFinite: boolean = false
+  /**
+   * Whether a key that is not a string is spelled as JavaScript's `String()`
+   * spells its value: `0x10` as `"16"`, `1.0` as `"1"`, `.inf` as
+   * `"Infinity"`, `~` as `"null"`, and an integer exactly, however wide.
+   * `false`, the default, spells it as its source text, and a null as `""`.
+   * The parser's own check for repeated keys still compares the default
+   * spellings, so unless `YamlOptions.uniqueKeys` is off it refuses `1.0`
+   * beside `"1.0"`, and `~` beside `""`.
+   */
+  resolvedKeys: boolean = false
 
   /** A loader that holds collections to `JSON_WRITER_MAX_DEPTH`, so whatever it loads can be written back out. */
   constructor() {
@@ -302,6 +306,7 @@ export class YamlJsonLoader {
     this.entryValues = []
     this.seen = new Map<string, i32>()
     this.mergeMarks = []
+    this.spelled = new Map<i32, string>()
   }
 
   /**
@@ -323,6 +328,9 @@ export class YamlJsonLoader {
     this.entryTop = 0
     this.copying = -1
     this.byteCap = doc.tok.maxTotalBytes
+    if (this.spelled.size > 0) {
+      this.spelled.clear()
+    }
     doc.clear()
     const origin: i32 = 0
     if (d < 0 || d >= stream.documentCount()) {
@@ -849,19 +857,23 @@ export class YamlJsonLoader {
    * Key node `key`, one `isResolvedKey` holds for, under `resolvedKeys`:
    * `String()` of its value, or `YAML_JSON_BAD_NUMBER` for an integer
    * `yamlJsonNumber` refuses. An integer keeps every digit, where a `number`
-   * would round it. Lowers `byteCap` by what it reads past its answer.
+   * would round it. A long key is spelled once a load: reading one costs its
+   * whole source whatever that spells, and a hex one the square of its digits,
+   * while a map can be copied, and its keys merged over, many times.
    */
   private resolvedKey(key: i32): string {
-    const spelled: string = this.resolvedText(key)
-    // Every copy of the key decodes its whole body again, whatever that spells; a
-    // block scalar's runs past `end`, through its trailing blank lines.
     const at: i32 = this.stream.resolved(key)
     const body: i64 = toI64(yamlJsonAt(this.stream.counts, at)) - toI64(yamlJsonAt(this.stream.firsts, at))
-    const left: i64 = toI64(this.byteCap) + toI64(spelled.length) - body
-    if (left < toI64(this.byteCap)) {
-      this.byteCap = left < 0 ? -1 : toI32(left)
+    if (body < toI64(YAML_JSON_LONG_KEY)) {
+      return this.resolvedText(key)
     }
-    return spelled
+    const known: string | undefined = this.spelled.get(at)
+    if (known !== undefined) {
+      return known
+    }
+    const text: string = this.resolvedText(key)
+    this.spelled.set(at, text)
+    return text
   }
 
   /** The text `resolvedKey` answers. */
@@ -1190,9 +1202,6 @@ export class YamlJsonLoader {
       key = this.resolvedKey(keyNode)
       if (key === YAML_JSON_BAD_NUMBER) {
         return this.fail(YAML_JSON_ERR_NUMBER, stream.start(keyNode), stream.end(keyNode))
-      }
-      if (this.doc.byteTop > this.byteCap) {
-        return this.tooMuchText(keyNode < 0 ? pair : keyNode)
       }
     } else if (keyNode >= 0) {
       key = keyText(stream, keyNode)

@@ -133,7 +133,7 @@ from it in two ways that change the output:
   `Infinity`, `-Infinity` and `NaN` (`@stoplight/yaml-ast-parser`,
   `src/scalarInference.ts:32` to `:42`), and rules see numbers. By default the
   loader fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
-  (`std/yaml-json.ts:28`, `:716`).
+  (`std/yaml-json.ts:28`, `:724`).
 - **Keys.** Spectral spells a key as the string of its resolved value,
   `String(getScalarValue(key))` (`parseWithPointers.ts:114`), so `0x10:` is
   the key `"16"`, `1.0:` is `"1"`, `.inf:` is `"Infinity"` and `~:` is
@@ -153,7 +153,8 @@ each off by default so every existing caller is unchanged:
   nor `maximum` passes for it; NaN equals nothing, itself included, for
   `const`, `enum` and `uniqueItems`, and `Infinity` equals `Infinity`.
   `JsonWriter` and `stringify` write `null`, as `JSON.stringify` does. A
-  value copied through an alias or a `<<` merge keeps its anchor's range.
+  value a `<<` merge brings in keeps its anchor's range; an alias's copy takes
+  the alias's range at its root, and the values inside it keep theirs.
 - **Keys spelled as resolved.** A non-string scalar key is spelled as
   JavaScript's `String()` of the value the core schema resolves it to; a big
   integer exactly, as `@stoplight/yaml` keeps it as a `bigint`.
