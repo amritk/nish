@@ -34785,6 +34785,45 @@ const DECLARED = [
       "tests/link/net_websocket_batch/main.ts": ["zlib.ll"],
     }
   ),
+  // CRYPTO S4 (#832): the modules that change moved, in the same two programs.
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http_server_flush/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+      "tests/link/net_websocket_batch/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http_server_flush/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_websocket_batch/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
   // WP109 S5 (#3764): bench/std-net-static.ts is new, so it meets the std/ changes since the last release for the first time.
   {
     program: "bench/std-net-static.ts",
