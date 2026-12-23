@@ -34524,12 +34524,6 @@ const DECLARED = [
     why: "the module records that it was written for an unsigned plain `char`, which the reference does not read and the candidate refuses (NL3073)",
   },
   {
-    program: "tests/link/struct_reach_fnref/main.ts",
-    file: "exit",
-    changelog: "c-import maps signed char, short, _Bool and plain char",
-    why: "the program is new with this change: the reference reads a function type's list index as a type id, misses the struct the function gives, and crashes with exit 70",
-  },
-  {
     program: "tests/link/struct_reach_ranged/main.ts",
     file: "main.ll",
     changelog: "c-import maps signed char, short, _Bool and plain char",
