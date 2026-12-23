@@ -70,7 +70,7 @@ the record that found it. The notes below the table name each such finding.
 | Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
 | P-384 ECDSA verification | [crypto-p384.md](crypto-p384.md) | `std/crypto/p384.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ²⁰ |
 | PKI trust anchors | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki-roots.ts`, `std/crypto/pki-roots-host.ts`, `std/crypto/pki-roots-host.windows.ts`; `nishpki_store_read` in `runtime/runtime-os.c` | 0 / 1 / 0 / 1 | 0 / 0 / 0 / 1 ²¹ |
-| PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts` | 0 / 0 / 1 / 6 | 0 / 0 / 1 / 8 ²⁴ |
+| PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts`, `std/crypto/public-suffix.ts` | 0 / 0 / 1 / 8 | 0 / 0 / 1 / 6 ²⁴ |
 | DNS stub resolver, its codec, `resolv.conf` and `hosts` | [dns.md](dns.md) | `std/net/dns.ts`, `std/net/dns-resolver.ts`, `std/net/dns-message.ts`, `std/net/dns-config.ts`, `std/net/dns-host.ts`, `std/net/dns-host.windows.ts`, `nishdns_config_read` in `runtime/runtime-net.c` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 1 ²² |
 | JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ²⁵ |
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 ²⁹ |
@@ -90,10 +90,10 @@ the record that found it. The notes below the table name each such finding.
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 3 ³⁹ |
 | ML-KEM-768 | [crypto-mlkem.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mlkem.md) | `std/crypto/mlkem.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ⁴⁰ |
-| Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 2 |
+| Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
-| **Total** ⁸ | | | **3 / 21 / 118 / 263** | **0 / 1 / 3 / 95** |
+| **Total** ⁸ | | | **3 / 21 / 118 / 266** | **0 / 1 / 3 / 93** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -498,16 +498,16 @@ the record that found it. The notes below the table name each such finding.
     module against x509-limbo and are fixed: a root's own constraints, a
     root checked as an issuer, key identifiers, the leaf's server profile and
     its key. PKI-27 (Low), a root's authorityKeyIdentifier fields and a
-    malformed authorityInfoAccess, is fixed by #1028.
+    malformed authorityInfoAccess, PKI-26 (Low), an extension marked
+    against RFC 5280 §4.2, a nameConstraints included, and PKI-28 (Low), a
+    wildcard over a public suffix, are fixed by #1028.
 
-    PKI-17 (Medium) and PKI-19, PKI-20, PKI-25, PKI-26, PKI-28 and PKI-30
+    PKI-17 (Medium) and PKI-19, PKI-20, PKI-25 and PKI-30
     to PKI-32 (Low) are open and counted: no revocation, no policy
     processing, Names compared byte for byte, chains limbo accepts refused,
-    a non-critical nameConstraints bound as a critical one, no Public
-    Suffix List, a leaf without extKeyUsage accepted as RFC 5280 reads it, a
+    a leaf without extKeyUsage accepted as RFC 5280 reads it, a
     leading-period dNSName subtree read rather than refused, and a root
-    without a subjectKeyIdentifier accepted, as one Mozilla ships is. #1028
-    tracks PKI-26 and PKI-28.
+    without a subjectKeyIdentifier accepted, as one Mozilla ships is.
     PKI-29 (Informational), a common name not checked against the SANs, is
     not counted. PKI-1 to PKI-16 are properties checked and found to hold.
 25. JWT-1 to JWT-5 (Low) are accepted, with the reason in their record, and
@@ -789,8 +789,6 @@ only.
 | PKI-19 | Low | `std/crypto/pki.ts` | Certificate policies are not processed: no policy tree, so a chain is not refused for its policies | — |
 | PKI-20 | Low | `std/crypto/pki.ts` | Names chain by DER byte for byte, as X509-12. Fails closed | — |
 | PKI-25 | Low | `std/crypto/pki.ts` | Six chains x509-limbo accepts are refused, each under a check kept on purpose. Fails closed | — |
-| PKI-26 | Low | `std/crypto/pki.ts` | A nameConstraints that is not critical binds as a critical one rather than refusing the chain; every other known extension marked against RFC 5280 §4.2 is refused | #1028 |
-| PKI-28 | Low | `std/crypto/pki.ts` | A wildcard over a public suffix, such as `*.co.uk`, is accepted: no Public Suffix List ships | #1028 |
 | PKI-30 | Low | `std/crypto/pki.ts` | A leaf without extKeyUsage is accepted, as RFC 5280 reads it, where the BRs require one | — |
 | PKI-31 | Low | `std/crypto/pki.ts` | A dNSName subtree with a leading period is read as the names below it, not refused; an excluded one leaves the apex allowed | — |
 | PKI-32 | Low | `std/crypto/pki.ts` | A root without a subjectKeyIdentifier anchors a path, since one root Mozilla ships lacks it | — |
