@@ -19,56 +19,67 @@ number and its own last input back.
 import { pollAdd, pollCreate, pollWait, udpBind, udpRecvFrom, udpSendBatch } from "nish:net";
 import { monotonicNanos } from "nish:process";
 
-const TICK_NS: i64 = 15625000; // 64 ticks a second
+const TICK_US: i64 = 15625; // 64 ticks a second
 const PEERS: i32 = 64;
 const ADDRESS: i32 = 18;
 const REPLY: i32 = 5;
 
 class Peers {
-  // One address and one reply a peer: the tick's number, then the input.
-  readonly addrs: u8[] = new Array<u8>(PEERS * ADDRESS);
-  readonly replies: u8[] = new Array<u8>(PEERS * REPLY);
-  // Where each peer's reply and address start, for `udpSendBatch`.
+  // One address and one reply a peer: its input, then the tick's number.
+  readonly addrs: u8[] = [];
+  readonly replies: u8[] = [];
+  // Where each peer's address and reply start, for `udpSendBatch`.
+  readonly addrOffs: i32[] = [];
   readonly offs: i32[] = [];
   readonly lens: i32[] = [];
-  readonly addrOffs: i32[] = [];
   readonly zeros: i32[] = [];
 }
 
-const samePeer = (peers: Peers, at: i32, from: readonly u8[]): boolean => {
-  for (let i = 0; i < ADDRESS; i++) {
-    if ((peers.addrs[at + i] ?? 0) !== (from[i] ?? 0)) {
+const samePeer = (addrs: readonly u8[], at: i32, from: readonly u8[]): boolean => {
+  let i = at;
+  for (const byte of from) {
+    if (i < 0 || i >= addrs.length || addrs[i] !== byte) {
       return false;
     }
+    i++;
   }
   return true;
 };
 
 // Keeps one input. The newest wins, and a peer past the table is not answered.
 const keep = (peers: Peers, from: readonly u8[], input: u8): void => {
-  let slot = 0;
-  while (slot < peers.offs.length && !samePeer(peers, slot * ADDRESS, from)) {
-    slot++;
+  const { addrs, replies, addrOffs, offs } = peers;
+  for (let slot = 0; slot < addrOffs.length && slot < offs.length; slot++) {
+    if (samePeer(addrs, addrOffs[slot], from)) {
+      const at = offs[slot];
+      if (at >= 0 && at < replies.length) {
+        replies[at] = input;
+      }
+      return;
+    }
   }
-  if (slot >= PEERS) {
+  if (offs.length >= PEERS) {
     return;
   }
-  if (slot === peers.offs.length) {
-    peers.addrs.set(from, slot * ADDRESS);
-    peers.offs.push(slot * REPLY);
-    peers.lens.push(REPLY);
-    peers.addrOffs.push(slot * ADDRESS);
-    peers.zeros.push(0);
+  addrOffs.push(addrs.length);
+  for (const byte of from) {
+    addrs.push(byte);
   }
-  peers.replies.fill(input, slot * REPLY + 4, slot * REPLY + REPLY);
+  offs.push(replies.length);
+  replies.push(input);
+  for (let b = 1; b < REPLY; b++) {
+    replies.push(0);
+  }
+  peers.lens.push(REPLY);
+  peers.zeros.push(0);
 };
 
 // Takes everything waiting on the socket.
 const receive = (fd: i32, peers: Peers, buf: u8[], from: u8[], meta: i32[]): void => {
   let size = udpRecvFrom(fd, buf, 0, buf.length, from, meta);
   while (size >= 0) {
-    if (size > 0) {
-      keep(peers, from, buf[0] ?? 0);
+    if (size > 0 && buf.length > 0) {
+      keep(peers, from, buf[0]);
     }
     size = udpRecvFrom(fd, buf, 0, buf.length, from, meta);
   }
@@ -76,19 +87,28 @@ const receive = (fd: i32, peers: Peers, buf: u8[], from: u8[], meta: i32[]): voi
 
 // Answers every peer with one call. A lost answer is replaced by the next tick's.
 const answer = (fd: i32, peers: Peers, tick: i32): void => {
-  for (let slot = 0; slot < peers.offs.length; slot++) {
-    for (let b = 0; b < 4; b++) {
-      const at = slot * REPLY + b;
-      peers.replies.fill(toU8((tick >> (b * 8)) & 255), at, at + 1);
+  const replies = peers.replies;
+  for (const at of peers.offs) {
+    if (at >= 0 && at < replies.length - 4) {
+      replies[at + 1] = toU8(tick & 255);
+      replies[at + 2] = toU8((tick >> 8) & 255);
+      replies[at + 3] = toU8((tick >> 16) & 255);
+      replies[at + 4] = toU8((tick >> 24) & 255);
     }
   }
   const sent = udpSendBatch(
-    fd, peers.replies, peers.offs, peers.lens, peers.addrs, peers.addrOffs,
+    fd, replies, peers.offs, peers.lens, peers.addrs, peers.addrOffs,
     peers.zeros, peers.zeros, peers.offs.length,
   );
   if (sent.isErr()) {
     console.log(`tick ${tick}: nothing sent`);
   }
+};
+
+// Microseconds until `due`, or 0 once it has passed.
+const until = (due: i64): i64 => {
+  const now = monotonicNanos() / 1000;
+  return now >= 0 && now < due ? due - now : 0;
 };
 
 export const main = (): i32 => {
@@ -99,21 +119,21 @@ export const main = (): i32 => {
     return 1;
   }
   const peers = new Peers();
-  const ready = new Array<i32>(1);
+  const ready = new Array<i32>(2);
   const buf = new Array<u8>(1500);
   const from = new Array<u8>(ADDRESS);
   const meta = new Array<i32>(2);
-  let due = monotonicNanos() + TICK_NS;
-  for (let tick = 0; tick < 1000000; tick++) {
-    let left = due - monotonicNanos();
+  const start = monotonicNanos() / 1000;
+  for (let tick = 1; tick < 1000000; tick++) {
+    const due = start + toI64(tick) * TICK_US;
+    let left = until(due);
     while (left > 0) {
-      if (pollWait(loop, ready, toI32(left / 1000000)) > 0) {
+      if (pollWait(loop, ready, toI32(left / 1000)) > 0) {
         receive(fd, peers, buf, from, meta);
       }
-      left = due - monotonicNanos();
+      left = until(due);
     }
     answer(fd, peers, tick);
-    due += TICK_NS;
   }
   return 0;
 };
@@ -121,16 +141,17 @@ export const main = (): i32 => {
 
 ## Keep the clock, not the gap
 
-`due` moves on by exactly one tick each time, whatever the last tick cost.
-Setting it from the time the work ended (`due = monotonicNanos() + TICK_NS`)
-would add every tick's cost to the clock, and 64 ticks a second would become 60.
+`due` is worked out from the start and the tick's number, so it moves on by
+exactly one tick each time, whatever the last tick cost. Setting it from the time
+the work ended would add every tick's cost to the clock: with 1 ms of work a
+tick, 64 ticks a second would become 60.
 
 Use `monotonicNanos` and not the time of day, which can jump. When one machine
 runs several of these processes and their ticks should fall together, start each
 on a multiple of the tick, which every process on the machine agrees on:
 
 ```ts
-let due = (monotonicNanos() / TICK_NS + 2) * TICK_NS;
+const start = (monotonicNanos() / 1000 / TICK_US + 1) * TICK_US;
 ```
 
 A server that falls behind runs its late ticks back to back until it has caught
