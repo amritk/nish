@@ -37,6 +37,8 @@ export class HandleParam {
 /** A C function a handle class calls: its maker, or one that takes the pointer. */
 export class HandleCall {
   name: string = ""
+  /** What the module declares it as: `name`, or a companion's wrapper of it. */
+  symbol: string = ""
   params: HandleParam[]
   result: string = ""
   /** Its doc comment, written and indented, or empty. */
@@ -187,7 +189,7 @@ const callBody = (
   const isVoid = target.length === 0 && call.result === "void"
   if (nulled >= 0 && nulled < names.length && nulled < call.params.length) {
     // The checker proves a nullable string only once its null has left the method.
-    const withNull = `${call.name}(${argList(call, names, pointers, nulled)})`
+    const withNull = `${call.symbol}(${argList(call, names, pointers, nulled)})`
     out.add(
       `    if (${names[nulled]} === null) {\n      ${isVoid ? `${withNull}\n      return` : `return ${withNull}`}\n    }\n`
     )
@@ -195,14 +197,14 @@ const callBody = (
   }
   const answers = isVoid ? "" : "return "
   const before = target.length > 0 ? target : answers
-  out.add(`    ${before}${call.name}(${argList(call, names, pointers, -1)})\n`)
+  out.add(`    ${before}${call.symbol}(${argList(call, names, pointers, -1)})\n`)
   return out.toText()
 }
 
 /** The names a method body calls, which none of its parameters or locals may take. */
 const calledNames = (call: HandleCall, misuse: string): StringSet => {
   const taken = new StringSet()
-  taken.add(call.name)
+  taken.add(call.symbol)
   taken.add(misuse)
   taken.add("toU32")
   taken.add("toU64")

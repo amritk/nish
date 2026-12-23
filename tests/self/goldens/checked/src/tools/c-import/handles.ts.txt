@@ -26,12 +26,13 @@ struct HandleParam (class) size=40 align=8 exported
   field type: string index=2 offset=16 initialized
   field buffer: string index=3 offset=24 initialized
   field nullable: boolean index=4 offset=32 initialized
-struct HandleCall (class) size=40 align=8 exported
+struct HandleCall (class) size=48 align=8 exported
   field name: string index=0 offset=0 initialized
-  field params: HandleParam[] index=1 offset=8
-  field result: string index=2 offset=16 initialized
-  field doc: string index=3 offset=24 initialized
-  field why: string index=4 offset=32 initialized
+  field symbol: string index=1 offset=8 initialized
+  field params: HandleParam[] index=2 offset=16
+  field result: string index=3 offset=24 initialized
+  field doc: string index=4 offset=32 initialized
+  field why: string index=5 offset=40 initialized
   constructor -> @HandleCall.constructor
 struct HandleClass (class) size=48 align=8 exported
   field name: string index=0 offset=0 initialized
@@ -43,13 +44,13 @@ struct HandleClass (class) size=48 align=8 exported
   constructor -> @HandleClass.constructor
 function HandleCall.constructor(this: HandleCall): void -> @HandleCall.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function HandleClass.constructor(this: HandleClass, name: string, maker: HandleCall, free: string): void -> @HandleClass.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: free maker name
   pointer this: size=48 writesThrough=true captured=false
-  pointer maker: size=40 writesThrough=true captured=true
+  pointer maker: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function isHandleMember(name: string): boolean -> @isHandleMember [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -80,7 +81,7 @@ function localNames(call: HandleCall, taken: StringSet): string[] -> @localNames
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.map$$HandleParam$str$fn.17.localNames$arrow0
   calls: nish.map$$HandleParam$str$fn.17.localNames$arrow0
-  pointer call: size=40 writesThrough=false captured=false
+  pointer call: size=48 writesThrough=false captured=false
   pointer taken: size=8 writesThrough=false captured=false passedTo=localNames$arrow0#1
   stackSites=0 stackLocals=0
   callee +0:3 map<HandleParam, string, (param) => ...> -> @nish.map$$HandleParam$str$fn.17.localNames$arrow0
@@ -88,7 +89,7 @@ function localNames(call: HandleCall, taken: StringSet): string[] -> @localNames
 function methodParams(call: HandleCall, names: string[]): string -> @methodParams
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText nish_panic_index nish_str_concat
-  pointer call: size=40 writesThrough=false captured=false
+  pointer call: size=48 writesThrough=false captured=false
   pointer names: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
@@ -103,14 +104,14 @@ function paramNameOf(call: HandleCall, names: string[], raw: string): string -> 
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: raw
   calls: nish_str_eq
-  pointer call: size=40 writesThrough=false captured=false
+  pointer call: size=48 writesThrough=false captured=false
   pointer names: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:12 i: i32 (let)
 function argList(call: HandleCall, names: string[], pointers: string[], nulled: i32): string -> @argList
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_panic_index nish_str_concat nish_str_eq paramNameOf
-  pointer call: size=40 writesThrough=false captured=false passedTo=paramNameOf#0
+  pointer call: size=48 writesThrough=false captured=false passedTo=paramNameOf#0
   pointer names: size=0 writesThrough=true captured=false passedTo=paramNameOf#1
   pointer pointers: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=1
@@ -127,14 +128,14 @@ function argList(call: HandleCall, names: string[], pointers: string[], nulled: 
 function nulGuard(call: HandleCall, name: string, shown: string, misuse: string): string -> @nulGuard
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
-  pointer call: size=40 writesThrough=false captured=false
+  pointer call: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function callBody(call: HandleCall, names: string[], taken: StringSet, misuse: string, target: string): string -> @callBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via unusedLocal
   escaping: misuse target
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.isEmpty StringBuilder.toText argList nish_array_grow nish_panic_index nish_str_concat nish_str_eq nulGuard unusedLocal
-  pointer call: size=40 writesThrough=false captured=false passedTo=nulGuard#0 argList#0 nulGuard#0 argList#0
+  pointer call: size=48 writesThrough=false captured=false passedTo=nulGuard#0 argList#0 nulGuard#0 argList#0
   pointer names: size=0 writesThrough=true captured=false passedTo=argList#1 argList#1
   pointer taken: size=8 writesThrough=false captured=false passedTo=unusedLocal#1
   stackSites=3 stackLocals=3
@@ -159,20 +160,20 @@ function callBody(call: HandleCall, names: string[], taken: StringSet, misuse: s
   callee +22:15 nulGuard -> @nulGuard
   local +27:9 isVoid: boolean (const)
   local +30:11 withNull: string (const)
-  callee +30:38 argList -> @argList
+  callee +30:40 argList -> @argList
   callee +31:5 StringBuilder.add -> @StringBuilder.add
   callee +34:5 StringBuilder.add -> @StringBuilder.add
   callee +34:13 nulGuard -> @nulGuard
   local +36:9 answers: string (const)
   local +37:9 before: string (const)
   callee +38:3 StringBuilder.add -> @StringBuilder.add
-  callee +38:40 argList -> @argList
+  callee +38:42 argList -> @argList
   callee +39:10 StringBuilder.toText -> @StringBuilder.toText
 function calledNames(call: HandleCall, misuse: string): StringSet -> @calledNames
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   escaping: misuse
   calls: StringSet.add StringSet.constructor nish_alloc_struct
-  pointer call: size=40 writesThrough=false captured=false
+  pointer call: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 taken: StringSet (const)
   callee +0:17 new StringSet -> @StringSet.constructor

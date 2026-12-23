@@ -214,6 +214,36 @@ the line that table cites for the cap, which is now `AST_BYTES_DEFAULT`. The
 flags are described in the
 [user guide](guide/using-nish/c-import.md).
 
+#### After S9
+
+The survey again with S9's compiler, on the same machine type and clang
+18.1.3. Only `tests/c-import/survey.h` moves, by its `static inline`
+function: 25 to 26 functions bound, 18 to 19 typed, 24 to 25 at C's cost, and
+17 to 16 names not bound. The other headers bind, type and cost what the
+tables above say, for two reasons:
+
+- **No surveyed header marks who owns a result**, so none gets a handle
+  class. S12 is where a library's author, or the package that wraps it, says
+  it in a header of their own.
+- **A macro is bound only when an overrides file types it**, and the survey
+  passes none. With the signatures of `zlib.h`'s five `Init` macros
+  (`deflateInit`, `inflateInit`, `deflateInit2`, `inflateInit2` and
+  `inflateBackInit`), its 78 bound functions become 83 and one function-like
+  macro stays in the list: `gzgetc`, which is also a function and is bound as
+  one.
+
+`tests/link/c_import_zlib_wrappers` calls `deflateInit` through the companion
+and closes a `z_stream` in a handle class with `using`.
+
+What the sections before this one say of a macro, of a `static inline`
+function and of an owned result describes the compiler before S9: §1's bullets
+that `deflateInit` is lost and that a result can only be a bare `CPtr`, and
+the `Headers to Nish` row of §2, whose overrides file now also takes `macros`.
+The `owned` override still writes its comment when the header has no mark; S12
+removes it. The user guide has
+[handle classes](guide/using-nish/c-import.md#handle-classes-a-result-the-caller-owns)
+and [the companion C file](guide/using-nish/c-import.md#macros-and-static-inline-functions-the-companion-c-file).
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.

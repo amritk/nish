@@ -800,6 +800,9 @@ must be freed), and `--target <triple>` writes the module for another target.
 `-I <dir>`, `-D <name>[=<value>]` and `--std <name>` tell `clang` how to read
 the header, `--include <path>` also binds the headers it includes from there,
 and `--max-ast-bytes <n>` raises the limit on what `clang` may write.
+For a header with `static` functions, or macros the overrides file gives a
+signature, it also writes a C file beside the module, for you to compile with
+the program.
 [Binding a C library](c-import.md) is the whole story.
 
 ## Generating message classes: `nish proto`

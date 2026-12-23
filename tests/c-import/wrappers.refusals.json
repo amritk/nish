@@ -1,0 +1,151 @@
+[
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(int, int)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` does not fit its signature: member reference type 'int' is not a pointer"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(struct pool *)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` does not fit its signature: too few arguments provided to function-like macro invocation"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "char *(struct pool *, int)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` does not fit its signature: incompatible integer to pointer conversion"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_PEEK": "int(struct pool *)",
+        "POOL_TAKE": "int(missing, int)"
+      }
+    },
+    "message": "clang refuses the signature of the macro `POOL_TAKE`"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int"
+      }
+    },
+    "message": "the macro `POOL_TAKE` needs a C signature such as \"int(void *, int)\""
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(void) (int)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` needs a C signature such as \"int(void *, int)\""
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(struct pool *, int); int more(void)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` needs a C signature such as \"int(void *, int)\""
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(struct pool *, ...)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` needs a C signature such as \"int(void *, int)\""
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": 1
+      }
+    },
+    "message": "the macro `POOL_TAKE` needs a C signature such as \"int(void *, int)\""
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(struct pool *_Nonnull, int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` says more than C types"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "int(struct pool *__attribute__((nonnull)), int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` says more than C types"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "typedef int(struct pool *, int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` declares no plain function"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "static int(struct pool *, int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_TAKE` declares no plain function"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_TAKE": "long double(struct pool *, int)"
+      }
+    },
+    "message": "the macro `POOL_TAKE` cannot be bound ("
+  },
+  {
+    "overrides": {
+      "macros": {
+        "MISSING": "int(void)"
+      }
+    },
+    "message": "\"macros\" names `MISSING`, which is not a function-like macro the header defines"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "twice_inline_": "int(void)"
+      }
+    },
+    "message": "\"macros\" names `twice_inline_`, which is not a function-like macro the header defines"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "shadowed": "int(int)"
+      }
+    },
+    "message": "\"macros\" names `shadowed`, which the header also declares as a function"
+  },
+  {
+    "overrides": {
+      "macros": {}
+    },
+    "message": "\"macros\" is an empty object, which changes nothing"
+  },
+  {
+    "overrides": {
+      "macros": []
+    },
+    "message": "\"macros\" must be an object"
+  }
+]

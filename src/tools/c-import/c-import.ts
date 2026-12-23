@@ -17,6 +17,12 @@
 // and `--max-ast-bytes` moves the limit on what is read. Every one given is in
 // the module's `Regenerate:` line, so running that line gives the same module.
 //
+// A result the header marks `ownership_returns` is a handle class
+// (`./handles.ts`, `./ownership.ts`), and a static function or a macro the
+// overrides give a C signature is called through a companion C file written
+// beside the module (`./companion.ts`), which clang compiles before either is
+// written.
+//
 // The output uses only what the language already has (§2.1). What it cannot
 // say — a function pointer, a variadic, a struct by value, `short` (D4) — is
 // left out and listed in the `Not bound` block at the end, with the reason,
@@ -29,11 +35,21 @@
 import { realPath, writeTextFile } from "../../driver/files"
 import { CLI } from "../../driver/branding"
 import { StringMap, StringSet } from "../../support/map"
-import { basename, dirname } from "../../support/paths"
+import { basename, dirname, relativePath } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
+import {
+  COMPANION_MARKER,
+  CWrapper,
+  closingParen,
+  companionHead,
+  companionPath,
+  isCSpelling,
+  prototypeOf,
+  wrapperText,
+} from "./companion"
 import {
   HANDLE_BUFFER,
   HANDLE_COUNT,
@@ -56,6 +72,19 @@ const PROBE_BATCH: i32 = 64
 
 /** How many probe passes may drop macros clang refuses before the rest are given up. */
 const PROBE_PASSES: i32 = 8
+
+/** Why a function-like macro no override types is not bound. */
+const FUNCTION_LIKE: string = "a function-like macro"
+
+/** Why a signature with a nullability mark or an attribute is refused. */
+const CLAIMS_MEMORY: string = "says more than C types: a fact about memory belongs in the header"
+
+/** Whether a C type's `spelling` holds a nullability mark or an attribute of its own, not one behind a typedef. */
+const claimsMemory = (spelling: string): boolean =>
+  spelling.indexOf("_Null") >= 0 || spelling.indexOf("_Nonnull") >= 0 || spelling.indexOf("__attribute") >= 0
+
+/** What the signature probe calls a macro, whose own name would expand. */
+const MACRO_PROTOTYPE: string = "nish_macro_"
 
 /** The usage line. */
 const USAGE: string =
@@ -740,23 +769,6 @@ const firstDeclarator = (spelling: string): i32 => {
   return caret >= 0 && caret < star ? caret : star
 }
 
-/** The `)` that closes the `(` at `open` in `spelling`, or -1. */
-const closingParen = (spelling: string, open: i32): i32 => {
-  let depth = 0
-  for (let i = open; i < spelling.length; i++) {
-    const c = spelling.charCodeAt(i)
-    if (c === 40) {
-      depth++
-    } else if (c === 41) {
-      depth--
-      if (depth === 0) {
-        return i
-      }
-    }
-  }
-  return -1
-}
-
 /** A refused type with its reason. */
 const refusedType = (reason: string): CType => {
   const t = new CType()
@@ -882,6 +894,15 @@ class CFunc {
   line: i64 = 0
   variadic: boolean = false
   noSymbol: boolean = false
+  /** The symbol the module declares: `name`, or that of a companion's wrapper. */
+  symbol: string = ""
+  isStatic: boolean = false
+  /** Whether it is `static` with its body in the header, so a companion can call it. */
+  isStaticBody: boolean = false
+  /** Whether it is a macro the overrides file types. */
+  isMacro: boolean = false
+  /** Whether the module calls it through a companion's wrapper. */
+  wrapped: boolean = false
   inHeader: boolean = false
   returnsNonNull: boolean = false
   /** The header's doc comment on it, as `docText` gives it, or empty. */
@@ -925,6 +946,8 @@ class CMacro {
   value: i64 = 0
   type: string = ""
   line: i64 = 0
+  /** Whether the overrides file types it, so it is reported as a function. */
+  typed: boolean = false
 }
 
 /** A file whose declarations the module binds: the header, or one under an `--include`. */
@@ -944,6 +967,17 @@ class BoundFile {
       this.lineStarts.push(nl + 1)
       nl = text.indexOf("\n", nl + 1)
     }
+  }
+}
+
+/** An error clang places in the file c-import wrote for it. */
+class ProbeError {
+  line: i32
+  text: string
+
+  constructor(line: i32, text: string) {
+    this.line = line
+    this.text = text
   }
 }
 
@@ -1224,9 +1258,12 @@ class Importer {
   lastNames: string[]
   lastTypes: string[]
   lastReturn: string = ""
+  /** The companion's functions, one for each wrapped function the module declares. */
+  wrappers: StringBuilder
 
   constructor(triple: string, headerAbs: string) {
     this.ownMarks = []
+    this.wrappers = new StringBuilder()
     this.handles = []
     this.lastNames = []
     this.lastTypes = []
@@ -1317,14 +1354,20 @@ class Importer {
    * header than the rest.
    */
   clangArgs(): string[] {
+    const argv = this.plainArgs()
+    for (const define of this.defines) {
+      argv.push("-D")
+      argv.push(define)
+    }
+    return argv
+  }
+
+  /** `clangArgs` without the `-D`s, for a companion, which defines them itself. */
+  plainArgs(): string[] {
     const argv = [this.cc, `--target=${this.triple}`]
     for (const dir of this.includeDirs) {
       argv.push("-I")
       argv.push(dir)
-    }
-    for (const define of this.defines) {
-      argv.push("-D")
-      argv.push(define)
     }
     if (this.std.length > 0) {
       argv.push(`-std=${this.std}`)
@@ -2091,6 +2134,8 @@ class Importer {
           if (this.kindIs(child, "ReturnsNonNullAttr")) {
             // clang puts `returns_nonnull` on the declaration that spells it.
             first.returnsNonNull = true
+          } else if (this.kindIs(child, "CompoundStmt")) {
+            first.isStaticBody = first.isStatic
           } else if (this.kindIs(child, "OwnershipAttr")) {
             this.ownMarks.push(seen)
           } else if (first.why.length === 0) {
@@ -2108,7 +2153,9 @@ class Importer {
     f.name = name
     f.qualType = this.qualType(node)
     f.variadic = this.flag(node, "variadic")
-    f.noSymbol = this.textIs(node, "storageClass", "static") || this.flag(node, "inline")
+    f.symbol = name
+    f.isStatic = this.textIs(node, "storageClass", "static")
+    f.noSymbol = f.isStatic || this.flag(node, "inline")
     f.inHeader = inHeader
     f.line = this.here()
     f.doc = inHeader ? this.docOf(node) : ""
@@ -2122,6 +2169,7 @@ class Importer {
         f.paramTypes.push(this.qualType(child))
       } else if (this.kindIs(child, "CompoundStmt")) {
         f.noSymbol = true
+        f.isStaticBody = f.isStatic
       } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
         f.returnsNonNull = true
       } else if (this.kindIs(child, "OwnershipAttr")) {
@@ -2838,7 +2886,7 @@ class Importer {
     } else if (name.startsWith("_")) {
       m.why = "a name starting with `_`, which C reserves"
     } else if (end < rest.length && rest.charCodeAt(end) === 40) {
-      m.why = "a function-like macro"
+      m.why = FUNCTION_LIKE
     } else if (m.body.length === 0) {
       m.why = "an empty macro"
     } else if (m.body.startsWith('"')) {
@@ -3091,6 +3139,7 @@ class Importer {
     // struct names settled, before any function's override is checked
     // against the module, wherever the keys sit in the file.
     let functions = -1
+    let macros = -1
     let unknown = -1
     for (let i = 0; i < this.doc.length(root); i++) {
       const value = this.doc.at(root, i)
@@ -3102,6 +3151,8 @@ class Importer {
         this.readAllow(value)
       } else if (this.doc.keyIs(root, i, "functions")) {
         functions = value
+      } else if (this.doc.keyIs(root, i, "macros")) {
+        macros = value
       } else if (unknown < 0) {
         unknown = i
       }
@@ -3109,8 +3160,11 @@ class Importer {
     if (unknown >= 0) {
       this.fail(`overrides: unknown key "${this.doc.keyAt(root, unknown)}"`, 1)
     }
-    if (this.failure.length === 0 && !this.hasAllow && functions < 0) {
-      this.fail('overrides: the file holds neither "allow" nor "functions", so it changes nothing', 1)
+    if (this.failure.length === 0 && !this.hasAllow && functions < 0 && macros < 0) {
+      this.fail('overrides: the file holds none of "allow", "functions" and "macros", so it changes nothing', 1)
+    }
+    if (macros >= 0 && this.failure.length === 0) {
+      this.readMacroSignatures(macros)
     }
     for (let i = 0; i < this.allow.length && this.failure.length === 0; i++) {
       let matched = false
@@ -3121,7 +3175,15 @@ class Importer {
         this.fail(`overrides: "allow" glob "${this.allow[i]}" matches no function the header declares`, 1)
       }
     }
+    this.decideWrappers()
     this.decideNames()
+    for (let i = 0; i < this.funcs.length && this.failure.length === 0; i++) {
+      const f = this.funcs[i]
+      const why = f.isMacro ? this.whyNotDeclared(f) : ""
+      if (why.length > 0) {
+        this.fail(`overrides: the macro \`${f.name}\` cannot be bound (${why})`, 1)
+      }
+    }
     if (functions >= 0 && this.failure.length === 0) {
       this.readFunctionOverrides(functions)
     }
@@ -3187,6 +3249,246 @@ class Importer {
     const decl = this.functionDecl(f, true)
     this.pendingOut = []
     return decl.startsWith("!") ? decl.slice(1) : ""
+  }
+
+  /**
+   * Reads `"macros"`: the C signature of each function-like macro the module
+   * is to bind, whose types clang then reads in a second file.
+   */
+  readMacroSignatures(value: i32): void {
+    if (this.doc.kind(value) !== CJ_OBJECT) {
+      this.fail('overrides: "macros" must be an object', 1)
+      return
+    }
+    if (this.doc.length(value) === 0) {
+      this.fail('overrides: "macros" is an empty object, which changes nothing', 1)
+      return
+    }
+    if (this.refuseDuplicate(value, '"macros"', false)) {
+      return
+    }
+    const typed: i32[] = []
+    const probe = new StringBuilder()
+    probe.add(`#include "${this.headerAbs}"\n`)
+    for (let i = 0; i < this.doc.length(value); i++) {
+      const name = this.doc.keyAt(value, i)
+      const at = this.macroIndex.get(name, -1)
+      if (at < 0 || at >= this.macros.length || this.macros[at].why !== FUNCTION_LIKE) {
+        this.fail(`overrides: "macros" names \`${name}\`, which is not a function-like macro the header defines`, 1)
+        return
+      }
+      if (this.funcIndex.has(name)) {
+        this.fail(`overrides: "macros" names \`${name}\`, which the header also declares as a function`, 1)
+        return
+      }
+      const given = this.doc.at(value, i)
+      const prototype =
+        this.doc.kind(given) === CJ_STRING ? prototypeOf(`${MACRO_PROTOTYPE}${name}`, this.doc.string(given)) : ""
+      if (prototype.length === 0) {
+        this.fail(`overrides: the macro \`${name}\` needs a C signature such as "int(void *, int)"`, 1)
+        return
+      }
+      if (claimsMemory(prototype)) {
+        this.fail(`overrides: the signature of the macro \`${name}\` ${CLAIMS_MEMORY}`, 1)
+        return
+      }
+      probe.add(`${prototype}\n`)
+      typed.push(at)
+    }
+    // The dump of the signatures is read into the document the overrides are in.
+    const kept = this.doc
+    this.doc = new CJson()
+    this.typeMacros(typed, probe.toText())
+    this.doc = kept
+  }
+
+  /** Makes a function of each macro in `typed` from its prototype in `text`, one per line after the first. */
+  typeMacros(typed: i32[], text: string): void {
+    const run = this.clang(this.probeArgs(false), text, false)
+    if (this.failure.length > 0) {
+      return
+    }
+    if (run.status !== 0) {
+      for (const error of this.probeErrors(run.err)) {
+        const index = error.line - 2
+        const m = index >= 0 && index < typed.length ? typed[index] : -1
+        if (m >= 0 && m < this.macros.length && this.failure.length === 0) {
+          this.fail(`overrides: clang refuses the signature of the macro \`${this.macros[m].name}\`: ${error.text}`, 1)
+        }
+      }
+      if (this.failure.length === 0) {
+        this.fail(`overrides: clang refuses the signatures in "macros":\n${clangText(run.err)}`, 1)
+      }
+      return
+    }
+    this.clang(this.probeArgs(true), text, true)
+    const what = "the macro signatures"
+    const ast = new AstStream()
+    if (this.failure.length > 0 || !this.openDump(ast, what, this.textCap())) {
+      return
+    }
+    let answer = ast.next()
+    while (answer === AST_ITEM) {
+      if (ast.startsNear("FunctionDecl")) {
+        const node = this.parseItem(ast, what)
+        if (node < 0) {
+          break
+        }
+        if (this.text(node, "name").startsWith(MACRO_PROTOTYPE)) {
+          this.readFunction(node, false)
+        }
+      }
+      answer = ast.next()
+    }
+    this.endDump(ast, answer, what)
+    for (let i = 0; i < typed.length && this.failure.length === 0; i++) {
+      const at = typed[i]
+      if (at >= 0 && at < this.macros.length) {
+        this.takeMacro(this.macros[at])
+      }
+    }
+  }
+
+  /** Gives the function the signature probe read for `m` the macro's name, place and comment. */
+  takeMacro(m: CMacro): void {
+    const at = this.funcIndex.get(`${MACRO_PROTOTYPE}${m.name}`, -1)
+    if (at < 0 || at >= this.funcs.length || this.funcs[at].noSymbol) {
+      this.fail(`overrides: the signature of the macro \`${m.name}\` declares no plain function`, 1)
+      return
+    }
+    const f = this.funcs[at]
+    // Who may be null is a fact about memory, which only the header states.
+    if (claimsMemory(this.returnSpelling(f)) || f.paramTypes.some(claimsMemory)) {
+      this.fail(`overrides: the signature of the macro \`${m.name}\` ${CLAIMS_MEMORY}`, 1)
+      return
+    }
+    f.name = m.name
+    f.symbol = m.name
+    f.isMacro = true
+    f.inHeader = true
+    f.line = m.line
+    f.doc = this.docAbove(m.line)
+    m.typed = true
+    this.funcIndex.set(m.name, at)
+  }
+
+  /** The errors clang's diagnostics `err` place in the probe file, in order. */
+  probeErrors(err: u8[]): ProbeError[] {
+    const prefix = `${this.probePath()}:`
+    const errors: ProbeError[] = []
+    for (const e of splitByte(clangText(err), 10)) {
+      const at = e.indexOf(": error: ")
+      if (at >= 0 && e.startsWith(prefix)) {
+        errors.push(new ProbeError(toI32(parseI64(e.slice(prefix.length))), e.slice(at + 9)))
+      }
+    }
+    return errors
+  }
+
+  // ---- The companion (WP99 S9) ----
+
+  /**
+   * Gives a wrapper to each typed macro and each static function the module
+   * may bind, and compiles them all. A function clang refuses the wrapper of
+   * is reported as not bound; for a macro the overrides file is at fault.
+   */
+  decideWrappers(): void {
+    for (const f of this.funcs) {
+      const callable = f.isMacro || (f.isStaticBody && this.selected(f) && isIdent(f.name))
+      if (callable && !f.variadic && f.why.length === 0) {
+        this.wrap(f)
+      }
+    }
+    // Each pass that fails drops the functions clang named, so this ends.
+    let refused = this.failure.length === 0
+    while (refused) {
+      refused = this.dropsWrapper()
+    }
+  }
+
+  /** Has the module call `f` through a wrapper, or says why it has none. */
+  wrap(f: CFunc): void {
+    const result = this.returnSpelling(f)
+    const spelled = isCSpelling(result, true) && !f.paramTypes.some((type) => !isCSpelling(type, true))
+    f.noSymbol = false
+    if (!spelled) {
+      f.why = "its type has a spelling c-import does not copy into a C wrapper"
+      return
+    }
+    f.wrapped = true
+    if (f.isMacro) {
+      return
+    }
+    let symbol = `${f.name}_inline`
+    while (
+      this.funcIndex.has(symbol) ||
+      this.macroIndex.has(symbol) ||
+      this.typedefs.has(symbol) ||
+      this.varNames.indexOf(symbol) >= 0
+    ) {
+      symbol = `${symbol}_`
+    }
+    f.symbol = symbol
+  }
+
+  /** The wrapper of `f` as the companion's text needs it. */
+  wrapperOf(f: CFunc): string {
+    return wrapperText(new CWrapper(f.symbol, f.name, this.returnSpelling(f), f.paramTypes, f.isMacro))
+  }
+
+  /** Compiles every wrapper, and gives whether clang refused some, which it drops. */
+  dropsWrapper(): boolean {
+    const text = new StringBuilder()
+    text.add(companionHead(this.headerAbs, this.defines))
+    const starts: i32[] = []
+    const wrapped: i32[] = []
+    let line = splitByte(text.toText(), 10).length
+    for (let i = 0; i < this.funcs.length; i++) {
+      const f = this.funcs[i]
+      if (f.wrapped) {
+        const one = this.wrapperOf(f)
+        text.add(one)
+        starts.push(line)
+        wrapped.push(i)
+        line += splitByte(one, 10).length - 1
+      }
+    }
+    if (wrapped.length === 0) {
+      return false
+    }
+    // Through code generation: clang checks a callee's target features only there.
+    const argv = this.plainArgs()
+    for (const flag of ["-S", "-emit-llvm", "-o", "/dev/null", "-fno-caret-diagnostics", "-ferror-limit=0", "-w"]) {
+      argv.push(flag)
+    }
+    this.addSource(argv, this.probePath())
+    const run = this.clang(argv, text.toText(), false)
+    if (this.failure.length > 0 || run.status === 0) {
+      return false
+    }
+    let dropped = false
+    for (const error of this.probeErrors(run.err)) {
+      let owner = -1
+      for (let i = 0; i < starts.length && i < wrapped.length; i++) {
+        if (starts[i] <= error.line) {
+          owner = wrapped[i]
+        }
+      }
+      if (owner >= 0 && owner < this.funcs.length) {
+        const f = this.funcs[owner]
+        if (f.isMacro) {
+          this.fail(`overrides: the macro \`${f.name}\` does not fit its signature: ${error.text}`, 1)
+          return false
+        }
+        f.wrapped = false
+        f.why = "a static function whose C wrapper clang does not compile"
+        dropped = true
+      }
+    }
+    if (!dropped) {
+      this.fail(`clang refused the C wrappers:\n${clangText(run.err)}`, 1)
+    }
+    return dropped
   }
 
   /** Refuses an object that holds one key twice, which JSON readers settle differently. */
@@ -3534,6 +3836,9 @@ class Importer {
 
   /** Whether the function is one the module binds or reports. */
   selected(f: CFunc): boolean {
+    if (f.isMacro) {
+      return true
+    }
     if (!this.hasAllow) {
       return f.inHeader
     }
@@ -3637,9 +3942,15 @@ class Importer {
     this.lastReturn = ret
     const owned =
       o !== null && o.returnMode === RETURN_OWNED
-        ? `// The result is owned: free it with ${this.word(o.ownedBy, AS_IDENT)}.\n`
+        ? `// The result is owned: free it with ${this.word(this.symbolOf(o.ownedBy), AS_IDENT)}.\n`
         : f.ownedNote
-    return `${owned}declare function ${this.word(f.name, AS_IDENT)}(${params.toText()}): ${ret}`
+    return `${owned}declare function ${this.word(f.symbol, AS_IDENT)}(${params.toText()}): ${ret}`
+  }
+
+  /** The name the module declares the C function `name` under. */
+  symbolOf(name: string): string {
+    const at = this.funcIndex.get(name, -1)
+    return at >= 0 && at < this.funcs.length ? this.funcs[at].symbol : name
   }
 
   /** Whether `f`'s result type is marked `_Nonnull`, as spelled or through a typedef. */
@@ -3751,7 +4062,7 @@ class Importer {
     const candidates = this.fnNames
     for (const f of this.funcs) {
       if (this.selected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
-        candidates.add(f.name)
+        candidates.add(f.symbol)
       }
     }
     const classNames = this.classNames
@@ -3992,7 +4303,7 @@ class Importer {
     const freers = this.freersOf(f.own.returns, -1)
     const free = new StringBuilder()
     for (const freer of freers) {
-      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.name, AS_IDENT)}`)
+      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, AS_IDENT)}`)
     }
     return free.isEmpty()
       ? "// The result is owned, and nothing the module binds is marked as freeing it.\n"
@@ -4027,7 +4338,7 @@ class Importer {
     }
     this.classNames.add(r.className)
     const free = freers[0]
-    const handle = new HandleClass(this.word(r.className, AS_IDENT), maker, this.word(free.name, AS_IDENT))
+    const handle = new HandleClass(this.word(r.className, AS_IDENT), maker, this.word(free.symbol, AS_IDENT))
     handle.doc = this.docComment(this.recordDoc(r))
     handle.nullable = maker.result !== "CPtr"
     r.handle = this.handles.length
@@ -4118,6 +4429,7 @@ class Importer {
       return call
     }
     call.name = this.word(f.name, AS_IDENT)
+    call.symbol = this.word(f.symbol, AS_IDENT)
     call.result = this.lastReturn
     call.doc = indented(this.docComment(f.doc))
     const names = this.lastNames
@@ -4230,7 +4542,6 @@ class Importer {
     out.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
     out.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
     out.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
-    out.add(`// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`)
 
     // The report lists what is not bound in header order: each entry carries
     // its declaration's line, and functions from other headers go last.
@@ -4268,7 +4579,10 @@ class Importer {
               ? `${decl.substring(0, at)}export ${decl.slice(at)}`
               : decl
           functions.add(`${f.handled ? "" : this.docComment(f.doc)}${shown}\n`)
-          names.set(f.name, owners.length)
+          if (f.wrapped) {
+            this.wrappers.add(this.wrapperOf(f))
+          }
+          names.set(f.symbol, owners.length)
           owners.push(`the function \`${f.name}\``)
           for (const item of this.pendingOut) {
             this.usedOut.add(item)
@@ -4279,6 +4593,11 @@ class Importer {
         reportLines.push(f.line)
       }
     }
+    if (!this.wrappers.isEmpty()) {
+      const companion = this.word(basename(companionPath(args.out)), AS_COMMENT)
+      out.add(`// Companion: ${companion}, which defines functions this module declares. List it in nish.link.sources.\n`)
+    }
+    out.add(`// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`)
     for (let i = 0; i < this.varNames.length && i < this.varLines.length; i++) {
       report.push(reportLine(this.varNames[i], "a variable, which the generator does not bind"))
       reportLines.push(this.varLines[i])
@@ -4367,6 +4686,9 @@ class Importer {
       }
     }
     for (const m of this.macros) {
+      if (m.typed) {
+        continue
+      }
       const why = m.why.length > 0 ? m.why : this.claimConst(m.name, names, owners)
       if (why.length > 0) {
         report.push(reportLine(m.name, why))
@@ -4414,6 +4736,25 @@ const isHandleScalar = (type: string): boolean =>
   type === "f32" ||
   type === "f64" ||
   type === "boolean"
+
+/**
+ * Writes the companion of the module `args` asks for, and gives why it could
+ * not, or empty. Its `#include` is relative to it unless the header was named
+ * by an absolute path, so a package can hold both.
+ */
+const writeCompanion = (args: CImportArgs, importer: Importer): string => {
+  const path = companionPath(args.out)
+  const there = readFileSync(path)
+  if (there.isErr() ? realPath(path) !== null : !there.value.startsWith(COMPANION_MARKER)) {
+    return `${path} is not a companion c-import wrote, and the module needs one there`
+  }
+  const dir = realPath(dirname(args.out))
+  const header =
+    dir === null || args.header.startsWith("/") ? importer.headerAbs : relativePath(dir, importer.headerAbs)
+  const banner = `${COMPANION_MARKER} from ${args.header}. Do not edit; regenerate it with ${basename(args.out)}. */\n`
+  writeTextFile(path, `${banner}${companionHead(header, importer.defines)}${importer.wrappers.toText()}`)
+  return ""
+}
 
 /** Whether a path in `paths` holds what the module cannot carry. */
 const anyUnsafe = (paths: string[]): boolean => paths.some((path) => unsafePath(path))
@@ -4488,8 +4829,12 @@ export const cImport = (argv: string[]): i32 => {
   if (importer.failure.length === 0) {
     importer.probeMacros()
   }
-  if (importer.failure.length === 0 && args.overrides.length > 0) {
-    importer.readOverrides(args.overrides, basename(args.header))
+  if (importer.failure.length === 0) {
+    if (args.overrides.length > 0) {
+      importer.readOverrides(args.overrides, basename(args.header))
+    } else {
+      importer.decideWrappers()
+    }
   }
   spawnSync(["rm", "-rf", "--", scratch])
   if (importer.failure.length > 0) {
@@ -4500,6 +4845,13 @@ export const cImport = (argv: string[]): i32 => {
   if (importer.refusedEmit) {
     console.error("c-import: a name or value the module would hold is not plain ASCII; nothing written")
     return 1
+  }
+  if (!importer.wrappers.isEmpty()) {
+    const refused = writeCompanion(args, importer)
+    if (refused.length > 0) {
+      console.error(`c-import: ${refused}`)
+      return 1
+    }
   }
   writeTextFile(args.out, text)
   return 0

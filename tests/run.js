@@ -64263,7 +64263,7 @@ export const main = (): i32 => {
     // `string` with, which is what keeps it valid after C frees it.
     const INTEROP_PINS = {
       "runtime/sqlite/sqlite3.h": { bound: 242, typed: 66, untypedPositions: 243, atCost: 221 },
-      "tests/c-import/survey.h": { bound: 25, typed: 18, untypedPositions: 7, atCost: 24 },
+      "tests/c-import/survey.h": { bound: 26, typed: 19, untypedPositions: 7, atCost: 25 },
     }
     const surveyRun = spawnSync(
       process.execPath,
@@ -64531,8 +64531,8 @@ export const main = (): i32 => {
     )
     const noOpRefusals = [
       ["refuse.h", '{ "functions": { "inc_fn": { "x": {} } } }', "`inc_fn` is not bound (declared in another header)"],
-      ["refuse.h", '{ "functions": { "s_helper": {} } }', "`s_helper` is not bound (static or inline)"],
-      ["refuse.h", '{ "functions": { "i_helper": {} } }', "`i_helper` is not bound (static or inline)"],
+      ["refuse.h", '{ "functions": { "s_helper": {} } }', "`s_helper` is an empty object, which changes nothing"],
+      ["refuse.h", '{ "functions": { "i_helper": {} } }', "`i_helper` is an empty object, which changes nothing"],
       ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is not bound (variadic)"],
       [
         "refuse.h",
@@ -64592,7 +64592,7 @@ export const main = (): i32 => {
     // A file, a "functions" object or a parameter object that says nothing,
     // and the claims a header already contradicts.
     noOpRefusals.push(
-      ["buffers.h", "{}", 'the file holds neither "allow" nor "functions", so it changes nothing'],
+      ["buffers.h", "{}", 'the file holds none of "allow", "functions" and "macros", so it changes nothing'],
       ["buffers.h", '{ "functions": {} }', '"functions" is an empty object, which changes nothing'],
       ["buffers.h", '{ "functions": { "db_close": { "d": {} } } }', "parameter `d` is an empty object, which changes nothing"],
       [
@@ -64800,6 +64800,74 @@ ${uses}
       shown(ownedEmpty)
     )
 
+    // WP99 S9: `wrappers.h`'s static functions and macros, reached through the
+    // companion C file c-import writes beside the module. The companion finds
+    // the header from its own directory, not from the one the import ran in.
+    const wrapTs = path.join(cImportDir, "wrappers.ts")
+    const wrapC = path.join(cImportDir, "wrappers.c")
+    const wrapArgs = ["wrappers.h", "--overrides", "wrappers.overrides.json", "-D", "WRAP_SCALE=3", "-o", wrapTs]
+    const wrapGen = cImport(wrapArgs)
+    const wrapEntry = path.join(cImportDir, "wrappers-main.ts")
+    fs.writeFileSync(
+      wrapEntry,
+      `import { both_inline, label_inline, pool, scaled_inline, shadowed_inline, twice_inline__ } from "./wrappers"
+
+export const main = (): i32 => {
+  using p = new pool(4)
+  console.log(\`\${p.POOL_TAKE(3)} \${p.pool_used()}\`)
+  p.POOL_RESET()
+  console.log(\`\${p.pool_used()} \${scaled_inline(5)} \${twice_inline__(6)} \${shadowed_inline(7)}\`)
+  console.log(\`\${label_inline() ?? "none"} \${both_inline(true, false)} \${both_inline(true, true)}\`)
+  return 0
+}
+`
+    )
+    const wrapDir = path.join(cImportDir, "wrappers-out")
+    fs.mkdirSync(wrapDir, { recursive: true })
+    const wrapCompiled = wrapGen.status === 0 ? spawnNish([wrapEntry, "-o", `${wrapDir}/`], { encoding: "utf8" }) : wrapGen
+    const wrapExe = path.join(wrapDir, "wrappers")
+    const wrapBuilt =
+      wrapCompiled.status === 0
+        ? spawnSync(
+            "bash",
+            [
+              path.join(root, "scripts", "build.sh"),
+              ...fs
+                .readdirSync(wrapDir)
+                .filter((name) => name.endsWith(".ll"))
+                .map((name) => path.join(wrapDir, name)),
+              path.join(root, "runtime", "runtime.c"),
+              wrapC,
+              "-o",
+              wrapExe,
+            ],
+            { cwd: root, encoding: "utf8", timeout: 120_000 }
+          )
+        : wrapCompiled
+    const wrapRan = wrapBuilt.status === 0 ? spawnSync(wrapExe, { encoding: "utf8", timeout: 30_000 }) : wrapBuilt
+    check(
+      "c-import: a static function and a typed macro are called through the companion C file",
+      wrapRan.status === 0 && wrapRan.stdout === "7 7\n0 15 12 8\npool false true\n",
+      shown(wrapRan)
+    )
+
+    // A second import replaces its own companion. A C file c-import did not
+    // write is somebody's source, so it is kept and the import refused.
+    fs.rmSync(wrapTs, { force: true })
+    const wrapAgain = cImport(wrapArgs)
+    check("c-import: an import replaces the companion it wrote before", wrapAgain.status === 0, shown(wrapAgain))
+    fs.rmSync(wrapTs, { force: true })
+    fs.writeFileSync(wrapC, "int mine;\n")
+    const wrapTaken = cImport(wrapArgs)
+    check(
+      "c-import: a C file c-import did not write is kept, and the import refused",
+      wrapTaken.status === 1 &&
+        wrapTaken.stderr.includes("is not a companion c-import wrote, and the module needs one there") &&
+        fs.readFileSync(wrapC, "utf8") === "int mine;\n" &&
+        !fs.existsSync(wrapTs),
+      shown(wrapTaken)
+    )
+
     // A count C writes back through a pointer is bound as an out class
     // (`OutU8` for `unsigned char *`, `OutU32` for `uint32_t *`); the module
     // compiles, links and reads back the count C wrote.
@@ -64944,6 +65012,34 @@ export const main = (): i32 => {
       guide.slice(wcHeaderAt, guide.indexOf("```", wcHeaderAt)) ===
         fs.readFileSync(path.join(fixtures, "wc.h"), "utf8") &&
         wcGuide === fs.readFileSync(path.join(fixtures, "wc.ts.expected"), "utf8")
+    )
+    // Its store.h example, a handle class and a companion, is pinned the same way.
+    const guideHolds = (fence, file) =>
+      guide.includes(`\n\`\`\`${fence}\n${fs.readFileSync(path.join(fixtures, file), "utf8")}\`\`\`\n`)
+    check(
+      "c-import: the guide's store.h example is the header, module and companion tests/c-import pins",
+      guideHolds("c store.h", "store.h") &&
+        guideHolds("json store.overrides.json", "store.overrides.json") &&
+        guideHolds("ts store.ts", "store.ts.expected") &&
+        guideHolds("c store.c", "store.c.expected")
+    )
+    // Its main.ts is compiled here, not by the docs section: that compiles each
+    // module of a program alone too, and a handle class cannot leave an entry.
+    const storeDir = path.join(cImportDir, "store")
+    fs.mkdirSync(storeDir, { recursive: true })
+    const storeMainAt = guide.indexOf('from "./store"')
+    fs.writeFileSync(
+      path.join(storeDir, "main.ts"),
+      guide.slice(guide.lastIndexOf("```ts main.ts\n", storeMainAt) + "```ts main.ts\n".length, guide.indexOf("```", storeMainAt))
+    )
+    fs.copyFileSync(path.join(fixtures, "store.ts.expected"), path.join(storeDir, "store.ts"))
+    const storeRun = spawnSync(NISH, [path.join(storeDir, "main.ts"), "-o", path.join(storeDir, "out") + path.sep], {
+      encoding: "utf8",
+    })
+    check(
+      "c-import: the guide's program over store.h compiles",
+      storeMainAt > 0 && storeRun.status === 0,
+      shown(storeRun)
     )
 
     // Every function sqlite3.h declares is either bound or listed as not
