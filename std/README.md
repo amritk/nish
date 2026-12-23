@@ -482,10 +482,13 @@ checklist in
   helpers few and their names distinctive. Module constants are
   exempt — `NEWLINE` and `SPACE` fold at their uses.
 - **It is an Nish program**, so the constraints are the language's: a function is
-  an arrow bound to a module-level `const`, a function is never a value, there
-  is no `try` / `catch`, and there are no optional parameters (`x?: T`; a
-  default is a constant, an earlier parameter or `null` only). Those
-  three are what shape an API here more than any style preference — see the
+  an arrow bound to a module-level `const`, an arrow reads no `let` of the
+  function around it (it copies each `const` and parameter it names), there is
+  no `try` / `catch`, and there are no optional parameters (`x?: T`; a default
+  is a constant, an earlier parameter or `null` only). A top-level function
+  that is neither generic nor `async` is a value
+  ([Function references](../docs/reference/language/declarations.md#function-references)).
+  Those constraints shape an API here more than any style preference — see the
   header of `testing.ts` for what they did to that one, which has one
   assertion per type. A new module can use
   [generic functions and classes](../docs/reference/language/declarations.md#generic-functions);

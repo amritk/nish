@@ -287,7 +287,8 @@ export const main = (): i32 => {
   `let`, which could change before the arrow runs; bind it to a `const`
   first (`nish --fix` does). It may not read `this` (bind `const self = this`),
   or the function's own function parameters. An arrow inside another arrow
-  reads only its own parameters, and an arrow given to `expose` captures
+  reads only its own parameters, and an arrow given to `expose`,
+  `exposeWith`, `region`, `regionWith`, `enter` or `enterWith` captures
   nothing. The callback of an array method, `xs.sort(cmp)`, `xs.map(f)`,
   `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.findIndex(f)` or
   `xs.forEach(f)`, and of `forEach` on a `Map` or a `Set`, captures as an
@@ -295,8 +296,13 @@ export const main = (): i32 => {
   [`map`, `filter` and `slice`](arrays-and-strings.md#map-filter-and-slice)).
   An arrow given to a method or a constructor of a class may capture too, as
   [an arrow that is kept](#an-arrow-that-captures): the parameter's type there
-  is an alias, because `f: (x: i32) => i32` written out is `NL2338`.
-  Reading a `let` is refused:
+  is an alias, because `f: (x: i32) => i32` written out is `NL2338`. Two
+  library methods are the exceptions, and their arrows are not kept:
+  `ThreadScope.spawn` ([Threads](../using-nish/threads.md)) and
+  `Cursor.withRecord` (`nish/sqlite`).
+
+  Reading a `let` is refused, here in an arrow given to a function. In an
+  arrow that is kept the code is `NL2889`, and in a spawned one `NL2506`:
 
 <!-- nish:err NL2585 -->
 ```ts
