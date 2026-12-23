@@ -20,8 +20,8 @@ refused rather than repaired. What remains is what a file store cannot do: the
 secret is not encrypted, a shortened file is a shorter secret, and a wipe does
 not reach the disk. The Keychain backend keeps the secret encrypted at rest, and
 hands it to `/usr/bin/security` on standard input, never in an argument; any
-program of the same user can still ask that tool for it. Nine findings (CRED-1
-to CRED-9): six open, three decided.
+program of the same user can still ask that tool for it. Eleven findings
+(CRED-1 to CRED-11): seven open, four decided.
 
 ## Scope
 
@@ -74,13 +74,16 @@ directory: it is this user's and 0700, so nobody else can put anything in it.
 | CRED-7 | Low | `std/credential.ts` | Some guards are reached by no test; they were checked by reading. The list is under [Guards no test reaches](#guards-no-test-reaches). | **Open.** |
 | CRED-8 | Low | `std/credential.ts` (`findItem`), `runtime/runtime-os.c` (`nish_spawn_piped_within`) | What `find-generic-password -w` prints is the secret in base64. The runtime collects it in an array that grows, and the store zeroes the array it is given back, so a smaller buffer the runtime outgrew keeps the bytes it held until the arena reuses them. `runtime.md`'s RT-31 covers standard input, which is written from the caller's array with no copy, and says nothing of standard output. | **Open.** The runtime would have to wipe what it outgrows, or take a size to start with. |
 | CRED-9 | Low | `std/credential.ts` (`addCommand`) | `security` makes the item, so the Keychain trusts `security` with it and not this program: whatever runs `/usr/bin/security` as this user while the Keychain is unlocked can read the secret with no prompt. | **Decided**, on the stage's issue: an item tied to the program needs the Security framework and a signed program. The module and its guide page say so. |
+| CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says that the Keychain holds an account, and not in which keychain file. When the index is lost, or a store of the same service names another keychain, `delete` answers `CRED_E_NOT_FOUND` while the item stays in the Keychain, and in the second case it takes the account's line out, so the first store no longer finds it either. | **Open.** The module's doc and its guide page say to use one keychain for a service, and that the items outlive the directory. |
+| CRED-11 | Low | `std/credential.ts` (`set`) | `add-generic-password -U` replaces an item with the same service and account, whoever stored it, and the store does not look first. | **Decided**, in the stage's plan, which names `-U`: a `set` that replaces needs it. The guide page says to choose a service name that is the program's own. |
 
 ## Properties verified
 
 Each property below is pinned by a test that fails if it stops holding. The
 tests are the checks of `tests/link/std_credential`, run by "link/std_credential:
 exits with 0 and stdout matches expected.out", unless another is named. Each was
-run with its guard taken out of the module, and failed.
+run with its guard taken out of the module, and failed, but for those under
+["On macOS"](#on-macos): they run in CI alone and were not run that way.
 
 - **What is made is private.** The directory is made 0700, and so is a base
   directory that was missing; the secret and the index are 0600: "the base
@@ -148,12 +151,12 @@ run with its guard taken out of the module, and failed.
   account is there", "with its own secret".
 - **A lock is never taken back by age**: "held since 1970: still held". A writer
   removes only the lock it made: "a writer gives back only its own lock".
-- **An account another backend holds is never lost or shadowed.** The index names
-  the backend of each account. A file store on a system with no Keychain answers
+- **An account the index gives to another backend is not lost or shadowed.** What a
+  lost index or another keychain file does is CRED-10. A file store on a system with no Keychain answers
   `CRED_E_STORE` for one the Keychain holds and leaves its line: "get of a
   Keychain account", "delete of it", "set over it", "none of them changed the
   index", "deleting one keeps the Keychain's line". An index line with any other
-  word, or with no account after it, is damage: the seven checks `the line
+  word, or with no account after it, is damage: the nine checks `the line
   "…"`. These are checks of `tests/link/std_credential_keychain`, run by
   "link/std_credential_keychain: exits with 0 and stdout matches expected.out".
 - **The keychain is named by an absolute path with no control character, or the
@@ -229,8 +232,11 @@ no check stages. They were checked by reading only.
   open; a writer that takes the lock between the unlink in `breakLock` and its own
   lock; a lock that changes hands between the read in `unlock` and its unlink.
 - **A `security` that cannot be started, is stopped or ends with a status no check
-  causes** (`answered`, `addItem`): each is `CRED_E_STORE`, and a `set` that was
-  stopped keeps the new account's index line, because the item may be there.
+  causes** (`answered`, `addItem`): each is `CRED_E_STORE`, and a `set` whose
+  `security` did not finish keeps the new account's index line, because the item may
+  be there. The runtime answers -1 both when it could not start a program and when
+  it could not wait for one, and a status above 128 is a signal or the low byte of
+  an error, so all of these count as not finished (`unfinished`).
 - **A Keychain item this store did not write** (`decodeAnswer`): no prefix, or
   text that is not canonical base64, is `CRED_E_STORE`.
 - **A control character or a command too long, for an account a file store finds

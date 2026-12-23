@@ -369,8 +369,10 @@ const nameOf = (entry: string): string => {
 
 /** The line of `entries` that names `name`, or "". */
 const entryOf = (entries: readonly string[], name: string): string => {
+  const inFile: string = FILE_PREFIX + name
+  const inKeychain: string = KEYCHAIN_PREFIX + name
   for (const entry of entries) {
-    if (nameOf(entry) === name) {
+    if (entry === inFile || entry === inKeychain) {
       return entry
     }
   }
@@ -416,12 +418,12 @@ const indexText = (entries: readonly string[]): string => {
 const entriesWithout = (entries: readonly string[], name: string): string[] => {
   // A loop, because `filter` has an index site that a caller compiled
   // under `--number-mode f64` cannot prove, and this module may not panic.
+  const named: string = entryOf(entries, name)
   const kept: string[] = []
   for (const entry of entries) {
-    if (nameOf(entry) === name) {
-      continue
+    if (entry !== named) {
+      kept.push(entry)
     }
-    kept.push(entry)
   }
   return kept
 }
@@ -593,7 +595,7 @@ const decodeAnswer = (answer: u8[]): u8[] | null => {
 /**
  * Runs `security -i` with one command line on its standard input, adding what
  * it prints to `answer`, and answers its exit status, or below 0 when it could not
- * be started or was stopped. The argument list never changes: a secret goes in
+ * be started or waited for, or was stopped. The argument list never changes: a secret goes in
  * `line`, which the caller zeroes with `answer`.
  */
 const security = (line: readonly u8[], answer: u8[]): i32 => {
@@ -602,6 +604,13 @@ const security = (line: readonly u8[], answer: u8[]): i32 => {
   secureZero(errors)
   return status
 }
+
+/**
+ * Whether a status leaves open what `security` did. Below 0 it was stopped, or
+ * could not be started or waited for, which the runtime does not tell apart.
+ * Above 128 it was ended by a signal, or gave an error with such a low byte.
+ */
+const unfinished = (status: i32): boolean => status < 0 || status > 128
 
 /** The secrets of one service. */
 export class CredentialStore {
@@ -621,7 +630,7 @@ export class CredentialStore {
    *
    * @param service The program the secrets belong to, which names a directory: no `/`, `..`, NUL or control character.
    * @param backend Where `set` keeps a secret: `CRED_BACKEND_FILE` or `CRED_BACKEND_KEYCHAIN`. `get` and `delete` ask the one that holds the account.
-   * @param keychain The absolute path of the Keychain file to use, for a test that must not touch the user's own; "" is the user's.
+   * @param keychain The absolute path of the Keychain file to use, for a test that must not touch the user's own; "" is the user's. The list of accounts does not say which file holds one, so give a service the same path every time.
    */
   constructor(service: string, backend: i32, keychain: string = "") {
     const base: string = baseDirectory()
@@ -697,7 +706,7 @@ export class CredentialStore {
    *
    * @param account Whose secret: 1 to `CRED_MAX_ACCOUNT` bytes, with no control character for the Keychain backend.
    * @param value The secret, of at most `CRED_MAX_SECRET` bytes. It is borrowed: the caller still wipes it.
-   * @returns `CRED_OK` or an error code. After an error the account's old secret is still the one stored, unless `detail()` says that `security` was stopped, when either may be.
+   * @returns `CRED_OK` or an error code. After an error the account's old secret is still the one stored, unless `detail()` says that `security` did not finish, when either may be.
    */
   set(account: string, value: Secret<u8[]>): i32 {
     if (!this.ready(account)) {
@@ -772,10 +781,13 @@ export class CredentialStore {
     // writer that is killed, or whose second write fails, can leave a name
     // with no file, and never the reverse.
     for (const entry of entries) {
-      const name: string = nameOf(entry)
-      const path: string = `${this.dir}/${name}`
-      if (entry.startsWith(KEYCHAIN_PREFIX) || inspect(path, KIND_FILE) !== PATH_MISSING) {
-        out.push(accountOf(name))
+      if (toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX)) {
+        out.push(accountOf(entry.slice(9)))
+      } else if (
+        toI32(entry.length) >= 5 &&
+        inspect(`${this.dir}/${entry.slice(5)}`, KIND_FILE) !== PATH_MISSING
+      ) {
+        out.push(accountOf(entry.slice(5)))
       }
     }
     this.finish(CRED_OK, "")
@@ -906,10 +918,8 @@ export class CredentialStore {
       this.finish(CRED_E_NOT_FOUND, "no secret for that account")
     } else if (status === SECURITY_LOCKED) {
       this.finish(CRED_E_STORE, "the Keychain is locked")
-    } else if (status === -1) {
-      this.finish(CRED_E_STORE, `${SECURITY} could not be started`)
-    } else if (status < 0 || status > 128) {
-      this.finish(CRED_E_STORE, `${SECURITY} was stopped before it answered`)
+    } else if (unfinished(status)) {
+      this.finish(CRED_E_STORE, `${SECURITY} did not finish: status ${status}`)
     } else {
       this.finish(CRED_E_STORE, `${SECURITY} ended with status ${status}`)
     }
@@ -1011,8 +1021,8 @@ export class CredentialStore {
     if (status === SECURITY_NOT_FOUND) {
       this.finish(CRED_E_STORE, `${SECURITY} ended with status ${status}`)
     }
-    // A run that was stopped may have stored the item, so its line stays.
-    if (added !== "" && (status === -1 || (status > 0 && status <= 128))) {
+    // A run that did not finish may have stored the item, so its line stays.
+    if (added !== "" && status !== 0 && !unfinished(status)) {
       const { lastCode, lastDetail } = this
       this.writeEntries(entriesWithout(entries, added), token)
       return this.finish(lastCode, lastDetail)

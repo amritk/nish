@@ -129,11 +129,11 @@ secrets in the user's own keychain:
 
 <!-- nish:ok -->
 ```ts
-import { CRED_BACKEND_KEYCHAIN, CredentialStore } from "nish/credential"
+import { CRED_BACKEND_KEYCHAIN, CRED_OK, CredentialStore } from "nish/credential"
 
 export function main(): number {
   const store: CredentialStore = new CredentialStore("weather", CRED_BACKEND_KEYCHAIN)
-  console.log(store.delete("alice").isOk ? "deleted" : "not deleted")
+  console.log(store.delete("alice") === CRED_OK ? "deleted" : store.detail())
   return 0
 }
 ```
@@ -152,11 +152,19 @@ above.
   keychain's password first. The store waits up to a minute for an answer.
 - **Any program can ask.** Whatever runs `security` as this user can read the
   secret while the keychain is unlocked.
-- **An account stays where it was first stored.** A store with either backend reads
-  and deletes accounts of both, but `set` on one the other backend holds is
+- **An account stays where it was first stored.** On macOS a store with either
+  backend reads and deletes accounts of both, except that a Keychain store takes no
+  name with a control character. `set` on an account the other backend holds is
   `CRED_E_STORE`. `delete` it first.
+- **The list of accounts is what counts.** If the directory above is removed, the
+  secrets stay in the keychain, and `get` and `delete` answer `CRED_E_NOT_FOUND`.
+  Remove them in the Keychain Access app.
+- **`set` replaces what has the same name.** An item another program stored under the
+  same service and account is overwritten, so choose a service name that is your
+  program's own.
 - **Another keychain** is the constructor's third argument, the absolute path of its
-  file.
+  file. Give a service the same one every time: the list does not say which keychain
+  holds an account.
 
 On any other system every call of a store made with `CRED_BACKEND_KEYCHAIN`
 answers `CRED_E_STORE`.
@@ -175,9 +183,11 @@ secret.
 | `CRED_E_LOCKED` | another program is changing the store: [try again](#when-the-store-is-locked) |
 | `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, a file could not be read or written, the secret is over 65,536 bytes, or the Keychain is locked or refused |
 | `CRED_E_LOCATION` | neither variable gives an absolute path, the service's name cannot name a directory, or the keychain's path is not absolute |
-| `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes, or has a control character and the Keychain would hold it |
+| `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes, or has a control character and the store uses the Keychain |
 
-A `set` that fails leaves the account's old secret as it was. A `delete` that
+A `set` that fails leaves the account's old secret as it was, unless `detail()`
+says that `/usr/bin/security` did not finish: then either secret may be the one
+stored, and a new account may be listed with none. A `delete` that
 answers `CRED_E_STORE` may already have removed the secret: it does that before it
 updates its list of accounts. Call `delete` again once the disk can be written:
 it finishes the work, and answers `CRED_E_NOT_FOUND` if the secret was already
@@ -187,8 +197,10 @@ gone.
 
 `set` and `delete` take a lock, so two programs changing one store do not lose
 each other's changes. `get` and `accounts` take none. A call that finds the
-lock held answers `CRED_E_LOCKED` at once, without waiting. The lock is held
-only while files are written, so trying again a moment later is usually enough.
+lock held answers `CRED_E_LOCKED` at once, without waiting. With files the lock is
+held only while they are written, so trying again a moment later is usually
+enough. With the Keychain it is held until macOS answers, which can take a minute
+when it asks the user for a password.
 
 A program killed in the middle of a write leaves its lock behind. The store
 never decides by itself that a lock is too old. `detail()` says how long it has

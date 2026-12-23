@@ -19,8 +19,10 @@ PASS  the line "keychain 6"
 PASS  the line "keychain"
 PASS  the line "keychains 61"
 PASS  the line "Keychain 61"
+PASS  the line "keychain-61"
+PASS  the line "file-61"
 PASS  the line "keychain 6361726f6c"
-credential: a system with no Keychain: 22 passed, 0 failed, 0 skipped
+credential: a system with no Keychain: 24 passed, 0 failed, 0 skipped
 PASS  refused
 PASS  by every call
 PASS  refused

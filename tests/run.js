@@ -71782,7 +71782,7 @@ if (selects("credential-keychain")) {
       const refused = store("get")
       check(
         "credential-keychain: a locked keychain is an error and not a missing secret",
-        locked.status === 0 && /^get STORE: (the Keychain is locked|\/usr\/bin\/security was stopped before it answered)\n$/.test(refused.stdout),
+        locked.status === 0 && /^get STORE: (the Keychain is locked|\/usr\/bin\/security did not finish: status -3)\n$/.test(refused.stdout),
         `${shown(locked)}\n${shown(refused)}`
       )
       const unlocked = security("unlock-keychain", "-p", "throwaway", keychain)

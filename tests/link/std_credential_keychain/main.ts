@@ -160,7 +160,7 @@ const elsewhere = (): i32 => {
   t.eqStr("deleting one keeps the Keychain's line", codeName(store.delete("alice")), "OK")
   t.eqStr("the index", textOf(index), `nish-credential 1\nkeychain ${hex("bob")}\nfile ${hex("carol")}\nend 2\n`)
 
-  for (const line of ["keychain ", "keychain zz", "keychain 6", "keychain", "keychains 61", "Keychain 61", `keychain ${hex("carol")}`]) {
+  for (const line of ["keychain ", "keychain zz", "keychain 6", "keychain", "keychains 61", "Keychain 61", "keychain-61", "file-61", `keychain ${hex("carol")}`]) {
     writeFileSync(index, `nish-credential 1\nfile ${hex("carol")}\n${line}\nend 2\n`).isOk()
     t.eqStr(`the line "${line}"`, `${take(store, "carol")} ${store.detail()}`, `STORE ${index} is damaged`)
   }
