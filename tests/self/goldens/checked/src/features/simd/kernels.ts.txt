@@ -68,6 +68,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @constructsClass$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: writesLocalIn$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lowerWideDispatcher$arrow0 nish_array_grow
@@ -3781,6 +3789,13 @@ function isChacha20Seam(program: CheckedProgram, sig: FunctionSig): boolean -> @
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:27 stdModuleName -> @stdModuleName
+function isDitToggle(program: CheckedProgram, sig: FunctionSig): boolean -> @isDitToggle [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FunctionSig.definedIn nish_str_eq
+  pointer program: size=1016 writesThrough=false captured=false
+  pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0
+  stackSites=0 stackLocals=0
+  callee +0:3 FunctionSig.definedIn -> @FunctionSig.definedIn
 function isCrc32Seam(program: CheckedProgram, sig: FunctionSig): boolean -> @isCrc32Seam [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isCompressChecksumModule nish_str_eq

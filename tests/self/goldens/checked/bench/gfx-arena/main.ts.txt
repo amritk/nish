@@ -4243,6 +4243,7 @@ const GFX_MAX_TEXTURES: i32 = 256 [exported]
 const GFX_TEXTURE_WHITE: i32 = 0 [exported]
 const GFX_INSTANCES: f32[] = new Array<f32>(262160) [exported]
 const GFX_RUNS: i32[] = new Array<i32>(49153) [exported]
+const GFX_SPRITES_USED: i32[] = new Array<i32>(1) [exported]
 const GFX_FRAME: f64[] = new Array<f64>(16) [exported]
 const GFX_FRAME_OVERLAY: i32 = 6 [exported]
 const GFX_FRAME_CAMERA: i32 = 8
@@ -4428,7 +4429,8 @@ function gfxWriteInOrder(from: i32, to: i32, floor: i32): void -> @nish.gfxWrite
   callee +1:5 gfxCopySprite -> @nish.gfxCopySprite
   callee +2:5 gfxAddRun -> @nish.gfxAddRun
 function SpriteBatch.constructor(this: SpriteBatch, camera: Camera2D): void -> @nish.SpriteBatch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: +0:5
   escaping: camera
   pointer this: size=24 writesThrough=true captured=false
   pointer camera: size=48 writesThrough=true captured=true
