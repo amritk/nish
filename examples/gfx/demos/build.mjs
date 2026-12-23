@@ -108,6 +108,7 @@ const PAGE = [
   "page-gfx-audio.mjs",
   "page-gfx-mesh.mjs",
   "page-gfx-sprite.mjs",
+  "page-datagram.mjs",
   "page-parts.mjs",
   "page-socket.mjs",
   "page.mjs",

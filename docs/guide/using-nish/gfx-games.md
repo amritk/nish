@@ -560,7 +560,8 @@ vertex layout or that did not compile, and for instances past
 `GFX_MESH_INSTANCES`.
 
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
-in 40 draws, each of its 20 meshes once for depth and once for colour.
+made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and
+once for colour, so a frame holds 40 draws.
 
 ### Depth formats and a depth pre-pass
 
