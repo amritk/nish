@@ -513,7 +513,7 @@ recorded.
   2112-bit key, 33 64-bit digits over primes of 33 32-bit limbs, and a
   2176-bit key, over primes of 17 digits, each load and sign to a known
   answer". With the test for the odd digit's square in `montSqr64` wrong for
-  an odd count, that check alone fails.
+  an odd count, that check fails and the program's others pass.
 - **Other implementations' signatures**, byte for byte, in
   `crypto_rsa_sign_interop`: "rsaSignPssSha256Salted gives each of NIST
   CAVP's 30 FIPS 186-2 SHA-256 signatures, under its 20-byte salt, byte for

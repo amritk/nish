@@ -908,10 +908,12 @@ that is read neither way. Their constant time rests on review.
   left to review.
 - **`std/crypto/rsa-sign.ts`**: the loops and drivers around the arithmetic:
   `rsaSignPow`'s table build and nibble loop, `rsaSignHalf`,
-  `rsaSignPrivateOp`, `rsaSignFullOp`, the conversions (`rsaSignLimbs`,
+  `rsaSignPrivateOp`, `rsaSignFullOp`, the check of a signature before it is
+  released (`rsaSignOpens`), the conversions (`rsaSignLimbs`,
   `rsaSignBytes`, `rsaSignStore`), `rsaSignMontInverse`, the salt
   (`rsaSignSaltInto`, `rsaSignExponentCopy`), the load (`rsaSignR2`,
-  `rsaSignPrecompute`, `rsaSignCrtSound` and the DER readers) and the
+  `rsaSignPrecompute`, `rsaSignCrtSound`, `rsaSignKeySound`,
+  `rsaSignFullOpens` and the DER readers) and the
   exports ([crypto-rsa.md](crypto-rsa.md), RSA-S2). (`rsaSignReduce`,
   `rsaSignMontMul`, `montMul64`, `montSqr`, `montSqr64`, `montInverse64`,
   `columnCarry`, `rsaSignWindowStep`, `rsaSignModAdd`, `rsaSignModSub`,
