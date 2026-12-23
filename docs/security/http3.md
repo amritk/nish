@@ -484,10 +484,9 @@ without the sites the prover discharges:
 | `std/net/http3-server.ts` | 153 | 3 | the constructor's three fault contracts, `http3ServerCheckSize(size)`, `http3ServerCheckTimeouts(config)` and, through `new QuicListener`, `quicWorkerCheck` (a fault contract since examples-strict S8c, `quicWorkerFault` its test), each passed on to the constructor's caller; `openHttp3Server` runs `http3ServerTimeoutFault` and `http3ServerSizeFault` first and answers an `Err` for either, and does not run `quicWorkerFault`; the two runtime exits when `crypto.getRandomValues` failed are gone (H3-10) |
 
 Every `panic` left checks an argument the program passes: a stream ID, or a
-server's slot size. None is reached by a byte a peer sends. The compiler counts
-each `nish:net` call that takes a buffer range as a `slice` site, proven or
-not (`src/analysis/panics.ts`). Each of the server's is given `rx` or `tx`
-with a range inside it, and the server's own guards prove that. Its two `io-exit` sites, the runtime's exit when the
+server's slot size. None is reached by a byte a peer sends. The server's
+own guards prove every range it hands `udpRecvFrom` and `udpSendTo` inside its
+buffer, as told below. Its two `io-exit` sites, the runtime's exit when the
 system could not supply random bytes, are gone: the accept draws with
 `crypto.getRandomValues` and drops the Initial when it answers `Err` (H3-10). Every other site is
 either proven or now returns a result. Where an index or a length comes from

@@ -812,16 +812,16 @@ int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array 
   if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n ||
       ecns->len < (uint64_t)n)
     return -22;
-  int seg = 0;
+  int offload = 0;
   for (int32_t i = 0; i < n; i++) {
     int64_t o = nish_i32_at(offs, i), l = nish_i32_at(lens, i), a = nish_i32_at(addr_offs, i);
     int32_t sg = nish_i32_at(segs, i), e = nish_i32_at(ecns, i);
     if (o < 0 || l < 0 || (uint64_t)(o + l) > buf->len || a < 0 || (uint64_t)(a + NISH_ADDR_BYTES) > addrs->len ||
         (uint32_t)sg > 65535 || (uint32_t)e > 3)
       return -22;
-    if (sg > 0 || e > 0) seg = 1;
+    offload |= sg > 0 || e > 0;
   }
-  if (seg) return -95;
+  if (offload) return -95;
   if (!nish_net_sock(fd)) return -9;
   SOCKET s = NISH_SOCK(fd);
   int af = n > 0 ? nish_net_family(s) : 0;
@@ -3388,9 +3388,8 @@ static int32_t nish_i32_at(const nish_array *a, int32_t i) {
    when `segs[i] > 0`, each with the ECN bits `ecns[i]`. Linux sends a chunk
    in one `sendmmsg` and stops at the first short chunk; Darwin sends each in
    a `sendmsg` and answers -95 for any segment or mark above 0 before it sends
-   anything. The count of messages sent, or
-   the negative errno of the first one when it failed; a later failure answers
-   the count before it. */
+   anything. The count of messages sent, or the negative errno of the first one
+   when it failed; a later failure answers the count before it. */
 int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
                             const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
                             const nish_array *ecns, int32_t n) {

@@ -126,6 +126,7 @@
  */
 import { udpRecvFrom, udpSendBatch, udpSendTo } from "nish:net"
 import { Secret } from "nish:secret"
+import { tryCopyBytes } from "nish/bytes"
 import { BufferPool } from "nish/net/buffer-pool"
 import { HttpDate } from "nish/net/http1-server"
 import { Http3Config, Http3Connection, http3ConfigFault } from "nish/net/http3"
@@ -230,7 +231,7 @@ const H3_SERVER_WHEEL_WORDS: i32 = 32
  * it refused. The `Result` is arena memory, so it is released here: kept, it
  * would cost a server 16 bytes a flush for as long as it runs.
  */
-const sendBatch = (
+const http3ServerSendBatch = (
   fd: i32,
   buf: readonly u8[],
   offs: readonly i32[],
@@ -241,7 +242,7 @@ const sendBatch = (
   ecns: readonly i32[],
   count: i32
 ): i32 => {
-  using scope = arena()
+  using _scope = arena()
   return udpSendBatch(fd, buf, offs, lens, to, toOffs, segs, ecns, count).unwrapOr(H3_SERVER_ZERO)
 }
 
@@ -1588,23 +1589,17 @@ export class Http3Server {
       i >= toI32(segs.length) ||
       i >= toI32(ecns.length) ||
       len < 0 ||
-      toI64(len) > toI64(H3_SERVER_FLIGHT_BYTES) - toI64(used)
+      toI64(len) > toI64(H3_SERVER_FLIGHT_BYTES) - toI64(used) ||
+      !tryCopyBytes(all, toI32(toI64(i) * toI64(H3_SERVER_ADDRESS)), to, 0, H3_SERVER_ADDRESS)
     ) {
-      // Never taken: a full batch was drained when it filled, and `len` was
-      // written into what `tx` had left.
+      // Never taken: a full batch was drained when it filled, `len` was written
+      // into what `tx` had left, and every address is `H3_SERVER_ADDRESS` bytes.
       return false
     }
     offs[i] = used
     lens[i] = len
     segs[i] = segment
     ecns[i] = ecn
-    const base: i64 = toI64(i) * toI64(H3_SERVER_ADDRESS)
-    for (let k: i32 = 0; k < H3_SERVER_ADDRESS && k < toI32(to.length); k++) {
-      const into: i32 = toI32(base + toI64(k))
-      if (into >= 0 && into < toI32(all.length)) {
-        all[into] = to[k]
-      }
-    }
     this.batchCount = i + 1
     this.batchUsed = toI32(toI64(used) + toI64(len))
     if (
@@ -1635,7 +1630,7 @@ export class Http3Server {
     this.batchUsed = 0
     let i: i32 = 0
     if (count > 1) {
-      i = sendBatch(
+      i = http3ServerSendBatch(
         this.fd,
         this.tx,
         this.batchOffs,
@@ -1646,6 +1641,9 @@ export class Http3Server {
         this.batchEcns,
         count
       )
+    }
+    if (i >= count) {
+      return true
     }
     const {
       batchOffs: offs,
@@ -1664,16 +1662,12 @@ export class Http3Server {
       i < toI32(segs.length) &&
       i < toI32(ecns.length)
     ) {
-      const base: i64 = toI64(i) * toI64(H3_SERVER_ADDRESS)
-      for (let k: i32 = 0; k < toI32(to.length); k++) {
-        const from: i32 = toI32(base + toI64(k))
-        if (from >= 0 && from < toI32(all.length)) {
-          to[k] = all[from]
-        }
-      }
+      const from: i32 = toI32(toI64(i) * toI64(H3_SERVER_ADDRESS))
       // Once a send found the platform marks nothing, the rest go unmarked.
       const mark: i32 = this.ecn ? ecns[i] : H3_SERVER_ZERO
-      went = this.send(this.tx, offs[i], lens[i], to, segs[i], mark)
+      went =
+        tryCopyBytes(to, 0, all, from, H3_SERVER_ADDRESS) &&
+        this.send(this.tx, offs[i], lens[i], to, segs[i], mark)
       i++
     }
     return went
@@ -1755,7 +1749,7 @@ export class Http3Server {
       }
     }
     let retried: boolean = false
-    let flights: i32 = 0
+    let first: boolean = true
     for (let guard: i32 = 0; guard < 64; guard++) {
       const n: i32 = quicListenerTakeFlight(
         quic,
@@ -1778,10 +1772,10 @@ export class Http3Server {
       // The first waits for the other slots'. From the second on each goes at
       // once, so a connection with a lot to send stops taking packets, which
       // its recovery counts as sent, as soon as the socket refuses one.
-      flights++
-      if (!this.queue(n, to, segment, this.flight.ecn, flights > 1)) {
+      if (!this.queue(n, to, segment, this.flight.ecn, !first)) {
         break
       }
+      first = false
       retried = false
     }
     if (quic.closed()) {
