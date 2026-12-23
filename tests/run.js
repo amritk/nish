@@ -64979,6 +64979,7 @@ int main(void) { return run(); }
       cImport(["chars-short.h", ...arm, "-o", armShort]),
     ]
     const armText = armRuns.every((r) => r.status === 0) ? fs.readFileSync(armChars, "utf8") : ""
+    // nish-function: the `declare function` lines c-import writes, not a Nish program
     check(
       "c-import: a plain char is a u8 for aarch64 Linux, and the module records that it is unsigned there",
       armText.includes("\n// Plain char: unsigned\n") &&

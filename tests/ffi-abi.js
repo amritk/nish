@@ -51,6 +51,7 @@ const ANSWERS =
   '[-5,-56,-300,-25536,"Int8Array",[-1,2,-127],"Int16Array",[-30000,7],{"ok":true,"value":-300},{"ok":false,"error":-5}]\n'
 
 /** A page function's half: `over` gives back a number no `i8` holds. */
+// nish-function: a host module: src/features/module-storage/host.ts reads `export function`
 const HOST = `import type { i8, i16, i32 } from "nish"
 
 export function widen(x: i8): i16 { return x * 100 }
