@@ -66270,9 +66270,12 @@ if (!only || "schema".includes(only)) {
       [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check", ...flags],
       path.join(root, "tests", "link", linkCase)
     )
+    // The warnings are the fixture's own, which name the schema as it was given.
+    const warnFile = path.join(fixtures, `${input}.warn`)
+    const warned = fs.existsSync(warnFile) ? fs.readFileSync(warnFile, "utf8") : ""
     check(
       `schema: tests/link/${linkCase}/${module}.ts is what nish schema writes from tests/schema/${input}.json (--check exits 0)`,
-      linked.status === 0 && linked.stderr === "",
+      linked.status === 0 && linked.stderr.replaceAll(`../../schema/${input}.json`, `${input}.json`) === warned,
       shown(linked)
     )
   }

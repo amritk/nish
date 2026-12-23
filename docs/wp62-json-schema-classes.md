@@ -322,9 +322,8 @@ client.
   to: a `type` on a string, a `name` on an array's scalar `items`, a `coerce`
   on a schema that makes no class, and any hint on a union's tag or beside a
   `$ref` the `allOf` merge copies. A `name` or `coerce` on a `$defs` entry is
-  for the entry's own class: a class that merges the entry takes its
-  properties, not its hints, and an entry only merged makes no class, so its
-  hint is refused.
+  for the entry's own class, which every entry has: a class that merges the
+  entry takes its properties, not its hints (`tests/schema/hint-all-of-entry`).
 - **Any other unknown keyword** — `minLenght`, a keyword of a draft the
   dialect does not have: **refused**, naming it and its pointer. Draft 2020-12
   calls an unknown keyword an annotation, but here a misspelt constraint would
