@@ -34467,6 +34467,7 @@ const DECLARED = [
       "bench/serve-plain/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
       "bench/std-crypto-bcrypt.ts": ["ct.ll"],
       "bench/std-net-qpack.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+      "bench/std-net-static.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
       "bench/std-release.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
       "examples/game-net-chat/main.ts": ["ct.ll", "hkdf.ll", "rsa-sign.ll"],
       "examples/http-app/main.ts": ["ct.ll"],
@@ -34602,6 +34603,7 @@ const DECLARED = [
     "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
     {
       "bench/serve-plain/main.ts": ["client.ll", "p384.ll", "record.ll", "tls.ll"],
+      "bench/std-net-static.ts": ["client.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
       "bench/std-release.ts": ["client.ll", "p384.ll", "record.ll", "tls.ll"],
       "examples/game-net-chat/main.ts": ["p384.ll"],
       "examples/http-app/main.ts": ["p384.ll"],
