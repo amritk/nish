@@ -34614,6 +34614,14 @@ const DECLARED = [
     ["tests/link/par_json_tokenizer/main.ts", "main.ll"],
     ["tests/link/std_json_lines_deny_panics/main.ts", "json-lines.ll"],
     ["tests/link/std_json_proven_stores/main.ts", "json-number.ll"],
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    ["tests/link/json_check_threads/main.ts", "bytes.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-constraints.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-number.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-tokenizer.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-typed.ll"],
+    ["tests/link/json_check_threads/main.ts", "rows.ll"],
   ].map(([program, file]) => ({
     program,
     file,

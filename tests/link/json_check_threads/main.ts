@@ -9,7 +9,8 @@ import { decodeRound } from "./rows";
 declare function decode_on_threads(rounds: i32): i32;
 
 export const main = (): i32 => {
-  console.log(`one thread: ${decodeRound(200)} of 400`);
-  console.log(`four threads: ${decode_on_threads(200)} of 1600`);
+  // The threads go first, so the pattern's first compile is theirs too.
+  console.log(`four threads: ${decode_on_threads(50)} of 400`);
+  console.log(`one thread: ${decodeRound(50)} of 100`);
   return 0;
 };

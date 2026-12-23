@@ -2,8 +2,12 @@
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDecoder, jsonDecode } from "nish/json-typed";
 
+// The word has an `a` 11 letters from its end, so a search has to know which of
+// the last 11 letters were one: up to 2048 states, which the regex builds as it
+// meets them. Four threads that start with nothing compiled are all still
+// building when they overlap, where a small pattern would soon be only read.
 export class Word {
-  static readonly json = { constraints: { word: { pattern: "^(a|b|ab)*c$" } } };
+  static readonly json = { constraints: { word: { pattern: "^[ab]*a[ab]{10}$" } } };
   word: string = "";
 }
 
@@ -19,11 +23,17 @@ const bytes = (s: string): u8[] => {
   return out;
 };
 
-/** `{"rows":[…]}` of 50 words that match and, when `last` does not, one that breaks it. */
+/** `{"rows":[…]}` of 200 words that match, each a new run of letters, and then `last`. */
 const body = (last: string): u8[] => {
   const parts: string[] = [];
-  for (let i: i32 = 0; i < 50; i += 1) {
-    parts.push(`{"word":"ababbaab${i % 2 === 0 ? "ab" : "ba"}c"}`);
+  let seed: u32 = 1;
+  for (let i: i32 = 0; i < 200; i += 1) {
+    const letters: string[] = [];
+    for (let k: i32 = 0; k < 40; k += 1) {
+      seed = seed * 1103515245 + 12345;
+      letters.push(k === 29 || ((seed >> 16) & 1) === 0 ? "a" : "b");
+    }
+    parts.push(`{"word":"${letters.join("")}"}`);
   }
   parts.push(`{"word":"${last}"}`);
   return bytes(`{"rows":[${parts.join(",")}]}`);
@@ -33,13 +43,13 @@ const right = (d: JsonDecoder, src: u8[], fails: boolean): boolean => {
   d.reset(src, 0, toI32(src.length));
   const out = new Words();
   jsonDecode(d, out);
-  return fails ? d.failed !== 0 && toI32(out.rows.length) >= 50 : d.failed === 0 && toI32(out.rows.length) === 51;
+  return fails ? d.failed !== 0 && toI32(out.rows.length) >= 200 : d.failed === 0 && toI32(out.rows.length) === 201;
 };
 
 /** How many of `2 * rounds` decodes answered right: one body passes, one fails at its last row. */
 export const decodeRound = (rounds: i32): i32 => {
-  const good = body("abc");
-  const bad = body("abcab");
+  const good = body("abbbbbbbbbb");
+  const bad = body("babbbbbbbbb");
   const d = new JsonDecoder(good, 0, 0, new JsonLimits());
   let count: i32 = 0;
   for (let i: i32 = 0; i < rounds; i += 1) {
