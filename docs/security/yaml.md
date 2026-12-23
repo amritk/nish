@@ -1,47 +1,53 @@
 # Security record: YAML into a JsonDocument
 
-The record of `nish/yaml-json` (`std/yaml-json.ts`): `YamlJsonLoader.load`
+The record of the time `nish/yaml` (`std/yaml.ts`) takes to parse a text, and
+of `nish/yaml-json` (`std/yaml-json.ts`): `YamlJsonLoader.load`
 turns one document of a parsed `YamlStream` into a `JsonDocument`, expanding
 aliases and applying merge keys. A program loads a config or an OpenAPI
 document a peer wrote, so the load is attacker-facing: a few kilobytes of
 anchors and aliases can name an exponential tree. It says what the load
 refuses and with which code, what bounds its work, and the test that pins
-each property. The parser it reads from, `std/yaml.ts`, is not in scope,
-except for its merge-value check: that is the one cost of the parser's a load
-inherits, recorded as YJ-5. YJ-7 and YJ-8 record two of the parser's guards
-as well, because #2453 asked where each is pinned; they put no more of the
-parser in scope.
+each property. Of the parser it reads from, `std/yaml.ts`, what is in scope is
+the work that could grow faster than the text: the merge-value check (YJ-5),
+and the lookups of map keys, anchors and tag handles with the text that
+aliases and tag prefixes spell out (YJ-9 to YJ-12). YJ-7 and YJ-8 record two
+of the parser's guards as well, because #2453 asked where each is pinned; they
+put no more of the parser in scope.
 
-**Anchors.** Every `file:line` below is at `9efc0ea`, on the branch of #1072;
-the findings name the commit that fixed each. Round 1 of #1072's review, at
+**Anchors.** Every `std/yaml-json.ts` line below is at `9efc0ea`, on the branch
+of #1072, and every `std/yaml.ts` line at `bb4f385b`, which fixed YJ-9 to
+YJ-12 and moved the older ones; the findings name the commit that fixed each. Round 1 of #1072's review, at
 `cee74d4`, found YJ-1 to YJ-3; round 2, at `099862e`, found YJ-4 and YJ-5.
-YJ-5's fix cites `std/yaml.ts` at the change that made it, on `187336a6`.
-YJ-6 to YJ-8 anchor at the change that recorded them (#2453).
+YJ-5's fix was made on `187336a6`, and YJ-6 to YJ-8 were recorded for #2453.
 
 **Result.** The work the loader does is linear in the stream's nodes plus
 the values it is allowed to build. Expansion is counted before anything is
 built, every map and sequence a merge walks is charged to a budget, and every
 refusal has a code and the range of the node that caused it. The parse
-before it is linear in the same input: `parseYaml`'s merge check reads a
-shared merge sequence once, however many merge keys name it (YJ-5). Five
-findings, all fixed, and three guards kept on purpose, each decided with its
-reason (YJ-6 to YJ-8).
+before it is linear in the same input for every shape below: `parseYaml`'s
+merge check reads a shared merge sequence once, however many merge keys name
+it (YJ-5), keys, anchors and tag handles are looked up in seeded hash tables
+(YJ-9, YJ-11, YJ-12), and what aliases in keys and tag prefixes spell out is
+charged to a budget in proportion to the text (YJ-10, YJ-12). Nine findings,
+all fixed, and three guards kept on purpose, each decided with its reason
+(YJ-6 to YJ-8).
 
 ## Scope
 
 | File | Functions |
 | --- | --- |
 | `std/yaml-json.ts` | `YamlJsonLoader`: `load`, `count`, `pushNode`, `pushParts`, `sizeOf`, `partSize`, `plus`, `build`, `tooMuchText`, `buildScalar`, `buildSeq`, `buildMap`, `buildOwnMap`, `storeScalar`, `storeKey`, `storeJsonNumber`, `quickCount`, `quickPart`, `firstNode`, `mergeShaped`, `keyRange`, `mergeInto`, `mergeMap`, `newMergeStamp`, `markMerged`, `addEntry`, `findEntry`, `isMergeKey`; `yamlJsonErrorName` |
-| `std/yaml.ts` | `YamlParser`: `checkMerge`, `aliasedSeqMerges`, `mergesMap` (the merge-value check only) |
+| `std/yaml.ts` | `YamlParser`: `checkMerge`, `aliasedSeqMerges`, `mergesMap` (the merge-value check); `trackKey`, `releaseKeySet`, `defineAnchor`, `scanAlias`, `resolveTag`, `readDirective`, `refuseExpansion` and `YamlFlowWriter` (the cost of their lookups and of the text they spell out) |
 
-Out of scope: the rest of `std/yaml.ts` (the parser and its anchors) and
+Out of scope: the rest of `std/yaml.ts` (the parser's grammar) and
 `std/json-value.ts` (the document, covered by [json.md](json.md)).
 
 ## Threat model
 
 The YAML text is the attacker's. The program chose the `JsonDocument`'s
 limits (`maxValues`, `JsonLimits.maxTotalBytes`) and the stream's parse
-options. A load must end in time linear in the stream and the limits, never
+options. A parse must end in time linear in the text. A load must end in time
+linear in the stream and the limits, never
 build past `maxValues` values or `maxTotalBytes` of text, and never recurse
 deeper than the loader's `maxDepth` (`std/yaml-json.ts:211`, set to
 `JSON_WRITER_MAX_DEPTH`, 64).
@@ -54,10 +60,14 @@ deeper than the loader's `maxDepth` (`std/yaml-json.ts:211`, set to
 | YJ-2 | Low | `std/yaml-json.ts:552` (`sizeOf`) | A map's size subtracted its merge keys from each part's size after adding it, so a part that had saturated at `maxValues + 1` could be taken back under the cap, and the count could pass a document that expands past `maxValues`. The document's own `maxValues` check still refused the build, after the work. | **Fixed** in `c0145a7`: a saturated part keeps the map saturated. |
 | YJ-3 | Low | `std/yaml-json.ts:1012`, `:1020` (`mergeInto`) | A merge key whose value is not a mapping (`<<: 5`, `<<: [1, 2]`, `<<: *scalar`) was skipped by the loader. `parseYaml` already refuses each of these (`YAML_ERR_BAD_MERGE`), so a parsed stream never reached the skip; a stream the parser did not check could. | **Fixed** in `c0145a7`: the loader refuses them too, as `YAML_JSON_ERR_MERGE` at the value. The test reaches the loader's own check, not only the parser's: it parses each shape with `merge` off, so the parser's check is skipped, then turns `stream.merge` on before the load. |
 | YJ-4 | Medium | `std/yaml-json.ts:988` (`mergeInto`) | Merging was not linear when a merge value is a shared sequence. `mergeInto` walked a sequence's items once per merge key that names it, and an item already merged into the map was skipped uncharged, so `x: &x {}`, `s: &s [*x, *x, …]` with 100,000 items (about 500 KB) and then about 35,000 maps `{<<: *s}` (about 300 KB) made the loader take about 3.5 × 10^9 steps from about 1 MB of text, all inside the budget YJ-1 added. | **Fixed** in `9efc0ea`: the walk of a merge sequence charges its item count to the same budget before it starts, past which the load is `YAML_JSON_ERR_EXPANSION` at the merge key. Before: the scaled-down test (200 items, 200 maps, `maxValues` 1,000) loaded, and its check read `expected -43, got 8388608`. After: it is refused at `<<: *s`. |
-| YJ-5 | Medium | `std/yaml.ts:3921` (`checkMerge`, called by `makePair`, `:3902`) | The parser's merge check has YJ-4's shape and runs first. For every merge pair whose value is a sequence, or an alias to one, `checkMerge` walks the sequence's items to see that each merges a map, so the input of YJ-4 costs about 3.5 × 10^9 steps in `parseYaml` before the loader is called, and the loader's budget never sees it. A program that parses with `merge` off skips the check, and with it merging. | **Fixed** in this change: the first merge that names a sequence through an alias reads its items, up to the first that merges no map, and the parser keeps the verdict per sequence node (`aliasedSeqMerges`, `std/yaml.ts:3961`, against `mergeVerdicts`, `:1998`); every later alias merge of it is answered from the verdict, still reported at its alias when bad. A sequence written out at the merge key is read where it stands, linear in the text. The items read are counted in `YamlStream.mergeItemsChecked` (`:441`). Before: `x: &x {}`, `s: &s [*x × N]` and N maps `{<<: *s}` read N² items, 160,000 at N = 400, and parsed in 13, 85 and 233 ms at N = 2,000, 4,000 and 8,000 (34, 68 and 136 KB). After: N items, and 1, 2 and 5 ms. |
+| YJ-5 | Medium | `std/yaml.ts:3905` (`checkMerge`, called by `makePair`, `:3886`) | The parser's merge check has YJ-4's shape and runs first. For every merge pair whose value is a sequence, or an alias to one, `checkMerge` walks the sequence's items to see that each merges a map, so the input of YJ-4 costs about 3.5 × 10^9 steps in `parseYaml` before the loader is called, and the loader's budget never sees it. A program that parses with `merge` off skips the check, and with it merging. | **Fixed** in the change on `187336a6`: the first merge that names a sequence through an alias reads its items, up to the first that merges no map, and the parser keeps the verdict per sequence node (`aliasedSeqMerges`, `std/yaml.ts:3945`, against `mergeVerdicts`, `:2002`); every later alias merge of it is answered from the verdict, still reported at its alias when bad. A sequence written out at the merge key is read where it stands, linear in the text. The items read are counted in `YamlStream.mergeItemsChecked` (`:450`). Before: `x: &x {}`, `s: &s [*x × N]` and N maps `{<<: *s}` read N² items, 160,000 at N = 400, and parsed in 13, 85 and 233 ms at N = 2,000, 4,000 and 8,000 (34, 68 and 136 KB). After: N items, and 1, 2 and 5 ms. |
 | YJ-6 | None (a property, recorded) | `std/yaml-json.ts:370` (`count`), `:552` (`sizeOf`), `:606` (`plus`) | The count of the values a node expands to saturates at `over`, `cap + 1`, rather than growing: a part past `cap`, a sum past `cap` (summed in an `i64`, so it cannot wrap first), and a node outside the counted table all answer `over`. | **Decided: kept.** A saturated count is the answer "too many", not a made-up size: `load` (`:322`) refuses a root whose count is past `cap` before it builds anything, with `JSON_VALUE_ERR_VALUES` at the root (or `YAML_JSON_ERR_EXPANSION` at the alias, when one alias's expansion was the one too big), and a part that saturated keeps its map saturated whatever merge keys come off it (YJ-2). `cap` is the document's `maxValues` clamped to `JSON_VALUE_MAX_VALUES`, 2^22, so `over` fits an `i32`. Pinned by "merge bomb: a saturated count stays saturated" and "merge bomb: refused by the count, at the root" in `tests/link/std_yaml_json`; the out-of-table answer is reached by no input and is untested. |
-| YJ-7 | None (a property, recorded) | `std/yaml.ts:2712`–`:2723` (the end of a `BAD_ESCAPE` report) | An escape that is not a valid one is reported over the backslash and the character after it, whose UTF-8 width `yamlCharWidth` reads from its lead byte; the step over its bytes stops at the text's end. | **Decided: kept.** The cap binds only when the text ends inside a character, which a string holding valid UTF-8 never does, so the reported end is the character's end for any well-formed text and the text's end otherwise, never past it. The one-byte report is pinned by `ranges of "\q"\n` (`BAD_ESCAPE@1..3`) in `tests/link/std_yaml`, and the hex paths by `ranges of "\x4"\n` and `ranges of "\U00110000"\n`; a multi-byte character after the backslash, and the cap itself, are reached by no test and are untested. |
-| YJ-8 | None (a property, recorded) | `std/yaml.ts:3112` (the block scalar header) | An explicit indentation indicator's value is read as `c & 15`. | **Decided: kept.** The mask runs only under `c >= YAML_ONE && c <= YAML_NINE`, the bytes `1` to `9` (0x31 to 0x39), whose low four bits are the digit, so it answers 1 to 9 and never a made-up width. Pinned by `block |2\n   a\n` and `block |1\n  a\n` in `tests/link/std_yaml`, which read a different scalar for each width, and by `ranges of a: |12\n  b\n` (`BAD_BLOCK_HEADER@5..6`), a second indicator refused. |
+| YJ-7 | None (a property, recorded) | `std/yaml.ts:2709`–`:2720` (the end of a `BAD_ESCAPE` report) | An escape that is not a valid one is reported over the backslash and the character after it, whose UTF-8 width `leadCharWidth` (`:1941`) reads from its lead byte; the step over its bytes stops at the text's end. | **Decided: kept.** The cap binds only when the text ends inside a character, which a string holding valid UTF-8 never does, so the reported end is the character's end for any well-formed text and the text's end otherwise, never past it. The one-byte report is pinned by `ranges of "\q"\n` (`BAD_ESCAPE@1..3`) in `tests/link/std_yaml`, and the hex paths by `ranges of "\x4"\n` and `ranges of "\U00110000"\n`; a multi-byte character after the backslash, and the cap itself, are reached by no test and are untested. |
+| YJ-8 | None (a property, recorded) | `std/yaml.ts:3103` (the block scalar header) | An explicit indentation indicator's value is read as `c & 15`. | **Decided: kept.** The mask runs only under `c >= YAML_ONE && c <= YAML_NINE`, the bytes `1` to `9` (0x31 to 0x39), whose low four bits are the digit, so it answers 1 to 9 and never a made-up width. Pinned by `block |2\n   a\n` and `block |1\n  a\n` in `tests/link/std_yaml`, which read a different scalar for each width, and by `ranges of a: |12\n  b\n` (`BAD_BLOCK_HEADER@5..6`), a second indicator refused. |
+| YJ-9 | Medium | `std/yaml.ts:4027` (`trackKey`) | Past 16 pairs a map's repeated-key check looked keys up in a table hashed by unseeded 32-bit FNV-1a, so keys written to share one hash made each lookup walk all the keys before it. | **Fixed** in `bb4f385b`: the keys go into the built-in `Set<string>`, whose hash has a secret drawn when the process starts. Before: eight times the text (8,192 colliding keys against 1,024) took 6.5 times its share of the time. After: its share. Pinned by "colliding keys: linear" in `tests/link/std_yaml_hostile`. |
+| YJ-10 | Medium | `std/yaml.ts:4027` (`trackKey`), `:5022` (`YamlFlowWriter`) | The text of a collection or alias key was spelled out in full to compare it, aliases expanded, and up to 16 pairs were spelled again for each comparison. One long scalar and many keys that alias it cost the product of the two. | **Fixed** in `bb4f385b`: a collection or alias key is spelled once, and its bytes are charged to `expansionLeft` (`:2023`), 4 MiB plus 16 bytes per byte of text over the whole stream; past it the parse reports `EXPANSION_LIMIT` at the key, once per document. Before: 4.9 times its share with the alias inside a collection key, and 8.1 with the alias as the key. After: its share. Pinned by "an alias in collection keys: linear" and "an alias as the key: linear" in `tests/link/std_yaml_hostile`. |
+| YJ-11 | Medium | `std/yaml.ts:2597` (`defineAnchor`), `:2834` (`scanAlias`) | An alias searched the document's anchors from the latest back, so many aliases to the first of many anchors cost the product of the two. | **Fixed** in `bb4f385b`: the anchors are a `Map<string, i32>` holding the latest node of each name. Before: 7.2 times its share. After: its share. Pinned by "many anchors: linear" in `tests/link/std_yaml_hostile`. |
+| YJ-12 | Medium | `std/yaml.ts:2408` (`resolveTag`), `:3204` (`readDirective`) | A tag searched the document's `%TAG` handles one by one, and copied its handle's prefix in full however long, so many handles, or one long prefix, times many tags cost the product. | **Fixed** in `bb4f385b`: the handles are a `Map<string, string>`, and each prefix a tag spells out is charged to the budget of YJ-10; past it the parse reports `EXPANSION_LIMIT` at the tag. Before: 7.8 times its share for the handles and 10.5 for the prefix. After: its share. Pinned by "many tag handles: linear" and "a long tag prefix: linear" in `tests/link/std_yaml_hostile`. |
 
 **Untested guards.** The load fails with the code `JsonDocument.append`
 answers when a slot cannot be added (`std/yaml-json.ts:830` in `buildSeq`,
@@ -110,6 +120,25 @@ check is named by its exact string.
   once" (400 items read, not 160,000), "a bad shared merge sequence is
   reported at each alias", "and is read once, to its bad item", and "a merge
   sequence written out is read where it stands".
+- **The parser's lookups are linear** (YJ-9 to YJ-12): checks of
+  `tests/link/std_yaml_hostile`, run by the check "link/std_yaml_hostile: exits
+  with 0 and stdout matches expected.out". Each shape is parsed eight times at
+  one size and once at eight times that size, and the second may take at most
+  three times as long as the first; the before figures are the ratios this
+  test measured with `std/yaml.ts` as it was. The six shapes the findings name
+  failed there. Two more passed there and guard the tables the fix reuses: "small
+  documents after a large one: linear" and "small maps after a large one:
+  linear" fail when a table is cleared, at the cost of its capacity, instead of
+  replaced once it has grown.
+- **What aliases in keys and tag prefixes expand to is bounded** (YJ-10,
+  YJ-12), with or without `uniqueKeys`, since a reader of the stream spells the
+  same keys: "limited with uniqueKeys off: true", "a limit in each of two
+  documents: 2", and below the limit "a hundred aliases in keys: 0", in the
+  same test. The size of the budget is read from the code only: no check fails
+  if the 4 MiB or the 16 changes by a little.
+- **The parser's hash is seeded per process, not per parse**: a program that
+  links `nish/yaml` draws the built-in `Map`'s secret at startup, whose
+  strength and failure are [runtime.md](runtime.md)'s.
 - **A map merging itself is refused by the parser**: "merge bomb: a map
   merging itself is refused by the parser" (`YAML_JSON_ERR_YAML`) and "merge
   bomb: at the alias to the unfinished map" (`*a`, since the anchor binds only
@@ -130,7 +159,10 @@ check is named by its exact string.
   check, which matches keys by the same `keyText` the loader stores, so a
   repeat is a parse error and the document never loads. The loader trusts the
   flag: `YamlStream.uniqueKeys` is `@internal`, false on a new stream, and set
-  only by the parser, to its `YamlOptions.uniqueKeys` (`std/yaml.ts:293`); a
+  only by the parser, to its `YamlOptions.uniqueKeys` (`std/yaml.ts:304`), then
+  back to false when a key goes past the expansion limit and is not compared
+  (YJ-10; "keys known to be unique past the limit: false" in
+  `tests/link/std_yaml_hostile`); a
   program that sets it on a stream the parser did not check gets a document
   that may repeat a key. The guard that sends a map to the general path is
   `mergeShaped` (`std/yaml-json.ts:1185`): any key shaped as a merge key (a
@@ -169,7 +201,7 @@ check is named by its exact string.
   exits with 0 and stdout matches expected.out".
 - **A scalar the parser marks verbatim is copied with no search for a line
   break, and never past its text or its buffer**: the parser sets
-  `YAML_VERBATIM` in a flow scalar's `extras` (`std/yaml.ts:284`) only when
+  `YAML_VERBATIM` in a flow scalar's `extras` (`std/yaml.ts:295`) only when
   its span is one line and, quoted, holds no escape or doubled quote, and
   `storeScalar` (`std/yaml-json.ts:699`) then copies the span with
   `JsonDocument.copySpan` rather than `storeSpan`, which refuses a break. Both
