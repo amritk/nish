@@ -91,12 +91,13 @@ const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ..
  * Lines of a file with fenced code blocks blanked out (links inside them are
  * not links). A fence closes at a bare run of its own character at least as
  * long, so one inside a longer fence is text. One in a block quote ends with
- * the quote, closed or not.
+ * the quote, closed or not. A backtick later on the line of a backtick run
+ * makes that run a code span, not a fence.
  */
 const proseLines = (text) => {
   let open = null
   return text.split(/\r?\n/).map((line) => {
-    const [, quote, run, info] = /^\s*((?:>\s*)*)(`{3,}|~{3,})(.*)$/.exec(line) ?? []
+    const [, quote, run, info] = /^\s*((?:>\s*)*)(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line) ?? []
     if (open?.quote && !/^\s*>/.test(line)) {
       open = null
     }
@@ -227,21 +228,48 @@ const RAW_URL =
   /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/(?:refs\/heads\/)?)main\//
 // One in running prose. Its path is the characters this repository's file names use, less
 // a trailing `.` or `_`, so the punctuation or markup around a URL is not read as part of it. A path
-// that goes on with another character (`docs/{name}.md`, `docs/wp<N>.md`, `100%`) is not
-// judged, and neither is such a fragment.
+// that goes on as a name (`docs/{name}.md`, `docs/wp<N>.md`, `100%`, `docs/*.md`, `docs/café.md`)
+// is not judged. A fragment that goes on as a template (`#wp-{n}`, `#wp-<n>`, `#wp<N>-design`) is
+// dropped and the path is judged alone. A `<br>` is markup in both, and so is any other tag or a
+// footnote mark that no name continues.
 const BARE_REPO_URL =
-  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[\w./@+-]*[A-Za-z0-9/@+-](?![._]*(?:[A-Za-z0-9/@+{$(%-]|[<[]\w+[>\]][.-]))(?:\?[\w=&-]*)?(?:#[\p{L}\p{N}_-]*(?![\p{L}\p{N}_{$%<[-]))?/gu
+  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[\w./@+-]*[A-Za-z0-9/@+-](?![._]*(?:[\p{L}\p{N}\p{M}/@+{$(%-]|[*~]+\.?\w|(?!<br>)[<[]\w+[>\]][.-]\w))(?:\?[\w=&-]*)?(?:#[\p{L}\p{N}_-]*(?![\p{L}\p{N}_{$%-]|(?!<br>)(?:(?<=[#_-])[<[]|[<[]\w+[>\]][.-]\w)))?/gu
 
-// A code span: a run of backticks up to the next run of the same length. It crosses a line
-// end only onto a line that starts with a letter, which cannot open a list, a table or any other
-// block, so a stray backtick does not hide the URLs of the blocks below it.
-const CODE_SPAN = /(?<![`\\])(`+)(?!`)(?:.|\n[ \t]*(?=[A-Za-z]))*?(?<!`)\1(?!`)/g
-/** Prose lines with their code spans blanked out, brackets around a span left standing. */
-const withoutCodeSpans = (lines) =>
-  lines
-    .join("\n")
-    .replace(CODE_SPAN, (span) => span.replace(/[^\n]/g, " "))
-    .split("\n")
+// A code span: a run of backticks up to the next run of the same length.
+const CODE_SPAN = /(?<![`\\])(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g
+// A line the next one never continues: a heading, in a quote or a list item or not, the end
+// of an HTML comment, or a reference definition.
+const ONE_LINE_BLOCK = /^[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]*)*#{1,6}(?:[ \t]|$)|-->[ \t]*$|^\s*\[[^\]]+\]:/
+// The row under a table's header. Every line from there to a blank one is a row of its own,
+// with or without a pipe.
+const TABLE_DELIMITER = /^(?=.*[|:])[\s>|:-]+$/
+/**
+ * Prose lines with their code spans blanked out, brackets around a span left
+ * standing. A span crosses a line end only inside one block, so that a stray
+ * backtick does not hide the URLs of the next: onto a line that starts with a
+ * letter, which cannot open a list, a quote or a table, and not from a line
+ * that is a block by itself.
+ */
+const withoutCodeSpans = (lines) => {
+  const blocks = []
+  let inTable = false
+  let ended = true
+  for (const line of lines) {
+    if (ended || !/^[ \t]*[A-Za-z]/.test(line)) {
+      blocks.push([line])
+    } else {
+      blocks.at(-1).push(line)
+    }
+    inTable = line.trim() !== "" && (inTable || TABLE_DELIMITER.test(line))
+    ended = inTable || ONE_LINE_BLOCK.test(line)
+  }
+  return blocks.flatMap((block) =>
+    block
+      .join("\n")
+      .replace(CODE_SPAN, (span) => span.replace(/[^\n]/g, " "))
+      .split("\n")
+  )
+}
 
 // The site's pages, by absolute path, from scalar.config.json's routes.
 const scalarConfig = path.join(root, "scalar.config.json")

@@ -57,6 +57,13 @@ const run = (at, text) => {
 const gone = (url, { at = "docs/note.md", line = 1, file = "docs/gone.md" } = {}) =>
   `${at}:${line}: broken link \`${url}\` (no such file: ${file})`
 
+/** The problem printed for `url`, to a heading docs/kept.md does not have. */
+const lost = (url) => `docs/note.md:1: broken anchor \`${url}\` (no heading #lost in docs/kept.md)`
+
+/** The problem printed for `url` at line `line` of the routed page, which should link `link`. */
+const leaves = (url, link, line = 1) =>
+  `docs/guide/page.md:${line}: \`${url}\` is a page of the docs site, which this GitHub URL leaves for github.com; link ${link} instead`
+
 // [label, the text, the problems, the file the text is in (docs/note.md)].
 const cases = [
   ["a bare blob URL", `See ${BLOB}/docs/gone.md for it.`, [gone(`${BLOB}/docs/gone.md`)]],
@@ -110,7 +117,54 @@ const cases = [
     `> \`\`\`sh\n> curl\n${BLOB}/docs/gone.md`,
     [gone(`${BLOB}/docs/gone.md`, { line: 3 })],
   ],
-  ["a URL before a tag", `${BLOB}/docs/gone.md<br>`, [gone(`${BLOB}/docs/gone.md`)]],
+  [
+    "a URL after lines that start with a code span of three backticks",
+    `\`\`\`a\`\`\` x\n\`\`\`b\`\`\` y\n${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`, { line: 3 })],
+  ],
+  [
+    "a link after lines that start with a code span of three backticks",
+    "```a``` x\n```b``` y\n[y](gone.md)",
+    [gone("gone.md", { line: 3 })],
+  ],
+  // Each pair of lines is two blocks, so the backtick in one does not pair with that in the other.
+  ...[
+    ["a heading", "## Press `"],
+    ["a heading in a quote", "> ## Press `"],
+    ["a heading in a list", "1. - ## Press `"],
+    ["an HTML comment", "<!-- a stray ` -->"],
+    ["a reference definition", '[kept]: kept.md "a stray `"'],
+    ["a table row", "a | b\n--- | ---\nx ` | y"],
+    ["a table row with no pipe", "| a |\n|:-:|\nfirst row\nx `"],
+    ["a quoted table row", "> a | b\n> --- | ---\n> x ` | y"],
+  ].map(([label, above]) => [
+    `a URL between a backtick in ${label} and one in the line under it`,
+    `${above}\nSee ${BLOB}/docs/gone.md then \` again`,
+    [gone(`${BLOB}/docs/gone.md`, { line: above.split("\n").length + 1 })],
+  ]),
+  [
+    "a routed page's URL to a page of the site, between backticks of two blocks",
+    `## Press \`\nSee ${BLOB}/docs/guide/page.md then \` again`,
+    [leaves(`${BLOB}/docs/guide/page.md`, "page.md", 2)],
+    "docs/guide/page.md",
+  ],
+  ...["<br>", "<br>- x", "<br>.", "<br>-x", "<br>.x", "<sup>1</sup>", "<b>- x</b>", "[^1]", "[1].", "**", "~~."].map(
+    (end) => [`a URL before ${end}`, `${BLOB}/docs/gone.md${end}`, [gone(`${BLOB}/docs/gone.md`)]]
+  ),
+  ...["<br>", "<br>- x", "<br>-x", "<sup>1</sup>", "<b>- x</b>", "[^1]", "[1]."].map((end) => [
+    `a URL to a missing heading before ${end}`,
+    `${BLOB}/docs/kept.md#lost${end}`,
+    [lost(`${BLOB}/docs/kept.md#lost`)],
+  ]),
+  [
+    "a routed page's URL to a page of the site, before tags",
+    `# Page\n${BLOB}/docs/guide/page.md<br>- x\n${BLOB}/docs/guide/page.md#page<br>`,
+    [
+      leaves(`${BLOB}/docs/guide/page.md`, "page.md", 2),
+      leaves(`${BLOB}/docs/guide/page.md#page`, "page.md#page", 3),
+    ],
+    "docs/guide/page.md",
+  ],
   [
     "a missing file with a template in its fragment",
     `${BLOB}/docs/gone.md#kept-{n}`,
@@ -124,7 +178,7 @@ const cases = [
   [
     "a bare URL to a missing heading",
     `${BLOB}/docs/kept.md#lost`,
-    [`docs/note.md:1: broken anchor \`${BLOB}/docs/kept.md#lost\` (no heading #lost in docs/kept.md)`],
+    [lost(`${BLOB}/docs/kept.md#lost`)],
   ],
 
   ["a bare URL to a file", `See ${BLOB}/docs/kept.md, or ${BLOB}/docs/kept.md#kept.`, []],
@@ -140,9 +194,7 @@ const cases = [
   [
     "a bare URL from a routed page to a page of the site, once",
     `See ${BLOB}/docs/guide/page.md.`,
-    [
-      `docs/guide/page.md:1: \`${BLOB}/docs/guide/page.md\` is a page of the docs site, which this GitHub URL leaves for github.com; link page.md instead`,
-    ],
+    [leaves(`${BLOB}/docs/guide/page.md`, "page.md")],
     "docs/guide/page.md",
   ],
   ["emphasis and quotes around a URL", `**${BLOB}/docs/kept.md** <a href="${BLOB}/docs/kept.md">it</a>`, []],
@@ -153,16 +205,37 @@ const cases = [
   ["a code span over two lines", `Links as \`curl\n${BLOB}/docs/gone.md\`.`, []],
   ["a fence", `\`\`\`sh\ncurl ${BLOB}/docs/gone.md\n\`\`\``, []],
   ["a code span over an indented line", `- Links as \`curl\n  ${BLOB}/docs/gone.md\`.`, []],
+  ...[
+    ["a table and a blank line", "a | b\n--- | ---\nx | y\n\n"],
+    ["a rule", "---\n"],
+    ["a word that starts with #", "#3768 and "],
+  ].map(([label, above]) => [
+    `a code span over two lines after ${label}`,
+    `${above}\`curl\n${BLOB}/docs/gone.md\``,
+    [],
+  ]),
   ["a fence in a file with CRLF line ends", `\`\`\`sh\r\n${BLOB}/docs/gone.md\r\n\`\`\`\r\n`, []],
   ["a fence in a quote", `> \`\`\`sh\n> curl ${BLOB}/docs/gone.md\n> \`\`\``, []],
   ["a quoted fence line inside a fence", `\`\`\`md\n> \`\`\`\n${BLOB}/docs/gone.md\n\`\`\``, []],
   ["a fence inside a longer one", `\`\`\`\`md\n\`\`\`\n${BLOB}/docs/gone.md\n\`\`\`\n\`\`\`\``, []],
+  ["a tilde fence with a backtick after it", `~~~ \`sh\n${BLOB}/docs/gone.md\n~~~`, []],
   ["a fence with an opening fence inside", `~~~\n~~~ts\n${BLOB}/docs/gone.md\n~~~`, []],
   ["a URL pinned to a commit", `${GITHUB}/blob/87923f3d1/docs/gone.md ${RAW}/87923f3d1/docs/gone.md`, []],
   ["a placeholder", `${BLOB}/<path>`, []],
   ["templates", `${BLOB}/docs/gone-{name}.md ${BLOB}/docs/gone-$NAME.md ${BLOB}/docs/gone_(x).md`, []],
   ["templates inside a name", `${BLOB}/docs/wp<N>-design.md ${BLOB}/docs/wp[N].md`, []],
-  ["a template in a fragment", `${BLOB}/docs/kept.md#kept-{n} ${BLOB}/docs/kept.md#kept-<n>`, []],
+  [
+    "templates in a fragment",
+    ["kept-{n}", "kept-<n>", "<heading name>", "wp<N>-design", "wp[N]-design"]
+      .map((fragment) => `${BLOB}/docs/kept.md#${fragment}`)
+      .join("\n"),
+    [],
+  ],
+  [
+    "names in other characters",
+    ["gon*.md", "caf\u00e9.md", "cafe\u0301.md", "gone~x"].map((name) => `${BLOB}/docs/${name}`).join("\n"),
+    [],
+  ],
   ["a percent sign", `${BLOB}/docs/gone%.md`, []],
   [
     "punctuation around a URL",
