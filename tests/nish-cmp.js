@@ -34410,6 +34410,23 @@ const DECLARED = [
     changelog: "std/signals",
     why: "the program imports nish/signals, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
+  // WP92 S3: programs that import `nish/ui/node`, which the reference does not have.
+  ...[
+    "bench/std-ui-node.ts",
+    "tests/cases/ui_bind_dirty/main.ts",
+    "tests/cases/ui_bind_refs/main.ts",
+    "tests/cases/ui_bind_scopes/main.ts",
+    "tests/cases/ui_bind_setters/main.ts",
+    "tests/cases/ui_scenario_hud/main.ts",
+    "tests/cases/ui_scenario_input/main.ts",
+    "tests/cases/ui_scenario_list/main.ts",
+    "tests/cases/ui_scenario_theme/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "std/ui/node and std/ui/dirty",
+    why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
   // WP77 S1: programs that import `nish/credential`, which the reference does not have.
   ...[
     "bench/std-credential.ts",
