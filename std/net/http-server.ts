@@ -284,9 +284,8 @@ export class HttpServerLimits {
 }
 
 /**
- * One request, whole, from any version: its head copied out of the carrier
- * and its body. Every position is an offset into `head` or `body`, which are
- * the request's own and stay valid until it is answered.
+ * One request, whole, from any version: its head copied out of the carrier and its body.
+ * Every position is an offset into `head` or `body`, which are the request's own and stay valid until it is answered.
  */
 export class HttpServerRequest {
   /** The method, the target and the header section (field names lowercased); on HTTP/2 and 3, `:authority` is the field `host`. */
