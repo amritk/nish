@@ -1,6 +1,7 @@
 // TLS RSA S1: `nish/crypto/rsa-sign`'s constant-time core under the assembly
-// check in tests/run.js: the masked final subtraction, one CIOS Montgomery
-// multiplication, and one step of the fixed 4-bit window, which squares four
+// check in tests/run.js: the masked final subtraction, one Montgomery
+// multiplication, by CIOS on 32-bit limbs and by columns on 64-bit digits, and
+// one step of the fixed 4-bit window, which squares four
 // times, reads all 16 table entries and keeps the one at the secret nibble by
 // a `ctEq` mask. The limbs (the base, the accumulator, the table, the private
 // exponent's nibble) are secret; `count`, the modulus and `n0inv` are public.
@@ -15,7 +16,10 @@
 // past the six x86-64 passes in registers, so the check reads them through
 // `rsaSignMontMulAt` and `rsaSignWindowStepAt`, which call them with a fixed
 // odd `n0inv` (public, and only ever multiplied) and, for the window step, 64
-// limbs, a 2048-bit modulus; the check follows each call into the copy.
+// limbs, a 2048-bit modulus; the check follows each call into the copy. An
+// even count takes the 64-bit digits on both targets the check reads, so the
+// first wrapper covers `montMul64` and the CIOS loop, and the second
+// `montSqr64`.
 // `rsaSignTableLoad` is the window step the module does not write: it indexes
 // the table by the nibble, and the check must refuse its secret-addressed load.
 // `rsaSignModAdd`, `rsaSignModSub`, `rsaSignLess` and `rsaSignMul` are the CRT
@@ -48,6 +52,226 @@ export const rsaSignReduce = (out: u32[], t: u32[], top: u32, n: u32[], count: i
   }
 }
 
+const montInverse64 = (n0: u64, n0inv: u32): u64 => {
+  const x: u64 = toU64(n0inv)
+  return x * (n0 * x + 2)
+}
+
+const columnCarry = (sum: u64, highs: u64): u64 => (highs + ((sum - (highs << 32)) >> 32)) >> 32
+
+const montMul64 = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
+  if (
+    toI32(out.length) < 128 ||
+    toI32(b.length) < 128 ||
+    count > 128 ||
+    count < 2 ||
+    toI32(t.length) < 130 ||
+    toI32(a.length) < 128 ||
+    toI32(n.length) < 128
+  ) {
+    return
+  }
+  const digits: i64 = toI64(count >> 1)
+  const n0: u64 = toU64(n[0]) | (toU64(n[1]) << 32)
+  const inv: u64 = montInverse64(n0, n0inv)
+  let lo: u64 = 0
+  let loTop: u64 = 0
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    for (let i: i64 = 0; i < k + 1; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(b[2 * j]) | (toU64(b[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = 0; i < k; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    const m: u64 = lo * inv
+    t[2 * k] = toU32(m)
+    t[2 * k + 1] = toU32(m >> 32)
+    const q: u64 = m * n0
+    const high: u64 = mulHigh(m, n0)
+    lo += q
+    loTop += q >> 32
+    hi += high
+    hiTop += high >> 32
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    for (let i: i64 = k + 1; i < digits; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(b[2 * j]) | (toU64(b[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = k + 1; i < digits; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    t[2 * k] = toU32(lo)
+    t[2 * k + 1] = toU32(lo >> 32)
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  rsaSignReduce(out, t, toU32(lo), n, count)
+}
+
+const montSqr64 = (out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
+  if (
+    toI32(out.length) < 128 ||
+    count > 128 ||
+    count < 2 ||
+    toI32(t.length) < 130 ||
+    toI32(a.length) < 128 ||
+    toI32(n.length) < 128
+  ) {
+    return
+  }
+  const digits: i64 = toI64(count >> 1)
+  const n0: u64 = toU64(n[0]) | (toU64(n[1]) << 32)
+  const inv: u64 = montInverse64(n0, n0inv)
+  let lo: u64 = 0
+  let loTop: u64 = 0
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    let crossLo: u64 = 0
+    let crossLoTop: u64 = 0
+    let crossHi: u64 = 0
+    let crossHiTop: u64 = 0
+    for (let i: i64 = 0; i < (k + 1) >> 1; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(a[2 * j]) | (toU64(a[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      crossLo += p
+      crossLoTop += p >> 32
+      crossHi += high
+      crossHiTop += high >> 32
+    }
+    lo += crossLo << 1
+    loTop += crossLoTop << 1
+    hi += crossHi << 1
+    hiTop += crossHiTop << 1
+    if ((k & 1) === 0) {
+      const i: i64 = (k >> 1) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const p: u64 = x * x
+      const high: u64 = mulHigh(x, x)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = 0; i < k; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    const m: u64 = lo * inv
+    t[2 * k] = toU32(m)
+    t[2 * k + 1] = toU32(m >> 32)
+    const q: u64 = m * n0
+    const high: u64 = mulHigh(m, n0)
+    lo += q
+    loTop += q >> 32
+    hi += high
+    hiTop += high >> 32
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    let crossLo: u64 = 0
+    let crossLoTop: u64 = 0
+    let crossHi: u64 = 0
+    let crossHiTop: u64 = 0
+    for (let i: i64 = k + 1; i < (digits + k + 1) >> 1; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(a[2 * j]) | (toU64(a[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      crossLo += p
+      crossLoTop += p >> 32
+      crossHi += high
+      crossHiTop += high >> 32
+    }
+    lo += crossLo << 1
+    loTop += crossLoTop << 1
+    hi += crossHi << 1
+    hiTop += crossHiTop << 1
+    if ((k & 1) === (digits & 1)) {
+      const i: i64 = ((digits + k) >> 1) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const p: u64 = x * x
+      const high: u64 = mulHigh(x, x)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = k + 1; i < digits; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    t[2 * k] = toU32(lo)
+    t[2 * k + 1] = toU32(lo >> 32)
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  rsaSignReduce(out, t, toU32(lo), n, count)
+}
+
 const rsaSignMontMul = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
   if (
     toI32(out.length) < 128 ||
@@ -58,6 +282,10 @@ const rsaSignMontMul = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t:
     toI32(a.length) < 128 ||
     toI32(n.length) < 128
   ) {
+    return
+  }
+  if (mulHighIsNative() && (count & 1) === 0) {
+    montMul64(out, a, b, n, n0inv, t, count)
     return
   }
   for (let i: i32 = 0; i < count; i++) {
@@ -88,6 +316,14 @@ const rsaSignMontMul = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t:
   rsaSignReduce(out, t, t[count], n, count)
 }
 
+const montSqr = (out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
+  if (mulHighIsNative() && (count & 1) === 0) {
+    montSqr64(out, a, n, n0inv, t, count)
+    return
+  }
+  rsaSignMontMul(out, a, a, n, n0inv, t, count)
+}
+
 const rsaSignWindowStep = (
   acc: u32[],
   table: u32[],
@@ -102,7 +338,7 @@ const rsaSignWindowStep = (
     return
   }
   for (let s: i32 = 0; s < 4; s++) {
-    rsaSignMontMul(acc, acc, acc, n, n0inv, t, count)
+    montSqr(acc, acc, n, n0inv, t, count)
   }
   for (let l: i32 = 0; l < count; l++) {
     sel[l] = 0

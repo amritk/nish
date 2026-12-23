@@ -21308,7 +21308,12 @@ if (dealtHere("cryptoChecks")) {
         .replace(/\nexport const /g, "\nconst ")
       const rsaDrifted = [
         "rsaSignReduce",
+        "montInverse64",
+        "columnCarry",
+        "montMul64",
+        "montSqr64",
         "rsaSignMontMul",
+        "montSqr",
         "rsaSignWindowStep",
         "rsaSignModAdd",
         "rsaSignModSub",
