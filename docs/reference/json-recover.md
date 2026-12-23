@@ -121,7 +121,8 @@ error.
 **Nesting** is held to `maxDepth`, `JSON_WRITER_MAX_DEPTH` (64) by default
 and at most, so that every tree read can be written. A container that is
 one too deep ends the read: `read` answers `JSON_RECOVER_ERR_DEPTH`, which
-is also the last error. jsonc-parser has no such limit.
+is also the last error, or one of those `dropped` counts when `maxErrors`
+came before it. jsonc-parser has no such limit.
 
 </scalar-detail>
 
