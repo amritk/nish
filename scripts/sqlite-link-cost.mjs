@@ -25,7 +25,8 @@
  * removes only the SQLite entry from it: the runtime's own objects are cached
  * in an entry of their own, filled before the first round and kept, so the
  * cold figure is SQLite's compile and the link. The sides take turns inside
- * every round, in an order that moves by one each round.
+ * every round, in an order that moves by one each round, so a multiple of three
+ * rounds puts each side first equally often.
  *
  * Run it with nothing else going on: a speed round is about a minute and a half
  * on a 4-core machine.
@@ -35,6 +36,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { cpuModel, pinnedTo } from "../bench/headline/gate.mjs"
 import { medianOf } from "../bench/par-reading.mjs"
+import { withAllowPanics } from "../tests/allow-panics.js"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const WORK = path.join(ROOT, "build", "sqlite-link-cost")
@@ -54,7 +56,7 @@ const usage = () =>
     2
   )
 
-const opts = { head: "HEAD", rounds: 7 }
+const opts = { head: "HEAD", rounds: 6 }
 const argv = process.argv.slice(2)
 for (let i = 0; i < argv.length; i++) {
   const value = () => argv[++i] ?? usage()
@@ -182,9 +184,10 @@ const sqliteEntries = (side, profile) => {
 const link = (side, profile) => {
   const exe = path.join(scratch, "program")
   fs.rmSync(exe, { force: true })
-  const args = [PROGRAM, "--link", exe, "--profile", profile]
+  const compiler = path.join(side.dir, "build", "nish")
+  const args = withAllowPanics(compiler, [PROGRAM, "--link", exe, "--profile", profile])
   const start = process.hrtime.bigint()
-  const r = spawnSync(path.join(side.dir, "build", "nish"), args, {
+  const r = spawnSync(compiler, args, {
     cwd: side.dir,
     encoding: "utf8",
     env: { ...process.env, XDG_CACHE_HOME: cacheHome(side, profile) },
