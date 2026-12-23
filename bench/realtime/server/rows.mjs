@@ -27,13 +27,20 @@ const LOST = [[200_000, 1]]
 /** The first row to ask for a candidate waits for every build. */
 const DEADLINE = 280_000
 
+/** The candidates no run of which answered: each of their rows fails, and waits for it once. */
+const broken = new Set()
+
 /** Measures `candidate`, again when a run did not answer, and throws when none of three did. */
 const working = async (candidate, options) => {
+  if (broken.has(candidate)) {
+    throw new Error("the server did not answer its clients")
+  }
   const run = await firstThat(
     (each) => each.notMeasured !== undefined || works(each),
     () => measure(candidate, options)
   )
   if (run === undefined) {
+    broken.add(candidate)
     throw new Error("the server did not answer its clients")
   }
   return run
@@ -194,7 +201,7 @@ export const rows = [
     deadline: DEADLINE,
     measure: async ({ candidate, quick, signal }) => {
       if (quick) {
-        const run = await working(candidate, { clients: GROUP, seconds: 1, quick, signal })
+        const run = await nextRun("clients", { candidate, quick, signal })
         return run.notMeasured === undefined ? { values: { clients: GROUP } } : run
       }
       const most = await mostGroups(candidate, signal)

@@ -36,10 +36,19 @@ export const CANDIDATES = {
   "profile-guided": { build: "pgo" },
 }
 
-const compile = (source, name, ...flags) =>
+/** A `quick` run times nothing, so it links without the optimiser, which takes most of a build. */
+const compile = (source, name, quick, ...flags) =>
   run(
-    "build/nish",
-    [source, "--allow-panics", "--profile", "speed", ...flags, "--link", resolve(out, name)],
+    process.env.NISH ?? "build/nish",
+    [
+      source,
+      "--allow-panics",
+      "--profile",
+      quick ? "debug" : "speed",
+      ...flags,
+      "--link",
+      resolve(out, name),
+    ],
     {
       cwd: root,
       timeout: BUILD_MS,
@@ -47,7 +56,7 @@ const compile = (source, name, ...flags) =>
     }
   )
 
-const compileEcho = (name, ...flags) => compile("bench/realtime/server/echo.ts", name, ...flags)
+const compileEcho = (name, quick, ...flags) => compile("bench/realtime/server/echo.ts", name, quick, ...flags)
 
 const once = (make) => {
   let made
@@ -57,8 +66,8 @@ const once = (make) => {
   }
 }
 
-const load = once(() => compile("bench/realtime/server/load.ts", "load"))
-const recorder = once(() => compileEcho("echo-recorder", "--pgo-generate"))
+const load = once((quick) => compile("bench/realtime/server/load.ts", "load", quick))
+const recorder = once(() => compileEcho("echo-recorder", false, "--pgo-generate"))
 
 /** What the first of three runs of `make` to pass `good` answered, or undefined when none did. */
 export const firstThat = async (good, make) => {
@@ -73,14 +82,14 @@ export const firstThat = async (good, make) => {
 
 /** Each answers why it cannot be built here, or undefined once it is. */
 const BUILDS = {
-  speed: once(async () => {
-    await compileEcho("echo-speed")
+  speed: once(async (quick) => {
+    await compileEcho("echo-speed", quick)
   }),
   v3: once(async () => {
     if (!/^flags.* avx2 .*bmi2/m.test(readFileSync("/proc/cpuinfo", "utf8"))) {
       return "this CPU does not run x86-64-v3"
     }
-    await compileEcho("echo-v3", "--cpu", "x86-64-v3")
+    await compileEcho("echo-v3", false, "--cpu", "x86-64-v3")
   }),
   pgo: once(async () => {
     const profdata = [process.env.LLVM_PROFDATA, "llvm-profdata", "llvm-profdata-18"].find(
@@ -89,7 +98,7 @@ const BUILDS = {
     if (profdata === undefined) {
       return "llvm-profdata is not installed"
     }
-    await Promise.all([recorder(), load()])
+    await Promise.all([recorder(), load(false)])
     const raw = resolve(out, "echo.profraw")
     const record = () =>
       serve({ binary: "echo-recorder", clients: 4 * GROUP, seconds: 2, env: { LLVM_PROFILE_FILE: raw } })
@@ -99,7 +108,7 @@ const BUILDS = {
     }
     const merged = resolve(out, "echo.profdata")
     await run(profdata, ["merge", "-o", merged, raw], { timeout: 30_000 })
-    await compileEcho("echo-pgo", "--pgo-use", merged)
+    await compileEcho("echo-pgo", false, "--pgo-use", merged)
   }),
 }
 
@@ -108,9 +117,9 @@ const built = once(async (quick) => {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
   await Promise.all([
-    load(),
-    compile("examples/relay/main.ts", "relay"),
-    BUILDS.speed(),
+    load(quick),
+    compile("examples/relay/main.ts", "relay", quick),
+    BUILDS.speed(quick),
     ...(quick ? [] : [BUILDS.v3(), recorder()]),
   ])
   // It records a run of the echo, which the other compilers would slow.
