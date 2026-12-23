@@ -216,9 +216,9 @@ const world = (options = {}) => {
     Array(3).fill([0, BAD_HASH, 0]),
   );
   eq(
-    "module: datagramConnect clears the error, writes the URL, its length and the hash, asks to connect, and leaves the state to the page",
-    [game.dial(0, 32), game.lastError(), w[REQUEST], w[URL_LENGTH], Array.from(bytes("DATAGRAM_URL").subarray(0, 5)), Array.from(bytes("DATAGRAM_CERT")), game.state()],
-    [1, 0, 1, 5, [47, 103, 97, 109, 101], [1, ...HASH], IDLE],
+    "module: datagramConnect clears the error, writes the URL, its length and the hash, asks to connect, and reads as connecting with the page's word left alone",
+    [game.dial(0, 32), game.lastError(), w[REQUEST], w[URL_LENGTH], Array.from(bytes("DATAGRAM_URL").subarray(0, 5)), Array.from(bytes("DATAGRAM_CERT")), game.state(), w[STATE]],
+    [1, 0, 1, 5, [47, 103, 97, 109, 101], [1, ...HASH], CONNECTING, IDLE],
   );
   eq(
     "module: a second connect before the page has acted is refused, and the first one's URL and hash stay",
@@ -227,7 +227,7 @@ const world = (options = {}) => {
   );
   game.hangUp(3);
   eq(
-    "module: a close before the page has acted takes the connect back, and the state and the close code stay",
+    "module: a close before the page has acted takes the connect back, and the state reads as before it with the close code left",
     [w[REQUEST], w[CLOSE_CODE], game.state()],
     [0, 0, IDLE],
   );
@@ -296,9 +296,9 @@ const world = (options = {}) => {
   );
   inbound.push(Uint8Array.of(7, 8, 9));
   eq(
-    "module: a reconnect asks again with the new URL and no hash, and empties both rings",
-    [game.dial(1, 0), w[REQUEST], w[URL_LENGTH], Array.from(bytes("DATAGRAM_CERT")).slice(0, 1), out.peekLength(), game.take(0)],
-    [1, 1, 27, [0], -1, EMPTY],
+    "module: a reconnect asks again with the new URL and no hash, reads as connecting, and empties both rings",
+    [game.dial(1, 0), game.state(), w[REQUEST], w[URL_LENGTH], Array.from(bytes("DATAGRAM_CERT")).slice(0, 1), out.peekLength(), game.take(0)],
+    [1, CONNECTING, 1, 27, [0], -1, EMPTY],
   );
   // A page out of protocol: four bytes wait, and they say a record of 100.
   const ring = bytes("DATAGRAM_IN");
@@ -319,7 +319,7 @@ const world = (options = {}) => {
 {
   const t = world();
   t.game.dial(0, 0);
-  eq("page: nothing is made until the pump runs", [t.made.length, t.game.state()], [0, IDLE]);
+  eq("page: nothing is made until the pump runs", [t.made.length, t.game.state()], [0, CONNECTING]);
   t.pump.beforeStep();
   const session = t.made[0];
   eq(

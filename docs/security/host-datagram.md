@@ -107,8 +107,9 @@ module refused answered `false`, and is not counted either.
 ### The session goes where the program or the page said
 
 Only `https:` is opened, from a whole URL or one read against the page's own, as
-a link's is: `//host/path` names another host, so a program that builds the URL
-from untrusted text chooses its host by more than the scheme
+a link's is. `//host/path` names another host, and so do spellings a browser
+reads as that, such as `/\host/path`. A program that builds the URL from
+untrusted text and checks only how it starts can be sent to any host
 ("page: only https: is opened, from a whole URL or one read against the page's
 own; anything else is REFUSED"). A page served over `http:` still gets an
 `https:` session.
@@ -163,7 +164,8 @@ session reports after the module closed it is heard", "page: a handshake that
 finishes after the time ran out opens nothing", "page: a session that opened
 has no timer left, and an old one's changes nothing"). A connect empties both
 rings, so nothing queued for one server is sent to the next ("module: a
-reconnect asks again with the new URL and no hash, and empties both rings").
+reconnect asks again with the new URL and no hash, reads as connecting,
+and empties both rings").
 
 ### The module's own bounds
 

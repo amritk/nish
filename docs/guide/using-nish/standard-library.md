@@ -3458,16 +3458,16 @@ them between steps.
 | `datagramLastError()` | why the last connect or send answered `false`: `DATAGRAM_TOO_LONG`, `DATAGRAM_BAD_HASH`, `DATAGRAM_UNSUPPORTED`, or 0 for a reason that may pass |
 | `datagramClose(code)` | asks the page to close the session with a code of the application's own, 0 or more; takes back a connect the page has not acted on |
 
-The page acts between steps, so nothing changes during one: after
-`datagramConnect` answers `true` the state still reads as before, and a later
-step sees it move. A `nish/gfx` page acts between frames, and a frame may hold
-several steps. A whole URL must be `https:`, and the page refuses any other.
-Anything else is read against the page's own URL, as a link's is, and over
-`https:`: `/path` is the page's own host, and `//host/path` is another one.
-`certHash` is the SHA-256 of a self-signed certificate, for a server
-with no other kind; an empty array asks for the browser's normal check. A
-browser accepts a pinned hash only for an ECDSA P-256 certificate valid for at
-most 14 days.
+The page acts between steps. After `datagramConnect` answers `true` the state
+reads `DATAGRAM_CONNECTING`, and a later step sees it move. A `nish/gfx` page
+acts between frames, and a frame may hold several steps. A whole URL must be
+`https:`, and the page refuses any other. Anything else is read against the
+page's own URL, as a link's is, and over `https:`: `/path` is the page's own
+host, and `//host/path` is another one. Browsers read other spellings as `//`
+too, such as `/\host`, so do not build the URL from untrusted text. `certHash`
+is the SHA-256 of a self-signed certificate, for a server with no other kind; an
+empty array asks for the browser's normal check. A browser accepts a pinned hash
+only for an ECDSA P-256 certificate valid for at most 14 days.
 
 A session that cannot be opened is a state, not an error. The close reasons:
 
@@ -3527,7 +3527,7 @@ const step = (message: u8[]): i32 => {
   if (datagramState() === DATAGRAM_OPEN) {
     datagramSend(POSITION, 0, 5);
   }
-  // Up to 64 a step, the most the page holds for one.
+  // A limit, so that a flood cannot hold up a step: the rest wait for the next.
   while (received < 64 && datagramReceive(message, 0) >= 0) {
     received += 1;
   }
