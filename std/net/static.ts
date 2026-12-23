@@ -599,10 +599,10 @@ export class StaticFiles {
   from: i64 = 0
   /** @internal */
   to: i64 = 0
-  /** The cache slot holding the bytes, or -1 to stream from `fd`. @internal */
-  slot: i32 = -1
   /** The body bytes the server's responses hold already. @internal Copied by each wrapper. */
   waiting: i64 = 0
+  /** The cache slot holding the bytes, or -1 to stream from `fd`. @internal */
+  slot: i32 = -1
   /** The q-values `Accept-Encoding` gave `br`, `gzip` and the file as it is, in thousandths. @internal */
   qBr: i32 = 0
   /** @internal */

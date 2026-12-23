@@ -1250,11 +1250,11 @@ export class HttpServer {
   private h3Count: i32[]
   /** Which routes take their body in pieces, by route index, and how many do. */
   private streamRoutes: boolean[]
+  /** The sum of `held` over every request. Each is below 2^31, and 2^33 requests do not fit in memory, so it never wraps. */
+  private heldTotal: u64 = 0
   private streamCount: i32 = 0
   private queueStart: i32 = 0
   private queueCount: i32 = 0
-  /** The sum of `held` over every request. Each is below 2^31, and 2^33 requests do not fit in memory, so it never wraps. */
-  private heldTotal: u64 = 0
   private maxBody: i32 = 0
   private maxHead: i32 = 0
   private maxFields: i32 = 0
