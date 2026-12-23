@@ -2,9 +2,9 @@
 // nothing of it for `idleTimeout`, over h2c: the stream is reset and its
 // request freed, while a window that keeps opening, the stream's own or the
 // connection's, keeps the response alive, and a request the program has not
-// answered yet is left alone.
+// answered yet is left alone. A client that ends its input can open none.
 import { Secret, secret, wipe } from "nish:secret"
-import { netClose } from "nish:net"
+import { netClose, netShutdown } from "nish:net"
 import { HANDLER_DROPPED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { HttpServerRequest } from "nish/net/http-server"
@@ -170,11 +170,31 @@ const slowWindows = (t: Suite, key: Secret<u8[]>): void => {
   netClose(p.fd)
 }
 
+/** A client that ends its input can open no window: what waits on one is reset at once, and a request the program still holds is answered. */
+const endedInput = (t: Suite, key: Secret<u8[]>): void => {
+  const rig = stallRig()
+  const c = windowed(rig, n64(4))
+  c.wire.headers(n32(1), getOf("/big"), H2_FLAG_END_STREAM)
+  c.wire.headers(n32(3), getOf("/slow"), H2_FLAG_END_STREAM)
+  c.wire.windowUpdate(n32(3), n32(100))
+  t.ok("a client about to end its input: the program holds the other request", h2cHold(c, key, rig, n32(1)))
+  const from: i64 = monotonicNanos()
+  netShutdown(c.fd, n32(1))
+  const frames: string = h2cUntil(c, key, "RST_STREAM ")
+  t.ok("its input ended, the waiting response is reset", frames.indexOf(`RST_STREAM 1 ${H2_CANCEL_CODE}`) >= 0)
+  t.ok("without waiting for idleTimeout", monotonicNanos() - from < toI64(IDLE_MS) * 1000000)
+  t.ok("the request the program holds is not", frames.indexOf("RST_STREAM 3") < 0 && !c.closed)
+  rig.answerHeld()
+  t.ok("and is answered", h2cUntil(c, key, "DATA 3 ").indexOf("HEADERS 3 :status=200 ") >= 0)
+  netClose(c.fd)
+}
+
 export const main = (): i32 => {
   const t = new Suite("http server h2 stall")
   const key: Secret<u8[]> = secret(leafPrivate())
   shutWindow(t, key)
   slowWindows(t, key)
+  endedInput(t, key)
   wipe(key)
   return t.done()
 }

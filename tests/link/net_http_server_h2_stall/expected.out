@@ -13,4 +13,9 @@ PASS  and with the window left shut its stream is reset
 PASS  the program is not handed the request again
 PASS  its next write answers HANDLER_DROPPED
 PASS  the connection's window left shut, both its streams are
-http server h2 stall: 15 passed, 0 failed, 0 skipped
+PASS  a client about to end its input: the program holds the other request
+PASS  its input ended, the waiting response is reset
+PASS  without waiting for idleTimeout
+PASS  the request the program holds is not
+PASS  and is answered
+http server h2 stall: 20 passed, 0 failed, 0 skipped
