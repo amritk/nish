@@ -166,14 +166,8 @@ const yoCopies = (t: Suite): void => {
   t.eqStr("alias: the range every alias copy has", yoSlice(text, doc.start(again), doc.end(again)), "*t");
 };
 
-/** 256 hex digits, the most a `0x` integer may have. */
-const yoLongHex = (digits: i32): string => {
-  let out = "0x";
-  for (let i: i32 = 0; i < digits; i += 1) {
-    out = `${out}f`;
-  }
-  return out;
-};
+/** A `0x` integer of `digits` digits; 256 is the most one may have. */
+const yoLongHex = (digits: i32): string => `0x${yoRepeat("f", digits)}`;
 
 const yoKeySpellings = (t: Suite): void => {
   const keys: string[] = [
@@ -236,8 +230,6 @@ const yoKeyRefusals = (t: Suite): void => {
   t.eqI32("long: a key's decimal text counts against the text limit", yoLoad(loader, small, `? ${yoLongHex(256)}\n: 1\n`), JSON_TOK_ERR_TOTAL_LIMIT);
 };
 
-const yoZeros = (n: i32): string => yoRepeat("0", n);
-
 /** `n` of `text`. */
 const yoRepeat = (text: string, n: i32): string => {
   let out = "";
@@ -249,24 +241,24 @@ const yoRepeat = (text: string, n: i32): string => {
 
 /** A long key that resolves to a short one is charged for the text each copy reads. */
 const yoKeyLimits = (t: Suite): void => {
-  const longs: string[] = [`1.${yoZeros(1000)}`, `${yoZeros(1000)}1`];
+  const longs: string[] = [`1.${yoRepeat("0", 1000)}`, `${yoRepeat("0", 1000)}1`];
   for (let i: i32 = 0; i < toI32(longs.length); i += 1) {
     const limits = new JsonLimits();
     limits.maxTotalBytes = 20000;
     const doc = new JsonDocument(limits);
     const loader = yoLoader(false, true);
-    let copies = `a: &m {${longs[i]}: 1}\nb: [*m`;
-    let named = `a: &n ${longs[i]}\nb: [{*n : 1}`;
-    for (let j: i32 = 0; j < 30; j += 1) {
-      copies = `${copies}, *m`;
-      named = `${named}, {*n : 1}`;
-    }
+    const copies = `a: &m {${longs[i]}: 1}\nb: [*m${yoRepeat(", *m", 30)}]\n`;
+    const named = `a: &n ${longs[i]}\nb: [{*n : 1}${yoRepeat(", {*n : 1}", 30)}]\n`;
     // Each resolves to `1`: the text it is read from is what a copy costs.
-    t.eqI32(`limit ${i}: a copied map's long key`, yoLoad(loader, doc, `${copies}]\n`), YAML_JSON_ERR_EXPANSION);
-    t.eqI32(`limit ${i}: a long key named by an alias`, yoLoad(loader, doc, `${named}]\n`), JSON_TOK_ERR_TOTAL_LIMIT);
+    t.eqI32(`limit ${i}: a copied map's long key`, yoLoad(loader, doc, copies), YAML_JSON_ERR_EXPANSION);
+    t.eqI32(`limit ${i}: a long key named by an alias`, yoLoad(loader, doc, named), JSON_TOK_ERR_TOTAL_LIMIT);
+    // The key is what costs too much, not the value after it.
+    limits.maxTotalBytes = 500;
+    t.eqI32(`limit ${i}: a key past the limit`, yoLoad(loader, new JsonDocument(limits), `? ${longs[i]}\n: 1\n`), JSON_TOK_ERR_TOTAL_LIMIT);
+    t.eqStr(`limit ${i}: at the key`, `${loader.errorStart} ${loader.errorEnd}`, `2 ${2 + toI32(longs[i].length)}`);
     limits.maxTotalBytes = 40000;
     const roomy = new JsonDocument(limits);
-    const o = yoLoad(loader, roomy, `${copies}]\n`);
+    const o = yoLoad(loader, roomy, copies);
     t.eqStr(`limit ${i}: with the room it loads`, yoKeys(roomy, roomy.at(roomy.get(o, "b"), 30)), "<1>");
   }
 };

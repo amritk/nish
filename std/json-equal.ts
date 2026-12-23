@@ -381,12 +381,10 @@ export const jsonEqualFirstDuplicate = (doc: JsonDocument, v: i32): i32 => {
   for (let i: i32 = 0; i < n; i++) {
     const text: string = jsonEqualCanonical(doc, doc.at(v, i))
     // Two values with one text are equal unless they hold a NaN, which equals nothing.
-    if (seen.has(text)) {
-      if (jsonEqual(doc, doc.at(v, i), doc, doc.at(v, i))) {
-        return i
-      }
-    } else {
+    if (!seen.has(text)) {
       seen.set(text, i)
+    } else if (jsonEqual(doc, doc.at(v, i), doc, doc.at(v, i))) {
+      return i
     }
   }
   return -1

@@ -220,9 +220,13 @@ PASS  long: a # key is a string
 PASS  long: a key's decimal text counts against the text limit
 PASS  limit 0: a copied map's long key
 PASS  limit 0: a long key named by an alias
+PASS  limit 0: a key past the limit
+PASS  limit 0: at the key
 PASS  limit 0: with the room it loads
 PASS  limit 1: a copied map's long key
 PASS  limit 1: a long key named by an alias
+PASS  limit 1: a key past the limit
+PASS  limit 1: at the key
 PASS  limit 1: with the room it loads
 PASS  source limit 0: a copied map's key
 PASS  source limit 0: with the room it loads
@@ -241,4 +245,4 @@ PASS  parser {~: 1, "": 2}: refused
 PASS  parser {~: 1, "": 2}: two keys without its check
 PASS  parser {1.0: 1, "1.0": 2}: refused
 PASS  parser {1.0: 1, "1.0": 2}: two keys without its check
-std/yaml-json options: 243 passed, 0 failed, 0 skipped
+std/yaml-json options: 247 passed, 0 failed, 0 skipped

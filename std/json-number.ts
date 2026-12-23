@@ -453,21 +453,21 @@ const infinitySign = (text: string): i32 => {
 const compareRefused = (a: string, b: string, code: i32): i32 => {
   const x: i32 = infinitySign(a)
   const y: i32 = infinitySign(b)
-  const special: boolean = x !== 0 || y !== 0 || a === ".nan" || b === ".nan"
-  if (!special) {
+  const nan: boolean = a === ".nan" || b === ".nan"
+  if (!nan && x === 0 && y === 0) {
     return code
   }
   // The other text is still held to being a number, though one past the exponent bound has a place here.
-  if (isNumberText(a) && isNumberText(b)) {
-    if (a === ".nan" || b === ".nan") {
-      return JSON_NUMBER_ERR_NAN
-    }
-    if (x === y) {
-      return 0
-    }
-    return x < y ? -1 : 1
+  if (!isNumberText(a) || !isNumberText(b)) {
+    return JSON_NUMBER_ERR_SYNTAX
   }
-  return JSON_NUMBER_ERR_SYNTAX
+  if (nan) {
+    return JSON_NUMBER_ERR_NAN
+  }
+  if (x === y) {
+    return 0
+  }
+  return x < y ? -1 : 1
 }
 
 /** Whether `text` is a JSON number, of any exponent, or `.inf`, `-.inf` or `.nan`. */

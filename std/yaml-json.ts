@@ -179,9 +179,6 @@ const YAML_JSON_LT: i32 = 60
 const YAML_JSON_TILDE: i32 = 126
 const YAML_JSON_LOWER_N: i32 = 110
 const YAML_JSON_UPPER_N: i32 = 78
-/** The letters an infinity starts with after its dot: `i` and `I`. */
-const YAML_JSON_LOWER_I: i32 = 105
-const YAML_JSON_UPPER_I: i32 = 73
 /** The bytes that end a quoted scalar's run of text with nothing to decode: `'` and `\`. */
 const YAML_JSON_SQUOTE: i32 = 39
 const YAML_JSON_BACKSLASH: i32 = 92
@@ -712,8 +709,9 @@ export class YamlJsonLoader {
       const text: string = yamlJsonNumber(stream.text(at))
       if (text === "") {
         if (this.nonFinite) {
-          const spelled: i32 = doc.storeText(nonFiniteText(stream.text(at), ".inf", "-.inf", ".nan"))
-          return doc.newStoredNumber(numberAt, spelled)
+          const x: f64 = stream.floatValue(at)
+          const notAbove: string = x < 0 ? "-.inf" : ".nan"
+          return doc.newStoredNumber(numberAt, doc.storeText(x > 0 ? ".inf" : notAbove))
         }
         return this.fail(YAML_JSON_ERR_NOT_FINITE, stream.start(at), stream.end(at))
       }
@@ -848,16 +846,13 @@ export class YamlJsonLoader {
   }
 
   /**
-   * Key node `key` under `resolvedKeys`: `String()` of its value, or
-   * `YAML_JSON_BAD_NUMBER` for an integer `yamlJsonNumber` refuses. An
-   * integer keeps every digit, where a `number` would round it. A string or
-   * a collection is `keyText`'s.
+   * Key node `key`, one `isResolvedKey` holds for, under `resolvedKeys`:
+   * `String()` of its value, or `YAML_JSON_BAD_NUMBER` for an integer
+   * `yamlJsonNumber` refuses. An integer keeps every digit, where a `number`
+   * would round it. Lowers `byteCap` by what it reads past its answer.
    */
   private resolvedKey(key: i32): string {
     const stream: YamlStream = this.stream
-    if (!this.isResolvedKey(key)) {
-      return keyText(stream, key)
-    }
     const spelled: string = this.resolvedText(key)
     // Every copy of the key decodes its whole body again, whatever that spells; a
     // block scalar's runs past `end`, through its trailing blank lines.
@@ -869,7 +864,7 @@ export class YamlJsonLoader {
     return spelled
   }
 
-  /** `resolvedKey` for a null, a boolean or a number. */
+  /** The text `resolvedKey` answers. */
   private resolvedText(key: i32): string {
     const stream: YamlStream = this.stream
     const type: i32 = stream.type(key)
@@ -879,10 +874,9 @@ export class YamlJsonLoader {
     if (type === YAML_BOOL) {
       return stream.boolValue(key) ? "true" : "false"
     }
-    const text: string = stream.text(key)
-    const number: string = yamlJsonNumber(text)
+    const number: string = yamlJsonNumber(stream.text(key))
     if (number === "") {
-      return nonFiniteText(text, "Infinity", "-Infinity", "NaN")
+      return `${stream.floatValue(key)}`
     }
     return type === YAML_INT || number === YAML_JSON_BAD_NUMBER ? number : `${parseFloat(number)}`
   }
@@ -1192,9 +1186,9 @@ export class YamlJsonLoader {
     const stream: YamlStream = this.stream
     const keyNode: i32 = stream.key(pair)
     let key: string = ""
-    if (this.resolvedKeys) {
+    if (this.resolvedKeys && this.isResolvedKey(keyNode)) {
       key = this.resolvedKey(keyNode)
-      if (key === YAML_JSON_BAD_NUMBER && this.isResolvedKey(keyNode)) {
+      if (key === YAML_JSON_BAD_NUMBER) {
         return this.fail(YAML_JSON_ERR_NUMBER, stream.start(keyNode), stream.end(keyNode))
       }
       if (this.doc.byteTop > this.byteCap) {
@@ -1316,7 +1310,7 @@ const yamlJsonAtPlus = (a: i32[], from: i32, i: i32): i32 => {
 
 /**
  * The JSON spelling of a core-schema number's text: `""` for `.inf`, `-.inf`
- * and `.nan`, `"#"` for a `0x` or `0o` integer longer than
+ * and `.nan`, `YAML_JSON_BAD_NUMBER` for a `0x` or `0o` integer longer than
  * `YAML_JSON_MAX_RADIX_DIGITS` digits or with a byte that is not one of its digits.
  */
 const yamlJsonNumber = (text: string): string => {
@@ -1334,7 +1328,7 @@ const yamlJsonNumber = (text: string): string => {
   const x: i32 = yamlJsonByte(text, i + 1)
   if (yamlJsonByte(text, i) === YAML_JSON_ZERO && (x === 120 || x === 111)) {
     if (n - i - 2 > YAML_JSON_MAX_RADIX_DIGITS) {
-      return "#"
+      return YAML_JSON_BAD_NUMBER
     }
     const digits: string = yamlJsonRadix(text, i + 2, x === 120 ? 16 : 8)
     return digits === "0" ? "0" : `${sign}${digits}`
@@ -1361,21 +1355,10 @@ const yamlJsonNumber = (text: string): string => {
   return `${sign}${wholeDigits}${rest}`
 }
 
-/** The one of three spellings for `.inf`, `-.inf` or `.nan`, in any of the core schema's cases. */
-const nonFiniteText = (text: string, infinity: string, negative: string, nan: string): string => {
-  const first: i32 = yamlJsonByte(text, 0)
-  const signed: boolean = first === YAML_JSON_PLUS || first === YAML_JSON_DASH
-  const letter: i32 = yamlJsonByte(text, signed ? 2 : 1)
-  if (letter !== YAML_JSON_LOWER_I && letter !== YAML_JSON_UPPER_I) {
-    return nan
-  }
-  return first === YAML_JSON_DASH ? negative : infinity
-}
-
 /**
  * `text[from, end)`, digits in `base` 16 or 8, written in decimal: four digits
- * a limb (base 10000), the lowest first; `"#"` if a byte is not a digit of `base`, which the
- * core schema never resolves as an integer. The limbs are `u32`: each is below
+ * a limb (base 10000), the lowest first; `YAML_JSON_BAD_NUMBER` if a byte is not a digit of
+ * `base`, which the core schema never resolves as an integer. The limbs are `u32`: each is below
  * 10000 and a carry below 16, so `limb * base + carry` stays under
  * 2^18 and no step comes near a wrap.
  */
@@ -1384,7 +1367,7 @@ const yamlJsonRadix = (text: string, from: i32, base: i32): string => {
   for (let i: i32 = from; i < toI32(text.length); i += 1) {
     const digit: i32 = yamlJsonHexValue(yamlJsonByte(text, i))
     if (digit < 0 || digit >= base) {
-      return "#"
+      return YAML_JSON_BAD_NUMBER
     }
     let carry: u32 = toU32(digit)
     for (let l: i32 = 0; l < toI32(limbs.length); l += 1) {

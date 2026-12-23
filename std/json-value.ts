@@ -2306,10 +2306,12 @@ export class JsonDocument {
       w.nullValue()
     } else if (k === JSON_VALUE_BOOLEAN) {
       w.boolean(jsonValueGet(this.first, x) === JSON_VALUE_TRUE_WORD)
-    } else if (k === JSON_VALUE_NUMBER && this.nonFiniteAt(x)) {
-      w.f64(this.nonFiniteF64(x))
     } else if (k === JSON_VALUE_NUMBER) {
-      w.raw(this.bytes, jsonValueGet(this.first, x), jsonValueGet(this.count, x))
+      if (this.nonFiniteAt(x)) {
+        w.f64(this.nonFiniteF64(x))
+      } else {
+        w.raw(this.bytes, jsonValueGet(this.first, x), jsonValueGet(this.count, x))
+      }
     } else if (k === JSON_VALUE_STRING) {
       w.stringBytes(this.bytes, jsonValueGet(this.first, x), jsonValueGet(this.count, x))
     } else {
