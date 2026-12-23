@@ -18882,8 +18882,10 @@ performance warning about the same check is not printed beside the error.
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
   `tests/link/no_panic_transitive`). Where the callee opens with checks on its
   own parameters, a [caller contract](#contracts-a-call-must-meet), a guard at
-  the call that makes the same comparisons removes the refusal
-  (`tests/link/std_text_to_fixed_guarded`). A call into a function that is
+  the call that makes the same comparisons proves those checks
+  (`tests/link/std_text_to_fixed_guarded`). It clears the refusal only where
+  they are all the callee may panic at: a callee that indexes after its checks
+  is still refused (`tests/link/no_panic_contract_and_index`). A call into a function that is
   itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles
