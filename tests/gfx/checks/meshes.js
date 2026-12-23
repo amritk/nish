@@ -310,6 +310,27 @@ const pageRun = (createMeshes, check) => {
   dead("first index is negative", (t) => (t[2] = -1))
   dead("indices end past the pool", (t) => (t[9] = 5), 1)
 
+  const pool = (slot, n) => {
+    const w = meshWorld(createMeshes, (s) => (s.GFX_PASS_STATE[slot] = n))
+    return attempt(() => {
+      w.open()
+      return w.made.length
+    })
+  }
+  check("gfx meshes: a vertex pool past its size uploads nothing", pool(23, 262145) === 0)
+  check("gfx meshes: an index pool past its size uploads nothing", pool(24, 16385) === 0)
+  const over = meshWorld(createMeshes, (s) => {
+    const table = new Int32Array(257 * 6)
+    table.set(s.GFX_MESH_TABLE.subarray(0, 12))
+    table.set(s.GFX_MESH_TABLE.subarray(0, 6), 256 * 6)
+    s.GFX_MESH_TABLE = table
+    s.GFX_PASS_STATE[22] = 257
+  })
+  check(
+    "gfx meshes: the 257th mesh is not read",
+    attempt(() => over.open() && over.s.GFX_MESH_TABLE[5]) === 1 && over.s.GFX_MESH_TABLE[256 * 6 + 5] === 0
+  )
+
   const shader = attempt(() => meshes.shader(good.s, 0))
   check(
     "gfx meshes: a shader's cull mode, strides and attributes are read as the pipeline takes them",
@@ -353,6 +374,7 @@ const pageRun = (createMeshes, check) => {
   refused("cull mode is unknown", "cull mode is none nish/gfx/mesh has", (t) => (t[6] = 3))
   refused("stride is past 2,048", layout, (t) => (t[11] = 2052))
   refused("stride is no multiple of 4", layout, (t) => (t[11] = 10))
+  refused("instances come with no vertices", layout, (t) => t.set([0, 16, 0], 11))
   refused("attribute count is past 16", layout, (t) => (t[13] = 17))
   refused("attribute format is unknown", attribute(0), (_, a) => (a[0] = 0x1b))
   refused("attribute is of neither buffer", attribute(0), (_, a) => (a[3] = 2))
@@ -378,13 +400,17 @@ const pageRun = (createMeshes, check) => {
     "gfx meshes: a draw of the last instance written is drawn",
     drawn(row(0, 0, 2, 14)) === true && drawn(row(0, 1, 16, 0)) === true
   )
+  const noInstances = (s) => s.GFX_PASS_SHADERS.set([8, 0, 1], 11)
+  check(
+    "gfx meshes: a draw from the largest first instance of a shader with no instance stride is drawn",
+    drawn(row(0, 0, 1, 4194304), noInstances) === true
+  )
   const undrawn = (name, commands, edit) =>
     check(`gfx meshes: a draw ${name} is not drawn`, drawn(commands, edit) === false)
   undrawn("of a shader that was never built", row(1))
   undrawn("of a mesh that is not declared", row(0, 2))
   undrawn("of a shader with no vertex stride", row(), (s) => {
-    s.GFX_PASS_SHADERS.set([0, 16, 1], 11)
-    s.GFX_MESH_ATTRIBUTES.set([0x1f, 0, 1, 1])
+    s.GFX_PASS_SHADERS.set([0, 0, 0], 11)
   })
   undrawn(
     "of a mesh with too few floats for the shader's stride",
@@ -394,6 +420,7 @@ const pageRun = (createMeshes, check) => {
   // The table still says the largest index is 3.
   undrawn("of an index changed after the mesh was declared", row(), (s) => (s.GFX_MESH_INDICES[0] = 9 << 16))
   undrawn("from a negative first instance", row(0, 0, 2, -1))
+  undrawn("from a first instance past the largest", row(0, 0, 1, 4194305), noInstances)
   undrawn("of an instance past the last one written", row(0, 0, 2, 15))
   undrawn("over more instance floats than GFX_MESH_INSTANCES holds", row(0, 0, 2, 5000), (s) => {
     s.GFX_PASS_STATE[25] = 65540
@@ -444,11 +471,22 @@ const pageRun = (createMeshes, check) => {
   )
 }
 
-const PAGE_CHECKS = 32
+const PAGE_CHECKS = 38
 
 // One check of page-gfx-mesh.mjs gone, and the check of pageRun that fails. Not
 // here: an attribute's step, which its stride, then undefined, refuses again.
 const PAGE_MUTANTS = [
+  [
+    "within(st[STATE_VERTEX_FLOATS], 0, MAX_MESH_FLOATS) ?",
+    "true ?",
+    "a vertex pool past its size uploads nothing",
+  ],
+  [
+    "within(st[STATE_INDEX_WORDS], 0, MAX_MESH_INDICES / 2) ?",
+    "true ?",
+    "an index pool past its size uploads nothing",
+  ],
+  ["&& id < MAX_MESHES", "", "the 257th mesh is not read"],
   ["within(start, 0, vertexFloats) &&", "", "a mesh whose first float is negative is not uploaded"],
   ["within(floats, 1, vertexFloats - start) &&", "", "a mesh whose floats end past the pool is not uploaded"],
   ["within(firstIndex, 0, indices) &&", "", "a mesh whose first index is negative is not uploaded"],
@@ -476,6 +514,11 @@ const PAGE_MUTANTS = [
     "within(n, 0, MAX_STRIDE) && n % 4 === 0",
     "within(n, 0, MAX_STRIDE)",
     "a shader whose stride is no multiple of 4 is not built",
+  ],
+  [
+    " || (strides[0] === 0 && strides[1] > 0)",
+    "",
+    "a shader whose instances come with no vertices is not built",
   ],
   ["|| !within(count, 0, MAX_ATTRIBUTES)", "", "a shader whose attribute count is past 16 is not built"],
   [
@@ -509,7 +552,17 @@ const PAGE_MUTANTS = [
     "",
     "a draw of a mesh with too few floats for the shader's stride is not drawn",
   ],
-  ["within(first, 0, MAX_INSTANCE_FLOATS) &&", "", "a draw from a negative first instance is not drawn"],
+  ["within(first, 0, MAX_INSTANCES) &&", "", "a draw from a negative first instance is not drawn"],
+  [
+    "within(first, 0, MAX_INSTANCES) &&",
+    "first >= 0 &&",
+    "a draw from a first instance past the largest is not drawn",
+  ],
+  [
+    "within(first, 0, MAX_INSTANCES) &&",
+    "within(first, 0, MAX_INSTANCE_FLOATS) &&",
+    "a draw from the largest first instance of a shader with no instance stride is drawn",
+  ],
   [
     "within(used, 0, MAX_INSTANCE_FLOATS) &&",
     "",
