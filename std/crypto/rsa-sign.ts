@@ -1060,7 +1060,10 @@ const montInverse64 = (n0: u64, n0inv: u32): u64 => {
  * and the sum of their high halves: the low halves sum to `sum - (highs << 32)`,
  * which is exact below 2^32 terms. No sum is compared with a term.
  */
-const columnCarry = (sum: u64, highs: u64): u64 => (highs + ((sum - (highs << 32)) >> 32)) >> 32
+const columnCarry = (sum: u64, highs: u64): u64 => {
+  const high: u64 = highs + ((sum - (highs << 32)) >> 32)
+  return high >> 32
+}
 
 /**
  * `rsaSignMontMul` for an even `count`, over 64-bit digits, each a pair of
@@ -1094,7 +1097,7 @@ const montMul64 = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[
   for (let k: i64 = 0; k < digits; k++) {
     let hi: u64 = 0
     let hiTop: u64 = 0
-    for (let i: i64 = 0; i < k + 1; i++) {
+    for (let i: i64 = 0; i <= k; i++) {
       const j: i64 = (k - i) & 63
       const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
       const y: u64 = toU64(b[2 * j]) | (toU64(b[2 * j + 1]) << 32)
@@ -1191,7 +1194,8 @@ const montSqr64 = (out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: 
     let crossLoTop: u64 = 0
     let crossHi: u64 = 0
     let crossHiTop: u64 = 0
-    for (let i: i64 = 0; i < (k + 1) >> 1; i++) {
+    const pairs: i64 = (k + 1) >> 1
+    for (let i: i64 = 0; i < pairs; i++) {
       const j: i64 = (k - i) & 63
       const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
       const y: u64 = toU64(a[2 * j]) | (toU64(a[2 * j + 1]) << 32)
@@ -1247,7 +1251,8 @@ const montSqr64 = (out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: 
     let crossLoTop: u64 = 0
     let crossHi: u64 = 0
     let crossHiTop: u64 = 0
-    for (let i: i64 = k + 1; i < (digits + k + 1) >> 1; i++) {
+    const pairs: i64 = (digits + k + 1) >> 1
+    for (let i: i64 = k + 1; i < pairs; i++) {
       const j: i64 = (digits + k - i) & 63
       const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
       const y: u64 = toU64(a[2 * j]) | (toU64(a[2 * j + 1]) << 32)
