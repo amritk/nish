@@ -97,14 +97,15 @@ export const openScene = async (openPage) => {
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
   const counts = async () => {
     const text = await page.evaluate(() => window.scene.module.counts())
-    const [, unready, depth, colour, instances] = text
-      .match(/^frames \d+ unready (\d+) draws (\d+) and (\d+) instances (\d+)$/)
+    const [, unready, shadow, depth, colour, instances] = text
+      .match(/^frames \d+ unready (\d+) draws (\d+), (\d+) and (\d+) instances (\d+)$/)
       .map(Number)
-    // The colour is drawn where the depth is equal, so it needs every depth draw.
-    if (unready !== 0 || depth === 0 || depth !== colour) {
+    // The colour is drawn where the depth is equal, so it needs every depth
+    // draw, and what is in view is what throws a shadow.
+    if (unready !== 0 || depth === 0 || depth !== colour || depth !== shadow) {
       throw new Error(`the scene did not draw: ${text}`)
     }
-    return { draws: depth + colour, instances }
+    return { draws: shadow + depth + colour, instances }
   }
   /**
    * The callback times of the next `count` frames, in milliseconds. It throws

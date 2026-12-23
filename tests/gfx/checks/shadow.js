@@ -26,7 +26,17 @@ import { passesDrawable } from "../../../runtime/page-gfx.mjs"
 import { gridOf, matchGrid } from "../grid.js"
 import { runScript, writePages } from "./audio.js"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
-import { chromiumRead, draw, GRID, nativeRun, pageBuild, pass, storageOf, TOLERANCE, WIDTH } from "./passes.js"
+import {
+  chromiumRead,
+  draw,
+  GRID,
+  nativeRun,
+  pageBuild,
+  pass,
+  storageOf,
+  TOLERANCE,
+  WIDTH,
+} from "./passes.js"
 
 /** What each line of tests/gfx/shadow-refuse.ts says, and what it shows. */
 const REFUSALS = [
@@ -209,11 +219,11 @@ const NATIVE_MUTANTS = [
  * run its text in a process of their own.
  */
 const replayRun = (drawable, records, check) => {
-  const { draw, pass, storageOf } = records
+  const { draw: drawRow, pass: passRow, storageOf: storageFor } = records
   const [SCENE, WINDOW, WINDOW_FORMAT, NONE_FORMAT, DEPTH32F, DEPTH24] = [8, 9, 0x101, 0x100, 0x30, 0x2e]
   const COLOR = 0
   const answer = (commands, how = {}) => {
-    const s = storageOf(commands, { present: how.present ?? SCENE })
+    const s = storageFor(commands, { present: how.present ?? SCENE })
     const [format, depth, sampled, samples] = how.target ?? [COLOR, 0, 0, 1]
     if (how.target) {
       s.GFX_PASS_TARGETS.set([format, depth, sampled, samples], 7 + 3)
@@ -241,45 +251,59 @@ const replayRun = (drawable, records, check) => {
     const got = answer(commands, how)
     check(`gfx shadow: the page does not draw a frame with ${name}`, got === false, `answered ${got}`)
   }
-  const kept = (target) => pass(target).map((v, i) => (i === 2 ? 1 : v))
-  const shadowed = (depth) => draw(0, 0).map((v, i) => (i === 10 ? depth : v))
+  const kept = (target) => passRow(target).map((v, i) => (i === 2 ? 1 : v))
+  const shadowed = (depth) => drawRow(0, 0).map((v, i) => (i === 10 ? depth : v))
   const window = { format: WINDOW_FORMAT }
   const map = [NONE_FORMAT, DEPTH32F, 1, 1]
 
-  drawn("a window shader in the window", [pass(WINDOW), draw(0, 0)], window)
-  drawn("a window pass that keeps what an earlier one cleared", [pass(WINDOW), draw(0, 0), kept(WINDOW)], window)
-  refused("a first window pass that keeps", [kept(WINDOW), draw(0, 0)], window)
-  refused("an ordinary shader in the window", [pass(WINDOW), draw(0, 0)])
-  refused("a window shader in the scene", [pass(SCENE), draw(0, 0)], window)
-  drawn("a four-sample shader in a four-sample target", [pass(1), draw(0, 0)], {
+  drawn("a window shader in the window", [passRow(WINDOW), drawRow(0, 0)], window)
+  drawn(
+    "a window pass that keeps what an earlier one cleared",
+    [passRow(WINDOW), drawRow(0, 0), kept(WINDOW)],
+    window
+  )
+  refused("a first window pass that keeps", [kept(WINDOW), drawRow(0, 0)], window)
+  refused("an ordinary shader in the window", [passRow(WINDOW), drawRow(0, 0)])
+  refused("a window shader in the scene", [passRow(SCENE), drawRow(0, 0)], window)
+  drawn("a four-sample shader in a four-sample target", [passRow(1), drawRow(0, 0)], {
     samples: 4,
     target: [COLOR, 0, 0, 4],
   })
-  refused("a one-sample shader in a four-sample target", [pass(1), draw(0, 0)], { target: [COLOR, 0, 0, 4] })
-  refused("a four-sample shader in the scene", [pass(SCENE), draw(0, 0)], { samples: 4 })
-  refused("the scene drawn before the window", [pass(SCENE), pass(WINDOW), draw(0, 0)], window)
-  refused("the scene sampled by a window's draw", [pass(WINDOW), draw(0, 0, SCENE)], window)
-  refused("a target presented after a window pass", [pass(WINDOW), draw(0, 0)], { ...window, present: 1 })
-  refused("a window pass the program did not record", [pass(WINDOW), draw(0, 0)], { ...window, windowDrawn: 0 })
-  refused("no window pass where the program recorded one", [pass(SCENE), draw(0, 0)], { windowDrawn: 1 })
-  drawn("a draw that samples a sampled depth", [pass(SCENE), shadowed(1)], { target: map })
-  refused("a draw that samples the depth of its own pass", [pass(1), shadowed(1)], {
+  refused("a one-sample shader in a four-sample target", [passRow(1), drawRow(0, 0)], {
+    target: [COLOR, 0, 0, 4],
+  })
+  refused("a four-sample shader in the scene", [passRow(SCENE), drawRow(0, 0)], { samples: 4 })
+  refused("the scene drawn before the window", [passRow(SCENE), passRow(WINDOW), drawRow(0, 0)], window)
+  refused("the scene sampled by a window's draw", [passRow(WINDOW), drawRow(0, 0, SCENE)], window)
+  refused("a target presented after a window pass", [passRow(WINDOW), drawRow(0, 0)], {
+    ...window,
+    present: 1,
+  })
+  refused("a window pass the program did not record", [passRow(WINDOW), drawRow(0, 0)], {
+    ...window,
+    windowDrawn: 0,
+  })
+  refused("no window pass where the program recorded one", [passRow(SCENE), drawRow(0, 0)], {
+    windowDrawn: 1,
+  })
+  drawn("a draw that samples a sampled depth", [passRow(SCENE), shadowed(1)], { target: map })
+  refused("a draw that samples the depth of its own pass", [passRow(1), shadowed(1)], {
     format: NONE_FORMAT,
     target: map,
   })
-  refused("a draw that samples a depth no target declares", [pass(SCENE), shadowed(2)])
-  refused("a draw that samples the depth of a target with none", [pass(SCENE), shadowed(1)], {
+  refused("a draw that samples a depth no target declares", [passRow(SCENE), shadowed(2)])
+  refused("a draw that samples the depth of a target with none", [passRow(SCENE), shadowed(1)], {
     target: [COLOR, 0, 1, 1],
   })
-  refused("a draw that samples a depth not declared sampled", [pass(SCENE), shadowed(1)], {
+  refused("a draw that samples a depth not declared sampled", [passRow(SCENE), shadowed(1)], {
     target: [NONE_FORMAT, DEPTH32F, 0, 1],
   })
-  drawn("a window shader of the window's depth", [pass(WINDOW), draw(0, 0)], {
+  drawn("a window shader of the window's depth", [passRow(WINDOW), drawRow(0, 0)], {
     ...window,
     shaderDepth: DEPTH32F,
     windowDepth: DEPTH32F,
   })
-  refused("a window shader of another depth", [pass(WINDOW), draw(0, 0)], {
+  refused("a window shader of another depth", [passRow(WINDOW), drawRow(0, 0)], {
     ...window,
     shaderDepth: DEPTH24,
     windowDepth: DEPTH32F,
@@ -339,7 +363,11 @@ const REPLAY_MUTANTS = [
     "a frame with no window pass where the program recorded one",
   ],
   ["(depth !== target && ", "(", "a frame with a draw that samples the depth of its own pass"],
-  [" && t < s.GFX_PASS_STATE[PASS_TARGETS]", "", "a frame with a draw that samples a depth no target declares"],
+  [
+    " && t < s.GFX_PASS_STATE[PASS_TARGETS]",
+    "",
+    "a frame with a draw that samples a depth no target declares",
+  ],
   [
     "passTargetDepth(s, depth) !== 0 && ",
     "",
@@ -370,7 +398,7 @@ const replayChecks = (helpers) => {
     `const { passesDrawable } = await import(process.argv[2])
 import * as records from ${JSON.stringify(new URL("./passes.js", import.meta.url).href)}
 const replayRun = ${replayRun.toString()}
-${answersOf("  replayRun(passesDrawable, records, check)")}`,
+${answersOf("  replayRun(passesDrawable, records, check)")}`
   )
   pageMutants(helpers, "gfx shadow", dir, script, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
 }
@@ -397,12 +425,12 @@ const edgeChecks = (check, where, grid, windowSamples) => {
   check(
     `gfx shadow: ${where}, an edge in a one-sample target is one of its two sides, and in a four-sample one lies strictly between`,
     one !== undefined && !between(one) && between(four),
-    `one ${one}, four ${four}\n${grid}`,
+    `one ${one}, four ${four}\n${grid}`
   )
   check(
     `gfx shadow: ${where}, the same edge in the window of ${windowSamples} sample(s) ${windowSamples === 4 ? "lies strictly between" : "is one of its two sides"}`,
     own !== undefined && between(own) === (windowSamples === 4),
-    `window ${own}\n${grid}`,
+    `window ${own}\n${grid}`
   )
 }
 
@@ -430,7 +458,7 @@ const nativeChecks = (helpers) => {
     check(
       `gfx shadow: natively, ${what} reads back as tests/gfx/grids/${name}.txt`,
       ran.status === 0 && differs === null,
-      `${differs}\n${grid}\n${shown(ran)}`,
+      `${differs}\n${grid}\n${shown(ran)}`
     )
     check(`gfx shadow: natively, ${what} draws every frame ready`, frames === ranAll(3), frames)
     edgeChecks(check, `natively in ${what}`, grid, samples)
@@ -438,7 +466,7 @@ const nativeChecks = (helpers) => {
     check(
       `gfx shadow: natively, ${what} runs 600 frames, each ready, and leaves nothing undestroyed`,
       long.status === 0 && long.stdout.split("\n")[0] === ranAll(600),
-      shown(long),
+      shown(long)
     )
   })
 }
@@ -467,12 +495,7 @@ const fourSampleFrame = (size) => [
 ]
 
 /** Four frames: the first bakes the map, and the canvas halves before the last. */
-const fourFrames = (frame) => [
-  [MAP, ...frame("128x72")],
-  frame("128x72"),
-  frame("128x72"),
-  frame("64x72"),
-]
+const fourFrames = (frame) => [[MAP, ...frame("128x72")], frame("128x72"), frame("128x72"), frame("64x72")]
 
 /** Once at the start and once when the canvas changes size. */
 const CONFIGURED = Array(2).fill({ format: "rgba8unorm", viewFormats: ["rgba8unorm-srgb"] })
@@ -632,13 +655,13 @@ const windowChecks = (helpers) => {
     check(
       `gfx shadow: the page's window frames of tests/gfx/${name}.ts run on a recording device with no error`,
       got !== null && got.threw === null && got.errors.length === 0 && RAN.test(got.counts),
-      `${why}\n${JSON.stringify(got)}`,
+      `${why}\n${JSON.stringify(got)}`
     )
     for (const field of Object.keys(said)) {
       check(
         `gfx shadow: a page's window frame of tests/gfx/${name}.ts ${said[field]}`,
         same(recorded[field], wanted[field]),
-        `wanted ${JSON.stringify(wanted[field], null, 1)}\ngot ${JSON.stringify(recorded[field], null, 1)}`,
+        `wanted ${JSON.stringify(wanted[field], null, 1)}\ngot ${JSON.stringify(recorded[field], null, 1)}`
       )
     }
   }
@@ -652,7 +675,7 @@ const windowChecks = (helpers) => {
     check(
       `gfx shadow: a page mutant that drops ${guard} changes the recorded ${field} of tests/gfx/${page}.ts`,
       Array.isArray(recorded) && !same(recorded, wantedOf(RECORDED[page])[field]),
-      `${why}\n${JSON.stringify(recorded)}`,
+      `${why}\n${JSON.stringify(recorded)}`
     )
   })
 }
@@ -694,7 +717,7 @@ const drawnMutants = (helpers, dir, grid) => {
       // A kill is a grid read back with each named cell another colour, not a
       // page that failed to draw.
       answer.running === true && drawn && cells.every((c) => cell(got, c) !== cell(grid, c)),
-      `${copy.why}\n${got}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`,
+      `${copy.why}\n${got}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`
     )
   })
 }
@@ -719,7 +742,7 @@ const browserGrid = (helpers, name, dir) => {
       (answer.failures ?? []).length === 0 &&
       frames !== null &&
       Number(frames[1]) >= 5,
-    detail,
+    detail
   )
   const drawn = pixels.length === WIDTH * GRID.rows * GRID.cell * 4
   const grid = drawn ? gridOf(pixels, WIDTH, GRID) : null
@@ -727,7 +750,7 @@ const browserGrid = (helpers, name, dir) => {
   check(
     `gfx shadow: in the browser, tests/gfx/${name}.ts reads back as tests/gfx/grids/${name}.txt`,
     differs === null,
-    `${differs}\n${grid ?? detail}`,
+    `${differs}\n${grid ?? detail}`
   )
   return grid
 }
@@ -735,7 +758,9 @@ const browserGrid = (helpers, name, dir) => {
 const browserChecks = (helpers) => {
   const { has, check, skip } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
-    skip("gfx shadow: clang or wasm-ld is not on PATH, so tests/gfx/shadow.ts and tests/gfx/window.ts are not built as pages")
+    skip(
+      "gfx shadow: clang or wasm-ld is not on PATH, so tests/gfx/shadow.ts and tests/gfx/window.ts are not built as pages"
+    )
     return
   }
   const shadow = pageBuild(helpers, "shadow.ts", "gfx-shadow-page")
