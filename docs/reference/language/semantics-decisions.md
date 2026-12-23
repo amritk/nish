@@ -1814,8 +1814,8 @@ constructor holds one as a function does. A run may end in a **forward**: a
 call, alone or as a `const`'s value, into another function's contract whose
 arguments are the holder's own parameters of the same type or literals, so
 that contract's comparisons become the holder's own. A task, a generator, a
-function with a default or rest parameter, and a window or fault guard hold
-no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
+function with a default or rest parameter, a generic function, and a window
+or fault guard hold no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
 site of its own, which no contract proof stands in for: a run that tests
 `q < 0` first proves it (`tests/link/caller_contract_shapes`), and without
 that test a caller's `q = -2147483647` leaves it, and the `panic`, the
@@ -2024,8 +2024,17 @@ performance warning about the same check is not printed beside the error.
   library and a dependency are not in the scope — their author, not this one,
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
-  `tests/link/no_panic_transitive`). A call into a function that is itself in
-  the scope is not refused again: its own sites are.
+  `tests/link/no_panic_transitive`). A guard at the call can remove the site
+  where the callee's checks are held as its contract
+  (`tests/link/std_text_to_fixed_guarded`). Which checks are held, and which
+  guards prove them, is the `contract` entry of [Panic sites](#panic-sites):
+  repeating the callee's comparison is not always enough. For example,
+  `tests/link/no_panic_contract_and_index` guards each call with the
+  comparison its callee makes and has most of them refused,
+  `tests/link/std_bytes_copy_held_forward` calls a forward that another call
+  leaves unproven, and `tests/link/no_panic_contract_exported` calls a
+  function a host may call too. A call into a function that is
+  itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles
   in an unlisted one (`tests/link/no_panic_module`,
@@ -2099,7 +2108,7 @@ performance warning about the same check is not printed beside the error.
   panic site the scope refuses but a guard's own, which its caller proves, so
   a module in the scope calls them freely. A call that reaches a site another module keeps is
   NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
-  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: … ``,
+  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in; … ``,
   because the function panics on more than 2^31 - 1 bytes. A program that
   makes such a call builds with `--allow-panics`. `tests/std-panics.json`
   counts the sites left, module by module, and names each function that keeps

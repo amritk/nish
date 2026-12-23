@@ -708,8 +708,10 @@ is `JSON_DECODE_CONSTRAINT`, and `failedKeyword` names the keyword with
 its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
 bound fails unless the ordered test passes, so `NaN` fails every one; a
 `JsonNumber` and `multipleOf` on a fraction are compared exactly on the
-number's text. A length counts code points. A pattern is compiled on
-each check and tested in time linear in the string. The checks are
+number's text. A length counts code points. A pattern is compiled
+once per decoder and tested in time linear in the string, and what the
+`multipleOf`s of one input divide in decimal is bounded by
+`JsonLimits.maxMultipleOfSteps`. The checks are
 `nish/json-constraints`'s, linked only into a program with a class that
 declares `constraints`.
 A `null` in a `| null` field is not checked. Encoding checks nothing.
@@ -1531,10 +1533,10 @@ class JsonCoerceDecoder
 ### JsonDecoder
 
 One decoding: a tokenizer over the input and the sticky error. Make one per
-connection and `reset` it per request. Besides what it decodes, a
-`pattern`, `uniqueItems` or `multipleOf` constraint allocates in
-`nish/json-constraints`: the regex and its match, the sorted copy, the
-number's text.
+connection and `reset` it per request. Besides what it decodes, two
+constraints allocate in `nish/json-constraints`: a `pattern` the first time
+this decoder checks it, which `reset` keeps, and `uniqueItems` its sorted
+copy on each check.
 
 ```ts
 class JsonDecoder
@@ -1573,7 +1575,7 @@ class JsonDecoder
 | `nextElement(): boolean` | Whether the open array has another element, whose first token is then held for the read that follows. |
 | `nextField(): boolean` | Reads the next key of the open object, or its end. |
 | `number(n: JsonNumber): void` | The next value as a `JsonNumber`: its text, copied into `n`'s bytes exactly as the input writes it. Anything but a number is `JSON_DECODE_TYPE`, and `n` keeps the number it held. Its bytes are reused, and grown only for a longer number. |
-| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown` and `maxMapKeys`, and clearing any error and the count of map keys taken. |
+| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown`, `maxMapKeys` and the patterns compiled so far, and clearing any error, the count of map keys taken and the `multipleOf` steps spent. |
 | `string(cur: string): string` | The next value as a string: `cur` itself when the input's string is equal to it, which allocates nothing, and a new string otherwise. |
 | `stringArray(xs: string[]): string[]` | The next value as an array whose every element is a string, read as `string(cur)` reads one, each against the string its slot holds, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` grows nothing. Only the container is reused: an element whose text changed is a new string. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
 | `stringArrayOrNull(xs: string[] \| null): string[] \| null` | The next value as `null`, or as an array `stringArray` reads, into `xs` when it is an array and into a new one when it is `null`. |

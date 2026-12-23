@@ -35261,7 +35261,7 @@ export const main = (): i32 => {
     // build's IR is `--compact off`'s byte for byte.
     const holderWant = {
       "json-doc":
-        "std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
+        "std/json-tokenizer.ts:686:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
       "zlib-each":
         "std/compress/deflate.ts:953:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
@@ -71062,6 +71062,7 @@ if (selects("realtime-bench")) {
   const bench = (...args) =>
     spawnSync(process.execPath, [path.join(root, "bench/realtime/run.mjs"), ...args], {
       cwd: root,
+      env: { ...process.env, NISH },
       encoding: "utf8",
       timeout: 300000,
     })
@@ -71070,6 +71071,49 @@ if (selects("realtime-bench")) {
 
   const real = bench("--quick")
   check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
+
+  const { generatorTrouble, held, works } = await import(pathToFileURL(path.join(root, "bench/realtime/server/rig.mjs")).href)
+  const onTime = {
+    overrun: false,
+    sent: 100,
+    received: 100,
+    refused: 0,
+    unsent: 0,
+    unread: false,
+    generator: 0.8,
+    late: [[900, 100]],
+    trip: [[9000, 100]],
+  }
+  // One for each thing `held` asks, each with nothing else wrong.
+  const failing = [
+    { overrun: true },
+    { refused: 1 },
+    { received: 98 },
+    { late: [[1100, 100]] },
+    { trip: [[16000, 100]] },
+    // Six answers in a hundred had no new input, and are not timed.
+    { trip: [[9000, 94]] },
+  ]
+  const wrong = failing.filter((reading) => held({ ...onTime, ...reading }))
+  check(
+    "realtime-bench: a core holds the clients it answers within a tick, and not those it is late for",
+    held(onTime) && wrong.length === 0,
+    `on time: ${held(onTime)}, held but should not be: ${JSON.stringify(wrong)}`
+  )
+  const doubtful = [{ unread: true }, { generator: 0.81 }, { unsent: 1 }].filter(
+    (reading) => generatorTrouble({ ...onTime, ...reading }) === undefined
+  )
+  check(
+    "realtime-bench: a run is thrown out when its generator was busy, unread or could not send",
+    generatorTrouble(onTime) === undefined && doubtful.length === 0,
+    `on time: ${generatorTrouble(onTime)}, trusted but should not be: ${JSON.stringify(doubtful)}`
+  )
+  const broken = [{ trip: [] }, { received: 49 }].filter((reading) => works({ ...onTime, ...reading }))
+  check(
+    "realtime-bench: a server that does not answer is broken, and a slow one is not",
+    works({ ...onTime, ...failing[4], received: 98 }) && broken.length === 0,
+    `works but should not: ${JSON.stringify(broken)}`
+  )
 
   const good = bench("--rows", fixture("good"), "--rounds", "3")
   check(
