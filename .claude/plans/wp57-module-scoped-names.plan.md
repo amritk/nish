@@ -1,6 +1,6 @@
 ---
 name: WP57 — module-scoped names
-overview: A struct has a symbol separate from its source name (S3a) and the IR spells structs by it (S3b); what is left is spelling members and constructors from that symbol, then qualifying a clashing private class or interface and allowing rename on import.
+overview: A struct has a symbol separate from its source name (S3a) and the IR spells structs (S3b) and their members (S3c) by it; what is left is qualifying a clashing private class or interface and allowing rename on import.
 spec: docs/wp57-module-scoped-names.md
 priority: 40
 issue: 1871
@@ -22,15 +22,15 @@ stages:
     title: WP57 S3c — member and constructor symbols spelled from their owner's symbol
     goal: The three member sites build owner-symbol.name while displays keep the source name, and no IR moves.
     verification: node tests/run.js link && node tests/nish-cmp.js && node docs/check-links.mjs && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead
-    status: pending
+    status: done
     issue: 1898
     todos:
       - id: s3c-members
         content: Build member and constructor symbols from the owner's symbol in src/checker/structs.ts and src/checker/generics.ts — see WP57 S3c — member and constructor symbols spelled from their owner's symbol
-        status: pending
+        status: done
       - id: s3c-probe
         content: Prove no member site was missed with a throwaway build that interns every symbol under a prefix, and report it in the PR body — see WP57 S3c — member and constructor symbols spelled from their owner's symbol
-        status: pending
+        status: done
   - id: s3d-private-qualified
     title: WP57 S3d — a private class or interface qualified by its module path when it would clash
     goal: Two modules may each declare a private class or interface of one name; the clash checks run over symbols, and the user sees the change.
@@ -77,13 +77,13 @@ stages:
 # WP57 — module-scoped names
 
 ## Context
-S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`) and S3b (structs spelled by their symbol) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left are S3c to S3e. S3a to S3c move no IR; S3d is the stage users see; S3e needs only S3a. Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
+S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`), S3b (structs spelled by their symbol) and S3c (members spelled from their owner's symbol) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left are S3d and S3e. S3a to S3c move no IR; S3d is the stage users see; S3e needs only S3a. Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
 
 ## WP57 S3b — every %struct. spelled from the struct's symbol
 Every `%struct.` speller and `llvmType` reads the symbol, and so does the header's `cStructName`; every message reads the source name. `tsKeyword` stays on `nameOf`, which still gives the symbol (equal to the name until S3d qualifies one); S3d moves it to the source name. About 49 speller files (`info.name`, `nameOf(`, `%struct.`; 44 when the note counted them, recounted 2026-12-21). Depends on S3a. Release note in the note: `refactor(codegen): spell a struct's IR type from its symbol`. Goldens move only if a symbol differs from the name; regenerate and read the diff.
 Likely files: `src/codegen/*.ts`, `src/features/*/emit.ts`, `src/interop/abi.ts` (`cStructName`, line 628) and `src/interop/header.ts`. (`src/emit*.ts` and `src/header*.ts` were moved into these folders by #3529.)
 
-**Order:** S3c, then S3d, then S3e, one at a time. S3e waits for S3d although
+**Order:** S3d, then S3e, one at a time. S3e waits for S3d although
 its refusal needs only S3a: about 64 lookups find a struct by
 `.struct(table.nameOf(type))`, which gives the exported name, so under
 `import { Point as P }` each of them misses the struct or finds this module's
@@ -122,7 +122,7 @@ The user-visible stage. The design is note §7b "S3d"; its gate is §8. Construc
 - **When, and the type id.** `declareStruct` (`src/checker/structs.ts:555`) interns a struct by its bare name inside `declareNames`, so two private `Node`s share one type id, and its opaque and handle marks, before anything can decide that they clash. Pass 1 then mints member symbols. So each needs its own id before any `collectSignatures`; `qualifyClashingSymbols` runs too late. `loadRoots` (`src/diagnostics/fix.ts`) loads one root at a time and runs pass 1 for it before the next is discovered, so in `nish a.ts b.ts` a clash can appear after `a.ts`'s signatures exist. The answer must not depend on the order of the roots or imports: a test compiles both orders. How is the worker's choice (discover every root before pass 1, or intern a declaration under a key of its own and spell the symbol later); the PR says which and why.
 - **Package prefix.** The struct's symbol already carries it. `qualifySymbols` (`src/checker/checker.ts:806`) prepends it to every method, and `src/checker/generics.ts:1405` and `:1541` do for instances, so a dependency's qualified member would read `dep.dep.lib$.Node.get`. A test pins the symbols of a clashing private class inside a package, with a method, a constructor and a generic method.
 - **Lookups.** `.struct(<table>.nameOf(...))`, 64 sites in 28 files on 2026-12-23, moves to `structByType`. So does the same lookup through a local (`const name = table.nameOf(type)` and then `.struct(name)`: `src/features/parallel/parallel.ts:1005` and `:1641`, `src/features/region/rules.ts:347`, `:400` and `:490`, `src/features/builder/check.ts:208`, `src/checker/annotations.ts:284`) and `structArguments(table.nameOf(...))` (`src/checker/generics.ts:491`, `:780`). Several are thread-safety and region rules, where a miss means a rule is not applied. The PR adds a check that fails when either form is written again. Sites that look up a name the user wrote stay by name.
-- **Identity by name, which is unsound once names repeat.** `implementsDeclaration` (`src/checker/generics.ts:3560`) takes an instantiated interface whose name matches, because `generic_class_clash` made that name unique. This stage ends that, so a class implementing one module's `I<i32>` would be accepted as another's `I<i32>` with a different layout: a silent miscompile. Compare by record or type, there and at every other reader of `implementsNames` (`src/checker/members.ts:965`, `src/checker/structs.ts:2211`, `src/driver/compilation.ts:4896` and `:5252`, `src/features/builder/check.ts:238`, `src/dump/dump.ts:187`, `src/interop/header.ts:146`). `StructRegistry.add` (`src/checker/program.ts:2009`) drops the second struct of a name, and `compactNames` marks every class of a name compact. A negative test passes a class implementing one `I<i32>` where the other is expected, and is refused.
+- **Identity by name, which is unsound once names repeat.** `implementsDeclaration` (`src/checker/generics.ts:3560`) takes an instantiated interface whose name matches, because `generic_class_clash` made that name unique. This stage ends that, so a class implementing one module's `I<i32>` would be accepted as another's `I<i32>` with a different layout: a silent miscompile. Compare by record or type, there and at every other reader of `implementsNames` (`src/checker/members.ts:965`, `src/checker/structs.ts:2211`, `src/driver/compilation.ts:4896` and `:5252`, `src/features/builder/check.ts:238`, `src/dump/dump.ts:187`, `src/interop/header.ts:146`). `StructRegistry.add` (`src/checker/program.ts:2009`) drops the second struct of a name, and `compactNames` marks every class of a name compact. The inline-array pass (`src/analysis/inline-arrays.ts`) writes its candidate key with `info.name` (`:201`, `:798`) and reads it with `nameOf`, the symbol (`:687`, `:717`, `:752`): a qualified class misses and keeps the pointer layout, and one sharing its name with an unqualified class overwrites that class's entry, so one class's uses judge the other's field. Key every site by the symbol. A negative test passes a class implementing one `I<i32>` where the other is expected, and is refused.
 - **Clash checks.** NL3028, NL3009, NL3013, NL3030, NL3022 and NL3023 compare symbols. A pair under `--no-strict-exports` and a residual collision (`lib/util.ts` beside `lib_util.ts`), in the symbol or its `cStructName` spelling, stay refused. NL3028's text no longer says "whether or not it is exported"; keep every code's number (`node scripts/gen-diagnostic-codes.mjs --check`) and a `tests/wordings/` case for each.
 - **Names people read.** Diagnostics, `--explain-*`, `--emit-ts` and `.d.ts` print the source name. `tsKeyword` (`src/interop/abi.ts`) moves from `nameOf` to it, and an instantiation prints there as it does today. Where a message names two different types with one source name (`expected Shape, got Shape`), it says which module declares each.
 - **Tests that flip.** Every negative in `tests/link` whose clashing parties are private, or one private and one exported, turns positive or keeps a stated reason: `iface_clash_private`, `iface_same_name_class`, `class_clash_constructor`, `class_clash_method`, `class_clash_fields`, `class_clash_package`, `class_clash_package_after_root`, `class_clash_after_package`, `generic_class_clash`, `generic_class_clash_signature`, `generic_class_clash_after_package`, `package_generic_class_clash`. The `generic_constraint_same_name*` four keep a negative where the constraint is not met, now for that reason. `tests/nish/cli.ts` pins several of them.
