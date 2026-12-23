@@ -36311,9 +36311,10 @@ export const sendAll = (
   lens: readonly i32[],
   addrs: readonly u8[],
   addrOffs: readonly i32[],
-  segs: readonly i32[]
+  segs: readonly i32[],
+  ecns: readonly i32[]
 ): i32 => {
-  const r = udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, offs.length)
+  const r = udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, ecns, offs.length)
   return r.ok ? r.value : -1
 }
 
@@ -36331,7 +36332,7 @@ export const takeWaiting = (fd: i32, buf: u8[], lens: i32[], from: u8[]): i32 =>
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
-declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #0
+declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #0
 declare noundef i32 @nish_udp_recv_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture) #0
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
@@ -36358,13 +36359,13 @@ slow:
   ret i8* %grown
 }
 
-define noundef i32 @sendAll(i32 noundef %fd, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %offs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %lens, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrOffs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %segs) #0 {
+define noundef i32 @sendAll(i32 noundef %fd, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %offs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %lens, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrOffs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %segs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %ecns) #0 {
 entry:
   %r.addr = alloca %struct.nish_result.i32.i32*, align 8
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %offs, i64 0, i32 0
   %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %2 = trunc i64 %1 to i32
-  %3 = call i32 @nish_udp_send_batch(i32 %fd, %struct.nish_array* %buf, %struct.nish_array* %offs, %struct.nish_array* %lens, %struct.nish_array* %addrs, %struct.nish_array* %addrOffs, %struct.nish_array* %segs, i32 %2)
+  %3 = call i32 @nish_udp_send_batch(i32 %fd, %struct.nish_array* %buf, %struct.nish_array* %offs, %struct.nish_array* %lens, %struct.nish_array* %addrs, %struct.nish_array* %addrOffs, %struct.nish_array* %segs, %struct.nish_array* %ecns, i32 %2)
   %4 = call i8* @nish_alloc_struct(i64 12)
   %5 = bitcast i8* %4 to %struct.nish_result.i32.i32*
   %6 = icmp sge i32 %3, 0
@@ -41482,7 +41483,7 @@ declare noundef i32 @nish_connect_result(i32 noundef) #2
 declare noundef i32 @nish_udp_bind(i8* noundef nonnull readonly align 8 nocapture, i32 noundef, i32 noundef) #2
 declare noundef i32 @nish_udp_send_to(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i64 noundef, i64 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef, i32 noundef) #3
 declare noundef i32 @nish_udp_recv_from(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef, i64 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture) #3
-declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #3
+declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #3
 declare noundef i32 @nish_udp_recv_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture) #3
 declare noundef i32 @nish_poll_create() #2
 declare noundef i32 @nish_net_ring_state() #2
