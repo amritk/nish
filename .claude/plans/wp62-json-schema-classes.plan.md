@@ -91,15 +91,21 @@ stages:
   - id: s5-corpus-guide
     title: WP62 S5 — the schema corpus and the guide page
     goal: A vendored schema corpus passes the note's §8.2 with per-schema counts, --defs-only and --presence work, and the guide has its page.
-    verification: node tests/run.js schema && node tests/run.js third-party-licence && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js schema && node tests/run.js json && node tests/run.js guide && node tests/run.js third-party-licence && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     status: done
     issue: 1971
     todos:
+      - id: s5-number-bound
+        content: Fix #3610 first, in a commit of its own - prove the slice JsonNumber.text() reaches from jsonDecode of a JsonNumber field with a range bound, with a tests/link case that decodes one with default flags, and drop the --allow-panics workaround from tests/schema-corpus, tests/json-schema-suite/drive.js and cli.md — see WP62 S5 — the schema corpus and the guide page
+        status: done
       - id: s5-corpus
         content: Vendor the schema corpus with per-schema counts and its licence notices in THIRD_PARTY_NOTICES.md — see WP62 S5 — the schema corpus and the guide page
         status: done
       - id: s5-guide
         content: Write the guide page and its scalar.config.json route — see WP62 S5 — the schema corpus and the guide page
+        status: done
+      - id: s5-suite-record
+        content: Close #3723 in the design note - link tests/json-schema-suite/left-out.txt, say how a refused group is counted, and give the format figure — see WP62 S5 — the schema corpus and the guide page
         status: done
       - id: s5-later-flags
         content: Build --defs-only and --presence (off by default) and delete LATER_FLAGS, which they leave empty — see WP62 S5 — the schema corpus and the guide page
@@ -132,9 +138,12 @@ S1, S2 and S3 have landed: S1 in #3441 (`b38fd0ea`), S2 in #3454 (`29c1d0b3`), S
 
 **Shared (append-only):** `tests/nish-cmp.js`
 
+**Run 4** (`/feature`, 2026-12-23) builds S4b, S5 and S6, one after another. #3681 (older JSON Schema drafts) is a sub-issue of #1860 without a stage here and is not part of it. #3498 and #3724 stay their own follow-ups.
+
 Work that runs beside this plan and moves its ground:
 
-- WP61's third run (#3598) owns `std/json-*.ts` and `src/features/json/**`, which the stages here only read. It is splitting the coerce decode from the strict one (#3608): the generator writes a class, never a decode call, so only the test drivers here follow whichever call `main` has.
+- WP61's fourth run (#3841) owns `std/json-*.ts` and `src/features/json/**`. S4b and S6 only read them; S5 edited one method there for #3610, `JsonNumber.text()` in `std/json-typed.ts`, and not the `multipleOf` and `pattern` checks #3558 works on. Its S3 stage (#1976) edits the same guide index and standard library page as S5. None of these waits: whichever merges second updates from `main`.
+- WP68's S2 (#3763) moves the hex decoder `src/tools/schema/emit.ts` uses and edits `scripts/old-idioms.txt`. Whichever merges second updates from `main`.
 - WP69's S1 (#2023, `ready`, not started) packs suite files into the same `tests/json-schema-suite/` with the same `pack.js`. Whichever lands second repacks rather than merging `cases.txt`.
 - #3498 (from S3's review, open) records gaps in the forward generator's S3 forms. No stage here takes it; whoever does edits `src/tools/schema/` and follows the merge order.
 - WP95's idiom sweeps (#3547) edit `src/tools/schema/` and `scripts/old-idioms.txt`. New code uses the current idioms: that baseline only shrinks.
@@ -182,8 +191,9 @@ The hints a schema author writes for the generator, and the coerce switch, after
 
 - **`x-nish`** (§4.7) is `type`, `name` and `coerce`; S3 built none of it, and `emit.ts` refuses the keyword today. `name` is taken on a property as well as on a class, because `--name` renames both and S6 writes a rename back as a hint; §4.7 names only the class form and gains the other. A hint that would accept what the schema refuses is refused, and so is a key of `x-nish` that is none of the three.
 - **`x-nish` is not kept as a tag.** `unknownTag` keeps every `x-` key, so it skips this one once it is accepted. `x-mjst` and the rest stay as they are.
-- **Coerce is checked in both directions.** §5.5 refuses a coerce class that reaches an unmarked one; the compiler also refuses a strict class that reaches a coerce one (NL2903), which an `x-nish` `coerce` on a `$defs` entry under a strict root would give. The generator refuses both, and §5.5 gains the second.
-- **The coerce tests** are §12's: a class reaching an unmarked one refused with the path, a non-nullable union refused, a non-empty array default kept only as `@default`. Each corpus instance a coerce class decodes is encoded again and that instance accepted by the strict class. WP61 is narrowing its conversions (#3512, #3513, #3514) and splitting the coerce decode call (#3608): the drivers follow what `main` has when the stage starts.
+- **No hint is dropped in silence.** Three places treat every `x-` key alike today: `itemKey` refuses one on an array's `items` that is not an object, and the check of the keys beside a `$ref` and the merge check near `emit.ts:1747` skip one. `x-nish` in each is either read or refused by its pointer, with a case for each.
+- **Coerce is checked in both directions.** §5.5 refuses a coerce class that reaches an unmarked one; the compiler also refuses a strict class that reaches a coerce one (NL2903), which an `x-nish` `coerce` on a `$defs` entry under a strict root would give. The generator refuses both, and §5.5 gains the second. `LATER_FLAGS` keeps `--defs-only` and `--presence` for S5.
+- **The coerce tests** are §12's: a class reaching an unmarked one refused with the path, a non-nullable union refused, a non-empty array default kept only as `@default`. Each corpus instance a coerce class decodes is encoded again and that instance accepted by the strict class. The decode call is `jsonDecodeCoerce(c: JsonCoerceDecoder, out)` (`std/json-typed.ts`), and `jsonDecode` of a coerce class is NL2903, so `tests/schema-corpus/decode.js` needs a coerce form. An out-of-range `f64` takes its default, and a boolean reads only `true`, `false`, `1` and `0` (#3667).
 
 **Owns:** `.claude/plans/wp62-json-schema-classes.plan.md` `src/tools/schema/**` `src/driver/cli-style.ts` `scripts/old-idioms.txt` `tests/schema/**` `tests/schema-corpus/**` `tests/link/schema_*/**` `tests/run.js` `tests/shard-costs.json` `tests/runner-costs.json` `docs/guide/using-nish/cli.md` `docs/AI.md` `docs/wp62-json-schema-classes.md`
 
@@ -192,14 +202,16 @@ A vendored schema corpus with per-schema counts, the last two flags and the guid
 
 **Decided** on #1971 (owner, 2026-11-22): `nish schema --emit-schema` is built, which proves the §8.1 round trip; it is S6 here, a pull request of its own. The rest of §10 is settled by what S2 and S3 shipped: the generator lives in `nish schema` (`src/tools/schema/`), an unknown keyword is refused unless `--allow-unknown` names it, field names are kept as written unless `--camel` is given, and `readOnly`/`writeOnly` are kept as JSDoc tags (`src/tools/schema/emit.ts`); a typed JSON option for them would be a new work package.
 
+- **#3610 comes first** (owner, 2026-12-22: before the guide page is written). `jsonDecode` of a `JsonNumber` field with `minimum`, `maximum` or an exclusive form does not compile under the default no-panic scope: `jsonCheckNumber` (`std/json-constraints.ts`) calls `JsonNumber.text()`, whose slice of `bytes` up to the public field `count` nothing proves. Give the prover a bound, or answer a failure the caller handles; never a wrap or a cast. The test is a new `tests/link/json_constraint_number_no_panic/`, modelled on `tests/link/json_s3_no_panic`, that fails without the fix. Then `--allow-panics` comes out of `tests/schema-corpus/corpus.js`, `tests/json-schema-suite/drive.js` and `cli.md` where only this needed it. A fix that keeps the file's line count spares the line pins in `docs/security/json.md`. The PR carries `Fixes #3610`.
+- **#3723 closes here** (owner, 2026-12-22): the note links `tests/json-schema-suite/left-out.txt`, says that a refused group leaves out all its tests, and gives the figure for the 478 `optional/format` cases `tests/link/std_json_format` runs. The PR carries `Fixes #3723`.
 - **The corpus** is the four rows of §8.2: this repository's two schemas, the JSON Schema Test Suite cases S4 packed, an OpenAPI 3.1 document with a `discriminator`, and one SchemaStore schema. Each vendored file keeps its upstream notice beside it and gets a `THIRD_PARTY_NOTICES.md` row; its licence is read from the upstream repository at the pinned commit, not taken from §8.2's "to be confirmed". Steps 1 to 8 of §8.2 pass, step 7 being the suite list S4 built.
-- **Both of this repository's schemas are expected refusals.** They constrain array elements and map values, which WP61's `constraints` cannot say (#3611): `package.schema.json` stops at `#/$defs/grant/items/pattern`, and `capabilities-lock.schema.json` in `#/properties/packages/additionalProperties`. §8.2 expected only the first, and only until `--omit`. Each is held to its `.err`, and §8.2 is corrected.
+- **Both of this repository's schemas are expected refusals.** They constrain array elements and map values, which WP61's `constraints` cannot say yet (#3611, which the owner decided on 2026-12-22 to add as a later WP61 stage): `package.schema.json` stops at `#/$defs/grant/items/pattern`, and `capabilities-lock.schema.json` in `#/properties/packages/additionalProperties`. §8.2 expected only the first, and only until `--omit`. Each is held to its `.err`, and §8.2 is corrected.
 - **At least two vendored schemas are accepted**, one of them the OpenAPI document, with any weakening flag they need in their `Flags:` line; a corpus of refusals proves nothing. Choose the SchemaStore schema and the OpenAPI document by running candidates through the generator.
 - **The counts** (typed, checked, kept, refused, per schema) are printed by the test that computes them, which fails when the note's table differs.
 - **`--defs-only` and `--presence`** are the last two entries of `LATER_FLAGS`; no stage was building them. `--presence` stays off by default (§10 item 6) and writes the typed JSON `presence` option, in §9.3's place.
-- **The guide page**, "Classes from a JSON Schema", follows `docs/guide/using-nish/protobuf-classes.md`: a route in `scalar.config.json`, a link from the `nish/json-typed` section of the standard library page, and `cli.md` keeping the flags table and linking to it. `docs/README.md` and `docs/MASTER_PLAN.md` still call WP62 a proposal and move with it. The note's §12 asks S5 to record the owner's answers to §10; that edit lands here.
+- **The guide page**, "Classes from a JSON Schema", follows `docs/guide/using-nish/protobuf-classes.md`: a route in `scalar.config.json`, a link from the `nish/json-typed` section of the standard library page, and `cli.md` keeping the flags table and linking to it. `docs/README.md` still calls WP62 a proposal and moves with it, as does the note's status block. The note's §12 asks S5 to record the owner's answers to §10; that edit lands here.
 
-**Owns:** `.claude/plans/wp62-json-schema-classes.plan.md` `src/tools/schema/**` `src/compile.ts` `src/README.md` `src/driver/cli-style.ts` `scripts/old-idioms.txt` `tests/schema/**` `tests/schema-corpus/**` `tests/link/schema_*/**` `tests/run.js` `tests/shard-costs.json` `tests/runner-costs.json` `THIRD_PARTY_NOTICES.md` `docs/guide/using-nish/schema-classes.md` `docs/guide/using-nish/cli.md` `docs/guide/using-nish/standard-library.md` `docs/guide/index.md` `docs/AI.md` `docs/README.md` `docs/MASTER_PLAN.md` `docs/wp62-json-schema-classes.md` `scalar.config.json`
+**Owns:** `.claude/plans/wp62-json-schema-classes.plan.md` `src/tools/schema/**` `src/compile.ts` `src/README.md` `src/driver/cli-style.ts` `scripts/old-idioms.txt` `tests/schema/**` `tests/schema-corpus/**` `tests/link/schema_*/**` `tests/run.js` `tests/shard-costs.json` `tests/runner-costs.json` `THIRD_PARTY_NOTICES.md` `docs/guide/using-nish/schema-classes.md` `docs/guide/using-nish/cli.md` `docs/guide/using-nish/standard-library.md` `docs/guide/index.md` `docs/AI.md` `docs/README.md` `docs/MASTER_PLAN.md` `docs/wp62-json-schema-classes.md` `scalar.config.json` `tests/json-schema-suite/**` `std/json-typed.ts` `std/json-constraints.ts` `docs/security/json.md` `docs/wp61-json-typed-checks.md` `docs/wp48-layout-survey.txt` `tests/link/json_*/**` `tests/link/std_json*/**` `bench/instructions.json`
 
 ## WP62 S6 — the reverse generator
 `nish schema --emit-schema`, which the owner chose on #1971, and the round trip it proves.

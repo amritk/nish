@@ -45,6 +45,17 @@ class SchemaHint {
   pointer: string = ""
 }
 
+/** One schema whose annotations a class or a field has to carry: its handle and its pointer. */
+class NotedSchema {
+  handle: i32
+  pointer: string
+
+  constructor(handle: i32, pointer: string) {
+    this.handle = handle
+    this.pointer = pointer
+  }
+}
+
 /** The flags that change what `nish schema` writes (§9.2). */
 export class SchemaOptions {
   root: string = ""
@@ -653,6 +664,18 @@ export class SchemaGen {
    */
   hints: SchemaHint[] = []
   hintsRead: i32[] = []
+  /**
+   * Every schema read, the ones a class or field carries the annotations of,
+   * and the `default`s a field starts at or a warning named:
+   * `warnUncarried` names each annotation left.
+   */
+  notedSchemas: NotedSchema[] = []
+  notedHandles: i32[] = []
+  carried: i32[] = []
+  defaultsRead: i32[] = []
+  /** The schemas a `$ref` names, each once: `findVariants` has still to read those past `refsScanned`. */
+  refTargets: i32[] = []
+  refsScanned: i32 = 0
 
   constructor(doc: JsonDocument, options: SchemaOptions) {
     this.doc = doc
@@ -758,10 +781,43 @@ export class SchemaGen {
     return true
   }
 
+  /** Records the schema `v` at `pointer`, whose annotations a class or a field has still to carry. */
+  noteSchema(v: i32, pointer: string): void {
+    if (this.notedHandles.indexOf(v) < 0) {
+      this.notedHandles.push(v)
+      this.notedSchemas.push(new NotedSchema(v, pointer))
+    }
+  }
+
+  /** Warns of each annotation read that no class or field carries, so none is dropped in silence. */
+  warnUncarried(): void {
+    const doc = this.doc
+    const notes = ITEM_NOTES()
+    for (const schema of this.notedSchemas) {
+      const count = this.carried.indexOf(schema.handle) < 0 ? doc.length(schema.handle) : 0
+      for (let i = 0; i < count; i++) {
+        const key = doc.keyAt(schema.handle, i)
+        const value = doc.at(schema.handle, i)
+        const off = doc.kind(value) === JSON_VALUE_BOOLEAN && !doc.boolean(value) && listHas(FLAG_ANNOTATIONS(), key)
+        if ((listHas(notes, key) || this.keptAsTag(key)) && !off && this.defaultsRead.indexOf(value) < 0) {
+          this.warnings.push(
+            `#${schema.pointer}/${jsonPointerEscape(key)}: it annotates no class or field, so no comment carries it`
+          )
+        }
+      }
+    }
+  }
+
   /** Refuses an `x-nish` on the tag `own`, the property `key` of the `properties` at `at`. */
   checkTag(own: i32, at: string, key: string): boolean {
     const doc = this.doc
-    if (doc.kind(own) !== JSON_VALUE_OBJECT || doc.get(own, "x-nish") < 0) {
+    if (doc.kind(own) !== JSON_VALUE_OBJECT) {
+      return true
+    }
+    if (!this.checkAnnotations(own, `${at}/${jsonPointerEscape(key)}`)) {
+      return false
+    }
+    if (doc.get(own, "x-nish") < 0) {
       return true
     }
     return this.refuse(
@@ -872,7 +928,8 @@ export class SchemaGen {
 
   /**
    * Refuses an annotation whose value is not the kind its JSDoc tag reads,
-   * which would otherwise be dropped from the output without a word.
+   * which would otherwise be dropped from the output without a word, and
+   * records the rest for `warnUncarried`.
    */
   checkAnnotations(v: i32, pointer: string): boolean {
     const doc = this.doc
@@ -894,6 +951,18 @@ export class SchemaGen {
     if (examples >= 0 && doc.kind(examples) !== JSON_VALUE_ARRAY) {
       return this.annotationRefused(pointer, "examples", "an array")
     }
+    const external = doc.get(v, "externalDocs")
+    if (external >= 0 && doc.kind(external) !== JSON_VALUE_OBJECT) {
+      return this.annotationRefused(pointer, "externalDocs", "an object")
+    }
+    const parts = ["description", "url"]
+    for (const part of parts) {
+      const x = external < 0 ? -1 : doc.get(external, part)
+      if (x >= 0 && doc.kind(x) !== JSON_VALUE_STRING) {
+        return this.annotationRefused(`${pointer}/externalDocs`, part, "a string")
+      }
+    }
+    this.noteSchema(v, pointer)
     return true
   }
 
@@ -906,6 +975,7 @@ export class SchemaGen {
   annotations(v: i32): SchemaDoc {
     const doc = this.doc
     const out = new SchemaDoc()
+    this.carried.push(v)
     const title = doc.get(v, "title")
     if (title >= 0 && doc.kind(title) === JSON_VALUE_STRING && !isBlankSchemaText(doc.string(title))) {
       const lines = docLines(doc.string(title))
@@ -1596,6 +1666,9 @@ export class SchemaGen {
       this.refuse(`${at}/$ref`, "`$ref` is not a string")
       return -1
     }
+    if (!this.checkAnnotations(target, at)) {
+      return -1
+    }
     if (doc.get(target, "x-nish") >= 0) {
       this.refuse(`${at}/x-nish`, "`x-nish` beside a `$ref` the flat merge copies has nothing to apply to")
       return -1
@@ -1986,14 +2059,45 @@ export class SchemaGen {
   }
 
   /**
-   * Registers the branches of every tagged union under `v`, so a variant's
-   * class gets its `kind` field however it is first reached.
+   * Registers the branches of every tagged union under `v` and under the
+   * schemas its `$ref`s name, so a variant's class gets its `kind` field
+   * however it is first reached.
    */
-  findVariants(v: i32, depth: i32): void {
+  findVariants(v: i32): void {
+    this.variantsUnder(v, 0)
+    let next = this.refsScanned
+    while (next >= 0 && next < this.refTargets.length) {
+      const target = this.refTargets[next]
+      next++
+      this.variantsUnder(target, 0)
+    }
+    this.refsScanned = next
+  }
+
+  /** Adds the schema the `$ref` of `v` names to `refTargets`; `typeOf` refuses one that names none. */
+  followRef(v: i32): void {
+    const doc = this.doc
+    const ref = doc.get(v, "$ref")
+    if (ref < 0 || doc.kind(ref) !== JSON_VALUE_STRING) {
+      return
+    }
+    const failure = this.failure
+    const pointer = this.refPointer
+    const target = this.resolveRef(doc.string(ref), "")
+    this.failure = failure
+    this.refPointer = pointer
+    if (target >= 0 && this.refTargets.indexOf(target) < 0) {
+      this.refTargets.push(target)
+    }
+  }
+
+  /** `findVariants` for the unions written under `v`, which is `depth` schemas in. */
+  variantsUnder(v: i32, depth: i32): void {
     const doc = this.doc
     if (depth > 64 || doc.kind(v) !== JSON_VALUE_OBJECT) {
       return
     }
+    this.followRef(v)
     const ones = ["oneOf", "anyOf"]
     for (const one of ones) {
       const list = doc.get(v, one)
@@ -2011,18 +2115,18 @@ export class SchemaGen {
     for (const mapsItem of maps) {
       const map = doc.get(v, mapsItem)
       for (let i = 0; map >= 0 && doc.kind(map) === JSON_VALUE_OBJECT && i < doc.length(map); i++) {
-        this.findVariants(doc.at(map, i), depth + 1)
+        this.variantsUnder(doc.at(map, i), depth + 1)
       }
     }
     const lists = ["oneOf", "anyOf", "allOf"]
     for (const listsItem of lists) {
       const list = doc.get(v, listsItem)
       for (let i = 0; list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list); i++) {
-        this.findVariants(doc.at(list, i), depth + 1)
+        this.variantsUnder(doc.at(list, i), depth + 1)
       }
     }
-    this.findVariants(doc.get(v, "items"), depth + 1)
-    this.findVariants(doc.get(v, "additionalProperties"), depth + 1)
+    this.variantsUnder(doc.get(v, "items"), depth + 1)
+    this.variantsUnder(doc.get(v, "additionalProperties"), depth + 1)
   }
 
   /** Whether the list `list` is one `null` schema and one other: a nullable, not a union. */
@@ -2810,8 +2914,8 @@ export class SchemaGen {
       }
       union.defaultUsed = true
     }
-    // The class carries an object schema's own annotations.
-    const notes = this.isObjectSchema(v) ? new SchemaDoc() : this.annotations(v)
+    // The class carries an object schema's own annotations; a map has no class.
+    const notes = this.isObjectSchema(v) && t.kind === "class" ? new SchemaDoc() : this.annotations(v)
     const limits = t.limits
     if (limits !== null && limits.format.length > 0) {
       notes.tags.push(`@format ${schemaDocText(limits.format)}`)
@@ -2981,6 +3085,7 @@ export class SchemaGen {
     const dfltAt = this.defaultAt
     let why = ""
     if (dflt >= 0) {
+      this.defaultsRead.push(dflt)
       if (
         doc.kind(dflt) === JSON_VALUE_NUMBER &&
         isIntegerType(t.text) &&
@@ -3238,7 +3343,7 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
   } else if (gen.options.defsOnly) {
     generateDefs(gen, root)
   } else {
-    gen.findVariants(root, 0)
+    gen.findVariants(root)
     generateRoot(gen, root, fileStem)
   }
   if (gen.failure.length > 0) {
@@ -3251,6 +3356,7 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
   if (gen.failure.length === 0) {
     gen.checkDefaults()
   }
+  gen.warnUncarried()
   if (gen.failure.length > 0) {
     return
   }
@@ -3319,16 +3425,6 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
   if (t.kind !== "class" || t.nullable) {
     gen.refuse("", "the root names a schema that is not a class; typed JSON decodes a class")
     return
-  }
-  if (doc.get(root, "$ref") >= 0) {
-    const notes = ITEM_NOTES()
-    for (const note of notes) {
-      if (doc.get(root, note) >= 0) {
-        gen.warnings.push(
-          `#/${note}: beside the root's \`$ref\` it annotates no field, so class \`${t.text}\` does not carry it`
-        )
-      }
-    }
   }
   const holders = ["$defs", "definitions"]
   for (const holder of holders) {
@@ -3417,7 +3513,7 @@ const findEntryVariants = (gen: SchemaGen, holder: i32): void => {
     return
   }
   for (let i = 0; i < doc.length(holder); i++) {
-    gen.findVariants(doc.at(holder, i), 0)
+    gen.findVariants(doc.at(holder, i))
   }
 }
 

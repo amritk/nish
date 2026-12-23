@@ -15,7 +15,7 @@ whole schemas with the counts of §8.2 (`tests/schema-corpus/documents/`), adds
 `--defs-only` and `--presence` (`tests/link/schema_presence`), and gives the
 guide its page. S6, the reverse generator `nish schema --emit-schema`, is
 design only. The stages are in §12 and on
-[its open-work issue](https://github.com/amritk/nish/issues/1860). The owner's
+[its open-work issue](https://github.com/amritk/nish/issues/1860). The
 answers to §10's questions are beside each. The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
 
@@ -140,7 +140,6 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
 | [`nish/json-pointer`](../std/json-pointer.ts) | `jsonPointerResolve` (`:246`) for `$ref`, and `jsonPointerEscape` (`:195`) to name the schema location in every diagnostic |
 | [`nish/json-number`](../std/json-number.ts) | `jsonNumberCompare` (`:295`) to decide whether `minimum`/`maximum` fit `i32`, `u32` or `u64`, and whether a `default` fits its field |
 | [`nish/json-format`](../std/json-format.ts) | `jsonFormatId` (`:1046`) to refuse a `format` the decoder could not check |
-| [`nish/json-equal`](../std/json-equal.ts) | the corpus test's comparison (§8) |
 
 ### 2.3 Doc comments today
 
@@ -192,7 +191,14 @@ places:
 
 There is no fifth outcome. **Nothing is silently dropped or weakened**: a
 keyword the class cannot check is refused unless it is pure annotation, in
-which case it is kept as a comment.
+which case it is kept as a comment. An annotation with nothing to be a comment
+on is not lost quietly either. A schema that becomes neither a class nor a
+field (a map's scalar values, a branch an `allOf` merges, a union's tag, a
+definition no class comes from) has no declaration to carry one, so the
+generator writes the module and warns of each on stderr, naming its pointer.
+On an array's scalar `items` it is refused, as a rule there is. The one case with
+no warning is the root's `title`, `description` and `$comment` under
+`--defs-only`, the flag that asks for no root class; the guide page says so.
 
 The only ways to keep less are the flags that ask for it by name: `--omit`,
 `--drop-vendor`, `--allow-unknown` and `--formats-as-tags` (§9.2). The header's `Flags:` line records each one.
@@ -907,7 +913,7 @@ prints these rows and fails when this table does not hold them:
 | `package` | 37 | 0 | 25 | 43 | 9 of 13 |
 | `capabilities-lock` | 10 | 1 | 8 | 2 | 2 of 2 |
 | `metadata-types` | 17 | 0 | 0 | 6 | 0 of 0 |
-| `changesets` | 30 | 1 | 11 | 67 | 0 of 2 |
+| `changesets` | 30 | 1 | 11 | 81 | 0 of 2 |
 
 - *Typed*, *checked* and *kept* are §4's outcomes: the keyword shapes the
   class, is checked in the decode, or is carried as a comment or a tag.
@@ -1027,7 +1033,9 @@ JSON Schema" (`docs/guide/using-nish/schema-classes.md`), with a route in
 
 ## 10. Decisions for the owner
 
-The owner has answered them; each answer follows its question.
+Each answer follows its question. The owner answered questions 2 and 10, on the
+dates given. S1 settled the first. 3 to 9 record what S2 and S3 shipped: the
+option marked recommended, where one is.
 
 1. **Where the two typed JSON changes land** (§5.0). As WP62's S1, before
    any generator code (recommended: WP62 is their first user, and WP61's
@@ -1042,7 +1050,8 @@ The owner has answered them; each answer follows its question.
 2. **A reverse generator.** Build `nish schema --emit-schema` in S5
    (recommended: it is what proves §8.1), or leave the round trip as a test
    of instances only.
-   **Decided:** built, on 2026-11-22 (#1971), as a stage of its own, S6.
+   **Decided:** on 2026-11-22 (#1971), to build it, as a stage of its own, S6.
+   It is not built yet.
 3. **`readOnly`/`writeOnly`.** Tags only (recommended for this package), or a
    later typed JSON option by which decoding refuses a `readOnly` key and
    encoding leaves a `writeOnly` field out, which OpenAPI's request and
@@ -1265,7 +1274,12 @@ an annotation, which §10 item 10's checked-by-default answer contradicts. The
 suite's checked reading is its `optional/format` directory. Its 20 files hold
 478 tests, 358 with a string instance and 120 without, packed in
 [`tests/json-schema-suite-format/`](../tests/json-schema-suite-format/README.md)
-and run by `tests/link/std_json_format`.
+and run by `tests/link/std_json_format`. Not all of them test a check. Of the
+358, 259 are in the 15 formats Nish checks and get a verdict. The other 99, with
+30 of the 120, are the 129 tests of `idn-email`, `idn-hostname`,
+`json-pointer`, `relative-json-pointer` and `unknown`, which Nish does not check:
+there the run asserts only that the format is unknown, and the generator refuses
+it unless `--formats-as-tags` is given.
 
 **Exit:** every validation keyword of §4.4 is checked in the decode; for
 each keyword, the suite's cases whose schema wraps as one typed field are
@@ -1313,7 +1327,7 @@ schema accepts.
   `default`, recorded in the class's `presence`. A flag whose name another
   field has is refused with both pointers, and `--name` settles it
   (`tests/link/schema_presence`).
-- The guide page and its route, and the owner's answers in §10.
+- The guide page and its route, and the answers in §10.
 
 **Exit:** the corpus green under steps 1–6 of §8.2, and the figures here.
 

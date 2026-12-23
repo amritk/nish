@@ -66145,6 +66145,10 @@ if (!only || "schema".includes(only)) {
       "schema: the JSON Schema Test Suite's typed groups agree with upstream, and left-out.txt lists the rest",
       path.join(root, "tests", "json-schema-suite", "drive.js"),
     ],
+    [
+      "schema: each command and program of the guide page, run in an empty directory, gives what the page shows",
+      path.join(root, "tests", "schema", "guide.js"),
+    ],
   ]) {
     const run = spawnSync(process.execPath, [script, "--nish", NISH], { encoding: "utf8", timeout: 300_000 })
     check(label, run.status === 0, shown(run))

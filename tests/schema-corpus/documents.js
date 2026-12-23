@@ -29,8 +29,8 @@ const DOCUMENTS = [
 const NOTE = "docs/wp62-json-schema-classes.md"
 
 /**
- * What §4 of the note says becomes of each keyword the generator accepts. A
- * `default` a warning names is kept, and the `const` of a union's tag is typed.
+ * What §4 of the note says becomes of each keyword the generator accepts. An
+ * annotation a warning names, a `default` among them, is kept, and the `const` of a union's tag is typed.
  */
 const OUTCOMES = {
   typed: [
@@ -51,10 +51,30 @@ const OUTCOMES = {
   kept: ["$id", "$comment", "title", "description", "examples"],
 }
 
-/** The keywords whose value maps names to schemas, holds one schema, or lists several. */
-const NAMED = new Set(["properties", "$defs"])
-const SINGLE = new Set(["items", "additionalProperties", "propertyNames"])
-const LISTED = new Set(["oneOf", "anyOf", "allOf"])
+/**
+ * The keywords whose value maps names to schemas, holds one schema, or lists
+ * several, whether or not the generator reads them: a schema under a refused
+ * keyword is counted too.
+ */
+const NAMED = new Set(["properties", "$defs", "definitions", "patternProperties", "dependentSchemas"])
+const SINGLE = new Set([
+  "items",
+  "additionalItems",
+  "additionalProperties",
+  "contains",
+  "contentSchema",
+  "else",
+  "if",
+  "not",
+  "propertyNames",
+  "then",
+  "unevaluatedItems",
+  "unevaluatedProperties",
+])
+const LISTED = new Set(["oneOf", "anyOf", "allOf", "prefixItems"])
+
+/** The refused keywords of the documents that hold no schema. `walk` fails on a keyword no list names. */
+const LEAVES = new Set(["format", "minItems"])
 
 /** The most keywords a document may need taken out of it before the rest is accepted. */
 const MOST_REFUSALS = 60
@@ -75,6 +95,12 @@ const parentOf = (pointer) => pointer.slice(0, pointer.lastIndexOf("/"))
 /** Whether `pointer` is one of `roots` or under one. */
 const under = (pointer, roots) => roots.some((root) => pointer === root || pointer.startsWith(`${root}/`))
 
+/** Whether some list says what `keyword` holds: an `x-` extension holds no schema. */
+const isKnown = (keyword) =>
+  keyword.startsWith("x-") ||
+  [NAMED, SINGLE, LISTED, LEAVES].some((set) => set.has(keyword)) ||
+  Object.values(OUTCOMES).some((keywords) => keywords.includes(keyword))
+
 /** Call `visit(pointer, keyword, value)` for every keyword of `schema`, in schema positions alone. */
 const walk = (schema, pointer, visit) => {
   if (schema === null || typeof schema !== "object") {
@@ -82,6 +108,9 @@ const walk = (schema, pointer, visit) => {
   }
   for (const [keyword, value] of Object.entries(schema)) {
     const at = `${pointer}/${escaped(keyword)}`
+    if (!isKnown(keyword)) {
+      throw new Error(`${at}: documents.js does not say whether \`${keyword}\` holds a schema`)
+    }
     visit(at, keyword, value)
     if (NAMED.has(keyword)) {
       for (const [name, entry] of Object.entries(value)) {
