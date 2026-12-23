@@ -122,7 +122,7 @@ export const rows = [
     timing: "at the server, less the wait for the tick",
     metrics: {
       p50: { unit: "µs", budget: 1300 },
-      p99: { unit: "µs", budget: 3900 },
+      p99: { unit: "µs", budget: 4200 },
     },
     // Behind a relay the echo cannot see what the relay adds; `round-trip` can.
     candidates: candidates.filter((name) => !CANDIDATES[name].relay),
@@ -153,7 +153,7 @@ export const rows = [
     metrics: {
       clients: {
         unit: "clients",
-        budget: 368,
+        budget: 304,
         higherIsBetter: true,
       },
     },

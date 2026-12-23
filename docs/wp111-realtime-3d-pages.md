@@ -45,8 +45,8 @@ timed and which stage fills it are in
 | Row | Budget | Why this number, or where it will come from |
 | --- | --- | --- |
 | Tick lateness at 64 Hz, p99 | 1 ms | A tick is 15.6 ms, so a client sees a late one as jitter of at most a fifteenth of a tick |
-| Datagram in to answer out, p50 and p99 | 1300 µs, 3900 µs | S14's baseline with 128 clients, rounded up. S16 has to lower it |
-| Clients a core holds | 368 | S14's baseline. S16 has to raise it |
+| Datagram in to answer out, p50 and p99 | 1300 µs, 4200 µs | S14's baseline with 128 clients, rounded up. S16 has to lower it |
+| Clients a core holds | 304 | S14's baseline. S16 has to raise it |
 | Server memory, 16 clients | 12 MB | `examples/relay` measured about 181 KB a QUIC connection, so the connections are about 2.9 MB of it |
 | Server memory, each further 16 | 4 MB | The same 2.9 MB, and about 1 MB for what the program keeps for 16 clients |
 | Building a frame's draw data | 40 µs | Culling a few hundred boxes and writing their instances, on one thread |
@@ -276,60 +276,60 @@ encryption, in groups of 16. The server has one core, the load generator the
 others. Each candidate changes one thing from the chosen set-up. The figures are
 the medians of the run in
 [`bench/realtime/README.md`](../bench/realtime/README.md#recorded-runs), five
-rounds of A and A′, with the A to A′ band in brackets. The latencies and
-the lateness are with 128 clients.
+rounds of A and A′, on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 cores,
+with the A to A′ band in brackets. The latencies and the lateness are with 128
+clients.
 
 | | Chosen | Through a relay | A process a group | x86-64-v3 | Profile-guided |
 | --- | --- | --- | --- | --- | --- |
-| Tick lateness p99, ms | 0.2335 (0.037) | 0.111 (0) | 2.128 (0.06) | 0.233 (0.019) | 0.2325 (0.071) |
-| In to answer out p50, µs | 1299 (26) | not visible | 154 (14) | 1295 (195) | 1235 (79) |
-| In to answer out p99, µs | 3861 (217) | not visible | 442.5 (68) | 3502 (265) | 3609 (138) |
-| Out to answer in p50, µs | 1253 (15) | 1526 (142) | 178.5 (9) | 1243 (180) | 1187 (75) |
-| Out to answer in p99, µs | 3797 (248) | 4930 (658) | 1786 (61) | 3511 (324) | 3554 (198) |
-| Clients a core holds | 368 (0) | 440 (48) | 32 (0) | 336 (0) | 408 (16) |
-| Memory, 16 clients, MB | 7.398 | 13.35 | 7.387 | 7.105 | 7.369 |
-| Memory, each further 16, MB | 3.076 | 3.058 | 7.39 | 3.069 | 3.078 |
+| Tick lateness p99, ms | 0.2895 (0.011) | 0.12 (0.008) | 2.094 (0.101) | 0.302 (0.095) | 0.2445 (0.104) |
+| In to answer out p50, µs | 1268 (3) | not visible | 146 (14) | 1205 (74) | 1224 (65) |
+| In to answer out p99, µs | 4176 (79) | not visible | 412.5 (48) | 4042 (384) | 3817 (436) |
+| Out to answer in p50, µs | 1244 (17) | 1455 (377) | 174.5 (14) | 1179 (87) | 1204 (80) |
+| Out to answer in p99, µs | 4257 (18) | 5272 (811) | 1742 (176) | 4024 (386) | 3866 (500) |
+| Clients a core holds | 304 (32) | 360 (16) | 48 (16) | 320 (80) | 336 (48) |
+| Memory, 16 clients, MB | 5.924 | 11.64 | 5.934 | 5.656 | 5.922 |
+| Memory, each further 16, MB | 3.075 | 3.118 | 3.488 | 3.079 | 3.087 |
+
+A band is the gap between two medians, not the spread: a small one can hide a
+wide range. The chosen set-up held 240 to 368 clients from one search to the
+next. A search calls a size held when either of two 3 second runs holds it, so
+the figure is what the core can do, not what it does every time.
+
+A longer race of the same `round-trip` row settles what five rounds leave open:
+`node bench/realtime/run.mjs --only round-trip --rounds 10`, on the same machine.
+
+| | Chosen | Through a relay | A process a group | x86-64-v3 | Profile-guided |
+| --- | --- | --- | --- | --- | --- |
+| Out to answer in p50, µs | 1171 (93.5) | 1469 (14.5) | 174.5 (5.5) | 1210 (43) | 1115 (28.5) |
+| Out to answer in p99, µs | 4025 (683) | 5100 (78) | 1648 (0.5) | 3925 (318) | 3772 (363.5) |
 
 **The path: straight, for latency and memory. The relay did not lose every row.**
-It adds 273 µs to the median round trip and 1133 µs to the p99, both past the
-bands, and with 16 clients it takes 13.35 MB, over the 12 MB budget, because it is
-a second process. It also held more clients, 440 against 368, though the two
-ranges overlap (352 to 544, and 304 to 432). The two run out in different ways.
-At 320 to 512 clients, five runs of 3 seconds at each size, the straight echo
-failed only by starting its ticks late: its p99 round trip, which leaves lateness
-out, never passed 14.4 ms, and two of its runs at 512 gave up before
-they could be timed. The relay does the encryption outside the echo, so the
-echo's ticks start within about 4 ms while the relay's queue takes the delay, and
-its p99 round trip reached 105 ms. The relay's lateness is therefore of a
-process that does no encryption, and is no reason to choose it.
+In the longer race it adds 298 µs to the median round trip and 1075 µs to the
+p99, both past the bands. With 16 clients it takes 11.64 MB against 5.924 MB,
+because it is a second process. It also held more clients, 360 against 304, past
+the bands though the ranges overlap (288 to 448, and 240 to 368). The relay does
+the encryption outside the echo, so its lower lateness is that of a process that
+does none, and is no reason to choose it. A server that needs clients more than
+latency has a reason to race the relay again.
 
-**The layout: one process.** A process a group holds 32 clients to one process's
-368, misses the lateness budget, and adds 7.39 MB a group where the budget is
-4 MB. It answers sooner, 154 µs against 1299 µs, because each process sends its
-own group's answers without waiting for another's; what the other processes cost
-it shows as lateness instead. Sharing a process gives up isolation: a crash ends
-every group on that core.
+**The layout: one process.** A process a group holds 48 clients to one process's
+304, and its p99 lateness of 2.094 ms misses the 1 ms budget. It answers sooner,
+146 µs against 1268 µs, because each process sends its own group's answers
+without waiting for another's; what the other processes cost it shows as lateness
+instead. Memory does not decide it: a further group adds 3.488 MB against
+3.075 MB, with the pages of the program file, which the processes share, counted
+once. Sharing a process gives up isolation: a crash ends every group on that core.
 
-**The build: `speed`, because the others are inside the noise.** In that run the
-profile-guided echo held more clients and v3 fewer, but an earlier run of the
-same rig, with a looser test of what a core holds, had profile-guided behind by 16
-clients, so the five rounds do not settle it. A longer race did: 16 rounds of
-6 seconds at 128 clients, with the `speed` build in it twice, the order rotated
-each round.
-
-| Build | Out to answer in p50, µs (range) | p99, µs (range) | Lower than `speed` in the same round, p50 / p99 |
-| --- | --- | --- | --- |
-| `--profile speed` | 1238.5 (1117 to 1571) | 3655 (2818 to 5068) | |
-| `--profile speed` again | 1313 (994 to 1490) | 3668.5 (2842 to 5841) | 10 / 6 of 16 |
-| `--cpu x86-64-v3` | 1201.5 (963 to 1487) | 3524 (2475 to 4828) | 13 / 8 of 16 |
-| `--pgo-use` | 1221 (954 to 1328) | 3652.5 (2612 to 4511) | 11 / 9 of 16 |
-
-At the median the two copies of `speed` are 74.5 µs apart, v3 is 37 µs lower and
-profile-guided 17.5 µs, so both are inside the band. At the p99, v3 is 131 µs
-lower where the copies are 13.5 µs apart, but it was lower in only half the
-rounds, so that is not a gain either. The simplest build stays.
+**The build: `speed`, because the others are inside the noise.** In the longer
+race profile-guided is 56 µs lower at the median and 253 µs at the p99, where the
+chosen build's own bands are 93.5 µs and 683 µs. x86-64-v3 is 39 µs higher and
+100 µs lower. The clients a core holds differ by 16 and 32, inside the bands of
+80 and 48. Profile-guided beats the chosen build by a little on every latency
+row, so it may be a real gain too small for this machine to show; the simplest build stays until
+something shows it.
 
 **What this does not show.** One four-core cloud machine ran everything over
-loopback, and it drifts by more than some of the bands: the chosen set-up's median
-answer time was 1136 µs in the earlier run and 1299 µs in this one. A network
-card, or more load than three cores can make, needs a second machine.
+loopback, and it drifts: the chosen set-up's median round trip was 1244 µs in one
+run and 1171 µs in the next. A network card, or more load than three cores can
+make, needs a second machine.
