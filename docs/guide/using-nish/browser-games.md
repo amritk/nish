@@ -257,9 +257,11 @@ $ node build.mjs
 
 `build.mjs` writes `dist/`, one directory to serve: `game.wasm`, its loader
 `game.mjs` and the loader's typings `game.d.ts`, `index.html`, and, under
-`dist/nish/`, `nish/page/game` and the two files it imports. It finds the
-toolchain in the installed package (`node_modules/nish`) and the `nish`
-command in `node_modules/.bin`; `--nish <path>` names another compiler,
+`dist/nish/`, `nish/page/game` and the files it imports: `page-frame.mjs`,
+`page-parts.mjs` and `page.mjs`, and `page-socket.mjs`, which a page downloads
+only when its game uses `nish/host/socket`. It finds the toolchain in the
+installed package (`node_modules/nish`) and the `nish` command in
+`node_modules/.bin`; `--nish <path>` names another compiler,
 `--out <dir>` another directory and `--memory <MiB>` the memory size. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of

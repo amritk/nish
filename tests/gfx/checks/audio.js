@@ -7,7 +7,7 @@
 // over a few turns, a voice freed when its sound ends, and the counts
 // nish-gfx.c's SDL audio reached: under SDL's dummy driver every unmuted play
 // is heard, and under a driver that does not exist none is. The page side
-// drives runtime/page-gfx.mjs's createGfxAudio over a stubbed AudioContext
+// drives runtime/page-gfx-audio.mjs's createGfxAudio over a stubbed AudioContext
 // and clock: the same plays started from their sound's own samples with their
 // gain and pan, silent before the first gesture, before the context runs and
 // while muted, a buffer made once a sound, a stop reaching its source, a
@@ -18,15 +18,15 @@
 // reaches has a mutant that drops it (docs/security/gfx.md's GFX-29 names the
 // page guards none reaches): NATIVE_MUTANTS relinks PROGRAM
 // against one edited copy of std/gfx/audio.ts, the edit picked at run time,
-// and checks the run still ends at 0 but lacks its line; PAGE_MUTANTS and
-// GESTURE_MUTANTS write an edited page-gfx.mjs and check, in a process of its
-// own, that the named check answers false. docs/security/gfx.md cites each
+// and checks the run still ends at 0 but lacks its line; PAGE_MUTANTS write an
+// edited page-gfx-audio.mjs and GESTURE_MUTANTS an edited page-gfx.mjs, and
+// each checks, in a process of its own, that the named check answers false. docs/security/gfx.md cites each
 // check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
-import { createGfxAudio } from "../../../runtime/page-gfx.mjs"
+import { createGfxAudio } from "../../../runtime/page-gfx-audio.mjs"
 import { demoKit } from "../demo-kit.js"
 import { gfxPrefix } from "./game.js"
 
@@ -677,7 +677,7 @@ const pageRun = (create, check) => {
   audio.close()
 }
 
-// The page mutants: runtime/page-gfx.mjs with one guard dropped, and the page
+// The page mutants: runtime/page-gfx-audio.mjs with one guard dropped, and the page
 // check each must answer false.
 const UNKNOWN_SOUNDS =
   "gfx audio: a page play of sound -1, of a sound past the count, or of one past the sound table is counted, silent, and starts nothing"
@@ -901,6 +901,8 @@ const layout = Object.fromEntries(
   )
 )
 layout.GFX_INPUT = { at: 1024, length: 226 }
+// What has startGfx fetch the audio half, which owns the context.
+layout.GFX_AUDIO = { at: 2048, length: 8 }
 const game = {
   start: () => {},
   draw: () => {},
@@ -984,32 +986,68 @@ running.stop?.()
 console.log(JSON.stringify(out))
 `
 
-const PAGE_FILE = path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs")
-/** page-gfx.mjs's imports of its siblings, each `[the line, what it imports, the file]`. */
-const PAGE_IMPORTS = [
-  ['import { ringOver } from "./page.mjs";', "ringOver", "page.mjs"],
-  ['import { attachSocket } from "./page-socket.mjs";', "attachSocket", "page-socket.mjs"],
-]
+const RUNTIME = path.join(import.meta.dirname, "..", "..", "..", "runtime")
 
-/**
- * runtime/page-gfx.mjs with `edits` applied, written to `dir` as `name`.mjs
- * with its sibling imports made absolute; the file, or why it could not be.
- */
-export const writePage = (dir, name, edits) => {
-  let text = fs.readFileSync(PAGE_FILE, "utf8")
-  const imports = PAGE_IMPORTS.map(([was, what, from]) => [
-    was,
-    `import { ${what} } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(PAGE_FILE), from)).href)};`,
-  ])
-  for (const [was, to] of [...imports, ...edits]) {
+/** A page file's import of a sibling, static or on demand. */
+const SIBLING = /(from |import\()"\.\/(page[\w-]*\.mjs)"/g
+
+/** The text of runtime/`source` with `edits` applied, or why one could not be. */
+const edit = (edits, source) => {
+  let text = fs.readFileSync(path.join(RUNTIME, source), "utf8")
+  for (const [was, to] of edits) {
     if (text.split(was).length !== 2) {
-      return { file: null, why: `${JSON.stringify(was)} is not in page-gfx.mjs exactly once` }
+      return { text: null, why: `${JSON.stringify(was)} is not in ${source} exactly once` }
     }
     text = text.replace(was, () => to)
+  }
+  return { text, why: "" }
+}
+
+/**
+ * The text of runtime/`source` with `edits` applied and its sibling imports
+ * made absolute, so it loads from anywhere; or why it could not be. An edit
+ * names the file's own text, imports included.
+ */
+export const pageText = (edits, source = "page-gfx.mjs") => {
+  const { text, why } = edit(edits, source)
+  if (text === null) {
+    return { text, why }
+  }
+  const linked = text.replace(
+    SIBLING,
+    (_, lead, file) => `${lead}${JSON.stringify(pathToFileURL(path.join(RUNTIME, file)).href)}`
+  )
+  return { text: linked, why: "" }
+}
+
+/** `pageText` written to `dir` as `name`.mjs; the file, or why it could not be. */
+export const writePage = (dir, name, edits, source) => {
+  const { text, why } = pageText(edits, source)
+  if (text === null) {
+    return { file: null, why }
   }
   const file = path.join(dir, `${name}.mjs`)
   fs.writeFileSync(file, text)
   return { file, why: "" }
+}
+
+/**
+ * Every page file copied to `dir`/`name`, with `edits` applied to `source`:
+ * the page-gfx.mjs there, or why it could not be. The copies import each
+ * other, so an edit to one file reaches what another reads from it.
+ */
+export const writePages = (dir, name, edits, source = "page-gfx.mjs") => {
+  const at = path.join(dir, name)
+  fs.mkdirSync(at, { recursive: true })
+  for (const file of fs.readdirSync(RUNTIME).filter((f) => /^page[\w-]*\.mjs$/.test(f))) {
+    fs.copyFileSync(path.join(RUNTIME, file), path.join(at, file))
+  }
+  const { text, why } = edit(edits, source)
+  if (text === null) {
+    return { file: null, why }
+  }
+  fs.writeFileSync(path.join(at, source), text)
+  return { file: path.join(at, "page-gfx.mjs"), why: "" }
 }
 
 // The page run in a process of its own over the module at argv[2]: one JSON
@@ -1032,7 +1070,7 @@ console.log(JSON.stringify(got))
 `
 
 /** The JSON line `script` printed run over `args`, or null with why. */
-const runScript = (script, args) => {
+export const runScript = (script, args) => {
   const ran = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 60000 })
   try {
     return { got: JSON.parse(ran.stdout.trim().split("\n").at(-1)), why: "" }
@@ -1048,16 +1086,16 @@ const pageChecks = ({ check, buildDir }) => {
   fs.mkdirSync(dir, { recursive: true })
   const script = path.join(dir, "page-run.mjs")
   fs.writeFileSync(script, pageScript())
-  const base = writePage(dir, "page-none", [])
+  const base = writePage(dir, "page-none", [], "page-gfx-audio.mjs")
   const baseline = base.file === null ? { got: null, why: base.why } : runScript(script, [base.file])
   const names = Object.keys(baseline.got ?? {})
   check(
-    "gfx audio: the page run over an unedited copy of page-gfx.mjs, in a process of its own, answers every check true",
+    "gfx audio: the page run over an unedited copy of page-gfx-audio.mjs, in a process of its own, answers every check true",
     baseline.got !== null && names.length === 14 && names.every((n) => baseline.got[n] === true),
     baseline.got === null ? baseline.why : JSON.stringify(baseline.got)
   )
   PAGE_MUTANTS.forEach((m, i) => {
-    const page = writePage(dir, `page-${i}`, [[m.was, m.to]])
+    const page = writePage(dir, `page-${i}`, [[m.was, m.to]], "page-gfx-audio.mjs")
     const { got, why } = page.file === null ? { got: null, why: page.why } : runScript(script, [page.file])
     // A kill is the named check answering false, not a throw or a missing answer.
     check(

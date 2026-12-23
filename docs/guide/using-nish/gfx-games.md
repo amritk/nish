@@ -1285,7 +1285,9 @@ hardware acceleration off, or the GPU or its driver blocked) or
 `"no-device"` (the adapter would not open a device). Its `advice` is a
 sentence or two to show the viewer, worded for their browser: Firefox on
 Linux, for one, is told the `about:config` setting that turns WebGPU on, and
-Chrome the `chrome://flags` entry.
+Chrome the `chrome://flags` entry. The sentence comes from
+`page-gfx-advice.mjs`, fetched only when it is needed: if that file does not
+load, `advice` is `""`, so give the page a sentence of its own.
 
 ```js
 import { gfxSupport, startGfx } from "nish/page/gfx";
@@ -1294,7 +1296,7 @@ const support = await gfxSupport();
 if (support.ok) {
   await startGfx(document.querySelector("canvas"), "square.wasm");
 } else {
-  document.querySelector("#notice").textContent = support.advice;
+  document.querySelector("#notice").textContent = support.advice || "This game needs WebGPU.";
 }
 ```
 
