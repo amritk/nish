@@ -1,1 +1,1 @@
-main.ts:22:10: error: This call to `longer` may panic: it reaches the `panic` site at
+main.ts:25:10: error: This call to `longer` may panic: it reaches the `panic` site at

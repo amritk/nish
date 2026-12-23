@@ -1417,10 +1417,9 @@ const refuseSite = (
       node.start,
       node.end,
       `This call to \`${name}\` may panic: it reaches the \`${panicKindName(reaches.kind)}\` site at ${at}, ` +
-        "outside the no-panic scope this call is in; a guard here removes it where the callee is a caller contract, " +
-        "whose only panics are the comparisons of its own `i32` parameters it opens with, declared outside this " +
-        "package, never used as a value and proven at every call: copy the arguments into locals and compare those " +
-        "as it does; otherwise call a function that cannot panic, or make the call from a module outside the scope" +
+        "outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the " +
+        "callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a " +
+        "function that cannot panic, or make the call from a module outside the scope" +
         (listed
           ? `: \`noPanic\` lists this one, which keeps it in under \`${ALLOW_PANICS_FLAG}\``
           : `: every module of this package is in it by default, and \`${ALLOW_PANICS_FLAG}\` takes out the ones \`noPanic\` does not list`)

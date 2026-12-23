@@ -1,1 +1,1 @@
-in place of an assignment, only `enter` and `enterWith` answer a value to store after the call, and only a number, a `boolean`, an `enum` or a `Region`
+a result can leave as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md

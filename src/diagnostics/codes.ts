@@ -63,8 +63,6 @@ export const RULE_COUNT: i32 = 1111
 const diagnosticRules = (): string[] => [
   " is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way \u2014 never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record`",
   "NL2842",
-  ", outside the no-panic scope this call is in; a guard here removes it where the callee is a caller contract, whose only panics are the comparisons of its own `i32` parameters it opens with, declared outside this package, never used as a value and proven at every call: copy the arguments into locals and compare those as it does; otherwise call a function that cannot panic, or make the call from a module outside the scope",
-  "NL2458",
   "`using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, in this version: they are the values whose disposal the language defines — a scope joins its tasks, a guard releases its lock, an arena releases what its block allocated — so a `using` of anything else would promise a disposal nothing performs",
   "NL2387",
   "` is a class of `nish/threads`, and its objects are made only as the module makes them: `new AtomicI32(v)`, `new AtomicI64(v)`, `new AtomicI32Array(n)`, `new AtomicI64Array(n)`, `new Mutex(v)`, `new Channel()`, `m.lock()` and `scope()`. An object literal would be a plain record under Node, with none of the methods the class is used through",
@@ -99,6 +97,8 @@ const diagnosticRules = (): string[] => [
   "NL2895",
   "` go further than indexing: storage keeps its length, so a callee it is lent to only indexes the parameter, reads its `length`, loops over it, calls a method that reads it, or lends it on the same way — never passes it elsewhere, binds, returns or stores it, where it could be spelled `T[]` and resized",
   "NL2684",
+  ", outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a function that cannot panic, or make the call from a module outside the scope",
+  "NL2458",
   "`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment",
   "NL2731",
   "` cannot be kept in a build that writes a native shim (`--emit-napi`, `--emit-napi-async` or `--emit-header`): the shim releases the arena after a call that passes a string or an array, which would free what the root reaches; keep root storage in a native program or a page module",

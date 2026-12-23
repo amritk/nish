@@ -1649,9 +1649,11 @@ Reference: [`nish:region`](../nish-region.md).
 `f` is an arrow or a named function, and an arrow captures nothing: a local, a
 parameter or `this` of the function around it, read or assigned, is NL2335 in
 each of the six calls that take one (`tests/link/region_capture_refused`,
-`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). An
-arrow written inside `f` that reads a local from outside itself is refused as
-any arrow inside an arrow is (NL2501, `reject_fnarg_capture_nested`).
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). Where
+`f` is an arrow, an arrow written inside it that is not itself given to one of
+the six reads none of `f`'s own locals either, as in any arrow inside an arrow
+(NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
+arrows read its locals as any function's do.
 So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
