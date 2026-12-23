@@ -1,0 +1,154 @@
+// Exercises docs/check-links.mjs on a small repository of its own: every case
+// is one line of Markdown (or a few) in one of the files the check reads, and
+// the problems the check should print for it. The cases are about URLs written
+// without a Markdown link around them, which are links on GitHub all the same.
+//
+//   node tests/check-links.test.mjs
+//
+// `npm test` runs it.
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
+const root = path.resolve(import.meta.dirname, "..")
+const CHECK = path.join("docs", "check-links.mjs")
+
+const GITHUB = "https://github.com/amritk/nish"
+const RAW = "https://raw.githubusercontent.com/amritk/nish"
+const BLOB = `${GITHUB}/blob/main`
+
+// What the check refuses to start without, and the targets the cases link.
+const TREE = {
+  "CLAUDE.md": "",
+  "AGENTS.md": "",
+  "llms.txt": "",
+  "bench/README.md": "",
+  "contracts/README.md": "",
+  "skills/writing-nish/SKILL.md": "",
+  ".claude/rules.md": "",
+  "docs/kept.md": "# Kept\n",
+  "docs/guide/page.md": "",
+  "scalar.config.json": JSON.stringify({
+    navigation: { routes: { "/page": { type: "page", filepath: "docs/guide/page.md" } } },
+  }),
+}
+
+/** Runs the check over {@link TREE} with `text` as its file `at`. */
+const run = (at, text) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-links-"))
+  try {
+    for (const [name, content] of Object.entries({ ...TREE, [at]: text })) {
+      const file = path.join(dir, name)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, content)
+    }
+    // The check takes its own parent directory as the repository, so it runs
+    // from a copy, beside the scripts/ it may import from.
+    fs.copyFileSync(path.join(root, CHECK), path.join(dir, CHECK))
+    fs.symlinkSync(path.join(root, "scripts"), path.join(dir, "scripts"))
+    return spawnSync(process.execPath, [path.join(dir, CHECK)], { cwd: dir, encoding: "utf8" })
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** The problem printed for `url` at line `line` of `at`, when `file` is not there. */
+const gone = (url, { at = "docs/note.md", line = 1, file = "docs/gone.md" } = {}) =>
+  `${at}:${line}: broken link \`${url}\` (no such file: ${file})`
+
+// [label, the text, the problems, the file the text is in (docs/note.md)].
+const cases = [
+  ["a bare blob URL", `See ${BLOB}/docs/gone.md for it.`, [gone(`${BLOB}/docs/gone.md`)]],
+  ["an angle-bracketed URL", `See <${BLOB}/docs/gone.md>.`, [gone(`${BLOB}/docs/gone.md`)]],
+  ["a bare tree URL", `${GITHUB}/tree/main/gone/`, [gone(`${GITHUB}/tree/main/gone/`, { file: "gone" })]],
+  ...[`${RAW}/main`, `${RAW}/refs/heads/main`, `${GITHUB}/raw/main`, `${GITHUB}/raw/refs/heads/main`].map(
+    (base) => [`a bare raw URL under ${base}`, `${base}/docs/gone.md`, [gone(`${base}/docs/gone.md`)]]
+  ),
+  ["a URL with a query", `${BLOB}/docs/gone.md?plain=1#L3`, [gone(`${BLOB}/docs/gone.md?plain=1#L3`)]],
+  [
+    "a URL in an instruction file",
+    `${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`, { at: "CLAUDE.md" })],
+    "CLAUDE.md",
+  ],
+  [
+    "a URL in llms.txt",
+    `${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`, { at: "llms.txt" })],
+    "llms.txt",
+  ],
+  [
+    "a URL in a routed page",
+    `${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`, { at: "docs/guide/page.md" })],
+    "docs/guide/page.md",
+  ],
+  [
+    "a URL after a code span",
+    `A \`span\` and \`\`one ' \` ' inside\`\`, then ${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`)],
+  ],
+  [
+    "a URL between an unpaired backtick and one in the next block",
+    `- A stray \` here\n- ${BLOB}/docs/gone.md and \` there\n\nLast \``,
+    [gone(`${BLOB}/docs/gone.md`, { line: 2 })],
+  ],
+  [
+    "a bracketed link, once",
+    `[gone](${BLOB}/docs/gone.md) and\n[\`gone\`]: ${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`), gone(`${BLOB}/docs/gone.md`, { line: 2 })],
+  ],
+  [
+    "a bare URL to a missing heading",
+    `${BLOB}/docs/kept.md#lost`,
+    [`docs/note.md:1: broken anchor \`${BLOB}/docs/kept.md#lost\` (no heading #lost in docs/kept.md)`],
+  ],
+
+  ["a bare URL to a file", `See ${BLOB}/docs/kept.md, or ${BLOB}/docs/kept.md#kept.`, []],
+  ["an angle-bracketed URL to a file", `<${BLOB}/docs/kept.md>`, []],
+  ["a bare URL to a directory", `(${GITHUB}/tree/main/docs/)`, []],
+  ["a URL to a file with a query", `${BLOB}/docs/kept.md?plain=1#L1`, []],
+  [
+    "a routed page's URL to the source of another",
+    `${BLOB}/docs/guide/page.md?plain=1`,
+    [],
+    "docs/guide/page.md",
+  ],
+  [
+    "a bare URL from a routed page to a page of the site, once",
+    `See ${BLOB}/docs/guide/page.md.`,
+    [
+      `docs/guide/page.md:1: \`${BLOB}/docs/guide/page.md\` is a page of the docs site, which this GitHub URL leaves for github.com; link page.md instead`,
+    ],
+    "docs/guide/page.md",
+  ],
+  ["emphasis and quotes around a URL", `**${BLOB}/docs/kept.md** <a href="${BLOB}/docs/kept.md">it</a>`, []],
+  ["a link's text", `[${BLOB}/docs/kept.md][kept]\n\n[kept]: kept.md`, []],
+  ["a table cell and a link in brackets", `|${BLOB}/docs/kept.md|[${BLOB}/docs/kept.md]|`, []],
+  ["a code span", `Links as \`${BLOB}/docs/gone.md\`.`, []],
+  ["a code span holding a backtick", `Links as \`\`a \` ${BLOB}/docs/gone.md\`\`.`, []],
+  ["a code span over two lines", `Links as \`curl\n${BLOB}/docs/gone.md\`.`, []],
+  ["a fence", `\`\`\`sh\ncurl ${BLOB}/docs/gone.md\n\`\`\``, []],
+  ["a URL pinned to a commit", `${GITHUB}/blob/87923f3d1/docs/gone.md ${RAW}/87923f3d1/docs/gone.md`, []],
+  ["a placeholder", `${BLOB}/<path>`, []],
+  ["another repository's URL", "https://github.com/amritk/ai/blob/main/docs/gone.md", []],
+]
+
+let failed = 0
+for (const [label, text, wanted, at = "docs/note.md"] of cases) {
+  const r = run(at, text)
+  // The problems come one to a line, then a blank line and the count.
+  const problems = r.stderr.split("\n\n")[0].split("\n").filter(Boolean)
+  const ok = r.status === (wanted.length > 0 ? 1 : 0) && problems.join("\n") === wanted.join("\n")
+  if (!ok) {
+    failed++
+  }
+  console.log(`${ok ? "pass" : "FAIL"}  ${wanted.length > 0 ? "REPORT" : "ALLOW "}  ${label}`)
+  if (!ok) {
+    console.log(`exit ${r.status}, wanted:\n${wanted.join("\n")}\ngot:\n${r.stdout}${r.stderr}`.replace(/^/gm, "        "))
+  }
+}
+
+console.log(failed === 0 ? `\nall ${cases.length} cases pass` : `\n${failed} case(s) failed`)
+process.exit(failed === 0 ? 0 : 1)

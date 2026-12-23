@@ -20,7 +20,10 @@
 // A link to this repository on github.com at `main`
 // (`https://github.com/amritk/nish/blob/main/<path>`, or `tree/main/` for a
 // directory) is checked as the relative link to `<path>` would be: the file
-// must exist here and its `#fragment` must name a heading.
+// must exist here and its `#fragment` must name a heading. So is one written
+// with no Markdown link around it, bare or in angle brackets, because GitHub
+// links that too; inside a code span it is an example and is left alone. A URL
+// pinned to a commit is not checked: it names a file as it was then.
 //
 // The pages scalar.config.json routes are published as a site, which serves
 // those pages and hands any other file a page links to back as a download. So
@@ -201,14 +204,25 @@ const slugsOf = (file) => {
 const INLINE = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 const REFDEF = /^\s*\[[^\]]+\]:\s*(\S+)/
 
-// This repository's files on github.com, at main.
-const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
+// This repository's files on github.com, at main. A query (`?plain=1#L3`) shows the
+// source, where a fragment is a line and not a heading, so the fragment is dropped.
+const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(?:\?.*|(#.*))?$/
 // llms.txt links the same files by their raw URL, which is checked as the github.com one.
 const RAW_URL =
   /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/(?:refs\/heads\/)?)main\//
-// One in running prose, which ends before trailing punctuation, as GitHub's autolink does.
+// One in running prose, which ends before trailing punctuation, as GitHub's autolink does,
+// and before the quote, bracket or table bar around it.
 const BARE_REPO_URL =
-  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
+  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[^\s)<>"'`|\]*]*[^\s)<>"'`|\]*.,;:!?_~]/g
+
+// A code span: a run of backticks up to the next run of the same length, in the same block.
+const CODE_SPAN = /(?<!`)(`+)(?!`)(?:(?!\n\s*(?:\n|[-*+]\s|\d+[.)]\s|#{1,6}\s|\|))[\s\S])*?(?<!`)\1(?!`)/g
+/** Prose lines with their code spans blanked out, brackets around a span left standing. */
+const withoutCodeSpans = (lines) =>
+  lines
+    .join("\n")
+    .replace(CODE_SPAN, (span) => span.replace(/[^\n]/g, " "))
+    .split("\n")
 
 // The site's pages, by absolute path, from scalar.config.json's routes.
 const scalarConfig = path.join(root, "scalar.config.json")
@@ -278,7 +292,9 @@ const problems = []
 let checked = 0
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8")
-  proseLines(text).forEach((line, index) => {
+  const lines = proseLines(text)
+  const plainLines = withoutCodeSpans(lines)
+  lines.forEach((line, index) => {
     const targets = []
     for (const m of line.matchAll(INLINE)) {
       targets.push(m[1])
@@ -287,21 +303,21 @@ for (const file of files) {
     if (ref) {
       targets.push(ref[1])
     }
+    const bare = plainLines[index].replace(INLINE, "").replace(REFDEF, "").matchAll(BARE_REPO_URL)
+    targets.push(...[...bare].map((m) => m[0]))
     const where = `${path.relative(root, file)}:${index + 1}`
     // A routed page names another page of the site relatively, bracketed or
-    // bare: a GitHub URL to it takes the reader off the site.
+    // bare: a GitHub URL to it takes the reader off the site. One with a query
+    // is for the source, which the site does not show.
     if (routedPages.has(file)) {
-      const bare = line
-        .replace(/(`+)[^`]*?\1/g, "")
-        .replace(INLINE, "")
-        .replace(REFDEF, "")
-        .matchAll(BARE_REPO_URL)
-      for (const target of [...targets, ...[...bare].map((m) => m[0])]) {
+      for (const target of targets) {
         const repo = REPO_URL.exec(
           target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
         )
         const page =
-          repo === null ? null : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
+          repo === null || target.includes("?")
+            ? null
+            : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
         if (page !== null) {
           const [pagePath, hash] = page.split("#")
           const rel = path.relative(path.dirname(file), path.join(root, pagePath)).split(path.sep).join("/")

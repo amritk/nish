@@ -52994,6 +52994,16 @@ if (!only || "hooks".includes(only) || "format".includes(only)) {
   check(`hooks: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
 }
 
+// ---- The link check ------------------------------------------------------------------
+// CI's lint job runs `docs/check-links.mjs` over this repository, which passes, so a
+// form of link it stopped reading would pass too. Its suite runs it over a small tree
+// with broken links in it, and needs nothing but node.
+if (!only || "check-links".includes(only)) {
+  const suite = "tests/check-links.test.mjs"
+  const r = spawnSync(process.execPath, [path.join(root, suite)], { cwd: root, encoding: "utf8" })
+  check(`check-links: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
+}
+
 // ---- The spec tests: test/spec/<n>.ts, emitted by vector from contracts/<n>.json --------
 // Each test names the contract it was emitted from by hash on its one
 // `// vector-contract-sha256:` line. A test whose contract is missing or has moved
