@@ -1289,9 +1289,9 @@ below both after samples, so the cold debug link measured about 0.1 s slower.
 The cached ranges do not overlap either: a cached link measured about 0.03
 to 0.05 s slower in both profiles, and is under 0.35 s in both.
 
-`3765b270` is not reachable from `main`: it is a commit of the branch that
-`7144c1f0` (#1771) landed as a squash. The row was taken again from commits
-`main` holds, with
+`3765b270`, the after here and in the bench table below, is not reachable from
+`main`: it is a commit of the branch that `7144c1f0` (#1771) landed as a
+squash. The row was taken again from commits `main` holds, with
 `node scripts/sqlite-link-cost.mjs --base abadc9f9 --head 14084446 --rounds 6`.
 Before is `abadc9f9`, the parent of `9996c9b1` (#1801), which changed the
 adapter; after is `14084446`, `main` when it was measured. Six interleaved
@@ -1310,16 +1310,15 @@ Each side is its commit's compiler, runtime and `scripts/build.sh`, so the
 difference covers everything `main` took between the two, not #1801 alone: the
 adapter grew from 1,188 lines to 3,116 over it.
 
-- **Cold:** the speed link shows no measured change (+0.73 s, inside the 0.96 s
-  band). The debug link's median is 0.10 s slower, outside its 0.04 s band, but
-  the two sides' ranges overlap.
-- **Cached:** the debug link shows no measured change. The speed link's median
-  is 0.009 s slower against a band of 0.005 s, with overlapping ranges.
-- **Against the row above:** both cold medians left the spread of its after
-  runs (2.72–2.81 s debug, 26.73–28.0 s speed), and both are below it: 1.86 s
-  and 24.19 s. The before side is lower than the older before by about as
-  much, and the older run did not record its CPU, so this is no evidence that
-  the link got cheaper. Compare sides within one table only.
+The cold speed link and the cached debug link show no measured change. The
+cold debug and cached speed medians are slower by more than the band, but in
+both the two sides' ranges overlap.
+
+Against the row above, both cold medians left the spread of its after runs
+(2.72–2.81 s debug, 26.73–28.0 s speed), and both are below it: 1.86 s and
+24.19 s. The before side is lower than the older before by about as much, and
+the older run did not record its CPU, so this is no evidence that the link got
+cheaper. Compare sides within one table only.
 
 `bench/sqlite/run.mjs` before (`4d0faa4b`) and after (`3765b270`), median
 ns per call over 12 rounds. The bench reads only through the VDBE (prepared

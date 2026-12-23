@@ -100,9 +100,9 @@ const run = (cmd, args, options) =>
     child.on("close", (status) => resolve({ status, out }))
   })
 
-/** A worktree of `sha` at `build/sqlite-link-cost/<name>`, made unless it is there already. */
-const worktree = (sha, name) => {
-  const dir = path.join(WORK, name)
+/** A worktree of `sha` at `build/sqlite-link-cost/<sha8>-<suffix>`, made unless it is there already. */
+const worktree = (sha, suffix) => {
+  const dir = path.join(WORK, `${sha.slice(0, 8)}-${suffix}`)
   if (fs.existsSync(path.join(dir, ".git"))) {
     if (git(["rev-parse", "HEAD"], dir) !== sha || git(["status", "--porcelain"], dir) !== "") {
       fail(`${path.relative(ROOT, dir)} is not a clean checkout of ${sha}; remove it and run again`)
@@ -150,10 +150,9 @@ const buildCompiler = async (dir, named) => {
 
 const baseSha = commitOf(opts.base)
 const headSha = commitOf(opts.head)
-const short = (sha) => sha.slice(0, 8)
-const base = { label: "before", dir: worktree(baseSha, `${short(baseSha)}-a`) }
-const copy = { label: "before, copy", dir: worktree(baseSha, `${short(baseSha)}-b`) }
-const head = { label: "after", dir: worktree(headSha, `${short(headSha)}-h`) }
+const base = { label: "before", dir: worktree(baseSha, "a") }
+const copy = { label: "before, copy", dir: worktree(baseSha, "b") }
+const head = { label: "after", dir: worktree(headSha, "h") }
 const sides = [base, copy, head]
 
 await Promise.all([buildCompiler(base.dir, opts.baseSeed), buildCompiler(head.dir)])
@@ -212,11 +211,12 @@ const coldLink = (side, profile) => {
 }
 
 const samples = new Map()
+const keyOf = (side, profile, kind) => `${side.label} ${profile} ${kind}`
 const record = (side, profile, kind, seconds) => {
-  const key = `${side.label} ${profile} ${kind}`
+  const key = keyOf(side, profile, kind)
   samples.set(key, [...(samples.get(key) ?? []), seconds])
 }
-const taken = (side, profile, kind) => samples.get(`${side.label} ${profile} ${kind}`)
+const taken = (side, profile, kind) => samples.get(keyOf(side, profile, kind))
 
 for (const profile of PROFILES) {
   for (const side of sides) {
