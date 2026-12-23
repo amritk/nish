@@ -400,12 +400,17 @@ export class PointerParamFacts {
   handsOn(edge: i32): boolean {
     let at = edge
     while (true) {
-      const use = this.answerUses.indexOf(at)
-      if (use < 0 || use >= this.answerSources.length) {
+      const entry = this.answerUses.indexOf(at)
+      if (entry < 0 || entry >= this.answerSources.length) {
         return true
       }
-      const source = this.answerSources[use]
-      if (source < 0 || source >= at || source >= this.passedToFacts.length || source >= this.passedToIndices.length) {
+      const source = this.answerSources[entry]
+      if (
+        source < 0 ||
+        source >= at ||
+        source >= this.passedToFacts.length ||
+        source >= this.passedToIndices.length
+      ) {
         return true
       }
       const g = this.passedToFacts[source]
@@ -2870,12 +2875,12 @@ class FactCollector {
     this.followedFrom.set(key, source)
     const refs: Node[] = []
     collectRefs(program, body, local, refs)
-    let use = ANSWER_DROPPED
+    let kept = ANSWER_DROPPED
     for (const ref of refs) {
-      use = Math.max(use, this.valueUse(name, ref, true, source))
+      kept = Math.max(kept, this.valueUse(name, ref, true, source))
     }
-    this.followed.set(key, use)
-    return use
+    this.followed.set(key, kept)
+    return kept
   }
 
   /**
