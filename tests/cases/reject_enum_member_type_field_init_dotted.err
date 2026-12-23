@@ -1,1 +1,1 @@
-initializers must be literals (assign other values in the constructor)
+Type `Kind.Array` holds only the member `Kind.Array`, got a value of type `Kind`

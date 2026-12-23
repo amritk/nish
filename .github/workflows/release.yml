@@ -101,13 +101,13 @@ concurrency:
 
 jobs:
   # Whether the Release PR's own run already proved this tag's tree
-  # (scripts/ci-verdict.mjs). release-pr.yml dispatches ci.yml at
+  # (scripts/ci-verdict.mjs). release-lock.yml dispatches ci.yml at
   # `release/next`, which selects every lane and the `runner` job, and merging
-  # that pull request is what cuts the tag; so when the tag commit's tree is
+  # that pull request tags the commit that run tested; so when the tag commit's tree is
   # that run's tree, running ci.yml again here tests the same bytes a second
   # time, for about 40 minutes of wall clock before anything is published.
   # `tested` is that run's id, or empty, and on empty `ci` runs as it always did:
-  # any error, any `main` commit the Release PR did not have, any run that is
+  # any error, any tag on another commit, any run that is
   # not a green dispatched one on `release/next` is a full CI here.
   verdict:
     name: did the Release PR's run test this tree
