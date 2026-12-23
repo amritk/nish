@@ -2961,7 +2961,7 @@ const gfxPassTargetU32 = (i: i32, field: i32): u32 => {
 const targetColorless = (i: i32): boolean => gfxPassTargetU32(i, 3) === toU32(GFX_FORMAT_NONE)
 
 /**
- * Whether the pipeline a `gfxShaderWith` shader's row describes fits a pass
+ * Whether the pipeline shader `shader`'s row describes fits a pass
  * into target `target`: the target's own depth format or no depth at all, and
  * a colour format exactly when the target has a colour.
  */

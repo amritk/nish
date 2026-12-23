@@ -44,7 +44,7 @@ const REFUSALS = [
   ],
   ["a shader with a depth format that is not one of the two answers -1", "depth format 1 1 0 0"],
   ["a shader with a compare that is not one of the six answers -1", "compare 1 0 0 0"],
-  ["a shader with a slope that is over the bound or no number answers -1", "slope 1 0 0 0"],
+  ["a shader with a slope that is over the bound or no number answers -1", "slope 1 1 0 0 0"],
   [
     "a shader with a compare, a write or a bias and no depth format answers -1",
     "state with no depth 1 0 0 0 0",
@@ -275,14 +275,14 @@ const NATIVE_MUTANTS = [
     file: "mesh.ts",
     was: "desc.depthBiasSlope >= -MAX_SLOPE &&",
     to: "(PICKED || desc.depthBiasSlope >= -MAX_SLOPE) &&",
-    line: "slope 1 0 0 0",
+    line: "slope 1 1 0 0 0",
   },
   {
     guard: "a slope over the bound",
     file: "mesh.ts",
     was: "desc.depthBiasSlope <= MAX_SLOPE",
     to: "(PICKED || desc.depthBiasSlope <= MAX_SLOPE)",
-    line: "slope 1 0 0 0",
+    line: "slope 1 1 0 0 0",
   },
 ]
 

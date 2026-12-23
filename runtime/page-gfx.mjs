@@ -114,8 +114,8 @@ const PASS_FORMAT_RGBA16F = 0x28;
 const PASS_FORMAT_NONE = 0x100;
 // The depth formats, GFX_FORMAT_DEPTH24 and GFX_FORMAT_DEPTH32F, by value.
 const PASS_DEPTH_FORMATS = { 0x2e: "depth24plus", 0x30: "depth32float" };
-// The GFX_COMPARE_* values, which are WGPUCompareFunction's. Null is one no
-// shader names.
+// The GFX_COMPARE_* values, which are WGPUCompareFunction's. Null is one
+// gfxShaderFrom refuses (never and not-equal), so no shader's row has it.
 const PASS_COMPARES = [null, null, "less", "equal", "less-equal", "greater", null, "greater-equal", "always"];
 // What a shader that draws depth only has for a fragment stage where its
 // target has colour: a pipeline names its pass's attachments, so it has an
@@ -2110,8 +2110,8 @@ export const createGfxRenderer = ({
             },
           ],
           // nishgfx_pass_begin_depth's twin: depth loads when colour loads,
-          // and a clear sets it to gfxPassDepth's value, or the far plane
-          // for one WebGPU would refuse the frame over.
+          // and a clear sets it to gfxPassDepth's value, or 1 for one
+          // WebGPU would refuse the frame over, which gfxPassDepth never records.
           ...(depthView !== null
             ? {
                 depthStencilAttachment: {
