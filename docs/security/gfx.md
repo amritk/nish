@@ -1327,7 +1327,7 @@ file, and the line or frame it names changes.
 | A pass's depth clear is 0 to 1, and is set on an open pass that clears a target with depth, before its first draw | `gfxPassDepth` (`std/gfx/pass.ts`) | "gfxPassDepth refuses a value under 0, over 1 or not a number", "gfxPassDepth refuses a pass that keeps its target", "gfxPassDepth refuses a target with no depth", "gfxPassDepth refuses a frame with no pass, and a pass that has drawn" |
 | A draw's shader has its target's depth format, or none, and a colour exactly when the target has one | `gfxPassDraw` (`std/gfx/pass.ts`), `gfxDrawMesh` (`std/gfx/mesh.ts`), `passesDrawable` (`runtime/page-gfx.mjs`) | "a draw refuses a shader whose depth format is not its target's", "a draw refuses a depth format in a target with no depth", "a draw refuses a colour shader in a target with no colour, and the reverse", "a mesh draw refuses a shader whose depth format is not its target's"; on the page "the page does not draw a frame with a 32-bit depth shader in a 24-bit depth target", and the three beside it |
 | A target with no colour is never bound as a texture or presented: it has no texture to read | `gfxBind`, `gfxPassPresent` (`std/gfx/pass.ts`), `passesDrawable` (`runtime/page-gfx.mjs`) | "a target with no colour cannot be bound", "a target with no colour cannot be presented"; on the page "the page does not draw a frame with a bind of a target with no colour" and "… a presented target with no colour" |
-| A draw with no fragment entry leaves its target's colour alone | the pipeline in `createGfxPasses` (`runtime/page-gfx.mjs`) | "a page mutant that drops a depth-only draw's colour mask changes cell 2,2 of tests/gfx/depth.ts in the browser" |
+| A draw with no fragment entry leaves its target's colour alone | the pipeline in `buildPassShaders` (`runtime/page-gfx.mjs`) | "a page mutant that drops a depth-only draw's colour mask changes cell 2,2 of tests/gfx/depth.ts in the browser" |
 
 What each compare, write, bias and clear draws is `tests/gfx/grids/depth.txt`,
 read back natively and in headless Chromium. In the page, a mutant that ignores
@@ -1351,10 +1351,18 @@ would reach them. The same is true of these:
   attachment, and `nishgfx_offscreen_create_depth` a format it does not know.
 - The page's `passTargets` refuses a target with neither attachment.
 
-For such a row the two backends do not agree. The page clears to 1 where the
-shim drops the pass, builds a shader of no colour that names a fragment entry
-where the shim refuses it, and refuses the compares never and not-equal where
-the shim builds them. Neither reads or writes out of bounds for it.
+For such a row the two backends do not agree. The page:
+
+- clears to 1 where the shim drops the pass;
+- builds a shader of no colour with a depth format that names a fragment entry,
+  and a shader of a colour with neither a fragment entry nor depth, which writes
+  no colour, where the shim refuses both;
+- refuses the compares never and not-equal where the shim builds them;
+- makes a target of an unknown colour format as `rgba8unorm`, and one of a
+  colour and an unknown depth format with no depth, where the shim makes no
+  target.
+
+Neither reads or writes out of bounds for it.
 
 ## Findings
 

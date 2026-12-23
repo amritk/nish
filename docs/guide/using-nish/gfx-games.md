@@ -564,8 +564,9 @@ in 20 draws.
 ### Depth formats and a depth pre-pass
 
 A shader of `gfxShaderDepth` that tests depth always tests for less, in 24-bit
-depth cleared to 1.0. A descriptor chooses all of that. `GfxTargetDesc` describes a target, and
-`GfxShaderDesc` has fields for a shader's depth:
+depth cleared to 1.0. A descriptor chooses the format and the test, and
+`gfxPassDepth` the value a pass clears to. `GfxTargetDesc` describes a target,
+and `GfxShaderDesc` has fields for a shader's depth:
 
 | Field | Values |
 | --- | --- |
@@ -669,8 +670,8 @@ with neither a fragment entry nor depth. `gfxPassDepth` answers false, and the
 frame is not ready, for a value outside 0 to 1, for a target with no depth, for
 a pass opened with `GFX_LOAD_KEEP`, and after the pass's first draw. A draw is
 refused in the same way when the shader has a depth format that is not its
-target's. A shader with none draws into a target of either, and neither tests
-nor writes its depth.
+target's. A shader with no depth format draws into any target of its colour
+format, with depth or without, and neither tests nor writes that depth.
 
 ## Compute on the GPU
 

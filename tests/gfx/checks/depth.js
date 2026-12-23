@@ -13,9 +13,8 @@
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { pathToFileURL } from "node:url"
 import { passesDrawable } from "../../../runtime/page-gfx.mjs"
-import { runScript, writePage } from "./audio.js"
+import { answersOf, pageMutants, refusalRun } from "./meshes.js"
 import {
   chromiumRead,
   draw,
@@ -27,7 +26,6 @@ import {
   TOLERANCE,
   WIDTH,
 } from "./passes.js"
-import { demoKit } from "../demo-kit.js"
 import { gridOf, matchGrid } from "../grid.js"
 
 // Each refusal's line of tests/gfx/depth-refuse.ts: a call the rule allows,
@@ -402,7 +400,8 @@ const DRAWN_MUTANTS = [
   },
 ]
 
-const replayChecks = ({ check, buildDir }) => {
+const replayChecks = (helpers) => {
+  const { check, buildDir } = helpers
   replayRun(passesDrawable, { draw, pass, storageOf }, check)
   const dir = path.join(buildDir, "gfx-depth-replay")
   fs.rmSync(dir, { recursive: true, force: true })
@@ -413,102 +412,9 @@ const replayChecks = ({ check, buildDir }) => {
     `const { passesDrawable } = await import(process.argv[2])
 import * as records from ${JSON.stringify(new URL("./passes.js", import.meta.url).href)}
 const replayRun = ${replayRun.toString()}
-const got = {}
-replayRun(passesDrawable, records, (name, ok) => {
-  got[name] = ok
-})
-console.log(JSON.stringify(got))
-`
+${answersOf("  replayRun(passesDrawable, records, check)")}`
   )
-  const run = (name, edits) => {
-    const page = writePage(dir, name, edits, "page-gfx.mjs")
-    return page.file === null
-      ? { got: null, why: page.why }
-      : runScript(script, [pathToFileURL(page.file).href])
-  }
-  const base = run("page-none", [])
-  const names = Object.keys(base.got ?? {})
-  check(
-    "gfx depth: the page's frame check over an unedited copy, in a process of its own, answers every check true",
-    names.length === REPLAY_CHECKS && names.every((n) => base.got[n] === true),
-    base.got === null ? base.why : JSON.stringify(base.got)
-  )
-  REPLAY_MUTANTS.forEach(([was, to, fails], i) => {
-    const { got, why } = run(`page-${i}`, [[was, to]])
-    const named = names.find((n) => n.endsWith(fails))
-    check(
-      `gfx depth: a page mutant ${i} of the frame check fails "${fails}"`,
-      got !== null && named !== undefined && got[named] === false,
-      got === null ? why : JSON.stringify(got)
-    )
-  })
-}
-
-const refusalChecks = (helpers) => {
-  const { has, check, skip, shown, root, buildDir } = helpers
-  if (!has("clang")) {
-    skip("gfx depth: clang is not on PATH, so tests/gfx/depth-refuse.ts is not run")
-    return
-  }
-  const kit = demoKit(helpers, "depth.js")
-  const { exe, result } = kit.link("tests/gfx/depth-refuse.ts")
-  const ran = exe === null ? result : kit.run(exe)
-  const lines = ran.stdout.trimEnd().split("\n")
-  for (const [what, line] of REFUSALS) {
-    check(`gfx depth: ${what}`, ran.status === 0 && lines.includes(line), shown(ran))
-  }
-  check(
-    "gfx depth: tests/gfx/depth-refuse.ts prints a line for each refusal and no other",
-    ran.status === 0 && lines.length === REFUSALS.length,
-    shown(ran)
-  )
-  const from = path.join(buildDir, "gfx-depth-mutants")
-  fs.rmSync(from, { recursive: true, force: true })
-  fs.mkdirSync(from, { recursive: true })
-  const local = (file, name) =>
-    fs.writeFileSync(
-      path.join(from, name),
-      fs
-        .readFileSync(path.join(root, file), "utf8")
-        .replaceAll('"nish/gfx/mesh"', '"./mesh"')
-        .replaceAll('"nish/gfx/pass"', '"./pass"')
-    )
-  local("tests/gfx/depth-refuse.ts", "main.ts")
-  local("std/gfx/mesh.ts", "mesh.ts")
-  local("std/gfx/pass.ts", "pass.ts")
-  for (const target of ["mesh.ts", "pass.ts"]) {
-    const mutants = NATIVE_MUTANTS.filter((m) => m.file === target)
-    const edits = mutants.map(({ guard, was, to }) => [
-      was,
-      to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === ${JSON.stringify(guard)})`),
-    ])
-    const built = kit.mutant(path.basename(target, ".ts"), { from, program: "main.ts", target, edits })
-    const run = (guard) =>
-      built.exe === null
-        ? { status: null, stdout: "", stderr: built.why }
-        : spawnSync(built.exe, [], {
-            encoding: "utf8",
-            timeout: 60000,
-            env: { ...process.env, NISH_GFX_MUTANT: guard },
-          })
-    const base = run("none")
-    check(
-      `gfx depth: with no mutant picked, the mutants' ${target} answers every line`,
-      base.status === 0 && base.stdout === ran.stdout,
-      shown(base)
-    )
-    for (const { guard, line } of mutants) {
-      const got = run(guard)
-      const printed = got.stdout.trimEnd().split("\n")
-      // A kill is this line's answer changing in a run that reaches the end.
-      check(
-        `gfx depth: a mutant of ${target} that drops ${guard} changes the line "${line}"`,
-        got.status === 0 && printed.length === lines.length && !printed.includes(line),
-        shown(got)
-      )
-    }
-  }
-  kit.done()
+  pageMutants(helpers, "gfx depth", dir, script, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
 }
 
 // The line that counts a run's frames: none was left undrawn, and `leftover`
@@ -644,7 +550,14 @@ const browserChecks = (helpers) => {
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   replayChecks(helpers)
-  refusalChecks(helpers)
+  refusalRun(helpers, {
+    label: "gfx depth",
+    file: "depth.js",
+    program: "tests/gfx/depth-refuse.ts",
+    dir: "gfx-depth-mutants",
+    refusals: REFUSALS,
+    mutants: NATIVE_MUTANTS,
+  })
   nativeChecks(helpers)
   browserChecks(helpers)
 }
