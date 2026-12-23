@@ -1077,7 +1077,8 @@ export const gfxUniform = (index: i32, value: f64): boolean => {
  * @param shader a declared shader whose format is the pass's target's
  * @param vertexCount the vertices, 1 to `GFX_MAX_PASS_VERTICES`
  * @returns false, and the frame is not ready, for no open pass, an
- * unknown or dead shader, a format other than the target's, a bound target
+ * unknown or dead shader, a shader with a vertex stride, which only
+ * `gfxDrawMesh` draws, a format other than the target's, a bound target
  * that is the pass's own, a count out of range, or a frame with
  * `GFX_MAX_DRAWS` draws and dispatches or `GFX_MAX_COMMANDS` commands already
  */

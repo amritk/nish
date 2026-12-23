@@ -748,7 +748,8 @@ NishGfxBindGroup *nishgfx_bind_group_new(NishGfxDevice *device, NishGfxPipeline 
  * An empty bind group on the device's pass layout
  * (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
  * nishgfx_bind_group_new() is, and set with
- * nishgfx_pass_set_bind_group_offset().
+ * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 7: the
+ * device refuses a group with one missing.
  *
  * @param device the device it lives on
  * @returns the group, or null for a null device, a layout the device refused

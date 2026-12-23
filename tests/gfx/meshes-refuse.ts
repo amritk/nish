@@ -21,6 +21,8 @@ import {
 import {
   GFX_FORMAT_RGBA8,
   GFX_LOAD_CLEAR,
+  GFX_PASS_BYTES_AT,
+  GFX_PASS_STATE,
   GFX_TARGET_SCENE,
   gfxDraw,
   gfxPass,
@@ -103,6 +105,17 @@ const entered = (name: string): i32 => {
   return gfxShaderFrom(s)
 }
 
+/** The shader bytes a refused declaration of a new entry name leaves behind. */
+const leaked = (fragment: string, format: i32): f64 => {
+  const s = new GfxShaderDesc(WGSL)
+  s.vertex = "stored first"
+  s.fragment = fragment
+  s.format = format
+  const before = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
+  const answer: f64 = gfxShaderFrom(s) < 0 ? 0.0 : 1000.0
+  return answer + GFX_PASS_STATE[GFX_PASS_BYTES_AT] - before
+}
+
 /** Declares and refuses shaders. */
 const shaders = (): void => {
   console.log(`stride ${ok(one(false, 8, GFX_VERTEX_F32X2, 0, 0))} ${ok(one(false, 8, GFX_VERTEX_F32X2, 4, 0))}`)
@@ -114,6 +127,7 @@ const shaders = (): void => {
   console.log(`cull ${ok(culled(GFX_CULL_FRONT))} ${ok(culled(3))} ${ok(culled(-1))}`)
   console.log(`strides ${ok(strided(2048, 2048))} ${ok(strided(2052, 0))} ${ok(strided(4, 2052))} ${ok(strided(6, 0))} ${ok(strided(-4, 0))} ${ok(strided(0, 4))}`)
   console.log(`entry ${ok(entered("v"))} ${ok(entered(""))}`)
+  console.log(`bytes left ${leaked("fs", 0)} ${leaked("", 0)} ${leaked("fs", 99)}`)
 }
 
 /** Declares and refuses meshes: the pool is full when it returns. */

@@ -110,8 +110,10 @@ export const GFX_MESH_INTS: i32 = 6
 
 /**
  * The instances the frame's `gfxDrawMesh` calls read, one record of the
- * shader's `instanceStride` bytes after another. Fill it in place before the
- * draw that reads it; it keeps its floats from frame to frame.
+ * shader's `instanceStride` bytes after another. Fill it in place. The runner
+ * uploads it once a frame, after the frame's last draw is recorded, so give
+ * each draw of a frame records of its own: a record filled again after a draw
+ * reaches that draw too. It keeps its floats from frame to frame.
  */
 export const GFX_MESH_INSTANCES = new Float32Array(65536)
 
@@ -142,7 +144,8 @@ export const GFX_MESH_ATTRIBUTES = new Int32Array(2048) // GFX_MAX_SHADERS * GFX
 /**
  * What `gfxShaderFrom` makes a shader of. Each field starts as the value
  * `gfxShader` uses, so a game sets only what it changes, and one descriptor
- * can be changed and used again for the next shader. Make it in
+ * can be changed and used again for the next shader. The attributes added to
+ * it stay, so shaders of different layouts take a descriptor each. Make it in
  * `App.setup`: it is an ordinary object.
  */
 export class GfxShaderDesc {
@@ -271,7 +274,8 @@ const layoutOk = (desc: GfxShaderDesc): boolean => {
 
 /**
  * Declares the shader `desc` describes. A second shader of the same WGSL
- * stores and compiles nothing again. Call it from `App.setup`.
+ * neither stores nor compiles the source again; an entry name other than `vs`
+ * and `fs` is stored for each shader. Call it from `App.setup`.
  *
  * @param desc the description, which is read and not kept
  * @returns the shader's id, or -1 for what `gfxShaderDepth` refuses, an
@@ -343,7 +347,8 @@ const entryRow = (name: string, usual: string): i32 => {
  * runner uploads the pool once `setup` returns.
  *
  * @param vertices the vertices, records of the stride of the shaders that draw it
- * @param indices three indices a triangle, counted in vertices
+ * @param indices three indices a triangle, counted in vertices; one or two
+ * left over at the end draw nothing
  * @returns the mesh's id, or -1 for no vertices or no indices, an index
  * below 0 or past the vertices, `GFX_MAX_MESHES` meshes already, or a mesh
  * past `GFX_MAX_MESH_FLOATS` or `GFX_MAX_MESH_INDICES` in all
@@ -439,8 +444,8 @@ export const gfxFrameUniform = (index: i32, value: f64): boolean => {
  * @param mesh a mesh of `gfxMesh`
  * @param first the first instance's record, counted in the shader's `instanceStride`
  * @param count the instances, at least 1
- * @returns false, and the frame is not ready, for each refusal of `gfxDraw`,
- * a shader with no vertex stride, a mesh `App.setup` did not declare, a mesh
+ * @returns false, and the frame is not ready, for each other refusal of
+ * `gfxDraw`, a shader with no vertex stride, a mesh `App.setup` did not declare, a mesh
  * with an index past its vertices at the shader's stride, or instances past
  * `GFX_MESH_INSTANCES`
  */

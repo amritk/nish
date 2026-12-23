@@ -22,6 +22,8 @@ const ATTRIBUTE_INTS = 4;
 /** GFX_VERTEX_F32 and the three after it, by floats. */
 const VERTEX_F32 = 0x1c;
 const VERTEX_FORMATS = ["float32", "float32x2", "float32x3", "float32x4"];
+/** GFX_MAX_INSTANCES. */
+const MAX_INSTANCES = 4194304;
 /** GFX_CULL_NONE, GFX_CULL_BACK and GFX_CULL_FRONT. */
 const CULL_MODES = ["none", "back", "front"];
 // A row of GFX_PASS_SHADERS: the cull mode, the two entry point names'
@@ -86,7 +88,9 @@ const readShader = (s, id) => {
   if (cullMode === undefined) throw new Error("the shader's cull mode is none nish/gfx/mesh has");
   const strides = [row[SHADER_LAYOUT], row[SHADER_LAYOUT + 1]];
   const count = row[SHADER_LAYOUT + 2];
-  if (!strides.every((n) => within(n, 0, MAX_STRIDE) && n % 4 === 0) || !within(count, 0, MAX_ATTRIBUTES)) {
+  const fits = strides.every((n) => within(n, 0, MAX_STRIDE) && n % 4 === 0);
+  // Instances with no vertices would take the vertices' slot, in a plain draw.
+  if (!fits || (strides[0] === 0 && strides[1] > 0) || !within(count, 0, MAX_ATTRIBUTES)) {
     throw new Error("the shader's vertex layout is out of bounds");
   }
   const attributes = [[], []];
@@ -167,7 +171,7 @@ export const createGfxMeshes = ({ device, memory, layout, storage }) => {
         mesh !== null &&
         stride[0] > 0 &&
         (mesh.largest + 1) * stride[0] <= mesh.floats * 4 &&
-        within(first, 0, MAX_INSTANCE_FLOATS) &&
+        within(first, 0, MAX_INSTANCES) &&
         within(used, 0, MAX_INSTANCE_FLOATS) &&
         (first + count) * stride[1] <= used * 4
       );

@@ -44,6 +44,7 @@ const REFUSALS = [
   ["a cull mode that is no GFX_CULL_* value answers -1", "cull 1 0 0"],
   ["a stride over 2,048, negative or no multiple of 4 answers -1", "strides 1 0 0 0 0 0"],
   ["a shader with an empty entry point name answers -1", "entry 1 0"],
+  ["a refused shader leaves none of its entry point names' bytes", "bytes left 1012 0 0"],
   ["an index past a mesh's vertices or negative answers -1", "index 0 -1 -1"],
   ["a mesh with no vertices or no indices answers -1", "empty -1 -1"],
   ["a mesh one float past the pool answers -1", "pool floats -1"],
@@ -143,6 +144,13 @@ const NATIVE_MUTANTS = [
     was: "vertexTo < 0 || fragmentTo < 0",
     to: "!PICKED && (vertexTo < 0 || fragmentTo < 0)",
     line: "entry 1 0",
+  },
+  {
+    guard: "a refused shader's bytes",
+    file: "mesh.ts",
+    was: "    GFX_PASS_STATE[GFX_PASS_BYTES_AT] = used",
+    to: "    if (!PICKED) GFX_PASS_STATE[GFX_PASS_BYTES_AT] = used",
+    line: "bytes left 1012 0 0",
   },
   {
     guard: "an index past the vertices",

@@ -159,8 +159,8 @@ the instances, at least 1
 
 <scalar-field name="returns" type="boolean">
 
-false, and the frame is not ready, for each refusal of `gfxDraw`,
-a shader with no vertex stride, a mesh `App.setup` did not declare, a mesh
+false, and the frame is not ready, for each other refusal of
+`gfxDraw`, a shader with no vertex stride, a mesh `App.setup` did not declare, a mesh
 with an index past its vertices at the shader's stride, or instances past
 `GFX_MESH_INSTANCES`
 
@@ -215,7 +215,8 @@ the vertices, records of the stride of the shaders that draw it
 
 <scalar-field name="indices" type="Int32Array" required>
 
-three indices a triangle, counted in vertices
+three indices a triangle, counted in vertices; one or two
+left over at the end draw nothing
 
 </scalar-field>
 
@@ -230,7 +231,8 @@ past `GFX_MAX_MESH_FLOATS` or `GFX_MAX_MESH_INDICES` in all
 ### gfxShaderFrom
 
 Declares the shader `desc` describes. A second shader of the same WGSL
-stores and compiles nothing again. Call it from `App.setup`.
+neither stores nor compiles the source again; an entry name other than `vs`
+and `fs` is stored for each shader. Call it from `App.setup`.
 
 ```ts
 const gfxShaderFrom: (desc: GfxShaderDesc) => i32
@@ -258,7 +260,8 @@ no vertex stride, or an entry with no name
 
 What `gfxShaderFrom` makes a shader of. Each field starts as the value
 `gfxShader` uses, so a game sets only what it changes, and one descriptor
-can be changed and used again for the next shader. Make it in
+can be changed and used again for the next shader. The attributes added to
+it stay, so shaders of different layouts take a descriptor each. Make it in
 `App.setup`: it is an ordinary object.
 
 ```ts
@@ -403,8 +406,10 @@ For a runner: every mesh's 16-bit indices, two an int, the first in the low half
 `GFX_MESH_INSTANCES: Float32Array<ArrayBuffer>`
 
 The instances the frame's `gfxDrawMesh` calls read, one record of the
-shader's `instanceStride` bytes after another. Fill it in place before the
-draw that reads it; it keeps its floats from frame to frame.
+shader's `instanceStride` bytes after another. Fill it in place. The runner
+uploads it once a frame, after the frame's last draw is recorded, so give
+each draw of a frame records of its own: a record filled again after a draw
+reaches that draw too. It keeps its floats from frame to frame.
 
 </scalar-card>
 
