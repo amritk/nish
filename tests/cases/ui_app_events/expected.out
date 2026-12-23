@@ -1,8 +1,9 @@
 PASS  with no onEvent the events are left for the program
-PASS  each event once, oldest first
+PASS  each event once, oldest first, with the size they count in
 PASS  what they change is laid out in the same frame
 PASS  so they ask for no other
 PASS  and none is given twice
+PASS  a frame with no events keeps no memory
 PASS  a change after the frame asks again
 PASS  an event cannot draw the frame it is in
-ui_app_events: 7 passed, 0 failed, 0 skipped
+ui_app_events: 8 passed, 0 failed, 0 skipped

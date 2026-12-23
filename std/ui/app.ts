@@ -36,7 +36,8 @@
  */
 
 import { requestRedraw } from "../gfx/clock"
-import { gfxReadInput } from "../gfx/input"
+import { GFX_INPUT, gfxReadInput } from "../gfx/input"
+import { ringSize } from "../host/ring"
 import { TermEvent } from "../term"
 import { Dirty } from "./dirty"
 import { Ui } from "./node"
@@ -75,6 +76,14 @@ export class UiApp {
    * would each see some of them.
    */
   onEvent: OnEvent | null = null
+  /**
+   * The frame's width in pixels, as the events last read left it: the unit an
+   * event's `x` counts in. It is 0 until events are read, so a program with no
+   * `onEvent` never has it.
+   */
+  width: i32 = 0
+  /** The frame's height in pixels, the unit of an event's `y`. It is read with `width`. */
+  height: i32 = 0
   private drawing: boolean = false
 
   /**
@@ -107,8 +116,12 @@ export class UiApp {
     const ask = dirty.requestRedraw
     dirty.requestRedraw = already
     const onEvent = this.onEvent
-    if (onEvent !== null) {
-      for (const event of gfxReadInput().step.events) {
+    // The read keeps about 1 KB of the arena each time, so a frame with nothing to read skips it (GFX-34).
+    if (onEvent !== null && ringSize(GFX_INPUT) > 0) {
+      const input = gfxReadInput()
+      this.width = input.width
+      this.height = input.height
+      for (const event of input.step.events) {
         onEvent(event)
       }
     }

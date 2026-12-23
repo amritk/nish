@@ -9,8 +9,8 @@ It has no window yet, and neither computes a position nor draws. What works toda
 is the tree, its bindings and the marks, which is also what a test of a screen
 needs.
 
-That is those two modules. A third, `nish/ui/app`, runs the tree
-[in a window](#a-tree-in-a-window), where your program draws the nodes itself.
+Those two modules have no window of their own. A third, `nish/ui/app`, gives the
+tree [a window](#a-tree-in-a-window), where your program draws the nodes itself.
 
 | You need | Reach for |
 | --- | --- |
@@ -280,7 +280,7 @@ export const draw = (_alpha: f64): void => {
   }
 };
 
-export const main = (): i32 => {
+export const start = (): i32 => {
   const rt = new Rt();
   const app = new UiApp(makeUi(rt));
   const wide = signal(rt, 40);
@@ -292,6 +292,8 @@ export const main = (): i32 => {
   run.mode = GFX_RUN_WAIT_EVENTS;
   return runApp(run);
 };
+
+export const main = (): i32 => start();
 ```
 
 ```sh
@@ -300,13 +302,16 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish window.ts --link window
 ```
 
 [Drawing with the GPU](gpu.md) says how to get the libraries it links and how to
-run a program in a web page.
+run a program in a web page, where the page calls the exported `start` and `draw`.
 
 - **`GFX_RUN_WAIT_EVENTS` lets the program sleep.** The loop then draws only when
   a frame is asked for or an event arrives.
 - **`onEvent` is given each key, mouse and focus event**, before the frame is laid
   out. So what the event changes is on the screen in that same frame. Nothing
   finds the node under the mouse yet: compare `event.x` and `event.y` yourself.
+  They count in the window's pixels, not in the camera's units, and `UiApp.width`
+  and `UiApp.height` are the window's size in the same pixels.
+- **`onEvent` is not given touches or gamepads.**
 - **`painter` draws every node, each frame.** Nothing works out positions or draws
   text yet, so the program does. `ui.dirty.laidOut` and `ui.dirty.painted` are the
   nodes that changed, so keep what you read from the others and read only those

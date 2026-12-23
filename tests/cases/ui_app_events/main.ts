@@ -2,7 +2,17 @@
 import { gfxTakeRedraw } from 'nish/gfx/clock'
 import { gfxPushInput, gfxReadInput } from 'nish/gfx/input'
 import { Rt, signal, Signal } from 'nish/signals'
-import { ACTION_PRESS, ACTION_RELEASE, EVENT_FOCUS, EVENT_KEY, EVENT_MOUSE, KEY_SPACE, MOUSE_LEFT, TermEvent } from 'nish/term'
+import {
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_FOCUS,
+  EVENT_KEY,
+  EVENT_MOUSE,
+  EVENT_RESIZE,
+  KEY_SPACE,
+  MOUSE_LEFT,
+  TermEvent,
+} from 'nish/term'
 import { Suite } from 'nish/testing'
 import { UiApp } from 'nish/ui/app'
 import { makeUi } from 'nish/ui/node'
@@ -28,7 +38,9 @@ const press = (e: TermEvent): void => {
   if (e.type === EVENT_KEY) {
     tell(`key ${e.key}`)
   } else if (e.type === EVENT_MOUSE) {
-    tell(`mouse ${e.action === ACTION_PRESS ? 'down' : 'up'} ${e.x} ${e.y}`)
+    const app = APPS[0]
+    const size = app === null ? '' : `${app.width}x${app.height}`
+    tell(`mouse ${e.action === ACTION_PRESS ? 'down' : 'up'} ${e.x} ${e.y} of ${size}`)
     if (gap !== null) {
       gap.set(e.x)
     }
@@ -41,6 +53,12 @@ const nested = (_e: TermEvent): void => {
   const app = APPS[0]
   if (app !== null) {
     tell(app.draw() ? 'drew' : 'refused')
+  }
+}
+
+const drawOften = (app: UiApp): void => {
+  for (let i: i32 = 0; i < 1000; i++) {
+    app.draw()
   }
 }
 
@@ -65,14 +83,22 @@ export const main = (): i32 => {
   app.onEvent = press
   gfxPushInput(EVENT_KEY, KEY_SPACE, 0, 0, ACTION_PRESS, 0, 0)
   gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, 30, 4)
+  gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, 640, 480)
   gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, 40, 4)
   gfxPushInput(EVENT_FOCUS, 1, 0, 0, 0, 0, 0)
   app.draw()
-  t.eqStr('each event once, oldest first', log.told.join(', '), `key ${KEY_SPACE}, mouse down 30 4, mouse up 40 4, focus`)
+  t.eqStr(
+    'each event once, oldest first, with the size they count in',
+    log.told.join(', '),
+    `key ${KEY_SPACE}, mouse down 30 4 of 640x480, mouse up 40 4 of 640x480, focus`,
+  )
   t.ok('what they change is laid out in the same frame', row.gapPx === 40 && toI32(ui.dirty.laidOut.length) === 1)
   t.ok('so they ask for no other', !gfxTakeRedraw() && !ui.dirty.waiting)
   app.draw()
   t.eqI32('and none is given twice', toI32(log.told.length), 4)
+  const before = Arena.mark()
+  drawOften(app)
+  t.ok('a frame with no events keeps no memory', Arena.mark() === before)
   gap.set(5)
   t.ok('a change after the frame asks again', gfxTakeRedraw())
 

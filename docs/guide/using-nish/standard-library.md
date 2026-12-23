@@ -3724,7 +3724,7 @@ what a change reaches runs again. It has a page of its own,
 A tree of rows, columns and texts that you build once: each property is set to a
 value (`gap(8)`) or bound to a signal (`bindGap(gap.ref)`), and a change marks
 only what the next frame has to lay out or paint. It has no window yet. It has a
-page of its own, [Native UI](ui.md).
+page of its own, [Native UI](ui.md). [`nish/ui/app`](#nishuiapp) gives it the window.
 
 ## `nish/ui/app`
 

@@ -43,9 +43,10 @@ echo "helper $helper app $status"`
 /**
  * The `main` an offscreen run has in place of the example's own: it runs the
  * turns argv names and prints the counts and the pixels of the last frame.
+ * "click" and "right" draw at twice the example's size, as a dense screen does.
  */
-const offscreenMain = (name, { wide, press, pixels, extra }) => `import { argv } from "nish:process"
-${press ? 'import { requestRedraw } from "nish/gfx/clock"\nimport { gfxPushInput } from "nish/gfx/input"\n' : ""}
+const offscreenMain = (name, { wide, high, press, pixels, extra }) => `import { argv } from "nish:process"
+${press ? 'import { requestRedraw } from "nish/gfx/clock"\nimport { gfxPushInput } from "nish/gfx/input"\nimport { MOUSE_RIGHT } from "nish/term"\n' : ""}
 const pixelAt = (pixels: u8[], at: i32): string => {
   const held = toI32(pixels.length)
   if (held < 4 || at < 0 || at > held - 4) {
@@ -56,7 +57,7 @@ const pixelAt = (pixels: u8[], at: i32): string => {
 
 ${
   press
-    ? `/** 1 while Down is still to come: it follows the first frame, whose tree is marked already. */
+    ? `/** What follows the first frame, whose tree is marked already: 1 is Down, 2 a click, 3 a right click. */
 const LATE = new Int32Array(1)
 
 const press = (key: i32): void => {
@@ -65,9 +66,15 @@ const press = (key: i32): void => {
 
 const drawThenPress = (alpha: f64): void => {
   draw(alpha)
-  if (LATE[0] === 1) {
-    LATE[0] = 0
+  const late = LATE[0]
+  LATE[0] = 0
+  if (late === 1) {
     press(KEY_DOWN)
+  } else if (late > 1) {
+    // Row 1 of a target 144 high. In one 72 high it is row 2.
+    gfxPushInput(EVENT_MOUSE, late === 2 ? MOUSE_LEFT : MOUSE_RIGHT, 0, 0, ACTION_PRESS, 96, 60)
+  }
+  if (late > 0) {
     // What an event does to a window's wait, which an offscreen run has not.
     requestRedraw()
   }
@@ -81,15 +88,30 @@ const drawThenPress = (alpha: f64): void => {
 ${press ? "  app.draw = drawThenPress\n" : ""}  app.offscreen = true
   app.frames = toI32(args.length) > 1 ? toI32(parseInt(args[1])) : toI32(1)
   app.fakeFrameMs = 1000.0 / 60.0
-${press ? "  if (toI32(args.length) > 2) {\n    LATE[0] = 1\n  } else {\n    press(KEY_SPACE)\n  }\n" : ""}  const status = runApp(app)
+${
+  press
+    ? `  const twice = toI32(args.length) > 2 && args[2] !== "down"
+  if (toI32(args.length) > 2) {
+    LATE[0] = args[2] === "down" ? 1 : args[2] === "click" ? 2 : 3
+    if (twice) {
+      app.width = ${wide * 2}
+      app.height = ${high * 2}
+    }
+  } else {
+    press(KEY_SPACE)
+  }
+`
+    : ""
+}  const status = runApp(app)
 ${extra}  console.log(\`${name} frames \${app.framesDrawn} waits \${app.waits} reads \${reads}\`)
-${pixels.map(([x, y]) => `  console.log(\`at ${x} ${y} \${pixelAt(app.pixels, ${(y * wide + x) * 4})}\`)`).join("\n")}
+${pixels.map(([x, y]) => `  console.log(\`at ${x} ${y} \${pixelAt(app.pixels, ${press ? `twice ? ${(4 * y * wide + 2 * x) * 4} : ` : ""}${(y * wide + x) * 4})}\`)`).join("\n")}
   return status
 }
 `
 
 const TODOS_MAIN = offscreenMain("todos", {
   wide: 96,
+  high: 72,
   press: true,
   pixels: [
     [48, 36],
@@ -99,6 +121,7 @@ const TODOS_MAIN = offscreenMain("todos", {
 })
 const HUD_MAIN = offscreenMain("hud", {
   wide: 64,
+  high: 64,
   press: false,
   pixels: [
     [1, 1],
@@ -190,6 +213,26 @@ const MUTANTS = [
     fails: "dirty",
   },
   {
+    name: "unscaled",
+    what: "a click is held to the example's own size, not the size drawn",
+    program: "todos-offscreen.ts",
+    target: "todos-offscreen.ts",
+    edits: [[" / toF64(high) / ", " / toF64(HEIGHT) / "]],
+    turns: 2,
+    key: "click",
+    fails: "clicked",
+  },
+  {
+    name: "any-button",
+    what: "every button of the mouse ticks a row",
+    program: "todos-offscreen.ts",
+    target: "todos-offscreen.ts",
+    edits: [["    if (event.button === MOUSE_LEFT) {\n", "    if (event.button >= 0) {\n"]],
+    turns: 2,
+    key: "right",
+    fails: "unclicked",
+  },
+  {
     name: "hud-under",
     what: "the HUD is drawn before the game",
     program: "hud-offscreen.ts",
@@ -251,6 +294,10 @@ const RULES = {
   idle: (out) => field(out, "frames") === 2 && field(out, "waits") === 3,
   // Down only moves the highlight, so its frame, the second, owes no other.
   moved: (out) => field(out, "frames") === 2 && field(out, "waits") === 3,
+  // The second frame takes the click, and the row under it is the picked one.
+  clicked: (out) => field(out, "frames") === 2 && at(out, 48, 36) === RED,
+  // Another button draws its frame and leaves the row grey.
+  unclicked: (out) => field(out, "frames") === 2 && /^([0-9]+),\1,\1$/.test(at(out, 48, 36)),
   // Three rows in the first frame, then the one the painter saved.
   dirty: (out) => field(out, "reads") === READS,
   rate: (out) => field(out, "frames") === 30 && field(out, "waits") === 0,
@@ -349,6 +396,18 @@ const offscreenChecks = ({ check, skip, shown }, kit, dir, env) => {
     moved.status === 0 && RULES.moved(moved.stdout),
     shown(moved)
   )
+  const clicked = kit.run(built.todos, ["2", "click"])
+  check(
+    "gfx: examples/ui/todos.ts: a click ticks the row under it in a window of twice the size",
+    clicked.status === 0 && RULES.clicked(clicked.stdout),
+    shown(clicked)
+  )
+  const right = kit.run(built.todos, ["2", "right"])
+  check(
+    "gfx: examples/ui/todos.ts: a button that is not the left one ticks nothing",
+    right.status === 0 && RULES.unclicked(right.stdout),
+    shown(right)
+  )
   const hud = kit.run(built.hud, ["1"])
   check(
     "gfx: examples/ui/hud.ts draws its bar over the game's own sprite, in the same frame",
@@ -422,7 +481,7 @@ const windowChecks = ({ has, check, skip, shown, root, buildDir }, kit, env) => 
       "-o",
       helper,
     ],
-    { encoding: "utf8" }
+    { encoding: "utf8", timeout: 60000 }
   )
   const { exe, result } = kit.link(path.join("examples", "ui", "todos.ts"), env)
   check(
@@ -485,7 +544,7 @@ const buildWeb = ({ nish, root }, program, dir) => {
   const compiled = spawnSync(
     nish,
     [program, "--target", "wasm32", "--emit-dts", path.join(dir, "main.d.ts"), "-o", `${dir}${path.sep}`],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: 120000 }
   )
   if (compiled.status !== 0) {
     return compiled
@@ -504,7 +563,7 @@ const buildWeb = ({ nish, root }, program, dir) => {
       "--profile",
       "wasm-host",
     ],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: 120000 }
   )
 }
 

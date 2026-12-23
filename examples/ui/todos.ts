@@ -14,7 +14,16 @@ import { App, runApp } from "nish/gfx"
 import { GFX_RUN_WAIT_EVENTS } from "nish/gfx/clock"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { Rt, Signal, Store, signal } from "nish/signals"
-import { ACTION_PRESS, EVENT_KEY, EVENT_MOUSE, KEY_DOWN, KEY_SPACE, KEY_UP, TermEvent } from "nish/term"
+import {
+  ACTION_PRESS,
+  EVENT_KEY,
+  EVENT_MOUSE,
+  KEY_DOWN,
+  KEY_SPACE,
+  KEY_UP,
+  MOUSE_LEFT,
+  TermEvent,
+} from "nish/term"
 import { UiApp } from "nish/ui/app"
 import { makeUi, Ui, UiNode } from "nish/ui/node"
 
@@ -120,6 +129,13 @@ const fire = (all: Todos, index: i32): void => {
   }
 }
 
+// The painter stretches HEIGHT over the window and an event counts in pixels, so
+// a dense or resized window has taller rows than ROW_HIGH.
+const rowAt = (all: Todos, y: i32): i32 => {
+  const high = all.app.height
+  return high <= 0 ? -1 : toI32((toF64(y) * toF64(HEIGHT)) / toF64(high) / toF64(ROW_HIGH))
+}
+
 const onEvent = (event: TermEvent): void => {
   const all = TODOS[0]
   if (all === null || event.action !== ACTION_PRESS) {
@@ -127,7 +143,10 @@ const onEvent = (event: TermEvent): void => {
   }
   const picked = all.picked.peek()
   if (event.type === EVENT_MOUSE) {
-    fire(all, toI32(event.y / ROW_HIGH))
+    // A turn of the wheel is a press too, of another button.
+    if (event.button === MOUSE_LEFT) {
+      fire(all, rowAt(all, event.y))
+    }
   } else if (event.type === EVENT_KEY) {
     if (event.key === KEY_SPACE) {
       fire(all, picked)
