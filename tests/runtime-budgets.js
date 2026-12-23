@@ -1599,8 +1599,12 @@ export const HTTP1_TLS_SERVER_START_BYTES = 58624
  * WP82's panic proofs in the server (`docs/security/http3.md`, "Panic sites")
  * moved it by +256 from main's 16,434,944: the constructor builds its per-slot
  * tables to a length the prover can see.
+ *
+ * Measured **16,435,744 bytes** on 2026-12-23 with clang 18.1.3 on linux-x64, +544:
+ * the arrays and fields of the send batch (WP111 S16), eight messages' offsets,
+ * lengths, segment sizes, ECN marks and addresses, once a server whatever its slots.
  */
-export const HTTP3_SERVER_START_BYTES = 16435456
+export const HTTP3_SERVER_START_BYTES = 16435968
 
 /**
  * What one `Http3Server` slot's QUIC and HTTP/3 connections and address take from

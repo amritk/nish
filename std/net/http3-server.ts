@@ -231,7 +231,7 @@ const H3_SERVER_WHEEL_WORDS: i32 = 32
  * it refused. The `Result` is arena memory, so it is released here: kept, it
  * would cost a server 16 bytes a flush for as long as it runs.
  */
-const http3ServerSendBatch = (
+const sendBatch = (
   fd: i32,
   buf: readonly u8[],
   offs: readonly i32[],
@@ -1630,7 +1630,7 @@ export class Http3Server {
     this.batchUsed = 0
     let i: i32 = 0
     if (count > 1) {
-      i = http3ServerSendBatch(
+      i = sendBatch(
         this.fd,
         this.tx,
         this.batchOffs,

@@ -61183,7 +61183,7 @@ struct Http3Server (class) size=352 align=8 exported
 function http3ServerBucket(time: i64): i32 -> @nish.http3ServerBucket
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function http3ServerSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], to: readonly u8[], toOffs: readonly i32[], segs: readonly i32[], ecns: readonly i32[], count: i32): i32 -> @nish.http3ServerSendBatch
+function sendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], to: readonly u8[], toOffs: readonly i32[], segs: readonly i32[], ecns: readonly i32[], count: i32): i32 -> @nish.sendBatch
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
   calls: nish_arena_release nish_udp_send_batch
@@ -61727,12 +61727,12 @@ function Http3Server.queue(this: Http3Server, len: i32, to: u8[], segment: i32, 
 function Http3Server.drain(this: Http3Server): boolean -> @nish.Http3Server.drain [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Http3Server.send nish.http3ServerSendBatch nish.tryCopyBytes
+  calls: nish.Http3Server.send nish.sendBatch nish.tryCopyBytes
   pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.send#0
   stackSites=0 stackLocals=0
   local -1:11 count: i32 (const)
   local +2:9 i: i32 (let)
-  callee +4:11 http3ServerSendBatch -> @nish.http3ServerSendBatch
+  callee +4:11 sendBatch -> @nish.sendBatch
   local +19:11 offs: i32[] (const)
   local +21:7 lens: i32[] (const)
   local +22:7 segs: i32[] (const)
