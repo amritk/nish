@@ -1178,6 +1178,15 @@ const parseArgs = (argv: string[]): CImportArgs => {
   return args
 }
 
+/** How many buffers name parameter `at` as their count. */
+const timesCounted = (counters: readonly i32[], at: i32): i32 => {
+  let times = 0
+  for (const counter of counters) {
+    times += counter === at ? 1 : 0
+  }
+  return times
+}
+
 /** The whole import: clang's answers, the tables built from them, and the module. */
 class Importer {
   doc: CJson
@@ -4561,7 +4570,6 @@ class Importer {
       param.name = names[i]
       param.type = types[i]
       const shown = `its parameter \`${names[i]}\``
-      const place = i
       const counted = counters.indexOf(i)
       const handle = this.paramHandle(f, i)
       if (f.own.moves(i)) {
@@ -4575,7 +4583,7 @@ class Importer {
         param.kind = HANDLE_LENT
         param.type = this.handles[handle].name
         param.nullable = this.handles[handle].nullable
-      } else if (counters.some((at, buffer) => at === place && buffer !== counted)) {
+      } else if (timesCounted(counters, i) > 1) {
         call.why = `${shown} counts two buffers, and a method passes one's length`
       } else if (counted >= 0) {
         param.kind = HANDLE_COUNT
