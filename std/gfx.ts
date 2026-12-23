@@ -137,6 +137,7 @@ import {
   nishgfx_offscreen_create_samples,
   nishgfx_offscreen_create_format,
   nishgfx_offscreen_release,
+  nishgfx_offscreen_resize,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
   nishgfx_pass_begin_depth,
@@ -1126,10 +1127,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   }
   // The window's view is settled before the pipelines that name its format
   // are built and before the first frame takes a texture of it.
-  const wantsWindow: boolean = hooks && passWantsWindow()
   GFX_WINDOW_VIEW[0] = 0
   GFX_WINDOW_VIEW[1] = app.windowSamples
-  if (wantsWindow) {
+  if (hooks) {
     GFX_WINDOW_VIEW[0] = native.windowFormat(gpu, app.windowSrgb)
   }
   // Every shader the setup declared is built before the first frame, and a
@@ -1149,6 +1149,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   passComputes.attach(passStorages)
   // The meshes the setup declared go up in one write each buffer.
   using passMeshes = new GfxPassMeshes(gpu, hooks)
+  using passTargets = new GfxPassTargets(gpu, hooks)
   const built = native.drainErrors(gpu, message)
   if (built !== null) {
     return Err(built)
@@ -1177,8 +1178,8 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
     gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
     gfxPassWindow(toI32(sceneWidth), toI32(sceneHeight), app.windowDepth)
     gfxPassForgetGroups()
-    using passTargets = new GfxPassTargets(gpu, hooks)
-    using passWindow = new GfxWindowTarget(gpu, wantsWindow)
+    passTargets.resize()
+    using passWindow = new GfxWindowTarget(gpu, hooks)
     // The target the upscale samples, rebound only when the post hook
     // presents another.
     let presented: i32 = GFX_TARGET_SCENE
@@ -2085,7 +2086,8 @@ class GfxNative {
    *
    * @param gpu the context
    * @param srgb whether the view encodes sRGB
-   * @returns the format, or 0 when the surface has no such view
+   * @returns the format, which is the plain one when the surface's has no sRGB
+   * twin, or 0 for a surface no device has configured
    */
   windowFormat(gpu: GpuContext, srgb: boolean): i32 {
     const s = gpu.surface
@@ -2487,15 +2489,6 @@ const GFX_WINDOW_OFFSCREEN_SRGB: i32 = 0x17
 
 /** The window's depth format in a pass, or 0 for a window with none. */
 const windowDepthFormat = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_WINDOW_DEPTH_AT])
-
-/** Whether any shader the game declared draws into the window. */
-const passWantsWindow = (): boolean => {
-  let any = false
-  for (let i: i32 = 0; !any && i < GFX_MAX_SHADERS && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]; i++) {
-    any = shaderInt(i, toI32(2)) === GFX_FORMAT_WINDOW
-  }
-  return any
-}
 
 /** Empties every cached pass group, for targets made again. */
 const gfxPassForgetGroups = (): void => {
@@ -3201,10 +3194,7 @@ const shaderFits = (shader: i32, target: i32): boolean => {
   )
 }
 
-/**
- * The targets a game declared, made at a window size and made again when
- * it changes.
- */
+/** The targets a game declared, made once and resized with the window. */
 class GfxPassTargets {
   /** Target 0. */
   readonly o0: NishGfxOffscreen | null
@@ -3328,6 +3318,46 @@ class GfxPassTargets {
             gfxPassTargetU32(toI32(7), toI32(6))
           )
         : null
+  }
+
+  /**
+   * Gives every target the size `GFX_PASS_TARGETS` holds now. One whose size
+   * has not changed keeps what it holds, so a shadow map of a fixed size
+   * drawn once outlives a resize of the window.
+   */
+  resize(): void {
+    const o0 = this.o0
+    if (o0 !== null) {
+      nishgfx_offscreen_resize(o0, gfxPassTargetU32(toI32(0), toI32(0)), gfxPassTargetU32(toI32(0), toI32(1)))
+    }
+    const o1 = this.o1
+    if (o1 !== null) {
+      nishgfx_offscreen_resize(o1, gfxPassTargetU32(toI32(1), toI32(0)), gfxPassTargetU32(toI32(1), toI32(1)))
+    }
+    const o2 = this.o2
+    if (o2 !== null) {
+      nishgfx_offscreen_resize(o2, gfxPassTargetU32(toI32(2), toI32(0)), gfxPassTargetU32(toI32(2), toI32(1)))
+    }
+    const o3 = this.o3
+    if (o3 !== null) {
+      nishgfx_offscreen_resize(o3, gfxPassTargetU32(toI32(3), toI32(0)), gfxPassTargetU32(toI32(3), toI32(1)))
+    }
+    const o4 = this.o4
+    if (o4 !== null) {
+      nishgfx_offscreen_resize(o4, gfxPassTargetU32(toI32(4), toI32(0)), gfxPassTargetU32(toI32(4), toI32(1)))
+    }
+    const o5 = this.o5
+    if (o5 !== null) {
+      nishgfx_offscreen_resize(o5, gfxPassTargetU32(toI32(5), toI32(0)), gfxPassTargetU32(toI32(5), toI32(1)))
+    }
+    const o6 = this.o6
+    if (o6 !== null) {
+      nishgfx_offscreen_resize(o6, gfxPassTargetU32(toI32(6), toI32(0)), gfxPassTargetU32(toI32(6), toI32(1)))
+    }
+    const o7 = this.o7
+    if (o7 !== null) {
+      nishgfx_offscreen_resize(o7, gfxPassTargetU32(toI32(7), toI32(0)), gfxPassTargetU32(toI32(7), toI32(1)))
+    }
   }
 
   /**
@@ -4897,14 +4927,14 @@ class GfxComputeRun {
  * its multisampled colour and its depth, for one size of the window.
  */
 class GfxWindowTarget {
-  /** The attachments, or null when no shader names `GFX_FORMAT_WINDOW` or the device refused them. */
+  /** The attachments, or null for a program with no hooks or when the device refused them. */
   readonly target: NishGfxWindowTarget | null
 
   /**
    * Makes them at the size of the window when `on`.
    *
    * @param gpu the context
-   * @param on whether the game draws into the window
+   * @param on whether the program has hooks, whose passes may draw into the window
    */
   constructor(gpu: GpuContext, on: boolean) {
     const d = gpu.device

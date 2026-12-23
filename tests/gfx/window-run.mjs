@@ -8,7 +8,8 @@
 //
 // It prints one JSON line: `configured`, each configuration of the canvas;
 // `pipelines`, each pipeline's sample count and formats; and `frames`, four of
-// them, each with its passes as text and the sizes of the buffers it wrote.
+// them, each with its passes as text, the sizes of the buffers it wrote, and
+// the textures it made (`+`) and destroyed (`-`).
 // The canvas is halved in width before the fourth.
 import fs from "node:fs"
 import path from "node:path"
@@ -23,6 +24,9 @@ const { device, gpu, canvas, runFrame } = fakePage()
 const size = { width: 128, height: 72 }
 canvas.getBoundingClientRect = () => ({ left: 0, top: 0, ...size })
 
+let textures = []
+const label = ({ format, sampleCount, size: [w, h] }) => `${format} x${sampleCount ?? 1} ${w}x${h}`
+
 // Every view says what it is of, so a pass can be told by what it draws into.
 const texture = (of, desc) => {
   const width = desc.size[0] ?? desc.size.width
@@ -32,7 +36,7 @@ const texture = (of, desc) => {
     height,
     createView: (view) =>
       `${of} ${view?.format ?? desc.format} x${desc.sampleCount ?? 1} ${width}x${height}`,
-    destroy: () => {},
+    destroy: () => textures.push(`-${label(desc)}`),
   }
 }
 const configured = []
@@ -41,7 +45,10 @@ context.configure = ({ format, viewFormats }) => configured.push({ format, viewF
 context.getCurrentTexture = () =>
   texture("canvas", { format: configured.at(-1).format, size: [canvas.width, canvas.height] })
 
-device.createTexture = (desc) => texture("texture", desc)
+device.createTexture = (desc) => {
+  textures.push(`+${label(desc)}`)
+  return texture("texture", desc)
+}
 
 const pipelines = []
 const pipeline = (desc) => {
@@ -148,13 +155,14 @@ try {
   for (let i = 0; i < 4; i++) {
     passes = []
     writes = []
+    textures = []
     if (i === 3) {
       size.width = 64
       observed()
     }
     runFrame()
     await settle()
-    frames.push({ passes, writes })
+    frames.push({ passes, writes, textures })
   }
 } catch (e) {
   threw = String(e?.stack ?? e)

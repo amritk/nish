@@ -83,7 +83,8 @@
  * `texture_depth_2d`, beside a linear `sampler_comparison` at
  * `GFX_DEPTH_SAMPLER_BINDING` that passes where the reference is no farther
  * than the depth there. A shadow map is one with no colour, and one nothing
- * moves in is drawn once and kept.
+ * moves in is drawn once and kept: a target of a size of its own holds its
+ * texels when the window is resized.
  *
  * `GFX_TARGET_WINDOW` is the window's own texture. A frame that draws into it
  * makes no scene pass and no upscale: its passes are the frame, and the
@@ -723,7 +724,8 @@ export const gfxTargetDepth = (width: i32, height: i32, format: i32): i32 => {
 /**
  * Declares a target that follows the scene's size: each side the scene's
  * divided by `divisor`, rounded up and at least 1. The runner makes it
- * again when the window is resized. Call it from `App.setup`.
+ * again, empty, when a resize of the window changes that size. Call it from
+ * `App.setup`.
  *
  * @param divisor what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
  * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
@@ -739,7 +741,8 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
 
 /**
  * Declares a target as `gfxTargetScaled` does, with a depth attachment as
- * `gfxTargetDepth`'s, made again with its colour when the window is resized.
+ * `gfxTargetDepth`'s, made again with its colour when a resize changes the
+ * size.
  *
  * @param divisor what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
  * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
@@ -1461,7 +1464,8 @@ export const gfxBind = (binding: i32, target: i32): boolean => {
  * `sampler_comparison`) answers how much of the depth around a point the
  * reference is no farther than, so `textureSampleCompareLevel` of a map drawn
  * from a light is 1 in its light, 0 in shadow and between them at an edge. A
- * map that does not change is drawn in one frame and bound in every later one.
+ * map of a size of its own that does not change is drawn in one frame and
+ * bound in every later one.
  *
  * @param target a target declared with `GfxTargetDesc.sampled`, or -1 for the placeholder, a depth of 1 everywhere
  * @returns false, and the frame is not ready, for a target that is unknown or not `sampled`

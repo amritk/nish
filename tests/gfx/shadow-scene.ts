@@ -27,8 +27,8 @@
 // sRGB view of an rgba8unorm texture without encoding them, though it encodes
 // both a draw through that view and a resolve into an rgba8unorm-srgb texture.
 //
-// `shadowCounts` answers what the loop left behind and `report` adds the grid,
-// which tests/gfx/shadow-native.ts prints. The native references are
+// `shadowCounts` answers what the loop left behind, and
+// tests/gfx/shadow-native.ts prints it above the grid. The native references are
 // tests/gfx/grids/shadow.txt, window.txt and window-srgb.txt, which
 // tests/gfx/checks/shadow.js holds the runs to.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
@@ -65,8 +65,6 @@ import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 
 const WIDTH: i32 = 128
 const HEIGHT: i32 = 72
-const COLUMNS: i32 = 16
-const ROWS: i32 = 9
 /** A cell's side in pixels. */
 const CELL: i32 = 8
 const WORLD_W: f64 = 128.0
@@ -162,25 +160,26 @@ const COPY_WGSL: string = `
 const IDS = new Int32Array(10)
 /** The mesh, then the instances written this frame. */
 const COUNTS = new Int32Array(2)
-/** runApp's answer, then which window `runs` picked. */
-const STATUS = new Int32Array(2)
+/** Which window `runs` picked. */
+const WINDOW = new Int32Array(1)
 /** Frames drawn, frames whose passes were not ready, and arena bytes left behind. */
 const STATE = new Float64Array(3)
 /** The arena's mark at the last frame. */
 const MARK = new Float64Array(1)
 
 /**
- * Picks the window the next `start` or `report` draws into.
+ * Picks the window the next run draws into.
  *
  * @param window 0 for 4 samples, a 32-bit depth and sprites on top, 1 for 1
  * sample, a 24-bit depth, an sRGB view and no sprites, or 2 for 0 with an
  * sRGB view
  */
 export const runs = (window: i32): void => {
-  STATUS[1] = window
+  WINDOW[0] = window
 }
 
-const windowDepth = (): i32 => (STATUS[1] !== 1 ? GFX_FORMAT_DEPTH32F : GFX_FORMAT_DEPTH24)
+/** The depth format of the window `runs` picked. */
+export const shadowDepth = (): i32 => (WINDOW[0] !== 1 ? GFX_FORMAT_DEPTH32F : GFX_FORMAT_DEPTH24)
 
 /**
  * Declares one shader over QUAD_WGSL at `slot` of IDS.
@@ -238,11 +237,11 @@ export const shadowSetup = (): void => {
   flat(CASTER, GFX_FORMAT_NONE, GFX_FORMAT_DEPTH32F, 1)
   flat(FLAT_ONE, GFX_FORMAT_SCENE, 0, 1)
   flat(FLAT_FOUR, GFX_FORMAT_SCENE, GFX_FORMAT_DEPTH24, 4)
-  flat(FLAT_WINDOW, GFX_FORMAT_WINDOW, windowDepth(), 1)
+  flat(FLAT_WINDOW, GFX_FORMAT_WINDOW, shadowDepth(), 1)
   flat(GLASS, GFX_FORMAT_WINDOW, 0, 1)
   const plane = new GfxShaderDesc(PLANE_WGSL)
   plane.format = GFX_FORMAT_WINDOW
-  plane.depthFormat = windowDepth()
+  plane.depthFormat = shadowDepth()
   plane.depthCompare = GFX_COMPARE_LESS
   plane.depthWrite = true
   IDS[PLANE] = gfxShaderFrom(plane)
@@ -266,7 +265,7 @@ export const shadowDraw = (alpha: f64): void => {
   }
   MARK[0] = toF64(before)
   const batch = new SpriteBatch(new Camera2D(WORLD_W, WORLD_H))
-  if (STATUS[1] !== 1) {
+  if (WINDOW[0] !== 1) {
     batch.rect(80.0, BAND, 8.0, 8.0, HALF, HALF, HALF, FULL)
     batch.rect(88.0, BAND, 8.0, 8.0, NONE, NONE, FULL, HALF)
   }
@@ -355,18 +354,6 @@ export const shadowPost = (alpha: f64): void => {
   cell(FLAT_WINDOW, 9, 0.6, NONE, FULL, NONE)
 }
 
-/** The pixel at (x, y) as `r,g,b`, or "none" past the frame's end. */
-const pixelAt = (pixels: u8[], x: i32, y: i32): string => {
-  if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) {
-    return "none"
-  }
-  const at: i32 = (y * WIDTH + x) * 4
-  if (at + 3 >= toI32(pixels.length)) {
-    return "none"
-  }
-  return `${pixels[at]},${pixels[at + 1]},${pixels[at + 2]}`
-}
-
 /**
  * The app for `frames` frames, its hooks set.
  *
@@ -380,9 +367,9 @@ const appFor = (frames: i32): App => {
   app.height = HEIGHT
   app.frames = frames
   app.presentMode = GFX_PRESENT_FIFO
-  app.windowDepth = windowDepth()
-  app.windowSamples = STATUS[1] !== 1 ? 4 : 1
-  app.windowSrgb = STATUS[1] !== 0
+  app.windowDepth = shadowDepth()
+  app.windowSamples = WINDOW[0] !== 1 ? 4 : 1
+  app.windowSrgb = WINDOW[0] !== 0
   app.setup = shadowSetup
   app.post = shadowPost
   return app
@@ -398,37 +385,3 @@ export const shadowStart = (): i32 => runApp(appFor(3))
 /** The frames, unready and leftover. */
 export const shadowCounts = (): string =>
   `frames ${STATE[0]} unready ${STATE[1]} leftover ${STATE[2]}`
-
-/**
- * Runs the app offscreen for `frames` frames and answers the counts, then a
- * 16 by 9 grid of the frame's pixels, each cell's centre as `r,g,b`, a row a
- * line. It answers "" when runApp does not answer 0, and `status` answers
- * what it did.
- *
- * @param frames how many frames to draw
- * @returns the counts and the grid, or ""
- */
-export const report = (frames: i32): string => {
-  const app = appFor(frames)
-  STATUS[0] = runApp(app)
-  if (STATUS[0] !== 0) {
-    return ""
-  }
-  const lines: string[] = [shadowCounts()]
-  const pixels = app.pixels
-  for (let row: i32 = 0; row < ROWS; row++) {
-    const cells: string[] = []
-    for (let column: i32 = 0; column < COLUMNS; column++) {
-      cells.push(pixelAt(pixels, column * CELL + CELL / 2, row * CELL + CELL / 2))
-    }
-    lines.push(cells.join(" "))
-  }
-  return lines.join("\n")
-}
-
-/**
- * What the last `report`'s runApp answered.
- *
- * @returns runApp's status
- */
-export const status = (): i32 => STATUS[0]

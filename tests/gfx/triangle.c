@@ -361,6 +361,20 @@ int main(void) {
         nishgfx_bind_group_depth(group, 3, NULL) != -1 || nishgfx_bind_group_depth(NULL, 3, shadow) != -1 ||
         nishgfx_bind_group_depth(group, 3, drawn) != -1 || nishgfx_bind_group_depth(group, 3, off) != -1)
       return fail("a group binds the depth of a target made to be sampled and no other");
+    /* A size of its own is kept, textures and all; another makes them again,
+     * for the same formats, samples and use. */
+    uint64_t made = nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES);
+    if (nishgfx_offscreen_resize(drawn, 4, 4) != 0 || nishgfx_offscreen_resize(shadow, 4, 4) != 0 ||
+        nishgfx_offscreen_resize(drawn, 0, 4) != -1 || nishgfx_offscreen_resize(drawn, 4, 16385) != -1 ||
+        nishgfx_offscreen_resize(NULL, 4, 4) != -1 ||
+        nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made)
+      return fail("a target was made again for the size it has or for one past the limits");
+    if (nishgfx_offscreen_resize(drawn, 8, 4) != 0 ||
+        nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made + 3 ||
+        nishgfx_offscreen_resize(shadow, 8, 8) != 0 ||
+        nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != made + 4 ||
+        nishgfx_bind_group_depth(group, 3, shadow) != 0 || nishgfx_bind_group_depth(group, 3, drawn) != -1)
+      return fail("a resized target was not made again as it was declared");
     if (nishgfx_window_target_create(dev, 4, 4, 0x16, 0x30, 2) != NULL ||
         nishgfx_window_target_create(dev, 4, 4, 0x16, 0x2d, 4) != NULL ||
         nishgfx_window_target_create(dev, 0, 4, 0x16, 0x30, 4) != NULL ||

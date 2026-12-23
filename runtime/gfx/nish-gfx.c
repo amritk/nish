@@ -1883,6 +1883,23 @@ NishGfxOffscreen *nishgfx_offscreen_create_samples(NishGfxDevice *dev, uint32_t 
   return o;
 }
 
+int32_t nishgfx_offscreen_resize(NishGfxOffscreen *o, uint32_t width, uint32_t height) {
+  if (o == NULL) return -1;
+  if (o->width == width && o->height == height) return 0;
+  WGPUTexture drawn = o->many != NULL ? o->many : o->texture != NULL ? o->texture : o->depth;
+  NishGfxOffscreen *made = nishgfx_offscreen_create_samples(
+      o->device, width, height, o->texture != NULL ? wgpuTextureGetFormat(o->texture) : NISHGFX_COLOR_NONE,
+      o->depth != NULL ? wgpuTextureGetFormat(o->depth) : 0, (uint32_t)o->sampled,
+      wgpuTextureGetSampleCount(drawn));
+  if (made == NULL) return -1;
+  /* The caller's pointer, and the view in it, now name the new textures. */
+  NishGfxOffscreen was = *o;
+  *o = *made;
+  *made = was;
+  nishgfx_offscreen_release(made);
+  return 0;
+}
+
 void nishgfx_offscreen_release(NishGfxOffscreen *o) {
   if (o == NULL) return;
   if (o->many != NULL && o->view.view != NULL) wgpuTextureViewRelease(o->view.view);

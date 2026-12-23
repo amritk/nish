@@ -286,6 +286,9 @@ const replayRun = (drawable, records, check) => {
   refused("no window pass where the program recorded one", [passRow(SCENE), drawRow(0, 0)], {
     windowDrawn: 1,
   })
+  refused("no window pass where the record holds neither answer", [passRow(SCENE), drawRow(0, 0)], {
+    windowDrawn: 2,
+  })
   drawn("a draw that samples a sampled depth", [passRow(SCENE), shadowed(1)], { target: map })
   refused("a draw that samples the depth of its own pass", [passRow(1), shadowed(1)], {
     format: NONE_FORMAT,
@@ -297,6 +300,9 @@ const replayRun = (drawable, records, check) => {
   })
   refused("a draw that samples a depth not declared sampled", [passRow(SCENE), shadowed(1)], {
     target: [NONE_FORMAT, DEPTH32F, 0, 1],
+  })
+  refused("a draw that samples a depth of four samples", [passRow(SCENE), shadowed(1)], {
+    target: [NONE_FORMAT, DEPTH32F, 1, 4],
   })
   drawn("a window shader of the window's depth", [passRow(WINDOW), drawRow(0, 0)], {
     ...window,
@@ -311,7 +317,7 @@ const replayRun = (drawable, records, check) => {
 }
 
 /** How many answers `replayRun` checks. */
-const REPLAY_CHECKS = 20
+const REPLAY_CHECKS = 22
 
 /** Edits of runtime/page-gfx.mjs, and the replay check each one fails. */
 const REPLAY_MUTANTS = [
@@ -353,30 +359,40 @@ const REPLAY_MUTANTS = [
     "a frame with a target presented after a window pass",
   ],
   [
-    " && (st[PASS_WINDOW_DRAWN] === 1) === inWindow;",
+    " && (st[PASS_WINDOW_DRAWN] !== 0) === inWindow;",
     ";",
     "a frame with a window pass the program did not record",
   ],
   [
-    " && (st[PASS_WINDOW_DRAWN] === 1) === inWindow;",
+    " && (st[PASS_WINDOW_DRAWN] !== 0) === inWindow;",
     ";",
     "a frame with no window pass where the program recorded one",
   ],
-  ["(depth !== target && ", "(", "a frame with a draw that samples the depth of its own pass"],
+  [
+    "(st[PASS_WINDOW_DRAWN] !== 0) === inWindow",
+    "(st[PASS_WINDOW_DRAWN] === 1) === inWindow",
+    "a frame with no window pass where the record holds neither answer",
+  ],
+  ["(depth !== target &&", "(", "a frame with a draw that samples the depth of its own pass"],
   [
     " && t < s.GFX_PASS_STATE[PASS_TARGETS]",
     "",
     "a frame with a draw that samples a depth no target declares",
   ],
   [
-    "passTargetDepth(s, depth) !== 0 && ",
+    "passTargetDepth(s, depth) !== 0 &&",
     "",
     "a frame with a draw that samples the depth of a target with none",
   ],
   [
-    " && passTargetField(s, depth, 5) === 1",
+    "passTargetField(s, depth, 5) === 1 &&",
     "",
     "a frame with a draw that samples a depth not declared sampled",
+  ],
+  [
+    "passTargetSamples(s, depth) === 1)) &&",
+    "true)) &&",
+    "a frame with a draw that samples a depth of four samples",
   ],
   [
     "t === PASS_TARGET_WINDOW ? s.GFX_PASS_STATE[PASS_WINDOW_DEPTH] : passTargetField(s, t, 4)",
@@ -468,7 +484,31 @@ const nativeChecks = (helpers) => {
       long.status === 0 && long.stdout.split("\n")[0] === ranAll(600),
       shown(long)
     )
+    // The map is drawn in the first frame alone, before the window is resized.
+    const resized = run(String(window), "--resized")
+    const [counted, ...after] = resized.stdout.trimEnd().split("\n")
+    const lost = matchGrid(name, after.join("\n"), TOLERANCE)
+    check(
+      `gfx shadow: natively, ${what} keeps a shadow map drawn once when the window is resized`,
+      resized.status === 0 && counted.startsWith("frames 4 unready 0 ") && lost === null,
+      `${lost}\n${shown(resized)}`
+    )
   })
+  // Half of full light, which a view that encodes sRGB stores as 188.
+  for (const [window, level] of [
+    [0, 128],
+    [1, 188],
+  ]) {
+    const cleared = run(String(window), "--clear")
+    const cells = cleared.stdout.trimEnd().split("\n").slice(1).join(" ").split(" ")
+    check(
+      `gfx shadow: natively, ${WINDOWS[window].what} is cleared by a pass of a program with no shader`,
+      cleared.status === 0 &&
+        cells.length > 1 &&
+        cells.every((c) => c.split(",").every((v) => Math.abs(Number(v) - level) <= TOLERANCE)),
+      shown(cleared)
+    )
+  }
 }
 
 /** The passes of one window frame at `size`, as window-run.mjs prints them. */
@@ -505,6 +545,25 @@ const PASS_WRITES = [16384, 1024, 262144]
 /** The sprites', written by the frames that have some. */
 const SPRITE_WRITES = [32, 4096, 2097152]
 
+/** The scene and the program's targets that follow the canvas: not the map. */
+const SCALED = ["rgba8unorm x1", "rgba8unorm x1", "rgba8unorm x1", "depth24plus x4", "rgba8unorm x4"]
+const textured = (sign, formats, size) => formats.map((format) => `${sign}${format} ${size}`)
+
+/**
+ * The textures four frames make and destroy past `start`'s: the sprites'
+ * atlas and the window's own, then those of the canvas's new size.
+ */
+const texturesOf = (own) => [
+  ["+rgba8unorm x1 1024x1024", ...textured("+", own, "128x72")].sort(),
+  [],
+  [],
+  [
+    ...textured("+", SCALED, "64x72"),
+    ...textured("-", [...SCALED, ...own], "128x72"),
+    ...textured("+", own, "64x72"),
+  ].sort(),
+]
+
 /**
  * What a recording device takes for the page's window frames. `options` is
  * window-run.mjs's: the App slot it sets beyond the page's own program.
@@ -515,6 +574,7 @@ const RECORDED = {
     options: {},
     passes: fourFrames(oneSampleFrame),
     writes: PASS_WRITES,
+    textures: texturesOf(["depth24plus x1"]),
     pipelines: Array(4).fill("x1 rgba8unorm-srgb depth24plus"),
   },
   shadow: {
@@ -524,6 +584,7 @@ const RECORDED = {
     options: { srgbAt: 18 },
     passes: fourFrames(fourSampleFrame),
     writes: [...SPRITE_WRITES, ...PASS_WRITES],
+    textures: texturesOf(["rgba8unorm-srgb x4", "depth32float x4"]),
     pipelines: Array(4).fill("x4 rgba8unorm-srgb depth32float"),
   },
 }
@@ -587,6 +648,27 @@ const WINDOW_MUTANTS = [
     field: "passes",
   },
   {
+    guard: "the shadow map a resize keeps",
+    was: "if (t && was?.width === t.width && was.height === t.height) {",
+    to: "if (false) {",
+    page: "window",
+    field: "textures",
+  },
+  {
+    guard: "the kept map's survival of the drop",
+    was: "if (!kept.includes(t)) {",
+    to: "if (true) {",
+    page: "window",
+    field: "textures",
+  },
+  {
+    guard: "the new size of a target that follows the canvas",
+    was: "if (t && was?.width === t.width && was.height === t.height) {",
+    to: "if (t && was) {",
+    page: "window",
+    field: "textures",
+  },
+  {
     guard: "the sRGB view",
     was: "shown?.createView({ format: passes.window.format })",
     to: "shown?.createView()",
@@ -620,6 +702,7 @@ const WINDOW_MUTANTS = [
 const recordedOf = (got) => ({
   passes: got?.frames?.map((f) => f.passes),
   writes: got?.frames?.map((f) => f.writes),
+  textures: got?.frames?.map((f) => f.textures.toSorted()),
   configured: got?.configured,
   // The window's shaders are the ones of its own view or of its samples and
   // depth: every pipeline of the sRGB format is one.
@@ -629,6 +712,7 @@ const recordedOf = (got) => ({
 const wantedOf = (recorded) => ({
   passes: recorded.passes,
   writes: Array(4).fill(recorded.writes),
+  textures: recorded.textures,
   configured: CONFIGURED,
   pipelines: recorded.pipelines,
 })
@@ -645,6 +729,7 @@ const windowChecks = (helpers) => {
   const said = {
     passes: "records exactly the passes of the program and of its sprites",
     writes: "writes the sprites' buffers only when it has sprites",
+    textures: "makes again after a resize what follows the canvas's size, and not the shadow map",
     configured: "configures the canvas with its sRGB view format, again after a resize",
     pipelines: "builds the window's shaders for its view, samples and depth alone",
   }

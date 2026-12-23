@@ -1,22 +1,98 @@
-// The native leg of tests/gfx/shadow-scene.ts: it prints `report` of the
-// window argv names, 0 with none, for 3 frames, or for 600 with `--long`
-// after it, for tests/gfx/checks/shadow.js to compare. A page module may not
-// print or read argv, so this entry is apart from the game's. It answers
-// runApp's status when that is not 0: `GFX_EXIT_NO_ADAPTER` when no GPU
-// adapter answers, which the check reads as a skip.
-import { report, runs, status } from "./shadow-scene"
+// The native leg of tests/gfx/shadow-scene.ts: it draws the window argv
+// names, 0 with none, offscreen for 3 frames and prints what the loop left
+// behind, then a 16 by 9 grid of the last frame's pixels, each cell's centre
+// as `r,g,b`, a row a line, for tests/gfx/checks/shadow.js to compare. A word
+// after the window changes the run:
+//
+//   --long     600 frames
+//   --resized  a frame at half the width, then 3 at the whole of it, so the
+//              shadow map only the first frame draws is read once the window
+//              has changed size
+//   --clear    no shader at all: each frame clears the window to a grey
+//
+// A page module may not print or read argv, so this entry is apart from the
+// game's. It answers runApp's status when that is not 0: `GFX_EXIT_NO_ADAPTER`
+// when no GPU adapter answers, which the check reads as a skip.
+import { App, runApp } from "nish/gfx"
+import { GFX_FRAMEBUFFER_RESIZE } from "nish/gfx/framebuffer"
+import { GFX_LOAD_CLEAR, GFX_TARGET_WINDOW, gfxPass } from "nish/gfx/pass"
+import {
+  runs,
+  shadowCounts,
+  shadowDepth,
+  shadowDraw,
+  shadowPost,
+  shadowSetup,
+} from "./shadow-scene"
 import { argv } from "nish:process"
+
+const WIDTH: i32 = 128
+const HEIGHT: i32 = 72
+const COLUMNS: i32 = 16
+const ROWS: i32 = 9
+/** Pixels to a grid cell's side. */
+const CELL: i32 = 8
+
+/** `shadowDraw`, then the whole size asked for: only the first frame's asking changes it. */
+const drawResized = (alpha: f64): void => {
+  shadowDraw(alpha)
+  GFX_FRAMEBUFFER_RESIZE[0] = WIDTH
+  GFX_FRAMEBUFFER_RESIZE[1] = HEIGHT
+}
+
+/** Clears the window and draws nothing into it. */
+const clearOnly = (alpha: f64): void => {
+  gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_CLEAR, 0.5, 0.5, 0.5, 1.0)
+}
+
+/** Draws nothing: the clear alone fills the frame. */
+const drawNothing = (alpha: f64): void => {}
+
+/** The pixel at (x, y) as `r,g,b`, or "none" past the frame's end. */
+const pixelAt = (pixels: u8[], x: i32, y: i32): string => {
+  if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) {
+    return "none"
+  }
+  const at: i32 = (y * WIDTH + x) * 4
+  if (at + 3 >= toI32(pixels.length)) {
+    return "none"
+  }
+  return `${pixels[at]},${pixels[at + 1]},${pixels[at + 2]}`
+}
 
 /** Runs the frames argv asks for and prints the counts and the grid. */
 export const main = (): i32 => {
   const args = argv
-  const window: string = toI32(args.length) > 1 ? args[1] : "0"
-  const long = toI32(args.length) > 2 && args[2] === "--long"
-  runs(window === "2" ? 2 : window === "1" ? 1 : 0)
-  const text = report(long ? 600 : 3)
-  if (status() !== 0) {
-    return status()
+  const named: string = toI32(args.length) > 1 ? args[1] : "0"
+  const how: string = toI32(args.length) > 2 ? args[2] : ""
+  const window: i32 = named === "2" ? 2 : named === "1" ? 1 : 0
+  runs(window)
+  const app = new App(how === "--resized" ? drawResized : how === "--clear" ? drawNothing : shadowDraw)
+  app.offscreen = true
+  app.width = how === "--resized" ? WIDTH / 2 : WIDTH
+  app.height = HEIGHT
+  app.frames = how === "--long" ? 600 : how === "--resized" ? 4 : 3
+  app.windowDepth = shadowDepth()
+  app.windowSamples = window !== 1 ? 4 : 1
+  app.windowSrgb = window !== 0
+  app.post = clearOnly
+  if (how !== "--clear") {
+    app.setup = shadowSetup
+    app.post = shadowPost
   }
-  console.log(text)
+  const status = runApp(app)
+  if (status !== 0) {
+    return status
+  }
+  const lines: string[] = [shadowCounts()]
+  const pixels = app.pixels
+  for (let row: i32 = 0; row < ROWS; row++) {
+    const cells: string[] = []
+    for (let column: i32 = 0; column < COLUMNS; column++) {
+      cells.push(pixelAt(pixels, column * CELL + CELL / 2, row * CELL + CELL / 2))
+    }
+    lines.push(cells.join(" "))
+  }
+  console.log(lines.join("\n"))
   return 0
 }

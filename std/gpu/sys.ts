@@ -1096,6 +1096,18 @@ export declare function nishgfx_offscreen_create_depth(device: NishGfxDevice, wi
  */
 export declare function nishgfx_offscreen_create_samples(device: NishGfxDevice, width: u32, height: u32, format: u32, depth: u32, sampled: u32, samples: u32): NishGfxOffscreen | null
 /**
+ * Give an offscreen target another size. Of the size it already has it keeps
+ * what was drawn into it; of any other it is made again, empty, and what was
+ * bound of it is bound again by the caller. Its view stays valid.
+ *
+ * @param offscreen the target
+ * @param width the width in pixels
+ * @param height the height in pixels
+ * @returns 0 on success, or -1 for a size `nishgfx_offscreen_create` refuses,
+ * with the target as it was
+ */
+export declare function nishgfx_offscreen_resize(offscreen: NishGfxOffscreen, width: u32, height: u32): i32
+/**
  * Release an offscreen target.
  *
  * @param offscreen the target to release

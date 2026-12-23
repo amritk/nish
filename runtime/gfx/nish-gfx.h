@@ -1155,6 +1155,18 @@ NishGfxOffscreen *nishgfx_offscreen_create_samples(NishGfxDevice *device, uint32
                                                    uint32_t format, uint32_t depth, uint32_t sampled,
                                                    uint32_t samples);
 /**
+ * Give an offscreen target another size. Of the size it already has it keeps
+ * what was drawn into it; of any other it is made again, empty, and what was
+ * bound of it is bound again by the caller. Its view stays valid.
+ *
+ * @param offscreen the target
+ * @param width the width in pixels
+ * @param height the height in pixels
+ * @returns 0 on success, or -1 for a size `nishgfx_offscreen_create` refuses,
+ *   with the target as it was
+ */
+int32_t nishgfx_offscreen_resize(NishGfxOffscreen *offscreen, uint32_t width, uint32_t height);
+/**
  * Release an offscreen target.
  *
  * @param offscreen the target to release

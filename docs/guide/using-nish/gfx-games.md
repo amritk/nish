@@ -340,6 +340,8 @@ bindings are fixed, in group 0:
 | 5 | a nearest sampler |
 | 6 | the storage `gfxStorageBind` names, `var<storage, read>` |
 | 7 | the frame's block that [`gfxFrameUniform`](#meshes) fills, `var<uniform> f: array<vec4<f32>, 64>` |
+| 8 | the depth `gfxBindDepth` names, `texture_depth_2d` |
+| 9 | the linear `sampler_comparison` that reads binding 8 |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -813,9 +815,11 @@ The shader compares against `s.z - 0.01`, a little nearer to the sun than the
 surface. Without it a lit surface shades itself in stripes. `depthBias` and
 `depthBiasSlope` on the shader that draws the map do the same.
 
-A target keeps what it holds until a pass clears it. When nothing in the map
-moves, draw it in one frame and leave its pass out of the ones after. A frame that is
-not ready, or whose window is minimised, draws none of its passes, so a map
+A target with a size of its own keeps what it holds until a pass clears it, and
+a resized window does not change that. When nothing in the map moves, draw it in
+one frame and leave its pass out of the ones after. A target that follows the
+scene's size is made again, empty, when a resize changes that size. A frame that
+is not ready, or whose window is minimised, draws none of its passes, so a map
 recorded only then stays empty. Drawing it every frame, as here, is always safe.
 
 A frame that draws into the window has these limits:
@@ -824,8 +828,11 @@ A frame that draws into the window has these limits:
   over what is there.
 - It does not draw into `GFX_TARGET_SCENE`, bind the scene or call
   `gfxPassPresent`.
-- It is drawn at the window's full size, whatever `dynamicResolution` says. To
-  draw fewer pixels, lower `maxPixelRatio`.
+- It is drawn at the window's full size, whatever `dynamicResolution` says. On a
+  page, a lower `maxPixelRatio` draws fewer pixels. Natively that setting does
+  nothing.
+- After a frame shown through the scene, the first one that draws into the window
+  can still draw its scaled targets at a `gfxPassScale()` below 1.
 - Sprites and the overlay are drawn on top, and are not smoothed by the four
   samples.
 - The scene's texture still takes its memory.
