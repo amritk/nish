@@ -8188,7 +8188,7 @@ function YamlFlowWriter.key(this: YamlFlowWriter, node: i32): string -> @nish.Ya
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: node
-  calls: nish.YamlBuffer.text nish.YamlFlowWriter.charge nish.YamlFlowWriter.write nish.YamlStream.end nish.YamlStream.kind nish.YamlStream.resolved nish.YamlStream.start nish.yamlScalarKeyText nish.yamlSpan nish_str_new
+  calls: nish.YamlBuffer.text nish.YamlFlowWriter.charge nish.YamlFlowWriter.write nish.YamlStream.end nish.YamlStream.kind nish.YamlStream.resolved nish.YamlStream.start nish.bodySize nish.yamlScalarKeyText nish_str_new
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.YamlFlowWriter.charge#0 nish.YamlFlowWriter.write#0
   stackSites=0 stackLocals=0
   local -2:11 stream: YamlStream (const)
@@ -8199,7 +8199,7 @@ function YamlFlowWriter.key(this: YamlFlowWriter, node: i32): string -> @nish.Ya
   callee +2:58 YamlStream.end -> @nish.YamlStream.end
   callee +4:9 YamlStream.kind -> @nish.YamlStream.kind
   callee +5:14 YamlFlowWriter.charge -> @nish.YamlFlowWriter.charge
-  callee +5:26 yamlSpan -> @nish.yamlSpan
+  callee +5:26 bodySize -> @nish.bodySize
   callee +5:50 yamlScalarKeyText -> @nish.yamlScalarKeyText
   callee +7:5 YamlFlowWriter.write -> @nish.YamlFlowWriter.write
   callee +8:12 YamlBuffer.text -> @nish.YamlBuffer.text
@@ -8246,7 +8246,7 @@ function YamlFlowWriter.writeNode(this: YamlFlowWriter, n: i32, depth: i32): voi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.YamlFlowWriter.stop
   escaping: n
-  calls: nish.YamlFlowWriter.append nish.YamlFlowWriter.charge nish.YamlFlowWriter.stop nish.YamlFlowWriter.write nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.key nish.YamlStream.kind nish.YamlStream.resolved nish.YamlStream.start nish.YamlStream.text nish.YamlStream.type nish.YamlStream.value nish.yamlSpan nish_str_new
+  calls: nish.YamlFlowWriter.append nish.YamlFlowWriter.charge nish.YamlFlowWriter.stop nish.YamlFlowWriter.write nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.key nish.YamlStream.kind nish.YamlStream.resolved nish.YamlStream.start nish.YamlStream.text nish.YamlStream.type nish.YamlStream.value nish.bodySize nish.yamlSpan nish_str_new
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.YamlFlowWriter.stop#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.charge#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.charge#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.write#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.write#0 nish.YamlFlowWriter.write#0 nish.YamlFlowWriter.append#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
@@ -8263,7 +8263,7 @@ function YamlFlowWriter.writeNode(this: YamlFlowWriter, n: i32, depth: i32): voi
   local +16:11 kind: i32 (const)
   callee +16:23 YamlStream.kind -> @nish.YamlStream.kind
   callee +20:11 YamlFlowWriter.charge -> @nish.YamlFlowWriter.charge
-  callee +20:23 yamlSpan -> @nish.yamlSpan
+  callee +20:23 bodySize -> @nish.bodySize
   callee +21:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
   callee +21:21 YamlStream.type -> @nish.YamlStream.type
   callee +21:62 YamlStream.text -> @nish.YamlStream.text
@@ -8293,6 +8293,16 @@ function yamlSpan(stream: YamlStream, n: i32): i32 -> @nish.yamlSpan
   callee +0:22 YamlStream.start -> @nish.YamlStream.start
   local +1:9 end: i32 (const)
   callee +1:20 YamlStream.end -> @nish.YamlStream.end
+function bodySize(stream: YamlStream, n: i32): i32 -> @nish.bodySize
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish.yamlAt
+  pointer stream: size=272 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 from: i32 (const)
+  callee +0:21 yamlAt -> @nish.yamlAt
+  local +1:9 to: i32 (const)
+  callee +1:19 yamlAt -> @nish.yamlAt
 function yamlScalarKeyText(stream: YamlStream, n: i32): string -> @nish.yamlScalarKeyText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.YamlStream.type

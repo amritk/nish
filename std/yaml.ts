@@ -5073,7 +5073,7 @@ class YamlFlowWriter {
       return stream.source.substring(stream.start(node), stream.end(node))
     }
     if (stream.kind(at) === YAML_SCALAR) {
-      return this.charge(yamlSpan(stream, at)) ? yamlScalarKeyText(stream, at) : ""
+      return this.charge(bodySize(stream, at)) ? yamlScalarKeyText(stream, at) : ""
     }
     this.write(at, toI32(0))
     return this.out.text()
@@ -5154,9 +5154,9 @@ class YamlFlowWriter {
     }
     const kind: i32 = stream.kind(at)
     if (kind === YAML_SCALAR) {
-      // Charged by its source before it is decoded: however little of it the
+      // Charged by its body before it is decoded: however little of it the
       // budget then keeps, all of it is read.
-      if (this.charge(yamlSpan(stream, at))) {
+      if (this.charge(bodySize(stream, at))) {
         this.append(stream.type(at) === YAML_NULL ? "null" : stream.text(at))
       }
       return
@@ -5192,6 +5192,17 @@ const yamlSpan = (stream: YamlStream, n: i32): i32 => {
   const start: i32 = stream.start(n)
   const end: i32 = stream.end(n)
   return start >= 0 && end > start ? end - start : 0
+}
+
+/**
+ * How many bytes `yamlDecode` reads for scalar `n`. Not its span: a block
+ * scalar's range ends at its last content line, and its body holds the blank
+ * lines after that too.
+ */
+const bodySize = (stream: YamlStream, n: i32): i32 => {
+  const from: i32 = yamlAt(stream.firsts, n)
+  const to: i32 = yamlAt(stream.counts, n)
+  return from >= 0 && to > from ? to - from : 0
 }
 
 /** The text of a scalar map key. */

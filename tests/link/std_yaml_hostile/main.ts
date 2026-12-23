@@ -3,7 +3,10 @@
 // size, the same number of bytes either way, and the two times are compared: a
 // parse that is linear in its text gives about 1, and one that is quadratic
 // gives about 8. A ratio needs no absolute time, so a slow or loaded machine
-// moves both sides. The run's own time limit in tests/run.js ends a hang.
+// moves both sides, and the two are timed in turn, so a burst of load does not
+// land on one of them alone. Each shape also prints how many diagnostics the
+// two texts give, so a parse that stopped early does not pass for a fast one.
+// The run's own time limit in tests/run.js ends a hang.
 import {
   YAML_ERR_EXPANSION_LIMIT,
   YamlOptions,
@@ -16,32 +19,36 @@ import {
 /** Halfway, in proportion, between the ratio of a linear parse and that of a quadratic one. */
 const MOST_RATIO: f64 = 3.0;
 /** Rounds of each measurement; the fastest one counts. */
-const ROUNDS: i32 = 3;
+const ROUNDS: i32 = 5;
 
-/** The fastest of `ROUNDS` runs of parsing `text` `times` times, in nanoseconds. */
-const parseNanos = (text: string, times: i32): f64 => {
-  let best: f64 = 1.0e18;
-  let seen: i64 = 0;
-  for (let round: i32 = 0; round < ROUNDS; round += 1) {
-    const start: i64 = monotonicNanos();
-    for (let i: i32 = 0; i < times; i += 1) {
-      seen += toI64(parseYaml(text).diagnosticCount());
-    }
-    const took: f64 = toF64(monotonicNanos() - start);
-    if (took < best) {
-      best = took;
-    }
+/** Parses `text` `times` times, each giving `diagnostics` diagnostics; the nanoseconds it took, or `-1` when one gave another number. */
+const parseNanos = (text: string, times: i32, diagnostics: i32): f64 => {
+  let same: boolean = true;
+  const start: i64 = monotonicNanos();
+  for (let i: i32 = 0; i < times; i += 1) {
+    same = parseYaml(text).diagnosticCount() === diagnostics && same;
   }
-  // Reads what every parse answered, so none of them can be dropped.
-  return seen >= 0 ? best : 0.0;
+  const took: f64 = toF64(monotonicNanos() - start);
+  return same ? took : -1.0;
 };
 
 /** Whether `large`, eight times the size of `small`, takes no more than its share. Prints the times only when it does not. */
 const linear = (shape: string, small: string, large: string): boolean => {
-  const eight: f64 = parseNanos(small, 8);
-  const one: f64 = parseNanos(large, 1);
-  const held: boolean = one <= eight * MOST_RATIO;
-  console.log(held ? `${shape}: linear` : `${shape}: ${one / eight} times its share`);
+  const smallCount: i32 = parseYaml(small).diagnosticCount();
+  const largeCount: i32 = parseYaml(large).diagnosticCount();
+  let eight: f64 = 1.0e18;
+  let one: f64 = 1.0e18;
+  let same: boolean = true;
+  for (let round: i32 = 0; round < ROUNDS; round += 1) {
+    const smallTook: f64 = parseNanos(small, 8, smallCount);
+    const largeTook: f64 = parseNanos(large, 1, largeCount);
+    same = smallTook >= 0.0 && largeTook >= 0.0 && same;
+    eight = smallTook < eight ? smallTook : eight;
+    one = largeTook < one ? largeTook : one;
+  }
+  const held: boolean = same && one <= eight * MOST_RATIO;
+  console.log(held ? `${shape}: linear` : `${shape}: ${one / eight} times its share, the same answer each time: ${same}`);
+  console.log(`  diagnostics: ${smallCount} and ${largeCount}`);
   return held;
 };
 
@@ -100,6 +107,21 @@ const aliasesPastLimit = (n: i32): string =>
 const aliasInPairs = (n: i32): string =>
   `- &long ${longWord(n * 10)}\n- [${copies("*long : 0, ", n)}z]\n`;
 
+/** The block scalar `block`, which `n * 10` blank lines follow, then `n` maps with the one key `key`. */
+const blankLinesInKeys = (block: string, key: string, n: i32): string =>
+  `a: &a ${block}${copies("\n", n * 10)}m:\n${copies(`- {? ${key} : 1}\n`, n)}`;
+
+/**
+ * A text of 147,456 bytes, a comment making up its length, whose keys spell out
+ * 6,553,600 bytes and `more`: a hundred aliases to a scalar of 65,536 bytes,
+ * then `more` to a scalar of one. The limit for that length is 4,194,304 bytes
+ * and 16 for each byte of the text, which is 6,553,600.
+ */
+const atLimitAnd = (more: i32): string => {
+  const text: string = `- &one x\n- &long ${longWord(65536)}\n${copies("- {*long : 0}\n", 100)}${copies("- {*one : 0}\n", more)}#`;
+  return text + longWord(147456 - toI32(text.length));
+};
+
 /** `n` anchors, then `n` aliases to the first of them. */
 const manyAnchors = (n: i32): string => {
   const lines: string[] = [];
@@ -145,6 +167,10 @@ const smallMapsAfterLarge = (n: i32): string => {
   return lines.join("");
 };
 
+/** `linear` for blank lines after the block scalar `block`, which each `key` names. */
+const blankLines = (shape: string, block: string, key: string): boolean =>
+  linear(`blank lines after ${shape}`, blankLinesInKeys(block, key, 500), blankLinesInKeys(block, key, 4000));
+
 /** Prints every diagnostic of `stream`, by name and place. */
 const show = (title: string, stream: YamlStream): void => {
   const n: i32 = stream.diagnosticCount();
@@ -178,6 +204,8 @@ const answers = (): void => {
 const limits = (): void => {
   const kept = parseYaml(aliasInKeys(100));
   show("a hundred aliases in keys", kept);
+  show("as much as the limit", parseYaml(atLimitAnd(0)));
+  show("one byte more than the limit", parseYaml(atLimitAnd(1)));
   // Two documents, the second past what the first left.
   const twice = parseYaml(`${longPrefix(4000)}...\n${longPrefix(4000)}`);
   let limited: i32 = 0;
@@ -205,15 +233,21 @@ const limits = (): void => {
 export const main = (): number => {
   answers();
   limits();
-  let held: boolean = linear("colliding keys", collidingKeys(10), collidingKeys(13));
+  let held: boolean = linear("colliding keys", collidingKeys(12), collidingKeys(15));
   held = linear("an alias in collection keys", aliasInKeys(2500), aliasInKeys(20000)) && held;
   held = linear("an alias as the key", aliasAsKeys(500), aliasAsKeys(4000)) && held;
   held = linear("scalar keys after an alias", aliasThenScalars(250), aliasThenScalars(2000)) && held;
   held = linear("alias keys past the limit", aliasesPastLimit(1000), aliasesPastLimit(8000)) && held;
-  held = linear("many anchors", manyAnchors(2500), manyAnchors(20000)) && held;
-  held = linear("many tag handles", manyHandles(2500), manyHandles(20000)) && held;
-  held = linear("a long tag prefix", longPrefix(500), longPrefix(4000)) && held;
-  held = linear("small documents after a large one", smallAfterLarge(2500), smallAfterLarge(20000)) && held;
+  held = blankLines("a literal block", "|\n  x\n", "*a") && held;
+  held = blankLines("a folded block", ">\n  x\n", "*a") && held;
+  held = blankLines("a stripped block", "|-\n  x\n", "*a") && held;
+  held = blankLines("a kept block", "|+\n  x\n", "*a") && held;
+  held = blankLines("an empty block", "|\n", "*a") && held;
+  held = blankLines("a literal block in collection keys", "|\n  x\n", "[*a]") && held;
+  held = linear("many anchors", manyAnchors(5000), manyAnchors(40000)) && held;
+  held = linear("many tag handles", manyHandles(5000), manyHandles(40000)) && held;
+  held = linear("a long tag prefix", longPrefix(1000), longPrefix(8000)) && held;
+  held = linear("small documents after a large one", smallAfterLarge(5000), smallAfterLarge(40000)) && held;
   held = linear("small maps after a large one", smallMapsAfterLarge(2500), smallMapsAfterLarge(20000)) && held;
   return held ? 0 : 1;
 };
