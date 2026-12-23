@@ -15541,11 +15541,12 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
-  // which run on std/gpu or stage what a runner draws; nish/host/socket's and
-  // nish/host/datagram's twins, one a page's WebSocket or WebTransport drives and
-  // one that only answers unsupported; the .windows.ts twins, built only for the
-  // Windows triple no counted run targets) raises it with its line.
-  const EXEMPT_LINES = 42
+  // which run on std/gpu or stage what a runner draws; nish/host/socket's,
+  // nish/host/datagram's and nish/host/fetch's twins, one a page's WebSocket,
+  // WebTransport or fetch drives and one that only answers unsupported; the
+  // .windows.ts twins, built only for the Windows triple no counted run
+  // targets) raises it with its line.
+  const EXEMPT_LINES = 44
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -51462,6 +51463,7 @@ if (!only || "game-page".includes(only)) {
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-datagram.d.ts"), path.join(dir, "page-datagram.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-fetch.d.ts"), path.join(dir, "page-fetch.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -51526,6 +51528,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-socket.d.ts",
     "runtime/page-datagram.mjs",
     "runtime/page-datagram.d.ts",
+    "runtime/page-fetch.mjs",
+    "runtime/page-fetch.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
@@ -55380,6 +55384,177 @@ if (!only || "host-datagram-scope".includes(only)) {
   check("host-datagram-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
 }
 
+// --- nish/host/fetch and the page half that makes its requests (WP111 S12) ---
+// tests/link/std_host_fetch_wasm32/page-game.ts is a wasm game that only forwards the module's
+// functions. tests/host-fetch/page/check.mjs loads it, attaches runtime/page-fetch.mjs over a
+// stand-in fetch and prints a line per check; mutants.mjs runs that once per guard taken out;
+// and tests/host-fetch/net/check.mjs asks a nish/net/http-server on loopback, whose source is
+// kept as .txt as host-socket-e2e's is.
+if (!only || "host-fetch".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-fetch: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-fetch")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    // relayDatagram resolves a script from tests/host-datagram.
+    const script = (...names) => ["..", "host-fetch", ...names]
+    const compiled = spawnNish(
+      ["tests/link/std_host_fetch_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    check("host-fetch: a game over nish/host/fetch compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink(
+            [at("ll/page-game.ll"), at("ll/fetch.wasm32.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            ["-o", at("game.wasm"), "--profile", "wasm-host"]
+          )
+        : null
+    if (linked !== null && check("host-fetch: it links as a wasm-host module", linked.status === 0, shown(linked))) {
+      relayDatagram("host-fetch", script("page", "check.mjs"), [dir], "the checks ran to the end", 113)
+      relayDatagram("host-fetch", script("page", "mutants.mjs"), [dir], "every mutant was run", 52)
+      fs.copyFileSync(path.join(root, "tests", "host-fetch", "net", "server.ts.txt"), at("server.ts"))
+      const server = spawnNish([at("server.ts"), "--allow-panics", "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
+      if (check("host-fetch: the loopback server compiles natively", server.status === 0, shown(server))) {
+        const units = fs.readdirSync(at("server-ll")).filter((file) => file.endsWith(".ll"))
+        const served = wasmHostLink(
+          [...units.map((file) => path.join(at("server-ll"), file)), "runtime/runtime.c"],
+          ["-o", at("server"), "--profile", "speed"]
+        )
+        if (check("host-fetch: and links", served.status === 0, shown(served))) {
+          relayDatagram("host-fetch", script("net", "check.mjs"), [dir, at("server")], "the loopback checks ran to the end", 17)
+        }
+      }
+    }
+  }
+}
+
+// --- what nish/host/fetch costs a program that does not import it (WP111 S12) ---
+// Two wasm-host modules that differ by one import: the one without it has no fetch entry in
+// its layout, no fetch unit and no fetch export.
+if (!only || "host-fetch-size".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-fetch-size: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-fetch-size")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const body = (extra) => `const COUNT = new Int32Array(1)
+
+export const bump = (by: i32): i32 => {
+  COUNT[0] = COUNT[0] + by
+  return COUNT[0]${extra}
+}
+
+export const main = (): void => {}
+`
+    fs.writeFileSync(at("plain.ts"), body(""))
+    fs.writeFileSync(at("wired.ts"), `import { fetchState } from "nish/host/fetch"\n\n${body(" + fetchState()")}`)
+    /** Builds `dir/<name>.ts` as a wasm-host module: its units, its layout's entries, its exports and its memory's bytes, or the failed step. */
+    const built = async (name) => {
+      const compiled = spawnNish(
+        [at(`${name}.ts`), "--target", "wasm32", "--emit-dts", at(`${name}/${name}.d.ts`), "-o", `${at(`${name}-ll`)}/`],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (compiled.status !== 0) return { failed: shown(compiled) }
+      const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+      const linked = wasmHostLink(
+        [...units.map((file) => path.join(at(`${name}-ll`), file)), "runtime/runtime-wasm.c"],
+        ["-o", at(`${name}/${name}.wasm`), "--profile", "wasm-host"]
+      )
+      if (linked.status !== 0) return { failed: shown(linked) }
+      const loader = await import(pathToFileURL(at(`${name}/${name}.mjs`)).href)
+      const bytes = fs.readFileSync(at(`${name}/${name}.wasm`))
+      const loaded = loader.loadSync(bytes, {})
+      return {
+        units,
+        layout: Object.entries(loaded.layout).map(([entry, { length, stride }]) => ({ entry, bytes: length * stride })),
+        exports: WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map((entry) => entry.name),
+        memory: loaded.memory.buffer.byteLength,
+      }
+    }
+    const plain = await built("plain")
+    const wired = await built("wired")
+    if (
+      check(
+        "host-fetch-size: a module without the import and one with it both build as wasm-host",
+        plain.failed === undefined && wired.failed === undefined,
+        `${plain.failed ?? ""}${wired.failed ?? ""}`
+      )
+    ) {
+      // FETCH_CTRL, _URL, _TYPE, _SEND and _BODY: 64 + 1,024 + 128 + 16,384 + 65,536.
+      const FETCH_STORAGE_BYTES = 83136
+      const fetchOf = (module) => module.layout.filter(({ entry }) => entry.startsWith("FETCH_"))
+      const stored = fetchOf(wired).reduce((sum, { bytes }) => sum + bytes, 0)
+      check(
+        `host-fetch-size: the module that imports nish/host/fetch lays out five FETCH_ arrays, ${FETCH_STORAGE_BYTES} bytes, in a memory that holds them`,
+        fetchOf(wired).length === 5 && stored === FETCH_STORAGE_BYTES && wired.memory >= FETCH_STORAGE_BYTES,
+        JSON.stringify(wired)
+      )
+      check(
+        "host-fetch-size: the module without the import has no FETCH_ entry in its layout, no fetch unit and no fetch export",
+        fetchOf(plain).length === 0 &&
+          plain.units.join(",") === "plain.ll" &&
+          !plain.exports.some((name) => name.includes("FETCH")) &&
+          wired.exports.some((name) => name.includes("FETCH")),
+        JSON.stringify(plain)
+      )
+      check(
+        "host-fetch-size: and its memory is smaller than the other's by at least a page",
+        plain.memory + 65536 <= wired.memory,
+        `${plain.memory} and ${wired.memory} bytes`
+      )
+    }
+  }
+}
+
+// --- the security scope sees the fetch's files, and only a record's scope covers one (WP111 S12, #3116) ---
+if (!only || "host-fetch-scope".includes(only)) {
+  const scopeScript = path.join(root, "scripts", "security-scope.mjs")
+  const files = ["std/host/fetch.ts", "std/host/fetch.wasm32.ts", "runtime/page-fetch.mjs"]
+  /**
+   * Runs the scope check over a tree holding the fetch's files, a record whose scope has
+   * `rows`, and an index whose Areas row names `indexed`.
+   */
+  const scoped = (rows, indexed = []) => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-fetch-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) put(file, "")
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    put("docs/security/r.md", `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`)
+    const area = indexed.length === 0 ? "" : `| R | [r.md](r.md) | ${indexed.map((file) => `\`${file}\``).join(", ")} |\n`
+    put("docs/security/README.md", `## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n${area}\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n`)
+    const res = spawnSync("node", [scopeScript, "--root", tree], { encoding: "utf8", timeout: 60000 })
+    fs.rmSync(tree, { recursive: true, force: true })
+    return res
+  }
+  for (const missing of files) {
+    const res = scoped(files.filter((file) => file !== missing))
+    check(
+      `host-fetch-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+      res.status === 1 && res.stderr.includes(`${missing}: in no record's scope`) && files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+      shown(res)
+    )
+    const indexed = scoped(files.filter((file) => file !== missing), files)
+    check(
+      `host-fetch-scope: and still refuses ${missing} when the index's Areas row names it`,
+      indexed.status === 1 && indexed.stderr.includes(`${missing}: in no record's scope`),
+      shown(indexed)
+    )
+  }
+  const full = scoped(files)
+  check("host-fetch-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
+}
+
 // --- examples/game-net-chat: two players over one server (WP102 S5) ---
 // examples/game-net-chat/build.mjs links the game and its server;
 // examples/game-net-chat/check.mjs starts the server and runs two players
@@ -55788,7 +55963,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -57054,6 +57229,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
         "runtime/page-datagram.mjs",
+        "runtime/page-fetch.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -57119,6 +57295,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
         "runtime/page-datagram.mjs",
+        "runtime/page-fetch.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",

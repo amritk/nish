@@ -304,6 +304,20 @@ int main(void) {
                 (nishgfx_pipeline_desc_step(NULL, NISHGFX_STEP_INSTANCE) == -1) +
                 (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_INSTANCE) == 0) +
                 (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_VERTEX) == 0);
+    /* The compares and slopes gfxPassShaderDepthState takes, and no other. */
+    NishGfxPipelineDesc *deep = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
+    if (deep == NULL) return fail("no pipeline builder");
+    int states = 0;
+    for (uint32_t compare = 0; compare <= 9; compare++) {
+      int named = compare >= 2 && compare <= 8 && compare != 6;
+      states += nishgfx_pipeline_desc_depth_state(deep, 0x30, compare, 1, 1, 1.0f) == (named ? 0 : -1);
+    }
+    states += (nishgfx_pipeline_desc_depth_state(deep, 0x30, 2, 1, 1, INFINITY) == -1) +
+              (nishgfx_pipeline_desc_depth_state(deep, 0x30, 2, 1, 1, -INFINITY) == -1) +
+              (nishgfx_pipeline_desc_depth_state(deep, 0x30, 2, 1, 1, NAN) == -1) +
+              (nishgfx_pipeline_desc_depth_state(deep, 0x2d, 2, 1, 1, 0.0f) == -1);
+    if (states != 14) return fail("a depth state took a compare, a slope or a format nish/gfx does not");
+    nishgfx_pipeline_release(nishgfx_pipeline_create(dev, deep));
     nishgfx_pipeline_release(nishgfx_pipeline_create(dev, blended));
     NishGfxBindGroup *group = nishgfx_bind_group_new(dev, pipeline, 0);
     if (group == NULL) return fail("no bind group");
