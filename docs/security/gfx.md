@@ -27,6 +27,7 @@ open ([Findings](#findings)).
 | `runtime/gfx/nish-gfx.c` | The `nishgfx_*` functions: handles over wgpu-native's objects, the device's error ring, a window's event ring, the pipeline and bind group builders, the offscreen target and its readback |
 | `runtime/gfx/nish-gfx.h` | Their declarations, which `nish c-import` binds |
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
+| `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, and hands the program the events of its input ring |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
@@ -1144,6 +1145,57 @@ browser compare allows a count of differing pixels, so a difference at a
 few edges passes it; the recorded run had 53 pixels more than 8 apart and 2
 more than 128.
 
+## nish/ui/app (WP92 S4)
+
+`std/ui/app.ts` runs a `nish/ui/node` tree on the game loop. It adds no new
+reader of the network, the terminal or another process: the events it hands to
+the program are the ones `gfxReadInput` already holds, which the
+[game input](#game-input-wp101-s2) section bounds, and it calls no host
+function. What it can get wrong is a frame: one that is never drawn, so a
+window stays stale, or one asked for with no change, so an idle window spends
+the processor. The checks below are in `tests/gfx/checks/ui.js`, over
+`examples/ui/todos.ts` and `examples/ui/hud.ts`, or in the two programs
+`tests/cases/ui_app_frame` and `tests/cases/ui_app_events`.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| The first change after a frame asks the loop for one, and what was marked before the `UiApp` was made gets its frame too | the constructor (`std/ui/app.ts`) | "gfx: nish/ui/app: a mark made while a frame is being drawn is drawn by the next one", against "gfx: nish/ui/app: a mutant where the runner never sets the tree's hook fails its check"; and "what was marked before the app was made gets its frame" (`tests/cases/ui_app_frame`) |
+| A change `painter` makes is drawn by the next frame and not lost | `UiApp.draw` puts the hook back before it calls `painter` | the same check, against "gfx: nish/ui/app: a mutant where the runner puts the hook back only after the painter fails its check" |
+| An event's change is laid out and painted in the frame that takes the event, which asks for no second one | `UiApp.draw` | "gfx: nish/ui/app: an event whose handler sets a signal is drawn by the frame that takes the event" and "gfx: nish/ui/app: an event's mark is drawn by the frame that takes it, and asks for no other", against "gfx: nish/ui/app: a mutant where the runner hands no event over fails its check", "gfx: nish/ui/app: a mutant where the painter runs before the tree's frame fails its check", "gfx: nish/ui/app: a mutant where the tree's frame runs before the events are taken fails its check" and "gfx: nish/ui/app: a mutant where an event's mark asks for a frame of its own fails its check" |
+| A release that a full event ring refused reaches a waiting app, which would otherwise sleep with the key still down | `UiApp.draw` asks for one more frame when the ring it is about to read has no room for another event. Natively `gfxReadInput` puts the release back in the ring; in a page `runtime/page-gfx.mjs` keeps it, and sends it before the next frame | natively "it asks for the frame that has it" (`tests/cases/ui_app_events`); in a page "gfx: in a page, nish/ui/app asks for the frame that takes a release a full event ring refused", against "gfx: in a page, a mutant of nish/ui/app that asks for no frame when the ring is full never takes the release" |
+| An app that waits for events spends nothing while nothing changes: at most 100 ms of CPU over 10 idle seconds, the bound `bench/gfx-idle` pins | `examples/ui/todos.ts` on `GFX_RUN_WAIT_EVENTS` | "gfx: examples/ui/todos.ts: a waiting nish/ui app spends at most 100 ms of CPU over 10 idle seconds" and "gfx: nish/ui/app: a turn in which nothing changed waits and draws nothing", against "gfx: examples/ui/todos.ts: a mutant that does not wait for events fails the idle check" and "gfx: nish/ui/app: a mutant where the todo list does not wait for events fails its check" |
+| A game under a tree keeps its rate, and the tree is drawn over it in the same frame | `examples/ui/hud.ts` | "gfx: examples/ui/hud.ts draws a frame every turn, whether or not the HUD changed" and "gfx: examples/ui/hud.ts draws its bar over the game's own sprite, in the same frame", against "gfx: nish/ui/app: a mutant where the HUD's game waits for events fails its check" and "gfx: nish/ui/app: a mutant where the HUD is drawn before the game fails its check" |
+| A `draw` called from `painter` or `onEvent` answers `false` and draws nothing, so a hook cannot recurse until the stack ends | the `drawing` test in `UiApp.draw` | "an event cannot draw the frame it is in" (`tests/cases/ui_app_events`) and "a painter cannot draw the frame it is in" (`tests/cases/ui_app_frame`) |
+
+What no mutant in the check file fails is GFX-33. (1) Two things are held by
+the two programs above and by no mutant. The `drawing` test is held by both, and
+the constructor's look at what is marked already by `ui_app_frame` alone. Each
+program named failed when its line was removed once by hand. (2) The two latency checks, "gfx: examples/ui/todos.ts: a key
+press reaches its presented frame within 100 ms" and "gfx:
+examples/ui/todos.ts: a mark the painter makes reaches its presented frame
+within 100 ms", have no mutant of their own: the offscreen mutants remove the
+same behaviour. (3) In Chromium, "gfx: in Chromium, examples/ui/todos.ts draws
+its first frame, the picked row grey" and "gfx: in Chromium,
+examples/ui/hud.ts keeps drawing, its bar over the game" have none either. That
+the page draws no other frame while idle is checked in the page driver, with no
+browser, and only for `todos.ts`; the mutants that do not wait and that drop a
+refused release run there too.
+(4) A change that a program makes in its `step` or `update` hook, or in `draw`
+before it calls `UiApp.draw`, is in that frame and still asks for another, which
+redoes nothing: one frame too many in a waiting app, and no check counts it.
+(5) The idle check also needs the loop to have waited and to have drawn 3 to 8
+frames, and the mutant that does not wait already fails those. So no mutant
+shows the 100 ms of CPU failing by itself.
+
+A frame that takes events keeps about 1 KB of memory until the program ends,
+which is GFX-34. `UiApp.draw` keeps none in a frame with no events: "a frame with
+no events keeps no memory" (`tests/cases/ui_app_events`) failed before it tested
+the ring. That is the runner alone. A program's own painter can keep memory too:
+a new `Camera2D` given to a new `SpriteBatch` in each frame keeps the camera's 48
+bytes, with or without a tree, while a new `SpriteBatch` on a camera that is
+already there keeps none (1000 of each, measured with `Arena.mark`). Both
+examples reuse one camera and one batch; no check holds that.
+
 ## Windows (WP89 S10)
 
 `nish link --target x86_64-w64-windows-gnu` links a program that calls the
@@ -1247,6 +1299,8 @@ from the end of its wait, so a slow download does not lower the frame's scale.
 | GFX-30 | Low | `nishgfx_pipeline_desc_depth`, `nishgfx_offscreen_create_depth`, `nishgfx_offscreen_read`, the depth states of `nishgfx_pipeline_create` and `nishgfx_pass_begin` (`runtime/gfx/nish-gfx.c`), `GfxPassPipeline` and `GfxPassTargets` (`std/gfx.ts`), `gfxPassSceneFormatKnown` (`std/gfx/pass.ts`), `passFormat` and the target remake (`runtime/page-gfx.mjs`) | Read only from the code, or evidenced by CI's native run with no mutant. The shim's depth states (compare `less` for a testing mode and `always` otherwise, the write only in `NISHGFX_DEPTH_TEST_WRITE`, the clear to 1.0, the depth loaded by a `GFX_LOAD_KEEP` pass, the `Depth24Plus` texture and the `RGBA16Float` colour format) are drawn by the native twins of the HDR column checks under lavapipe, and no check edits the shim to show one fails. Reached by no check on either backend: `nishgfx_pipeline_desc_depth`'s refusal of a mode past `NISHGFX_DEPTH_TEST_WRITE` (std passes one of three it computes); `nishgfx_offscreen_read`'s -1 for an `RGBA16Float` offscreen, which has no readback buffer (the probes read the scene, never a wide target); `nishgfx_offscreen_create_depth`'s release of what it made when the depth texture or its view is null; the depth attachment remade at its colour's size when a target is resized (no probe resizes a deep target); `passTargetDeep`'s range tests on the target id (an integer from 0, under `PASS_MAX_TARGETS` and under the declared count), which no mutant drops: `passesDrawable` refuses a pass into such a target before any draw in it asks, so the frames of the depth checks cannot tell them from gone; and the scene never being `GFX_FORMAT_RGBA16F`, which `gfxPassSceneFormat` holds by falling back to `GFX_FORMAT_RGBA8` and the page by `passFormat`'s `wide` being false for the scene (no check asks for a wide scene). | **Open.** Untested: a shim mutant lane on a host with SDL3 and wgpu-native would cover the native states; a probe that resizes a deep target, one that reads back a wide offscreen, and a runner that asks for a wide scene would reach the rest. |
 | GFX-31 | Low | `gfxStorageWrite`, `gfxUniform` (`std/gfx/pass.ts`), `gfxWriteDrawable`, `GfxPassStorage.write`, `countCreated` (`std/gfx.ts`), `nishgfx_queue_write_f32_first`, `nishgfx_device_created` (`runtime/gfx/nish-gfx.c`), `passesDrawable`, `replayWrites` (`runtime/page-gfx.mjs`), the gallery's card attribute (`examples/gfx/demos/build.mjs`) | What the storage-write, wide-uniform and pixel-ratio stage leaves with no failing check. (1) The native guards: `nishgfx_queue_write_f32_first`'s refusal of a first float past the array, `gfxWriteDrawable`'s second look at a WRITE record, `GfxPassStorage.write`'s copy, the 128-byte uniform block's size in the shim's layouts, and `nishgfx_device_created` with its saturation at the top of a `u32`, are run only by CI's `gfx` job on lavapipe, and no mutant removes any of them. (2) In the page's `passesDrawable`, the tests that a WRITE record's storage is a whole number of 0 or more and that its offset is a whole number are failed by no mutant: the compare against the storage table that follows refuses the same records. (3) The recorder's cap of `GFX_MAX_WRITE_FLOATS` is three tests, and only all three together were shown to matter. (4) `gfxUniform`'s index bound was not run with the bound removed: the program does not compile without it under the no-panic prover. (5) The recorder's refusals are evidenced by runs made once by hand, not by mutants in the check file, so a later edit that drops one is caught only by the browser checks named in the table, not by a mutant that proves those checks still bite. (6) `gfxStorageWrite`'s refusal when the frame's command list is full is reached by no check. (7) Closed by gfx-neon-trails S4: the trails demo's row sets `maxPixelRatio`, and "gfx-demos: index.html caps the trails card at a pixel ratio of 1.5, and no other card" reads the attribute from the built `demos/index.html`. (8) The page does not check that a write is recorded before the frame's dispatches; the recorder's refusal is the only guard. (9) That `gfxStorageWrite` allocates nothing is read from its IR by hand: two allocations put back failed no check, since a function's own arena bytes are released when it returns. | Open |
 | GFX-32 | Low | `trailsDrawSetup`, `trailsScene`, `writeSegment` (`examples/gfx/demos/trails-draw.ts`), `main` (`examples/gfx/demos/trails.ts`), `examples/gfx/demos/web/trails.ts` | What the neon trails demo leaves with no failing check. (1) That a frame creates no GPU buffer or texture is checked over 30 frames, and no mutant of the demo fails that check: the runner makes objects only from what `setup` declared. (2) The count of what one offscreen resize remakes, 7 textures and no buffer, is failed by no mutant, and no pixel is read after the resize. (3) A step and a frame allocate: the step makes its action map and two tap regions anew (`mapOf`, `tapped`, `trails-run.ts`), and the frame its sprite batch, camera and font sprite, as the arena demo does; no `.ll` pin or check bounds what they allocate. (4) The cap of 32 trail segment writes a frame is reached by the ring check's catch-up, but no mutant removes it and no check fails without it; nor does one fail when a refused segment write is not sent again, when a row's offset is not a multiple of 32 bytes other than through the ring check's last offset, when a paused step counts as an idle one, or when a crash after a won round zeroes the score. (5) No check passes `--steps` or `--drive` a bad value. (6) The page's own `app.maxPixelRatio` is read by no check. (7) The browser compare allows 128 pixels more than 8 apart and 8 more than 128. | Open |
+| GFX-33 | Low | `UiApp` (`std/ui/app.ts`), `examples/ui/todos.ts`, `examples/ui/hud.ts` | What the `nish/ui/app` runner leaves with no failing mutant. (1) The `drawing` test in `UiApp.draw` and the constructor's request for what is marked already have no mutant. The first is held by `tests/cases/ui_app_events` and `tests/cases/ui_app_frame`, the second by `ui_app_frame` alone; each failed when its line was removed once by hand. (2) The two latency checks of the windowed run have no mutant of their own. (3) Nor do the two Chromium checks. (4) A change made in the program's `step` or `update` hook, or in its `draw` before `UiApp.draw`, asks for one frame more than it needs in a waiting app; no check counts it. (5) No mutant fails the idle check's 100 ms of CPU by itself: the one that does not wait also fails its counts of waits and frames. | Open |
+| GFX-34 | Low | `gfxReadInput` (`std/gfx/input.ts`), called by `UiApp.draw` (`std/ui/app.ts`) | A program that uses `nish/ui/node` keeps, until it ends, memory that each frame should give back: about 1 KB of the arena for each call of `gfxReadInput`. The compiler frees a function's allocations when it returns only where it can prove that nothing stores them, and it gives up on that proof in a program where any module holds a reference in a module constant, as `std/ui/node.ts` does. So a window left open grows by about 1 KB for each frame an event causes, a mouse movement included: about 60 KB a second while the mouse moves at 60 frames a second. `UiApp.draw` skips the call when no event waits, so an idle app does not grow. A game that calls `gfxReadInput` itself on each step grows by about 1 KB a step, whether or not there is input. | **Open.** The fix is in `gfxReadInput`, which can reuse one `GfxInput`, or in the compiler's proof. |
 
 ## Trust model
 
@@ -1367,6 +1421,12 @@ mutants, and the two checks of `tests/gfx/passes-fwidth.ts` on each backend
 and every frame is drawn" and "gfx: in the browser, a line whose edge is
 fwidth wide is lit at its centre, partly lit on its edge and dark away from
 it").
+
+`tests/gfx/checks/ui.js` adds the checks the
+[nish/ui/app](#nishuiapp-wp92-s4) section names: the offscreen runs of
+`examples/ui/todos.ts` and `examples/ui/hud.ts` with their mutants, the todo
+list in a window under Xvfb and in the page driver, and both examples in
+Chromium.
 
 In section `security-scope`, "security-scope: refuses a file in no record's
 scope (std/net, runtime/gfx) and a listed file a record now covers" checks
