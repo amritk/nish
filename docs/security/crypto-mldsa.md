@@ -97,7 +97,20 @@ Some of the length tests that the prover needs always pass: they test the
 length of an array the module allocated, or one that `mldsa65Verify` has
 checked. No input reaches their other side, so no test can.
 
-**Mutation.** @@MUTATION@@
+**Mutation.** `vector spec mutate` made all 1,118 mutants of
+`std/crypto/mldsa.ts` that the contract reaches and ran the contract's 29 rows
+against each. 997 were killed, 31 did not compile, 9 ran past their time
+(loops that no longer end), and 81 survived. Each survivor was read and found
+equivalent. They sit on 36 lines, and
+`contracts/fips204-mldsa.survivors.json` gives the reason for each line. They
+are of four kinds:
+
+| Kind | Example | Why no answer changes |
+| --- | --- | --- |
+| a length test that always passes | `i < toI32(cTilde.length)` made `<=` | another test in the same condition stops the loop first |
+| an edge between two reachable values | `p < toI32(block.length) - 2` made `<=` | `p` moves in steps of 3 and is never 166 |
+| an array one entry longer | the 256 sums made 257 | the extra entry is never read |
+| a pass that does nothing | the NTT's `layer < 8` made `layer <= 8` | the twiddle factors have run out |
 
 **Cost.** One verification of a 64-byte message is about @@COST@@ million
 instructions (Valgrind's count, the `crypto-mldsa65-verify` row of
