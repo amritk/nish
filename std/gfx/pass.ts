@@ -429,8 +429,11 @@ export const GFX_PASS_WINDOW_DEPTH_AT: i32 = 26
 /** `GFX_PASS_STATE`'s slot of 1 once the frame has recorded a pass into the window. */
 export const GFX_PASS_WINDOW_DRAWN_AT: i32 = 27
 
-const GFX_PASS_WINDOW_WIDTH_AT: i32 = 28
-const GFX_PASS_WINDOW_HEIGHT_AT: i32 = 29
+/** `GFX_PASS_STATE`'s slot of the window's width in pixels, 0 before the runner told it. */
+export const GFX_PASS_WINDOW_WIDTH_AT: i32 = 28
+
+/** `GFX_PASS_STATE`'s slot of the window's height in pixels, 0 before the runner told it. */
+export const GFX_PASS_WINDOW_HEIGHT_AT: i32 = 29
 
 /** `GFX_PASS_STATE`'s slot of 1 once the frame has drawn into the scene, sampled it, or presented a target, which a window frame may not. */
 const GFX_PASS_SCENE_USED_AT: i32 = 30
