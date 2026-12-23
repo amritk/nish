@@ -3553,6 +3553,84 @@ The async entry runs 1,853 Ir a request more than the explicit one on `/plaintex
 
 **Writes are not merged across requests.** Each `/updates` request sends its own `UPDATE ... FROM unnest(...)`. `nish/net/postgres` leaves merging different requests' writes into one statement to the program, because one request's failure would fail every request in that statement. The gain is expected mainly in the `/updates` shape, many small writes to one table at once; it was not measured.
 
+## TechEmpower: what #3550's slot records did to `/db` and `/fortunes` (WP49 stage 6)
+
+[#3583](https://github.com/amritk/nish/issues/3583) asks whether [#3550](https://github.com/amritk/nish/pull/3550) moved the two database cells at 64 connections. #3550 (`6e8a7f6c`) keeps each `io_uring` connection in its slot's 128-byte record. The after-run of #3518, taken before it, had `/db` 64 at +6.1% and `/fortunes` 64 at +1.1% against the explicit entry. The regate above, taken after it, had them at −8.3% and −8.5% in its 5-round run. This section runs #3550 against its parent, `0199e0c0`, in one container. No code changed.
+
+**Outcome: #3550 did not move either cell.** The async entry reads −1.1% on `/db` 64 (band 5.1%) and +0.6% on `/fortunes` 64 (7.3%). The explicit entry reads −0.3% on `/fortunes` 64 (5.4%), and on `/db` 64 it reads +5.5% and −1.3% in two runs whose signs disagree. Both cells were already outside the explicit entry's band at #3550's parent. Nothing here attributes the fall between #3518's after-run and the later regate to #3550.
+
+| | |
+| --- | --- |
+| Date | 2026-12-22 |
+| nish | two compilers, built in their own worktrees with `npm run build`: `0199e0c0` (base) and `6e8a7f6c` (head) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, 15 GiB |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), a throwaway cluster |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2), `-t 2` |
+| Pinning | server on CPU 0, Postgres on CPU 1, wrk on CPUs 2-3 |
+| Commands | with `PG_BIN=/usr/lib/postgresql/16/bin` exported and `<base>`, `<head>` the two `build/nish`: `NISH=<head> bash bench/serve-plain/tfb-ab.sh --base <base> --program async-db-main.ts --path /db --conns 64 --rounds 5 --seconds 10`, the same with `--path /fortunes`, and both again with `--program db-main.ts`; then `NISH=<base> bash bench/techempower/run.sh --only db --rounds 5` and the same with `NISH=<head>` |
+
+The interleaved run is the one that answers the question. Every round runs the base, a second copy of the base and the head, in rotated order, so all three see the same minutes of the machine. The band is the gap between the two base columns on medians. Figures are req/s, median (min–max) of 5 rounds of 10 s:
+
+| entry, path | base | base again | head | band | head vs base | peak RSS KiB, base / head |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| async, `/db` | 87,638 (85,716–90,584) | 92,095 (81,196–92,613) | 86,692 (85,633–91,539) | 5.1% | −1.1% | 11,208 / 11,204 |
+| async, `/fortunes` | 61,917 (59,719–65,126) | 66,434 (58,361–67,357) | 62,273 (56,551–68,163) | 7.3% | +0.6% | 10,740 / 10,732 |
+| explicit, `/db`, first run | 106,304 (15,905–117,133) | 108,869 (17,882–116,576) | 112,099 (106,295–114,052) | 2.4% | +5.5% | 68,904 / 68,848 |
+| explicit, `/db`, second run | 119,247 (113,472–121,188) | 120,406 (111,494–120,980) | 117,746 (21,306–121,914) | 1.0% | −1.3% | 68,888 / 68,844 |
+| explicit, `/fortunes` | 78,354 (70,934–85,619) | 82,558 (74,329–84,450) | 78,132 (74,045–86,117) | 5.4% | −0.3% | 68,764 / 68,716 |
+
+- **The async entry did not move** on either path: −1.1% against a 5.1% band and +0.6% against 7.3%.
+- **The explicit entry did not move on `/fortunes`** (−0.3% against 5.4%).
+- **The explicit entry on `/db` is past its band in both runs, in opposite directions.** The first run has one collapsed round in each base column (15,905 and 17,882 req/s), and the second has one in the head column (21,306). The runs disagree about the sign, so they show no move that belongs to #3550. They do show that this cell can lose a whole round to something other than the code under test. The cause was not looked for.
+
+`run.sh --only db --rounds 5`, unchanged, then ran once on each compiler. It compares the entries inside one build, and the two builds ran one after the other, 45 minutes apart, so a difference between the two tables includes whatever the machine did in between. Figures are req/s, median (min–max) of 5 rounds of 10 s, and the band is the gap between the two explicit columns.
+
+The parent, `0199e0c0`:
+
+| path | connections | explicit | explicit again | async | band | async vs explicit | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/db` | 16 | 18,635 (17,272–23,527) | 19,843 (17,608–86,071) | 48,556 (38,105–60,031) | 6.5% | +160.6% | inside |
+| `/db` | 64 | 118,826 (106,598–120,722) | 113,795 (111,696–118,625) | 112,744 (90,609–121,507) | 4.2% | −5.1% | outside |
+| `/db` | 256 | 107,067 (96,994–110,408) | 106,664 (62,038–113,141) | 125,118 (106,643–150,608) | 0.4% | +16.9% | inside |
+| `/queries?queries=20` | 16 | 19,927 (14,561–25,007) | 18,918 (14,976–23,448) | 20,620 (17,248–22,418) | 5.1% | +3.5% | inside |
+| `/queries?queries=20` | 64 | 24,931 (21,428–25,742) | 17,914 (15,693–22,013) | 23,765 (21,948–30,447) | 28.1% | −4.7% | inside |
+| `/queries?queries=20` | 256 | 35,458 (28,476–37,839) | 35,999 (19,936–38,025) | 22,071 (19,959–28,207) | 1.5% | −37.8% | outside |
+| `/updates?queries=20` | 16 | 6,539 (6,103–7,334) | 6,525 (6,085–7,371) | 7,234 (5,645–7,530) | 0.2% | +10.6% | inside |
+| `/updates?queries=20` | 64 | 7,383 (5,103–7,519) | 7,085 (6,811–7,426) | 8,758 (8,058–8,786) | 4.0% | +18.6% | inside |
+| `/updates?queries=20` | 256 | 8,440 (8,378–8,674) | 8,305 (6,461–8,475) | 9,804 (9,248–9,851) | 1.6% | +16.2% | inside |
+| `/fortunes` | 16 | 68,179 (65,478–74,931) | 72,260 (63,387–78,217) | 42,368 (39,865–48,931) | 6.0% | −37.9% | outside |
+| `/fortunes` | 64 | 82,892 (73,719–84,666) | 75,600 (69,337–82,458) | 67,130 (57,883–69,230) | 8.8% | −19.0% | outside |
+| `/fortunes` | 256 | 88,041 (72,135–88,842) | 80,382 (73,807–85,211) | 44,352 (34,512–45,940) | 8.7% | −49.6% | outside |
+| `/cached-queries?count=100` | 16 | 71,251 (70,793–73,878) | 72,326 (68,787–72,569) | 80,667 (73,342–81,599) | 1.5% | +13.2% | inside |
+| `/cached-queries?count=100` | 64 | 87,541 (83,650–90,822) | 79,958 (51,597–86,995) | 87,204 (78,881–95,230) | 8.7% | −0.4% | inside |
+| `/cached-queries?count=100` | 256 | 75,739 (60,155–81,552) | 76,044 (62,455–83,570) | 92,333 (81,687–98,208) | 0.4% | +21.9% | inside |
+
+#3550, `6e8a7f6c`:
+
+| path | connections | explicit | explicit again | async | band | async vs explicit | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/db` | 16 | 19,484 (17,070–23,532) | 20,652 (16,167–23,140) | 70,295 (52,347–73,477), 4 rounds | 6.0% | +260.8% | inside |
+| `/db` | 64 | 119,171 (16,165–123,720) | 119,866 (116,590–120,844) | 113,162 (93,156–124,804) | 0.6% | −5.0% | outside |
+| `/db` | 256 | 108,248 (54,121–118,736) | 102,655 (58,142–109,034) | 133,427 (119,882–150,777) | 5.2% | +23.3% | inside |
+| `/queries?queries=20` | 16 | 25,221 (22,358–26,085) | 24,868 (22,315–26,514) | 26,975 (22,349–27,418) | 1.4% | +7.0% | inside |
+| `/queries?queries=20` | 64 | 26,321 (25,396–27,290) | 26,480 (26,209–27,400) | 31,552 (31,393–32,081) | 0.6% | +19.9% | inside |
+| `/queries?queries=20` | 256 | 36,927 (31,733–38,771) | 36,676 (28,886–37,550) | 31,284 (29,795–32,072) | 0.7% | −15.3% | outside |
+| `/updates?queries=20` | 16 | 7,339 (6,356–7,515) | 6,671 (5,729–7,442) | 6,482 (5,892–7,556) | 9.1% | −11.7% | outside |
+| `/updates?queries=20` | 64 | 7,136 (6,616–7,402) | 7,385 (7,207–7,571) | 8,820 (8,632–9,151) | 3.5% | +23.6% | inside |
+| `/updates?queries=20` | 256 | 7,812 (7,024–8,471) | 8,283 (7,414–8,674) | 9,631 (9,124–9,835) | 6.0% | +23.3% | inside |
+| `/fortunes` | 16 | 73,547 (70,661–74,497) | 71,676 (67,244–73,883) | 46,870 (46,412–46,925) | 2.5% | −36.3% | outside |
+| `/fortunes` | 64 | 86,943 (66,736–88,147) | 85,860 (79,531–89,436) | 68,985 (67,708–69,874) | 1.2% | −20.7% | outside |
+| `/fortunes` | 256 | 85,760 (81,033–86,734) | 83,905 (82,190–85,618) | 45,806 (44,795–47,026) | 2.2% | −46.6% | outside |
+| `/cached-queries?count=100` | 16 | 75,485 (72,252–75,990) | 74,273 (73,618–75,491) | 82,680 (82,119–84,259) | 1.6% | +9.5% | inside |
+| `/cached-queries?count=100` | 64 | 78,552 (71,005–82,437) | 70,391 (67,805–79,381) | 97,438 (95,516–98,745) | 10.4% | +24.0% | inside |
+| `/cached-queries?count=100` | 256 | 87,282 (77,865–88,007) | 76,891 (63,536–84,913) | 113,050 (104,242–115,183) | 11.9% | +29.5% | inside |
+
+- **The verdict on both cells is the same before and after #3550.** `/db` 64 is outside at −5.1% and then −5.0%, and `/fortunes` 64 is outside at −19.0% and then −20.7%.
+- **Neither request rate moved between the tables by more than the wider of the two bands.** On `/db` 64 the async entry reads +0.4% and the explicit one +0.3%, against 4.2%. On `/fortunes` 64 they read +2.8% and +4.9%, against 8.8%.
+- No measurement in either run had a non-2xx answer or a socket error. One of the async entry's five `/db` 16 rounds on `6e8a7f6c` gave no figure (wrk printed 0.00 req/s), so that median is of four rounds. `run.sh` recorded it as `n/a`. The cause was not looked for.
+- Other cells differ more between the two tables: the async entry's `/queries` 256 reads 22,071 and then 31,284 req/s. No interleaved run covers those cells, so this section makes no claim about them.
+
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
 
