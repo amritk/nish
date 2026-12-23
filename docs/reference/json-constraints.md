@@ -54,7 +54,7 @@ class User {
 
 <scalar-card title="json​Check​Multiple​Of" icon="phosphor/regular/function" href="#jsoncheckmultipleof">
 
-`multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on the token's text; a number `jsonNumberMultipleOf` cannot decide fails.
+`multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on the token's text; a number `jsonNumberBytesMultipleOf` cannot decide fails, as does one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
 
 </scalar-card>
 
@@ -129,11 +129,24 @@ keeps only its first failure.
 
 </scalar-detail>
 
+<scalar-detail title="What a decoder keeps">
+
+A `pattern` is compiled the first time a decoder
+checks it and kept on that decoder (`JsonPatternCache`), over `reset`, so
+how many strings a body holds does not decide how often one is compiled.
+The divisions `multipleOf` does on `f64` and `JsonNumber` fields share
+`JsonLimits.maxMultipleOfSteps` over one input, since `1e1000000` is nine
+bytes and a million steps; past it a value fails its `multipleOf`. Both
+hang off one `JsonCheckState`, which a decoder has only once a check asks
+for it.
+
+</scalar-detail>
+
 <scalar-detail title="What a check allocates">
 
-A `pattern` is compiled on each check, and a
-`uniqueItems` check sorts a copy of the array; a `multipleOf` check copies
-the number's text. The others allocate nothing.
+A `uniqueItems` check sorts a copy of the
+array, and a decoder's first check of a `pattern` compiles it. A
+`multipleOf` check reads the number where it stands in the input.
 
 </scalar-detail>
 
@@ -263,7 +276,8 @@ The `maxLength`, or `-1` for none.
 ### jsonCheckMultipleOf
 
 `multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on
-the token's text; a number `jsonNumberMultipleOf` cannot decide fails.
+the token's text; a number `jsonNumberBytesMultipleOf` cannot decide fails, as
+does one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
 
 ```ts
 const jsonCheckMultipleOf: (
@@ -325,15 +339,16 @@ The bound's JSON number text.
 ### jsonCheckPattern
 
 `pattern` on the string just read: a match anywhere in it, as JSON Schema's
-unanchored `pattern` asks. The compiler checked the pattern compiles; it is
-compiled on each check, and one that does not compile fails it.
+unanchored `pattern` asks. The compiler checked the pattern compiles; one
+that does not fails the check. It is compiled only when `held` lacks it.
 
 ```ts
 const jsonCheckPattern: (
   d: JsonDecoder,
   s: string,
   pattern: string,
-) => void
+  held: JsonPatternCache | null,
+) => JsonPatternCache | null
 ```
 
 <scalar-field name="d" type="JsonDecoder" required>
@@ -351,6 +366,18 @@ The decoded string.
 <scalar-field name="pattern" type="string" required>
 
 The `pattern`'s text.
+
+</scalar-field>
+
+<scalar-field name="held" type="JsonPatternCache | null" required>
+
+The patterns `d` has compiled, or `null` for none.
+
+</scalar-field>
+
+<scalar-field name="returns" type="JsonPatternCache | null">
+
+The patterns `d` has compiled now, which the caller gives back to it.
 
 </scalar-field>
 

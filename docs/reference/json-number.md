@@ -12,6 +12,8 @@ import {
   JSON_NUMBER_ERR_SYNTAX,
   JSON_NUMBER_MAX_EXPONENT,
   JSON_NUMBER_MAX_STEPS,
+  jsonNumberBytesMultipleOf,
+  jsonNumberBytesMultipleOfSteps,
   jsonNumberCanonical,
   jsonNumberCompare,
   jsonNumberMultipleOf,
@@ -32,6 +34,18 @@ jsonNumberMultipleOf("1e1000000000", "2")        // JSON_NUMBER_ERR_GAP
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="json​Number​Bytes​Multiple​Of" icon="phosphor/regular/function" href="#jsonnumberbytesmultipleof">
+
+`jsonNumberMultipleOf` of the JSON number text `src[from, to)`, which is not copied out.
+
+</scalar-card>
+
+<scalar-card title="json​Number​Bytes​Multiple​Of​Steps" icon="phosphor/regular/function" href="#jsonnumberbytesmultipleofsteps">
+
+The steps `jsonNumberBytesMultipleOf` takes on the same arguments, without dividing, for a caller that bounds what many calls take together: `7` for `1e6` and a divisor of `7`, one digit and then six zeros, and `0` for `0.5` and `1`, answered without dividing.
+
+</scalar-card>
 
 <scalar-card title="json​Number​Canonical" icon="phosphor/regular/function" href="#jsonnumbercanonical">
 
@@ -80,6 +94,10 @@ significant digits, and one per digit of the dividend per digit of the
 divisor otherwise, which then also allocates the remainder, one byte per
 divisor digit. A step of that long division is a shift, up to ten comparisons
 and up to nine subtractions of a byte each, so about twenty byte operations.
+`jsonNumberBytesMultipleOf` asks the same of a number inside a byte array,
+copying nothing, and `jsonNumberBytesMultipleOfSteps` answers how many steps
+that would take, without dividing, for a caller that bounds many calls
+together.
 
 </scalar-detail>
 
@@ -102,6 +120,100 @@ Every answer is an `i32`, so a program reads them the same under
 `-1`, so that it is never one of `jsonNumberCompare`'s answers.
 
 ## Functions
+
+### jsonNumberBytesMultipleOf
+
+`jsonNumberMultipleOf` of the JSON number text `src[from, to)`, which is not
+copied out.
+
+```ts
+const jsonNumberBytesMultipleOf: (
+  src: u8[],
+  from: i32,
+  to: i32,
+  divisor: string,
+) => i32
+```
+
+<scalar-field name="src" type="u8[]" required>
+
+the bytes the number text is in.
+
+</scalar-field>
+
+<scalar-field name="from" type="i32" required>
+
+where the number text starts.
+
+</scalar-field>
+
+<scalar-field name="to" type="i32" required>
+
+one past its last byte.
+
+</scalar-field>
+
+<scalar-field name="divisor" type="string" required>
+
+the JSON number text it should be a multiple of.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+What `jsonNumberMultipleOf` answers of the same text;
+  `JSON_NUMBER_ERR_SYNTAX` for a range that is not inside `src`.
+
+</scalar-field>
+
+### jsonNumberBytesMultipleOfSteps
+
+The steps `jsonNumberBytesMultipleOf` takes on the same arguments, without
+dividing, for a caller that bounds what many calls take together: `7` for
+`1e6` and a divisor of `7`, one digit and then six zeros, and `0` for `0.5`
+and `1`, answered without dividing.
+
+```ts
+const jsonNumberBytesMultipleOfSteps: (
+  src: u8[],
+  from: i32,
+  to: i32,
+  divisor: string,
+) => i32
+```
+
+<scalar-field name="src" type="u8[]" required>
+
+the bytes the number text is in.
+
+</scalar-field>
+
+<scalar-field name="from" type="i32" required>
+
+where the number text starts.
+
+</scalar-field>
+
+<scalar-field name="to" type="i32" required>
+
+one past its last byte.
+
+</scalar-field>
+
+<scalar-field name="divisor" type="string" required>
+
+the JSON number text it should be a multiple of.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The value's digits plus the gap between the two last digits'
+  exponents, times the divisor's digits when it has more than 18, so at
+  most `JSON_NUMBER_MAX_STEPS`; `0` when no division is needed; or the
+  negative `JSON_NUMBER_ERR_*` code `jsonNumberBytesMultipleOf` answers.
+
+</scalar-field>
 
 ### jsonNumberCanonical
 
