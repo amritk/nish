@@ -31,8 +31,8 @@ export class SlowRig {
   /** How many requests were answered from the directory. */
   served: i32 = 0
 
-  /** `idleMs` is every carrier's timeout for a client that takes nothing. */
-  constructor(idleMs: i32) {
+  /** `idleMs` is every carrier's timeout for a client that takes nothing, `waiting` the directory's `maxWaitingBytes`. */
+  constructor(idleMs: i32, waiting: i64) {
     const limits = new HttpServerLimits()
     limits.requests = 16
     limits.idleTimeout = idleMs
@@ -51,9 +51,9 @@ export class SlowRig {
     handlerLimits.slots = 8
     handlerLimits.http.idleTimeout = idleMs
     this.handler = new HttpHandler(handlerLimits, own, router())
-    const own2 = new StaticLimits()
-    own2.maxWaitingBytes = 64000000
-    this.files = new StaticFiles(WWW, own2)
+    const directory = new StaticLimits()
+    directory.maxWaitingBytes = waiting
+    this.files = new StaticFiles(WWW, directory)
     this.listeners.push(h1)
     this.listeners.push(h2c)
     this.listeners.push(own)
@@ -91,6 +91,11 @@ export class SlowRig {
       }
       req = handler.take()
     }
+  }
+
+  /** How many body bytes the server behind `port` counts as waiting. */
+  held(port: i32): i64 {
+    return port === this.handlerPort ? this.handler.heldBytes() : this.h.heldBytes()
   }
 
   /** Closes the listeners, which are the program's. */

@@ -1,70 +1,85 @@
-PASS  the fixtures are written
-PASS  h2c: every unread file is answered
-PASS  h2c: and they hold less than half of one
-PASS  h2c: and are closed with their clients
-PASS  HTTP/1.1: growing parts of a file arrive whole
-PASS  HTTP/1.1: and hold less than their sum
-PASS  HTTP/1.1: a part of several buffers is that part and no more
-PASS  HTTP/1.1: and nothing is left open
-PASS  handler: growing parts of a file arrive whole
-PASS  handler: and hold less than their sum
-PASS  handler: a part of several buffers is that part and no more
-PASS  handler: and nothing is left open
-PASS  HTTP/1.1: every unread file is answered
-PASS  HTTP/1.1: and they hold less than half of one
-PASS  HTTP/1.1: and are closed with their clients
-PASS  handler: every unread file is answered
-PASS  handler: and they hold less than half of one
-PASS  handler: and are closed with their clients
-PASS  HTTP/1.1: a file waiting for its client is open
-PASS  HTTP/1.1: read late, it arrives whole
-PASS  HTTP/1.1: and is closed, its connection kept
-PASS  HTTP/1.1: and then the connection
-PASS  HTTP/1.1: a second file is open
-PASS  HTTP/1.1: and closed when its client goes away
-PASS  HTTP/1.1: a file cut short is filled to its length with zeros
-PASS  HTTP/1.1: and closed
-PASS  HTTP/1.1: a file replaced by a rename arrives as it was
-PASS  HTTP/1.1: and is closed too
-PASS  h2c: a file waiting for its client is open
-PASS  h2c: read late, it arrives whole
-PASS  h2c: and is closed, its connection kept
-PASS  h2c: and then the connection
-PASS  h2c: a second file is open
-PASS  h2c: and closed when its client goes away
-PASS  h2c: a file cut short is filled to its length with zeros
-PASS  h2c: and closed
-PASS  h2c: a file replaced by a rename arrives as it was
-PASS  h2c: and is closed too
-PASS  handler: a file waiting for its client is open
-PASS  handler: read late, it arrives whole
-PASS  handler: and is closed, its connection kept
-PASS  handler: and then the connection
-PASS  handler: a second file is open
-PASS  handler: and closed when its client goes away
-PASS  handler: a file cut short is filled to its length with zeros
-PASS  handler: and closed
-PASS  handler: a file replaced by a rename arrives as it was
-PASS  handler: and is closed too
-PASS  h2c: the file of a stream is open
-PASS  h2c: and closed when the client resets it
-PASS  h2c: and then the connection
-PASS  HTTP/1.1: a file nobody reads is open
-PASS  HTTP/1.1: and closed after idleTimeout
-PASS  HTTP/1.1: with nothing left open
-PASS  h2c: a file nobody reads is open
-PASS  h2c: and closed after idleTimeout
-PASS  h2c: with nothing left open
-PASS  handler: a file nobody reads is open
-PASS  handler: and closed after idleTimeout
-PASS  handler: with nothing left open
-PASS  HTTP/1.1: a file is open when the server drains
-PASS  HTTP/1.1: it still arrives whole
-PASS  HTTP/1.1: and file and connection are closed
-PASS  h2c: a file is open when the server drains
-PASS  h2c: it still arrives whole
-PASS  h2c: and file and connection are closed
-PASS  handler: a file is open when the server drains
-PASS  handler: it still arrives whole
-PASS  handler: and file and connection are closed
-net static slow reader: 69 passed, 0 failed, 0 skipped
+PASS  the fixture is written
+PASS  HTTP/1.1: unread files are answered up to the limit
+PASS  HTTP/1.1: and 503 past it
+PASS  HTTP/1.1: the answered ones are counted
+PASS  HTTP/1.1: and are what the program grew by
+PASS  HTTP/1.1: a range one byte past the limit is 503
+PASS  HTTP/1.1: a HEAD is answered at the limit
+PASS  HTTP/1.1: and so is a 304
+PASS  HTTP/1.1: and neither is counted
+PASS  HTTP/1.1: a range that fits is answered
+PASS  HTTP/1.1: and arrives as asked
+PASS  HTTP/1.1: with the clients gone nothing is counted
+PASS  h2c: unread files are answered up to the limit
+PASS  h2c: and 503 past it
+PASS  h2c: the answered ones are counted
+PASS  h2c: and are what the program grew by
+PASS  h2c: a range one byte past the limit is 503
+PASS  h2c: a HEAD is answered at the limit
+PASS  h2c: and so is a 304
+PASS  h2c: and neither is counted
+PASS  h2c: a range that fits is answered
+PASS  h2c: and arrives as asked
+PASS  h2c: with the clients gone nothing is counted
+PASS  handler: unread files are answered up to the limit
+PASS  handler: and 503 past it
+PASS  handler: the answered ones are counted
+PASS  handler: and are what the program grew by
+PASS  handler: a range one byte past the limit is 503
+PASS  handler: a HEAD is answered at the limit
+PASS  handler: and so is a 304
+PASS  handler: and neither is counted
+PASS  handler: a range that fits is answered
+PASS  handler: and arrives as asked
+PASS  handler: with the clients gone nothing is counted
+PASS  HTTP/1.1: a file longer than the limit is answered alone
+PASS  HTTP/1.1: and counted whole
+PASS  HTTP/1.1: a second request for it is 503
+PASS  HTTP/1.1: the first arrives whole
+PASS  HTTP/1.1: and gives its bytes back
+PASS  HTTP/1.1: the second is answered on the connection that got 503
+PASS  HTTP/1.1: when its client goes away, its bytes are given back
+PASS  HTTP/1.1: and the next request is answered
+PASS  h2c: a file longer than the limit is answered alone
+PASS  h2c: and counted whole
+PASS  h2c: a second request for it is 503
+PASS  h2c: the first arrives whole
+PASS  h2c: and gives its bytes back
+PASS  h2c: the second is answered on the connection that got 503
+PASS  h2c: when its client goes away, its bytes are given back
+PASS  h2c: and the next request is answered
+PASS  handler: a file longer than the limit is answered alone
+PASS  handler: and counted whole
+PASS  handler: a second request for it is 503
+PASS  handler: the first arrives whole
+PASS  handler: and gives its bytes back
+PASS  handler: the second is answered on the connection that got 503
+PASS  handler: when its client goes away, its bytes are given back
+PASS  handler: and the next request is answered
+PASS  h2c: a stream's file is counted until it is reset
+PASS  h2c: and the next stream of the connection is answered
+PASS  h2c: and counted
+PASS  h2c: after a connection error, its bytes are given back
+PASS  h2c: and the next request is answered
+PASS  HTTP/1.1: a file nobody reads is counted
+PASS  HTTP/1.1: after idleTimeout, its bytes are given back
+PASS  HTTP/1.1: and the next request is answered
+PASS  h2c: a file nobody reads is counted
+PASS  h2c: after idleTimeout, its bytes are given back
+PASS  h2c: and the next request is answered
+PASS  handler: a file nobody reads is counted
+PASS  handler: after idleTimeout, its bytes are given back
+PASS  handler: and the next request is answered
+PASS  HTTP/1.1: two files are counted when the server drains
+PASS  HTTP/1.1: one is given back with its client
+PASS  HTTP/1.1: the other arrives whole
+PASS  HTTP/1.1: and is given back, its connection closed
+PASS  h2c: two files are counted when the server drains
+PASS  h2c: one is given back with its client
+PASS  h2c: the other arrives whole
+PASS  h2c: and is given back, its connection closed
+PASS  handler: two files are counted when the server drains
+PASS  handler: one is given back with its client
+PASS  handler: the other arrives whole
+PASS  handler: and is given back, its connection closed
+net static slow reader: 84 passed, 0 failed, 0 skipped

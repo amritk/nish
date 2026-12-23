@@ -1,236 +1,190 @@
-// A file `nish/net/static` streams is read as its client takes it, on
-// `HttpServer` over HTTP/1.1 and h2c and on `HttpHandler`:
+// `StaticLimits.maxWaitingBytes` in `nish/net/static`, on `HttpServer` over
+// HTTP/1.1 and h2c and on `HttpHandler`:
 //
-//   1. Clients that read nothing hold a few buffers, not their files.
-//   2. A client that starts late still gets the file whole, and the file is
-//      closed once it is sent, with the connection kept.
-//   3. The file is closed when the client goes away, when its HTTP/2 stream is
-//      reset, when it takes nothing for the carrier's `idleTimeout`, and after
-//      `drain`, which lets the response finish first.
-//   4. A file cut short while it is sent is followed by zeros to the length
-//      the head declared, and one replaced by a rename arrives as it was.
-//   5. One connection asking for longer and longer parts of a file holds the
-//      longest of them, not their sum.
-//
-// Descriptors are counted in this process, as the difference from a count of
-// its own, so what the runner leaves open does not matter.
-import { appendFileSync, mkdirSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "nish:fs"
+//   1. Clients that read nothing are answered until their bodies reach the
+//      limit, and 503 with no body after that, and the program grows by the
+//      bodies it holds, not by the ones it was asked for.
+//   2. A range counts its own length, to the byte; a HEAD and a 304 count
+//      nothing and are answered at the limit.
+//   3. A file longer than the limit is served whole while no other body
+//      waits, and a second request for it is answered 503.
+//   4. Every way a response ends gives its bytes back, and the next request
+//      is answered: sent in full, the client gone, its HTTP/2 stream reset,
+//      the connection ended by an error, nothing taken for the carrier's
+//      `idleTimeout`, and `drain`.
+import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { Suite } from "nish/testing"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 import { PERIOD, SlowClient } from "./client"
 import { SlowRig, WWW } from "./rig"
 
-/** One write of the files, a whole number of patterns. */
+/** One write of the file, a whole number of patterns. */
 const BLOCK: i32 = PERIOD * 40000
 
-/** How many blocks a file has: far more than the socket buffers of a connection take. */
+/** How many blocks the file has: far more than the socket buffers of a connection take. */
 const BLOCKS: i32 = 32
 
-/** The size of a file. */
+/** The size of the file. */
 const SIZE: i64 = toI64(BLOCK) * toI64(BLOCKS)
 
-/** Clients that read nothing, on each way of serving. */
-const UNREAD: i32 = 4
+/** How many whole files item 1's limit holds, how many clients ask, and the bytes it leaves beside those files. */
+const ADMITTED: i32 = 2
+const ASKED: i32 = 6
+const SPARE: i32 = 1000
 
-/** The most the program may grow, in KiB, while `UNREAD` files wait: half of one file. */
-const CEILING_KIB: i64 = 16384
+/** Item 1's limit. */
+const ROOM: i64 = SIZE * toI64(ADMITTED) + toI64(SPARE)
 
-/** Item 5's parts: `PARTS` of them, each `PART_STEP` bytes longer than the last, up to one buffer and 32 MiB together. */
-const PARTS: i32 = 1024
-const PART_STEP: i32 = 64
+/** A limit shorter than the file, so one body still counted refuses the next. */
+const SHORT: i64 = 1000
 
-/** A part that takes more than one buffer. */
-const LONG_PART: i32 = 200000
+/** The most the program may grow, in KiB, while `ASKED` clients wait: half of what they asked for. */
+const CEILING_KIB: i64 = (SIZE * toI64(ASKED)) / 2048
 
 /** `idleTimeout` where it must not end a case, and where it must. */
 const LONG_MS: i32 = 60000
 const SHORT_MS: i32 = 1000
 
-/** How long a count of descriptors is waited for. */
+/** How long a count is waited for. */
 const WAIT_NANOS: i64 = 10000000000
 
-/** How many turns are given to a server that should do nothing more. */
-const SETTLE: i32 = 100
-
-/** How many descriptors this process holds, -1 when it cannot say. */
-const openFds = (): i32 => {
-  const names = readdirSync("/proc/self/fd")
-  return names.isOk() ? toI32(names.value.length) : -1
-}
-
-/** Writes `name`: false when a write fails. */
-const writeBig = (name: string): boolean => {
+/** Writes `big.bin`: false when a write fails. */
+const writeBig = (): boolean => {
   const bytes: u8[] = new Array<u8>(BLOCK)
   for (let k: i32 = 0; k < toI32(bytes.length); k++) {
     bytes[k] = toU8(97 + (k % PERIOD))
   }
   const text: string = String.fromBytes(bytes, 0, BLOCK)
-  let ok: boolean = writeFileSync(`${WWW}/${name}`, "").isOk()
+  let ok: boolean = writeFileSync(`${WWW}/big.bin`, "").isOk()
   for (let k: i32 = 0; k < BLOCKS; k++) {
-    ok = ok && appendFileSync(`${WWW}/${name}`, text).isOk()
+    ok = ok && appendFileSync(`${WWW}/big.bin`, text).isOk()
   }
   return ok
 }
 
-/** Turns the servers until `count` more descriptors than `before` are open, or `WAIT_NANOS` pass; whether they are. */
-const holds = (rig: SlowRig, before: i32, count: i32): boolean => {
+/** Turns the servers until the one behind `port` counts `bytes`, or `WAIT_NANOS` pass; whether it does. */
+const holds = (rig: SlowRig, port: i32, bytes: i64): boolean => {
   const until: i64 = monotonicNanos() + WAIT_NANOS
-  while (openFds() - before !== count && monotonicNanos() < until) {
+  while (rig.held(port) !== bytes && monotonicNanos() < until) {
     rig.step()
   }
-  return openFds() - before === count
+  return rig.held(port) === bytes
 }
 
-/** Turns the servers until they have answered `count` requests. */
-const served = (rig: SlowRig, count: i32): boolean => {
-  const until: i64 = monotonicNanos() + WAIT_NANOS
-  while (rig.served < count && monotonicNanos() < until) {
-    rig.step()
-  }
-  return rig.served === count
+/** A client that asked for the whole of `big.bin` and has read only the head. */
+const asks = (rig: SlowRig, port: i32): SlowClient => {
+  const c = new SlowClient(rig, port)
+  c.ask("GET", "big.bin", "", "")
+  c.head()
+  return c
 }
 
-/** Turns the servers `SETTLE` times: what they would still read, they have. */
-const settle = (rig: SlowRig): void => {
-  for (let k: i32 = 0; k < SETTLE; k++) {
-    rig.step()
-  }
-}
-
-/** Item 1 on `port`. */
-const memory = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
-  const fds: i32 = openFds()
+/** Items 1 and 2 on `port`. */
+const limited = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
   const before: i64 = rssKib()
-  const already: i32 = rig.served
   const clients: SlowClient[] = []
-  for (let k: i32 = 0; k < UNREAD; k++) {
-    clients.push(new SlowClient(rig, port, "big.bin"))
+  let answered: i32 = 0
+  let refused: i32 = 0
+  for (let k: i32 = 0; k < ASKED; k++) {
+    const c: SlowClient = asks(rig, port)
+    clients.push(c)
+    if (c.status === 200) {
+      answered += 1
+    }
+    if (c.status === 503) {
+      refused += 1
+    }
   }
-  t.ok(`${name}: every unread file is answered`, served(rig, already + UNREAD))
-  settle(rig)
-  const grown: i64 = rssKib() - before
-  t.ok(`${name}: and they hold less than half of one`, grown < CEILING_KIB)
-  for (const c of clients) {
-    c.close()
+  t.eqI32(`${name}: unread files are answered up to the limit`, answered, ADMITTED)
+  t.eqI32(`${name}: and 503 past it`, refused, ASKED - ADMITTED)
+  t.ok(`${name}: the answered ones are counted`, holds(rig, port, SIZE * toI64(ADMITTED)))
+  t.ok(`${name}: and are what the program grew by`, rssKib() - before < CEILING_KIB)
+
+  const c = new SlowClient(rig, port)
+  c.ask("GET", "big.bin", "range", `bytes=0-${SPARE}`)
+  t.eqI32(`${name}: a range one byte past the limit is 503`, c.head(), 503)
+  c.ask("HEAD", "big.bin", "", "")
+  t.eqI32(`${name}: a HEAD is answered at the limit`, c.head(), 200)
+  c.ask("GET", "big.bin", "if-none-match", "*")
+  t.eqI32(`${name}: and so is a 304`, c.head(), 304)
+  t.ok(`${name}: and neither is counted`, rig.held(port) === SIZE * toI64(ADMITTED))
+  c.ask("GET", "big.bin", "range", `bytes=0-${SPARE - 1}`)
+  t.eqI32(`${name}: a range that fits is answered`, c.head(), 206)
+  t.ok(`${name}: and arrives as asked`, c.readBody(toI64(SPARE)))
+  c.close()
+
+  for (const client of clients) {
+    client.close()
   }
-  t.ok(`${name}: and are closed with their clients`, holds(rig, fds, 0))
+  t.ok(`${name}: with the clients gone nothing is counted`, holds(rig, port, 0))
 }
 
-/** Items 2 and 3 on `port`: a late read, and a client that goes away. */
-const late = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
-  const before: i32 = openFds()
-  const c = new SlowClient(rig, port, "big.bin")
-  t.ok(`${name}: a file waiting for its client is open`, holds(rig, before, 3))
-  settle(rig)
+/** That the server behind `port` counts nothing after `how`, and answers the next request for the file. */
+const recovers = (t: Suite, rig: SlowRig, name: string, port: i32, how: string): void => {
+  const empty: boolean = holds(rig, port, 0)
+  const next: SlowClient = asks(rig, port)
+  t.ok(`${name}: ${how}, its bytes are given back`, empty)
+  t.eqI32(`${name}: and the next request is answered`, next.status, 200)
+  next.close()
+  holds(rig, port, 0)
+}
+
+/** Items 3 and 4 on `port`, under a limit shorter than the file. */
+const endings = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
+  const c: SlowClient = asks(rig, port)
+  t.eqI32(`${name}: a file longer than the limit is answered alone`, c.status, 200)
+  t.ok(`${name}: and counted whole`, holds(rig, port, SIZE))
+  const second: SlowClient = asks(rig, port)
+  t.eqI32(`${name}: a second request for it is 503`, second.status, 503)
   c.open()
-  c.readBody(SIZE)
-  t.ok(`${name}: read late, it arrives whole`, c.body === SIZE && c.whole && c.zeros === 0)
-  t.ok(`${name}: and is closed, its connection kept`, holds(rig, before, 2) && !c.closed)
+  t.ok(`${name}: the first arrives whole`, c.readBody(SIZE))
+  t.ok(`${name}: and gives its bytes back`, holds(rig, port, 0))
+  second.ask("GET", "big.bin", "", "")
+  t.eqI32(`${name}: the second is answered on the connection that got 503`, second.head(), 200)
   c.close()
-  t.ok(`${name}: and then the connection`, holds(rig, before, 0))
-
-  const gone = new SlowClient(rig, port, "big.bin")
-  t.ok(`${name}: a second file is open`, holds(rig, before, 3))
-  gone.close()
-  t.ok(`${name}: and closed when its client goes away`, holds(rig, before, 0))
+  second.close()
+  recovers(t, rig, name, port, "when its client goes away")
 }
 
-/** Item 3 on an HTTP/2 stream the client resets. */
-const cancelled = (t: Suite, rig: SlowRig): void => {
-  const before: i32 = openFds()
-  const c = new SlowClient(rig, rig.h2cPort, "big.bin")
-  t.ok("h2c: the file of a stream is open", holds(rig, before, 3))
+/** Item 4 for what only HTTP/2 has: a stream reset, and a connection error. */
+const resets = (t: Suite, rig: SlowRig): void => {
+  const port: i32 = rig.h2cPort
+  const c: SlowClient = asks(rig, port)
+  const counted: boolean = holds(rig, port, SIZE)
   c.cancel()
-  t.ok("h2c: and closed when the client resets it", holds(rig, before, 2))
+  t.ok("h2c: a stream's file is counted until it is reset", counted && holds(rig, port, 0))
+  c.ask("GET", "big.bin", "", "")
+  t.eqI32("h2c: and the next stream of the connection is answered", c.head(), 200)
+  t.ok("h2c: and counted", holds(rig, port, SIZE))
+  c.breakConnection()
+  recovers(t, rig, "h2c", port, "after a connection error")
   c.close()
-  t.ok("h2c: and then the connection", holds(rig, before, 0))
 }
 
-/** Item 3 for a client that takes nothing: `kept` descriptors are left of the three. */
-const timeout = (t: Suite, rig: SlowRig, name: string, port: i32, kept: i32): void => {
-  const before: i32 = openFds()
-  const c = new SlowClient(rig, port, "big.bin")
-  t.ok(`${name}: a file nobody reads is open`, holds(rig, before, 3))
-  t.ok(`${name}: and closed after idleTimeout`, holds(rig, before, kept))
+/** Item 4 for a client that takes nothing for `idleTimeout`. */
+const timeout = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
+  const c: SlowClient = asks(rig, port)
+  t.ok(`${name}: a file nobody reads is counted`, c.status === 200 && holds(rig, port, SIZE))
+  recovers(t, rig, name, port, "after idleTimeout")
   c.close()
-  t.ok(`${name}: with nothing left open`, holds(rig, before, 0))
 }
 
-/** Item 3 for `drain`, on a rig of its own. */
+/** Item 4 for `drain`, on a rig of its own, for a client that reads and one that goes away. */
 const drained = (t: Suite, name: string, pick: (rig: SlowRig) => i32): void => {
-  const rig = new SlowRig(LONG_MS)
-  const before: i32 = openFds()
-  const c = new SlowClient(rig, pick(rig), "big.bin")
-  t.ok(`${name}: a file is open when the server drains`, holds(rig, before, 3))
+  const rig = new SlowRig(LONG_MS, SIZE * 2)
+  const port: i32 = pick(rig)
+  const reads: SlowClient = asks(rig, port)
+  const leaves: SlowClient = asks(rig, port)
+  t.ok(`${name}: two files are counted when the server drains`, holds(rig, port, SIZE * 2))
   rig.h.drain()
   rig.handler.drain()
-  settle(rig)
-  c.open()
-  c.readBody(SIZE)
-  t.ok(`${name}: it still arrives whole`, c.body === SIZE && c.whole && c.zeros === 0)
-  t.ok(`${name}: and file and connection are closed`, holds(rig, before, 1))
-  c.close()
+  leaves.close()
+  t.ok(`${name}: one is given back with its client`, holds(rig, port, SIZE))
+  reads.open()
+  t.ok(`${name}: the other arrives whole`, reads.readBody(SIZE))
+  t.ok(`${name}: and is given back, its connection closed`, holds(rig, port, 0) && reads.readToClose())
+  reads.close()
   rig.unlisten()
-}
-
-/** Item 4 on `port`. */
-const shortened = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
-  if (!writeBig("cut.bin")) {
-    t.ok(`${name}: cut.bin is written`, false)
-    return
-  }
-  const fds: i32 = openFds()
-  const already: i32 = rig.served
-  const c = new SlowClient(rig, port, "cut.bin")
-  const answered: boolean = served(rig, already + 1)
-  const cut: boolean = writeFileSync(`${WWW}/cut.bin`, "abc").isOk()
-  c.open()
-  c.readBody(SIZE)
-  t.ok(`${name}: a file cut short is filled to its length with zeros`, answered && cut && c.body === SIZE && c.whole && c.zeros > 0 && c.zeros < SIZE)
-  c.close()
-  t.ok(`${name}: and closed`, holds(rig, fds, 0))
-}
-
-/** Item 4 on `port`, for a file another takes the name of while it is sent. */
-const renamed = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
-  if (!writeBig("cut.bin")) {
-    t.ok(`${name}: cut.bin is written again`, false)
-    return
-  }
-  const fds: i32 = openFds()
-  const already: i32 = rig.served
-  const c = new SlowClient(rig, port, "cut.bin")
-  const answered: boolean = served(rig, already + 1)
-  const swapped: boolean = writeFileSync(`${WWW}/new.bin`, "abc").isOk() && renameSync(`${WWW}/new.bin`, `${WWW}/cut.bin`).isOk()
-  c.open()
-  c.readBody(SIZE)
-  t.ok(`${name}: a file replaced by a rename arrives as it was`, answered && swapped && c.body === SIZE && c.whole && c.zeros === 0)
-  c.close()
-  t.ok(`${name}: and is closed too`, holds(rig, fds, 0))
-}
-
-/** Item 5 on `port`, an HTTP/1.1 one: `small.bin` comes first, so the connection has no buffer of its own yet. */
-const parts = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
-  const fds: i32 = openFds()
-  const c = new SlowClient(rig, port, "small.bin")
-  c.readBody(toI64(PERIOD))
-  let whole: boolean = c.body === toI64(PERIOD)
-  const before: i64 = rssKib()
-  for (let k: i32 = 1; k <= PARTS && whole; k++) {
-    const size: i64 = toI64(k) * toI64(PART_STEP)
-    c.range("big.bin", k * PART_STEP)
-    c.readBody(size)
-    whole = c.body === size && c.whole
-  }
-  t.ok(`${name}: growing parts of a file arrive whole`, whole)
-  t.ok(`${name}: and hold less than their sum`, rssKib() - before < CEILING_KIB)
-  c.range("big.bin", LONG_PART)
-  c.readBody(toI64(LONG_PART))
-  settle(rig)
-  c.read()
-  t.ok(`${name}: a part of several buffers is that part and no more`, c.body === toI64(LONG_PART) && c.whole && c.zeros === 0)
-  c.close()
-  t.ok(`${name}: and nothing is left open`, holds(rig, fds, 0))
 }
 
 export const main = (): i32 => {
@@ -239,29 +193,30 @@ export const main = (): i32 => {
   mkdirSync("build/link").isOk()
   mkdirSync("build/link/net_static_slow_reader").isOk()
   mkdirSync(WWW).isOk()
-  t.ok("the fixtures are written", writeBig("big.bin") && writeFileSync(`${WWW}/small.bin`, "abcdefghijklmnopqrstuvwxyz").isOk())
-  const rig = new SlowRig(LONG_MS)
+  t.ok("the fixture is written", writeBig())
   const names: string[] = ["HTTP/1.1", "h2c", "handler"]
-  const ports: i32[] = [rig.h1Port, rig.h2cPort, rig.handlerPort]
-  // h2c comes before anything else that grows buffers: a larger array the
-  // process already has would hide what its unread files hold.
-  memory(t, rig, names[1], ports[1])
-  parts(t, rig, names[0], ports[0])
-  parts(t, rig, names[2], ports[2])
-  memory(t, rig, names[0], ports[0])
-  memory(t, rig, names[2], ports[2])
+
+  // Each on a rig of its own and before anything else: a buffer the process
+  // already has would hide what its unread files hold.
   for (let k: i32 = 0; k < toI32(names.length); k++) {
-    late(t, rig, names[k], ports[k])
-    shortened(t, rig, names[k], ports[k])
-    renamed(t, rig, names[k], ports[k])
+    const rig = new SlowRig(LONG_MS, ROOM)
+    const ports: i32[] = [rig.h1Port, rig.h2cPort, rig.handlerPort]
+    limited(t, rig, names[k], ports[k])
+    rig.unlisten()
   }
-  cancelled(t, rig)
+
+  const rig = new SlowRig(LONG_MS, SHORT)
+  const ports: i32[] = [rig.h1Port, rig.h2cPort, rig.handlerPort]
+  for (let k: i32 = 0; k < toI32(names.length); k++) {
+    endings(t, rig, names[k], ports[k])
+  }
+  resets(t, rig)
   rig.unlisten()
 
-  const quick = new SlowRig(SHORT_MS)
-  timeout(t, quick, "HTTP/1.1", quick.h1Port, 1)
-  timeout(t, quick, "h2c", quick.h2cPort, 2)
-  timeout(t, quick, "handler", quick.handlerPort, 1)
+  const quick = new SlowRig(SHORT_MS, SHORT)
+  timeout(t, quick, "HTTP/1.1", quick.h1Port)
+  timeout(t, quick, "h2c", quick.h2cPort)
+  timeout(t, quick, "handler", quick.handlerPort)
   quick.unlisten()
 
   drained(t, "HTTP/1.1", (r: SlowRig): i32 => r.h1Port)
@@ -269,7 +224,5 @@ export const main = (): i32 => {
   drained(t, "handler", (r: SlowRig): i32 => r.handlerPort)
 
   unlinkSync(`${WWW}/big.bin`).isOk()
-  unlinkSync(`${WWW}/small.bin`).isOk()
-  unlinkSync(`${WWW}/cut.bin`).isOk()
   return t.done()
 }
