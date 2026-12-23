@@ -69545,9 +69545,38 @@ if (selects("page-sizes")) {
     'new Worker(new URL("./thread.mjs", import.meta.url))',
     "import(which)",
     'new URL("./picture.png", import.meta.url)',
+    "new URL(`./picture-${which}.png`, import.meta.url)",
+    "new URL(which, import.meta.url)",
+    "new Worker(which)",
+    "new URL(`./w-${which}.mjs`, import.meta.url)",
+    'new URL("./w-" + which + ".mjs", import.meta.url)',
+    'new URL("./w-" + which, import.meta.url)',
+    'new URL("./w-" + which.name, import.meta.url)',
+    'new Worker("./plain.mjs")',
+    "new Worker(`./plain-${which}.mjs`)",
+    'new Worker("./plain-" + which)',
+    'new SharedWorker("./shared.mjs")',
+    'new globalThis.Worker("./global.mjs")',
   ]
   const reaches = copyWith("reaches", "page.mjs", `${loads.join("\n")}\n`)
-  const reached = ["../lib.mjs", "three", "/abs.mjs", "helper.mjs", "`./part-${which}.mjs`", '"./half-" + which', "thread.mjs"]
+  const reached = [
+    "../lib.mjs",
+    "three",
+    "/abs.mjs",
+    "helper.mjs",
+    "`./part-${which}.mjs`",
+    '"./half-" + which',
+    "thread.mjs",
+    "`./w-${which}.mjs`",
+    '"./w-" + which + ".mjs"',
+    '"./w-" + which',
+    '"./w-" + which.name',
+    "plain.mjs",
+    "`./plain-${which}.mjs`",
+    '"./plain-" + which',
+    "shared.mjs",
+    "global.mjs",
+  ]
   check(
     "page-sizes: a page file that loads a script with no ceiling fails, by name",
     reaches.status === 1 &&
@@ -69642,6 +69671,16 @@ if (selects("realtime-bench")) {
     shown(good)
   )
 
+  const pair = bench("--rows", fixture("good"), "--only", "race", "--rounds", "4")
+  const openers = [1, 2, 3, 4].map(
+    (round) => pair.stderr.split("\n").find((line) => line.startsWith(`round ${round} of 4, `))?.split(": ")[1]
+  )
+  check(
+    "realtime-bench: two candidates each open as many rounds as the other",
+    ["Race, left", "Race, right"].every((title) => openers.filter((each) => each === title).length === 2),
+    shown(pair)
+  )
+
   const bad = bench("--rows", fixture("bad"), "--rounds", "2")
   check(
     "realtime-bench: a row that fails is named and exits 1, and the others still print",
@@ -69712,12 +69751,30 @@ if (selects("realtime-bench")) {
       shown(broken)
     )
     check(
+      "realtime-bench: a row whose worker does not load fails by name, whichever thread started it",
+      prints(
+        broken,
+        "- Unparsable: the page logged an error: the worker ./unparsable.js did not start",
+        "- No such export: the page logged an error: the worker ./no-such-export.mjs did not start",
+        "- Bad import: the page logged an error: the worker ./imports-unparsable.mjs did not start",
+        "- Nested: the page logged an error: the worker ./unparsable.js did not start"
+      ),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose page logs an error, or that WebGPU refuses something, fails by name",
+      prints(broken, "- Logged: the page logged an error: Error: the frame broke, and was caught") &&
+        broken.stdout.includes("- Refused buffer: the page logged an error: uncaught WebGPU error: "),
+      shown(broken)
+    )
+    check(
       "realtime-bench: a row whose page asks for a file that is not there fails by name",
       broken.stdout
         .split("\n")
         .some(
           (line) =>
             line.startsWith("- Missing: ") &&
+            !line.includes("Failed to load resource") &&
             ["/none.png", "/a%", "/%00"].every((url) => line.includes(`the page asked for ${url}, which is not there`))
         ),
       shown(broken)

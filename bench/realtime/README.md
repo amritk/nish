@@ -60,7 +60,9 @@ averaged away or reworded.
 
 Each round times every row twice, as side A and side A′. The two sides run the
 same code, so whatever separates them is noise. Every other round runs the rows
-backwards, so that no row always follows the same neighbour.
+backwards, so that no row always follows the same neighbour. Two rows, such as a
+race between two candidates, have only each other to follow, so they share the
+first place of a round instead.
 
 - **Median** is over both sides of every round.
 - **A** and **A′** are each side's own median, with its lowest and highest timing
@@ -147,7 +149,10 @@ Three things to know before timing in a page:
 - Each page has its own server and its own browser context, so its cache is
   cold.
 - An error the page or one of its workers does not catch, or a file it asks for
-  that is not there, fails the row whatever `measure` answers.
+  that is not there, fails the row whatever `measure` answers. So does a worker
+  that does not load, a WebGPU error that no scope caught, and anything logged
+  with `console.error`, which is where `startGfx` puts what a frame threw. A
+  `SharedWorker` is not watched.
 
 A metric with no budget yet is `budget: null` with a `budgetFrom` that says where
 it will come from. When the stage that sets it lands, the number replaces both,

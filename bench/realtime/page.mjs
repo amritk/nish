@@ -105,6 +105,47 @@ const serve = async (folder, prelude, report) => {
   return { origin: `http://127.0.0.1:${server.address().port}`, served, close }
 }
 
+/**
+ * Logs as errors the two failures that a browser tells nobody else about: a
+ * worker that did not start, and a WebGPU error that no scope caught. It runs in
+ * the page and in its workers, as text, so it may use nothing from this file.
+ */
+const watchSilent = () => {
+  // A module worker's imports are asked for as worker scripts too, so each of
+  // them brings a copy of this. Only the first may wrap anything.
+  if (globalThis.nishRealtimeWatched) {
+    return
+  }
+  globalThis.nishRealtimeWatched = true
+  const Original = globalThis.Worker
+  if (Original !== undefined) {
+    globalThis.Worker = class Worker extends Original {
+      constructor(url, options) {
+        super(url, options)
+        this.addEventListener("error", ({ message }) => {
+          // What a running worker throws has a message, and is reported already.
+          if (!message) {
+            console.error(`the worker ${url} did not start`)
+          }
+        })
+      }
+    }
+  }
+  const adapter = globalThis.GPUAdapter?.prototype
+  const request = adapter?.requestDevice
+  if (request !== undefined) {
+    Object.assign(adapter, {
+      async requestDevice(descriptor) {
+        const device = await request.call(this, descriptor)
+        device.addEventListener("uncapturederror", ({ error }) => {
+          console.error(`uncaught WebGPU error: ${error.message}`)
+        })
+        return device
+      },
+    })
+  }
+}
+
 /** The channel the timer reports on, from the page's thread or from a worker's. */
 const GPU_CHANNEL = "nish-realtime-gpu"
 
@@ -284,7 +325,14 @@ const gatherGpu = (channelName) => {
   }
 }
 
-const asScript = (fn) => `;(${fn})(${JSON.stringify(GPU_CHANNEL)});\n`
+const asScript = (fn, ...given) => `;(${fn})(${given.map((each) => JSON.stringify(each)).join()});\n`
+
+/** What runs ahead of the code of a page, and of each worker that the server answers. */
+const preludes = (gpu) => {
+  const watch = asScript(watchSilent)
+  const timer = gpu ? asScript(gpuTimer, GPU_CHANNEL) : ""
+  return { worker: watch + timer, page: watch + (gpu ? asScript(gatherGpu, GPU_CHANNEL) : "") + timer }
+}
 
 /** Playwright, from the machine or from the playground's pinned copy, which is the one CI installs. */
 const loadPlaywright = () => {
@@ -360,12 +408,17 @@ const readGpu = async (page, count, { allowSoftware = false, timeout = 60_000 } 
   return { adapter, ns: frames.slice(0, count), unread }
 }
 
+/** Whether a console entry is Chromium's own line about a file `origin` answered with a 404. */
+const isRefusedFile = (entry, origin) =>
+  entry.text().startsWith("Failed to load resource: ") && entry.location().url.startsWith(`${origin}/`)
+
 /**
  * The pages of one run. Chromium starts on the first `open` and serves them
  * all; each page gets a context and a server of its own, so its cache is cold.
  */
 export const createPages = ({ gpu }) => {
   let browser
+  const prelude = preludes(gpu)
   const session = () => {
     let closed = false
     const closers = []
@@ -385,18 +438,22 @@ export const createPages = ({ gpu }) => {
     const open = async ({ path: url, root = repository, viewport = { width: 1920, height: 1080 } }) => {
       browser ??= launch(gpu)
       const running = await browser
-      const server = await serve(path.resolve(root), gpu ? asScript(gpuTimer) : "", (problem) =>
-        errors.add(problem)
-      )
+      const server = await serve(path.resolve(root), prelude.worker, (problem) => errors.add(problem))
       await keep(server.close)
       const context = await running.newContext({ viewport, deviceScaleFactor: 1 })
       await keep(() => context.close())
       const page = await context.newPage()
       // Playwright reports what a worker of the page throws here too.
       page.on("pageerror", (error) => errors.add(`the page threw: ${error.message}`))
-      if (gpu) {
-        await page.addInitScript({ content: asScript(gatherGpu) + asScript(gpuTimer) })
-      }
+      // startGfx catches what a frame throws, stops drawing and logs the error,
+      // so a logged error is a failure too. Chromium also logs each file that did
+      // not load. The server has reported those that were asked of it.
+      page.on("console", (entry) => {
+        if (entry.type() === "error" && !isRefusedFile(entry, server.origin)) {
+          errors.add(`the page logged an error: ${entry.text().split("\n")[0]}`)
+        }
+      })
+      await page.addInitScript({ content: prelude.page })
       await page.goto(new URL(url, server.origin).href, { timeout: 60_000 })
       return { page, served: server.served, gpuTime: (count, options) => readGpu(page, count, options) }
     }

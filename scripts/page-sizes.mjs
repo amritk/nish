@@ -14,8 +14,8 @@
  *
  * `--check` exits 1 when a file is over its ceiling, has no ceiling, or loads
  * a script this one does not measure, and when a ceiling names a file that is
- * gone; `node tests/run.js page-sizes` runs it. An import() of a plain variable
- * is left alone, because its caller chooses the file.
+ * gone; `node tests/run.js page-sizes` runs it. An import() or a worker of a
+ * plain variable is left alone, because its caller chooses the file.
  * `--dir` measures another folder against the same ceilings.
  */
 import fs from "node:fs"
@@ -88,31 +88,45 @@ const staticImports = (file) =>
     .map((node) => keyOf(node.moduleSpecifier.text))
 
 /**
- * The scripts this one loads when it needs them: with an `import()`, or as a
- * `new URL("./worker.mjs", import.meta.url)`, which is how a worker is named. A
- * path put together from parts is listed as it is spelled, so that it matches no
- * file and is reported.
+ * What an expression that names a file says: a string's text, or the source of a
+ * path put together from parts, which matches no file and so is reported. A plain
+ * variable says nothing, and neither does a `new URL()`, which is visited itself.
+ */
+const spelled = (node, file) =>
+  node === undefined || ts.isIdentifier(node) || ts.isNewExpression(node)
+    ? undefined
+    : (node.text ?? node.getText(file))
+
+/**
+ * Whether a path is sure to end as a file that is not a script. One put together
+ * from parts has to close with a quote, because a last part such as `file.name`
+ * looks like an ending and is not one.
+ */
+const isOtherFile = ({ text }, name) =>
+  (text === undefined ? /\.(?![cm]?js\b)\w+["'`]$/ : /\.(?![cm]?js$)\w+$/).test(name)
+
+/**
+ * The scripts this one loads when it needs them: with an `import()`, as a worker,
+ * or as a `new URL("./worker.mjs", import.meta.url)`, which is how a worker is
+ * usually named. That last one can name a picture or a module too, so a path that
+ * ends as one is left out.
  */
 const lazyImports = (file) => {
   const found = []
   const visit = (node) => {
     const [first, second] = node.arguments ?? []
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      if (!ts.isIdentifier(first)) {
-        found.push(first.text ?? first.getText(file))
-      }
-    } else if (
-      ts.isNewExpression(node) &&
-      node.expression.getText(file) === "URL" &&
-      second?.getText(file) === "import.meta.url" &&
-      /\.m?js$/.test(first.text ?? "")
-    ) {
-      found.push(first.text)
+    const makes = ts.isNewExpression(node) ? node.expression.getText(file).replace(/^globalThis\./, "") : ""
+    const imports = ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+    if (imports || makes === "Worker" || makes === "SharedWorker") {
+      found.push(spelled(first, file))
+    } else if (makes === "URL" && second?.getText(file) === "import.meta.url") {
+      const name = spelled(first, file)
+      found.push(name === undefined || isOtherFile(first, name) ? undefined : name)
     }
     ts.forEachChild(node, visit)
   }
   visit(file)
-  return found.map(keyOf)
+  return found.filter((name) => name !== undefined).map(keyOf)
 }
 
 const gzipped = (text) => gzipSync(text, { level: 9 }).length

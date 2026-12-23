@@ -124,7 +124,7 @@ same names as the file it stands in for, so each is listed once.
 | `nish/host/socket` | `SOCKET_CTRL`, `SOCKET_URL`, `SOCKET_OUT`, `SOCKET_IN` |
 | `nish/host/game` | `GAME_FRAME`, `GAME_INFO`, `GAME_INPUT`, `GAME_SOUNDS`, `GAME_SAMPLES` |
 
-Another 19 names are private to their module. A key exists for each all the same,
+Another 18 names are private to their module. A key exists for each all the same,
 and `page-gfx.mjs` reads two of them (`GFX_PASS_PENDING` and `GFX_PASS_BINDS`), so
 a new key may not repeat one:
 
@@ -135,9 +135,9 @@ a new key may not repeat one:
 | `nish/gfx/input` | `GFX_PAD_RAW`, `GFX_UNRELEASED`, `GFX_NATIVE_MOUSE`, `GFX_NATIVE_TOUCH` |
 | `nish/gfx/pass` | `GFX_PASS_PENDING`, `GFX_PASS_BINDS` |
 | `nish/compress/gzip` | `GZIP_INTO_WORK`, `GZIP_INTO_CRC` |
-| `std/ui/node` | `LAST` |
 
-This prints all 56 from the source:
+This prints all 55 from the source, and `LAST` of `std/ui/node`, which has no
+key: its slots hold references, and the page is given no view of those.
 
 ```bash
 grep -rhoE '^(export )?const [A-Z][A-Z0-9_]*(: [^=]+)? = new [A-Za-z0-9]*Array\b' std --include=*.ts |

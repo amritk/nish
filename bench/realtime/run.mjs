@@ -18,8 +18,8 @@
 //
 // A row over its budget does not fail the run: a shared machine's timing is a
 // reading, not a gate. It exits 1 when a row is malformed, throws, or runs past
-// its deadline, or when its page throws or asks for a file that is not there,
-// and 2 when the command line is wrong.
+// its deadline, or when its page throws, logs an error, starts a worker that does
+// not load or asks for a file that is not there, and 2 when the command line is wrong.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -227,9 +227,13 @@ const timeOnce = async (task, side, round) => {
 // it over all of them and over both sides. Every other round runs backwards,
 // because a rotation alone always times a row after the same neighbour, and
 // what that one leaves behind (a hot CPU, a full heap) would count as the row's.
+// Each order runs forwards and then backwards before the next rotation. Turning
+// on every round as well would undo the reversal of a pair, and one of the two
+// would open them all.
 process.on("uncaughtException", catchStray)
 for (let round = 0; round < rounds; round++) {
-  const order = tasks.map((_, i) => tasks[(i + round) % tasks.length])
+  const turned = Math.floor(round / 2)
+  const order = tasks.map((_, i) => tasks[(i + turned) % tasks.length])
   if (round % 2 === 1) {
     order.reverse()
   }
