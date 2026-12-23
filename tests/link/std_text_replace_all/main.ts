@@ -1,36 +1,31 @@
-// `replaceAll` from `nish/text`: where the hits may fall, and that the memory
-// it takes grows with the text and not with the text times its hits. `args`
-// has `--no-elision`, so the arena keeps every piece a call cuts and its rise
-// over the call counts them all, not the answer alone.
+// `replaceAll` from `nish/text`: where the hits may fall, and that its cost
+// grows with the text and not with the text times its hits. A build releases
+// the pieces a call cuts before it returns, so the cost is compared by time:
+// one text against the same bytes and hits as many short texts.
 import { replaceAll } from "nish/text"
 import { Suite } from "nish/testing"
+import { monotonicNanos } from "nish:process"
 
-/**
- * How far the arena rose while the `n` hits of a text of `n` pieces were
- * replaced, or -1 when the answer is wrong or never fits one arena chunk. Two
- * positions in one chunk are as far apart by address as by offset, so two
- * that are not lie in two, and the next try starts in the newer one.
- */
-const grown = (n: i32): i64 => {
-  const pieces: string[] = []
+/** A text of `n` pieces of 16 bytes, each ending in a hit. */
+const pieces = (n: i32): string => {
+  const parts: string[] = []
   for (let i: i32 = 0; i < n; i++) {
-    pieces.push("0123456789abcde,")
+    parts.push("0123456789abcde,")
   }
-  const text: string = pieces.join("")
-  for (let attempt: i32 = 0; attempt < 4; attempt++) {
-    const at: i64 = Arena.mark()
-    const used: i64 = Arena.used()
-    const out: string = replaceAll(text, ",", ";")
-    const rose: i64 = Arena.used() - used
-    const moved: i64 = Arena.mark() - at
-    if (toI32(out.length) !== 16 * n || out.indexOf(",") >= 0) {
-      return -1
-    }
-    if (rose > 0 && rose === moved) {
-      return rose
-    }
+  return parts.join("")
+}
+
+/** Nanoseconds to replace the `n` hits of `text`, `times` times, or -1 when an answer is wrong. */
+const cost = (text: string, n: i32, times: i32): i64 => {
+  let bytes: i32 = 0
+  let last: string = ""
+  const from: i64 = monotonicNanos()
+  for (let i: i32 = 0; i < times; i++) {
+    last = replaceAll(text, ",", ";")
+    bytes += toI32(last.length)
   }
-  return -1
+  const took: i64 = monotonicNanos() - from
+  return bytes === 16 * n * times && last.indexOf(",") < 0 ? took : -1
 }
 
 export const main = (): i32 => {
@@ -51,12 +46,25 @@ export const main = (): i32 => {
   t.eqStr("a replacement that holds the needle", replaceAll("a.b", ".", ".."), "a..b")
   t.eqStr("needles longer than a byte", replaceAll("é::ü::", "::", "€"), "é€ü€")
 
-  // Twice the hits in twice the text: about twice the memory, where a copy of
-  // the rest of the text at each hit would take four times as much.
-  const small: i64 = grown(30)
-  const large: i64 = grown(60)
-  if (!t.ok("twice the hits take under three times the memory", small > 0 && large > 0 && large < 3 * small)) {
-    console.log(`      ${small} bytes, then ${large}`)
+  // 8,192 hits in one text, and in 128 texts of 64. Both are timed in turn and
+  // the quickest of each is compared, so a busy machine slows both: the one text
+  // may take eight times as long, where copying the rest of it at each hit takes
+  // far more.
+  const long: string = pieces(8192)
+  const short: string = pieces(64)
+  let one: i64 = -1
+  let many: i64 = -1
+  let right: boolean = true
+  for (let round: i32 = 0; round < 7; round++) {
+    const a: i64 = cost(long, 8192, 1)
+    const b: i64 = cost(short, 64, 128)
+    right = right && a >= 0 && b >= 0
+    one = one < 0 || a < one ? a : one
+    many = many < 0 || b < many ? b : many
+  }
+  t.ok("a text with many hits and texts with few are both answered", right)
+  if (!t.ok("many hits in one text cost under eight times the same hits in short ones", right && one < 8 * many)) {
+    console.log(`      ${one} ns, then ${many} ns`)
   }
   return t.done()
 }
