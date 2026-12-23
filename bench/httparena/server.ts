@@ -14,13 +14,7 @@ import { JsonDocument, JsonValue } from "nish/json-value"
 import { JsonLimits } from "nish/json-tokenizer"
 import { GRPC_CALL, GRPC_INVALID_ARGUMENT, GRPC_OUT_OF_RANGE, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { HANDLER_ABSENT } from "nish/net/handler"
-import {
-  HTTP_CODING_GZIP,
-  HTTP_ENCODER_SMALL,
-  HTTP_OFFER_GZIP,
-  HttpCompressor,
-  httpAcceptEncoding,
-} from "nish/net/http-compress"
+import { HTTP_CODING_GZIP, HTTP_OFFER_GZIP, HttpCompressor, httpAcceptEncoding } from "nish/net/http-compress"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { H1_AGAIN, H1_CLOSED, Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
@@ -438,9 +432,11 @@ export class ArenaServer {
     this.data = data
     this.db = db
     this.enc = new HttpCompressor(DEFLATE_FAST, 1, 1048576)
-    // json-comp scores the rate times the square of the size against the
-    // smallest body on the board, so dynamic codes pay for their time.
-    this.enc.encoder = HTTP_ENCODER_SMALL
+    // json-comp scores the rate times the square of the size, so
+    // `HTTP_ENCODER_SMALL` would pay for its time: built with it set, this
+    // entry sent bodies 1.35 times smaller at 0.70 times the rate. The released
+    // compiler nish.dockerfile installs has no such encoder, so this keeps the
+    // default.
     this.out = new JsonWriter(new Array<u8>(JSON_BYTES), 0)
     this.scratch = new Array<u8>(64)
     this.digits = new Array<u8>(24)

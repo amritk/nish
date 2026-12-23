@@ -12,7 +12,7 @@ import { equalBytes } from "nish/bytes"
 import { DEFLATE_ERR_WINDOW, DEFLATE_FAST, DEFLATE_NO_ROOM, Deflater, deflateBound } from "nish/compress/deflate"
 import { GZIP_ERR_WINDOW, GzipCompressor, GzipDecompressor, GzipFixedCompressor } from "nish/compress/gzip"
 import { Suite } from "nish/testing"
-import { farOf, feed, hex, Lcg, noise, prop, put, run, two } from "../std_gzip_into/inputs"
+import { farOf, feed, hex, Lcg, noise, prop, put, run } from "../std_gzip_into/inputs"
 
 /** The feed `n` times over with a different number before each copy. */
 const feeds = (n: i32): u8[] => {
@@ -24,6 +24,17 @@ const feeds = (n: i32): u8[] => {
     put(out, `${next.next()}${next.next()}`)
     for (let i: i32 = 0; i < toI32(body.length); i++) {
       out.push(next.next() % 8 === 0 ? toU8(97 + next.next() % 26) : body[i])
+    }
+  }
+  return out
+}
+
+/** `parts`, one after the other. */
+const joined = (parts: u8[][]): u8[] => {
+  const out: u8[] = []
+  for (const part of parts) {
+    for (const byte of part) {
+      out.push(byte)
     }
   }
   return out
@@ -134,32 +145,62 @@ const suite = (): i32 => {
   t.eqI32("a window's member does not reach before it", gz.compressSmall(twice, len, len, out, 0, 100000), n)
   t.ok("in any byte", equalBytes(out, 0, first, 0, n))
 
-  // One instance through both of its searches, which share a table laid out
-  // differently for each: every answer is a new instance's.
+  // One instance through both of its searches, which share tables laid out
+  // differently for each: every answer is a new instance's. Level 1 has its
+  // own search; the others walk hash chains, level 9 the longest.
   const back: u8[] = new Array<u8>(70001)
   const gunzip = new GzipDecompressor()
   const other: u8[] = new Array<u8>(deflateBound(70001) + 18)
-  let mixed: boolean = true
-  let whole: boolean = true
-  for (let k: i32 = 0; k < 60; k++) {
-    const src: u8[] = prop(k)
-    const m: i32 = toI32(src.length)
-    const want: u8[] = member(src)
-    const e: i32 = gz.compressSmall(src, 0, m, out, 0, toI32(out.length))
-    if (e !== toI32(want.length) || !equalBytes(out, 0, want, 0, e)) {
-      mixed = false
+  const levels: i32[] = [DEFLATE_FAST, 4, 6, 9]
+  const text: u8[] = noise(1000, 7)
+  const tail: u8[] = noise(100, 9)
+  const a: u8[] = joined([noise(1000, 8), text, tail])
+  const b: u8[] = joined([text, text, tail, text.slice(950, 1000), tail])
+  for (const level of levels) {
+    const one = new GzipCompressor(level)
+    let mixed: boolean = true
+    let whole: boolean = true
+    for (let k: i32 = 0; k < 60; k++) {
+      const src: u8[] = prop(k)
+      const m: i32 = toI32(src.length)
+      const want: u8[] = member(src)
+      const e: i32 = one.compressSmall(src, 0, m, out, 0, toI32(out.length))
+      if (e !== toI32(want.length) || !equalBytes(out, 0, want, 0, e)) {
+        mixed = false
+      }
+      if (gunzip.decompress(out, 0, e, back, 0, 70001) !== m || !equalBytes(back, 0, src, 0, m)) {
+        whole = false
+      }
+      const l: i32 = one.compress(src, 0, m, out, 0)
+      const f: i32 = new GzipCompressor(level).compress(src, 0, m, other, 0)
+      if (l !== f || !equalBytes(out, 0, other, 0, l)) {
+        mixed = false
+      }
     }
-    if (gunzip.decompress(out, 0, e, back, 0, 70001) !== m || !equalBytes(back, 0, src, 0, m)) {
-      whole = false
+    t.ok(`level ${level}: 60 seeded inputs, compress and compressSmall in turn, are a new compressor's bytes`, mixed)
+    t.ok(`level ${level}: and gunzip to the input`, whole)
+    // `a` enters every position of its `text` in the tables. `b` holds the same
+    // bytes at the same place as one long match, whose middle a new instance
+    // never enters, so for `b`'s last 150 bytes it finds the 50 in the first
+    // `text`. An entry left from `a` would give it all 150 in the second.
+    let left: boolean = true
+    for (let k: i32 = 0; k < 4; k++) {
+      const m: i32 = toI32(a.length)
+      const n: i32 = toI32(b.length)
+      const room: i32 = toI32(out.length)
+      const e: i32 = k < 2 ? one.compressSmall(a, 0, m, out, 0, room) : one.compress(a, 0, m, out, 0)
+      const fresh = new GzipCompressor(level)
+      const small: boolean = k % 2 === 0
+      const l: i32 = small ? one.compressSmall(b, 0, n, out, 0, room) : one.compress(b, 0, n, out, 0)
+      const f: i32 = small
+        ? fresh.compressSmall(b, 0, n, other, 0, toI32(other.length))
+        : fresh.compress(b, 0, n, other, 0)
+      if (e < 0 || l < 0 || l !== f || !equalBytes(out, 0, other, 0, l)) {
+        left = false
+      }
     }
-    const l: i32 = gz.compress(src, 0, m, out, 0)
-    const f: i32 = new GzipCompressor(DEFLATE_FAST).compress(src, 0, m, other, 0)
-    if (l !== f || !equalBytes(out, 0, other, 0, l)) {
-      mixed = false
-    }
+    t.ok(`level ${level}: no match comes from the input before`, left)
   }
-  t.ok("60 seeded inputs, compress and compressSmall in turn, are a new compressor's bytes", mixed)
-  t.ok("and gunzip to the input", whole)
 
   // An empty call moves the tables' base by a window and one, so 40,000 of
   // them carry it past the 2^30 at which the tables are cleared.

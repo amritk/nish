@@ -17,15 +17,17 @@
 // sent gzip. CPU is the median of `--rounds` (default 5) with its lowest and
 // highest; the counts do not vary between rounds. The settings take turns
 // within a round. `--settings` picks them, and one named twice is measured
-// twice, as `<setting> again`: the band between the two is the noise.
-// `--bodies` serves these files in place of the feed. Linux only: it reads
-// /proc and TCP_INFO.
+// twice, as `<setting> again` (a third time, `<setting> again 2`): the band
+// between them is the noise. `--bodies` serves these files in place of the
+// feed, and `--bodies items` the three bodies items.mjs makes. Linux only: it
+// reads /proc and TCP_INFO.
 import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import http from "node:http"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { feedJson } from "../gzip/feed.mjs"
+import { itemsJson } from "./items.mjs"
 import { withAllowPanics } from "../../tests/allow-panics.js"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -40,7 +42,10 @@ const rounds = Number(flag("--rounds", "5"))
 const compiler = flag("--compiler", path.join(root, "build", "nish"))
 const settings = flag("--settings", "none,level,always,small,threshold,segment")
   .split(",")
-  .map((setting, i, all) => (all.indexOf(setting) < i ? `${setting} again` : setting))
+  .map((setting, i, all) => {
+    const nth = all.slice(0, i + 1).filter((other) => other === setting).length
+    return `${setting}${["", " again"][nth - 1] ?? ` again ${nth - 1}`}`
+  })
 const decisionNames = [
   "sent",
   "not accepted",
@@ -101,7 +106,12 @@ const client = (port, n, seed, files) =>
 
 fs.mkdirSync(out, { recursive: true })
 const bodies = flag("--bodies", "")
-const bodyFiles = bodies === "" ? [] : bodies.split(",").map((f) => path.resolve(f))
+const bodyFiles = bodies === "" || bodies === "items" ? [] : bodies.split(",").map((f) => path.resolve(f))
+for (const count of bodies === "items" ? [25, 40, 50] : []) {
+  const file = path.join(out, `items-${count}.json`)
+  fs.writeFileSync(file, itemsJson(count))
+  bodyFiles.push(file)
+}
 for (let i = 0; i < 16 && bodies === ""; i++) {
   const target = Math.round(512 * 16 ** (i / 15))
   let n = 1
@@ -130,7 +140,7 @@ for (let r = 0; r < rounds; r++) {
   for (const setting of settings) {
     nextPort += 1
     const port = nextPort
-    const server = await startServer(port, setting.replace(/ again$/, ""), bodyFiles)
+    const server = await startServer(port, setting.replace(/ again.*$/, ""), bodyFiles)
     client(port, Math.ceil(requests / 10), 2, bodyFiles)
     const warm = (await fetchText(port, "/stats")).trim().split(" ").map(Number)
     const before = cpuOf(server.pid)

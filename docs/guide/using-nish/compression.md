@@ -349,7 +349,7 @@ level you gave. To force one encoder for every size, set `encoder`:
 - `HTTP_ENCODER_FIXED`: the small-body encoder above, for the least CPU time.
 - `HTTP_ENCODER_SMALL`: `compressSmall`, which gives each body its own Huffman
   codes. On a few kilobytes of JSON its output is about the size of
-  `DEFLATE_FAST`'s in less time, and takes more time than the fixed codes.
+  `DEFLATE_FAST`'s in less time, but it is slower than the fixed codes.
   Choose it when bytes on the wire cost you more than CPU time. The level
   makes no difference to it, except for bytes past the first GiB of an array.
 - `HTTP_ENCODER_LEVEL`: the level you gave.

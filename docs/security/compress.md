@@ -228,10 +228,11 @@ byte by `link/std_compress: exits with 0 and stdout matches expected.out`,
   further, and 300 seeded inputs. `any less is DEFLATE_NO_ROOM, with nothing
   written outside the room` tries short rooms inside a marked array and reads
   the bytes around them; `the refused windows wrote nothing` follows ten
-  windows outside their arrays. `60 seeded inputs, compress and compressSmall
-  in turn, are a new compressor's bytes` and `a window's member does not reach
-  before it` pin that a member depends on its window alone, and `80 feeds with
-  the base at 2^30` the largest table base. In `std_http_compress`, the checks
+  windows outside their arrays. `no match comes from the input before`, at
+  levels 1, 4, 6 and 9, fails when `compressSmall` does not move the table base
+  past its input, and `a window's member does not reach before it` pins the
+  same for bytes before the window; `80 feeds with the base at 2^30` covers the
+  largest table base. In `std_http_compress`, the checks
   under `small` pin that `HttpCompressor` uses it when `encoder` is
   `HTTP_ENCODER_SMALL`. What no check covers is COMP-26.
 - **COMP-23** (`std_gzip_into`): `every dst length around the member: fits
