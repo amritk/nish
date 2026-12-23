@@ -30,7 +30,6 @@ import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-s
 import { H2_FLAG_END_STREAM, http2WriteData } from "nish/net/http2-frame"
 import { Http2Config } from "nish/net/http2"
 import { RouteHandle, Router, RouterLimits } from "nish/net/router"
-import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 import { filler, FrameLog, NO_PAD, Wire, ZERO } from "../net_http2/peer"
 
 /** What `netRead` answers when nothing is waiting. */
@@ -265,6 +264,37 @@ class BufferClient {
     }
     return this.rig.sizes[read]
   }
+}
+
+declare function open(path: string, flags: i32): i32
+declare function read(fd: i32, buf: u8[], n: u64): i64
+declare function close(fd: i32): i32
+
+/** This process's resident set in KiB, the `VmRSS` line of /proc/self/status; 0 off Linux, -1 unread. */
+const rssKib = (): i64 => {
+  if (platform !== "linux") {
+    return 0
+  }
+  const fd: i32 = open("/proc/self/status", 0)
+  if (fd < 0) {
+    return -1
+  }
+  const buf: u8[] = new Array<u8>(8192)
+  const n: i32 = toI32(read(fd, buf, toU64(buf.length)))
+  close(fd)
+  if (n <= 0) {
+    return -1
+  }
+  const status: string = String.fromBytes(buf, 0, n)
+  const at: i32 = status.indexOf("VmRSS:")
+  if (at < 0) {
+    return -1
+  }
+  let from: i32 = at + 6
+  while (from < status.length && (status.charCodeAt(from) === 32 || status.charCodeAt(from) === 9)) {
+    from += 1
+  }
+  return toI64(parseInt(status.substring(from, status.indexOf(" kB", at))))
 }
 
 /** A client connected to a new server, past its settings; `t` reports the connect as `name`. */

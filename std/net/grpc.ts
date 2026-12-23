@@ -472,6 +472,10 @@ export class GrpcServer {
   /**
    * The array that holds the message `call` or `next` found last: `r.body`,
    * or the call's own buffer for a message `next` copied out of pieces.
+   * Read only `[messageStart(r) .. messageEnd(r))`: that buffer may be longer
+   * than the message, with an earlier call's bytes in the rest. Copy what
+   * must outlive the call, because the next call on the same request index
+   * writes over it.
    * @param r a call `call` answered `GRPC_CALL` for, or `next` answered `GRPC_MESSAGE` for
    * @returns the array whose `[messageStart(r) .. messageEnd(r))` is the message
    */
@@ -681,9 +685,9 @@ export class GrpcServer {
    * `maxMessage`, so what the call holds tracks what the client sent rather
    * than what its prefix declared. The buffer stays with the request index
    * for its next call and the arena does not take an outgrown one back, so
-   * the doubling is what keeps every buffer an index is ever given within a
-   * small multiple of `maxMessage`. False when the bytes already copied do
-   * not fit the grown buffer.
+   * the doubling is what keeps the buffers an index is ever given adding up
+   * to a small multiple of `maxMessage`. False when the bytes already copied
+   * do not fit the grown buffer.
    */
   private grow(c: GrpcCall, size: i32): boolean {
     const held: i32 = toI32(c.buf.length)

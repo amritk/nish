@@ -15585,8 +15585,8 @@ std/net/protobuf.ts:635:14: layout: ProtoWriter (std): 3 no saving that pays: Gr
 explain-layout: 0 of 181 classes compact
 
 == tests/link/net_grpc_buffer/main.ts
-tests/link/net_grpc_buffer/main.ts:70:7: layout: BufferRig: 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
-tests/link/net_grpc_buffer/main.ts:143:7: layout: BufferClient: 1 native: a declare function, so a C library is in the link, 48 → 48 bytes
+tests/link/net_grpc_buffer/main.ts:69:7: layout: BufferRig: 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
+tests/link/net_grpc_buffer/main.ts:142:7: layout: BufferClient: 1 native: a declare function, so a C library is in the link, 48 → 48 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
 std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
