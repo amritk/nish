@@ -5798,8 +5798,10 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
 A dependency — a package loaded from `node_modules` — may reach `ffi`,
 `fs.read`, `fs.write`, `net`, `process.spawn` and `unsafe`, the **gated**
 capabilities, only when the root
-`package.json` grants them to it by name; it reaches every other capability
-without one ([wp40-dependency-capabilities.md](https://github.com/amritk/nish/blob/main/docs/wp40-dependency-capabilities.md)):
+`package.json` grants them to it. A grant is written for a name and is for one
+directory: the package the root itself resolves that name to. A dependency
+reaches every other capability without a grant
+([wp40-dependency-capabilities.md](https://github.com/amritk/nish/blob/main/docs/wp40-dependency-capabilities.md)):
 
 ```json
 { "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } }
@@ -5822,6 +5824,14 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   one granted program per capability, `caps_dep_net_refused`,
   `caps_dep_fs_read_refused`, `caps_dep_fs_write_refused` …
   `caps_dep_unsafe_granted`).
+- A dependency is its real directory, links followed, so the answer does not
+  depend on how a module was reached or on the directory the compiler runs
+  in. Another package of a granted name is granted nothing
+  (`caps_same_name_nested`, `caps_same_name_relative`), and neither is any
+  package by a name the root cannot resolve (`caps_same_name_unresolved`); the
+  error names both directories. A linked workspace package keeps its grant
+  (`caps_same_name_linked`), and one the root installs under another name is
+  granted by the root's name for it (`caps_same_name_alias`).
 - The standard library is never refused, and what decides is where a module
   was resolved, not its package's name: a dependency that calls itself `nish`
   is judged like any other (`caps_dep_std_not_refused`, `caps_dep_named_nish`).
@@ -5943,6 +5953,13 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   the report, two-space indentation, one trailing newline, `[]` for a package
   that reaches nothing. Neither the standard library nor the root package has
   a row.
+- A row is one package's directory. The only package of a name the program
+  loads is keyed by the name (`caps_same_name_lock_only`). When it loads two,
+  the one the root resolves the name to keeps the name, and any other is
+  keyed `name@./path`, its directory from the root `package.json`, as in
+  `"pkg_http@./node_modules/pkg_app/node_modules/pkg_http"`. No package is
+  held to another's row (`caps_same_name_lock`, `caps_same_name_lock_row`,
+  `caps_same_name_lock_own`).
 - It is read strictly: text that is not JSON, a `version` other than `1`, a key
   other than `version` and `packages`, a name that is no capability, and a key
   or capability written twice are NL3043, spanned in the lockfile

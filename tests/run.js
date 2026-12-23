@@ -35133,16 +35133,89 @@ export const main = (): i32 => {
       `cache entries: ${cached}\n${shown(firstRun)}\n${shown(secondRun)}\n${shown(hitRun)}`
     )
 
-    // CAPS-22: from inside a linked package its modules are spelled with no
-    // package directory (`src/index.ts`), and the root's grant is still its.
-    const inPackage = spawnNish(["../../main.ts", "-o", path.join(capsDir, "in-package") + path.sep], {
-      cwd: path.join(linkDir, "caps_same_name_linked", "packages", "pkg_http"),
-      encoding: "utf8",
-    })
+    // CAPS-22: a module's package is its real place, so each case answers from
+    // inside its linked package, and from a directory of it, as from the root.
+    const fromPackage = (name, dir) => {
+      const cwd = path.join(linkDir, name, "packages", dir)
+      const entry = path.relative(cwd, path.join(linkDir, name, "main.ts"))
+      return spawnNish([entry, "-o", path.join(capsDir, "from-package") + path.sep], { cwd, encoding: "utf8" })
+    }
+    for (const [name, dir, status] of [
+      ["caps_same_name_instance", "pkg_http", 1],
+      ["caps_same_name_sibling", "pkg_http", 1],
+      ["caps_same_name_linked", "pkg_http", 0],
+      ["caps_same_name_linked", path.join("pkg_http", "src"), 0],
+      ["caps_same_name_root_module", path.join("pkg_http", "src"), 0],
+      ["caps_same_name_root_shared", path.join("pkg_http", "src"), 0],
+    ]) {
+      const run = fromPackage(name, dir)
+      const refusal = status === 0 ? "" : fs.readFileSync(path.join(linkDir, name, "expected.err"), "utf8").trim()
+      check(
+        `capabilities: ${name} is ${status === 0 ? "accepted" : "refused"} from its packages/${dir.split(path.sep).join("/")}`,
+        run.status === status && run.stderr.includes(refusal),
+        shown(run)
+      )
+    }
+
+    // CAPS-22: the lockfile's rows follow the package directory as the grants
+    // do, and the file that is written is one the next build accepts.
+    for (const name of ["caps_same_name_narrow_lock", "caps_same_name_lock_own", "caps_same_name_lock_row"]) {
+      const lockDir = lockCopy(name)
+      fs.rmSync(path.join(lockDir, lockName))
+      const wrote = lockBuild(lockDir, ["--allow-panics", "--update-capability-lock"])
+      const rowsOf = (dir) =>
+        fs.existsSync(path.join(dir, lockName))
+          ? Object.entries(JSON.parse(fs.readFileSync(path.join(dir, lockName), "utf8")).packages)
+              .map(([key, reached]) => `${key}: ${reached.join(" ")}`)
+              .sort()
+              .join("\n")
+          : "no lockfile"
+      const held = lockBuild(lockDir, ["--allow-panics"])
+      check(
+        `capability lock: --update-capability-lock writes the rows ${name} commits, and the next build accepts them`,
+        wrote.status === 0 && rowsOf(lockDir) === rowsOf(path.join(linkDir, name)) && held.status === 0,
+        `${rowsOf(lockDir)}\n${shown(wrote)}\n${shown(held)}`
+      )
+    }
+
+    // CAPS-22: a dependency's own link to the root package is that package at
+    // the root's directory, `.`, which the root's grants do not name. The link
+    // is made here because a walk of `tests/` would follow it round.
+    const linkBack = lockCopy("caps_same_name_unresolved")
+    const backAt = path.join(linkBack, "node_modules", "pkg_app", "node_modules", "pkg_http")
+    fs.cpSync(path.join(backAt, "src"), path.join(linkBack, "src"), { recursive: true })
+    fs.rmSync(backAt, { recursive: true })
+    fs.symlinkSync(path.join("..", "..", ".."), backAt)
+    const backManifest = JSON.parse(fs.readFileSync(path.join(linkBack, "package.json"), "utf8"))
+    backManifest.exports = { ".": { nish: "./src/index.ts" } }
+    fs.writeFileSync(path.join(linkBack, "package.json"), JSON.stringify(backManifest))
+    const backRun = lockBuild(linkBack, [])
     check(
-      "capabilities: a granted package keeps its grant when the working directory is its own",
-      inPackage.status === 0,
-      shown(inPackage)
+      "capabilities: a dependency's link to the root package is refused at the root's directory, named `.`",
+      backRun.status === 1 &&
+        backRun.stderr.includes("the dependency `pkg_http` at `.` (the root package resolves no `pkg_http`) reaches `net`"),
+      shown(backRun)
+    )
+
+    // CAPS-22: the sandbox is narrowed by the grants of the package directory.
+    const grantedData = path.join(linkDir, "caps_same_name_sandbox", "data")
+    const sandboxOut = path.join(capsDir, "same-name-sandbox") + path.sep
+    const sandboxed = spawnNish(
+      [
+        path.join(linkDir, "caps_same_name_sandbox", "main.ts"),
+        "--allow-panics",
+        "--sandbox",
+        "-o",
+        sandboxOut,
+      ],
+      { cwd: root, encoding: "utf8" }
+    )
+    const sandboxIr = fs.existsSync(`${sandboxOut}main.ll`) ? fs.readFileSync(`${sandboxOut}main.ll`, "utf8") : ""
+    check(
+      "sandbox: a grant for the package the root links under a name narrows the program to its directory",
+      sandboxed.status === 0 &&
+        /^@\.sandbox\.read = .*$/m.exec(sandboxIr)?.[0].includes(`c"${grantedData}\\00`) === true,
+      `${shown(sandboxed)}\n${/^@\.sandbox.*$/m.exec(sandboxIr)?.[0] ?? "no @.sandbox"}`
     )
 
     // A program that will not run gets the refusal alone: the line is promised

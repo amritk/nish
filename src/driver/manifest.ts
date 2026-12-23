@@ -815,6 +815,30 @@ export class LinkRequest {
 }
 
 /**
+ * The place in `names` of the grant that covers the package `name` at the
+ * real directory `dir`, or -1. `dirs` is the one directory each grant is for,
+ * `""` for none. The root may resolve two names to one directory (an alias),
+ * and then the grant under the package's own name is taken first. Capability
+ * grants and link grants both ask this.
+ */
+export const grantPlace = (names: string[], dirs: string[], name: string, dir: string): i32 => {
+  let found = -1
+  let g = 0
+  while (g < names.length && g < dirs.length) {
+    if (dirs[g].length > 0 && dirs[g] === dir) {
+      if (names[g] === name) {
+        return g
+      }
+      if (found < 0) {
+        found = g
+      }
+    }
+    g = g + 1
+  }
+  return found
+}
+
+/**
  * A package's `"nish": { "link": ... }` (WP66 S7): the C libraries it links
  * and the C files it compiles beside the runtime, and, in the root package
  * only, what it grants each dependency under `dependencies` (the WP40 rule: a
@@ -826,12 +850,15 @@ export class LinkRequest {
 export class LinkManifest {
   own: LinkRequest
   grantees: string[]
+  /** Beside `grantees`: the one directory each grant is for, filled by the reader that can resolve the names. */
+  granteeDirs: string[]
   grants: LinkRequest[]
   problems: ManifestProblem[]
 
   constructor() {
     this.own = new LinkRequest()
     this.grantees = []
+    this.granteeDirs = []
     this.grants = []
     this.problems = []
   }
@@ -840,9 +867,9 @@ export class LinkManifest {
     this.problems.push(new ManifestProblem(message, start, manifestSpanEnd(start, end)))
   }
 
-  /** What the root grants the dependency `name`: an empty request when it grants nothing. */
-  grantFor(name: string): LinkRequest {
-    const at = this.grantees.indexOf(name)
+  /** What the root grants the dependency `name` at the real directory `dir`: an empty request when it grants nothing. */
+  grantFor(name: string, dir: string): LinkRequest {
+    const at = grantPlace(this.grantees, this.granteeDirs, name, dir)
     return at >= 0 && at < this.grants.length ? this.grants[at] : new LinkRequest()
   }
 }

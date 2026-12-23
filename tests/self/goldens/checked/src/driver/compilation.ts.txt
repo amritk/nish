@@ -3983,13 +3983,16 @@ struct ResolvedModule (interface) size=32 align=8 exported
   field name: string index=1 offset=8
   field packageName: string index=2 offset=16
   field error: string index=3 offset=24
-struct PackageCopy (class) size=40 align=8 exported
+struct PackageCopy (class) size=32 align=8 exported
   field name: string index=0 offset=0
   field dir: string index=1 offset=8
   field realDir: string index=2 offset=16
-  field namedDir: string index=3 offset=24
-  field version: string index=4 offset=32
+  field version: string index=3 offset=24
   constructor -> @PackageCopy.constructor
+struct PackageOwner (class) size=16 align=8
+  field name: string index=0 offset=0
+  field dir: string index=1 offset=8
+  constructor -> @PackageOwner.constructor
 struct ModuleUnit (class) size=104 align=8 exported
   field path: string index=0 offset=0
   field name: string index=1 offset=8
@@ -4044,7 +4047,7 @@ struct Compilation (class) size=336 align=8 exported
   field factsSettled: boolean index=27 offset=191
   field layoutDecision: LayoutReport | null index=28 offset=192
   field analysisUnits: AnalysisUnit[] index=29 offset=200
-  field rootPackageDir: string index=30 offset=208
+  field rootDirs: string[] index=30 offset=208
   field siteRoot: string index=31 offset=216
   field panicScope: boolean[] index=32 offset=224
   field panicListed: boolean[] index=33 offset=232
@@ -4064,7 +4067,8 @@ struct Compilation (class) size=336 align=8 exported
   constructor -> @Compilation.constructor
   method entry -> @Compilation.entry
   method markDependency -> @Compilation.markDependency
-  method packageOf -> @Compilation.packageOf
+  method packageOwner -> @Compilation.packageOwner
+  method outsideOwner -> @Compilation.outsideOwner
   method packageDirectory -> @Compilation.packageDirectory
   method rootPackageDirFor -> @Compilation.rootPackageDirFor
   method isRootsPackage -> @Compilation.isRootsPackage
@@ -4190,10 +4194,15 @@ struct Compilation (class) size=336 align=8 exported
   method compressesLinks -> @Compilation.compressesLinks
   method emit -> @Compilation.emit
   method outputStems -> @Compilation.outputStems
-function PackageCopy.constructor(this: PackageCopy, name: string, dir: string, realDir: string, namedDir: string, version: string): void -> @PackageCopy.constructor [exported constructor]
+function PackageCopy.constructor(this: PackageCopy, name: string, dir: string, realDir: string, version: string): void -> @PackageCopy.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: dir name namedDir realDir version
-  pointer this: size=40 writesThrough=true captured=false
+  escaping: dir name realDir version
+  pointer this: size=32 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function PackageOwner.constructor(this: PackageOwner, name: string, dir: string): void -> @PackageOwner.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: dir name
+  pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function ModuleUnit.constructor(this: ModuleUnit, path: string, name: string, source: SourceFile, file: Node, nodeCount: i32, isEntry: boolean, checker: Checker, packageName: string): void -> @ModuleUnit.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
@@ -4266,36 +4275,59 @@ function Compilation.markDependency(this: Compilation, source: SourceFile, packa
   callee -3:53 Compilation.libraryRoot -> @Compilation.libraryRoot
   local +1:11 at: i32 (const)
   callee +1:16 StringMap.get -> @StringMap.get
-function Compilation.packageOf(this: Compilation, modulePath: string): string -> @Compilation.packageOf [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: modulePath
-  calls: nish_arena_release nish_str_at nish_str_concat nish_str_eq packageDirOf packageNameOf
-  pointer this: size=336 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:11 dir: string (const)
-  callee +0:17 packageDirOf -> @packageDirOf
-  callee +2:59 packageNameOf -> @packageNameOf
-  local +4:9 found: string (let)
-  local +5:9 depth: i32 (let)
-  local +6:16 copy: PackageCopy (const)
-function Compilation.packageDirectory(this: Compilation, modulePath: string): string -> @Compilation.packageDirectory [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function Compilation.packageOwner(this: Compilation, modulePath: string, importer: ModuleUnit | null): PackageOwner -> @Compilation.packageOwner [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via Compilation.identityOf
   escaping: modulePath
-  calls: Compilation.identityOf dirname nish_arena_release nish_str_at nish_str_concat packageDirOf resolvePath
-  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.identityOf#0 Compilation.identityOf#0
+  calls: Compilation.identityOf Compilation.outsideOwner PackageOwner.constructor dirname nish_alloc_struct nish_str_eq packageDirOf packageNameOf resolvePath
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.outsideOwner#0 Compilation.outsideOwner#0
+  pointer importer: size=104 writesThrough=false captured=false passedTo=Compilation.outsideOwner#2 Compilation.outsideOwner#2
   stackSites=0 stackLocals=0
-  local +0:11 dir: string (const)
-  callee +0:17 packageDirOf -> @packageDirOf
-  callee +2:14 Compilation.identityOf -> @Compilation.identityOf
-  local +4:11 spelled: string (const)
-  callee +4:21 resolvePath -> @resolvePath
-  local +5:9 found: string (let)
-  callee +5:17 packageDirOf -> @packageDirOf
-  local +6:16 copy: PackageCopy (const)
-  callee +11:31 Compilation.identityOf -> @Compilation.identityOf
-  callee +11:56 dirname -> @dirname
-  callee +11:64 Compilation.identityOf -> @Compilation.identityOf
+  local +0:11 spelled: string (const)
+  callee +0:21 resolvePath -> @resolvePath
+  local +1:11 installed: string (const)
+  callee +1:23 packageDirOf -> @packageDirOf
+  local +2:11 outside: boolean (const)
+  local +4:11 dir: string (let)
+  callee +4:17 dirname -> @dirname
+  local +5:11 above: string (let)
+  callee +5:19 dirname -> @dirname
+  local +7:15 real: string (const)
+  callee +7:22 Compilation.identityOf -> @Compilation.identityOf
+  callee +9:18 Compilation.outsideOwner -> @Compilation.outsideOwner
+  callee +12:18 new PackageOwner -> @PackageOwner.constructor
+  callee +12:35 packageNameOf -> @packageNameOf
+  local +14:20 copy: PackageCopy (const)
+  callee +16:20 new PackageOwner -> @PackageOwner.constructor
+  callee +20:17 dirname -> @dirname
+  callee +23:12 Compilation.outsideOwner -> @Compilation.outsideOwner
+function Compilation.outsideOwner(this: Compilation, modulePath: string, importer: ModuleUnit | null, underRoot: boolean): PackageOwner -> @Compilation.outsideOwner [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via Compilation.manifestDirAbove
+  escaping: modulePath underRoot
+  calls: Compilation.identityOf Compilation.manifestDirAbove PackageOwner.constructor nish_alloc_struct nish_str_eq
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.identityOf#0
+  pointer importer: size=104 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:13 manifest: string | null (const)
+  callee +0:24 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
+  local +1:13 roots: boolean (const)
+  callee +1:75 Compilation.identityOf -> @Compilation.identityOf
+  callee +3:16 new PackageOwner -> @PackageOwner.constructor
+  callee +6:12 new PackageOwner -> @PackageOwner.constructor
+function Compilation.packageDirectory(this: Compilation, path: string): string -> @Compilation.packageDirectory [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.packageOwner
+  escaping: path
+  calls: Compilation.identityOf Compilation.packageOwner dirname nish_arena_release nish_str_at nish_str_concat nish_str_eq
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.packageOwner#0 Compilation.identityOf#0
+  stackSites=0 stackLocals=0
+  local +0:11 owner: PackageOwner (const)
+  callee +0:19 Compilation.packageOwner -> @Compilation.packageOwner
+  local +4:11 real: string (const)
+  callee +4:18 Compilation.identityOf -> @Compilation.identityOf
+  local +5:16 copy: PackageCopy (const)
+  callee +10:12 dirname -> @dirname
 function Compilation.rootPackageDirFor(this: Compilation, name: string): string -> @Compilation.rootPackageDirFor [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.findPackageDir
@@ -4335,8 +4367,9 @@ function Compilation.shownDir(this: Compilation, dir: string): string -> @Compil
   calls: Compilation.identityOf relativePath
   pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.identityOf#0
   stackSites=0 stackLocals=0
-  callee +0:12 relativePath -> @relativePath
-  callee +0:25 Compilation.identityOf -> @Compilation.identityOf
+  local +0:11 shown: string (const)
+  callee +0:19 relativePath -> @relativePath
+  callee +0:32 Compilation.identityOf -> @Compilation.identityOf
 function Compilation.identityOf(this: Compilation, path: string): string -> @Compilation.identityOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via realPath
@@ -4454,13 +4487,14 @@ function Compilation.reach(this: Compilation, index: i32, seen: boolean[], reach
   local +11:13 target: i32 (const)
   callee +11:22 StringMap.get -> @StringMap.get
   callee +15:60 Compilation.reach -> @Compilation.reach
-function Compilation.discover(this: Compilation, path: string, name: string, packageOverride: string): boolean -> @Compilation.discover [exported method]
+function Compilation.discover(this: Compilation, path: string, name: string, packageOverride: string, importer: ModuleUnit | null): boolean -> @Compilation.discover [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: name packageOverride path
-  calls: CheckContext.errorAtSpecifier Checker.constructor Checker.declareNames Compilation.discover Compilation.filelessModule Compilation.hostModules Compilation.identityOf Compilation.isLibraryFile Compilation.libraryRoot Compilation.manifestDirAbove Compilation.markDependency Compilation.packageDirectory Compilation.packageOf Compilation.resolveImport Compilation.twinMismatchOf Compilation.tzdataText Compilation.tzdataWaits DiagnosticSink.add DiagnosticSink.count DiagnosticSink.report DiagnosticSink.reportFix ModuleUnit.constructor Parser.constructor Parser.parseSourceFile SourceFile.constructor StringMap.get StringMap.has StringMap.set StringSet.has buildsPageModule dataModelRefusal dirname dropRefused fsSpecifierFix hostModuleText hostSignatureProblems isBuiltinSpecifier isFreestandingWasmBuild isStdModule isWasmBuild liftDateNow liftDefaults liftScript markHostFunctions nish_alloc_struct nish_arena_release nish_array_grow nish_getenv nish_panic_overflow nish_read_file nish_str_at nish_str_concat nish_str_eq normalizePath packageDirOf recordOverloads relativePath stdModuleNames threadsModuleName validate
-  pointer this: size=336 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.tzdataText#0 Compilation.manifestDirAbove#0 Compilation.packageOf#0 Compilation.markDependency#0 Compilation.libraryRoot#0 Compilation.libraryRoot#0 Compilation.packageDirectory#0 Compilation.hostModules#0 Compilation.isLibraryFile#0 Compilation.filelessModule#0 Compilation.resolveImport#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.tzdataWaits#0 Compilation.discover#0 Compilation.twinMismatchOf#0
-  stackSites=1 stackLocals=1
+  calls: CheckContext.errorAtSpecifier Checker.constructor Checker.declareNames Compilation.discover Compilation.filelessModule Compilation.hostModules Compilation.identityOf Compilation.isLibraryFile Compilation.libraryRoot Compilation.manifestDirAbove Compilation.markDependency Compilation.packageDirectory Compilation.packageOwner Compilation.resolveImport Compilation.twinMismatchOf Compilation.tzdataText Compilation.tzdataWaits DiagnosticSink.add DiagnosticSink.count DiagnosticSink.report DiagnosticSink.reportFix ModuleUnit.constructor PackageOwner.constructor Parser.constructor Parser.parseSourceFile SourceFile.constructor StringMap.get StringMap.has StringMap.set StringSet.has buildsPageModule dataModelRefusal dirname dropRefused fsSpecifierFix hostModuleText hostSignatureProblems isBuiltinSpecifier isFreestandingWasmBuild isStdModule isWasmBuild liftDateNow liftDefaults liftScript markHostFunctions nish_alloc_struct nish_arena_release nish_array_grow nish_getenv nish_panic_overflow nish_read_file nish_str_at nish_str_concat nish_str_eq normalizePath packageDirOf recordOverloads relativePath resolvePath stdModuleNames threadsModuleName validate
+  pointer this: size=336 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.tzdataText#0 Compilation.manifestDirAbove#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.packageOwner#0 Compilation.markDependency#0 Compilation.libraryRoot#0 Compilation.libraryRoot#0 Compilation.packageDirectory#0 Compilation.hostModules#0 Compilation.isLibraryFile#0 Compilation.filelessModule#0 Compilation.resolveImport#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.tzdataWaits#0 Compilation.discover#0 Compilation.twinMismatchOf#0
+  pointer importer: size=104 writesThrough=false captured=false passedTo=Compilation.packageOwner#2
+  stackSites=2 stackLocals=1
   local -15:11 identity: string (const)
   callee -15:22 Compilation.identityOf -> @Compilation.identityOf
   local -14:11 at: i32 (const)
@@ -4477,101 +4511,108 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   callee +7:20 new SourceFile -> @SourceFile.constructor
   callee +7:57 Compilation.tzdataText -> @Compilation.tzdataText
   local +8:11 isEntry: boolean (const)
-  callee +10:29 packageDirOf -> @packageDirOf
-  local +11:13 manifest: string | null (const)
-  callee +11:24 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
-  callee +12:35 dirname -> @dirname
-  callee +12:43 normalizePath -> @normalizePath
-  local +16:11 packageName: string (const)
-  callee +16:72 Compilation.packageOf -> @Compilation.packageOf
-  callee +17:5 Compilation.markDependency -> @Compilation.markDependency
-  callee +19:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +23:11 modelRefusal: DataModelRefusal | null (const)
-  callee +23:26 dataModelRefusal -> @dataModelRefusal
-  callee +23:56 isWasmBuild -> @isWasmBuild
+  local +10:13 manifest: string | null (const)
+  callee +10:24 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
+  callee +11:35 dirname -> @dirname
+  callee +11:43 normalizePath -> @normalizePath
+  callee +12:26 Compilation.identityOf -> @Compilation.identityOf
+  local +13:13 installed: string (const)
+  callee +13:25 packageDirOf -> @packageDirOf
+  callee +13:38 resolvePath -> @resolvePath
+  callee +15:28 Compilation.identityOf -> @Compilation.identityOf
+  local +20:11 stated: boolean (const)
+  local +21:11 owner: PackageOwner (const)
+  callee +21:28 new PackageOwner -> @PackageOwner.constructor
+  callee +21:68 Compilation.packageOwner -> @Compilation.packageOwner
+  local +22:11 packageName: string (const)
+  callee +23:5 Compilation.markDependency -> @Compilation.markDependency
   callee +25:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +28:11 parser: Parser (const)
-  callee +28:20 new Parser -> @Parser.constructor
-  local +29:11 file: Node (const)
-  callee +29:18 Parser.parseSourceFile -> @Parser.parseSourceFile
-  local +42:16 diagnostic: Diagnostic (const)
-  callee +43:7 DiagnosticSink.add -> @DiagnosticSink.add
-  local +48:9 refusals: HostRefusal[] (let)
-  local +53:18 refusal: HostRefusal (const)
-  callee +53:29 hostSignatureProblems -> @hostSignatureProblems
-  callee +56:7 dropRefused -> @dropRefused
-  callee +57:7 markHostFunctions -> @markHostFunctions
-  callee +62:7 liftScript -> @liftScript
-  callee +65:5 liftDateNow -> @liftDateNow
-  local +67:11 lifted: DefaultWrappers (const)
-  callee +67:20 liftDefaults -> @liftDefaults
-  local +72:11 checker: Checker (const)
-  callee +72:21 new Checker -> @Checker.constructor
-  callee +83:24 isWasmBuild -> @isWasmBuild
-  callee +84:36 isFreestandingWasmBuild -> @isFreestandingWasmBuild
-  callee +85:30 buildsPageModule -> @buildsPageModule
-  callee +86:28 isStdModule -> @isStdModule
-  callee +86:40 Compilation.libraryRoot -> @Compilation.libraryRoot
-  callee +88:9 relativePath -> @relativePath
-  callee +106:5 recordOverloads -> @recordOverloads
-  local +107:11 unit: ModuleUnit (const)
-  callee +107:18 new ModuleUnit -> @ModuleUnit.constructor
-  callee +109:42 isStdModule -> @isStdModule
-  callee +109:54 Compilation.libraryRoot -> @Compilation.libraryRoot
-  callee +110:25 Compilation.packageDirectory -> @Compilation.packageDirectory
-  callee +118:41 threadsModuleName -> @threadsModuleName
-  callee +121:5 StringMap.set -> @StringMap.set
-  callee +124:29 Compilation.hostModules -> @Compilation.hostModules
-  local +137:11 beforeValidation: i32 (const)
-  callee +137:30 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +138:5 validate -> @validate
-  local +139:11 failedValidation: boolean (const)
-  callee +139:30 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +140:54 DiagnosticSink.count -> @DiagnosticSink.count
-  local +150:11 beforeNames: i32 (const)
-  callee +150:25 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +151:5 Checker.declareNames -> @Checker.declareNames
-  callee +163:29 DiagnosticSink.count -> @DiagnosticSink.count
-  local +164:11 signaturesFailed: boolean (const)
-  local +165:11 dir: string (const)
-  callee +165:17 dirname -> @dirname
-  local +166:9 ok: boolean (let)
-  local +172:9 failedDecl: Node | null (let)
-  local +173:16 imp: ImportBinding (const)
-  callee +175:11 isBuiltinSpecifier -> @isBuiltinSpecifier
-  callee +178:11 StringMap.has -> @StringMap.has
-  local +189:13 pageImport: boolean (const)
-  callee +190:54 Compilation.isLibraryFile -> @Compilation.isLibraryFile
-  callee +191:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +196:13 stringImport: boolean (const)
-  callee +197:27 isWasmBuild -> @isWasmBuild
-  callee +198:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +203:13 fileless: boolean (const)
-  local +204:13 found: ResolvedModule (const)
-  callee +205:11 Compilation.filelessModule -> @Compilation.filelessModule
-  callee +206:11 Compilation.resolveImport -> @Compilation.resolveImport
-  local +210:15 fix: Edit[] (const)
-  callee +212:13 fsSpecifierFix -> @fsSpecifierFix
-  callee +215:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
-  callee +217:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +223:13 target: string (const)
-  local +224:11 missing: boolean (let)
-  local +227:15 _a: i64 (const)
-  callee +231:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  callee +234:91 stdModuleNames -> @stdModuleNames
-  callee +242:10 buildsPageModule -> @buildsPageModule
-  callee +245:9 StringSet.has -> @StringSet.has
-  callee +245:33 Compilation.identityOf -> @Compilation.identityOf
-  callee +247:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +260:13 targetIdentity: string (const)
-  callee +260:30 Compilation.identityOf -> @Compilation.identityOf
-  callee +263:11 Compilation.tzdataWaits -> @Compilation.tzdataWaits
-  callee +268:12 Compilation.discover -> @Compilation.discover
-  callee +273:9 StringMap.set -> @StringMap.set
-  callee +273:42 StringMap.get -> @StringMap.get
-  local +274:15 mismatch: string (const)
-  callee +274:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
-  callee +276:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +29:11 modelRefusal: DataModelRefusal | null (const)
+  callee +29:26 dataModelRefusal -> @dataModelRefusal
+  callee +29:56 isWasmBuild -> @isWasmBuild
+  callee +31:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +34:11 parser: Parser (const)
+  callee +34:20 new Parser -> @Parser.constructor
+  local +35:11 file: Node (const)
+  callee +35:18 Parser.parseSourceFile -> @Parser.parseSourceFile
+  local +48:16 diagnostic: Diagnostic (const)
+  callee +49:7 DiagnosticSink.add -> @DiagnosticSink.add
+  local +54:9 refusals: HostRefusal[] (let)
+  local +59:18 refusal: HostRefusal (const)
+  callee +59:29 hostSignatureProblems -> @hostSignatureProblems
+  callee +62:7 dropRefused -> @dropRefused
+  callee +63:7 markHostFunctions -> @markHostFunctions
+  callee +68:7 liftScript -> @liftScript
+  callee +71:5 liftDateNow -> @liftDateNow
+  local +73:11 lifted: DefaultWrappers (const)
+  callee +73:20 liftDefaults -> @liftDefaults
+  local +78:11 checker: Checker (const)
+  callee +78:21 new Checker -> @Checker.constructor
+  callee +89:24 isWasmBuild -> @isWasmBuild
+  callee +90:36 isFreestandingWasmBuild -> @isFreestandingWasmBuild
+  callee +91:30 buildsPageModule -> @buildsPageModule
+  callee +92:28 isStdModule -> @isStdModule
+  callee +92:40 Compilation.libraryRoot -> @Compilation.libraryRoot
+  callee +94:9 relativePath -> @relativePath
+  callee +112:5 recordOverloads -> @recordOverloads
+  local +113:11 unit: ModuleUnit (const)
+  callee +113:18 new ModuleUnit -> @ModuleUnit.constructor
+  callee +115:42 isStdModule -> @isStdModule
+  callee +115:54 Compilation.libraryRoot -> @Compilation.libraryRoot
+  callee +116:34 Compilation.packageDirectory -> @Compilation.packageDirectory
+  callee +124:41 threadsModuleName -> @threadsModuleName
+  callee +127:5 StringMap.set -> @StringMap.set
+  callee +130:29 Compilation.hostModules -> @Compilation.hostModules
+  local +143:11 beforeValidation: i32 (const)
+  callee +143:30 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +144:5 validate -> @validate
+  local +145:11 failedValidation: boolean (const)
+  callee +145:30 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +146:54 DiagnosticSink.count -> @DiagnosticSink.count
+  local +156:11 beforeNames: i32 (const)
+  callee +156:25 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +157:5 Checker.declareNames -> @Checker.declareNames
+  callee +169:29 DiagnosticSink.count -> @DiagnosticSink.count
+  local +170:11 signaturesFailed: boolean (const)
+  local +171:11 dir: string (const)
+  callee +171:17 dirname -> @dirname
+  local +172:9 ok: boolean (let)
+  local +178:9 failedDecl: Node | null (let)
+  local +179:16 imp: ImportBinding (const)
+  callee +181:11 isBuiltinSpecifier -> @isBuiltinSpecifier
+  callee +184:11 StringMap.has -> @StringMap.has
+  local +195:13 pageImport: boolean (const)
+  callee +196:54 Compilation.isLibraryFile -> @Compilation.isLibraryFile
+  callee +197:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +202:13 stringImport: boolean (const)
+  callee +203:27 isWasmBuild -> @isWasmBuild
+  callee +204:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +209:13 fileless: boolean (const)
+  local +210:13 found: ResolvedModule (const)
+  callee +211:11 Compilation.filelessModule -> @Compilation.filelessModule
+  callee +212:11 Compilation.resolveImport -> @Compilation.resolveImport
+  local +216:15 fix: Edit[] (const)
+  callee +218:13 fsSpecifierFix -> @fsSpecifierFix
+  callee +221:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
+  callee +223:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +229:13 target: string (const)
+  local +230:11 missing: boolean (let)
+  local +233:15 _a: i64 (const)
+  callee +237:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee +240:91 stdModuleNames -> @stdModuleNames
+  callee +248:10 buildsPageModule -> @buildsPageModule
+  callee +251:9 StringSet.has -> @StringSet.has
+  callee +251:33 Compilation.identityOf -> @Compilation.identityOf
+  callee +253:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +266:13 targetIdentity: string (const)
+  callee +266:30 Compilation.identityOf -> @Compilation.identityOf
+  callee +269:11 Compilation.tzdataWaits -> @Compilation.tzdataWaits
+  callee +274:12 Compilation.discover -> @Compilation.discover
+  callee +279:9 StringMap.set -> @StringMap.set
+  callee +279:42 StringMap.get -> @StringMap.get
+  local +280:15 mismatch: string (const)
+  callee +280:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
+  callee +282:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
 function Compilation.resolveImport(this: Compilation, unit: ModuleUnit, identity: string, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveImport [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via Compilation.resolveSpecifier

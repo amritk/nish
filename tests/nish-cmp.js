@@ -34975,7 +34975,6 @@ const DECLARED = [
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
   ...[
-    "caps_same_name_lock",
     "caps_same_name_nested",
     "caps_same_name_relative",
     "caps_same_name_unresolved",
@@ -34989,6 +34988,26 @@ const DECLARED = [
     changelog: "grants follow the package directory",
     why: "the case has a second package of a granted name, which the seed gives the grant of the first",
   })),
+  {
+    program: "tests/link/caps_same_name_lock/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a name, which the seed holds to the lockfile row of the first",
+  },
+  {
+    program: "tests/link/caps_same_name_sibling/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a workspace package reached by a relative path, whose modules the seed takes for the root package's",
+  },
+  ...["caps_same_name_narrow_lock", "caps_same_name_path_key", "caps_same_name_sandbox", "link_same_name_alias"].map(
+    (name) => ({
+      program: `tests/link/${name}/main.ts`,
+      file: "exit",
+      changelog: "grants follow the package directory",
+      why: "the root grants the package by a name its manifest does not give, and the seed looks for the manifest's",
+    })
+  ),
   {
     program: "tests/link/caps_same_name_alias/main.ts",
     file: "exit",

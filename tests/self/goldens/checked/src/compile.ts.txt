@@ -12889,7 +12889,6 @@ import ALLOW_PANICS_FLAG from "./driver/options" -> const ALLOW_PANICS_FLAG
 import DENY_MISUSE_FLAG from "./driver/options" -> const DENY_MISUSE_FLAG
 import Options from "./driver/options" -> struct Options
 import packageDirOf from "./driver/packages" -> function @packageDirOf
-import packageNameOf from "./driver/packages" -> function @packageNameOf
 import basenameWithout from "./support/paths" -> function @basenameWithout
 import dirname from "./support/paths" -> function @dirname
 import joinPath from "./support/paths" -> function @joinPath
@@ -13651,13 +13650,13 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: Compilation.dependencyLabel Compilation.isRootsPackage DiagnosticSink.report LinkManifest.grantFor LinkRequest.constructor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=reportLinkProblems#0 Compilation.isRootsPackage#0 Compilation.dependencyLabel#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
+  calls: Compilation.dependencyLabel DiagnosticSink.report SourceFile.constructor addLinkRequest joinPath linkGrantOf manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
+  pointer compilation: size=336 writesThrough=false captured=false passedTo=reportLinkProblems#0 linkGrantOf#0 Compilation.dependencyLabel#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
   pointer packages: size=0 writesThrough=false captured=false passedTo=readDependencyLinks#1
-  pointer granted: size=32 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 readDependencyLinks#3
+  pointer granted: size=32 writesThrough=false captured=false passedTo=linkGrantOf#1 readDependencyLinks#3
   pointer skip: size=0 writesThrough=true captured=false passedTo=readDependencyLinks#4
   pointer links: size=32 writesThrough=false captured=false passedTo=addLinkRequest#6 readDependencyLinks#5
-  stackSites=2 stackLocals=0
+  stackSites=1 stackLocals=0
   local -6:9 dependency: LinkPackage (const)
   local -5:9 real: string | null (const)
   callee -5:16 realPath -> @realPath
@@ -13673,20 +13672,31 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   local +9:13 asked: LinkManifest (const)
   callee +9:21 manifestLink -> @manifestLink
   callee +10:7 reportLinkProblems -> @reportLinkProblems
-  local +11:13 own: boolean (const)
-  callee +11:19 Compilation.isRootsPackage -> @Compilation.isRootsPackage
-  local +12:13 grant: LinkRequest (const)
-  callee +12:27 LinkManifest.grantFor -> @LinkManifest.grantFor
-  callee +12:63 new LinkRequest -> @LinkRequest.constructor
-  local +13:13 label: string (const)
-  callee +13:21 Compilation.dependencyLabel -> @Compilation.dependencyLabel
+  local +11:13 grant: LinkRequest (const)
+  callee +11:21 linkGrantOf -> @linkGrantOf
+  local +12:13 label: string (const)
+  callee +12:21 Compilation.dependencyLabel -> @Compilation.dependencyLabel
+  callee +13:7 refuseUngranted -> @refuseUngranted
   callee +14:7 refuseUngranted -> @refuseUngranted
-  callee +15:7 refuseUngranted -> @refuseUngranted
-  callee +16:7 addLinkRequest -> @addLinkRequest
-  callee +19:3 readDependencyLinks -> @readDependencyLinks
+  callee +15:7 addLinkRequest -> @addLinkRequest
+  callee +18:3 readDependencyLinks -> @readDependencyLinks
+function linkGrantOf(compilation: Compilation, granted: LinkManifest, name: string, dir: string): LinkRequest -> @linkGrantOf
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via Compilation.isRootsPackage
+  escaping: dir name
+  calls: Compilation.isRootsPackage LinkManifest.grantFor LinkRequest.constructor nish_alloc_struct nish_str_eq
+  pointer compilation: size=336 writesThrough=false captured=false passedTo=Compilation.isRootsPackage#0 Compilation.isRootsPackage#0
+  pointer granted: size=32 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 LinkManifest.grantFor#0
+  stackSites=0 stackLocals=0
+  callee +0:46 Compilation.isRootsPackage -> @Compilation.isRootsPackage
+  callee +1:12 LinkManifest.grantFor -> @LinkManifest.grantFor
+  local +3:14 grantee: string (const)
+  callee +4:9 Compilation.isRootsPackage -> @Compilation.isRootsPackage
+  callee +5:14 LinkManifest.grantFor -> @LinkManifest.grantFor
+  callee +8:10 new LinkRequest -> @LinkRequest.constructor
 function linkPackages(compilation: Compilation): LinkPackage[] -> @linkPackages
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: LinkPackage.constructor nish_alloc_struct nish_array_grow nish_str_eq packageDirOf packageNameOf
+  calls: LinkPackage.constructor nish_alloc_struct nish_array_grow nish_str_eq packageDirOf
   pointer compilation: size=336 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 out: LinkPackage[] (const)
@@ -13694,10 +13704,10 @@ function linkPackages(compilation: Compilation): LinkPackage[] -> @linkPackages
   local +2:14 copy: PackageCopy (const)
   callee +5:16 new LinkPackage -> @LinkPackage.constructor
   local +8:14 unit: ModuleUnit (const)
-  local +9:11 dir: string (const)
-  callee +9:17 packageDirOf -> @packageDirOf
-  callee +12:16 new LinkPackage -> @LinkPackage.constructor
-  callee +12:32 packageNameOf -> @packageNameOf
+  local +10:13 spelled: string (const)
+  callee +10:23 packageDirOf -> @packageDirOf
+  local +11:13 dir: string (const)
+  callee +14:18 new LinkPackage -> @LinkPackage.constructor
 function reportLinkProblems(compilation: Compilation, source: SourceFile, link: LinkManifest): void -> @reportLinkProblems
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report

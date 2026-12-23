@@ -99,7 +99,11 @@ outside any package directory names none, so no manifest is read for it, which
 fails safe: a package that is not read adds nothing to the link. The root's
 `nish.link.dependencies.<name>` is for the directory the root itself resolves
 `<name>` to (`rootPackageDirFor`), and for no other package of that name; a
-name the root cannot resolve grants nothing (PL-F3). Each library and each
+name the root cannot resolve grants nothing (PL-F3). A directory the root
+resolves two granted names to takes the grant under the package's own name
+first, then the first written, the order `Compilation.grantOf` takes for a
+capability; the lockfile, which holds no link entry, keys its rows by the
+same directories (CAPS-22 in [capabilities.md](capabilities.md)). Each library and each
 source a package names that its grant does not also name is NL3061, written at
 the entry, and for a package that is not the root's own the message names both
 directories. A grant of a source but not a
@@ -112,7 +116,8 @@ Tests: `link/pkg_link_ungranted` (an ungranted source),
 `link/pkg_link_dep_library_ungranted` (a source granted, the library it also
 asks for not); `link/pkg_link_dep_granted` (the granted link runs);
 `link/link_same_name_relative`, `link/link_same_name_nested` and
-`link/link_same_name_unresolved` (another package of a granted name). That a
+`link/link_same_name_unresolved` (another package of a granted name);
+`link/link_same_name_alias` (one the root grants by its own name for it). That a
 dependency's own `dependencies` key is refused is stated from the code.
 
 ### PL-4: the reader fails closed

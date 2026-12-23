@@ -191,6 +191,7 @@ import {
   VERSION,
 } from "./branding"
 import {
+  grantPlace,
   ENGINE_TOO_OLD,
   ENGINE_UNREADABLE,
   MANIFEST_FOUND,
@@ -355,16 +356,24 @@ export class PackageCopy {
   name: string
   dir: string
   realDir: string
-  /** The directory its modules are named under: `dir`, or `realDir` spelled like it when a link is in the way. */
-  namedDir: string
   version: string
 
-  constructor(name: string, dir: string, realDir: string, namedDir: string, version: string) {
+  constructor(name: string, dir: string, realDir: string, version: string) {
     this.name = name
     this.dir = dir
     this.realDir = realDir
-    this.namedDir = namedDir
     this.version = version
+  }
+}
+
+/** The package a module is in: its name, and its real directory, which is `""` for the root package. */
+class PackageOwner {
+  name: string
+  dir: string
+
+  constructor(name: string, dir: string) {
+    this.name = name
+    this.dir = dir
   }
 }
 
@@ -405,7 +414,7 @@ export class ModuleUnit {
   packageName: string
   /**
    * The real directory of the package this module's file is in
-   * (`Compilation.packageDirectory`), or `""` for a module of the root package
+   * (`Compilation.packageOwner`), or `""` for a module of the root package
    * or the standard library. A grant follows this and not `packageName`, which
    * any directory under some `node_modules` can carry.
    */
@@ -625,12 +634,12 @@ export class Compilation {
   /** The analysis units the fixpoint ran over, in `modules` order. */
   analysisUnits: AnalysisUnit[]
   /**
-   * The package directory the entry lives in, and so the one that *is* the
-   * root package (WP21 S1). A module sharing it is the program's own code and
-   * carries no symbol prefix; a module under some other `node_modules/<name>`
-   * is a dependency and carries that package's.
+   * The real directories that *are* the root package (WP21 S1): `siteRoot`,
+   * and the `node_modules/<name>` the entry lives in when it lives in one. A
+   * module whose nearest package directory is one of them is the program's own
+   * code and carries no symbol prefix (`packageOwner`).
    */
-  rootPackageDir: string
+  rootDirs: string[]
   /**
    * The directory a failure's `location` names a program module from: the
    * root package's, the `package.json` nearest above the entry, or the
@@ -720,7 +729,7 @@ export class Compilation {
     this.compactNames = new StringSet()
     this.facts = null
     this.analysisUnits = []
-    this.rootPackageDir = ""
+    this.rootDirs = []
     this.siteRoot = ""
     this.panicScope = []
     this.panicListed = []
@@ -766,10 +775,10 @@ export class Compilation {
   }
 
   /**
-   * Which package a module is in (WP21 S1). Everything that shares the entry's
-   * package directory is the root package — for an ordinary program that is
-   * "no package directory at all", so every module of it is — and everything
-   * under some other `node_modules/<name>` is that package.
+   * Which package a module is in (WP21 S1), and that package's real directory
+   * (`""` for the root package). Everything that shares the entry's package
+   * directory is the root package, and everything under some other
+   * `node_modules/<name>` is that package.
    *
    * Comparing directories rather than names is what stops a compiler invoked
    * on a file that is itself inside `node_modules/<pkg>` from treating its own
@@ -777,51 +786,81 @@ export class Compilation {
    *
    * A path with no `node_modules/<name>` in it may still be inside a package:
    * one reached through a link is named by its real directory, which a
-   * workspace keeps anywhere (`node_modules/foo -> ../packages/foo`). So such
-   * a path is first looked for under the real directory of every package the
-   * program has resolved, the deepest first, and only when none holds it is
-   * it the root package's. Without that, a linked package's own relative
-   * imports joined the root package and clashed with it.
+   * workspace keeps anywhere (`node_modules/foo -> ../packages/foo`). So the
+   * directories above the module are asked for from the nearest up, each by
+   * its real path, and the first that is a package of the program is the one
+   * it is in. The path is made absolute before it is read, so the answer does
+   * not depend on the directory the compiler was run from. A source file that
+   * is itself a link belongs to the package it is spelled under.
+   *
+   * A file in none of them is the root package's when the root package imports
+   * it, and otherwise the package's that does: a dependency's relative import
+   * may leave its directory, and what it reaches there is not the root's code
+   * unless it is under the root's own `package.json`.
    */
-  packageOf(modulePath: string): string {
-    const dir = packageDirOf(modulePath)
-    if (dir.length > 0) {
-      return dir === this.rootPackageDir ? ROOT_PACKAGE : packageNameOf(modulePath)
-    }
-    let found = ROOT_PACKAGE
-    let depth = 0
-    for (const copy of this.packageCopies) {
-      if (copy.namedDir.length > depth && modulePath.startsWith(`${copy.namedDir}/`)) {
-        found = copy.name
-        depth = copy.namedDir.length
+  packageOwner(modulePath: string, importer: ModuleUnit | null): PackageOwner {
+    const spelled = resolvePath(this.workingDir, modulePath)
+    const installed = packageDirOf(spelled)
+    const outside = importer !== null && importer.packageDir.length > 0
+    if (outside || installed.length > 0 || this.packageCopies.length > 0) {
+      let dir = dirname(spelled)
+      let above = dirname(dir)
+      while (dir !== above) {
+        const real = this.identityOf(dir)
+        if (this.rootDirs.indexOf(real) >= 0) {
+          return this.outsideOwner(modulePath, importer, true)
+        }
+        if (dir === installed) {
+          return new PackageOwner(packageNameOf(spelled), real)
+        }
+        for (const copy of this.packageCopies) {
+          if (copy.realDir === real) {
+            return new PackageOwner(copy.name, real)
+          }
+        }
+        dir = above
+        above = dirname(dir)
       }
     }
-    return found
+    return this.outsideOwner(modulePath, importer, false)
   }
 
   /**
-   * The real directory of the package that holds `modulePath`, a file of some
-   * package other than the root. It is read off where the file is, and never
-   * off the specifier that reached it: a manifest's `exports` may name a file
-   * in another package. A linked package is looked for by its real directory
-   * and not by the spelling `packageOf` reads, which is empty when that
-   * directory is the working one. A source file that is itself a link belongs
-   * to the package it is spelled under, linked or not. A file under no package
-   * directory answers its own, which is nobody's grant.
+   * `packageOwner` for a module in no dependency's directory: the root
+   * package, or the dependency that imports it. `underRoot` is whether it is
+   * below the root package's directory, which counts only when no other
+   * `package.json` is nearer to it.
    */
-  packageDirectory(modulePath: string): string {
-    const dir = packageDirOf(modulePath)
-    if (dir.length > 0) {
-      return this.identityOf(dir)
-    }
-    const spelled = resolvePath(this.workingDir, modulePath)
-    let found = packageDirOf(spelled)
-    for (const copy of this.packageCopies) {
-      if (copy.realDir.length > found.length && spelled.startsWith(`${copy.realDir}/`)) {
-        found = copy.realDir
+  outsideOwner(modulePath: string, importer: ModuleUnit | null, underRoot: boolean): PackageOwner {
+    if (importer !== null && importer.packageDir.length > 0) {
+      const manifest = this.manifestDirAbove(modulePath)
+      const roots = manifest === null ? underRoot : this.rootDirs.indexOf(this.identityOf(manifest)) >= 0
+      if (!roots) {
+        return new PackageOwner(importer.packageName, importer.packageDir)
       }
     }
-    return found.length > 0 ? this.identityOf(found) : dirname(this.identityOf(modulePath))
+    return new PackageOwner(ROOT_PACKAGE, "")
+  }
+
+  /**
+   * The real directory of the package that holds `path`, a file a bare import
+   * reached. It is read off where the file is, and never off the specifier: a
+   * manifest's `exports` may name a file in another package. A file under no
+   * dependency's directory answers its own, which is nobody's grant, unless
+   * the root package is itself what the import names (a link to it).
+   */
+  packageDirectory(path: string): string {
+    const owner = this.packageOwner(path, null)
+    if (owner.dir.length > 0) {
+      return owner.dir
+    }
+    const real = this.identityOf(path)
+    for (const copy of this.packageCopies) {
+      if (this.rootDirs.indexOf(copy.realDir) >= 0 && real.startsWith(`${copy.realDir}/`)) {
+        return copy.realDir
+      }
+    }
+    return dirname(real)
   }
 
   /**
@@ -862,9 +901,10 @@ export class Compilation {
       : `${at} (the root package's \`${name}\` is \`${this.shownDir(own)}\`)`
   }
 
-  /** A real directory as a message shows it: from the root package's, as the hops of a chain are. */
+  /** A real directory as a message shows it: from the root package's, which is `.`, as the hops of a chain are. */
   shownDir(dir: string): string {
-    return relativePath(this.identityOf(this.siteRoot), dir)
+    const shown = relativePath(this.identityOf(this.siteRoot), dir)
+    return shown.length === 0 ? "." : shown
   }
 
   /**
@@ -957,7 +997,7 @@ export class Compilation {
     }
     const firstDiagnostic = this.sink.count()
     const filesBefore = this.sink.fileOrder.size()
-    const read = this.discover(path, name, packageOverride)
+    const read = this.discover(path, name, packageOverride, null)
     const discovered = this.tzdataSettle() && read
     // A refused `nish.host` is reported against `package.json`, which no
     // import edge reaches, so `settleLoad` would drop it; there is nothing past
@@ -1103,9 +1143,10 @@ export class Compilation {
    * compiler was installed, and reading it off the path would answer `nish`
    * from `node_modules/nish/std/` and the *root* package from a checkout — so
    * one program would compile installed and collide in a checkout, which is
-   * the clash `packages.ts` exists to prevent.
+   * the clash `packages.ts` exists to prevent. `importer` is the module whose
+   * import reached it, or null for a root.
    */
-  discover(path: string, name: string, packageOverride: string): boolean {
+  discover(path: string, name: string, packageOverride: string, importer: ModuleUnit | null): boolean {
     const identity = this.identityOf(path)
     const at = this.byPath.get(identity, -1)
     if (at >= 0) {
@@ -1131,13 +1172,19 @@ export class Compilation {
     const source = new SourceFile(name, read === null ? this.tzdataText(name, path, text) : read.text)
     const isEntry = this.modules.length === 0
     if (isEntry) {
-      this.rootPackageDir = packageDirOf(name)
       const manifest = this.manifestDirAbove(path)
       this.siteRoot = manifest ?? dirname(normalizePath(path))
+      this.rootDirs.push(this.identityOf(this.siteRoot))
+      const installed = packageDirOf(resolvePath(this.workingDir, name))
+      if (installed.length > 0) {
+        this.rootDirs.push(this.identityOf(installed))
+      }
     }
     // Whose file this is, settled before anything can report against it, so a
     // dependency's syntax error says it is the dependency's too (WP21 S3).
-    const packageName = packageOverride.length > 0 ? packageOverride : this.packageOf(name)
+    const stated = packageOverride.length > 0
+    const owner = stated ? new PackageOwner(packageOverride, "") : this.packageOwner(name, importer)
+    const packageName = owner.name
     this.markDependency(source, packageName, path)
     if (read !== null && read.problem.length > 0) {
       this.sink.report(source, read.start, read.end, read.problem)
@@ -1231,7 +1278,7 @@ export class Compilation {
     const unit = new ModuleUnit(path, name, source, file, parser.nodeCount, isEntry, checker, packageName)
     unit.hostRefusals = refusals
     if (packageName !== ROOT_PACKAGE && !isStdModule(this.libraryRoot(), name, path)) {
-      unit.packageDir = this.packageDirectory(path)
+      unit.packageDir = stated ? this.packageDirectory(path) : owner.dir
     }
     // WP29 P1 (wp20 §8c.3): a program that imports `nish/threads` is compiled
     // with `--threads`, because every worker a region starts bumps an arena of
@@ -1389,7 +1436,7 @@ export class Compilation {
         this.tzdataWaitingSpecifiers.push(imp.specifier)
         continue
       }
-      if (!this.discover(target, found.name, found.packageName)) {
+      if (!this.discover(target, found.name, found.packageName, unit)) {
         // Its errors are reported; the statement's other names would read and report it again.
         ok = false
         failedDecl = imp.decl
@@ -1411,7 +1458,7 @@ export class Compilation {
    * `resolveSpecifier` answers, except that a relative import from a library
    * module that lands inside the library's `std/` is answered as its
    * `nish/` spelling (#3331). A relative specifier names no package, and a
-   * checkout's `std/` path has no `node_modules`, so `packageOf` put such a
+   * checkout's `std/` path has no `node_modules`, so `packageOwner` puts such a
    * module in the root package: its symbols lost their `nish.` prefix, so its
    * exports collided with the program's own, and the package rules a `nish`
    * module is held to did not hold it (std/ now spells frame.wasm32.ts's
@@ -1545,7 +1592,7 @@ export class Compilation {
       return true
     }
     const found = this.resolveSpecifier(this.workingDir, TZDATA_SPECIFIER)
-    const ok = found.error.length === 0 && this.discover(found.path, found.name, found.packageName)
+    const ok = found.error.length === 0 && this.discover(found.path, found.name, found.packageName, null)
     const at = ok ? this.byPath.get(this.identityOf(found.path), -1) : -1
     let k = 0
     while (k < this.tzdataWaiting.length && k < this.tzdataWaitingSpecifiers.length) {
@@ -1805,7 +1852,7 @@ export class Compilation {
     const seen = this.packageIndex.get(parsed.name, -1)
     if (seen < 0) {
       this.packageIndex.set(parsed.name, this.packageCopies.length)
-      this.packageCopies.push(new PackageCopy(parsed.name, foundDir, identity, packageDir, version))
+      this.packageCopies.push(new PackageCopy(parsed.name, foundDir, identity, version))
     } else if (this.packageCopies[seen].realDir !== identity) {
       const first = this.packageCopies[seen]
       failed.error = `Package \`${parsed.name}\` is at two places, ${first.dir} (${describeVersion(first.version)}) and ${foundDir} (${describeVersion(version)}): ${LANGUAGE} compiles one copy of a package per program, so every import of it has to reach the same directory`
@@ -3013,28 +3060,13 @@ export class Compilation {
 
   /**
    * The place in `grantNames` of the grant that covers dependency `p` of
-   * `reach`, or -1: the grant for the directory the dependency is at. The root
-   * may resolve two names to one directory (an alias), and then the grant
-   * under the dependency's own name is taken first.
+   * `reach`, or -1: the grant for the directory the dependency is at (`grantPlace`).
    */
   grantOf(reach: DependencyReach, p: i32): i32 {
     if (p < 0 || p >= reach.names.length || p >= reach.dirs.length) {
       return -1
     }
-    let found = -1
-    let g = 0
-    while (g < this.grantNames.length && g < this.grantDirs.length) {
-      if (this.grantDirs[g].length > 0 && this.grantDirs[g] === reach.dirs[p]) {
-        if (this.grantNames[g] === reach.names[p]) {
-          return g
-        }
-        if (found < 0) {
-          found = g
-        }
-      }
-      g = g + 1
-    }
-    return found
+    return grantPlace(this.grantNames, this.grantDirs, reach.names[p], reach.dirs[p])
   }
 
   /**
@@ -3423,7 +3455,7 @@ export class Compilation {
       const relative = literal.value.indexOf("/") > 0
       let found: string | null = null
       if (!relative) {
-        found = findProgram(literal.value, this.rootPackageDir)
+        found = findProgram(literal.value, "")
       }
       covered =
         relative ||
