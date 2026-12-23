@@ -121,6 +121,14 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.28.Compilation.underRoot$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.underRoot$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (dir) => ... -> @Compilation.underRoot$arrow0
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.32.Compilation.checkBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.checkBuilders$arrow0 nish_array_grow
@@ -3767,24 +3775,39 @@ struct WitnessHop (class) size=40 align=8 exported
   field source: SourceFile | null index=3 offset=24
   field site: Node | null index=4 offset=32
   constructor -> @WitnessHop.constructor
-struct DependencyReach (class) size=32 align=8 exported
+struct DependencyReach (class) size=48 align=8 exported
   field names: string[] index=0 offset=0
   field dirs: string[] index=1 offset=8
   field masks: i32[] index=2 offset=16
   field packageOf: i32[] index=3 offset=24
+  field outside: OutsideReach[] index=4 offset=32
+  field outsideOf: boolean[] index=5 offset=40
   constructor -> @DependencyReach.constructor
-struct LiteralReach (class) size=32 align=8 exported
+struct OutsideReach (class) size=24 align=8 exported
+  field pkg: i32 index=0 offset=0
+  field module: i32 index=1 offset=4
+  field file: Node index=2 offset=8
+  field node: Node index=3 offset=16
+  constructor -> @OutsideReach.constructor
+struct OutsideNames (class) size=32 align=8
+  field nodes: Node[] index=0 offset=0
+  field modules: i32[] index=1 offset=8
+  field chargedTo: i32[] index=2 offset=16
+  field tables: StringMap[] index=3 offset=24
+  constructor -> @OutsideNames.constructor
+struct LiteralReach (class) size=40 align=8 exported
   field value: string index=0 offset=0
   field builtin: string index=1 offset=8
   field site: Node index=2 offset=16
   field cap: i32 index=3 offset=24
   field module: i32 index=4 offset=28
+  field pkg: i32 index=5 offset=32
   constructor -> @LiteralReach.constructor
 function isLibrary(compilation: Compilation, unit: ModuleUnit): boolean -> @isLibrary
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.libraryRoot isStdModule
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0
-  pointer unit: size=104 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0
+  pointer unit: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isStdModule -> @isStdModule
   callee +0:15 Compilation.libraryRoot -> @Compilation.libraryRoot
@@ -3792,8 +3815,8 @@ function modulePath(compilation: Compilation, root: string, unit: ModuleUnit): s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: root
   calls: isLibrary relativePath
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=isLibrary#0
-  pointer unit: size=104 writesThrough=false captured=false passedTo=isLibrary#1
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=isLibrary#0
+  pointer unit: size=128 writesThrough=false captured=false passedTo=isLibrary#1
   stackSites=0 stackLocals=0
   callee +0:3 isLibrary -> @isLibrary
   callee +0:46 relativePath -> @relativePath
@@ -3816,7 +3839,7 @@ function capsOf(facts: FactsTable, sig: FunctionSig): i32 -> @capsOf
 function programCapabilities(compilation: Compilation, facts: FactsTable): i32 -> @programCapabilities
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.entry capsOf listedExport
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=Compilation.entry#0
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.entry#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=capsOf#0 capsOf#0
   stackSites=0 stackLocals=0
   local +0:9 entry: ModuleUnit (const)
@@ -3861,7 +3884,7 @@ function FunctionIndex.constructor(this: FunctionIndex): void -> @FunctionIndex.
 function functionIndex(compilation: Compilation, facts: FactsTable): FunctionIndex -> @functionIndex [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=48
   calls: Compilation.entry FunctionIndex.constructor FunctionSig.definedIn StringMap.get StringMap.set capsOf dirname modulePath nish_alloc_struct nish_array_grow nish_panic_overflow
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=Compilation.entry#0 modulePath#0
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.entry#0 modulePath#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=capsOf#0
   stackSites=0 stackLocals=0
   local +0:9 index: FunctionIndex (const)
@@ -3929,12 +3952,109 @@ function gatedCapabilities(): i32 -> @gatedCapabilities [exported]
   callee +5:9 capabilityIndex -> @capabilityIndex
 function DependencyReach.constructor(this: DependencyReach): void -> @DependencyReach.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function OutsideReach.constructor(this: OutsideReach, pkg: i32, module: i32, file: Node, node: Node): void -> @OutsideReach.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: file module node pkg
+  pointer this: size=24 writesThrough=true captured=false
+  pointer file: size=40 writesThrough=true captured=true
+  pointer node: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function OutsideNames.constructor(this: OutsideNames): void -> @OutsideNames.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function nameDeclaration(table: StringMap, node: Node, place: i32): void -> @nameDeclaration
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StringMap.set
+  escaping: place
+  calls: StringMap.set
+  pointer table: size=40 writesThrough=true captured=false passedTo=StringMap.set#0 StringMap.set#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 first: Node (const)
+  callee +2:5 StringMap.set -> @StringMap.set
+  local +5:14 declared: Node (const)
+  callee +7:7 StringMap.set -> @StringMap.set
+function outsideNames(compilation: Compilation): OutsideNames -> @outsideNames
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  sharedWrite: via nameDeclaration
+  calls: OutsideNames.constructor StringMap.constructor StringMap.get StringMap.set nameDeclaration nish_alloc_struct nish_array_grow nish_panic_overflow
+  pointer compilation: size=344 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 names: OutsideNames (const)
+  callee +0:17 new OutsideNames -> @OutsideNames.constructor
+  local +1:7 m: i32 (let)
+  local +2:14 unit: ModuleUnit (const)
+  local +3:11 table: StringMap (const)
+  callee +3:19 new StringMap -> @StringMap.constructor
+  local +5:18 node: Node (const)
+  callee +7:11 nameDeclaration -> @nameDeclaration
+  local +19:11 unit: ModuleUnit (const)
+  local +20:11 table: StringMap (const)
+  local +21:16 imp: ImportBinding (const)
+  local +22:13 from: i32 (const)
+  callee +22:20 StringMap.get -> @StringMap.get
+  local +25:17 place: i32 (const)
+  callee +25:25 StringMap.get -> @StringMap.get
+  callee +26:11 StringMap.set -> @StringMap.set
+function chargeOutside(compilation: Compilation, reach: DependencyReach): void -> @chargeOutside
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:13
+  calls: OutsideReach.constructor StringMap.get isLibrary nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow outsideNames
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=outsideNames#0 isLibrary#0
+  pointer reach: size=48 writesThrough=false captured=false
+  stackSites=2 stackLocals=2
+  local -50:9 names: OutsideNames (const)
+  callee -50:17 outsideNames -> @outsideNames
+  local -49:9 todo: Node[] (const)
+  local -48:9 todoModules: i32[] (const)
+  local -47:7 p: i32 (let)
+  local -45:9 m: i32 (let)
+  local -43:13 unit: ModuleUnit (const)
+  callee -42:57 isLibrary -> @isLibrary
+  local -35:13 node: Node (const)
+  local -34:13 at: i32 (const)
+  local -28:18 child: Node (const)
+  local -19:15 place: i32 (const)
+  callee -19:23 StringMap.get -> @StringMap.get
+  local -18:15 whole: i32 (const)
+  local -17:13 d: i32 (let)
+  local -16:15 others: i32 (const)
+  local -15:15 end: i32 (const)
+  local -7:17 from: i32 (const)
+  local +1:19 declaration: Node (const)
+  callee +2:32 new OutsideReach -> @OutsideReach.constructor
+function containsNode(node: Node, decl: Node): boolean -> @containsNode
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer node: size=40 writesThrough=false captured=false
+  pointer decl: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function chargedFor(reach: DependencyReach, index: FunctionIndex, k: i32, p: i32): boolean -> @chargedFor
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: k
+  calls: containsNode
+  pointer reach: size=48 writesThrough=false captured=false
+  pointer index: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 decl: Node (const)
+  local +1:9 m: i32 (const)
+  local +2:7 file: Node | null (let)
+  local +3:14 use: OutsideReach (const)
+  callee +5:11 containsNode -> @containsNode
+  local +14:14 node: Node (const)
+  callee +15:9 containsNode -> @containsNode
+function isOutside(reach: DependencyReach, m: i32): boolean -> @isOutside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: m
+  pointer reach: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function dependencyPackages(compilation: Compilation): DependencyReach -> @dependencyPackages [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=32
-  calls: DependencyReach.constructor isLibrary nish_alloc_struct nish_array_grow nish_str_eq sortTogether
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=isLibrary#0 isLibrary#0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
+  sharedWrite: via sortTogether
+  calls: DependencyReach.constructor chargeOutside isLibrary nish_alloc_struct nish_array_grow nish_str_eq sortTogether
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=isLibrary#0 isLibrary#0 chargeOutside#0
   stackSites=1 stackLocals=1
   local +0:9 reach: DependencyReach (const)
   callee +0:17 new DependencyReach -> @DependencyReach.constructor
@@ -3945,36 +4065,59 @@ function dependencyPackages(compilation: Compilation): DependencyReach -> @depen
   local +15:14 unit: ModuleUnit (const)
   local +16:11 own: boolean (const)
   callee +16:17 isLibrary -> @isLibrary
-function dependencyMasks(reach: DependencyReach, index: FunctionIndex): void -> @dependencyMasks [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  callee +21:5 chargeOutside -> @chargeOutside
+function dependencyMasks(reach: DependencyReach, index: FunctionIndex, facts: FactsTable): void -> @dependencyMasks [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer reach: size=32 writesThrough=false captured=false
-  pointer index: size=48 writesThrough=false captured=false
+  calls: capsOf chargedFor isOutside
+  pointer reach: size=48 writesThrough=false captured=false passedTo=isOutside#0 chargedFor#0
+  pointer index: size=48 writesThrough=false captured=false passedTo=chargedFor#1
+  pointer facts: size=24 writesThrough=false captured=false passedTo=capsOf#0
   stackSites=0 stackLocals=0
   local -4:7 m: i32 (let)
   local -2:11 p: i32 (const)
+  local +7:7 k: i32 (let)
+  local +9:11 caps: i32 (const)
+  callee +9:18 isOutside -> @isOutside
+  callee +9:58 capsOf -> @capsOf
+  local +10:9 q: i32 (let)
+  callee +12:11 chargedFor -> @chargedFor
 function dependencyWitness(index: FunctionIndex, facts: FactsTable, reach: DependencyReach, p: i32, c: i32): WitnessHop[] -> @dependencyWitness [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: c p
+  calls: witnessIn
+  pointer index: size=48 writesThrough=false captured=false passedTo=witnessIn#0 witnessIn#0
+  pointer facts: size=24 writesThrough=false captured=false passedTo=witnessIn#1 witnessIn#1
+  pointer reach: size=48 writesThrough=false captured=false passedTo=witnessIn#2 witnessIn#2
+  stackSites=0 stackLocals=0
+  local +0:9 own: WitnessHop[] (const)
+  callee +0:15 witnessIn -> @witnessIn
+  callee +1:63 witnessIn -> @witnessIn
+function witnessIn(index: FunctionIndex, facts: FactsTable, reach: DependencyReach, p: i32, c: i32, outside: boolean): WitnessHop[] -> @witnessIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: c
-  calls: nish_array_grow nish_panic_index nish_panic_overflow sortTogether witnessChain
-  pointer index: size=48 writesThrough=false captured=false passedTo=witnessChain#0
+  escaping: c p
+  calls: chargedFor isOutside nish_array_grow nish_panic_index nish_panic_overflow sortTogether witnessChain
+  pointer index: size=48 writesThrough=false captured=false passedTo=chargedFor#1 witnessChain#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=witnessChain#1
-  pointer reach: size=32 writesThrough=false captured=false
+  pointer reach: size=48 writesThrough=false captured=false passedTo=isOutside#0 chargedFor#0
   stackSites=3 stackLocals=3
   local +0:9 paths: string[] (const)
   local +1:9 ties: string[] (const)
   local +2:9 order: i32[] (const)
   local +3:7 m: i32 (let)
+  callee +5:19 isOutside -> @isOutside
   callee +12:3 sortTogether -> @sortTogether
   local +13:14 at: i32 (const)
   local +14:9 k: i32 (let)
   local +15:11 end: i32 (const)
-  local +17:13 chain: WitnessHop[] (const)
-  callee +17:21 witnessChain -> @witnessChain
-function LiteralReach.constructor(this: LiteralReach, cap: i32, value: string, builtin: string, module: i32, site: Node): void -> @LiteralReach.constructor [exported constructor]
+  local +17:13 asked: boolean (const)
+  callee +17:33 chargedFor -> @chargedFor
+  local +18:13 chain: WitnessHop[] (const)
+  callee +18:43 witnessChain -> @witnessChain
+function LiteralReach.constructor(this: LiteralReach, cap: i32, value: string, builtin: string, module: i32, pkg: i32, site: Node): void -> @LiteralReach.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: builtin cap module site value
-  pointer this: size=32 writesThrough=true captured=false
+  escaping: builtin cap module pkg site value
+  pointer this: size=40 writesThrough=true captured=false
   pointer site: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function reachArguments(name: string, c: i32): i32 -> @reachArguments
@@ -3986,31 +4129,43 @@ function reachArguments(name: string, c: i32): i32 -> @reachArguments
   callee +3:13 capabilityIndex -> @capabilityIndex
   callee +13:13 capabilityIndex -> @capabilityIndex
 function literalReaches(compilation: Compilation, reach: DependencyReach): LiteralReach[] -> @literalReaches [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: LiteralReach.constructor argumentCapabilities builtinCapability builtinNameOf capabilityIndex nish_alloc_struct nish_array_grow nish_panic_index reachArguments
-  pointer compilation: size=336 writesThrough=false captured=false
-  pointer reach: size=32 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via literalsUnder
+  calls: literalsUnder nish_panic_index
+  pointer compilation: size=344 writesThrough=false captured=false
+  pointer reach: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
   local +0:9 out: LiteralReach[] (const)
-  local +1:9 args: i32 (const)
-  callee +1:16 argumentCapabilities -> @argumentCapabilities
-  local +2:7 m: i32 (let)
-  local +5:13 unit: ModuleUnit (const)
-  local +6:13 program: CheckedProgram (const)
-  local +7:13 stack: Node[] (const)
-  local +9:15 node: Node (const)
-  local +11:13 k: i32 (let)
-  local +21:17 name: string (const)
-  callee +21:24 builtinNameOf -> @builtinNameOf
-  local +22:17 c: i32 (const)
-  callee +22:21 builtinCapability -> @builtinCapability
-  local +23:17 positions: i32 (const)
-  callee +23:65 reachArguments -> @reachArguments
-  local +24:17 given: Node[] (const)
-  local +25:15 a: i32 (let)
-  local +28:19 literal: Node (let)
-  callee +29:25 capabilityIndex -> @capabilityIndex
-  callee +36:26 new LiteralReach -> @LiteralReach.constructor
+  local +1:7 m: i32 (let)
+  callee +4:7 literalsUnder -> @literalsUnder
+  local +8:14 use: OutsideReach (const)
+  callee +10:7 literalsUnder -> @literalsUnder
+function literalsUnder(unit: ModuleUnit, m: i32, pkg: i32, top: Node, out: LiteralReach[]): void -> @literalsUnder
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:13
+  escaping: m pkg top
+  calls: LiteralReach.constructor argumentCapabilities builtinCapability builtinNameOf capabilityIndex nish_alloc_struct nish_array_grow nish_panic_index reachArguments
+  pointer unit: size=128 writesThrough=false captured=false
+  pointer top: size=40 writesThrough=true captured=true
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local -29:9 args: i32 (const)
+  callee -29:16 argumentCapabilities -> @argumentCapabilities
+  local -28:9 program: CheckedProgram (const)
+  local -27:9 stack: Node[] (const)
+  local -25:11 node: Node (const)
+  local -23:9 k: i32 (let)
+  local -13:13 name: string (const)
+  callee -13:20 builtinNameOf -> @builtinNameOf
+  local -12:13 c: i32 (const)
+  callee -12:17 builtinCapability -> @builtinCapability
+  local -11:13 positions: i32 (const)
+  callee -11:61 reachArguments -> @reachArguments
+  local -10:13 given: Node[] (const)
+  local -9:11 a: i32 (let)
+  local -6:15 literal: Node (let)
+  callee -5:21 capabilityIndex -> @capabilityIndex
+  callee +0:22 new LiteralReach -> @LiteralReach.constructor
 function numericHost(host: string): boolean -> @numericHost [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: host
@@ -4082,36 +4237,42 @@ function programInterpreter(program: string): string | null -> @programInterpret
   callee +40:14 realPath -> @realPath
 function rootReach(compilation: Compilation, facts: FactsTable, index: FunctionIndex, reach: DependencyReach): i32 -> @rootReach [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: FactsTable.get StringMap.constructor StringMap.get StringMap.set isLibrary nish_array_grow nish_panic_index nish_str_eq
-  pointer compilation: size=336 writesThrough=false captured=false passedTo=isLibrary#0
+  calls: FactsTable.get StringMap.constructor StringMap.get StringMap.set chargedFor isLibrary isOutside nish_array_grow nish_panic_index nish_str_eq
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=isLibrary#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
-  pointer index: size=48 writesThrough=false captured=false
-  pointer reach: size=32 writesThrough=false captured=false
+  pointer index: size=48 writesThrough=false captured=false passedTo=chargedFor#1 chargedFor#1
+  pointer reach: size=48 writesThrough=false captured=false passedTo=isOutside#0 chargedFor#0 isOutside#0 chargedFor#0
   stackSites=2 stackLocals=2
   local +0:9 seen: StringMap (const)
   callee +0:16 new StringMap -> @StringMap.constructor
   local +1:9 todo: FunctionSig[] (const)
   local +2:7 k: i32 (let)
   local +4:11 m: i32 (const)
-  callee +10:12 isLibrary -> @isLibrary
-  callee +11:9 StringMap.set -> @StringMap.set
-  local +17:7 mask: i32 (let)
-  local +19:11 sig: FunctionSig (const)
-  local +21:11 f: FunctionFacts | null (const)
-  callee +21:15 FactsTable.get -> @FactsTable.get
-  local +25:9 c: i32 (let)
-  local +32:16 callee: string (const)
-  local +33:13 at: i32 (const)
-  callee +33:18 StringMap.get -> @StringMap.get
-  callee +34:80 StringMap.get -> @StringMap.get
-  local +35:15 m: i32 (const)
-  callee +37:11 StringMap.set -> @StringMap.set
+  local +10:13 own: boolean (const)
+  callee +10:20 isOutside -> @isOutside
+  callee +10:43 chargedFor -> @chargedFor
+  callee +11:19 isLibrary -> @isLibrary
+  callee +12:9 StringMap.set -> @StringMap.set
+  local +18:7 mask: i32 (let)
+  local +20:11 sig: FunctionSig (const)
+  local +22:11 f: FunctionFacts | null (const)
+  callee +22:15 FactsTable.get -> @FactsTable.get
+  local +26:9 c: i32 (let)
+  local +33:16 callee: string (const)
+  local +34:13 at: i32 (const)
+  callee +34:18 StringMap.get -> @StringMap.get
+  callee +35:80 StringMap.get -> @StringMap.get
+  local +36:15 m: i32 (const)
+  local +37:15 own: boolean (const)
+  callee +37:22 isOutside -> @isOutside
+  callee +37:74 chargedFor -> @chargedFor
+  callee +39:11 StringMap.set -> @StringMap.set
 function writeCapabilityReport(compilation: Compilation, file: string, cpu: string): void -> @writeCapabilityReport [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   escaping: cpu file
-  calls: Compilation.analyze Compilation.entry FactsTable.get capabilityName dependencyPackages dirname functionIndex isDeterministic isLibrary jsonQuote listedExport modulePath nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq programCapabilities pushNames pushPanics sortTogether witnessChain writeTextFile
-  pointer compilation: size=336 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.entry#0 functionIndex#0 dependencyPackages#0 isLibrary#0 programCapabilities#0 modulePath#0 Compilation.entry#0
+  calls: Compilation.analyze Compilation.entry FactsTable.get capabilityName dependencyMasks dependencyPackages dirname functionIndex isDeterministic isLibrary jsonQuote listedExport modulePath nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq programCapabilities pushNames pushPanics sortTogether witnessChain writeTextFile
+  pointer compilation: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.entry#0 functionIndex#0 dependencyPackages#0 isLibrary#0 programCapabilities#0 modulePath#0 Compilation.entry#0
   stackSites=17 stackLocals=17
   local +0:9 facts: FactsTable (const)
   callee +0:17 Compilation.analyze -> @Compilation.analyze
@@ -4125,79 +4286,80 @@ function writeCapabilityReport(compilation: Compilation, file: string, cpu: stri
   local +6:9 moduleMasks: i32[] (const)
   local +14:9 reach: DependencyReach (const)
   callee +14:17 dependencyPackages -> @dependencyPackages
-  local +15:9 unitGroups: i32[] (const)
-  local +16:7 m: i32 (let)
-  local +18:11 own: i32 (const)
-  callee +18:17 isLibrary -> @isLibrary
-  local +22:9 groups: i32[] (const)
-  local +23:9 packageKeys: string[] (const)
-  local +24:9 packageTies: string[] (const)
-  local +25:9 packageNames: string[] (const)
-  local +26:9 packageOrder: i32[] (const)
-  local +27:14 group: i32 (const)
-  callee +42:3 sortTogether -> @sortTogether
-  local +44:9 program: i32 (const)
-  callee +44:19 programCapabilities -> @programCapabilities
-  local +45:9 out: string[] (const)
-  callee +49:12 jsonQuote -> @jsonQuote
-  callee +49:22 modulePath -> @modulePath
-  callee +49:52 Compilation.entry -> @Compilation.entry
-  callee +53:14 jsonQuote -> @jsonQuote
-  callee +56:34 isDeterministic -> @isDeterministic
-  callee +58:3 pushNames -> @pushNames
-  local +61:7 p: i32 (let)
-  local +63:11 at: i32 (const)
-  local +64:11 name: string (const)
-  local +65:11 group: i32 (const)
-  local +67:11 inPackage: i32[] (const)
-  local +68:11 modulePaths: string[] (const)
-  local +69:11 pathTies: string[] (const)
-  local +70:9 packageMask: i32 (let)
-  local +71:9 k: i32 (let)
-  local +74:13 inThis: boolean (const)
-  local +75:13 path: string (const)
-  local +76:13 mask: i32 (const)
-  callee +85:5 sortTogether -> @sortTogether
-  callee +88:14 jsonQuote -> @jsonQuote
-  callee +91:5 pushNames -> @pushNames
-  local +94:11 units: ModuleUnit[] (const)
-  local +95:11 unitMasks: i32[] (const)
-  local +96:16 mi: i32 (const)
-  local +98:15 mask: i32 (const)
-  local +103:9 q: i32 (let)
-  local +105:13 unitProgram: CheckedProgram (const)
-  local +106:13 unitPath: string (const)
-  local +107:13 unitMask: i32 (const)
-  local +109:13 listed: FunctionSig[] (const)
-  local +110:13 names: string[] (const)
-  local +111:13 symbols: string[] (const)
-  local +112:13 order: i32[] (const)
-  local +113:18 sig: FunctionSig (const)
-  callee +114:13 listedExport -> @listedExport
-  callee +121:7 sortTogether -> @sortTogether
-  local +122:13 sorted: FunctionSig[] (const)
-  local +123:18 si: i32 (const)
-  callee +130:16 jsonQuote -> @jsonQuote
-  callee +133:7 pushNames -> @pushNames
-  local +136:11 s: i32 (let)
-  local +138:15 sig: FunctionSig (const)
-  local +139:15 f: FunctionFacts | null (const)
-  callee +139:19 FactsTable.get -> @FactsTable.get
-  local +140:15 mask: i32 (const)
-  callee +143:18 jsonQuote -> @jsonQuote
-  callee +147:9 pushNames -> @pushNames
-  local +153:15 first: boolean (let)
-  local +154:15 c: i32 (let)
-  callee +158:28 capabilityName -> @capabilityName
-  local +160:21 chain: WitnessHop[] (const)
-  callee +160:29 witnessChain -> @witnessChain
-  local +161:19 h: i32 (let)
-  local +162:26 hop: WitnessHop (const)
-  callee +164:26 jsonQuote -> @jsonQuote
-  callee +166:26 jsonQuote -> @jsonQuote
-  callee +168:26 jsonQuote -> @jsonQuote
-  callee +178:9 pushPanics -> @pushPanics
-  callee +194:3 writeTextFile -> @writeTextFile
+  callee +15:3 dependencyMasks -> @dependencyMasks
+  local +16:9 unitGroups: i32[] (const)
+  local +17:7 m: i32 (let)
+  local +19:11 own: i32 (const)
+  callee +19:17 isLibrary -> @isLibrary
+  local +23:9 groups: i32[] (const)
+  local +24:9 packageKeys: string[] (const)
+  local +25:9 packageTies: string[] (const)
+  local +26:9 packageNames: string[] (const)
+  local +27:9 packageOrder: i32[] (const)
+  local +28:14 group: i32 (const)
+  callee +43:3 sortTogether -> @sortTogether
+  local +45:9 program: i32 (const)
+  callee +45:19 programCapabilities -> @programCapabilities
+  local +46:9 out: string[] (const)
+  callee +50:12 jsonQuote -> @jsonQuote
+  callee +50:22 modulePath -> @modulePath
+  callee +50:52 Compilation.entry -> @Compilation.entry
+  callee +54:14 jsonQuote -> @jsonQuote
+  callee +57:34 isDeterministic -> @isDeterministic
+  callee +59:3 pushNames -> @pushNames
+  local +62:7 p: i32 (let)
+  local +64:11 at: i32 (const)
+  local +65:11 name: string (const)
+  local +66:11 group: i32 (const)
+  local +68:11 inPackage: i32[] (const)
+  local +69:11 modulePaths: string[] (const)
+  local +70:11 pathTies: string[] (const)
+  local +71:9 packageMask: i32 (let)
+  local +72:9 k: i32 (let)
+  local +75:13 inThis: boolean (const)
+  local +76:13 path: string (const)
+  local +77:13 mask: i32 (const)
+  callee +86:5 sortTogether -> @sortTogether
+  callee +89:14 jsonQuote -> @jsonQuote
+  callee +92:5 pushNames -> @pushNames
+  local +95:11 units: ModuleUnit[] (const)
+  local +96:11 unitMasks: i32[] (const)
+  local +97:16 mi: i32 (const)
+  local +99:15 mask: i32 (const)
+  local +104:9 q: i32 (let)
+  local +106:13 unitProgram: CheckedProgram (const)
+  local +107:13 unitPath: string (const)
+  local +108:13 unitMask: i32 (const)
+  local +110:13 listed: FunctionSig[] (const)
+  local +111:13 names: string[] (const)
+  local +112:13 symbols: string[] (const)
+  local +113:13 order: i32[] (const)
+  local +114:18 sig: FunctionSig (const)
+  callee +115:13 listedExport -> @listedExport
+  callee +122:7 sortTogether -> @sortTogether
+  local +123:13 sorted: FunctionSig[] (const)
+  local +124:18 si: i32 (const)
+  callee +131:16 jsonQuote -> @jsonQuote
+  callee +134:7 pushNames -> @pushNames
+  local +137:11 s: i32 (let)
+  local +139:15 sig: FunctionSig (const)
+  local +140:15 f: FunctionFacts | null (const)
+  callee +140:19 FactsTable.get -> @FactsTable.get
+  local +141:15 mask: i32 (const)
+  callee +144:18 jsonQuote -> @jsonQuote
+  callee +148:9 pushNames -> @pushNames
+  local +154:15 first: boolean (let)
+  local +155:15 c: i32 (let)
+  callee +159:28 capabilityName -> @capabilityName
+  local +161:21 chain: WitnessHop[] (const)
+  callee +161:29 witnessChain -> @witnessChain
+  local +162:19 h: i32 (let)
+  local +163:26 hop: WitnessHop (const)
+  callee +165:26 jsonQuote -> @jsonQuote
+  callee +167:26 jsonQuote -> @jsonQuote
+  callee +169:26 jsonQuote -> @jsonQuote
+  callee +179:9 pushPanics -> @pushPanics
+  callee +195:3 writeTextFile -> @writeTextFile
 function pushPanics(out: string[], program: CheckedProgram, sig: FunctionSig, path: string, facts: FactsTable): void -> @pushPanics
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4217,7 +4379,7 @@ function capabilitySummary(compilation: Compilation): string -> @capabilitySumma
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze capabilityNames isDeterministic nish_alloc_struct nish_str_concat programCapabilities
-  pointer compilation: size=336 writesThrough=true captured=false passedTo=programCapabilities#0 Compilation.analyze#0
+  pointer compilation: size=344 writesThrough=true captured=false passedTo=programCapabilities#0 Compilation.analyze#0
   stackSites=0 stackLocals=0
   local +0:9 program: i32 (const)
   callee +0:19 programCapabilities -> @programCapabilities
@@ -4230,7 +4392,7 @@ function programUsesNet(compilation: Compilation): boolean -> @programUsesNet [e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze capabilityIndex programCapabilities
-  pointer compilation: size=336 writesThrough=true captured=false passedTo=programCapabilities#0 Compilation.analyze#0
+  pointer compilation: size=344 writesThrough=true captured=false passedTo=programCapabilities#0 Compilation.analyze#0
   stackSites=0 stackLocals=0
   callee +0:5 programCapabilities -> @programCapabilities
   callee +0:38 Compilation.analyze -> @Compilation.analyze

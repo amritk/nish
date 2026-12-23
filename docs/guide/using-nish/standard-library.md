@@ -296,6 +296,8 @@ shown).
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
+| [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
+| [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read |
@@ -2188,13 +2190,17 @@ them; each has a `YAML_ERR_*` code, named by `yamlErrorName` the way other
 YAML tools name it, `diagnosticIsWarning`, a message and its range, sorted by
 where it starts. An error means the text is not valid YAML; a warning means it
 is valid and probably not what was meant, such as `!!int x`. A map that
-repeats a key is an error, `DUPLICATE_KEY`.
+repeats a key is an error, `DUPLICATE_KEY`. So is a text whose aliases in map
+keys and `%TAG` prefixes spell out more than 4 MiB plus 16 times its own
+length: `EXPANSION_LIMIT`, once per document.
 
 **Options.** `parseYamlWith(text, options)` takes a `YamlOptions`:
 `maxDepth` (how deeply collections nest before `DEPTH_LIMIT`, 1000 by
 default; a value outside 1 to 1000 is a mistake in the program, so
 `parseYamlWith` panics on it; `parseYaml` has no such site, so it builds
-under `--deny-panics`), `uniqueKeys`, `merge` (whether a plain `<<`
+under `--deny-panics`), `uniqueKeys` (report a map that repeats a key; on by
+default; past `EXPANSION_LIMIT` keys are not compared, so the stream's
+`uniqueKeys` answers `false`), `merge` (whether a plain `<<`
 key is a merge key: exempt from the duplicate check, checked for `BAD_MERGE`
 and followed by paths; on by default), `keepComments` (keep every comment's
 range, for `commentCount` and `comment`) and `firstDocumentOnly` (warn
@@ -3446,6 +3452,226 @@ export const main = (): i32 => {
   // Natively there is no page, and the module says so.
   console.log(socketLastError() === SOCKET_UNSUPPORTED);
   console.log(link.received);
+  return 0;
+};
+```
+
+## `nish/host/datagram`
+
+`nish/host/datagram` gives a game built with `--target wasm32` one WebTransport
+session's datagrams: messages that may be lost, repeated or late, and that
+never wait behind one another. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its requests into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+them between steps.
+
+| Call | Does |
+| --- | --- |
+| `datagramConnect(url, certHash)` | asks the page to open a session; `false` when one is open, on its way or asked for, the URL is past 1,024 bytes, or `certHash` is neither empty nor 32 bytes |
+| `datagramSend(src, at, n)` | queues `n` bytes of `src` from `at` as one datagram; `false` when it was not queued |
+| `datagramReceive(dst, at)` | copies the oldest datagram into `dst` and answers its length, `DATAGRAM_EMPTY` (-1) with none waiting, or `DATAGRAM_SHORT` (-2) when `dst` is too small (the datagram stays) |
+| `datagramState()` | `DATAGRAM_IDLE`, `DATAGRAM_CONNECTING`, `DATAGRAM_OPEN` or `DATAGRAM_CLOSED` |
+| `datagramMaxSize()` | the longest datagram the path takes now, in bytes; 0 with no session |
+| `datagramDropped(way)` | how many datagrams the page dropped since the connect: `DATAGRAM_SENT` for the game's own, `DATAGRAM_RECEIVED` for the server's |
+| `datagramCloseReason()` | why there is no session, once the state is `DATAGRAM_CLOSED` |
+| `datagramCloseCode()` | the code the session was closed with, when the reason is `DATAGRAM_ENDED` |
+| `datagramLastError()` | why the last connect or send answered `false`: `DATAGRAM_TOO_LONG`, `DATAGRAM_BAD_HASH`, `DATAGRAM_UNSUPPORTED`, or 0 for a reason that may pass |
+| `datagramClose(code)` | asks the page to close the session with a code of the application's own, 0 or more; takes back a connect the page has not acted on |
+
+The page acts between steps. After `datagramConnect` answers `true` the state
+reads `DATAGRAM_CONNECTING`, and a later step sees it move. A `nish/gfx` page
+acts between frames, and a frame may hold several steps. A whole URL must be
+`https:`, and the page refuses any other. Anything else is read against the
+page's own URL, as a link's is, and over `https:`: `/path` is the page's own
+host, and `//host/path` is another one. Browsers read other spellings as `//`
+too, such as `/\host`, so do not build the URL from untrusted text. `certHash`
+is the SHA-256 of a self-signed certificate, for a server with no other kind; an
+empty array asks for the browser's normal check. A browser accepts a pinned hash
+only for an ECDSA P-256 certificate valid for at most 14 days.
+
+A session that cannot be opened is a state, not an error. The close reasons:
+
+| Reason | Means |
+| --- | --- |
+| `DATAGRAM_ENDED` | one side closed the session |
+| `DATAGRAM_UNAVAILABLE` | this browser has no WebTransport |
+| `DATAGRAM_REFUSED` | the page refused the URL, or the server or its certificate failed the handshake |
+| `DATAGRAM_TIMED_OUT` | the server had not answered after 8 seconds |
+| `DATAGRAM_LOST` | an open session ended without a close |
+
+The game can then open `nish/host/socket` instead;
+[Datagrams, when late is worthless](browser-games.md#datagrams-when-late-is-worthless)
+shows both together.
+
+Nothing is queued without bound, and nothing closes the session for falling
+behind. The page keeps the newest 64 datagrams that arrived since the last step
+and drops the oldest past that. What it has already moved into the module (up
+to 64 KiB) stays until the game reads it, so read until `DATAGRAM_EMPTY` on
+every step.
+
+One step can send 16 KiB, counting 4 bytes more for each datagram, and past
+that `datagramSend` answers `false`. In a `nish/gfx` program the steps of one
+frame share that. The page hands the datagrams to the browser in order when the
+step ends, and the browser holds up to 64 it has not sent. (In Safari 26.4 to
+27.2 and Firefox before 160 it may hold fewer, and slow frames can lose
+datagrams.) Past that, old datagrams make way for new ones: once the game sends
+again, the page drops what has waited over 50 ms. Closing drops what has not left
+yet, which may be all that the step that calls `datagramClose` sent, so send last
+words a few steps earlier. `datagramDropped` counts what the page drops and what the browser
+refuses. What the browser drops later, the network or the server loses is not
+known, and a send that answered `false` is not counted.
+
+Every byte `datagramReceive` hands over came from the network. Parse it as you
+would any untrusted input
+([`docs/security/host-datagram.md`](../../security/host-datagram.md)).
+
+The module adds about 82 KB of storage to a program that imports it. On a
+native target it compiles and every call answers: `datagramConnect` and
+`datagramSend` answer `false` with `DATAGRAM_UNSUPPORTED`, and the state stays
+`DATAGRAM_IDLE`. A native program that wants datagrams uses `nish/net`'s QUIC
+and WebTransport modules.
+
+<!-- nish:ok -->
+```ts
+import {
+  DATAGRAM_IDLE,
+  DATAGRAM_OPEN,
+  DATAGRAM_UNSUPPORTED,
+  datagramConnect,
+  datagramLastError,
+  datagramReceive,
+  datagramSend,
+  datagramState,
+} from "nish/host/datagram";
+
+const POSITION: readonly u8[] = [1, 0, 10, 0, 20];
+
+// Called once a step by the page's loop; answers how many datagrams it read.
+const step = (message: u8[]): i32 => {
+  let received: i32 = 0;
+  if (datagramState() === DATAGRAM_IDLE) {
+    // `[]`: no pinned certificate, the browser's normal check.
+    datagramConnect("/play", []);
+  }
+  if (datagramState() === DATAGRAM_OPEN) {
+    datagramSend(POSITION, 0, 5);
+  }
+  // A limit, so that a flood cannot hold up a step: the rest wait for the next.
+  while (received < 64 && datagramReceive(message, 0) >= 0) {
+    received += 1;
+  }
+  return received;
+};
+
+export const main = (): i32 => {
+  const message: u8[] = new Array<u8>(2048);
+  const received: i32 = step(message);
+  // Natively there is no page, and the module says so.
+  console.log(datagramLastError() === DATAGRAM_UNSUPPORTED);
+  console.log(received);
+  return 0;
+};
+```
+
+## `nish/host/fetch`
+
+`nish/host/fetch` lets a game built with `--target wasm32` ask a server one
+small question over HTTP: which server to join, a token, a certificate's hash.
+A step cannot wait for an answer, so the game starts a request in one step and
+reads the answer in a later one. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its request into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+it between steps.
+
+| Call | Does |
+| --- | --- |
+| `fetchGet(url)` | asks the page for `url`; `false` when it was not asked for |
+| `fetchPost(url, contentType, src, at, n)` | sends `n` bytes of `src` from `at` as a `POST`; `""` for `contentType` sends none |
+| `fetchState()` | `FETCH_IDLE`, `FETCH_PENDING`, `FETCH_DONE` or `FETCH_FAILED` |
+| `fetchBody(dst)` | copies the answer's body into `dst` and answers its length; -1 when it does not fit, or with no answer to read |
+| `fetchStatus()` | the answer's HTTP status; 0 with no answer |
+| `fetchRedirected()` | whether the answer came after a redirect |
+| `fetchFailure()` | why there is no answer, once the state is `FETCH_FAILED` |
+| `fetchLastError()` | why the last `fetchGet` or `fetchPost` answered `false`; 0 when it answered `true` |
+
+There is one request at a time. A call while one is pending answers `false`
+with `FETCH_BUSY`, and there is no way to cancel one. The answer stays, and can
+be read again, until the next request.
+
+**A 404 is an answer.** The state is `FETCH_DONE` for any status the server
+sends, so check `fetchStatus()` before you use the body. `FETCH_FAILED` means
+that there is no answer to read:
+
+| Reason | Means |
+| --- | --- |
+| `FETCH_TOO_LONG` | the body was over 64 KiB |
+| `FETCH_REFUSED` | the page would not send the request: its URL does not parse, is not `http:` or `https:`, or has a user name or password, or its content type is not a header's value |
+| `FETCH_TIMED_OUT` | the whole answer had not arrived at the page's time limit: 8 seconds, or its [`timeoutMs`](browser-games.md#asking-a-server-first) |
+| `FETCH_LOST` | the browser reported an error: no connection, a connection that broke, or a server the page may not read |
+
+A browser does not say which of those the last one was. A server on another
+origin must allow the page with CORS headers, for a `POST` often in answer to an
+`OPTIONS` request first.
+
+**Bounds.** A URL is at most 1,024 bytes, a content type 128, a `POST`'s body
+16 KiB and an answer's body 64 KiB, counted after the browser has decompressed
+it. A longer answer is a failure, never a cut body. A request that is too long
+answers `false` with `FETCH_TOO_LONG`, and one whose `at` and `n` leave `src`
+with `FETCH_BAD_RANGE`.
+
+**`FETCH_DONE` does not promise a whole body.** A connection that is reset, a
+body shorter than its `Content-Length` and a chunked body without its end are
+`FETCH_LOST`. An answer with neither length nor chunks ends when the server
+closes the connection, so one that stops early looks finished, and a browser may
+also accept a compressed body that was cut short. Read the body as one that may
+be incomplete.
+
+**Where it goes.** A URL is read against the page's own address: `token` is
+beside the page, `/token` is the page's own host, and `//host/token` is another
+one. A `<base href>` in the page does not change that. Browsers read other
+spellings as `//` too, such as `/\host`, so do not build the URL from untrusted
+text. Cookies go to the page's own origin and to no other. Redirects are followed. After a 307 or 308 the browser sends a
+`POST`'s body on to wherever the server points, so send a secret only to a
+server you trust with that.
+
+The body is whatever the server sent. Check it as you would any untrusted
+input: [`nish/json-tokenizer`](#nishjson-tokenizer) reads JSON from the byte
+array as it stands. [Asking a server first](browser-games.md#asking-a-server-first)
+shows a game's `step` that does it, and the security record is
+[docs/security/host-fetch.md](../../security/host-fetch.md).
+
+The module adds about 83 KB of storage to a program that imports it. On a
+native target it compiles and every call answers: `fetchGet` and `fetchPost`
+answer `false` with `FETCH_UNSUPPORTED`, and the state stays `FETCH_IDLE`. A
+native program uses [`nish/net/fetch`](http-client.md).
+
+<!-- nish:ok -->
+```ts
+import {
+  FETCH_DONE,
+  FETCH_IDLE,
+  FETCH_UNSUPPORTED,
+  fetchBody,
+  fetchGet,
+  fetchLastError,
+  fetchState,
+  fetchStatus,
+} from "nish/host/fetch";
+
+// Called once a step by the page's loop: the answer's length, or -1 before it.
+const step = (body: u8[]): i32 => {
+  if (fetchState() === FETCH_IDLE) {
+    fetchGet("session");
+  }
+  return fetchState() === FETCH_DONE && fetchStatus() === 200 ? fetchBody(body) : -1;
+};
+
+export const main = (): i32 => {
+  const body: u8[] = new Array<u8>(4096);
+  const length: i32 = step(body);
+  // Natively there is no page, and the module says so.
+  console.log(fetchLastError() === FETCH_UNSUPPORTED);
+  console.log(length);
   return 0;
 };
 ```

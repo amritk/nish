@@ -439,14 +439,30 @@ const chargeOutside = (compilation: Compilation, reach: DependencyReach): void =
         todo.push(child)
         todoModules.push(at)
       }
-      if ((node.kind === NodeKind.Ident || node.kind === NodeKind.TypeRef) && at >= 0 && at < names.tables.length) {
+      if (
+        (node.kind === NodeKind.Ident || node.kind === NodeKind.TypeRef) &&
+        at >= 0 &&
+        at < names.tables.length
+      ) {
         const place = names.tables[at].get(node.text, -1)
         const whole = -2 - place
         let d = place >= 0 ? place : 0
-        const end = place >= 0 ? place + 1 : place === -1 ? 0 : names.nodes.length
-        while (d >= 0 && d < end && d < names.nodes.length && d < names.modules.length && d < names.chargedTo.length) {
+        const others = place === -1 ? 0 : names.nodes.length
+        const end = place >= 0 ? place + 1 : others
+        while (
+          d >= 0 &&
+          d < end &&
+          d < names.nodes.length &&
+          d < names.modules.length &&
+          d < names.chargedTo.length
+        ) {
           const from = names.modules[d]
-          if (names.chargedTo[d] !== p && (place >= 0 || from === whole) && from >= 0 && from < compilation.modules.length) {
+          if (
+            names.chargedTo[d] !== p &&
+            (place >= 0 || from === whole) &&
+            from >= 0 &&
+            from < compilation.modules.length
+          ) {
             names.chargedTo[d] = p
             const declaration = names.nodes[d]
             reach.outside.push(new OutsideReach(p, from, compilation.modules[from].file, declaration))
@@ -461,7 +477,7 @@ const chargeOutside = (compilation: Compilation, reach: DependencyReach): void =
   }
 }
 
-const holds = (node: Node, decl: Node): boolean => decl.start >= node.start && decl.end <= node.end
+const containsNode = (node: Node, decl: Node): boolean => decl.start >= node.start && decl.end <= node.end
 
 /**
  * Whether package `p` (-1 for the root's) is charged for function `k`, of a
@@ -479,7 +495,7 @@ const chargedFor = (reach: DependencyReach, index: FunctionIndex, k: i32, p: i32
   let file: Node | null = null
   for (const use of reach.outside) {
     if (use.pkg === p && use.module === m) {
-      if (holds(use.node, decl)) {
+      if (containsNode(use.node, decl)) {
         return true
       }
       file = use.file
@@ -489,7 +505,7 @@ const chargedFor = (reach: DependencyReach, index: FunctionIndex, k: i32, p: i32
     return false
   }
   for (const node of file.children) {
-    if (holds(node, decl)) {
+    if (containsNode(node, decl)) {
       return false
     }
   }
