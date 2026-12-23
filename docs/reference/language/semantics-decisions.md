@@ -206,11 +206,13 @@
   length is read (`tests/cases/arr_push`).
 - **Arrays and objects are references**: `===` is identity; `const b = a;
   b.push(2)` is visible through `a` *(CLI only)*; assignment never copies.
-- **Method dispatch is static.** `x.m()` calls the `m` declared by `x`'s
-  type, decided at compile time. There is no vtable and no virtual dispatch,
-  and since WP25 there is no inheritance either, so there is no override for
-  one to disagree about: every method call in a program names one symbol
-  (see [Classes](declarations.md#classes)).
+- **Method dispatch is static unless it is written `Dyn<I>`.** `x.m()`
+  calls the `m` declared by `x`'s type, decided at compile time. There is no
+  vtable, and since WP25 there is no inheritance either, so there is no
+  override for one to disagree about (see [Classes](declarations.md#classes)). The one
+  choice at run time is a call on a [`Dyn<I>`](declarations.md#dynamic-dispatch-dyni): a
+  `switch` on the value's tag with a direct call per class in its set, and
+  no switch at all when the set has one class.
 - **Memory** is one global bump arena plus the stack, decided at compile
   time (see [Memory model](#memory-model)); nothing is freed individually;
   `main`'s wrapper releases everything on exit. Objects, arrays, and strings

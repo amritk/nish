@@ -27,6 +27,7 @@ crosses to C, then the exact rules.
 | One of several kinds of record | `A \| B`, a [tagged union](#discriminated-unions) |
 | A value or an error | `Result<T, E>` |
 | A function the caller picks | `(x: T) => U` on a parameter |
+| Any class that implements an interface, picked at run time | `Dyn<I>`, from `nish:dyn` ([Dynamic dispatch](declarations.md#dynamic-dispatch-dyni)) |
 | No value | `void`, as a return type |
 
 ## Coming from TypeScript

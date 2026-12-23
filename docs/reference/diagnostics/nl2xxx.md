@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 900 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 907 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16867,7 +16867,7 @@ export const run = (s: Shape): i32 => s.area();
 ```
 
 ```log
-`area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time
+`area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time, or `Dyn<Shape>` for any of them
 ```
 
 ## NL2908
@@ -16894,4 +16894,279 @@ export const main = (): i32 => {
 
 ```log
 `Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape`
+```
+
+## NL2909
+
+The message of an error contains:
+
+```log
+`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
+```
+
+[`nl2909_dyn_arity.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2909_dyn_arity.ts):
+
+```ts
+// NL2909: `Dyn` takes exactly one type argument.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const f = (s: Dyn<Shape, Shape>): i32 => 0
+export const test = (): number => 0
+```
+
+```log
+`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
+```
+
+## NL2910
+
+The message of an error contains:
+
+```log
+…needs an interface that declares a method: …
+```
+
+[`nl2910_dyn_needs_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2910_dyn_needs_method.ts):
+
+```ts
+// NL2910: `Dyn<X>` needs an interface that declares a method.
+import { Dyn } from "nish:dyn"
+
+interface Point {
+  x: i32
+  y: i32
+}
+
+const sum = (p: Dyn<Point>): i32 => 0
+
+export const test = (): number => 0
+```
+
+```log
+a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch
+```
+
+## NL2911
+
+The message of an error contains:
+
+```log
+…>`: it does not declare `implements …
+```
+
+[`nl2911_dyn_not_implemented.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2911_dyn_not_implemented.ts):
+
+```ts
+// NL2911: A class becomes a `Dyn<I>` only if it declares `implements I`.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+class Circle {
+  r: i32
+  constructor(r: i32) {
+    this.r = r
+  }
+  area(): i32 {
+    return 3 * this.r * this.r
+  }
+}
+
+export const test = (): number => {
+  const s: Dyn<Shape> = new Circle(2)
+  return s.area()
+}
+```
+
+```log
+a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape`
+```
+
+## NL2912
+
+The message of an error contains:
+
+```log
+…>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
+```
+
+[`nl2912_dyn_from_plain.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2912_dyn_from_plain.ts):
+
+```ts
+// NL2912: A plain interface value names no class, so it has no tag to become a `Dyn<I>`.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+const wrap = <T extends Shape>(s: T): i32 => {
+  const plain: Shape = s
+  const d: Dyn<Shape> = plain
+  return d.area()
+}
+
+export const test = (): number => wrap(new Square(2))
+```
+
+```log
+a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
+```
+
+## NL2913
+
+The message of an error contains:
+
+```log
+… is not supported yet; keep the class's own `kind` field and `switch` on it
+```
+
+[`nl2913_dyn_stored.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2913_dyn_stored.ts):
+
+```ts
+// NL2913: A `Dyn<I>` lives in locals, parameters and returns, not in a stored place.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+class Holder {
+  shape: Dyn<Shape>
+  constructor(shape: Dyn<Shape>) {
+    this.shape = shape
+  }
+}
+
+export const test = (): number => {
+  const h = new Holder(new Square(3))
+  return h.shape.area()
+}
+```
+
+```log
+a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it
+```
+
+## NL2914
+
+The message of an error contains:
+
+```log
+…`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
+```
+
+[`nl2914_dyn_across_abi.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2914_dyn_across_abi.ts):
+
+```ts
+// NL2914: A `Dyn<I>` cannot cross into a host: its tag means nothing there.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+export function areaOf(s: Dyn<Shape>): i32 {
+  return s.area()
+}
+
+export const test = (): number => areaOf(new Square(2))
+```
+
+```log
+Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
+```
+
+## NL2915
+
+The message of an error contains:
+
+```log
+…` to read: call one of its interface's methods instead
+```
+
+[`nl2915_dyn_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2915_dyn_field.ts):
+
+```ts
+// NL2915: A `Dyn<I>` reaches only its interface's methods, not a class's fields.
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32
+  constructor(side: i32) {
+    this.side = side
+  }
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+export const test = (): number => {
+  const s: Dyn<Shape> = new Square(2)
+  return s.side
+}
+```
+
+```log
+a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead
 ```

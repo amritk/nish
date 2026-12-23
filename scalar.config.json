@@ -911,6 +911,21 @@
                           ]
                         }
                       },
+                      "/nish-dyn": {
+                        "type": "page",
+                        "title": "nish:dyn",
+                        "filepath": "docs/reference/nish-dyn.md",
+                        "head": {
+                          "title": "nish:dyn · Nish",
+                          "meta": [{ "property": "og:title", "content": "nish:dyn" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/builtins/nish-dyn"
+                            }
+                          ]
+                        }
+                      },
                       "/nish-fs": {
                         "type": "page",
                         "title": "nish:fs",
