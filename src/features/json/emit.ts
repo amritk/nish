@@ -131,6 +131,8 @@ import {
   JSON_KEYWORD_PATTERN,
   JSON_KEYWORD_UNIQUE_ITEMS,
   JSON_COERCE_DECODER,
+  JSON_HELD_PATTERNS_KEEP,
+  JSON_HELD_PATTERNS_READ,
 } from "./typed"
 import {
   CheckedProgram,
@@ -1440,7 +1442,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
         )
       }
     } else if (kw === JSON_KEYWORD_PATTERN) {
-      jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i8* ${emitter.stringConstant(c.text)}`])
+      emitJsonCheckPattern(emitter, part, value, c)
     } else if (kw === JSON_KEYWORD_FORMAT) {
       jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i32 ${c.value}`])
     } else if (kw === JSON_KEYWORD_UNIQUE_ITEMS) {
@@ -1509,11 +1511,11 @@ const jsonBoundBroken = (keyword: i32): string => {
  * on the decoder, with `args` after it. The checks live there, not on the
  * decoder, so a program whose classes declare no `constraints` links none.
  */
-const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args: string[]): void => {
+const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args: string[]): string => {
   const sig = c.check
   if (sig === null) {
     jsonFail(emitter, `keyword ${c.keyword} has no \`nish/json-constraints\` check`)
-    return
+    return "void"
   }
   // A check takes the `JsonDecoder` a coerced decode reads through.
   const inner = jsonInnerDecoder(emitter, part.receiver)
@@ -1525,7 +1527,39 @@ const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args
   for (const arg of args) {
     operands.push(arg)
   }
-  jsonCallSig(emitter, sig, operands)
+  return jsonCallSig(emitter, sig, operands)
+}
+
+/**
+ * `pattern`'s check, given the patterns the decoder has compiled and giving
+ * back the ones it has after, so each is compiled once. The decoder holds them
+ * as `JsonHeldPatterns`, a pointer it never reads through, because their own
+ * type is in the module that links `nish/regex`.
+ */
+const emitJsonCheckPattern = (emitter: Emitter, part: JsonPart, value: string, c: JsonConstraint): void => {
+  const fn = emitter.fn
+  const inner = jsonInnerDecoder(emitter, part.receiver)
+  const keep = (inner === null ? part.receiver : inner.info).method(JSON_HELD_PATTERNS_KEEP)
+  const sig = c.check
+  if (sig === null || sig.paramTypes.length !== 4 || keep === null || keep.paramTypes.length < 1) {
+    jsonFail(emitter, "`pattern` has no `nish/json-constraints` check")
+    return
+  }
+  const own = emitter.llvm(sig.paramTypes[3])
+  // A module that only decodes does not declare this class, which `declare`
+  // of the check names; one that imports it defines it already.
+  if (!emitter.program.structList.some((s) => `%struct.${s.symbol}*` === own)) {
+    emitter.declareType(`${own.slice(0, own.length - 1)} = type opaque`)
+  }
+  const opaque = emitter.llvm(keep.paramTypes[keep.paramTypes.length - 1])
+  const held = jsonCallMethod(emitter, part.receiver, JSON_HELD_PATTERNS_READ, "%r", [])
+  const all = jsonCallCheck(emitter, part, c, [
+    `i8* ${value}`,
+    `i8* ${emitter.stringConstant(c.text)}`,
+    `${own} ${fn.emitValue(`bitcast ${opaque} ${held} to ${own}`)}`,
+  ])
+  const kept = fn.emitValue(`bitcast ${own} ${all} to ${opaque}`)
+  jsonCallMethod(emitter, part.receiver, JSON_HELD_PATTERNS_KEEP, "%r", [`${opaque} ${kept}`])
 }
 
 /** A map's `size` as an `i32`. */

@@ -5,6 +5,8 @@ import {
   JSON_NUMBER_ERR_EXPONENT,
   JSON_NUMBER_ERR_GAP,
   JSON_NUMBER_ERR_SYNTAX,
+  jsonNumberBytesMultipleOf,
+  jsonNumberBytesMultipleOfSteps,
   jsonNumberCanonical,
   jsonNumberCompare,
   jsonNumberMultipleOf,
@@ -18,6 +20,14 @@ const jnOnes = (n: i32): string => {
     parts.push("1");
   }
   return parts.join("");
+};
+
+const jnBytes = (s: string): u8[] => {
+  const out = new Array<u8>(toI32(s.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(s.length); i++) {
+    out[i] = toU8(s.charCodeAt(i));
+  }
+  return out;
 };
 
 const jnCompare = (t: Suite): void => {
@@ -123,10 +133,37 @@ const jnMultipleOfRefusals = (t: Suite): void => {
   t.eqI32("gap: one step fewer is answered", jsonNumberMultipleOf("1e55187", "1234567890123456789"), 0);
 };
 
+const jnSteps = (value: string, divisor: string): i32 => {
+  const src = jnBytes(value);
+  return jsonNumberBytesMultipleOfSteps(src, 0, toI32(src.length), divisor);
+};
+
+const jnByteRange = (t: Suite): void => {
+  t.eqI32("steps: 1e6 over 7 is seven digits", jnSteps("1e6", "7"), 7);
+  t.eqI32("steps: the digits are the value's, not its bytes", jnSteps("-12.50", "0.01"), 4);
+  t.eqI32("steps: zero takes none", jnSteps("0e9", "7"), 0);
+  t.eqI32("steps: a last digit finer than the divisor's takes none", jnSteps("0.5", "1"), 0);
+  t.eqI32("steps: 1e1000000 over 1", jnSteps("1e1000000", "1"), 1000001);
+  t.eqI32("steps: a long divisor multiplies them by its digits", jnSteps("1e10", "1234567890123456789"), 209);
+  t.eqI32("steps: the most a value may take", jnSteps("1e1048575", "1"), 1048576);
+  t.eqI32("steps: one more is the gap refusal", jnSteps("1e1048576", "1"), JSON_NUMBER_ERR_GAP);
+  t.eqI32("steps: a zero divisor", jnSteps("1", "0"), JSON_NUMBER_ERR_DIVISOR);
+  t.eqI32("steps: the value's syntax", jnSteps("1.", "1"), JSON_NUMBER_ERR_SYNTAX);
+  const src = jnBytes("[90.75,8]");
+  t.eqI32("bytes: 90.75 in an array is one of 0.25", jsonNumberBytesMultipleOf(src, 1, 6, "0.25"), 1);
+  t.eqI32("bytes: and not one of 0.5", jsonNumberBytesMultipleOf(src, 1, 6, "0.5"), 0);
+  t.eqI32("bytes: 90 alone is one of 45", jsonNumberBytesMultipleOf(src, 1, 3, "45"), 1);
+  t.eqI32("bytes: a range that takes in the comma", jsonNumberBytesMultipleOf(src, 1, 7, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: an empty range", jsonNumberBytesMultipleOf(src, 1, 1, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: a range before the array", jsonNumberBytesMultipleOf(src, -1, 3, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: a range past its end", jsonNumberBytesMultipleOf(src, 7, 10, "1"), JSON_NUMBER_ERR_SYNTAX);
+};
+
 export const jnUnits = (t: Suite): void => {
   jnCompare(t);
   jnRefusals(t);
   jnCanonical(t);
   jnMultipleOf(t);
   jnMultipleOfRefusals(t);
+  jnByteRange(t);
 };

@@ -57,6 +57,23 @@ PASS  gap: 2^20 + 1 digits of value are refused
 PASS  gap: 2^20 digits of value are answered
 PASS  gap: a long divisor's steps count its digits
 PASS  gap: one step fewer is answered
+PASS  steps: 1e6 over 7 is seven digits
+PASS  steps: the digits are the value's, not its bytes
+PASS  steps: zero takes none
+PASS  steps: a last digit finer than the divisor's takes none
+PASS  steps: 1e1000000 over 1
+PASS  steps: a long divisor multiplies them by its digits
+PASS  steps: the most a value may take
+PASS  steps: one more is the gap refusal
+PASS  steps: a zero divisor
+PASS  steps: the value's syntax
+PASS  bytes: 90.75 in an array is one of 0.25
+PASS  bytes: and not one of 0.5
+PASS  bytes: 90 alone is one of 45
+PASS  bytes: a range that takes in the comma
+PASS  bytes: an empty range
+PASS  bytes: a range before the array
+PASS  bytes: a range past its end
 PASS  multipleOf: every test agrees with upstream
 PASS  multipleOf: the suite holds 11 tests
 PASS  minimum: every test agrees with upstream
@@ -71,4 +88,4 @@ PASS  optional/bignum: every test agrees with upstream
 PASS  optional/bignum: the suite holds 9 tests
 PASS  optional/float-overflow: every test agrees with upstream
 PASS  optional/float-overflow: the suite holds 1 tests
-std/json-number: 73 passed, 0 failed, 0 skipped
+std/json-number: 90 passed, 0 failed, 0 skipped

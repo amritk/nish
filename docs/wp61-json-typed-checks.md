@@ -319,8 +319,13 @@ integer bound on an integer field is two `icmp`s. A bound or `multipleOf` that
 
 A `pattern` is a string literal. The compiler checks it with the same
 `regexCompile` the program would call, refusing any pattern the module
-refuses. The module that decodes the class gets one module-scoped `Regex` per
-distinct pattern, compiled on the first decode that needs it and then kept.
+refuses. Each decoder compiles a pattern the first time it checks it and keeps
+it, over `reset` too, so a pattern is compiled at most once per decoder
+however many values it reads (#3558). The compiled patterns hang off the
+decoder rather than the module: a `Regex` holds the buffers its searches
+write, so one shared by two threads decoding the same class would race, and a
+module-scoped one compiled inside an arena scope would not outlive it. A
+decoder has neither problem, being one thread's and as old as what it holds.
 §8 bounds its cost.
 
 ## 5. Coercion: the decode always yields a correct instance
@@ -725,9 +730,11 @@ kept against decode without it:
   `coerce: true`. Each is measured twice:
   - **clean**, where the log should cost nothing and the measurement checks
     that it does;
-  - **dirty**, with a fixed 5% of values needing a conversion or a default.
+  - **dirty**, with a fixed share of values needing a conversion or a default.
+    The rule asked for 5%, which the citm document has; the json-api one has
+    1 in 50, 2%.
 - **Measures:** `Ir/doc` under callgrind, and interleaved wall clock, 7 rounds
-  or more, reported as minimums. The noise band comes from timing two
+  or more, compared by their medians. The noise band comes from timing two
   byte-identical copies of the same binary under the same interleaving.
 - **Rule.** The owner's rule is that a log which is "reasonably slower" to
   keep becomes an option. This note reads "reasonably slower" concretely:
@@ -770,7 +777,9 @@ three sides:
   at `0x7490`, `nish_main`, which holds the inlined decode loop, at `0x7ef0`),
   except `integerMiss`, 16 bytes off. In `removed` they start 0x190 to 0x200
   bytes earlier. The code inside `nish_main` still differs, because the removed
-  sides run more there (below).
+  sides run more there (below), so nothing after it lines up: the runtime's
+  functions sit 0x1b0 bytes lower in `padded` than in `kept`. The script exits
+  non-zero when `integer`, `string` or `nish_main` does not line up.
 
 The workloads are each a single document:
 
@@ -804,16 +813,18 @@ these are the per-document counts:
 The cause is in the emitted IR. A caller brackets a call that returns a string
 with `nish_arena_mark` and `nish_arena_keep` when the callee leaks nothing else
 into the arena (`reclaimsReturnedString` in `src/analysis/escape.ts`).
-`JsonCoerceDecoder.string` reaches `repair`, and with the log `repair` reaches
-the `push` that grows it, so its string reads are not bracketed. Delete the log
-and every one of them is. So the log costs a clean body no instructions.
-What it gives up is any arena bytes the bracket would reclaim after a string
-read, which these figures do not count.
+`JsonCoerceDecoder.string` brackets each read inside itself on both sides. It
+also reaches `repair`, and with the log `repair` reaches the `push` that grows
+it, so the call of `string` is not bracketed again by its caller. Delete the log
+and it is: a second bracket around the first, which reclaims nothing on a clean
+read, and `Arena.used()` reads the same on both sides. So the log costs a clean
+body no instructions and no arena bytes.
 
 **Wall clock.** Each run is one process of 500 decodes, timed in ms, in 11
 interleaved rounds whose order rotates and alternates, pinned with
 `taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.10GHz` (4 vCPUs, a cloud
-container). Each side runs from two byte-identical copies. Each cell is the
+container). A local `git commit` on another CPU overlapped part of the run. Each
+side runs from two byte-identical copies. Each cell is the
 median, with the min–max spread in brackets.
 
 | Workload | Kept | Kept, copy | Removed | Removed, copy | Padded | Padded, copy |
@@ -975,9 +986,18 @@ backtracks would be a denial of service on every body. `nish/regex`:
 A pattern runs on a decoded string, which the caller's `JsonLimits` bounds. A
 pattern's cost per body is therefore at most 100,000 × the body's string
 bytes: linear in the input for a fixed class. The pattern is fixed at build
-time, so a peer cannot supply one. The S1 record states that bound and pins
+time, so a peer cannot supply one, and it is compiled once per decoder, not
+once per value (§4.4). The S1 record states that bound and pins
 it with a test: the classic catastrophic patterns run over a long input in
 time linear in it.
+
+**`multipleOf`.** On an `f64` or a `JsonNumber` the check is a decimal long
+division, one step per digit of the dividend, and an exponent writes digits
+the body never sent: `1e1000000` is nine bytes and a million steps.
+`JSON_NUMBER_MAX_STEPS` bounds one value; `JsonLimits.maxMultipleOfSteps`
+(16,777,216) bounds one input (#3558). A value that would pass what is left
+fails its `multipleOf` before a digit is divided. The budget is the
+decoder's, and `reset` fills it again.
 
 **"Never fails" does not mean "reads without bound."** This is S2's central
 security property, and the record states it as one:
@@ -1118,7 +1138,10 @@ above, each the smaller change:
   `nish/json-format` and `nish/json-number` they reach. `std/` has no module
   globals, and a cache on the decoder would pull `Regex` into every
   typed-JSON program, so a `pattern` is compiled on each check;
-  `docs/security/json.md` JSON-25 records the cost.
+  `docs/security/json.md` JSON-25 recorded the cost. #3558 has since put the
+  cache on the decoder without that pull: `std/json-tokenizer.ts` declares an
+  opaque `JsonHeldPatterns`, which the code written for a `pattern` field
+  converts to the cache `std/json-constraints.ts` defines.
 - **The decoder's layout grows** by `failedKeyword` (one `i32`, owner
   decision 2), and `nish/json-typed` gains `constraintFailed`, `valueAt`,
   `tokenAt` and `tokenText`, so every typed-JSON program's IR moves in its
