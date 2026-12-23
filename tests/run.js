@@ -70790,8 +70790,8 @@ int main(int argc, char **argv) {
 // process's sends and its changes to an epoll registration. A round is 16
 // requests on one connection, so the limits sit between one send a round and
 // one an answer, with room for a burst the kernel hands over in two pieces.
-// Nothing here fills a socket, so an HTTP connection never changes what it
-// waits for; the WebSocket carrier pauses its reads and resumes them.
+// Nothing here fills a socket and every message is answered in its turn, so no
+// connection ever changes what it waits for.
 // LD_PRELOAD and epoll are Linux's; what the peer sees is checked everywhere,
 // by `link/net_http_server_flush` and `link/net_websocket_batch`.
 if (!only || "net_http_server_flush_count".includes(only)) {
@@ -70822,7 +70822,7 @@ if (!only || "net_http_server_flush_count".includes(only)) {
         ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
         ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
         ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
-        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 0],
         ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
       ]) {
         if (profile === "list") {

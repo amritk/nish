@@ -2133,7 +2133,10 @@ export class HttpServer {
         }
       }
     }
-    this.drive(s, false)
+    // A WebSocket message is most often answered and let go within the turn,
+    // so its slot waits for the turn's flush: settled now, it would stop
+    // reading and start again, two `epoll_ctl` calls that change nothing.
+    this.drive(s, this.socketOf(s) !== null)
   }
 
   /**
@@ -2340,7 +2343,8 @@ export class HttpServer {
   /** Sends what each connection on `unsent` holds, and empties the list. */
   private flushUnsent(): void {
     const { unsent, h2Listed: listed } = this
-    // Nothing settled here lists a connection: only the program's calls do.
+    // Nothing settled here lists a connection: only the program's calls and a
+    // WebSocket's reads do.
     for (let k: i32 = 0; k < this.unsentCount && k < toI32(unsent.length); k++) {
       const token: i32 = unsent[k]
       if (token >= HTTP_SERVER_H2_BASE) {

@@ -338,6 +338,13 @@ calls on Linux.
   the events wanted differ from the last ones set, and `h2Opened` starts that
   record at what it registers. The section's `h2c` and `upload` profiles fail
   on one change when either is undone.
+  A WebSocket whose message is handed over is kept for the next `wait` too,
+  so one answered within the turn never stops reading: the `ws` profile
+  counts no change, and 16 when the slot is settled at once. A message still
+  held at the next `wait` stops the reads before that `wait` blocks, so bytes
+  the peer goes on sending do not wake the loop (`link/net_http2_end_stream_held`:
+  "held: the wait sleeps while its peer sends", "held: the message behind it
+  comes once it is let go").
 
 ## Not pinned
 
