@@ -22,7 +22,8 @@
 //     read: a file joined to its option (`-Fmsg.txt`, `-aF msg.txt`), the
 //     `@file` of a `gh api -F body=@file`, a path that needs the shell to
 //     expand it, or a path only partly in quotes when the quotes come first or
-//     hold a space (`"my dir"/msg.txt`). A file in the `-C` directory of a
+//     hold a space (`"my dir"/msg.txt`), or a path with a space in escaped
+//     quotes (`\"my dir/msg.txt\"`). A file in the `-C` directory of a
 //     command whose text names another `git -C` in escaped quotes or in a
 //     `$(...)` may not be read either
 //   * a GitHub MCP call listed in `GITHUB_PROSE`: one that writes or merges a
@@ -169,19 +170,20 @@ const textAt = (file) => {
 
 /**
  * The texts that `file` may stand for in `directories`, and whether one of them
- * is at that very path. When none is, `..` may still step out of a directory
- * the command is about to make, as in `mkdir o && git commit -F o/../msg.txt`,
- * so the path is read again without its `o/..`. That is a guess: it also makes
- * `x.sh` of the run-on name `msg.txt;$X/../x.sh`, so it does not count as found.
+ * is at that very path. `..` may step out of a directory the command is about
+ * to make, as in `mkdir o && git commit -F o/../msg.txt`, or to put in place of
+ * a symbolic link, so the path is also read without its `o/..`. That is a
+ * guess: it also makes `x.sh` of the run-on name `msg.txt;$X/../x.sh`, so it
+ * does not count as found.
  */
 const readIn = (directories, file) => {
   const read = [...directories].map((directory) => {
     const exact = textAt(path.isAbsolute(file) ? file : `${directory}/${file}`)
-    return { found: exact !== undefined, text: exact ?? textAt(path.resolve(directory, file)) }
+    return { found: exact !== undefined, texts: [exact, textAt(path.resolve(directory, file))] }
   })
   return {
     found: read.some(({ found }) => found),
-    texts: read.map(({ text }) => text).filter((text) => text !== undefined),
+    texts: read.flatMap(({ texts }) => texts).filter((text) => text !== undefined),
   }
 }
 

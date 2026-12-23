@@ -185,9 +185,12 @@ const cases = [
     bash('git commit -F notes"(1)".txt', cleanDir),
   ],
   ["BLOCK  a file name with an escaped space", 2, bash("git commit -F banned\\ dir/msg.txt", tmp)],
-  // git follows `link` before the `..`, so the file is the clean one beside
-  // `deep` and not the banned one beside `link`.
-  ["ALLOW  .. out of a symbolic link, to a clean file", 0, bash("git commit -F link/../msg.txt", tmp)],
+  // As it stands `link/..` holds a clean file, but the command replaces `link`.
+  [
+    "BLOCK  .. out of a symbolic link the command replaces",
+    2,
+    bash("rm link && mkdir link && git commit --allow-empty -F link/../msg.txt", tmp),
+  ],
   // An argument that names a git command does not take the file from the
   // command the argument belongs to. `clean dir` holds a clean file of the same name.
   ...[
