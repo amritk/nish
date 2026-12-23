@@ -8540,6 +8540,80 @@ So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
 20 ids. For 500 the evidence is the plan alone, and a hash join that built its
 hash from `v`, or needed more than one batch, would not keep the order.
 
+## WP56 S2: a file generator with a string builder
+
+The generator of
+[WP56 S0](#wp56-s0-a-file-generators-peak-memory-by-file-count), run again with
+`builder.ts` beside `naive.ts` and `today.ts`:
+`bash bench/wp56-generator/run.sh`. `builder.ts` is `today.ts` with a
+`builder()` from `nish:string` where `today.ts` pushes into `parts`, and it
+writes the same files, which the script checks. "Over the 0-file run" is what
+generation added on top of the spec and the model.
+
+The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads, `taskset -c 1`, 5
+interleaved rounds. Each figure is a median with its spread, MB is 1,000,000
+bytes, and a `band` is the largest gap in any one round between a program and
+a byte-identical copy of itself. The bench code is the squash commit on `main`
+that adds this section; both runs below were at a pre-squash branch commit
+whose bench code the squash carries unchanged.
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive.ts` | 0 files | 0.00 | 85.13 | 85.13 to 85.13 | 0.13 | 0.00 | 104 | 90 to 121 | 14 |
+| `naive.ts` | 1,000 files | 2.56 | 164.04 | 164.04 to 164.04 | 0.00 | 78.91 | 135 | 130 to 149 | 26 |
+| `naive.ts` | 2,000 files | 5.12 | 276.76 | 276.76 to 276.76 | 0.00 | 191.63 | 202 | 194 to 210 | 13 |
+| `naive.ts` | 4,000 files | 10.25 | 593.95 | 593.95 to 593.95 | 0.00 | 508.82 | 395 | 374 to 463 | 48 |
+| `naive.ts` | 8,000 files | 20.50 | 1608.32 | 1608.31 to 1608.32 | 0.00 | 1523.19 | 938 | 900 to 1100 | 260 |
+| `today.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 94 | 90 to 129 | 16 |
+| `today.ts` | 1,000 files | 2.56 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 96 to 110 | 13 |
+| `today.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 116 | 110 to 121 | 10 |
+| `today.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 134 | 130 to 189 | 53 |
+| `today.ts` | 8,000 files | 20.50 | 85.92 | 85.92 to 85.92 | 0.00 | 0.79 | 210 | 168 to 248 | 82 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.39 | 155.39 to 155.39 | 0.00 | 70.25 | 134 | 125 to 151 | 9 |
+| `builder.ts` | 0 files | 0.00 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 98 | 91 to 109 | 13 |
+| `builder.ts` | 1,000 files | 2.56 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 105 | 96 to 162 | 48 |
+| `builder.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 111 | 108 to 121 | 23 |
+| `builder.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 145 | 133 to 166 | 31 |
+| `builder.ts` | 8,000 files | 20.50 | 85.79 | 85.79 to 85.79 | 0.00 | 0.66 | 180 | 168 to 248 | 40 |
+| `builder.ts` | one file, 3,951 schemas | 10.00 | 105.19 | 105.19 to 105.19 | 0.00 | 20.05 | 126 | 107 to 148 | 21 |
+
+| gate | `naive.ts` | `today.ts` | `builder.ts` |
+| --- | --- | --- | --- |
+| G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 | missed: 0.66 MB over, band 0.00 |
+| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.39 MB, limit 110.14 MB | met: 105.19 MB, limit 110.14 MB |
+
+`builder.ts` meets G2. Its one 10.00 MB file costs 20.05 MB over the 0-file
+run, against 70.25 MB for `today.ts`: the text once in the builder, and once
+more in the string `toString` makes for the write.
+
+It misses G1, as `today.ts` does, because `index.ts` has one line per file and
+the program holds the whole of it before writing it.
+`bash bench/wp56-generator/run.sh --no-index` measures copies of the three
+programs that write no index. It was run straight after the run above, on the
+same CPU, with 5 interleaved rounds:
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive-no-index.ts` | 0 files | 0.00 | 85.00 | 85.00 to 85.13 | 0.13 | 0.00 | 96 | 88 to 203 | 93 |
+| `naive-no-index.ts` | 1,000 files | 2.53 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 106 | 95 to 129 | 29 |
+| `naive-no-index.ts` | 2,000 files | 5.06 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 120 | 113 to 122 | 27 |
+| `naive-no-index.ts` | 4,000 files | 10.12 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 153 | 135 to 167 | 20 |
+| `naive-no-index.ts` | 8,000 files | 20.25 | 85.26 | 85.26 to 85.26 | 0.00 | 0.26 | 182 | 166 to 198 | 64 |
+| `today-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 93 | 87 to 104 | 17 |
+| `today-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 97 to 128 | 26 |
+| `today-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 124 | 104 to 131 | 14 |
+| `today-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 136 | 129 to 147 | 17 |
+| `today-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.12 to 85.14 | 0.01 | 0.00 | 179 | 176 to 202 | 33 |
+| `builder-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 90 | 81 to 111 | 26 |
+| `builder-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 104 | 93 to 119 | 10 |
+| `builder-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 120 | 118 to 122 | 15 |
+| `builder-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 132 | 130 to 151 | 50 |
+| `builder-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 176 | 165 to 194 | 22 |
+
+Without the index, `builder.ts` and `today.ts` meet G1: neither peak differs
+between 1,000 and 8,000 files. `naive.ts` still misses it, by 0.13 MB with a
+band of 0.00. Wall time is listed for scale and no gate reads it.
+
 ## WP92 S6: flexbox layout of 10,000 nodes
 
 `bench/ui-layout` lays out one page of exactly 10,000 nodes with

@@ -30,6 +30,7 @@ import {
   isThreadsSource,
   markAtomicClass,
 } from "../features/parallel/parallel"
+import { builderNewMessage, markBuilderClass } from "../features/builder/check"
 import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
@@ -1047,6 +1048,10 @@ const resolveNewInitializer = (ctx: CheckContext, owner: StructInfo, field: Fiel
     ctx.table.isOpaque(made.type)
   ) {
     ctx.error(init, notLiteral)
+    return
+  }
+  if (made.builder && !ctx.program.isBuilderLibrary()) {
+    ctx.error(init, builderNewMessage())
     return
   }
   if (!ctx.table.assignable(made.type, field.type)) {
@@ -2156,6 +2161,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
   }
   checkJsonOptions(ctx, info)
   markAtomicClass(ctx.program, info)
+  markBuilderClass(ctx.program, info)
   const floor = computeLayout(ctx, info)
   info.collected = true
   reportWastefulPadding(ctx, info, floor, prefix)

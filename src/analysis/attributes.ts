@@ -38,6 +38,16 @@
 
 import { WIPE_MEMSET } from "../features/secret/emit"
 import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import {
+  BUILDER_CLEAR,
+  BUILDER_OPEN,
+  BUILDER_TEXT_OF,
+  builderRoleIn,
+  isAppendedTemplate,
+  isAppendOfText,
+  isBuilderIntrinsic,
+  mayKeepBuilder,
+} from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
@@ -398,12 +408,15 @@ export class LoopScope {
    * has none to give back.
    */
   allocates: boolean
+  /** WP56: a pass calls a function that makes builders, so its bracket releases the builder stack too. */
+  makesBuilders: boolean
 
   constructor(loop: Node, body: Node) {
     this.loop = loop
     this.body = body
     this.scoped = false
     this.allocates = false
+    this.makesBuilders = false
     this.why = 0
     this.at = null
     this.name = ""
@@ -1010,6 +1023,19 @@ export class FunctionFacts {
    */
   usesRegion: boolean
   /**
+   * WP56: calls `nish:string`'s `builder()`, directly or through a callee
+   * (fixpoint): it may leave a builder on the thread's stack. What puts the
+   * stack's bracket beside an arena scope's, and what refuses the call in a
+   * parallel body or a task.
+   */
+  makesBuilders: boolean
+  /**
+   * WP56: the function lets go of the builders it made at every exit
+   * (`settleBuilderScopes`): beside its arena scope, or on its own where the
+   * caller is a host, which has no scope to do it.
+   */
+  builderScope: boolean
+  /**
    * WP49 stage 5, part 3: spawns a task with an object or array it shares,
    * directly or through a callee (fixpoint). The task holds it past the call
    * and past the spawner's return, in the executor's queue, which is a root
@@ -1220,6 +1246,8 @@ export class FunctionFacts {
     this.readsArenaState = false
     this.opensArena = false
     this.usesRegion = false
+    this.makesBuilders = false
+    this.builderScope = false
     this.feedsTasks = false
     this.callSites = []
     this.escapingNodes = []
@@ -1308,14 +1336,26 @@ export class FunctionFacts {
     return node.id < this.stackSites.length && this.stackSites[node.id]
   }
 
-  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
-  scopesPass(body: Node): boolean {
+  /** What was decided about the passes of the loop whose body is `body`, or null when it is no loop's. */
+  passScope(body: Node): LoopScope | null {
     for (const scope of this.loopScopes) {
       if (scope.body === body) {
-        return scope.scoped
+        return scope
       }
     }
-    return false
+    return null
+  }
+
+  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
+  scopesPass(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.scoped
+  }
+
+  /** WP56: a pass of `body` makes builders, so its bracket releases the builder stack too. */
+  passMakesBuilders(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.makesBuilders
   }
 
   scopesAnyPass(): boolean {
@@ -1783,6 +1823,11 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
         isSpawnedTask(unit, owner)
       ) {
         return use(USE_ESCAPE)
+      }
+      // WP56: an append copies its text's bytes, where any other function is
+      // taken to keep a string it is handed.
+      if (at === 1 && isAppendOfText(program, callee)) {
+        return use(USE_READ)
       }
       return argumentUse(callee, at)
     }
@@ -4542,7 +4587,7 @@ class FactCollector {
       this.facts.readsMemory = true // `.length` loads the header through the string pointer
       return
     }
-    if (isTemplateExpression(node)) {
+    if (isTemplateExpression(node) && !isAppendedTemplate(program, this.unit.parents, node)) {
       const parts = templateParts(node)
       if (parts.length > 1) {
         this.facts.callees.add("nish_str_concat")
@@ -5263,6 +5308,12 @@ const collectStatedFacts = (
     return facts
   }
 
+  // WP56: one of `nish:string`'s intrinsics, whose body the emitter writes.
+  if (isBuilderIntrinsic(program, sig)) {
+    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig)))
+    return facts
+  }
+
   // One of `std/sync/shm.ts`'s window intrinsics, whose body the emitter writes.
   if (isShmWindowIntrinsic(program, sig)) {
     applyStance(facts, markShmWindow(facts))
@@ -5607,6 +5658,7 @@ const needsStance = (program: CheckedProgram, sig: FunctionSig): boolean =>
   isChannelSend(sig) ||
   isAtomicMethod(sig) ||
   isRegionIntrinsic(program, sig) ||
+  isBuilderIntrinsic(program, sig) ||
   isShmWindowIntrinsic(program, sig) ||
   isRegionEntry(sig) ||
   isSpawnEntry(sig) ||
@@ -5841,6 +5893,36 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
   facts.writesElsewhere = true
   const each = new ParamStance(STANCE_WRITES_NONE, STANCE_KEEPS_PAST, false)
   return new BodilessStance(each, each, false)
+}
+
+/**
+ * WP56: one of `nish:string`'s intrinsics (`src/features/builder/emit.ts`). Each
+ * source body is a call of itself, so nothing is read off it: the instance
+ * says what its one runtime call does. All but `textOf` write the builder and
+ * the block it owns, and no pointer is kept: a string's bytes are copied. The
+ * thread's builder stack is allocator state, as the arena is, and counts as no
+ * shared write. `textOf` writes only the string it answers, a fresh one. A
+ * growth can end the program (`nish_oom`), so only `clearIn`, one store,
+ * surely returns.
+ */
+const markBuilderIntrinsic = (facts: FunctionFacts, role: i32): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
+  facts.willReturn = role === BUILDER_CLEAR
+  if (role === BUILDER_OPEN) {
+    facts.makesBuilders = true
+  }
+  if (role === BUILDER_TEXT_OF) {
+    facts.allocates = true
+    facts.allocatesItself = true
+    facts.returnsAllocation = true
+    return new BodilessStance(statesNothing(), statesNothing(), false)
+  }
+  return new BodilessStance(
+    new ParamStance(STANCE_WRITES_DEEP, STANCE_KEEPS_NONE, false),
+    statesNothing(),
+    false
+  )
 }
 
 /**
@@ -6177,6 +6259,7 @@ export const analyzeFunctions = (
       }
     }
   }
+  settleBuilderScopes(units, table, facts)
   for (const f of facts.list) {
     // Both are `willreturn` and the function already writes (it allocates),
     // so nothing else moves. A scoped pass reads its mark inline and calls
@@ -6187,8 +6270,51 @@ export const analyzeFunctions = (
     if (f.arenaScope || f.scopesAnyPass()) {
       f.callees.add("nish_arena_release")
     }
+    if (f.builderScope || (f.makesBuilders && f.scopesAnyPass())) {
+      f.callees.add("nish_builders_release")
+    }
   }
   return facts
+}
+
+/**
+ * WP56: which functions let go of their own builders. One with an arena scope
+ * does it as it rewinds. One that answers a `string` has no such scope and
+ * leaves its builders to its caller's, but the N-API shim and a C host bracket
+ * an exported call with `nish_arena_mark` and `nish_arena_release` alone, which
+ * free no block, so every call would leak one. An exported function a host is
+ * described therefore frees them itself, where it is `contained`: nothing it
+ * allocated is reachable once it returns except through its answer. A function
+ * whose answer may keep a builder, a closure that captured one included, is
+ * left out: `refuseBuilders` in `src/interop/abi.ts` refuses an exported one,
+ * but `described` is set on a module's private functions too, and one of those
+ * may give its caller the builder it made.
+ */
+const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
+  let made = false
+  for (const f of facts.list) {
+    f.builderScope = f.arenaScope && f.makesBuilders
+    made = made || f.makesBuilders
+  }
+  if (!made || !table.hostCallsExports) {
+    return
+  }
+  const programs = units.map((unit) => unit.program)
+  for (const unit of units) {
+    for (const sig of unit.program.functions) {
+      const f = facts.get(sig.name)
+      if (
+        f !== null &&
+        f.makesBuilders &&
+        f.contained &&
+        sig.described &&
+        !sig.suspends() &&
+        !mayKeepBuilder(programs, table, sig.returnType)
+      ) {
+        f.builderScope = true
+      }
+    }
+  }
 }
 
 /**
@@ -7153,6 +7279,10 @@ const propagateCallee = (
     }
     if (calleeFacts.usesRegion && !f.usesRegion) {
       f.usesRegion = true
+      changed = true
+    }
+    if (calleeFacts.makesBuilders && !f.makesBuilders) {
+      f.makesBuilders = true
       changed = true
     }
     if (calleeFacts.feedsTasks && !f.feedsTasks) {

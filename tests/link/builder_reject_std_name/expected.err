@@ -1,0 +1,1 @@
+main.ts:2:25: error: `nish/string` is the builtin module `nish:string`: import `Builder` and `builder` from `nish:string`
