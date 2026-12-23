@@ -2003,10 +2003,6 @@ class YamlParser {
   private pos: i32 = 0
   private len: i32 = 0
   private depth: i32 = 0
-  /** Whether `DEPTH_LIMIT` cut the text short, so the collections it left open are not reported. */
-  private depthHit: boolean = false
-  /** Whether the current document already has its `EXPANSION_LIMIT`. */
-  private expansionReported: boolean = false
   private maxDepth: i32 = 1000
   private doc: i32 = 0
   /** The indent a flow collection's continuation lines must pass. */
@@ -2029,6 +2025,10 @@ class YamlParser {
   private lineContent: i32 = 0
   /** Where the current document's `---` is, or `-1` when it has none. */
   private markerAt: i32 = -1
+  /** Whether `DEPTH_LIMIT` cut the text short, so the collections it left open are not reported. */
+  private depthHit: boolean = false
+  /** Whether the current document already has its `EXPANSION_LIMIT`. */
+  private expansionReported: boolean = false
   private flowIndentReported: boolean = false
   private uniqueKeys: boolean = true
   private keepComments: boolean = false
@@ -3780,9 +3780,11 @@ class YamlParser {
           this.checkImplicitKeyLine(afterItem)
         }
         const value: i32 = this.parseFlowValue(YAML_RBRACKET)
+        this.trackSingleKey(item)
         item = this.singlePairMap(this.makePair(item, value))
         this.skipFlowWs()
       } else if (explicit) {
+        this.trackSingleKey(item)
         item = this.singlePairMap(this.makePair(item, YAML_NONE))
       }
       this.scratchTop = yamlStackPush(this.scratch, this.scratchTop, item)
@@ -4016,6 +4018,21 @@ class YamlParser {
     return yamlSameBytes(this.text, stream.start(a), stream.end(a), stream.start(b), stream.end(b))
   }
 
+  /** Whether the text of `key` is not its own source: an alias or a collection. */
+  private isSpelledKey(key: i32): boolean {
+    const kind: i32 = this.stream.kind(key)
+    return kind === YAML_ALIAS || kind === YAML_MAP || kind === YAML_SEQ
+  }
+
+  /**
+   * Whether `key`, an earlier key of a map that holds no set yet, is compared
+   * with a later one. An alias or a collection that was spelled out gave its map
+   * a set, so one in a map without a set was refused, and must not be spelled now.
+   */
+  private isUnheldKey(key: i32): boolean {
+    return !this.isMergeKey(key) && !this.isSpelledKey(key)
+  }
+
   /**
    * Reports `key` when an earlier pair of the map whose pairs start at scratch
    * slot `base` has an equal key. Up to YAML_PAIRWISE_KEYS pairs of scalar keys
@@ -4034,8 +4051,7 @@ class YamlParser {
     if (base < 0 || base > top) {
       return set
     }
-    const kind: i32 = stream.kind(key)
-    const spelled: boolean = kind === YAML_ALIAS || kind === YAML_MAP || kind === YAML_SEQ
+    const spelled: boolean = this.isSpelledKey(key)
     let text: string = ""
     if (spelled) {
       // Charged even when nothing compares keys here: a reader of the stream
@@ -4057,7 +4073,7 @@ class YamlParser {
       while (i < this.scratchTop) {
         const other: i32 = stream.key(yamlAt(this.scratch, i))
         let same: boolean = this.sameKeyBytes(other, key)
-        if (!same && !this.isMergeKey(other)) {
+        if (!same && this.isUnheldKey(other)) {
           if (!decoded) {
             text = yamlKeyText(stream, key)
             decoded = true
@@ -4090,7 +4106,7 @@ class YamlParser {
       let i: i32 = base
       while (i < this.scratchTop) {
         const other: i32 = stream.key(yamlAt(this.scratch, i))
-        if (!this.isMergeKey(other)) {
+        if (this.isUnheldKey(other)) {
           keys.add(yamlKeyText(stream, other))
         }
         i += 1
@@ -4105,6 +4121,11 @@ class YamlParser {
       this.reportDuplicateKey(key, text)
     }
     return held
+  }
+
+  /** `trackKey` for the only key of a map: nothing to compare it with, but what it spells out still counts. */
+  private trackSingleKey(key: i32): void {
+    this.releaseKeySet(this.trackKey(this.scratchTop, key, -1))
   }
 
   /** Hands the key set a finished map held back to the pool, without its table once that is large. */

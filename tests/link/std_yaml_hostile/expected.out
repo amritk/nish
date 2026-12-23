@@ -20,9 +20,16 @@ a hundred aliases in keys: 0
 a limit in each of two documents: 2
 keys known to be unique past the limit: false
 limited with uniqueKeys off: true
+a few single pairs: 0
+limited in single pairs: true
+a repeat after the limit: 2
+  EXPANSION_LIMIT@49252
+  DUPLICATE_KEY@152026
 colliding keys: linear
 an alias in collection keys: linear
 an alias as the key: linear
+scalar keys after an alias: linear
+alias keys past the limit: linear
 many anchors: linear
 many tag handles: linear
 a long tag prefix: linear

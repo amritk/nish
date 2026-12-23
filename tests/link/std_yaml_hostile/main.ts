@@ -89,6 +89,39 @@ const aliasAsKeys = (n: i32): string => {
   return lines.join("");
 };
 
+/** A scalar of `n * 20` bytes, then `n` small maps that each have it as a key before their scalar ones. */
+const aliasThenScalars = (n: i32): string => {
+  const lines: string[] = [`- &long ${longWord(n * 20)}\n`];
+  for (let i: i32 = 0; i < n; i += 1) {
+    lines.push("- {*long : 0, a, b, c, d, e, f, g, h, i, j, k, l, m, n}\n");
+  }
+  return lines.join("");
+};
+
+/** One map of a thousand aliases to a scalar of `n * 10` bytes, then one of `n` and a scalar key. */
+const aliasesPastLimit = (n: i32): string => {
+  const lines: string[] = [`- &long ${longWord(n * 10)}\n-\n`];
+  for (let i: i32 = 0; i < 1000; i += 1) {
+    lines.push("  *long : 0\n");
+  }
+  lines.push("-\n");
+  for (let i: i32 = 0; i < n; i += 1) {
+    lines.push("  *long : 0\n");
+  }
+  lines.push("  z: 0\n");
+  return lines.join("");
+};
+
+/** A flow sequence of `n` single pairs, the key of each an alias to one scalar of `n * 10` bytes. */
+const aliasInPairs = (n: i32): string => {
+  const lines: string[] = [`- &long ${longWord(n * 10)}\n- [`];
+  for (let i: i32 = 0; i < n; i += 1) {
+    lines.push("*long : 0, ");
+  }
+  lines.push("z]\n");
+  return lines.join("");
+};
+
 /** `n` anchors, then `n` aliases to the first of them. */
 const manyAnchors = (n: i32): string => {
   const lines: string[] = [];
@@ -197,6 +230,11 @@ const limits = (): boolean => {
   options.uniqueKeys = false;
   const loose = parseYamlWith(aliasInKeys(4000), options);
   console.log(`limited with uniqueKeys off: ${loose.errorCount() > 0}`);
+  // A reader spells the key of a sequence's single pair too, so it counts as any other.
+  show("a few single pairs", parseYaml(aliasInPairs(100)));
+  console.log(`limited in single pairs: ${parseYaml(aliasInPairs(4000)).errorCount() > 0}`);
+  // Keys past the limit are left out, and the ones after them still compared.
+  show("a repeat after the limit", parseYaml(`${aliasThenScalars(2000)}- {*long : 0, y, y}\n`));
   return limited === 2;
 };
 
@@ -206,6 +244,8 @@ export const main = (): number => {
   held = linear("colliding keys", collidingKeys(10), collidingKeys(13)) && held;
   held = linear("an alias in collection keys", aliasInKeys(2500), aliasInKeys(20000)) && held;
   held = linear("an alias as the key", aliasAsKeys(500), aliasAsKeys(4000)) && held;
+  held = linear("scalar keys after an alias", aliasThenScalars(250), aliasThenScalars(2000)) && held;
+  held = linear("alias keys past the limit", aliasesPastLimit(1000), aliasesPastLimit(8000)) && held;
   held = linear("many anchors", manyAnchors(2500), manyAnchors(20000)) && held;
   held = linear("many tag handles", manyHandles(2500), manyHandles(20000)) && held;
   held = linear("a long tag prefix", longPrefix(500), longPrefix(4000)) && held;
