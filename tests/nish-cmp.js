@@ -34472,6 +34472,25 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // WP56 S2: the string builder's own programs. The reference has no `nish:string`.
+  ...[
+    "bench/builder-loop.ts",
+    "docs/cookbook/mem-builder.ts",
+    "tests/cases/mem_builder_api.ts",
+    "tests/cases/mem_builder_await.ts",
+    "tests/cases/mem_builder_pass_scope.ts",
+    "tests/cases/mem_builder_recursion.ts",
+    "tests/cases/mem_builder_region.ts",
+    "tests/cases/mem_builder_scopes.ts",
+    "tests/cases/mem_builder_template.ts",
+    "tests/link/builder_export_header/main.ts",
+    "tests/link/builder_export_hidden/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "builder() from nish:string",
+    why: "a program new in this change: it imports `nish:string`, which the reference refuses as an unknown builtin module",
+  })),
   // The same export seen from every other importer of nish/text: one `define` line of text.ll.
   {
     changelog: "zero-based lines and UTF-16 columns",
@@ -34495,6 +34514,37 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // `PreforkConfig` gains `steer`.
+  ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].flatMap((program) =>
+    ["main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: "spread connections over every worker",
+      why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes, and the program that lays one out and its header move",
+    }))
+  ),
+  {
+    program: "tests/link/net_prefork_pin/main.ts",
+    file: "exit",
+    changelog: "spread connections over every worker",
+    why: "the program sets `PreforkConfig.steer`, which the seed's nish/net/prefork does not declare, so only the candidate compiles it",
+  },
+  ...["bytes.ll", "prefork.ll", "server.ll", "main.h"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "spread connections over every worker",
+    why: "a case new in this change that imports nish/net/prefork and nish/bytes: the reference ships the older std/, whose `PreforkConfig` has no `steer` and whose nish/bytes lacks strings added since",
+  })),
+  ...["db.ll", "grpc.ll", "http2-tls.ll", "main.ll", "static.ll"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/http-server.ts, std/net/http3-server.ts or std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names another attribute group",
+  })),
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
+  ),
 ]
 
 /**

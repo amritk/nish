@@ -68336,17 +68336,16 @@ if (!only || "playground".includes(only)) {
           await page.keyboard.insertText(source)
           return editorText(page)
         }
+        // xterm.js draws a write after the status line has changed, so an end
+        // waits for its own line in the terminal too: a read before it can
+        // miss the program's last output. The terminal has each status as it
+        // stands, but for "refused: exit 1", which it has as
+        // "compile failed: exit 1".
+        const ended = (seen, line) =>
+          /^(exit -?\d+|refused: .*|stopped|the build failed)$/.test(line) && seen.includes(line.replace(/^refused: /, " failed: "))
         const runAndWait = async (what, ms, page) => {
           await page.click("#run")
-          // xterm.js renders a write after the status line has changed, so an
-          // exit waits for its own line in the terminal too.
-          return waitFor(
-            what,
-            ms,
-            page,
-            (seen, line) =>
-              /^(refused: .*|stopped|the build failed.*)$/.test(line) || (/^exit -?\d+$/.test(line) && seen.includes(line))
-          )
+          return waitFor(what, ms, page, ended)
         }
         const attempt = async (names, body) => {
           try {
@@ -68425,7 +68424,7 @@ if (!only || "playground".includes(only)) {
           await page.keyboard.type("world")
           await page.keyboard.press("Enter")
           await page.keyboard.press("Control+D")
-          const seen = await waitFor("stdin.ts answers and exits", 30000, page, (seen, line) => /^(exit|stopped)/.test(line))
+          const seen = await waitFor("stdin.ts answers and exits", 30000, page, ended)
           record(wanted[5], seen.includes("hello, world") && seen.includes("1 lines") && /exit 0\s*$/.test(seen), seen)
         })
 
@@ -69816,6 +69815,322 @@ if (!only || "std_json_value_ranges".includes(only)) {
   )
 }
 
+// What a golden cannot show of `nish:string`: the range check of `appendBytes`
+// natively and under Node, and that each scope's exit really frees its bytes.
+if (selects("builder_runtime")) {
+  const dir = path.join(buildDir, "builder-runtime")
+  fs.mkdirSync(dir, { recursive: true })
+  const range = path.join(dir, "range.ts")
+  for (const [start, end] of [
+    [2, 1],
+    [-1, 2],
+    [0, 4],
+  ]) {
+    fs.writeFileSync(
+      range,
+      `import { builder } from "nish:string"
+export const main = (): i32 => {
+  const b = builder()
+  const bytes = new Array<u8>(3)
+  // Read from an array: a literal range that breaks the contract is refused when it compiles.
+  const at: i32[] = [${start}, ${end}]
+  b.appendBytes(bytes, at[0], at[1])
+  console.log("appended")
+  return 0
+}
+`
+    )
+    const exe = path.join(dir, "range")
+    const built = spawnNish([range, "--link", exe, "-o", `${exe}.ll`], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const said = `slice out of range: [${start}, ${end}) of length 3\n`
+    check(
+      `builder_runtime: appendBytes(bytes, ${start}, ${end}) of three bytes exits 1 natively`,
+      built.status === 0 && ran.status === 1 && ran.stdout === "" && ran.stderr === said,
+      `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
+    )
+    const hosted = runUnderPrelude(range, [], "main", { timeout: 60000 })
+    check(
+      `builder_runtime: appendBytes(bytes, ${start}, ${end}) of three bytes exits 1 under Node`,
+      hosted.status === 1 && hosted.stdout === "" && hosted.stderr === said,
+      `exit ${hosted.status}\n${hosted.stdout}${hosted.stderr}`
+    )
+  }
+
+  // `appendBytes` checks its range as a caller contract, so a default build
+  // accepts a call whose guard proves it and refuses any other at the call.
+  for (const [what, guard, want] of [
+    ["accepts a guarded", "if (start >= 0 && start <= end && end <= bytes.length) ", 0],
+    ["refuses an unguarded", "", 1],
+  ]) {
+    const guarded = path.join(dir, "guarded.ts")
+    fs.writeFileSync(
+      guarded,
+      `import { builder } from "nish:string"
+export const cut = (bytes: u8[], start: i32, end: i32): string => {
+  const out = builder()
+  ${guard}{ out.appendBytes(bytes, start, end) }
+  return out.toString()
+}
+export const main = (): i32 => (cut([97, 98, 99], 1, 3) === "bc" ? 0 : 3)
+`
+    )
+    const exe = path.join(dir, "guarded")
+    fs.rmSync(exe, { force: true })
+    // strict: the panic gate is what is under test, so no `--allow-panics`.
+    const built = spawnSync(NISH, [guarded, "--link", exe, "-o", `${exe}.ll`], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const said = `${built.stdout}${built.stderr}`
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      `builder_runtime: a default build ${what} appendBytes`,
+      want === 0
+        ? built.status === 0 && ran.status === 0
+        : built.status === 1 && said.includes("guarded.ts:4:") && !said.includes("nish:string:"),
+      `exit ${built.status}, ran ${ran.status}\n${said}`
+    )
+  }
+
+  // Two bytes of a three-byte character: Node decodes them to one U+FFFD, which
+  // is three bytes itself, so `length` has to count the bytes appended.
+  const cut = path.join(dir, "cut.ts")
+  fs.writeFileSync(
+    cut,
+    `import { builder } from "nish:string"
+export const main = (): i32 => {
+  const b = builder()
+  const bytes: u8[] = [226, 130]
+  b.appendBytes(bytes, 0, 2)
+  const all = builder()
+  all.appendBuilder(b)
+  b.appendBuilder(b)
+  console.log(\`${"${b.length} ${all.length}"}\`)
+  const twice = builder()
+  twice.append("ab")
+  twice.append("c")
+  twice.appendBuilder(twice)
+  console.log(twice.toString())
+  return 0
+}
+`
+  )
+  const cutExe = path.join(dir, "cut")
+  const cutBuilt = spawnNish([cut, "--link", cutExe, "-o", `${cutExe}.ll`], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  const cutNative = cutBuilt.status === 0 ? spawnSync(cutExe, { encoding: "utf8", timeout: 60000 }) : cutBuilt
+  const cutHosted = runUnderPrelude(cut, [], "main", { timeout: 60000 })
+  check(
+    "builder_runtime: `length` counts the bytes of a cut character, and a builder appends itself, natively and under Node",
+    cutNative.stdout === "4 2\nabcabc\n" && cutHosted.stdout === "4 2\nabcabc\n",
+    `native ${cutNative.stdout}${cutNative.stderr}\nnode ${cutHosted.stdout}${cutHosted.stderr}`
+  )
+
+  // The builder stack is a native-only part of runtime-text.c, so on wasm32
+  // runtime-region.c may name neither it nor its release.
+  const nm = ["llvm-nm", "llvm-nm-18"].find(has)
+  if (nm === undefined) {
+    skip("builder_runtime: no llvm-nm on PATH, so the symbols runtime-region.c names on wasm32 are not read")
+  } else {
+    const regionObject = path.join(dir, "region-wasm.o")
+    const regionUnit = spawnSync(
+      "clang",
+      ["-O1", "-D__wasm__", "-c", path.join(root, "runtime/runtime-region.c"), "-o", regionObject],
+      { encoding: "utf8", timeout: 60000 }
+    )
+    const regionNames =
+      regionUnit.status === 0 ? spawnSync(nm, ["-u", regionObject], { encoding: "utf8", timeout: 60000 }) : regionUnit
+    check(
+      "builder_runtime: runtime-region.c names no builder symbol when it is built for wasm32",
+      regionNames.status === 0 &&
+        regionNames.stdout.includes("nish_region_chunk") &&
+        !regionNames.stdout.includes("nish_builder"),
+      `${regionNames.stdout}${regionNames.stderr}`
+    )
+  }
+
+  // The unit asserts the size of its own slot, which a 64-bit build cannot
+  // check for wasm32's four-byte pointers.
+  fs.writeFileSync(
+    path.join(dir, "stdlib.h"),
+    "void abort(void); void *malloc(unsigned long); void *calloc(unsigned long, unsigned long); void free(void *); void exit(int);\n"
+  )
+  const narrow = spawnSync(
+    "clang",
+    [
+      "--target=wasm32-unknown-unknown",
+      "-ffreestanding",
+      "-isystem",
+      dir,
+      "-Os",
+      "-c",
+      path.join(root, "runtime/runtime-region.c"),
+      "-o",
+      path.join(dir, "region-32.o"),
+    ],
+    { encoding: "utf8", timeout: 60000 }
+  )
+  check("builder_runtime: runtime-region.c compiles for a 32-bit target", narrow.status === 0, narrow.stderr)
+
+  // A private name `nish:string` shared with `std/region.ts` would have both
+  // qualified by their path from the entry, which holds that directory's depth.
+  const spelled = [path.join(root, "tests/cases/mem_builder_region.ts"), "tests/cases/mem_builder_region.ts"].map(
+    (entry) => {
+      const ll = path.join(dir, "names.ll")
+      const built = spawnNish([entry, "-o", ll], { cwd: root, encoding: "utf8", timeout: 60000 })
+      return built.status === 0 ? fs.readFileSync(ll, "utf8").replace(/^(source_filename|; ).*$/gm, "") : built.stderr
+    }
+  )
+  check(
+    "builder_runtime: a program with a region and a builder has no clashing private name",
+    spelled[0] === spelled[1] && spelled[0].includes("@nish.openIn(") && !/@nish\.\w*std_\w*\$\./.test(spelled[0]),
+    [...new Set(spelled.join("\n").match(/@nish\.\w*\$\.\w+/g))].join("\n")
+  )
+
+  // A host rewinds the arena after an exported call and frees no builder, so
+  // the function it calls does. Without the flag it leaves them to its caller.
+  const releases = (entry, flags) => {
+    const ll = path.join(dir, "export.ll")
+    const built = spawnNish([entry, "-o", ll, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const body = built.status === 0 ? fs.readFileSync(ll, "utf8").split("@greeting(")[1].split("\n}")[0] : ""
+    const parts = body.split("call void @nish_builders_release(")
+    const early = parts.length > 1 && parts[parts.length - 1].includes("tail call ")
+    return `exit ${built.status}, ${parts.length - 1} release(s)${early ? ", then a tail call" : ""}`
+  }
+  const exported = "tests/link/builder_export_header/greeting.ts"
+  const header = ["--emit-header", path.join(dir, "export.h")]
+  const described = releases(exported, header)
+  const own = releases(exported, [])
+  check(
+    "builder_runtime: an exported function a host calls frees the builders it made",
+    described === "exit 0, 1 release(s)" && own === "exit 0, 0 release(s)",
+    `with --emit-header: ${described}\nwithout: ${own}`
+  )
+
+  // Its last call takes scalars alone, so nothing it is given can hold one of
+  // the builders freed before it, and it stays a tail call.
+  const tail = path.join(dir, "tail.ts")
+  fs.writeFileSync(
+    tail,
+    `import { builder } from "nish:string"
+export const nums = (n: i32): u8[] => {
+  const xs: u8[] = []
+  for (let i = 0; i < n; i++) xs.push(65)
+  return xs
+}
+export const greeting = (n: i32): u8[] => {
+  const out = builder()
+  out.append("hello, ")
+  return nums(out.length + n)
+}
+`
+  )
+  const tailed = releases(tail, header)
+  check(
+    "builder_runtime: an exported function frees its builders before its tail call",
+    tailed === "exit 0, 1 release(s), then a tail call",
+    tailed
+  )
+
+  // Each loop makes 1,000 builders of 4 MB. The 1 GB address space holds them
+  // only if the exit of the scope it is named for frees each one.
+  const loops = [
+    ["a function", "const one = (): i32 => { const b = builder(); b.reserve(4000000); return b.length }", "n += one()"],
+    ["a pass", "", "const b = builder(); b.reserve(4000000); n += b.length"],
+  ]
+  // `Arena.mark` turns the scopes of its function's passes off, and a function
+  // that pushes into its caller's array takes none, so that only the block's
+  // own exit is left to free these.
+  const block = "using a = arena(); const b = builder(); b.reserve(4000000); n += b.length"
+  const marked = "const m = Arena.mark(); if (m < 0) { return 1 }"
+  const leaves = `const one = (i: i32, kept: string[]): i32 => {
+  let n = 0
+  kept.push(\`${"$"}{i}\`)
+  { ${block}\nif (i >= 0) { return n }\nn += 1 }
+  return n
+}`
+  loops.push(
+    // `one` answers a string, so it has no scope of its own: its call frees the
+    // builder it left (the call-site reclaim).
+    [
+      "a call that answers a string",
+      'const one = (): string => { const b = builder(); b.reserve(4000000); b.append("x"); return b.toString() }',
+      "n += one().length - 1",
+      marked,
+    ],
+    ["a `using arena()` block", "", `{ ${block} }`, marked],
+    ["a block that `continue` leaves", "", `${block}\nif (i >= 0) { continue }\nn += 1`, marked],
+    ["a block that `break` leaves", "", `for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { break }\nn += 1 }`, marked],
+    [
+      "a block a labelled `continue` leaves",
+      "",
+      `out: for (let k = 0; k < 1; k++) { for (let j = 0; j < 2; j++) { ${block}\nif (i >= 0) { continue out }\nn += 1 } }`,
+      marked,
+    ],
+    ["a block that `return` leaves", leaves, "n += one(i, kept)", `${marked}\nconst kept: string[] = []`],
+    // The addend is negative, which is where a recursion that adds after its
+    // call would leave the loop it is made into, if it were made into one.
+    [
+      "a recursion that adds",
+      `const down = (n: i32, step: i32): i32 => {
+  if (n <= 0) { return 0 }
+  const b = builder()
+  b.reserve(4000000)
+  const k = step + b.length
+  return k + down(n - 1, step)
+}`,
+      "n += down(2, -1) + 2",
+      marked,
+    ]
+  )
+  if (process.platform !== "linux") {
+    skip("builder_runtime: the address-space cap needs Linux")
+  }
+  for (const [what, helper, body, first] of process.platform === "linux" ? loops : []) {
+    const source = path.join(dir, "frees.ts")
+    fs.writeFileSync(
+      source,
+      `import { builder } from "nish:string"
+${helper}
+export const main = (): i32 => {
+  ${first ?? ""}
+  let n = 0
+  for (let i = 0; i < 1000; i++) { ${body} }
+  return n
+}
+`
+    )
+    const exe = path.join(dir, "frees")
+    const built = spawnNish([source, "--link", exe, "-o", `${exe}.ll`], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    const ran =
+      built.status === 0
+        ? spawnSync("bash", ["-c", 'ulimit -v 1000000 && exec "$1"', "bash", exe], { encoding: "utf8", timeout: 60000 })
+        : built
+    check(
+      `builder_runtime: the exit of ${what} frees the builders it made`,
+      built.status === 0 && ran.status === 0,
+      `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
+    )
+  }
+}
+
 // Two processes printing to one pipe, as a prefork server's workers do. A
 // `console.log` line of at most `PIPE_BUF` bytes, newline included, is one
 // `write`, which the kernel never mixes with another process's (RT-11 in
@@ -69947,6 +70262,376 @@ if (!only || "wp68_be_load".includes(only)) {
     run.status === 0 && want.length === 12 && run.stdout === `${want.join("\n")}\n`,
     shown(run)
   )
+}
+
+// ---- page-sizes: how much code a page loads ----------------------------------
+//
+// scripts/page-sizes.mjs holds a ceiling per runtime/page*.mjs, stripped
+// of comments and gzipped (WP111 S2). The copies prove the gate can fail: one
+// grows a file, one adds a file with no ceiling, one loses a file, some load what
+// has no ceiling, and one only adds comments, which must not use a ceiling up.
+if (selects("page-sizes")) {
+  const sizes = (dir) =>
+    spawnSync(process.execPath, [path.join(root, "scripts/page-sizes.mjs"), "--check", "--dir", dir], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120000,
+    })
+  const runtimeDir = path.join(root, "runtime")
+  const real = sizes(runtimeDir)
+  check("page-sizes: every page file is within its ceiling", real.status === 0, shown(real))
+
+  const pageFiles = fs.readdirSync(runtimeDir).filter((name) => /^page.*\.mjs$/.test(name))
+  const copyWith = (label, name, added, without) => {
+    const dir = path.join(buildDir, "page-sizes", label)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    for (const each of pageFiles) {
+      fs.copyFileSync(path.join(runtimeDir, each), path.join(dir, each))
+    }
+    fs.appendFileSync(path.join(dir, name), added)
+    if (without !== undefined) {
+      fs.rmSync(path.join(dir, without))
+    }
+    return sizes(dir)
+  }
+  const column = (run, name, at) =>
+    Number(run.stdout.split("\n").find((line) => line.startsWith(`${name} `))?.trim().split(/\s+/)[at])
+  check(
+    "page-sizes: a file's size with imports counts each file it always loads, once",
+    column(real, "page-gfx.mjs", 2) ===
+      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-socket.mjs", 1),
+    shown(real)
+  )
+  // Hex digests, because gzip would fold a repeated line away.
+  const noise = Array.from({ length: 40 }, (_, i) => crypto.createHash("sha256").update(`${i}`).digest("hex"))
+  const grown = copyWith("grown", "page.mjs", `export const grown = "${noise.join("")}"\n`)
+  check(
+    "page-sizes: a file that grows past its ceiling fails, by name",
+    grown.status === 1 && /page\.mjs is \d+ bytes, over its ceiling of \d+/.test(grown.stdout),
+    shown(grown)
+  )
+  const unlisted = copyWith("unlisted", "page-new.mjs", "export const fresh = 1\n")
+  check(
+    "page-sizes: a new page file with no ceiling fails, by name",
+    unlisted.status === 1 && unlisted.stdout.includes("page-new.mjs has no ceiling"),
+    shown(unlisted)
+  )
+  // Each spelling loads a script. A plain variable's file is its caller's choice.
+  const loads = [
+    'import("./helper.mjs")',
+    'export * from "../lib.mjs"',
+    'import "three"',
+    'import "/abs.mjs"',
+    "const which = 1",
+    "import(`./part-${which}.mjs`)",
+    'import("./half-" + which)',
+    'new Worker(new URL("./thread.mjs", import.meta.url))',
+    "import(which)",
+    'new URL("./picture.png", import.meta.url)',
+    "new URL(`./picture-${which}.png`, import.meta.url)",
+    "new URL(which, import.meta.url)",
+    "new Worker(which)",
+    "new URL(`./w-${which}.mjs`, import.meta.url)",
+    'new URL("./w-" + which + ".mjs", import.meta.url)',
+    'new URL("./w-" + which, import.meta.url)',
+    'new URL("./w-" + which.name, import.meta.url)',
+    'new Worker("./plain.mjs")',
+    "new Worker(`./plain-${which}.mjs`)",
+    'new Worker("./plain-" + which)',
+    'new SharedWorker("./shared.mjs")',
+    'new globalThis.Worker("./global.mjs")',
+  ]
+  const reaches = copyWith("reaches", "page.mjs", `${loads.join("\n")}\n`)
+  const reached = [
+    "../lib.mjs",
+    "three",
+    "/abs.mjs",
+    "helper.mjs",
+    "`./part-${which}.mjs`",
+    '"./half-" + which',
+    "thread.mjs",
+    "`./w-${which}.mjs`",
+    '"./w-" + which + ".mjs"',
+    '"./w-" + which',
+    '"./w-" + which.name',
+    "plain.mjs",
+    "`./plain-${which}.mjs`",
+    '"./plain-" + which',
+    "shared.mjs",
+    "global.mjs",
+  ]
+  check(
+    "page-sizes: a page file that loads a script with no ceiling fails, by name",
+    reaches.status === 1 &&
+      reaches.stdout.split(", which has no size here").length === reached.length + 1 &&
+      reached.every((name) => reaches.stdout.includes(`page.mjs loads ${name}, which has no size here`)),
+    shown(reaches)
+  )
+  const gone = copyWith("gone", "page.mjs", "", "page-gpu.mjs")
+  check(
+    "page-sizes: a ceiling whose file is gone fails, by name",
+    gone.status === 1 && gone.stdout.includes("CEILINGS names page-gpu.mjs, which is not there"),
+    shown(gone)
+  )
+  const commented = copyWith("commented", "page.mjs", noise.map((line) => `// ${line}\n`).join(""))
+  check(
+    "page-sizes: comments leave the ceiling alone, and count in what a page is served",
+    commented.status === 0 &&
+      column(commented, "page.mjs", 1) === column(real, "page.mjs", 1) &&
+      column(commented, "page.mjs", 4) > column(real, "page.mjs", 4) + 1000,
+    shown(commented)
+  )
+}
+
+// ---- realtime-bench: the harness behind WP111's budgets ----------------------
+//
+// bench/realtime/run.mjs is read by a person, so what is checked here is that it
+// can be believed: known samples give the known median, band and verdict, a row
+// that fails is named and turns the exit status, and the GPU timer reaches the
+// thread that draws. The real rows run once, to see that they answer; a shared
+// runner's timing is not a gate.
+if (selects("realtime-bench")) {
+  const bench = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "bench/realtime/run.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+  const fixture = (name) => path.join(root, "bench/realtime/fixtures", name)
+  const prints = (run, ...lines) => lines.every((line) => run.stdout.split("\n").includes(line))
+
+  const real = bench("--quick")
+  check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
+
+  const good = bench("--rows", fixture("good"), "--rounds", "3")
+  check(
+    "realtime-bench: a metric prints each side's median and range, and the band, beside its budget",
+    prints(
+      good,
+      "| Counter | calls | 3.5 calls | 4 (1 to 5) | 3 (2 to 6) | 1 | 3 calls | OVER |",
+      "| Counter | held | 20 clients | 20 (20 to 20) | 20 (20 to 20) | 0 | at least 10 clients |  |",
+      "| Counter | short | 20 clients | 20 (20 to 20) | 20 (20 to 20) | 0 | at least 30 clients | OVER |",
+      "| Counter | open | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | set later |  |"
+    ),
+    shown(good)
+  )
+  check(
+    "realtime-bench: a row over its budget is named and does not fail the run",
+    good.status === 0 && prints(good, "- Counter, calls: the budget is 3 calls"),
+    shown(good)
+  )
+  check(
+    "realtime-bench: candidates get a line each, and a timing thrown away is counted",
+    prints(
+      good,
+      "| Race, left | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+      "| Race, right | time | 2 ms | 2 (2 to 2) | 2 (2 to 2) | 0 | 5 ms |  |",
+      "- Race, right: 2 of 6 timings thrown away: the generator ran out of CPU"
+    ),
+    shown(good)
+  )
+  check(
+    "realtime-bench: a row with no reading says why",
+    prints(
+      good,
+      "- Never: no such machine",
+      "- Gpu: it needs --gpu",
+      "- Empty (empty), filled by S2. Budget: time 5 ms"
+    ),
+    shown(good)
+  )
+
+  const timed = [1, 2].map((round) =>
+    [...good.stderr.matchAll(/^round (\d+) of \d+, \S+: (.*)$/gm)]
+      .filter((each) => Number(each[1]) === round)
+      .map((each) => each[2])
+      .filter((title, i, all) => title !== all[i - 1])
+  )
+  const [first, second] = timed.map((titles) => titles.slice(1).map((title, i) => `${titles[i]} > ${title}`))
+  check(
+    "realtime-bench: no row is timed after the same row in two rounds running",
+    first.length >= 2 && second.length === first.length && !first.some((pair) => second.includes(pair)),
+    shown(good)
+  )
+
+  const pair = bench("--rows", fixture("good"), "--only", "race", "--rounds", "4")
+  const openers = [1, 2, 3, 4].map(
+    (round) => pair.stderr.split("\n").find((line) => line.startsWith(`round ${round} of 4, `))?.split(": ")[1]
+  )
+  check(
+    "realtime-bench: two candidates each open as many rounds as the other",
+    ["Race, left", "Race, right"].every((title) => openers.filter((each) => each === title).length === 2),
+    shown(pair)
+  )
+
+  const bad = bench("--rows", fixture("bad"), "--rounds", "2")
+  check(
+    "realtime-bench: a row that fails is named and exits 1, and the others still print",
+    bad.status === 1 &&
+      prints(
+        bad,
+        "| Works | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+        "- Throws: it broke",
+        "- Late: late answers: no answer within 50 ms",
+        "- Blocks: blocks answers: no answer within 50 ms",
+        "- Gap: no number for time"
+      ),
+    shown(bad)
+  )
+  check(
+    "realtime-bench: a malformed row is refused by name",
+    prints(
+      bad,
+      "- rows/broken.mjs, unbudgeted: metric time needs a budget, or budget: null and a budgetFrom",
+      "- rows/broken.mjs, works: another row is already called works",
+      "- rows/nothing.mjs: it exports no list called rows"
+    ),
+    shown(bad)
+  )
+
+  check(
+    "realtime-bench: an error no promise hears fails its row, and the table still prints",
+    prints(bad, "- Stray: an error nobody caught: the timer broke (it may be left over from an earlier row)"),
+    shown(bad)
+  )
+
+  const only = bench("--rows", fixture("good"), "--only", "server", "--quick")
+  check(
+    "realtime-bench: --only runs one group, and --quick reaches the row",
+    only.status === 0 && prints(only, "- Race, left: ran left quickly") && !only.stdout.includes("Counter"),
+    shown(only)
+  )
+  for (const [label, args] of [
+    ["an --only that names nothing", ["--only", "nothing"]],
+    ["a --rows folder with no rows", [], fixture("")],
+    ["an unknown flag", ["--fast"]],
+    ["--rounds 0", ["--rounds", "0"]],
+    ["--rounds 0 beside --quick", ["--quick", "--rounds", "0"]],
+    ["a flag given twice", ["--only", "server", "--only", "counter"]],
+  ].map(([label, args, rows = fixture("good")]) => [label, ["--rows", rows, ...args]])) {
+    const refused = bench(...args)
+    check(`realtime-bench: ${label} exits 2`, refused.status === 2 && refused.stdout === "" && !refused.stderr.includes("undefined"), shown(refused))
+  }
+
+  const { hasPlaywright } = await import(pathToFileURL(path.join(root, "bench/realtime/page.mjs")).href)
+  if (hasPlaywright()) {
+    const page = bench("--rows", fixture("browser"), "--rounds", "1")
+    check(
+      "realtime-bench: a page is served cross-origin isolated, and what it downloads is listed",
+      page.status === 0 && prints(page, "| Isolated | files | 2 files | 2 (2 to 2) | 2 (2 to 2) | 0 | 2 files |  |"),
+      shown(page)
+    )
+    const broken = bench("--rows", fixture("page-errors"), "--rounds", "1")
+    check(
+      "realtime-bench: a row whose page throws, on its thread or in a worker, fails by name",
+      broken.status === 1 &&
+        prints(
+          broken,
+          "| Fine | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+          "- Frame: the page threw: the frame broke",
+          "- Worker: the page threw: the worker broke"
+        ),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose worker does not load fails by name, whichever thread started it",
+      prints(
+        broken,
+        "- Unparsable: the page logged an error: the worker ./unparsable.js did not start",
+        "- No such export: the page logged an error: the worker ./no-such-export.mjs did not start",
+        "- Bad import: the page logged an error: the worker ./imports-unparsable.mjs did not start",
+        "- Nested: the page logged an error: the worker ./unparsable.js did not start"
+      ),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose page logs an error, or that WebGPU refuses something, fails by name",
+      prints(broken, "- Logged: the page logged an error: Error: the frame broke, and was caught") &&
+        broken.stdout.includes("- Refused buffer: the page logged an error: uncaught WebGPU error: "),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose page asks for a file that is not there fails by name",
+      broken.stdout
+        .split("\n")
+        .some(
+          (line) =>
+            line.startsWith("- Missing: ") &&
+            !line.includes("Failed to load resource") &&
+            ["/none.png", "/a%", "/%00"].every((url) => line.includes(`the page asked for ${url}, which is not there`))
+        ),
+      shown(broken)
+    )
+    // The second open is past its first await when the session closes, and must
+    // take down the server it is about to get.
+    const late = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `const { createPages } = await import(${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/page.mjs")).href)})
+         const root = ${JSON.stringify(fixture("page-errors"))}
+         const pages = createPages({ gpu: false })
+         const session = pages.session()
+         await session.open({ path: "/page.html", root })
+         const second = session.open({ path: "/page.html", root }).then(() => "opened", (error) => error.message)
+         await new Promise((resolve) => setImmediate(resolve))
+         await session.close()
+         console.log(await second)
+         console.log(process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length)
+         await pages.close()`,
+      ],
+      { cwd: root, encoding: "utf8", timeout: 60000 }
+    )
+    check(
+      "realtime-bench: a page still opening when its row ends leaves no server behind",
+      late.status === 0 && late.stdout === "the row is over, and opens no more pages\n0\n",
+      shown(late)
+    )
+    const gpu = bench("--rows", fixture("browser"), "--rounds", "1", "--gpu")
+    check(
+      "realtime-bench: --gpu times every submit, from the page's thread and from a worker",
+      gpu.status === 0 &&
+        prints(
+          gpu,
+          "| Page | submits | 3 submits | 3 (3 to 3) | 3 (3 to 3) | 0 | 3 submits |  |",
+          "| Worker | submits | 3 submits | 3 (3 to 3) | 3 (3 to 3) | 0 | 3 submits |  |"
+        ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a software adapter gives no GPU time",
+      prints(
+        gpu,
+        ...["swiftshader", "llvmpipe", "Microsoft Basic Render Driver", "fallback"].map(
+          (name) => `- Software, ${name}: the adapter ${name} is software; the row needs a GPU`
+        )
+      ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a pass the timer cannot time is reported",
+      prints(
+        gpu,
+        "- Own timestamps: the GPU timer failed: a pass writes timestamps of its own",
+        "| Clock reset | unread | 1 submits | 1 (1 to 1) | 1 (1 to 1) | 0 | 1 submits |  |"
+      ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a submit the device refuses is reported, and not read as a free frame",
+      gpu.stdout.includes("- Refused: the GPU timer failed: the device refused a submit: "),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: the timer makes nothing for an encoder with no pass",
+      prints(gpu, "| Copies | querySets | 1 sets | 1 (1 to 1) | 1 (1 to 1) | 0 | 1 sets |  |"),
+      shown(gpu)
+    )
+  } else {
+    skip("realtime-bench: the browser checks need Playwright (npm ci --prefix playground)")
+  }
 }
 
 summarise()

@@ -1,0 +1,1 @@
+`work` makes a builder, and `awaitAll` runs it interleaved with other tasks on one thread, where a scope's exit frees every builder made since it opened: make the builder where the task is started, and append what the task answers
