@@ -369,6 +369,9 @@ const launch = (gpu) => {
     // One software adapter everywhere, so that a GPU in the machine does not
     // move the CPU rows of one run against another's.
     args.push("--use-webgpu-adapter=swiftshader")
+    // And one that can show a canvas: without Vulkan under the compositor too,
+    // the first frame drawn to one loses the device.
+    args.push("--use-angle=vulkan", "--enable-features=Vulkan")
   }
   return within("Chromium starts", 60_000, () => playwright.chromium.launch({ args }))
 }

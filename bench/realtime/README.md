@@ -165,3 +165,6 @@ and the round count it prints first. The commit is one `main` can reach. A run
 with `--quick`, or with fewer than five rounds, is not recorded.
 
 No row has code to run yet, so there is none.
+
+Since S3, `draw-data` and `loop-thread` run `scene.ts`. Their first recorded run
+waits for a commit `main` can reach.

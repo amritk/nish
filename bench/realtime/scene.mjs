@@ -1,0 +1,110 @@
+// Builds scene.ts for the page, once a run, and opens it for a row.
+//
+// The page is written beside the module it loads, in build/realtime-scene/. It
+// times each animation-frame callback that draws, whole, so what a frame records,
+// checks and encodes is all in the reading, and what the GPU then does is not. A
+// callback that finds the GPU still busy draws nothing and is left out: counted,
+// it would pull the median down on a slow GPU.
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { hasPlaywright } from "./page.mjs"
+
+const repository = fileURLToPath(new URL("../..", import.meta.url))
+const folder = path.join(repository, "build", "realtime-scene")
+const compiler = path.join(repository, "build", "nish")
+
+/** The page: `window.scene` is the running game, and `window.times` a time for each frame drawn. */
+const HTML = `<!doctype html>
+<meta charset="utf-8">
+<title>scene</title>
+<style>html, body { margin: 0 } canvas { display: block; width: 1920px; height: 1080px }</style>
+<canvas id="screen" width="1920" height="1080"></canvas>
+<script type="module">
+const next = globalThis.requestAnimationFrame.bind(globalThis)
+window.times = []
+globalThis.requestAnimationFrame = (frame) =>
+  next((now) => {
+    const drawn = window.scene?.stats.frames
+    const from = performance.now()
+    frame(now)
+    const time = performance.now() - from
+    if (window.scene?.stats.frames > drawn) {
+      window.times.push(time)
+    }
+  })
+const { startGfx } = await import("/runtime/page-gfx.mjs")
+const loader = await import("./main.mjs")
+window.scene = await startGfx(document.getElementById("screen"), "main.wasm", {
+  loader,
+  onError: (error) => reportError(error),
+})
+</script>
+`
+
+/** Runs one tool of the build, and throws what it printed when it fails. */
+const run = (command, args) => {
+  const ran = spawnSync(command, args, { cwd: repository, encoding: "utf8" })
+  if (ran.status !== 0) {
+    throw new Error(`${path.basename(command)} failed: ${ran.error?.message ?? ran.stderr + ran.stdout}`)
+  }
+}
+
+const buildScene = () => {
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder, { recursive: true })
+  const types = path.join(folder, "main.d.ts")
+  run(compiler, ["bench/realtime/scene.ts", "--target", "wasm32", "--emit-dts", types, "-o", `${folder}/`])
+  const modules = readdirSync(folder).filter((name) => name.endsWith(".ll"))
+  run("bash", [
+    "scripts/build.sh",
+    ...modules.map((name) => path.join(folder, name)),
+    "runtime/runtime-wasm.c",
+    "-o",
+    path.join(folder, "main.wasm"),
+    "--profile",
+    "wasm-host",
+  ])
+  writeFileSync(path.join(folder, "index.html"), HTML)
+}
+
+let built = false
+
+/** Why the scene cannot be opened here, or `undefined` when it can. */
+const missing = () => {
+  if (!hasPlaywright()) {
+    return "Playwright is not installed"
+  }
+  return existsSync(compiler) ? undefined : "build/nish is not built"
+}
+
+/**
+ * Opens the scene, waits until it draws, and answers `{ page, counts }`: the
+ * page, and a function that reads the scene's own counts and throws unless
+ * every frame was ready and drew something. Answers `{ notMeasured }` where
+ * the scene cannot run.
+ */
+export const openScene = async (openPage) => {
+  const why = missing()
+  if (why !== undefined) {
+    return { notMeasured: why }
+  }
+  if (!built) {
+    buildScene()
+    built = true
+  }
+  const { page } = await openPage({ path: "/build/realtime-scene/index.html" })
+  await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
+  const counts = async () => {
+    const text = await page.evaluate(() => window.scene.module.counts())
+    const [, unready, draws, instances] = text
+      .match(/^frames \d+ unready (\d+) draws (\d+) instances (\d+)$/)
+      .map(Number)
+    if (unready !== 0 || draws === 0) {
+      throw new Error(`the scene did not draw: ${text}`)
+    }
+    return { draws, instances }
+  }
+  return { page, counts }
+}
