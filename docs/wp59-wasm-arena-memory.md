@@ -640,8 +640,8 @@ the release after it ships.
 
 ## 8. Decisions for the owner
 
-The owner answered all three on #1953 (2026-11-22); S3 builds what they
-chose.
+The owner answered the first three on #1953 (2026-11-22) and the fourth there
+on 2026-12-22, once S3 had measured the growth; S3 builds what they chose.
 
 1. **Storage: S-copy** (§4.1). Exported storage lives in memory 0 with a
    same-offset mirror in memory 1, copied at export entry and return and
@@ -658,6 +658,12 @@ chose.
    beside `--memory` changes it; the footprint is `<MiB>` plus the exchange
    area. The options it was chosen over were a share of `<MiB>` and memory 1
    the same size as memory 0.
+4. **Module size: up to 2,200 bytes for a module that crosses values** (§5.8).
+   S3's budget was +1 KiB for every module, and one that crosses arrays,
+   strings or host imports grows by more than that. The owner accepted growth
+   up to 2.2 KiB, held by a test that fails above 2,200 bytes. A module that
+   crosses no value keeps the +1 KiB budget. Growth past either is shrunk, not
+   given a higher ceiling.
 
 ## 9. Stages
 
@@ -912,7 +918,8 @@ Tests:
     comes from two identical builds. Budget: 1.00× within the band.
   - Module size. #1571 recorded "+745 bytes of wasm for a module with root
     storage". Budget: at most +1 KiB for the runtime's copies and the region
-    table.
+    table. The owner has since accepted up to 2,200 bytes for a module that
+    crosses values (§8).
   - A sweep that answers §8.1. It measures µs per export call against 4 KiB,
     64 KiB, 1 MiB and 4 MiB of exported storage, and the same for an export
     that calls one host import 1,000 times.

@@ -66,6 +66,7 @@ import {
   WASM_THREADS_CODE_BUDGETS,
   WASM_THREADS_CODE_FLAGS,
   WASM_TWO_MEMORY_OVERHEAD,
+  WASM_TWO_MEMORY_PAGE_OVERHEAD,
 } from "./runtime-budgets.js"
 import { linkCompiler } from "./self/compiler-cache.js"
 import { baseKey as linkResultsBase, openLinkResults } from "./link-results.js"
@@ -52212,7 +52213,8 @@ if (!only || "wasm-size".includes(only)) {
       }
       // The same program under the two-memory default (WP59 S3): compiled and linked
       // with no --memories, it is the one-memory module and at most
-      // WASM_TWO_MEMORY_OVERHEAD raw bytes more.
+      // WASM_TWO_MEMORY_OVERHEAD raw bytes more, or WASM_TWO_MEMORY_PAGE_OVERHEAD
+      // for a module that crosses no value.
       {
         const twoDir = path.join(dir, `${stem}-two`)
         fs.rmSync(twoDir, { recursive: true, force: true })
@@ -52227,23 +52229,28 @@ if (!only || "wasm-size".includes(only)) {
           twoCompiled.status === 0
             ? link(twoInputs, ["-o", twoWasm, "--profile", "wasm-host", ...memoryFlags, "--inline", path.join(twoDir, `${stem}.bytes.mjs`)], stubbed(true))
             : twoCompiled
-        // nish_memory_bytes is exported by a two-memory link only (scripts/build.sh).
-        const crosses =
-          twoLinked.status === 0 && WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(twoWasm))).some((e) => e.name === "nish_memory_bytes")
+        // nish_memory_bytes is exported by a two-memory link only, and nish_exchange
+        // only by one whose module crosses a value (scripts/build.sh).
+        const twoExports =
+          twoLinked.status === 0 ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(twoWasm))).map((e) => e.name) : []
+        const twoMemories = twoExports.includes("nish_memory_bytes")
+        const [ceilingName, overhead] = twoExports.includes("nish_exchange")
+          ? ["WASM_TWO_MEMORY_OVERHEAD", WASM_TWO_MEMORY_OVERHEAD]
+          : ["WASM_TWO_MEMORY_PAGE_OVERHEAD", WASM_TWO_MEMORY_PAGE_OVERHEAD]
         const one = fs.statSync(path.join(dir, `${stem}.wasm`)).size
         const two = twoLinked.status === 0 ? fs.statSync(twoWasm).size : -1
-        const withinOverhead = (bytes) => crosses && bytes - one <= WASM_TWO_MEMORY_OVERHEAD
+        const withinOverhead = (bytes) => twoMemories && bytes - one <= overhead
         check(
-          `wasm-size: ${src} under the two-memory default is two memories and ${two - one} bytes over its one-memory ${one}, at most ${WASM_TWO_MEMORY_OVERHEAD}`,
+          `wasm-size: ${src} under the two-memory default is two memories and ${two - one} bytes over its one-memory ${one}, at most ${overhead}`,
           withinOverhead(two),
           twoLinked.status === 0
-            ? `exports nish_memory_bytes: ${crosses}; shrink the crossing, or raise WASM_TWO_MEMORY_OVERHEAD in tests/runtime-budgets.js with the measurement and why`
+            ? `exports nish_memory_bytes: ${twoMemories}; shrink it to fit ${ceilingName}, which the owner set on #1953 (tests/runtime-budgets.js)`
             : shown(twoLinked)
         )
-        // The mutant: the same module with a custom section that takes it one byte past
+        // The mutant: the same module with a custom section that takes it just past
         // the ceiling must fail the check above, so the ceiling is what it holds.
         if (twoLinked.status === 0) {
-          const pad = Math.max(0, one + WASM_TWO_MEMORY_OVERHEAD + 1 - two)
+          const pad = Math.max(0, one + overhead + 1 - two)
           // A custom section: id 0, its LEB128 size, a one-byte name length, the name "pad".
           const body = Buffer.concat([Buffer.from([3]), Buffer.from("pad"), Buffer.alloc(pad)])
           const leb = []
@@ -52255,9 +52262,9 @@ if (!only || "wasm-size".includes(only)) {
           }
           const mutant = Buffer.concat([fs.readFileSync(twoWasm), Buffer.from([0, ...leb]), body])
           check(
-            `wasm-size: ${src} padded to ${mutant.length - one} bytes over its one-memory build fails the WASM_TWO_MEMORY_OVERHEAD ceiling`,
-            WebAssembly.validate(mutant) && mutant.length - one > WASM_TWO_MEMORY_OVERHEAD && !withinOverhead(mutant.length),
-            `mutant ${mutant.length} bytes, one-memory ${one}, ceiling ${WASM_TWO_MEMORY_OVERHEAD}`
+            `wasm-size: ${src} padded to ${mutant.length - one} bytes over its one-memory build fails the ${ceilingName} ceiling`,
+            WebAssembly.validate(mutant) && mutant.length - one > overhead && !withinOverhead(mutant.length),
+            `mutant ${mutant.length} bytes, one-memory ${one}, ceiling ${overhead}`
           )
         }
         // The default build is what a page ships, so its three files have ceilings of

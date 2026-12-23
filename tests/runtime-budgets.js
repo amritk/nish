@@ -1966,11 +1966,17 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * exchange allocator, nish_alloc_array_from, nish_export_out, nish_string_out,
  * nish_mirror_in and the host-import text path. Measured at this commit's
  * two-memory link, raw `.wasm` bytes over the `--memories 1` build: add +309,
- * results +309, arrays +1492, label +1145, wasm-arena client +2127. WP59's +1 KiB
- * budget is an open overrun for the rows that cross values
- * (docs/wp59-wasm-arena-memory.md §5.8): the crossing code is the cost.
+ * results +309, arrays +1492, label +1145, wasm-arena client +2127. The owner
+ * accepted this ceiling for a module that crosses values (#1953, 2026-12-22):
+ * shrink the crossing to fit it, and raise it only on a new decision there.
  */
 export const WASM_TWO_MEMORY_OVERHEAD = 2200
+
+/**
+ * The same growth for a module that crosses no value, whose link exports no
+ * `nish_exchange`: WP59's own +1 KiB budget, which the decision above left alone.
+ */
+export const WASM_TWO_MEMORY_PAGE_OVERHEAD = 1024
 
 /**
  * What a program that uses no stage-2 or stage-3 feature gets is what it got before
