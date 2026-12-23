@@ -47806,10 +47806,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
     // The count is read when the program compiles: each memory count compiles
     // into its own directory, with NISH_WASM_MEMORIES set for the link too.
     // Two is the default, so the one-memory side names its count as well.
-    const sideEnv = (m) => {
-      const env = { ...process.env }
-      return { ...env, NISH_WASM_MEMORIES: m }
-    }
+    const sideEnv = (m) => ({ ...process.env, NISH_WASM_MEMORIES: m })
     const at = (m, name) => path.join(dir, m, name)
     for (const m of ["1", "2"]) {
       fs.mkdirSync(path.join(dir, m), { recursive: true })
@@ -48176,10 +48173,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
     // The count is read when the program compiles: each memory count compiles
     // into its own directory, with NISH_WASM_MEMORIES set for the link too.
     // Two is the default, so the one-memory side names its count as well.
-    const sideEnv = (m) => {
-      const env = { ...process.env }
-      return { ...env, NISH_WASM_MEMORIES: m }
-    }
+    const sideEnv = (m) => ({ ...process.env, NISH_WASM_MEMORIES: m })
     const at = (m, name) => path.join(dir, m, name)
     const source = path.join(root, "tests", "host-import", "wasm-memories", "hosted")
     const runtimeWasm = path.join(root, "runtime", "runtime-wasm.c")
@@ -48648,20 +48642,22 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         timeout: 300000,
         env: memories === undefined ? { ...process.env, NISH_WASM_MEMORIES: "" } : { ...process.env, NISH_WASM_MEMORIES: memories },
       })
-    for (const [flags, what] of [
-      [[], "a plain link"],
-      [["--opt", "speed"], "--opt speed"],
-      [["--memory", "16"], "--memory 16"],
+    const twos = []
+    for (const [flags, what, out] of [
+      [[], "a plain link", "arrays.two.wasm"],
+      [["--opt", "speed"], "--opt speed", "arrays.two-speed.wasm"],
+      [["--memory", "16"], "--memory 16", "arrays.two-16.wasm"],
     ]) {
       // Two memories are the wasm-host default: a link with the variable
       // unset is the NISH_WASM_MEMORIES=2 link, byte for byte.
       const unset = link("arrays.unset.wasm", flags, undefined)
-      const two = link("arrays.two-env.wasm", flags, "2")
+      const two = link(out, flags, "2")
+      twos.push(two)
       check(
         `wasm-memories: with NISH_WASM_MEMORIES unset, ${what} links byte for byte as NISH_WASM_MEMORIES=2`,
         unset.status === 0 &&
           two.status === 0 &&
-          fs.readFileSync(path.join(dir, "arrays.unset.wasm")).equals(fs.readFileSync(path.join(dir, "arrays.two-env.wasm"))),
+          fs.readFileSync(path.join(dir, "arrays.unset.wasm")).equals(fs.readFileSync(path.join(dir, out))),
         `${shown(unset)}\n${shown(two)}`
       )
     }
@@ -48677,9 +48673,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         exports: new WebAssembly.Instance(module, {}).exports,
       }
     }
-    const plain = link("arrays.two.wasm", [], "2")
-    const speed = link("arrays.two-speed.wasm", ["--opt", "speed"], "2")
-    const sixteen = link("arrays.two-16.wasm", ["--memory", "16"], "2")
+    const [plain, speed, sixteen] = twos
     check(
       "wasm-memories: NISH_WASM_MEMORIES=2 links plain, --opt speed and --memory 16",
       plain.status === 0 && speed.status === 0 && sixteen.status === 0,
@@ -72208,14 +72202,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
       ["examples/arrays.ts", ...optOutArgs("examples/arrays.ts"), "--emit-dts", path.join(dir, "arrays.d.ts"), "-o", path.join(dir, "arrays.ll")],
       { cwd: root, encoding: "utf8", timeout: 120000, env: flagEnv(null) }
     )
-    const hostLink =
-      hostDts.status === 0
-        ? spawnSync(
-            "bash",
-            ["scripts/build.sh", path.join(dir, "arrays.ll"), path.join(root, "runtime", "runtime-wasm.c"), "-o", path.join(dir, "arrays.wasm"), "--profile", "wasm-host"],
-            { cwd: root, encoding: "utf8", timeout: 300000, env: flagEnv(null) }
-          )
-        : hostDts
+    const hostLink = hostDts.status === 0 ? linkAs("arrays", "arrays.wasm", []) : hostDts
     fs.writeFileSync(
       path.join(dir, "scale.mjs"),
       'import fs from "node:fs"\nconst m = await import(process.argv[2])\nconst api = await m.load(fs.readFileSync(process.argv[3]))\nconsole.log(JSON.stringify(Array.from(api.scale(new Float64Array([1, 2, 3]), 2))))\n'

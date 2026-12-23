@@ -419,19 +419,17 @@ elif [ "$profile" = wasm-host ] && [ "$threads" = 0 ]; then
   # host `--emit-dts` compile's (whose IR is also the native build's, which
   # has no second memory), links one memory; anything else links two.
   wasm_memories=2
-  memories_named="the wasm-host default (two memories)"
   for i in ${inputs[@]+"${inputs[@]}"}; do
     case "$i" in
       *.ll)
         if ! grep -q '^; nish\.memories 2$' "$i" && grep -q '^define ' "$i"; then
           wasm_memories=1
-          memories_named="the wasm-host default for IR compiled for one memory"
+          break
         fi ;;
     esac
   done
 else
   wasm_memories=1
-  memories_named="--memories 1"
 fi
 case "$wasm_memories" in
   1) ;;

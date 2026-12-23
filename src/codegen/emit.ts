@@ -299,7 +299,12 @@ import {
   TypeTable,
 } from "../checker/types"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { buildsPageModule, isFreestandingWasmBuild, isWasmBuild } from "../checker/visibility"
+import {
+  buildsPageModule,
+  buildsWasmModule,
+  isFreestandingWasmBuild,
+  isWasmBuild,
+} from "../checker/visibility"
 
 /**
  * Branch targets of an enclosing loop, for `break` and `continue`. A `switch`
@@ -660,7 +665,7 @@ export class Emitter {
     // scripts/build.sh refuses to link it into a page that does not (or one
     // compiled without it into a page that does): its loader and its exports
     // would disagree on which memory a value crosses through.
-    if (crossesMemories(this.opts) && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    if (buildsWasmModule(this.opts) && crossesMemories(this.opts)) {
       this.declareGlobal("; nish.memories 2")
     }
     if (crossesPage(this.opts)) {
@@ -1830,7 +1835,7 @@ export class Emitter {
   releasePass(loop: LoopTarget): void {
     const fn = this.fn
     releaseBuildersTo(this, loop.builderDepth)
-    if (crossesMemories(this.opts) && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    if (buildsWasmModule(this.opts) && crossesMemories(this.opts)) {
       const base = fn.emitValue(`ptrtoint i8* ${loop.markBuf} to i64`)
       const mark = fn.emitValue(`add i64 ${base}, ${loop.markOff}`)
       fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${mark})`)
@@ -2019,11 +2024,7 @@ export class Emitter {
     let arrayOut = false
     let stringOut = false
     for (const sig of this.program.functions) {
-      if (
-        privateAbi(this.opts, sig.exported) ||
-        !sig.definedIn(this.program.source) ||
-        sig.foreign()
-      ) {
+      if (privateAbi(this.opts, sig.exported) || !sig.definedIn(this.program.source) || sig.foreign()) {
         continue
       }
       for (const type of sig.paramTypes) {

@@ -35,6 +35,7 @@ import os from "node:os"
 import path from "node:path"
 
 import { compileArgv, compilerFrom } from "../compiler.mjs"
+import { medianOf } from "../par-reading.mjs"
 import { resolveSeed } from "../../tests/self/seed.js"
 
 const root = path.resolve(import.meta.dirname, "..", "..")
@@ -92,16 +93,15 @@ const run = (cmd, args, what, env = process.env) => {
  * Compile `source` (with `host` as its `--host` when given) for wasm32
  * into `dir`, and link it under `--profile wasm-host` with this
  * checkout's build.sh and runtime, over `memories` (1 or 2): `{ loader, wasm }`.
- * `named` false names the memories to the compiler by NISH_WASM_MEMORIES
- * instead of `--memories`, for a compiler that may not know the flag.
+ * The compiler is told the count by NISH_WASM_MEMORIES rather than
+ * `--memories`, which a `--base` compiler may not know.
  */
-const build = (compiler, source, host, memories, dir, stem, named = true) => {
+const build = (compiler, source, host, memories, dir, stem) => {
   fs.mkdirSync(dir, { recursive: true })
   const args = [
     source,
     "--target",
     "wasm32",
-    ...(named ? ["--memories", memories] : []),
     "--emit-dts",
     path.join(dir, `${stem}.d.ts`),
     "-o",
@@ -145,10 +145,6 @@ const copySide = (side, dir) => {
   }
 }
 
-const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b)
-  return s.length % 2 === 1 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
-}
 const spread = (xs) => `${Math.min(...xs).toFixed(2)}–${Math.max(...xs).toFixed(2)}`
 
 /** Each round runs every side once, the order turned by one a round. */
@@ -181,7 +177,7 @@ if (base !== null) {
   // the side times the base's codegen, not its runtime.
   graphSides.push({
     name: "base",
-    ...build(base, graphSource, null, "1", path.join(outDir, "graph-base"), "graph", false),
+    ...build(base, graphSource, null, "1", path.join(outDir, "graph-base"), "graph"),
   })
 }
 const graphMs = interleave(graphSides, (side) => {
@@ -222,7 +218,7 @@ for (const [label, n] of counts) {
       path.join(dir, "out"),
       "sweep"
     )
-    sweepSides.push({ label, n, memories, host: path.join(dir, "host.ts"), ...built })
+    sweepSides.push({ label, memories, host: path.join(dir, "host.ts"), ...built })
   }
   // The A-vs-A pair: a byte-identical copy of the two-memory side.
   const two = sweepSides[sweepSides.length - 1]
@@ -257,10 +253,10 @@ console.log(
 console.log(`The graph drive, ${steps} steps (ms, median and min–max):\n`)
 console.log("| Side | Median | Spread | vs `one` |")
 console.log("| --- | ---: | ---: | ---: |")
-const oneMed = median(graphMs[0])
+const oneMed = medianOf(graphMs[0])
 graphSides.forEach((side, i) => {
   console.log(
-    `| \`${side.name}\` | ${median(graphMs[i]).toFixed(1)} | ${spread(graphMs[i])} | ${(median(graphMs[i]) / oneMed).toFixed(3)}× |`
+    `| \`${side.name}\` | ${medianOf(graphMs[i]).toFixed(1)} | ${spread(graphMs[i])} | ${(medianOf(graphMs[i]) / oneMed).toFixed(3)}× |`
   )
 })
 const band = graphMs[1].map((t, r) => graphMs[2][r] / t)
@@ -292,7 +288,7 @@ for (const what of ["touch", "chatter"]) {
     const copy = sweepUs[i + 2].map((t) => t[what])
     const pair = copy.map((t, r) => t / two[r])
     console.log(
-      `| ${sweepSides[i].label} | \`${what}\` | ${median(one).toFixed(2)} (${spread(one)}) | ${median(two).toFixed(2)} (${spread(two)}) | ${(median(two) / median(one)).toFixed(2)}× | ${Math.min(...pair).toFixed(2)}–${Math.max(...pair).toFixed(2)}× |`
+      `| ${sweepSides[i].label} | \`${what}\` | ${medianOf(one).toFixed(2)} (${spread(one)}) | ${medianOf(two).toFixed(2)} (${spread(two)}) | ${(medianOf(two) / medianOf(one)).toFixed(2)}× | ${Math.min(...pair).toFixed(2)}–${Math.max(...pair).toFixed(2)}× |`
     )
   }
 }

@@ -520,13 +520,10 @@ const runForgeTwo = () => {
   }
   let fills = 0;
   const scribble = (huge) => {
-    const bytes = new Uint8Array(mod.memory.buffer);
     if (huge) {
-      const v = new DataView(mod.memory.buffer);
-      for (let at = 0; at + 8 <= v.byteLength; at += 8) {
-        v.setBigUint64(at, 2n ** 40n, true);
-      }
+      new BigUint64Array(mod.memory.buffer).fill(2n ** 40n);
     } else {
+      const bytes = new Uint8Array(mod.memory.buffer);
       for (let at = 0; at < bytes.length; at += 65536) {
         crypto.getRandomValues(bytes.subarray(at, Math.min(at + 65536, bytes.length)));
       }
@@ -534,11 +531,9 @@ const runForgeTwo = () => {
     fills++;
   };
   mod.init();
-  const words = new Uint32Array(mod.memory.buffer);
-  for (let i = 0; i < words.length; i++) {
-    if (words[i] === FORGE_MAGIC) {
-      fail(`word ${i} of the exported memory holds the cell's magic: the page can reach the kept graph`);
-    }
+  const at = new Uint32Array(mod.memory.buffer).indexOf(FORGE_MAGIC);
+  if (at >= 0) {
+    fail(`word ${at} of the exported memory holds the cell's magic: the page can reach the kept graph`);
   }
   const ROUNDS = 8;
   let compactions = 0;
