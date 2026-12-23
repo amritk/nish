@@ -337,7 +337,6 @@ struct YamlParser (class) size=128 align=8
   method isSpelledKey -> @nish.YamlParser.isSpelledKey
   method isUnheldKey -> @nish.YamlParser.isUnheldKey
   method trackKey -> @nish.YamlParser.trackKey
-  method trackSingleKey -> @nish.YamlParser.trackSingleKey
   method releaseKeySet -> @nish.YamlParser.releaseKeySet
   method reportDuplicateKey -> @nish.YamlParser.reportDuplicateKey
   method docMarkerInlineNode -> @nish.YamlParser.docMarkerInlineNode
@@ -2364,8 +2363,8 @@ function YamlParser.parseFlowSeq(this: YamlParser): i32 -> @nish.YamlParser.pars
 function YamlParser.parseFlowSeqBody(this: YamlParser): i32 -> @nish.YamlParser.parseFlowSeqBody [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.YamlParser.at nish.YamlParser.checkImplicitKeyLine nish.YamlParser.finishCollection nish.YamlParser.flowSeparator nish.YamlParser.makePair nish.YamlParser.parseFlowNode nish.YamlParser.parseFlowValue nish.YamlParser.reportUnterminatedFlow nish.YamlParser.singlePairMap nish.YamlParser.skipEmptyFlowEntry nish.YamlParser.skipFlowExplicitKey nish.YamlParser.skipFlowWs nish.YamlParser.trackSingleKey nish.YamlStream.newNode nish.yamlStackPush
-  pointer this: size=128 writesThrough=true captured=false passedTo=nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.reportUnterminatedFlow#0 nish.YamlParser.skipEmptyFlowEntry#0 nish.YamlParser.skipFlowExplicitKey#0 nish.YamlParser.parseFlowNode#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.checkImplicitKeyLine#0 nish.YamlParser.parseFlowValue#0 nish.YamlParser.trackSingleKey#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.makePair#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.trackSingleKey#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.makePair#0 nish.YamlParser.flowSeparator#0 nish.YamlParser.finishCollection#0
+  calls: nish.YamlParser.at nish.YamlParser.checkImplicitKeyLine nish.YamlParser.finishCollection nish.YamlParser.flowSeparator nish.YamlParser.parseFlowNode nish.YamlParser.parseFlowValue nish.YamlParser.reportUnterminatedFlow nish.YamlParser.singlePairMap nish.YamlParser.skipEmptyFlowEntry nish.YamlParser.skipFlowExplicitKey nish.YamlParser.skipFlowWs nish.YamlStream.newNode nish.yamlStackPush
+  pointer this: size=128 writesThrough=true captured=false passedTo=nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.reportUnterminatedFlow#0 nish.YamlParser.skipEmptyFlowEntry#0 nish.YamlParser.skipFlowExplicitKey#0 nish.YamlParser.parseFlowNode#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.checkImplicitKeyLine#0 nish.YamlParser.parseFlowValue#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.flowSeparator#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
   local -3:11 start: i32 (const)
   local -2:11 base: i32 (const)
@@ -2385,33 +2384,33 @@ function YamlParser.parseFlowSeqBody(this: YamlParser): i32 -> @nish.YamlParser.
   callee +22:11 YamlParser.checkImplicitKeyLine -> @nish.YamlParser.checkImplicitKeyLine
   local +24:15 value: i32 (const)
   callee +24:28 YamlParser.parseFlowValue -> @nish.YamlParser.parseFlowValue
-  callee +25:9 YamlParser.trackSingleKey -> @nish.YamlParser.trackSingleKey
-  callee +26:16 YamlParser.singlePairMap -> @nish.YamlParser.singlePairMap
-  callee +26:35 YamlParser.makePair -> @nish.YamlParser.makePair
-  callee +27:9 YamlParser.skipFlowWs -> @nish.YamlParser.skipFlowWs
-  callee +29:9 YamlParser.trackSingleKey -> @nish.YamlParser.trackSingleKey
-  callee +30:16 YamlParser.singlePairMap -> @nish.YamlParser.singlePairMap
-  callee +30:35 YamlParser.makePair -> @nish.YamlParser.makePair
-  callee +32:25 yamlStackPush -> @nish.yamlStackPush
-  callee +33:12 YamlParser.flowSeparator -> @nish.YamlParser.flowSeparator
-  local +37:11 node: i32 (const)
-  callee +37:23 YamlStream.newNode -> @nish.YamlStream.newNode
-  callee +38:5 YamlParser.finishCollection -> @nish.YamlParser.finishCollection
-function YamlParser.singlePairMap(this: YamlParser, pair: i32): i32 -> @nish.YamlParser.singlePairMap [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.YamlStream.newNode
-  escaping: pair
-  calls: nish.YamlStream.end nish.YamlStream.newNode nish.YamlStream.pushKid nish.YamlStream.start nish.yamlPut
-  pointer this: size=128 writesThrough=false captured=false
+  callee +25:16 YamlParser.singlePairMap -> @nish.YamlParser.singlePairMap
+  callee +26:9 YamlParser.skipFlowWs -> @nish.YamlParser.skipFlowWs
+  callee +28:16 YamlParser.singlePairMap -> @nish.YamlParser.singlePairMap
+  callee +30:25 yamlStackPush -> @nish.yamlStackPush
+  callee +31:12 YamlParser.flowSeparator -> @nish.YamlParser.flowSeparator
+  local +35:11 node: i32 (const)
+  callee +35:23 YamlStream.newNode -> @nish.YamlStream.newNode
+  callee +36:5 YamlParser.finishCollection -> @nish.YamlParser.finishCollection
+function YamlParser.singlePairMap(this: YamlParser, key: i32, value: i32): i32 -> @nish.YamlParser.singlePairMap [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.YamlParser.releaseKeySet
+  escaping: key value
+  calls: nish.YamlParser.makePair nish.YamlParser.releaseKeySet nish.YamlParser.trackKey nish.YamlStream.end nish.YamlStream.newNode nish.YamlStream.pushKid nish.YamlStream.start nish.yamlPut
+  pointer this: size=128 writesThrough=true captured=false passedTo=nish.YamlParser.releaseKeySet#0 nish.YamlParser.trackKey#0 nish.YamlParser.makePair#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
-  local +1:11 node: i32 (const)
-  callee +1:23 YamlStream.newNode -> @nish.YamlStream.newNode
-  callee +1:59 YamlStream.start -> @nish.YamlStream.start
-  callee +1:79 YamlStream.end -> @nish.YamlStream.end
-  callee +2:5 yamlPut -> @nish.yamlPut
-  callee +2:34 YamlStream.pushKid -> @nish.YamlStream.pushKid
-  callee +3:5 yamlPut -> @nish.yamlPut
+  callee +2:5 YamlParser.releaseKeySet -> @nish.YamlParser.releaseKeySet
+  callee +2:24 YamlParser.trackKey -> @nish.YamlParser.trackKey
+  local +3:11 pair: i32 (const)
+  callee +3:23 YamlParser.makePair -> @nish.YamlParser.makePair
+  local +4:11 node: i32 (const)
+  callee +4:23 YamlStream.newNode -> @nish.YamlStream.newNode
+  callee +4:59 YamlStream.start -> @nish.YamlStream.start
+  callee +4:79 YamlStream.end -> @nish.YamlStream.end
+  callee +5:5 yamlPut -> @nish.yamlPut
+  callee +5:34 YamlStream.pushKid -> @nish.YamlStream.pushKid
+  callee +6:5 yamlPut -> @nish.yamlPut
 function YamlParser.parseFlowMap(this: YamlParser): i32 -> @nish.YamlParser.parseFlowMap [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2645,15 +2644,6 @@ function YamlParser.trackKey(this: YamlParser, base: i32, key: i32, set: i32): i
   local +57:11 before: i32 (const)
   callee +58:5 Set<string>.add -> @nish.Set$str.add
   callee +60:7 YamlParser.reportDuplicateKey -> @nish.YamlParser.reportDuplicateKey
-function YamlParser.trackSingleKey(this: YamlParser, key: i32): void -> @nish.YamlParser.trackSingleKey [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.YamlParser.releaseKeySet
-  escaping: key
-  calls: nish.YamlParser.releaseKeySet nish.YamlParser.trackKey
-  pointer this: size=128 writesThrough=true captured=false passedTo=nish.YamlParser.releaseKeySet#0 nish.YamlParser.trackKey#0
-  stackSites=0 stackLocals=0
-  callee +0:5 YamlParser.releaseKeySet -> @nish.YamlParser.releaseKeySet
-  callee +0:24 YamlParser.trackKey -> @nish.YamlParser.trackKey
 function YamlParser.releaseKeySet(this: YamlParser, set: i32): void -> @nish.YamlParser.releaseKeySet [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3324,39 +3314,39 @@ function YamlFlowWriter.writeNode(this: YamlFlowWriter, n: i32, depth: i32): voi
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.YamlFlowWriter.stop#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.charge#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.charge#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.write#0 nish.YamlFlowWriter.append#0 nish.YamlFlowWriter.write#0 nish.YamlFlowWriter.write#0 nish.YamlFlowWriter.append#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
-  callee +3:9 YamlFlowWriter.stop -> @nish.YamlFlowWriter.stop
-  local +8:11 deeper: i32 (const)
-  local +9:11 at: i32 (const)
-  callee +9:30 YamlStream.resolved -> @nish.YamlStream.resolved
+  callee +2:7 YamlFlowWriter.stop -> @nish.YamlFlowWriter.stop
+  local +6:11 deeper: i32 (const)
+  local +7:11 at: i32 (const)
+  callee +7:30 YamlStream.resolved -> @nish.YamlStream.resolved
+  callee +10:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
+  callee +11:18 YamlFlowWriter.charge -> @nish.YamlFlowWriter.charge
+  callee +11:30 yamlSpan -> @nish.yamlSpan
   callee +12:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
-  callee +13:18 YamlFlowWriter.charge -> @nish.YamlFlowWriter.charge
-  callee +13:30 yamlSpan -> @nish.yamlSpan
-  callee +14:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
-  callee +14:45 YamlStream.start -> @nish.YamlStream.start
-  callee +14:62 YamlStream.end -> @nish.YamlStream.end
-  local +18:11 kind: i32 (const)
-  callee +18:23 YamlStream.kind -> @nish.YamlStream.kind
-  callee +22:11 YamlFlowWriter.charge -> @nish.YamlFlowWriter.charge
-  callee +22:23 yamlSpan -> @nish.yamlSpan
-  callee +23:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
-  callee +23:21 YamlStream.type -> @nish.YamlStream.type
-  callee +23:62 YamlStream.text -> @nish.YamlStream.text
-  local +27:11 count: i32 (const)
-  callee +27:24 YamlStream.count -> @nish.YamlStream.count
-  local +28:11 map: boolean (const)
-  callee +30:7 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
-  callee +33:5 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
-  local +34:9 i: i32 (let)
-  callee +37:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
-  local +39:13 item: i32 (const)
-  callee +39:25 YamlStream.child -> @nish.YamlStream.child
+  callee +12:45 YamlStream.start -> @nish.YamlStream.start
+  callee +12:62 YamlStream.end -> @nish.YamlStream.end
+  local +16:11 kind: i32 (const)
+  callee +16:23 YamlStream.kind -> @nish.YamlStream.kind
+  callee +20:11 YamlFlowWriter.charge -> @nish.YamlFlowWriter.charge
+  callee +20:23 yamlSpan -> @nish.yamlSpan
+  callee +21:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
+  callee +21:21 YamlStream.type -> @nish.YamlStream.type
+  callee +21:62 YamlStream.text -> @nish.YamlStream.text
+  local +25:11 count: i32 (const)
+  callee +25:24 YamlStream.count -> @nish.YamlStream.count
+  local +26:11 map: boolean (const)
+  callee +28:7 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
+  callee +31:5 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
+  local +32:9 i: i32 (let)
+  callee +35:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
+  local +37:13 item: i32 (const)
+  callee +37:25 YamlStream.child -> @nish.YamlStream.child
+  callee +39:9 YamlFlowWriter.write -> @nish.YamlFlowWriter.write
+  callee +39:20 YamlStream.key -> @nish.YamlStream.key
+  callee +40:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
   callee +41:9 YamlFlowWriter.write -> @nish.YamlFlowWriter.write
-  callee +41:20 YamlStream.key -> @nish.YamlStream.key
-  callee +42:9 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
+  callee +41:20 YamlStream.value -> @nish.YamlStream.value
   callee +43:9 YamlFlowWriter.write -> @nish.YamlFlowWriter.write
-  callee +43:20 YamlStream.value -> @nish.YamlStream.value
-  callee +45:9 YamlFlowWriter.write -> @nish.YamlFlowWriter.write
-  callee +49:5 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
+  callee +47:5 YamlFlowWriter.append -> @nish.YamlFlowWriter.append
 function yamlSpan(stream: YamlStream, n: i32): i32 -> @nish.yamlSpan
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n

@@ -3780,12 +3780,10 @@ class YamlParser {
           this.checkImplicitKeyLine(afterItem)
         }
         const value: i32 = this.parseFlowValue(YAML_RBRACKET)
-        this.trackSingleKey(item)
-        item = this.singlePairMap(this.makePair(item, value))
+        item = this.singlePairMap(item, value)
         this.skipFlowWs()
       } else if (explicit) {
-        this.trackSingleKey(item)
-        item = this.singlePairMap(this.makePair(item, YAML_NONE))
+        item = this.singlePairMap(item, YAML_NONE)
       }
       this.scratchTop = yamlStackPush(this.scratch, this.scratchTop, item)
       if (!this.flowSeparator(YAML_RBRACKET, start)) {
@@ -3798,8 +3796,11 @@ class YamlParser {
   }
 
   /** The flow map of the one pair a `k: v` entry of a flow sequence makes. */
-  private singlePairMap(pair: i32): i32 {
+  private singlePairMap(key: i32, value: i32): i32 {
     const stream: YamlStream = this.stream
+    // There is no other key to compare it with, but what it spells out still counts.
+    this.releaseKeySet(this.trackKey(this.scratchTop, key, -1))
+    const pair: i32 = this.makePair(key, value)
     const node: i32 = stream.newNode(YAML_MAP, YAML_FLOW, stream.start(pair), stream.end(pair))
     yamlPut(stream.firsts, node, stream.pushKid(pair))
     yamlPut(stream.counts, node, 1)
@@ -4121,11 +4122,6 @@ class YamlParser {
       this.reportDuplicateKey(key, text)
     }
     return held
-  }
-
-  /** `trackKey` for the only key of a map: nothing to compare it with, but what it spells out still counts. */
-  private trackSingleKey(key: i32): void {
-    this.releaseKeySet(this.trackKey(this.scratchTop, key, -1))
   }
 
   /** Hands the key set a finished map held back to the pool, without its table once that is large. */
@@ -5120,8 +5116,11 @@ class YamlFlowWriter {
     this.left = left - length
   }
 
-  /** Ends the text with `…`. */
+  /** Ends the text with `…`, unless it has ended already. */
   private stop(): void {
+    if (this.cut) {
+      return
+    }
     const mark: string = "…"
     this.out.copy(mark, toI32(0), toI32(mark.length))
     this.cut = true
@@ -5139,9 +5138,7 @@ class YamlFlowWriter {
   private writeNode(n: i32, depth: i32): void {
     const stream: YamlStream = this.stream
     if (depth > YAML_KEY_TEXT_DEPTH) {
-      if (!this.cut) {
-        this.stop()
-      }
+      this.stop()
       return
     }
     // `depth` is at most the limit, so the step never passes the limit and one.

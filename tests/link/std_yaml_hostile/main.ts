@@ -5,6 +5,7 @@
 // gives about 8. A ratio needs no absolute time, so a slow or loaded machine
 // moves both sides. The run's own time limit in tests/run.js ends a hang.
 import {
+  YAML_ERR_EXPANSION_LIMIT,
   YamlOptions,
   YamlStream,
   parseYaml,
@@ -62,14 +63,17 @@ const collidingKeys = (pairs: i32): string => {
   return lines.join("");
 };
 
-/** `length` bytes of plain scalar. */
-const longWord = (length: i32): string => {
-  const bytes: string[] = [];
-  for (let i: i32 = 0; i < length; i += 1) {
-    bytes.push("x");
+/** `times` copies of `piece`, one after the other. */
+const copies = (piece: string, times: i32): string => {
+  const pieces: string[] = [];
+  for (let i: i32 = 0; i < times; i += 1) {
+    pieces.push(piece);
   }
-  return bytes.join("");
+  return pieces.join("");
 };
+
+/** `length` bytes of plain scalar. */
+const longWord = (length: i32): string => copies("x", length);
 
 /** A map whose `n` collection keys each hold an alias to one scalar of `n * 10` bytes. */
 const aliasInKeys = (n: i32): string => {
@@ -81,46 +85,20 @@ const aliasInKeys = (n: i32): string => {
 };
 
 /** A map whose last `n` keys are aliases to its first, a scalar of `n * 10` bytes. */
-const aliasAsKeys = (n: i32): string => {
-  const lines: string[] = [`? &long ${longWord(n * 10)}\n: 0\n`];
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("*long : 0\n");
-  }
-  return lines.join("");
-};
+const aliasAsKeys = (n: i32): string =>
+  `? &long ${longWord(n * 10)}\n: 0\n${copies("*long : 0\n", n)}`;
 
 /** A scalar of `n * 20` bytes, then `n` small maps that each have it as a key before their scalar ones. */
-const aliasThenScalars = (n: i32): string => {
-  const lines: string[] = [`- &long ${longWord(n * 20)}\n`];
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("- {*long : 0, a, b, c, d, e, f, g, h, i, j, k, l, m, n}\n");
-  }
-  return lines.join("");
-};
+const aliasThenScalars = (n: i32): string =>
+  `- &long ${longWord(n * 20)}\n${copies("- {*long : 0, a, b, c, d, e, f, g, h, i, j, k, l, m, n}\n", n)}`;
 
 /** One map of a thousand aliases to a scalar of `n * 10` bytes, then one of `n` and a scalar key. */
-const aliasesPastLimit = (n: i32): string => {
-  const lines: string[] = [`- &long ${longWord(n * 10)}\n-\n`];
-  for (let i: i32 = 0; i < 1000; i += 1) {
-    lines.push("  *long : 0\n");
-  }
-  lines.push("-\n");
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("  *long : 0\n");
-  }
-  lines.push("  z: 0\n");
-  return lines.join("");
-};
+const aliasesPastLimit = (n: i32): string =>
+  `- &long ${longWord(n * 10)}\n-\n${copies("  *long : 0\n", 1000)}-\n${copies("  *long : 0\n", n)}  z: 0\n`;
 
 /** A flow sequence of `n` single pairs, the key of each an alias to one scalar of `n * 10` bytes. */
-const aliasInPairs = (n: i32): string => {
-  const lines: string[] = [`- &long ${longWord(n * 10)}\n- [`];
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("*long : 0, ");
-  }
-  lines.push("z]\n");
-  return lines.join("");
-};
+const aliasInPairs = (n: i32): string =>
+  `- &long ${longWord(n * 10)}\n- [${copies("*long : 0, ", n)}z]\n`;
 
 /** `n` anchors, then `n` aliases to the first of them. */
 const manyAnchors = (n: i32): string => {
@@ -128,9 +106,7 @@ const manyAnchors = (n: i32): string => {
   for (let i: i32 = 0; i < n; i += 1) {
     lines.push(`- &a${i} x\n`);
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("- *a0\n");
-  }
+  lines.push(copies("- *a0\n", n));
   return lines.join("");
 };
 
@@ -141,20 +117,13 @@ const manyHandles = (n: i32): string => {
     lines.push(`%TAG !h${i}! tag:x,${i}:\n`);
   }
   lines.push("---\n");
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("- !h0!t x\n");
-  }
+  lines.push(copies("- !h0!t x\n", n));
   return lines.join("");
 };
 
 /** One tag handle whose prefix is `n * 10` bytes, then `n` tags that use it. */
-const longPrefix = (n: i32): string => {
-  const lines: string[] = [`%TAG !h! tag:${longWord(n * 10)}\n---\n`];
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("- !h!t x\n");
-  }
-  return lines.join("");
-};
+const longPrefix = (n: i32): string =>
+  `%TAG !h! tag:${longWord(n * 10)}\n---\n${copies("- !h!t x\n", n)}`;
 
 /** One document of `n` anchors, then `n` documents of one. */
 const smallAfterLarge = (n: i32): string => {
@@ -162,9 +131,7 @@ const smallAfterLarge = (n: i32): string => {
   for (let i: i32 = 0; i < n; i += 1) {
     lines.push(`- &a${i} x\n`);
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("--- &a x\n");
-  }
+  lines.push(copies("--- &a x\n", n));
   return lines.join("");
 };
 
@@ -174,9 +141,7 @@ const smallMapsAfterLarge = (n: i32): string => {
   for (let i: i32 = 0; i < n * 24; i += 1) {
     lines.push(`${i === 0 ? "" : "  "}k${i}: 0\n`);
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    lines.push("- {a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r}\n");
-  }
+  lines.push(copies("- {a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r}\n", n));
   return lines.join("");
 };
 
@@ -210,14 +175,14 @@ const answers = (): void => {
 };
 
 /** The limit on what aliases and prefixes expand to: past it an error per document, and below it none. */
-const limits = (): boolean => {
+const limits = (): void => {
   const kept = parseYaml(aliasInKeys(100));
   show("a hundred aliases in keys", kept);
   // Two documents, the second past what the first left.
   const twice = parseYaml(`${longPrefix(4000)}...\n${longPrefix(4000)}`);
   let limited: i32 = 0;
   for (let i: i32 = 0; i < twice.diagnosticCount(); i += 1) {
-    if (yamlErrorName(twice.diagnosticCode(i)) === "EXPANSION_LIMIT") {
+    if (twice.diagnosticCode(i) === YAML_ERR_EXPANSION_LIMIT) {
       limited += 1;
     }
   }
@@ -235,13 +200,12 @@ const limits = (): boolean => {
   console.log(`limited in single pairs: ${parseYaml(aliasInPairs(4000)).errorCount() > 0}`);
   // Keys past the limit are left out, and the ones after them still compared.
   show("a repeat after the limit", parseYaml(`${aliasThenScalars(2000)}- {*long : 0, y, y}\n`));
-  return limited === 2;
 };
 
 export const main = (): number => {
   answers();
-  let held: boolean = limits();
-  held = linear("colliding keys", collidingKeys(10), collidingKeys(13)) && held;
+  limits();
+  let held: boolean = linear("colliding keys", collidingKeys(10), collidingKeys(13));
   held = linear("an alias in collection keys", aliasInKeys(2500), aliasInKeys(20000)) && held;
   held = linear("an alias as the key", aliasAsKeys(500), aliasAsKeys(4000)) && held;
   held = linear("scalar keys after an alias", aliasThenScalars(250), aliasThenScalars(2000)) && held;
