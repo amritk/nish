@@ -56459,6 +56459,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "bench/gfx-sprites/main.ts",
         "bench/gfx-idle/main.ts",
         "tests/gfx/idle-x11.c",
+        // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+        // and mutants of the runner's own text.
+        "tests/gfx/checks/ui.js",
+        "std/ui/app.ts",
+        "examples/ui/todos.ts",
+        "examples/ui/hud.ts",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -56501,6 +56507,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "bench/gfx-sprites/main.ts",
         "bench/gfx-idle/main.ts",
         "tests/gfx/idle-x11.c",
+        // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+        // and mutants of the runner's own text.
+        "tests/gfx/checks/ui.js",
+        "std/ui/app.ts",
+        "examples/ui/todos.ts",
+        "examples/ui/hud.ts",
       ],
     },
     // The Windows row: a cross-link on ubuntu, then a readback on windows-latest.
