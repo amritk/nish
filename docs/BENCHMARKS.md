@@ -3557,7 +3557,7 @@ The async entry runs 1,853 Ir a request more than the explicit one on `/plaintex
 
 [#3583](https://github.com/amritk/nish/issues/3583) asks whether [#3550](https://github.com/amritk/nish/pull/3550) moved the two database cells at 64 connections. #3550 (`6e8a7f6c`) keeps each `io_uring` connection in its slot's 128-byte record. The after-run of #3518, taken before it, had `/db` 64 at +6.1% and `/fortunes` 64 at +1.1% against the explicit entry. The regate above, taken after it, had them at −8.3% and −8.5% in its 5-round run. This section runs #3550 against its parent, `0199e0c0`, in one container. No code changed.
 
-**Outcome: #3550 did not move either cell.** The async entry reads −1.1% on `/db` 64 (band 5.1%) and +0.6% on `/fortunes` 64 (7.3%). The explicit entry reads −0.3% on `/fortunes` 64 (5.4%), and on `/db` 64 it reads +5.5% and −1.3% in two runs whose signs disagree. Both cells were already outside the explicit entry's band at #3550's parent. Nothing here attributes the fall between #3518's after-run and the later regate to #3550.
+**Outcome: #3550 did not move either cell, and could not have through the code it changed.** It changed the `io_uring` path alone, which a listener takes only when its flags include 8. `bench/techempower/async-db-main.ts` and `db-main.ts` listen with flags 3 (2 under the supervisor), so neither measured program opens a ring. The run therefore shows only that nothing else in that build moved. The async entry reads −1.1% on `/db` 64 (band 5.1%) and +0.6% on `/fortunes` 64 (7.3%). The explicit entry reads −0.3% on `/fortunes` 64 (5.4%), and on `/db` 64 it reads +5.5% and −1.3% in two runs whose signs disagree. Both cells were already outside the explicit entry's band at #3550's parent. Nothing here attributes the fall between #3518's after-run and the later regate to #3550.
 
 | | |
 | --- | --- |
@@ -3633,7 +3633,7 @@ The parent, `0199e0c0`:
 
 ## TechEmpower: three cuts for the async entries, each measured alone (WP49 stage 6)
 
-[#3582](https://github.com/amritk/nish/issues/3582) asks for up to three cuts, taken in the order the time profile ranks them. The profile is in [WP49 §6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#where-the-time-goes-cpu-time-and-cache-misses-async-against-explicit). Each cut was built on `main` at `90cb86d7` and measured in one container against it with `bench/serve-plain/tfb-ab.sh`. `bench/serve-plain/run.sh`, a plain `serve` and `Router` program, was run beside it. A cut is kept only if a table shows a gain larger than the band and no cell worse by more than its band.
+[#1637](https://github.com/amritk/nish/issues/1637) asks for cuts that narrow stage 6's gap. This section takes three, in the order the time profile ranks them. The profile is in [WP49 §6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#where-the-time-goes-cpu-time-and-cache-misses-async-against-explicit). Each cut was built on `main` at `90cb86d7` and measured in one container against it with `bench/serve-plain/tfb-ab.sh`. `bench/serve-plain/run.sh`, a plain `serve` and `Router` program, was run on cuts 1 and 2; cut 3 was dropped without it. A cut is kept only if a table shows a gain larger than the band and no cell worse by more than its band.
 
 **Outcome: cut 1 is kept, on an 11-round rerun, and cuts 2 and 3 are dropped.** Cut 1 changes `std/net/serve.ts` alone and reads each clock once a turn. Whether it brings a judged cell inside the explicit entry's band is for [the regate below](#techempower-the-stage-6-regate-after-the-clock-cut-against-its-merge-base-wp49-stage-6), not this section.
 
@@ -3648,7 +3648,7 @@ The parent, `0199e0c0`:
 | Pinning | server on CPU 0. `/plaintext` and `/json`: wrk `-t 3` on CPUs 1-3. Database: Postgres on CPU 1, wrk `-t 2` on CPUs 2-3 |
 | Commands | `NISH=<cut> bash bench/serve-plain/tfb-ab.sh --base <base> --path <path> --conns <n> --rounds 5 --seconds 10`, with `--program async-db-main.ts` for a database path; `NISH=<cut> bash bench/serve-plain/run.sh --base <base>`; the rerun with `--rounds 11` |
 
-Every figure is req/s, median (min–max). A `tfb-ab.sh` row is 5 interleaved rounds of 10 s, and its band is the gap between two copies of the base in the same rounds. A `run.sh` row (`/hello`, `/wait`) is 5 interleaved rounds of 5 s, and its band comes from one run of the base against itself: 168,139 (146,297–178,019) against 171,515 (142,554–175,036) on `/hello`, 2.0%, and 126,793 (120,905–139,755) against 136,013 (125,615–141,936) on `/wait`, 7.3%.
+Every figure is req/s, median (min–max). A `tfb-ab.sh` row is 5 interleaved rounds of 10 s, and its band is the gap between two copies of the base in the same rounds. A `run.sh` row (`/hello`, `/wait`) is 5 interleaved rounds of 5 s, and in the tables of 2026-12-22 its band comes from a separate run of the base against itself: 168,139 (146,297–178,019) against 171,515 (142,554–175,036) on `/hello`, 2.0%, and 126,793 (120,905–139,755) against 136,013 (125,615–141,936) on `/wait`, 7.3%. Such a band does not see the minutes its row ran in, and cut 2's rows borrow it although their base is cut 1. So a `run.sh` row with no `base again` beside it is a record of what was read, and settles nothing on its own.
 
 ### Cut 1: one clock reading a turn
 
@@ -3679,13 +3679,13 @@ This run on its own does not pass the rule: `/json` 256 is 1.9% down against a b
 | `run.sh` `/hello` | 157,656 (128,662–209,089) | | 174,602 (139,032–189,621) | 3.4% | +10.7% | 6,476 / 6,476 |
 | `run.sh` `/wait` | 133,638 (118,112–154,437) | | 137,450 (120,950–156,077) | 2.4% | +2.9% | 10,788 / 10,788 |
 
-The `run.sh` bands are again one run of the base against itself: 170,034 (139,706–200,325) against 175,773 (138,777–204,452) on `/hello`, and 140,281 (119,937–167,120) against 143,697 (120,017–169,950) on `/wait`. Instructions fall again, 6,936 to 6,853 Ir a request on `/hello` and 8,115 to 8,037 on `/wait`.
+The `run.sh` bands are again a separate run of the base against itself: 170,034 (139,706–200,325) against 175,773 (138,777–204,452) on `/hello`, and 140,281 (119,937–167,120) against 143,697 (120,017–169,950) on `/wait`. The base itself read 157,656 on `/hello` beside the cut and 170,034 and 175,773 in that separate run, a wider gap than the band, so the +10.7% is not shown to be a gain. Instructions fall again, 6,936 to 6,853 Ir a request on `/hello` and 8,115 to 8,037 on `/wait`.
 
 **Kept.** `/plaintext` 256 gains 5.3% against a band of 1.8%, and no cell of the rerun is worse by more than its band. Neither loss of the first run repeated. What the rerun does not show: `/plaintext` 1,024's 4.6% is inside its 7.1% band, `/json` 256's band is too wide at 13.7% to rule out a loss of a few percent, and the second CPU's rounds spread more than the first's. The instruction count and the clock readings do not depend on either: `tests/link/net_serve_many_bursts` answers 640 requests with 257 wall-clock and 1,675 monotonic readings, client included, where the base makes 897 and 2,315.
 
 ### Cut 2: one connection at a time
 
-The profile's largest gap in cache misses comes from reading and parsing every ready connection before any is answered, and then sending in batches of 32. The cut makes `ServeConns.turn` only poll, reads one ready connection, answers it and sends its burst before it reads the next. It was built on top of cut 1, so its base here is cut 1.
+The profile's largest gap in cache misses comes from reading and parsing every ready connection before any is answered, and then sending in batches of 32. The cut makes `ServeConns.turn` only poll, reads one ready connection, answers it and sends its burst before it reads the next. It was built on top of cut 1 as it stood before review, so its base here is that cut.
 
 | cell | cut 1 | cut 1 again | cut 2 | band | cut 2 vs cut 1 | peak RSS KiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -3697,7 +3697,7 @@ The profile's largest gap in cache misses comes from reading and parsing every r
 | `run.sh` `/hello` | 176,828 (170,566–182,297) | | 161,858 (158,064–170,288) | 2.0% | −8.5% | 6,484 / 2,072 |
 | `run.sh` `/wait` | 137,345 (133,548–142,366) | | 146,914 (124,271–153,223) | 7.3% | +7.0% | 10,792 / 6,572 |
 
-**Dropped.** `/plaintext` 1,024, `/db` 64, `/fortunes` 256 and `/hello` are all worse by more than their bands. The cut does return the memory the profile pointed at: peak RSS falls to 2.3 MiB on `/plaintext`, about the explicit entry's. The request rate did not follow, so holding every parsed request at once is what the memory costs and not what the time costs. Instructions barely move (6,860 to 6,834 Ir a request on `/hello`), so the loss is not in instructions executed. Its cause was not measured.
+**Dropped.** `/plaintext` 1,024, `/db` 64 and `/fortunes` 256 are all worse by more than their bands. The cut does return the memory the profile pointed at: peak RSS falls to 2.3 MiB on `/plaintext`, about the explicit entry's. The request rate did not follow, so holding every parsed request at once is what the memory costs and not what the time costs. Instructions barely move (6,860 to 6,834 Ir a request on `/hello`), so the loss is not in instructions executed. Its cause was not measured.
 
 ### Cut 3: poll a wait before registering it
 
@@ -3715,20 +3715,22 @@ An async database request waits on its socket by duplicating the descriptor, add
 
 ## TechEmpower: the stage 6 regate after the clock cut, against its merge base (WP49 stage 6)
 
-[#3583](https://github.com/amritk/nish/issues/3583) regates WP49 stage 6 after the cuts in the section above. This section runs the unchanged `bench/techempower/run.sh` twice on each of two trees in one container: `main` at `90cb86d7` (the base), and this section's pull request (the branch), which is the base plus cut 1. Every `/plaintext`, `/json` and database cell is in both runs.
+[#1637](https://github.com/amritk/nish/issues/1637) asks for a regate of WP49 stage 6 after the cuts in the section above. This section runs the unchanged `bench/techempower/run.sh` twice on each of two trees in one container: `main` at `90cb86d7` (the base), and this section's pull request (the branch), which is the base plus cut 1 as it stood before review. Every `/plaintext`, `/json` and database cell is in both runs.
+
+**The cut changed after this run.** The branch measured here is commit `0e8d396ac` of [#3857](https://github.com/amritk/nish/pull/3857), which the squash merge leaves out of `main`'s history (`git fetch origin refs/pull/3857/head` reaches it). Review then found that its one reading a turn went stale while handlers ran, and the cut that landed takes a few more readings. This regate was not run again: [cut 1's last table](#cut-1-one-clock-reading-a-turn) measures the cut that landed.
 
 **Outcome: the gate is not met, and stage 6 stays unticked.**
 
 - **The default run, the gate's command.** 10 of the branch's 25 cells are outside their bands: `/plaintext` at all four connection counts, `/json` at 16, 128 and 256, `/queries` at 256 and `/fortunes` at 16 and 256. On the base it is 7: `/plaintext` at 256 and 16,384, `/json` at 256 and 512, and the same three database cells.
 - **The second run.** 8 of the branch's cells are outside, and 10 of the base's.
 - **Outside in all four runs:** `/plaintext` 256 and 16,384, `/queries` 256, and `/fortunes` 16 and 256. On the branch, `/plaintext` 1,024 and `/json` 16 are also outside in both.
-- **The cut does not close the gap.** Its gain on `/plaintext` 256 is 5.3% in the section above, and the async entry is 18.4% to 25.9% behind the explicit one there.
+- **The cut does not close the gap.** Its gain on `/plaintext` 256 was 5.3% as it stood then (the section above), and the async entry is 18.4% to 25.9% behind the explicit one there.
 - **These runs do not rank the two trees.** The explicit entries are byte-identical programs on both sides, and their medians still moved by up to 23.3% on `/plaintext` and `/json` and 27.3% on the database cells, `/db` 16 aside. A verdict that differs between the sides is inside that drift. The interleaved tables, above and below, are what the cut is judged on.
 
 | | |
 | --- | --- |
 | Date | 2026-12-23 |
-| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; the branch is the same tree with cut 1 |
+| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; the branch is `0e8d396ac`, the same tree with cut 1 as it stood before review |
 | CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB |
 | OS | linux 6.18.44 (x64) |
 | Postgres | 16.15 (Ubuntu's package), the throwaway cluster `run.sh` starts in `build/tfb/pg` |

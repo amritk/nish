@@ -2,8 +2,9 @@
 // timeout (SERVE-21). The server stamps many connections from one reading of
 // the clock, and a reading taken before a slow handler ran is as old as that
 // handler was slow: a timeout counted from it has run out before the client
-// could act. Each case makes one pass longer than one timeout, then acts well
-// inside that timeout as the client sees it.
+// could act. Each case but the last makes one pass longer than one timeout,
+// then acts well inside that timeout as the client sees it. The last reads the
+// `Date` of answers a slow handler set seconds apart.
 //
 // Every wait is bounded: a connection the server closes ends its read, and
 // one it neither answers nor closes is closed by `idleTimeout`.

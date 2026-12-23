@@ -387,7 +387,13 @@ SQL
 fi
 
 cacheFlags=()
-[ "$costs" = 0 ] || mapfile -t cacheFlags < <(cacheflags)
+if [ "$costs" = 1 ]; then
+  # `set -e` does not see a failure inside the substitution, so the three
+  # flags are counted: without them callgrind simulates nothing, and every
+  # miss would read 0.00.
+  mapfile -t cacheFlags < <(cacheflags)
+  [ "${#cacheFlags[@]}" = 3 ] || { echo "tfb-ab.sh: --costs needs this machine's L1i, L1d and L2 sizes from /sys/devices/system/cpu/cpu0/cache, and read ${#cacheFlags[@]} of 3" >&2; exit 1; }
+fi
 
 port=18380
 # Starts side $1 on a fresh port on CPU 0 (its -g build under valgrind when
