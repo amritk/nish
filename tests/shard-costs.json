@@ -1518,6 +1518,7 @@
     "sandbox_dep_exec_script": 0.1,
     "sandbox_dep_fs_scoped": 0,
     "sandbox_dep_fs_write_scoped": 0,
+    "schema_coerce": 0.2,
     "schema_decode": 0.2,
     "schema_discriminator": 0.6,
     "schema_field_type": 0,
