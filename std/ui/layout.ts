@@ -905,7 +905,14 @@ export class Layout {
     if (w === AUTO) {
       const h = this.givenHeight(f, c, isRow)
       const ratio = this.length(id, RATIO)
-      w = ratio > 0 && h !== AUTO ? h * ratio : this.widthIn(c, f.room, h)
+      if (ratio > 0 && h !== AUTO) {
+        // In a column, as `itemWidth` has it, or the column is narrower than the item. A
+        // minimum that is a share of a width not known yet counts as one that is set.
+        const least = !isRow && this.pixels(id, MIN, NIL) === AUTO ? this.widthIn(c, 0, h) : NIL
+        w = least === MISS ? MISS : larger(h * ratio, least)
+      } else {
+        w = this.widthIn(c, f.room, h)
+      }
     }
     if (w === MISS) {
       return MISS

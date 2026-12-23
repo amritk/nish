@@ -510,5 +510,54 @@ export const main = (): i32 => {
       .child(ui.row().aspectRatio(2).height(10).minWidth(5)
         .child(ui.row().width(30).height(5)))
   )
+  show(
+    ui,
+    'ratio_share_end',
+    ui.row().itemsStart().width(100)
+      .child(ui.column().itemsEnd()
+        .child(ui.row().aspectRatio(2).height(10)
+          .child(ui.row().width(30).height(5))))
+  )
+  show(
+    ui,
+    'ratio_share_center',
+    ui.row().itemsStart().width(100)
+      .child(ui.column().itemsCenter()
+        .child(ui.row().aspectRatio(2).height(10)
+          .child(ui.row().width(30).height(5))))
+  )
+  show(
+    ui,
+    'ratio_share_sibling',
+    ui.row().itemsStart().width(100)
+      .child(ui.column().itemsStart()
+        .child(ui.row().aspectRatio(2).height(10)
+          .child(ui.row().width(30).height(5))))
+      .child(ui.row().width(10).height(10))
+  )
+  show(
+    ui,
+    'ratio_share_wrap',
+    ui.row().itemsStart().width(100)
+      .child(ui.column().itemsEnd().flexWrap()
+        .child(ui.row().aspectRatio(2).height(10)
+          .child(ui.row().width(30).height(5))))
+  )
+  show(
+    ui,
+    'ratio_share_least',
+    ui.row().itemsStart().width(100)
+      .child(ui.column().itemsEnd()
+        .child(ui.row().aspectRatio(2).height(10).minWidth(5)
+          .child(ui.row().width(30).height(5))))
+  )
+  show(
+    ui,
+    'ratio_share_least_percent',
+    ui.row().itemsStart().width(100)
+      .child(ui.column().itemsEnd()
+        .child(ui.row().aspectRatio(2).height(10).minWidthPct(50)
+          .child(ui.row().width(30).height(5))))
+  )
   return 0
 }

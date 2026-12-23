@@ -4720,18 +4720,22 @@ function Layout.share(this: Layout, f: Frame, c: UiNode, isRow: boolean): f64 ->
   sharedWrite: +0:7
   escaping: isRow
   calls: nish.Layout.clamp nish.Layout.edges nish.Layout.givenHeight nish.Layout.isOneLine nish.Layout.leastOf nish.Layout.length nish.Layout.pixels nish.Layout.widthIn nish.larger
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.pixels#0 nish.Layout.givenHeight#0 nish.Layout.length#0 nish.Layout.widthIn#0 nish.Layout.isOneLine#0 nish.Layout.pixels#0 nish.Layout.clamp#0 nish.Layout.widthIn#0 nish.Layout.edges#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.pixels#0 nish.Layout.leastOf#0 nish.Layout.clamp#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.pixels#0 nish.Layout.givenHeight#0 nish.Layout.length#0 nish.Layout.pixels#0 nish.Layout.widthIn#0 nish.Layout.widthIn#0 nish.Layout.isOneLine#0 nish.Layout.pixels#0 nish.Layout.clamp#0 nish.Layout.widthIn#0 nish.Layout.edges#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.pixels#0 nish.Layout.leastOf#0 nish.Layout.clamp#0
   pointer f: size=96 writesThrough=true captured=false passedTo=nish.Layout.givenHeight#1 nish.Layout.leastOf#1
-  pointer c: size=128 writesThrough=true captured=true passedTo=nish.Layout.givenHeight#2 nish.Layout.widthIn#1 nish.Layout.leastOf#2
+  pointer c: size=128 writesThrough=true captured=true passedTo=nish.Layout.givenHeight#2 nish.Layout.widthIn#1 nish.Layout.widthIn#1 nish.Layout.leastOf#2
   stackSites=0 stackLocals=0
-  local -22:11 id: i32 (const)
-  local -21:9 w: f64 (let)
-  callee -21:13 Layout.pixels -> @nish.Layout.pixels
-  local -19:13 h: f64 (const)
-  callee -19:17 Layout.givenHeight -> @nish.Layout.givenHeight
-  local -18:13 ratio: f64 (const)
-  callee -18:21 Layout.length -> @nish.Layout.length
-  callee -17:49 Layout.widthIn -> @nish.Layout.widthIn
+  local -29:11 id: i32 (const)
+  local -28:9 w: f64 (let)
+  callee -28:13 Layout.pixels -> @nish.Layout.pixels
+  local -26:13 h: f64 (const)
+  callee -26:17 Layout.givenHeight -> @nish.Layout.givenHeight
+  local -25:13 ratio: f64 (const)
+  callee -25:21 Layout.length -> @nish.Layout.length
+  local -21:15 least: f64 (const)
+  callee -21:33 Layout.pixels -> @nish.Layout.pixels
+  callee -21:70 Layout.widthIn -> @nish.Layout.widthIn
+  callee -20:37 larger -> @nish.larger
+  callee -18:13 Layout.widthIn -> @nish.Layout.widthIn
   local -10:11 wraps: boolean (const)
   callee -10:29 Layout.isOneLine -> @nish.Layout.isOneLine
   local -9:11 basis: f64 (const)

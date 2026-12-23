@@ -108,6 +108,12 @@
 @.str.64 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"ratio_absolute_least\00" }, align 8
 @.str.65 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"ratio_column_content\00" }, align 8
 @.str.66 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"ratio_column_least\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"ratio_share_end\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"ratio_share_center\00" }, align 8
+@.str.69 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"ratio_share_sibling\00" }, align 8
+@.str.70 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ratio_share_wrap\00" }, align 8
+@.str.71 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"ratio_share_least\00" }, align 8
+@.str.72 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"ratio_share_least_percent\00" }, align 8
 
 declare noundef nonnull align 8 dereferenceable(72) %struct.Ui* @fixtures() #0
 declare void @show(%struct.Ui* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #0
@@ -1845,6 +1851,134 @@ entry:
   %1181 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1176, %struct.UiNode* %1180)
   %1182 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1171, %struct.UiNode* %1181)
   call void @show(%struct.Ui* %1166, i8* bitcast ({ i64, [19 x i8] }* @.str.66 to i8*), %struct.UiNode* %1182)
+  %1183 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1184 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1185 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1184)
+  %1186 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %1185)
+  %1187 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1186, i32 100)
+  %1188 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1189 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %1188)
+  %1190 = call %struct.UiNode* @nish.UiNode.itemsEnd(%struct.UiNode* %1189)
+  %1191 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1192 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1191)
+  %1193 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %1192, double 0x4000000000000000)
+  %1194 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1193, i32 10)
+  %1195 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1196 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1195)
+  %1197 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1196, i32 30)
+  %1198 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1197, i32 5)
+  %1199 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1194, %struct.UiNode* %1198)
+  %1200 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1190, %struct.UiNode* %1199)
+  %1201 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1187, %struct.UiNode* %1200)
+  call void @show(%struct.Ui* %1183, i8* bitcast ({ i64, [16 x i8] }* @.str.67 to i8*), %struct.UiNode* %1201)
+  %1202 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1203 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1204 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1203)
+  %1205 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %1204)
+  %1206 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1205, i32 100)
+  %1207 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1208 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %1207)
+  %1209 = call %struct.UiNode* @nish.UiNode.itemsCenter(%struct.UiNode* %1208)
+  %1210 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1211 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1210)
+  %1212 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %1211, double 0x4000000000000000)
+  %1213 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1212, i32 10)
+  %1214 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1215 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1214)
+  %1216 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1215, i32 30)
+  %1217 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1216, i32 5)
+  %1218 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1213, %struct.UiNode* %1217)
+  %1219 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1209, %struct.UiNode* %1218)
+  %1220 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1206, %struct.UiNode* %1219)
+  call void @show(%struct.Ui* %1202, i8* bitcast ({ i64, [19 x i8] }* @.str.68 to i8*), %struct.UiNode* %1220)
+  %1221 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1222 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1223 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1222)
+  %1224 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %1223)
+  %1225 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1224, i32 100)
+  %1226 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1227 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %1226)
+  %1228 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %1227)
+  %1229 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1230 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1229)
+  %1231 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %1230, double 0x4000000000000000)
+  %1232 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1231, i32 10)
+  %1233 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1234 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1233)
+  %1235 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1234, i32 30)
+  %1236 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1235, i32 5)
+  %1237 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1232, %struct.UiNode* %1236)
+  %1238 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1228, %struct.UiNode* %1237)
+  %1239 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1225, %struct.UiNode* %1238)
+  %1240 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1241 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1240)
+  %1242 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1241, i32 10)
+  %1243 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1242, i32 10)
+  %1244 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1239, %struct.UiNode* %1243)
+  call void @show(%struct.Ui* %1221, i8* bitcast ({ i64, [20 x i8] }* @.str.69 to i8*), %struct.UiNode* %1244)
+  %1245 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1246 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1247 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1246)
+  %1248 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %1247)
+  %1249 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1248, i32 100)
+  %1250 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1251 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %1250)
+  %1252 = call %struct.UiNode* @nish.UiNode.itemsEnd(%struct.UiNode* %1251)
+  %1253 = call %struct.UiNode* @nish.UiNode.flexWrap(%struct.UiNode* %1252)
+  %1254 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1255 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1254)
+  %1256 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %1255, double 0x4000000000000000)
+  %1257 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1256, i32 10)
+  %1258 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1259 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1258)
+  %1260 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1259, i32 30)
+  %1261 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1260, i32 5)
+  %1262 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1257, %struct.UiNode* %1261)
+  %1263 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1253, %struct.UiNode* %1262)
+  %1264 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1249, %struct.UiNode* %1263)
+  call void @show(%struct.Ui* %1245, i8* bitcast ({ i64, [17 x i8] }* @.str.70 to i8*), %struct.UiNode* %1264)
+  %1265 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1266 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1267 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1266)
+  %1268 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %1267)
+  %1269 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1268, i32 100)
+  %1270 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1271 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %1270)
+  %1272 = call %struct.UiNode* @nish.UiNode.itemsEnd(%struct.UiNode* %1271)
+  %1273 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1274 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1273)
+  %1275 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %1274, double 0x4000000000000000)
+  %1276 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1275, i32 10)
+  %1277 = call %struct.UiNode* @nish.UiNode.minWidth(%struct.UiNode* %1276, i32 5)
+  %1278 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1279 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1278)
+  %1280 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1279, i32 30)
+  %1281 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1280, i32 5)
+  %1282 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1277, %struct.UiNode* %1281)
+  %1283 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1272, %struct.UiNode* %1282)
+  %1284 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1269, %struct.UiNode* %1283)
+  call void @show(%struct.Ui* %1265, i8* bitcast ({ i64, [18 x i8] }* @.str.71 to i8*), %struct.UiNode* %1284)
+  %1285 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1286 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1287 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1286)
+  %1288 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %1287)
+  %1289 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1288, i32 100)
+  %1290 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1291 = call %struct.UiNode* @nish.Ui.column(%struct.Ui* %1290)
+  %1292 = call %struct.UiNode* @nish.UiNode.itemsEnd(%struct.UiNode* %1291)
+  %1293 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1294 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1293)
+  %1295 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %1294, double 0x4000000000000000)
+  %1296 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1295, i32 10)
+  %1297 = call %struct.UiNode* @nish.UiNode.minWidthPct(%struct.UiNode* %1296, double 0x4049000000000000)
+  %1298 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %1299 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %1298)
+  %1300 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %1299, i32 30)
+  %1301 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %1300, i32 5)
+  %1302 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1297, %struct.UiNode* %1301)
+  %1303 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1292, %struct.UiNode* %1302)
+  %1304 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %1289, %struct.UiNode* %1303)
+  call void @show(%struct.Ui* %1285, i8* bitcast ({ i64, [26 x i8] }* @.str.72 to i8*), %struct.UiNode* %1304)
   ret i32 0
 }
 
