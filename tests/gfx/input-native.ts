@@ -2,7 +2,7 @@
 // pointer and prints what its steps read, a line for each change, so the
 // driver can wait for the line an input should give.
 import { App, runApp } from "nish/gfx"
-import { gfxLockPointer, gfxReadInput, GFX_KEY_W } from "nish/gfx/input"
+import { gfxLockPointer, gfxPointerLockChange, gfxPushWindowEvent, gfxReadInput, GFX_KEY_W } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 
 /** [0] 1 while the window has the pointer, as the last step read it. */
@@ -32,7 +32,8 @@ const draw = (alpha: f64): void => {
 }
 
 /**
- * Opens the window, asking for the pointer.
+ * Opens the window, asking for the pointer, and prints what is left of the
+ * lock once it closed: whether it reads as held, and what a click would ask.
  *
  * @returns runApp's status
  */
@@ -44,5 +45,8 @@ export const main = (): i32 => {
   app.step = step
   gfxLockPointer(true)
   console.log("open")
-  return runApp(app)
+  const status = runApp(app)
+  gfxPushWindowEvent([5, 0, 0, 0, 4, 4, 0, 0, 0, 0])
+  console.log(`closed ${gfxReadInput().locked} ${gfxPointerLockChange()}`)
+  return status
 }

@@ -398,13 +398,17 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.kind = NISHGFX_EVENT_MOUSE_MOVE;
       e.x = ev.motion.x * density;
       e.y = ev.motion.y * density;
-      e.dx = ev.motion.xrel * 256.0f;
-      e.dy = ev.motion.yrel * 256.0f;
+      /* A finger's motion stands for no turn of a locked mouse. */
+      if (ev.motion.which != SDL_TOUCH_MOUSEID) {
+        e.dx = ev.motion.xrel * 256.0f;
+        e.dy = ev.motion.yrel * 256.0f;
+      }
       break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
       e.kind = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? NISHGFX_EVENT_MOUSE_DOWN : NISHGFX_EVENT_MOUSE_UP;
       e.button = ev.button.button;
+      e.dx = ev.button.which == SDL_TOUCH_MOUSEID ? 1.0f : 0.0f;
       e.x = ev.button.x * density;
       e.y = ev.button.y * density;
       break;

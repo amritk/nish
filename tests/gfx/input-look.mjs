@@ -13,16 +13,30 @@ const settle = () => new Promise((resolve) => setImmediate(resolve))
 // Something with listeners, as the canvas, the document and the window are.
 const target = (extra = {}) => {
   const heard = new Map()
+  const removeEventListener = (type, f) => {
+    heard.get(type)?.delete(f)
+    if (heard.get(type)?.size === 0) {
+      heard.delete(type)
+    }
+  }
   return Object.assign(extra, {
     heard,
-    addEventListener: (type, f) => heard.set(type, f),
-    removeEventListener: (type, f) => heard.get(type) === f && heard.delete(type),
-    fire: (type, e = {}) => heard.get(type)?.(e),
+    addEventListener: (type, f, options) =>
+      heard.set(type, (heard.get(type) ?? new Map()).set(f, options?.once === true)),
+    removeEventListener,
+    fire: (type, e = {}) => {
+      for (const [f, once] of [...(heard.get(type) ?? [])]) {
+        if (once) {
+          removeEventListener(type, f)
+        }
+        f(e)
+      }
+    },
   })
 }
 
 // The globals a check stands in for, put back by restoreGlobals.
-const STUBBED = ["document", "DeviceOrientationEvent", "addEventListener", "removeEventListener", "screen"]
+const STUBBED = ["document", "DeviceOrientationEvent", "addEventListener", "removeEventListener", "screen", "orientation"]
 const setGlobal = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
 const restoreGlobals = (kept) => {
   for (const [name, was] of kept) {
@@ -115,6 +129,13 @@ const LOOK_CHECKS = {
       [first, r.poll(), r.poll(), r.seen.events],
       [[motion(448, -384)], [motion(1, 0)], [], 4],
     ]
+  },
+  "motion straight up or down is written": (create) => {
+    const r = lookRig(create)
+    r.holdLock(r.canvas)
+    r.records()
+    r.move(0, 1)
+    return [r.poll(), [motion(0, 256)]]
   },
   "a page with no pointerrawupdate reads pointermove": (create) => {
     const r = lookRig(create, { raw: false })
@@ -241,6 +262,26 @@ const LOOK_CHECKS = {
     await settle()
     return [r.seen.asks, [{ unadjustedMovement: true }, null]]
   },
+  "a browser that answers the ask by an event is waited for": async (create) => {
+    const r = lookRig(create, { ask: () => undefined })
+    r.look.gesture(MOUSE)
+    await settle()
+    r.look.gesture(MOUSE)
+    const waiting = r.seen.asks.length
+    r.doc.fire("pointerlockerror")
+    await settle()
+    r.look.gesture(MOUSE)
+    return [[waiting, r.seen.asks.length], [1, 2]]
+  },
+  "a lock an event gives after close is given back": async (create) => {
+    const r = lookRig(create, { ask: () => undefined })
+    r.look.gesture(MOUSE)
+    await settle()
+    r.look.close()
+    r.holdLock(r.canvas)
+    await settle()
+    return [r.seen.exits, 1]
+  },
   "a refused lock is asked for again at the next gesture": async (create) => {
     const r = lookRig(create, { ask: () => refusal("NotAllowedError") })
     r.look.gesture(MOUSE)
@@ -263,9 +304,17 @@ const LOOK_CHECKS = {
     const r = lookRig(create)
     r.canvas.fire("keydown", { code: "KeyW", shiftKey: true })
     r.canvas.fire("keydown", { code: "KeyW", repeat: true })
+    r.canvas.fire("keydown", { code: "KeyW" })
+    r.canvas.fire("keyup", { code: "KeyW", shiftKey: true })
     r.canvas.fire("keyup", { code: "KeyW" })
-    r.canvas.fire("keyup", { code: "KeyW" })
-    return [r.records(), [key(26, 1, 1), key(26, 3)]]
+    return [r.records(), [key(26, 1, 1), key(26, 3, 1)]]
+  },
+  "a key still held after a blur is not pressed again by its repeats": (create) => {
+    const r = lookRig(create)
+    r.canvas.fire("keydown", { code: "KeyW" })
+    r.canvas.fire("blur")
+    r.canvas.fire("keydown", { code: "KeyW", repeat: true })
+    return [r.records(), [key(26, 1), key(26, 3)]]
   },
   "a key with no position records nothing": (create) => {
     const r = lookRig(create)
@@ -363,6 +412,19 @@ const LOOK_CHECKS = {
     r.turn(359.5, -90, 45.25)
     return [[first, r.poll()], [[[24, 270, 92032, 0, 0, -23040, 11584]], []]]
   },
+  "new angles wake a waiting loop, and the same ones do not": (create) => {
+    const r = lookRig(create, { orientation: true })
+    r.turn(1, 2, 3)
+    r.turn(1, 2, 3)
+    return [r.seen.events, 1]
+  },
+  "a browser with no screen.orientation gives the window's angle": (create) => {
+    const r = lookRig(create, { orientation: true })
+    setGlobal("screen", {})
+    setGlobal("orientation", 90)
+    r.turn(1, 2, 3)
+    return [r.poll(), [[24, 90, 256, 0, 0, 512, 768]]]
+  },
   "angles a full ring refuses go with the next frame": (create) => {
     const r = lookRig(create, { orientation: true })
     r.seen.room = 0
@@ -430,6 +492,48 @@ export const lookRun = async (create) => {
 
 /** page-gfx-input.mjs with one guard dropped, and the check each copy must fail. */
 export const LOOK_MUTANTS = [
+  {
+    guard: "the wait for an answer by event",
+    was: " ?? answered()",
+    to: "",
+    fails: "a browser that answers the ask by an event is waited for",
+  },
+  {
+    guard: "the wait for a late lock by event",
+    was: " ?? answered()",
+    to: "",
+    fails: "a lock an event gives after close is given back",
+  },
+  {
+    guard: "the repeat's test",
+    was: "e.repeat === true || ",
+    to: "",
+    fails: "a key still held after a blur is not pressed again by its repeats",
+  },
+  {
+    guard: "the vertical half of the motion test",
+    was: "(x !== 0 || y !== 0)",
+    to: "x !== 0",
+    fails: "motion straight up or down is written",
+  },
+  {
+    guard: "the angles' wake",
+    was: "    turned = true;\n    onEvent();",
+    to: "    turned = true;",
+    fails: "new angles wake a waiting loop, and the same ones do not",
+  },
+  {
+    guard: "the window's angle",
+    was: " ?? globalThis.orientation",
+    to: "",
+    fails: "a browser with no screen.orientation gives the window's angle",
+  },
+  {
+    guard: "a release's modifiers",
+    was: "release(key, modifiers(e))",
+    to: "release(key, 0)",
+    fails: "a key's position is pressed once, however long it repeats",
+  },
   {
     guard: "the fraction motion keeps",
     was: "dx -= x;",

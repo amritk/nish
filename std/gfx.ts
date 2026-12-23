@@ -308,6 +308,7 @@ import {
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
+  gfxLockPointer,
   gfxPointerLockChange,
   gfxPointerLocked,
   gfxPushMotion,
@@ -843,6 +844,9 @@ export const appScheduler = (app: App): FrameScheduler =>
 export const runApp = (app: App): i32 => {
   gfxStoreSettings(app)
   const r = gfxRun(app)
+  // The lock went with the window, and the next window's program asks anew.
+  gfxLockPointer(false)
+  gfxPointerLocked(false)
   if (r.isErr()) {
     const e = r.error
     console.error(`nish/gfx: gpu error ${e.kind}: ${e.message}`)

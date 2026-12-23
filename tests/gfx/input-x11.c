@@ -2,9 +2,10 @@
  * Plays tests/gfx/input-native.ts under Xvfb for tests/gfx/checks/input.js,
  * with the X server's own test input, which SDL reads as it reads a real
  * mouse and keyboard: argv[1] is the app. It clicks in the window, moves the
- * mouse twice, presses W, presses Escape, moves the mouse again and presses W
- * again, and waits after each for the line the app prints. Every line the app
- * prints is passed on to stdout.
+ * mouse twice, presses W, presses Escape, moves the mouse again, presses W
+ * again, clicks to lock the pointer again and closes the window, and waits
+ * after each for the line the app prints. Every line the app prints is passed
+ * on to stdout.
  *
  * It answers by its exit status: 0 done, 2 bad arguments or no process, 3 no
  * display or no XTEST, 4 no window, 5 a line that did not come, 6 a pointer
@@ -107,6 +108,29 @@ static void move(Display *d, int dx, int dy) {
   XFlush(d);
 }
 
+/* Moves the pointer to the root's x and y, and clicks there. */
+static void click(Display *d, int x, int y) {
+  XTestFakeMotionEvent(d, -1, x, y, CurrentTime);
+  XFlush(d);
+  nap(500);
+  XTestFakeButtonEvent(d, 1, True, CurrentTime);
+  XTestFakeButtonEvent(d, 1, False, CurrentTime);
+  XFlush(d);
+}
+
+/* Asks the window to close, as a window manager's close button does. */
+static void close_window(Display *d, Window w) {
+  XEvent e = {0};
+  e.xclient.type = ClientMessage;
+  e.xclient.window = w;
+  e.xclient.message_type = XInternAtom(d, "WM_PROTOCOLS", False);
+  e.xclient.format = 32;
+  e.xclient.data.l[0] = (long)XInternAtom(d, "WM_DELETE_WINDOW", False);
+  e.xclient.data.l[1] = CurrentTime;
+  XSendEvent(d, w, False, NoEventMask, &e);
+  XFlush(d);
+}
+
 /* Plays the inputs in order: 0, 4, 5, 6, or -1 when the app ended. */
 static int play(Display *d, int from) {
   int got = await_line(from, "open");
@@ -131,12 +155,7 @@ static int play(Display *d, int from) {
   int x = 0;
   int y = 0;
   XTranslateCoordinates(d, w, DefaultRootWindow(d), 60, 60, &x, &y, &child);
-  XTestFakeMotionEvent(d, -1, x, y, CurrentTime);
-  XFlush(d);
-  nap(500);
-  XTestFakeButtonEvent(d, 1, True, CurrentTime);
-  XTestFakeButtonEvent(d, 1, False, CurrentTime);
-  XFlush(d);
+  click(d, x, y);
   got = await_line(from, "locked 1");
   if (got == 1) {
     move(d, 10, 5);
@@ -161,15 +180,26 @@ static int play(Display *d, int from) {
     move(d, -400, -400);
     nap(200);
     Window any = 0;
+    int at_x = 0;
+    int at_y = 0;
     int in_x = 0;
     int in_y = 0;
     unsigned held = 0;
-    XQueryPointer(d, DefaultRootWindow(d), &any, &any, &x, &y, &in_x, &in_y, &held);
-    if (x != 0 || y != 0) {
+    XQueryPointer(d, DefaultRootWindow(d), &any, &any, &at_x, &at_y, &in_x, &in_y, &held);
+    if (at_x != 0 || at_y != 0) {
       return 6;
     }
     press(d, XK_w);
     got = await_line(from, "w");
+  }
+  if (got == 1) {
+    /* Held at the close, so the app shows what a closed window leaves. */
+    click(d, x, y);
+    got = await_line(from, "locked 1");
+  }
+  if (got == 1) {
+    close_window(d, w);
+    got = await_line(from, "closed");
   }
   return got == 1 ? 0 : got < 0 ? -1 : 5;
 }

@@ -195,7 +195,7 @@ typedef struct NishGfxEvent {
   uint32_t button;    /* 1 left, 2 middle, 3 right, for MOUSE_DOWN and MOUSE_UP */
   uint32_t modifiers; /* SDL_Keymod bits, for keys */
   float x, y;         /* pointer position in window pixels */
-  float dx, dy;       /* a mouse's motion or a wheel's delta in 1/256 pixels; a key's scancode in dx */
+  float dx, dy;       /* what a kind measures: see nishgfx_event_read() */
   uint32_t width, height; /* new size in pixels, for RESIZED */
 } NishGfxEvent;
 
@@ -277,8 +277,9 @@ uint32_t nishgfx_events_dropped(NishGfxWindow *window);
 /**
  * Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
  * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
- * wheel's or a motion's delta in 1/256 pixels, a gamepad axis's raw value, a
- * key's scancode in dx), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
+ * mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
+ * whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
+ * dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
  *
  * @param window the window whose ring is drained
  * @param out where the words are written

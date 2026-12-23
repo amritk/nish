@@ -544,14 +544,14 @@ export class GfxLook {
 /** Whether `bits` has `key`'s bit; false for a key out of range. */
 const hasKey = (bits: Int32Array, key: i32): boolean => {
   const word: i32 = key >> 5
-  return word >= 0 && word < toI32(bits.length) && (bits[word] & (1 << (key & 31))) !== 0
+  return word >= 0 && word < toI32(bits.length) && (bits[word] & (toI32(1) << (key & 31))) !== 0
 }
 
 /** Sets or clears `key`'s bit in `bits`; a key out of range changes nothing. */
 const setKeyDown = (bits: Int32Array, key: i32, down: boolean): void => {
   const word: i32 = key >> 5
   if (word >= 0 && word < toI32(bits.length)) {
-    const bit: i32 = 1 << (key & 31)
+    const bit: i32 = toI32(1) << (key & 31)
     bits[word] = down ? bits[word] | bit : bits[word] & ~bit
   }
 }
@@ -849,9 +849,10 @@ const GFX_MOTION_MAX: f64 = 1073741824.0
  * locked pointer is hidden and does not move: the mouse gives its motion
  * instead, as `GfxInput.lookX` and `lookY`. A browser locks the pointer only
  * from the player's own click, so on both halves the lock is taken by the
- * next click in the window after the ask, and `GfxInput.locked` reads true
- * once it holds. Escape ends it, and so does a loss of focus; the next
- * click takes it again while the ask stands.
+ * next press or release of a mouse button in the window after the ask, and
+ * `GfxInput.locked` reads true once it holds. Escape ends it, and so does a
+ * loss of focus; the next click takes it again while the ask stands. The end
+ * of `runApp` drops the ask.
  *
  * @param on true to lock at the next click, false to release the pointer now
  */
@@ -1418,14 +1419,15 @@ const gfxPushFocus = (gained: i32): boolean =>
  * `runApp` does with each event the window queues. The event is
  * `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
  * key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
- * keycode with its scancode in dx, and a gamepad's button and axis SDL's, which `GFX_PAD_` and
- * `GFX_AXIS_` number alike. A key press with a nonzero button word is
- * SDL's key repeat, which it records as `ACTION_REPEAT`; every other press
- * and every release is a `GFX_EVENT_PHYSICAL_KEY` too. While the pointer is
- * locked a move is summed for `gfxPushMotion` and sends no move record. A
- * click asks for the lock a program wants, and Escape and a lost focus end
- * it, at the next `gfxPointerLockChange`. A wheel's dx and
- * dy are SDL's notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
+ * keycode with its scancode in dx, and a gamepad's button and axis SDL's,
+ * which `GFX_PAD_` and `GFX_AXIS_` number alike. A key press with a nonzero
+ * button word is SDL's key repeat, which it records as `ACTION_REPEAT`;
+ * every other press and every release is a `GFX_EVENT_PHYSICAL_KEY` too.
+ * While the pointer is locked a move is summed for `gfxPushMotion` and sends
+ * no move record. A mouse button's press or release asks for the lock a
+ * program wants, a finger's (1 in dx) does not, and Escape and a lost focus
+ * end it, at the next `gfxPointerLockChange`. A wheel's dx and dy are SDL's
+ * notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
  * `GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
  * `MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
  * button and touch still down, as the page does on a blur, then records the
@@ -1454,6 +1456,12 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   const x: i32 = event[4]
   const y: i32 = event[5]
   let pushed = false
+  // A click takes the lock at its press or its release, as a page's does.
+  // SDL's click for a finger has 1 in dx and takes none, and
+  // gfxPointerLockChange drops the click of a program that did not ask.
+  if ((kind === 5 || kind === 6) && event[6] === 0) {
+    GFX_NATIVE_LOCK[0] = 1
+  }
   if (kind === 1) {
     // The quit request and the size go to the state, not the ring, so a
     // full ring cannot lose them.
@@ -1483,8 +1491,6 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   } else if (kind === 5) {
     gfxNativeHold(GFX_NATIVE_MOUSE, button, x, y)
     pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, x, y)
-    // gfxPointerLockChange drops this for a program that did not ask.
-    GFX_NATIVE_LOCK[0] = 1
   } else if (kind === 6) {
     gfxNativeDrop(GFX_NATIVE_MOUSE, button)
     pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, x, y)

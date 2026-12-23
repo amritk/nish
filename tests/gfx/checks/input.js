@@ -8,8 +8,9 @@
 // The page side drives runtime/page-gfx.mjs's createGfxInput: the wheel by
 // deltaMode, a NaN and a huge delta, and rumble reaching a stubbed
 // vibrationActuator; tests/gfx/input-look.mjs has the page half of the look,
-// with its own mutants, which loadMutant loads here. tests/gfx/input-files.mjs
-// has the games that fetch that half, and tests/gfx/input-lock.mjs plays one
+// with its own mutants, which loadMutant loads here, and
+// tests/gfx/input-page.mjs has what page-gfx.mjs hands it.
+// tests/gfx/input-files.mjs has the games that fetch that half, and tests/gfx/input-lock.mjs plays one
 // in headless Chromium under a real pointer lock. tests/gfx/input-x11.c plays
 // tests/gfx/input-native.ts under Xvfb, through runtime/gfx/nish-gfx.c and the
 // lock SDL takes. Each guard has a mutant that
@@ -437,6 +438,12 @@ const clickLock = (): i32 => {
 console.log(\`lock unasked \${clickLock()}\`)
 gfxLockPointer(true)
 console.log(\`lock waits \${gfxPointerLockChange()}\`)
+gfxPushWindowEvent(win(5, 0, 0, 4, 4, 1, 0))
+gfxPushWindowEvent(win(6, 0, 0, 4, 4, 1, 0))
+console.log(\`lock finger \${gfxPointerLockChange()}\`)
+gfxPushWindowEvent(win(6, 0, 0, 4, 4, 0, 0))
+console.log(\`lock release \${gfxPointerLockChange()}\`)
+gfxPointerLocked(false)
 console.log(\`lock click \${clickLock()}\`)
 gfxPointerLocked(false)
 console.log(\`lock refused \${gfxPointerLockChange()} \${gfxReadInput().locked}\`)
@@ -575,6 +582,8 @@ const NATIVE_LINES = [
   ["a physical key's release ends its hold", "key release false"],
   ["a click takes no lock the program did not ask for", "lock unasked -1"],
   ["an asked lock waits for a click", "lock waits -1"],
+  ["a finger's click takes no lock", "lock finger -1"],
+  ["a mouse button's release takes an asked lock", "lock release 1"],
   ["a click takes an asked lock", "lock click 1"],
   ["a refused lock waits for the next click", "lock refused -1 false"],
   ["a taken lock reads as locked", "lock taken -1 true"],
@@ -958,6 +967,18 @@ const NATIVE_MUTANTS = [
         line: "lock motion 2 2 2 0.5 4",
       },
       {
+        guard: "the native lock's test for a finger",
+        was: "&& event[6] === 0) {",
+        to: "&& (PICKED || event[6] === 0)) {",
+        line: "lock finger -1",
+      },
+      {
+        guard: "the native lock at a button's release",
+        was: "if ((kind === 5 || kind === 6)",
+        to: "if ((kind === 5 || (!PICKED && kind === 6))",
+        line: "lock release 1",
+      },
+      {
         guard: "a motion's part of a pixel",
         was: "      input.lookX += toF64(x) / toF64(GFX_MOTION_FIXED)",
         to: "      input.lookX += toF64(x) / (PICKED ? toF64(1) : toF64(GFX_MOTION_FIXED))",
@@ -1296,9 +1317,84 @@ const fileChecks = ({ check, buildDir }) => {
   const eager = fetched("eager", [["game.layout?.GFX_POINTER_LOCK === undefined", "false"]])
   check(
     'gfx input: a page mutant that drops the test for a game that reads input fails "a game that reads no input fetches no page-gfx-input.mjs"',
-    eager.got !== null && !none(eager.got.still),
+    eager.got !== null &&
+      eager.got.still.threw === "" &&
+      eager.got.still.files.includes("page-gfx-input.mjs"),
     eager.got === null ? eager.why : JSON.stringify(eager.got)
   )
+}
+
+/** What tests/gfx/input-page.mjs answers when page-gfx.mjs hands its look part every event: the check, its answers and what they are. */
+const PAGE_ANSWERS = [
+  [
+    "a page listens for the orientation only for a page that says true",
+    ["orientationOff", "orientationTruthy", "orientationOn"],
+    [0, 0, 1],
+  ],
+  ["a press on the canvas asks for the pointer", ["pointerdown"], [1]],
+  ["a release on the canvas asks for the pointer", ["pointerup"], [1]],
+  ["a mouse's move is an event until the page has the pointer", ["freeMove", "lockedMove"], [true, false]],
+  ["a frame gives back a pointer the program stopped asking for", ["after"], [[0, 1]]],
+  ["a stop gives the pointer back", ["stop"], [1]],
+]
+
+/** Edits of page-gfx.mjs, each dropping one call or guard, and the PAGE_ANSWERS check that fails. */
+const PAGE_WIRING = [
+  [
+    "the test for a page that says true",
+    0,
+    "orientation: options.orientation === true,",
+    "orientation: options.orientation,",
+  ],
+  [
+    "the option on its way to the look",
+    0,
+    "orientation: options.orientation === true,",
+    "orientation: false,",
+  ],
+  [
+    "the look's press",
+    1,
+    "    // Before the fullscreen request, which uses the gesture up.\n    look.gesture(e);\n",
+    "",
+  ],
+  ["the look's release", 2, "    look.gesture(e);\n    audio.unlock();\n", "    audio.unlock();\n"],
+  ["the look's word on a move", 3, "look.move(e) || input.pointerMove(e)", "input.pointerMove(e)"],
+  ["the look's end of a frame", 4, "after: look.after,", "after: () => {},"],
+  ["the look's close", 5, "    look.close();\n", ""],
+]
+
+/** What page-gfx.mjs hands page-gfx-input.mjs, over the page and over each mutant of PAGE_WIRING. */
+const wiringChecks = ({ check, buildDir }) => {
+  const dir = path.join(buildDir, "gfx-input-wiring")
+  fs.rmSync(dir, { recursive: true, force: true })
+  const script = path.join(import.meta.dirname, "..", "input-page.mjs")
+  const run = (name, edits) => {
+    const { file, why } = writePages(dir, name, edits)
+    return file === null ? { got: null, why } : runScript(script, [file])
+  }
+  const good = (got, [, names, want]) =>
+    same(
+      names.map((name) => got?.[name]),
+      want
+    )
+  const page = run("page", [])
+  for (const answer of PAGE_ANSWERS) {
+    check(
+      `gfx input: ${answer[0]}`,
+      good(page.got, answer),
+      page.got === null ? page.why : JSON.stringify(page.got)
+    )
+  }
+  for (const [i, [guard, fails, was, to]] of PAGE_WIRING.entries()) {
+    const { got, why } = run(`mutant${i}`, [[was, to]])
+    const others = PAGE_ANSWERS.every((answer, j) => j === fails || good(got, answer))
+    check(
+      `gfx input: a page mutant that drops ${guard} fails "${PAGE_ANSWERS[fails][0]}" and no other`,
+      got !== null && others && !good(got, PAGE_ANSWERS[fails]),
+      got === null ? why : JSON.stringify(got)
+    )
+  }
 }
 
 /** page-gfx-input.mjs with a frame's motion never written to the ring. */
@@ -1358,13 +1454,24 @@ const lockChecks = (helpers) => {
 }
 
 /** What tests/gfx/input-native.ts prints for the inputs of tests/gfx/input-x11.c. */
-const WINDOW_LINES = ["open", "locked 1", "look 10 5", "look -400 -3", "w", "locked 0", "w"]
+const WINDOW_LINES = [
+  "open",
+  "locked 1",
+  "look 10 5",
+  "look -400 -3",
+  "w",
+  "locked 0",
+  "w",
+  "locked 1",
+  "closed false -1",
+]
 
 /**
  * The lines of `out` that tests/gfx/input-native.ts printed. xvfb-run sends
  * stderr to stdout, so a warning of the graphics driver can be among them.
  */
-const windowLines = (out) => out.split("\n").filter((line) => /^(open|locked .*|look .*|w)$/.test(line))
+const windowLines = (out) =>
+  out.split("\n").filter((line) => /^(open|locked .*|look .*|w|closed .*)$/.test(line))
 
 /** tests/gfx/input-native.ts in a window under Xvfb, played by tests/gfx/input-x11.c. */
 const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
@@ -1422,7 +1529,7 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     return
   }
   check(
-    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, W is read by its place, and Escape gives the pointer back",
+    "gfx input: in a window under Xvfb, a click locks the pointer, each motion is read in the mouse's own pixels, W is read by its place, and Escape and the window's close give the pointer back",
     ran.status === 0 && same(windowLines(ran.stdout), WINDOW_LINES),
     shown(ran)
   )
@@ -1435,6 +1542,7 @@ export default (helpers) => {
   pageChecks(helpers)
   lookChecks(helpers)
   fileChecks(helpers)
+  wiringChecks(helpers)
   lockChecks(helpers)
   // Only on Linux: it needs X11 and Xvfb, and gfx-macos fails on any SKIP but
   // a missing adapter.
