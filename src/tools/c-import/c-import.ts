@@ -4412,10 +4412,9 @@ class Importer {
   endsHandle(f: CFunc): i32 {
     for (const take of f.own.takes) {
       if (this.paramRecord(f, take.at) < 0) {
-        for (let h = 0; h < this.handles.length; h++) {
-          if (this.handles[h].resource === take.resource) {
-            return h
-          }
+        const ended = this.handles.findIndex((handle) => handle.resource === take.resource)
+        if (ended >= 0) {
+          return ended
         }
       }
     }
@@ -4551,16 +4550,8 @@ class Importer {
     call.symbol = this.word(f.symbol, AS_IDENT)
     call.result = this.lastReturn
     call.doc = indented(this.docComment(f.doc))
-    const names = this.lastNames
-    const types = this.lastTypes
-    const elements = this.lastElements
-    const counters = this.lastCounts
-    const shared: i32[] = []
-    for (let i = 0; i < counters.length; i++) {
-      if (counters[i] >= 0 && counters.indexOf(counters[i]) !== i) {
-        shared.push(counters[i])
-      }
-    }
+    const { lastNames: names, lastTypes: types, lastElements: elements, lastCounts: counters } = this
+    const shared = counters.filter((at, i) => at >= 0 && counters.indexOf(at) !== i)
     let nullables = 0
     if (self < 0 && types.indexOf("string | null") >= 0) {
       call.why = "one of its strings may be null, which a constructor cannot check for"

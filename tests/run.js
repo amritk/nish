@@ -64921,11 +64921,11 @@ export const main = (): i32 => {
     spoiled("an ownership count", textDump, badMark("ownership_takes s 1"), "owned", "cannot read the ownership attributes")
     spoiled("an ownership line", textDump, badMark("Inherited"), "owned", "cannot read the ownership attributes")
     spoiled("the wrappers", '*" -emit-llvm "*', "echo no >&2; exit 1", "wrappers", "clang refused the C wrappers")
-    // The first run that asks for the probe file's JSON dump is the signatures'.
+    // The constants are probed through the same file: only the signatures' text spells `nish_macro_`.
     spoiled(
       "the signatures",
       '*" -ast-dump=json "*"/probe.c "*',
-      "echo no >&2; exit 1",
+      'if grep -q nish_macro_ "${@: -1}"; then echo no >&2; exit 1; fi; exec clang "$@"',
       "wrappers",
       'clang refuses the signatures in "macros"'
     )

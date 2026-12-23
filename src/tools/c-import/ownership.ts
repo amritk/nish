@@ -55,31 +55,23 @@ export class Ownership {
       this.returns = mark.resource
       return
     }
+    const holds = mark.word === "ownership_holds"
     for (const param of mark.params) {
-      if (param > 0) {
-        this.takes.push(new OwnershipTake(mark.resource, param - 1, mark.word === "ownership_holds"))
+      const at = param - 1
+      if (at >= 0) {
+        this.takes.push(new OwnershipTake(mark.resource, at, holds))
       }
     }
   }
 
   /** Whether a mark frees parameter `at` as a `resource`. */
   frees(resource: string, at: i32): boolean {
-    for (const take of this.takes) {
-      if (take.at === at && take.resource === resource && !take.holds) {
-        return true
-      }
-    }
-    return false
+    return this.takes.some((take) => take.at === at && take.resource === resource && !take.holds)
   }
 
   /** Whether any mark takes or holds parameter `at`. */
   moves(at: i32): boolean {
-    for (const take of this.takes) {
-      if (take.at === at) {
-        return true
-      }
-    }
-    return false
+    return this.takes.some((take) => take.at === at)
   }
 }
 
