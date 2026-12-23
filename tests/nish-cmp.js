@@ -34494,6 +34494,25 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // WP56 S2: the string builder's own programs. The reference has no `nish:string`.
+  ...[
+    "bench/builder-loop.ts",
+    "docs/cookbook/mem-builder.ts",
+    "tests/cases/mem_builder_api.ts",
+    "tests/cases/mem_builder_await.ts",
+    "tests/cases/mem_builder_pass_scope.ts",
+    "tests/cases/mem_builder_recursion.ts",
+    "tests/cases/mem_builder_region.ts",
+    "tests/cases/mem_builder_scopes.ts",
+    "tests/cases/mem_builder_template.ts",
+    "tests/link/builder_export_header/main.ts",
+    "tests/link/builder_export_hidden/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "builder() from nish:string",
+    why: "a program new in this change: it imports `nish:string`, which the reference refuses as an unknown builtin module",
+  })),
   // The same export seen from every other importer of nish/text: one `define` line of text.ll.
   {
     changelog: "zero-based lines and UTF-16 columns",
@@ -34516,6 +34535,35 @@ const DECLARED = [
     file: "main.h",
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
+  },
+  // WP109 S5 (#3764): bench/std-net-static.ts is new, so it meets the std/ changes since the last release for the first time.
+  {
+    program: "bench/std-net-static.ts",
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows; getU32BE there now reads its word with shifts",
+  },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "bench/std-net-static.ts": ["zlib.ll"] }
+  ),
+  {
+    program: "bench/std-net-static.ts",
+    file: "std-net-static.h",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "nish/net/url gains the class FormWriter, so the header generated for a program that reaches the module declares its struct, and every line after it moves down",
+  },
+  ...["http2-tls.ll", "std-net-static.ll"].map((file) => ({
+    program: "bench/std-net-static.ts",
+    file,
+    changelog: "for-of in place of index loops that only read the element",
+    why: "TlsTcpServer.enableTickets, HttpServer.h2Grow and h2Widen and Http3Server.unmark loop with a for-of, so each is inferred with a different attribute set and its declaration here names another attribute group; the groups themselves are the same",
+  })),
+  {
+    program: "bench/std-net-static.ts",
+    file: "static.ll",
+    changelog: "ask a static file its time only when it is the file sent",
+    why: "staticResolve resolves the compressed siblings before the file and reads a modification time only for the one it sends, so its slots and blocks are reordered and one fileMtime call goes; the declarations of the functions std/ rewrote as a for-of name another attribute group",
   },
   // `PreforkConfig` gains `steer`.
   ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].flatMap((program) =>
