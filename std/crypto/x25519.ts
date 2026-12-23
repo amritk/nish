@@ -97,6 +97,7 @@
  */
 
 import { Secret, exposeWith, secret, wipe } from "nish:secret"
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
 
 /** The length in bytes of a scalar, a u-coordinate and an X25519 output. */
@@ -789,7 +790,9 @@ const x25519Exposed = (scalar: u8[], u: u8[]): u8[] | null => {
  *   argument of the wrong length.
  */
 export const x25519 = (scalar: Secret<u8[]>, u: u8[]): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
   const shared: u8[] | null = exposeWith(scalar, u, x25519Exposed)
+  ditLeave(entered)
   if (shared === null) {
     return null
   }
@@ -807,5 +810,8 @@ export const x25519 = (scalar: Secret<u8[]>, u: u8[]): Secret<u8[]> | null => {
 export const x25519Base = (scalar: Secret<u8[]>): u8[] | null => {
   const base: u8[] = new Array<u8>(32)
   base[0] = toU8(9)
-  return exposeWith(scalar, base, x25519Exposed)
+  const entered: boolean = ditEnter()
+  const shared: u8[] | null = exposeWith(scalar, base, x25519Exposed)
+  ditLeave(entered)
+  return shared
 }

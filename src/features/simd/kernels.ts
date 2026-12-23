@@ -239,6 +239,21 @@ export const isChacha20Seam = (program: CheckedProgram, sig: FunctionSig): boole
   program.packageName === CLI &&
   program.source.path === stdModuleName("nish/crypto/chacha20poly1305")
 
+/**
+ * Whether `sig`, defined in `program`, is `nish/crypto/ct`'s `ditEnter` or
+ * `ditLeave`, whose bodies the emitter writes (`emitDitBody` in
+ * `src/codegen/emit.ts`). Their source bodies are Node's, where there is no
+ * such bit to turn on. Asked of every function in every round, so the names
+ * come first and the path is spelled out: `stdModuleName` would allocate.
+ */
+export const isDitToggle = (program: CheckedProgram, sig: FunctionSig): boolean =>
+  (sig.sourceName === "ditEnter" || sig.sourceName === "ditLeave") &&
+  sig.owner === null &&
+  sig.instance === null &&
+  sig.definedIn(program.source) &&
+  program.packageName === CLI &&
+  program.source.path === "std/crypto/ct.ts"
+
 /** The runtime's answer to whether this process runs the CRC-32 kernel. */
 export const CRC32_HW: string = "nish_crc32_hw"
 
