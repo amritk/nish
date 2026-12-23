@@ -15897,6 +15897,7 @@ const HEX_ATOM_DECLARED = [
     "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["gzip.ll"],
     "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["gzip.ll"],
     "tests/link/net_http_server_stream_freed/main.ts": ["gzip.ll", "main.mjs"],
+    "tests/link/net_prefork_spread/main.ts": ["gzip.ll"],
     "tests/link/net_proto_getsum/main.ts": ["gzip.ll", "main.mjs"],
     "tests/link/net_serve_deadline_default/main.ts": ["gzip.ll", "main.mjs"],
     "tests/link/net_serve_idle_record/main.ts": ["gzip.ll"],
@@ -15922,6 +15923,7 @@ const HEX_ATOM_DECLARED = [
       "src/tools/schema/constraints.ts",
       "tests/link/json_constraints/main.ts",
       "tests/link/json_zero_cost/main.ts",
+      "tests/link/net_prefork_spread/main.ts",
     ],
     "regex.ll": [
       "bench/std-json-constraints.ts",
@@ -15932,6 +15934,7 @@ const HEX_ATOM_DECLARED = [
       "tests/link/json_constraints/main.ts",
       "tests/link/schema_refs/main.ts",
     ],
+    "router.ll": ["tests/link/net_prefork_spread/main.ts"],
   }).flatMap(([file, programs]) =>
     programs.map((program) => ({
       program,
@@ -15952,6 +15955,12 @@ const HEX_ATOM_DECLARED = [
     changelog: HEX_ATOM,
     why: "the program reaches nish/atoms/hex, a module the reference's std/ does not have, so the reference refuses it",
   })),
+  {
+    program: "tests/link/net_prefork_spread/main.ts",
+    file: "handler.ll",
+    changelog: HEX_ATOM,
+    why: "nish/net/http1-codec's http1HexValue reads the table in std/atoms/hex.ts in place of three comparisons, so its declaration here is readonly where the reference's is readnone",
+  },
 ]
 
 const DECLARED = [
