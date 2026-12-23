@@ -21397,6 +21397,44 @@ if (dealtHere("cryptoChecks")) {
         `differs from the module: ${x25519Drifted.join(", ")}`
       )
 
+      // ct_asm_p256's fiat functions are the module's put through the same
+      // rewrite: the length guard dropped and each `a[i]` written through
+      // `nish:unsafe`. `mulHigh` is in that text, so a copy that goes back to a
+      // high product of its own fails here. The point operations, the table reads
+      // and the safegcd updates are a different shape and are not in the list.
+      const p256Module = moduleSource.replace(/\nexport const /g, "\nconst ")
+      const p256Fixture = fixtureSource.replace(/\nexport const /g, "\nconst ")
+      const p256Drifted = [
+        "p256FiatAddcarryxU32",
+        "p256FiatSubborrowxU32",
+        "p256FiatMulxU32",
+        "p256FiatCmovznzU32",
+        "p256FiatWord64",
+        "p256FiatAddcarryxU64",
+        "p256FiatAddcarryxU64Out2",
+        "p256FiatSubborrowxU64",
+        "p256FiatSubborrowxU64Out2",
+        "p256FiatCmovznzU64",
+        "p256FiatMul",
+        "p256FiatSquare",
+        "p256FiatAdd",
+        "p256FiatSub",
+        "p256FiatScalarMul",
+        "p256FiatScalarAdd",
+      ].filter((name) => {
+        const copy = x25519Body(p256Fixture, name)
+        const want = x25519Body(p256Module, name)
+          ?.replace(/\n {2}if \(toI32\([^\n]*\.length\) < \d+[^\n]*\{\n {4}return[^\n]*\n {2}\}/g, "")
+          .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
+          .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
+        return copy === undefined || want === undefined || copy !== want
+      })
+      check(
+        "ct_asm: ct_asm_p256's fiat copies match std/crypto/p256.ts",
+        p256Drifted.length === 0,
+        `differs from the module: ${p256Drifted.join(", ")}`
+      )
+
       // ct_asm_mlkem's copies keep std/crypto/mlkem.ts's names, text and
       // comments, so only `export` differs. A one-line arrow function is its
       // own line; a block runs to the first `}` at the start of a line, as for
