@@ -70088,6 +70088,22 @@ if (selects("realtime-bench")) {
   const real = bench("--quick")
   check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
 
+  const { held } = await import(pathToFileURL(path.join(root, "bench/realtime/server/rig.mjs")).href)
+  const onTime = { overrun: false, sent: 100, received: 100, refused: 0, late: [[900, 100]], trip: [[9000, 100]] }
+  const failing = [
+    { overrun: true, late: [], trip: [] },
+    { refused: 1 },
+    { received: 98 },
+    { late: [[1100, 100]] },
+    { trip: [[16000, 100]] },
+  ]
+  const wrong = failing.filter((reading) => held({ ...onTime, ...reading }))
+  check(
+    "realtime-bench: a core holds the clients it answers within a tick, and not those it is late for",
+    held(onTime) && wrong.length === 0,
+    `on time: ${held(onTime)}, held but should not be: ${JSON.stringify(wrong)}`
+  )
+
   const good = bench("--rows", fixture("good"), "--rounds", "3")
   check(
     "realtime-bench: a metric prints each side's median and range, and the band, beside its budget",

@@ -140,7 +140,8 @@ export const rows = [
     name: "Clients a core holds",
     group: "server",
     stage: "S14",
-    timing: "the most clients at 64 Hz, traffic included, before the p99 lateness passes 1 ms",
+    timing:
+      "the most clients at 64 Hz, traffic included, before the p99 lateness passes 1 ms or the p99 round trip a tick",
     metrics: {
       clients: {
         unit: "clients",

@@ -326,9 +326,17 @@ export const measure = async (candidate, { clients, seconds, quick, signal }) =>
     : result
 }
 
-/** Whether a run kept its schedule and its answers arrived: the core can hold that many. */
+/** One tick at 64 Hz, in microseconds. */
+const TICK_MICROS = 15_625
+
+/**
+ * Whether the core can hold that many: the run kept its schedule and its answers
+ * arrived, each within a tick. The echo's schedule alone does not say so behind
+ * a relay, which can be far behind while the echo it feeds is on time.
+ */
 export const held = (result) =>
   !result.overrun &&
   result.refused === 0 &&
   result.received >= result.sent * 0.99 &&
-  rank(result.late, 99) <= 1000
+  rank(result.late, 99) <= 1000 &&
+  rank(result.trip, 99) <= TICK_MICROS
