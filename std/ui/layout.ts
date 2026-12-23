@@ -1270,15 +1270,17 @@ export class Layout {
 
   // Both answers are `MISS` when no item of the line is on a baseline.
   private findShared(f: Frame, start: i32, end: i32, isRow: boolean): void {
-    const kids = f.n.children
-    const axis: i32 = isRow ? 1 : 0
     this.above = MISS
     this.below = MISS
+    if (!isRow) {
+      return
+    }
+    const kids = f.n.children
     for (let i = start; i >= 0 && i < end && i < toI32(kids.length); i++) {
       const c = kids[i]
-      if (this.inFlow(c.id) && this.isOnBaseline(f, c, isRow)) {
+      if (this.inFlow(c.id) && this.isOnBaseline(f, c, true)) {
         const ascent = this.got(c.id, ASCENT)
-        const outer = this.got(c.id, CROSS) + this.margins(c.id, axis)
+        const outer = this.got(c.id, CROSS) + this.margins(c.id, 1)
         this.above = larger(this.above, ascent)
         this.below = larger(this.below, outer - ascent)
       }
