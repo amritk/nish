@@ -1,10 +1,10 @@
 /**
  * `nish/net/qpack` — QPACK, the field compression of HTTP/3, as RFC 9204
- * defines it with a dynamic table of capacity 0: the Appendix A static table,
+ * defines it for an endpoint whose decoder has a dynamic table of capacity 0
+ * and whose encoder keeps one field in the peer's: the Appendix A static table,
  * the §4.1.1 prefixed integer up to 62 bits, the §4.1.2 string literal with an
- * N-bit prefix, the §4.5 field-line representations under a Required Insert
- * Count of 0, and what the encoder and decoder streams of §4.2 may carry when
- * neither side ever inserts.
+ * N-bit prefix, the §4.5 field-line representations, and what the encoder and
+ * decoder streams of §4.2 carry.
  *
  *     import { QpackDecoder, QpackEncoder, QPACK_OK } from "nish/net/qpack";
  *
@@ -21,14 +21,22 @@
  *       // field i: dec.bytes[dec.nameStart[i], + dec.nameLength[i]), and the value alike
  *     }
  *
- * **Capacity 0 is the whole dynamic table.** This endpoint advertises
+ * **The decoder has no dynamic table.** This endpoint advertises
  * SETTINGS_QPACK_MAX_TABLE_CAPACITY 0 (the default, §5), so a peer's encoder
  * may never insert, every field section it sends has a Required Insert Count
- * of 0, and nothing in it may name the dynamic table. Its own encoder never
- * inserts either, whatever the peer allows, so the field sections it writes
- * begin `00 00` and reference the static table alone. That is what lets a
- * stream be decoded the moment its HEADERS frame is whole: there is nothing to
- * block on (§2.1.2) and nothing to acknowledge (§4.4.1).
+ * of 0, and nothing in it may name the dynamic table. That is what lets a stream be
+ * decoded the moment its HEADERS frame is whole: there is nothing to block on
+ * (§2.1.2) and nothing to acknowledge (§4.4.1).
+ *
+ * **The encoder inserts the server's `date` and nothing else.** A date is the
+ * same 29 bytes on every response of a second, so a client that allows a table
+ * (`allowCapacity`) is given each date once (`insertDate`), and a response then
+ * names it with one byte in place of about 24. No field a program or a request
+ * chose ever enters the table, so its hits and misses tell nobody anything
+ * about another field (§7.1). A section names only a date the client has
+ * already acknowledged, so no stream can block on it (§2.1.2), and every
+ * section with no date from the table begins `00 00`. A client that allows no
+ * table, or acknowledges nothing, gets the date as a literal.
  *
  * **What is refused.** `QpackDecoder.decode` answers QPACK_DECOMPRESSION_FAILED
  * for a section that ends inside a representation, an integer past 2^62 - 1 (or
@@ -41,17 +49,18 @@
  *  Table Capacity above 0 (§4.3.1), any Insert (§3.2.2: every entry is larger
  *  than the table) and any Duplicate (§2.2.3: there is nothing to duplicate).
  *  The encoder's `receiveDecoderStream` answers QPACK_DECODER_STREAM_ERROR for a
- *  Section Acknowledgment (§4.4.1: no section it sent needs one), any Insert
- *  Count Increment (§4.4.3: it has inserted nothing) and a stream ID past
- *  2^62 - 1. Each of those is a connection error, so each is sticky: the same answer
+ *  Section Acknowledgment of a stream with no section waiting for one (§4.4.1),
+ *  an Insert Count Increment of 0 or past what was inserted (§4.4.3) and an
+ *  integer past 2^62 - 1. Each of those is a connection error, so each is sticky: the same answer
  *  comes back from every later call without reading anything, and `reason` says
  *  which rule it was (`QPACK_REASON_*`).
  *
  * **What is accepted.** A Set Dynamic Table Capacity of 0 on the encoder
- * stream, and a Stream Cancellation on the decoder stream, read a byte at a
- * time so that an instruction may be split across STREAM frames anywhere. The
- * only instruction this endpoint may want to send is a Stream Cancellation on
- * its own decoder stream, which §4.2 lets a decoder of capacity 0 omit; it is
+ * stream, and on the decoder stream any Stream Cancellation and the
+ * acknowledgments of what the encoder did send, read a byte at a time so that
+ * an instruction may be split across STREAM frames anywhere. The
+ * only instruction this endpoint's decoder may want to send is a Stream
+ * Cancellation on its own decoder stream, which §4.2 lets a decoder of capacity 0 omit; it is
  * `qpackPushStreamCancellation`. Opening the two streams (types
  * `QPACK_ENCODER_STREAM` and `QPACK_DECODER_STREAM`) and refusing a second one
  * of either are HTTP/3's.
@@ -187,6 +196,40 @@ export const QPACK_REASON_LIMIT: i32 = 13
  * count saturates here instead: it is for a caller's statistics, not a limit.
  */
 const QPACK_COUNT_MAX: i32 = 2147483647
+
+/** The static index of `date`, whose name an insert of the server's date refers to (Appendix A). */
+const QPACK_STATIC_DATE: i32 = 6
+
+/** How many bytes an IMF-fixdate has (RFC 9110 §5.6.7), the only value `insertDate` takes. */
+const QPACK_DATE_LENGTH: i32 = 29
+
+/** What one date costs the dynamic table: `date`, its value and the overhead of an entry (§3.2.1). */
+const QPACK_DATE_ENTRY: i32 = 65
+
+/**
+ * The most dates the dynamic table holds at once. A date is dropped once every
+ * section that named it is acknowledged, so a second lets this second's date
+ * in while the last one's responses are still on their way, and a third covers
+ * a client that is a second late with its acknowledgments.
+ */
+const QPACK_DATE_ROWS: i32 = 3
+
+/**
+ * How many sections that name the dynamic table may wait for their
+ * acknowledgment, a power of two. A request stream has one place, by its
+ * number, so that finding it takes one step whatever the client sends; a
+ * response whose place is taken carries its date as a literal.
+ */
+const QPACK_SECTIONS: i32 = 128
+
+/** A Section Acknowledgment's stream ID is being read (§4.4.1). */
+const QPACK_READING_ACKNOWLEDGMENT: i32 = 1
+
+/** A Stream Cancellation's stream ID is being read (§4.4.2). */
+const QPACK_READING_CANCELLATION: i32 = 2
+
+/** An Insert Count Increment is being read (§4.4.3). */
+const QPACK_READING_INCREMENT: i32 = 3
 
 /**
  * 2^62 - 1, the largest integer §4.1.1 requires. Spelled as a product, which
@@ -1171,38 +1214,55 @@ export class QpackDecoder {
 
 /**
  * One HTTP/3 connection's sending side: field sections that reference the
- * static table alone, and the peer's decoder stream.
+ * static table and, for the server's date, a dynamic table of at most
+ * `QPACK_DATE_ROWS` dates; and the peer's decoder stream, which says which of
+ * those dates it holds and which sections still need them.
  *
- * It never inserts, so it needs no state for the peer's table capacity or its
- * blocked-streams limit, whatever the peer's SETTINGS allow, and it never sends
- * anything on its own encoder stream once the stream type is written.
+ * The table stays off until `allowCapacity` is told the peer allows one. Its
+ * bookkeeping is a fixed size, set when the encoder is made.
  */
 export class QpackEncoder {
   private huffman: HpackHuffman
   /**
    * The connection error the decoder stream met, which every later call answers; `QPACK_OK` until then.
-   * @internal Reset by `http3.ts`'s `restart`; callers read the answers `receiveDecoderStream` gives.
+   * @internal Callers read the answers `receiveDecoderStream` gives.
    */
   failed: i64
   /**
    * Which rule the decoder stream broke, a `QPACK_REASON_*`; `QPACK_REASON_NONE` until
-   * `receiveDecoderStream` answers QPACK_DECODER_STREAM_ERROR. Reset by `http3.ts`'s `restart`.
+   * `receiveDecoderStream` answers QPACK_DECODER_STREAM_ERROR.
    */
   reason: i32
   /** How many Stream Cancellations the decoder stream carried, saturating at 2^31 - 1. */
   cancellations: i32
   /** The stream ID the last Stream Cancellation named; -1 until one arrives. */
   lastCancelled: i64
-  /**
-   * The stream ID of a Stream Cancellation still being read.
-   * @internal Reset by `http3.ts`'s `restart`; not for callers.
-   */
-  pendingId: i64
-  /**
-   * The shift of the next byte of a Stream Cancellation still being read; -1 between instructions.
-   * @internal Reset by `http3.ts`'s `restart`; not for callers.
-   */
-  pendingShift: i32
+  /** The integer of a decoder stream instruction still being read. */
+  private pendingId: i64
+  /** The shift of the next byte of that integer; -1 between instructions. */
+  private pendingShift: i32
+  /** Which instruction it belongs to, a `QPACK_READING_*`. */
+  private reading: i32
+  /** How many dates the dynamic table holds; 0 while the peer allows no table. */
+  private rows: i32
+  /** Whether `latest` has a date. */
+  private met: boolean
+  /** Whether `latest` is the newest entry of the table. */
+  private held: boolean
+  /** Twice the most entries the peer's table could hold, which §4.5.1.1 wraps an insert count by. */
+  private wrap: i64
+  /** How many dates were inserted, ever: the Insert Count (§2.1.1). */
+  private inserted: i64
+  /** How many of them the peer said it holds: the Known Received Count (§2.1.4). */
+  private known: i64
+  /** The last date `wantsDate` met. */
+  private latest: u8[]
+  /** For each row of the table, how many sections waiting for their acknowledgment name it. */
+  private uses: i32[]
+  /** For each place, the stream whose section waits for its acknowledgment; -1 for none. */
+  private waiting: i64[]
+  /** For each place, the row that section names. */
+  private waitingRow: u8[]
 
   /** Makes an encoder whose decoder stream has carried nothing yet. */
   constructor() {
@@ -1213,10 +1273,220 @@ export class QpackEncoder {
     this.lastCancelled = -1
     this.pendingId = 0
     this.pendingShift = -1
+    this.reading = QPACK_READING_CANCELLATION
+    this.rows = 0
+    this.wrap = 0
+    this.inserted = 0
+    this.known = 0
+    this.latest = new Array<u8>(QPACK_DATE_LENGTH)
+    this.met = false
+    this.held = false
+    this.uses = new Array<i32>(QPACK_DATE_ROWS)
+    this.waiting = new Array<i64>(QPACK_SECTIONS)
+    this.waitingRow = new Array<u8>(QPACK_SECTIONS)
+    this.waiting.fill(toI64(-1))
   }
 
   /**
-   * Appends the prefix every field section of this encoder begins with: a
+   * Puts the encoder back as the constructor left it, for a connection's next
+   * peer. It allocates nothing.
+   */
+  reset(): void {
+    this.failed = QPACK_OK
+    this.reason = QPACK_REASON_NONE
+    this.cancellations = 0
+    this.lastCancelled = -1
+    this.pendingId = 0
+    this.pendingShift = -1
+    this.rows = 0
+    this.wrap = 0
+    this.inserted = 0
+    this.known = 0
+    this.met = false
+    this.held = false
+    this.uses.fill(toI32(0))
+    this.waiting.fill(toI64(-1))
+  }
+
+  /**
+   * Turns the dynamic table on, as large as the peer's
+   * SETTINGS_QPACK_MAX_TABLE_CAPACITY allows up to `QPACK_DATE_ROWS` dates. A
+   * capacity too small for one date leaves it off. Call it once, when the
+   * peer's SETTINGS arrive.
+   * @param capacity The peer's setting, 0 when it sent none.
+   */
+  allowCapacity(capacity: i64): void {
+    if (this.rows > 0) {
+      return
+    }
+    const fits: i64 = capacity / toI64(QPACK_DATE_ENTRY)
+    this.rows = fits < toI64(QPACK_DATE_ROWS) ? toI32(fits) : QPACK_DATE_ROWS
+    this.wrap = (capacity / toI64(QPACK_FIELD_OVERHEAD)) * 2
+  }
+
+  /**
+   * Whether `insertDate` should be called with `date` now: the table is on,
+   * lacks it, and has room for it once the entry it would drop is no longer
+   * named by any section the peer has yet to acknowledge (§2.1.1).
+   *
+   * It answers false the first time it meets a date. An insert costs as much
+   * as a literal, so it pays only from the second response of a second.
+   * @param date The date the next response carries; only read, and copied when it is new.
+   * @returns Whether to insert it.
+   */
+  wantsDate(date: u8[]): boolean {
+    const rows: i32 = this.rows
+    if (rows <= 0 || toI32(date.length) !== QPACK_DATE_LENGTH) {
+      return false
+    }
+    if (!this.isLatest(date)) {
+      const latest: u8[] = this.latest
+      for (let i: i32 = 0; i < toI32(date.length) && i < toI32(latest.length); i += 1) {
+        latest[i] = date[i]
+      }
+      this.met = true
+      this.held = false
+      return false
+    }
+    if (this.held) {
+      return false
+    }
+    if (this.inserted < toI64(rows)) {
+      return true
+    }
+    const row: i32 = this.rowOf(this.inserted)
+    return (
+      this.inserted - this.known < toI64(rows) && row >= 0 && row < toI32(this.uses.length) && this.uses[row] === 0
+    )
+  }
+
+  /**
+   * Appends to `out` the encoder stream instructions that put the date
+   * `wantsDate` last met into the peer's table: an Insert with Name Reference
+   * (§4.3.2), after the Set Dynamic Table Capacity the first one needs
+   * (§4.3.1). They are at most 34 bytes and must all reach the encoder stream.
+   * Call it only when `wantsDate` answered true.
+   * @param out The buffer to append them to.
+   */
+  insertDate(out: u8[]): void {
+    if (this.inserted === 0) {
+      qpackPushInteger(out, 32, 31, toU64(this.rows * QPACK_DATE_ENTRY))
+    }
+    const zero: i32 = 0
+    const coded: i32 = qpackStringLength(this.huffman, this.latest, zero, QPACK_DATE_LENGTH, true)
+    // `1 T index(6+)`, with T set for the static table.
+    qpackPushInteger(out, 192, 63, toU64(QPACK_STATIC_DATE))
+    qpackPushString(this.huffman, out, 0, 128, 127, this.latest, zero, QPACK_DATE_LENGTH, coded)
+    this.inserted += 1
+    this.held = true
+  }
+
+  /**
+   * Whether the section for `streamId` can name `date` in the table: it is
+   * the newest entry, the peer acknowledged it, and the stream's place among
+   * the sections waiting for an acknowledgment is free.
+   * @param date The date the response carries; only read.
+   * @param streamId The request stream the section goes to.
+   * @returns Whether to write the section with `beginDatedSection` and `encodeHeldDate`.
+   */
+  holdsDate(date: u8[], streamId: i64): boolean {
+    if (!this.held || this.known !== this.inserted || !this.isLatest(date)) {
+      return false
+    }
+    const place: i32 = this.placeOf(streamId)
+    return place >= 0 && place < toI32(this.waiting.length) && this.waiting[place] < 0
+  }
+
+  /**
+   * Appends the prefix of a section that names the table's newest date
+   * (§4.5.1): the Required Insert Count that date needs, and a Base equal to
+   * it. Call it, in place of `beginSection`, only when `holdsDate` answered true.
+   * @param out The buffer the section is being written to.
+   */
+  beginDatedSection(out: u8[]): void {
+    const wrap: i64 = this.wrap
+    const count: i64 = wrap > 0 ? this.inserted % wrap : toI64(0)
+    qpackPushInteger(out, 0, 255, toU64(count + 1))
+    out.push(0)
+  }
+
+  /**
+   * Appends the date to a section `beginDatedSection` began: an Indexed Field
+   * Line of the dynamic table's newest entry (§4.5.2), one byte.
+   * @param out The buffer the section is being written to.
+   */
+  encodeHeldDate(out: u8[]): void {
+    out.push(128)
+  }
+
+  /**
+   * Records that a section `beginDatedSection` began was sent on `streamId`,
+   * which keeps the date it names in the table until the peer acknowledges it.
+   * @param streamId The request stream, as `holdsDate` was given it.
+   */
+  sentDatedSection(streamId: i64): void {
+    const place: i32 = this.placeOf(streamId)
+    const row: i32 = this.rowOf(this.inserted - 1)
+    if (
+      place >= 0 &&
+      place < toI32(this.waiting.length) &&
+      place < toI32(this.waitingRow.length) &&
+      row >= 0 &&
+      row < toI32(this.uses.length)
+    ) {
+      this.waiting[place] = streamId
+      this.waitingRow[place] = toU8(row)
+      this.uses[row] = this.uses[row] + 1
+    }
+  }
+
+  /** Whether `date` is the last one `wantsDate` met. */
+  private isLatest(date: u8[]): boolean {
+    const latest: u8[] = this.latest
+    if (!this.met || toI32(date.length) !== toI32(latest.length)) {
+      return false
+    }
+    // Backwards: two dates of one connection differ in their seconds first.
+    for (let i: i32 = toI32(date.length) - 1; i >= 0 && i < toI32(latest.length) && i < toI32(date.length); i -= 1) {
+      if (date[i] !== latest[i]) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /** The row that holds the date inserted after `count` others; -1 while the table is off. */
+  private rowOf(count: i64): i32 {
+    const rows: i32 = this.rows
+    return rows > 0 && count >= 0 ? toI32(count % toI64(rows)) : -1
+  }
+
+  /** Request stream `streamId`'s place among the waiting sections. */
+  private placeOf(streamId: i64): i32 {
+    return streamId >= 0 ? toI32((streamId / 4) % toI64(QPACK_SECTIONS)) : -1
+  }
+
+  /** Frees the section `streamId` waits with, and answers whether it had one. */
+  private release(streamId: i64): boolean {
+    const place: i32 = this.placeOf(streamId)
+    if (
+      place < 0 ||
+      place >= toI32(this.waiting.length) ||
+      place >= toI32(this.waitingRow.length) ||
+      this.waiting[place] !== streamId
+    ) {
+      return false
+    }
+    this.waiting[place] = -1
+    const row: i32 = toI32(this.waitingRow[place])
+    if (row < toI32(this.uses.length) && this.uses[row] > 0) {
+      this.uses[row] = this.uses[row] - 1
+    }
+    return true
+  }
+
+  /**
+   * Appends the prefix of a field section that names the static table alone: a
    * Required Insert Count of 0 and a Base of 0, the bytes `00 00`.
    * @param out The buffer the section is being written to; the two bytes go after what it holds.
    */
@@ -1345,18 +1615,19 @@ export class QpackEncoder {
   /**
    * Reads the decoder stream's next bytes, `buf[off, off + len)`, and answers
    * `QPACK_OK` or QPACK_DECODER_STREAM_ERROR. A Stream Cancellation is
-   * accepted and counted, its stream ID read across calls when the bytes
-   * split it. A Section Acknowledgment and an Insert Count Increment are
-   * refused on their first byte: this encoder sent no section that needs
-   * acknowledging and inserted nothing to count.
+   * accepted and counted; a Section Acknowledgment must name a stream with a
+   * section waiting for it, and an Insert Count Increment must count dates that
+   * were inserted. An instruction's integer is read across calls when the bytes
+   * split it. Until the first insert, the last two are refused on their first
+   * byte: there is nothing they could acknowledge.
    * @param buf The bytes the decoder stream carried; only read, nothing is kept.
    * @param off Where they start in `buf`.
    * @param len How many there are; zero is accepted, and a window outside `buf` answers
    *   `QPACK_BAD_WINDOW` without reading anything.
-   * @returns `QPACK_OK` when every byte belonged to a Stream Cancellation, finished or not;
-   *   QPACK_DECODER_STREAM_ERROR, which sticks, for a Section Acknowledgment, an Insert Count
-   *   Increment, a stream ID past 2^62 - 1, or one whose encoding runs past ten bytes; or that
-   *   same error again, without reading anything, once an earlier call met it.
+   * @returns `QPACK_OK` when every byte belonged to an instruction accepted above, finished or not;
+   *   QPACK_DECODER_STREAM_ERROR, which sticks, for an acknowledgment of nothing sent, an
+   *   integer past 2^62 - 1, or one whose encoding runs past ten bytes; or that same error
+   *   again, without reading anything, once an earlier call met it.
    */
   receiveDecoderStream(buf: u8[], off: i32, len: i32): i64 {
     // A window outside `buf` is the caller's mistake, answered rather than read
@@ -1372,16 +1643,24 @@ export class QpackEncoder {
       left -= 1
       const b: i32 = toI32(buf[i])
       if (this.pendingShift < 0) {
+        let max: i32 = 63
         if ((b & 128) !== 0) {
-          return this.refuse(QPACK_REASON_ACKNOWLEDGMENT)
-        }
-        if ((b & 64) === 0) {
-          return this.refuse(QPACK_REASON_INCREMENT)
-        }
-        if ((b & 63) < 63) {
-          this.cancelled(toI64(b & 63))
+          max = 127
+          this.reading = QPACK_READING_ACKNOWLEDGMENT
         } else {
-          this.pendingId = 63
+          this.reading = (b & 64) !== 0 ? QPACK_READING_CANCELLATION : QPACK_READING_INCREMENT
+        }
+        if (this.inserted === 0 && this.reading !== QPACK_READING_CANCELLATION) {
+          return this.refuse(
+            this.reading === QPACK_READING_ACKNOWLEDGMENT ? QPACK_REASON_ACKNOWLEDGMENT : QPACK_REASON_INCREMENT
+          )
+        }
+        if ((b & max) < max) {
+          if (!this.instruct(toI64(b & max))) {
+            return this.failed
+          }
+        } else {
+          this.pendingId = toI64(max)
           this.pendingShift = 0
         }
       } else {
@@ -1402,8 +1681,10 @@ export class QpackEncoder {
         }
         this.pendingId = QPACK_MAX_INTEGER - room
         if ((b & 128) === 0) {
-          this.cancelled(this.pendingId)
           this.pendingShift = -1
+          if (!this.instruct(this.pendingId)) {
+            return this.failed
+          }
         } else {
           this.pendingShift = shift + 7
         }
@@ -1412,8 +1693,33 @@ export class QpackEncoder {
     return QPACK_OK
   }
 
-  /** Counts a Stream Cancellation for `streamId`. */
+  /** Acts on the instruction being read, whose integer is `value`; false once it is refused. */
+  private instruct(value: i64): boolean {
+    if (this.reading === QPACK_READING_ACKNOWLEDGMENT) {
+      if (!this.release(value)) {
+        this.refuse(QPACK_REASON_ACKNOWLEDGMENT)
+        return false
+      }
+      return true
+    }
+    if (this.reading === QPACK_READING_INCREMENT) {
+      if (value <= 0 || value > this.inserted - this.known) {
+        this.refuse(QPACK_REASON_INCREMENT)
+        return false
+      }
+      this.known += value
+      return true
+    }
+    this.cancelled(value)
+    return true
+  }
+
+  /**
+   * Counts a Stream Cancellation for `streamId`, whose section the peer will
+   * not decode, so the date it names is no longer needed for it (§2.2.2.2).
+   */
   private cancelled(streamId: i64): void {
+    this.release(streamId)
     const seen: i32 = this.cancellations
     if (seen < QPACK_COUNT_MAX) {
       this.cancellations = seen + 1

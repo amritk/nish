@@ -370,6 +370,16 @@ twins) are unchanged, byte for byte, with all of it in.
   525,000 slot comparisons (1,024 · 1,025 / 2). The check opens all 1,024
   with one frame, gives every slot back and opens the next 1,024 in them,
   each in a slot of its own.
+- **No packet costs work that grows with the streams that are open**
+  (`net_quic_stream_ready` and its `_f64` twin). `putNextChunk` takes the
+  streams that may have something to send from a ring (`ready`), one `i32` a
+  slot and a mark on each stream (`sendQueued`), so a stream is in it at most
+  once and the ring cannot overflow. It looked at every slot before, so a
+  client that held its limit of streams open and idle made each packet cost a
+  walk of the table. The stream at the front keeps its turn until it has
+  nothing to send, waits for credit, or has sent a buffer's worth
+  (`readyTurn`); then the next one gets it, so a long response cannot hold the
+  others back for more than that.
 - **Flow control works both ways** (`flow.ts`): a stream takes exactly its
   credit, MAX_STREAM_DATA and MAX_DATA follow reading half a buffer and half
   the window; the client's credit holds the server's data back, with
@@ -638,7 +648,7 @@ ML-KEM-768 gives for the entropy's bytes 64 to 96, not for an all-zero m
 the entropy's bytes 64 to 96", "not with all-zero randomness"); both fail
 with the `exposeWith` copy in `establish` removed.
 Each HTTP/3 slot grows by those 32 bytes
-([http3.md](http3.md), H3-1: 111,696 bytes a slot).
+([http3.md](http3.md), H3-1: 113,048 bytes a slot).
 
 A hybrid ClientHello carries a 1216-byte key share and does not fit one
 1,200-byte Initial, so a client sends it in two. The server buffers the
