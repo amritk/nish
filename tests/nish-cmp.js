@@ -2251,6 +2251,35 @@ const gfxNativeSize = () => [
   })),
 ]
 
+/** The changelog words of WP111 S5, shadow maps and the window pass. */
+const GFX_WINDOW_PASS = "shadow maps and an antialiased pass straight into the window"
+/**
+ * Each corpus program WP111 S5 moves. The three `bench/gfx-*` rows come from a
+ * `--no-sidecars` run: a default run reports those programs as refused by both
+ * for their sidecars.
+ */
+const gfxWindowPass = () => [
+  ...[
+    ["bench/gfx-arena/main.ts", "clock.ll"],
+    ["bench/gfx-idle/main.ts", "clock.ll"],
+    ["bench/gfx-sprites/main.ts", "clock.ll"],
+    ["bench/std-gfx-scale.ts", "clock.ll"],
+    ["bench/std-gfx-scale.ts", "std-gfx-scale.d.ts"],
+    ["bench/std-gfx-scale.ts", "std-gfx-scale.mjs"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: GFX_WINDOW_PASS,
+    why: "nish/gfx/clock's GFX_APP grows from 16 slots to 19 for the window's samples, depth and sRGB, and the module gains the check of those options, so its IR and the storage's type in the sidecars change",
+  })),
+  {
+    program: "bench/gfx-arena/main.ts",
+    file: "main.ll",
+    changelog: GFX_WINDOW_PASS,
+    why: "nish/gfx's App gains windowSamples, windowDepth and windowSrgb and moves pixels up, so the struct the program lays out for it changes",
+  },
+]
+
 /** The changelog words of WP101 S1b, the framebuffer's lend without a copy. */
 const GFX_PRESENT_LEND = "lend gfxPresentPixels's buffer to the frame without a copy"
 /**
@@ -19774,6 +19803,7 @@ const DECLARED = [
   ...gpuCore(),
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
+  ...gfxWindowPass(),
   ...gfxGameInput(),
   ...gfxGameAudio(),
   ...gfxPresentLend(),
