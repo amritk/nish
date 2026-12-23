@@ -38,7 +38,7 @@ const request = (loop: H2cLoop, slot: i32): boolean => {
   return false;
 };
 
-export function main(): number {
+export const main = (): number => {
   const t = new Suite("http2 end stream h2c");
   const loop = new H2cLoop(new Http2Config(), 2, 10000);
   const client: i32 = loop.connect();
@@ -83,4 +83,4 @@ export function main(): number {
   t.eqI32("four requests", loop.requests, 4);
   loop.shutdown();
   return t.done();
-}
+};

@@ -35054,7 +35054,7 @@ const DECLARED = [
   },
   // WP109 S4 (#3764): `HpackHuffman` gains its first-look table and `Http2Connection` the header blocks it repeats.
   ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
-    "`HpackHuffman` gains its `quick` table (48 to 56 bytes), and nish/net/hpack the class `HpackRepeat`, which `Http2Connection` holds two of, so a module that allocates or lays out either moves, as does a header that names them",
+    "`HpackHuffman` keeps a second table in the high bits of `symbols`, which its constructor fills, and nish/net/hpack gains the class `HpackRepeat`, which `Http2Connection` holds two of, so a module that allocates or lays out either moves, as does a header that names them",
     {
       "bench/std-net-qpack.ts": ["std-net-qpack.h", "std-net-qpack.ll"],
       "tests/link/net_hpack_bad_huffman_window/main.ts": ["main.ll"],

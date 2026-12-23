@@ -488,7 +488,10 @@ export class HpackHuffman {
    */
   lengths: i32[]
   /**
-   * The symbols in code order.
+   * Two tables in one, so that the second takes no memory of its own: the low 16 bits of entry `i` are the
+   * `i`th symbol in code order, and the high 16 bits, for `i` below 256, are the symbol whose code the octet
+   * `i` starts with and that code's length, as `length << 8 | symbol`, or 0 when the code is longer than
+   * eight bits.
    * @internal Read by `hpackHuffmanDecode`; not for callers.
    */
   symbols: i32[]
@@ -507,12 +510,6 @@ export class HpackHuffman {
    * @internal Read by `hpackHuffmanDecode`; not for callers.
    */
   baseRank: u32[]
-  /**
-   * For each octet, the symbol whose code it starts with and that code's length, as `length << 8 | symbol`,
-   * or 0 when the code is longer than eight bits.
-   * @internal Read by `hpackHuffmanDecode`; not for callers.
-   */
-  quick: u16[]
 
   /** Rebuilds the code from Appendix B's 257 code lengths. Build one and reuse it: each build allocates. */
   constructor() {
@@ -524,7 +521,6 @@ export class HpackHuffman {
     this.firstCode = new Array<i32>(31)
     this.countAt = new Array<i32>(31)
     this.baseRank = new Array<u32>(31)
-    this.quick = new Array<u16>(256)
     // Every bound below is the array's own length, which the constants fix at 257 symbols and 31 code
     // lengths, so no test ever stops a loop early.
     const table: string = HPACK_HUFFMAN_LENGTHS
@@ -594,7 +590,8 @@ export class HpackHuffman {
       rank = end
     }
     // A code of `len` bits starts the `2^(8 - len)` octets from the code itself, moved to the top. Unsigned:
-    // the shift is at most three and the run at most eight octets, so neither sum can wrap.
+    // the shift is at most three and the run at most eight octets, so neither sum can wrap. The code tells
+    // its octets from every other code's, so each entry's high bits are set once.
     for (
       let sym: i32 = 0;
       sym < 256 && sym < toI32(this.lengths.length) && sym < toI32(this.codes.length);
@@ -606,8 +603,8 @@ export class HpackHuffman {
         const start: u32 = toU32(this.codes[sym]) << spare
         for (let k: u32 = 0; k < toU32(1) << spare; k += 1) {
           const at: u32 = start + k
-          if (at < toU32(this.quick.length)) {
-            this.quick[at] = toU16((len << 8) | sym)
+          if (at < 256 && at < toU32(this.symbols.length)) {
+            this.symbols[at] = this.symbols[at] | (((len << 8) | sym) << 16)
           }
         }
       }
@@ -771,7 +768,7 @@ export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i3
     let row: u32 = 5
     if (bits >= 8) {
       const next: u32 = toU32((acc >> toU64(bits - 8)) & toU64(255))
-      const found: u32 = next < toU32(h.quick.length) ? toU32(h.quick[next]) : 0
+      const found: u32 = next < toU32(h.symbols.length) ? toU32(h.symbols[next]) >> 16 : 0
       if (found !== 0) {
         bits -= found >> 8
         out.push(toU8(found & 255))
@@ -800,7 +797,7 @@ export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i3
         if (slot >= toU32(h.symbols.length)) {
           return HPACK_ERR_HUFFMAN_PADDING
         }
-        sym = h.symbols[slot]
+        sym = h.symbols[slot] & 65535
         break
       }
       row += 1
@@ -2043,7 +2040,10 @@ export class HpackEncoder {
  * `stop`, so such a value is never compared with what a later response says.
  */
 export class HpackRepeat {
-  /** The block: the fields kept, then those encoded after `stop` or past the caps. */
+  /**
+   * The block: the fields kept, then those encoded after `stop` or past the caps.
+   * @internal Filled and sent by `nish/net/http2`; not for callers.
+   */
   block: u8[]
   /** Each kept field's name and value, end to end. */
   private octets: u8[]
@@ -2056,7 +2056,10 @@ export class HpackRepeat {
   /** Whether `keep` still keeps: false once a field was passed over, since only a prefix can repeat. */
   private open: boolean
 
-  /** Holds nothing. */
+  /**
+   * Holds nothing.
+   * @internal Built by `Http2Connection`; not for callers.
+   */
   constructor() {
     this.block = []
     this.octets = []
@@ -2068,6 +2071,7 @@ export class HpackRepeat {
 
   /**
    * Whether field `i` of the block kept is `name` with `value`.
+   * @internal Called by `Http2Connection`; not for callers.
    * @param i The field's place in the block, from 0.
    * @param name The name to compare; only read.
    * @param value The value to compare; only read.
@@ -2091,6 +2095,7 @@ export class HpackRepeat {
   /**
    * Shortens the block to its first `fields` fields, ready for the next to be
    * encoded onto it. What it drops is zeroed.
+   * @internal Called by `Http2Connection`; not for callers.
    * @param fields How many leading fields to leave; more than are kept leaves what is kept.
    */
   cut(fields: u32): void {
@@ -2106,6 +2111,7 @@ export class HpackRepeat {
   /**
    * Keeps the field just encoded at the end of `block`, unless the caps are
    * reached: 64 fields, and 1,024 octets of names and values.
+   * @internal Called by `Http2Connection`; not for callers.
    * @param name The field's name, copied.
    * @param value The field's value, copied.
    */
@@ -2140,12 +2146,18 @@ export class HpackRepeat {
     }
   }
 
-  /** Keeps no field after the ones kept so far, until the next `cut`. */
+  /**
+   * Keeps no field after the ones kept so far, until the next `cut`.
+   * @internal Called by `Http2Connection`; not for callers.
+   */
   stop(): void {
     this.open = false
   }
 
-  /** Keeps no field at all, leaving `block` to be sent; the next `cut` empties it. */
+  /**
+   * Keeps no field at all, leaving `block` to be sent; the next `cut` empties it.
+   * @internal Called by `Http2Connection`; not for callers.
+   */
   forget(): void {
     shortenZeroed(this.octets, 0)
     this.leave(toU32(0))

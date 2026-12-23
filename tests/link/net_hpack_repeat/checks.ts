@@ -257,6 +257,18 @@ export const repeatChecks = (): i32 => {
   marked.send();
   t.ok("a field in the kept block is not checked again", marked.conn.respond(3, 200, namesOf(split), valuesOf(split), true) === 0);
   t.ok("and the kept bytes are what goes out", sent(marked).endsWith("5a") && toI32(kept.block.length) === size + 1);
+  // Nor do the bytes say what is kept: a sensitive field ends it, whichever of
+  // the four it is, so its value is never compared with a later one.
+  const secrets: string[] = ["authorization", "proxy-authorization", "cookie", "set-cookie"];
+  for (const secret of secrets) {
+    const guarded: Client = quiet();
+    const fields: string[] = ["content-type", "text/plain", secret, "id=1", "x-after", "1"];
+    take(guarded, 1, new Step(200, monday, fields, none));
+    const held: HpackRepeat = guarded.conn.headBlock;
+    t.ok(`the field before ${secret} is kept`, holds(held, 2, "content-type", "text/plain"));
+    t.ok(`${secret} is not`, !holds(held, 3, secret, "id=1"));
+    t.ok("nor the field after it", !holds(held, 3, "x-after", "1") && !holds(held, 4, "x-after", "1"));
+  }
   // Nothing one peer was answered with stays for the next.
   id = id + 2;
   c.wire.headers(id, getOf("/"), H2_FLAG_END_STREAM);

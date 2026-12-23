@@ -4055,7 +4055,9 @@ export class HttpServer {
   }
 
   /**
-   * Ends `r`'s HTTP/2 or HTTP/3 stream with an empty DATA frame: 1 when it is
+   * Ends `r`'s stream with an empty DATA frame, which HTTP/3 always takes. An
+   * HTTP/2 stream takes one only when no byte is left to carry END_STREAM: the
+   * body had none, or was flushed before the program ended it. 1 when it is
    * sent, 0 when the carrier has no room yet, -1 when the stream is gone.
    * `carry` cannot say this, since the frame is taken as 0 bytes either way.
    */

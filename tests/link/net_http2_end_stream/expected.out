@@ -23,7 +23,8 @@ PASS  the end is taken once it is sent
 PASS  in an empty frame
 PASS  a request over h2c
 PASS  a body larger than the output takes several frames
+PASS  which carry all of it
 PASS  none of them empty
 PASS  and the last ends the stream
 PASS  which it alone does
-http2 end stream: 28 passed, 0 failed, 0 skipped
+http2 end stream: 29 passed, 0 failed, 0 skipped

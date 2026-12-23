@@ -50,9 +50,21 @@ PASS  the refusals left the next block as it was
 PASS  a block is kept to be marked
 PASS  a field in the kept block is not checked again
 PASS  and the kept bytes are what goes out
+PASS  the field before authorization is kept
+PASS  authorization is not
+PASS  nor the field after it
+PASS  the field before proxy-authorization is kept
+PASS  proxy-authorization is not
+PASS  nor the field after it
+PASS  the field before cookie is kept
+PASS  cookie is not
+PASS  nor the field after it
+PASS  the field before set-cookie is kept
+PASS  set-cookie is not
+PASS  nor the field after it
 PASS  an open connection keeps its last head and trailers
 PASS  a closed one keeps no head
 PASS  nor trailers
 PASS  and the storage both were in is zeroed
 PASS  a restarted connection's first block
-hpack repeat: 57 passed, 0 failed, 0 skipped
+hpack repeat: 69 passed, 0 failed, 0 skipped
